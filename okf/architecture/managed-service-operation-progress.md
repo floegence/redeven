@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Managed Service operation progress
 tags: [architecture, managed-services, operations, observability, security, ui]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -28,7 +28,9 @@ A missing receipt proves no rejection. Accepted work uses existing lifecycle ret
 ## Execution panel
 Host npm updates prepare the verified Node runtime and install the application before switching away from the old version. A tracked launch exiting before readiness ends the health wait without waiting out the HTTP deadline. Update failure detail records the requested and previous versions, failing stage, cause and recovery outcome; an exit status is included only when observed. A failed rollback retains both errors. Recovery describes the runtime, not reversal of application data writes. Row availability follows the observed service; the operation panel reports the failed attempt. Copyable diagnostics exclude raw process output and private startup URLs.
 
-Published Floe planes, ink, LinearProgress, StableText and presence compose a connected rail and fixed-height panel. Narrow rail reveals its current step without scrolling the page. Open details show commands/output immediately in one scrolling transcript; no secondary disclosure. Logs/transfer/stage changes preserve neighboring geometry and existing output nodes. Preserve canonical interleaved output order; follow only while already at the end.
+The live execution panel has a fixed height. Its rail reveals the current or failed step without scrolling the page. During execution, logs, transfer and stage changes preserve neighboring geometry and existing output nodes. Open details show commands and output in one scrolling transcript; preserve interleaved order and follow only while already at the end.
+
+For a failed or interrupted attempt, the execution pane leads with the cause, its step and the target version when known. Recovery is a separate statement; only confirmed restoration carries a success mark. The management summary uses the same result and diagnostic action. The result fits its content; retained commands or output remain directly visible below it without reserving an empty console.
 
 Restrained transitions retain progress identity. Reduced motion is static. Open is natively disabled during operations with its ordinary icon and keyboard/touch/hover action-stage tooltip.
 

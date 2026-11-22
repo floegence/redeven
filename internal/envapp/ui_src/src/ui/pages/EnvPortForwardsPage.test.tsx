@@ -3394,6 +3394,19 @@ describe('EnvPortForwardsPage', () => {
     expect(controlText(host.querySelector('.web-service-status-trigger[aria-expanded]'))).toContain('Failed');
     host.querySelector<HTMLButtonElement>('.web-service-status-trigger[aria-expanded]')!.click();
     expect(host.querySelector('[data-testid="managed-operation-disclosure"]')?.getAttribute('data-presentation-state')).toBe('visible');
+    host.querySelector<HTMLButtonElement>('[data-managed-service-id="mws-retry"] [data-menu-action="inspect"]')!.click();
+    await waitForAssertion(() => expect(host.querySelector('[data-testid="service-management-drawer"]')).toBeTruthy());
+    const drawer = host.querySelector<HTMLElement>('[data-testid="service-management-drawer"]')!;
+    const summary = drawer.querySelector<HTMLElement>('.service-operation-summary:not([data-details])')!;
+    const reason = 'The image registry is unavailable. Check the network connection, then retry.';
+    expect(summary.querySelector('[role="alert"] h4')?.textContent).toBe(reason);
+    expect(summary.querySelector('.service-operation-result-recovery')).toBeNull();
+    summary.querySelector<HTMLButtonElement>('.service-operation-summary-actions button')!.click();
+    expect(summary.closest('[hidden]')).not.toBeNull();
+    const detail = host.querySelector<HTMLElement>('.service-management-execution')!;
+    expect(detail.closest('[hidden]')).toBeNull();
+    expect(detail.querySelector('[role="alert"] h4')?.textContent).toBe(reason);
+    expect(detail.querySelector('[role="log"]')).toBeNull();
     expect(notificationMocks.error).not.toHaveBeenCalledWith('Failed to open service', expect.anything());
   });
 

@@ -156,23 +156,44 @@ it.each([
     error_code: 'HOST_EXITED_BEFORE_READY', error_message: '/private/path?token=hidden', progress_detail: {schema_version: 2,
       update_failure: { target_version: '3.0.0', previous_version: '2.0.0', cause_code: 'HOST_EXITED_BEFORE_READY', stage: 'health_check', recovery: 'restored', exit_code: 17 }}});
   await settle();
-  const alert = host.querySelector('[role="alert"]')!;
+  const alert = panel.querySelector('[role="alert"]')!;
+  expect(alert).not.toBeNull();
+  expect(panel.querySelector('[role="log"]')).toBeNull();
+  const failedStep = rail.querySelector<HTMLElement>('[data-state="failed"][aria-current="step"]')!;
+  expect(alert.textContent).toContain(failedStep.textContent);
+  expect(failedStep.getBoundingClientRect().left).toBeGreaterThanOrEqual(rail.getBoundingClientRect().left);
+  expect(failedStep.getBoundingClientRect().right).toBeLessThanOrEqual(rail.getBoundingClientRect().right);
   expect(alert.textContent).toContain('3.0.0');
   expect(alert.textContent).toContain('2.0.0');
   expect(alert.textContent).not.toContain('hidden');
   expect(open.disabled).toBe(false);
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+  await page.screenshot({path: '__screenshots__/host-update-failure-' + locale + '.png', element: host});
   if (locale === 'en-US') {
     expect(alert.textContent).toContain('Version 2.0.0 is running again.');
     expect(host.querySelector('[data-testid="managed-service-status"]')?.textContent).toBe('Running');
     const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     try {
-      await userEvent.click(host.querySelector<HTMLButtonElement>('.web-service-operation-error button')!);
+      await userEvent.click(page.getByRole('button', { name: 'Copy diagnostic', exact: true }));
       expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({operation_id: 'failed-update', exit_code: 17, recovery: 'restored'});
       expect(write.mock.calls[0][0]).not.toContain('hidden');
+      expect(panel.querySelector('[role="status"]')?.textContent).toBe('Diagnostic copied');
+      write.mockRejectedValueOnce(new Error('denied'));
+      const legacy = vi.spyOn(document, 'execCommand').mockReturnValue(false);
+      try {
+        await userEvent.click(page.getByRole('button', { name: 'Diagnostic copied', exact: true }));
+        expect(panel.querySelector('[role="status"]')?.textContent).toBe('Clipboard access is unavailable.');
+      } finally { legacy.mockRestore(); }
     } finally { write.mockRestore(); }
+    setOperation(value => ({ ...value, operation_id: 'another-update', progress_detail: { ...value.progress_detail!, update_failure: { ...value.progress_detail!.update_failure!, recovery: 'unconfirmed' }, output: lines } }));
+    await settle();
+    expect(panel.querySelector('[role="status"]')?.textContent).toBe('');
+    expect(panel.textContent).toContain('Recovery of version 2.0.0 could not be confirmed.');
+    const failedOutput = panel.querySelector<HTMLElement>('[role="log"]')!;
+    expect(failedOutput.textContent).toContain('Verified package output 80');
+    expect(failedOutput.clientHeight).toBeGreaterThan(60);
+    expect(failedOutput.clientHeight).toBeLessThan(failedOutput.scrollHeight);
   }
-  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-  await page.screenshot({path: '__screenshots__/host-update-failure-' + locale + '.png', element: host});
   setExpanded(false);
   await settle();
   if (!reduced) expect(host.querySelector('[data-presentation-state="exiting"]')).toBeTruthy();

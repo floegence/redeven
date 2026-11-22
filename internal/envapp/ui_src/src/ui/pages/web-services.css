@@ -101,7 +101,6 @@
 .web-services-menu-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .web-service-actions[data-archived] .web-service-manage { grid-column: 1 / 3; }
 
-.web-service-operation-error { margin: 0 16px 12px 60px; font-size: 12px; line-height: 18px; color: var(--destructive); overflow-wrap: anywhere; }
 
 .web-services-address-help, .web-services-archive-icon { display: none; }
 @container web-services (width < 768px) {

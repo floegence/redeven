@@ -39,7 +39,7 @@ import type { ManagedWebEntranceContext } from '../../../../../../desktop/src/sh
 import type { ResolvedSource } from '@floegence/redeven-service-templates';
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, untrack, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { cn, useNotification, useViewActivation } from '@floegence/floe-webapp-core';
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Clock, Package, Terminal, ChevronDown, ChevronRight, ExternalLink, Loader2, Filter, FileText, FolderOpen, Globe, MoreHorizontal, Pencil, Plus, RefreshIcon, Save, Search, ShieldCheck, Trash, Play, Stop, Refresh } from '@floegence/floe-webapp-core/icons';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle, Clock, Copy, Info, Package, Terminal, ChevronDown, ChevronRight, ExternalLink, Loader2, Filter, FileText, FolderOpen, Globe, MoreHorizontal, Pencil, Plus, RefreshIcon, Save, Search, ShieldCheck, Trash, Play, Stop, Refresh } from '@floegence/floe-webapp-core/icons';
 import { SnakeLoader } from '@floegence/floe-webapp-core/loading';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
 import { ManagedServiceManagementDrawer, managementStatusKey, managementProblemKey, type ManagementAction, type ManagementRequest } from './ManagedServiceManagementDrawer';
@@ -931,14 +931,17 @@ function managedActionFailureTitle(action: ManagedOperation['action'], i18n: Web
   }
 }
 
-function managedOperationFailureMessage(operation: ManagedOperation, i18n: WebServicesI18n): string {
+function managedFailureDescription(operation: ManagedOperation, i18n: WebServicesI18n) {
   const failure = operation.progress_detail?.update_failure;
-  if (failure) {
-    const cause = managedFailureMessage(failure.cause_code, i18n);
-    const outcome = failure.recovery === 'restored' ? 'restoredVersion' : failure.recovery === 'unchanged' ? 'unchangedVersion' : failure.recovery === 'stopped' ? 'stoppedVersion' : 'unconfirmedVersion';
-    return `${failure.target_version}: ${cause} ${i18n.t(`webServices.managed.${outcome}`, { version: failure.previous_version })}`;
-  }
-  return managedFailureMessage(operation.error_code || '', i18n);
+  const cause = managedFailureMessage(failure?.cause_code || operation.error_code || '', i18n);
+  if (!failure) return { cause };
+  const outcome = failure.recovery === 'restored' ? 'restoredVersion' : failure.recovery === 'unchanged' ? 'unchangedVersion' : failure.recovery === 'stopped' ? 'stoppedVersion' : 'unconfirmedVersion';
+  return { cause, target: failure.target_version, recovery: i18n.t(`webServices.managed.${outcome}`, { version: failure.previous_version }) };
+}
+
+function managedOperationFailureMessage(operation: ManagedOperation, i18n: WebServicesI18n): string {
+  const { cause, target, recovery } = managedFailureDescription(operation, i18n);
+  return recovery ? `${target}: ${cause} ${recovery}` : cause;
 }
 
 function managedFailureMessage(errorCode: string, i18n: WebServicesI18n): string {
@@ -1050,11 +1053,17 @@ function managedOperationStages(operation: ManagedOperation, deployment: Managed
   }
 }
 
+function managedOperationStep(operation: ManagedOperation, steps: readonly string[]): string | undefined {
+  const stage = operation.progress_detail?.update_failure?.stage || operation.stage;
+  return steps.includes(stage) ? stage : steps[operation.progress_current - 1];
+}
+
 function managedOperationStepState(operation: ManagedOperation, steps: readonly string[], index: number): 'complete' | 'active' | 'pending' | 'failed' {
   if (operation.state === 'succeeded') return 'complete';
   const failed = ['failed', 'cancelled', 'interrupted'].includes(operation.state);
-  let activeIndex = steps.indexOf(operation.stage);
-  if (activeIndex < 0) activeIndex = Math.max(0, Math.min(steps.length - 1, operation.progress_current - 1));
+  const stage = managedOperationStep(operation, steps);
+  if (!stage && failed) return 'pending';
+  const activeIndex = stage ? steps.indexOf(stage) : Math.max(0, Math.min(steps.length - 1, operation.progress_current - 1));
   if (index < activeIndex) return 'complete';
   if (index === activeIndex) return failed ? 'failed' : 'active';
   return 'pending';
@@ -1092,6 +1101,43 @@ function ManagedOperationSpinner() {
   return <span class="service-operation-spinner flex h-3.5 w-3.5 shrink-0 items-center justify-center" data-managed-operation-spinner aria-hidden="true"><Loader2 class="h-3.5 w-3.5" /></span>;
 }
 
+function ManagedOperationFailure(props: Readonly<{ operation: ManagedOperation; stage?: string; elapsed?: string }>) {
+  const i18n = useI18n();
+  const detail = () => props.operation.progress_detail?.update_failure;
+  const description = createMemo(() => managedFailureDescription(props.operation, i18n));
+  const [copyResult, setCopyResult] = createSignal<{ id: string; copied: boolean }>();
+  const feedback = () => copyResult()?.id === props.operation.operation_id ? copyResult()?.copied : undefined;
+  const copyLabel = () => i18n.t(feedback() ? 'webServices.managed.failureDiagnosticCopied' : 'webServices.managed.copyFailureDiagnostic');
+  const copyDiagnostic = async () => {
+    const op = props.operation;
+    const failure = detail();
+    try {
+      await writeTextToClipboard(JSON.stringify({ operation_id: op.operation_id, service_id: op.service_id, error_code: op.error_code,
+        stage: failure?.stage ?? props.stage, target_version: failure?.target_version, previous_version: failure?.previous_version,
+        cause_code: failure?.cause_code, exit_code: failure?.exit_code, recovery: failure?.recovery, recovery_code: failure?.recovery_code }, null, 2));
+      setCopyResult({ id: op.operation_id, copied: true });
+    } catch { setCopyResult({ id: op.operation_id, copied: false }); }
+  };
+  return <div class="service-operation-result">
+    <div class="service-operation-result-body" role="alert" aria-atomic="true">
+      <div class="service-operation-result-context"><AlertTriangle aria-hidden="true" /><span>{managedStageLabel(props.stage ?? props.operation.state, i18n)}</span>
+        <Show when={description().target}>{target => <span class="service-operation-result-version">{i18n.t('webServices.managed.selectedRelease')} <code>{target()}</code></span>}</Show>
+      </div>
+      <h4>{description().cause}</h4>
+      <Show when={description().recovery}>{recovery => <p class="service-operation-result-recovery" data-restored={detail()?.recovery === 'restored' || undefined}>
+        <Show when={detail()?.recovery === 'restored'} fallback={<Info aria-hidden="true" />}><CheckCircle aria-hidden="true" /></Show>{recovery()}
+      </p>}</Show>
+    </div>
+    <div class="service-operation-result-tools">
+      <Button type="button" size="sm" variant="outline" onClick={() => void copyDiagnostic()}>
+        <Show when={feedback() === true} fallback={<Copy aria-hidden="true" />}><Check aria-hidden="true" /></Show><StableText reserve={[i18n.t('webServices.managed.copyFailureDiagnostic'), i18n.t('webServices.managed.failureDiagnosticCopied')]}>{copyLabel()}</StableText>
+      </Button>
+      <span role="status" classList={{ 'sr-only': feedback() !== false }}>{feedback() === undefined ? '' : i18n.t(feedback() ? 'webServices.managed.failureDiagnosticCopied' : 'webServices.managed.failureDiagnosticCopyFailedMessage')}</span>
+      <Show when={props.elapsed}><span class="service-operation-elapsed" title={i18n.t('webServices.managed.operationElapsed')}><Clock aria-hidden="true" />{props.elapsed}</span></Show>
+    </div>
+  </div>;
+}
+
 function ManagedOperationDisclosure(props: Readonly<{
   operation: ManagedOperation;
   presentationPhase: ManagedOperationPresentationPhase;
@@ -1117,6 +1163,7 @@ function ManagedOperationDisclosure(props: Readonly<{
   const hostTransfer = () => props.deployment === 'host';
   const terminal = () => ['succeeded', 'failed', 'cancelled', 'interrupted'].includes(props.operation.state);
   const succeeded = () => props.operation.state === 'succeeded';
+  const failed = () => props.operation.state === 'failed' || props.operation.state === 'interrupted';
   const progress = () => managedTransferProgress(props.operation);
   const steps = createMemo(() => managedOperationStages(props.operation, props.deployment));
   const elapsed = () => formatManagedElapsed(
@@ -1124,17 +1171,8 @@ function ManagedOperationDisclosure(props: Readonly<{
     terminal() ? props.operation.finished_at_unix_ms ?? props.operation.updated_at_unix_ms ?? props.operation.progress_detail?.updated_at_unix_ms : currentTimeUnixMs(),
   );
   const commands = () => props.operation.progress_detail?.commands ?? [];
-  const [copyFeedback, setCopyFeedback] = createSignal('');
-  const copyFailure = async () => {
-    const op = props.operation;
-    const failure = op.progress_detail?.update_failure;
-    try {
-      await writeTextToClipboard(JSON.stringify({ operation_id: op.operation_id, service_id: op.service_id, error_code: op.error_code,
-        stage: failure?.stage ?? steps()[op.progress_current - 1], target_version: failure?.target_version, previous_version: failure?.previous_version,
-        cause_code: failure?.cause_code, exit_code: failure?.exit_code, recovery: failure?.recovery, recovery_code: failure?.recovery_code }, null, 2));
-      setCopyFeedback(i18n.t('webServices.managed.failureDiagnosticCopied'));
-    } catch { setCopyFeedback(i18n.t('webServices.managed.failureDiagnosticCopyFailedMessage')); }
-  };
+  const currentStep = () => managedOperationStep(props.operation, steps());
+  const result = () => <ManagedOperationFailure operation={props.operation} stage={currentStep()} elapsed={!props.drawer && elapsed() !== '—' ? elapsed() : undefined} />;
   const output = () => props.operation.progress_detail?.output ?? [];
   const transcript = createMemo(() => {
     const entries = new Map<string, { command?: NonNullable<NonNullable<ManagedOperation['progress_detail']>['commands']>[number]; line?: NonNullable<NonNullable<ManagedOperation['progress_detail']>['output']>[number] }>();
@@ -1150,7 +1188,7 @@ function ManagedOperationDisclosure(props: Readonly<{
     return entries;
   });
   const transcriptIDs = createMemo(() => [...transcript().keys()]);
-  createEffect(on(() => [props.operation.stage, props.expanded] as const, () => {
+  createEffect(on(() => [currentStep(), props.expanded] as const, () => {
     const frame = window.requestAnimationFrame(() => {
       const active = timeline?.querySelector<HTMLElement>('[aria-current="step"]');
       if (!timeline || !active || timeline.scrollWidth <= timeline.clientWidth) return;
@@ -1179,7 +1217,7 @@ function ManagedOperationDisclosure(props: Readonly<{
     >
       <div class="relative min-h-0 overflow-hidden border-t border-border/70 bg-muted/15">
         <Show when={!props.drawer}>
-        <div class="service-operation-row" data-testid="managed-operation-header">
+        <div class="service-operation-row" data-testid="managed-operation-header" data-failure={failed() || undefined}>
           <button type="button" class="service-operation-trigger" aria-expanded={props.expanded} aria-controls={detailsID()}
             onClick={() => props.onExpandedChange(!props.expanded)} data-testid="managed-service-operation-trigger">
             <Show when={!terminal()} fallback={<span class={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full', succeeded() ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive')} data-testid="managed-operation-terminal-icon">
@@ -1209,18 +1247,16 @@ function ManagedOperationDisclosure(props: Readonly<{
               <button type="button" onClick={() => props.onDetails?.()}>
                 {i18n.t('webServices.management.executionDetails')}<ChevronRight class="h-3 w-3" aria-hidden="true" />
               </button>
-            </div></Show>
+            </div>
+            <Show when={failed()}>{result()}</Show></Show>
           </div>
         </Show>
-        <Show when={props.operation.state === 'failed' || props.operation.state === 'interrupted'}>
-          <div class="web-service-operation-error"><p role="alert">{managedOperationFailureMessage(props.operation, i18n)}</p><button type="button" class="underline" onClick={() => void copyFailure()}>{i18n.t('webServices.managed.copyFailureDiagnostic')}</button><span class="ml-2" role="status">{copyFeedback()}</span></div>
-        </Show>
         <Show when={props.detailsOnly || (!props.drawer && props.expanded)}>
-        <div id={detailsID()} class="service-operation-details" data-testid="managed-service-operation-details">
+        <div id={detailsID()} class="service-operation-details" data-testid="managed-service-operation-details" data-failure={failed() || undefined}>
           <ol ref={timeline} class="service-operation-timeline" aria-label={managedActionLabel(props.operation.action, i18n)} {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS}>
             <For each={steps()}>{(stage, index) => {
               const state = () => managedOperationStepState(props.operation, steps(), index());
-              return <li data-managed-operation-step data-state={state()} aria-current={state() === 'active' ? 'step' : undefined}>
+              return <li data-managed-operation-step data-state={state()} aria-current={state() === 'active' || state() === 'failed' ? 'step' : undefined}>
                 <span class="service-operation-step-mark" aria-hidden="true">
                   <Show when={state() === 'complete'} fallback={<Show when={state() === 'failed'} fallback={<span class="service-operation-step-dot" />}><AlertTriangle class="h-3 w-3" /></Show>}><Check class="h-3 w-3" /></Show>
                 </span>
@@ -1228,11 +1264,13 @@ function ManagedOperationDisclosure(props: Readonly<{
               </li>;
             }}</For>
           </ol>
-          <div class="service-operation-stage" data-testid="managed-operation-stage-detail" data-stage={props.operation.stage}>
+          <div class="service-operation-stage" data-testid="managed-operation-stage-detail" data-stage={props.operation.stage} data-failure={failed() || undefined}>
+            <Show when={!failed()} fallback={result()}>
             <div class="service-operation-stage-title">
               <div class="service-operation-stage-identity"><span class="service-operation-live-mark" data-state={props.operation.state} aria-hidden="true" /><h4 class="service-operation-stage-heading"><StableText reserve={steps().map(stage => managedStageLabel(stage, i18n))}>{managedStageLabel(props.operation.stage, i18n)}</StableText></h4></div>
               <span class="service-operation-elapsed" title={i18n.t('webServices.managed.operationElapsed')} data-testid="managed-operation-elapsed"><Clock class="h-3 w-3" aria-hidden="true" />{elapsed()}</span>
             </div>
+            </Show>
             <Show when={transfer()}>{(item) => (
               <div class="service-operation-transfer">
                 <div class="service-operation-artifact"><span class="sr-only">{i18n.t(hostTransfer() ? 'webServices.managed.softwarePackage' : 'webServices.managed.containerImage')}</span><Package class="service-operation-artifact-icon" aria-hidden="true" /><code title={item().artifact_reference}>{item().artifact_reference || '—'}</code><Show when={(item().artifact_total ?? 0) > 1}><span class="service-operation-artifact-sequence">{i18n.t('webServices.managed.operationImageSequence', { current: item().artifact_index ?? 0, total: item().artifact_total ?? 0 })}</span></Show></div>
@@ -1246,6 +1284,7 @@ function ManagedOperationDisclosure(props: Readonly<{
                 </dl>
               </div>
             )}</Show>
+            <Show when={!failed() || transcriptIDs().length > 0 || props.operation.progress_detail?.output_truncated}>
             <section class="service-operation-console" data-testid="managed-operation-command-output">
               <div class="service-operation-console-bar"><h5><Terminal class="h-3.5 w-3.5" aria-hidden="true" />{i18n.t('webServices.managed.operationCommandOutput')}</h5><Show when={props.operation.progress_detail?.output_truncated}><span class="service-operation-truncated">{i18n.t('webServices.managed.operationOutputTruncated')}</span></Show></div>
               <div
@@ -1277,9 +1316,10 @@ function ManagedOperationDisclosure(props: Readonly<{
                     </div>}</Show>
                   </>;
                 }}</For>
-                <Show when={output().length === 0}><div class="service-operation-output-empty">{i18n.t('webServices.managed.operationNoOutput')}</div></Show>
+                <Show when={output().length === 0 && !failed()}><div class="service-operation-output-empty">{i18n.t('webServices.managed.operationNoOutput')}</div></Show>
               </div>
             </section>
+            </Show>
           </div>
         </div>
         </Show>
@@ -4077,7 +4117,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
         />}</Show>}
         executionDetails={<Show when={managementPresentationOperation()}>{(operation) => <ManagedOperationDisclosure
           operation={operation()} deployment={managementPresentationService()!.deployment} presentationPhase="visible" drawer detailsOnly
-          expanded onExpandedChange={() => undefined} releaseChange={operationReleases()[operation().operation_id]}
+          expanded={managementExecution()} onExpandedChange={() => undefined} releaseChange={operationReleases()[operation().operation_id]}
           canCancel={canManageManagedService()} onCancel={() => void cancelManagedOperation(operation())}
         />}</Show>}
         onVersions={['npm', 'oci'].includes(managementService()?.release_status.current_release?.kind ?? '') ? () => { const target = managementTarget(); if (target) { setManagementTarget(null); openServiceReleasePicker(managedServiceForID(target.service.service_id) ?? target.service); } } : undefined}
