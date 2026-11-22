@@ -87,7 +87,7 @@ function HistorySection(props: Readonly<{ entries: readonly FlowerTimelineEntry[
   return <div ref={shell} data-flower-history-section={props.sectionKey} data-flower-history-mounted={layoutVisible() ? 'true' : 'false'}
     // Native skipping makes newly exposed content paintable before the
     // asynchronous intersection notification, including scrollbar jumps.
-    style={{ 'content-visibility': layoutVisible() ? 'visible' : 'auto', 'contain-intrinsic-block-size': height() === undefined ? undefined : height() + 'px', 'overflow-anchor': 'none' }}>
+    style={{ 'content-visibility': layoutVisible() ? 'visible' : 'auto', 'contain-intrinsic-block-size': layoutVisible() || height() === undefined ? undefined : height() + 'px', 'overflow-anchor': 'none' }}>
     <div ref={content} style={{ display: 'flow-root' }}>{props.children}</div>
   </div>;
 }

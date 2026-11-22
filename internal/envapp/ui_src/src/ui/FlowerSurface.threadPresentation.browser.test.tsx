@@ -81,7 +81,11 @@ describe('Flower destination presentation', () => {
       expect(latest.textContent).toContain('Verified latest reply');
       expect(latest.checkVisibility({ visibilityProperty: true })).toBe(true);
       expect(bottomDistance(root)).toBeLessThanOrEqual(1);
-      expect(root.querySelector('.flower-thread-loading')).toBeNull();
+      expect(preparing(root)).toBe(false);
+      expect(viewport(root).getAttribute('aria-busy')).not.toBe('true');
+      await waitFor(() => Boolean(root.querySelector('.flower-chat-notices .flower-history-loading-notice')));
+      expect(latest.checkVisibility({ visibilityProperty: true })).toBe(true);
+      expect(bottomDistance(root)).toBeLessThanOrEqual(1);
     } finally { for (const [id, body] of bodies) body.resolve(fullBody(id)); }
   });
   it('reveals hydrated navigation with final geometry and no remaining height animation', async () => {
@@ -185,6 +189,7 @@ describe('Flower destination presentation', () => {
     const sections = [...root.querySelectorAll<HTMLElement>('[data-flower-history-section]')];
     expect(sections.length).toBeGreaterThan(0);
     expect(getComputedStyle(sections.at(-1)!).contentVisibility).toBe('visible');
+    expect(sections.at(-1)!.style.containIntrinsicBlockSize).toBe('');
     if (count === 24) {
       await expect.poll(() => getComputedStyle(sections[0]).contentVisibility).toBe('auto');
       expect(sections[0].style.containIntrinsicBlockSize).not.toBe('');
