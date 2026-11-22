@@ -23,17 +23,12 @@ import (
 
 func terminalTestProcessAlive(t *testing.T, pid int) bool {
 	t.Helper()
-	out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "stat=").Output()
-	state := strings.TrimSpace(string(out))
+	present, zombie, err := terminalTestProcessStatus(pid)
 	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() == 1 && state == "" {
-			return false
-		}
 		t.Errorf("inspect test process %d: %v", pid, err)
 		return true
 	}
-	return state != "" && !strings.HasPrefix(state, "Z")
+	return present && !zombie
 }
 
 func TestTerminalCleanupSignalFailureRequiresGroupExit(t *testing.T) {
@@ -113,9 +108,9 @@ func TestTerminalCleanupPinsRootUntilFinalSignal(t *testing.T) {
 	}
 	// Observing exit leaves the exact child available for Wait. Cleanup must
 	// never turn its recorded exit status into cancellation.
-	state, err := exec.Command("ps", "-p", strconv.Itoa(cmd.Process.Pid), "-o", "stat=").Output()
-	if err != nil || !strings.HasPrefix(strings.TrimSpace(string(state)), "Z") {
-		t.Fatalf("root was not retained as an unreaped child: state=%q err=%v", state, err)
+	present, zombie, err := terminalTestProcessStatus(cmd.Process.Pid)
+	if err != nil || !present || !zombie {
+		t.Fatalf("root was not retained as an unreaped child: present=%t zombie=%t err=%v", present, zombie, err)
 	}
 	drained := make(chan struct{})
 	close(drained)
