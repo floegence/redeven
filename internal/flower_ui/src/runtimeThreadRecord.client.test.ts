@@ -586,10 +586,21 @@ it('does not reread validated answers for unrelated live replacements and still 
     expect(reads).toBe(0);
     expect(thread.turns).toBe(turns);
     expect(record.item(tail.id)?.text).toBe('More reasoning');
+    const active = { turn_id: 'turn', run_id: 'run', started_at: '2026-01-01T00:00:02Z', elapsed_ms: 0, waiting_ms: 0,
+      work_duration_ms: 0, final_item_ids: [], final_boundary_complete: false };
+    record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 2, view_version: 3, facts,
+      turns: { value: [{ ...prior, final_item_ids: [...prior.final_item_ids] }, active] },
+      items: [{ kind: 'replace', item_id: tail.id, item: { ...tail, text: 'Corrected' } }] });
+    expect(reads).toBe(0);
+    expect(thread.turns?.[0]).toBe(turns![0]);
     const damage = { ...answers[17], text: '' };
-    expect(() => record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 2, view_version: 3, facts,
+    expect(() => record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 3, view_version: 4, facts,
       items: [{ kind: 'replace', item_id: damage.id, item: damage }] })).toThrow('invalid canonical turn presentation');
-    expect(record.version).toBe(2);
+    expect(() => record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 3, view_version: 4, facts,
+      turns: { value: [prior, { ...prior }] } })).toThrow('invalid canonical turn presentation');
+    expect(() => record.apply(thread, { thread_id: 'thread', turn_id: 'turn', run_id: 'run', base_version: 3, view_version: 4, facts,
+      turns: { value: [prior, active] }, items: [{ kind: 'remove', item_id: damage.id }] })).toThrow('invalid canonical turn presentation');
+    expect(record.version).toBe(3);
     expect(record.item(damage.id)?.text).toBe('Completed prose');
   } finally { dispose(); }
 }));

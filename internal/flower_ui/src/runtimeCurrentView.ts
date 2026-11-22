@@ -575,8 +575,10 @@ export class FlowerTurnPresentationError extends Error {
   }
 }
 
+const confirmedText = new WeakSet<FlowerRuntimeCurrentItem>();
 function hasCanonicalText(item: FlowerRuntimeCurrentItem): boolean {
-  if (trim(item.text)) return true;
+  if (confirmedText.has(item)) return true;
+  if (trim(item.text)) { confirmedText.add(item); return true; }
   const body = item.body;
   // Floret validates full content. A bounded UTF-8 prefix can be whitespace
   // while an unread suffix contains the canonical intermediate/final answer.
