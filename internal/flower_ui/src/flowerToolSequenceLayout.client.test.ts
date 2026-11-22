@@ -142,10 +142,12 @@ it('keeps a selected descendant and keyboard focus through regrouping', async ()
     document.getSelection()!.removeAllRanges();
     document.getSelection()!.addRange(range);
     expect(document.getSelection()!.toString()).toBe('Selected');
+    const layoutSelection = vi.spyOn(Selection.prototype, 'isCollapsed', 'get');
     value.update([group('a', ['prefix', 'a', 'b'])]);
     value.register('prefix');
     await Promise.resolve();
     expect(document.activeElement).toBe(input);
     expect(document.getSelection()!.toString()).toBe('Selected');
+    expect(layoutSelection).not.toHaveBeenCalled();
   } finally { document.getSelection()!.removeAllRanges(); value.dispose(); }
 });
