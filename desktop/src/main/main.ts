@@ -358,7 +358,7 @@ import { openWebServiceInSystemBrowser } from './webServiceBrowserExternal';
 import { isMarkedWebServiceUpstreamUnavailable, isMarkedWebServiceReservedPath } from './webServiceBrowserProxyFailure';
 import { isWebServiceBrowserDevToolsShortcut } from './webServiceBrowserShortcuts';
 import { buildWebServiceReservedPathDocumentURL, performWebServiceReservedPathIntent, webServiceAddressCopiedCSS } from './webServiceReservedPathDocument';
-import { buildWebServiceUnavailableDocumentURL, isWebServiceUnavailableRetryIntent, showWebServiceRetryFeedback } from './webServiceUnavailableDocument';
+import { localizedWebServiceUnavailableDocumentURL, isWebServiceUnavailableRetryIntent, showWebServiceRetryFeedback } from './webServiceUnavailableDocument';
 import {
   startWebServiceLoopbackGateway,
   type WebServiceLoopbackGateway,
@@ -8554,22 +8554,9 @@ function webServiceBrowserDocumentURL(): string {
   }, desktopThemeState().getSnapshot());
 }
 
-function webServiceUnavailableDocumentURL(targetAddress: string, applicationWindow = false, authenticationFailure = false): string {
+function webServiceUnavailableDocumentURL(targetAddress: string, applicationWindow = false, authenticationFailure = false, retriedService = false): string {
   const locale = desktopLanguageState().getSnapshot().resolved_locale;
-  const i18n = createDesktopI18n(locale);
-  return buildWebServiceUnavailableDocumentURL({
-    locale,
-    documentTitle: i18n.t(applicationWindow ? 'hostApplications.unavailableTitle' : 'webServiceBrowser.unavailableDocumentTitle'),
-    eyebrow: i18n.t('webServiceBrowser.unavailableEyebrow'),
-    title: i18n.t(authenticationFailure ? 'webServiceBrowser.authenticationTitle' : applicationWindow ? 'hostApplications.unavailableTitle' : 'webServiceBrowser.unavailableTitle'),
-    summary: i18n.t(authenticationFailure ? 'webServiceBrowser.authenticationSummary' : applicationWindow ? 'hostApplications.unavailableSummary' : 'webServiceBrowser.unavailableSummary'),
-    targetLabel: i18n.t('webServiceBrowser.unavailableTargetLabel'),
-    checksTitle: i18n.t('webServiceBrowser.unavailableChecksTitle'),
-    serviceCheck: i18n.t('webServiceBrowser.unavailableServiceCheck'),
-    portCheck: i18n.t('webServiceBrowser.unavailablePortCheck'),
-    retryLabel: i18n.t(authenticationFailure ? 'webServiceBrowser.authenticationRetry' : applicationWindow ? 'hostApplications.retry' : 'webServiceBrowser.retry'),
-    retryingLabel: i18n.t(applicationWindow ? 'hostApplications.retrying' : 'webServiceBrowser.retrying'),
-  }, targetAddress, desktopThemeState().getSnapshot(), applicationWindow ? 'application' : 'browser');
+  return localizedWebServiceUnavailableDocumentURL(locale, targetAddress, desktopThemeState().getSnapshot(), applicationWindow ? 'application' : 'browser', authenticationFailure ? 'authentication' : 'upstream', retriedService);
 }
 
 async function prepareManagedWebEntrance(
@@ -8622,6 +8609,7 @@ function createWebServiceBrowserController(
   const browserEntryURL = loopbackGateway?.entryURL(request.url) ?? request.url;
   let requestedURL = browserEntryURL;
   let unavailableRequestURL = '';
+  let retriedServiceURL = '';
   let unavailablePageURL = '';
   let loadingUnavailablePage = false;
   const webSession = session.fromPartition(partition);
@@ -8726,14 +8714,15 @@ function createWebServiceBrowserController(
   };
   const failureDocumentURL = (): string => failureReason === 'reserved_path'
     ? buildWebServiceReservedPathDocumentURL(desktopLanguageState().getSnapshot().resolved_locale, snapshot().address, desktopThemeState().getSnapshot())
-    : webServiceUnavailableDocumentURL(targetAddress, applicationWindow, failureReason === 'authentication');
+    : webServiceUnavailableDocumentURL(targetAddress, applicationWindow, failureReason === 'authentication', retriedServiceURL !== '' && unavailableRequestURL === retriedServiceURL);
   const publishState = (): void => {
     if (applicationWindow) return;
     if (win.isDestroyed() || win.webContents.isDestroyed()) return;
     win.webContents.send(DESKTOP_WEB_SERVICE_BROWSER_STATE_UPDATED_CHANNEL, snapshot());
   };
-  const loadRequestedURL = (targetURL: string): void => {
+  const loadRequestedURL = (targetURL: string, retryService = false): void => {
     entranceRequest.abort();
+    retriedServiceURL = retryService ? targetURL : '';
     requestedURL = targetURL;
     unavailableRequestURL = '';
     unavailablePageURL = '';
@@ -8802,7 +8791,8 @@ function createWebServiceBrowserController(
         }
         return { ok: true };
       case 'reload':
-        if (unavailableRequestURL) loadRequestedURL(unavailableRequestURL);
+        if (unavailablePageURL && failureReason === 'upstream' && !applicationWindow) retryUnavailableService();
+        else if (unavailableRequestURL) loadRequestedURL(unavailableRequestURL);
         else contentView.webContents.reload();
         return { ok: true };
       case 'stop':
@@ -8861,6 +8851,7 @@ function createWebServiceBrowserController(
     : isAllowedWebServiceWindowNavigation(targetURL, sessionRecord.allowed_base_url, request.forward_id)
       || routeWebServiceTargetRequest(targetURL, request.url, request.target_url, request.forward_id) !== null;
   const markRequestedNavigation = (targetURL: string): void => {
+    retriedServiceURL = '';
     requestedURL = targetURL;
     unavailableRequestURL = '';
     unavailablePageURL = '';
@@ -8900,7 +8891,7 @@ function createWebServiceBrowserController(
         entranceNavigation.begin(prepared.managed_entrance);
         failureReason = 'upstream';
         loadRequestedURL(loopbackGateway?.entryURL(prepared.url) ?? prepared.url);
-      } else loadRequestedURL(retryRequestURL);
+      } else loadRequestedURL(retryRequestURL, !applicationWindow && failureReason === 'upstream');
     }).catch(() => {
       if (unavailablePageURL !== retryPageURL) return;
       loadingUnavailablePage = true;
@@ -8958,7 +8949,10 @@ function createWebServiceBrowserController(
   contentView.webContents.on('did-stop-loading', publishState);
   contentView.webContents.on('did-navigate', (_event, targetURL) => {
     if (unavailablePageURL && targetURL === unavailablePageURL) loadingUnavailablePage = false;
-    else requestedURL = targetURL;
+    else {
+      requestedURL = targetURL;
+      retriedServiceURL = '';
+    }
     publishState();
   });
   contentView.webContents.on('did-navigate-in-page', (_event, targetURL, isMainFrame) => {

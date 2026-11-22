@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { buildCodespaceLoadingDocumentURL } from '../../src/main/codespaceLoadingDocument';
-import { buildWebServiceUnavailableDocumentURL, isWebServiceUnavailableRetryIntent, showWebServiceRetryFeedback } from '../../src/main/webServiceUnavailableDocument';
+import { localizedWebServiceUnavailableDocumentURL, isWebServiceUnavailableRetryIntent, showWebServiceRetryFeedback } from '../../src/main/webServiceUnavailableDocument';
 import { desktopSemanticPaletteForShellTheme, desktopWindowThemeSnapshotForShellTheme } from '../../src/main/desktopTheme';
 import { createDesktopI18n, type RedevenLocale } from '../../src/shared/i18n';
 import type { DesktopThemeSnapshot } from '../../src/shared/desktopTheme';
@@ -30,16 +30,11 @@ void app.whenReady().then(async () => {
       const theme: DesktopThemeSnapshot = { source: mode, resolvedTheme: mode, shellThemes: { version: 1, light: 'classic-light', dark: 'classic-dark' }, activeShellTheme: name, window: desktopWindowThemeSnapshotForShellTheme(name), semantic: desktopSemanticPaletteForShellTheme(name) };
       for (const locale of ['en-US', 'zh-CN', 'de-DE'] as RedevenLocale[]) {
         const i18n = createDesktopI18n(locale);
-        const copy = {
-          locale, documentTitle: i18n.t('webServiceBrowser.unavailableDocumentTitle'),
-          eyebrow: i18n.t('webServiceBrowser.unavailableEyebrow'), title: i18n.t('webServiceBrowser.unavailableTitle'), summary: i18n.t('webServiceBrowser.unavailableSummary'),
-          targetLabel: i18n.t('webServiceBrowser.unavailableTargetLabel'), checksTitle: i18n.t('webServiceBrowser.unavailableChecksTitle'), serviceCheck: i18n.t('webServiceBrowser.unavailableServiceCheck'), portCheck: i18n.t('webServiceBrowser.unavailablePortCheck'), retryLabel: i18n.t('webServiceBrowser.retry'), retryingLabel: i18n.t('webServiceBrowser.retrying'),
-        };
         const documents = {
           editor: buildCodespaceLoadingDocumentURL('acceptance-project', theme, { locale, title: 'Codespace', detail: i18n.t('windowStatus.preparingEditor') }),
           'editor-failed': buildCodespaceLoadingDocumentURL('acceptance-project', theme, { locale, state: 'error', title: 'Codespace', detail: i18n.t('codespaceNative.unavailable') }),
-          browser: buildWebServiceUnavailableDocumentURL(copy, 'http://localhost:3000', theme),
-          application: buildWebServiceUnavailableDocumentURL({ ...copy, documentTitle: 'Outline', title: i18n.t('hostApplications.unavailableTitle'), summary: i18n.t('hostApplications.unavailableSummary'), retryLabel: i18n.t('hostApplications.retry') }, 'http://localhost:3000', theme, 'application'),
+          browser: localizedWebServiceUnavailableDocumentURL(locale, 'http://localhost:3000', theme, 'browser', 'upstream'),
+          application: localizedWebServiceUnavailableDocumentURL(locale, 'http://localhost:3000', theme, 'application', 'upstream'),
         };
         for (const width of [1280, 390]) {
           window.setSize(width, 800);
@@ -100,7 +95,8 @@ void app.whenReady().then(async () => {
               await window.webContents.executeJavaScript(`new Promise((resolve, reject) => {
                 const deadline = performance.now() + 400;
                 const check = () => {
-                  if (getComputedStyle(document.querySelector('.retrying-label')).display !== 'none') resolve();
+                  const working = document.querySelector('.reply-working, .retrying-label');
+                  if (working.checkVisibility({ visibilityProperty: true })) resolve();
                   else if (performance.now() > deadline) reject(new Error('Working feedback was not rendered'));
                   else requestAnimationFrame(check);
                 };
@@ -109,7 +105,7 @@ void app.whenReady().then(async () => {
               const retry = await window.webContents.executeJavaScript(`(() => {
                 const text = document.querySelector('[data-floe-progress-shimmer]');
                 return { text: text.textContent, animation: getComputedStyle(text).animationName,
-                  statusVisible: getComputedStyle(document.querySelector('.retrying-label')).display !== 'none',
+                  statusVisible: text.checkVisibility({ visibilityProperty: true }),
                   iconAnimation: getComputedStyle(document.querySelector('#retry svg')).animationName,
                   iconPaths: document.querySelectorAll('#retry svg path').length };
               })()`);

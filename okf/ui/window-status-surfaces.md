@@ -3,7 +3,7 @@ type: UI Contract
 title: Whole-window status surfaces
 tags: [ui, desktop, accessibility, workbench]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Environment recovery mounts outside the Workbench canvas and its transformed wid
 
 ## Visual and accessibility behavior
 Use the published `window-status.css` slots and the `window-status` artwork entry for connection recovery. The access gate pairs Floe's closed padlock icon with the environment name. Its password step shows one labeled field and one unlock action, without explanatory prose. Factor instructions, errors and the retry countdown appear only when applicable.
+
+The [Web Service browser](../desktop/web-service-browser-window.md) composes these slots and the published refresh and shimmer assets with Redeven's product-specific route figure. The browser projects the Runtime's compact terminal mark into a wider cell aspect with a lighter bottom edge, without changing the CLI artwork or exposing transport addresses.
 
 A whole-window layout must not become a shared fallback for components that can be moved onto a canvas.
 

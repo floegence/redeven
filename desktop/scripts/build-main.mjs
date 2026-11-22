@@ -24,14 +24,14 @@ export async function buildDesktopMain({ entryPoint = 'src/main/main.ts', outfil
     legalComments: 'eof',
     metafile: true,
     plugins: [{
-      name: 'published-css-text',
+      name: 'raw-text',
       setup(builder) {
-        builder.onResolve({ filter: /[.]css[?]raw$/ }, async args => {
+        builder.onResolve({ filter: /[.](?:css|txt)[?]raw$/ }, async args => {
           const resolved = await builder.resolve(args.path.slice(0, -4), { resolveDir: args.resolveDir, kind: 'import-statement' });
           if (resolved.errors.length) return { errors: resolved.errors };
-          return { path: resolved.path, namespace: 'published-css-text' };
+          return { path: resolved.path, namespace: 'raw-text' };
         });
-        builder.onLoad({ filter: /.*/, namespace: 'published-css-text' }, args => ({ contents: readFileSync(args.path, 'utf8'), loader: 'text' }));
+        builder.onLoad({ filter: /.*/, namespace: 'raw-text' }, args => ({ contents: readFileSync(args.path, 'utf8'), loader: 'text' }));
       },
     }],
   });

@@ -486,12 +486,12 @@ describe('main routing', () => {
     expect(helperSrc).toContain("contentView.webContents.openDevTools({ mode: 'detach' });");
     expect(helperSrc).toContain("contentView.webContents.on('before-input-event', handleDevToolsShortcut);");
     expect(helperSrc).toContain('isMarkedWebServiceUpstreamUnavailable(details)');
-    expect(helperSrc).toContain("webServiceUnavailableDocumentURL(targetAddress, applicationWindow, failureReason === 'authentication')");
+    expect(helperSrc).toContain("webServiceUnavailableDocumentURL(targetAddress, applicationWindow, failureReason === 'authentication', retriedServiceURL !== '' && unavailableRequestURL === retriedServiceURL)");
     expect(helperSrc).toContain('callback({ cancel: true });');
     expect(helperSrc).toContain('isWebServiceUnavailableRetryIntent(targetURL, contentView.webContents.getURL(), unavailablePageURL)');
     expect(helperSrc).toContain('showWebServiceRetryFeedback(contentView.webContents, retryPageURL,');
     expect(helperSrc).toContain('if (!current) return;');
-    expect(helperSrc).toContain('else loadRequestedURL(retryRequestURL);');
+    expect(helperSrc).toContain("else loadRequestedURL(retryRequestURL, !applicationWindow && failureReason === 'upstream');");
     expect(helperSrc).toContain('const refreshAppearance = (): void => {');
     expect(helperSrc).not.toContain('void win.loadURL(webServiceBrowserDocumentURL());');
     expect(helperSrc).toContain('unavailablePageURL = failureDocumentURL();');

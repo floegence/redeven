@@ -45,9 +45,12 @@ describe('webServiceUnavailableDocument', () => {
     ));
 
     expect(document).toContain('This Web Service is not responding');
-    expect(document).toContain('<code title="http://localhost:3000">http://localhost:3000</code>');
+    expect(document).toMatch(/<details[\s\S]+<code>http:\/\/localhost:3000<\/code>[\s\S]+<\/details>/);
+    expect(document).toContain('▝▌  ▐▘');
+    expect(document).toContain('>:3000</');
+    expect(document).not.toContain('Connection unavailable</p>');
     expect(document).toContain('id="retry" class="retry floe-window-status__button" href="https://redeven.invalid/window-status/retry"');
-    expect(document).toContain('<p class="floe-window-status__label">Trying again...</p>');
+    expect(document).toContain('>Trying again...</span>');
     expect(document).not.toContain('animation: spin');
     expect(document).toContain('floe-window-status__content');
     expect(document).toContain('data-floe-progress-shimmer="text"');
@@ -58,6 +61,15 @@ describe('webServiceUnavailableDocument', () => {
     expect(document).toContain("script-src 'none'");
     expect(document).not.toContain('<script');
     expect(document).not.toContain('upstream unavailable');
+  });
+
+  it.each([['http://localhost', '80'], ['https://example.test', '443'], ['http://[::1]:52026', '52026']])('labels the requested port for %s', (address, port) => {
+    expect(decodeDataDocument(buildWebServiceUnavailableDocumentURL(copy, address, theme))).toContain(`>:${port}</`);
+  });
+
+  it('does not depict an authentication rejection as a missing service response', () => {
+    const document = decodeDataDocument(buildWebServiceUnavailableDocumentURL(copy, 'https://example.test', theme, 'browser', 'authentication'));
+    expect(document).not.toContain('▝▌  ▐▘');
   });
 
   it('offers application reconnection without service addresses or browser instructions', () => {
