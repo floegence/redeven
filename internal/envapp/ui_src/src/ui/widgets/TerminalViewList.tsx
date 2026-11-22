@@ -1,11 +1,12 @@
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { Button, Dropdown } from '@floegence/floe-webapp-core/ui';
-import { MoreHorizontal, Plus, Refresh } from '@floegence/floe-webapp-core/icons';
+import { MoreHorizontal, Pencil, Plus, Refresh, Trash } from '@floegence/floe-webapp-core/icons';
 import { type SplitWorkspaceArrangement } from '@floegence/floe-webapp-core/layout';
 import type { TerminalViewCatalog } from '../services/terminalViewCatalog';
 import { useI18n } from '../i18n';
 import { TerminalLayoutPicker } from './TerminalLayoutPicker';
 import { Dialog } from '../primitives/EnvAppModal';
+import { FloatingContextMenu } from './FloatingContextMenu';
 
 export function TerminalViewList(props: {
   catalog: TerminalViewCatalog;
@@ -18,11 +19,28 @@ export function TerminalViewList(props: {
   onDelete: (id: string) => void;
   arrangements: (id: string) => readonly SplitWorkspaceArrangement[];
   onArrange: (arrangementId: string, viewId: string) => void;
+  contextMenuId: string;
+  menuRef: (element: HTMLDivElement | null) => void;
+  onEditingChange: (editing: boolean) => void;
 }) {
   const i18n = useI18n();
   const [editing, setEditing] = createSignal<string | null>(null);
   const [name, setName] = createSignal('');
+  const [context, setContext] = createSignal<{ id: string; x: number; y: number; anchor: HTMLElement } | null>(null);
+  createEffect(() => props.onEditingChange(editing() !== null));
+  onCleanup(() => props.onEditingChange(false));
   let selectNameOnFocus = false;
+  const actions = () => [
+    { id: 'rename', label: i18n.t('terminalWorkspace.renameView'), glyph: Pencil },
+    { id: 'delete', label: i18n.t('terminalWorkspace.deleteView'), glyph: Trash },
+  ];
+  const run = (action: string, id: string) => {
+    setContext(null);
+    const view = props.catalog.views().find(candidate => candidate.id === id);
+    if (!view || !props.catalog.ready()) return;
+    if (action === 'rename') { selectNameOnFocus = true; setName(view.name); setEditing(id); }
+    else if (action === 'delete') props.onDelete(id);
+  };
   const submit = () => { if (editing() && name().trim()) { props.onRename(editing()!, name().trim()); setEditing(null); } };
   const visible = () => props.catalog.views().filter(view => view.name.toLocaleLowerCase().includes(props.query.trim().toLocaleLowerCase()));
   return <section class="terminal-view-list" aria-label={i18n.t('terminalWorkspace.views')} data-terminal-view-list>
@@ -37,7 +55,14 @@ export function TerminalViewList(props: {
       <p class="terminal-view-empty">{i18n.t('terminalWorkspace.viewsEmpty')}</p>
     </Show>
     <div class="terminal-view-list-items">
-      <For each={visible().map(view => view.id)}>{id => { const view = () => props.catalog.views().find(item => item.id === id)!; return <div class="terminal-view-row" classList={{ 'terminal-view-selected': props.activeId === id }} data-terminal-view-row={id}>
+      <For each={visible().map(view => view.id)}>{id => { const view = () => props.catalog.views().find(item => item.id === id)!; return <div class="terminal-view-row" classList={{ 'terminal-view-selected': props.activeId === id }} data-terminal-view-row={id}
+        onContextMenu={event => {
+          if (!props.catalog.ready()) return;
+          event.preventDefault(); event.stopPropagation();
+          const anchor = event.currentTarget.querySelector<HTMLButtonElement>('[data-terminal-view-id]')!;
+          const rect = anchor.getBoundingClientRect();
+          setContext({ id, x: event.clientX || rect.left, y: event.clientY || rect.bottom, anchor });
+        }}>
         <TerminalLayoutPicker compact viewId={id} layout={view().layout} choices={props.arrangements(id)} disabled={props.disabled}
           label={i18n.t('terminalWorkspace.adjustViewLayout', { name: view().name })} onSelect={choice => props.onArrange(choice, id)} />
         <button type="button" class="terminal-view-select" aria-pressed={props.activeId === id} onClick={() => props.onSelect(id)} title={view().name} data-terminal-view-id={id}>
@@ -45,10 +70,15 @@ export function TerminalViewList(props: {
         </button>
         <Dropdown align="end" disabled={!props.catalog.ready()} triggerAriaLabel={i18n.t('terminalWorkspace.viewActions', { name: view().name })}
           triggerClass="terminal-view-actions" trigger={<MoreHorizontal class="h-3.5 w-3.5" />}
-          items={[{ id: 'rename', label: i18n.t('terminalWorkspace.renameView') }, { id: 'delete', label: i18n.t('terminalWorkspace.deleteView') }]}
-          onSelect={action => { if (action === 'rename') { selectNameOnFocus = true; setName(view().name); setEditing(id); } else if (action === 'delete') props.onDelete(id); }} />
+          items={actions().map(({ id: action, label, glyph: Icon }) => ({ id: action, label, icon: () => <Icon class="h-3.5 w-3.5" />, tone: action === 'delete' ? 'danger' : 'default' }))}
+          onSelect={action => run(action, id)} />
       </div>; }}</For>
     </div>
+    <Show when={context()} keyed>{menu => <Show when={props.catalog.ready() && visible().find(view => view.id === menu.id)}>{view =>
+      <FloatingContextMenu id={props.contextMenuId} x={menu.x} y={menu.y} focusAnchor={menu.anchor} menuRef={props.menuRef} restoreFocusOnEscape
+        ariaLabel={i18n.t('terminalWorkspace.viewActions', { name: view().name })} onDismiss={() => setContext(null)}
+        items={actions().map(action => ({ id: action.id, kind: 'action', icon: action.glyph, label: action.label, destructive: action.id === 'delete', onSelect: () => run(action.id, menu.id) }))} />
+    }</Show>}</Show>
     <Show when={props.catalog.saving()}><span class="sr-only" role="status">{i18n.t('terminalWorkspace.savingViews')}</span></Show>
     <Dialog open={editing() !== null} onOpenChange={open => { if (!open) setEditing(null); }} title={i18n.t('terminalWorkspace.renameView')}
       footer={<div class="flex justify-end gap-2"><Button variant="outline" size="sm" onClick={() => setEditing(null)}>{i18n.t('common.actions.cancel')}</Button><Button size="sm" onClick={submit} disabled={!name().trim()}>{i18n.t('common.actions.confirm')}</Button></div>}>

@@ -2324,6 +2324,7 @@
     "expandGroup": "展开分组",
     "collapseGroup": "折叠分组",
     "newSessionInGroup": "在 {group} 中新建会话",
+    "moveToGroup": "移动到分组",
     "moveToGroupNamed": "移动到 {group}",
     "draggingSession": "正在移动 {session}",
     "placeBeforeSession": "放到 {session} 前面",

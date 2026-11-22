@@ -8,6 +8,7 @@ import {
   type MenuDismissReason,
 } from '@floegence/floe-webapp-core/ui';
 import { redevenDividerRoleClass, redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
+import { FloatingContextSubmenu, type FloatingSubmenuItem } from './FloatingContextSubmenu';
 
 export const FLOATING_CONTEXT_MENU_WIDTH_PX = 180;
 
@@ -34,7 +35,7 @@ type FloatingContextMenuSeparatorItem = Readonly<{
   kind: 'separator';
 }>;
 
-export type FloatingContextMenuItem = FloatingContextMenuActionItem | FloatingContextMenuSeparatorItem;
+export type FloatingContextMenuItem = FloatingContextMenuActionItem | FloatingContextMenuSeparatorItem | FloatingSubmenuItem;
 export type FloatingContextMenuDismissReason = MenuDismissReason
   | 'outside-pointer'
   | 'outside-focus'
@@ -128,7 +129,7 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
       const selector = props.focusDisabledItems
         ? '[role="menuitem"]:not([disabled])'
         : '[role="menuitem"]:not([disabled]):not([aria-disabled="true"])';
-      menuEl?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+      if (!menuEl?.contains(document.activeElement)) menuEl?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
       focusDismissalArmed = true;
       viewportDismissalArmed = true;
     });
@@ -174,7 +175,7 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
 
   createEffect(() => {
     const focusTopology = menuItems().map((item) => (
-      item.kind === 'action'
+      item.kind !== 'separator'
         ? `${item.id}:${Boolean(item.disabled || item.disabledReason)}:${Boolean(props.focusDisabledItems)}`
         : `${item.id}:separator`
     )).join('|');
@@ -214,7 +215,7 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
       estimatedSize={{
         width: props.width ?? FLOATING_CONTEXT_MENU_WIDTH_PX,
         height: FLOATING_CONTEXT_MENU_VERTICAL_PADDING_PX
-          + Math.max(1, menuItems().filter((item) => item.kind === 'action').length)
+          + Math.max(1, menuItems().filter((item) => item.kind !== 'separator').length)
             * FLOATING_CONTEXT_MENU_ACTION_HEIGHT_PX
           + menuItems().filter((item) => item.kind === 'separator').length
             * FLOATING_CONTEXT_MENU_SEPARATOR_HEIGHT_PX,
@@ -256,6 +257,7 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
         lastFocusedItemIndex = Math.max(0, menuItems().findIndex((candidate) => candidate.id === lastFocusedItemId));
       }}
       onKeyDown={(event) => {
+        if (event.defaultPrevented) return;
         handleMenuKeyboardNavigation(event, {
           includeAriaDisabledItems: props.focusDisabledItems,
           onActivate: (item) => item.click(),
@@ -267,6 +269,9 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
       <For each={menuItems().map((item) => item.id)}>
         {(itemId, index) => {
           const item = () => itemsById().get(itemId)!;
+          if (item().kind === 'submenu') {
+            return <FloatingContextSubmenu item={item() as FloatingSubmenuItem} onDismiss={dismiss} preventDefaultOnTab={props.restoreFocusOnTab} />;
+          }
           if (!isActionItem(item())) {
             return <div role="separator" aria-orientation="horizontal" class={cn('my-1 h-px border-0 bg-[var(--floe-line-quiet)]', redevenDividerRoleClass('strong'))} />;
           }

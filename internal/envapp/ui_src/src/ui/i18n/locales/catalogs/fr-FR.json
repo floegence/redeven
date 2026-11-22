@@ -2324,6 +2324,7 @@
     "expandGroup": "Développer le groupe",
     "collapseGroup": "Réduire le groupe",
     "newSessionInGroup": "Nouvelle session dans {group}",
+    "moveToGroup": "Déplacer vers un groupe",
     "moveToGroupNamed": "Déplacer vers {group}",
     "draggingSession": "Déplacement de {session}",
     "placeBeforeSession": "Placer avant {session}",

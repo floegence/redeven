@@ -2324,6 +2324,7 @@
     "expandGroup": "展開群組",
     "collapseGroup": "摺疊群組",
     "newSessionInGroup": "在 {group} 中新增工作階段",
+    "moveToGroup": "移至群組",
     "moveToGroupNamed": "移至 {group}",
     "draggingSession": "正在移動 {session}",
     "placeBeforeSession": "放到 {session} 前面",

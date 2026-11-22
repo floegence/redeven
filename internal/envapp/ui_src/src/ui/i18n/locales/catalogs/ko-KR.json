@@ -2324,6 +2324,7 @@
     "expandGroup": "그룹 펼치기",
     "collapseGroup": "그룹 접기",
     "newSessionInGroup": "{group}에 새 세션 만들기",
+    "moveToGroup": "그룹으로 이동",
     "moveToGroupNamed": "{group}(으)로 이동",
     "draggingSession": "{session} 이동 중",
     "placeBeforeSession": "{session} 앞에 배치",

@@ -2324,6 +2324,7 @@
     "expandGroup": "グループを展開",
     "collapseGroup": "グループを折りたたむ",
     "newSessionInGroup": "{group} に新しいセッションを作成",
+    "moveToGroup": "グループに移動",
     "moveToGroupNamed": "{group} に移動",
     "draggingSession": "{session} を移動中",
     "placeBeforeSession": "{session} の前に配置",

@@ -2404,6 +2404,7 @@
     "expandGroup": "Развернуть группу",
     "collapseGroup": "Свернуть группу",
     "newSessionInGroup": "Новый сеанс в группе {group}",
+    "moveToGroup": "Переместить в группу",
     "moveToGroupNamed": "Переместить в {group}",
     "draggingSession": "Перемещение {session}",
     "placeBeforeSession": "Разместить перед {session}",

@@ -87,6 +87,19 @@ describe('Git context action grouping', () => {
 });
 
 describe('FloatingContextMenu keyboard contract', () => {
+  it('does not reclaim focus after the user enters a menu before its first frame', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const dispose = render(() => <FloatingContextMenu x={0} y={0} ariaLabel="Actions"
+      items={[action('first', 'navigate'), action('second', 'navigate')]} onDismiss={() => undefined} />, host);
+    try {
+      const second = host.querySelector<HTMLButtonElement>('[data-floating-menu-item-id="second"]')!;
+      second.focus();
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      expect(document.activeElement).toBe(second);
+    } finally { dispose(); }
+  });
+
   it('owns outside-pointer dismissal without treating menu interaction as outside', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);

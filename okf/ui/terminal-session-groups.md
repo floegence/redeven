@@ -37,6 +37,8 @@ Launcher marks take their ink from their own sidebar, field or option, independe
 
 Rows/icons drag separately from buttons. Session preview follows scaled Workbench pointer; group preview stays sidebar. Split changes placement, group target membership/order. Metadata never remounts Runtime.
 
+A view row's context menu offers the same rename and delete commands as More without activating the view. A session's Move to group submenu lists only other groups. The terminal surface's Split pane submenu splits the clicked pane left, right, above or below. Both submenus open by hover, click or keyboard; Escape returns to the parent menu.
+
 # Boundaries
 
 No duplicate membership maps, path-inferred groups or unknown→Default assignment. [Workspace](../architecture/env-app-terminal-and-surface-composition.md) owns selection/autosave/rendering.

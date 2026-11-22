@@ -24,6 +24,7 @@ import { For, Index, Show, batch, createEffect, createMemo, createSignal, create
 import { cn, createAdaptiveSidebar, createRetainedContent, createUIFirstSelection, deferAfterPaint, isMacLikePlatform, matchKeybind, useCurrentWidgetId, useLayout, useNotification, useResolvedFloeConfig, useTheme, useViewActivation } from '@floegence/floe-webapp-core';
 import { Activity, BugIcon, Copy, Download, Folder, FolderPlus, Link, Menu, Pencil, Plus, Refresh, Terminal, Trash, X } from '@floegence/floe-webapp-core/icons';
 import { FolderIcon } from '@floegence/floe-webapp-core/file-browser';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2 } from 'lucide-solid';
 
 import { useProtocol } from '@floegence/floe-webapp-protocol';
 import { FlowerContextMenuIcon } from '../icons/FlowerSoftAuraIcon';
@@ -931,6 +932,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const activeContextStatusId = `${accessibilityIdPrefix}-active-context-status`;
   const terminalAskMenuId = `${accessibilityIdPrefix}-ask-menu`;
   const terminalSidebarMenuId = `${accessibilityIdPrefix}-sidebar-menu`;
+  const viewMenuId = `${accessibilityIdPrefix}-view-menu`;
+  const [viewMenuEl, setViewMenuEl] = createSignal<HTMLDivElement | null>(null);
+  const [editingView, setEditingView] = createSignal(false);
   const variant: TerminalPanelVariant = props.variant ?? 'panel';
   const protocol = useProtocol();
   const rpc = useRedevenRpc();
@@ -1691,8 +1695,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     markSessionMounted(id);
     setActiveSessionId(id);
   };
+  const splitUnavailable = () => workspaceBusy() || !connected() || Boolean(terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready());
+  const splitDirections = () => [
+    { id: 'left', label: i18n.t('terminalWorkspace.left'), icon: ArrowLeft },
+    { id: 'right', label: i18n.t('terminalWorkspace.right'), icon: ArrowRight },
+    { id: 'top', label: i18n.t('terminalWorkspace.top'), icon: ArrowUp },
+    { id: 'bottom', label: i18n.t('terminalWorkspace.bottom'), icon: ArrowDown },
+  ] as const;
   const splitWorkspaceSession = async (targetId: string, edge: SplitWorkspaceEdge) => {
-    if (workspaceBusy() || !connected() || (terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready())) return;
+    if (splitUnavailable() || !workspace.displayedPaneIds().includes(targetId)) return;
     const target = sessions().find(session => session.id === targetId);
     if (!target) return;
     const operationEnvironment = env.env_id();
@@ -4064,13 +4075,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
     const requestedSessionId = String(context.sessionId ?? '').trim();
     const currentActiveId = String(activeSessionId() ?? '').trim();
-    const activeSession = requestedSessionId
-      ? sessions().find((item) => item.id === requestedSessionId) ?? null
-      : null;
-    const resolvedSession = activeSession ?? sessions()[0] ?? null;
+    const resolvedSession = sessions().find(item => item.id === requestedSessionId);
     if (!resolvedSession) return;
 
-    const viewport = viewportRegistry.get(resolvedSession.id) ?? getActiveViewport();
+    const viewport = viewportRegistry.get(resolvedSession.id) ?? null;
     const selection = buildTerminalContextSnapshot(resolvedSession.id, viewport);
 
     if (!currentActiveId) {
@@ -4088,7 +4096,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const openTerminalAskMenu = (event: MouseEvent) => {
     const surfaceContext = resolveTerminalSurfaceContext(event.target);
-    const sessionId = surfaceContext?.sessionId ?? String(activeSessionId() ?? '').trim();
+    const sessionId = surfaceContext?.sessionId ?? (event.target instanceof Element
+      ? event.target.closest<HTMLElement>('[data-terminal-runtime-session]')?.dataset.terminalRuntimeSession : null);
     if (!sessionId) return;
 
     event.preventDefault();
@@ -4389,6 +4398,14 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       disabled: !menu.selection.hasSelection,
     });
     items.push({
+      id: 'split-pane', kind: 'submenu', label: i18n.t('terminalWorkspace.split'), icon: Columns2,
+      disabled: !item || splitUnavailable(),
+      children: splitDirections().map(direction => ({ ...direction, onSelect: () => {
+        setTerminalAskMenu(null);
+        void splitWorkspaceSession(menu.selection.sessionId, direction.id);
+      } })),
+    });
+    items.push({
       id: 'clear-terminal-content',
       kind: 'action',
       label: i18n.t('terminal.clearTerminalContent'),
@@ -4502,17 +4519,13 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           id: 'sidebar-move-separator',
           kind: 'separator' as const,
         },
-        ...moveTargets
-        .map((group): FloatingContextMenuItem => ({
-          id: `sidebar-move-${group.id}`,
-          kind: 'action',
-          label: i18n.t('terminal.moveToGroupNamed', { group: group.name }),
-          icon: Folder,
-          onSelect: () => {
+        {
+          id: 'sidebar-move', kind: 'submenu' as const, label: i18n.t('terminal.moveToGroup'), icon: Folder,
+          children: moveTargets.map(group => ({ id: group.id, label: group.name, icon: Folder, onSelect: () => {
             setTerminalSidebarMenu(null);
             moveSessionToGroup(item.id, group.id);
-          },
-        })),
+          } })),
+        },
       ] : []),
       {
         id: 'sidebar-clear',
@@ -4904,7 +4917,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onResize={resizeSidebar}
         onResizeEnd={saveSidebarWidth}
         drawerOpen={sessionDrawerOpen()}
-        drawerModalCovered={groupEditorTarget() !== null || groupDeleteTarget() !== null}
+        drawerModalCovered={editingView() || groupEditorTarget() !== null || groupDeleteTarget() !== null}
         connected={connected()}
         refreshing={refreshing()}
         activeTitle={activeToolbarTitle()}
@@ -4918,11 +4931,13 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         copiedPathSessionId={copiedSidebarPathSessionId()}
         emptyListLoading={emptySessionListLoading()}
         ownedLayerIds={[
+          ...(viewMenuEl() ? [viewMenuId] : []),
           ...(terminalSidebarMenu() ? [terminalSidebarMenuId] : []),
           ...(terminalAskMenu() ? [terminalAskMenuId] : []),
         ]}
         isFocusWithinOwnedLayer={(target) => Boolean(
           terminalSidebarMenuEl?.contains(target)
+          || viewMenuEl()?.contains(target)
           || terminalAskMenuEl?.contains(target)
           || (target && target === props.mobileSessionsTrigger?.()),
         )}
@@ -4938,6 +4953,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onRefresh={handleRefresh}
         onFilterQueryChange={setSessionFilterQuery}
         viewList={<Show when={terminalCatalog?.viewCatalog}>{catalog => <TerminalViewList catalog={catalog()} activeId={workspace.activeViewId()} query={sessionFilterQuery()} disabled={workspaceBusy() || !connected()}
+          contextMenuId={viewMenuId} menuRef={setViewMenuEl} onEditingChange={setEditingView}
           onNew={() => void createWorkspaceView()} onSelect={id => { workspace.activateView(id); if (navigationOverlay()) setSessionDrawerOpen(false); }} onRename={workspace.renameView} onDelete={workspace.removeView} arrangements={workspace.availableArrangements} onArrange={applyWorkspaceArrangement} />}</Show>}
         dragPreviewBoundary={navigationContainer}
         footerActions={<Show when={!navigationOverlay()}>
@@ -5249,8 +5265,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                           <Show when={paneWorkState(sessionId) === 'active'} fallback={<Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />}><Activity class="h-3.5 w-3.5" /></Show>
                         </span>
                       </Show>
-                      <Dropdown align="end" trigger={<Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminalWorkspace.split')} disabled={workspaceBusy() || !connected() || (terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready())}><Plus class="h-3 w-3" /></Button>}
-                        items={(['left', 'right', 'top', 'bottom'] as const).map(edge => ({ id: edge, label: i18n.t(edge === 'left' ? 'terminalWorkspace.left' : edge === 'right' ? 'terminalWorkspace.right' : edge === 'top' ? 'terminalWorkspace.top' : 'terminalWorkspace.bottom') }))}
+                      <Dropdown align="end" disabled={splitUnavailable()} trigger={<Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminalWorkspace.split')} disabled={splitUnavailable()}><Plus class="h-3 w-3" /></Button>}
+                        items={splitDirections().map(({ id, label, icon: Icon }) => ({ id, label, icon: () => <Icon class="h-3.5 w-3.5" /> }))}
                         onSelect={edge => void splitWorkspaceSession(sessionId, edge as SplitWorkspaceEdge)} />
                       <Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminal.close')} title={i18n.t('terminal.close')} disabled={!connected() || optimisticClosingSessionIds().has(sessionId)} onClick={() => closeSession(sessionId)}><X class="h-3 w-3" /></Button>
                     </Show>}
