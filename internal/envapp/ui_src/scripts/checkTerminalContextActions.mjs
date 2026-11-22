@@ -44,8 +44,9 @@ try {
   const nameInput = page.getByRole('textbox', { name: 'View name', exact: true });
   await expect(nameInput).toBeFocused();
   assert(await nameInput.evaluate(input => input.selectionStart === 0 && input.selectionEnd === input.value.length));
-  await nameInput.fill('Context target');
-  await nameInput.press('Enter');
+  await page.keyboard.type('Context target');
+  await expect(nameInput).toHaveValue('Context target');
+  await page.keyboard.press('Enter');
   await expect(firstView).toHaveText('Context target');
   await expect(firstView).toHaveAttribute('aria-pressed', 'false');
   await firstView.click({ button: 'right' });

@@ -2536,7 +2536,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   const shouldAutoFocus = () => {
-    return ownsTerminalAttachment() && shouldRestoreTerminalFocus();
+    return ownsTerminalAttachment() && shouldRestoreTerminalFocus()
+      && !untrack(() => editingView() || viewMenuEl() || terminalAskMenu() || terminalSidebarMenu());
   };
 
   const blurActiveElement = () => {
