@@ -146,10 +146,25 @@ describe('canonical turn process presentation', () => {
       if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
       return Reflect.get(target, key, receiver);
     } });
-    const projected = projectFlowerTurnProcess(document, [turn({ intermediate_item_ids: [], final_item_ids: [] })]);
+    const writes = vi.spyOn(Map.prototype, 'set');
+    const projected = (() => {
+      try {
+        const result = projectFlowerTurnProcess(document, [turn({ intermediate_item_ids: [], final_item_ids: [] })]);
+        expect(writes.mock.calls.filter(([key]) => typeof key === 'string' && key.startsWith('tool-'))).toHaveLength(rows.length);
+        return result;
+      } finally { writes.mockRestore(); }
+    })();
     expect(projected.groups.get('turn')).toMatchObject({ toolCallCount: 600, disclosure: 'automatic' });
     expect(projected.rows.size).toBe(600);
     expect(reads).toBeLessThanOrEqual(rows.length + 4);
+  });
+
+  it('publishes interleaved row owners in document order with the last owner of a repeated key', () => {
+    const different = (key: string): MessageEntry => ({ ...entry(key), message: { ...entry(key).message, turn_id: 'other' } });
+    const rows = [entry('first'), different('middle'), entry('last'), different('first')];
+    const result = projectFlowerTurnProcess(rows);
+    expect([...result.rows].map(([key, owner]) => [key, owner.turnID])).toEqual([['first', 'other'], ['middle', 'other'], ['last', 'turn']]);
+    expect(projectFlowerTurnProcess(rows, [], [], result)).toBe(result);
   });
 
   it('reads canonical membership once across growth and reclassifies replaced membership', () => {

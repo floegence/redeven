@@ -44,7 +44,7 @@ function countActivity(activity: FlowerActivityTimelineBlock) {
   return counts;
 }
 
-type ProcessRowFacts = Readonly<{ turnID?: string; message?: Extract<FlowerTimelineEntry, { type: 'message' }>['message'];
+type ProcessRowFacts = Readonly<{ key: string; turnID?: string; message?: Extract<FlowerTimelineEntry, { type: 'message' }>['message'];
   process: boolean; inputResponse: boolean; parentEventCount: number; tools: number; failed: number; thinkingOnly: boolean }>;
 const processRowFacts = new WeakMap<FlowerTimelineEntry, ProcessRowFacts>();
 function classifyProcessRow(entry: FlowerTimelineEntry): ProcessRowFacts {
@@ -73,7 +73,7 @@ function classifyProcessRow(entry: FlowerTimelineEntry): ProcessRowFacts {
       tools += counts.tools; failed += counts.failed;
     }
   }
-  const value = { turnID, message, process, inputResponse, parentEventCount, tools, failed, thinkingOnly };
+  const value = { key: entry.key, turnID, message, process, inputResponse, parentEventCount, tools, failed, thinkingOnly };
   processRowFacts.set(entry, value);
   return value;
 }
@@ -235,13 +235,21 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
   }
   if (!result) {
     const rows = new Map<string, FlowerTurnProcess>();
-    let unchanged = Boolean(previous && projected.size === previous.groups.size && rowKeys.length === previous.rows.size);
     for (let index = 0; index < rowKeys.length; index++) {
       const key = rowKeys[index], group = projected.get(rowOwners[index])!;
       rows.set(key, group);
-      if (unchanged && previous!.rows.get(key) !== group) unchanged = false;
     }
-    result = unchanged && rows.size === previous!.rows.size ? previous! : { groups: projected, rows };
+    result = { groups: projected, rows };
+    if (previous && projected.size === previous.groups.size && rows.size === previous.rows.size) {
+      const prior = previous.rows.entries();
+      let same = true;
+      for (const [key, group] of rows) {
+        const entry = prior.next().value;
+        if (!entry || entry[0] !== key || entry[1] !== group) { same = false; break; }
+      }
+      if (same) for (const [id, group] of projected) if (previous.groups.get(id) !== group) { same = false; break; }
+      if (same) result = previous;
+    }
   }
   if (prefix) processPrefixes.set(result, { prefix, rowKeys, rowOwners }); else processPrefixes.delete(result);
   return result;
