@@ -27,7 +27,7 @@ export function ContainerExecTerminal(props: ContainerExecTerminalProps) {
   const theme = useTheme();
   const floe = useResolvedFloeConfig();
   const connID = createTerminalConnId();
-  const live = createRedevenTerminalLiveBundle(rpc, () => protocol.session?.(), connID);
+  const live = createRedevenTerminalLiveBundle(rpc, () => protocol.session?.(), connID, () => terminalTheme());
   const tracked = trackTerminalSettingsControllers(live);
   const attachments = useTerminalSettingsAttachments();
   const unregister = attachments?.register({ widgetID: null, sessions: () => [{ id: props.sessionID, name: props.name }], controllers: tracked.controllers, ready: () => connected(), transport: tracked.transport });

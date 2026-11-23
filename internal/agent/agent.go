@@ -1793,7 +1793,7 @@ func (a *Agent) terminalLiveStreamHandler(meta *session.Meta) flowersec.StreamHa
 		if a == nil || a.term == nil || incoming.Stream == nil {
 			return errors.New("terminal live stream unavailable")
 		}
-		return a.term.ServeLiveStream(ctx, incoming.Stream, meta, a.accessGate)
+		return a.term.ServeLiveStream(ctx, incoming.Stream, meta, a.accessGate, incoming.Metadata.Values())
 	}
 }
 

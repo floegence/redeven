@@ -539,6 +539,7 @@ func (m *Manager) ServeLiveStream(
 	stream io.ReadWriteCloser,
 	meta *session.Meta,
 	gate *accessgate.Gate,
+	streamMetadata map[string]any,
 ) error {
 	if m == nil || stream == nil {
 		return errors.New("terminal live stream is unavailable")
@@ -546,6 +547,7 @@ func (m *Manager) ServeLiveStream(
 	var attachedMu sync.Mutex
 	attachedExecID := ""
 	backend := livev1.NewManagerBackend(m.term, livev1.ManagerBackendOptions{
+		DefaultColors: streamDefaultColors(streamMetadata),
 		Authorize: func(_ context.Context, _ *termgo.Session, attach livev1.Attach) error {
 			if err := accessgate.RequireRPC(gate, meta, accessgate.RPCAccessProtected); err != nil {
 				return err

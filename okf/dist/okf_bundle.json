@@ -754,7 +754,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports. Floe owns the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
+            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.25.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports. Floe owns the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
             "section_count": 3
           },
           {
@@ -11128,7 +11128,7 @@
         "type": "Frontend Contract"
       },
       "body_length": 3560,
-      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports. Floe owns the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
+      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.25.0, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports. Floe owns the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
       "sections": [
         {
           "id": "contract",
@@ -11164,7 +11164,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floe",
+      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.25.0, Flowersec Core v5.12.0. Floe",
       "links": [
         {
           "label": "Citations",
@@ -14998,7 +14998,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-06",
+        "reviewed_at": "2026-11-22",
         "tags": [
           "architecture",
           "floeterm",
@@ -15008,15 +15008,15 @@
         "title": "Runtime terminal lifecycle",
         "type": "Runtime Contract"
       },
-      "body_length": 2721,
+      "body_length": 3256,
       "summary": "Floeterm owns PTY/Ghostty VT, geometry/controller epoch, input encoding, history/reset and atomic Presentation. `/_redeven_proxy/api/terminal/history-retention` is the product settings adapter: GET reads defaults or an authorized session; admin-only PUT persists and activates defaults; POST applies explicit limits to a session using its connection ID and transport generation.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Runtime wraps `termgo.NewManager` with one `SessionActor` per PTY. Beyond the 8 MiB ring cap, fixtures must recover retained tail, preserve focused geometry and accept subsequent input.\n\n## Terminal startup and warmup\nEnv App hydrates one terminal session catalog after protocol connection, environment readiness, and process permission. The catalog owns canonical session metadata, notification convergence, connection epoch, permission clearing, stale-on-disconnect state, and bounded early latest values.\n\nDiagnostics retain aggregate phase and field-presence facts only and never record session identifiers, paths, remote identity, commands, or terminal content.\n\n## Attachment recovery presentation\nBounded attachment retry handles explicit disconnect/cancel and published closed/going-away/liveness/timeout without replacing view/PTY or replaying input. Epochs fence stale input and errors. Not-found closes the exact view; unclassified, rejected-stream, permission and protocol errors block and cancel retry. Floeterm owns live attachment and controller.\n\n## Native history budgets\nPersist `terminal_history_retention` defaults before readiness: nullable `max_lines`/`max_bytes` safe nonnegative integers, only for new sessions. Explicit application uses existing shell/container authority, binds principal and rejects stale attachments without transferring control. Terminal-go validates/applies limits and prunes history, invalidating snapshots through the history epoch while preserving process/screen/geometry/content epoch. No local retention or RPC retry.\n\nProduction initializes shell integration through published Floeterm directory injection at StateDir/cache/terminal/shell-init. Terminal state and group/view records remain under apps/terminal; no production initialization path derives from launcher cwd or the OS-wide cache.",
-          "char_count": 1844
+          "body": "Runtime wraps `termgo.NewManager` with one `SessionActor` per PTY. Beyond the 8 MiB ring cap, fixtures must recover retained tail, preserve focused geometry and accept subsequent input.\n\nTerminal stream metadata may supply effective RGB foreground and background before activation. Missing or unsupported colors leave the Floeterm defaults intact. Only the current controller can change those defaults for later application queries through `POST /_redeven_proxy/api/terminal/colors`, bound to the attachment generation and controller epoch. Theme updates never restart a process or replay terminal input. Floeterm owns native query replies, colored blank cells in live and history frames, and bold/faint glyph rendering.\n\n## Terminal startup and warmup\nEnv App hydrates one terminal session catalog after protocol connection, environment readiness, and process permission. The catalog owns canonical session metadata, notification convergence, connection epoch, permission clearing, stale-on-disconnect state, and bounded early latest values.\n\nDiagnostics retain aggregate phase and field-presence facts only and never record session identifiers, paths, remote identity, commands, or terminal content.\n\n## Attachment recovery presentation\nBounded attachment retry handles explicit disconnect/cancel and published closed/going-away/liveness/timeout without replacing view/PTY or replaying input. Epochs fence stale input and errors. Not-found closes the exact view; unclassified, rejected-stream, permission and protocol errors block and cancel retry. Floeterm owns live attachment and controller.\n\n## Native history budgets\nPersist `terminal_history_retention` defaults before readiness: nullable `max_lines`/`max_bytes` safe nonnegative integers, only for new sessions. Explicit application uses existing shell/container authority, binds principal and rejects stale attachments without transferring control. Terminal-go validates/applies limits and prunes history, invalidating snapshots through the history epoch while preserving process/screen/geometry/content epoch. No local retention or RPC retry.\n\nProduction initializes shell integration through published Floeterm directory injection at StateDir/cache/terminal/shell-init. Terminal state and group/view records remain under apps/terminal; no production initialization path derives from launcher cwd or the OS-wide cache.",
+          "char_count": 2379
         },
         {
           "id": "boundaries",
@@ -15089,7 +15089,7 @@
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Pins: terminal-go v0.24.1 and Flowersec Go v5.12.0. Env App and Desktop consume Flowersec TypeScript v5.12.0. Each Env App shares one current protocol session; switching thread/Activity/Workbench/terminal/file cannot reconnect it. Register complete AI inventory in direct/remote profiles before session freeze; declared methods cannot become router404. Stop is one RPC lifecycle command,no fallback.\n\nPublished WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nEnv App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.\n\nRedeven coordinates its SSH bridge owner with the published acquisition source: wait for Desktop readiness before requesting local credentials and bound the product fetch/body to 15 seconds. Flowersec remains the only protocol retry authority. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Existing published `SessionError` codes supply terminal-disconnect classification without interpreting message text or changing upstream wire contracts.\n\nFlower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.",
+          "body": "Pins: terminal-go v0.25.0 and Flowersec Go v5.12.0. Env App and Desktop consume Flowersec TypeScript v5.12.0. Each Env App shares one current protocol session; switching thread/Activity/Workbench/terminal/file cannot reconnect it. Register complete AI inventory in direct/remote profiles before session freeze; declared methods cannot become router404. Stop is one RPC lifecycle command,no fallback.\n\nPublished WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nEnv App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.\n\nRedeven coordinates its SSH bridge owner with the published acquisition source: wait for Desktop readiness before requesting local credentials and bound the product fetch/body to 15 seconds. Flowersec remains the only protocol retry authority. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Existing published `SessionError` codes supply terminal-disconnect classification without interpreting message text or changing upstream wire contracts.\n\nFlower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.",
           "char_count": 2463
         },
         {
@@ -25937,5 +25937,5 @@
       ]
     }
   ],
-  "source_sha256": "2421d69f4c2f1e9b6f83fb7391375cf0e56f550f50ccd5d4ec2a4428efa7bb39"
+  "source_sha256": "b6614ec73d270c1bdfbd35cf57e7164c55263a37f47f115b97f2db5251fe4210"
 }

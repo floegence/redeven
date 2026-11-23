@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Runtime terminal lifecycle
 tags: [architecture, runtime, terminal, floeterm]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Floeterm owns PTY/Ghostty VT, geometry/controller epoch, input encoding, history
 # Contract
 
 Runtime wraps `termgo.NewManager` with one `SessionActor` per PTY. Beyond the 8 MiB ring cap, fixtures must recover retained tail, preserve focused geometry and accept subsequent input.
+
+Terminal stream metadata may supply effective RGB foreground and background before activation. Missing or unsupported colors leave the Floeterm defaults intact. Only the current controller can change those defaults for later application queries through `POST /_redeven_proxy/api/terminal/colors`, bound to the attachment generation and controller epoch. Theme updates never restart a process or replay terminal input. Floeterm owns native query replies, colored blank cells in live and history frames, and bold/faint glyph rendering.
 
 ## Terminal startup and warmup
 Env App hydrates one terminal session catalog after protocol connection, environment readiness, and process permission. The catalog owns canonical session metadata, notification convergence, connection epoch, permission clearing, stale-on-disconnect state, and bounded early latest values.

@@ -160,6 +160,7 @@ function harness(options: Readonly<{
   let latestWidth = 80;
   const sendInput = vi.fn(async (_sessionId: string, _data: string) => undefined);
   const sendWheel = vi.fn<NonNullable<RedevenTerminalTransport['sendWheel']>>(async () => undefined);
+  const updateColors = vi.fn<NonNullable<RedevenTerminalTransport['updateColors']>>(async () => undefined);
   const sendPointer = vi.fn<NonNullable<RedevenTerminalTransport['sendPointer']>>(async () => undefined);
   const sendInputIntent = vi.fn(async (_sessionId: string, _intent: TerminalKeyInputIntent) => undefined);
   const sendPaste = vi.fn(async (_sessionId: string, _data: string) => undefined);
@@ -247,6 +248,7 @@ function harness(options: Readonly<{
   });
   const transport = {
     attach: async () => undefined,
+    updateColors,
     attachWithPresentation,
     resize: async () => undefined,
     resizeWithEffectiveGeometry,
@@ -358,6 +360,7 @@ function harness(options: Readonly<{
 
   return {
     root,
+    updateColors,
     getViewport: () => viewport,
     emitPresentation: (value: SemanticPresentation) => {
       latestWidth = value.geometry.cols;
@@ -438,6 +441,23 @@ function recordFixedTerminalPerformanceMetric(
 
 describe('TerminalSessionRuntime semantic-only surface', () => {
   const mounted: Array<ReturnType<typeof harness>> = [];
+
+  it('syncs only the current controller palette without reconnecting on color failure', async () => {
+    const runtime = harness({ controller: false });
+    mounted.push(runtime);
+    await waitForHistoryAttachment(runtime);
+    runtime.setThemeColors({ foreground: '#333333', background: '#fafafa' });
+    expect(runtime.updateColors).not.toHaveBeenCalled();
+    runtime.updateColors.mockRejectedValueOnce(new Error('colors unavailable'));
+    runtime.emitController({ epoch: 2, isController: true, sessionId: SESSION.id });
+    await vi.waitFor(() => expect(runtime.updateColors).toHaveBeenCalledWith(SESSION.id, 1, 2, { foreground: '#333333', background: '#fafafa' }));
+    runtime.setThemeColors({ foreground: '#111111', background: '#ffffff' });
+    runtime.setThemeColors({ foreground: '#223344', background: '#eeeeee' });
+    await vi.waitFor(() => expect(runtime.updateColors).toHaveBeenLastCalledWith(SESSION.id, 1, 2, { foreground: '#223344', background: '#eeeeee' }));
+    expect(runtime.updateColors).toHaveBeenCalledTimes(2);
+    expect(runtime.attachWithPresentation).toHaveBeenCalledTimes(1);
+    expect(runtime.sendInput).not.toHaveBeenCalled();
+  });
 
   it('routes desktop and touch scrolling only to the current live application controller', async () => {
     const runtime = harness();

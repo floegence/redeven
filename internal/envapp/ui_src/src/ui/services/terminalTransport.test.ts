@@ -26,6 +26,7 @@ import {
   createTerminalConnId,
   createRedevenTerminalLiveBundle,
   isBestEffortTerminalDisconnectError,
+  terminalQueryColors,
 } from './terminalTransport';
 
 const retentionHTTP = vi.hoisted(() => ({ request: vi.fn() }));
@@ -160,6 +161,30 @@ async function attach(bundle: ReturnType<typeof createRedevenTerminalLiveBundle>
 }
 
 describe('terminal semantic live transport', () => {
+  it('sends only opaque RGB default colors as optional application metadata', async () => {
+    expect(terminalQueryColors({ foreground: '#fefeff', background: 'invalid' })).toBeUndefined();
+    const stream = new FakeStream();
+    const openStream = vi.fn().mockResolvedValue(stream);
+    const { rpc } = createRpcMock();
+    const bundle = createRedevenTerminalLiveBundle(rpc, () => ({ openStream } as any), 'view', () => ({ foreground: '#FEDCBAff', background: '#000000' }));
+    await attach(bundle, stream);
+    expect(openStream.mock.calls[0]?.[1].metadata.values).toEqual({ terminal_foreground: '#fedcba', terminal_background: '#000000' });
+    await bundle.transport.updateColors?.('session-1', 1, 2, { foreground: '#012345', background: '#ffffff' });
+    expect(retentionHTTP.request).toHaveBeenLastCalledWith('/_redeven_proxy/api/terminal/colors', {
+      method: 'POST', body: JSON.stringify({ session_id: 'session-1', connection_id: 'view', transport_generation: 1, controller_epoch: 2, foreground: '#012345', background: '#ffffff' }),
+    });
+    bundle.transport.dispose();
+  });
+  it('attaches normally when the theme is not available yet', async () => {
+    const stream = new FakeStream();
+    const openStream = vi.fn().mockResolvedValue(stream);
+    const { rpc } = createRpcMock();
+    const bundle = createRedevenTerminalLiveBundle(rpc, () => ({ openStream } as any), 'view', () => { throw new Error('unavailable'); });
+    await attach(bundle, stream);
+    expect(openStream).toHaveBeenCalledTimes(1);
+    expect(openStream.mock.calls[0]?.[1]?.metadata).toBeUndefined();
+    bundle.transport.dispose();
+  });
   it('adapts retention settings through the current published attachment generation', async () => {
     const { rpc } = createRpcMock();
     const stream = new FakeStream();

@@ -1063,7 +1063,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const terminalCatalog = useTerminalSessionCatalog();
   const groupPathPicker = useEnvFilesystemPicker();
 
-  const terminalLive = createRedevenTerminalLiveBundle(rpc, () => protocol.session?.(), connId);
+  const terminalLive = createRedevenTerminalLiveBundle(rpc, () => protocol.session?.(), connId, () => terminalThemeColors());
   const settingsControllers = trackTerminalSettingsControllers(terminalLive);
   const transport = settingsControllers.transport;
   const eventSource = terminalLive.eventSource;

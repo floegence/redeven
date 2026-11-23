@@ -38,7 +38,7 @@ import {
 } from '@floegence/floeterm-terminal-web/semantic';
 import type { TerminalSessionInfo } from '../protocol/redeven_v1/sdk/terminal';
 import type { TerminalNameUpdateEvent } from '../protocol/redeven_v1/sdk/terminal';
-import { classifyTerminalAttachLifecycleExit } from '../services/terminalTransport';
+import { classifyTerminalAttachLifecycleExit, terminalQueryColors } from '../services/terminalTransport';
 import type {
   RedevenTerminalEventSource,
   RedevenTerminalTransport,
@@ -1283,8 +1283,22 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     });
   });
 
+  let colorSync = Promise.resolve();
+  let lastColorKey = '';
   createEffect(() => {
-    renderer?.setPalette(resolvedPalette());
+    const palette = resolvedPalette();
+    renderer?.setPalette(palette);
+    controllerRevision();
+    const colors = terminalQueryColors(palette);
+    const epoch = controllerEpoch, generation = runtimeAttachGeneration;
+    if (!attached || !isController || !colors || !props.transport.updateColors) { lastColorKey = ''; return; }
+    const key = `${generation}:${epoch}:${colors.foreground}:${colors.background}`;
+    if (key === lastColorKey) return;
+    lastColorKey = key;
+    colorSync = colorSync.then(async () => {
+      if (disposed || !attached || !isController || key !== lastColorKey) return;
+      await props.transport.updateColors?.(sessionId, generation, epoch, colors);
+    }).catch(() => {});
   });
 
   createEffect(() => {

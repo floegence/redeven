@@ -30,7 +30,7 @@ func TestLiveStreamRejectsMissingProcessPermission(t *testing.T) {
 	})
 	done := make(chan error, 1)
 	go func() {
-		done <- manager.ServeLiveStream(context.Background(), server, &session.Meta{CanRead: true}, nil)
+		done <- manager.ServeLiveStream(context.Background(), server, &session.Meta{CanRead: true}, nil, nil)
 	}()
 
 	attach, err := livev1.EncodeAttach(livev1.Attach{

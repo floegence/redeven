@@ -13,7 +13,7 @@ import {
   type SemanticTerminalLiveTransport,
   type TerminalSemanticClearResult,
 } from '@floegence/floeterm-terminal-web/live';
-import { SessionError, type Session } from '@floegence/flowersec-core';
+import { createStreamMetadata, SessionError, type Session } from '@floegence/flowersec-core';
 import { ProtocolNotConnectedError, RpcError } from '@floegence/floe-webapp-protocol';
 import type { RedevenV1Rpc } from '../protocol/redeven_v1';
 import type { TerminalNameUpdateEvent } from '../protocol/redeven_v1/sdk/terminal';
@@ -22,7 +22,15 @@ export function createTerminalConnId(): string {
   return `web_${secureRandomUUID()}`;
 }
 
-export type RedevenTerminalTransport = SemanticTerminalLiveTransport;
+type TerminalColors = Readonly<{ foreground: string; background: string }>;
+export function terminalQueryColors(colors?: Readonly<Record<string, string>>): TerminalColors | undefined {
+  const rgb = (value?: string) => value && /^#[\da-f]{6}(?:ff)?$/i.test(value) ? value.slice(0, 7).toLowerCase() : undefined;
+  const foreground = rgb(colors?.foreground), background = rgb(colors?.background);
+  return foreground && background ? { foreground, background } : undefined;
+}
+export type RedevenTerminalTransport = SemanticTerminalLiveTransport & {
+  updateColors?(sessionId: string, generation: number, epoch: number, colors: TerminalColors): Promise<void>;
+};
 export type RedevenTerminalEventSource = Omit<
   SemanticTerminalLiveEventSource,
   'onTerminalNameUpdate'
@@ -62,13 +70,19 @@ export function createRedevenTerminalLiveBundle(
   rpc: RedevenV1Rpc,
   client: () => Session | null | undefined,
   connectionId: string,
+  theme?: () => Readonly<Record<string, string>>,
 ): RedevenTerminalLiveBundle {
   const live = createSemanticTerminalLiveTransport({
     connectionId,
     openStream: async (kind, options) => {
       const current = client();
       if (!current) throw new ProtocolNotConnectedError();
-      const stream = await current.openStream(kind, options);
+      let streamOptions: Parameters<Session['openStream']>[1] = options;
+      try {
+        const colors = terminalQueryColors(theme?.());
+        if (colors) streamOptions = { ...options, metadata: createStreamMetadata({ terminal_foreground: colors.foreground, terminal_background: colors.background }) };
+      } catch { /* Appearance is optional, including during theme initialization. */ }
+      const stream = await current.openStream(kind, streamOptions);
       return {
         read: () => stream.read(),
         write: async (data: Uint8Array) => { await stream.write(data); },
@@ -136,7 +150,9 @@ export function createRedevenTerminalLiveBundle(
   });
 
   return {
-    transport: live.transport,
+    transport: { ...live.transport, updateColors: async (sessionId, generation, epoch, colors) => {
+      await fetchLocalApiJSON('/_redeven_proxy/api/terminal/colors', { method: 'POST', body: JSON.stringify({ session_id: sessionId, connection_id: connectionId, transport_generation: generation, controller_epoch: epoch, ...colors }) });
+    } },
     eventSource: live.eventSource as RedevenTerminalEventSource,
   };
 }
