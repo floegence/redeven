@@ -3,9 +3,11 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -383,13 +386,18 @@ func TestFlowerCPUQualification(t *testing.T) {
 		return events, nil
 	})
 	mux := http.NewServeMux()
-	encode := func(w http.ResponseWriter, value any) {
-		w.Header().Set("Content-Type", "application/json")
-		if e := json.NewEncoder(w).Encode(value); e != nil {
-			t.Errorf("encode fixture: %v", e)
-		}
-	}
 	mux.HandleFunc("/fixture", func(w http.ResponseWriter, r *http.Request) {
+		encode := func(w http.ResponseWriter, value any) {
+			w.Header().Set("Content-Type", "application/json")
+			if e := json.NewEncoder(w).Encode(value); e != nil {
+				op := r.URL.Query().Get("op")
+				if abandonedQualificationRead(r.Context(), op, e) {
+					t.Logf("client disconnected during %s: %v", op, e)
+				} else {
+					t.Errorf("encode fixture %s: %v", op, e)
+				}
+			}
+		}
 		switch r.URL.Query().Get("op") {
 		case "clock":
 			encode(w, clockMicros())
@@ -798,6 +806,45 @@ func TestFlowerCPUQualification(t *testing.T) {
 
 // Qualification must verify actual canonical facts, not infer success from idle.
 // This read happens only while seeding, outside every measured interval.
+func abandonedQualificationRead(ctx context.Context, operation string, err error) bool {
+	switch operation {
+	case "history", "history_page", "history_body", "history_item", "detail":
+	default:
+		return false
+	}
+	var failure *net.OpError
+	return ctx.Err() == context.Canceled && errors.As(err, &failure) && failure.Op == "write" && (errors.Is(failure, syscall.EPIPE) || errors.Is(failure, syscall.ECONNRESET))
+}
+
+func TestFlowerQualificationAbandonedRead(t *testing.T) {
+	live := t.Context()
+	canceled, cancel := context.WithCancel(live)
+	cancel()
+	broken := &net.OpError{Op: "write", Net: "tcp", Err: syscall.EPIPE}
+	for _, scenario := range []struct {
+		name, operation string
+		ctx             context.Context
+		err             error
+		abandoned       bool
+	}{
+		{"closed history", "history", canceled, broken, true},
+		{"reset detail", "detail", canceled, fmt.Errorf("response: %w", &net.OpError{Op: "write", Err: syscall.ECONNRESET}), true},
+		{"live client", "history", live, broken, false},
+		{"control reply", "quit", canceled, broken, false},
+		{"export reply", "evidence", canceled, broken, false},
+		{"release reply", "history_release", canceled, broken, false},
+		{"encoding", "history", canceled, errors.New("broken pipe"), false},
+		{"source read", "history", canceled, &net.OpError{Op: "read", Err: syscall.ECONNRESET}, false},
+		{"other write failure", "history", canceled, &net.OpError{Op: "write", Err: syscall.ENOSPC}, false},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			if got := abandonedQualificationRead(scenario.ctx, scenario.operation, scenario.err); got != scenario.abandoned {
+				t.Fatalf("abandoned=%v, want %v", got, scenario.abandoned)
+			}
+		})
+	}
+}
+
 func verifyQualificationHistory(view flruntime.ThreadView, turns int) error {
 	if len(view.Turns) != turns {
 		return fmt.Errorf("historical turns=%d, want %d", len(view.Turns), turns)
