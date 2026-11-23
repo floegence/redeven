@@ -5,11 +5,35 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	flprovider "github.com/floegence/floret/v7/provider"
 	fltools "github.com/floegence/floret/v7/tools"
 )
+
+func TestPreparedImageWireMatchesCompleteSchemaOrdering(t *testing.T) {
+	imageURL := "data:image/png;base64," + strings.Repeat("AB+/", 32768)
+	for _, declarations := range []string{"", `[]`, `[{"type":"namespace","name":"local","tools":[{"type":"function","name":"edit","parameters":{"properties":{"content":{},"file_path":{}},"required":["file_path","content"]}}]}]`} {
+		body := map[string]any{"input": []any{map[string]any{"role": "user", "content": []any{map[string]string{"type": "input_image", "image_url": imageURL}}}}, "stream": false, "extra": "<&>\n"}
+		if declarations != "" {
+			body["tools"] = json.RawMessage(declarations)
+		}
+		prepared, err := newPreparedModelWire("openai", "gpt-4o", flprovider.RequestFormatOpenAIResponses, body, ModelGatewayRequest{}, providerToolContract{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body["stream"] = true
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := flprovider.OrderToolSchemas(flprovider.RequestFormatOpenAIResponses, raw)
+		if err != nil || !bytes.Equal(prepared.payload, want) {
+			t.Fatalf("prepared request differs from full-envelope ordering: %v", err)
+		}
+	}
+}
 
 func TestStrictToolRequiredOrderPreservesDeclaredProperties(t *testing.T) {
 	for _, strict := range []bool{false, true} {

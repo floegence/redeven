@@ -39,11 +39,22 @@ func newPreparedModelWire(providerType, model string, format flprovider.RequestF
 		return nil, err
 	}
 	body["stream"] = json.RawMessage("true")
-	raw, err = json.Marshal(body)
-	if err != nil {
-		return nil, err
+	if tools, ok := body["tools"]; ok {
+		envelope := map[string]json.RawMessage{"tools": tools}
+		toolPayload, err := json.Marshal(envelope)
+		if err != nil {
+			return nil, err
+		}
+		ordered, err := flprovider.OrderToolSchemas(format, toolPayload)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(ordered, &envelope); err != nil {
+			return nil, err
+		}
+		body["tools"] = envelope["tools"]
 	}
-	raw, err = flprovider.OrderToolSchemas(format, raw)
+	raw, err = json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
