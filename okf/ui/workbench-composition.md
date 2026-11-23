@@ -3,7 +3,7 @@ type: UI Contract
 title: Workbench composition, input and surface lifetime
 tags: [ui, workbench, composition, editing, persistence]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ Exported local-scroll viewport props declare `data-floe-canvas-wheel-interactive
 ## Surface lifetime
 Selection/loading/recovery retain widget identity. Floe owns Dock focus and sorting; [navigation placement](activity-navigation-restoration.md) owns independent Dock pin/order preferences, hidden-entry access and window retention. Selected Terminal viewports own wheel without DOM focus, unselected viewports remain canvas-owned. Shared recovery overlays make retained content inert without a visibility store.
 
+Files and preview bodies allow the browser to skip offscreen rendering while retaining their documents. Breadcrumbs consume observed border-box sizes without forcing synchronous layout on a mode switch. Monitoring continues sampling under its existing permissions while offscreen. Returning to the panel shows current processes and the bounded chart history, including samples collected while hidden.
+
 [Page loading](page-loading-continuity.md#page-continuity) supplies per-widget Suspense/initial presentation while the canvas stays mounted; [Activity companion](flower-activity-companion.md#companion) owns retained Flower placement. Lazy delivery adds no lifecycle and cannot pre-mount inactive features or initialize Flower providers eagerly.
 
 ## Integration boundary
@@ -36,6 +38,8 @@ Published Floe owns composition editing/floating mechanics. [Database migrations
 Lazy loading cannot weaken permissions, restoration, input or recovery. Only shell recovery snapshots may suspend the Workbench interaction tree. After terminal failure the retained canvas has no read/write interaction until a new Desktop session opens.
 
 # Evidence
+
+The full local UI gate includes `pnpm run test:workbench-frames` from the Env App UI package against a production build. Its isolated 19-widget workspace includes nine Files windows, four Markdown previews and an offscreen monitor at 40% zoom. Three rounds qualify camera movement, Activity/Workbench returns and Flower/Terminal switches with a retained draft. Every rolling second must contain at least 50 animation frames, including the 1.25 seconds after each interaction. The moving camera must also change at least 50 times per rolling second. The frame interval budget is 20 ms at p95 and 50 ms maximum with 0.1 ms timestamp tolerance. A hot switch must reveal usable content within 200 ms of trusted input. Reports include browser version, fixture size and frame timestamps.
 
 - `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.
 - `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.

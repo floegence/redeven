@@ -36,6 +36,8 @@ check_envapp_ui() {
     ui_pkg_run_pnpm test
     ui_pkg_run_pnpm run test:browser
     run_terminal_performance
+    ui_pkg_run_pnpm run build
+    ui_pkg_run_pnpm run test:workbench-frames
   )
 }
 

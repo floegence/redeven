@@ -71,6 +71,7 @@ vi.mock('@floegence/floe-webapp-core/ui', async importOriginal => ({
   MonitoringChart: (props: any) => (
     <div
       data-testid={props.showLegend ? 'network-chart' : 'cpu-chart'}
+      data-samples={props.series[0].data.join(',')}
       data-series-colors={props.series.map((series: { color?: string }) => series.color ?? '').join(',')}
     >{props.title}{props.headerMeta}</div>
   ),
@@ -265,6 +266,40 @@ describe('RuntimeMonitorPanel', () => {
     await flushPanel();
 
     expect(host.firstElementChild?.className).toContain('runtime-monitor-panel');
+  });
+
+  it('retains samples and current Flower readings while the offscreen panel stops rendering', async () => {
+    let visibility!: (visible: boolean) => void;
+    const disconnect = vi.fn();
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) {
+        visibility = isIntersecting => callback([{ isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+      }
+      observe() {}
+      disconnect = disconnect;
+    });
+    let readPage = (): Readonly<Record<string, unknown>> | undefined => undefined;
+    const reading = (timestamp: number) => ({ ...makeSnapshot(timestamp, [{pid: 42, name: `process-${timestamp}`}]), cpuUsage: timestamp });
+    rpcMocks.monitor.getSysMonitor.mockResolvedValue(reading(1));
+    const dispose = render(() => <RuntimeMonitorPanel variant="workbench" registerPageContext={read => { readPage = read; }} />, host);
+    try {
+      visibility(true);
+      await flushPanel();
+      expect(host.textContent).toContain('process-1');
+      visibility(false);
+      rpcMocks.monitor.getSysMonitor.mockResolvedValue(reading(2));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(host.textContent).toContain('process-1');
+      expect(host.querySelector('[data-testid="cpu-chart"]')).toBeNull();
+      expect(readPage()).toMatchObject({readings: {sampled_at_ms: 2}});
+      visibility(true);
+      expect(host.textContent).toContain('process-2');
+      expect(host.querySelector('[data-testid="cpu-chart"]')?.getAttribute('data-samples')).toBe('1,2');
+    } finally {
+      dispose();
+      vi.unstubAllGlobals();
+    }
+    expect(disconnect).toHaveBeenCalledOnce();
   });
 
   it('loads monitoring with read permission and keeps process termination execute-gated', async () => {

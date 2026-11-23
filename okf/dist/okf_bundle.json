@@ -25805,7 +25805,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-23",
         "tags": [
           "composition",
           "editing",
@@ -25816,15 +25816,15 @@
         "title": "Workbench composition, input and surface lifetime",
         "type": "UI Contract"
       },
-      "body_length": 3205,
+      "body_length": 4390,
       "summary": "Published Floe owns canvas composition and generic input mechanics; Redeven supplies permission, persistence and selected-widget adapters. Pristine runtimes receive one English welcome canvas: two editable notes beside Files, Terminal and Monitoring in three unnamed regions.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Composition\nPublished matte palettes own canvas/widget/header/selection colors. Product adapters add no palette, preview or drag engine; adjacent-node changes retain responsive actions. Dark canvas has a 0.21 OKLCH lightness floor: Porcelain Dark uses #181819 around #0C0C0D body, including overview zoom; headers/borders/shadows/grid/light canvases retain palette/geometry.\n\nExisting layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.\n\n`workbench_layout_runtime` schema v6 appends sticky-note title via contiguous 5→6 migration. Handlers use current schema and persist material changes.\n\n## Input ownership\nExported local-scroll viewport props declare `data-floe-canvas-wheel-interactive=\"true\"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.\n\n## Surface lifetime\nSelection/loading/recovery retain widget identity. Floe owns Dock focus and sorting; [navigation placement](activity-navigation-restoration.md) owns independent Dock pin/order preferences, hidden-entry access and window retention. Selected Terminal viewports own wheel without DOM focus, unselected viewports remain canvas-owned. Shared recovery overlays make retained content inert without a visibility store.\n\n[Page loading](page-loading-continuity.md#page-continuity) supplies per-widget Suspense/initial presentation while the canvas stays mounted; [Activity companion](flower-activity-companion.md#companion) owns retained Flower placement. Lazy delivery adds no lifecycle and cannot pre-mount inactive features or initialize Flower providers eagerly.\n\n## Integration boundary\nProjected widgets use the shared floating layer, never handmade viewport-to-surface coordinates or incidental DOM to infer canvas/input/recovery/focus/overlay ownership. Published Floeterm and floe-webapp own generic mechanisms.",
-          "char_count": 2110
+          "body": "## Composition\nPublished matte palettes own canvas/widget/header/selection colors. Product adapters add no palette, preview or drag engine; adjacent-node changes retain responsive actions. Dark canvas has a 0.21 OKLCH lightness floor: Porcelain Dark uses #181819 around #0C0C0D body, including overview zoom; headers/borders/shadows/grid/light canvases retain palette/geometry.\n\nExisting layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.\n\n`workbench_layout_runtime` schema v6 appends sticky-note title via contiguous 5→6 migration. Handlers use current schema and persist material changes.\n\n## Input ownership\nExported local-scroll viewport props declare `data-floe-canvas-wheel-interactive=\"true\"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.\n\n## Surface lifetime\nSelection/loading/recovery retain widget identity. Floe owns Dock focus and sorting; [navigation placement](activity-navigation-restoration.md) owns independent Dock pin/order preferences, hidden-entry access and window retention. Selected Terminal viewports own wheel without DOM focus, unselected viewports remain canvas-owned. Shared recovery overlays make retained content inert without a visibility store.\n\nFiles and preview bodies allow the browser to skip offscreen rendering while retaining their documents. Breadcrumbs consume observed border-box sizes without forcing synchronous layout on a mode switch. Monitoring continues sampling under its existing permissions while offscreen. Returning to the panel shows current processes and the bounded chart history, including samples collected while hidden.\n\n[Page loading](page-loading-continuity.md#page-continuity) supplies per-widget Suspense/initial presentation while the canvas stays mounted; [Activity companion](flower-activity-companion.md#companion) owns retained Flower placement. Lazy delivery adds no lifecycle and cannot pre-mount inactive features or initialize Flower providers eagerly.\n\n## Integration boundary\nProjected widgets use the shared floating layer, never handmade viewport-to-surface coordinates or incidental DOM to infer canvas/input/recovery/focus/overlay ownership. Published Floeterm and floe-webapp own generic mechanisms.",
+          "char_count": 2512
         },
         {
           "id": "boundaries",
@@ -25837,8 +25837,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.",
-          "char_count": 276
+          "body": "The full local UI gate includes `pnpm run test:workbench-frames` from the Env App UI package against a production build. Its isolated 19-widget workspace includes nine Files windows, four Markdown previews and an offscreen monitor at 40% zoom. Three rounds qualify camera movement, Activity/Workbench returns and Flower/Terminal switches with a retained draft. Every rolling second must contain at least 50 animation frames, including the 1.25 seconds after each interaction. The moving camera must also change at least 50 times per rolling second. The frame interval budget is 20 ms at p95 and 50 ms maximum with 0.1 ms timestamp tolerance. A hot switch must reveal usable content within 200 ms of trusted input. Reports include browser version, fixture size and frame timestamps.\n\n- `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.",
+          "char_count": 1059
         }
       ],
       "evidence": [
@@ -25986,5 +25986,5 @@
       ]
     }
   ],
-  "source_sha256": "a544d963b22cf760dfc4fb795c5e92d658c39162728dfcf3617e22e374e14226"
+  "source_sha256": "d29ba65855f395f78c0f14b2738c7bf961a5f82a569ab73fed14be545c4e63fa"
 }

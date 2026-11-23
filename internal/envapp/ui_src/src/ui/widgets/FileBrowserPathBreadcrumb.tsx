@@ -1,7 +1,7 @@
 import { cn } from '@floegence/floe-webapp-core'
 import { ChevronRight } from '@floegence/floe-webapp-core/icons'
 import { Dropdown, type DropdownItem } from '@floegence/floe-webapp-core/ui'
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
+import { For, Show, createMemo, createSignal, onCleanup } from 'solid-js'
 import { useFileBrowser } from '@floegence/floe-webapp-core/file-browser'
 
 import {
@@ -34,69 +34,39 @@ export function FileBrowserPathBreadcrumb(props: FileBrowserPathBreadcrumbProps)
   let containerRef: HTMLElement | undefined
   let separatorMeasureRef: HTMLSpanElement | undefined
   let ellipsisMeasureRef: HTMLButtonElement | undefined
-  const segmentMeasureRefs: Array<HTMLButtonElement | undefined> = []
-  const [containerWidth, setContainerWidth] = createSignal(0)
-  const [segmentWidths, setSegmentWidths] = createSignal<number[]>([])
-  const [separatorWidth, setSeparatorWidth] = createSignal(16)
-  const [ellipsisWidth, setEllipsisWidth] = createSignal(28)
-  let frameHandle: number | undefined
+  const segmentMeasureRefs = new Map<FileBrowserPathSegment, HTMLElement>()
+  const widths = new WeakMap<Element, number>()
+  const [revision, setRevision] = createSignal(0)
+  const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(entries => {
+    let changed = false
+    for (const entry of entries) {
+      const width = entry.borderBoxSize[0]?.inlineSize
+      if (width && widths.get(entry.target) !== width) {
+        widths.set(entry.target, width)
+        changed = true
+      }
+    }
+    if (changed) setRevision(value => value + 1)
+  })
+  const measure = <ElementType extends HTMLElement>(element: ElementType) => {
+    observer?.observe(element, { box: 'border-box' })
+    return element
+  }
+  onCleanup(() => observer?.disconnect())
 
   const segments = createMemo(() => buildFileBrowserPathSegments(browser.currentPath(), browser.homeLabel()))
 
-  const syncMeasurements = () => {
-    setContainerWidth(containerRef?.offsetWidth ?? 0)
-    setSegmentWidths(segments().map((_, index) => segmentMeasureRefs[index]?.offsetWidth ?? 0))
-    setSeparatorWidth(separatorMeasureRef?.offsetWidth ?? 16)
-    setEllipsisWidth(ellipsisMeasureRef?.offsetWidth ?? 28)
-  }
-
-  const scheduleMeasurements = () => {
-    if (typeof requestAnimationFrame !== 'function') {
-      syncMeasurements()
-      return
-    }
-
-    if (typeof frameHandle === 'number') {
-      cancelAnimationFrame(frameHandle)
-    }
-
-    frameHandle = requestAnimationFrame(() => {
-      frameHandle = undefined
-      syncMeasurements()
+  const widthOf = (element?: Element) => element ? widths.get(element) ?? 0 : 0
+  const layout = createMemo(() => {
+    revision()
+    return resolveFileBrowserPathLayout({
+      containerWidth: widthOf(containerRef),
+      segments: segments(),
+      segmentWidths: segments().map(segment => widthOf(segmentMeasureRefs.get(segment))),
+      separatorWidth: widthOf(separatorMeasureRef) || 16,
+      ellipsisWidth: widthOf(ellipsisMeasureRef) || 28,
     })
-  }
-
-  onMount(() => {
-    scheduleMeasurements()
-
-    if (typeof ResizeObserver === 'undefined' || !containerRef) return
-
-    const observer = new ResizeObserver(() => {
-      scheduleMeasurements()
-    })
-    observer.observe(containerRef)
-
-    onCleanup(() => observer.disconnect())
   })
-
-  createEffect(() => {
-    segments()
-    scheduleMeasurements()
-  })
-
-  onCleanup(() => {
-    if (typeof frameHandle === 'number') {
-      cancelAnimationFrame(frameHandle)
-    }
-  })
-
-  const layout = createMemo(() => resolveFileBrowserPathLayout({
-    containerWidth: containerWidth(),
-    segments: segments(),
-    segmentWidths: segmentWidths(),
-    separatorWidth: separatorWidth(),
-    ellipsisWidth: ellipsisWidth(),
-  }))
 
   const handleSegmentSelect = (segment: FileBrowserPathSegment) => {
     browser.setCurrentPath(segment.path)
@@ -104,7 +74,7 @@ export function FileBrowserPathBreadcrumb(props: FileBrowserPathBreadcrumbProps)
 
   return (
     <nav
-      ref={containerRef}
+      ref={element => { containerRef = measure(element) }}
       class={cn(PATH_BREADCRUMB_CONTAINER_CLASS, props.class)}
       aria-label={i18n.t('files.breadcrumbLabel')}
     >
@@ -136,10 +106,14 @@ export function FileBrowserPathBreadcrumb(props: FileBrowserPathBreadcrumbProps)
 
       <div class="pointer-events-none absolute left-0 top-0 h-0 overflow-hidden whitespace-nowrap opacity-0" aria-hidden="true">
         <For each={segments()}>
-          {(segment, index) => (
+          {(segment) => (
             <button
               ref={(el) => {
-                segmentMeasureRefs[index()] = el
+                segmentMeasureRefs.set(segment, measure(el))
+                onCleanup(() => {
+                  observer?.unobserve(el)
+                  segmentMeasureRefs.delete(segment)
+                })
               }}
               type="button"
               tabindex={-1}
@@ -150,13 +124,13 @@ export function FileBrowserPathBreadcrumb(props: FileBrowserPathBreadcrumbProps)
           )}
         </For>
         <span
-          ref={separatorMeasureRef}
+          ref={element => { separatorMeasureRef = measure(element) }}
           class="inline-flex h-3 w-3 items-center justify-center"
         >
           <ChevronRight class="h-3 w-3" />
         </span>
         <button
-          ref={ellipsisMeasureRef}
+          ref={element => { ellipsisMeasureRef = measure(element) }}
           type="button"
           {...REDEVEN_WORKBENCH_ACTION_SURFACE_PROPS}
           tabindex={-1}

@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { openEnvPage, readTLSServerSPKIHash, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
+import { frameBudget } from './workbenchFrameBudget.mjs';
+
+const dir = await mkdtemp(path.join(os.tmpdir(), 'workbench-frames-'));
+const output = process.argv[2] ?? path.join(process.env.FLOEGENCE_TEST_REPORTS ?? process.cwd(), 'workbench-frames.json');
+const report = { viewport: { width: 1920, height: 992 }, dpr: 2, samples: [] };
+let runtime;
+let browser;
+let stateAlias;
+
+async function sample(page, name, action) {
+  await page.evaluate(pan => new Promise(resolve => globalThis.requestAnimationFrame(stamp => {
+    const trace = globalThis.qualificationTrace = { times: [stamp], motion: [] };
+    const camera = pan && globalThis.document.querySelector('[data-floe-workbench-canvas-frame] .floe-infinite-canvas__viewport');
+    let transform = camera?.style?.transform;
+    globalThis.addEventListener('pointerdown', event => {
+      if (event.isTrusted) trace.pointerDown = event.timeStamp;
+    }, {once:true, capture:true});
+    const frame = now => {
+      if (globalThis.qualificationTrace !== trace) return;
+      trace.times.push(now);
+      if (camera && camera.style.transform !== transform) {
+        trace.motion.push(now);
+        transform = camera.style.transform;
+      }
+      globalThis.requestAnimationFrame(frame);
+    };
+    globalThis.requestAnimationFrame(frame);
+    resolve();
+  })), name === 'pan');
+  await action();
+  const actionMs = await page.evaluate(() => Math.round(performance.now() - globalThis.qualificationTrace.pointerDown));
+  assert(Number.isFinite(actionMs), 'missing trusted pointer input');
+  await page.waitForTimeout(1250);
+  const {times, motion} = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
+    const trace = globalThis.qualificationTrace;
+    delete globalThis.qualificationTrace;
+    resolve(trace);
+  })));
+  const result = { name, actionMs, ...frameBudget(times), times };
+  if (name === 'pan') {
+    result.camera = frameBudget(motion);
+    result.passed &&= result.camera.minimumFps >= 50;
+  } else {
+    result.passed &&= actionMs <= 200;
+  }
+  report.samples.push(result);
+  console.log(name, result.minimumFps, result.p95Ms.toFixed(1), result.maxMs.toFixed(1), actionMs);
+}
+
+try {
+  const state = path.join(dir, 'state');
+  if (process.env.FLOEGENCE_TEST_PROJECT_ROOT) {
+    const alias = path.join(process.env.FLOEGENCE_TEST_PROJECT_ROOT, `.${randomBytes(3).toString('hex')}`);
+    assert(Buffer.byteLength(path.join(alias, 'local-environment/runtime/control.sock')) <= 100, 'state alias exceeds Unix socket limit');
+    await mkdir(state);
+    await symlink(state, alias);
+    stateAlias = alias;
+  }
+  runtime = await startRuntime(dir, { binary: process.argv[3], stateRoot: stateAlias ?? state });
+  const fixtureHome = path.join(dir, 'home');
+  await Promise.all(Array.from({length: 120}, (_, index) => writeFile(path.join(fixtureHome, `bench-${String(index).padStart(3, '0')}.txt`), 'fixture')));
+  await Promise.all(Array.from({length: 180}, (_, index) => mkdir(path.join(fixtureHome, `project-${String(index).padStart(3, '0')}`))));
+  const previewName = 'qualification.md';
+  const previewPath = path.join(fixtureHome, previewName);
+  const rows = Array.from({length: 720}, (_, index) => `| ${index} | **Application** | \`ready\` |`);
+  await writeFile(previewPath, ['| ID | Component | Status |', '| --- | --- | --- |', ...rows].join('\n'));
+  const origin = runtime.startup.local_ui_url;
+  const pin = await readTLSServerSPKIHash(origin, runtime.authorityCertificatePath);
+  browser = await chromium.launch({ channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
+  report.browser = browser.version();
+  const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: report.dpr, locale: 'en-US', colorScheme: 'dark' });
+  await context.addInitScript(() => localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity'));
+  const { page, problems } = await openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
+  const threadId = await page.evaluate(async ({ previewPath, previewName }) => {
+    const url = '/_redeven_proxy/api/workbench/layout';
+    const snapshot = await (await fetch(`${url}/snapshot`)).json();
+    const types = [...Array(9).fill('files'), ...Array(4).fill('terminal'), 'ports', 'preview', 'preview', 'preview', 'preview', 'monitor'];
+    const widgets = types.map((type, index) => ({ widget_id: `widget-frame-${index}`, widget_type: `redeven.${type}`, x: 200 + index % 5 * 950, y: 180 + Math.floor(index / 5) * 3480, width: 890, height: type === 'files' ? 3420 : 710, z_index: index + 1 }));
+    const response = await fetch(url, {method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({base_revision:snapshot.data.revision, widgets, sticky_notes:[], annotations:[], background_layers:[]})});
+    if (!response.ok) throw Error(await response.text());
+    for (const widget of widgets.filter(item => item.widget_type === 'redeven.preview')) {
+      const state = await fetch(`/_redeven_proxy/api/workbench/widgets/${widget.widget_id}/state`, {
+        method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({base_revision:0, widget_type:widget.widget_type, state: {kind:'preview', item:{id:previewPath, type:'file', path:previewPath, name:previewName}}}),
+      });
+      if (!state.ok) throw Error(await state.text());
+    }
+    const request = async (route, method, body) => {
+      const result = await fetch(`/_redeven_proxy/api/ai/${route}`, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      const json = await result.json();
+      if (!result.ok || !json.ok) throw Error(JSON.stringify(json));
+      return json.data;
+    };
+    const model = { model_name: 'local', input_modalities: ['text'], context_window: 128000, max_output_tokens: 8192 };
+    const provider = { id: 'fixture', name: 'Local fixture', type: 'openai', base_url: `${globalThis.location.origin}/unused-fixture`, models: [model] };
+    await request('provider_bundle', 'PUT', {
+      model_profile: { current_model_id: 'fixture/local', providers: [provider] },
+      provider_api_key_patches: [{ provider_id: 'fixture', api_key: 'fixture' }], web_search_provider_key_patches: [],
+    });
+    const created = await request('threads', 'POST', {client_request_id:'frame-qualification', title:'Frame qualification'});
+    return created.thread.thread_id;
+  }, {previewPath, previewName});
+  await page.reload();
+  const tab = name => page.getByRole('tab', { name, exact: true }).first();
+  const rail = name => page.locator(`nav button[data-floe-bar-key="${name}"]:visible`).first();
+  const widget = page.locator('.workbench-widget');
+  const file = page.locator('[data-floe-keep-alive-view="workbench"] [data-file-browser-item-id]:visible').filter({hasText: 'project-000'}).first();
+  const flower = page.locator(`[data-flower-selected-thread-id="${threadId}"][data-flower-selected-thread-status="idle"] .flower-composer textarea:visible`).first();
+  const terminal = page.locator('[data-terminal-panel-variant="panel"]:visible').getByRole('button', {name:'Create session', exact:true}).first();
+  async function show(control, content) {
+    await control.click();
+    try { await content.waitFor({timeout: 15000}); }
+    catch (error) {
+      report.surface = await page.locator('body').innerText();
+      report.documents = await page.locator('[data-flower-selected-thread-id]').evaluateAll(elements => elements.map(element => [element.dataset.flowerSelectedThreadId, element.dataset.flowerSelectedThreadStatus]));
+      throw error;
+    }
+  }
+  await rail('ai').click();
+  await show(page.locator(`[data-thread-id="${threadId}"]:visible button`).first(), flower);
+  await flower.fill('Retained qualification draft');
+  await show(rail('terminal'), terminal);
+  await show(tab('Workbench'), file);
+  const zoom = page.locator('.workbench-hud__scale');
+  for (let index = 0; index < 16 && (await zoom.innerText()) !== '40%'; index++) await page.getByRole('button', { name:'Zoom out', exact:true }).first().click();
+  report.scale = await zoom.innerText();
+  assert.equal(report.scale, '40%');
+  assert.equal(await widget.count(), 19);
+  await page.waitForFunction(() => globalThis.document.querySelectorAll('.workbench-widget table td strong').length >= 4 * 720);
+  report.fileRows = await page.locator('[data-file-browser-item-id]').count();
+  assert(report.fileRows >= 9 * 75, `insufficient file rows: ${report.fileRows}`);
+  report.nodes = await page.locator('*').count();
+  await page.waitForTimeout(1500);
+  const frame = page.locator('[data-floe-workbench-canvas-frame]');
+  const point = await frame.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    for (let top = bounds.top + 20; top < bounds.bottom - 60; top += 10) {
+      for (let left = Math.max(bounds.left + 50, 200); left < bounds.right - 180; left += 20) {
+        const hit = globalThis.document.elementFromPoint(left, top);
+        if (element.contains(hit) && !hit.closest('.workbench-widget,button,[data-floe-canvas-interactive]')) return { x: left, y: top };
+      }
+    }
+    throw Error('canvas has no draggable space');
+  });
+  for (let repeat = 0; repeat < 3; repeat++) {
+    await sample(page, 'pan', async () => {
+      const box = await widget.first().boundingBox();
+      await page.mouse.move(point.x, point.y);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(point.x + 540, point.y + 100, {steps: 65});
+        assert((await widget.first().boundingBox()).x > box.x + 500, 'camera did not pan');
+        await page.mouse.move(point.x, point.y, {steps: 65});
+      } finally { await page.mouse.up(); }
+      assert(Math.abs((await widget.first().boundingBox()).x - box.x) <= 1, 'camera did not return');
+    });
+    for (const [name, control, content] of [['Activity', tab('Activity'), terminal], ['Flower', rail('ai'), flower], ['Terminal', rail('terminal'), terminal], ['Workbench', tab('Workbench'), file]]) {
+      await sample(page, name, () => show(control, content));
+      if (name === 'Flower') assert.equal(await flower.inputValue(), 'Retained qualification draft');
+    }
+  }
+  const preview = widget.filter({has: page.locator('table td strong')}).last();
+  await preview.getByRole('button', {name:'Zoom widget to fit viewport', exact:true}).first().evaluate(button => button.click());
+  const previewCell = preview.locator('table td strong').first();
+  await page.waitForFunction(element => {
+    const box = element.getBoundingClientRect();
+    return box.top > 0 && box.bottom < globalThis.innerHeight && element.contains(globalThis.document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  }, await previewCell.elementHandle());
+  assert.equal(await previewCell.innerText(), 'Application');
+  assert.deepEqual(problems.page, []);
+  assert(report.samples.every(result => result.passed), 'interaction frame budget exceeded');
+} catch (error) {
+  report.error = String(error);
+  throw error;
+} finally {
+  try { await browser?.close(); }
+  finally {
+    await stopRuntime(runtime);
+    if (stateAlias) await unlink(stateAlias);
+    await rm(dir, {recursive:true, force:true});
+    await writeFile(output, JSON.stringify(report, null, 2));
+  }
+}

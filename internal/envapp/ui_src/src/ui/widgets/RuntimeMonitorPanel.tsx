@@ -2,7 +2,7 @@ import { registerFlowerPageReader } from '../flower/FlowerContextSource';
 import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
 import { FeedbackIndicator, Button, MonitoringChart } from '@floegence/floe-webapp-core/ui';
 import { writeTextToClipboard } from '../utils/clipboard';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { useNotification } from '@floegence/floe-webapp-core';
 import { Copy, Trash } from '@floegence/floe-webapp-core/icons';
 import { Panel, PanelContent } from '@floegence/floe-webapp-core/layout';
@@ -93,12 +93,22 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
   const i18n = useI18n();
   let readingsFocus: HTMLSpanElement | undefined;
   let sessionsHeading: HTMLDivElement | undefined;
+  let panel!: HTMLDivElement;
+  const [visible, setVisible] = createSignal(typeof IntersectionObserver === 'undefined');
+  onMount(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(entries => setVisible(entries[entries.length - 1].isIntersecting));
+    observer.observe(panel);
+    onCleanup(() => observer.disconnect());
+  });
 
   const [sortBy, setSortBy] = createSignal<SysMonitorSortBy>('cpu');
   const [showInternalSessions, setShowInternalSessions] = createSignal(false);
-  const [data, setData] = createSignal<SysMonitorSnapshot | null>(null);
+  const [latestData, setData] = createSignal<SysMonitorSnapshot | null>(null);
+  const data = createMemo<SysMonitorSnapshot | null>(previous => visible() ? latestData() : previous, null);
   const [error, setError] = createSignal<string | null>(null);
-  const [sessions, setSessions] = createSignal<ActiveSession[] | null>(null);
+  const [latestSessions, setSessions] = createSignal<ActiveSession[] | null>(null);
+  const sessions = createMemo<ActiveSession[] | null>(previous => visible() ? latestSessions() : previous, null);
   const [sessionsError, setSessionsError] = createSignal<string | null>(null);
   const [loading, setLoading] = createSignal(false);
   const [readDenied, setReadDenied] = createSignal(false);
@@ -111,16 +121,17 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
     snapshot: Pick<SysMonitorSnapshot, 'platform' | 'timestampMs'> | null;
   } | null>(null);
 
-  const [sample, setSample] = createSignal<chart_sample | null>(null);
-  const [sampleSeq, setSampleSeq] = createSignal(0);
+  const maxPoints = 60;
+  const [history, setHistory] = createSignal<chart_sample[]>([]);
+  const sample = () => history().at(-1);
   const [chartToken, setChartToken] = createSignal(0);
 
   registerFlowerPageReader(() => ({
     sort: sortBy(), show_internal_sessions: showInternalSessions(),
-    ...(!noRead() && data() ? {
-      readings: { sampled_at_ms: data()!.timestampMs, cpu_percent: data()!.cpuUsage, cpu_cores: data()!.cpuCores,
-        memory_used_bytes: data()!.memoryUsedBytes, memory_total_bytes: data()!.memoryTotalBytes,
-        network_received_bytes_per_second: data()!.networkSpeedReceived, network_sent_bytes_per_second: data()!.networkSpeedSent },
+    ...(!noRead() && latestData() ? {
+      readings: { sampled_at_ms: latestData()!.timestampMs, cpu_percent: latestData()!.cpuUsage, cpu_cores: latestData()!.cpuCores,
+        memory_used_bytes: latestData()!.memoryUsedBytes, memory_total_bytes: latestData()!.memoryTotalBytes,
+        network_received_bytes_per_second: latestData()!.networkSpeedReceived, network_sent_bytes_per_second: latestData()!.networkSpeedSent },
     } : {}),
   }), props.registerPageContext);
 
@@ -224,19 +235,19 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
           if (prevTs !== null) {
             const gap = ts - prevTs;
             if (gap > CHART_RESET_THRESHOLD_MS || gap < 0) {
+              setHistory([]);
               setChartToken((v) => v + 1);
             }
           }
 
           setData(resp);
-          setSample({
+          setHistory(previous => [...previous.slice(1 - maxPoints), {
             ts,
             cpu: Math.max(0, Math.min(100, Number(resp.cpuUsage ?? 0))),
             cpuCores: Number(resp.cpuCores ?? 0),
             netIn: Math.max(0, Number(resp.networkSpeedReceived ?? 0)),
             netOut: Math.max(0, Number(resp.networkSpeedSent ?? 0)),
-          });
-          setSampleSeq((v) => v + 1);
+          }]);
         } else {
           const e = monitorRes.reason;
           if (isPermissionDeniedError(e, 'read')) {
@@ -296,6 +307,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
       return;
     }
 
+    setHistory([]);
     setChartToken((v) => v + 1);
     startPolling();
   });
@@ -459,32 +471,22 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
     );
   };
 
-  let lastCpuSeq = 0;
-  const cpuOnUpdate = () => {
-    const seq = sampleSeq();
-    if (seq === lastCpuSeq) return null;
-    const s = sample();
-    if (!s) return null;
-    lastCpuSeq = seq;
-    return { values: [s.cpu], label: formatTimeLabel(s.ts) };
-  };
-
-  let lastNetSeq = 0;
-  const netOnUpdate = () => {
-    const seq = sampleSeq();
-    if (seq === lastNetSeq) return null;
-    const s = sample();
-    if (!s) return null;
-    lastNetSeq = seq;
-    return { values: [s.netIn, s.netOut], label: formatTimeLabel(s.ts) };
+  const chartUpdates = (values: (reading: chart_sample) => number[]) => {
+    let last = untrack(sample);
+    return () => {
+      const reading = sample();
+      if (!reading || reading === last) return null;
+      last = reading;
+      return { values: values(reading), label: formatTimeLabel(reading.ts) };
+    };
   };
 
   const cpuSeries = () => [
-    { name: i18n.t('runtimeMonitor.cpuUsage'), data: [], color: 'var(--redeven-runtime-monitor-cpu-line)' },
+    { name: i18n.t('runtimeMonitor.cpuUsage'), data: untrack(history).map(point => point.cpu), color: 'var(--redeven-runtime-monitor-cpu-line)' },
   ];
   const networkSeries = () => [
-    { name: i18n.t('runtimeMonitor.download'), data: [], color: 'var(--redeven-runtime-monitor-download-line)' },
-    { name: i18n.t('runtimeMonitor.upload'), data: [], color: 'var(--redeven-runtime-monitor-upload-line)' },
+    { name: i18n.t('runtimeMonitor.download'), data: untrack(history).map(point => point.netIn), color: 'var(--redeven-runtime-monitor-download-line)' },
+    { name: i18n.t('runtimeMonitor.upload'), data: untrack(history).map(point => point.netOut), color: 'var(--redeven-runtime-monitor-upload-line)' },
   ];
 
   const formatPercent = (value: number) => `${Number(value ?? 0).toFixed(2).replace(/\.?0+$/, '')}%`;
@@ -515,7 +517,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
   const inactiveSortClass = 'text-muted-foreground hover:text-foreground hover:bg-muted/50';
 
   return (
-    <div {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} class={containerClass()}>
+    <div ref={panel} {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} class={containerClass()}>
       <Show
         when={!noRead()}
         fallback={
@@ -540,18 +542,18 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
         <div class="grid grid-cols-1 @min-[62rem]:grid-cols-2 gap-3 flex-shrink-0">
           <Panel class="overflow-hidden">
             <PanelContent class="p-3 space-y-2">
-              <For each={[chartToken()]}>
-                {() => (
+              <For each={visible() ? [chartToken()] : []}>
+                {() => { const update = chartUpdates(reading => [reading.cpu]); return (
                   <MonitoringChart
                     title={i18n.t('runtimeMonitor.cpuUsage')}
                     headerMeta={<span class="inline-flex items-center gap-2"><span ref={readingsFocus} tabIndex={-1} class="text-[11px] text-muted-foreground tabular-nums">{cpuSummary()}</span><FeedbackIndicator label={i18n.t('runtimeMonitor.monitorRequestFailed')} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => readingsFocus} entries={data() && error() ? [{ id: 'monitor', severity: 'error', summary: i18n.t('runtimeMonitor.monitorRequestFailed'), detail: error(), actions: <RetryReadings /> }] : []} /></span>}
                     series={cpuSeries()}
-                    labels={[]}
+                    labels={untrack(history).map(point => formatTimeLabel(point.ts))}
                     height={140}
-                    maxPoints={60}
+                    maxPoints={maxPoints}
                     realtime
                     updateInterval={POLL_MS}
-                    onUpdate={cpuOnUpdate}
+                    onUpdate={update}
                     showLegend={false}
                     yMin={0}
                     yMax={100}
@@ -560,25 +562,25 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
                     formatTooltipValue={(v) => formatPercent(v)}
                     maxXAxisLabels={6}
                   />
-                )}
+                ); }}
               </For>
             </PanelContent>
           </Panel>
 
           <Panel class="overflow-hidden">
             <PanelContent class="p-3 space-y-2">
-              <For each={[chartToken()]}>
-                {() => (
+              <For each={visible() ? [chartToken()] : []}>
+                {() => { const update = chartUpdates(reading => [reading.netIn, reading.netOut]); return (
                   <MonitoringChart
                     title={i18n.t('runtimeMonitor.networkTraffic')}
                     headerMeta={<span class="text-[11px] text-muted-foreground tabular-nums">{netSummary()}</span>}
                     series={networkSeries()}
-                    labels={[]}
+                    labels={untrack(history).map(point => formatTimeLabel(point.ts))}
                     height={140}
-                    maxPoints={60}
+                    maxPoints={maxPoints}
                     realtime
                     updateInterval={POLL_MS}
-                    onUpdate={netOnUpdate}
+                    onUpdate={update}
                     showLegend
                     yMin={0}
                     smooth={false}
@@ -586,7 +588,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
                     formatTooltipValue={(v) => formatSpeed(v)}
                     maxXAxisLabels={6}
                   />
-                )}
+                ); }}
               </For>
             </PanelContent>
           </Panel>

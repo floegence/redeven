@@ -2,7 +2,7 @@
 
 import { spawn } from 'node:child_process';
 import { createHash, X509Certificate } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { connect as connectTLS } from 'node:tls';
@@ -196,16 +196,16 @@ async function stopRuntime(runtime) {
   }
 }
 
-async function startRuntime(tempDir, { bind = '127.0.0.1:0', accessPassword, processSession, restartCertificate } = {}) {
+async function startRuntime(tempDir, { bind = '127.0.0.1:0', accessPassword, processSession, restartCertificate, binary, stateRoot = path.join(tempDir, 'state') } = {}) {
   const binaryPath = path.join(tempDir, 'redeven');
   if (!restartCertificate) {
-    await runCommand('go', ['build', '-tags', 'floeterm_native', '-o', binaryPath, './cmd/redeven'], {
+    if (binary) await copyFile(binary, binaryPath);
+    else await runCommand('go', ['build', '-tags', 'floeterm_native', '-o', binaryPath, './cmd/redeven'], {
       env: { ...process.env, GOWORK: 'off', CGO_ENABLED: '1' },
     });
     await installReDevPluginRuntimeFixture(tempDir);
   }
   const homeDir = path.join(tempDir, 'home');
-  const stateRoot = path.join(tempDir, 'state');
   const startupReportPath = path.join(tempDir, 'startup.json');
   await mkdir(homeDir, { recursive: true });
   if (restartCertificate) await rm(startupReportPath, { force: true });

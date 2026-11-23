@@ -393,7 +393,7 @@ export function WorkbenchFilePreviewWidget(props: WorkbenchWidgetBodyProps) {
 
   return (
     <FilePreviewSearchScope>
-    <div ref={setBodyElement} onKeyDown={event => { if (props.selected) handlePreviewSearchShortcut(event); }} class="redeven-workbench-body-surface flex h-full min-h-0 flex-col overflow-hidden">
+    <div ref={setBodyElement} onKeyDown={event => { if (props.selected) handlePreviewSearchShortcut(event); }} class="redeven-workbench-body-surface flex h-full min-h-0 flex-col overflow-hidden [content-visibility:auto]">
       <WorkbenchWidgetHeader
         titleTooltip={controller.item()?.path}
         actions={

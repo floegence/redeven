@@ -269,6 +269,9 @@ function triggerResizeObservers() {
     observer.callback(
       observer.elements.map((element) => ({
         target: element,
+        borderBoxSize: [{inlineSize: (element as HTMLElement).offsetWidth, blockSize: 0}],
+        contentBoxSize: [],
+        devicePixelContentBoxSize: [],
         contentRect: {
           width: (element as HTMLElement).offsetWidth ?? 0,
           height: 0,
