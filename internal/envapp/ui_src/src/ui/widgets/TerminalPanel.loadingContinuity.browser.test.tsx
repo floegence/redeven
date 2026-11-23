@@ -905,6 +905,21 @@ describe('TerminalPanel loading continuity', () => {
     expect(rpcState.views).toHaveLength(2);
   });
 
+  it('creates the first grid when the catalog selects its first session during creation', async () => {
+    await page.viewport(1280, 800);
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '1100px', height: '700px' }); document.body.append(host);
+    const createSession = vi.fn(async () => createdSession('first-shell'));
+    disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel"
+      sessionOperations={{ createSession, deleteSession: vi.fn() }} /></TerminalSessionCatalogProvider>, host);
+    await userEvent.click(page.getByRole('button', { name: 'New view', exact: true }));
+    await userEvent.click(page.getByRole('button', { name: 'Grid', exact: true }));
+    await expect.poll(() => rpcState.views.length).toBe(1);
+    expect(createSession).toHaveBeenCalledTimes(1);
+    expect(visibleElements(host, '[data-terminal-vacant-slot]')).toHaveLength(3);
+    expect(splitWorkspaceItems(rpcState.views[0].layout)[0]).toBe('first-shell');
+  });
+
   it('creates each pictured view with one fresh session and independent vacant panes', async () => {
     await page.viewport(1280, 800);
     let sequence = 0;

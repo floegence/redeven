@@ -1779,7 +1779,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setWorkspaceBusy(true);
     try {
       const id = await beginCreateSession(undefined, group.defaultWorkingDir, group.id, false);
-      if (id && env.env_id() === environment && workspace.activeViewId() === selectedView && activeSessionId() === selectedSession) batch(() => {
+      if (id && env.env_id() === environment && workspace.activeViewId() === selectedView && (activeSessionId() === selectedSession || activeSessionId() === id)) batch(() => {
         workspace.newView(id, template); markSessionMounted(id); setActiveSessionId(id);
         if (navigationOverlay()) setSessionDrawerOpen(false);
       });
