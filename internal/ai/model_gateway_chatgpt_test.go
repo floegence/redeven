@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,8 +13,39 @@ import (
 	"strings"
 	"testing"
 
+	flprovider "github.com/floegence/floret/v7/provider"
+	"github.com/openai/openai-go/v3/packages/param"
 	oresponses "github.com/openai/openai-go/v3/responses"
 )
+
+func TestResponsesWirePreservesFrozenNativeItems(t *testing.T) {
+	items := []json.RawMessage{json.RawMessage(`{"role":"user","content":"<&>"}`), json.RawMessage(`{"type":"function_call_output","call_id":"call","output":[{"type":"input_image","image_url":"data:image/png;base64,YWI="}],"native_extra":[9007199254740993]}`)}
+	history, err := flprovider.PrepareResponsesHistory(flprovider.ResponsesHistoryOptions{Kind: responsesNativeStateKind, ID: "model"}, items, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	params := oresponses.ResponseNewParams{Model: "model"}
+	for _, item := range history.Input() {
+		params.Input.OfInputItemList = append(params.Input.OfInputItemList, param.Override[oresponses.ResponseInputItemUnionParam](item))
+	}
+	params.SetExtraFields(map[string]any{"metadata": map[string]string{"preserve": "escaped<&>"}})
+	reference, err := responsesWireFields(params, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := responsesWireFields(params, history)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := reference.encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := actual.encode()
+	if err != nil || !bytes.Equal(want, got) {
+		t.Fatalf("native history fields differ from SDK item overrides: %s != %s (%v)", got, want, err)
+	}
+}
 
 func TestCanonicalResponsesInputNamespacesOnlyCallCopies(t *testing.T) {
 	items := oresponses.ResponseInputParam{

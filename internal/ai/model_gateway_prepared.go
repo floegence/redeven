@@ -48,15 +48,23 @@ type preparedModelWire struct {
 
 // Freeze the SDK-rendered body once. Estimation and dispatch use these exact
 // bytes, including tool aliases, reasoning controls and restored signatures.
-func newPreparedModelWire(providerType, model string, format flprovider.RequestFormat, params any, req ModelGatewayRequest, aliases providerToolContract, execute func(context.Context, ModelGatewayRequest, []byte, func(StreamEvent)) (ModelGatewayResult, error)) (*preparedModelWire, error) {
+func sdkWireFields(params any) (frozenWireFields, error) {
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return nil, err
 	}
-	body, err := readFrozenWireFields(raw)
+	return readFrozenWireFields(raw)
+}
+
+func newPreparedModelWire(providerType, model string, format flprovider.RequestFormat, params any, req ModelGatewayRequest, aliases providerToolContract, execute func(context.Context, ModelGatewayRequest, []byte, func(StreamEvent)) (ModelGatewayResult, error)) (*preparedModelWire, error) {
+	body, err := sdkWireFields(params)
 	if err != nil {
 		return nil, err
 	}
+	return prepareModelWireFields(providerType, model, format, body, req, aliases, execute)
+}
+
+func prepareModelWireFields(providerType, model string, format flprovider.RequestFormat, body frozenWireFields, req ModelGatewayRequest, aliases providerToolContract, execute func(context.Context, ModelGatewayRequest, []byte, func(StreamEvent)) (ModelGatewayResult, error)) (*preparedModelWire, error) {
 	body["stream"] = json.RawMessage("true")
 	if tools, ok := body["tools"]; ok {
 		envelope := map[string]json.RawMessage{"tools": tools}
@@ -73,7 +81,7 @@ func newPreparedModelWire(providerType, model string, format flprovider.RequestF
 		}
 		body["tools"] = envelope["tools"]
 	}
-	raw, err = body.encode()
+	raw, err := body.encode()
 	if err != nil {
 		return nil, err
 	}

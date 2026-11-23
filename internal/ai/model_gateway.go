@@ -268,7 +268,6 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 		if err != nil {
 			return nil, err
 		}
-		params.Input.OfInputItemList = responsesInput(history.Input())
 		if !p.chatGPT {
 			params.Include = append(params.Include, oresponses.ResponseIncludableReasoningEncryptedContent)
 		}
@@ -276,7 +275,11 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	// Freeze the capability decision with preparation. Always estimate the full
 	// replay input; a supported server continuation sends only its validated suffix.
 	continueServer := !p.chatGPT && p.responsesContinuation && (req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation)
-	prepared, err := newPreparedModelWire(p.providerType, req.Model, flprovider.RequestFormatOpenAIResponses, params, req, aliases, func(ctx context.Context, attempt ModelGatewayRequest, payload []byte, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
+	fields, err := responsesWireFields(params, history)
+	if err != nil {
+		return nil, err
+	}
+	prepared, err := prepareModelWireFields(p.providerType, req.Model, flprovider.RequestFormatOpenAIResponses, fields, req, aliases, func(ctx context.Context, attempt ModelGatewayRequest, payload []byte, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
 		if continueServer && history != nil {
 			if id, delta := history.Continuation(); id != "" {
 				var body map[string]json.RawMessage

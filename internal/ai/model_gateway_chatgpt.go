@@ -8,6 +8,7 @@ import (
 	"github.com/floegence/redeven/internal/chatgpt"
 	"github.com/openai/openai-go/v3/packages/param"
 	oresponses "github.com/openai/openai-go/v3/responses"
+	wirejson "github.com/segmentio/encoding/json"
 )
 
 const chatGPTStateKind = "openai_chatgpt_native_v1"
@@ -132,12 +133,18 @@ func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, items 
 	return history, nil
 }
 
-func responsesInput(items []json.RawMessage) oresponses.ResponseInputParam {
-	out := make(oresponses.ResponseInputParam, 0, len(items))
-	for _, raw := range items {
-		out = append(out, param.Override[oresponses.ResponseInputItemUnionParam](raw))
+func responsesWireFields(params oresponses.ResponseNewParams, history *flprovider.ResponsesHistory) (frozenWireFields, error) {
+	if history == nil {
+		return sdkWireFields(params)
 	}
-	return out
+	params.Input = oresponses.ResponseNewParamsInputUnion{}
+	fields, err := sdkWireFields(params)
+	if err != nil {
+		return nil, err
+	}
+	// Floret has already validated and normalized these SDK and native replay items.
+	fields["input"], err = wirejson.Append(nil, history.Input(), wirejson.TrustRawMessage)
+	return fields, err
 }
 
 const responsesNativeStateKind = "openai_responses_native_v1"
