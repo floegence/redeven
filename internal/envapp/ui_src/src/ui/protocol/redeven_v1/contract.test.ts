@@ -97,6 +97,8 @@ describe('Redeven v1 terminal notifications', () => {
     });
     expect(redevenV1TypeIds.monitor.sysMonitor).toBe(3001);
     expect(call).toHaveBeenCalledWith(3001, {}, expect.any(Function), undefined);
+    await rpc.monitor.getSysMonitor({ systemOnly: true });
+    expect(call).toHaveBeenCalledWith(3001, { system_only: true }, expect.any(Function), undefined);
   });
 
   it('accepts the complete runtime service snapshot returned by sys ping', async () => {

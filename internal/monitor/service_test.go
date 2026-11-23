@@ -178,6 +178,10 @@ func TestService_StartPublishesCachedSnapshot(t *testing.T) {
 	if got := resp.Processes[0].PID; got != 12 {
 		t.Fatalf("top memory process pid = %d, want 12", got)
 	}
+	system, err := rpcutil.CallJSON[sysMonitorReq, sysMonitorResp](context.Background(), router, TypeID_SYS_MONITOR, &sysMonitorReq{SystemOnly: true})
+	if err != nil || system.TimestampMs != resp.TimestampMs || system.CPUUsage != resp.CPUUsage || system.NetworkSpeedReceived != resp.NetworkSpeedReceived || system.NetworkSpeedSent != resp.NetworkSpeedSent || len(system.Processes) != 0 {
+		t.Fatalf("system-only projection = %+v, error = %v", system, err)
+	}
 	if systemCalls.Load() != systemBefore {
 		t.Fatalf("snapshot response should not recollect system metrics")
 	}

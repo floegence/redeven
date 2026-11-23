@@ -14,6 +14,8 @@ Monitor owns one CPU/memory/network/process snapshot for page and Workbench. All
 ## Sampling and presentation
 The service refreshes system metrics every two seconds and process metrics every ten seconds.
 
+The idle desktop island reads the cached system snapshot through the read-protected monitor RPC with `system_only`; this skips process copying, sorting and OS collection. The island spaces reads six seconds apart, allows one outstanding request per authorized session, and stops scheduling when hidden, expanded, busy or unauthorized. A new session cannot display a late result from its predecessor.
+
 Activity and Workbench arrange the charts by the panel's available width. The network axis uses one rate unit for the visible upload/download window and evenly spaced numeric ticks. The shared chart measures rendered labels and retains the required gutter between samples. Header and hover readings keep per-sample units and precision; scale rounding never changes the measured rates.
 
 Totals are not a persisted usage ledger and are not reset to zero when Redeven starts.

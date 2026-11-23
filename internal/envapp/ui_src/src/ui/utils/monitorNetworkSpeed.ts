@@ -5,11 +5,12 @@ function rateScale(bytesPerSecond: number) {
   return { divisor: 1024 ** index, unit: rateUnits[index] };
 }
 
-export function formatSpeed(bytesPerSecond: number): string {
+export function formatSpeed(bytesPerSecond: number, compact = false): string {
   if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return '0 B/s';
   const { divisor, unit } = rateScale(bytesPerSecond);
   const value = bytesPerSecond / divisor;
-  return `${divisor === 1 ? Math.round(value) : Math.round(value * 100) / 100} ${unit}`;
+  const scale = divisor === 1 || (compact && value >= 10) ? 1 : compact ? 10 : 100;
+  return `${Math.round(value * scale) / scale} ${unit}`;
 }
 
 export function resolveNetworkAxis({ max }: { max: number }) {

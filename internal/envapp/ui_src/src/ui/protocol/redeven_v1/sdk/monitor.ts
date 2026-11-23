@@ -28,6 +28,7 @@ export type SysMonitorSnapshot = {
 
 export type SysMonitorRequest = {
   sortBy?: SysMonitorSortBy;
+  systemOnly?: boolean;
 };
 
 export type SysMonitorKillProcessRequest = {

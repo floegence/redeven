@@ -16,6 +16,7 @@ import { FlowerTurnLauncherWindow as SharedFlowerTurnLauncherWindow } from '../.
 import type { DocumentAssetRecoveryReason } from '@floegence/floe-webapp-core/app';
 import { buildDesktopWindowChromeStyleText, DESKTOP_WINDOW_CHROME_STYLE_ID } from '../../../../../desktop/src/shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../../../../../desktop/src/shared/windowChromePlatform';
+import { buildDesktopEmbeddedDragRegionSnapshot } from './services/desktopEmbeddedDragRegions';
 
 const EnvContextMock = createContext({} as any);
 const FilePreviewContextMock = createContext({} as any);
@@ -2544,12 +2545,33 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   });
 
+  it('labels each compact count and fits a single recent event in a shallow ribbon', async () => {
+    const baseline = Array.from({ length: 16 }, (_, index) => ({ id: `ribbon-${index}`, title: `Review ${index}`, status: 'running' as const, unread: index < 7, queued: false }));
+    setIslandFixtureRows(baseline);
+    const fixture = await mountShell();
+    const trigger = fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!;
+    expect(trigger.innerText).toMatch(/16\s*In progress/i);
+    expect(trigger.innerText).toMatch(/7\s*Unread/i);
+    setIslandFixtureRows([{ ...baseline[0], status: 'success' }, ...baseline.slice(1)]);
+    await vi.waitFor(() => expect(fixture.companion.dataset.companionPhase).toBe('expanded'));
+    expect(elementRect(fixture.panel).height).toBeLessThanOrEqual(40);
+    trigger.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await vi.waitFor(() => expect(elementRect(fixture.panel).height).toBeGreaterThan(40));
+    await settleFrames(30);
+    expect(elementRect(fixture.panel).height).toBeLessThanOrEqual(64);
+    const list = fixture.panel.querySelector<HTMLElement>('.flower-island-list')!;
+    expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
+    expect(list.innerText).toContain('Review 0');
+    expect(list.innerText).toContain('Done');
+  });
+
   it('grows the compact desktop island downwards from the same top edge', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     const collapsed = elementRect(fixture.panel);
     expect(collapsed.height).toBe(26);
-    expect(collapsed.width).toBe(108);
+    expect(collapsed.width).toBeCloseTo(elementRect(fixture.host.querySelector<HTMLElement>('[data-flower-header-anchor]')!).width, 0);
     const samples: Array<{ width: number; height: number; top: number }> = [];
     fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.click();
     fixture.companion.querySelector<HTMLButtonElement>('[data-island-resume]')!.click();
@@ -3477,6 +3499,28 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await userEvent.click(unrelatedHandle);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('collapsed');
+  });
+
+  it('releases both titlebar margins for dismissal and restores native dragging without losing the draft', async () => {
+    await page.viewport(1280, 800);
+    const fixture = await mountShell();
+    const header = fixture.host.querySelector<HTMLElement>('[data-floe-shell-slot="top-bar"]')!;
+    const dragsAt = (x: number, y: number) => buildDesktopEmbeddedDragRegionSnapshot()?.regions.some(rect => x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) ?? false;
+    const { left, right, top } = header.getBoundingClientRect();
+    for (const x of [left + 260, right - 300]) {
+      const y = top + 15;
+      expect(dragsAt(x, y)).toBe(true);
+      await resumeIslandEditor(fixture);
+      await userEvent.fill(fixture.input, 'Keep the titlebar draft');
+      await vi.waitFor(() => expect(fixture.companion.dataset.companionPhase).toBe('expanded'));
+      expect(dragsAt(x, y)).toBe(false);
+      expect(header.contains(document.elementFromPoint(x, y))).toBe(true);
+      await userEvent.click(header, { position: { x: x - left, y: y - top } });
+      await vi.waitFor(() => expect(fixture.companion.dataset.companionPhase).toBe('collapsed'));
+      expect(fixture.input.value).toBe('Keep the titlebar draft');
+      expect(envAIPageMountSequence).toBe(1);
+      expect(dragsAt(x, y)).toBe(true);
+    }
   });
 
   it('moves focus out before hiding on outside pointer while preserving related layers and in-panel gestures', async () => {

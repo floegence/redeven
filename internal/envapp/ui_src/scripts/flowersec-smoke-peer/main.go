@@ -223,6 +223,9 @@ func newHandlers(nativeCode, visualGit, fileContinuity, visualWorkspace bool, ht
 		1130: func(context.Context, json.RawMessage) (any, *flowersec.RPCError) {
 			return map[string]bool{"workspace_revision_v1": true, "workspace_path_status_v1": true, "workspace_directory_scope_v1": true, "stash_section_diff_v1": true}, nil
 		},
+		3001: func(context.Context, json.RawMessage) (any, *flowersec.RPCError) {
+			return map[string]any{"cpu_usage": 12, "cpu_cores": 8, "memory_total_bytes": 1 << 30, "memory_used_bytes": 1 << 29, "network_bytes_received": 8000000, "network_bytes_sent": 900000, "network_speed_received": 2621440, "network_speed_sent": 65536, "platform": "linux", "processes": []any{}, "timestamp_ms": time.Now().UnixMilli()}, nil
+		},
 		4001: func(context.Context, json.RawMessage) (any, *flowersec.RPCError) {
 			return map[string]any{"server_time_ms": time.Now().UnixMilli()}, nil
 		},

@@ -11,8 +11,10 @@ import type { ContextMenuRequest } from '@floegence/floe-webapp-core/ui';
 import { createFlowerContextSources, FlowerContextSources, FlowerContextSource } from './flower/FlowerContextSource';
 import type { ManualScreenshotSource } from '../../../../flower_ui/src/manualScreenshot';
 import { buildAskFlowerContextAction } from './contextActions/askFlower';
-import { FlowerHeaderIsland, type IslandPage } from './flower/FlowerHeaderIsland';
-import { flowerIslandTransitions, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
+import { FlowerHeaderAnchor, FlowerHeaderIsland, type IslandFilter, type IslandPage } from './flower/FlowerHeaderIsland';
+import { DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR } from '../../../../../desktop/src/shared/windowChromeContract';
+import { createIslandDeviceReadings } from './flower/islandDeviceReadings';
+import { flowerIslandTransitions, islandRowActive, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
 import { installCenterEntryActivity } from './services/centerEntryActivity';
 import { prepareCenterPluginOrigin } from './services/pluginWebOrigin';
 import { flowerPageContextSnapshot } from './flower/flowerPageContext';
@@ -1202,6 +1204,29 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const islandPage = (): IslandPage => activityFlowerPresentation() === 'expanded' ? 'chat' : islandSheet();
   const [islandRows, setIslandRows] = createSignal<readonly FlowerIslandRow[]>([]);
   const [islandJournal, setIslandJournal] = createSignal<readonly FlowerIslandRow[]>([]);
+  const [islandFilter, setIslandFilter] = createSignal<IslandFilter>('all');
+  const islandCounts = createMemo(() => {
+    let active = 0, unread = 0;
+    for (const row of islandRows()) {
+      if (islandRowActive(row)) active++;
+      if (row.unread) unread++;
+    }
+    return { active, unread };
+  }, undefined, { equals: (before, after) => before?.active === after.active && before.unread === after.unread });
+  const islandVisibleRows = createMemo(() => {
+    if (islandPage() === 'recent') return islandJournal().slice(0, 3);
+    if (islandPage() !== 'list') return [];
+    if (islandFilter() === 'active') return islandRows().filter(islandRowActive);
+    if (islandFilter() === 'unread') return islandRows().filter(row => row.unread);
+    return islandRows();
+  });
+  createEffect(() => { if (islandPage() === 'compact') setIslandFilter('all'); });
+  const islandHeight = () => {
+    if (standaloneFilePreview || islandPage() === 'chat') return 544;
+    if (islandPage() === 'list') return 68 + 32 * Math.max(1, Math.min(8, islandVisibleRows().length));
+    if (islandPage() === 'recent' && islandVisibleRows().length) return 36 + 26 * islandVisibleRows().length;
+    return 32;
+  };
   const [islandActions, setIslandActions] = createSignal<FlowerIslandActions>();
   let islandTrigger: HTMLButtonElement | undefined;
   createEffect(on([flowerScopeKey, accessGateVisible], () => {
@@ -3801,6 +3826,19 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     && activityContentAvailable()
     && !recoveryBlocking()
   ));
+  createEffect(() => {
+    if (standaloneFilePreview || !activityFlowerCompanionVisible() || settingsSession.present()) return;
+    const anchor = activityFlowerAnchor();
+    const target = islandPage() === 'compact' ? anchor : anchor?.closest('[data-floe-shell-slot="top-bar"]');
+    if (!target) return;
+    target.setAttribute(DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR, 'true');
+    onCleanup(() => target.removeAttribute(DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR));
+  });
+  const islandDeviceReadings = createIslandDeviceReadings(
+    () => resourceCacheAccess().phase === 'ready' ? resourceCacheAccess().generation : null,
+    () => !standaloneFilePreview && activityFlowerCompanionVisible() && !settingsSession.present() && islandPage() === 'compact' && !islandCounts().active && !islandCounts().unread,
+    () => rpc.monitor.getSysMonitor({ systemOnly: true }),
+  );
   const activityFlowerResidentInFullPageHost = createMemo(() => {
     const host = activityFlowerFullPageHost();
     const mountContainer = flowerProductMountContainer();
@@ -5440,14 +5478,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       id="redeven-activity-flower-companion"
       label={i18n.t('shell.nav.flower')}
       anchorEdge={standaloneFilePreview ? 'bottom' : 'top'}
-      expandedWidth={standaloneFilePreview || islandPage() === 'chat' ? 544 : islandPage() === 'list' ? 416 : 336}
-      maxHeight={standaloneFilePreview || islandPage() === 'chat' ? 544 : islandPage() === 'list' ? 388 : islandPage() === 'notice' ? 84 : 73 + Math.max(1, Math.min(3, islandJournal().length)) * 44}
+      expandedWidth={standaloneFilePreview || islandPage() === 'chat' ? 544 : islandPage() === 'list' ? 396 : 316}
+      maxHeight={islandHeight()}
       class={standaloneFilePreview ? 'flower-activity-companion' : 'flower-header-surface'}
       contentHostRef={standaloneFilePreview ? setActivityFlowerCompanionContentHost : undefined}
       isOwnedInteraction={activityFlowerInteractionOwned}
       onDismiss={dismissActivityFlowerCompanion}
       onPhaseChange={setActivityFlowerCompanionPhase}
-    ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandRows()} journal={islandJournal()}
+    ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} journal={islandJournal()} counts={islandCounts()} readings={islandDeviceReadings()}
+      filter={islandFilter()} onFilter={setIslandFilter}
       onResume={() => { const actions = islandActions(); if (actions) actions.resume(); else openActivityFlowerCompanion({ focusComposer: true }); }}
       triggerRef={element => { islandTrigger = element; }} host={setActivityFlowerCompanionContentHost}
       canCompose={Boolean(islandActions()?.compose)} onCompose={() => { islandActions()?.compose?.(); openActivityFlowerCompanion({ focusComposer: true }); }}
@@ -5638,7 +5677,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onActivityReorder={ids => updatePlacement('activity', current => setBarOrder(current, ids))}
       activityBottomItems={activityBottomItems().map(withFlowerNavigationContext)}
       topBarActions={<HeaderActions />}
-      topBarAccessory={() => <div data-flower-header-anchor ref={setActivityHeaderAnchor}/>}
+      topBarAccessory={() => <FlowerHeaderAnchor counts={islandCounts()} ref={setActivityHeaderAnchor}/>}
     >
       <div class="h-full min-h-0 overflow-hidden flex flex-col">
         <PageAssetRecoveryNotice reason={viewMode() === 'activity' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
@@ -5838,7 +5877,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               {
                 id: 'workbench',
                 render: () => (
-                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <div data-flower-header-anchor ref={setWorkbenchHeaderAnchor}/>}>
+                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor counts={islandCounts()} ref={setWorkbenchHeaderAnchor}/>}>
                     <div class="flex h-full min-h-0 flex-col overflow-hidden">
                       <PageAssetRecoveryNotice reason={viewMode() === 'workbench' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
                       <div class="min-h-0 flex-1 overflow-hidden">

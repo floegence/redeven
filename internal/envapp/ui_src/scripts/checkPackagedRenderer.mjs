@@ -908,7 +908,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     }
 
     const collapsedBox = await companion.boundingBox();
-    if (!collapsedBox || collapsedBox.width !== 108 || collapsedBox.height !== 26) {
+    if (!collapsedBox || collapsedBox.width < 180 || collapsedBox.width > 280 || collapsedBox.height !== 26) {
       throw new Error(`built Flower collapsed companion has invalid geometry: ${JSON.stringify(collapsedBox)}`);
     }
     const shellGeometry = await page.evaluate(() => {
@@ -930,11 +930,13 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       await mkdir(process.env.REDEVEN_ISLAND_CAPTURE_DIR, { recursive: true });
       await page.screenshot({ path: path.join(process.env.REDEVEN_ISLAND_CAPTURE_DIR, `${name}.png`) });
     };
+    await companion.locator('.flower-island-vitals').getByText('64 kB/s', { exact: true }).waitFor();
+    assert.match(await companion.locator('.flower-island-vitals').innerText(), /CPU\s*12%\s*64 kB\/s\s*2.5 MB\/s/);
     await captureIsland('compact');
     const requestsBeforePreview = server.flowerRequests.length;
     await companion.locator('.flower-island-trigger').hover();
     await companion.locator('[data-island-page="recent"]').waitFor({ state: 'visible' });
-    await page.waitForTimeout(320);
+    await page.waitForFunction(() => globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'expanded');
     await captureIsland('recent');
     await companion.locator('.flower-island-link').click();
     await companion.getByRole('button', { name: 'Unread', exact: true }).click();
@@ -1297,7 +1299,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
           sameComposer: globalThis.__redevenBuiltFlowerIdentity.composer === globalThis.document.querySelector('.flower-composer textarea'),
           count: globalThis.document.querySelectorAll('.flower-composer textarea').length };
       });
-      if (geometry.headerHeight > 41 || geometry.entryHeight !== 26 || geometry.entryWidth !== 108
+      if (geometry.headerHeight > 41 || geometry.entryHeight !== 26 || geometry.entryWidth !== collapsedBox.width
         || !geometry.centered || !geometry.inside || !geometry.aligned || geometry.footerAnchor
         || !geometry.sameComposer || geometry.count !== 1) {
         throw new Error(`built Activity Terminal must retain its editor and header anchor: ${JSON.stringify(geometry)}`);
@@ -1305,7 +1307,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     };
     await verifyTerminalFooter();
     await page.setViewportSize({ width: 900, height: 700 });
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(450);
     await verifyTerminalFooter();
     await page.setViewportSize({ width: 1280, height: 800 });
     await resumeIsland();

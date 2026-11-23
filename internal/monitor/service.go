@@ -108,6 +108,13 @@ func (s *Service) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 
 		sortBy := "cpu"
 		if req != nil {
+			if req.SystemOnly {
+				s.mu.RLock()
+				resp := s.systemSnap.data
+				s.mu.RUnlock()
+				resp.Processes = []processInfo{}
+				return &resp, nil
+			}
 			sortBy = normalizeSortBy(req.SortBy)
 		}
 
@@ -146,7 +153,8 @@ func (s *Service) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 }
 
 type sysMonitorReq struct {
-	SortBy string `json:"sort_by,omitempty"`
+	SortBy     string `json:"sort_by,omitempty"`
+	SystemOnly bool   `json:"system_only,omitempty"`
 }
 
 type sysMonitorResp struct {

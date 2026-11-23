@@ -327,6 +327,7 @@ function buildDesktopEmbeddedDragRegionSnapshotFromMembership(
   };
 
   const dragRects = membership.roots.flatMap(({ root, noDragElements }) => {
+    if (root.matches(DESKTOP_WINDOW_CHROME_NO_DRAG_SELECTOR)) return [];
     const rootRect = normalizeRect(root.getBoundingClientRect());
     if (!rootRect) {
       return [];

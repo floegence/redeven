@@ -2,6 +2,7 @@ export type wire_sys_monitor_sort_by = 'cpu' | 'memory';
 
 export type wire_sys_monitor_req = {
   sort_by?: wire_sys_monitor_sort_by;
+  system_only?: boolean;
 };
 
 export type wire_sys_monitor_kill_process_req = {
