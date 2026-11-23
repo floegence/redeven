@@ -94,13 +94,41 @@ func canonicalResponsesInput(items oresponses.ResponseInputParam, namespace stri
 			call.Namespace = param.NewOpt(namespace)
 			item.OfFunctionCall = &call
 		}
-		raw, err := json.Marshal(item)
+		raw, err := encodeResponsesHistoryItem(item)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, raw)
 	}
 	return out, nil
+}
+
+func encodeResponsesHistoryItem(item oresponses.ResponseInputItemUnionParam) ([]byte, error) {
+	call := item.OfFunctionCallOutput
+	if call == nil || call.Output.OfResponseFunctionCallOutputItemArray == nil {
+		return json.Marshal(item)
+	}
+	parts := call.Output.OfResponseFunctionCallOutputItemArray
+	encoded := make([]json.RawMessage, 0, len(parts))
+	for _, part := range parts {
+		raw, err := part.MarshalJSON()
+		if err != nil {
+			return nil, err
+		}
+		encoded = append(encoded, raw)
+	}
+	metadata := *call
+	metadata.Output = oresponses.ResponseInputItemFunctionCallOutputOutputUnionParam{OfString: param.NewOpt("")}
+	item.OfFunctionCallOutput = &metadata
+	fields, err := sdkWireFields(item)
+	if err != nil {
+		return nil, err
+	}
+	fields["output"], err = wirejson.Append(nil, encoded, wirejson.TrustRawMessage)
+	if err != nil {
+		return nil, err
+	}
+	return fields.encode()
 }
 
 // Native history and its published envelope are owned by Floret.

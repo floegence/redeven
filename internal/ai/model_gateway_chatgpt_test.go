@@ -47,6 +47,34 @@ func TestResponsesWirePreservesFrozenNativeItems(t *testing.T) {
 	}
 }
 
+func TestResponsesToolMediaAssemblyMatchesNormalizedSDK(t *testing.T) {
+	items, _, err := buildOpenAIInput([]Message{{Role: "tool", Content: []ContentPart{{Type: "tool_result", ToolCallID: "call", Text: "inspect: <&>"}, {Type: "image", FileURI: "data:image/png;base64," + strings.Repeat("AQID", 1<<16)}, {Type: "file", Text: "document", FileURI: "https://example.com/a?b=c&d=e"}}}}, providerToolContract{})
+	if err != nil || len(items) != 1 {
+		t.Fatalf("build SDK input: %v", err)
+	}
+	before, err := json.Marshal(items[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := canonicalResponsesInput(items, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := flprovider.ResponsesHistoryOptions{Kind: responsesNativeStateKind, ID: "model"}
+	want, err := flprovider.PrepareResponsesHistory(options, []json.RawMessage{before}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := flprovider.PrepareResponsesHistory(options, actual, nil)
+	if err != nil || !bytes.Equal(want.Input()[0], got.Input()[0]) {
+		t.Fatalf("frozen tool media differs from SDK: %v", err)
+	}
+	after, err := json.Marshal(items[0])
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("encoding changed source SDK item")
+	}
+}
+
 func TestCanonicalResponsesInputNamespacesOnlyCallCopies(t *testing.T) {
 	items := oresponses.ResponseInputParam{
 		oresponses.ResponseInputItemParamOfFunctionCall(`{"namespace":"user-data"}`, "call-1", "inspect"),
