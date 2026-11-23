@@ -56,3 +56,14 @@ func TestFlowerPublicSummaryCarriesShapeWithoutRepeatedBodyLocators(t *testing.T
 		t.Fatal("invalid canonical metadata must not publish a cost")
 	}
 }
+
+func TestFlowerFileSummarySelectsOnlyPublicDetailFields(t *testing.T) {
+	source := &flruntime.ThreadActivitySummary{Renderer: "file", HasError: true, Fields: []flruntime.ThreadActivityField{
+		{Path: "/payload/path", Kind: "string", Bytes: 14}, {Path: "/payload/size_bytes", Kind: "scalar", Value: json.RawMessage("42")},
+		{Path: "/payload/operation", Kind: "string", Bytes: 4}, {Path: "/payload/error", Kind: "object", Count: 2},
+	}, Values: map[string]json.RawMessage{"/payload/path": json.RawMessage(`"/local/demo.md"`), "/payload/operation": json.RawMessage(`"read"`)}}
+	got := publicFlowerActivitySummary(source)
+	if !got.HasError || !reflect.DeepEqual(got.Fields, source.Fields[2:]) || len(got.Values) != 1 || string(got.Values["/payload/operation"]) != `"read"` {
+		t.Fatalf("detail selection differs from public file projection: %+v", got)
+	}
+}

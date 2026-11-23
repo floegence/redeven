@@ -12319,14 +12319,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <div class="flower-activity-file-read">
         <div class="flower-activity-file-toolbar">
           <span class="flower-activity-file-meta">
-            {lineSummary()}
+            {(block().line_count || !block().content) ? lineSummary() : undefined}
             <Show when={block().truncated}>
               <span class="flower-activity-file-truncated"> · {copy().chat.truncatedLabel}</span>
             </Show>
           </span>
           {fileActionButtons(() => block().action)}
         </div>
-        <pre class="flower-activity-file-read-content"><code>{block().content}</code></pre>
+        <Show when={block().content}><pre class="flower-activity-file-read-content"><code>{block().content}</code></pre></Show>
       </div>
     );
   };
@@ -12836,6 +12836,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         ref={activityNode}
         class={cn('flower-activity-inline-row', historicalToolName(item().tool_name ?? '') === 'goal_manage' && 'flower-activity-inline-row-goal', `flower-activity-inline-row-${computerObservationInterruption(item()) ? 'interrupted' : displayStatus()}`, historicalToolName(item().tool_name ?? '') === 'subagent_read_events' && 'flower-activity-inline-row-reports', item().renderer === 'web_search' && 'flower-activity-inline-row-web-search', subagentOperation() && 'flower-activity-inline-row-subagents', (inlineSubagent() || inlineSubagentField()) && 'flower-activity-inline-row-single-subagent')}
         data-flower-activity-item-id={item().item_id}
+        data-flower-file-read={presentation().title.kind === 'file' && historicalToolName(item().tool_name ?? '') === 'file_read' ? 'true' : undefined}
         title={subagentReadHint()}
         aria-description={subagentReadHint()}
         data-flower-activity-status={displayStatus()}
@@ -12894,8 +12895,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               >
                 <Show when={item().body_pending}>{historyBodyControl(() => timeline().thread_id ?? '', messageID)}</Show>
                 <Show when={fieldPresentation.failed()}><div class="flower-activity-detail-recovery" role="status">
-                  <span>{copy().chat.history.failed}</span>
-                  <Button size="sm" variant="ghost" disabled={fieldPresentation.loading()} onClick={fieldPresentation.retry}>{copy().chat.handlerRetry}</Button>
+                  <span>{item().renderer === 'file' ? copy().chat.toolActivity.detailUnavailable : copy().chat.history.failed}</span>
+                  <Show when={fieldPresentation.failed() === 'retryable'}><Button size="sm" variant="ghost" disabled={fieldPresentation.loading()} onClick={fieldPresentation.retry}>{item().renderer === 'file' ? copy().chat.toolActivity.reloadDetails : copy().chat.handlerRetry}</Button></Show>
                 </div></Show>
                 <Show when={item().approval_state === 'rejected' && !terminalDisclosure()}>
                   <div class="flower-activity-approval-rejected-detail">
@@ -12907,7 +12908,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     failed={Boolean(toolPreview.error)} retry={() => { void reloadToolPreview(); }} copy={copy().chat} />
                 </Show>
                 <Show when={!threadPreviewTool() || !previewRequest()}>
-                  <Show when={!hasDetails() && !item().body_pending}>
+                  <Show when={!hasDetails() && !item().body_pending && !(item().renderer === 'file' && item().field_summary && (!fieldPresentation.sourcePayload() || fieldPresentation.failed()))}>
                     <div class="flower-activity-empty-detail">
                       <p>{trimString(item().description) || presentation().label}</p>
                       <p>{copy().chat.toolStatuses[item().status]}</p>

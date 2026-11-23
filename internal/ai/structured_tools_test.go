@@ -56,16 +56,11 @@ func TestToolFileRead_RejectsNonRegularBinaryAndOversizedLines(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(workspace, "binary.dat"), []byte{0xff, 0xfe, 0xfd}, 0o644); err != nil {
 		t.Fatalf("write binary: %v", err)
 	}
-	large, err := os.Create(filepath.Join(workspace, "large.txt"))
-	if err != nil {
-		t.Fatalf("create large: %v", err)
+	if err := os.WriteFile(filepath.Join(workspace, "large.txt"), bytes.Repeat([]byte("a"), maxFileReadContentBytes+1), 0600); err != nil {
+		t.Fatal(err)
 	}
-	if err := large.Truncate(maxFileReadContentBytes + 1); err != nil {
-		_ = large.Close()
-		t.Fatalf("truncate large: %v", err)
-	}
-	if err := large.Close(); err != nil {
-		t.Fatalf("close large: %v", err)
+	if err := os.WriteFile(filepath.Join(workspace, "demo.md"), append([]byte("\x00\x00\x00\x1cftypmp42"), bytes.Repeat([]byte("a"), maxFileReadContentBytes)...), 0600); err != nil {
+		t.Fatal(err)
 	}
 	r := &run{agentHomeDir: workspace, workingDir: workspace}
 
@@ -77,6 +72,7 @@ func TestToolFileRead_RejectsNonRegularBinaryAndOversizedLines(t *testing.T) {
 		{name: "directory", path: "dir", wantText: "regular file"},
 		{name: "binary", path: "binary.dat", wantText: "UTF-8"},
 		{name: "large", path: "large.txt", wantText: "page limit"},
+		{name: "misnamed video", path: "demo.md", wantText: "binary"},
 	} {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {

@@ -2,7 +2,10 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
@@ -47,5 +50,32 @@ func (s *Service) GetFlowerActivityValue(ctx context.Context, meta *session.Meta
 		return flruntime.ThreadActivityValue{}, errors.New("published Floret activity value contract is unavailable")
 	}
 	input.ThreadID = identity.ThreadID(threadID)
-	return reader.ReadActivityValue(ctx, scope, input)
+	value, err := reader.ReadActivityValue(ctx, scope, input)
+	if err != nil || input.Path != "/payload" {
+		return value, err
+	}
+	// Older windows can still request a canonical-only key. Keep the atomic
+	// result and its typed nested targets, but never forward private payload keys.
+	if input.Fields == nil || slices.ContainsFunc(input.Fields, activityPayloadForbiddenKey) {
+		var members map[string]json.RawMessage
+		if err := json.Unmarshal(value.Value, &members); err != nil {
+			return flruntime.ThreadActivityValue{}, err
+		}
+		changed := false
+		for key := range members {
+			if activityPayloadForbiddenKey(key) {
+				delete(members, key)
+				changed = true
+			}
+		}
+		if changed {
+			value.Value, err = json.Marshal(members)
+		}
+	}
+	if slices.ContainsFunc(input.TextFields, activityPayloadForbiddenKey) {
+		value.TextFields = slices.DeleteFunc(slices.Clone(value.TextFields), func(field flruntime.ThreadActivityField) bool {
+			return activityPayloadForbiddenKey(strings.TrimPrefix(field.Path, "/payload/"))
+		})
+	}
+	return value, err
 }

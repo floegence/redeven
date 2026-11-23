@@ -1031,7 +1031,7 @@ function patchFileCount(item: FlowerActivityItem): number {
   return field?.count ?? (Array.isArray(item.payload?.mutations) ? item.payload.mutations.length : numericValue(item.payload?.files_changed));
 }
 
-function presentationForFile(item: FlowerActivityItem): FlowerActivityPresentation {
+function presentationForFile(item: FlowerActivityItem, words: FlowerToolActivityCopy): FlowerActivityPresentation {
   const payload = item.payload ?? {};
   const operation = operationFromPayload(payload) || 'edit';
   const verb = fileVerbForOperation(operation);
@@ -1043,11 +1043,15 @@ function presentationForFile(item: FlowerActivityItem): FlowerActivityPresentati
   const detailBlocks: FlowerActivityDetailBlock[] = [];
   let files: readonly FlowerActivityDiffFile[] = [];
   const errorBlock = errorDetailBlockForItem(item, payload);
-  if (verb === 'Read' && (!errorBlock || contentText(payload.content))) {
+  const content = contentText(payload.content);
+  const emptyRead = item.status === 'success' && !errorBlock && !item.field_summary?.has_error
+    && !item.field_summary?.fields.some(field => field.path === '/payload/content' && (field.bytes ?? 0) > 0)
+    && (payload.content === '' || payload.line_count === 0 || (numericValue(payload.line_offset) > 0 && !numericValue(payload.line_count)));
+  if (verb === 'Read' && (content || emptyRead)) {
     detailBlocks.push({
       kind: 'file_read',
       action,
-      content: contentText(payload.content),
+      content,
       line_offset: numericValue(payload.line_offset) || 1,
       line_count: numericValue(payload.line_count),
       total_lines: numericValue(payload.total_lines),
@@ -1064,7 +1068,18 @@ function presentationForFile(item: FlowerActivityItem): FlowerActivityPresentati
     detailBlocks.push({ kind: 'structured', lines: statusLines });
   }
   const changeStats = verb === 'Read' ? undefined : diffStats(files);
-  if (errorBlock) detailBlocks.push(errorBlock);
+  if (errorBlock) {
+    let message = errorBlock.error.message;
+    if (verb === 'Read') {
+      const code = asRecord(payload.error).code;
+      const lineLimit = /^line ([1-9]\d{0,8}) exceeds the ([1-9]\d{0,8})-byte page limit; use a specialized reader for this line$/u.exec(message);
+      if (code === 'FILE_READ_NOT_TEXT') message = words.fileReadNotText;
+      else if (lineLimit && (code === 'UNKNOWN' || code === 'FILE_READ_LINE_TOO_LONG')) {
+        message = words.fileReadLineLimit.replace('{line}', lineLimit[1]).replace('{limit}', Number(lineLimit[2]).toLocaleString());
+      }
+    }
+    detailBlocks.push({ ...errorBlock, error: { ...errorBlock.error, message } });
+  }
   return {
     label: titleText(title),
     title,
@@ -1659,7 +1674,7 @@ export function computerActivityResource(item: FlowerActivityItem) {
 const FLOWER_ACTIVITY_RENDERERS: Readonly<Record<FlowerActivityRenderer, FlowerActivityRendererHandler>> = {
   structured: (item, context) => presentationForStructured(item, context.copy),
   terminal: (item, context) => presentationForTerminal(item, context.copy),
-  file: (item) => presentationForFile(item),
+  file: (item, context) => presentationForFile(item, context.copy?.tools ?? toolActivityEnUS),
   patch: (item) => presentationForPatch(item),
   web_search: (item, context) => presentationForWebSearch(item, context.copy),
   web_fetch: (item) => presentationForWebFetch(item),

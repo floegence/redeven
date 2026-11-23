@@ -3,6 +3,7 @@ package ai
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
@@ -215,18 +216,39 @@ func publicFlowerActivitySummary(source *flruntime.ThreadActivitySummary) *flrun
 		return nil
 	}
 	result := *source
+	var allowed map[string]struct{}
+	if source.Renderer == fltools.ActivityRendererFile {
+		allowed = activityPayloadAllowedKeys(source.Renderer)
+	}
+	publicField := func(path string) bool {
+		key, payload := strings.CutPrefix(path, "/payload/")
+		if !payload {
+			return true
+		}
+		key, _, _ = strings.Cut(key, "/")
+		if allowed != nil {
+			_, ok := allowed[key]
+			return ok
+		}
+		return !activityPayloadForbiddenKey(key)
+	}
 	// Collapsed rows use shape and small display facts only. Detail readers
 	// resolve fresh authorized sources when opened; repeating source locators
 	// on every summary field adds bytes without providing a read capability.
 	if source.Fields != nil {
-		result.Fields = make([]flruntime.ThreadActivityField, len(source.Fields))
-		for i, field := range source.Fields {
-			result.Fields[i] = flruntime.ThreadActivityField{Path: field.Path, Kind: field.Kind,
-				Bytes: field.Bytes, Count: field.Count, Value: field.Value}
+		result.Fields = make([]flruntime.ThreadActivityField, 0, len(source.Fields))
+		for _, field := range source.Fields {
+			if publicField(field.Path) {
+				result.Fields = append(result.Fields, flruntime.ThreadActivityField{Path: field.Path, Kind: field.Kind,
+					Bytes: field.Bytes, Count: field.Count, Value: field.Value})
+			}
 		}
 	}
 	result.Values = make(map[string]json.RawMessage, len(source.Values))
 	for path, raw := range source.Values {
+		if !publicField(path) {
+			continue
+		}
 		if path == "/chips" || path == "/target_refs" {
 			var values []any
 			if json.Unmarshal(raw, &values) != nil {

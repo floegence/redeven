@@ -53,7 +53,7 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
   let scope = new AbortController();
   const lifetime = new AbortController();
   const reader = {
-    async snapshot(threadID: string, itemID: string, path: string, signal: AbortSignal, maximumBytes = 96 << 10, maximumNodes = 96, selectedFields?: readonly string[], textFields?: readonly string[]): Promise<FlowerActivityValue> {
+    async snapshot(threadID: string, itemID: string, path: string, signal: AbortSignal, maximumBytes = 96 << 10, maximumNodes = 96, selectedFields?: readonly string[], textFields?: readonly string[], recovery: 'automatic' | 'manual' = 'automatic'): Promise<FlowerActivityValue> {
       signal.throwIfAborted(); lifetime.signal.throwIfAborted();
       if (!transport.loadActivityValue) invalid('atomic value transport is unavailable');
       if (!integer(maximumBytes) || maximumBytes < 1 || maximumBytes > (256 << 10)
@@ -65,8 +65,9 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
       if (textFields && (!selectedFields || textFields.length > 8 || new Set(textFields).size !== textFields.length
         || textFields.some(field => !field || field.length > 128 || /[/~]/u.test(field) || selectedFields.includes(field)))) invalid('invalid deferred fields');
       const key = JSON.stringify([threadID, itemID, path, maximumBytes, maximumNodes, selectedFields, textFields]);
-      const result = await recoverHistoryRequest(attemptSignal => queue.run('value:' + key, attemptSignal, readSignal => transport.loadActivityValue!(threadID,
-        { item_id: itemID, path, maximum_bytes: maximumBytes, maximum_nodes: maximumNodes, ...(selectedFields ? { fields: selectedFields } : {}), ...(textFields ? { text_fields: textFields } : {}) }, readSignal), 'interactive'), 'Activity read timed out.', owned);
+      const read = (attemptSignal: AbortSignal) => queue.run('value:' + key, attemptSignal, readSignal => transport.loadActivityValue!(threadID,
+        { item_id: itemID, path, maximum_bytes: maximumBytes, maximum_nodes: maximumNodes, ...(selectedFields ? { fields: selectedFields } : {}), ...(textFields ? { text_fields: textFields } : {}) }, readSignal), 'interactive');
+      const result = await (recovery === 'manual' ? read(owned) : recoverHistoryRequest(read, 'Activity read timed out.', owned));
       owned.throwIfAborted();
       if (epoch !== generation) throw new DOMException('Read scope changed.', 'AbortError');
       if (result.thread_id !== threadID || result.item_id !== itemID || result.path !== path || !result.turn_id || !result.run_id

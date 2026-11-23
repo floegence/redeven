@@ -209,6 +209,15 @@ describe('tool failure presentation', () => {
     expect(presentation.detailBlocks).toEqual([{ kind: 'error', error: { message: 'Permission denied' } }]);
   });
 
+  it('distinguishes confirmed empty file windows from absent or deferred content', () => {
+    const read = { tool_name: 'file_read', renderer: 'file' as const, status: 'success' as const };
+    const payload = { operation: 'read', line_offset: 1 };
+    expect(presentFlowerActivityItem(item({ ...read, payload })).detailBlocks).toMatchObject([{ kind: 'file_read', line_count: 0 }]);
+    expect(presentFlowerActivityItem(item({ ...read, payload: { operation: 'read' } })).detailBlocks).toEqual([]);
+    expect(presentFlowerActivityItem(item({ ...read, payload, field_summary: { fields: [{ path: '/payload/content', kind: 'string', bytes: 4 }] } })).detailBlocks).toEqual([]);
+    expect(presentFlowerActivityItem(item({ ...read, status: 'error', payload: { ...payload, error: { code: 'FILE_READ_NOT_TEXT', message: 'line 1 is not UTF-8 text (binary data)' } } })).detailBlocks).toEqual([{ kind: 'error', error: { message: 'Cannot read this file as UTF-8 text.' } }]);
+  });
+
   it('does not repeat a question failure in its reason', () => {
     const presentation = presentFlowerActivityItem(item({ tool_name: 'user_ask', renderer: 'question', status: 'error',
       payload: { reason: 'Question validation failed', error: { message: 'Question validation failed' } },

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -271,7 +272,15 @@ func (s *Service) GetFlowerHistoryPage(ctx context.Context, meta *session.Meta, 
 		return flruntime.ThreadItemPage{}, err
 	}
 	input.ThreadID = identity.ThreadID(threadID)
-	return s.readFlowerHistoryPage(ctx, scope, input)
+	page, err := s.readFlowerHistoryPage(ctx, scope, input)
+	if err != nil {
+		return flruntime.ThreadItemPage{}, err
+	}
+	page.Items = slices.Clone(page.Items)
+	for index := range page.Items {
+		page.Items[index].ActivitySummary = publicFlowerActivitySummary(page.Items[index].ActivitySummary)
+	}
+	return page, nil
 }
 
 func (s *Service) readFlowerHistoryPage(ctx context.Context, scope threadquery.Scope, input flruntime.ThreadItemPageInput) (flruntime.ThreadItemPage, error) {

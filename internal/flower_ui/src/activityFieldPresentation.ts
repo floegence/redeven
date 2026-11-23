@@ -4,6 +4,7 @@ import type { createActivityFieldReader } from './activityFieldReader';
 import { mapFlowerActivityItem } from './flowerLiveMapper';
 import { retainEqualValue } from './presentationIdentity';
 import { replaceTerminalOutputSnapshot } from './flowerTerminalOutput';
+import { recoverableHistoryRead } from './historyReadRecovery';
 
 // One in-flight read completes even while this activity changes. The next
 // read coalesces those changes; unrelated thread updates never cancel it.
@@ -17,7 +18,7 @@ export function createActivityFieldPresentation(options: {
   execution?: () => readonly [string, string];
 }) {
   const [loaded, setLoaded] = createSignal<{ owner: string; value: FlowerActivityItem; fields: readonly FlowerActivityField[] }>();
-  const [failed, setFailed] = createSignal(false);
+  const [failed, setFailed] = createSignal<false | 'unavailable' | 'retryable'>(false);
   const [loading, setLoading] = createSignal(false);
   const owner = () => JSON.stringify([options.threadID(), options.itemID(), options.item().tool_id, options.item().renderer, options.execution?.()]);
   let scope = new AbortController();
@@ -29,7 +30,7 @@ export function createActivityFieldPresentation(options: {
   let rejected = '';
   let requested: { key: string; owner: string; thread: string; id: string; item: FlowerActivityItem } | undefined;
   const read = async () => {
-    if (busy || !requested || disposed || accepted === requested.key || rejected) return;
+    if (busy || !requested || disposed || accepted === requested.key || rejected === requested.key) return;
     const request = requested;
     const item = request.item;
     const summary = item.field_summary!;
@@ -42,7 +43,8 @@ export function createActivityFieldPresentation(options: {
       const deferred = item.renderer === 'terminal' && summary.fields.some(field => field.path === '/payload/output'
         && field.kind === 'string' && (field.bytes ?? 0) > (64 << 10)) ? ['output'] : [];
       const snapshot = fields.length || deferred.length
-        ? await options.reader.snapshot(request.thread, request.id, '/payload', signal, 256 << 10, 128, fields.length ? fields : ['status'], deferred.length ? deferred : undefined) : undefined;
+        ? await options.reader.snapshot(request.thread, request.id, '/payload', signal, 256 << 10, 128, fields.length ? fields : ['status'], deferred.length ? deferred : undefined,
+          item.renderer === 'file' ? 'manual' : 'automatic') : undefined;
       signal.throwIfAborted();
       const execution = options.execution?.();
       if (snapshot && execution && (snapshot.run_id !== execution[0] || snapshot.turn_id !== execution[1])) {
@@ -75,8 +77,8 @@ export function createActivityFieldPresentation(options: {
         fields: [...(snapshot?.text_fields ?? []), ...(goal?.text_fields ?? [])] }));
       accepted = request.key;
       rejected = '';
-    } catch {
-      if (!signal.aborted) { rejected = request.key; setFailed(true); }
+    } catch (error) {
+      if (!signal.aborted) { rejected = request.key; setFailed(item.renderer !== 'file' || recoverableHistoryRead(error) ? 'retryable' : 'unavailable'); }
     } finally {
       if (signal === scope.signal) { busy = false; setLoading(false); void read(); }
     }

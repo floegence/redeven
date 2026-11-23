@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower activity disclosure interaction
 tags: [ai, flower, activity, interaction, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -20,6 +20,8 @@ Thread Query:/Thread Read: retain technical labels and localized intent; [query 
 Floret v7.113.1 owns bounded redacted edit summaries/diffs through restart/Fork. Missing mutation metadata shows unavailable names/diffs and observed totals; never reconstruct from patches/current files or replay. Keep redacted/invalid_utf8_replaced/truncated distinct. Shared glyph/edge and inline-size-only width observation avoid row-growth measurement. Computer keeps typed failures/blank/unavailable without filler. `completed_reads` describes requested scope, not current authority; retain typed invalidation, frame/wait/index/read identity without retry claims.
 
 ## Saved output and interruptions
+
+File Activity uses the public file payload fields for both full cards and summary-selected details. Navigation uses confirmed target references, never raw payload paths. A failed text read shows its saved diagnosis in the existing disclosure, not an empty file preview or a tool retry. Preserve partial text; show zero lines only for a confirmed empty read window. Only a transient detail-read failure offers a detail reload. Reopening history never reads the current file or rewrites its recorded outcome.
 
 Keep command, output and secondary actions in reading order. Expand clipped local text without a request. Opening details may inspect authorized result metadata but never fetches an archived page. Offer more only for confirmed omitted output; place the action below the preview. Read one 8,000-byte canonical page bound to thread/turn/run/call; contiguous next/back reauthorize. Preserve the current page on transient failure and retry only that read. Clear stale or unauthorized pages. Report known partial capture separately from command status; never replay execution.
 

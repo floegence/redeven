@@ -7060,6 +7060,15 @@ button.flower-chat-md-link {
   line-height: 1.25rem;
 }
 
+[data-flower-file-read] .flower-activity-error-panel {
+  border: 0;
+  padding: 0;
+}
+
+[data-flower-file-read] .flower-activity-error-message {
+  color: var(--flower-reading-secondary);
+}
+
 .flower-activity-error-chip,
 .flower-activity-error-state {
   border: 1px solid color-mix(in srgb, var(--destructive) 28%, transparent);

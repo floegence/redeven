@@ -29,11 +29,16 @@ func TestFileReadServiceProviderActivityAndRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			var requests atomic.Int32
+			video := filepath.Join(root, "demo.md")
+			if err := os.WriteFile(video, []byte("\x00\x00\x00\x1cftypmp42"+strings.Repeat("x", 9000)), 0600); err != nil {
+				t.Fatal(err)
+			}
 			calls := []struct{ name, id, args string }{
 				{"path_find", "discover", fmt.Sprintf(`{"root":%q,"name":"*.txt","type":"file"}`, root)},
 				{"file_read", "page", fmt.Sprintf(`{"path":%q,"offset":2,"limit":400}`, path)},
 				{"file_read_many", "batch", fmt.Sprintf(`{"paths":[%q,%q],"limit":2}`, path, filepath.Join(root, "missing.txt"))},
 				{"file_read", "tail", fmt.Sprintf(`{"path":%q,"offset":1200,"limit":400}`, path)},
+				{"file_read", "video", fmt.Sprintf(`{"path":%q}`, video)},
 			}
 			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 				var request map[string]any
@@ -60,11 +65,16 @@ func TestFileReadServiceProviderActivityAndRestart(t *testing.T) {
 					if n > 1 {
 						call := calls[n-2]
 						payload := localFeedbackWireResult(t, request, call.id)
-						if payload["status"] != "success" {
+						if call.id != "video" && payload["status"] != "success" {
 							t.Errorf("scoped read failed: %+v", payload)
 						}
 						data, _ := payload["data"].(map[string]any)
 						switch call.id {
+						case "video":
+							failure, _ := payload["error"].(map[string]any)
+							if payload["status"] != "error" || failure["code"] != "FILE_READ_NOT_TEXT" || failure["retryable"] != false {
+								t.Errorf("incorrect model-visible file diagnosis: %+v", payload)
+							}
 						case "discover":
 							items, _ := data["results"].([]any)
 							if len(items) != 1 {
@@ -124,7 +134,7 @@ func TestFileReadServiceProviderActivityAndRestart(t *testing.T) {
 			final := waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(v *ThreadView) bool {
 				return v.RunStatus == "success" || v.RunStatus == "failed" || v.ApprovalPendingCount > 0
 			})
-			if final.RunStatus != "success" || final.ApprovalPendingCount != 0 || requests.Load() != 5 {
+			if final.RunStatus != "success" || final.ApprovalPendingCount != 0 || int(requests.Load()) != len(calls)+1 {
 				t.Fatalf("read required approval or execution: status=%s approvals=%d requests=%d", final.RunStatus, final.ApprovalPendingCount, requests.Load())
 			}
 			for _, restart := range []bool{false, true} {
@@ -167,7 +177,36 @@ func TestFileReadServiceProviderActivityAndRestart(t *testing.T) {
 				if err != nil || !foundResult || !strings.Contains(canonical.Content, `"next_offset"`) {
 					t.Fatalf("canonical continuation lost: %+v %v", canonical, err)
 				}
-				if !found || !foundBatch || requests.Load() != 5 {
+				page, err := svc.GetFlowerHistoryPage(t.Context(), meta, thread.ThreadID, flruntime.ThreadItemPageInput{Limit: 50})
+				if err != nil {
+					t.Fatal(err)
+				}
+				foundVideo := false
+				for _, item := range page.Items {
+					if item.Activity == nil || item.Activity.ToolID != "video" {
+						continue
+					}
+					if item.ActivitySummary == nil || !item.ActivitySummary.HasError {
+						t.Fatal("failed file read has no error summary")
+					}
+					var fields []string
+					for _, field := range item.ActivitySummary.Fields {
+						if name, ok := strings.CutPrefix(field.Path, "/payload/"); ok {
+							if name == "path" {
+								t.Fatal("public summary advertised a private path")
+							}
+							fields = append(fields, name)
+						}
+					}
+					for _, selection := range [][]string{fields, append(fields, "path"), nil} {
+						value, err := svc.GetFlowerActivityValue(t.Context(), meta, thread.ThreadID, flruntime.ThreadActivityValueInput{ItemID: item.ID, Path: "/payload", Fields: selection, MaximumBytes: 256 << 10, MaximumNodes: 128})
+						if err != nil || strings.Contains(string(value.Value), `"path"`) || !strings.Contains(string(value.Value), `"FILE_READ_NOT_TEXT"`) {
+							t.Fatalf("public detail on restart=%v: %s %v", restart, value.Value, err)
+						}
+					}
+					foundVideo = true
+				}
+				if !found || !foundBatch || !foundVideo || int(requests.Load()) != len(calls)+1 {
 					t.Fatal("Activity missing or restart dispatched provider")
 				}
 			}

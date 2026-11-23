@@ -461,7 +461,10 @@ func (r *run) toolFileRead(ctx context.Context, args FileReadArgs) (FileReadResu
 			if lineNumber >= start {
 				if len(line)+len(part) > maxFileReadContentBytes {
 					if out.LineCount == 0 {
-						return FileReadResult{}, fmt.Errorf("line %d exceeds the %d-byte page limit; use a specialized reader for this line", lineNumber, maxFileReadContentBytes)
+						if bytes.IndexByte(part, 0) >= 0 {
+							return FileReadResult{}, fileReadNotText(lineNumber)
+						}
+						return FileReadResult{}, &aitools.ToolError{Code: aitools.ErrorCodeFileReadLineTooLong, Message: fmt.Sprintf("line %d exceeds the %d-byte page limit; use a specialized reader for this line", lineNumber, maxFileReadContentBytes)}
 					}
 					out.Content, out.Truncated, out.NextOffset = content.String(), true, start+out.LineCount
 					return out, nil
@@ -480,7 +483,7 @@ func (r *run) toolFileRead(ctx context.Context, args FileReadArgs) (FileReadResu
 			continue
 		}
 		if !utf8.Valid(line) || bytes.IndexByte(line, 0) >= 0 {
-			return FileReadResult{}, fmt.Errorf("line %d is not UTF-8 text (binary data)", lineNumber)
+			return FileReadResult{}, fileReadNotText(lineNumber)
 		}
 		encoded, err := json.Marshal(string(line))
 		if err != nil {
@@ -488,7 +491,7 @@ func (r *run) toolFileRead(ctx context.Context, args FileReadArgs) (FileReadResu
 		}
 		if content.Len()+len(line) > maxFileReadContentBytes || encodedBytes+len(encoded)-2 > maxFileReadJSONBytes {
 			if out.LineCount == 0 {
-				return FileReadResult{}, fmt.Errorf("line %d exceeds the encoded page limit; use a specialized reader for this line", lineNumber)
+				return FileReadResult{}, &aitools.ToolError{Code: aitools.ErrorCodeFileReadLineTooLong, Message: fmt.Sprintf("line %d exceeds the encoded page limit; use a specialized reader for this line", lineNumber)}
 			}
 			break
 		}
@@ -501,6 +504,10 @@ func (r *run) toolFileRead(ctx context.Context, args FileReadArgs) (FileReadResu
 		out.NextOffset = start + out.LineCount
 	}
 	return out, nil
+}
+
+func fileReadNotText(line int) *aitools.ToolError {
+	return &aitools.ToolError{Code: aitools.ErrorCodeFileReadNotText, Message: fmt.Sprintf("line %d is not UTF-8 text (binary data)", line)}
 }
 
 func (r *run) toolFileWrite(ctx context.Context, args FileWriteArgs) (FileMutationResult, error) {

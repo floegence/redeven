@@ -19,6 +19,8 @@ const (
 	ErrorCodeToolResultTooLarge           ErrorCode = "TOOL_RESULT_TOO_LARGE"
 	ErrorCodeNotFound                     ErrorCode = "NOT_FOUND"
 	ErrorCodeInvalidPath                  ErrorCode = "INVALID_PATH"
+	ErrorCodeFileReadNotText              ErrorCode = "FILE_READ_NOT_TEXT"
+	ErrorCodeFileReadLineTooLong          ErrorCode = "FILE_READ_LINE_TOO_LONG"
 	ErrorCodeInvalidArguments             ErrorCode = "INVALID_ARGUMENTS"
 	ErrorCodePermissionDenied             ErrorCode = "PERMISSION_DENIED"
 	ErrorCodeTargetRequired               ErrorCode = "TARGET_REQUIRED"
