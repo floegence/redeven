@@ -1143,8 +1143,6 @@
       "originalImage": "Captura original",
       "scratchWorkspace": "Nenhum selecionado",
       "useScratchWorkspace": "Remover a seleção do diretório de trabalho",
-      "viewExecutionResult": "Ver resultado da execução",
-      "terminalExitUnconfirmed": "O processo terminou, mas não foi possível confirmar o resultado da ferramenta neste turno. O comando não será executado novamente de forma automática.",
       "awaitingConfirmation": "A resposta está pronta. A conclusão ainda não foi confirmada.",
       "confirmCompletion": "Confirmar conclusão",
       "confirmationFailed": "Não foi possível confirmar a conclusão. A solicitação não foi executada novamente."

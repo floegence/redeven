@@ -875,8 +875,6 @@
     "originalImage": "Original screenshot",
     "scratchWorkspace": "None selected",
     "useScratchWorkspace": "Clear working directory",
-    "viewExecutionResult": "View execution result",
-    "terminalExitUnconfirmed": "The process exited, but this turn could not confirm the tool result. The command will not run again automatically.",
     "awaitingConfirmation": "Reply ready. Completion is unconfirmed.",
     "confirmCompletion": "Confirm completion",
     "confirmationFailed": "Completion could not be confirmed. The request was not rerun."

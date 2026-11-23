@@ -1143,8 +1143,6 @@
       "originalImage": "Capture originale",
       "scratchWorkspace": "Aucun dossier sélectionné",
       "useScratchWorkspace": "Retirer le dossier de travail",
-      "viewExecutionResult": "Afficher le résultat de l’exécution",
-      "terminalExitUnconfirmed": "Le processus est terminé, mais le résultat de l’outil n’a pas pu être confirmé pour ce tour. La commande ne sera pas relancée automatiquement.",
       "awaitingConfirmation": "La réponse est prête. Sa finalisation reste à confirmer.",
       "confirmCompletion": "Confirmer la finalisation",
       "confirmationFailed": "La finalisation n’a pas pu être confirmée. La demande n’a pas été relancée."

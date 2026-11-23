@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { transform } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -301,6 +302,17 @@ describe('Desktop shared i18n dictionaries', () => {
     }
     expect(source).not.toMatch(/from ['"]\.\/locales\/(?:zh-CN|zh-TW|ja-JP|ko-KR|de-DE|fr-FR|es-ES|pt-BR|ru-RU)['"]/);
   });
+
+  const catalogDir = path.resolve(__dirname, 'locales/catalogs');
+  it.each(fs.readdirSync(catalogDir).filter(name => name.endsWith('.json')))(
+    'rejects duplicate message keys in %s', async (name) => {
+      await transform(fs.readFileSync(path.join(catalogDir, name), 'utf8'), {
+        loader: 'json',
+        sourcefile: name,
+        logOverride: { 'duplicate-object-key': 'error' },
+      });
+    },
+  );
 
   it('keep every locale shape, placeholder, and protected term aligned with en-US', () => {
     for (const locale of REDEVEN_SUPPORTED_LOCALES) {

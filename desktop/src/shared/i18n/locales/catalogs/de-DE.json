@@ -1143,8 +1143,6 @@
       "originalImage": "Originaler Screenshot",
       "scratchWorkspace": "Nicht ausgewählt",
       "useScratchWorkspace": "Auswahl des Arbeitsverzeichnisses aufheben",
-      "viewExecutionResult": "Ausführungsergebnis anzeigen",
-      "terminalExitUnconfirmed": "Der Prozess wurde beendet, aber das Werkzeugergebnis konnte in diesem Durchgang nicht bestätigt werden. Der Befehl wird nicht automatisch erneut ausgeführt.",
       "awaitingConfirmation": "Die Antwort ist bereit. Der Abschluss ist noch unbestätigt.",
       "confirmCompletion": "Abschluss bestätigen",
       "confirmationFailed": "Der Abschluss konnte nicht bestätigt werden. Die Anfrage wurde nicht erneut ausgeführt."

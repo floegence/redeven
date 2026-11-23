@@ -1143,8 +1143,6 @@
       "originalImage": "Captura original",
       "scratchWorkspace": "Sin seleccionar",
       "useScratchWorkspace": "Quitar el directorio de trabajo",
-      "viewExecutionResult": "Ver resultado de ejecución",
-      "terminalExitUnconfirmed": "El proceso terminó, pero no se pudo confirmar el resultado de la herramienta en este turno. El comando no volverá a ejecutarse automáticamente.",
       "awaitingConfirmation": "La respuesta está lista. Falta confirmar la finalización.",
       "confirmCompletion": "Confirmar finalización",
       "confirmationFailed": "No se pudo confirmar la finalización. La solicitud no volvió a ejecutarse."
