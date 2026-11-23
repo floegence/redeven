@@ -3,7 +3,7 @@ import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ConversationDefaultsSettings } from './ConversationDefaultsSettings';
-import type { FlowerSurfaceAdapter } from '../../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerSettingsSnapshot, FlowerSurfaceAdapter } from '../../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../../../flower_ui/src/copy';
 import { settingsSnapshot } from '../../FlowerSurface.navigation.testHarness';
 const state = vi.hoisted(() => ({ directory: undefined as any, reasoning: undefined as any }));
@@ -18,14 +18,14 @@ vi.mock('../../../../../../flower_ui/src/filePicker/FlowerWorkingDirPickerDialog
 let dispose: (() => void) | undefined;
 beforeEach(() => vi.clearAllMocks()); afterEach(() => { dispose?.(); document.body.replaceChildren(); });
 const preferences = { model_id: 'p/a', working_dir: '/work', reasoning_by_model: {}, revision: 1 };
-function mount(failLoad = false) {
- const snapshot = { ...settingsSnapshot(), conversation_preferences: preferences, model_directory: { current_model_id: 'p/a', sources: [], models: [{id:'p/a',label:'Model A', state:'ready'}, {id:'p/b',label:'Model B',state:'ready'}] } };
+function mount() {
+ const snapshot: FlowerSettingsSnapshot = { ...settingsSnapshot(), conversation_preferences: preferences, model_directory: { current_model_id: 'p/a', sources: [], models: [{id:'p/a',label:'Model A', state:'ready'}, {id:'p/b',label:'Model B',state:'ready'}] } };
  const adapter = { loadSettings: vi.fn(async () => snapshot), saveConversationPreferences: vi.fn(async (patch: any) => ({ ...preferences, ...patch, revision:2 })), canMutate:true, getWorkingDirectoryPathContext:vi.fn(), listWorkingDirectoryEntries:vi.fn() } as unknown as FlowerSurfaceAdapter;
- if (failLoad) vi.mocked(adapter.loadSettings).mockRejectedValueOnce(new Error('load offline'));
  const host = document.createElement('div'); document.body.append(host);
  const [allowed, setAllowed] = createSignal(true), [scope, setScope] = createSignal('env:a'); const changed = vi.fn();
- dispose = render(() => <ConversationDefaultsSettings adapter={adapter} copy={DEFAULT_FLOWER_SURFACE_COPY} canEdit={allowed()} active revision={0} generation={0} scope={scope()} onChanged={changed} />, host);
- return {adapter,host,setAllowed,setScope,changed};
+ const reload = vi.fn();
+ dispose = render(() => <ConversationDefaultsSettings adapter={adapter} snapshot={snapshot} copy={DEFAULT_FLOWER_SURFACE_COPY} canEdit={allowed()} active generation={0} scope={scope()} onSaved={changed} reload={reload} />, host);
+ return {adapter,host,setAllowed,setScope,changed,reload};
 }
 async function loaded() { await vi.waitFor(() => expect(document.querySelector('select')).not.toBeNull()); }
 it('opens with reads only and patches only the selected personal model', async () => {
@@ -54,11 +54,12 @@ it('does not publish a late save into another scope', async () => {
 });
 it('keeps a failed write explicit and never retries it automatically', async () => {
  const fixture=mount(); await loaded(); vi.mocked(fixture.adapter.saveConversationPreferences!).mockRejectedValueOnce(new Error('revision conflict'));
- state.directory.onSelect('/draft'); await vi.waitFor(() => expect(fixture.host.textContent).toContain('revision conflict'));
+ state.directory.onSelect('/draft'); await vi.waitFor(() => expect(fixture.host.textContent).toContain(DEFAULT_FLOWER_SURFACE_COPY.settings.read.preferencesNotSaved));
+ const reload = [...fixture.host.querySelectorAll('button')].find(button => button.textContent === DEFAULT_FLOWER_SURFACE_COPY.settings.read.retry)!;
+ reload.click(); expect(fixture.reload).toHaveBeenCalledOnce();
  expect(fixture.adapter.saveConversationPreferences).toHaveBeenCalledOnce(); expect(fixture.changed).not.toHaveBeenCalled();
 });
-it('contains a failed initial read and recovers through Refresh', async () => {
- const fixture=mount(true); await vi.waitFor(() => expect(fixture.host.textContent).toContain('load offline'));
- const retry=[...fixture.host.querySelectorAll('button')].find(button => button.textContent==='common.actions.refresh')!; retry.click(); await loaded();
- expect(fixture.adapter.loadSettings).toHaveBeenCalledTimes(2); expect(fixture.adapter.saveConversationPreferences).not.toHaveBeenCalled();
+it('renders the panel snapshot without starting another settings read', async () => {
+ const fixture=mount(); await loaded();
+ expect(fixture.adapter.loadSettings).not.toHaveBeenCalled(); expect(fixture.adapter.saveConversationPreferences).not.toHaveBeenCalled();
 });

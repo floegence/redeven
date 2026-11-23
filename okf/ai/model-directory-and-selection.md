@@ -3,7 +3,7 @@ type: AI Configuration Contract
 title: Model directory and selection
 tags: [ai, models, providers, settings]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -28,6 +28,8 @@ reported limit. Reset restores endpoint facts. Refresh never silently changes
 saved selection or manual settings.
 
 Profiles separate selection, overrides, custom definitions and default identity from metadata; visibility changes none of selection, identity, capabilities or routing.
+
+Personal defaults and the provider editor in Environment settings share one settings read per revision, with independent edit permissions. A provider switch uses the configuration acknowledged by the bundle write; disabling the current provider retains the saved model ID. A failed same-owner refresh keeps confirmed settings visible. Retry only reads; an authority change retires the old form and its results.
 
 Flower groups icon/name rows by provider: inline title/search/close, icon tiles, selection outline/check and fixed footer. Desktop: viewport-bounded 17rem width, 20rem height cap, 24px minimum rows, 10px labels and 9px provider headings. Touch: 44px targets, 16px search. Preserve search, aliases, keyboard control, refresh and management. Hide limits, image/search capabilities, quantization and alias descriptions. Unavailable rows show brief status with tooltip/accessibility reasons. Attachment feedback requires checks or attention. Long names/headings truncate with tooltips; scroll vertically.
 

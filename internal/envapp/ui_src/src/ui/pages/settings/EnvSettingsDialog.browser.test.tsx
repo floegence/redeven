@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { EnvSettingsDialog } from './EnvSettingsDialog';
 import { createSettingsSession } from '../../../../../../settings_ui/src/settingsSession';
+import { createFlowerModelReadResource } from '../../../../../../flower_ui/src/modelDirectory';
 import type { FlowerSettingsSnapshot } from '../../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { TerminalSettingsAttachmentsProvider, terminalSettingsResource, useTerminalSettingsAttachments, type TerminalSettingsAttachment } from '../../services/terminalSettingsTargets';
 import { envComputerViewerFrameRate } from '../../services/computerViewerPreferences';
@@ -52,7 +53,7 @@ function LiveTerminalFixture() {
   return null;
 }
 const save = vi.fn(async () => { setLoading(true); return snapshot; });
-const adapter = { runtime: { display_name: 'Test environment' }, computerManagement: { loadEnvironment: vi.fn(async () => ({ hostname: 'Test environment', platform: 'linux', managed: { state: 'ready' }, desktop: { state: 'ready' }, chrome: { installations: [], profiles: [] } })), loadExtensionStatus: vi.fn(async () => ({ installations: [], profiles: [] })), setupExtension: vi.fn(), openExtension: vi.fn() }, loadSettings: async () => snapshot, canMutate: true, saveComputerUseEnabled: vi.fn(async (enabled: boolean) => ({ ...snapshot, defaults: { ...snapshot.defaults, computer_use_enabled: enabled } })), saveDefaultPermission: save, saveModelProfile: save, extensions: {
+const adapter = { runtime: { display_name: 'Test environment' }, computerManagement: { loadEnvironment: vi.fn(async () => ({ hostname: 'Test environment', platform: 'linux', managed: { state: 'ready' }, desktop: { state: 'ready' }, chrome: { installations: [], profiles: [] } })), loadExtensionStatus: vi.fn(async () => ({ installations: [], profiles: [] })), setupExtension: vi.fn(), openExtension: vi.fn() }, loadSettings: async () => snapshot, canMutate: true, saveComputerUseEnabled: vi.fn(async (enabled: boolean) => ({ ...snapshot, defaults: { ...snapshot.defaults, computer_use_enabled: enabled } })), saveDefaultPermission: save, saveModelProfile: () => save(), extensions: {
   canInteract: () => true, canAdmin: () => true, plugins: agentPluginsFixture(),
   listSkills: async () => ({ skills: [], catalog_version: 1 }), listSkillSources: async () => ({ items: [] }), listMCP: async () => ({ servers: [] }),
 } };
@@ -62,7 +63,7 @@ const env = {
   openFlowerConversation: storageNavigation.thread, openSurface: storageNavigation.surface, openFileBrowserAtPath: storageNavigation.files, setViewMode: storageNavigation.workbench,
   env_id: () => 'one', flowerScopeKey: () => 'one:incarnation', env: () => ({ permissions: { can_admin: true, can_read: true, can_write: true, can_execute: true } }),
   settingsSeq: () => 0, settingsOrigin: () => fromFlower ? { kind: 'flower' } : null, returnFromSettingsOrigin: returnToFlower, settingsFocusSeq: () => session.revision(), settingsFocusSection: () => session.target()?.section,
-  openSettings: (section: string, target?: { resource?: string }) => session.open({ section: section as never, ...target }), bumpSettingsSeq: changes,
+  openSettings: (section: string, target?: { resource?: string }) => session.open({ section: section as never, ...target }), bumpSettingsSeq: () => changes(),
   createSettingsFlowerAdapter: async () => adapter,
 };
 vi.mock('../EnvContext', async original => ({ ...await original<object>(), useEnvContext: () => env }));
@@ -102,6 +103,92 @@ function mount(section: 'terminal' | 'ai' | 'runtime' | 'extensions' | 'browser'
       <EnvSettingsDialog onOpenAutomation={storageNavigation.automation} onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
   }, host);
 }
+it('shares one Flower settings read and keeps the last provider switch confirmed through a failed refresh', async () => {
+  let current: FlowerSettingsSnapshot = { ...snapshot, conversation_preferences: { working_dir: '/personal', reasoning_by_model: {}, revision: 3 } };
+  let failRefresh!: (reason: Error) => void;
+  const read = vi.fn(async () => current);
+  const [revision, setRevision] = createSignal(0);
+  const resource = createFlowerModelReadResource({ scope: () => String(revision()), loadConfiguration: read,
+    loadDirectory: async () => ({ current_model_id: 'openai/gpt-5.2', sources: [], models: [] }) });
+  vi.spyOn(env, 'settingsSeq').mockImplementation(revision);
+  vi.spyOn(env, 'bumpSettingsSeq').mockImplementation(() => setRevision(value => value + 1));
+  const load = vi.spyOn(adapter, 'loadSettings').mockImplementation(resource.loadSettings);
+  const saveProvider = vi.spyOn(adapter, 'saveModelProfile').mockImplementation(async () => {
+    current = { ...snapshot, model_profile: { ...snapshot.model_profile!, providers: [{ ...snapshot.model_profile!.providers[0], enabled: false }] } };
+    return current;
+  });
+  mount('ai');
+  const toggle = page.getByRole('switch', { name: 'Disable OpenAI' });
+  await expect.element(toggle).toBeEnabled();
+  expect(load).toHaveBeenCalledTimes(1);
+  const defaults = document.querySelector('[data-testid="conversation-defaults-settings"] fieldset');
+  expect(defaults).not.toBeNull();
+  read.mockImplementationOnce(() => new Promise((_, reject) => { failRefresh = reject; }));
+  const switchNode = toggle.element();
+  await toggle.click();
+  await expect.poll(() => switchNode.getAttribute('aria-checked')).toBe('false');
+  await expect.poll(() => typeof failRefresh).toBe('function');
+  expect(document.activeElement).toBe(switchNode);
+  expect(document.querySelector('[data-testid="conversation-defaults-settings"] fieldset')).toBe(defaults);
+  expect(defaults?.textContent).toContain('/personal');
+  failRefresh(new Error('private transport detail'));
+  const notice = page.getByRole('alert');
+  await expect.element(notice).toHaveTextContent('Could not refresh Flower settings. Showing the last confirmed settings.');
+  expect(document.body.textContent).not.toContain('private transport detail');
+  expect(document.body.textContent).not.toContain('Flower settings are still loading.');
+  expect(switchNode.getAttribute('aria-checked')).toBe('false');
+  await page.getByRole('button', { name: 'Retry loading' }).click();
+  await expect.element(notice).not.toBeInTheDocument();
+  expect(load).toHaveBeenCalledTimes(3);
+  expect(saveProvider).toHaveBeenCalledOnce();
+  expect(document.querySelector('[data-testid="conversation-defaults-settings"] fieldset')).toBe(defaults);
+});
+
+it.each([1440, 390])('groups the localized Flower load error and read-only retry at %ipx', async width => {
+  writeStoredLanguagePreference('zh-CN');
+  await page.viewport(width, 900);
+  const load = vi.spyOn(adapter, 'loadSettings').mockRejectedValueOnce(new Error('private transport detail'));
+  mount('ai');
+  const alert = page.getByRole('alert');
+  await expect.element(alert).toHaveTextContent('无法加载 Flower 设置。');
+  const retry = page.getByRole('button', { name: '重新加载' });
+  const text = alert.element().getBoundingClientRect();
+  const button = retry.element().getBoundingClientRect();
+  if (width < 600) {
+    expect(button.top).toBeGreaterThanOrEqual(text.bottom);
+    expect(Math.abs(button.left - text.left)).toBeLessThan(2);
+  } else {
+    expect(button.left).toBeGreaterThanOrEqual(text.right);
+    expect(button.top).toBeLessThan(text.bottom);
+  }
+  expect(document.body.textContent).not.toContain('Flower 设置仍在加载');
+  await page.screenshot({ path: `../../../../dist/flower-settings-feedback/read-${width}.png` });
+  await retry.click();
+  await expect.element(alert).not.toBeInTheDocument();
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('retires personal defaults when read authority changes during a Flower refresh', async () => {
+  const [allowed, setAllowed] = createSignal(true);
+  const [revision, setRevision] = createSignal(0);
+  vi.spyOn(env, 'env').mockImplementation(() => ({ permissions: { can_read: allowed(), can_write: true, can_execute: true, can_admin: true } }));
+  vi.spyOn(env, 'settingsSeq').mockImplementation(revision);
+  let finish!: (settings: FlowerSettingsSnapshot) => void;
+  const load = vi.spyOn(adapter, 'loadSettings');
+  mount('ai');
+  await expect.element(page.getByRole('switch', { name: 'Disable OpenAI' })).toBeVisible();
+  load.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  setRevision(1);
+  await expect.poll(() => typeof finish).toBe('function');
+  setAllowed(false);
+  expect(document.querySelector('[data-testid="conversation-defaults-settings"]')).toBeNull();
+  finish({ ...snapshot, conversation_preferences: { working_dir: '/old-authority', reasoning_by_model: {}, revision: 7 } });
+  setAllowed(true);
+  await expect.element(page.getByRole('switch', { name: 'Disable OpenAI' })).toBeVisible();
+  expect(document.body.textContent).not.toContain('/old-authority');
+});
+
 it('retries a failed generic settings read within the current domain category', async () => {
   mount('appearance');
   setSettingsError(new Error('Settings connection interrupted'));

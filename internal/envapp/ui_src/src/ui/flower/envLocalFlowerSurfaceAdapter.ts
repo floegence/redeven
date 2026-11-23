@@ -559,6 +559,10 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
 
   const resource = options.modelReadResource ?? createEnvFlowerModelReadResource(() => String(options.settingsRevision?.() ?? 0));
   const directoryForSurface = (directory: FlowerModelDirectory) => visibleDirectory(directory, options.desktopSessionTargetRoute === 'remote_desktop');
+  const settingsForSurface = (snapshot: FlowerSettingsSnapshot) => {
+    const guarded = restrictChatGPTForRemoteDesktop(snapshot, options.desktopSessionTargetRoute === 'remote_desktop');
+    return guarded.model_directory ? withFlowerModelDirectory(guarded, directoryForSurface(guarded.model_directory)) : guarded;
+  };
   const preferences = createFlowerConversationPreferenceClient({
     load: signal => fetchFlowerJSON<FlowerConversationPreferences>('/_redeven_proxy/api/ai/conversation_preferences', { method: 'GET', signal }),
     patch: patch => fetchFlowerJSON<FlowerConversationPreferences>('/_redeven_proxy/api/ai/conversation_preferences', { method: 'PATCH', body: JSON.stringify(patch) }),
@@ -569,8 +573,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     options.signal?.throwIfAborted();
     const snapshot = { ...settings, conversation_preferences };
     if (options.isAvailable?.() === false) throw new DOMException('Flower settings load cancelled.', 'AbortError');
-    const guarded = restrictChatGPTForRemoteDesktop(snapshot, options.desktopSessionTargetRoute === 'remote_desktop');
-    return guarded.model_directory ? withFlowerModelDirectory(guarded, directoryForSurface(guarded.model_directory)) : guarded;
+    return settingsForSurface(snapshot);
   }, 'Flower settings read timed out.', signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal, 0);
 
   const messageFiles: Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'> = {
@@ -777,7 +780,6 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       return snapshot;
     },
     saveModelProfile: async (draft) => {
-      resource.invalidate();
       const providerAPIKeyPatches: FlowerSecretPatch[] = draft.model_profile.providers.flatMap((provider): FlowerSecretPatch[] => {
         if (provider.provider_api_key === undefined) return [];
         const providerID = trim(provider.id);
@@ -797,7 +799,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       const modelProfile = await draftToModelProfile(draft);
       options.signal?.throwIfAborted();
       if (options.canMutate === false) throw new DOMException('Flower access is read-only.', 'NotAllowedError');
-      const result = await settingsJSON<{ account_sign_outs?: FlowerSettingsSnapshot['account_sign_outs'] }>('/_redeven_proxy/api/ai/provider_bundle', {
+      const result = await settingsJSON<{ settings: AgentSettingsResponse; account_sign_outs?: FlowerSettingsSnapshot['account_sign_outs'] }>('/_redeven_proxy/api/ai/provider_bundle', {
         method: 'PUT',
         body: JSON.stringify({
           auth_schema_version: 1,
@@ -807,7 +809,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
         }),
       });
       resource.invalidate();
-      return { ...await loadSettings(), account_sign_outs: result.account_sign_outs };
+      return { ...settingsForSurface(mapEnvFlowerSettings(result.settings)), account_sign_outs: result.account_sign_outs };
     },
     saveConversationPreferences: async patch => {
       const saved = await preferences.save(patch);

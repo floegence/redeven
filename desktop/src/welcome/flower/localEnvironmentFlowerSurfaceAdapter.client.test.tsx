@@ -185,6 +185,20 @@ function bridgeWithMainReadOwnership(bridge: DesktopSettingsBridge): DesktopSett
 }
 
 describe('Local Environment Flower surface adapter', () => {
+  it('uses the confirmed provider bundle without depending on another settings read', async () => {
+    const initial = settingsResponse();
+    const settings = { ...initial, ai: { ...initial.ai!, providers: initial.ai!.providers!.map(provider => ({ ...provider, enabled: false })) } };
+    const bridge = bridgeFor(request => {
+      if (request.path.endsWith('/provider_bundle') && request.method === 'PUT') return { settings, account_sign_outs: [] };
+      throw new Error('Read unavailable');
+    });
+    const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge);
+    const saved = await adapter.saveModelProfile({ model_profile: mapRuntimeFlowerSettings(settings).model_profile! });
+    expect(saved.model_profile?.providers[0].enabled).toBe(false);
+    expect(saved.model_profile?.current_model_id).toBe(initial.ai!.current_model_id);
+    expect(saved.account_sign_outs).toEqual([]);
+    expect(bridge.requestRuntimeFlower).toHaveBeenCalledOnce();
+  });
   it('removes one local ChatGPT registration and refreshes the settings surface', async () => {
     const requests: RuntimeFlowerRequest[] = [];
     const bridge = bridgeFor(request => { requests.push(request); return {}; });

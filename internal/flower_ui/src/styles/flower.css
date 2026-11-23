@@ -11506,6 +11506,10 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-settings-model-stat dt { color: var(--muted-foreground); font-size: var(--floe-type-caption); line-height: 1.5; overflow-wrap: anywhere; }
 .flower-settings-model-stat dd { display: flex; flex-wrap: wrap; min-height: 24px; align-items: center; margin: 0; color: var(--foreground); font-size: var(--floe-type-control); line-height: 1.5; font-variant-numeric: tabular-nums; }
 .flower-settings-model-notice { margin: 0; padding-block: 0 14px; font-size: var(--floe-type-supporting); line-height: 1.6; }
+.flower-settings-read-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--border)); border-radius: 8px; background: color-mix(in srgb, var(--warning) 6%, var(--background)); color: var(--foreground); }
+.flower-settings-read-notice > [role='alert'] { display: flex; flex: 1 1 22rem; align-items: baseline; gap: 8px; min-width: 0; font-size: var(--floe-type-supporting); line-height: 1.5; overflow-wrap: anywhere; }
+.flower-settings-read-notice > [role='alert'] svg { flex: none; align-self: flex-start; margin-top: 2px; width: 14px; height: 14px; color: var(--warning); }
+.flower-settings-read-notice > button { flex: none; }
 .flower-settings-current-model .flower-reasoning-control { max-width: 100%; }
 .flower-settings-toggle-group .flower-settings-toggle-card { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 17px 0; border: 0; border-radius: 0; background: transparent; font-size: var(--floe-type-control); }
 @media (pointer: coarse) { .flower-settings-policy-card { min-height: 44px; } }

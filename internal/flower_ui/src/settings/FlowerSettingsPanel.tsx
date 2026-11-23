@@ -1,9 +1,9 @@
-import { Show, createResource, createSignal, createEffect, on, onCleanup } from 'solid-js';
-import { Button } from '@floegence/floe-webapp-core/ui';
+import { Show, createMemo, createResource, createSignal, createEffect, on, onCleanup, type Accessor, type JSX } from 'solid-js';
 import { withFlowerModelDirectory } from '../modelDirectory';
 import { FlowerSettingsSurface } from './FlowerSettingsSurface';
 import { FlowerGlobalRules } from './FlowerGlobalRules';
-import type { FlowerSurfaceAdapter, FlowerSettingsSnapshot } from '../contracts/flowerSurfaceContracts';
+import { FlowerSettingsNotice } from './FlowerSettingsPrimitives';
+import type { FlowerConversationPreferences, FlowerSurfaceAdapter, FlowerSettingsSnapshot } from '../contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from '../copy';
 
 /** One provider/default editor, shared by every product carrier. */
@@ -12,12 +12,19 @@ export function FlowerSettingsPanel(props: {
   adapter: FlowerSurfaceAdapter; copy: FlowerSurfaceCopy; canEdit: boolean;
   onChanged?: () => void;
   revision?: string | number;
+  personalDefaults?: (snapshot: Accessor<FlowerSettingsSnapshot>, accept: (saved: FlowerConversationPreferences) => void, reload: () => void) => JSX.Element;
   providerFocusRequest?: { providerID: string; modelName: string; sequence: number };
 }) {
   const lifetime = new AbortController();
   onCleanup(() => lifetime.abort());
   const [snapshot, { mutate, refetch }] = createResource(() => props.adapter.loadSettings(true, lifetime.signal));
-  const snapshotData = () => snapshot.error ? undefined : snapshot();
+  const snapshotData = createMemo<FlowerSettingsSnapshot | undefined>(previous => {
+    const next = snapshot.error ? undefined : snapshot();
+    if (!next) return previous;
+    const preferences = previous?.conversation_preferences;
+    return preferences && preferences.revision > (next.conversation_preferences?.revision ?? -1) ? { ...next, conversation_preferences: preferences } : next;
+  });
+  const acceptPreferences = (saved: FlowerConversationPreferences) => mutate(previous => previous && (previous.conversation_preferences?.revision ?? -1) <= saved.revision ? { ...previous, conversation_preferences: saved } : previous);
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal('');
   const [savedAt, setSavedAt] = createSignal<number | null>(null);
@@ -51,10 +58,12 @@ export function FlowerSettingsPanel(props: {
     } finally { if (!lifetime.signal.aborted) setSaving(false); }
   };
   return <>
+    <Show when={snapshot.error}><FlowerSettingsNotice message={snapshotData() ? props.copy.settings.read.stale : props.copy.settings.read.failed} retryLabel={props.copy.settings.read.retry} busy={snapshot.loading} onRetry={() => void refetch()} /></Show>
+    <Show when={!snapshotData() && !snapshot.error}><p role="status">{props.copy.chat.loadingSettings}</p></Show>
+    <Show when={snapshotData()}>{data => props.personalDefaults?.(data, acceptPreferences, () => void refetch())}</Show>
     <Show when={props.adapter.globalRules} keyed>{store => <FlowerGlobalRules store={store} copy={props.copy.settings} editable={props.active !== false && props.adapter.canMutate !== false} />}</Show>
-    <Show when={snapshot.error}><p role="alert">{String(snapshot.error)}</p><Button onClick={() => void refetch()}>{props.copy.chat.handlerRetry}</Button></Show>
-    <Show when={snapshotData()} fallback={<p role="status">{props.copy.chat.loadingSettings}</p>}>
-      <div inert={!props.canEdit || props.adapter.canMutate === false}>
+    <Show when={snapshotData()}>
+      <div inert={!props.canEdit || props.adapter.canMutate === false || !!snapshot.error}>
         <FlowerSettingsSurface active={props.active} snapshot={snapshotData() ?? null} copy={props.copy.settings} dialog
           providerFocusRequest={props.providerFocusRequest}
           onDiscoverModels={props.adapter.discoverProviderModels ? async input => { assertCurrent(); const result = await props.adapter.discoverProviderModels!(input); assertCurrent(); return result; } : undefined}

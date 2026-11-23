@@ -1037,9 +1037,9 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         return transport.requestRuntimeFlower({ ...request, ...(options.runtimeEnvironmentID ? { environment_id: options.runtimeEnvironmentID } : {}), ...(options.expectedRuntimeStartedAt !== undefined ? { expected_runtime_started_at_unix_ms: options.expectedRuntimeStartedAt } : {}) });
       } }, method, path, body, undefined, options.runtimeEnvironmentID)) },
     saveModelProfile: async (draft) => {
+      const result = await runtimeJSON<{ settings: AgentSettingsResponse; account_sign_outs?: FlowerSettingsSnapshot['account_sign_outs'] }>(bridge, 'PUT', '/_redeven_proxy/api/ai/provider_bundle', mapFlowerSettingsDraftToRuntimeBundle(draft));
       resource.invalidate();
-      const result = await runtimeJSON<{ account_sign_outs?: FlowerSettingsSnapshot['account_sign_outs'] }>(bridge, 'PUT', '/_redeven_proxy/api/ai/provider_bundle', mapFlowerSettingsDraftToRuntimeBundle(draft));
-      return { ...await reloadSettings(), account_sign_outs: result.account_sign_outs };
+      return { ...mapRuntimeFlowerSettings(result.settings), account_sign_outs: result.account_sign_outs };
     },
     saveConversationPreferences: async patch => {
       const saved = await preferences.save(patch);

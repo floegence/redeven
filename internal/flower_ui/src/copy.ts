@@ -1,5 +1,6 @@
 import type { DiagramLabels } from '@floegence/floe-webapp-core/diagrams';
 import { globalRulesCopy } from './settings/globalRulesCopy';
+import { settingsReadCopy } from './settings/settingsReadCopy';
 import { diagramEnUS } from './chat/markdown/diagramCopy';
 import { taskFilesEnUS, type TaskFilesCopy } from './taskFilesCopy';
 import { kimiCodeCopy, type KimiCodeCopy } from './settings/kimiCodeCopy';
@@ -160,6 +161,7 @@ export type FlowerAutoSaveCopy = Readonly<{
 
 export type FlowerSettingsCopy = Readonly<{
   globalRules: ReturnType<typeof globalRulesCopy>;
+  read: ReturnType<typeof settingsReadCopy>;
   reasoningControl: ReasoningControlCopy;
   title: string;
   backToChat: string;
@@ -1794,6 +1796,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
 	computerUseLabel: 'Enable computer use',
     modelCatalogAutoUpdateTitle: "Model list updates",
     globalRules: globalRulesCopy('en-US'),
+    read: settingsReadCopy('en-US'),
     modelCatalogAutoUpdateDescription: "Automatic updates are off by default. Normal chat uses built-in model metadata and your saved settings.",
     modelCatalogAutoUpdateLabel: "Automatically update provider model lists",
     modelCatalogAutoUpdateDisclosure: "When enabled, Redeven periodically requests model lists from enabled model providers’ APIs, except OpenRouter.",

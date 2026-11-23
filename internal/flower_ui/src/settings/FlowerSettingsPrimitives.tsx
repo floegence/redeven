@@ -1,14 +1,21 @@
-import { StableText } from '@floegence/floe-webapp-core/ui';
+import { Button, StableText } from '@floegence/floe-webapp-core/ui';
 import type { Component, JSX } from 'solid-js';
 import { Show, children, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { AlertTriangle, Check } from '@floegence/floe-webapp-core/icons';
+import { AlertTriangle, Check, Refresh } from '@floegence/floe-webapp-core/icons';
 
 import type { FlowerAutoSaveCopy } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
 
 // A fixed placeholder represents a stored credential without loading its value or length.
 export const FLOWER_STORED_SECRET_PLACEHOLDER = '••••••••';
+
+export function FlowerSettingsNotice(props: { message: string; retryLabel?: string; busy?: boolean; onRetry?: () => void }) {
+  return <div class="flower-settings-read-notice">
+    <div role="alert"><AlertTriangle aria-hidden="true" /><span>{props.message}</span></div>
+    <Show when={props.onRetry}><Button size="sm" variant="ghost" icon={Refresh} disabled={props.busy} onClick={props.onRetry}>{props.retryLabel}</Button></Show>
+  </div>;
+}
 
 export const FlowerSubSectionHeader: Component<{
   title: string;

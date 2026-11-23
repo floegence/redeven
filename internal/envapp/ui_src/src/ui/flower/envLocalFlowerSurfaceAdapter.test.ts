@@ -130,7 +130,7 @@ it('round-trips Responses continuation through Env App settings and provider bun
     if (url === '/_redeven_proxy/api/ai/provider_bundle' && init?.method === 'PUT') {
       bundle = JSON.parse(String(init.body));
       settings = { ...settings, ai: bundle!.model_profile };
-      return jsonResponse({});
+      return jsonResponse({ settings });
     }
     throw new Error(`Unexpected request: ${url}`);
   });
@@ -138,6 +138,7 @@ it('round-trips Responses continuation through Env App settings and provider bun
   const snapshot = await adapter.loadSettings();
   expect(snapshot.model_profile!.providers[0].responses_continuation).toBe(true);
   const saved = await adapter.saveModelProfile({ model_profile: snapshot.model_profile! });
+  expect(fetchMock.mock.calls.filter(([url]) => url === '/_redeven_proxy/api/settings')).toHaveLength(1);
   expect(bundle!.model_profile.providers![0].responses_continuation).toBe(true);
   expect(saved.model_profile!.providers[0].responses_continuation).toBe(true);
 });
@@ -152,7 +153,7 @@ it('round-trips DeepSeek Fetch through Env App settings and provider bundles', a
     if (url === '/_redeven_proxy/api/ai/provider_bundle' && init?.method === 'PUT') {
       bundle = JSON.parse(String(init.body));
       settings = { ...settings, ai: bundle!.model_profile };
-      return jsonResponse({});
+      return jsonResponse({ settings });
     }
     throw new Error(`Unexpected request: ${url}`);
   });

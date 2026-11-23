@@ -64,9 +64,10 @@ it('does not publish account success after disposal during its reload', async ()
 
 it('contains an initial resource failure and retries inside the same host', async () => {
  const fixture = mount(true);
- await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toContain('settings offline'));
+ await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toBe(DEFAULT_FLOWER_SURFACE_COPY.settings.read.failed));
+ expect(document.body.textContent).not.toContain(DEFAULT_FLOWER_SURFACE_COPY.chat.loadingSettings);
  expect(document.querySelector('[data-settings-panel]')).toBeNull();
- const retry = [...document.querySelectorAll('button')].find(button => button.textContent?.includes(DEFAULT_FLOWER_SURFACE_COPY.chat.handlerRetry));
+ const retry = [...document.querySelectorAll('button')].find(button => button.textContent?.includes(DEFAULT_FLOWER_SURFACE_COPY.settings.read.retry));
  expect(retry).toBeTruthy(); retry!.click();
  await vi.waitFor(() => expect(document.querySelector('[data-settings-panel]')).not.toBeNull());
  expect(fixture.adapter.loadSettings).toHaveBeenCalledTimes(2);
