@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Floret owns canonical history/versions; Redeven authorizes one workspace stream 
 
 ## Baseline and windows
 
-Body-free workspace/account/Computer facts await baseline; accepted reads bypass sidebar preparation. One worker coalesces up to 64 dirty parents. The [adapter](../ai/floret-redeven-adapter-and-projection.md) authorizes. Register before freezing ordered roots; send Ready, 25-summary pages, `baseline_complete`, then private states. Broken observation invalidates rather than omitting pins. Cancel drains without Next. HTTP uses 25 rows/page and retains partial success. Desktop cancels history/item POSTs. Shared reads coalesce after baseline except command confirmation.
+Body-free workspace/account/Computer facts await baseline; accepted reads bypass sidebar preparation. One worker coalesces up to 64 dirty parents. The [adapter](../ai/floret-redeven-adapter-and-projection.md) authorizes. Register before freezing ordered roots. Ready admits the transport; each page carries up to 25 shared summaries followed by the viewer's private read states. `baseline_complete` closes summary membership. `viewer_baseline_complete` marks the final private record, or the completing empty Ready/page when no records follow. Neither barrier delays sidebar paint. Broken observation invalidates rather than omitting pins. Cancel drains without Next. HTTP uses 25 rows/page and retains partial success. Desktop cancels history/item POSTs. Shared reads coalesce after baseline except command confirmation.
 
 [Explicit sends](flower-turn-launcher.md#immediate-send-feedback) and Latest install bounded tail interest without reselection. Stale history cannot reinstall membership or confirm newer commands. Baseline/delta share the observer, connection epoch, root/child slot and reading revision. Other reads/receipts merge authorized metadata only, regardless of version. Keep old-interest updates until correlated HTTP/stream confirmation, then admit and drain only the new revision. Duplicate receipts reuse the document; compare equal-version coverage/membership, not bounds. Same-leaf handoff uses bounded observations, indexed owners and archived body/order/file targets.
 

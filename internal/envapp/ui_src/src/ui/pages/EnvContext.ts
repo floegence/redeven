@@ -125,7 +125,7 @@ export type EnvContextValue = {
 
   settingsSeq: () => number;
   bumpSettingsSeq: () => void;
-  setFlowerWorkbenchHost?: (host: HTMLElement | null, foreground: boolean, selected?: () => boolean) => void;
+  setFlowerWorkbenchHost?: (host: HTMLElement | null, foreground: boolean) => void;
   openSettings: (section?: EnvSettingsSection, options?: OpenEnvSettingsOptions) => void;
   settingsOpen?: () => boolean;
   settingsOrigin: () => EnvSettingsOrigin;

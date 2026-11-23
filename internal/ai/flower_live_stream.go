@@ -82,29 +82,30 @@ func (s *Service) publishWorkspaceInvalidation(kind FlowerLiveStreamKind) {
 type FlowerLiveStreamRequest struct{}
 
 type FlowerLiveStreamEnvelope struct {
-	HistoryInvalidated  *FlowerHistoryInvalidation `json:"history_invalidated,omitempty"`
-	BaselineComplete    *bool                      `json:"baseline_complete,omitempty"`
-	ReadingRevision     uint64                     `json:"reading_revision,omitempty"`
-	Window              *FlowerHistoryWindow       `json:"window,omitempty"`
-	FactsOnly           bool                       `json:"facts_only,omitempty"`
-	ObserverID          string                     `json:"observer_id,omitempty"`
-	SchemaVersion       int64                      `json:"schema_version"`
-	Kind                FlowerLiveStreamKind       `json:"kind"`
-	ThreadID            string                     `json:"thread_id,omitempty"`
-	Summaries           []ThreadView               `json:"summaries,omitempty"`
-	Update              *flruntime.ThreadUpdate    `json:"update,omitempty"`
-	SubagentUpdate      *flruntime.ThreadUpdate    `json:"subagent_update,omitempty"`
-	updateEvidence      *flruntime.ThreadView
-	Current             *flruntime.ThreadView         `json:"current,omitempty"`
-	SubagentCurrent     *flruntime.ThreadView         `json:"subagent_current,omitempty"`
-	Subagents           *[]FlowerSubagentSummary      `json:"subagents,omitempty"`
-	ModelContext        *flruntime.ThreadModelContext `json:"model_context,omitempty"`
-	ContextUsage        *FlowerContextUsage           `json:"context_usage,omitempty"`
-	ContextCompactions  []FlowerContextCompaction     `json:"context_compactions,omitempty"`
-	TimelineDecorations []FlowerTimelineDecoration    `json:"timeline_decorations,omitempty"`
-	ReadStatus          *FlowerThreadReadView         `json:"read_status,omitempty"`
-	ComputerFrame       *FlowerComputerFrame          `json:"computer_frame,omitempty"`
-	ComputerStatus      *FlowerComputerStatus         `json:"computer_status,omitempty"`
+	HistoryInvalidated     *FlowerHistoryInvalidation `json:"history_invalidated,omitempty"`
+	BaselineComplete       *bool                      `json:"baseline_complete,omitempty"`
+	ViewerBaselineComplete bool                       `json:"viewer_baseline_complete,omitempty"`
+	ReadingRevision        uint64                     `json:"reading_revision,omitempty"`
+	Window                 *FlowerHistoryWindow       `json:"window,omitempty"`
+	FactsOnly              bool                       `json:"facts_only,omitempty"`
+	ObserverID             string                     `json:"observer_id,omitempty"`
+	SchemaVersion          int64                      `json:"schema_version"`
+	Kind                   FlowerLiveStreamKind       `json:"kind"`
+	ThreadID               string                     `json:"thread_id,omitempty"`
+	Summaries              []ThreadView               `json:"summaries,omitempty"`
+	Update                 *flruntime.ThreadUpdate    `json:"update,omitempty"`
+	SubagentUpdate         *flruntime.ThreadUpdate    `json:"subagent_update,omitempty"`
+	updateEvidence         *flruntime.ThreadView
+	Current                *flruntime.ThreadView         `json:"current,omitempty"`
+	SubagentCurrent        *flruntime.ThreadView         `json:"subagent_current,omitempty"`
+	Subagents              *[]FlowerSubagentSummary      `json:"subagents,omitempty"`
+	ModelContext           *flruntime.ThreadModelContext `json:"model_context,omitempty"`
+	ContextUsage           *FlowerContextUsage           `json:"context_usage,omitempty"`
+	ContextCompactions     []FlowerContextCompaction     `json:"context_compactions,omitempty"`
+	TimelineDecorations    []FlowerTimelineDecoration    `json:"timeline_decorations,omitempty"`
+	ReadStatus             *FlowerThreadReadView         `json:"read_status,omitempty"`
+	ComputerFrame          *FlowerComputerFrame          `json:"computer_frame,omitempty"`
+	ComputerStatus         *FlowerComputerStatus         `json:"computer_status,omitempty"`
 }
 
 type FlowerComputerFrame struct {
@@ -457,7 +458,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	// the transport handshake critical path.
 	s.mu.Lock()
 	complete := len(subscriber.baselineThreadIDs) == 0
-	ready := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamReady, ObserverID: subscriber.observerID, BaselineComplete: &complete})
+	ready := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamReady, ObserverID: subscriber.observerID, BaselineComplete: &complete, ViewerBaselineComplete: complete})
 	if !retainFlowerLiveBatchLocked(s, subscriber, ready) {
 		s.mu.Unlock()
 		return nil, ErrFlowerLiveSync
@@ -509,7 +510,7 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		summaries = page.Threads
 	}
 	batches := []*flowerLiveEncodedBatch{newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{
-		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: summaries, ObserverID: subscriber.observerID, BaselineComplete: &complete,
+		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: summaries, ObserverID: subscriber.observerID, BaselineComplete: &complete, ViewerBaselineComplete: complete && len(summaries) == 0,
 	})}
 	if s.ThreadReadState() != nil {
 		snapshots := make(map[string]threadreadstate.FlowerSnapshot, len(summaries))
@@ -520,10 +521,10 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		if err != nil {
 			return err
 		}
-		for _, summary := range summaries {
+		for index, summary := range summaries {
 			seen := records[summary.ThreadID].LastSeenActivityRevision
 			status := FlowerThreadReadView{IsUnread: summary.FlowerActivity.ActivityRevision > seen, Snapshot: summary.FlowerActivity, ReadState: FlowerThreadReadRecord{LastSeenActivityRevision: seen}}
-			batches = append(batches, newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState, ThreadID: summary.ThreadID, ReadStatus: &status}))
+			batches = append(batches, newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState, ThreadID: summary.ThreadID, ReadStatus: &status, ViewerBaselineComplete: complete && index == len(summaries)-1}))
 		}
 	}
 	if err := ctx.Err(); err != nil {

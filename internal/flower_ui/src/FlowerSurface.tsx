@@ -728,7 +728,7 @@ export type FlowerSurfaceProps = Readonly<{
   companionCopy?: FlowerThreadSwitcherCopy;
   headerTrailingActions?: JSX.Element;
   onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;
-  onIslandRows?: (rows: readonly FlowerIslandRow[]) => void;
+  onIslandRows?: (rows: readonly FlowerIslandRow[] | undefined, baseline?: boolean) => void;
   registerIslandActions?: (actions: FlowerIslandActions | undefined) => void;
   islandMessagePlaceholder?: string;
   onFocusThreadRequestConsumed?: (requestID: string) => void;
@@ -3370,8 +3370,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setSidebarListItems(items);
   });
   const [retryNow, setRetryNow] = createSignal(Date.now());
+  const [viewerBaselineEpoch, setViewerBaselineEpoch] = createSignal<number>();
+  let publishedIslandEpoch: number | undefined;
   const islandRows = createMemo<readonly FlowerIslandRow[]>(() => {
-    if (!props.onIslandRows) return [];
+    if (!props.onIslandRows || viewerBaselineEpoch() === undefined) return [];
     localReadVisibilityRevision();
     return threads().map(thread => ({ id: thread.thread_id,
       title: flowerThreadDisplayTitle(thread, copy().threadList.untitled), status: thread.status,
@@ -3379,7 +3381,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       queued: (thread.queued_turn_count ?? thread.queued_turns?.length ?? 0) > 0,
     }));
   }, [], { equals: sameFlowerIslandRows });
-  createEffect(() => props.onIslandRows?.(islandRows()));
+  createEffect(() => {
+    const epoch = viewerBaselineEpoch();
+    if (epoch === undefined || !props.onIslandRows) return;
+    props.onIslandRows(islandRows(), publishedIslandEpoch !== epoch);
+    publishedIslandEpoch = epoch;
+  });
   const companionThreadItems = createMemo<readonly FlowerCompanionThreadListItem[]>(() => {
     if (!props.onPresenceChange && !threadSwitcherOpen()) return [];
     localReadVisibilityRevision();
@@ -5545,6 +5552,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         setSelectedThreadID('');
       }
       setThreadCache((cache) => cache.replaceSummaries(next));
+      if (!adapter.connectLiveStream) setViewerBaselineEpoch(0);
       setThreadListState('ready');
       const currentSelection = selectedThreadID();
       if (currentSelection && !next.some((thread) => thread.thread_id === currentSelection) && !threadCache().views.has(currentSelection) && attentionNavigation()?.childThreadID !== currentSelection) {
@@ -6339,7 +6347,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   // boundary. A rejected queued frame must recover even when no later event arrives.
   const applyObservedEnvelope = (envelope: FlowerLiveStreamEnvelope, epoch: number, restoring = false): void => {
     if (epoch !== liveTransport.connectionEpoch()) return;
-    try { applyFlowerLiveStreamEnvelope(envelope, restoring); } catch (error) {
+    try {
+      applyFlowerLiveStreamEnvelope(envelope, restoring);
+      if (envelope.viewer_baseline_complete) setViewerBaselineEpoch(epoch);
+    } catch (error) {
       const failure = captureFlowerLiveFailure(error, envelope, epoch);
       const threadID = (envelope.update ?? envelope.subagent_update ?? envelope.current ?? envelope.subagent_current)?.thread_id;
       if (threadID && envelope.reading_revision !== undefined
@@ -6369,6 +6380,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       interaction: { root: document.documentElement, attribute: FLOE_HOT_INTERACTION_ATTR },
 
     });
+    setViewerBaselineEpoch(undefined);
     const stop = liveTransport.start({
       connect,
       onCurrent: (envelope, epoch) => {
@@ -6378,6 +6390,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       isReady: envelope => envelope.kind === 'ready',
       onState: setLiveSyncState,
       onBoundary: () => {
+        setViewerBaselineEpoch(undefined);
         frames.boundary();
         rootObservationRecovery.reset(); childObservationRecovery.reset();
         historyAcceptedReadingRevision = 0; subagentAcceptedReadingRevision = 0;
@@ -6398,6 +6411,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       },
       onTerminalError: error => {
         const failure = error as { name?: unknown; code?: unknown; status?: unknown } | null;
+        if ([401, 403, 423].includes(Number(failure?.status))) props.onIslandRows?.(undefined);
         // Never log payloads, credentials or arbitrary server error messages.
         console.error('Flower live synchronization stopped.', {
           connection_epoch: liveTransport.connectionEpoch(),

@@ -1218,6 +1218,7 @@ export type FlowerRuntimeUpdate = Readonly<{
 
 export type FlowerLiveStreamEnvelope = Readonly<{
   baseline_complete?: boolean;
+  viewer_baseline_complete?: true;
   facts_only?: boolean;
   history_invalidated?: Readonly<{ thread_id: string; parent_thread_id?: string }>;
   reading_revision?: number;

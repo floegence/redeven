@@ -394,6 +394,10 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
         .filter((thread): thread is ThreadView => Boolean(thread && typeof thread === 'object'))
         .map((thread) => mapRuntimeSummaryThread(thread, options))
     : undefined;
+  if (value.viewer_baseline_complete !== undefined && (value.viewer_baseline_complete !== true || !(kind === 'viewer.read_state' && trim(value.thread_id) && value.read_status
+    || (kind === 'ready' || kind === 'summary.batch') && value.baseline_complete === true && !summaries?.length))) {
+    throw new Error('Flower live stream returned an invalid viewer baseline boundary.');
+  }
   const current = value.current && typeof value.current === 'object'
     ? value.current as FlowerRuntimeCurrentView
     : undefined;
@@ -454,6 +458,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
     ...(invalidated ? { history_invalidated: { thread_id: trim(invalidated.thread_id), ...(trim(invalidated.parent_thread_id) ? { parent_thread_id: trim(invalidated.parent_thread_id) } : {}) } } : {}),
     ...(value.facts_only === true ? { facts_only: true } : {}),
     ...(typeof value.baseline_complete === 'boolean' ? { baseline_complete: value.baseline_complete } : {}),
+    ...(value.viewer_baseline_complete === true ? { viewer_baseline_complete: true } : {}),
     ...(Number.isSafeInteger(value.reading_revision) ? { reading_revision: Number(value.reading_revision) } : {}),
     ...(value.window ? { window: mapHistoryWindow(value.window) } : {}),
     kind,

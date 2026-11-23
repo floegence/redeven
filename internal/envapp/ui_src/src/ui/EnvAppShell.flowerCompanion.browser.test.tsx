@@ -665,7 +665,7 @@ vi.mock('./workbench/EnvWorkbenchPage', () => ({
     const [flowerHost, setFlowerHost] = createSignal<HTMLElement | null>(null);
     const [selected, setSelected] = createSignal(false);
     const [workbenchState, setWorkbenchState] = createSignal(createDefaultWorkbenchState([]));
-    createEffect(() => env.setFlowerWorkbenchHost?.(flowerHost(), true, selected));
+    createEffect(() => env.setFlowerWorkbenchHost?.(flowerHost(), true));
     onCleanup(() => env.setFlowerWorkbenchHost?.(flowerHost(), false));
     return (
       <div>
@@ -678,6 +678,7 @@ vi.mock('./workbench/EnvWorkbenchPage', () => ({
         <div
           ref={setFlowerHost}
           data-testid="workbench-flower-host"
+          data-selected={selected()}
           onClick={() => setSelected(true)}
           style={{ position: 'relative', width: '480px', height: '360px' }}
         />
@@ -2634,8 +2635,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const hostRect = elementRect(fullPageHost);
     expect(activityBarFlower.getAttribute('aria-pressed')).toBe('true');
     expect(fixture.product.dataset.presentation).toBe('full_page');
-    expect(fixture.companion.getAttribute('aria-hidden')).toBe('true');
-    expect(fixture.companion.hasAttribute('inert')).toBe(true);
+    expect(fixture.companion.getAttribute('aria-hidden')).toBeNull();
+    expect(fixture.companion.hasAttribute('inert')).toBe(false);
     expect(fixture.product.getAttribute('aria-hidden')).toBeNull();
     expect(document.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
     expect(flowerSurface.dataset.mountId).toBe(mountID);
@@ -3341,8 +3342,16 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(workbenchHost.contains(fixture.product)).toBe(true);
     expect(fixture.product.dataset.presentation).toBe('workbench');
     workbenchHost.click();
-    await vi.waitFor(() => expect(fixture.host.querySelector('[data-island-monitor] .flower-island-vitals')).not.toBeNull());
-    expect(fixture.companion.getAttribute('aria-hidden')).toBe('true');
+    await vi.waitFor(() => expect(fixture.companion.getAttribute('aria-hidden')).toBeNull());
+    const trigger = fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!;
+    trigger.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-resume]')!);
+    expect(fixture.product.dataset.presentation).toBe('expanded');
+    await userEvent.fill(fixture.input, 'Keep the Workbench draft');
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-collapse]')!);
+    await vi.waitFor(() => expect(workbenchHost.contains(fixture.product)).toBe(true));
+    expect(fixture.input.value).toBe('Keep the Workbench draft');
     expect(document.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
     expect(flowerSurface.dataset.mountId).toBe(mountID);
     expect(document.querySelectorAll('[data-testid="env-ai-page"]')).toHaveLength(1);

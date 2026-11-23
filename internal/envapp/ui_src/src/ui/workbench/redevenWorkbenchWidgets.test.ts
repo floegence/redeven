@@ -72,7 +72,7 @@ describe('redevenWorkbenchWidgets source contract', () => {
   it('gives Flower local wheel routing and keeps foreground residency independent of selection', () => {
     expect(source).toContain('{...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS}');
     expect(source).toContain('const foreground = () => Boolean(available() && !props.filtered);');
-    expect(source).toContain('env.setFlowerWorkbenchHost?.(target, true,');
+    expect(source).toContain('env.setFlowerWorkbenchHost?.(target, true)');
     expect(source).not.toContain('props.selected && props.lifecycle');
   });
 });

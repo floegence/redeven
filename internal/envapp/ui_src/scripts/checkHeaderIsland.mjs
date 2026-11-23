@@ -24,10 +24,14 @@ const threads = Array.from({ length: 16 }, (_, index) => ({
 }));
 const tls = await createBuiltDistTLS();
 let publish;
+let disconnect;
+let subscriptions = 0;
+let automaticBaseline = false;
+let accessRevoked = false;
 let listed = [];
 let rejectUpload = false;
 let submitted;
-const server = await createBuiltDistServer({ accessReady: true, tls, handleRequest: async (request, response, url) => {
+const server = await createBuiltDistServer({ accessReady: true, renewPeerOnConnect: true, tls, handleRequest: async (request, response, url) => {
   const reply = (data, headers = {}) => {
     response.writeHead(200, { 'content-type': 'application/json', ...headers });
     response.end(JSON.stringify(data));
@@ -67,13 +71,21 @@ const server = await createBuiltDistServer({ accessReady: true, tls, handleReque
     return true;
   }
   if (url.pathname !== '/_redeven_proxy/api/ai/flower/stream') return false;
+  if (accessRevoked) { response.writeHead(403); response.end(); return true; }
   response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
   let sequence = 0;
   publish = envelope => {
     const wire = Buffer.from(JSON.stringify({ schema_version: 3, observer_id: 'ribbon', ...envelope }));
     response.write(`data: ${JSON.stringify({ envelope_id: `ribbon-${++sequence}`, fragment_index: 0, fragment_count: 1, total_bytes: wire.length, data_base64: wire.toString('base64') })}\n\n`);
   };
-  publish({ kind: 'ready', baseline_complete: true, summaries: [] });
+  subscriptions++;
+  disconnect = () => response.end();
+  const empty = automaticBaseline && !listed.length;
+  publish({ kind: 'ready', baseline_complete: empty, ...(empty ? { viewer_baseline_complete: true } : {}) });
+  if (automaticBaseline && listed.length) {
+    publish({ kind: 'summary.batch', baseline_complete: true, summaries: listed.map(row => ({ ...row, read_status: undefined })) });
+    for (const [index, row] of listed.entries()) publish({ kind: 'viewer.read_state', thread_id: row.thread_id, read_status: row.read_status, ...(index === listed.length - 1 ? { viewer_baseline_complete: true } : {}) });
+  }
   return true;
 } });
 const browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${tls.certificateSPKIHash}`] });
@@ -88,6 +100,19 @@ try {
   await page.addInitScript(() => {
     globalThis.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
     globalThis.localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+    const paints = globalThis.islandStartupPaints = [];
+    const record = () => {
+      const island = globalThis.document.querySelector('#redeven-activity-flower-companion');
+      const skinElement = island?.querySelector('.flower-island-shell');
+      if (skinElement?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+        const skin = skinElement.getBoundingClientRect();
+        const text = island.querySelector('.flower-island-trigger')?.innerText.replace(/\s+/gu, ' ').trim();
+        const state = [island.querySelector('[data-island-page]')?.dataset.islandPage, text, skin.width, skin.height];
+        if (JSON.stringify(state) !== JSON.stringify(paints.at(-1))) paints.push(state);
+      }
+      if (!globalThis.islandStartupDone) globalThis.requestAnimationFrame(record);
+    };
+    globalThis.requestAnimationFrame(record);
   });
   await page.goto(`${server.baseURL}_redeven_proxy/env/`);
   const island = page.locator('#redeven-activity-flower-companion');
@@ -125,7 +150,62 @@ try {
       assert.equal(await island.evaluate((el, point) => el.contains(globalThis.document.elementFromPoint(...point)), [edge + side * 3, box.y + 1]), false);
     }
   };
+  const history = Array.from({ length: 27 }, (_, index) => ({ ...threads[index % threads.length], thread_id: `ribbon-${index}`,
+    ...(index === 0 || index === 26 ? {} : { run_status: 'success', run_progress: undefined, active_run_id: undefined }),
+    read_status: { is_unread: index < 5, snapshot: { activity_revision: revision }, read_state: { last_seen_activity_revision: index < 5 ? revision - 1 : revision } },
+  }));
+  const paintGap = () => page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)))));
+  const deliver = async rows => {
+    listed = rows;
+    for (let start = 0; start < rows.length; start += 25) {
+      const slice = rows.slice(start, start + 25);
+      const last = start + slice.length === rows.length;
+      publish({ kind: 'summary.batch', baseline_complete: last, summaries: slice.map(row => ({ ...row, read_status: undefined })) });
+      await paintGap();
+      for (const [index, row] of slice.entries()) {
+        publish({ kind: 'viewer.read_state', thread_id: row.thread_id, read_status: row.read_status, ...(last && index === slice.length - 1 ? { viewer_baseline_complete: true } : {}) });
+        if (index === 0 || index === 12) await paintGap();
+      }
+    }
+  };
+  await pageState('compact');
+  await page.waitForFunction(() => globalThis.document.querySelector('.flower-island-trigger')?.getBoundingClientRect().width > 0);
+  assert.ok(await island.locator('.flower-island-trigger').isEnabled());
+  await page.waitForTimeout(400);
+  assert.equal(await island.locator('.flower-island-trigger').innerText(), '', 'Loading is not idle: no speculative CPU or unread totals');
+  await deliver(history);
+  await summary.getByText('5', { exact: true }).waitFor();
+  await paintGap();
+  const first = await page.evaluate(() => globalThis.islandStartupPaints);
+  assert.deepEqual(first.map(state => state.slice(0, 2)), [['compact', ''], ['compact', '2 进行中 5 未读']], JSON.stringify(first));
+  const originalSubscription = subscriptions;
+  disconnect();
+  const deadline = Date.now() + 10000;
+  while (subscriptions === originalSubscription && Date.now() < deadline) await page.waitForTimeout(50);
+  assert.equal(subscriptions, originalSubscription + 1);
+  await deliver(history.map((row, index) => ({ ...row, ...(index === 26 ? {} : { run_status: 'success', active_run_id: undefined, run_progress: undefined }),
+    read_status: { ...row.read_status, is_unread: false, read_state: { last_seen_activity_revision: revision } } })));
+  await summary.getByText('1', { exact: true }).waitFor();
+  await paintGap();
+  const startupPaints = await page.evaluate(() => { globalThis.islandStartupDone = true; return globalThis.islandStartupPaints; });
+  assert.deepEqual(startupPaints.map(state => state.slice(0, 2)), [...first.map(state => state.slice(0, 2)), ['compact', '1 进行中']]);
+  assert.ok(startupPaints.every(state => state[2] === first[0][2] && state[3] === first[0][3]));
+  accessRevoked = true;
+  disconnect();
+  await island.locator('.flower-island-trigger [data-island-glyph="threads"]').waitFor();
+  assert.equal(await island.locator('.flower-island-trigger').innerText(), '');
+  accessRevoked = false;
+  automaticBaseline = true;
+  listed = [];
+  await page.reload();
   await island.getByText('64 kB/s', { exact: true }).waitFor();
+  await paintGap();
+  const idlePaints = await page.evaluate(() => { globalThis.islandStartupDone = true; return globalThis.islandStartupPaints; });
+  await writeFile(path.join(output, 'startup-paints.json'), JSON.stringify({ historyAndReconnect: startupPaints, empty: idlePaints }, null, 2));
+  assert.equal(idlePaints.length, 2);
+  assert.equal(idlePaints[0][1], '');
+  assert.match(idlePaints[1][1], /CPU\s*12%/u);
+  assert.ok(idlePaints.every(state => state[0] === 'compact' && state[2] === first[0][2] && state[3] === first[0][3]));
   const vitals = island.locator('.flower-island-vitals');
   assert.match(await vitals.innerText(), /CPU\s*12%\s*64 kB\/s\s*2.5 MB\/s/);
   assert.equal(await vitals.evaluate(el => [...el.children].filter(child => child.scrollWidth > child.clientWidth + 1).length), 0);
@@ -335,25 +415,33 @@ try {
   await shoulders('light-compact');
   const flowerEntry = page.locator('[data-floe-shell-slot="activity-bar"] button[aria-label="Flower"]');
   await flowerEntry.click();
-  const instrument = page.locator('header [data-island-monitor]:visible');
-  await instrument.getByText('64 kB/s', { exact: true }).waitFor();
-  assert.match(await instrument.innerText(), /CPU\s*12%\s*64 kB\/s\s*2.5 MB\/s/);
-  assert.equal(await instrument.locator('button, [tabindex], .flower-island-count').count(), 0);
-  assert.equal(await island.isVisible(), false);
-  const meterBox = await instrument.boundingBox();
-  assert.equal(meterBox.y, compact.y);
-  assert.equal(meterBox.height, compact.height);
-  const monitorPoint = { x: meterBox.x + meterBox.width / 2, y: meterBox.y + meterBox.height / 2 };
-  await page.mouse.move(monitorPoint.x, monitorPoint.y);
-  publish({ kind: 'summary.batch', summaries: [{ ...listed.at(-1), run_status: 'success', active_run_id: undefined, run_progress: undefined, updated_at_unix_ms: revision + 800 }] });
-  await page.waitForTimeout(520);
-  assert.equal(await island.isVisible(), false);
-  await page.mouse.click(monitorPoint.x, monitorPoint.y);
-  assert.equal(await instrument.isVisible(), true);
-  await page.screenshot({ path: path.join(output, 'flower-page-monitor.png'), clip: { x: 0, y: 0, width: 1280, height: 112 } });
+  const fullPageProduct = page.locator('[data-activity-flower-full-page-host] #redeven-activity-flower-product');
+  await fullPageProduct.waitFor();
+  await pageState('compact');
+  assert.deepEqual(await island.boundingBox(), compact);
+  await island.locator('.flower-island-trigger').click();
+  await pageState('recent');
+  await island.locator('.flower-island-link').click();
+  await pageState('list');
+  assert.equal(await fullPageProduct.count(), 1);
+  await island.locator('[data-island-resume]').click();
+  await pageState('chat');
+  await island.locator('#redeven-activity-flower-product').waitFor();
+  assert.equal(await page.locator('#redeven-activity-flower-product').count(), 1);
+  await island.locator('[data-island-back]').click();
+  await pageState('list');
+  await fullPageProduct.waitFor();
+  await island.locator('[data-island-collapse]').click();
+  await pageState('compact');
+  await page.mouse.move(8, 140);
+  await island.locator('.flower-island-trigger').focus();
+  await page.keyboard.press('ArrowDown');
+  await pageState('recent');
+  await page.keyboard.press('Escape');
+  await pageState('compact');
+  await page.screenshot({ path: path.join(output, 'flower-page-island.png'), clip: { x: 0, y: 0, width: 1280, height: 112 } });
   await page.locator('[data-floe-shell-slot="activity-bar"] button[data-floe-bar-key="terminal"]').click();
   await summary.locator('.flower-island-count').first().waitFor();
-  assert.equal(await instrument.count(), 0);
   await writeFile(path.join(output, 'ribbon.json'), JSON.stringify({ compact, notice, recent, header, frames, additionalFlowerRequests: 0 }, null, 2));
 } catch (error) {
   await page.screenshot({ path: path.join(output, 'failure.png') });

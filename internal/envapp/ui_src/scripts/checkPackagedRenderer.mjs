@@ -607,6 +607,7 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
             schema_version: 3,
             kind: 'ready',
             baseline_complete: true,
+            viewer_baseline_complete: true,
             summaries: [],
             observer_id: 'built-renderer-observer',
           }));

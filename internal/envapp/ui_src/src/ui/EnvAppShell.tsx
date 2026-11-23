@@ -1192,8 +1192,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [activityFlowerCompanionContentHost, setActivityFlowerCompanionContentHost] = createSignal<HTMLElement | null>(null);
   const [activityFlowerCompanionPhase, setActivityFlowerCompanionPhase] = createSignal<BottomBarCompanionPhase>('collapsed');
   const [activityFlowerFullPageHost, setActivityFlowerFullPageHost] = createSignal<HTMLElement | null>(null);
-  const [workbenchFlower, setWorkbenchFlower] = createSignal<{ host: HTMLElement; selected?: () => boolean }>();
-  const flowerWorkbenchHost = () => workbenchFlower()?.host ?? null;
+  const [flowerWorkbenchHost, setWorkbenchHost] = createSignal<HTMLElement | null>(null);
   const [flowerProductMountHost, setFlowerProductMountHost] = createSignal<HTMLElement | null>(null);
   const [flowerProductMountContainer, setFlowerProductMountContainer] = createSignal<HTMLDivElement | null>(null);
   const [flowerProductMountRequested, setFlowerProductMountRequested] = createSignal(false);
@@ -1203,23 +1202,25 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const activityFlowerAnchor = () => standaloneFilePreview ? activityFlowerViewportAnchor() : viewMode() === 'activity' ? activityHeaderAnchor() : workbenchHeaderAnchor();
   const [islandSheet, setIslandSheet] = createSignal<'compact' | 'recent' | 'notice' | 'list'>('compact');
   const islandPage = (): IslandPage => activityFlowerPresentation() === 'expanded' ? 'chat' : islandSheet();
-  const [islandRows, setIslandRows] = createSignal<readonly FlowerIslandRow[]>([]);
+  const [islandRows, setIslandRows] = createSignal<readonly FlowerIslandRow[]>();
   const [islandJournal, setIslandJournal] = createSignal<readonly FlowerIslandRow[]>([]);
   const [islandFilter, setIslandFilter] = createSignal<IslandFilter>('all');
   const islandCounts = createMemo(() => {
     let active = 0, unread = 0;
-    for (const row of islandRows()) {
+    const rows = islandRows();
+    for (const row of rows ?? []) {
       if (islandRowActive(row)) active++;
       if (row.unread) unread++;
     }
-    return { active, unread };
-  }, undefined, { equals: (before, after) => before?.active === after.active && before.unread === after.unread });
+    return { active, unread, known: rows !== undefined };
+  }, undefined, { equals: (before, after) => before?.known === after.known && before.active === after.active && before.unread === after.unread });
   const islandVisibleRows = createMemo(() => {
     if (islandPage() === 'recent') return islandJournal().slice(0, 3);
     if (islandPage() !== 'list') return [];
-    if (islandFilter() === 'active') return islandRows().filter(islandRowActive);
-    if (islandFilter() === 'unread') return islandRows().filter(row => row.unread);
-    return islandRows();
+    const rows = islandRows() ?? [];
+    if (islandFilter() === 'active') return rows.filter(islandRowActive);
+    if (islandFilter() === 'unread') return rows.filter(row => row.unread);
+    return rows;
   });
   createEffect(() => { if (islandPage() === 'compact') setIslandFilter('all'); });
   const [islandDraftHeight, setIslandDraftHeight] = createSignal(180);
@@ -1233,19 +1234,19 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [islandActions, setIslandActions] = createSignal<FlowerIslandActions>();
   let islandTrigger: HTMLButtonElement | undefined;
   createEffect(on([flowerScopeKey, accessGateVisible], () => {
-    setIslandJournal([]); setIslandRows([]); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed');
+    setIslandJournal([]); setIslandRows(undefined); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed');
   }));
   createEffect(() => {
     if (canUseFlower() && !standaloneFilePreview) setFlowerProductMountRequested(true);
   });
   let flowerProductPanelRef: HTMLDivElement | undefined;
-  const setFlowerWorkbenchHost = (host: HTMLElement | null, foreground: boolean, selected?: () => boolean) => {
+  const setFlowerWorkbenchHost = (host: HTMLElement | null, foreground: boolean) => {
     if (foreground && host?.isConnected) {
-      setWorkbenchFlower({ host, selected });
+      setWorkbenchHost(host);
       return;
     }
     if (!host || flowerWorkbenchHost() === host) {
-      setWorkbenchFlower(undefined);
+      setWorkbenchHost(null);
     }
   };
   const toggleFilesMobileSidebar = () => setFilesMobileSidebarOpen((open) => !open);
@@ -2804,7 +2805,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const activityFlowerPlacement = createMemo<'collapsed' | 'expanded' | 'full_page'>(() => (
-    !standaloneFilePreview && viewMode() === 'activity' && workspaceActivityTab() === 'ai'
+    activityFlowerPresentation() !== 'expanded' && !standaloneFilePreview && viewMode() === 'activity' && workspaceActivityTab() === 'ai'
       ? 'full_page'
       : activityFlowerPresentation()
   ));
@@ -2829,14 +2830,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!canUseFlower()) return;
     activityFlowerCompletionController.clear();
     if (layout.isMobile() && !standaloneFilePreview) openSurface('ai', { reason: 'direct_navigation', focus: false, ensureVisible: true });
-    else if (activityFlowerPlacement() !== 'full_page') setActivityFlowerPresentation('expanded');
+    else setActivityFlowerPresentation('expanded');
     if (options.focusComposer) {
       setActivityFlowerComposerFocusRequest((request) => request + 1);
     }
   };
 
   const collapseActivityFlowerCompanion = (restoreFocus = true) => {
-    if (activityFlowerPlacement() === 'full_page') return;
     setActivityFlowerPresentation('collapsed');
     setIslandSheet('compact');
     if (restoreFocus && !standaloneFilePreview) islandTrigger?.focus({ preventScroll: true });
@@ -3819,7 +3819,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     flowerTurnLauncherOpen() && flowerTurnLauncherHandoff()?.mode === 'activity'
   ));
   const activityFlowerExpanded = createMemo(() => activityFlowerPlacement() !== 'collapsed');
-  const flowerHeaderEligible = createMemo(() => (
+  const activityFlowerCompanionVisible = createMemo(() => (
     canUseFlower() && !pluginPageOpen()
     && (standaloneFilePreview ? flowerProductMountRequested() : !layout.isMobile())
     && (standaloneFilePreview || viewMode() === 'workbench' || isEnvSurfaceId(workspaceActivityTab()))
@@ -3828,9 +3828,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     && activityContentAvailable()
     && !recoveryBlocking()
   ));
-  const performanceIsland = createMemo(() => flowerHeaderEligible() && !standaloneFilePreview && (activityFlowerPlacement() === 'full_page' || (viewMode() === 'workbench' && workbenchFlower()?.selected?.() === true)));
-  const activityFlowerCompanionVisible = createMemo(() => flowerHeaderEligible() && !performanceIsland());
-  createEffect(() => { if (performanceIsland()) setActivityFlowerPresentation('collapsed'); });
   createEffect(() => {
     if (standaloneFilePreview || !activityFlowerCompanionVisible() || settingsSession.present()) return;
     const anchor = activityFlowerAnchor();
@@ -3841,7 +3838,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const islandDeviceReadings = createIslandDeviceReadings(
     () => resourceCacheAccess().phase === 'ready' ? resourceCacheAccess().generation : null,
-    () => !standaloneFilePreview && !settingsSession.present() && (performanceIsland() || (activityFlowerCompanionVisible() && islandPage() === 'compact' && !islandCounts().active && !islandCounts().unread)),
+    () => !standaloneFilePreview && !settingsSession.present() && activityFlowerCompanionVisible() && islandPage() === 'compact' && islandCounts().known && !islandCounts().active && !islandCounts().unread,
     () => rpc.monitor.getSysMonitor({ systemOnly: true }),
   );
   const activityFlowerResidentInFullPageHost = createMemo(() => {
@@ -3950,9 +3947,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     activityFlowerCompletionController.update(presence);
   };
-  const receiveIslandRows = (rows: readonly FlowerIslandRow[]) => untrack(() => {
+  const receiveIslandRows = (rows: readonly FlowerIslandRow[] | undefined, baseline = false) => untrack(() => {
     if (accessGateVisible()) return;
-    const arrivals = flowerIslandTransitions(islandRows(), rows);
+    if (!rows) { setIslandRows(undefined); setIslandJournal([]); setIslandSheet('compact'); return; }
+    const previous = islandRows();
+    const arrivals = previous && !baseline ? flowerIslandTransitions(previous, rows) : [];
     setIslandRows(rows);
     const valid = new Set(rows.map(row => row.id));
     setIslandJournal(previous => !arrivals.length && previous.every(row => valid.has(row.id)) ? previous : [...arrivals, ...previous.filter(row => valid.has(row.id) && !arrivals.some(item => item.id === row.id))].slice(0, 12));
@@ -5682,7 +5681,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onActivityReorder={ids => updatePlacement('activity', current => setBarOrder(current, ids))}
       activityBottomItems={activityBottomItems().map(withFlowerNavigationContext)}
       topBarActions={<HeaderActions />}
-      topBarAccessory={() => <FlowerHeaderAnchor monitor={viewMode() === 'activity' && performanceIsland()} readings={islandDeviceReadings()} ref={setActivityHeaderAnchor}/>}
+      topBarAccessory={() => <FlowerHeaderAnchor ref={setActivityHeaderAnchor}/>}
     >
       <div class="h-full min-h-0 overflow-hidden flex flex-col">
         <PageAssetRecoveryNotice reason={viewMode() === 'activity' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
@@ -5882,7 +5881,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               {
                 id: 'workbench',
                 render: () => (
-                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor monitor={viewMode() === 'workbench' && performanceIsland()} readings={islandDeviceReadings()} ref={setWorkbenchHeaderAnchor}/>}>
+                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor ref={setWorkbenchHeaderAnchor}/>}>
                     <div class="flex h-full min-h-0 flex-col overflow-hidden">
                       <PageAssetRecoveryNotice reason={viewMode() === 'workbench' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
                       <div class="min-h-0 flex-1 overflow-hidden">

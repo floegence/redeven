@@ -27,6 +27,6 @@ describe('Env App Flower ownership', () => {
     expect(widgets).not.toContain("import('../pages/EnvAIPage')");
     expect(widgets).not.toContain('<EnvAIPage');
     expect(widgets).toContain('data-flower-workbench-host');
-    expect(widgets).toContain('env.setFlowerWorkbenchHost?.(target, true,');
+    expect(widgets).toContain('env.setFlowerWorkbenchHost?.(target, true)');
   });
 });

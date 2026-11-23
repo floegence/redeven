@@ -103,7 +103,7 @@ func TestFlowerLiveBaselineFreezesMembershipAndQueuesConcurrentChanges(t *testin
 		t.Fatalf("inventory retains its backing array but accounts for only %d bytes", retained)
 	}
 	first := flowerBackpressureEnvelope(t, sub)
-	if first.Kind != FlowerLiveStreamReady || first.BaselineComplete == nil || *first.BaselineComplete {
+	if first.Kind != FlowerLiveStreamReady || first.BaselineComplete == nil || *first.BaselineComplete || first.ViewerBaselineComplete {
 		t.Fatal("missing partial ready")
 	}
 	// Moving an unseen root ahead of the old cursor must not skip it.
@@ -120,11 +120,24 @@ func TestFlowerLiveBaselineFreezesMembershipAndQueuesConcurrentChanges(t *testin
 		seen[summary.ThreadID] = true
 	}
 	complete := false
+	privateSeen := make(map[string]bool)
+	viewerComplete := false
 	factsSeen := false
 	for {
 		envelope := flowerBackpressureEnvelope(t, sub)
 		if envelope.Kind == FlowerLiveStreamViewerReadState {
+			if !seen[envelope.ThreadID] || privateSeen[envelope.ThreadID] || envelope.ReadStatus == nil {
+				t.Fatal("unmatched personal baseline record")
+			}
+			privateSeen[envelope.ThreadID] = true
+			if envelope.ViewerBaselineComplete != (complete && len(privateSeen) == len(ids)) {
+				t.Fatal("viewer boundary must accompany the final personal record")
+			}
+			viewerComplete = envelope.ViewerBaselineComplete
 			continue
+		}
+		if envelope.ViewerBaselineComplete || envelope.BaselineComplete == nil && !viewerComplete {
+			t.Fatal("shared data cannot finish or overtake the viewer baseline")
 		}
 		if envelope.BaselineComplete == nil {
 			// Creation facts may still be in the runtime pump. Both facts and
@@ -166,6 +179,19 @@ func TestFlowerLiveBaselineFreezesMembershipAndQueuesConcurrentChanges(t *testin
 	sub.Close()
 	if svc.flowerLiveQueuedBytes != 0 || sub.subscriber.baselineThreadIDs != nil {
 		t.Fatal("closed observer retained baseline")
+	}
+}
+
+func TestFlowerLiveEmptyViewerBaselineCompletesAtReady(t *testing.T) {
+	svc := newSendTurnTestServiceWithActivation(t, true)
+	sub, err := svc.SubscribeFlowerLiveStream(t.Context(), testSendTurnMeta(), FlowerLiveStreamRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
+	ready := flowerBackpressureEnvelope(t, sub)
+	if ready.Kind != FlowerLiveStreamReady || !ready.ViewerBaselineComplete || ready.BaselineComplete == nil || !*ready.BaselineComplete {
+		t.Fatalf("empty observer is not immediately complete: %+v", ready)
 	}
 }
 
