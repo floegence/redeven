@@ -15,6 +15,36 @@ import (
 	oresponses "github.com/openai/openai-go/v3/responses"
 )
 
+func TestCanonicalResponsesInputNamespacesOnlyCallCopies(t *testing.T) {
+	items := oresponses.ResponseInputParam{
+		oresponses.ResponseInputItemParamOfFunctionCall(`{"namespace":"user-data"}`, "call-1", "inspect"),
+		oresponses.ResponseInputItemParamOfMessage("unchanged", oresponses.EasyInputMessageRoleUser),
+	}
+	for _, namespace := range []string{chatGPTToolNamespace, ""} {
+		raw, err := canonicalResponsesInput(items, namespace)
+		if err != nil || len(raw) != len(items) {
+			t.Fatalf("encode history: %v", err)
+		}
+		for index, value := range raw {
+			var object map[string]any
+			if err := json.Unmarshal(value, &object); err != nil {
+				t.Fatal(err)
+			}
+			actual, present := object["namespace"]
+			if index == 0 && namespace != "" {
+				if !present || actual != namespace {
+					t.Fatal("call namespace differs")
+				}
+			} else if present {
+				t.Fatal("unexpected namespace")
+			}
+			if index == 0 && object["arguments"] != `{"namespace":"user-data"}` {
+				t.Fatal("tool arguments changed")
+			}
+		}
+	}
+}
+
 func TestChatGPTWireFullHistoryNamespaceAndNativeReplay(t *testing.T) {
 	var bodies []map[string]any
 	var rawBodies [][]byte

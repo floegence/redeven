@@ -88,19 +88,12 @@ func chatGPTNamespaces(tools []oresponses.ToolUnionParam) ([]oresponses.ToolUnio
 func canonicalResponsesInput(items oresponses.ResponseInputParam, namespace string) ([]json.RawMessage, error) {
 	out := make([]json.RawMessage, 0, len(items))
 	for _, item := range items {
+		if namespace != "" && item.OfFunctionCall != nil {
+			call := *item.OfFunctionCall
+			call.Namespace = param.NewOpt(namespace)
+			item.OfFunctionCall = &call
+		}
 		raw, err := json.Marshal(item)
-		if err != nil {
-			return nil, err
-		}
-		var body map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &body); err != nil {
-			return nil, err
-		}
-		// History calls remain in the same namespace as their original declarations.
-		if namespace != "" && string(body["type"]) == `"function_call"` {
-			body["namespace"], _ = json.Marshal(namespace)
-		}
-		raw, err = json.Marshal(body)
 		if err != nil {
 			return nil, err
 		}
