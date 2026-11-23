@@ -2,7 +2,7 @@ import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { EnvContext, type EnvContextValue } from './EnvContext';
 import EnvAutomationPage from './EnvAutomationPage';
 import { bindSessionHTTP } from '../services/sessionHTTP';
@@ -197,4 +197,65 @@ it.each([['light', 'de-DE'], ['dark', 'zh-CN']] as const)('keeps the library swi
   await expect.element(workflows).toHaveFocus();
   await expect.element(workflows).toHaveAttribute('aria-selected', 'true');
   await expect.element(page.getByRole('searchbox', { name: automationText(locale, 'search') })).toHaveValue('retained filter');
+});
+
+it.each([
+  { width: 1440, motion: 'no-preference', forcedColors: 'none' },
+  { width: 320, motion: 'reduce', forcedColors: 'active' },
+] as const)('settles the library tab motion at $width pixels with $motion', async ({ width, motion, forcedColors }) => {
+  const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: typeof motion; forcedColors: typeof forcedColors }) => Promise<void> };
+  await media.emulateMediaPreferences({ reducedMotion: motion, forcedColors });
+  try {
+    writeStoredLanguagePreference('de-DE');
+    await page.viewport(width, 900);
+    const setPhase = mount(width);
+    bind(vi.fn(async input => response(input)));
+    setPhase('ready');
+    await expect.element(page.getByRole('button', { name: /^Saved workflow/ })).toBeVisible();
+    await document.fonts.ready;
+    const workflows = page.getByRole('tab', { name: automationText('de-DE', 'history.workflows') }).element() as HTMLElement;
+    const runs = page.getByRole('tab', { name: automationText('de-DE', 'runs') }).element() as HTMLElement;
+    const indicator = () => host.querySelector<HTMLElement>('.automation-home-indicator');
+    await expect.poll(() => indicator()?.getBoundingClientRect().left).toBeCloseTo(workflows.getBoundingClientRect().left, 0);
+    const pill = indicator()!;
+    const from = workflows.getBoundingClientRect();
+    const to = runs.getBoundingClientRect();
+    expect(pill.getBoundingClientRect().height).toBe(from.height);
+    expect(getComputedStyle(workflows).backgroundColor).toMatch(/^rgba\(.+, 0\)$/);
+    const runsPanel = document.getElementById(runs.getAttribute('aria-controls')!)!;
+    runs.click();
+    expect(runs.getAttribute('aria-selected')).toBe('true');
+    expect(runsPanel.hidden).toBe(false);
+    if (motion === 'reduce') {
+      expect(pill.getAnimations()).toHaveLength(0);
+      expect(runsPanel.getAnimations()).toHaveLength(0);
+      expect(pill.getBoundingClientRect().left).toBeCloseTo(to.left, 0);
+      expect(getComputedStyle(runsPanel).opacity).toBe('1');
+      expect(getComputedStyle(pill).forcedColorAdjust).toBe('none');
+      expect(getComputedStyle(pill).borderTopStyle).toBe('solid');
+    } else {
+      const slide = pill.getAnimations().find(animation => (animation as CSSTransition).transitionProperty === 'transform');
+      const reveal = runsPanel.getAnimations().find(animation => (animation as CSSTransition).transitionProperty === 'opacity');
+      expect(slide).toBeDefined();
+      expect(reveal).toBeDefined();
+      slide!.pause();
+      slide!.currentTime = Number(slide!.effect!.getTiming().duration) / 4;
+      const between = pill.getBoundingClientRect().left;
+      expect(between).toBeGreaterThan(from.left + 1);
+      expect(between).toBeLessThan(to.left - 1);
+      const evidence = import.meta.env.VITE_AUTOMATION_HEADER_EVIDENCE;
+      if (evidence) await page.screenshot({ element: pill.parentElement!, path: `${evidence}/automation-tab-slide.png` });
+      runs.focus();
+      await userEvent.keyboard('{ArrowLeft}');
+      await expect.element(page.getByRole('tab', { name: automationText('de-DE', 'history.workflows') })).toHaveFocus();
+      expect(runsPanel.inert).toBe(true);
+      await expect.poll(() => pill.getBoundingClientRect().left).toBeCloseTo(from.left, 0);
+      expect(pill.getBoundingClientRect().width).toBeCloseTo(from.width, 0);
+      runs.click();
+      await expect.poll(() => pill.getBoundingClientRect().left).toBeCloseTo(to.left, 0);
+    }
+    expect(pill.getBoundingClientRect().width).toBeCloseTo(to.width, 0);
+  } finally {
+    await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' });
+  }
 });

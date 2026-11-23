@@ -1435,8 +1435,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               onChange={id => setLibraryTab(id as ReturnType<typeof libraryTab>)}
               activationTiming="immediate"
               size="sm"
-              features={{ containerBorder: false, indicator: { mode: "none" }, scrollButtons: "never" }}
-              slotClassNames={{ scrollContainer: "automation-home-tablist", tab: "automation-home-tab" }}
+              features={{ containerBorder: false, indicator: { mode: "slider", animated: true }, scrollButtons: "never" }}
+              slotClassNames={{ scrollContainer: "automation-home-tablist", tab: "automation-home-tab", indicator: "automation-home-indicator" }}
             />
           </header>
           <TabPanel class="automation-library" id={`${workflowsTabId}-panel`} labelledBy={workflowsTabId}

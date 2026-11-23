@@ -13,7 +13,7 @@ Automation combines a Flower-first editor with read-only run canvases. Drafts, s
 
 ## Library and authoring
 
-Workflows and Runs share the Automations title row. Center the switcher where space permits and keep it on the same row at narrow widths. Both views retain their state when switching.
+Workflows and Runs share the Automations title row. Center the switcher where space permits and keep it on the same row at narrow widths. Switch immediately and retain both views' state. Move one selection surface and briefly fade in the incoming view without moving its layout; skip both effects for reduced motion.
 
 The library separates publication badges from unfinished execution; terminal results belong in history. Retain focus and menus during owner-scoped updates. Right-click, keyboard and overflow expose the same authorized edit/run/Flower/settings/history and confirmed deletion.
 
