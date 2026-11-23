@@ -49,6 +49,7 @@ export function TopBarBrandButton(props: TopBarBrandButtonProps) {
     <Show when={local.tooltip !== false} fallback={renderButton()}>
       <Tooltip
         content={local.tooltip ?? local.label}
+        anchorClass="inline-flex"
         placement={local.tooltipPlacement ?? 'bottom'}
         delay={local.tooltipDelay ?? 0}
       >

@@ -533,8 +533,13 @@ try {
   const bar = page.locator('[data-floe-shell-slot="top-bar"]:visible');
   const search = bar.getByRole('button', { name: '搜索命令...' });
   const downloads = bar.getByRole('button', { name: '下载', exact: true });
+  const brand = bar.getByRole('button').filter({ has: page.getByRole('img', { name: 'Redeven' }) });
+  const alignment = [];
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const mode of ['Activity', 'Workbench']) {
+    const theme = mode === 'Activity' ? 'dark' : 'light';
+    await page.emulateMedia({ colorScheme: theme });
+    await brand.locator(`img[data-redeven-logo-theme="${theme}"]`).waitFor();
     const tab = bar.getByRole('tab', { name: mode, exact: true });
     if (mode === 'Workbench') {
       await tab.press('Enter');
@@ -547,6 +552,20 @@ try {
       await settled();
       const bounds = await island.boundingBox();
       const nav = await bar.getByRole('tablist').boundingBox();
+      const button = await brand.boundingBox();
+      const mark = PNG.sync.read(await brand.screenshot());
+      const inkRows = [];
+      for (let row = 0; row < mark.height; row++) {
+        const start = row * mark.width * 4;
+        if (mark.data.subarray(start, start + mark.width * 4).some((value, index) => index % 4 === 0 && Math.abs(value - mark.data[0]) > 80)) inkRows.push(row);
+      }
+      assert.ok(inkRows.length > 0, `${mode}, ${width}: the logo must be visible`);
+      const markCenter = button.y + (inkRows[0] + inkRows.at(-1) + 1) / (2 * mark.height) * button.height;
+      const tabCenter = nav.y + nav.height / 2;
+      const buttonOffset = button.y + button.height / 2 - tabCenter;
+      const markOffset = markCenter - tabCenter;
+      alignment.push({ mode, theme, width, buttonOffset, markOffset });
+      assert.ok(Math.abs(buttonOffset) <= 0.5 && Math.abs(markOffset) <= 0.5, `${mode}, ${width}: brand button ${buttonOffset}px, visible mark ${markOffset}px from tab center`);
       const leftTool = await search.boundingBox(), rightTool = await downloads.boundingBox();
       assert.equal(await tab.getAttribute('aria-selected'), 'true');
       assert.equal(await tab.getAttribute('data-floe-surface'), 'raised');
@@ -584,6 +603,7 @@ try {
     await page.setViewportSize({ width: 1280, height: 800 });
   }
   await writeFile(path.join(output, 'ribbon.json'), JSON.stringify({ compact, notice, recent, header, frames, additionalFlowerRequests: 0 }, null, 2));
+  await writeFile(path.join(output, 'header-alignment.json'), JSON.stringify(alignment, null, 2));
 } catch (error) {
   await page.screenshot({ path: path.join(output, 'failure.png') });
   console.error(await page.locator('.flower-island-trigger').allInnerTexts());

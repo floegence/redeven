@@ -12,6 +12,8 @@
 }
 
 .workspace-header-navigation { gap: 1.25rem; }
+/* The visible mark spans y=96..384 on its 512-unit artboard. */
+.workspace-header-navigation [data-redeven-logo-theme] { translate: 0 3.125%; }
 .workspace-header-tools { gap: 0.25rem; }
 .workspace-header-modes {
   gap: 2px;
