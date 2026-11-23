@@ -96,7 +96,7 @@ describe('Flower progress indicator', () => {
     const css = flowerStyles();
     const src = surfaceSource();
     const actionsRule = cssRule(css, '.flower-composer-actions');
-    const toolClusterRule = cssRule(css, '.flower-composer-tool-cluster');
+    const toolbarRule = cssRule(css, '\n.flower-model-stack');
     const attachmentButtonRule = cssRule(css, '.flower-composer-attachment-button');
     const moreAnchorRule = cssRule(css, '.flower-composer-more-anchor');
     const indicatorRule = cssRule(css, '.flower-composer-context-indicator');
@@ -108,12 +108,12 @@ describe('Flower progress indicator', () => {
     expect(actionsRule).toContain('justify-content: flex-end');
     expect(actionsRule).toContain('align-items: center');
     expect(actionsRule).not.toContain('transform:');
-    expect(toolClusterRule).toContain('gap: 0');
+    expect(toolbarRule).toContain('align-items: center');
     expect(attachmentButtonRule).toContain('width: 2rem');
     expect(attachmentButtonRule).toContain('height: 2rem');
     expect(moreAnchorRule).toContain('width: 2rem');
     expect(moreAnchorRule).toContain('height: 2rem');
-    const toolClusterIndex = src.indexOf('class="flower-composer-tool-cluster"');
+    const toolClusterIndex = src.indexOf('class="flower-model-stack"', src.indexOf('class="flower-composer-footer"'));
     const attachmentButtonIndex = src.indexOf('class="flower-composer-attachment-button"', toolClusterIndex);
     const moreButtonIndex = src.indexOf('{composerMoreButton()}', attachmentButtonIndex);
     expect(toolClusterIndex).toBeGreaterThanOrEqual(0);
@@ -137,7 +137,9 @@ describe('Flower progress indicator', () => {
     expect(contextIndicator).toContain("event.key === 'Enter' || event.key === ' '");
     expect(contextIndicator).toContain('<span>{labels().cacheHitShortLabel}</span>');
     expect(contextIndicator).toContain('<strong>{view().cacheHitValue}</strong>');
-    expect(tooltipRule).toContain('opacity: 0');
+    expect(tooltipRule).toContain('pointer-events: none');
+    expect(contextIndicator).toContain("visibility: presence.mounted() ? 'visible' : 'hidden'");
+    expect(contextIndicator).toContain('inert={!tooltipOpen()}');
     expect(css).toContain(".flower-composer-context-indicator[data-context-pressure='warning'] .flower-composer-context-progress");
     expect(css).toContain(".flower-composer-context-indicator[data-context-pressure='danger'] .flower-composer-context-progress");
     expect(css).toContain(".flower-composer-context-tooltip[data-open='true']");
@@ -157,7 +159,7 @@ describe('Flower progress indicator', () => {
     ].join('\n'));
 
     expect(controlRule).toContain('display: inline-flex');
-    expect(controlRule).toContain('height: 1.5rem');
+    expect(controlRule).toContain('height: var(--floe-control-height-sm)');
     expect(controlRule).toContain('align-items: stretch');
     expect(selectorTypeRule).toContain('.flower-model-reasoning-control,');
     expect(selectorTypeRule).toContain('.flower-reasoning-segment-button,');
@@ -170,7 +172,9 @@ describe('Flower progress indicator', () => {
     expect(reasoningSegmentRule).toContain('height: 100%');
     expect(reasoningSegmentRule).toContain('line-height: 1');
     expect(dividerRule).toContain('margin-block: 0.25rem');
-    expect(css).toContain('.flower-reasoning-menu-segment');
+    const reasoningSource = fs.readFileSync(path.join(path.dirname(surfacePath), 'ReasoningControl.tsx'), 'utf8');
+    expect(reasoningSource).toContain('<SurfaceAnchoredLayer anchor={triggerRef}');
+    expect(reasoningSource).toContain('role="menuitemradio"');
     expect(css).not.toContain('.flower-composer-reasoning-control');
   });
 
@@ -180,15 +184,15 @@ describe('Flower progress indicator', () => {
     const panelRule = cssRule(css, '.flower-composer-more-panel');
     const modelMenuRule = cssRule(css, '.flower-model-menu');
 
-    expect(src).toContain('<SurfaceFloatingLayer');
+    expect(src).toContain('<SurfaceAnchoredLayer');
     expect(src).toContain('class="flower-composer-more-layer"');
-    expect(src).toContain('owner={composerMoreButtonRef}');
+    expect(src).toContain('anchor={composerMoreTrigger()}');
     expect(src).not.toContain('composerMorePanelShiftX');
     expect(panelRule).toContain('width: 100%');
     expect(panelRule).not.toContain('position: absolute');
     expect(panelRule).not.toContain('transform: translateX');
     expect(src).toContain('class="flower-model-menu-layer"');
-    expect(src).toContain('owner={modelTriggerRef}');
+    expect(src).toContain('anchor={modelTrigger()}');
     expect(src).not.toContain('modelMenuShiftX');
     expect(modelMenuRule).toContain('width: 100%');
     expect(modelMenuRule).not.toContain('position: absolute');
@@ -198,7 +202,7 @@ describe('Flower progress indicator', () => {
   it('lets the expanded companion composer grow while keeping actions bottom-aligned', () => {
     const css = flowerStyles();
     const contentRule = cssRule(css, ".flower-composer[data-flower-companion-compact='true'] .flower-composer-content");
-    const textareaRule = cssRule(css, ".flower-composer[data-flower-companion-compact='true'] textarea");
+    const textareaRule = cssRule(css, ".flower-composer[data-flower-companion-compact='true'] :is(textarea, .flower-composer-entry)");
     const summaryRule = cssRule(css, '.flower-companion-collapsed-summary');
     const summaryTextRule = cssRule(css, '.flower-companion-collapsed-summary-text');
     const liveSummaryTextRule = cssRule(css, ".flower-companion-collapsed-summary-text[data-flower-companion-progress-kind='output']");
@@ -324,7 +328,7 @@ describe('Flower progress indicator', () => {
 
   it('keeps the composer action button shape unified for send and stop', () => {
     const css = flowerStyles();
-    const submitRule = cssRule(css, '.flower-composer-submit');
+    const submitRule = cssRule(css, '\n\n.flower-composer-submit');
     const continueRule = cssRule(css, '.flower-composer-continue');
 
     expect(submitRule).toContain('width: 2rem');
