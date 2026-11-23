@@ -8,12 +8,13 @@ import { expect } from '../internal/envapp/ui_src/node_modules/playwright/test.m
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const [mode, destination, reportFile] = process.argv.slice(2);
-if (mode === '--build-unified' || mode === '--build-business') {
-  const fixture = mode === '--build-unified' ? 'unified-flower-client.mjs' : 'flower-business-client.mjs';
+const consumers = { '--build-unified': 'unified-flower-client.mjs', '--build-business': 'flower-business-client.mjs', '--build-selected': 'flower-selected-client.mjs' };
+if (Object.hasOwn(consumers, mode)) {
+  const fixture = consumers[mode];
   await mkdir(destination, { recursive: true });
   await writeFile(path.join(destination, 'index.html'), '<!doctype html><html lang="en"><title>Custom Flower client</title><ol></ol><output></output><p role="alert"></p><script type="module" src="./client.js"></script></html>');
   await build({entryPoints: [path.join(root, 'internal/redevpluginintegration/testdata', fixture)], outfile: path.join(destination, 'client.js'), bundle: true, format: 'esm', platform: 'browser', nodePaths: [path.join(root, 'internal/envapp/ui_src/node_modules')]});
-} else if (mode === '--run-unified' || mode === '--run-business') {
+} else if (['--run-unified', '--run-business', '--run-selected'].includes(mode)) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -28,6 +29,16 @@ if (mode === '--build-unified' || mode === '--build-business') {
     page.on('pageerror', error => errors.push(String(error)));
     await page.goto(destination);
     const frame = page.frameLocator('iframe');
+    if (mode === '--run-selected') {
+      const pick = frame.getByRole('button', {name: 'Choose conversation'});
+      await pick.click();
+      await page.getByRole('button', {name:'Cancel',exact:true}).click();
+      await expect(frame.locator('output')).toHaveText('No selection');
+      await pick.click();
+      await page.getByRole('radio', {name:'Shared notebook',exact:true}).click();
+      await page.getByRole('button', {name:'Confirm',exact:true}).click();
+      await expect(frame.locator('output')).toHaveText('Selected text');
+    }
     await expect(frame.locator('output').or(frame.locator('[role=alert]')).filter({hasText: /\S/})).toBeVisible({timeout: 60000});
     const alert = await frame.locator('[role=alert]').textContent();
     assert.equal(alert, '', JSON.stringify({ alert, failedRequests }));
@@ -35,7 +46,7 @@ if (mode === '--build-unified' || mode === '--build-business') {
       await expect(frame.locator('li')).toHaveText('Shared reply');
       await expect(frame.locator('output')).toHaveText('Conversation closed');
       await writeFile(reportFile, JSON.stringify({sharedItem: await frame.locator('li').getAttribute('data-item'), nativeItem: await frame.locator('li').getAttribute('data-native')}));
-    } else {
+    } else if (mode === '--run-business') {
       await expect(frame.locator('output')).toHaveText('Business result');
     }
     assert.deepEqual(errors, []);

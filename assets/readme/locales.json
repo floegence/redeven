@@ -90,6 +90,10 @@
     {
       "path": "internal/ai/system_skills/redeven-plugin-authoring/SKILL.md",
       "reason": "Embedded runtime skill that guides application authoring through the exact published ReDevPlugin toolchain."
+    },
+    {
+      "path": "internal/redevpluginintegration/authorreference/flower.md",
+      "reason": "Embedded Flower integration guide returned to plugin authors on a release installation."
     }
   ],
   "locales": [

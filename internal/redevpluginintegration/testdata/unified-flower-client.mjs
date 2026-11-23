@@ -1,11 +1,11 @@
 import { PluginBridgeClient } from '@floegence/redevplugin-ui/plugin';
-import { createFlowerClient } from '@floegence/redevplugin-ui/agent-conversation';
+import { createAgentClient } from '@floegence/redevplugin-ui/agent-conversation';
 
 const bridge = new PluginBridgeClient({presentation: 'explicit'});
 try {
   await bridge.ready();
   bridge.present();
-  const flower = await createFlowerClient(bridge, {capabilityBinding: 'flower', role: 'assistant'});
+  const flower = await createAgentClient(bridge, {capabilityBinding: 'flower'}).openAgent('assistant');
   // A custom view of an existing native conversation.
   const {items} = await flower.threads.list({agent: 'host'});
   if (items.length !== 1) throw new Error('Expected one native conversation');

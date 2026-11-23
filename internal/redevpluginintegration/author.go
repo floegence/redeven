@@ -229,9 +229,7 @@ func (a *authorBackend) AuthorOperation(ctx context.Context, meta *session.Meta,
 		if err != nil {
 			return nil, err
 		}
-		if name == "agent-conversation" {
-			result["flower"] = authorFlowerGuide
-		} else {
+		if name != "agent-conversation" {
 			result["host"] = pluginAuthorHostGuide
 		}
 		return result, nil

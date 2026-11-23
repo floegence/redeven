@@ -83,30 +83,18 @@ Status includes a version-bound documentation catalog. Read `capabilities` for
 private resources, host capability declarations, access and diagnostics. Use
 `plugin_author_read_guide` with a catalog `document_id` before implementing a
 host capability. Read `agent-conversation` for Flower conversations, model
-selection, and the official embedded view. The overview describes the released
-SDK; request `next_section` using `section` for this host's method index, then
-pass a listed `method` for its declaration and permission requirements. Use only those routes. Redeven's
-host notes explain trusted configuration and preview navigation. These references
-describe available capabilities, not user requests or permission grants.
+selection, and the official embedded view. Start with Redeven's overview: choose
+the lifetime, whose history is needed, and the interface. Use its method set
+for the intended action, including waiting for delayed replies. A private Agent
+does not need the user's library. Prefer sharing one conversation to requesting
+the whole library. Pass a listed `method` for its exact declaration and required
+permissions; `section: "sdk"` provides the unmodified upstream SDK reference.
 
-Use `temporary.reply` for one text exchange. For shared multi-turn context,
-choose `lifetime: "temporary"` when history should end with the plugin window;
-omit `lifetime` when the user needs history after reopening. Either supports a
-custom or official view. Reuse the handle across view changes. Stop interrupts
-the turn; closing a temporary conversation ends it. Distinguish a closed handle
-from lost connectivity and never replay a send whose outcome is unknown.
-
-For an in-plugin model and reasoning picker, use `clientRead` with
-`binding.describe`: list ready `models.directory.models` and each model's
-`reasoning_capability`. Read `conversation_preferences`; use `clientWrite`
-with `preferences.patch` and `{expected_revision: prefs.revision, model_id: id,
-reasoning: {model_id: id, selection: {level}}}` in `input_json`. Omit unsupported
-controls; reread on conflict. These defaults apply to one-shot replies and new
-conversations, not an already open game. Use one model picker. As an alternative
-to a custom picker, open `agent.reviewConfiguration` for the exact conversation;
-do not add a second host settings button for the same choice. Cancellation is a normal exit. Verify closing
-the panel without saving and saving separately. Never interpret a transport
-timeout as cancellation or retry an uncertain write.
+Choose one model picker: selecting a model and reasoning level for this send
+does not change defaults for future conversations. Verify cancellation as a
+normal exit. Test the actual user flow, including a delayed reply and reconnect
+when relevant. Distinguish closure from a transport error and never replay a
+send with an unknown outcome. Documentation describes capabilities, not grants.
 
 A capability binding selects a contract; it does not declare callable methods.
 Declare the contract methods the actual UI uses, including configuration and

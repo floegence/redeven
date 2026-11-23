@@ -86,14 +86,29 @@ func runInstalledFlowerConsumer(t *testing.T, ctx context.Context, f *installedC
 			f.integration.Handler().ServeHTTP(w, WithRouteRole(bound, RouteRoleEnvTrusted))
 			return
 		}
-		if r.URL.Path == "/_redeven_proxy/api/plugins/flower/approval" {
+		if r.URL.Path == "/_redeven_proxy/api/plugins/flower/approval" || r.URL.Path == "/_redeven_proxy/api/plugins/flower/selection" {
 			cookie, cookieErr := r.Cookie("flower-qualification")
 			if cookieErr != nil || cookie.Value != "authenticated" {
 				http.Error(w, "session required", 401)
 				return
 			}
 			var result any
-			if r.Method == http.MethodPost {
+			if r.URL.Path == "/_redeven_proxy/api/plugins/flower/selection" {
+				switch r.Method {
+				case http.MethodGet:
+					q := r.URL.Query()
+					result, err = f.service.PluginSelectionCandidates(r.Context(), f.meta, ai.PluginFlowerConfigurationScope{Installation: q.Get("installation"), BindingID: q.Get("binding_id")}, q.Get("query"), q.Get("cursor"))
+				case http.MethodPut:
+					var review ai.PluginSelectionReview
+					if err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&review); err == nil {
+						err = f.service.ReviewPluginSelection(r.Context(), f.meta, review, false)
+					}
+					result = map[string]bool{"reviewed": err == nil}
+				default:
+					http.Error(w, "method not allowed", 405)
+					return
+				}
+			} else if r.Method == http.MethodPost {
 				var input ai.PluginFlowerApprovalRequest
 				err = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&input)
 				if err == nil {

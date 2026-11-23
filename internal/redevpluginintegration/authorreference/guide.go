@@ -1,12 +1,16 @@
 package authorreference
 
 import (
+	_ "embed"
 	"fmt"
 
 	"github.com/floegence/redevplugin/v3/pkg/agentconversation"
 	"github.com/floegence/redevplugin/v3/pkg/authorguide"
 	"github.com/floegence/redevplugin/v3/pkg/capabilitycontract"
 )
+
+//go:embed flower.md
+var flowerGuide string
 
 func FlowerContracts() ([]capabilitycontract.KnownContract, error) {
 	contracts, err := agentconversation.SupportedContracts()
@@ -42,7 +46,7 @@ func read(name, section, requested string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if section != "overview" && !(name == "agent-conversation" && section == "methods") {
+	if section != "overview" && !(name == "agent-conversation" && (section == "methods" || section == "sdk")) {
 		return nil, fmt.Errorf("unknown author guide section %q for %q", section, name)
 	}
 	result := map[string]any{}
@@ -53,10 +57,15 @@ func read(name, section, requested string) (map[string]any, error) {
 		}
 		known := contracts[0]
 		document.Binding.Contract = known.Pin
-		if section == "overview" {
+		if section == "overview" || section == "sdk" {
 			document.Methods = nil
 			result["next_section"] = "methods"
-			result["host_scope"] = "The overview covers the upstream SDK, including features not available in Redeven. Use only the routes listed by this host's methods section."
+			if section == "overview" {
+				document.Content = flowerGuide
+				result["sdk_section"] = "sdk"
+			} else {
+				result["host_scope"] = "Unmodified platform SDK reference. Use the overview for Redeven recipes and the methods section for this host's supported routes."
+			}
 		} else {
 			document.Content = "Pass a listed method to read its exact declaration, effect and required permissions. Declarations are not grants."
 			examples := make(map[string]authorguide.Method, len(document.Methods))

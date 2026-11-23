@@ -11,12 +11,10 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/version"
 )
 
-const authorFlowerGuide = `Use createFlowerClient from @floegence/redevplugin-ui/agent-conversation. threads.pick() returns null on dismissal. Render thread.watch({signal}); use (await thread.send(text, {requestId})).result() for a final reply. After a lost response use thread.findSend(requestId).result(); never resend to read. temporary.reply is one-shot without tools. Inspect preview.latest_rejection for the exact blocker.`
-
 // Product notes complement the released reference, not its SDK/permission rules.
 const pluginAuthorHostGuide = `Redeven supports scoped Flower conversations and its official embedded view in installed plugins and author previews when the capability adapter is configured. Inspect the current preview to confirm its actual registration and method declarations. The author's chat model and full-access mode do not grant plugin authority.
 The creation preview presents canonical surface startup blockers before opening. Its View permissions action opens exact-instance settings and continues after review and a fresh authoritative read. More > Capabilities remains available for detailed inspection; its View permissions action and More > Permissions use the same preview target. Policy restrictions are not consent requests. Installed plugin settings apply only to that installed instance. Do not instruct preview users to install or switch instances to repair their current preview.
-Offer one model picker. A custom picker uses binding.describe and preferences.patch; an empty model_id follows the default. Binding defaults apply to newly opened conversations. Do not add a second model review or ask users to configure a provider again. For trusted resource review, agent.reviewConfiguration uses agent.conversation.configure and distinguishes a saved change from dismissal. The official view uses the declared client.read/write/execute/delete/observe routes plus configure and approve for its enabled controls.
+Read the agent-conversation overview for Flower integration, including model selection, lifetime, host review and the official view.
 Inspecting capabilities never selects a model or runs a provider. Successful build stages and ready_for_install are packaging/install facts only. Read the source and exercise the requested user flow before asserting business completion. If user authorization blocks acceptance, report the exact instance, method and observed blocker without inventing grants, querying private platform databases, removing requested features or treating all permission failures as consent requests.`
 
 type authorCapabilityInspection struct {

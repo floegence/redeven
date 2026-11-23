@@ -192,6 +192,7 @@ type installedConversationOptions struct {
 	manifest       func(map[string]any)
 	configure      func(*Options)
 	grants         []string
+	authorMethods  []string // exact capability declarations for an independent SDK consumer
 	legacyContract bool
 }
 
@@ -270,7 +271,18 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 	}
 	methods := []any{}
 	permissions := conversationFixturePermissions(fixture.grants)
+	var authorGrants []string
 	for _, method := range contract.Contract.Methods {
+		if fixture.authorMethods != nil {
+			if !slices.Contains(fixture.authorMethods, strings.TrimPrefix(method.Name, "agent.conversation.")) {
+				continue
+			}
+			for _, permission := range method.RequiredPermissions {
+				if !slices.Contains(authorGrants, permission) {
+					authorGrants = append(authorGrants, permission)
+				}
+			}
+		}
 		if slices.ContainsFunc(method.RequiredPermissions, func(id string) bool { return !slices.Contains(permissions, id) }) {
 			continue
 		}
@@ -321,11 +333,20 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 	}
 	installed := installInspectedTestPackage(t, ctx, integration.host, inspected.InspectionID, inspected.InspectedHashes.PackageSHA256)
 	f := &installedConversationFixture{packageBytes: bytes.Clone(archive.Bytes()), integration: integration, service: svc, store: store, meta: meta, ctx: ctx, installed: installed.PluginInstanceID}
-	openConversationSurface(t, f, integration.host, fixture.grants)
+	if fixture.authorMethods != nil {
+		openConversationSurfaceWithPermissions(t, f, integration.host, authorGrants)
+	} else {
+		openConversationSurface(t, f, integration.host, fixture.grants)
+	}
 	return f
 }
 
 func openConversationSurface(t *testing.T, f *installedConversationFixture, platform *host.Host, grants []string) {
+	t.Helper()
+	openConversationSurfaceWithPermissions(t, f, platform, conversationFixturePermissions(grants))
+}
+
+func openConversationSurfaceWithPermissions(t *testing.T, f *installedConversationFixture, platform *host.Host, permissions []string) {
 	t.Helper()
 	ctx := f.ctx
 	current := func() registry.PluginRecord {
@@ -342,7 +363,7 @@ func openConversationSurface(t *testing.T, f *installedConversationFixture, plat
 		t.Fatal("installation missing")
 		return registry.PluginRecord{}
 	}
-	for _, permission := range conversationFixturePermissions(grants) {
+	for _, permission := range permissions {
 		r := current()
 		if _, err := platform.GrantPermission(ctx, host.GrantPermissionRequest{PluginInstanceID: r.PluginInstanceID, PermissionID: permission, ExpectedPolicyRevision: r.PolicyRevision, ExpectedManagementRevision: r.ManagementRevision, ExpectedRevokeEpoch: r.RevokeEpoch}); err != nil {
 			t.Fatal(err)

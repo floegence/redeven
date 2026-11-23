@@ -65,17 +65,19 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for section := "overview"; section != ""; {
+		sections := []string{"overview"}
+		if reference.ID == "agent-conversation" {
+			sections = append(sections, "sdk", "methods")
+		}
+		for _, section := range sections {
 			data, err := authorreference.Read(reference.ID, section)
 			if err != nil {
 				t.Fatal(err)
 			}
 			document := data["reference"].(authorguide.Document)
-			if section == "overview" && document.Content != published.Content {
+			if (section == "sdk" || reference.ID != "agent-conversation") && document.Content != published.Content {
 				t.Fatal("platform examples lost")
 			}
-			const note = "Host integration guidance"
-			data["host"] = note
 			encoded, err := encodeModelToolResult(ToolResult{ToolName: "plugin_author_read_guide", Status: toolResultStatusSuccess,
 				Data: data})
 			if err != nil || encoded.result.Truncated || len(encoded.text) > 12000 {
@@ -84,15 +86,15 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 			var reply struct {
 				Data struct {
 					Reference   authorguide.Document
-					Host        string
+					SDKSection  string `json:"sdk_section"`
 					NextSection string `json:"next_section"`
 					Methods     []string
 				}
 			}
-			if err := json.Unmarshal(encoded.text, &reply); err != nil || reply.Data.Host != note || !reflect.DeepEqual(reply.Data.Reference, document) {
+			if err := json.Unmarshal(encoded.text, &reply); err != nil || !reflect.DeepEqual(reply.Data.Reference, document) {
 				t.Fatalf("model did not receive the complete public guide %q: %v", reference.ID, err)
 			}
-			if section == "overview" && reference.ID == "agent-conversation" && reply.Data.NextSection != "methods" {
+			if section == "overview" && reference.ID == "agent-conversation" && (reply.Data.NextSection != "methods" || reply.Data.SDKSection != "sdk") {
 				t.Fatal("missing method reference")
 			}
 			if section == "methods" && reply.Data.NextSection != "" {
@@ -114,7 +116,6 @@ func TestReleasedAuthorGuidesReachTheModelWithoutLosingExamples(t *testing.T) {
 					t.Fatalf("model did not receive exact declaration %q", name)
 				}
 			}
-			section = reply.Data.NextSection
 		}
 	}
 }

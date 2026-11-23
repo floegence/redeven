@@ -109,7 +109,7 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 					t.Fatal("guide and catalog differ", ref)
 				}
 				if ref.ID == "agent-conversation" {
-					if notes, ok := result["flower"].(string); !ok || !strings.Contains(notes, "temporary.reply") || !strings.Contains(notes, "createFlowerClient") || !strings.Contains(notes, "thread.findSend(requestId).result()") || strings.Contains(notes, "input_json") {
+					if result["sdk_section"] != "sdk" || !strings.Contains(guide.Content, "temporary.reply") || !strings.Contains(guide.Content, "createAgentClient") || !strings.Contains(guide.Content, "thread.findSend(requestId).result()") {
 						t.Fatal("missing host-specific lifetime and error guidance")
 					}
 					if guide.Binding == nil || guide.Binding.Contract != bindings[0].Contract {

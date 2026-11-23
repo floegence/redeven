@@ -17,13 +17,13 @@ Floret's canonical send lookup distinguishes a queued input, removal, redirectio
 
 ## Public integration
 
-The author guide overview preserves the published SDK examples. Its `next_section` lists methods in Redeven's registered contract. Read one listed `method` for its complete declaration, permissions and confirmation requirement within the model result budget.
+The author guide overview ships [Redeven's recipes](../../internal/redevpluginintegration/authorreference/flower.md) with the product. `section: "sdk"` returns the unmodified published SDK reference. `next_section` lists registered methods; request one `method` for its exact declaration, permissions and confirmation requirement. No host source is required in the author's workspace.
 
 Render a `role: "tool"` row from `tool_status` in both `history()` and `watch()`. Its ID and order are stable; its preview is empty. Never treat a tool row as a downloadable result or assistant reply. A temporary fork keeps its source agent after the source closes. Opening its creation key with a different persona returns a conflict.
 
 A paginated read that returns `CONVERSATION_CONFLICT` with a cursor should restart at the first page and replace the old list. An unavailable conversation requires fresh access. Neither condition is a reason to replay a send.
 
-Register 1.4 and exact earlier pins. `createFlowerClient` from `@floegence/redevplugin-ui/agent-conversation` opens a packaged role under its installation binding. `threads.list/open/create/pick` return authorized resources; `history`, `watch`, `body`, `attachment`, `send`, `findSend` and per-send `result/cancel` use the same thread handle across origins. Supply a stable request ID before sending when recovery matters. Per-send model and effort overrides do not alter defaults. `client.openAgent(id)` reads verified `agents.json` without starting work; revision-checked `bindAgent` remains dynamic. The embedded view remains optional.
+Register 1.4 and exact earlier pins. Use `createAgentClient(bridge, { capabilityBinding }).openAgent(id)` from `@floegence/redevplugin-ui/agent-conversation`. This reads verified `agents.json` without starting work; revision-checked `bindAgent` remains dynamic. `threads.list/open/create/pick` return authorized resources; `history`, `watch`, `body`, `attachment`, `send`, `findSend` and per-send `result/cancel` use the same thread handle across origins. Supply a stable request ID before sending when recovery matters. Per-send model and effort overrides do not alter defaults. The embedded view remains optional.
 
 An explicit object key and profile ID can adopt an existing binding with its preferences and history. Recheck the instance under the write lock; retired grants never cross versions. `conversations.open({ key, lifetime: "temporary" })` scopes multi-turn history to the window; omit lifetime for saved conversations. Both support a custom UI or `agent.mount`.
 
