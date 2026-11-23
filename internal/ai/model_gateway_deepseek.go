@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +13,7 @@ import (
 	flidentity "github.com/floegence/floret/v7/identity"
 	flprovider "github.com/floegence/floret/v7/provider"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/segmentio/asm/base64"
 )
 
 // DeepSeek wire rendering, stream parsing, and opaque history are owned by

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -13,6 +12,7 @@ import (
 	"sync/atomic"
 
 	flprovider "github.com/floegence/floret/v7/provider"
+	"github.com/segmentio/asm/base64"
 )
 
 const flowerModelRequestMaxBytes int64 = 32 << 20
