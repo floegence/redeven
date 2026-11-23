@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower companion presence, composer and motion
 tags: [ui, flower, companion, presence, floret]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -12,8 +12,10 @@ Collapsed Flower projects canonical work and local editor intent. One retained t
 # Contract
 
 ## Presence
+### Desktop island
+Compact counts and filters project the existing list's status, queued work and personal read visibility, not transcript text. The recent ledger retains at most twelve thread notifications in memory and resets with access or identity. Historical rows establish a baseline; only changes into input/approval or from active work into a terminal status produce feedback. A notice may expand briefly while collapsed, never steals focus and never interrupts chat. Hover and filters do not select a thread, start a timer loop, mark it read or request detail. Only an explicit conversation action engages the existing Flower surface. The rules for the compact editor below apply to independent file previews.
 ### Status and live output
-Canonical priority is running, queued, attention, unread failure, unread cancellation, unread completion, unavailable, idle. Collapsed task entries show a title, an additional-task count and a localized status badge. The Flower/chevron button opens conversation selection. Omit its selected title only when the summary displays that exact selected thread's title, or there is no selection; matching title text alone never establishes identity. Distinct or unknown task targets retain the selected conversation title beside the task summary. When available, actionable failure detail replaces the summary title and the switcher retains the selected title. Title, detail and state come from structured presence, never parsed sentences; complete copy remains accessible and available on hover when the row truncates. Text truncates before status. The same row fits the 24px Terminal anchor; expanded controls retain touch sizing. Expanded/full Flower retain current-run live progress without raw thinking. Reduced motion removes animation; forced colors retain state text and focus boundaries.
+Canonical preview priority is running, queued, attention, unread failure, unread cancellation, unread completion, unavailable, idle. Collapsed preview entries show a title, additional-task count and localized status badge. The Flower/chevron button opens conversation selection. Omit the selected title only when the summary targets that exact thread or there is no selection. Actionable failure detail may replace the summary title. Title, detail and state come from structured presence, not parsed sentences; full copy remains accessible on truncation. Expanded/full Flower retain current-run progress without raw thinking. Reduced motion removes animation; forced colors retain state text and focus boundaries.
 
 ### Completion acknowledgement
 Only a matching successful run observed running while collapsed may temporarily replace an idle editor with completion feedback. Exclude history, queued-only work, failures, cancellation, attention, expired/mismatched runs and completion with other running/queued work. Feedback is ephemeral.

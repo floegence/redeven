@@ -5,6 +5,7 @@ import './flower-feature.css';
 import { Show, createContext, createEffect, createSignal, onCleanup, onMount, useContext } from 'solid-js';
 import { Portal, render } from 'solid-js/web';
 import type { FlowerAttachmentUploadInput, FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { CommandProvider, ComponentRegistryProvider, useComponentRegistry, FloeConfigProvider, LayoutProvider, ThemeProvider, NotificationProvider } from '@floegence/floe-webapp-core';
@@ -23,6 +24,7 @@ let floeRegistryComponents = (): any[] => [];
 let testFilesMenu = false;
 let testDesktopBridge = false;
 let testRealFlowerLauncher = false;
+const [islandFixtureRows, setIslandFixtureRows] = createSignal<readonly FlowerIslandRow[]>([]);
 let testRealFlowerPreview = false;
 let testRealPluginCenter = false;
 let testRealPluginDock = false;
@@ -355,6 +357,7 @@ vi.mock('@floegence/floe-webapp-core/app', async (importOriginal) => {
         <button
           type="button"
           data-testid="outside-flower"
+          style={{ position: 'absolute', left: '12px', top: '560px' }}
           onClick={activityDialogUnderlayActionMock}
         >
           Outside Flower
@@ -395,7 +398,7 @@ vi.mock('@floegence/floe-webapp-core/layout', async (importOriginal) => {
     ...actual,
     DisplayModePageShell: (props: any) => testRealFlowerLauncher
       ? <actual.DisplayModePageShell {...props} />
-      : <div data-testid="display-mode-page-shell">{props.children}</div>,
+      : <actual.DisplayModePageShell {...props}><div data-testid="display-mode-page-shell">{props.children}</div></actual.DisplayModePageShell>,
   };
 });
 
@@ -765,18 +768,12 @@ vi.mock('./workbench/EnvWorkbenchPage', () => ({
   },
 }));
 let testTerminalFooter = false;
-const [terminalFooterPalette, setTerminalFooterPalette] = createSignal({ background: '#0d1117', foreground: '#c9d1d9' });
-vi.mock('./pages/EnvTerminalPage', () => ({ EnvTerminalPage: (props: any) => {
-  const Anchor = () => {
-    let anchor!: HTMLDivElement;
-    let unregister: (() => void) | undefined;
-    onMount(() => { unregister = props.registerActivityFlowerAnchor?.(anchor, terminalFooterPalette); });
-    onCleanup(() => unregister?.());
-    return <div ref={anchor} data-terminal-flower-anchor style={{ width: '360px', height: '24px' }} />;
-  };
-  return <Show when={testTerminalFooter}><div data-testid="terminal-status-bar" style={{ position: 'absolute', bottom: '0', left: '0', right: '0', height: '28px', 'pointer-events': 'auto', display: 'flex', 'align-items': 'center', 'justify-content': 'center' }}><Show when={props.registerActivityFlowerAnchor}><Anchor /></Show></div></Show>;
-} }));
+vi.mock('./pages/EnvTerminalPage', () => ({ EnvTerminalPage: () => <Show when={testTerminalFooter}><div data-testid="terminal-status-bar" style={{ position: 'absolute', bottom: '0', left: '0', right: '0', height: '28px' }}/></Show> }));
 vi.mock('./pages/EnvMonitorPage', () => ({ EnvMonitorPage: () => <div /> }));
+vi.mock('./widgets/FilePreviewStandalone', () => ({ FilePreviewStandalone: () => {
+  const env = useContext(EnvContextMock);
+  return <button type="button" data-testid="preview-conversation" onClick={() => env.openFlowerConversation('preview-thread')}>Conversation</button>;
+} }));
 vi.mock('./pages/EnvFileBrowserPage', () => ({ EnvFileBrowserPage: () => <div /> }));
 vi.mock('./pages/EnvCodespacesPage', () => ({ EnvCodespacesPage: () => <div /> }));
 vi.mock('./pages/EnvPortForwardsPage', () => ({ EnvPortForwardsPage: () => <div /> }));
@@ -791,6 +788,8 @@ vi.mock('./pages/EnvAIPage', () => ({
     const [presence, setPresence] = createSignal(activityFlowerPresence);
     const [dialogOpen, setDialogOpen] = createSignal(false);
     publishActivityFlowerPresence = setPresence;
+    createEffect(() => props.onIslandRows?.(islandFixtureRows()));
+    onMount(() => props.registerIslandActions?.({ compose: () => undefined, resume: () => props.onCompanionOpenRequest?.() }));
     createEffect(() => {
       props.onPresenceChange?.(presence());
     });
@@ -810,7 +809,7 @@ vi.mock('./pages/EnvAIPage', () => ({
           Open Flower dialog
         </button>
         <Dialog
-          class="dialog-placement-browser-contract"
+          class="dialog-placement-browser-contract flower-provider-dialog"
           open={dialogOpen()}
           onOpenChange={setDialogOpen}
           title="Flower dialog"
@@ -907,10 +906,10 @@ vi.mock('./pages/EnvAIPage', () => ({
           aria-label="Ask Flower"
           aria-controls={props.companionRegionID}
           value={composerText()}
-          onFocus={() => props.onCompanionOpenRequest?.()}
+          onFocus={() => { if (props.presentation === 'companion' && !props.companionOpen) props.onCompanionOpenRequest?.(); }}
           onInput={(event) => {
             setComposerText(event.currentTarget.value);
-            if (!event.isComposing) props.onCompanionOpenRequest?.();
+            if (!event.isComposing && props.presentation === 'companion' && !props.companionOpen) props.onCompanionOpenRequest?.();
           }}
         />
         <button
@@ -1199,7 +1198,17 @@ type MountedMobileShell = Readonly<{
 
 const disposers: Array<() => void> = [];
 
-async function mountShell(): Promise<MountedShell> {
+async function resumeIslandEditor(fixture: MountedShell) {
+  if (!fixture.input.getClientRects().length) {
+    const trigger = fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!;
+    trigger.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-resume]')!);
+  }
+  await userEvent.click(fixture.input);
+}
+
+async function mountShell(standalonePreview = false): Promise<MountedShell> {
   const host = document.createElement('div');
   document.body.appendChild(host);
 
@@ -1208,7 +1217,7 @@ async function mountShell(): Promise<MountedShell> {
     <FloeConfigProvider config={{ layout: { mobileQuery: '(max-width: 0px)' } }}>
       <LayoutProvider>
         <CommandProvider>
-          <EnvAppShell />
+          <EnvAppShell standaloneFilePreview={standalonePreview}/>
         </CommandProvider>
       </LayoutProvider>
     </FloeConfigProvider>
@@ -1216,6 +1225,12 @@ async function mountShell(): Promise<MountedShell> {
   disposers.push(dispose);
   await flushAsync();
   await flushAsync();
+  if (standalonePreview) {
+    await page.getByTestId('preview-conversation').click();
+    await page.getByRole('button', { name: 'Collapse Flower', exact: true }).click();
+    await vi.waitFor(() => expect(document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase')).toBe('collapsed'));
+    publishActivityFlowerPresence(activityFlowerPresence);
+  }
   await vi.waitFor(() => {
     expect(document.querySelector('[data-testid="activity-flower-composer"]')).toBeInstanceOf(HTMLTextAreaElement);
     expect(protocolSnapshot.state).toBe('connected');
@@ -1224,8 +1239,8 @@ async function mountShell(): Promise<MountedShell> {
   const companion = document.querySelector('#redeven-activity-flower-companion');
   const product = document.querySelector('#redeven-activity-flower-product');
   const textarea = document.querySelector('[data-testid="activity-flower-composer"]');
-  const body = document.querySelector('[data-floe-shell-slot="main"]');
-  const viewport = document.querySelector('[data-floe-app-viewport]');
+  const body = standalonePreview ? host : document.querySelector('[data-floe-shell-slot="main"]');
+  const viewport = standalonePreview ? host : document.querySelector('[data-floe-app-viewport]');
   expect(document.querySelector('[data-floe-shell-slot="bottom-bar"]')).toBeNull();
   if (!(companion instanceof HTMLElement)) throw new Error('Activity Flower companion did not mount.');
   if (!(product instanceof HTMLElement)) throw new Error('Activity Flower product root did not mount.');
@@ -1317,7 +1332,7 @@ afterEach(async () => {
 beforeEach(() => {
   testInitialURL = window.location.href;
   testTerminalFooter = false;
-  setTerminalFooterPalette({ background: '#0d1117', foreground: '#c9d1d9' });
+  setIslandFixtureRows([{ id: 'overview-target', title: 'Review release notes', status: 'running', unread: false, queued: false }]);
   vi.clearAllMocks();
   testFilesMenu = false;
   testDesktopBridge = false;
@@ -1829,7 +1844,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(firstDocument.querySelector('input')!.value).toBe('Keep pinned edits');
     await expect.element(page.elementLocator(firstFrame)).toBeVisible();
     await page.elementLocator(rail).getByRole('button', { name: 'File Browser', exact: true }).click();
-    await expect.element(page.elementLocator(fixture.input)).toBeVisible();
+    await expect.element(page.elementLocator(fixture.companion)).toBeVisible();
+    await resumeIslandEditor(fixture);
     expect(fixture.input.value).toBe('Retained Flower draft');
     await page.elementLocator(pinnedEntry).click();
     await expect.element(page.elementLocator(firstFrame)).toBeVisible();
@@ -2414,7 +2430,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const surface = document.querySelector<HTMLElement>('[data-testid="env-ai-page"]')!;
     setInputValue(fixture.input, 'Retained global draft');
     if (expanded) {
-      await userEvent.click(fixture.input);
+      await resumeIslandEditor(fixture);
       await vi.waitFor(() => expect(fixture.companion.dataset.companionPhase).toBe('expanded'));
     }
     await userEvent.click(page.getByRole('button', { name: label, exact: true }));
@@ -2439,38 +2455,39 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(envAIPageMountSequence).toBe(1);
   });
 
-  it('anchors the retained Flower editor inside the Activity Terminal footer and leaves Workbench without an entry', async () => {
+  it('keeps the desktop header island in the titlebar across terminal and Workbench placement', async () => {
     testTerminalFooter = true;
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     await userEvent.click(page.getByRole('button', { name: 'Terminal', exact: true }));
-    await vi.waitFor(() => expect(document.querySelector('[data-terminal-flower-anchor]')).toBeTruthy());
-    const anchor = document.querySelector<HTMLElement>('[data-terminal-flower-anchor]')!;
-    await vi.waitFor(() => expect(elementRect(fixture.companion).bottom).toBeCloseTo(elementRect(anchor).bottom, 0));
-    expect(elementRect(fixture.companion).width).toBe(360);
-    const footer = anchor.parentElement!;
-    const footerHeight = footer.clientHeight;
-    expect(footerHeight).toBe(28);
-    expect(elementRect(fixture.companion).height).toBe(24);
-    expect(fixture.companion.classList.contains('flower-activity-companion-terminal')).toBe(true);
-    expect(getComputedStyle(fixture.companion).getPropertyValue('--foreground').trim()).toBe('#c9d1d9');
-    setTerminalFooterPalette({ background: '#fdf6e3', foreground: '#657b83' });
-    expect(getComputedStyle(fixture.companion).getPropertyValue('--background').trim()).toBe('#fdf6e3');
-    expect(getComputedStyle(fixture.companion).getPropertyValue('--foreground').trim()).toBe('#657b83');
+    const anchor = fixture.host.querySelector<HTMLElement>('[data-flower-header-anchor]')!;
+    const header = anchor.closest('header')!;
+    expect(header.textContent).not.toMatch(/flower|redeven/i);
+    expect(header.querySelector('kbd')).toBeNull();
+    expect(fixture.host.querySelector('[data-terminal-flower-anchor]')).toBeNull();
+    const height = header.getBoundingClientRect().height;
+    const bodyTop = elementRect(fixture.body).top;
+    await vi.waitFor(() => expect(elementRect(fixture.companion).height).toBeCloseTo(26, 0));
+    expect(elementRect(fixture.companion).top).toBeCloseTo(elementRect(anchor).top, 0);
+    expect(elementRect(fixture.companion).bottom).toBeLessThanOrEqual(header.getBoundingClientRect().bottom);
+    setIslandFixtureRows([{ ...islandFixtureRows()[0], status: 'waiting_user', unread: true }]);
+    await vi.waitFor(() => expect(fixture.host.querySelector('[data-island-page="notice"]')).not.toBeNull());
+    expect(fixture.product.querySelector('[data-engaged="false"]')).not.toBeNull();
+    await userEvent.click(fixture.host.querySelector<HTMLButtonElement>('.flower-island-row')!);
     await userEvent.fill(fixture.input, 'Same terminal draft');
     await vi.waitFor(() => expect(fixture.product.dataset.presentation).toBe('expanded'));
-    expect(footer.clientHeight).toBe(footerHeight);
-    await userEvent.click(footer, { position: { x: 20, y: 20 } });
+    expect(header.getBoundingClientRect().height).toBe(height);
+    expect(elementRect(fixture.body).top).toBe(bodyTop);
+    await userEvent.click(fixture.host.querySelector<HTMLButtonElement>('.flower-island-spine .flower-island-tool')!);
     await vi.waitFor(() => expect(fixture.companion.dataset.companionPhase).toBe('collapsed'));
     await userEvent.click(page.getByRole('button', { name: 'Monitoring', exact: true }));
-    const floatingAnchor = document.querySelector<HTMLElement>('[data-activity-flower-companion-anchor]')!;
-    await vi.waitFor(() => expect(elementRect(fixture.companion).bottom).toBeCloseTo(elementRect(floatingAnchor).bottom, 0));
+    await vi.waitFor(() => expect(elementRect(fixture.companion).top).toBeCloseTo(elementRect(anchor).top, 0));
     expect(document.querySelector('[data-testid="activity-flower-composer"]')).toBe(fixture.textarea);
     expect(fixture.input.value).toBe('Same terminal draft');
-    expect(fixture.companion.classList.contains('flower-activity-companion-terminal')).toBe(false);
     await userEvent.click(page.getByRole('button', { name: 'Terminal', exact: true }));
     await userEvent.click(page.getByTestId('activity-switch-workbench'));
-    await vi.waitFor(() => expect(fixture.companion.getAttribute('aria-hidden')).toBe('true'));
+    await vi.waitFor(() => expect(fixture.host.querySelector('[data-testid="display-mode-page-shell"]')).not.toBeNull());
+    await vi.waitFor(() => expect(fixture.companion.getAttribute('aria-hidden')).toBeNull());
     expect(document.querySelector('[data-testid="activity-flower-composer"]')).toBe(fixture.textarea);
     expect(envAIPageMountSequence).toBe(1);
   });
@@ -2481,10 +2498,10 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     { width: 767, height: 800 },
     { width: 768, height: 800 },
     { width: 390, height: 844 },
-  ])('keeps the independent bottom entry centered at $width x $height', async ({ width, height }) => {
+  ])('keeps the header entry centered at $width x $height', async ({ width, height }) => {
     await page.viewport(width, height);
     const fixture = await mountShell();
-    const quickEntry = document.querySelector('.flower-activity-companion-anchor');
+    const quickEntry = document.querySelector('[data-flower-header-anchor]');
     if (!(quickEntry instanceof HTMLElement)) throw new Error('Flower floating anchor did not render.');
 
     const bodyBefore = {
@@ -2496,19 +2513,18 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(Math.abs(
       (quickRect.left + quickRect.width / 2) - (viewportRect.left + viewportRect.width / 2),
     )).toBeLessThan(1);
-    expect(quickRect.height).toBe(32);
-    expect(viewportRect.bottom - quickRect.bottom).toBeCloseTo(12, 0);
+    expect(quickRect.height).toBe(26);
+    expect(quickRect.bottom).toBeLessThanOrEqual(elementRect(fixture.body).top);
     expect(quickRect.left).toBeGreaterThanOrEqual(viewportRect.left + 12);
     expect(quickRect.right).toBeLessThanOrEqual(viewportRect.right - 12);
     expect(elementRect(fixture.body).bottom).toBeCloseTo(viewportRect.bottom, 0);
-    expect(getComputedStyle(quickEntry).position).toBe('absolute');
     expect(getComputedStyle(quickEntry).pointerEvents).toBe('none');
     expect(fixture.body.contains(quickEntry)).toBe(false);
     expect(document.elementFromPoint(viewportRect.left + 12, viewportRect.bottom - 12)
       ?.closest('[data-activity-flower-overlay-host]')).toBeNull();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
 
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
     await vi.waitFor(() => expect(fixture.panel.dataset.companionPhase).toBe('expanded'));
 
@@ -2528,26 +2544,26 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   });
 
-  it('grows the compact desktop field into a wider drawer along the same bottom edge', async () => {
+  it('grows the compact desktop island downwards from the same top edge', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     const collapsed = elementRect(fixture.panel);
-    expect(collapsed.height).toBe(32);
-    expect(elementRect(fixture.viewport).bottom - collapsed.bottom).toBeCloseTo(12, 0);
-    expect(collapsed.width).toBeLessThanOrEqual(360);
-    const samples: Array<{ width: number; height: number; bottom: number }> = [];
-    fixture.textarea.focus();
+    expect(collapsed.height).toBe(26);
+    expect(collapsed.width).toBe(108);
+    const samples: Array<{ width: number; height: number; top: number }> = [];
+    fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.click();
+    fixture.companion.querySelector<HTMLButtonElement>('[data-island-resume]')!.click();
     for (let frame = 0; frame < 30; frame += 1) {
       await settleFrames(1);
       const rect = elementRect(fixture.panel);
-      samples.push({ width: rect.width, height: rect.height, bottom: rect.bottom });
+      samples.push({ width: rect.width, height: rect.height, top: rect.top });
     }
     expect(samples.some((rect) => rect.width > collapsed.width + 2 && rect.width < 542)).toBe(true);
-    expect(samples.every((rect) => Math.abs(rect.bottom - collapsed.bottom) < 0.1)).toBe(true);
+    expect(samples.every((rect) => Math.abs(rect.top - collapsed.top) < 0.1)).toBe(true);
     await vi.waitFor(() => expect(fixture.panel.dataset.companionPhase).toBe('expanded'));
     expect(elementRect(fixture.panel).width).toBeCloseTo(544, 0);
     expect(fixture.panel.querySelector('[data-testid="activity-flower-composer"]')).toBe(fixture.textarea);
-    expect(document.activeElement).toBe(fixture.textarea);
+    expect(fixture.textarea.closest('[hidden],[inert]')).toBeNull();
   });
 
   it('keeps one EnvAIPage DOM node through collapsed, expanded, and Activity Bar full-page placement', async () => {
@@ -2565,14 +2581,14 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(flowerSurface.dataset.engaged).toBe('false');
     expect(document.querySelectorAll('[data-testid="env-ai-page"]')).toHaveLength(1);
 
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('expanded');
     expect(document.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
     expect(flowerSurface.dataset.mountId).toBe(mountID);
     expect(flowerSurface.dataset.engaged).toBe('true');
 
-    const close = document.querySelector('[data-testid="activity-flower-header-actions"] button');
+    const close = document.querySelector('.flower-island-spine button[aria-label="Collapse Flower"]');
     if (!(close instanceof HTMLButtonElement)) throw new Error('Flower companion close control did not render.');
     await userEvent.click(close);
     await flushAsync();
@@ -2634,7 +2650,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     if (mode === 'workbench') await userEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="activity-switch-workbench"]')!);
-    else await userEvent.click(fixture.input);
+    else await resumeIslandEditor(fixture);
     await vi.waitFor(() => expect(fixture.product.dataset.presentation).toBe(mode === 'activity' ? 'expanded' : 'workbench'));
     await userEvent.fill(fixture.input, 'Retain draft, selection and presentation');
     fixture.input.setSelectionRange(2, 8);
@@ -3315,6 +3331,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   it('maps retained Flower dialogs to the active display-mode boundary', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
+    await resumeIslandEditor(fixture);
     const trigger = document.querySelector('[data-testid="flower-dialog-trigger"]');
     const activityUnderlay = document.querySelector('[data-testid="outside-flower"]');
     if (!(trigger instanceof HTMLButtonElement) || !(activityUnderlay instanceof HTMLButtonElement)) {
@@ -3442,7 +3459,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       </FloatingWindow>
     </>, fixture.host));
     await flushAsync();
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
 
     const owned = document.querySelector('.owned-window-resize-test')!;
@@ -3465,7 +3482,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   it('moves focus out before hiding on outside pointer while preserving related layers and in-panel gestures', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
 
     const submit = document.querySelector('[data-testid="activity-flower-submit"]');
@@ -3510,7 +3527,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('collapsed');
 
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('expanded');
 
@@ -3518,19 +3535,19 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('collapsed');
 
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
     await userEvent.click(outsideDialogAction);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('collapsed');
 
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
     await userEvent.click(stoppedOutside);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('collapsed');
 
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('expanded');
 
@@ -3550,7 +3567,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.product.contains(document.activeElement)).toBe(false);
     expect(document.querySelector('[data-testid="env-ai-page"]')).not.toBeNull();
 
-    await userEvent.click(fixture.input);
+    await resumeIslandEditor(fixture);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('expanded');
     fixture.input.dispatchEvent(new KeyboardEvent('keydown', {
@@ -3566,7 +3583,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   it('keeps IME composition in the same Flower textarea and opens after commit', async () => {
     await page.viewport(390, 844);
     const fixture = await mountShell();
-    fixture.input.focus();
+    await resumeIslandEditor(fixture);
 
     fixture.input.dispatchEvent(new CompositionEvent('compositionstart', {
       bubbles: true,
@@ -3669,7 +3686,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       overlayHost.style.setProperty('--floe-bottom-bar-companion-safe-area-bottom', '13px');
       overlayHost.style.setProperty('--floe-bottom-bar-companion-safe-area-left', '7px');
 
-      await userEvent.click(fixture.input);
+      await resumeIslandEditor(fixture);
       visualViewport.dispatchEvent(new Event('resize'));
       await vi.waitFor(() => expect(fixture.panel.dataset.companionPhase).toBe('expanded'));
       await settleFrames(2);
@@ -3680,7 +3697,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       const safeViewportRight = visualViewport.offsetLeft + visualViewport.width - 9;
       const safeViewportBottom = visualViewport.offsetTop + visualViewport.height - 13;
       expect(panelRect.left).toBeGreaterThanOrEqual(safeViewportLeft + 12);
-      expect(panelRect.top).toBeGreaterThanOrEqual(safeViewportTop + 12);
+      expect(panelRect.top).toBeGreaterThanOrEqual(safeViewportTop);
       expect(panelRect.right).toBeLessThanOrEqual(safeViewportRight - 12);
       expect(panelRect.bottom).toBeLessThanOrEqual(safeViewportBottom + 2);
       expect(panelRect.width).toBeLessThanOrEqual(350);
@@ -3700,7 +3717,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       ...runningActivityFlowerPresence(),
       unread_failed_count: 1,
     };
-    const fixture = await mountShell();
+    const fixture = await mountShell(true);
 
     const status = document.querySelector('.flower-companion-collapsed-summary');
     const summary = document.querySelector('[data-testid="activity-flower-presence-summary"]');
@@ -3757,7 +3774,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       unread_completed_count: 0,
       [countKey]: 1,
     };
-    await mountShell();
+    await mountShell(true);
     await flushAsync();
 
     expect(document.querySelector('[data-testid="activity-flower-presence-summary"]')).toBeNull();
@@ -3791,7 +3808,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       unread_canceled_count: 0,
       unread_completed_count: 0,
     };
-    const fixture = await mountShell();
+    const fixture = await mountShell(true);
     await flushAsync();
 
     const failure = document.querySelector('[data-flower-companion-status="failed"]');
@@ -3814,7 +3831,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
 
   it('acknowledges a just-completed run once, then restores the ordinary composer', async () => {
     await page.viewport(390, 844);
-    await mountShell();
+    await mountShell(true);
+    publishActivityFlowerPresence({ ...activityFlowerPresence });
     publishActivityFlowerPresence({
       priority_status: 'attention',
       priority_count: 1,
@@ -3858,58 +3876,35 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   it('does not re-arm completion from late presence while expanded or on the full Flower page', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
-    const completedPresence = (threadID: string, runID: string, generation: number) => ({
-      priority_status: 'idle',
-      priority_count: 0,
-      attention_count: 0,
-      unread_failed_count: 0,
-      running_count: 0,
-      queued_count: 0,
-      unread_canceled_count: 0,
-      unread_completed_count: 1,
-      terminal_transition: {
-        thread_id: threadID,
-        run_id: runID,
-        run_generation: generation,
-        outcome: 'completed',
-      },
-    });
-    const runningPresence = (threadID: string, runID: string, generation: number) => ({
-      ...runningActivityFlowerPresence(),
-      priority_thread_id: threadID,
-      priority_run_id: runID,
-      priority_run_generation: generation,
-    });
-
-    publishActivityFlowerPresence(completedPresence('thread-live', 'run-live', 1));
+    const update = (status: FlowerIslandRow['status']) => setIslandFixtureRows([{ ...islandFixtureRows()[0], status }]);
+    update('success');
     await flushAsync();
-    const completion = document.querySelector('[data-flower-companion-ephemeral-kind="completion"]');
+    const completion = document.querySelector('[data-island-page="notice"] .flower-island-row');
     if (!(completion instanceof HTMLButtonElement)) throw new Error('Initial completion did not render.');
     await userEvent.click(completion);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('expanded');
-    expect(document.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('thread-live');
+    expect(document.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('overview-target');
 
-    publishActivityFlowerPresence(runningPresence('thread-expanded', 'run-expanded', 2));
-    publishActivityFlowerPresence(completedPresence('thread-expanded', 'run-expanded', 2));
-    const close = document.querySelector('[data-testid="activity-flower-header-actions"] button');
+    update('running'); update('success');
+    expect(fixture.panel.querySelector('[data-island-page="chat"]')).not.toBeNull();
+    const close = document.querySelector('.flower-island-spine button[aria-label="Collapse Flower"]');
     if (!(close instanceof HTMLButtonElement)) throw new Error('Flower companion close control did not render.');
     await userEvent.click(close);
     await flushAsync();
-    expect(document.querySelector('[data-flower-companion-ephemeral-kind="completion"]')).toBeNull();
+    expect(fixture.panel.querySelector('[data-island-page="compact"]')).not.toBeNull();
 
     const activityBarFlower = document.querySelector('[data-floe-shell-slot="activity-bar"] button[aria-label="Flower"]');
     if (!(activityBarFlower instanceof HTMLButtonElement)) throw new Error('Activity Bar Flower entry did not render.');
     await userEvent.click(activityBarFlower);
     await flushAsync();
-    publishActivityFlowerPresence(runningPresence('thread-full', 'run-full', 3));
-    publishActivityFlowerPresence(completedPresence('thread-full', 'run-full', 3));
+    update('running'); update('success');
     const activityBarTerminal = document.querySelector('[data-floe-shell-slot="activity-bar"] button[aria-label="Terminal"]');
     if (!(activityBarTerminal instanceof HTMLButtonElement)) throw new Error('Activity Bar terminal entry did not render.');
     await userEvent.click(activityBarTerminal);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('collapsed');
-    expect(document.querySelector('[data-flower-companion-ephemeral-kind="completion"]')).toBeNull();
+    expect(fixture.panel.querySelector('[data-island-page="compact"]')).not.toBeNull();
   });
 
 });

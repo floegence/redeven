@@ -1,4 +1,3 @@
-import type { ActivityFlowerAnchorRegistrar } from '../flower/activityFlowerAnchor';
 import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
 import { Show } from 'solid-js';
 import { AlertTriangle, RefreshIcon } from '@floegence/floe-webapp-core/icons';
@@ -13,7 +12,6 @@ import { TerminalPanel } from '../widgets/TerminalPanel';
 
 export function EnvTerminalPage(props: {
   registerPageContext?: FlowerPageContextRegistrar;
-  registerActivityFlowerAnchor?: ActivityFlowerAnchorRegistrar;
 } = {}) {
   const env = useEnvContext();
   const i18n = useI18n();
@@ -62,7 +60,6 @@ export function EnvTerminalPage(props: {
         }
       >
         <TerminalPanel registerPageContext={props.registerPageContext}
-          registerActivityFlowerAnchor={props.registerActivityFlowerAnchor}
           variant="panel"
           mobileSessionsOpen={env.terminalSessionsOpen?.()}
           onMobileSessionsOpenChange={env.setTerminalSessionsOpen}

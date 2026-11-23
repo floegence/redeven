@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower Activity companion and contextual Ask Flower placement
 tags: [ui, flower, activity, companion, read-state, floret]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -13,12 +13,12 @@ One retained Flower surface moves between authorized Activity/Workbench hosts. E
 
 ## Companion
 ### Companion ownership
-Published BottomBarCompanion owns geometry, viewport/safe-area clamps, presence and Escape/outside dismissal in the explicit Activity overlay host, never body. Centered collapsed input grows bounded detail upward without moving body geometry. Running work cannot prevent collapse or destination input.
+Floe owns anchored geometry, viewport clamps and outer Escape/outside dismissal in the explicit shell overlay, never body. Desktop Activity and Workbench supply a central top-bar accessory; the island grows down without changing header or workspace height. The standalone file preview retains its upward bottom disclosure. Running work cannot prevent collapse or destination input.
 
 The global companion stays hidden and inert while a pinned Activity plugin page is selected or being restored. Returning to an eligible Activity page reveals the same Flower editor and draft. Opening a plugin in an independent window does not change the underlying page's eligibility.
 
-### Activity Terminal footer
-Desktop Activity Terminal provides a 24px anchor in its 28px footer, centered with shrinkable 360px maximum width; Workbench/mobile provide none. Only collapsed input uses terminal colors, restrained tint/border and monochrome Flower icon; expansion keeps shell theme. Palette changes retain editor/transport/input ownership and one Flower instance.
+### Desktop header island
+The compact mark and counts share a single surface with timed notices, hover/keyboard recent notifications, a filterable conversation list and the retained chat. A small search button and the existing command binding replace the command field. The terminal footer contains no Flower entry. The mobile navigation and independent preview do not acquire a desktop header.
 
 ### Stable Flower placement
 Retain one EnvAIPage/FlowerSurface after first access readiness. hidden/aria-hidden/inert change together. Available unfiltered Workbench placement survives deselection; selection owns focus/input only. [Settings](flower-setup-and-settings.md#retained-panels) owns retained forms.
@@ -48,7 +48,7 @@ Autofocus unless disabled. Escape/Close restores origin; outside dismissal prese
 
 # Boundaries
 
-Workbench supplies placement only. Companion never expands automatically for completion/failure/approval/input. Moving retained trees adds no list load/stream; deselection does not move back. Redeven owns content/actions/request identity; Floe owns input/focus/geometry/presence. Viewport portal scope includes related previews; host body controls constrained scrolling. Cards add no durable/window manager; main Flower/other windows remain independent.
+Workbench supplies placement only. An observed transition may briefly reveal a notice without taking focus or opening conversation details. Moving retained trees adds no list load/stream; deselection does not move back. Redeven owns content/actions/request identity; Floe owns input/focus/geometry/presence. Viewport portal scope includes related previews; host body controls constrained scrolling. Cards add no durable/window manager; main Flower/other windows remain independent.
 
 # Evidence
 

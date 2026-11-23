@@ -461,11 +461,13 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
   const lifecycleEvents = [];
   const artifactSpendRequests = [];
   const pluginRequests = [];
+  const flowerRequests = [];
   let recovered;
   const runtimeRecovery = new Promise((resolve) => { recovered = resolve; });
   const requestHandler = async (request, response) => {
     try {
       const requestURL = new URL(request.url ?? '/', baseURL || 'http://127.0.0.1');
+      if (requestURL.pathname.startsWith('/_redeven_proxy/api/ai/')) flowerRequests.push(requestURL.pathname);
       if (await handleRequest?.(request, response, requestURL)) return;
       if (accessReady && requestURL.pathname === '/_redeven_proxy/api/ui-cache-scope') {
         jsonResponse(response,{ok:true,data:{scope_id:'c'.repeat(64)}}); return;
@@ -820,6 +822,7 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
     baseURL,
     artifactSpendRequests: () => [...artifactSpendRequests],
     pluginRequests,
+    flowerRequests,
     runtimeRecovery,
     disconnectTransport: () => flowersecPeer?.close(),
     close: async () => {
@@ -853,6 +856,14 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     const product = page.locator('#redeven-activity-flower-product');
     const surface = page.locator('#redeven-flower-surface');
     const composer = page.locator('.flower-composer textarea');
+    const resumeIsland = async () => {
+      const trigger = companion.locator('.flower-island-trigger');
+      await trigger.waitFor({ state: 'visible' });
+      await trigger.click();
+      await companion.locator('[data-island-resume]').click();
+      await composer.waitFor({ state: 'visible' });
+      await composer.focus();
+    };
     // IMPORTANT: Removing the redundant top-bar shortcut must keep the canonical
     // Settings entry usable in the actual bundled shell, not only in fixtures.
     for (const mode of ['Workbench', 'Activity']) {
@@ -888,8 +899,8 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       }
     };
     await companion.waitFor({ state: 'visible', timeout: 15_000 });
-    await surface.waitFor({ state: 'visible', timeout: 15_000 });
-    await composer.waitFor({ state: 'visible', timeout: 15_000 });
+    await surface.waitFor({ state: 'attached', timeout: 15_000 });
+    await composer.waitFor({ state: 'attached', timeout: 15_000 });
 
     for (const [name, locator] of Object.entries({ companion, product, surface, composer })) {
       const count = await locator.count();
@@ -897,25 +908,42 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     }
 
     const collapsedBox = await companion.boundingBox();
-    if (!collapsedBox || collapsedBox.width > 360 || collapsedBox.width <= 0 || collapsedBox.height !== 32) {
+    if (!collapsedBox || collapsedBox.width !== 108 || collapsedBox.height !== 26) {
       throw new Error(`built Flower collapsed companion has invalid geometry: ${JSON.stringify(collapsedBox)}`);
     }
     const shellGeometry = await page.evaluate(() => {
       const viewport = globalThis.document.querySelector('[data-floe-app-viewport]').getBoundingClientRect();
       const main = globalThis.document.querySelector('[data-floe-shell-slot="main"]').getBoundingClientRect();
-      return { viewportBottom: viewport.bottom, mainBottom: main.bottom,
+      const header = [...globalThis.document.querySelectorAll('[data-floe-shell-slot="top-bar"]')].find(element => element.getBoundingClientRect().width > 0 && !element.closest('[inert]'));
+      return { viewportBottom: viewport.bottom, mainBottom: main.bottom, headerBottom: header.getBoundingClientRect().bottom,
         bottomBarCount: globalThis.document.querySelectorAll('[data-floe-shell-slot="bottom-bar"]').length };
     });
     if (shellGeometry.bottomBarCount !== 0
       || Math.abs(shellGeometry.viewportBottom - shellGeometry.mainBottom) > 1
-      || Math.abs(shellGeometry.viewportBottom - collapsedBox.y - collapsedBox.height - 12) > 1) {
-      throw new Error(`built Activity must reclaim the footer and float Flower 12px above its bottom: ${JSON.stringify(shellGeometry)}`);
+      || collapsedBox.y + collapsedBox.height > shellGeometry.headerBottom) {
+      throw new Error(`built Activity must reclaim the footer and keep the compact island in the header: ${JSON.stringify(shellGeometry)}`);
     }
-    const collapsedComposerBox = await composer.boundingBox();
-    if (!collapsedComposerBox || collapsedComposerBox.width <= 0 || collapsedComposerBox.height <= 0) {
-      throw new Error(`built Flower collapsed composer has invalid geometry: ${JSON.stringify(collapsedComposerBox)}`);
-    }
+    assert.equal(await composer.boundingBox(), null);
     await verifyCollapsedOutline();
+    const captureIsland = async name => {
+      if (!process.env.REDEVEN_ISLAND_CAPTURE_DIR) return;
+      await mkdir(process.env.REDEVEN_ISLAND_CAPTURE_DIR, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.REDEVEN_ISLAND_CAPTURE_DIR, `${name}.png`) });
+    };
+    await captureIsland('compact');
+    const requestsBeforePreview = server.flowerRequests.length;
+    await companion.locator('.flower-island-trigger').hover();
+    await companion.locator('[data-island-page="recent"]').waitFor({ state: 'visible' });
+    await page.waitForTimeout(320);
+    await captureIsland('recent');
+    await companion.locator('.flower-island-link').click();
+    await companion.getByRole('button', { name: 'Unread', exact: true }).click();
+    await page.waitForTimeout(600);
+    assert.equal(await companion.evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length), 0);
+    assert.deepEqual(server.flowerRequests.slice(requestsBeforePreview), []);
+    await companion.getByRole('button', { name: 'Collapse Flower' }).click();
+    await page.mouse.move(10, 120);
+    await page.waitForFunction(() => globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed');
     await page.evaluate(() => {
       globalThis.__redevenBuiltFlowerIdentity = {
         surface: globalThis.document.querySelector('#redeven-flower-surface'),
@@ -925,20 +953,20 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
 
     const motionSamples = await page.evaluate(async () => {
       const frame = globalThis.document.querySelector('#redeven-activity-flower-companion');
-      const input = globalThis.document.querySelector('.flower-composer textarea');
       const samples = [];
-      input.focus();
+      frame.querySelector('.flower-island-trigger').click();
+      frame.querySelector('[data-island-resume]').click();
       const started = performance.now();
       while (performance.now() - started < 450) {
         await new Promise(globalThis.requestAnimationFrame);
         const rect = frame.getBoundingClientRect();
-        samples.push({ width: rect.width, height: rect.height, bottom: rect.bottom });
+        samples.push({ width: rect.width, height: rect.height, top: rect.top });
       }
       return samples;
     });
     if (!motionSamples.some((sample) => sample.width > collapsedBox.width + 2 && sample.width < 542)
-      || motionSamples.some((sample) => Math.abs(sample.bottom - collapsedBox.y - collapsedBox.height) > 0.1)) {
-      throw new Error('built Flower must widen continuously from its compact field with a fixed bottom edge');
+      || motionSamples.some((sample) => Math.abs(sample.top - collapsedBox.y) > 0.1)) {
+      throw new Error('built Flower must widen continuously from the island with a fixed top edge');
     }
     await page.waitForFunction(() => (
       globalThis.document
@@ -951,6 +979,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
         ?.getAttribute('data-companion-phase') === 'expanded'
     ));
     const expandedCompanionBox = await companion.boundingBox();
+    await captureIsland('conversation');
     const expandedComposerBox = await page.locator('.flower-composer').boundingBox();
     const expandedTextareaBox = await composer.boundingBox();
     if (!expandedCompanionBox || !expandedComposerBox || !expandedTextareaBox) {
@@ -986,10 +1015,10 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
-    if (!await composer.evaluate((element) => element === globalThis.document.activeElement)) {
-      throw new Error('Escape must retain focus in the built Flower composer');
+    if (!await companion.locator('.flower-island-trigger').evaluate(element => element === globalThis.document.activeElement)) {
+      throw new Error('Escape must return focus to the header island');
     }
-    await composer.click();
+    await resumeIsland();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'expanded'
     ));
@@ -1007,6 +1036,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.getByRole('button', { name: 'Monitoring', exact: true }).click();
     await page.locator('.runtime-monitor-panel').waitFor({ state: 'visible' });
     await page.locator('.runtime-monitor-panel').getByRole('button', { name: 'Memory', exact: true }).click();
+    await resumeIsland();
     await composer.fill('Explain this origin page');
     const pageReference = page.locator('[data-reference-kind="page_context"]');
     await pageReference.waitFor({ state: 'visible' });
@@ -1065,7 +1095,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     if (!(await pageReference.innerText()).includes('Monitoring')) {
       throw new Error('page navigation alone must not refresh the origin');
     }
-    await composer.click();
+    await resumeIsland();
     await pageReference.locator('.flower-composer-reference-chip-preview').click();
     await preview.waitFor({ state: 'visible' });
     const refreshedPageText = await readPreviewSnapshot();
@@ -1083,7 +1113,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
-    await composer.click();
+    await resumeIsland();
     await pageReference.waitFor({ state: 'visible' });
     await pageReference.locator('.flower-composer-reference-chip-preview').click();
     await preview.waitFor({ state: 'visible' });
@@ -1182,11 +1212,11 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       && globalThis.document.querySelector('#redeven-flower-surface')?.getAttribute('data-flower-side-panel') === 'chat'
     ));
     await settingsPanel.waitFor({ state: 'hidden' });
-    const entryAfterSettings = await composer.boundingBox();
+    const entryAfterSettings = await companion.boundingBox();
     if (!entryAfterSettings || entryAfterSettings.height <= 0 || await composer.inputValue() !== 'Retained settings transition draft') {
       throw new Error('leaving built Flower settings must restore the ordinary compact entry and draft');
     }
-    await composer.click();
+    await resumeIsland();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'expanded'
     ));
@@ -1221,14 +1251,15 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
     await settingsPanel.waitFor({ state: 'hidden' });
-    await composer.click();
+    await resumeIsland();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'expanded'
     ));
     await flowerEntry.click();
 
     const draftBeforeTessiven = await composer.inputValue();
-    await page.getByRole('button', { name: 'Tessiven service canvas', exact: true }).click();
+    await page.locator('[aria-controls="redeven-activity-more"]').click();
+    await page.locator('[data-activity-more-open="tessiven"]').click();
     await page.locator('.tessiven').waitFor({ state: 'visible' });
     await companion.waitFor({ state: 'hidden' });
     const tessivenPlacement = await product.evaluate(element => ({
@@ -1245,32 +1276,31 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     }
 
     await page.getByRole('button', { name: 'Terminal', exact: true }).click();
-    const terminalAnchor = page.locator('[data-terminal-flower-anchor]');
+    const terminalAnchor = page.locator('[data-floe-shell-slot="top-bar"]:visible [data-flower-header-anchor]');
     await terminalAnchor.waitFor({ state: 'visible' });
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
     const verifyTerminalFooter = async () => {
       const geometry = await page.evaluate(() => {
-        const anchor = globalThis.document.querySelector('[data-terminal-flower-anchor]');
-        const footer = anchor.closest('[data-testid="terminal-status-bar"]');
+        const anchor = [...globalThis.document.querySelectorAll('[data-flower-header-anchor]')].find(element => !element.closest('[inert]') && element.getBoundingClientRect().width > 0);
+        const header = anchor.closest('header');
         const frame = globalThis.document.querySelector('#redeven-activity-flower-companion');
-        const bounds = footer.getBoundingClientRect();
+        const bounds = header.getBoundingClientRect();
         const entry = anchor.getBoundingClientRect();
         const companion = frame.getBoundingClientRect();
-        const editor = globalThis.document.querySelector('.flower-composer textarea').getBoundingClientRect();
-        return { footerHeight: bounds.height, entryWidth: entry.width, entryHeight: entry.height,
+        return { headerHeight: bounds.height, entryWidth: entry.width, entryHeight: entry.height,
           centered: Math.abs(entry.left + entry.width / 2 - bounds.left - bounds.width / 2) < 1,
           inside: companion.top >= bounds.top && companion.bottom <= bounds.bottom,
           aligned: Math.abs(companion.bottom - entry.bottom) < 1,
-          editorInside: editor.top >= companion.top && editor.bottom <= companion.bottom,
+          footerAnchor: Boolean(globalThis.document.querySelector('[data-terminal-flower-anchor]')),
           sameComposer: globalThis.__redevenBuiltFlowerIdentity.composer === globalThis.document.querySelector('.flower-composer textarea'),
           count: globalThis.document.querySelectorAll('.flower-composer textarea').length };
       });
-      if (geometry.footerHeight !== 28 || geometry.entryHeight !== 24 || geometry.entryWidth > 360
-        || geometry.entryWidth <= 0 || !geometry.centered || !geometry.inside || !geometry.aligned || !geometry.editorInside
+      if (geometry.headerHeight > 41 || geometry.entryHeight !== 26 || geometry.entryWidth !== 108
+        || !geometry.centered || !geometry.inside || !geometry.aligned || geometry.footerAnchor
         || !geometry.sameComposer || geometry.count !== 1) {
-        throw new Error(`built Activity Terminal Flower must share its footer and editor: ${JSON.stringify(geometry)}`);
+        throw new Error(`built Activity Terminal must retain its editor and header anchor: ${JSON.stringify(geometry)}`);
       }
     };
     await verifyTerminalFooter();
@@ -1278,11 +1308,11 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.waitForTimeout(150);
     await verifyTerminalFooter();
     await page.setViewportSize({ width: 1280, height: 800 });
-    await composer.click();
+    await resumeIsland();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'expanded'
     ));
-    await page.locator('[data-testid="terminal-status-bar"]').click({ position: { x: 16, y: 16 } });
+    await page.locator('[data-floe-shell-slot="main"]:visible').click({ position: { x: 16, y: 80 } });
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
@@ -1309,8 +1339,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       composer_count: restoredIdentity.composerCount,
       collapsed_width: collapsedBox.width,
       collapsed_height: collapsedBox.height,
-      collapsed_composer_width: collapsedComposerBox.width,
-      collapsed_composer_height: collapsedComposerBox.height,
+      collapsed_composer_visible: false,
       expanded_composer_bottom_gap: expandedBottom - composerBottom,
       full_page_width: fullPageSurfaceBox.width,
       full_page_height: fullPageSurfaceBox.height,

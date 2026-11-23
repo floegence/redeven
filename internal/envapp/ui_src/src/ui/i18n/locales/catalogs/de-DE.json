@@ -1,4 +1,5 @@
 {
+  "flowerIsland": {"recent":"Letzte Mitteilungen","quiet":"Keine neuen Mitteilungen","all":"Alle","active":"In Arbeit","resume":"Unterhaltung fortsetzen"},
   "editContextMenu": {
     "undo": "Rückgängig",
     "redo": "Wiederholen",

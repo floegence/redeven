@@ -197,6 +197,7 @@ import type {
 import { flowerThreadIsStopping, flowerThreadHasActiveTurnEvidence, projectFlowerThreadListItem, trimString } from './flowerSurfaceModel';
 import { presentFlowerApproval } from './flowerApprovalPresentation';
 import { canonicalFlowerThreadSnapshotTitle, flowerForkTitle, flowerThreadDisplayTitle } from './flowerThreadTitle';
+import { sameFlowerIslandRows, type FlowerIslandActions, type FlowerIslandRow } from './flowerIslandOverview';
 import { projectFlowerCompanionLiveTail, type FlowerCompanionProgressKind } from './flowerCompanionLiveTail';
 import {
   flowerRunProgress,
@@ -730,6 +731,8 @@ export type FlowerSurfaceProps = Readonly<{
   companionCopy?: FlowerThreadSwitcherCopy;
   headerTrailingActions?: JSX.Element;
   onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;
+  onIslandRows?: (rows: readonly FlowerIslandRow[]) => void;
+  registerIslandActions?: (actions: FlowerIslandActions | undefined) => void;
   onFocusThreadRequestConsumed?: (requestID: string) => void;
   onCompanionOpenRequest?: (threadID?: string) => void;
   /** Host-owned handoff for the single plugin creation command. */
@@ -3367,6 +3370,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setSidebarListItems(items);
   });
   const [retryNow, setRetryNow] = createSignal(Date.now());
+  const islandRows = createMemo<readonly FlowerIslandRow[]>(() => {
+    if (!props.onIslandRows) return [];
+    localReadVisibilityRevision();
+    return threads().map(thread => ({ id: thread.thread_id,
+      title: flowerThreadDisplayTitle(thread, copy().threadList.untitled), status: thread.status,
+      unread: threadWithLocalReadVisibility(thread).read_status.is_unread,
+      queued: (thread.queued_turn_count ?? thread.queued_turns?.length ?? 0) > 0,
+    }));
+  }, [], { equals: sameFlowerIslandRows });
+  createEffect(() => props.onIslandRows?.(islandRows()));
   const companionThreadItems = createMemo<readonly FlowerCompanionThreadListItem[]>(() => {
     if (!props.onPresenceChange && !threadSwitcherOpen()) return [];
     localReadVisibilityRevision();
@@ -7575,6 +7588,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     capturePageContext(currentComposerSessionKey(), 'refresh');
   };
 
+  createEffect(() => {
+    const register = props.registerIslandActions;
+    if (register) register({ compose: surfaceReadOnly() || surfaceWarmupActive() ? undefined : startCompose,
+      resume: () => { requestCompanionOpen(); requestComposerFocus(); } });
+    onCleanup(() => register?.(undefined));
+  });
   const startComposeInDirectory = (path: string) => {
     startCompose();
     updateComposerSessionDraft(pendingDraftKey(), draft => ({ ...draft, workingDirDraft: path }));

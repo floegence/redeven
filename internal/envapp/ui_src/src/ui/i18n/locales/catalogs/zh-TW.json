@@ -1,4 +1,5 @@
 {
+  "flowerIsland": {"recent":"近期通知","quiet":"近期沒有通知","all":"全部","active":"進行中","resume":"繼續對話"},
   "editContextMenu": {
     "undo": "復原",
     "redo": "重做",

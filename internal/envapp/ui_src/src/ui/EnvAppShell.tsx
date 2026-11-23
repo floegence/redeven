@@ -11,7 +11,8 @@ import type { ContextMenuRequest } from '@floegence/floe-webapp-core/ui';
 import { createFlowerContextSources, FlowerContextSources, FlowerContextSource } from './flower/FlowerContextSource';
 import type { ManualScreenshotSource } from '../../../../flower_ui/src/manualScreenshot';
 import { buildAskFlowerContextAction } from './contextActions/askFlower';
-import type { ActivityFlowerAnchorPalette, ActivityFlowerAnchorRegistrar } from './flower/activityFlowerAnchor';
+import { FlowerHeaderIsland, type IslandPage } from './flower/FlowerHeaderIsland';
+import { flowerIslandTransitions, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
 import { installCenterEntryActivity } from './services/centerEntryActivity';
 import { prepareCenterPluginOrigin } from './services/pluginWebOrigin';
 import { flowerPageContextSnapshot } from './flower/flowerPageContext';
@@ -27,7 +28,6 @@ import { EnvPageLoading } from './pages/EnvPageLoading';
 import { createEnvReloadPresentation } from './services/envReloadPresentation';
 import { PageAssetRecoveryNotice, PageLoadError } from './reconnect/PageAssetRecovery';
 import { createEnvAppAssetRecovery } from './reconnect/createEnvAppAssetRecovery';
-import { redevenSegmentedItemClass } from './utils/redevenSurfaceRoles';
 import { writeTextToClipboard } from './utils/clipboard';
 import { ErrorBoundary, For, Show, Suspense, batch, createEffect, createMemo, createRenderEffect, createResource, createSignal, lazy, on, onCleanup, onMount, untrack, type Accessor, type JSX, type Resource, type Setter } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -525,7 +525,7 @@ function EnvDisplayModeSwitcher(props: {
   const i18n = useI18n();
   return (
     <div
-      class="flower-turn-launcher-related-surface inline-flex h-8 shrink-0 items-center gap-0.5 rounded-md border border-border bg-muted/40 p-0.5"
+      class="flower-turn-launcher-related-surface flower-mode-switch"
       role="tablist"
       aria-label={i18n.t('uiCopy.shell.displayMode')}
     >
@@ -537,11 +537,7 @@ function EnvDisplayModeSwitcher(props: {
             type="button"
             role="tab"
             aria-selected={active()}
-            class={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium transition-colors ${
-              active()
-                ? redevenSegmentedItemClass(true)
-                : `${redevenSegmentedItemClass(false)} text-muted-foreground hover:text-foreground`
-            }`}
+            title={option.id === 'activity' ? i18n.t('uiCopy.shell.activityMode') : i18n.t('uiCopy.shell.workbenchMode')}
             onClick={() => props.onChange(option.id)}
           >
             <Icon class="h-3.5 w-3.5" />
@@ -1199,21 +1195,18 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [flowerProductMountContainer, setFlowerProductMountContainer] = createSignal<HTMLDivElement | null>(null);
   const [flowerProductMountRequested, setFlowerProductMountRequested] = createSignal(false);
   const [activityFlowerViewportAnchor, setActivityFlowerViewportAnchor] = createSignal<HTMLElement | null>(null);
-  const [activityTerminalFlowerRegistration, setActivityTerminalFlowerRegistration] = createSignal<{
-    anchor: HTMLElement; palette: Accessor<ActivityFlowerAnchorPalette>;
-  } | null>(null);
-  const activityTerminalFlowerAnchor = () => activityTerminalFlowerRegistration()?.anchor ?? null;
-  const registerActivityFlowerAnchor: ActivityFlowerAnchorRegistrar = (anchor, palette) => {
-    const registration = { anchor, palette };
-    setActivityTerminalFlowerRegistration(registration);
-    return () => setActivityTerminalFlowerRegistration((current) => current === registration ? null : current);
-  };
-  const activityFlowerUsesTerminalFooter = createMemo(() => (
-    viewMode() === 'activity' && !layout.isMobile()
-    && workspaceActivityTab() === 'terminal' && Boolean(activityTerminalFlowerAnchor())
-  ));
-  const activityFlowerAnchor = () => activityFlowerUsesTerminalFooter()
-    ? activityTerminalFlowerAnchor() : activityFlowerViewportAnchor();
+  const [activityHeaderAnchor, setActivityHeaderAnchor] = createSignal<HTMLElement | null>(null);
+  const [workbenchHeaderAnchor, setWorkbenchHeaderAnchor] = createSignal<HTMLElement | null>(null);
+  const activityFlowerAnchor = () => standaloneFilePreview ? activityFlowerViewportAnchor() : viewMode() === 'activity' ? activityHeaderAnchor() : workbenchHeaderAnchor();
+  const [islandSheet, setIslandSheet] = createSignal<'compact' | 'recent' | 'notice' | 'list'>('compact');
+  const islandPage = (): IslandPage => activityFlowerPresentation() === 'expanded' ? 'chat' : islandSheet();
+  const [islandRows, setIslandRows] = createSignal<readonly FlowerIslandRow[]>([]);
+  const [islandJournal, setIslandJournal] = createSignal<readonly FlowerIslandRow[]>([]);
+  const [islandActions, setIslandActions] = createSignal<FlowerIslandActions>();
+  let islandTrigger: HTMLButtonElement | undefined;
+  createEffect(on([flowerScopeKey, accessGateVisible], () => {
+    setIslandJournal([]); setIslandRows([]); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed');
+  }));
   createEffect(() => {
     if (canUseFlower() && !standaloneFilePreview) setFlowerProductMountRequested(true);
   });
@@ -2788,7 +2781,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       : activityFlowerPresentation()
   ));
   const flowerProductPlacement = createMemo<'collapsed' | 'expanded' | 'full_page' | 'workbench'>(() => (
-    viewMode() === 'workbench' && flowerWorkbenchHost()?.isConnected
+    viewMode() === 'workbench' && activityFlowerPresentation() !== 'expanded' && flowerWorkbenchHost()?.isConnected
       ? 'workbench'
       : activityFlowerPlacement()
   ));
@@ -2817,7 +2810,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const collapseActivityFlowerCompanion = (restoreFocus = true) => {
     if (activityFlowerPlacement() === 'full_page') return;
     setActivityFlowerPresentation('collapsed');
-    if (restoreFocus) setActivityFlowerComposerFocusRequest((request) => request + 1);
+    setIslandSheet('compact');
+    if (restoreFocus && !standaloneFilePreview) islandTrigger?.focus({ preventScroll: true });
+    else if (restoreFocus) setActivityFlowerComposerFocusRequest((request) => request + 1);
   };
 
   const captureFlowerSource = (excludeConversation = false, target?: EventTarget, selection = '') => {
@@ -3797,12 +3792,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   ));
   const activityFlowerExpanded = createMemo(() => activityFlowerPlacement() !== 'collapsed');
   const activityFlowerCompanionVisible = createMemo(() => (
-    !pluginPageOpen() && viewMode() === 'activity'
+    canUseFlower() && !pluginPageOpen()
     && (standaloneFilePreview ? flowerProductMountRequested() : !layout.isMobile())
     && activityFlowerPlacement() !== 'full_page'
-    && (standaloneFilePreview || isEnvSurfaceId(workspaceActivityTab()))
+    && (standaloneFilePreview || viewMode() === 'workbench' || isEnvSurfaceId(workspaceActivityTab()))
     // Only the floating companion yields to Ask Flower; page hosts stay visible.
-    && !activityFlowerLauncherVisible()
+    && !activityFlowerLauncherVisible() && !flowerTurnLauncherOpen()
     && activityContentAvailable()
     && !recoveryBlocking()
   ));
@@ -3842,8 +3837,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const flowerSurfaceVisible = createMemo(() => (
     (flowerProductPlacement() === 'workbench'
       ? flowerResidentInWorkbenchHost()
-      : viewMode() === 'activity'
-        && (activityFlowerPlacement() === 'full_page'
+      : (activityFlowerPlacement() === 'full_page'
           ? activityFlowerResidentInFullPageHost()
           : activityFlowerCompanionVisible() && activityFlowerResidentInCompanionHost()))
     && activityContentAvailable()
@@ -3913,6 +3907,20 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     activityFlowerCompletionController.update(presence);
   };
+  const receiveIslandRows = (rows: readonly FlowerIslandRow[]) => untrack(() => {
+    if (accessGateVisible()) return;
+    const arrivals = flowerIslandTransitions(islandRows(), rows);
+    setIslandRows(rows);
+    const valid = new Set(rows.map(row => row.id));
+    setIslandJournal(previous => !arrivals.length && previous.every(row => valid.has(row.id)) ? previous : [...arrivals, ...previous.filter(row => valid.has(row.id) && !arrivals.some(item => item.id === row.id))].slice(0, 12));
+    if (arrivals.length && !document.hidden && !settingsSession.present() && activityFlowerCompanionVisible() && (islandPage() === 'compact' || islandPage() === 'notice')) setIslandSheet('notice');
+  });
+  createEffect(() => {
+    if (islandPage() !== 'notice' || !islandJournal()[0]) return;
+    const timer = window.setTimeout(() => setIslandSheet('compact'), 4200);
+    onCleanup(() => window.clearTimeout(timer));
+  });
+  createEffect(on([viewMode, activityFlowerCompanionVisible, settingsSession.present], () => setIslandSheet('compact')));
   const activityFlowerCompanionCopy = () => ({
     label: i18n.t('shell.flowerCompanion.threadSwitcher.label'),
     searchPlaceholder: i18n.t('shell.flowerCompanion.threadSwitcher.searchPlaceholder'),
@@ -4394,9 +4402,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         />
   );
 
-  const ActivityTerminalPage = () => <EnvTerminalPage
-    registerActivityFlowerAnchor={canUseFlower() ? registerActivityFlowerAnchor : undefined}
-  />;
+  const ActivityTerminalPage = () => <EnvTerminalPage />;
   const ActivityMonitorPage = () => <EnvMonitorPage />;
   const ActivityFileBrowserPage = () => <EnvFileBrowserPage />;
   const ActivityCodespacesPage = () => <EnvCodespacesPage />;
@@ -5374,7 +5380,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   // IMPORTANT: Settings belongs to Activity navigation and mobile tools. Keep
   // top bars free of settings/theme shortcuts; commands use the same category.
   const HeaderActions = () => (
-    <div class="flex items-center gap-1">
+    <div class="flower-head-actions">
       <Show when={!layout.isMobile()}>
         <EnvDisplayModeSwitcher
           mode={viewModeSelection.visual()}
@@ -5393,6 +5399,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           }}
         />
       </Show>
+      <button type="button" class="flower-head-search" aria-label={i18n.t('shell.framework.searchCommands')} title={i18n.t('shell.framework.searchCommands')} onClick={() => cmd.open()}><Search class="h-3.5 w-3.5"/></button>
       <DownloadTaskButton tooltip={topBarTooltip(i18n.t('shell.topbar.downloads'))} />
     </div>
   );
@@ -5427,18 +5434,25 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     <BottomBarCompanion
       retained={flowerProductMountRequested()}
       visible={activityFlowerCompanionVisible()}
-      open={activityFlowerPlacement() === 'expanded'}
+      open={standaloneFilePreview ? activityFlowerPlacement() === 'expanded' : islandPage() !== 'compact'}
       anchor={activityFlowerAnchor()}
       mount={activityFlowerOverlayHost()}
       id="redeven-activity-flower-companion"
       label={i18n.t('shell.nav.flower')}
-      expandedWidth={544}
-      class={activityFlowerUsesTerminalFooter() ? 'flower-activity-companion flower-activity-companion-terminal' : 'flower-activity-companion'}
-      contentHostRef={setActivityFlowerCompanionContentHost}
+      anchorEdge={standaloneFilePreview ? 'bottom' : 'top'}
+      expandedWidth={standaloneFilePreview || islandPage() === 'chat' ? 544 : islandPage() === 'list' ? 416 : 336}
+      maxHeight={standaloneFilePreview || islandPage() === 'chat' ? 544 : islandPage() === 'list' ? 388 : islandPage() === 'notice' ? 84 : 73 + Math.max(1, Math.min(3, islandJournal().length)) * 44}
+      class={standaloneFilePreview ? 'flower-activity-companion' : 'flower-header-surface'}
+      contentHostRef={standaloneFilePreview ? setActivityFlowerCompanionContentHost : undefined}
       isOwnedInteraction={activityFlowerInteractionOwned}
       onDismiss={dismissActivityFlowerCompanion}
       onPhaseChange={setActivityFlowerCompanionPhase}
-    />
+    ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandRows()} journal={islandJournal()}
+      onResume={() => { const actions = islandActions(); if (actions) actions.resume(); else openActivityFlowerCompanion({ focusComposer: true }); }}
+      triggerRef={element => { islandTrigger = element; }} host={setActivityFlowerCompanionContentHost}
+      canCompose={Boolean(islandActions()?.compose)} onCompose={() => { islandActions()?.compose?.(); openActivityFlowerCompanion({ focusComposer: true }); }}
+      onThread={id => { openActivityFlowerCompanion({ focusComposer: true }); focusActivityFlowerThread(id); }}
+      onPage={page => { setActivityFlowerPresentation('collapsed'); setIslandSheet(page); }} /></Show></BottomBarCompanion>
   );
 
   const renderFlowerProduct = () => (
@@ -5472,7 +5486,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               engaged={flowerSurfaceEngaged() && !pluginPageOpen()}
               transcriptVisible={flowerSurfaceEngaged() && !pluginPageOpen() && !settingsSession.present()}
               companionPresenceOwner={!accessGateVisible() && !pluginPageOpen()}
-              companionOpen={flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench' || activityFlowerCompanionDetailVisible()}
+              companionOpen={flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench' || (standaloneFilePreview ? activityFlowerCompanionDetailVisible() : islandPage() === 'chat')}
               companionRegionID="redeven-activity-flower-companion"
               companionSummary={{
                 visualText: activityFlowerPresentedSummary().visualText,
@@ -5498,8 +5512,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               }}
               onOpenPluginCreation={standaloneFilePreview ? undefined : ({ threadID }) => openPluginCreation(threadID)}
               companionCopy={activityFlowerCompanionCopy()}
-              headerTrailingActions={flowerProductPlacement() === 'workbench' ? undefined : activityFlowerHeaderActions()}
-              onPresenceChange={handleActivityFlowerPresenceChange}
+              headerTrailingActions={standaloneFilePreview ? activityFlowerHeaderActions() : undefined}
+              onPresenceChange={standaloneFilePreview ? handleActivityFlowerPresenceChange : undefined}
+              onIslandRows={standaloneFilePreview ? undefined : receiveIslandRows}
+              registerIslandActions={standaloneFilePreview ? undefined : setIslandActions}
               settingsReturnSurfaceId={flowerProductPlacement() === 'workbench'
                 ? 'ai'
                 : lastActivitySurface() === 'ai' ? ENV_DEFAULT_SURFACE_ID : lastActivitySurface()}
@@ -5515,7 +5531,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       ref={setActivityFlowerViewportAnchor}
       class="flower-activity-companion-anchor"
       data-activity-flower-companion-anchor
-      hidden={activityFlowerUsesTerminalFooter()}
       aria-hidden="true"
     />
   );
@@ -5623,6 +5638,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onActivityReorder={ids => updatePlacement('activity', current => setBarOrder(current, ids))}
       activityBottomItems={activityBottomItems().map(withFlowerNavigationContext)}
       topBarActions={<HeaderActions />}
+      topBarAccessory={() => <div data-flower-header-anchor ref={setActivityHeaderAnchor}/>}
     >
       <div class="h-full min-h-0 overflow-hidden flex flex-col">
         <PageAssetRecoveryNotice reason={viewMode() === 'activity' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
@@ -5822,7 +5838,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               {
                 id: 'workbench',
                 render: () => (
-                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />}>
+                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <div data-flower-header-anchor ref={setWorkbenchHeaderAnchor}/>}>
                     <div class="flex h-full min-h-0 flex-col overflow-hidden">
                       <PageAssetRecoveryNotice reason={viewMode() === 'workbench' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
                       <div class="min-h-0 flex-1 overflow-hidden">
@@ -5864,7 +5880,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             </PluginPageViewport></Suspense>
           </Show>
         </div>
-        <Show when={canUseFlower()}>{renderActivityFlowerAnchor()}</Show>
       </AppViewport>
       </div>
       <For each={activityPluginWindows()}>
@@ -6062,8 +6077,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                         class="flower-activity-overlay-host"
                         style={{
                           'z-index': ENV_APP_FLOATING_LAYER.flowerCompanion,
-                          '--redeven-terminal-background': activityTerminalFlowerRegistration()?.palette().background,
-                          '--redeven-terminal-foreground': activityTerminalFlowerRegistration()?.palette().foreground,
                         }}
                         data-activity-flower-overlay-host
                         inert={mobilePluginModalOpen()}

@@ -2,7 +2,6 @@ import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
 import { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 export { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
-import type { ActivityFlowerAnchorRegistrar } from '../flower/activityFlowerAnchor';
 import { TerminalLayoutPicker } from './TerminalLayoutPicker';
 import { TerminalViewList } from './TerminalViewList';
 import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
@@ -177,7 +176,6 @@ export type TerminalPanelGeometryPreferences = TerminalGeometryPreferences & Rea
 }>;
 
 export interface TerminalPanelProps {
-  registerActivityFlowerAnchor?: ActivityFlowerAnchorRegistrar;
   registerPageContext?: FlowerPageContextRegistrar;
   variant?: TerminalPanelVariant;
   mobileSessionsOpen?: boolean;
@@ -2477,21 +2475,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return sid ? runtimeStatusBySession()[sid] ?? { state: 'idle' } : { state: 'idle' };
   });
 
-  const showActivityFlowerEntry = () => (
-    variant === 'panel' && !isMobileLayout() && displayModeSelected()
-    && Boolean(props.registerActivityFlowerAnchor)
-  );
-  const ActivityFlowerAnchor = () => {
-    let anchor!: HTMLDivElement;
-    let unregister: (() => void) | undefined;
-    onMount(() => { unregister = props.registerActivityFlowerAnchor?.(anchor, () => ({ background: terminalThemeBackground(), foreground: terminalThemeForeground() })); });
-    onCleanup(() => unregister?.());
-    return <div ref={anchor} class="terminal-flower-anchor" data-terminal-flower-anchor aria-hidden="true" />;
-  };
-
   const showTerminalStatusBar = createMemo(() => {
     const hasSession = Boolean(activeSession() || activePendingSession());
-    return hasSession || Boolean(workspace.activeViewId()) || showActivityFlowerEntry();
+    return hasSession || Boolean(workspace.activeViewId());
   });
 
   const activeRuntimeStatusMessage = createMemo(() => {
@@ -5463,7 +5449,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                 classList={{
                   'h-11 min-h-11 max-h-11 px-1 text-[11px]': useMobileRecoveryStatusBar(),
                   'h-7 min-h-7 max-h-7 px-2 text-[10px]': !useMobileRecoveryStatusBar(),
-                  'terminal-status-bar--flower': showActivityFlowerEntry(),
                 }}
                 style={{
                   transform: useMobileRecoveryStatusBar()
@@ -5494,7 +5479,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                     {activeRuntimeStatusMessage()}
                   </span>
                 </div>
-                <Show when={showActivityFlowerEntry()}><ActivityFlowerAnchor /></Show>
                 <div class="terminal-status-bar-right flex min-w-0 items-center justify-end gap-2 whitespace-nowrap">
 
                   <span

@@ -6,6 +6,7 @@ import { enUSActivityChrome } from './activityChrome';
 import { enUSDebugConsole } from './debugConsole';
 
 export const enUS = defineDictionary({
+  flowerIsland: { recent: 'Recent notifications', quiet: 'No recent notifications', all: 'All', active: 'In progress', resume: 'Continue conversation' },
   marketStatistics: {
     sort: 'Sort',
     popular: 'Popular · 30 days',

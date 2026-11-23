@@ -81,6 +81,8 @@ export type EnvAIPageProps = Readonly<{
   companionCopy?: Omit<FlowerThreadSwitcherCopy, 'threadList'>;
   headerTrailingActions?: JSX.Element;
   onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;
+  onIslandRows?: FlowerSurfaceProps['onIslandRows'];
+  registerIslandActions?: FlowerSurfaceProps['registerIslandActions'];
   settingsReturnSurfaceId?: EnvSurfaceId;
   class?: string;
 }>;
@@ -260,6 +262,8 @@ export function EnvAIPage(props: EnvAIPageProps) {
           companionCopy={companionCopy()}
           headerTrailingActions={props.headerTrailingActions}
           onPresenceChange={props.onPresenceChange}
+          onIslandRows={props.onIslandRows}
+          registerIslandActions={props.registerIslandActions}
           focusThreadRequest={props.embeddedConversation ? null : props.focusRequestScope === 'activity' ? props.focusThreadRequest : env.aiThreadFocusRequest()}
           focusComposerRequest={props.focusComposerRequest}
           mobileThreadsOpen={props.mobileThreadsOpen}

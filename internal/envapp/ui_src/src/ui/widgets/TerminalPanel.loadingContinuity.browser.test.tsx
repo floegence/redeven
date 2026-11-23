@@ -927,80 +927,50 @@ describe('TerminalPanel loading continuity', () => {
     expect(readPage()).toEqual({ session: { id: 'created-session', name: 'Workspace', working_directory: '/workspace' } });
   });
 
-  it('keeps the Activity Flower footer host available without sessions and unregisters it on removal', async () => {
-    const unregister = vi.fn();
-    const register = vi.fn(() => unregister);
-    const [enabled, setEnabled] = createSignal(true);
+  it('does not allocate an empty footer for the header island', async () => {
     const host = document.createElement('div');
     Object.assign(host.style, { width: '960px', height: '640px' });
     document.body.append(host);
     disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady>
-      <TerminalPanel registerActivityFlowerAnchor={enabled() ? register : undefined} />
+      <TerminalPanel />
     </TerminalSessionCatalogProvider>, host);
-    await vi.waitFor(() => expect(register).toHaveBeenCalledTimes(1));
-    const anchor = host.querySelector<HTMLElement>('[data-terminal-flower-anchor]')!;
-    expect(anchor.closest('[data-testid="terminal-status-bar"]')).not.toBeNull();
-    expect(anchor.getBoundingClientRect().height).toBe(24);
-    const palette = (register.mock.calls[0] as unknown as [HTMLElement, () => { background: string; foreground: string }])[1];
-    const preferences = useTerminalPreferences();
-    const originalTheme = preferences.userTheme();
-    try {
-      for (const theme of ['light', 'dark', 'solarizedDark'] as const) {
-        preferences.setUserTheme(theme);
-        const area = host.querySelector<HTMLElement>('[data-terminal-work-area]')!;
-        expect(palette()).toEqual({
-          background: area.style.getPropertyValue('--background'),
-          foreground: area.style.getPropertyValue('--foreground'),
-        });
-      }
-    } finally { preferences.setUserTheme(originalTheme); }
-    setEnabled(false);
-    await vi.waitFor(() => expect(unregister).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => requestAnimationFrame(resolve));
     expect(host.querySelector('[data-terminal-flower-anchor]')).toBeNull();
     expect(host.querySelector('[data-testid="terminal-status-bar"]')).toBeNull();
   });
 
   it.each(['workbench', 'mobile'] as const)('does not register a Flower entry in a %s terminal', async (mode) => {
     layoutState.mobile = mode === 'mobile';
-    const register = vi.fn();
     const host = document.createElement('div');
     Object.assign(host.style, { width: '960px', height: '640px' });
     document.body.append(host);
     disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady>
-      <TerminalPanel variant={mode === 'workbench' ? 'workbench' : 'panel'} registerActivityFlowerAnchor={register} />
+      <TerminalPanel variant={mode === 'workbench' ? 'workbench' : 'panel'} />
     </TerminalSessionCatalogProvider>, host);
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    expect(register).not.toHaveBeenCalled();
     expect(host.querySelector('[data-terminal-flower-anchor]')).toBeNull();
   });
 
-  it('removes geometry information and keeps recovery controls clear of Flower in narrow footers', async () => {
+  it('keeps recovery controls within the terminal footer across narrow widths', async () => {
     rpcState.sessions = [createdSession()];
-    const register = vi.fn(() => vi.fn());
     const host = document.createElement('div');
     Object.assign(host.style, { width: '960px', height: '640px' });
     document.body.append(host);
     disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady>
-      <TerminalPanel registerActivityFlowerAnchor={register} />
+      <TerminalPanel />
     </TerminalSessionCatalogProvider>, host);
     await vi.waitFor(() => expect(runtimeState.propsBySession.has('created-session')).toBe(true));
     const runtime = runtimeState.propsBySession.get('created-session');
     for (const width of [960, 720, 640]) {
       host.style.width = `${width}px`;
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      const anchor = host.querySelector<HTMLElement>('[data-terminal-flower-anchor]')!;
       expect(host.querySelector('[data-testid="terminal-shared-geometry-status-notice"]')).toBeNull();
-      const footer = anchor.closest<HTMLElement>('[data-testid="terminal-status-bar"]')!;
-      const rect = anchor.getBoundingClientRect();
+      const footer = host.querySelector<HTMLElement>('[data-testid="terminal-status-bar"]')!;
       const bounds = footer.getBoundingClientRect();
       expect(bounds.height).toBe(28);
-      expect(rect.height).toBe(24);
-      expect(rect.width).toBeGreaterThan(96);
-      expect(rect.width).toBeLessThanOrEqual(360);
-      expect(Math.abs(rect.left + rect.width / 2 - bounds.left - bounds.width / 2)).toBeLessThan(1);
       runtime.onRuntimeStatus('created-session', { state: 'degraded', retryable: true });
       const recovery = host.querySelector<HTMLElement>('[data-testid="terminal-recovery-status-actions"]')!;
-      expect(recovery.getBoundingClientRect().left).toBeGreaterThanOrEqual(rect.right);
+      expect(recovery.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
       expect(recovery.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
       runtime.onRuntimeStatus('created-session', { state: 'idle' });
       expect(host.scrollWidth).toBe(host.clientWidth);

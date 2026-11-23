@@ -1,4 +1,5 @@
 {
+  "flowerIsland": {"recent":"최근 알림","quiet":"최근 알림이 없습니다","all":"전체","active":"진행 중","resume":"대화 계속하기"},
   "editContextMenu": {
     "undo": "실행 취소",
     "redo": "다시 실행",

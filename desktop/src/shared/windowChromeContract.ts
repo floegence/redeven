@@ -140,6 +140,14 @@ ${topBarDragSelector} > div:first-child {
   min-height: var(--redeven-desktop-titlebar-height, 40px);
 }
 
+:root[data-redeven-desktop-window-chrome-mode] ${topBarDragSelector} > div:has(> [data-floe-top-bar-accessory]) {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  padding-inline: calc(.75rem + var(--redeven-desktop-titlebar-balance-inset));
+}
+:root[data-redeven-desktop-window-chrome-mode][data-redeven-desktop-window-controls-side] ${topBarDragSelector} > div:has(> [data-floe-top-bar-accessory]) > :first-child { justify-self: start; }
+:root[data-redeven-desktop-window-chrome-mode][data-redeven-desktop-window-controls-side] ${topBarDragSelector} > div:has(> [data-floe-top-bar-accessory]) > :last-child { justify-self: end; }
+
 [data-redeven-desktop-window-titlebar-content='true'] {
   min-height: var(--redeven-desktop-titlebar-height, 40px);
   padding-inline-start: calc(0.75rem + var(--redeven-desktop-titlebar-start-inset));
