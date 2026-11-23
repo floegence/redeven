@@ -102,6 +102,7 @@ import type {
   FlowerCompanionPresenceProjection,
   FlowerSurfaceAdapter,
   FlowerThreadFocusRequest,
+  FlowerThreadReference,
   FlowerTurnLauncherAnchor,
   FlowerTurnLauncherIntent,
   FlowerTurnLauncherSubmitInput,
@@ -2094,7 +2095,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   createEffect(() => { if (pluginPageOpen()) setPluginPagesVisited(true); });
   const workbenchPluginFocusBlocked = () => settingsSession.present() || pluginPageOpen();
   const [pluginCreationProjectID, setPluginCreationProjectID] = createSignal(initialPluginDraft || 'new');
-  const [pluginCreationReference, setPluginCreationReference] = createSignal<string>();
+  const [pluginCreationReference, setPluginCreationReference] = createSignal<FlowerThreadReference>();
   const [pluginCreationURL, setPluginCreationURL] = createSignal(window.location.href);
   const pluginCreationOwner = createMemo(() => pluginCreationOpen() ? new URL(pluginCreationURL()).searchParams.get('plugin_draft') : null);
   const pluginAsk = createFlowerAskPage(), tessivenAsk = createFlowerAskPage(), automationAsk = createFlowerAskPage();
@@ -2119,13 +2120,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [pluginPageBoundsHost, setPluginPageBoundsHost] = createSignal<HTMLElement>();
   let pluginHistoryPending = false;
   let pluginHistoryTarget = { url: pluginCreationURL(), state: window.history.state };
-  const navigatePluginCreation = (id: string | undefined, replace = false) => {
+  const navigatePluginCreation = (id: string | undefined, replace = false, reference?: FlowerThreadReference) => {
     const url = new URL(window.location.href);
     if (id) url.searchParams.set('plugin_draft', id); else url.searchParams.delete('plugin_draft');
     window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', url);
     batch(() => {
       setPluginCreationURL(url.href);
-      if (!replace) setPluginCreationProjectID(id || 'new');
+      if (!replace) {
+        setPluginCreationReference(reference);
+        setPluginCreationProjectID(id || 'new');
+      }
       setPluginCreationOpen(Boolean(id));
       if (id) pluginNavigation.visit({ kind: 'creation', draftID: id }); else pluginNavigation.leave();
     });
@@ -2137,6 +2141,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       const { url, state } = pluginHistoryTarget;
       const id = new URL(url).searchParams.get('plugin_draft');
       window.history.replaceState(state, '', url);
+      if (id !== pluginCreationOwner()) setPluginCreationReference(undefined);
       setPluginCreationURL(url);
       setPluginCreationProjectID(id || 'new');
       setPluginCreationOpen(Boolean(id));
@@ -2157,17 +2162,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   window.addEventListener('popstate', syncPluginCreationNavigation);
   onCleanup(() => window.removeEventListener('popstate', syncPluginCreationNavigation));
-  const openPluginDraft = (id: string) => {
-    const commit = () => { navigatePluginCreation(id); setPluginCenterOpen(false); settingsSession.close(); updatePluginPanel({ open: false }); };
+  const openPluginDraft = (id: string, reference?: FlowerThreadReference) => {
+    const commit = () => { navigatePluginCreation(id, false, reference); setPluginCenterOpen(false); settingsSession.close(); updatePluginPanel({ open: false }); };
     if (pluginCreationOpen() && pluginCreationNavigate && id !== pluginCreationOwner()) {
       void pluginCreationNavigate(commit).catch(reportPluginNavigationFailure);
     } else commit();
   };
-  const openPluginCreation = (threadID?: string) => {
-    setPluginCreationReference(undefined);
-    if (!threadID) { openPluginDraft('new'); return; }
-    void pluginDraftForThread(threadID).then(draft => openPluginDraft(draft.id)).catch(error => {
-      if (error instanceof LocalApiError && error.status === 404) { setPluginCreationReference(threadID); openPluginDraft('new'); }
+  const openPluginCreation = (reference?: FlowerThreadReference) => {
+    if (!reference) { openPluginDraft('new'); return; }
+    void pluginDraftForThread(reference.threadID).then(draft => openPluginDraft(draft.id)).catch(error => {
+      if (error instanceof LocalApiError && error.status === 404) openPluginDraft('new', reference);
       else notify.error(i18n.t('uiCopy.plugin.creationTitle'), String(error));
     });
   };
@@ -2180,20 +2184,26 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     } catch (error) { reportPluginNavigationFailure(error); return false; }
   };
   const backFromPluginHistory = () => { navigatePluginCreation(undefined); void openPluginCenter(); };
+  const studioThreadReference = createMemo(() => {
+    const source = pluginCreationReference();
+    return source && { source, remove: () => setPluginCreationReference(undefined),
+      open: () => void leavePluginCreation(() => openFlowerConversation(source.threadID)) };
+  });
   const pluginSurfaceFailure = () => new Error(i18n.t('uiCopy.plugin.surfaceFailed'));
   const renderPluginCreation = () => <Show when={pluginCreationProjectID()} keyed>{id => <Show when={id !== 'library'} fallback={<PluginDraftLibrary shellNavigation onBack={backFromPluginHistory} onOpen={openPluginDraft} />}>
     <PluginCreationPage registerAsk={pluginAsk.register} owner={pluginInventorySource()} project={pluginCreationOpen() ? pluginCreationOwner() : undefined}
       refresh={refetchPluginInventory} reconcile={instance => pluginSurfaceReconciliations.get(instance)?.()} command={handlePluginCenterCommand}
       launch={(target, project) => openPluginSurface(target, { windowOwner: { kind: 'creation', id: project } })}
       details={instance => void openPluginCenter(`instance:${instance}`).catch(reportPluginNavigationFailure)}
-      shellNavigation canManage={canAdmin()} draftCoordinator={flowerDraftCoordinator} draftID={id} visible={pluginCreationOpen()} centerEntry={localRuntime()?.web_entry === 'center-v1'} referenceThreadID={pluginCreationReference()}
+      shellNavigation canManage={canAdmin()} draftCoordinator={flowerDraftCoordinator} draftID={id} visible={pluginCreationOpen()} centerEntry={localRuntime()?.web_entry === 'center-v1'}
+      threadReference={studioThreadReference()}
       onBack={() => navigatePluginCreation('library')} onSaved={saved => navigatePluginCreation(saved, true)}
       onNavigationReady={navigate => { pluginCreationNavigate = navigate; }}
       onRestartReady={save => { pluginCreationSaveForRestart = save; }}
       installedItems={pluginInventoryProjection()?.items}
       renderFlower={options => <EnvAIPage draftCoordinator={flowerDraftCoordinator} embeddedConversation={options.embeddedConversation}
         prepareTurnRoute={options.prepareTurnRoute} presentation="full" engaged={pluginCreationOpen()} transcriptVisible={pluginCreationOpen() && !settingsSession.present()}
-        focusRequestScope="workbench" onOpenPluginCreation={({ threadID }) => openPluginCreation(threadID)} />}
+        focusRequestScope="workbench" onOpenPluginCreation={openPluginCreation} />}
     />
   </Show>}</Show>;
   const [pluginWidgetCounts, setPluginWidgetCounts] = createSignal<Record<string, number>>({});
@@ -4471,7 +4481,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           onCommitExternal={commitExternalPluginPackage}
           onRefreshInstalled={refetchPluginInventory}
           onLoadMarketDetail={pluginLifecycle.loadMarketDetail}
-          onCreatePlugin={openPluginCreation}
+          onCreatePlugin={() => openPluginCreation()}
           onOpenDrafts={() => openPluginDraft('library')}
           showTitle={false}
         />
@@ -5587,7 +5597,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                 if (threadID) focusActivityFlowerThread(threadID);
                 openActivityFlowerCompanion();
               }}
-              onOpenPluginCreation={standaloneFilePreview ? undefined : ({ threadID }) => openPluginCreation(threadID)}
+              onOpenPluginCreation={standaloneFilePreview ? undefined : openPluginCreation}
               companionCopy={activityFlowerCompanionCopy()}
               headerTrailingActions={standaloneFilePreview ? activityFlowerHeaderActions() : undefined}
               onPresenceChange={standaloneFilePreview ? handleActivityFlowerPresenceChange : undefined}

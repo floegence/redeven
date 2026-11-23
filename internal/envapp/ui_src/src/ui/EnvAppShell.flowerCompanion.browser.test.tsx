@@ -35,6 +35,7 @@ let registeredCommands: Array<{ id: string; execute: () => void }> = [];
 let pluginCreationNavigationFixture: { open: (instanceID: string) => Promise<void>; saved?: (id: string) => void; navigate?: (commit: () => unknown) => Promise<boolean> } | undefined;
 let pluginCreationInventory: any | undefined;
 let pluginHistoryFixture: readonly import('./plugins/pluginCreationApi').PluginDraft[] | undefined;
+let lookupSourceThread: typeof import('./plugins/pluginCreationApi').pluginDraftForThread | undefined;
 let pluginCreationSessionReady: (() => void) | undefined;
 let testInitialURL: string;
 const [assetRecoveryReason, setAssetRecoveryReason] = createSignal<DocumentAssetRecoveryReason>(null);
@@ -63,7 +64,8 @@ vi.mock('./plugins/pluginApi', async (importOriginal) => {
 vi.mock('./plugins/pluginCreationApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./plugins/pluginCreationApi')>();
   return { ...actual, listPluginDrafts: (...args: Parameters<typeof actual.listPluginDrafts>) =>
-    pluginHistoryFixture ? Promise.resolve(pluginHistoryFixture) : actual.listPluginDrafts(...args) };
+    pluginHistoryFixture ? Promise.resolve(pluginHistoryFixture) : actual.listPluginDrafts(...args),
+    pluginDraftForThread: (id: string) => (lookupSourceThread ?? actual.pluginDraftForThread)(id) };
 });
 vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./plugins/PluginCreationWorkspace')>();
@@ -76,6 +78,7 @@ vi.mock('./plugins/PluginCreationWorkspace', async (importOriginal) => {
     );
     onCleanup(() => props.onNavigationReady?.(undefined));
     return <div data-plugin-creation-navigation-fixture>
+      <Show when={props.threadReference}>{ref => <button onClick={() => ref().open()}>{ref().source.title}</button>}</Show>
       <button onClick={props.onBack}>Fixture creation history</button>
       <textarea aria-label="Creation draft" />
       <iframe title="Retained creation preview" srcdoc="<body>Creation preview</body>" />
@@ -809,6 +812,9 @@ vi.mock('./pages/EnvAIPage', () => ({
         data-focus-request-scope={props.focusRequestScope}
         data-flower-turn-submitting={String(submitting())}
       >
+        <Show when={lookupSourceThread && !props.embeddedConversation}>
+          <button onClick={() => props.onOpenPluginCreation({ threadID: 'original-thread', title: 'Release checklist' })}>Fixture /plugin</button>
+        </Show>
         <button type="button" data-testid="flower-dialog-trigger" onClick={() => setDialogOpen(true)}>
           Open Flower dialog
         </button>
@@ -1089,9 +1095,11 @@ vi.mock('./services/localApi', () => ({
   LocalApiError: class LocalApiError extends Error {
     readonly data: unknown;
 
-    constructor(args: Readonly<{ message: string; data?: unknown }>) {
+    readonly status: number | undefined;
+    constructor(args: Readonly<{ message: string; status?: number; data?: unknown }>) {
       super(args.message);
       this.name = 'LocalApiError';
+      this.status = args.status;
       this.data = args.data;
     }
   },
@@ -1349,6 +1357,7 @@ beforeEach(() => {
   pluginCreationNavigationFixture = undefined;
   pluginCreationInventory = undefined;
   pluginHistoryFixture = undefined;
+  lookupSourceThread = undefined;
   setAssetRecoveryReason(null);
   debugConsoleEnabled = false;
   protocolSnapshot = Object.freeze({ state: 'idle', attempt: 0 });
@@ -1780,6 +1789,31 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       }
     },
   );
+
+  it.each(['activity', 'workbench'] as const)('opens the exact source conversation only after Studio departure in %s', async mode => {
+    testRealPluginDock = true; testRealPluginCenter = true; testRealFlowerLauncher = true; testRealFlowerPreview = true;
+    const { LocalApiError } = await import('./services/localApi');
+    lookupSourceThread = vi.fn(async () => { throw new LocalApiError({ message: 'No plugin draft', status: 404 }); });
+    let allowLeave = false;
+    pluginCreationNavigationFixture = { open: async () => {}, navigate: async commit => {
+      if (allowLeave) await commit();
+      return allowLeave;
+    } };
+    pluginCreationInventory = { items: [] };
+    await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
+    if (mode === 'workbench') await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
+    (page.getByText('Fixture /plugin', { exact: true }).element() as HTMLButtonElement).click();
+    await expect.element(page.getByRole('button', { name: 'Release checklist', exact: true })).toBeVisible();
+    expect(lookupSourceThread).toHaveBeenCalledWith('original-thread');
+    const focused = page.getByTestId(mode === 'activity' ? 'activity-flower-focused-thread' : 'env-ai-focused-thread');
+    await page.getByRole('button', { name: 'Release checklist', exact: true }).click();
+    expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
+    expect(focused.element().textContent).not.toBe('original-thread');
+    allowLeave = true;
+    await page.getByRole('button', { name: 'Release checklist', exact: true }).click();
+    await expect.element(focused).toHaveTextContent('original-thread');
+    expect(new URL(window.location.href).searchParams.has('plugin_draft')).toBe(false);
+  });
 
   it('keeps workspace navigation available while creation waits for session readiness', async () => {
     await page.viewport(1280, 800); await mountShell();

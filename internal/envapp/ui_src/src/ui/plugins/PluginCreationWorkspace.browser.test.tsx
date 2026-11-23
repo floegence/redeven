@@ -2,7 +2,7 @@ import '../../index.css';
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { FloeConfigProvider } from '@floegence/floe-webapp-core';
 import { bindSessionHTTP } from '../services/sessionHTTP';
 import { I18nProvider } from '../i18n';
@@ -91,7 +91,7 @@ function mount(canManage = true, settingsOpen = vi.fn(), options: Partial<Plugin
           <PluginCreationWorkspace
             {...options}
             draftCoordinator={createFlowerComposerDraftCoordinator()}
-            draftID="draft-1"
+            draftID={options.draftID ?? 'draft-1'}
             canManage={canManage}
             visible={visible()}
             onBack={onBack}
@@ -119,6 +119,58 @@ function mount(canManage = true, settingsOpen = vi.fn(), options: Partial<Plugin
   );
   return { host, onBack, submit, setVisible, settingsOpen, embedded: () => embedded };
 }
+it.each([
+  { width: 1200, theme: 'dark', title: 'Release checklist', remove: false },
+  { width: 320, theme: 'light', title: 'Release checklist for the next desktop and mobile update', remove: true },
+])('keeps the source thread badge beside the studio heading at $width px in $theme mode', async ({ width, theme, title, remove }) => {
+  await page.viewport(width, 800);
+  document.documentElement.classList.add(theme);
+  try {
+    const open = vi.fn();
+    const [reference, setReference] = createSignal<PluginCreationWorkspaceProps['threadReference']>({
+      source: { threadID: 'source-thread', title }, open, remove: () => setReference(undefined),
+    });
+    const { host, embedded } = mount(true, vi.fn(), {
+      draftID: 'new', shellNavigation: true, get threadReference() { return reference(); },
+    });
+    const heading = page.getByRole('heading', { name: 'Create a plugin', exact: true });
+    const badge = page.getByRole('group', { name: 'Referenced conversation', exact: true });
+    const label = badge.getByText(title, { exact: true });
+    const button = badge.getByRole('button', { name: 'Remove reference', exact: true });
+    await expect.element(label).toBeVisible();
+    const openButton = badge.getByRole('button', { name: `Open conversation: ${title}`, exact: true });
+    await expect.element(openButton).toHaveAttribute('title', `Open conversation: ${title}`);
+    await expect.element(button).toHaveAccessibleDescription(title);
+    const toolbar = host.querySelector('header')!;
+    const body = host.querySelector('.plugin-creation-workspace-body')!;
+    const top = body.getBoundingClientRect().top;
+    const bounds = badge.element().getBoundingClientRect();
+    const headingBounds = heading.element().getBoundingClientRect();
+    expect(heading.element().scrollWidth).toBe(heading.element().clientWidth);
+    expect(bounds.left).toBeGreaterThan(headingBounds.right);
+    expect(Math.abs(bounds.top + bounds.height / 2 - headingBounds.top - headingBounds.height / 2)).toBeLessThan(1);
+    expect(label.element().clientWidth).toBeGreaterThan(70);
+    expect(label.element().scrollWidth > label.element().clientWidth).toBe(width === 320);
+    expect(bounds.right).toBeLessThanOrEqual(page.getByRole('button', { name: 'More actions', exact: true }).element().getBoundingClientRect().left);
+    expect(toolbar.getBoundingClientRect().bottom).toBe(top);
+    await page.screenshot({ element: toolbar });
+    expect(embedded().initialContextAction?.context[0]).toMatchObject({ kind: 'text_snapshot', content: expect.stringContaining('conversation source-thread.') });
+    if (remove) {
+      (button.element() as HTMLButtonElement).focus();
+      await userEvent.keyboard('{Enter}');
+      await expect.element(page.getByRole('textbox', { name: 'Message' })).toHaveFocus();
+      expect(open).not.toHaveBeenCalled();
+    } else {
+      await openButton.click();
+      expect(open).toHaveBeenCalledOnce();
+      expect(reference()).toBeDefined();
+      embedded().onAccepted?.({ client_request_id: 'receipt-1', thread_id: 'plugin-thread' });
+    }
+    await expect.element(badge).not.toBeInTheDocument();
+    expect(embedded().initialContextAction).toBeUndefined();
+    expect(body.getBoundingClientRect().top).toBe(top);
+  } finally { document.documentElement.classList.remove(theme); }
+});
 it.each([false, true])('reconciles a bound project before opening only for managers (manager: %s)', async canManage => {
   draft = { ...baseDraft, thread_id: 'thread-1' };
   mount(canManage);

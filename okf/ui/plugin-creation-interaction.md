@@ -3,7 +3,7 @@ type: UI Contract
 title: Plugin creation interaction
 tags: [ui, plugins, authoring, drafts, preview]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Draft save status is independent of preview readiness. The preview selector iden
 ## Creation and durable drafts
 
 Creation/history are addressable lazy pages awaiting authenticated readiness, with dedicated threads excluded from ordinary lists. Back traverses detail→history→Center; ordinary Flower remains retained/hidden. Actual navigation awaits close/persistence and cancel retains page/mobile sidebar. Settings, Applications and the independent environment launcher never invoke creation leave review; all Settings paths obey [overlay retention](runtime-settings.md).
+
+From an ordinary Flower thread, `/plugin` shows its display title in an accented badge beside the Studio heading, without adding a row. Activating the title opens the exact source thread in the current mode after the normal Studio departure guard. The separate remove action stays in Studio and excludes the reference from the first turn; acceptance consumes it. Opening an existing plugin draft or creating without a source does not attach a reference.
 
 One environment/renderer-source record stores remembered Center/history/new/exact-draft and whether current, surviving Desktop loopback-port changes. Accepted navigation updates it; leaving preserves destination; cancellation does not update. Startup restores current plugin page, with explicit draft URL/restart draft taking precedence. Standalone service/document windows do not restore it. Missing drafts keep exact identity/error/back. The record carries no content, execution or authority.
 

@@ -1,11 +1,11 @@
-import { For, Show, Suspense, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type JSX } from 'solid-js';
+import { For, Show, Suspense, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { ArrowLeft, AlertTriangle, Check, MoreHorizontal, Refresh } from '@floegence/floe-webapp-core/icons';
-import { Monitor, Smartphone, MessageSquare, CircleCheck, CircleDashed, ChevronDown, History } from 'lucide-solid';
+import { Monitor, Smartphone, MessageSquare, CircleCheck, CircleDashed, ChevronDown, History, X } from 'lucide-solid';
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
 import { readUIStorageItem, writeUIStorageItem, removeUIStorageItem } from '../services/uiStorage';
-import { Button, Dropdown, Input, Tabs } from '@floegence/floe-webapp-core/ui';
+import { Button, Dropdown, Input, Tabs, Tag } from '@floegence/floe-webapp-core/ui';
 import { Dialog, ConfirmDialog } from '../primitives/EnvAppModal';
-import type { FlowerEmbeddedConversation, FlowerConversationParts } from '../../../../../flower_ui/src';
+import type { FlowerEmbeddedConversation, FlowerConversationParts, FlowerThreadReference } from '../../../../../flower_ui/src';
 import {
   CONTEXT_ACTION_SCHEMA_VERSION,
   type ContextActionEnvelope,
@@ -64,7 +64,7 @@ export type PluginCreationWorkspaceProps = Readonly<{
   visible: boolean;
   centerEntry?: boolean;
   canManage?: boolean;
-  referenceThreadID?: string;
+  threadReference?: Readonly<{ source: FlowerThreadReference; open: () => void; remove: () => void }>;
   shellNavigation?: boolean;
   onBack: () => void;
   onNavigationReady?: (navigate: ((commit: () => unknown) => Promise<boolean>) | undefined) => void;
@@ -98,7 +98,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [error, setError] = createSignal('');
   const [packageConflict, setPackageConflict] = createSignal(false);
   const [repairSending, setRepairSending] = createSignal(false);
-  const [reference, setReference] = createSignal(props.referenceThreadID);
+  const referenceTitleID = createUniqueId();
   const [snapshot, setSnapshot] = createSignal<AuthorSnapshot>();
   const [commentOpen, setCommentOpen] = createSignal(false);
   const commentVisible = createMemo(() => props.visible && commentOpen());
@@ -1189,6 +1189,23 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
         </Button></Show>
         <div class="plugin-creation-identity">
           <h1>{draft() ? title() : i18n.t('uiCopy.plugin.creationTitle')}</h1>
+          <Show when={props.threadReference}>{reference =>
+            <Tag size="sm" tone="solid" variant="info" class="plugin-creation-thread-badge"
+              role="group" aria-label={i18n.t('uiCopy.plugin.creation.reference')}>
+              <button type="button" class="plugin-creation-thread-open" onClick={() => reference().open()}
+                aria-label={i18n.t('storage.openThread', { title: reference().source.title })}
+                title={i18n.t('storage.openThread', { title: reference().source.title })} disabled={leaving()}>
+                <MessageSquare size={12} aria-hidden="true" /><bdi id={referenceTitleID}>{reference().source.title}</bdi>
+              </button>
+              <button type="button" class="plugin-creation-thread-remove" aria-label={i18n.t('uiCopy.plugin.creation.removeReference')}
+                title={i18n.t('uiCopy.plugin.creation.removeReference')} aria-describedby={referenceTitleID}
+                disabled={leaving()}
+                onClick={() => {
+                  reference().remove();
+                  workspaceBody?.querySelector<HTMLTextAreaElement>('.plugin-creation-flower-composer textarea')?.focus({ preventScroll: true });
+                }}><X size={12} aria-hidden="true" /></button>
+            </Tag>
+          }</Show>
           <span class="plugin-creation-save-state" role="status">
             {saving() || composerSaving() || !commentSaved() ? i18n.t('uiCopy.plugin.creation.saving')
               : draft() && composerSaved() ? i18n.t('uiCopy.plugin.creation.saved') : ''}
@@ -1323,14 +1340,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
           </Show>
         </div>
       </Show>
-      <Show when={reference()}>
-        <div class="flex items-center gap-2 border-b px-3 py-1 text-xs text-muted-foreground">
-          <span>{i18n.t('uiCopy.plugin.creation.reference')}</span>
-          <Button variant="ghost" size="sm" onClick={() => setReference(undefined)}>
-            {i18n.t('uiCopy.plugin.creation.removeReference')}
-          </Button>
-        </div>
-      </Show>
       <div ref={workspaceBody} class="plugin-creation-workspace-body" data-active-tab={tab()} style={{ '--plugin-conversation-width': `${conversationWidth()}px` }}>
         <section
           id="plugin-creation-panel-conversation"
@@ -1363,9 +1372,9 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
                 get threadID() { return draft()?.thread_id; },
                 get request() { return askRequest(); },
                 get placeholder() { return i18n.t('uiCopy.plugin.flowerCreationPlaceholder'); },
-                get initialContextAction() { return reference() ? context([{
+                get initialContextAction() { const reference = props.threadReference?.source; return reference ? context([{
                   kind: 'text_snapshot', title: i18n.t('uiCopy.plugin.creation.reference'),
-                  content: `The user referenced conversation ${reference()}. Consult it through the normal authorized thread tools when relevant; it remains a separate conversation.`,
+                  content: `The user referenced conversation ${reference.threadID}. Consult it through the normal authorized thread tools when relevant; it remains a separate conversation.`,
                 }]) : undefined; },
                 htmlPreviews: false,
                 emptyContent: <div />,
@@ -1375,7 +1384,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
                   if (present && !draft()) void ensureDraft().catch(fail);
                 },
                 onAccepted: () => {
-                  setReference(undefined);
+                  props.threadReference?.remove();
                   const id = draft()?.id;
                   if (id) void getPluginDraft(id).then(setDraft).catch(fail);
                 },

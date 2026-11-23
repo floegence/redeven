@@ -77,7 +77,7 @@ export type EnvAIPageProps = Readonly<{
   onMobileThreadsOpenChange?: (open: boolean) => void;
   onFocusThreadRequestConsumed?: (requestID: string) => void;
   onCompanionOpenRequest?: (threadID?: string) => void;
-  onOpenPluginCreation?: (input: { threadID?: string }) => void;
+  onOpenPluginCreation?: FlowerSurfaceProps['onOpenPluginCreation'];
   companionCopy?: Omit<FlowerThreadSwitcherCopy, 'threadList'>;
   headerTrailingActions?: JSX.Element;
   onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;

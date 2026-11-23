@@ -4,6 +4,22 @@
 .plugin-creation-identity { display: flex; align-items: baseline; gap: 8px; width: clamp(210px, calc(26vw - 48px), 280px); min-width: 0; padding-right: 14px; }
 .plugin-creation-identity h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
 .plugin-creation-save-state { color: var(--muted-foreground); font-size: 10px; white-space: nowrap; }
+.plugin-creation-identity:has(.plugin-creation-thread-badge) { align-items: center; }
+.plugin-creation-identity:has(.plugin-creation-thread-badge) h1 { flex: none; max-width: 44%; }
+.plugin-creation-thread-badge { max-width: 34ch; height: 24px; padding: 0; border-radius: 999px; font-weight: 500; letter-spacing: 0; }
+.plugin-creation-thread-badge .floe-tag__label { display: inline-flex; align-items: center; min-width: 0; overflow: visible; }
+.plugin-creation-thread-badge bdi { overflow: hidden; text-overflow: ellipsis; }
+.plugin-creation-thread-badge button { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 24px; color: inherit; cursor: pointer; }
+.plugin-creation-thread-open { min-width: 0; padding-inline: 8px 4px; border-radius: 999px 0 0 999px; gap: 5px; }
+.plugin-creation-thread-open svg { flex: none; }
+.plugin-creation-thread-remove { flex: none; width: 24px; border-radius: 50%; }
+.plugin-creation-thread-badge button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--info) 14%, transparent); }
+.plugin-creation-thread-open:hover bdi { text-decoration: underline; text-underline-offset: 2px; }
+.plugin-creation-thread-badge button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .plugin-creation-thread-remove { width: 44px; }
+  .plugin-creation-thread-badge button::after { content: ''; position: absolute; inset: -10px 0; }
+}
 /* One compact control owns revision selection in both desktop and narrow layouts. */
 .plugin-creation-version-picker { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; height: 28px; padding: 0 7px; border-radius: var(--floe-radius-control); color: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 .plugin-creation-version-picker:hover { background: var(--floe-state-hover); color: var(--foreground); }
@@ -63,6 +79,7 @@
 [data-landing='true'] .plugin-creation-workspace-body { display: block; }
 [data-landing='true'] .plugin-creation-main { height: 100%; }
 [data-landing='true'] .plugin-creation-identity { flex: 1; }
+[data-landing='true'] .plugin-creation-toolbar-space { flex: none; }
 [data-landing='true'] .plugin-creation-preview, [data-landing='true'] .plugin-creation-mobile-tabs, [data-landing='true'] .plugin-creation-flower-conversation { display: none; }
 [data-landing='true'] .plugin-creation-flower-surface { justify-content: center; width: 100%; max-width: 620px; height: 100%; margin: auto; padding: 24px 16px 64px; }
 [data-landing='true'] .plugin-creation-intro { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 20px 26px; text-align: center; }
@@ -99,7 +116,7 @@
 @media (max-width: 720px) {
   .plugin-creation-toolbar { gap: 2px; height: 48px; padding-inline: 4px; }
   .plugin-creation-standard-toolbar > button, .plugin-creation-standard-toolbar > [aria-haspopup] { min-height: 44px; }
-  .plugin-creation-toolbar button, .plugin-creation-standard-toolbar > [aria-haspopup] { min-width: 44px; }
+  .plugin-creation-toolbar button:not(.plugin-creation-thread-badge button), .plugin-creation-standard-toolbar > [aria-haspopup] { min-width: 44px; }
   .plugin-creation-toolbar .plugin-creation-check-button, .plugin-creation-version-latest { display: none; }
   .plugin-creation-version-control { display: none; }
   .plugin-creation-identity { flex: 1; width: auto; padding-right: 4px; }

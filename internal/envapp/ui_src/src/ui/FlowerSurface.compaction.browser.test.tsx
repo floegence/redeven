@@ -441,7 +441,7 @@ it('opens plugin creation through keyboard selection', async () => {
   await userEvent.keyboard('{ArrowDown}{ArrowDown}');
   expect(input.getAttribute('aria-activedescendant')).toBe('flower-composer-command-plugin');
   await userEvent.keyboard('{Enter}');
-  expect(openPlugin).toHaveBeenCalledWith({ threadID: 'thread-1' });
+  expect(openPlugin).toHaveBeenCalledWith({ threadID: 'thread-1', title: 'Deploy plan' });
 });
 
 it('allows Escape to dismiss an exact compaction command without dispatch', async () => {

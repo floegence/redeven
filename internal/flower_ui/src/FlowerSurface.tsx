@@ -666,6 +666,8 @@ export type FlowerConversationParts = Readonly<{
 export type FlowerDraftContent = Readonly<{ title: string; content: string; files?: readonly File[] }>;
 export type FlowerDraftInsertion = (input: FlowerDraftContent) => void;
 
+export type FlowerThreadReference = Readonly<{ threadID: string; title: string }>;
+
 export type FlowerSurfaceProps = Readonly<{
   adapter: FlowerSurfaceAdapter;
   /** Capture a fresh exact-runtime settings owner without remounting chat. */
@@ -734,7 +736,7 @@ export type FlowerSurfaceProps = Readonly<{
   onFocusThreadRequestConsumed?: (requestID: string) => void;
   onCompanionOpenRequest?: (threadID?: string) => void;
   /** Host-owned handoff for the single plugin creation command. */
-  onOpenPluginCreation?: (input: { threadID?: string }) => void;
+  onOpenPluginCreation?: (reference?: FlowerThreadReference) => void;
   onThreadSelectionEvent?: (event: UIFirstSelectionEvent<string, { source: 'thread-list' }>) => void;
   class?: string;
 }>;
@@ -8664,13 +8666,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     void requestThreadDetail(result.thread_id, 'user_action', true).catch(() => undefined);
   };
+  const openPluginFromComposer = () => {
+    if (!props.onOpenPluginCreation) return;
+    const threadID = selectedThreadID();
+    props.onOpenPluginCreation(threadID ? { threadID, title: selectedThreadTitle() } : undefined);
+    updateComposerText('');
+  };
   const executeComposerCommand = (suggested?: '/compact' | '/goal' | '/plugin') => {
     const navigation = suggested ?? composerSlashCommand();
     const opensPlugin = navigation === '/plugin' || typeof navigation !== 'string' && navigation.kind === 'intent' && navigation.command === '/plugin';
     if (opensPlugin) {
-      if (!props.onOpenPluginCreation) return;
-      props.onOpenPluginCreation({ threadID: selectedThreadID() || undefined });
-      updateComposerText('');
+      openPluginFromComposer();
       return;
     }
     if (!settingsReady()) return;
@@ -8685,8 +8691,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (parsed.kind !== 'intent') return;
     if (parsed.command === '/compact') { void executeCompactContextCommand(); return; }
     if (parsed.command === FLOWER_PLUGIN_COMMAND) {
-      updateComposerText('');
-      props.onOpenPluginCreation?.({ threadID: selectedThreadID() || undefined });
+      openPluginFromComposer();
       return;
     }
     if (parsed.operation === 'open') {
