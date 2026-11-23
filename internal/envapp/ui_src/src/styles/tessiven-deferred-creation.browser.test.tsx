@@ -139,7 +139,7 @@ it('keeps repeated visits, empty sends, examples and directory selection local w
   await send();
   await expect.poll(() => runtime.launchTurn.mock.calls.length).toBe(1);
   expect(runtime.creates()).toHaveLength(1);
-  expect(runtime.launchTurn.mock.calls[0][0]).toMatchObject({ tessiven_canvas_id: 'canvas-1', working_dir: '/isolated',
+  expect(runtime.launchTurn.mock.calls[0][0]).toMatchObject({ tessiven_canvas_id: 'canvas-1', working_dir: '',
     context_action: { context: [{ kind: 'tessiven_selection', canvas_id: 'canvas-1', version_id: 1, object_refs: [] },
       { kind: 'file_path', path: '/projects/shop app', is_directory: true }] } });
   expect(host.querySelector('.tessiven-canvas-welcome')).toBeNull();

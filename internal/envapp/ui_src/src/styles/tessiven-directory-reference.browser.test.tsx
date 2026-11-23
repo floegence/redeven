@@ -99,7 +99,7 @@ it.each(['', 'existing-canvas-thread'])('references a directory in %s without ch
   expect(submitted.context_action).toMatchObject({ context: expect.arrayContaining([{ kind: 'file_path', path: target, is_directory: true }]) });
   expect(submitted.working_dir).not.toBe(target);
   if (!savedThread) {
-    expect(submitted.working_dir).toBe('/isolated');
+    expect(submitted.working_dir).toBe('');
     expect(submitted.tessiven_canvas_id).toBe('commerce');
     expect(submitted.context_action).toMatchObject({ context: expect.arrayContaining([{ kind: 'tessiven_selection', canvas_id: 'commerce', version_id: 1, object_refs: [] }]) });
   }
