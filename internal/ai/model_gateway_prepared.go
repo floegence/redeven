@@ -10,7 +10,26 @@ import (
 	"sync"
 
 	flprovider "github.com/floegence/floret/v7/provider"
+	wirejson "github.com/segmentio/encoding/json"
 )
+
+type frozenWireFields map[string]json.RawMessage
+
+func readFrozenWireFields(raw []byte) (frozenWireFields, error) {
+	var fields frozenWireFields
+	rest, err := wirejson.Parse(raw, &fields, wirejson.DontCopyRawMessage)
+	if err != nil {
+		return nil, err
+	}
+	if len(rest) != 0 || fields == nil {
+		return nil, errors.New("expected one frozen request object")
+	}
+	return fields, nil
+}
+
+func (fields frozenWireFields) encode() ([]byte, error) {
+	return wirejson.Append(nil, map[string]json.RawMessage(fields), wirejson.SortMapKeys|wirejson.EscapeHTML|wirejson.TrustRawMessage)
+}
 
 type preparedModelWire struct {
 	request                               ModelGatewayRequest
@@ -34,8 +53,8 @@ func newPreparedModelWire(providerType, model string, format flprovider.RequestF
 	if err != nil {
 		return nil, err
 	}
-	var body map[string]json.RawMessage
-	if err = json.Unmarshal(raw, &body); err != nil {
+	body, err := readFrozenWireFields(raw)
+	if err != nil {
 		return nil, err
 	}
 	body["stream"] = json.RawMessage("true")
@@ -54,7 +73,7 @@ func newPreparedModelWire(providerType, model string, format flprovider.RequestF
 		}
 		body["tools"] = envelope["tools"]
 	}
-	raw, err = json.Marshal(body)
+	raw, err = body.encode()
 	if err != nil {
 		return nil, err
 	}
@@ -125,12 +144,12 @@ func (p *preparedModelWire) withMaxOutputTokens(ctx context.Context, limit int64
 	if p.consumed {
 		return nil, errors.New("prepared wire already used or closed")
 	}
-	var body map[string]json.RawMessage
-	if err := json.Unmarshal(p.payload, &body); err != nil {
+	body, err := readFrozenWireFields(p.payload)
+	if err != nil {
 		return nil, err
 	}
 	body[p.outputField], _ = json.Marshal(limit)
-	raw, err := json.Marshal(body)
+	raw, err := body.encode()
 	if err != nil {
 		return nil, err
 	}
