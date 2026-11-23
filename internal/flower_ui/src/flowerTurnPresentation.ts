@@ -90,27 +90,54 @@ function membershipIndex(ids: readonly string[] | undefined) {
   return index;
 }
 
+type TurnFacts = { turn: FlowerRuntimeTurn; final: ReadonlySet<string>; intermediate: ReadonlySet<string> };
+type WorkingTurn = {
+  first: number; last: number; firstBreak: number; lastBreak: number;
+  processKeys: string[]; responses: number[]; firstProcess: number; lastProcess: number;
+  toolCallCount: number; failedCallCount: number; parentEventCount: number;
+  summaryKey: string; terminalKey?: string; onlyProcess?: FlowerTimelineEntry;
+};
+type ProcessPrefix = {
+  entries: readonly FlowerTimelineEntry[]; groups: Map<string, WorkingTurn>; facts: Map<string, TurnFacts>;
+  rowKeys: string[]; rowOwners: string[]; live: Map<NonNullable<ProcessRowFacts['message']>, boolean>;
+};
+const processPrefixes = new WeakMap<FlowerTurnProcessProjection, { prefix: ProcessPrefix; rowKeys: string[]; rowOwners: string[] }>();
+function copyWorkingTurns(groups: Map<string, WorkingTurn>) {
+  return new Map(Array.from(groups, ([id, group]) => [id, { ...group, processKeys: group.processKeys.slice(), responses: group.responses.slice() }]));
+}
+
 export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[], turns: readonly FlowerRuntimeTurn[] = [], pendingTurnIDs: readonly string[] = [], previous?: FlowerTurnProcessProjection,
   coverage: Readonly<{ hasBefore: boolean; hasAfter: boolean; readingBreaks?: ReadonlySet<string>; missingEvents?: readonly Readonly<{ after: number; before: number }>[] }> = { hasBefore: false, hasAfter: false }): FlowerTurnProcessProjection {
   // Turns and activity blocks are replaced atomically by RuntimeThreadRecord.
   // Track structural membership at the caller, without
   // subscribing the projector to every immutable historical property.
   turns = readPresentationValue(turns);
-  const facts = new Map<string, { turn: FlowerRuntimeTurn; final: ReadonlySet<string>; intermediate: ReadonlySet<string> }>();
+  const facts = new Map<string, TurnFacts>();
   for (const turn of turns) facts.set(turn.turn_id, { turn, final: membershipIndex(turn.final_item_ids), intermediate: membershipIndex(turn.intermediate_item_ids) });
-  type WorkingTurn = {
-    first: number; last: number; firstBreak: number; lastBreak: number;
-    processKeys: string[]; responses: number[]; firstProcess: number; lastProcess: number;
-    toolCallCount: number; failedCallCount: number; parentEventCount: number;
-    summaryKey: string; terminalKey?: string; onlyProcess?: FlowerTimelineEntry;
-  };
-  const groups = new Map<string, WorkingTurn>();
-  const rowKeys: string[] = [];
-  const rowOwners: string[] = [];
+  const boundary = pendingTurnIDs.length && !coverage.readingBreaks?.size ? Math.floor((entries.length - 1) / 64) * 64 : 0;
+  const retained = boundary > 0 && previous ? processPrefixes.get(previous) : undefined;
+  let prefix = retained?.prefix;
+  if (prefix && (prefix.entries.length > boundary || !prefix.entries.every((entry, index) => entry === entries[index]))) prefix = undefined;
+  if (prefix) for (const id of prefix.groups.keys()) {
+    const before = prefix.facts.get(id), after = facts.get(id);
+    if (before?.intermediate !== after?.intermediate || before?.final !== after?.final) { prefix = undefined; break; }
+  }
+  if (prefix) for (const [message, wasLive] of prefix.live) {
+    if (Boolean(message.live) !== wasLive) { prefix = undefined; break; }
+  }
+  const groups = prefix ? copyWorkingTurns(prefix.groups) : new Map<string, WorkingTurn>();
+  const rowKeys = prefix?.rowKeys.slice() ?? [];
+  const rowOwners = prefix?.rowOwners.slice() ?? [];
+  const retainedRows = rowKeys.length;
+  const start = prefix?.entries.length ?? 0;
+  const live = boundary > start ? new Map(prefix?.live) : undefined;
   let breaks = 0;
   // Classify and count each row in one traversal. A growing turn must not
   // rebuild parallel position, membership and count indexes on every frame.
-  for (let index = 0; index < entries.length; index++) {
+  for (let index = start; index < entries.length; index++) {
+    if (live && index === boundary) prefix = {
+      entries: entries.slice(0, boundary), facts, groups: copyWorkingTurns(groups), rowKeys: rowKeys.slice(), rowOwners: rowOwners.slice(), live,
+    };
     const entry = entries[index];
     if (coverage.readingBreaks?.has(entry.key)) breaks++;
     const row = classifyProcessRow(entry);
@@ -135,10 +162,11 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
       const fact = facts.get(id);
       const final = fact?.final.has(message!.id);
       const goalProcess = message!.role === 'system' && Boolean(message!.goal) && Boolean(fact && message!.run_id);
-      const intermediate = fact?.intermediate.has(message!.id) && !message!.live;
+      const intermediate = fact?.intermediate.has(message!.id);
+      if (live && index < boundary && intermediate && !final && !row.process && !inputResponse && message!.role === 'assistant') live.set(message!, Boolean(message!.live));
       // Unknown and trailing partial output stay visible. Only canonical turn
       // facts classify prose as superseded; settled responses are process work.
-      process = !final && (inputResponse || goalProcess || message!.role === 'assistant' && Boolean(intermediate || row.process));
+      process = !final && (inputResponse || goalProcess || message!.role === 'assistant' && Boolean(row.process || intermediate && !message!.live));
       if (process) { group.toolCallCount += row.tools; group.failedCallCount += row.failed; }
     }
     if (process) {
@@ -184,14 +212,27 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
     projected.set(turnID, retained ? prior : { turnID, turn, processKeys, processMembers: new Set(processKeys), parentEventCount,
       interleavedInputs, countsComplete, inputResponseCount, toolCallCount, failedCallCount, summaryKey, terminalKey, disclosure });
   }
-  const rows = new Map<string, FlowerTurnProcess>();
-  let unchanged = Boolean(previous && projected.size === previous.groups.size && rowKeys.length === previous.rows.size);
-  for (let index = 0; index < rowKeys.length; index++) {
-    const key = rowKeys[index], group = projected.get(rowOwners[index])!;
-    rows.set(key, group);
-    if (unchanged && previous!.rows.get(key) !== group) unchanged = false;
+  let result: FlowerTurnProcessProjection | undefined;
+  if (retainedRows && retained && previous && previous.groups.size === projected.size && rowKeys.length === retained.rowKeys.length) {
+    let same = true;
+    for (const [id, group] of projected) if (previous.groups.get(id) !== group) { same = false; break; }
+    for (let index = retainedRows; same && index < rowKeys.length; index++) {
+      same = rowKeys[index] === retained.rowKeys[index] && rowOwners[index] === retained.rowOwners[index];
+    }
+    if (same) result = previous;
   }
-  return unchanged && rows.size === previous!.rows.size ? previous! : { groups: projected, rows };
+  if (!result) {
+    const rows = new Map<string, FlowerTurnProcess>();
+    let unchanged = Boolean(previous && projected.size === previous.groups.size && rowKeys.length === previous.rows.size);
+    for (let index = 0; index < rowKeys.length; index++) {
+      const key = rowKeys[index], group = projected.get(rowOwners[index])!;
+      rows.set(key, group);
+      if (unchanged && previous!.rows.get(key) !== group) unchanged = false;
+    }
+    result = unchanged && rows.size === previous!.rows.size ? previous! : { groups: projected, rows };
+  }
+  if (prefix) processPrefixes.set(result, { prefix, rowKeys, rowOwners }); else processPrefixes.delete(result);
+  return result;
 }
 
 export type FlowerDurationPart = Readonly<{ unit: 'hour' | 'minute' | 'second'; count: number }>;

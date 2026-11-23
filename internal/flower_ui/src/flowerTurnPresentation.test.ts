@@ -41,6 +41,42 @@ const withRun = (value: MessageEntry, runID: string): MessageEntry => ({
 });
 
 describe('canonical turn process presentation', () => {
+  it('does not reclassify stable history on tail edits and observes revised facts inside the prefix', () => {
+    let keyReads = 0, proseLive = false;
+    const rows = Array.from({ length: 640 }, (_, index) => {
+      const source = index === 4 ? entry('prose') : toolEntry(`tool-${index}`);
+      const message = index === 4 ? { ...source.message, get live() { return proseLive; } } : source.message;
+      return { ...source, message, get key() { keyReads++; return source.key; } };
+    });
+    const facts = [turn({ intermediate_item_ids: ['prose'], final_item_ids: [] })];
+    const first = projectFlowerTurnProcess(rows, facts, ['turn']);
+    keyReads = 0;
+    const changed = [...rows.slice(0, -1), toolEntry('tool-639', 'error'), entry('arrived')];
+    const next = projectFlowerTurnProcess(changed, facts, ['turn'], first);
+    expect(keyReads).toBeLessThan(256);
+    expect(next.groups.get('turn')).toMatchObject({ toolCallCount: 639, failedCallCount: 1 });
+    expect(first.rows.get('tool-639')?.failedCallCount).toBe(0);
+    expect(first.rows.has('arrived')).toBe(false);
+    const lookups = vi.spyOn(next.rows, 'get');
+    expect(projectFlowerTurnProcess([...changed.slice(0, -1), entry('arrived')], facts, ['turn'], next)).toBe(next);
+    expect(lookups.mock.calls.length).toBeLessThan(65);
+    lookups.mockRestore();
+    proseLive = true;
+    const live = projectFlowerTurnProcess(changed, facts, ['turn'], next);
+    expect(live.groups.get('turn')?.processMembers.has('prose')).toBe(false);
+    expect(next.groups.get('turn')?.processMembers.has('prose')).toBe(true);
+    const revised = [turn({ intermediate_item_ids: [], final_item_ids: ['tool-1'] })];
+    const reclassified = projectFlowerTurnProcess(changed, revised, ['turn'], live);
+    expect(reclassified.groups.get('turn')?.processMembers.has('tool-1')).toBe(false);
+    const swapped = [changed[2], changed[1], changed[0], ...changed.slice(3)];
+    const reordered = projectFlowerTurnProcess(swapped, revised, ['turn'], reclassified);
+    expect(reordered.groups.get('turn')?.summaryKey).toBe('tool-2');
+    const coverage = { hasBefore: true, hasAfter: false, readingBreaks: new Set(['tool-5']) };
+    const gapped = projectFlowerTurnProcess(swapped, revised, ['turn'], reordered, coverage);
+    expect(gapped).toEqual(projectFlowerTurnProcess(swapped, revised, ['turn'], undefined, coverage));
+    expect(gapped.groups.get('turn')).toMatchObject({ toolCallCount: 638, countsComplete: false });
+  });
+
   it('classifies immutable retained row structure only once during active-turn growth', () => {
     let reads = 0;
     const rows = Array.from({ length: 600 }, (_, index) => {
