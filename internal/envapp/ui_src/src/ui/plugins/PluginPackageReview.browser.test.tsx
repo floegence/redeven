@@ -109,7 +109,7 @@ it.each([320, 390, 1180])('contains inspection loading and failure at %i px', as
   await settled(); geometry('[role="dialog"]'); await capture('update-error-' + width);
 });
 
-it.each(['official', 'community'] as const)('uses one exact package review for %s market installs', async (sourceKind) => {
+it.each(['official', 'community'] as const)('uses one upfront consent for %s market installs', async (sourceKind) => {
   await page.viewport(390, 844);
   const reviewed = exampleInspection();
   const onInspect = vi.fn(async (_request: unknown) => reviewed);
@@ -121,14 +121,10 @@ it.each(['official', 'community'] as const)('uses one exact package review for %
   await userEvent.click(document.querySelector<HTMLButtonElement>('[data-plugin-center-install]')!);
   await expect.poll(() => document.querySelector('[data-plugin-download-preview]')).not.toBeNull();
   expect(onInspect).not.toHaveBeenCalled();
-  await page.getByRole('button', { name: 'Get package', exact: true }).click();
-  await expect.poll(() => document.querySelector('[data-external-plugin-confirmation]')).not.toBeNull();
+  geometry('[role="dialog"]'); geometry('[data-external-plugin-footer]');
+  await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
   expect(onInspect).toHaveBeenCalledOnce();
   expect(onInspect.mock.calls[0]?.[0]).toMatchObject({ sourceKind: 'github_repository', expected: official.installPreview });
-  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-  geometry('[role="dialog"]'); geometry('[data-external-plugin-footer]');
-  await userEvent.click(dialog.querySelector<HTMLInputElement>('[data-external-plugin-confirmation] input')!);
-  await page.getByRole('button', { name: 'Install plugin', exact: true }).click();
   await expect.poll(() => onCommitted.mock.calls.length).toBe(1);
   expect(onCommit).toHaveBeenCalledExactlyOnceWith(reviewed, expect.any(AbortSignal), []);
   await capture('market-' + sourceKind + '-complete');
@@ -143,14 +139,17 @@ it.each([{ width: 390, theme: 'dark' }, { width: 1180, theme: 'light' }])('keeps
   const base = exampleInspection();
   const reviewed: ExternalPluginInspection = { ...base, grantable_permissions: offered, security_summary: { ...base.security_summary,
     permissions: offered.map(id => ({ permission_id: id, methods: [], effects: [], required: true })) } };
-  const projection = projectPluginInventory({ officialCatalog: [official], installedPlugins: [] });
+  const preset = official.distribution.installSource;
+  if (preset.sourceKind !== 'github_repository') throw new Error('expected market preset');
+  const projection = projectPluginInventory({ officialCatalog: [{ ...official, distribution: { installSource: { ...preset, permissionOptions: offered, expected: { ...official.installPreview!, security_summary: reviewed.security_summary } } } }], installedPlugins: [] });
   const onCommit = vi.fn();
   dispose = render(() => <I18nProvider><PluginCenterView projection={projection} loading={false} canManagePlugins canOpenPluginSurfaces={false}
     onCommand={vi.fn()} onRefresh={vi.fn()} onInspectExternal={async () => reviewed} onCommitExternal={onCommit} /></I18nProvider>, host());
   await expect.poll(() => document.querySelector('[data-plugin-center-install]')).not.toBeNull();
   await userEvent.click(document.querySelector<HTMLButtonElement>('[data-plugin-center-install]')!);
-  await userEvent.click(document.querySelector<HTMLButtonElement>('[data-external-plugin-inspect]')!);
-  await expect.element(page.getByRole('checkbox', { name: '运行 Flower', exact: true })).toBeChecked();
+  const execute = page.getByRole('checkbox', { name: '运行 Flower', exact: true });
+  await expect.element(execute).not.toBeChecked();
+  await execute.click();
   await expect.element(page.getByRole('button', { name: '安装并允许', exact: true })).toBeVisible();
   geometry('[role="dialog"]'); geometry('[data-external-plugin-footer]');
   await capture(`install-permissions-zh-${width}-${theme}`);

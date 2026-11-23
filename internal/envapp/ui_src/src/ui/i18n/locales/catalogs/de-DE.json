@@ -7387,6 +7387,7 @@
         "dataUpgradeNotice": "Gespeicherte Daten können aktualisiert werden. Die bisherigen Daten bleiben erhalten.",
         "installAccess": "Berechtigungen für dieses Plugin",
         "installAccessHint": "Nur ausgewählte Berechtigungen werden erteilt. Ohne erforderliche Berechtigungen sind manche Funktionen nicht verfügbar.",
+        "installAccessChanged": "Die verfügbaren Berechtigungen haben sich geändert. Prüfen Sie Ihre Auswahl vor der Installation.",
         "installAndAllow": "Installieren und erlauben",
         "updateAndAllow": "Aktualisieren und erlauben"
       },

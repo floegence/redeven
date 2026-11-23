@@ -199,6 +199,7 @@ function projectMarketSnapshot(snapshot: PluginMarketSnapshot): OfficialPluginCa
           releaseID: String(release.source.release_id),
           assetID: String(release.asset.asset_id),
           expected: installPreview,
+          permissionOptions: plugin.install_permission_options ?? [],
         },
       },
     }];

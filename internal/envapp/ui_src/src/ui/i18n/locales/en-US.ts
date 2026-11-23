@@ -1530,6 +1530,7 @@ export const enUS = defineDictionary({
         installTitle: 'Install plugin',
         installAccess: 'Permissions for this plugin',
         installAccessHint: 'Only selected permissions will be allowed. Without required access, some features may not open.',
+        installAccessChanged: 'The available permissions have changed. Review your selection before installing.',
         installAndAllow: 'Install and allow',
         updateAndAllow: 'Update and allow',
         updateTitle: 'Update {plugin}',

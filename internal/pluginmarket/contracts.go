@@ -15,6 +15,7 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/host"
 	pluginmanifest "github.com/floegence/redevplugin/v3/pkg/manifest"
 	"github.com/floegence/redevplugin/v3/pkg/pluginidentity"
+	"github.com/floegence/redevplugin/v3/pkg/releaseprojection"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 	"golang.org/x/text/unicode/norm"
@@ -233,16 +234,17 @@ type PluginDetailResponse struct {
 }
 
 type CatalogPlugin struct {
-	Adoption     *marketstats.Count  `json:"adoption,omitempty"`
-	UpdatedAt    string              `json:"updated_at,omitempty"`
-	PluginID     string              `json:"plugin_id"`
-	PublisherID  string              `json:"publisher_id"`
-	SourceKind   string              `json:"source_kind"`
-	Presentation PresentationCompact `json:"presentation"`
-	Categories   []string            `json:"categories"`
-	Channels     []string            `json:"channels"`
-	Latest       LatestPointer       `json:"latest"`
-	Release      *LatestRelease      `json:"release,omitempty"`
+	InstallPermissionOptions []string            `json:"install_permission_options,omitempty"`
+	Adoption                 *marketstats.Count  `json:"adoption,omitempty"`
+	UpdatedAt                string              `json:"updated_at,omitempty"`
+	PluginID                 string              `json:"plugin_id"`
+	PublisherID              string              `json:"publisher_id"`
+	SourceKind               string              `json:"source_kind"`
+	Presentation             PresentationCompact `json:"presentation"`
+	Categories               []string            `json:"categories"`
+	Channels                 []string            `json:"channels"`
+	Latest                   LatestPointer       `json:"latest"`
+	Release                  *LatestRelease      `json:"release,omitempty"`
 }
 
 const (
@@ -597,6 +599,10 @@ func validateInstallPreview(preview InstallPreview, pluginID, channel, version s
 	}
 	if err := validateLatestReleaseWithPreview(preview.Release, false); err != nil {
 		return err
+	}
+	digest, err := releaseprojection.SecuritySummarySHA256(preview.SecuritySummary)
+	if err != nil || digest != preview.SummarySHA256 {
+		return invalid("install preview access declarations do not match their digest")
 	}
 	if preview.ManifestSHA256 != "sha256:"+preview.Release.ManifestSHA256 ||
 		preview.ReleaseIdentityDigest != preview.Release.ReleaseIdentityDigest || !prefixedSHAPattern.MatchString(preview.ReleaseIdentityDigest) ||

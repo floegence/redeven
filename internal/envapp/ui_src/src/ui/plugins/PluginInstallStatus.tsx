@@ -378,6 +378,7 @@ export function DownloadStatus(props: { progress: PluginDownloadProgress }): JSX
       case 'connecting': return i18n.t(props.progress.received > 0 ? 'shell.status.reconnecting' : 'shell.status.connectingEllipsis');
       case 'failed': return i18n.t('common.actions.retry');
       case 'review': return i18n.t('uiCopy.plugin.external.inspect');
+      case 'installing': return i18n.t('uiCopy.plugin.external.committing');
       case 'verifying': return i18n.t('uiCopy.plugin.installOperation.stageStatus.verify');
       default: return i18n.t('uiCopy.plugin.installOperation.stageStatus.download');
     }

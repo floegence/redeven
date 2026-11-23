@@ -7387,6 +7387,7 @@
         "dataUpgradeNotice": "Os dados salvos podem ser atualizados. Os dados anteriores serão preservados.",
         "installAccess": "Permissões do plugin",
         "installAccessHint": "Somente as permissões selecionadas serão concedidas. Sem o acesso necessário, alguns recursos podem ficar indisponíveis.",
+        "installAccessChanged": "As permissões disponíveis mudaram. Revise sua seleção antes de instalar.",
         "installAndAllow": "Instalar e permitir",
         "updateAndAllow": "Atualizar e permitir"
       },

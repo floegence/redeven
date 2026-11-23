@@ -875,6 +875,11 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
         })}
         onCommitted={async (result) => {
           await (props.onRefreshInstalled ?? props.onRefresh)();
+          if (currentDownload() !== session || !externalDialogOpen()) {
+            setDownloadSessions(all => all.filter(entry => entry !== session));
+            if (currentDownload() === session) setCurrentDownload(undefined);
+            return;
+          }
           const inventoryKey = `instance:${result.operation.execution.plugin_instance_id}`;
           setProtectedSelectionInventoryKey(inventoryKey);
           setSelectedInventoryKey(inventoryKey);

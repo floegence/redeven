@@ -7383,6 +7383,7 @@
         "dataUpgradeNotice": "本次更新可能升级已保存的数据，原有数据仍会保留。",
         "installAccess": "插件权限",
         "installAccessHint": "只授予选中的权限。缺少必要权限时，部分功能可能无法打开。",
+        "installAccessChanged": "可授予的权限已变化，请重新确认后再安装。",
         "installAndAllow": "安装并允许",
         "updateAndAllow": "更新并允许"
       },

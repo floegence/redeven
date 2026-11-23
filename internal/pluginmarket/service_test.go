@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/floegence/redevplugin/v3/pkg/host"
+	"github.com/floegence/redevplugin/v3/pkg/releaseprojection"
 )
 
 const validCatalogResponse = `{
@@ -134,12 +135,35 @@ func catalogResponseWithInstallPreview(t *testing.T) string {
 		ContractSetSHA256:     "sha256:" + strings.Repeat("c", 64),
 		SummarySHA256:         "sha256:" + strings.Repeat("a", 64),
 	}
+	bindPreviewSummary(t, &preview)
 	catalog.Data[0].Latest.InstallPreview = &preview
 	raw, err := json.Marshal(catalog)
 	if err != nil {
 		t.Fatalf("encode catalog fixture: %v", err)
 	}
 	return string(raw)
+}
+
+func bindPreviewSummary(t *testing.T, preview *InstallPreview) {
+	t.Helper()
+	digest, err := releaseprojection.SecuritySummarySHA256(preview.SecuritySummary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview.SummarySHA256 = digest
+	preview.SecuritySummary.SummarySHA256 = digest
+}
+
+func TestSnapshotInstallOptionsExcludeResourceCeilingsAndIgnoreStoredSuggestions(t *testing.T) {
+	preview := InstallPreview{SecuritySummary: host.ExternalPackageSecuritySummary{Permissions: []host.ExternalPackagePermissionSummary{
+		{PermissionID: "fs.selected.read"}, {PermissionID: "network.client"},
+	}}}
+	plugin := CatalogPlugin{Latest: LatestPointer{InstallPreview: &preview}, InstallPermissionOptions: []string{"unexpected"}}
+	snapshot := Snapshot{Plugins: []CatalogPlugin{plugin}}
+	options := snapshot.Clone().Plugins[0].InstallPermissionOptions
+	if len(options) != 1 || options[0] != "network.client" {
+		t.Fatalf("unexpected install permission options: %v", options)
+	}
 }
 
 func TestValidateLatestReleaseAcceptsInstallPreviewEvidence(t *testing.T) {
@@ -157,9 +181,16 @@ func TestValidateLatestReleaseAcceptsInstallPreviewEvidence(t *testing.T) {
 		ContractSetSHA256:     "sha256:" + strings.Repeat("c", 64),
 		SummarySHA256:         "sha256:" + strings.Repeat("a", 64),
 	}
+	bindPreviewSummary(t, &preview)
 	release.InstallPreview = &preview
 	if err := validateLatestRelease(release); err != nil {
 		t.Fatalf("validateLatestRelease() error = %v", err)
+	}
+	altered := preview
+	altered.SecuritySummary.Permissions = append(altered.SecuritySummary.Permissions, host.ExternalPackagePermissionSummary{PermissionID: "network.client"})
+	release.InstallPreview = &altered
+	if err := validateLatestRelease(release); err == nil {
+		t.Fatal("accepted changed access declarations with the original digest")
 	}
 
 	preview.ReleaseIdentityDigest = "sha256:" + strings.Repeat("d", 64)

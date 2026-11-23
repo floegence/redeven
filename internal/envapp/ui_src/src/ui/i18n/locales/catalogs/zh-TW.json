@@ -7383,6 +7383,7 @@
         "dataUpgradeNotice": "此次更新可能升級已儲存的資料，原有資料仍會保留。",
         "installAccess": "外掛程式權限",
         "installAccessHint": "只會授予勾選的權限。缺少必要權限時，部分功能可能無法開啟。",
+        "installAccessChanged": "可授予的權限已變更，請重新確認後再安裝。",
         "installAndAllow": "安裝並允許",
         "updateAndAllow": "更新並允許"
       },

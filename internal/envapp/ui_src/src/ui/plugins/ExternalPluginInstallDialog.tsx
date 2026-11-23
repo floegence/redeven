@@ -107,6 +107,9 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
 
   const isUpdate = () => Boolean(props.updateItem?.pluginInstanceID);
   const marketPreview = () => props.sourcePreset?.sourceKind === 'github_repository' ? props.sourcePreset.expected : undefined;
+  const marketInstall = () => !isUpdate() && marketPreview();
+  const marketOptions = () => props.sourcePreset?.sourceKind === 'github_repository' ? props.sourcePreset.permissionOptions ?? [] : [];
+  const [marketSelection, setMarketSelection] = createSignal<string[]>([]);
   const reviewOperation = createMemo<ExternalReviewOperation>(() => resolveReviewOperation(props.updateItem));
   const dialogTitle = () => {
     const plugin = props.updateItem?.displayName ?? '';
@@ -135,6 +138,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
     setInspection(null);
     setCommitted(null);
     setConfirmed(false);
+    setMarketSelection([]);
     setPending(false);
     setError(null);
     setCommitNeedsReconciliation(false);
@@ -151,6 +155,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
 
   const inspect = async () => {
     if (!canInspect()) return;
+    const consent = marketInstall() ? { permissions: [...marketSelection()], options: marketOptions() } : undefined;
     const controller = new AbortController();
     operation?.abort('External package inspection superseded');
     operation = controller;
@@ -190,6 +195,16 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
       access.review(next.grantable_permissions ?? [], isUpdate(), props.updateItem);
       setConfirmed(false);
       setCommitNeedsReconciliation(false);
+      if (consent && request.sourceKind === 'github_repository' && request.expected && !reviewBlocked()) {
+        const offered = access.permissions();
+        access.setSelected(consent.permissions.filter(id => offered.includes(id)));
+        if (offered.every(id => consent.options.includes(id)) && consent.permissions.every(id => offered.includes(id))) {
+          setConfirmed(true);
+          await submit(next, controller);
+          return;
+        }
+        setError({ summary: i18n.t('uiCopy.plugin.external.installAccessChanged') });
+      }
       setStage('review');
       if (trackDownload) report({ stage: 'review', received: 0 });
       queueMicrotask(() => reviewHeading?.focus({ preventScroll: true }));
@@ -212,8 +227,13 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
     const controller = new AbortController();
     operation?.abort('External package commit superseded');
     operation = controller;
+    await submit(current, controller);
+  };
+
+  const submit = async (current: ExternalPluginInspection, controller: AbortController) => {
     setPending(true);
     setStage('committing');
+    if (progress()) report({ stage: 'installing', received: progress()!.received });
     setError(null);
     setCommitNeedsReconciliation(false);
     try {
@@ -224,6 +244,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
       await refreshCommitted(result);
     } catch (error) {
       if (!controller.signal.aborted) {
+        if (progress()) report({ stage: 'failed', received: progress()!.received });
         setError({ summary: i18n.t(isUpdate() ? 'uiCopy.plugin.external.updateFailed' : 'uiCopy.plugin.external.commitFailed') });
         if (error instanceof ExternalPackageInspectionTerminalError) {
           setInspection(null);
@@ -253,9 +274,11 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
     setError(null);
     try {
       await props.onCommitted(result);
+      report(undefined);
       setRefreshFailed(false);
     } catch {
       setRefreshFailed(true);
+      if (progress()) report({ stage: 'failed', received: progress()!.received });
       setError({ summary: i18n.t(isUpdate() ? 'uiCopy.plugin.external.updateRefreshFailed' : 'uiCopy.plugin.external.refreshFailed') });
     } finally {
       setRefreshPending(false);
@@ -357,7 +380,9 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
             <Show when={stage() === 'source' && !downloading()}>
               <Button data-external-plugin-inspect type="button" variant="primary" class="min-h-[46px] sm:min-h-9" disabled={!canInspect()} onClick={() => void inspect()}>
                 <Show when={sourceKind() !== 'package_upload'} fallback={<StableText reserve={[i18n.t('uiCopy.plugin.external.inspecting'), i18n.t('uiCopy.plugin.external.inspect')]}>{pending() ? i18n.t('uiCopy.plugin.external.inspecting') : i18n.t('uiCopy.plugin.external.inspect')}</StableText>}>
-                  {i18n.t(pending() ? 'uiCopy.plugin.installOperation.stageStatus.download' : 'uiCopy.plugin.installOperation.stage.download')}
+                  {i18n.t(pending() ? 'uiCopy.plugin.installOperation.stageStatus.download' : marketInstall()
+                    ? marketSelection().length ? 'uiCopy.plugin.external.installAndAllow' : 'uiCopy.plugin.external.confirmInstall'
+                    : 'uiCopy.plugin.installOperation.stage.download')}
                 </Show>
               </Button>
             </Show>
@@ -374,7 +399,7 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
     >
       <div ref={dialogContent} data-external-plugin-dialog class="space-y-4 overflow-hidden">
         <InstallProgress stage={stage()} operation={reviewOperation()} />
-        <Show when={pending() && progress()}>{(value) => <DownloadStatus progress={value()} />}</Show>
+        <Show when={downloading() && progress()}>{(value) => <DownloadStatus progress={value()} />}</Show>
         <Show when={error()}>
           {(currentError) => (
             <div role="alert" class="flex gap-2 rounded-md border border-destructive bg-background px-3 py-2.5 text-[length:var(--floe-type-body)] text-destructive animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
@@ -414,12 +439,12 @@ export function ExternalPluginInstallDialog(props: ExternalPluginInstallDialogPr
           />
           }>{(preview) => (
             <section data-plugin-download-preview class="min-w-0 space-y-3 break-words">
-              <div class="font-semibold">{props.updateItem?.displayName ?? preview().release.plugin_id}</div>
-              <p class="text-sm text-muted-foreground">v{preview().release.version} · {formatBytes(preview().release.asset.size, i18n.locale())}</p>
-              <h3 class="text-sm font-medium">{i18n.t('uiCopy.plugin.external.permissions')} · {preview().security_summary.permissions.length}</h3>
-              <Show when={preview().security_summary.permissions.length}>
-                <ul class="space-y-1 text-sm"><For each={preview().security_summary.permissions}>{(permission) => <li>{capabilityPermissionCopy(permission.permission_id, i18n)?.label ?? humanizeTechnicalIdentifier(permission.permission_id)}</li>}</For></ul>
-              </Show>
+              <div class="flex items-center gap-3"><Package class="h-5 w-5 shrink-0 text-muted-foreground" /><div class="min-w-0">
+                <h2 class="font-semibold">{props.updateItem?.displayName ?? preview().release.plugin_id}</h2>
+                <p class="text-sm text-muted-foreground">{props.updateItem?.publisher ?? preview().release.publisher_id} · v{preview().release.version} · {formatBytes(preview().release.asset.size, i18n.locale())}</p>
+              </div></div>
+              <Show when={marketInstall()}><InstallPermissionChoices permissions={marketOptions()} selected={marketSelection()} onChange={setMarketSelection} disabled={pending()} /></Show>
+              <InspectionHighlights summary={preview().security_summary} declarations={securityDeclarations(preview().security_summary)} reviewedPermissions={marketInstall() ? marketOptions() : undefined} hasPreviousSummary={false} />
             </section>
           )}</Show>
           <Show when={repositoryPlugins().length > 1}>

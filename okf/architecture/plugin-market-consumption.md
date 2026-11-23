@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Plugin market consumption
 tags: [architecture, plugins, market, release]
 lifecycle: contract
-reviewed_at: "2026-11-13"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Startup reads validated cache only. Refresh validates ordered pages/single gener
 
 Publisher=`github.repo.<repository-id>`, plugin=`<publisher>.<slug>`. Source v1/index contain slug only, no compiled IDs; offline development needs no Git. `build --release` resolves source/compiles identity before bindings/build/hash without rewriting inputs; market/Host independently verify. Forks differ, rename/transfer retain identity, local/upload/direct URLs gain no provenance. Released verifier checks repository/release/tag/asset/bytes, rejects takeover/same-version replacement. Schema11 retires non-derived current listings while retaining audit history, never aliases/rewrites packages.
 
-Retain one release/plugin/channel with bounded verified icons/presentation. Opening Install shows version, archive size and declared permissions from that generation without requesting the package. Only an explicit download fetches the archive. The Host binds its raw digest, package/security/contract hashes, identity/version and repository/release/asset to the selection. Market neither proxies packages nor grants lifecycle; missing listings do not revoke installs. Final consent uses the verified package; installed manifest/contracts alone own installed facts. UI displays the short slug but submits the generated ID, never a parsed label.
+Retain one release/plugin/channel with bounded verified icons/presentation. Opening Install shows version, size and declared access without fetching the archive. Validate the displayed summary with ReDevPlugin's canonical digest; resource ceilings are not install grants. Explicit consent starts the download. The Host binds the archive, package, security and contract hashes, identity/version and repository/release/asset to the selection before installation. Market neither proxies packages nor grants lifecycle; missing listings do not revoke installs. Installed manifest/contracts alone own installed facts. UI displays the short slug but submits the generated ID, never a parsed label.
 
 ## Author categories
 

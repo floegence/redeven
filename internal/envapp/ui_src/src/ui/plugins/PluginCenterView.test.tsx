@@ -236,7 +236,7 @@ describe('PluginCenterView', () => {
       input.dispatchEvent(new InputEvent('input', { bubbles: true }));
     }
     expect(inspect).not.toHaveBeenCalled();
-    (await vi.waitFor(() => findDocumentButton('Get package'))).click();
+    (await vi.waitFor(() => findDocumentButton(source === 'market' ? 'Install plugin' : 'Get package'))).click();
     publish({ stage: 'downloading', received: 512 });
     const meter = () => document.querySelector<HTMLProgressElement>('[role="dialog"] progress')!;
     expect(meter().hasAttribute('value')).toBe(false);

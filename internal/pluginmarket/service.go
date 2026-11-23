@@ -19,6 +19,7 @@ import (
 
 	"github.com/floegence/redeven/internal/hostnetwork"
 	"github.com/floegence/redeven/internal/marketstats"
+	"github.com/floegence/redevplugin/v3/pkg/permissions"
 	"github.com/floegence/redevplugin/v3/pkg/pluginidentity"
 )
 
@@ -414,6 +415,14 @@ func cloneSnapshot(snapshot Snapshot) Snapshot {
 	result.Plugins = make([]CatalogPlugin, len(snapshot.Plugins))
 	for index, plugin := range snapshot.Plugins {
 		result.Plugins[index] = plugin
+		result.Plugins[index].InstallPermissionOptions = nil
+		if preview := plugin.Latest.InstallPreview; preview != nil {
+			var ids []string
+			for _, permission := range preview.SecuritySummary.Permissions {
+				ids = append(ids, permission.PermissionID)
+			}
+			result.Plugins[index].InstallPermissionOptions = permissions.MethodGrantIDs(ids)
+		}
 		if plugin.Adoption != nil {
 			copy := *plugin.Adoption
 			result.Plugins[index].Adoption = &copy

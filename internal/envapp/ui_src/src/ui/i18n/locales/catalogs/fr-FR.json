@@ -7387,6 +7387,7 @@
         "dataUpgradeNotice": "Les données enregistrées peuvent être mises à niveau. Les données précédentes sont conservées.",
         "installAccess": "Autorisations de cette extension",
         "installAccessHint": "Seules les autorisations cochées seront accordées. Sans les accès requis, certaines fonctions risquent de rester indisponibles.",
+        "installAccessChanged": "Les autorisations disponibles ont changé. Vérifiez votre sélection avant l’installation.",
         "installAndAllow": "Installer et autoriser",
         "updateAndAllow": "Mettre à jour et autoriser"
       },

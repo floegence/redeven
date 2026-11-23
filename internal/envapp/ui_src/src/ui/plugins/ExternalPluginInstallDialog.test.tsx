@@ -8,6 +8,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ExternalPluginInstallDialog } from './ExternalPluginInstallDialog';
 import { OFFICIAL_PLUGIN_CATALOG_SEED } from './officialPluginCatalog.test-fixture';
+import { exampleInspection } from './examplePluginPackage.test-fixture';
 import { ExternalPackageInspectionTerminalError } from './pluginApi';
 import type {
   ExternalPluginCommitResult,
@@ -230,19 +231,54 @@ describe('ExternalPluginInstallDialog', () => {
     button(keepFlower ? 'Install and allow' : 'Install plugin').click(); await flush();
     expect(props.onCommit).toHaveBeenCalledExactlyOnceWith(inspected, expect.any(AbortSignal), keepFlower ? ['agent.conversation.execute'] : []);
   });
-  it('previews the market metadata without fetching until the user requests the exact package', async () => {
+  it('installs the exact market package with only the upfront selection', async () => {
     const catalog = { ...OFFICIAL_PLUGIN_CATALOG_SEED[0]!, sourceKind: 'community' as const };
     const item = { inventoryKey: 'catalog:test', pluginID: catalog.pluginID, displayName: catalog.displayName, officialCatalog: catalog } as PluginInventoryItem;
-    const onCommit = vi.fn();
-    const props = renderDialog({ updateItem: item, sourcePreset: catalog.distribution.installSource, onCommit });
+    const inspected = exampleInspection({ security_summary: catalog.installPreview!.security_summary, grantable_permissions: ['metrics.read', 'metrics.execute'] });
+    const props = renderDialog({ updateItem: item, sourcePreset: catalog.distribution.installSource, onInspect: vi.fn(async () => inspected) });
     await flush();
     expect(props.onInspect).not.toHaveBeenCalled();
     expect(document.querySelector('[data-plugin-download-preview]')?.textContent).toContain(catalog.installPreview!.release.version);
-    button('Get package').click(); await flush();
+    document.querySelector<HTMLInputElement>('input[value="metrics.read"]')!.click();
+    button('Install and allow').click(); await flush();
     expect(props.onInspect).toHaveBeenCalledOnce();
     expect(props.onInspect).toHaveBeenCalledWith(expect.objectContaining({ expected: expect.objectContaining({ release: expect.objectContaining({ plugin_id: 'github.repo.1289352675.metrics' }) }) }), expect.any(AbortSignal));
-    expect(onCommit).not.toHaveBeenCalled();
+    expect(props.onCommit).toHaveBeenCalledExactlyOnceWith(inspected, expect.any(AbortSignal), ['metrics.read']);
   });
+  it('requires a fresh decision for newly offered permissions and never preselects them', async () => {
+    const catalog = OFFICIAL_PLUGIN_CATALOG_SEED[0]!;
+    const inspected = exampleInspection({ grantable_permissions: ['metrics.read', 'extra.permission'] });
+    const props = renderDialog({ sourcePreset: catalog.distribution.installSource, onInspect: vi.fn(async () => inspected) });
+    document.querySelector<HTMLInputElement>('input[value="metrics.read"]')!.click();
+    button('Install and allow').click(); await flush();
+    expect(props.onCommit).not.toHaveBeenCalled();
+    expect(document.querySelector<HTMLInputElement>('input[value="extra.permission"]')?.checked).toBe(false);
+    button('Install and allow').click(); await flush();
+    expect(props.onCommit).toHaveBeenCalledExactlyOnceWith(inspected, expect.any(AbortSignal), ['metrics.read']);
+  });
+
+  it('does not submit on failed pinned inspection or policy denial', async () => {
+    const denied = exampleInspection({ execution_approval: { ...inspection().execution_approval, state: 'policy_blocked' } });
+    const catalog = OFFICIAL_PLUGIN_CATALOG_SEED[0]!;
+    const inspect = vi.fn().mockRejectedValueOnce(new Error('Package identity mismatch')).mockResolvedValueOnce(denied);
+    const props = renderDialog({ sourcePreset: catalog.distribution.installSource, onInspect: inspect });
+    button('Install plugin').click(); await flush();
+    expect(controlText(document.body)).toContain('Package identity mismatch');
+    button('Install plugin').click(); await flush();
+    expect(document.querySelector('[data-external-plugin-review][role="alert"]')).not.toBeNull();
+    expect(props.onCommit).not.toHaveBeenCalled();
+  });
+
+  it('ignores an inspection resolving after the market install was canceled', async () => {
+    let finish!: (result: ExternalPluginInspection) => void;
+    const transfer = new Promise<ExternalPluginInspection>(resolve => { finish = resolve; });
+    const props = renderDialog({ sourcePreset: OFFICIAL_PLUGIN_CATALOG_SEED[0]!.distribution.installSource, retainDownload: true, onInspect: () => transfer });
+    button('Install plugin').click();
+    button('Cancel').click();
+    finish(exampleInspection()); await flush();
+    expect(props.onCommit).not.toHaveBeenCalled();
+  });
+
   it('leads with verified author presentation and keeps technical review behind disclosure', async () => {
     const inspected = inspection('automatic');
     inspected.presentation = { default_locale: 'en-US', locales: [{ locale: 'en-US', plugin_name: 'Weather', publisher_name: 'Redeven Official', summary: 'Local weather', description: [], highlights: [], keywords: [], surfaces: [], settings: [] }] };

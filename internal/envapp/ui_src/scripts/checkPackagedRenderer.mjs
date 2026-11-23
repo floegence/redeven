@@ -1641,10 +1641,7 @@ async function verifyBuiltPluginInstallRouting(browser, tls) {
     const installDialog = page.locator('[role="dialog"]').filter({ has: installReview });
     await installDialog.locator('[data-plugin-download-preview]').waitFor();
     assert.ok(!pluginRequests.some((request) => request.path.endsWith('/external-packages/inspect')));
-    await installDialog.getByRole('button', { name: 'Get package', exact: true }).click();
-    await installDialog.locator('[data-external-plugin-confirmation]').check();
     await installDialog.getByRole('button', { name: 'Install plugin', exact: true }).click();
-    // Finish the shared package review before checking installed inventory.
     await installDialog.getByText('Fixture Plugin was installed.', { exact: true }).waitFor({
       state: 'visible',
       timeout: 10_000,

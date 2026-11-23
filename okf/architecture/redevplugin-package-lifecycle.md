@@ -13,13 +13,13 @@ ReDevPlugin owns package inspection, installation, source identity, durable rece
 
 ## Inspection and installation
 
-GitHub repositories may expose several plugins through `.redevplugin/index.json`; the user selects a plugin before inspection. A package URL or upload uses the same inspection contract.
+For a first market install, the user reviews the pinned release and selects optional grants before download. Install authorizes only that package and selection. A matching Host inspection proceeds to manual commit without another click, including while the dialog is hidden. A changed package or security digest fails inspection. A change in available grants requires review; new grants are never preselected. A bare URL, repository without market evidence, or upload still needs review after inspection. Multi-plugin repositories use `.redevplugin/index.json` for selection.
 
 Closing the download dialog keeps the same active transfer on its card. During reconnection the UI retains the Host's byte count and shows a percentage only when the total is known. A replacement starts from zero. Explicit cancellation discards the partial transfer; restarting the Host does not recover it.
 
 Review binds exact inspected bytes, intended instance/revision, owner and session. Submission uses one request ID and the released durable `StartInspectedInstall` API. A lost response queries that same request; it never invents a replacement operation. The Shell restores owner-scoped receipts, including first-install failures with no inventory row. Closing Plugin Center does not stop observation; changing the authenticated owner cancels and clears it.
 
-Execution status and mutation outcome are distinct. A committed outcome requires inventory reconciliation even if final execution reports failure. Unknown outcomes stay read-only. A definite failure requires fresh review. The Host commits only the approved subset of the inspection's grantable permissions in the installation transaction. Empty selection installs without adding grants; preview grants never carry over. The request ID binds the reviewed selection.
+Execution status and mutation outcome are distinct. A committed outcome requires inventory reconciliation even if final execution reports failure. Unknown outcomes stay read-only. A definite failure requires fresh review. The Host commits only the approved subset of the inspection's grantable permissions in the installation transaction. Empty selection installs without adding grants. The request ID binds the reviewed selection.
 
 ## Updates
 

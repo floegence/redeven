@@ -7387,6 +7387,7 @@
         "dataUpgradeNotice": "Los datos guardados pueden actualizarse. Se conservarán los datos anteriores.",
         "installAccess": "Permisos del complemento",
         "installAccessHint": "Solo se concederán los permisos seleccionados. Sin los permisos necesarios, algunas funciones podrían no estar disponibles.",
+        "installAccessChanged": "Los permisos disponibles han cambiado. Revisa tu selección antes de instalar.",
         "installAndAllow": "Instalar y permitir",
         "updateAndAllow": "Actualizar y permitir"
       },

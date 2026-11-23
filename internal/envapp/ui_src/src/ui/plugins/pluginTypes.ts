@@ -83,6 +83,7 @@ export type PluginMarketSnapshot = {
   stale: boolean;
   source: 'remote' | 'cache';
   plugins: Array<{
+    install_permission_options?: readonly string[];
     adoption?: AdoptionCount;
     updated_at?: string;
     plugin_id: string;
@@ -351,14 +352,14 @@ export type PluginCenterModel = {
 export type ExternalPluginSourceKind = 'package_url' | 'github_repository' | 'package_upload';
 
 export type PluginDownloadProgress = Readonly<{
-  stage: 'connecting' | 'downloading' | 'verifying' | 'review' | 'failed';
+  stage: 'connecting' | 'downloading' | 'verifying' | 'review' | 'installing' | 'failed';
   received: number;
   total?: number;
 }>;
 
 export type ExternalPluginSourcePreset =
   | { sourceKind: 'package_url'; url: string }
-  | { sourceKind: 'github_repository'; url: string; tag?: string; pluginID?: string; repositoryID?: string; releaseID?: string; assetID?: string; expected?: PluginMarketInstallPreview };
+  | { sourceKind: 'github_repository'; url: string; tag?: string; pluginID?: string; repositoryID?: string; releaseID?: string; assetID?: string; expected?: PluginMarketInstallPreview; permissionOptions?: readonly string[] };
 
 export type ExternalPluginInspectionRequest =
   | { sourceKind: 'installed_source'; pluginInstanceID: string; expectedManagementRevision: number }

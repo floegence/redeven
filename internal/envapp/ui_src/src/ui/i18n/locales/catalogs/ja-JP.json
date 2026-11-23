@@ -7383,6 +7383,7 @@
         "dataUpgradeNotice": "保存データが更新される場合があります。以前のデータは保持されます。",
         "installAccess": "プラグインの権限",
         "installAccessHint": "選択した権限のみを許可します。必要な権限がない場合、一部の機能を開けないことがあります。",
+        "installAccessChanged": "付与できる権限が変更されました。インストール前に選択内容を確認してください。",
         "installAndAllow": "インストールして許可",
         "updateAndAllow": "更新して許可"
       },

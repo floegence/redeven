@@ -10,6 +10,7 @@ export const OFFICIAL_PLUGIN_MARKET_SNAPSHOT: PluginMarketSnapshot = {
   stale: false,
   source: 'remote',
   plugins: [{
+    install_permission_options: ['metrics.read', 'metrics.execute'],
     plugin_id: 'github.repo.1289352675.metrics',
     publisher_id: 'github.repo.1289352675',
     source_kind: 'official',
@@ -103,7 +104,7 @@ export const OFFICIAL_PLUGIN_MARKET_SNAPSHOT: PluginMarketSnapshot = {
       availability_status: 'visible',
       install_preview: {
         security_summary: {
-          summary_sha256: 'sha256:' + 'b'.repeat(64),
+          summary_sha256: 'sha256:ef067082e92647c5e5ab73787bc2f5e6d83ce9a60be56daf738293103e9d9673',
           methods: [], capability_contracts: [], workers: [], network: [], storage: [], secret_refs: [], core_actions: [], intents: [], surfaces: [],
           permissions: [
             { permission_id: 'metrics.read', methods: ['metrics.status', 'metrics.list'], required: true, effects: ['read'] },
