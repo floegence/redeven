@@ -502,7 +502,10 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true }));
     expect(runtime.root.querySelector('[data-terminal-runtime-session]')?.getAttribute('data-terminal-history-projected')).toBe('true');
     input.value = 'committed'; input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: 'committed', bubbles: true }));
-    await vi.waitFor(() => expect(runtime.sendInput).toHaveBeenCalledWith(SESSION.id, 'committed'));
+    await vi.waitFor(() => expect([
+      ...runtime.sendInput.mock.calls.map(([sessionId, data]) => [sessionId, data]),
+      ...runtime.interactInput.mock.calls.map(([sessionId, , , data]) => [sessionId, data]),
+    ]).toEqual([[SESSION.id, 'committed']]));
     expect(runtime.root.querySelector('[data-terminal-runtime-session]')?.getAttribute('data-terminal-history-projected')).toBe(enabled ? 'false' : 'true');
     expect(bar.tabIndex).toBe(0);
     expect(getComputedStyle(bar).cursor).toBe('default');
