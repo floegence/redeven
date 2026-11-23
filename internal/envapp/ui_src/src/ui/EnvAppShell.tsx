@@ -13,6 +13,7 @@ import { createFlowerContextSources, FlowerContextSources, FlowerContextSource }
 import type { ManualScreenshotSource } from '../../../../flower_ui/src/manualScreenshot';
 import { buildAskFlowerContextAction } from './contextActions/askFlower';
 import { FlowerHeaderAnchor, FlowerHeaderIsland, type IslandFilter, type IslandPage } from './flower/FlowerHeaderIsland';
+import './workspace-header.css';
 import { DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR } from '../../../../../desktop/src/shared/windowChromeContract';
 import { createIslandDeviceReadings } from './flower/islandDeviceReadings';
 import { flowerIslandTransitions, islandRowActive, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
@@ -34,6 +35,7 @@ import { createEnvAppAssetRecovery } from './reconnect/createEnvAppAssetRecovery
 import { writeTextToClipboard } from './utils/clipboard';
 import { ErrorBoundary, For, Show, Suspense, batch, createEffect, createMemo, createRenderEffect, createResource, createSignal, lazy, on, onCleanup, onMount, untrack, type Accessor, type JSX, type Resource, type Setter } from 'solid-js';
 import { Portal } from 'solid-js/web';
+import { LayoutGrid, PanelLeft } from 'lucide-solid';
 import { createUIFirstSelection, deferAfterPaint, type FloeComponent, type UIFirstSelectionEvent, useCommand, useLayout, useNotification, useTheme } from '@floegence/floe-webapp-core';
 import { ActivityAppsMain, FloeRegistryContributions, FloeRegistryRuntime } from '@floegence/floe-webapp-core/app';
 import {
@@ -77,6 +79,7 @@ import {
   DisplayModePageShell,
   KeepAliveStack,
   Shell,
+  TopBarIconButton,
   type ActivityBarItem,
   type BarItemContextMenuRequest,
   type BottomBarCompanionDismissReason,
@@ -515,11 +518,11 @@ function persistDesktopViewMode(mode: EnvViewMode): void {
 }
 
 const ENV_DISPLAY_MODE_SWITCHER_OPTIONS = [
-  { id: 'activity', icon: Terminal },
-  { id: 'workbench', icon: Grid3x3 },
+  { id: 'activity', icon: PanelLeft },
+  { id: 'workbench', icon: LayoutGrid },
 ] as const satisfies ReadonlyArray<{
   id: EnvViewMode;
-  icon: typeof Terminal;
+  icon: typeof PanelLeft;
 }>;
 
 function EnvDisplayModeSwitcher(props: {
@@ -529,23 +532,29 @@ function EnvDisplayModeSwitcher(props: {
   const i18n = useI18n();
   return (
     <div
-      class="flower-turn-launcher-related-surface flower-mode-switch"
+      class="flower-turn-launcher-related-surface workspace-header-modes"
+      data-floe-surface="inset"
+      data-floe-surface-part="rail"
       role="tablist"
       aria-label={i18n.t('uiCopy.shell.displayMode')}
     >
       {ENV_DISPLAY_MODE_SWITCHER_OPTIONS.map((option) => {
         const Icon = option.icon;
         const active = () => props.mode === option.id;
+        const label = () => i18n.t(option.id === 'activity' ? 'uiCopy.shell.activityMode' : 'uiCopy.shell.workbenchMode');
         return (
           <button
             type="button"
             role="tab"
             aria-selected={active()}
-            title={option.id === 'activity' ? i18n.t('uiCopy.shell.activityMode') : i18n.t('uiCopy.shell.workbenchMode')}
+            aria-label={label()}
+            title={label()}
+            data-floe-surface={active() ? 'raised' : 'flat'}
+            data-floe-surface-part="tab"
             onClick={() => props.onChange(option.id)}
           >
-            <Icon class="h-3.5 w-3.5" />
-            <span>{option.id === 'activity' ? i18n.t('uiCopy.shell.activityMode') : i18n.t('uiCopy.shell.workbenchMode')}</span>
+            <Icon size={15} aria-hidden="true" />
+            <span>{label()}</span>
           </button>
         );
       })}
@@ -5462,27 +5471,15 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     closeBrowser: fileBrowserSurfaceController.closeSurface,
   } as const;
 
-  const ShellLogo = () => (
-    <TopBarBrandButton
-      label={i18n.t('shell.topbar.backToDashboard')}
-      tooltip={topBarTooltip(i18n.t('shell.topbar.backToDashboard'))}
-      onClick={() => {
-        void openDashboard();
-      }}
-    >
-      <img
-        src={headerLogoSrc()}
-        alt="Redeven"
-        class="h-6 w-6 object-contain"
-        data-redeven-logo-theme={theme.resolvedTheme()}
-      />
-    </TopBarBrandButton>
-  );
-
-  // IMPORTANT: Settings belongs to Activity navigation and mobile tools. Keep
-  // top bars free of settings/theme shortcuts; commands use the same category.
-  const HeaderActions = () => (
-    <div class="flower-head-actions">
+  const HeaderNavigation = () => (
+    <div class="workspace-header-navigation">
+      <TopBarBrandButton
+        label={i18n.t('shell.topbar.backToDashboard')}
+        tooltip={topBarTooltip(i18n.t('shell.topbar.backToDashboard'))}
+        onClick={() => { void openDashboard(); }}
+      >
+        <img src={headerLogoSrc()} alt="Redeven" class="h-6 w-6 object-contain" data-redeven-logo-theme={theme.resolvedTheme()} />
+      </TopBarBrandButton>
       <Show when={!layout.isMobile()}>
         <EnvDisplayModeSwitcher
           mode={viewModeSelection.visual()}
@@ -5501,7 +5498,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           }}
         />
       </Show>
-      <button type="button" class="flower-head-search" aria-label={i18n.t('shell.framework.searchCommands')} title={i18n.t('shell.framework.searchCommands')} onClick={() => cmd.open()}><Search class="h-3.5 w-3.5"/></button>
+    </div>
+  );
+
+  // IMPORTANT: Settings belongs to Activity navigation and mobile tools. Keep
+  // top bars free of settings/theme shortcuts; commands use the same category.
+  const HeaderActions = () => (
+    <div class="workspace-header-tools">
+      <TopBarIconButton label={i18n.t('shell.framework.searchCommands')} onClick={() => cmd.open()}>
+        <Search class="size-4" />
+      </TopBarIconButton>
       <DownloadTaskButton tooltip={topBarTooltip(i18n.t('shell.topbar.downloads'))} />
     </div>
   );
@@ -5757,7 +5763,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         activityBar: '[&_button:disabled]:opacity-40 [&_button:disabled]:cursor-default' }}
       onActivitySelectionEvent={handleActivitySelectionEvent}
       sidebarMode="hidden"
-      logo={<ShellLogo />}
+      logo={<HeaderNavigation />}
       activityItems={activityItems().map(withFlowerNavigationContext)}
       onActivityReorder={ids => updatePlacement('activity', current => setBarOrder(current, ids))}
       activityBottomItems={activityBottomItems().map(withFlowerNavigationContext)}
@@ -5963,7 +5969,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               {
                 id: 'workbench',
                 render: () => (
-                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor ref={setWorkbenchHeaderAnchor}/>}>
+                  <DisplayModePageShell logo={<HeaderNavigation />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor ref={setWorkbenchHeaderAnchor}/>}>
                     <div class="flex h-full min-h-0 flex-col overflow-hidden">
                       <PageAssetRecoveryNotice reason={viewMode() === 'workbench' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
                       <div class="min-h-0 flex-1 overflow-hidden">

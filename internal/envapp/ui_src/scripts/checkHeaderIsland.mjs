@@ -502,6 +502,44 @@ try {
   await page.screenshot({ path: path.join(output, 'flower-page-island.png'), clip: { x: 0, y: 0, width: 1280, height: 112 } });
   await page.locator('[data-floe-shell-slot="activity-bar"] button[data-floe-bar-key="terminal"]').click();
   await summary.locator('.flower-island-count').first().waitFor();
+  const bar = page.locator('[data-floe-shell-slot="top-bar"]:visible');
+  const search = bar.getByRole('button', { name: '搜索命令...' });
+  const downloads = bar.getByRole('button', { name: '下载', exact: true });
+  for (const mode of ['Activity', 'Workbench']) {
+    const tab = bar.getByRole('tab', { name: mode, exact: true });
+    if (mode === 'Workbench') {
+      await tab.press('Enter');
+      await page.locator('.workbench-surface:visible').waitFor();
+    }
+    for (const width of [1280, 640, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await settled();
+      const bounds = await island.boundingBox();
+      const nav = await bar.getByRole('tablist').boundingBox();
+      const leftTool = await search.boundingBox(), rightTool = await downloads.boundingBox();
+      assert.equal(await tab.getAttribute('aria-selected'), 'true');
+      assert.ok(Math.abs(bounds.x + bounds.width / 2 - width / 2) <= 1, `${mode}, ${width}: island must stay centered`);
+      assert.ok(nav.x + nav.width < bounds.x && bounds.x + bounds.width < leftTool.x);
+      const signal = await summary.boundingBox();
+      assert.ok(signal.x >= bounds.x && signal.x + signal.width <= bounds.x + bounds.width, `${mode}, ${width}: summary must fit without clipping`);
+      assert.match(await island.locator('.flower-island-trigger').getAttribute('aria-label'), /进行中 \d+, 未读 \d+/u);
+      assert.deepEqual([leftTool.y, leftTool.width, leftTool.height], [rightTool.y, rightTool.width, rightTool.height]);
+      assert.ok(leftTool.width >= 32 && rightTool.x + rightTool.width <= width);
+      assert.equal(await tab.locator('span').isVisible(), width === 1280);
+      await page.screenshot({ path: path.join(output, `header-${mode}-${width}.png`), clip: { x: 0, y: 0, width, height: 70 } });
+    }
+    await downloads.click();
+    const panel = page.getByRole('dialog', { name: '下载', exact: true });
+    await panel.click({ trial: true });
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    await search.press('Enter');
+    const input = page.getByPlaceholder('搜索命令...');
+    await input.fill('Flower');
+    await page.keyboard.press('Escape');
+    await input.waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
   await writeFile(path.join(output, 'ribbon.json'), JSON.stringify({ compact, notice, recent, header, frames, additionalFlowerRequests: 0 }, null, 2));
 } catch (error) {
   await page.screenshot({ path: path.join(output, 'failure.png') });

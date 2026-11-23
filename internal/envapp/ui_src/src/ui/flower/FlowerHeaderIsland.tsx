@@ -18,8 +18,8 @@ function Signal(props: { counts: Counts; readings?: IslandDeviceReadings | null 
   const i18n = useI18n();
   return <span class="flower-island-signal">
     <Show when={props.counts.active || props.counts.unread} fallback={<span class="flower-island-meter" aria-hidden="true" style={{ '--meter-value': `${Math.min(100, props.readings?.cpuUsage ?? 0)}%` }}/> }><span class="flower-island-bars" aria-hidden="true"><i/><i/><i/></span></Show>
-    <Show when={props.counts.active}><span class="flower-island-count"><b>{i18n.formatNumber(props.counts.active)}</b> {i18n.t('flowerIsland.active')}</span></Show>
-    <Show when={props.counts.unread}><span class="flower-island-count" data-unread><b>{i18n.formatNumber(props.counts.unread)}</b> {i18n.t('flowerSurface.threadList.unread')}</span></Show>
+    <Show when={props.counts.active}><span class="flower-island-count"><b>{i18n.formatNumber(props.counts.active)}</b><span>{i18n.t('flowerIsland.active')}</span></span></Show>
+    <Show when={props.counts.unread}><span class="flower-island-count" data-unread><b>{i18n.formatNumber(props.counts.unread)}</b><span>{i18n.t('flowerSurface.threadList.unread')}</span></span></Show>
     <Show when={!props.counts.active && !props.counts.unread}><span class="flower-island-vitals">
       <span title={i18n.t('runtimeMonitor.cpuUsage')}>{i18n.t('containers.stats.cpu')} <b>{props.readings ? i18n.formatNumber(props.readings.cpuUsage / 100, { style: 'percent', maximumFractionDigits: 0 }) : '—'}</b></span>
       <span title={i18n.t('runtimeMonitor.upload')}><ArrowUp size={12}/><b>{props.readings ? formatSpeed(props.readings.networkSpeedSent, true) : '—'}</b></span>

@@ -3,7 +3,7 @@ type: UI Contract
 title: Adaptive desktop and mobile navigation
 tags: [ui, desktop, layout, navigation, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -18,6 +18,8 @@ Desktop Welcome and Desktop-hosted Env App configure `mobileQuery: 'not all'`; t
 Resizing a desktop browser cannot rewrite its saved Activity/Workbench choice or activate mobile terminal input.
 
 A hidden toolbar action must retain an explicit reachable entry.
+
+Activity and Workbench share a desktop header: workspace tabs beside the dashboard mark, the [Flower island](flower-activity-companion.md#desktop-header-island) at the window center, and command search and downloads at the trailing edge. Tabs become named icons when the header space remaining after native controls is narrow. In a compact island, activity bars and the unread dot distinguish counts without clipping their labels; the trigger retains the full accessible summary. Other pages and mobile navigation do not gain a second toolbar.
 
 ### Temporary desktop navigation
 Shell, Flower conversations, Files/Git navigation, and Terminal sessions measure their own shared navigation/content region. When that region cannot fit the current sidebar width plus 480 CSS pixels of main content, the sidebar becomes a transient left side drawer.
@@ -62,4 +64,5 @@ The [Activity companion](flower-activity-companion.md#companion) owns product pl
 # Evidence
 
 - `redeven:internal/envapp/ui_src/src/ui/App.tsx` - Source.
+- `redeven:internal/envapp/ui_src/scripts/checkHeaderIsland.mjs` - Production header layout and interaction.
 - `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.navigation.browser.test.tsx` - Tests.

@@ -20465,7 +20465,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-23",
         "tags": [
           "accessibility",
           "desktop",
@@ -20476,15 +20476,15 @@
         "title": "Adaptive desktop and mobile navigation",
         "type": "UI Contract"
       },
-      "body_length": 3630,
+      "body_length": 4284,
       "summary": "Desktop and mobile remain distinct interaction modes; narrow desktop regions use temporary drawers without rewriting saved placement. Files/Git navigation begins with its mode switch, without a separate Files title row or reserved header space. The switch uses the published field height, including its border and padding, so the sidebar and single-row file toolbar dividers align at every interface scale.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Desktop adaptation\n### One interaction mode\nDesktop Welcome and Desktop-hosted Env App configure `mobileQuery: 'not all'`; the Env App recognizes its native host through the existing Desktop bridge.\n\nResizing a desktop browser cannot rewrite its saved Activity/Workbench choice or activate mobile terminal input.\n\nA hidden toolbar action must retain an explicit reachable entry.\n\n### Temporary desktop navigation\nShell, Flower conversations, Files/Git navigation, and Terminal sessions measure their own shared navigation/content region. When that region cannot fit the current sidebar width plus 480 CSS pixels of main content, the sidebar becomes a transient left side drawer.\n\nThe mobile close action shares that row; desktop drawers retain their accessible dialog title and dismissal. Sidebar resizing and local tree scrolling remain available.\n\nFile filtering and entering or leaving idle path editing never add header feedback or change toolbar height. The shared bottom status bar owns the filtered item count and view indicator. Path editing keeps Enter submission, Escape cancellation, and blur cancellation without an instruction row; pending navigation and errors retain their accessible header feedback.\n\nMobile navigation retains its product-specific bottom/side panel behavior under the [mobile Shell](#mobile-shell) and [Flower](#mobile-flower) contracts.\n\n## Mobile Shell\n### Persistent navigation and tools\nThe existing ordered page tabs remain horizontally scrollable.\n\nDownload counts and failure attention derive from the same download manager used on desktop. A newer panel request cancels an outgoing handoff.\n\n### Panel boundary and dismissal\nOne transient requested state selects closed, plugins, More, or a tools subpage.\n\nNo drag, snap, or persisted geometry is owned by the product.\n\n## Mobile Flower\nThe bottom Flower tab enters Flower and opens its conversation drawer.\n\nBackground summaries cannot open or close the drawer.\n\nA later focus choice, especially returning to the composer, wins; restoration must not reclaim focus, scroll the page, or interrupt the keyboard session.",
-          "char_count": 2111
+          "body": "## Desktop adaptation\n### One interaction mode\nDesktop Welcome and Desktop-hosted Env App configure `mobileQuery: 'not all'`; the Env App recognizes its native host through the existing Desktop bridge.\n\nResizing a desktop browser cannot rewrite its saved Activity/Workbench choice or activate mobile terminal input.\n\nA hidden toolbar action must retain an explicit reachable entry.\n\nActivity and Workbench share a desktop header: workspace tabs beside the dashboard mark, the [Flower island](flower-activity-companion.md#desktop-header-island) at the window center, and command search and downloads at the trailing edge. Tabs become named icons when the header space remaining after native controls is narrow. In a compact island, activity bars and the unread dot distinguish counts without clipping their labels; the trigger retains the full accessible summary. Other pages and mobile navigation do not gain a second toolbar.\n\n### Temporary desktop navigation\nShell, Flower conversations, Files/Git navigation, and Terminal sessions measure their own shared navigation/content region. When that region cannot fit the current sidebar width plus 480 CSS pixels of main content, the sidebar becomes a transient left side drawer.\n\nThe mobile close action shares that row; desktop drawers retain their accessible dialog title and dismissal. Sidebar resizing and local tree scrolling remain available.\n\nFile filtering and entering or leaving idle path editing never add header feedback or change toolbar height. The shared bottom status bar owns the filtered item count and view indicator. Path editing keeps Enter submission, Escape cancellation, and blur cancellation without an instruction row; pending navigation and errors retain their accessible header feedback.\n\nMobile navigation retains its product-specific bottom/side panel behavior under the [mobile Shell](#mobile-shell) and [Flower](#mobile-flower) contracts.\n\n## Mobile Shell\n### Persistent navigation and tools\nThe existing ordered page tabs remain horizontally scrollable.\n\nDownload counts and failure attention derive from the same download manager used on desktop. A newer panel request cancels an outgoing handoff.\n\n### Panel boundary and dismissal\nOne transient requested state selects closed, plugins, More, or a tools subpage.\n\nNo drag, snap, or persisted geometry is owned by the product.\n\n## Mobile Flower\nThe bottom Flower tab enters Flower and opens its conversation drawer.\n\nBackground summaries cannot open or close the drawer.\n\nA later focus choice, especially returning to the composer, wins; restoration must not reclaim focus, scroll the page, or interrupt the keyboard session.",
+          "char_count": 2656
         },
         {
           "id": "boundaries",
@@ -20497,8 +20497,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/src/ui/App.tsx` - Source.\n- `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.navigation.browser.test.tsx` - Tests.",
-          "char_count": 167
+          "body": "- `redeven:internal/envapp/ui_src/src/ui/App.tsx` - Source.\n- `redeven:internal/envapp/ui_src/scripts/checkHeaderIsland.mjs` - Production header layout and interaction.\n- `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.navigation.browser.test.tsx` - Tests.",
+          "char_count": 276
         }
       ],
       "evidence": [
@@ -20506,6 +20506,11 @@
           "id": "redeven:internal/envapp/ui_src/src/ui/App.tsx:0:source.",
           "source": "redeven:internal/envapp/ui_src/src/ui/App.tsx",
           "description": "Source."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/scripts/checkHeaderIsland.mjs:0:production header layout and interaction.",
+          "source": "redeven:internal/envapp/ui_src/scripts/checkHeaderIsland.mjs",
+          "description": "Production header layout and interaction."
         },
         {
           "id": "redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.navigation.browser.test.tsx:0:tests.",
@@ -20523,6 +20528,12 @@
         },
         {
           "label": "Activity companion",
+          "path": "ui/flower-activity-companion.md",
+          "concept_id": "ui.flower-activity-companion",
+          "title": "Flower Activity companion and contextual Ask Flower placement"
+        },
+        {
+          "label": "Flower island",
           "path": "ui/flower-activity-companion.md",
           "concept_id": "ui.flower-activity-companion",
           "title": "Flower Activity companion and contextual Ask Flower placement"
@@ -25961,5 +25972,5 @@
       ]
     }
   ],
-  "source_sha256": "e8a9fc502b2cac8d485771bf0296c117c55325ca503a1ab0f396416284ad7768"
+  "source_sha256": "dd9ce73dd8bc71ff7818114219398cfa90439286e0a93c9ad343becdb219b7e0"
 }
