@@ -75,6 +75,11 @@ const server = await createBuiltDistServer({ accessReady: true, tls, handleReque
 } });
 const browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${tls.certificateSPKIHash}`] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, locale: 'zh-CN', colorScheme: 'dark' });
+const assetRequests = [];
+page.on('request', request => {
+  const pathname = new URL(request.url()).pathname;
+  if (pathname.startsWith('/_redeven_proxy/env/assets/') && /\.(?:js|css)$/u.test(pathname)) assetRequests.push(pathname);
+});
 try {
   await trustBuiltDistWebTransport(page, tls);
   await page.addInitScript(() => {
@@ -131,6 +136,7 @@ try {
   await summary.locator('[data-unread]').getByText('7', { exact: true }).waitFor();
   assert.ok(await page.locator('html.dark[lang="zh-CN"]').count());
   const requests = server.flowerRequests.length;
+  const startupAssets = assetRequests.length;
   const completed = { ...threads[0], active_run_id: undefined, run_status: 'success', run_progress: undefined, updated_at_unix_ms: revision + 100 };
   listed = [completed, ...threads.slice(1)];
   publish({ kind: 'summary.batch', summaries: [completed] });
@@ -184,6 +190,9 @@ try {
   await pageState('list');
   await settled();
   await shoulders('light-list');
+  const overviewAssets = assetRequests.slice(startupAssets);
+  await writeFile(path.join(output, 'overview-requests.json'), JSON.stringify({ startupAssets, overviewAssets }, null, 2));
+  assert.deepEqual(overviewAssets, [], 'The island notice, preview and list must not fetch additional scripts or styles');
   const examples = ['success', 'running', 'waiting_user', 'waiting_approval', 'failed', 'canceled', 'idle'];
   listed = listed.map((thread, index) => index >= 2 && index < examples.length ? { ...thread, run_status: examples[index], run_progress: undefined, active_run_id: ['waiting_user', 'waiting_approval'].includes(examples[index]) ? thread.active_run_id : undefined, updated_at_unix_ms: revision + 100 - index } : thread);
   publish({ kind: 'summary.batch', summaries: listed.slice(2, examples.length) });

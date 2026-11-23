@@ -79,7 +79,12 @@ export default defineConfig({
     outDir: path.resolve(import.meta.dirname, '../ui/dist/env'),
     emptyOutDir: true,
     manifest: true,
-    rolldownOptions: { input: { index: path.resolve(import.meta.dirname, 'index.html'), access: path.resolve(import.meta.dirname, 'access.html') } },
+    rolldownOptions: {
+      input: { index: path.resolve(import.meta.dirname, 'index.html'), access: path.resolve(import.meta.dirname, 'access.html') },
+      output: {
+        codeSplitting: { groups: [{ name: 'shell', tags: ['$initial'], entriesAware: true, entriesAwareMergeThreshold: 4 * 1024 }] },
+      },
+    },
   },
   server: {
     host: true,
