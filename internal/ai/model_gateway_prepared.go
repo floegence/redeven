@@ -145,6 +145,9 @@ func (p *preparedModelWire) renderedMeasurement() flprovider.RenderedRequest {
 func (p *preparedModelWire) InputMeasurementPrefix() flprovider.MeasurementPrefix {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.measurementIdentity == "" {
+		return flprovider.MeasurementPrefix{}
+	}
 	prefix, _ := flprovider.RenderedMeasurementPrefix(p.renderedMeasurement(), p.measurementIdentity, "input")
 	return prefix
 }

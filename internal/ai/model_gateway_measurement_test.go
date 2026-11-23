@@ -14,6 +14,21 @@ import (
 	responses "github.com/openai/openai-go/v3/responses"
 )
 
+func TestFlowerUnboundPreparedInputDoesNotFingerprintPayload(t *testing.T) {
+	wire := &preparedModelWire{measurementFormat: flprovider.RequestFormatOpenAIResponses, payload: []byte(`{"input":[{"role":"user","content":"` + strings.Repeat("x", 1<<20) + `"}]}`)}
+	if allocations := testing.AllocsPerRun(3, func() {
+		if wire.InputMeasurementPrefix() != (flprovider.MeasurementPrefix{}) {
+			t.Fatal("unbound request produced measurement evidence")
+		}
+	}); allocations != 0 {
+		t.Fatalf("fingerprinting an unbound request allocated %.0f times", allocations)
+	}
+	wire.measurementIdentity = "account:test"
+	if prefix := wire.InputMeasurementPrefix(); prefix.Fingerprint == "" || prefix.Boundary != "input" || prefix.ExecutionIdentity != wire.measurementIdentity || prefix.ItemCount != 1 {
+		t.Fatalf("bound prefix = %+v", prefix)
+	}
+}
+
 func TestResponsesHTTPMeasurementUsesCurrentResponseEvidence(t *testing.T) {
 	for _, known := range []bool{false, true} {
 		for _, included := range []bool{false, true} {
