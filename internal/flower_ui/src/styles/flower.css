@@ -3782,7 +3782,8 @@
   color: var(--flower-user-bubble-foreground);
 }
 
-:root.dark .flower-message-bubble-user {
+:root.dark .flower-message-bubble-user,
+:where([data-floe-theme='dark']) .flower-message-bubble-user {
   --flower-user-bubble-foreground: oklch(from var(--foreground) max(0.9, min(1, calc(l + 0.035))) c h);
   --flower-user-inset-foreground: oklch(from var(--foreground) max(l, 0.8) c h);
 }
@@ -12559,7 +12560,8 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-turn-header-status { flex-shrink: 0; }
 .flower-turn-header-time { font-variant-numeric: tabular-nums; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .flower-turn-header-details { flex-shrink: 1000; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-:root.dark .flower-turn-summary { --flower-turn-foreground: oklch(from var(--muted-foreground) max(l, 0.72) c h); }
+:root.dark .flower-turn-summary,
+:where([data-floe-theme='dark']) .flower-turn-summary { --flower-turn-foreground: oklch(from var(--muted-foreground) max(l, 0.72) c h); }
 .flower-turn-summary-button:hover { color: var(--foreground); }
 .flower-turn-summary-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
 .flower-turn-summary-chevron { width: 0.875rem; height: 0.875rem; flex-shrink: 0; }

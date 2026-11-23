@@ -538,7 +538,6 @@ function EnvDisplayModeSwitcher(props: {
       role="tablist"
       aria-label={i18n.t('uiCopy.shell.displayMode')}
     >
-      <span aria-hidden="true" class="workspace-header-mode-slider" />
       {ENV_DISPLAY_MODE_SWITCHER_OPTIONS.map((option) => {
         const Icon = option.icon;
         const active = () => props.mode === option.id;
@@ -550,6 +549,8 @@ function EnvDisplayModeSwitcher(props: {
             aria-selected={active()}
             aria-label={label()}
             title={label()}
+            data-floe-surface={active() ? 'raised' : 'flat'}
+            data-floe-surface-part="tab"
             onClick={() => props.onChange(option.id)}
           >
             <Icon size={15} aria-hidden="true" />
@@ -5940,7 +5941,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           aria-hidden={mobilePluginModalOpen() ? 'true' : undefined}
           data-redeven-interaction-mode={layout.isMobile() ? 'mobile' : 'desktop'}
           data-env-shell-background
-          data-workspace-selection={viewModeSelection.visual()}
         >
           <KeepAliveStack
             class="redeven-env-shell-stage min-h-0 flex-1"

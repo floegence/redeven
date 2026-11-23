@@ -31,6 +31,7 @@ let accessRevoked = false;
 let listed = [];
 let rejectUpload = false;
 let submitted;
+let submittedCurrent;
 const server = await createBuiltDistServer({ accessReady: true, renewPeerOnConnect: true, tls, handleRequest: async (request, response, url) => {
   const reply = (data, headers = {}) => {
     response.writeHead(200, { 'content-type': 'application/json', ...headers });
@@ -41,7 +42,10 @@ const server = await createBuiltDistServer({ accessReady: true, renewPeerOnConne
   if (url.pathname.endsWith('/ai/turns') && request.method === 'POST') {
     submitted = await json(request);
     const runID = `run_${'8'.repeat(24)}`, turnID = `turn_${'7'.repeat(24)}`;
-    const thread = { ...threads[0], thread_id: `th_${'6'.repeat(24)}`, title: submitted.input.text, active_run_id: runID, run_progress: { run_id: runID, turn_id: turnID, phase: 'preparing' }, updated_at_unix_ms: revision + 700 };
+    const thread = { ...threads[0], thread_id: `th_${'6'.repeat(24)}`, title: submitted.input.text, active_run_id: runID, run_progress: { run_id: runID, turn_id: turnID, phase: 'waiting_response' }, updated_at_unix_ms: revision + 700 };
+    const started = new Date(Date.now() - 5000).toISOString();
+    submittedCurrent = { activity: 'active', items: [{ id: `user:${submitted.create.client_request_id}`, turn_id: turnID, run_id: runID, ordinal: 1, kind: 'user', text: submitted.input.text, created_at: started }],
+      turns: [{ turn_id: turnID, run_id: runID, started_at: started, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0, final_item_ids: [], final_boundary_complete: false }] };
     listed = [thread, ...listed];
     return reply({ client_request_id: submitted.create.client_request_id, thread_id: thread.thread_id, turn_id: turnID, run_id: runID, kind: 'start' });
   }
@@ -67,7 +71,7 @@ const server = await createBuiltDistServer({ accessReady: true, renewPeerOnConne
     const thread = listed.find(row => row.thread_id === detail[1]);
     assert.ok(thread);
     response.writeHead(200, { 'content-type': 'application/json' });
-    const current = thread.run_status === 'waiting_user' ? decisions.ask_rich : { activity: thread.active_run_id ? 'active' : 'idle', items: [], interactions: [] };
+    const current = thread.run_status === 'waiting_user' ? decisions.ask_rich : thread.thread_id.startsWith('th_') ? submittedCurrent : { activity: thread.active_run_id ? 'active' : 'idle', items: [], interactions: [] };
     response.end(JSON.stringify({ thread, current: { ...current, thread_id: thread.thread_id, view_version: 1, turn_id: thread.run_progress?.turn_id ?? current.turn_id, run_id: thread.active_run_id, run_progress: thread.run_progress } }));
     return true;
   }
@@ -431,6 +435,21 @@ try {
   await island.locator('.flower-composer-submit').click();
   await page.waitForFunction(() => !globalThis.document.querySelector('[data-compact-draft]'));
   assert.equal(submitted?.input?.text, '整理一下这份会议纪要。');
+  await island.locator('.flower-message-bubble-user').getByText(submitted.input.text, { exact: true }).first().waitFor();
+  await island.locator('.flower-turn-summary:visible').first().waitFor();
+  await island.locator('.flower-model-status-text:visible').waitFor();
+  for (const theme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await page.locator(theme === 'light' ? 'html:not(.dark)' : 'html.dark').waitFor();
+    await captureChat(`${theme}-conversation`);
+    const report = await island.locator('.flower-island-chat').evaluate(async node => {
+      const audit = await globalThis.axe.run(node, { runOnly: ['color-contrast'] });
+      return { passed: audit.passes.flatMap(rule => rule.nodes.map(item => item.target)), violations: audit.violations.flatMap(rule => rule.nodes.map(item => item.failureSummary)) };
+    });
+    await writeFile(path.join(output, `${theme}-conversation-contrast.json`), JSON.stringify(report, null, 2));
+    assert.ok(report.passed.length > 0);
+    assert.deepEqual(report.violations, [], `${theme} active island conversation: ${report.violations.join('; ')}`);
+  }
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.locator('html:not(.dark)').waitFor();
   await page.mouse.click(300, 18);
@@ -514,34 +533,7 @@ try {
   const bar = page.locator('[data-floe-shell-slot="top-bar"]:visible');
   const search = bar.getByRole('button', { name: '搜索命令...' });
   const downloads = bar.getByRole('button', { name: '下载', exact: true });
-  const slide = async (mode, reduced) => {
-    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    const tab = bar.getByRole('tab', { name: mode, exact: true });
-    const samples = await tab.evaluate(async target => {
-      const sliderPosition = () => {
-        const slider = [...globalThis.document.querySelectorAll('.workspace-header-mode-slider')].find(node => node.getClientRects().length);
-        const box = slider.getBoundingClientRect();
-        return (box.left - slider.parentElement.querySelector('button').getBoundingClientRect().left) / box.width;
-      };
-      const frames = [sliderPosition()];
-      target.click();
-      const end = globalThis.performance.now() + 500;
-      do {
-        await new Promise(resolve => globalThis.requestAnimationFrame(resolve));
-        frames.push(sliderPosition());
-      } while (globalThis.performance.now() < end);
-      return frames;
-    });
-    const end = mode === 'Workbench' ? 1 : 0;
-    assert.ok(Math.abs(samples[0] - (1 - end)) < .02 && Math.abs(samples.at(-1) - end) < .02, `${mode}: ${samples}`);
-    assert.equal(samples.some(value => value > .05 && value < .95), !reduced, `${mode}: ${samples}`);
-    assert.ok(samples.every((value, index) => !index || (end ? value >= samples[index - 1] - .02 : value <= samples[index - 1] + .02)));
-    assert.equal(await tab.getAttribute('aria-selected'), 'true');
-    return samples;
-  };
-  const slideFrames = [];
-  for (const reduced of [false, true]) for (const mode of ['Workbench', 'Activity']) slideFrames.push(await slide(mode, reduced));
-  await writeFile(path.join(output, 'header-motion.json'), JSON.stringify(slideFrames));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const mode of ['Activity', 'Workbench']) {
     const tab = bar.getByRole('tab', { name: mode, exact: true });
     if (mode === 'Workbench') {
@@ -549,12 +541,17 @@ try {
       await page.locator('.workbench-surface:visible').waitFor();
     }
     for (const width of [1280, 640, 360]) {
+      await page.mouse.move(8, 150);
       await page.setViewportSize({ width, height: 800 });
+      await pageState('compact');
       await settled();
       const bounds = await island.boundingBox();
       const nav = await bar.getByRole('tablist').boundingBox();
       const leftTool = await search.boundingBox(), rightTool = await downloads.boundingBox();
       assert.equal(await tab.getAttribute('aria-selected'), 'true');
+      assert.equal(await tab.getAttribute('data-floe-surface'), 'raised');
+      assert.equal(await bar.getByRole('tab', { selected: false }).getAttribute('data-floe-surface'), 'flat');
+      assert.equal(await tab.evaluate(node => globalThis.getComputedStyle(node).fontWeight), '500');
       assert.ok(Math.abs(bounds.x + bounds.width / 2 - width / 2) <= 1, `${mode}, ${width}: island must stay centered`);
       assert.ok(nav.x + nav.width < bounds.x && bounds.x + bounds.width < leftTool.x);
       const signal = await summary.boundingBox();

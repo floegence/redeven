@@ -6,21 +6,7 @@
 
 [data-floe-shell-slot='top-bar'] > div:has(> [data-floe-top-bar-accessory]) > :last-child { justify-self: end; }
 
-@property --workspace-mode-offset {
-  syntax: '<percentage>';
-  inherits: true;
-  initial-value: 0%;
-}
-
-[data-workspace-selection='workbench'] { --workspace-mode-offset: 100%; }
-
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  [data-workspace-selection] {
-    transition: --workspace-mode-offset var(--floe-duration-slow) var(--floe-ease-in-out);
-  }
-}
-
-.workspace-header-navigation, .workspace-header-tools, .workspace-header-modes button {
+.workspace-header-navigation, .workspace-header-tools, .workspace-header-modes, .workspace-header-modes button {
   display: inline-flex;
   align-items: center;
 }
@@ -28,27 +14,13 @@
 .workspace-header-navigation { gap: 1.25rem; }
 .workspace-header-tools { gap: 0.25rem; }
 .workspace-header-modes {
-  display: inline-grid;
-  position: relative;
-  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
   padding: 2px;
   border-radius: var(--floe-radius-control);
   background: var(--floe-well-on-plane);
 }
 
-.workspace-header-mode-slider {
-  position: absolute;
-  inset: 2px auto 2px 2px;
-  width: calc(50% - 2px);
-  transform: translateX(var(--workspace-mode-offset));
-  border: 1px solid color-mix(in srgb, var(--foreground) 42%, var(--floe-plane-raised));
-  border-radius: calc(var(--floe-radius-control) - 2px);
-  background: color-mix(in srgb, var(--foreground) 22%, var(--floe-plane-raised));
-  pointer-events: none;
-}
-
 .workspace-header-modes button {
-  position: relative;
   justify-content: center;
   gap: 0.375rem;
   height: var(--floe-control-height-xs);
@@ -57,17 +29,16 @@
   border-radius: calc(var(--floe-radius-control) - 2px);
   color: var(--floe-ink-soft);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   cursor: pointer;
 }
 
 .workspace-header-modes button[aria-selected='true'] {
   color: var(--foreground);
+  border-color: var(--floe-line);
+  background: var(--floe-plane-raised);
 }
-
-.workspace-header-modes button:hover { color: var(--foreground); }
-.workspace-header-modes button:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
 
 @container workspace-header (max-width: 47rem) {
   .workspace-header-navigation { gap: 0.75rem; }
@@ -77,5 +48,5 @@
 }
 
 @media (forced-colors: active) {
-  .workspace-header-mode-slider { border-color: Highlight; }
+  .workspace-header-modes button[aria-selected='true'] { border-color: Highlight; }
 }

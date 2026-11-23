@@ -150,7 +150,21 @@
 .flower-island-list p { grid-column: 1 / -1; margin: 0; padding: 6px 7px; font-size: 12px; color: var(--muted-foreground); }
 .flower-island button:hover, .flower-island-filters [aria-pressed='true'] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 7%, transparent); }
 .flower-island-spine .flower-island-trigger:hover { background: transparent; }
-.flower-island-chat { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+.flower-island-chat {
+  position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden;
+  --floe-field-placeholder: var(--muted-foreground);
+  --floe-progress-text-base: var(--muted-foreground);
+  --floe-progress-text-peak: var(--foreground);
+  --theme-part-flower-meta: var(--muted-foreground);
+  --theme-part-flower-link: var(--island-blue);
+  --theme-part-flower-link-hover: var(--foreground);
+  --inline-code-foreground: var(--island-mint);
+  --inline-code-background: var(--card);
+  --theme-part-flower-inline-code-ink: var(--inline-code-foreground);
+  --theme-part-flower-inline-code-fill: var(--inline-code-background);
+}
+.flower-island-chat .flower-message-action-row,
+.flower-island-chat .flower-composer textarea::placeholder { color: var(--muted-foreground); }
 .flower-island[data-island-page='chat'] .flower-island-spine { height: 36px; padding: 0 8px; gap: 9px; }
 .flower-island-back { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 26px; padding-inline: 4px 7px; border-radius: 5px; color: var(--muted-foreground); font-size: 11px; }
 .flower-island-heading { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }

@@ -1,11 +1,13 @@
 import '../index.css';
 import '../ui/flower-feature.css';
+import '../ui/flower/flower-header-island.css';
 
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { render } from 'solid-js/web';
 import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it } from 'vitest';
 import { FlowerMarkdownBlock } from '../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
+import { FlowerProgressIndicator } from '../../../../flower_ui/src/chat/FlowerProgressIndicator';
 import { markdownMediaEnUS } from '../../../../flower_ui/src/chat/markdown/mediaCopy';
 
 let dispose: (() => void) | undefined;
@@ -59,9 +61,9 @@ function colors() {
   return { rgb, mix, background, contrast };
 }
 
-function mount() {
+function mount(parent = document.body) {
   const host = document.createElement('div');
-  document.body.append(host);
+  parent.append(host);
   dispose = render(() => <div class="flower-chat-shell" style={{ width: 'min(760px, 100%)', padding: '24px' }}>
     <div class="flower-transcript-stack">
       <div class="flower-turn-summary">
@@ -111,6 +113,55 @@ function mount() {
   </div>, host);
   return host;
 }
+
+it('keeps island conversation ink and both progress shimmer stops readable in every workspace theme', () => {
+  const surface = document.createElement('div');
+  surface.className = 'flower-header-surface floe-bottom-bar-companion';
+  surface.dataset.companionPhase = 'expanded';
+  surface.innerHTML = '<div class="flower-island" data-floe-theme="dark"><div class="flower-island-chat"><div class="flower-surface"></div></div></div>';
+  document.body.append(surface);
+  const host = mount(surface.querySelector<HTMLElement>('.flower-surface')!);
+  const shell = host.querySelector<HTMLElement>('.flower-chat-shell')!;
+  const stopProgress = render(() => <>
+    <div class="flower-message-action-row"><time class="flower-message-time" data-copy>12:30</time></div>
+    <FlowerProgressIndicator progress={{ kind: 'waiting_response', runID: 'active' }} label="Waiting for model response" />
+    <div class="flower-composer" data-flower-bottom-mode="chat"><textarea class="text-foreground placeholder:text-muted-foreground" placeholder="Message" aria-label="Message" /></div>
+  </>, shell);
+  const { rgb, mix, background, contrast } = colors();
+  try {
+    for (const preset of builtInShellThemePresets) {
+      applyTheme(preset, 'standard');
+      document.documentElement.removeAttribute('style');
+      document.documentElement.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
+      for (const node of shell.querySelectorAll<HTMLElement>('[data-copy], .flower-chat-md-link, .flower-chat-md-inline-code, .flower-chat-md-blockquote p, th, td, pre code')) {
+        const face = background(node);
+        const paint = rgb(getComputedStyle(node).color);
+        paint[3] *= Number(getComputedStyle(node).opacity);
+        expect.soft(contrast(mix(paint, face), face), `${preset.name}: ${node.textContent}`).toBeGreaterThanOrEqual(node.matches('.flower-message-plain-text') ? 7 : 4.5);
+      }
+      const progress = shell.querySelector<HTMLElement>('[data-floe-progress-shimmer="text"]')!;
+      const editor = shell.querySelector('textarea')!;
+      const placeholder = getComputedStyle(editor, '::placeholder');
+      const placeholderInk = rgb(placeholder.color);
+      placeholderInk[3] *= Number(placeholder.opacity);
+      const editorFace = background(editor);
+      expect.soft(contrast(mix(placeholderInk, editorFace), editorFace), `${preset.name}: placeholder ${placeholder.color} on ${editorFace}`).toBeGreaterThanOrEqual(4.5);
+      const probe = document.createElement('span');
+      progress.append(probe);
+      for (const stop of ['base', 'peak']) {
+        probe.style.color = `var(--floe-progress-text-${stop})`;
+        const face = background(progress);
+        const ink = getComputedStyle(probe).color;
+        expect.soft(getComputedStyle(progress).backgroundImage, `${preset.name}: painted shimmer ${stop}`).toContain(ink);
+        expect.soft(contrast(rgb(ink), face), `${preset.name}: shimmer ${stop}`).toBeGreaterThanOrEqual(4.5);
+      }
+      probe.remove();
+    }
+  } finally {
+    delete document.documentElement.dataset.floeThemeFeatures;
+    stopProgress();
+  }
+});
 
 it.each(['standard', 'soft-neumorphic'])('keeps sent messages and selected text readable across every preset with %s material', async (material) => {
   await page.viewport(900, 900);
