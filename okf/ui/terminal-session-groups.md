@@ -37,7 +37,7 @@ Search/refresh replaces Quick switch. Desktop rows32px, larger mobile targets. T
 
 The editor suggests the directory basename; on a name collision it adds the selected program, then a number if needed. A typed name or existing name never follows directory or program changes. Different launchers can share a directory without sharing membership.
 
-Agent marks have no avatar tile. Claude keeps its SVG ink, Codex uses its audited silhouette with the [brand gradient stops](https://github.com/lobehub/lobe-icons/blob/05260484d9f4de68f90cc87a634ae68fa4043efd/src/Codex/components/Color.tsx), and Pi fills the icon slot with its monochrome mark. Forced colors use the system foreground. Browser acceptance measures at least 3:1 contrast against the rendered adjacent surface.
+Group and session marks share a 16px slot with at most 14px of artwork, independent of the larger drag target. Preserve the mark's aspect ratio without an avatar tile. Claude keeps its SVG ink, Codex uses its audited silhouette with the [brand gradient stops](https://github.com/lobehub/lobe-icons/blob/05260484d9f4de68f90cc87a634ae68fa4043efd/src/Codex/components/Color.tsx), and Pi uses the coral, blue and yellow pixel arrangement from the 1.5.2 CLI header. Forced colors use the system foreground. Browser acceptance checks visible bounds and at least 3:1 contrast against the rendered adjacent surface.
 
 Rows/icons drag separately from buttons. Session preview follows scaled Workbench pointer; group preview stays sidebar. Split changes placement, group target membership/order. Metadata never remounts Runtime.
 

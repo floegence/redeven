@@ -148,7 +148,7 @@ function TerminalAgentIdentity(props: {
 }) {
   return (
     <span
-      class="pointer-events-none relative z-10 inline-flex size-5 shrink-0 items-center justify-center"
+      class="pointer-events-none relative z-10 inline-flex size-4 shrink-0 items-center justify-center"
       data-terminal-session-avatar={props.sessionId}
       data-terminal-agent-identity={props.identity}
       aria-hidden="true"

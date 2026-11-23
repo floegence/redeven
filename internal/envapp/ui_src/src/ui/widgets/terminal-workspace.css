@@ -37,7 +37,8 @@
 
 .terminal-agent-mask { mask-position: center; mask-repeat: no-repeat; mask-size: contain; background: currentColor; }
 [data-terminal-agent-glyph='pi'] .terminal-agent-mask {
-  mask-size: 158%; background-color: oklch(from currentColor round(l, 1) 0 0);
+  mask-size: 158%;
+  background: linear-gradient(to bottom, #e48a7a 26.8%, transparent 26.8%), conic-gradient(#e48a7a 25%, #eab65d 25% 50%, #4f8eb3 50%);
 }
 [data-terminal-agent-glyph='codex'] .terminal-agent-mask { background: linear-gradient(#b1a7ff, #7a9dff 50%, #3941ff); }
 [data-terminal-agent-glyph='claude'] img { filter: drop-shadow(0 0 .65px currentColor); }

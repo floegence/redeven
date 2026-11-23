@@ -6,8 +6,7 @@ export function TerminalAgentGlyph(props: { identity: TerminalAgentCliIdentity; 
   const mark = () => TERMINAL_AGENT_CLI_PRESENTATIONS[props.identity];
   return (
     <span aria-hidden="true" data-terminal-agent-glyph={props.identity}
-      class={`inline-flex shrink-0 ${props.class ?? ''}`}
-      style={props.class ? undefined : { width: `${mark().opticalSizePx}px`, height: `${mark().opticalSizePx}px` }}>
+      class={`inline-flex box-border shrink-0 p-px ${props.class ?? 'size-4'}`}>
       <Show when={mark().render === 'image'}>
         <Show when={mark().lightIconPath && mark().darkIconPath} fallback={
           <img class="size-full object-contain" src={mark().iconPath} alt="" draggable={false} />
