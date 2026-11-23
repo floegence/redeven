@@ -45,3 +45,4 @@ ReDevPlugin owns durable lifecycle and execution; Redeven owns presentation and 
 
 - `redeven:internal/redevpluginintegration/integration.go` - Host construction.
 - `redeven:internal/envapp/ui_src/src/ui/plugins/pluginApi.ts` - Exact inspection and durable request recovery.
+- `redeven:scripts/smoke_desktop_plugin_download_resume.mjs` - Attach to an isolated English dev Desktop with a trusted loopback test certificate and an unsigned Weather fixture larger than 8 MiB. Check that closing the dialog preserves the transfer, the second GET requests only the remainder, and verified package review appears without installing it.

@@ -13799,7 +13799,7 @@
         "title": "Plugin package and runtime lifecycle",
         "type": "Architecture Contract"
       },
-      "body_length": 4986,
+      "body_length": 5340,
       "summary": "ReDevPlugin owns package inspection, installation, source identity, durable receipts, runtime readiness and retained data. The Host validates ordinary package structure, hashes, manifest, capability contracts and source policy. Plugin signatures, publisher trust, signed release references, and official-only admission do not participate.",
       "sections": [
         {
@@ -13820,8 +13820,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/redevpluginintegration/integration.go` - Host construction.\n- `redeven:internal/envapp/ui_src/src/ui/plugins/pluginApi.ts` - Exact inspection and durable request recovery.",
-          "char_count": 191
+          "body": "- `redeven:internal/redevpluginintegration/integration.go` - Host construction.\n- `redeven:internal/envapp/ui_src/src/ui/plugins/pluginApi.ts` - Exact inspection and durable request recovery.\n- `redeven:scripts/smoke_desktop_plugin_download_resume.mjs` - Attach to an isolated English dev Desktop with a trusted loopback test certificate and an unsigned Weather fixture larger than 8 MiB. Check that closing the dialog preserves the transfer, the second GET requests only the remainder, and verified package review appears without installing it.",
+          "char_count": 545
         }
       ],
       "evidence": [
@@ -13834,6 +13834,11 @@
           "id": "redeven:internal/envapp/ui_src/src/ui/plugins/pluginApi.ts:0:exact inspection and durable request recovery.",
           "source": "redeven:internal/envapp/ui_src/src/ui/plugins/pluginApi.ts",
           "description": "Exact inspection and durable request recovery."
+        },
+        {
+          "id": "redeven:scripts/smoke_desktop_plugin_download_resume.mjs:0:attach to an isolated english dev desktop with a trusted loopback test certificate and an unsigned weather fixture larger than 8 mib. check that closing the dialog preserves the transfer, the second get requests only the remainder, and verified package review appears without installing it.",
+          "source": "redeven:scripts/smoke_desktop_plugin_download_resume.mjs",
+          "description": "Attach to an isolated English dev Desktop with a trusted loopback test certificate and an unsigned Weather fixture larger than 8 MiB. Check that closing the dialog preserves the transfer, the second GET requests only the remainder, and verified package review appears without installing it."
         }
       ],
       "snippet": "ReDevPlugin owns package inspection, installation, source identity, durable receipts, runtime readiness and retained data. The Host validates ordinary package structure, hashes, manifest, capability contracts and source policy. Plugin signa",
@@ -25932,5 +25937,5 @@
       ]
     }
   ],
-  "source_sha256": "a6e264867cbb3dde67ed9a2685a651f755666914ffae911e19dd148ee7ba0002"
+  "source_sha256": "b2b0081709bf7da637cea5bfc04f9591ddd94d30f681c67dba6cd106133c282b"
 }
