@@ -22866,7 +22866,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-06",
+        "reviewed_at": "2026-11-23",
         "tags": [
           "ai",
           "flower",
@@ -22876,15 +22876,15 @@
         "title": "Flower model and navigation presentation",
         "type": "UI Contract"
       },
-      "body_length": 3137,
+      "body_length": 3511,
       "summary": "Flower separates Desktop/environment sources, unavailable models and first setup. Transient action failures use notifications; canonical failures remain in their timeline. The model picker aligns to the logical start edge of its trigger through the published Floe anchored-layer API, retaining surface boundary clamping.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Mechanism\nThe composer always keeps its model label visible without an availability spinner or busy status.\n\nIts bounded scroll viewport exposes the complete configured catalog; selection and recent thread activity never reorder provider groups or model rows. Alias folding retains the selected identity in the original catalog slot. Closing retains the displayed selection and rows until unmount. Search, keyboard navigation, unavailable rows and management remain available. Selection focus restores only after saving and exit settle, to the visible model entry or More button, without overriding a newer focus choice.\n\nRuntime status distinguishes no Desktop provider (`not_configured`), configured but unavailable keys or catalog (`missing_keys` or `empty`), and actual connection or protocol errors.\n\n## Model identity and recovery\nThread snapshots, list items, and patches carry `model_id` and `reasoning_selection` as thread defaults. The last is a disabled, ungrouped display of a thread's missing model; Flower never silently replaces it.\n\nSee [reasoning selection ownership](../ai/model-reasoning-runtime.md#selection-controls) for loading, draft, and submission rules.\n\n## Web search presentation\nModel choices display the shared search badge from the server's readonly `web_search` projection. A provider brand or frontend model name never enables search. See [model directory ownership](../ai/model-directory-and-selection.md).\n\n## Permission and navigation\nBelow the 768px viewport breakpoint, the composer keeps permission status and selection in its own More panel, alongside any other overflow controls.\n\nSaving disables only the permission control, prevents duplicate requests, merges the authoritative settings response, and restores the confirmed value on failure.\n\nWarm sessions switch without provider or transcript remount and stale loads cannot replace the current thread.",
-          "char_count": 1899
+          "body": "## Mechanism\nThe composer always keeps its model label visible without an availability spinner or busy status.\n\nAfter a first-send receipt and before thread settings arrive, the composer displays the accepted request's frozen choices read-only. They do not authorize actions or initialize other threads. Confirmed settings take precedence. Sending, running and settling keep unchanged toolbar labels and overflow placement stationary; real setting or viewport changes can reflow them.\n\nIts bounded scroll viewport exposes the complete configured catalog; selection and recent thread activity never reorder provider groups or model rows. Alias folding retains the selected identity in the original catalog slot. Closing retains the displayed selection and rows until unmount. Search, keyboard navigation, unavailable rows and management remain available. Selection focus restores only after saving and exit settle, to the visible model entry or More button, without overriding a newer focus choice.\n\nRuntime status distinguishes no Desktop provider (`not_configured`), configured but unavailable keys or catalog (`missing_keys` or `empty`), and actual connection or protocol errors.\n\n## Model identity and recovery\nThread snapshots, list items, and patches carry `model_id` and `reasoning_selection` as thread defaults. The last is a disabled, ungrouped display of a thread's missing model; Flower never silently replaces it.\n\nSee [reasoning selection ownership](../ai/model-reasoning-runtime.md#selection-controls) for loading, draft, and submission rules.\n\n## Web search presentation\nModel choices display the shared search badge from the server's readonly `web_search` projection. A provider brand or frontend model name never enables search. See [model directory ownership](../ai/model-directory-and-selection.md).\n\n## Permission and navigation\nBelow the 768px viewport breakpoint, the composer keeps permission status and selection in its own More panel, alongside any other overflow controls.\n\nSaving disables only the permission control, prevents duplicate requests, merges the authoritative settings response, and restores the confirmed value on failure.\n\nWarm sessions switch without provider or transcript remount and stale loads cannot replace the current thread.",
+          "char_count": 2273
         },
         {
           "id": "boundaries",
@@ -25986,5 +25986,5 @@
       ]
     }
   ],
-  "source_sha256": "e8e2323eae75f6602aa0cf5704a2e5da0b264cb42000928a727bc47356386530"
+  "source_sha256": "a544d963b22cf760dfc4fb795c5e92d658c39162728dfcf3617e22e374e14226"
 }

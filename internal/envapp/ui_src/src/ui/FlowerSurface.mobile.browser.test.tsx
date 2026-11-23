@@ -35,11 +35,11 @@ describe('Flower mobile navigation', () => {
     await userEvent.fill(editor, 'Keep typing 中文');
     await userEvent.click(runtime.querySelector<HTMLButtonElement>('.flower-composer-more-button')!);
     const panel = document.querySelector<HTMLElement>('[data-flower-composer-more-panel]')!;
+    await vi.waitFor(() => expect(panel.dataset.floatingPresence).toBe('open'));
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     editor.focus({ preventScroll: true });
     editor.setSelectionRange(2, 7);
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    expect(document.querySelector('[data-flower-composer-more-panel]')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('[data-flower-composer-more-panel]')).toBeNull());
     expect(document.activeElement).toBe(editor);
     expect(editor.value).toBe('Keep typing 中文');
     expect([editor.selectionStart, editor.selectionEnd]).toEqual([2, 7]);

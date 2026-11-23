@@ -2285,12 +2285,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadID()) return selectedThreadPermissionType();
     return currentComposerSessionDraft().permissionTypeOverride ?? defaultComposerPermissionType();
   });
+  const acceptedComposerSettings = createMemo(() => selectedThreadID() && !selectedThreadSettings()
+    ? visibleTransportOutbox().find(entry => entry.delivery === 'accepted' && entry.provisionalThreadSettings)?.provisionalThreadSettings
+    : undefined);
+  const displayedPermissionType = createMemo(() => composerPermissionType() ?? selectedThreadSettings()?.permission_type ?? acceptedComposerSettings()?.permission_type);
   const composerPermissionIcon = createMemo(() => {
-    const permissionType = composerPermissionType();
+    const permissionType = displayedPermissionType();
     return permissionType ? FLOWER_PERMISSION_ICONS[permissionType] : Shield;
   });
   const composerPermissionCopy = createMemo(() => {
-    const permissionType = composerPermissionType();
+    const permissionType = displayedPermissionType();
     return permissionType ? copy().settings.permissionTypes[permissionType] : undefined;
   });
   const selectedThreadPreferenceEditable = createMemo(() => {
@@ -3571,7 +3575,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const currentModelLabel = createMemo(() => catalogModelOptions().find(model => model.id === currentModelID())?.label || currentModelID() || copy().chat.noModelSelected);
   const reasoningControlLabel = createMemo(() => trimString(copy().chat.reasoningLabel) || DEFAULT_FLOWER_SURFACE_COPY.chat.reasoningLabel);
   const selectedThreadModelLabel = createMemo(() => {
-    const threadModelID = selectedComposerModelID();
+    const threadModelID = acceptedComposerSettings()?.model_id ?? selectedComposerModelID();
     if (!threadModelID) return currentModelLabel();
     const catalogModel = catalogModelOptions().find((option) => option.id === threadModelID);
     if (catalogModel) return catalogModel.label;
@@ -3624,7 +3628,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ?? normalizeFlowerReasoningSelection(selectedModelOption()?.defaultReasoningSelection)
       ?? defaultReasoningSelectionForCapability(selectedReasoningCapability());
   });
-  const composerReasoningVisible = createMemo(() => reasoningCapabilityHasPresentation(selectedReasoningCapability()));
+  const displayedReasoningCapability = createMemo(() => {
+    const submitted = acceptedComposerSettings();
+    return submitted ? catalogModelOptions().find(option => option.id === submitted.model_id)?.reasoningCapability : selectedReasoningCapability();
+  });
+  const displayedReasoningLoading = createMemo(() => composerReasoningLoading() && !acceptedComposerSettings());
+  const composerReasoningVisible = createMemo(() => reasoningCapabilityHasPresentation(displayedReasoningCapability()));
   const composerReasoningEnabled = createMemo(() => reasoningCapabilitySupportsControl(selectedReasoningCapability()));
   // Preserve a new draft's inherited/explicit intent even when capability has
   // changed. Admission must reject it, not silently use a different preference.
@@ -9146,14 +9155,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>
   );
 
+  const permissionContents = () => <>
+    <Dynamic component={composerPermissionIcon()} class="flower-permission-icon" aria-hidden="true" />
+    <span class="flower-permission-label">{composerPermissionCopy()?.label ?? copy().chat.permissionSelectorLabel}</span>
+    <span class="flower-permission-saving-dot" aria-hidden="true" />
+  </>;
   const permissionSelector = () => {
     const canUseMenu = createMemo(() => composerPermissionAvailable());
     const interactive = createMemo(() => composerPermissionInteractive());
-    const permissionLabel = createMemo(() => composerPermissionCopy()?.label ?? copy().chat.permissionSelectorLabel);
     return (
       <div
         class="flower-permission-selector"
-        data-permission-type={composerPermissionType()}
+        data-permission-type={displayedPermissionType()}
         data-permission-pending={permissionPatchPending() ? 'true' : 'false'}
       >
         <Show
@@ -9161,12 +9174,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           fallback={(
             <span
               class="flower-permission-trigger flower-permission-trigger-static"
-              data-permission-type={composerPermissionType()}
+              data-permission-type={displayedPermissionType()}
               title={permissionSelectorTitle()}
               aria-label={permissionSelectorTitle()}
             >
-              <Dynamic component={composerPermissionIcon()} class="flower-permission-icon" aria-hidden="true" />
-              <span class="flower-permission-label">{permissionLabel()}</span>
+              {permissionContents()}
             </span>
           )}
         >
@@ -9174,7 +9186,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             ref={setPermissionTrigger}
             type="button"
             class={cn('flower-permission-trigger', !interactive() && 'flower-permission-trigger-readonly')}
-            data-permission-type={composerPermissionType()}
+            data-permission-type={displayedPermissionType()}
             aria-label={permissionSelectorTitle()}
             aria-haspopup="listbox"
             aria-expanded={permissionMenuOpen()}
@@ -9190,9 +9202,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             }}
             onKeyDown={handlePermissionTriggerKeyDown}
           >
-            <Dynamic component={composerPermissionIcon()} class="flower-permission-icon" aria-hidden="true" />
-            <span class="flower-permission-label">{permissionLabel()}</span>
-            <span class="flower-permission-saving-dot" aria-hidden="true" />
+            {permissionContents()}
           </button>
         </Show>
       </div>
@@ -14650,6 +14660,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>
   );
   const modelAvailabilityChecking = () => Boolean(modelSourceRefreshing() || modelDirectory()?.checking || modelDirectory()?.models.some(model => model.state === 'pending') || modelDirectory()?.sources.some(source => source.state === 'pending'));
+  const composerReasoningSegment = (measure = false) => (
+    <Show when={composerReasoningVisible() || displayedReasoningLoading()}>
+      <span class="flower-model-reasoning-divider" aria-hidden="true" />
+      <Show when={!displayedReasoningLoading()} fallback={
+        <span class="flower-reasoning-loading" role="status" aria-label={copy().chat.reasoningLoading} title={copy().chat.reasoningLoading}><span aria-hidden="true">…</span></span>
+      }>
+        <FlowerReasoningControl copy={copy().reasoningControl} compact variant="segment"
+          capability={displayedReasoningCapability()} selection={acceptedComposerSettings()?.reasoning_selection ?? composerReasoningSelection()}
+          label={reasoningControlLabel()} readOnly={measure || !composerReasoningInteractive()}
+          onMenuElement={measure ? undefined : element => { reasoningMenuRef = element; }}
+          onChange={measure ? undefined : selection => { void updateComposerReasoningSelection(selection); }} />
+      </Show>
+    </Show>
+  );
   const modelReasoningSelector = (location: FlowerComposerControlLocation = 'inline') => (
     <Show
       when={!surfaceWarmupActive()}
@@ -14662,7 +14686,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <div
         class={cn('flower-model-reasoning-control', `flower-composer-control-${location}`)}
         data-flower-composer-control="model_reasoning"
-        data-has-reasoning={composerReasoningVisible() || composerReasoningLoading() ? 'true' : 'false'}
+        data-has-reasoning={composerReasoningVisible() || displayedReasoningLoading() ? 'true' : 'false'}
         data-model-pending={modelPatchPending() ? 'true' : 'false'}
       >
         <button
@@ -14687,26 +14711,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <span class="flower-model-reasoning-model-label">{selectedThreadModelLabel()}</span>
           <ChevronDown class="flower-model-reasoning-chevron" aria-hidden="true" />
         </button>
-        <Show when={composerReasoningVisible() || composerReasoningLoading()}>
-          <span class="flower-model-reasoning-divider" aria-hidden="true" />
-          <Show when={!composerReasoningLoading()} fallback={
-            <span class="flower-reasoning-loading" role="status" aria-label={copy().chat.reasoningLoading} title={copy().chat.reasoningLoading}>
-              <span aria-hidden="true">…</span>
-            </span>
-          }>
-            <FlowerReasoningControl
-              copy={copy().reasoningControl}
-              compact
-              onMenuElement={element => { reasoningMenuRef = element; }}
-              variant="segment"
-              capability={selectedReasoningCapability()}
-              selection={composerReasoningSelection()}
-              label={reasoningControlLabel()}
-              readOnly={!composerReasoningInteractive()}
-              onChange={(selection) => { void updateComposerReasoningSelection(selection); }}
-            />
-          </Show>
-        </Show>
+        {composerReasoningSegment()}
       </div>
     </Show>
   );
@@ -14740,32 +14745,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     switch (id) {
       case 'permission':
         return (
-          <span class="flower-permission-trigger flower-composer-control-measure" data-permission-type={composerPermissionType()}>
-            <Dynamic component={composerPermissionIcon()} class="flower-permission-icon" aria-hidden="true" />
-            <span class="flower-permission-label">{composerPermissionCopy()?.label ?? copy().chat.permissionSelectorLabel}</span>
+          <span class="flower-permission-trigger flower-composer-control-measure" data-permission-type={displayedPermissionType()}>
+            {permissionContents()}
           </span>
         );
       case 'model_reasoning':
         return (
           <span
             class="flower-model-reasoning-control flower-composer-control-measure"
-            data-has-reasoning={composerReasoningVisible() || composerReasoningLoading() ? 'true' : 'false'}
+            data-has-reasoning={composerReasoningVisible() || displayedReasoningLoading() ? 'true' : 'false'}
           >
             <span class="flower-model-reasoning-model-trigger">
+              <Show when={selectedModelNeedsAttention()}><AlertTriangle class="flower-model-reasoning-warning" aria-hidden="true" /></Show>
               <span class="flower-model-reasoning-model-label">{selectedThreadModelLabel()}</span>
               <ChevronDown class="flower-model-reasoning-chevron" aria-hidden="true" />
             </span>
-            <Show when={composerReasoningVisible() || composerReasoningLoading()}>
-              <span class="flower-model-reasoning-divider" aria-hidden="true" />
-              <Show when={!composerReasoningLoading()} fallback={<span class="flower-reasoning-loading">…</span>}>
-              <span class="flower-reasoning-control flower-reasoning-control-segment">
-                <span class="flower-reasoning-segment-button">
-                  <span>{reasoningControlLabel()}</span>
-                  <ChevronDown class="flower-reasoning-badge-icon" aria-hidden="true" />
-                </span>
-              </span>
-              </Show>
-            </Show>
+            {composerReasoningSegment(true)}
           </span>
         );
       case 'read_only':

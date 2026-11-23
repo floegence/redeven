@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower model and navigation presentation
 tags: [ai, flower, models, navigation]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ Flower separates Desktop/environment sources, unavailable models and first setup
 
 ## Mechanism
 The composer always keeps its model label visible without an availability spinner or busy status.
+
+After a first-send receipt and before thread settings arrive, the composer displays the accepted request's frozen choices read-only. They do not authorize actions or initialize other threads. Confirmed settings take precedence. Sending, running and settling keep unchanged toolbar labels and overflow placement stationary; real setting or viewport changes can reflow them.
 
 Its bounded scroll viewport exposes the complete configured catalog; selection and recent thread activity never reorder provider groups or model rows. Alias folding retains the selected identity in the original catalog slot. Closing retains the displayed selection and rows until unmount. Search, keyboard navigation, unavailable rows and management remain available. Selection focus restores only after saving and exit settle, to the visible model entry or More button, without overriding a newer focus choice.
 

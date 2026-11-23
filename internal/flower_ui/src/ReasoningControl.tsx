@@ -227,7 +227,10 @@ export function FlowerReasoningControl(props: FlowerReasoningControlProps) {
         >
           <Show
             when={menuEnabled()}
-            fallback={<span class={segmentMode() ? 'flower-reasoning-segment-static' : 'flower-reasoning-chip'} title={!reasoningCapabilitySupportsControl(capability()) && capability()?.kind !== 'always_on' ? copy().modelControlledHint : undefined}>{chipText()}</span>}
+            fallback={<span class={segmentMode() ? 'flower-reasoning-segment-static' : 'flower-reasoning-chip'} title={!reasoningCapabilitySupportsControl(capability()) && capability()?.kind !== 'always_on' ? copy().modelControlledHint : undefined}>
+              <span>{chipText()}</span>
+              <Show when={segmentMode() && (levels().length > 1 || supportsBudget())}><ChevronDown class="flower-reasoning-badge-icon" aria-hidden="true" /></Show>
+            </span>}
           >
             <button
               type="button"

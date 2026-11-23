@@ -4,6 +4,9 @@ import './flower-feature.css';
 import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
+import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
+import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
+import type { EnvAppTranslationKey } from './i18n';
 import type { FlowerAttachmentUploadInput, FlowerReasoningCapability, FlowerThreadView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import {
   adapter, deferred, disposeRenderedSurface, inputRequest, liveBootstrap, launchReceipt,
@@ -62,6 +65,111 @@ async function select(surface: HTMLElement, id = 'thread-1', waitForDetail = tru
 beforeEach(async () => { await page.viewport(1280, 900); });
 
 describe('Flower reasoning settings authority', () => {
+  it.each([1400, 620, 320])('keeps the actual toolbar text stationary through first-send admission, running and stop at %i px', async width => {
+    await page.viewport(width, 875);
+    const { drafts, base } = fixture();
+    const locale = 'zh-CN';
+    const i18n = createTestI18nHelpers(locale);
+    const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
+    const cap: FlowerReasoningCapability = { kind: 'effort', supported_levels: ['xhigh'], default_level: 'xhigh' };
+    const configured = settings(cap);
+    const model = configured.model_profile!.providers[0]!.models[0]!;
+    configured.model_profile!.providers[0]!.models.push({ ...model, model_name: 'second-model' });
+    const modelID = 'openai/second-model';
+    drafts.open('__new_thread__').mutate(value => ({ ...value, model_id_override: modelID, permission_type_override: 'full_access' }));
+    const detail = deferred<FlowerThreadView>();
+    const threadID = 'toolbar-thread';
+    let current: FlowerThreadView | undefined;
+    const loadThread = vi.fn(async () => current ?? detail.promise);
+    const launch = vi.fn(async (input: Parameters<typeof base.launchTurn>[0]) => ({ client_request_id: input.client_request_id, thread_id: threadID }));
+    const sendView = (status: 'running' | 'idle', revision: number) => liveBootstrap(thread({ thread_id: threadID,
+      model_id: modelID, permission_type: 'full_access', reasoning_capability: cap, reasoning_selection: { level: 'xhigh' }, status,
+      messages: launch.mock.calls.map(([input], index) => ({ id: `user:${input.client_request_id}`, turn_id: `turn-${index}`, role: 'user', content: input.prompt, status: 'complete', created_at_ms: index + 1 })),
+    }), revision);
+    const stop = vi.fn(async () => { current = sendView('idle', 3); });
+    const surface = renderSurfaceWithDraftCoordinator({ ...base, loadSettings: async () => configured, listThreads: async () => [],
+      launchTurn: launch, loadThread, stopThread: stop, setThreadPermissionType: async () => current!,
+    }, drafts, { copy });
+    surface.style.cssText = 'width:100%;height:850px';
+    const inline = () => surface.querySelector<HTMLElement>('.flower-composer-controls-inline')!;
+    const sample = () => {
+      const nodes = ['.flower-permission-label', '.flower-model-reasoning-model-label', '.flower-reasoning-segment-button > span, .flower-reasoning-segment-static > span, .flower-reasoning-loading'].map(selector => inline()?.querySelector(selector));
+      return { more: !!surface.querySelector('.flower-composer-more-button'), labels: nodes.map(node => node?.textContent), positions: nodes.map(node => {
+        if (!node) return null;
+        const range = document.createRange(); range.selectNodeContents(node);
+        return range.getBoundingClientRect().left;
+      }) };
+    };
+    const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    const submit = () => surface.querySelector<HTMLButtonElement>('.flower-composer-submit')!;
+    const send = async (text: string) => {
+      const editor = surface.querySelector('textarea')!;
+      editor.value = text; editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await waitFor(() => !submit().disabled && submit().dataset.flowerPrimaryAction === 'send'); submit().click();
+    };
+    await waitFor(() => !!inline()?.querySelector('.flower-reasoning-segment-button') || width === 320 && !!surface.querySelector('.flower-composer-more-button'));
+    await document.fonts.ready; await nextFrame(); await nextFrame();
+    const baseline = sample();
+    if (width > 320) {
+      expect(baseline.labels[1]).toContain('second-model');
+      expect(baseline.labels[2]).toBe(copy.reasoningControl.xhigh);
+    } else expect(baseline.labels).toEqual([undefined, undefined, undefined]);
+    expect(baseline.more).toBe(width < 768);
+    const frames: ReturnType<typeof sample>[] = [];
+    let frame = 0;
+    const record = () => { frames.push(sample()); frame = requestAnimationFrame(record); };
+    record();
+    try {
+      await send('Start');
+      await waitFor(() => loadThread.mock.calls.length > 0 && surface.querySelector('main')?.dataset.flowerSelectedThreadId === threadID);
+      await nextFrame();
+      expect(inline().querySelector('button.flower-reasoning-segment-button,button.flower-permission-trigger')).toBeNull();
+      expect(sample().labels).toEqual(baseline.labels);
+      if (width === 320) {
+        surface.querySelector<HTMLButtonElement>('.flower-composer-more-button')!.click();
+        await waitFor(() => Boolean(document.querySelector('[data-flower-composer-more-panel] .flower-reasoning-segment-static')));
+        const panel = document.querySelector('[data-flower-composer-more-panel]')!;
+        expect(panel.querySelector('.flower-permission-trigger-static')?.textContent).toBe(copy.settings.permissionTypes.full_access.label);
+        expect(panel.querySelector('.flower-reasoning-segment-static')?.textContent).toBe(copy.reasoningControl.xhigh);
+        surface.querySelector<HTMLButtonElement>('.flower-composer-more-button')!.click();
+      }
+      current = sendView('running', 2); detail.resolve(current);
+      await waitFor(() => submit().dataset.flowerPrimaryAction === 'stop' && !submit().disabled);
+      await nextFrame(); submit().click();
+      await waitFor(() => stop.mock.calls.length === 1 && (width === 320 ? submit().dataset.flowerPrimaryAction === 'send' : !!inline().querySelector('button.flower-reasoning-segment-button')));
+      await nextFrame();
+      await send('Continue');
+      await waitFor(() => launch.mock.calls.length === 2);
+      await nextFrame();
+    } finally { cancelAnimationFrame(frame); }
+    for (const result of frames) {
+      expect(result.labels).toEqual(baseline.labels);
+      expect(result.more).toBe(baseline.more);
+      result.positions.forEach((position, index) => { if (position !== null) expect(Math.abs(position - baseline.positions[index]!)).toBeLessThanOrEqual(1); });
+    }
+  });
+
+  it('replaces first-send display values with confirmed settings without writing them back', async () => {
+    const { drafts, base } = fixture();
+    const detail = deferred<FlowerThreadView>();
+    const loadThread = vi.fn(() => detail.promise);
+    drafts.open('__new_thread__').mutate(value => ({ ...value, permission_type_override: 'full_access', reasoning_selection: { level: 'max' } }));
+    const surface = renderSurfaceWithDraftCoordinator({ ...base, listThreads: async () => [], loadThread,
+      launchTurn: async input => ({ thread_id: 'confirmed', client_request_id: input.client_request_id }),
+    }, drafts);
+    surface.style.cssText = 'width:100%;height:850px';
+    const permission = () => surface.querySelector<HTMLElement>('.flower-composer-controls-inline .flower-permission-trigger')?.dataset.permissionType;
+    await waitFor(() => permission() === 'full_access' && control(surface)?.textContent === 'Max');
+    const editor = surface.querySelector('textarea')!;
+    editor.value = 'Start'; editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    surface.querySelector<HTMLButtonElement>('.flower-composer-submit')!.click();
+    await waitFor(() => loadThread.mock.calls.length > 0);
+    expect(permission()).toBe('full_access');
+    expect(control(surface)?.textContent).toBe('Max');
+    detail.resolve(liveBootstrap(thread({ ...offThread(), thread_id: 'confirmed', permission_type: 'readonly' }), 2));
+    await waitFor(() => permission() === 'readonly' && control(surface)?.textContent === 'Off');
+    expect(base.setThreadReasoningSelection).not.toHaveBeenCalled();
+  });
   it.each([
     { name: 'declared effort', cap: { kind: 'effort', supported_levels: ['low', 'medium', 'xhigh'], disable_supported: true, default_level: 'default' }, labels: ['Default', 'Off', 'Low', 'Med', 'XHigh'], choice: 'XHigh', level: 'xhigh', width: 1280 },
     { name: 'boolean toggle on a narrow screen', cap: { kind: 'toggle', supported_levels: ['on'], disable_supported: true, default_level: 'default' }, labels: ['Default', 'Off', 'On'], choice: 'On', level: 'on', width: 390 },
