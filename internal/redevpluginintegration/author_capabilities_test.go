@@ -33,7 +33,7 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 			if err != nil {
 				t.Fatal(err)
 			}
-			if unapplied := a.inspectAuthorPreview(ctx, f.meta, d.WorkspaceID); unapplied.State != "not_applied" || unapplied.SettingsTarget != nil {
+			if unapplied := a.inspectAuthorPreview(ctx, f.meta, d.WorkspaceID); unapplied.State != "not_applied" || unapplied.Preview != nil && unapplied.Preview.Capabilities != nil {
 				t.Fatalf("unapplied artifact was treated as an active preview: %+v", unapplied)
 			}
 			if err = env.Apply(ctx, artifact.ID); err != nil {
@@ -49,7 +49,7 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 			}
 			status := result.(map[string]any)
 			inspection := status["preview_inspection"].(authorCapabilityInspection)
-			if inspection.State != "observed" || inspection.Preview.ArtifactID != artifact.ID || inspection.Preview.WorkspaceID != d.WorkspaceID || inspection.SettingsTarget.PluginInstanceID != env.Snapshot().PluginInstanceID || inspection.SettingsTarget.PluginInstanceID == f.installed {
+			if inspection.State != "observed" || inspection.Preview.ArtifactID != artifact.ID || inspection.Preview.WorkspaceID != d.WorkspaceID || inspection.Preview.Capabilities.PluginInstanceID != env.Snapshot().PluginInstanceID || inspection.Preview.Capabilities.PluginInstanceID == f.installed {
 				t.Fatalf("inspection lost exact preview: %+v", inspection)
 			}
 			bindings := inspection.Preview.Capabilities.Bindings
@@ -63,14 +63,14 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 			if !declared && (!reflect.DeepEqual(method.Blockers, []string{"method_not_declared"}) || len(method.MissingPermissions) != 0) {
 				t.Fatalf("missing declaration misdiagnosed: %+v", method)
 			}
-			if declared && !reflect.DeepEqual(method.MissingPermissions, []string{"agent.conversation.manage"}) {
-				t.Fatalf("missing grant hidden: %+v", method)
+			if declared && (len(method.MissingPermissions) != 0 || len(method.Blockers) != 0) {
+				t.Fatalf("declared development method blocked: %+v", method)
 			}
 			if !reflect.DeepEqual(status["documentation"], authorguide.Catalog()) {
 				t.Fatal("unreleased documentation catalog")
 			}
 			after, err := env.Host().ListPermissionGrants(ctx, host.ListPermissionGrantsRequest{PluginInstanceID: env.Snapshot().PluginInstanceID})
-			if err != nil || !reflect.DeepEqual(before, after) {
+			if err != nil || len(before) != 0 || !reflect.DeepEqual(before, after) {
 				t.Fatal("inspection changed grants", err)
 			}
 			conversations, err := f.store.InstallationBindings(ctx, f.meta.EndpointID, env.Snapshot().PluginInstanceID)
@@ -87,7 +87,7 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 			}
 			response := httptest.NewRecorder()
 			f.integration.Handler().ServeHTTP(response, request)
-			if response.Code != 200 || !strings.Contains(response.Body.String(), inspection.SettingsTarget.PluginInstanceID) {
+			if response.Code != 200 || !strings.Contains(response.Body.String(), inspection.Preview.Capabilities.PluginInstanceID) || strings.Contains(response.Body.String(), "settings_target") {
 				t.Fatalf("UI inspection: %d %s", response.Code, response.Body.String())
 			}
 			for _, secret := range []string{"csrf_token", "asset_ticket", "gateway_token", "surface_instance_id"} {
@@ -164,7 +164,7 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 				t.Fatal(err)
 			}
 			unknown := result.(map[string]any)["preview_inspection"].(authorCapabilityInspection)
-			if unknown.State != "unavailable" || unknown.Preview != nil || unknown.SettingsTarget != nil {
+			if unknown.State != "unavailable" || unknown.Preview != nil {
 				t.Fatalf("disconnected is not unknown: %+v", unknown)
 			}
 			filterAuthorInspection(&inspection, "missing-binding", "agent.conversation.configure")

@@ -137,22 +137,32 @@ func qualifyConversationNativeMCP(t *testing.T, preview bool) {
 			if requests.Load() != 0 {
 				t.Fatal("ungranted MCP reached resource")
 			}
+			if preview && transport == "stdio" {
+				// A draft can bind and inspect its configuration, but never spawn a host process.
+				// Installed stdio below exercises the reviewed process and credential paths.
+				return
+			}
 			records, err := f.platform.ListPlugins(f.ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
 			record := records[0]
-			if _, err := f.platform.GrantPermission(f.ctx, host.GrantPermissionRequest{PluginInstanceID: f.installed, PermissionID: permission, ExpectedPolicyRevision: record.PolicyRevision, ExpectedManagementRevision: record.ManagementRevision, ExpectedRevokeEpoch: record.RevokeEpoch}); err != nil {
-				t.Fatal(err)
+			if !preview {
+				if _, err := f.platform.GrantPermission(f.ctx, host.GrantPermissionRequest{PluginInstanceID: f.installed, PermissionID: permission, ExpectedPolicyRevision: record.PolicyRevision, ExpectedManagementRevision: record.ManagementRevision, ExpectedRevokeEpoch: record.RevokeEpoch}); err != nil {
+					t.Fatal(err)
+				}
 			}
+			var connectionRevision uint64
 			if transport == "streamable_http" {
 				review, err := f.platform.ReviewConnection(f.ctx, host.ReviewConnectionRequest{PluginInstanceID: f.installed, ConnectorID: "board", Destination: strings.TrimSuffix(component.URL, "/mcp"), PrivatePrefixes: []string{"127.0.0.1/32"}, HTTPMethods: []string{"GET", "POST", "DELETE"}})
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := f.platform.ApproveConnection(f.ctx, host.ConnectionReviewRequest{PluginInstanceID: f.installed, ReviewID: review.ReviewID}); err != nil {
+				connection, err := f.platform.ApproveConnection(f.ctx, host.ConnectionReviewRequest{PluginInstanceID: f.installed, ReviewID: review.ReviewID})
+				if err != nil {
 					t.Fatal(err)
 				}
+				connectionRevision = connection.Revision
 			}
 			f.refreshMCPGateway(t)
 			raw, err := f.service.ReadPluginFlowerMCPConfiguration(f.ctx, f.meta, inspect)
@@ -213,7 +223,12 @@ func qualifyConversationNativeMCP(t *testing.T, preview bool) {
 				t.Fatal(err)
 			}
 			record = records[0]
-			if _, err := f.platform.RevokePermission(f.ctx, host.RevokePermissionRequest{PluginInstanceID: f.installed, PermissionID: permission, ExpectedPolicyRevision: record.PolicyRevision, ExpectedManagementRevision: record.ManagementRevision, ExpectedRevokeEpoch: record.RevokeEpoch}); err != nil {
+			if preview {
+				err = f.platform.RevokeConnection(f.ctx, host.RevokeConnectionRequest{PluginInstanceID: f.installed, ConnectorID: "board", ExpectedRevision: connectionRevision})
+			} else {
+				_, err = f.platform.RevokePermission(f.ctx, host.RevokePermissionRequest{PluginInstanceID: f.installed, PermissionID: permission, ExpectedPolicyRevision: record.PolicyRevision, ExpectedManagementRevision: record.ManagementRevision, ExpectedRevokeEpoch: record.RevokeEpoch})
+			}
+			if err != nil {
 				t.Fatal(err)
 			}
 			f.refreshMCPGateway(t)

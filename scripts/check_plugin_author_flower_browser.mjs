@@ -42,57 +42,17 @@ try {
   const preview = initial.data ?? initial;
   assert.equal(preview.state, 'observed');
   for (const method of preview.preview.capabilities.bindings[0].methods) {
-    if (method.declared) assert.ok(method.missing_permissions.length > 0);
-    else {
-      assert.deepEqual(method.blockers, ['method_not_declared']);
-      assert.deepEqual(method.missing_permissions, []);
-    }
-  }
-  await expect(page.getByRole('heading', { name: 'Preview needs permission', exact: true })).toBeVisible();
-  await expect(page.locator('[data-plugin-surface-error]')).toHaveCount(0);
-  assert.equal(surfaceOpens.length, 0);
-  await settleMotion(page.locator('.plugin-preview-access-card'));
-  await page.screenshot({ path: reportFile.replace('.json', '-access.png') });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('tab', { name: 'Preview', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'View permissions', exact: true })).toBeVisible();
-  assert.equal(await page.locator('.plugin-preview-access-card').evaluate(element => element.scrollWidth > element.clientWidth + 1), false);
-  await settleMotion(page.locator('.plugin-preview-access-card'));
-  await page.screenshot({ path: reportFile.replace('.json', '-access-mobile.png') });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  // Cancellation returns to the same calm state, without opening a denied slot.
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Preview permissions', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'View permissions', exact: true })).toBeEnabled();
-  assert.equal(surfaceOpens.length, 0);
-  report.assertions.push('A zero-grant preview presents actionable permission review without a failed surface, and cancellation preserves the draft');
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  await expect(page.locator('[data-preview-settings-instance]')).toHaveAttribute('data-preview-settings-instance', preview.settings_target.pluginInstanceID);
-  const permissions = [...new Set(preview.preview.capabilities.bindings.flatMap(binding => binding.methods.flatMap(method => method.missing_permissions)))].sort();
-  assert.deepEqual(permissions, ['agent.conversation.execute', 'agent.conversation.manage', 'agent.conversation.read']);
-  const permissionLabels = { 'agent.conversation.execute': 'Run Flower', 'agent.conversation.manage': 'Manage Flower conversations', 'agent.conversation.read': 'Read Flower conversations' };
-  for (const permission of permissions) {
-    await expect(page.locator(`[data-plugin-permission="${permission}"] [data-plugin-permission-name]`)).toHaveText(permissionLabels[permission]);
-  }
-  await settleMotion(page.getByRole('dialog', { name: 'Preview permissions', exact: true }));
-  await page.screenshot({ path: reportFile.replace('.json', '-permissions.png') });
-  for (const permission of permissions) {
-    const row = page.locator(`[data-plugin-permission="${permission}"]`);
-    await row.getByRole('switch').click();
-    await page.getByRole('button', { name: 'Grant', exact: true }).click();
-    await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
-  }
-  const authorized = await (await page.request.get(capabilityPath, { headers: { Origin: origin } })).json();
-  for (const method of (authorized.data ?? authorized).preview.capabilities.bindings[0].methods) {
     assert.deepEqual(method.blockers, method.declared ? [] : ['method_not_declared']);
     assert.deepEqual(method.missing_permissions, []);
   }
-  assert.deepEqual(errors, []);
-  assert.equal(surfaceOpens.length, 0);
-  await page.getByRole('dialog', { name: 'Preview permissions', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
+  const permissions = [...new Set(preview.preview.capabilities.bindings.flatMap(binding => binding.methods.filter(method => method.declared).flatMap(method => method.required_permissions)))].sort();
+  assert.deepEqual(permissions, ['agent.conversation.execute', 'agent.conversation.manage', 'agent.conversation.read']);
+  const permissionLabels = { 'agent.conversation.execute': 'Run Flower', 'agent.conversation.manage': 'Manage Flower conversations', 'agent.conversation.read': 'Read Flower conversations' };
   await expect(frame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
+  await expect(page.locator('[data-plugin-preview-access], [data-plugin-surface-error]')).toHaveCount(0);
+  assert.deepEqual(errors, []);
   assert.equal(surfaceOpens.length, 1);
-  report.assertions.push('Explicit exact-preview grants and closing settings open one fresh surface automatically without a page reload');
+  report.assertions.push('Fresh preview opens once without granting permissions or reloading the workspace');
   await frame.getByRole('button', { name: 'Temporary reply', exact: true }).click();
   await expect(frame.getByRole('button', { name: 'preview-reply-verified browser-document-observed', exact: true })).toBeVisible();
   report.assertions.push('The published SDK renders a temporary model reply in the exact preview');
@@ -141,7 +101,7 @@ try {
   await selectModel();
   const saved = await configurationAction('PUT', page.locator('[data-plugin-flower-save]'));
   assert.equal(saved.status(), 200);
-  assert.equal(saved.request().postDataJSON().installation, preview.settings_target.pluginInstanceID);
+  assert.equal(saved.request().postDataJSON().installation, preview.preview.capabilities.plugin_instance_id);
   assert.equal(saved.request().postDataJSON().model_id, 'fixture/deepseek-v4-pro');
   await expect(configure).toHaveAttribute('data-review', 'saved');
   assert.equal(writes.length, 1);
@@ -240,7 +200,7 @@ try {
   assert.equal(installedRequests.length, 1);
   assert.deepEqual(installedRequests[0].approved_permissions.sort(), displayedSelection);
   assert.ok(permissions.every(id => displayedSelection.includes(id)));
-  const installedHost = page.locator(`[data-plugin-surface-host][data-plugin-instance-id]:not([data-plugin-instance-id="${preview.settings_target.pluginInstanceID}"])`);
+  const installedHost = page.locator(`[data-plugin-surface-host][data-plugin-instance-id]:not([data-plugin-instance-id="${preview.preview.capabilities.plugin_instance_id}"])`);
   const installedFrame = installedHost.frameLocator('iframe');
   await expect(installedFrame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
   await expect(installedHost).toHaveAttribute('aria-busy', 'false');

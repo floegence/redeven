@@ -58,6 +58,7 @@ export function PluginAuthorPreview(props: {
     <>
       <PluginSurfaceBody
         coordinator={coordinator}
+        recoverInvalidLease
         refreshInventory={props.refreshInventory}
         confirmationQueue={confirmations}
         target={target()}

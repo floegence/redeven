@@ -1,11 +1,10 @@
 import { Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { useI18n } from '../i18n';
-import { PluginPermissionInventory } from './PluginCenterView';
 import { PluginConnectionsDialog } from './PluginConnectionsDialog';
 import { createPluginLifecycleAPI } from './pluginApi';
 import { createAuthorPlatformClient } from './pluginAuthorApi';
-import type { PluginInventoryItem, PluginLifecycleCommand } from './pluginTypes';
+import type { PluginInventoryItem } from './pluginTypes';
 import { hasAuthorSettingsOptions } from './pluginSettingsAvailability';
 
 type Props = {
@@ -16,8 +15,6 @@ type Props = {
   refreshRevision?: number;
   canManage: boolean;
   pluginInstanceID: string;
-  onChanged: () => Promise<void>;
-  onError: (error: unknown) => void;
 };
 
 export function PluginAuthorAccess(props: Props): JSX.Element {
@@ -30,13 +27,11 @@ export function PluginAuthorAccess(props: Props): JSX.Element {
   const [item, setItem] = createSignal<PluginInventoryItem>();
   const [loading, setLoading] = createSignal(true);
   const [failed, setFailed] = createSignal(false);
-  const [pending, setPending] = createSignal(false);
   const [connections, setConnections] = createSignal(false);
-  const permissionAdmission = createMemo(() => ({ authority: authority(), loading: loading(), failed: failed(), pending: pending(), revision: item()?.managementRevision, authorization: item()?.authorization?.revisions }));
   // IMPORTANT: Connection event handlers read these props outside render. Hoist
   // conditional computations into this owner; inline JSX getters leak memos.
   const connectionsOpen = createMemo(() => props.embeddedConnections ? Boolean(item()?.networkConnectors?.length) : connections());
-  const canManageConnections = createMemo(() => props.canManage && !failed() && !loading() && !pending());
+  const canManageConnections = createMemo(() => props.canManage && !failed() && !loading());
   let controller: AbortController | undefined;
   let disposed = false;
 
@@ -68,7 +63,6 @@ export function PluginAuthorAccess(props: Props): JSX.Element {
     if (previousScope !== access.scope) {
       setItem(undefined); setConnections(false); previousScope = access.scope;
     }
-    setPending(false);
     if (access.key === false) { setLoading(false); setFailed(true); }
     else void load();
   }));
@@ -79,28 +73,6 @@ export function PluginAuthorAccess(props: Props): JSX.Element {
     disposed = true;
     controller?.abort();
   });
-
-  async function command(value: PluginLifecycleCommand) {
-    if (props.authorityKey === false || props.visible === false || !props.canManage || pending() || loading() || failed()) return;
-    if (value.type !== 'grant_permission' && value.type !== 'revoke_permission') return;
-    const target = scope(), access = authority();
-    if (value.pluginInstanceID !== target.instance) return;
-    const current = () => !disposed && scope() === target && authority() === access;
-    setPending(true);
-    try {
-      await api().execute(value);
-      if (!current()) return;
-      await load();
-      if (current()) await props.onChanged();
-    } catch (error) {
-      if (current()) {
-        props.onError(error);
-        await load();
-      }
-    } finally {
-      if (current()) setPending(false);
-    }
-  }
 
   return (
     <div class={props.embeddedConnections ? "space-y-4" : "space-y-3 p-3"} data-plugin-author-access aria-busy={loading()}>
@@ -123,13 +95,6 @@ export function PluginAuthorAccess(props: Props): JSX.Element {
             <Show when={props.embeddedConnections && !loading() && !failed() && !hasAuthorSettingsOptions(value())}>
               <p role="status" class="text-xs text-muted-foreground">{i18n.t('settings.plugins.noOptions')}</p>
             </Show>
-            <Show when={permissionAdmission()} keyed>{_admission => <PluginPermissionInventory
-              visible={props.visible}
-              item={value()}
-              canManage={props.visible !== false && props.canManage && !failed() && !loading()}
-              commandPending={pending()}
-              onCommand={(action) => void command(action)}
-            />}</Show>
             <Show when={!props.embeddedConnections && value().networkConnectors?.length}>
               <Button size="sm" variant="outline" disabled={failed() || loading()} onClick={() => setConnections(true)}>
                 {i18n.t('uiCopy.plugin.connections.title')}

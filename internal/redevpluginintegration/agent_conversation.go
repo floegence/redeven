@@ -340,6 +340,12 @@ func (h *pluginFlowerNativeHost) AllowsLibraryRead(ctx context.Context, meta *se
 	return platform.AllowsCapabilityRead(ctx, source, "agent.conversation.library.list")
 }
 
+// The validated host, never the caller or the plugin ID prefix, selects the library.
+func (h *pluginFlowerNativeHost) DevelopmentLibrary(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) (bool, error) {
+	_, platform, err := h.context(ctx, meta, source)
+	return platform != h.host, err
+}
+
 func (h *pluginFlowerNativeHost) DeclaredRole(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) (agentconversation.DeclaredRole, error) {
 	ctx, platform, err := h.context(ctx, meta, source)
 	if err != nil {

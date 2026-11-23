@@ -27,13 +27,13 @@ owned creation tools and trusted preview UI; product notes/settings navigation
 remain host policy. Inspection reads one current authorization snapshot and the
 registered adapters; it is neither invocation authority nor business readiness.
 Do not reconstruct it from private platform databases or duplicate permission
-evaluation in the host. Preview and installed instances retain independent grants.
+evaluation in the host. A development Host uses isolated resources without consulting or writing installation grants.
 Trusted installation review passes the user's selected permissions to the released
 atomic installation API; the host must not issue a second grant after installation.
 
 [Build tooling](../operations/redevplugin-cross-build.md) owns the pinned Rust/C/link toolchain, probes/cache/cancellation. Upstream owns actors, fresh invocation, bounded modules/fuel and signed deadlines. Distinguish cold preparation from warm timing. Pure Web needs no Worker forwarding; unused Surface methods cause no polling, and the last receiver drains calls/cancellation. Slots/frames/origins and opening/authority/resource/business traffic remain separate. Receiver silence is no overall latency evidence.
 
-[Package lifecycle](redevplugin-package-lifecycle.md) owns authoring/inspection/receipts. Generated Skills call the published CLI and grant nothing. Retain opaque workspace/artifact/inspection/request/instance references. Failed status is not absence or permission to install again; preview/formal grants are independent and draft deletion preserves installed plugins.
+[Package lifecycle](redevplugin-package-lifecycle.md) owns authoring/inspection/receipts. Generated Skills call the published CLI and grant nothing. Retain opaque workspace/artifact/inspection/request/instance references. Failed status is not absence or permission to install again; preview access never transfers to an installation and draft deletion preserves installed plugins.
 
 Resolve the explicit source project from current owner-bound SourceScope, never a retained path. Default cwd is the thread-owned scratch directory. Missing source fails PLUGIN_WORKSPACE_UNAVAILABLE before admission without widening. Flower approval applies. Accepted reads/builds retain user/environment/live authority without minting sessions; preview/install need fresh channels. Disconnected artifacts remain reviewable. Author locks are atomically close-on-exec; never bypass locks/delete state. Preserve refresh selection/JSON/singleflight; review unknown effects. Source tools use explicit source paths or command cwd and the published CLI. Artifact history/placement policies cannot weaken external version/exact-byte rules.
 

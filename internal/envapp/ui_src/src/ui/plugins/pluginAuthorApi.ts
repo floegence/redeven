@@ -1,13 +1,11 @@
 import { PluginPlatformClient, type FetchLike } from '@floegence/redevplugin-ui';
 import { fetchAuthenticatedReDevPlugin, redevPluginAPIPath } from './pluginPlatform';
 import type { ExternalPluginInspection, ReDevPluginRecord } from './pluginTypes';
-import type { PluginAuthorSettingsTarget } from './pluginSettingsTarget';
 export type AuthorCapabilityInspection = Readonly<{
   scope: 'author_preview';
   state: 'unavailable' | 'not_applied' | 'observed';
   platform_version: string;
   code?: string;
-  settings_target?: PluginAuthorSettingsTarget;
   preview?: {
     workspace_id: string; artifact_id: string; generation: number;
     latest_rejection?: { method: string; reason: string; business_error_code?: string; occurred_at: string };

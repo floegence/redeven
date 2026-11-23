@@ -1,18 +1,33 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/floegence/floret/v7/identity"
 	"github.com/floegence/floret/v7/observation"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 )
+
+type developmentLibraryTestHost struct{ *pluginFlowerTestHost }
+
+func (*developmentLibraryTestHost) DevelopmentLibrary(context.Context, *session.Meta, capability.ExecutionBinding) (bool, error) {
+	return true, nil
+}
+
+func (*developmentLibraryTestHost) AllowsLibraryRead(context.Context, *session.Meta, capability.ExecutionBinding) (bool, error) {
+	return true, nil
+}
 
 func TestPublicWindowExposesToolStatusWithoutPayload(t *testing.T) {
 	rows := publicFlowerMessages([]flruntime.ThreadItem{
@@ -34,7 +49,22 @@ func TestPluginLibraryReadsOnlyGrantedOrdinaryMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	svc := newSendTurnTestServiceWithActivation(t, false, func(options *Options) { options.PluginFlower = store })
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			Model string `json:"model"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+			return
+		}
+		writeDeepSeekIntegrationTextResponseForModel(w, w.(http.Flusher), "response", request.Model, "draft host reply")
+	}))
+	defer provider.Close()
+	svc := newSendTurnTestServiceWithActivation(t, false, func(options *Options) {
+		options.PluginFlower = store
+		options.Config.Providers[0].BaseURL = provider.URL + "/v1"
+		options.ResolveProviderAPIKey = func(string) (string, bool, error) { return "fixture", true, nil }
+	})
 	defer svc.Close()
 	host := &pluginFlowerTestHost{}
 	svc.SetPluginFlowerHost(host)
@@ -84,6 +114,98 @@ func TestPluginLibraryReadsOnlyGrantedOrdinaryMessages(t *testing.T) {
 	if len(threads.Items) != 1 || threads.Items[0].ID != ordinary.ThreadID {
 		t.Fatalf("unexpected titles: %+v", threads)
 	}
+	t.Run("development host substitutes its binding's own library", func(t *testing.T) {
+		svc.SetPluginFlowerHost(&developmentLibraryTestHost{host})
+		defer svc.SetPluginFlowerHost(host)
+		out, err := call("list", map[string]any{}, permission)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := out.(libraryPage[libraryThread]).Items
+		if len(rows) != 0 {
+			t.Fatalf("unexpected development library: %+v", rows)
+		}
+		for _, id := range []string{ordinary.ThreadID, foreign.ThreadID} {
+			if _, err := call("get", map[string]any{"thread_id": id}, permission); !errors.Is(err, pluginflower.ErrUnavailable) {
+				t.Fatalf("foreign thread admitted: %v", err)
+			}
+		}
+		invoke := func(name string, effect capability.Effect, id string) (any, error) {
+			args := map[string]any{"binding_id": b.ID, "title": "Development library", "request_id": "development-create"}
+			fields := map[string]any{"binding_id": b.ID}
+			if id != "" {
+				args["thread_id"] = id
+				fields["thread_id"] = id
+			}
+			src := capability.ExecutionBinding{PluginInstanceID: owner.Installation, ActiveFingerprint: "fp", Effect: effect, TargetMethod: "agent.conversation.library." + name, Permissions: capability.PermissionEvidence{Granted: []string{permission, "agent.conversation.library.create", "agent.conversation.library.manage"}}, Target: capability.TargetDescriptor{Kind: "agent.conversation", Fields: fields}}
+			src.Confirmation.Confirmed = true
+			return svc.InvokePluginFlower(t.Context(), meta, capability.Invocation{Execution: capability.ExecutionContext{ExecutionBinding: src}, Arguments: args})
+		}
+		for _, name := range []string{"rename", "delete"} {
+			effect := capability.EffectWrite
+			if name == "delete" {
+				effect = capability.EffectDelete
+			}
+			if _, err := invoke(name, effect, ordinary.ThreadID); !errors.Is(err, pluginflower.ErrUnavailable) {
+				t.Fatalf("%s foreign thread: %v", name, err)
+			}
+		}
+		created, err := invoke("create", capability.EffectWrite, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := created.(libraryThread).ID
+		catalog := func(method, id string) (any, error) {
+			args := map[string]any{"binding_id": b.ID, "agent": "host"}
+			if id != "" {
+				args["id"] = id
+			}
+			src := capability.ExecutionBinding{PluginInstanceID: owner.Installation, ActiveFingerprint: "fp", Effect: capability.EffectRead, TargetMethod: "agent.conversation." + method, Target: capability.TargetDescriptor{Kind: "agent.conversation", Fields: map[string]any{"binding_id": b.ID}}}
+			return svc.InvokePluginFlower(t.Context(), meta, capability.Invocation{Execution: capability.ExecutionContext{ExecutionBinding: src}, Arguments: args})
+		}
+		page, err := catalog("threads", "")
+		if err != nil || len(page.(libraryPage[libraryThread]).Items) != 1 || page.(libraryPage[libraryThread]).Items[0].ID != id {
+			t.Fatalf("unexpected host catalog: %v %v", page, err)
+		}
+		located, err := catalog("locate", id)
+		if err != nil || located.(pluginThreadLocator).ID != id || located.(pluginThreadLocator).Origin != "host" {
+			t.Fatalf("cannot locate created host thread: %v %v", located, err)
+		}
+		if _, err := catalog("locate", ordinary.ThreadID); !errors.Is(err, pluginflower.ErrUnavailable) {
+			t.Fatalf("located native history from preview: %v", err)
+		}
+		send := capability.ExecutionBinding{PluginInstanceID: owner.Installation, ActiveFingerprint: "fp", Effect: capability.EffectExecute, TargetMethod: "agent.conversation.library.send", Permissions: capability.PermissionEvidence{Granted: []string{permission, "agent.conversation.library.send"}}, Target: capability.TargetDescriptor{Kind: "agent.conversation", Fields: map[string]any{"binding_id": b.ID, "thread_id": id}}}
+		_, err = svc.InvokePluginFlower(t.Context(), meta, capability.Invocation{Execution: capability.ExecutionContext{ExecutionBinding: send}, Arguments: map[string]any{"binding_id": b.ID, "thread_id": id, "request_id": "preview-turn", "text": "Hello"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		deadline, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		for {
+			reply, err := call("result", map[string]any{"thread_id": id, "request_id": "preview-turn"}, permission)
+			if err != nil {
+				t.Fatal(err)
+			}
+			page := reply.(pluginReplyPage)
+			if page.State == "completed" && page.Text != nil && *page.Text == "draft host reply" {
+				break
+			}
+			if page.State == "failed" || deadline.Err() != nil {
+				t.Fatalf("preview host reply: %+v", page)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		listed, err := call("list", map[string]any{}, permission)
+		if err != nil || len(listed.(libraryPage[libraryThread]).Items) != 1 || listed.(libraryPage[libraryThread]).Items[0].ID != id {
+			t.Fatalf("created library thread: %v %v", listed, err)
+		}
+		if _, err := invoke("rename", capability.EffectWrite, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := invoke("delete", capability.EffectDelete, id); err != nil {
+			t.Fatal(err)
+		}
+	})
 	for _, id := range []string{managed.ThreadID, foreign.ThreadID, "not-a-thread"} {
 		if _, err := call("messages", map[string]any{"thread_id": id}, permission); !errors.Is(err, pluginflower.ErrUnavailable) {
 			t.Fatalf("foreign membership disclosed: %v", err)

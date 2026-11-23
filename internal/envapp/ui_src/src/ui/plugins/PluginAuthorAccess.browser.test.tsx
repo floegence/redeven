@@ -41,9 +41,8 @@ function mount(embedded = false) {
   const [canManage, setCanManage] = createSignal(true);
   const [authority, setAuthority] = createSignal<false | number>(1);
   const host = document.createElement('div'); document.body.append(host);
-  const onError = vi.fn();
-  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginAuthorAccess workspaceID="author-1" pluginInstanceID="preview" embeddedConnections={embedded} visible={visible()} canManage={canManage()} authorityKey={authority()} onChanged={vi.fn()} onError={onError} /></I18nProvider></FloeConfigProvider>, host);
-  return { onError, setVisible, setCanManage, setAuthority };
+  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginAuthorAccess workspaceID="author-1" pluginInstanceID="preview" embeddedConnections={embedded} visible={visible()} canManage={canManage()} authorityKey={authority()} /></I18nProvider></FloeConfigProvider>, host);
+  return { setVisible, setCanManage, setAuthority };
 }
 it('opens connections for the exact preview owner and loads their state', async () => {
   mount();
@@ -62,11 +61,11 @@ it('shows a retry action after an inventory failure', async () => {
 it('ignores an inventory failure after the panel has closed', async () => {
   let reject!: (error: Error) => void;
   api.loadInventoryProjection.mockImplementation(() => new Promise((_resolve, fail) => { reject = fail; }));
-  const { onError } = mount();
+  mount();
   await expect.poll(() => api.loadInventoryProjection.mock.calls.length).toBe(1);
   dispose?.(); dispose = undefined; reject(new Error('late failure'));
   await Promise.resolve(); await Promise.resolve();
-  expect(onError).not.toHaveBeenCalled();
+  expect(page.getByRole('alert').query()).toBeNull();
 });
 
 it('embeds author connections without a second dialog and retains the draft while hidden', async () => {
@@ -90,7 +89,7 @@ it('revokes management admission when author authority disappears', async () => 
   expect(api.approveConnection).not.toHaveBeenCalled(); expect(api.execute).not.toHaveBeenCalled();
 });
 
-it('grants only the exact author preview permission after confirmation and hides confirmation with Settings', async () => {
+it('never offers grant controls for historical preview permissions', async () => {
   api.loadInventoryProjection.mockResolvedValue({ items: [{ ...item, authorization: {
     grants: [], permissions: [{ permissionID: 'metrics.read', group: 'read', requiredToOpen: true, methods: ['metrics.status'], requiredToOpenMethods: ['metrics.status'], granted: false, deniedByGrant: false, blockedByPolicy: false, grantBlockedByPolicy: false, blockedToOpen: false }],
     revisions: { policyRevision: 3, managementRevision: 1, revokeEpoch: 2 },
@@ -98,11 +97,9 @@ it('grants only the exact author preview permission after confirmation and hides
   api.execute.mockResolvedValue({}); const { setVisible } = mount(true);
   await page.getByRole('textbox', { name: 'Destination', exact: true }).fill('https://permission-draft.example/');
   const connectionEditor = document.querySelector('[data-plugin-connections]');
-  await page.getByRole('switch', { name: 'Change Read data permission', exact: true }).click();
-  await expect.element(page.getByRole('dialog')).toBeVisible(); expect(api.execute).not.toHaveBeenCalled();
-  setVisible(false); await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
-  setVisible(true); await page.getByRole('button', { name: 'Grant', exact: true }).click();
-  expect(api.execute).toHaveBeenCalledWith({ type: 'grant_permission', pluginInstanceID: 'preview', permissionID: 'metrics.read', expectedPolicyRevision: 3, expectedManagementRevision: 1, expectedRevokeEpoch: 2 });
+  expect(page.getByRole('switch', { name: 'Change Read data permission', exact: true }).query()).toBeNull();
+  setVisible(false); setVisible(true);
+  expect(api.execute).not.toHaveBeenCalled();
   await expect.element(page.getByRole('textbox', { name: 'Destination', exact: true })).toBeEnabled();
   await expect.element(page.getByRole('textbox', { name: 'Destination', exact: true })).toHaveValue('https://permission-draft.example/');
   expect(document.querySelector('[data-plugin-connections]')).toBe(connectionEditor);

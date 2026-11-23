@@ -132,9 +132,16 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 		return nil, err
 	}
 	if strings.HasPrefix(method, "agent.conversation.library.") {
+		development, err := s.developmentLibrary(ctx, meta, source)
+		if err != nil {
+			return nil, err
+		}
 		switch method {
 		case "agent.conversation.library.create", "agent.conversation.library.rename", "agent.conversation.library.delete":
-			return s.managePluginLibrary(nativeContext, meta, owner, bindingID, text("thread_id"), text("title"), text("request_id"), source)
+			if development {
+				nativeContext = ctx
+			}
+			return s.managePluginLibrary(nativeContext, meta, owner, bindingID, text("thread_id"), text("title"), text("request_id"), source, development)
 		case "agent.conversation.library.send", "agent.conversation.library.cancel_send", "agent.conversation.library.result":
 			thread := text("thread_id")
 			if thread == "" || source.Target.Fields["thread_id"] != thread || !slices.Contains(source.Permissions.Granted, "agent.conversation.library.read") {
@@ -143,10 +150,12 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 			if method != "agent.conversation.library.result" && (source.Effect != capability.EffectExecute || !slices.Contains(source.Permissions.Granted, "agent.conversation.library.send")) {
 				return nil, pluginflower.ErrUnavailable
 			}
-			if _, err := s.pluginLibraryScope(ctx, meta, owner, libraryReadInput{Binding: bindingID, Thread: thread}); err != nil {
+			if _, err := s.scopedLibrary(ctx, meta, owner, libraryReadInput{Binding: bindingID, Thread: thread}, development); err != nil {
 				return nil, err
 			}
-			ctx = context.WithValue(ctx, pluginConversationScopeKey{}, pluginConversationScope{Owner: owner, BindingID: bindingID, SharedThread: thread})
+			if !development {
+				ctx = context.WithValue(ctx, pluginConversationScopeKey{}, pluginConversationScope{Owner: owner, BindingID: bindingID, SharedThread: thread})
+			}
 			c := pluginflower.Conversation{ID: thread, ThreadID: thread, BindingID: bindingID}
 			switch method {
 			case "agent.conversation.library.send":
@@ -161,7 +170,7 @@ func (s *Service) InvokePluginFlower(ctx context.Context, meta *session.Meta, in
 				return result, s.validatePluginFlowerResult(ctx, meta, owner, bindingID, source)
 			}
 		}
-		return s.readPluginLibrary(ctx, meta, owner, source, inv.Arguments)
+		return s.readPluginLibrary(ctx, meta, owner, source, inv.Arguments, development)
 	}
 	if strings.HasPrefix(method, "agent.conversation.client.") && method != "agent.conversation.client.observe" {
 		if text("operation") == "conversation.reply" {

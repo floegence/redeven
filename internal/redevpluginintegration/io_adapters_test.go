@@ -3,6 +3,7 @@ package redevpluginintegration
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -10,6 +11,33 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/host"
 	"github.com/floegence/redevplugin/v3/pkg/sessionctx"
 )
+
+func TestDevelopmentMountsArePrivateToTheWorkspace(t *testing.T) {
+	sessions := newSessionPermissionCache()
+	scope := ioTestSessionContext(true, true)
+	sessions.Put(resolvedSession{context: scope, permissions: sessionPermissions{read: true, write: true}, codeSpaceID: "env-ui"})
+	root := t.TempDir()
+	m, err := newDevelopmentIO(root, sessions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mounts, err := m.FileSystem.ListMounts(t.Context(), host.MountListRequest{Session: scope})
+	if err != nil || len(mounts) != 3 {
+		t.Fatalf("mounts=%v err=%v", mounts, err)
+	}
+	for _, mount := range mounts {
+		if mount.Path != filepath.Join(root, "sandbox-files", mount.ID) {
+			t.Fatalf("unexpected mount: %+v", mount)
+		}
+	}
+	other := t.TempDir()
+	if err = os.Symlink(root, filepath.Join(other, "sandbox-files")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = newDevelopmentIO(other, sessions); !errors.Is(err, errMountPermissionDenied) {
+		t.Fatalf("followed replaced root: %v", err)
+	}
+}
 
 func TestFileSystemAdapterMapsAuthenticatedSessionMounts(t *testing.T) {
 	home := t.TempDir()

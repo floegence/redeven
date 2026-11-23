@@ -185,12 +185,18 @@ func (s *Service) preparePluginFlowerRun(ctx context.Context, meta *session.Meta
 	if err := validate(ctx); err != nil {
 		return nil, err
 	}
-	if s.temporaryParent != nil {
+	{
 		var created pluginConversationPreferences
 		if err := decodePluginFlowerJSON(c.Creation, &created); err != nil {
 			return nil, err
 		}
 		if created.HostAgent {
+			if s.temporaryParent == nil {
+				development, err := s.developmentLibrary(ctx, meta, a.Source)
+				if err != nil || !development {
+					return nil, pluginflower.ErrUnavailable
+				}
+			}
 			return &pluginFlowerRun{hostAgent: true, authority: a, scope: pluginConversationScope{Owner: b.Owner, BindingID: b.ID, ConversationID: c.ID}, authorize: validate}, nil
 		}
 	}

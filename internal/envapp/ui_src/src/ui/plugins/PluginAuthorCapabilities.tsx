@@ -3,14 +3,12 @@ import { Button } from '@floegence/floe-webapp-core/ui';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';
 import { inspectAuthorCapabilities, type AuthorCapabilityInspection } from './pluginAuthorApi';
-import type { PluginAuthorSettingsTarget } from './pluginSettingsTarget';
 
 type Props = {
   open: boolean;
   workspaceID: string;
   artifactID?: string;
   onOpenChange: (open: boolean) => void;
-  onPermissions?: (target: PluginAuthorSettingsTarget) => void;
 };
 
 export function PluginAuthorCapabilities(props: Props): JSX.Element {
@@ -31,8 +29,6 @@ export function PluginAuthorCapabilities(props: Props): JSX.Element {
     try {
       const value = await inspectAuthorCapabilities(props.workspaceID, request.signal);
       if (controller !== request || request.signal.aborted) return;
-      // Only the server-observed preview supplies the settings target. A failed
-      // read must never retain an old result or imply that admission passed.
       setInspection(value);
       setFailed(value.state === 'unavailable');
     } catch {
@@ -43,7 +39,6 @@ export function PluginAuthorCapabilities(props: Props): JSX.Element {
   }
   createEffect(on(() => [props.open, props.workspaceID, props.artifactID] as const, () => { void load(); }));
   onCleanup(cancel);
-  const missingAccess = () => inspection()?.preview?.capabilities?.bindings.some(binding => binding.methods.some(method => method.declared && method.blockers.includes('permission_required') && method.missing_permissions.length > 0));
   function blockerLabel(code: string): string {
     switch (code) {
       case 'method_not_declared': return i18n.t('uiCopy.plugin.creation.capabilities.undeclared');
@@ -52,13 +47,7 @@ export function PluginAuthorCapabilities(props: Props): JSX.Element {
       default: return `${i18n.t('uiCopy.plugin.creation.capabilities.blocked')} (${code})`;
     }
   }
-  return <Dialog open={props.open} onOpenChange={props.onOpenChange} title={i18n.t('uiCopy.plugin.creation.capabilities.title')}
-    footer={<Show when={!loading() && !failed() && missingAccess() && inspection()?.settings_target && props.onPermissions}><div class="flex justify-end">
-      <Button size="sm" variant="outline" onClick={() => {
-        const target = inspection()?.settings_target;
-        if (target && !loading() && !failed()) { props.onOpenChange(false); props.onPermissions?.(target); }
-      }}>{i18n.t('uiCopy.plugin.creation.capabilities.permissions')}</Button>
-    </div></Show>}>
+  return <Dialog open={props.open} onOpenChange={props.onOpenChange} title={i18n.t('uiCopy.plugin.creation.capabilities.title')}>
     <div class="space-y-4" data-plugin-author-capabilities aria-busy={loading()}>
       <Show when={loading()}><p role="status" class="text-sm text-muted-foreground">{i18n.t('common.status.loading')}</p></Show>
       <Show when={failed()}><div role="alert" class="flex items-center gap-3 text-sm">

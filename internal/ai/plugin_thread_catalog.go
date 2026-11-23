@@ -55,6 +55,10 @@ func (s *Service) pluginThreadCatalog(ctx context.Context, meta *session.Meta, b
 		return nil, err
 	}
 	readAll := false
+	development, err := s.developmentLibrary(ctx, meta, src)
+	if err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	host, ok := s.pluginFlowerHost.(optionalPluginLibrary)
 	s.mu.Unlock()
@@ -79,6 +83,15 @@ func (s *Service) pluginThreadCatalog(ctx context.Context, meta *session.Meta, b
 		for _, c := range own {
 			if c.ThreadID == "" || c.Lifecycle != "active" {
 				continue
+			}
+			if development && s.temporaryParent == nil {
+				var creation pluginConversationPreferences
+				if err := decodePluginFlowerJSON(c.Creation, &creation); err != nil {
+					return nil, err
+				}
+				if creation.HostAgent {
+					continue
+				}
 			}
 			settings, err := s.threadsDB.GetThreadSettings(ctx, owner.Environment, c.ThreadID)
 			if err != nil {
@@ -114,7 +127,7 @@ func (s *Service) pluginThreadCatalog(ctx context.Context, meta *session.Meta, b
 			add(v.Thread, v.ID, "selected")
 		}
 		if readAll && (in.ID == "" || len(byID) == 0) {
-			ord, e := s.pluginLibraryScope(ctx, meta, owner, libraryReadInput{Binding: binding, Thread: in.ID})
+			ord, e := s.scopedLibrary(ctx, meta, owner, libraryReadInput{Binding: binding, Thread: in.ID}, development)
 			if e != nil {
 				return nil, e
 			}
@@ -178,7 +191,7 @@ func (s *Service) pluginThreadCatalog(ctx context.Context, meta *session.Meta, b
 	return out, nil
 }
 
-func (s *Service) managePluginLibrary(ctx context.Context, meta *session.Meta, owner pluginflower.Owner, binding, thread, title, req string, src capability.ExecutionBinding) (any, error) {
+func (s *Service) managePluginLibrary(ctx context.Context, meta *session.Meta, owner pluginflower.Owner, binding, thread, title, req string, src capability.ExecutionBinding, development bool) (any, error) {
 	create := src.TargetMethod == "agent.conversation.library.create"
 	remove := src.TargetMethod == "agent.conversation.library.delete"
 	permission := "agent.conversation.library.manage"
@@ -192,7 +205,15 @@ func (s *Service) managePluginLibrary(ctx context.Context, meta *session.Meta, o
 		if src.Effect != capability.EffectWrite || !validClientRequestID(req) {
 			return nil, pluginflower.ErrInvalid
 		}
-		v, e := s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{ClientRequestID: pluginFlowerRequestKey(binding, meta.NamespacePublicID, "library.create", req), Title: title, PermissionType: "approval_required"})
+		key := pluginFlowerRequestKey(binding, meta.NamespacePublicID, "library.create", req)
+		if development {
+			_, v, err := s.openPluginConversation(ctx, meta, owner, binding, key, title, &pluginConversationPreferences{HostAgent: true})
+			if err != nil {
+				return nil, err
+			}
+			return libraryThread{ID: v.ThreadID, Title: v.Title}, nil
+		}
+		v, e := s.CreateThreadWithOptions(ctx, meta, CreateThreadRequest{ClientRequestID: key, Title: title, PermissionType: "approval_required"})
 		if e != nil {
 			return nil, e
 		}
@@ -201,12 +222,19 @@ func (s *Service) managePluginLibrary(ctx context.Context, meta *session.Meta, o
 	if thread == "" {
 		return nil, pluginflower.ErrInvalid
 	}
-	if _, e := s.pluginLibraryScope(ctx, meta, owner, libraryReadInput{Binding: binding, Thread: thread}); e != nil {
+	if _, e := s.scopedLibrary(ctx, meta, owner, libraryReadInput{Binding: binding, Thread: thread}, development); e != nil {
 		return nil, e
 	}
 	if remove {
 		if src.Effect != capability.EffectDelete || !src.Confirmation.Confirmed {
 			return nil, pluginflower.ErrUnavailable
+		}
+		if development {
+			b, c, err := s.pluginThreadOwner(ctx, thread)
+			if err != nil || b.ID != binding || b.Owner != owner {
+				return nil, pluginflower.ErrUnavailable
+			}
+			return pluginEmpty{}, s.DeletePluginConversation(ctx, meta, owner, binding, c.ID, c.Revision)
 		}
 		return pluginEmpty{}, s.DeleteThread(ctx, meta, thread, false)
 	}

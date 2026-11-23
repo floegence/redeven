@@ -105,7 +105,8 @@ or to the configuration panel above. Declare only routes used by enabled control
 For a custom interface use `history`, `watch`, and `body` as above.
 
 In a draft, check `preview_inspection` and `preview.latest_rejection` for the
-actual artifact, instance and method. Fix missing declarations in source; use
-the matching instance's permission review only for a current grant blocker.
-Do not request consent for policy denial or model unavailability. Preview
-grants do not transfer to an installation. Verify the user action after review.
+actual artifact, instance and method. Fix missing declarations in source.
+The preview can use its own conversations and the configured models without
+installation permission review. Resource selection and host confirmations
+still apply. Report policy restrictions and unavailable models as observed.
+Installation requires separate consent. Verify the actual user action.

@@ -311,7 +311,12 @@ func (a *authorBackend) environment(ctx context.Context, o authoring.Owner, id s
 	}
 	var sessions *sessionAdapter
 	var removeFlower func()
-	env, err := a.store.OpenEnvironment(ctx, o, id, authoring.EnvironmentOptions{Router: a.router, Guard: a.sessions, Configure: func(ctx context.Context, root string) (host.Config, func() error, error) {
+	env, err := a.store.OpenEnvironment(ctx, o, id, authoring.EnvironmentOptions{DevelopmentPermissions: []string{
+		"fs.workspace.read", "fs.workspace.write", "fs.home.read", "fs.home.write", "fs.environment.read", "fs.environment.write",
+		"fs.selected.read", "fs.selected.write", "network.client",
+		"agent.conversation.read", "agent.conversation.manage", "agent.conversation.execute", "agent.conversation.attachment.read",
+		"agent.conversation.library.read", "agent.conversation.library.create", "agent.conversation.library.manage", "agent.conversation.library.send",
+	}, Router: a.router, Guard: a.sessions, Configure: func(ctx context.Context, root string) (host.Config, func() error, error) {
 		config, resolved, cleanup, err := buildHostAdapters(ctx, root, a.options, false)
 		if err != nil {
 			return config, nil, err

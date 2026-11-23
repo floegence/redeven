@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -18,9 +19,30 @@ var (
 type workspacePathResolver func(context.Context, string) (string, bool, error)
 
 type fileSystemAdapter struct {
-	homePath      string
-	sessions      *sessionPermissionCache
-	workspacePath workspacePathResolver
+	developmentRoot string
+	homePath        string
+	sessions        *sessionPermissionCache
+	workspacePath   workspacePathResolver
+}
+
+// Each mount is a sibling. None contains the preview's control databases,
+// source, or another mount, and an unrecognized mount never falls back to '/'.
+func newDevelopmentIO(root string, sessions *sessionPermissionCache) (*host.IOModule, error) {
+	base := filepath.Join(root, "sandbox-files")
+	for _, name := range []string{"", "home", "workspace", "environment"} {
+		path := filepath.Join(base, name)
+		if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
+			return nil, err
+		}
+		info, err := os.Lstat(path)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() {
+			return nil, errMountPermissionDenied
+		}
+	}
+	return &host.IOModule{FileSystem: &fileSystemAdapter{developmentRoot: base, sessions: sessions}, NetworkPolicy: newNetworkPolicyAdapter(sessions)}, nil
 }
 
 func newFileSystemAdapter(homePath string, sessions *sessionPermissionCache, workspacePath workspacePathResolver) (*fileSystemAdapter, error) {
@@ -76,6 +98,14 @@ func (adapter *fileSystemAdapter) resolveSession(session sessionctx.Context) (re
 }
 
 func (adapter *fileSystemAdapter) pathForMount(ctx context.Context, resolved resolvedSession, mountID string) (string, error) {
+	if adapter.developmentRoot != "" {
+		switch mountID {
+		case "home", "workspace", "environment":
+			return filepath.Join(adapter.developmentRoot, mountID), nil
+		default:
+			return "", fs.ErrNotExist
+		}
+	}
 	switch strings.TrimSpace(mountID) {
 	case "home":
 		return adapter.homePath, nil

@@ -23,7 +23,7 @@ const media = commands as unknown as { emulateMediaPreferences: (value: { reduce
 beforeEach(async () => { await page.viewport(1200, 800); lifetime.opened = 0; lifetime.closed = 0; localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, 'en-US'); });
 afterEach(async () => { dispose?.(); release?.(); vi.unstubAllGlobals(); document.body.replaceChildren(); document.documentElement.classList.remove('light', 'dark'); await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); });
 
-function mount(reason = 'permission_required', canManage = true) {
+function mount(reason = 'policy_restricted', canManage = true) {
   const fixture = { reason, canOpen: false, failRead: false, omitAccess: false, instance: 'preview-exact', artifact: 'artifact-1', generation: 1 };
   let catalogBarrier: { arrived: () => void; released: Promise<void> } | undefined;
   const [target, setTarget] = createSignal<SettingsTarget | null>(null);
@@ -64,56 +64,17 @@ function mount(reason = 'permission_required', canManage = true) {
   };
 }
 
-it('offers exact-preview permission review before attempting to mount any surface', async () => {
-  const { settingsOpen } = mount();
-  await expect.element(page.getByRole('heading', { name: 'Preview needs permission' })).toBeVisible();
-  await expect.element(page.getByText('Manage Flower conversations', { exact: true })).toBeVisible();
-  expect(lifetime.opened).toBe(0);
-  expect(document.querySelector('[data-plugin-surface-error]')).toBeNull();
-  expect(document.querySelector('.plugin-preview-access-details')?.hasAttribute('open')).toBe(false);
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  expect(JSON.parse(settingsOpen.mock.calls[0]![0].resource!)).toEqual({ kind: 'author_preview', draftID: 'draft-1', workspaceID: 'workspace-1', pluginInstanceID: 'preview-exact' });
-});
-it('explains the management boundary without offering an unavailable review action', async () => {
-  mount('permission_required', false);
-  await expect.element(page.getByRole('heading', { name: 'Preview needs permission' })).toBeVisible();
-  await expect.element(page.getByRole('button', { name: 'View permissions', exact: true })).not.toBeInTheDocument();
-  await expect.element(page.getByRole('button', { name: 'View diagnostics', exact: true })).toBeVisible();
-  expect(lifetime.opened).toBe(0);
-});
-it('continues once after an authorized settings close without reloading the workspace', async () => {
-  const { fixture, closeSettings } = mount();
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  fixture.canOpen = true;
-  await expect.poll(() => lifetime.opened > 0 || !!document.querySelector('[data-plugin-preview-access="ready"]'), { timeout: 6000 }).toBe(true);
-  expect(lifetime.opened).toBe(0);
-  closeSettings();
+it('opens an admitted draft directly and retains the same placement on refresh', async () => {
+  const { fixture, settingsOpen, holdNextCatalog } = mount(); fixture.canOpen = true;
   await expect.element(page.getByText('Preview ready', { exact: true })).toBeVisible();
-  expect(lifetime.opened).toBe(1);
-  expect(document.querySelector('[data-plugin-preview-access]')).toBeNull();
+  const read = holdNextCatalog(); await read.started; read.release();
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  expect(page.getByRole('menuitem', { name: 'Permissions', exact: true }).query()).toBeNull();
+  expect(lifetime).toEqual({ opened: 1, closed: 0 });
+  expect(settingsOpen).not.toHaveBeenCalled();
 });
-it('keeps cancellation recoverable without red failure or repeated opening', async () => {
-  const { closeSettings } = mount();
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  closeSettings();
-  await expect.element(page.getByRole('button', { name: 'View permissions', exact: true })).toBeEnabled();
-  expect(lifetime.opened).toBe(0);
-  expect(document.querySelector('[role="alert"]')).toBeNull();
-});
-it('rereads access after an older inventory response arrives during permission review', async () => {
-  const { fixture, closeSettings, holdNextCatalog } = mount();
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  const read = holdNextCatalog();
-  await read.started;
-  fixture.canOpen = true; closeSettings();
-  try {
-    await expect.element(page.getByText('Checking preview access…', { exact: true })).toBeVisible();
-    expect(lifetime.opened).toBe(0);
-  } finally { read.release(); }
-  await expect.element(page.getByText('Preview ready', { exact: true })).toBeVisible();
-  expect(lifetime.opened).toBe(1);
-});
-it.each(['policy_restricted', 'incompatible', 'disabled'])('never requests consent for %s', async reason => {
+
+it.each(['policy_restricted', 'incompatible', 'disabled', 'permission_required'])('never requests consent for %s', async reason => {
   mount(reason);
   await expect.element(page.getByRole('button', { name: 'View diagnostics', exact: true })).toBeVisible();
   expect(document.querySelector('[data-plugin-preview-access="permission"]')).toBeNull();
@@ -126,41 +87,9 @@ it('keeps unavailable admission evidence distinct from missing permissions', asy
   await expect.element(page.getByRole('button', { name: 'View permissions', exact: true })).not.toBeInTheDocument();
   expect(lifetime.opened).toBe(0);
 });
-it('treats a failed post-review read as unknown and offers a fresh check', async () => {
-  const { fixture, closeSettings } = mount();
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  fixture.canOpen = true; fixture.failRead = true; closeSettings();
-  await expect.element(page.getByText('Could not check access. Try again.', { exact: true })).toBeVisible();
-  expect(lifetime.opened).toBe(0);
-  await expect.element(page.getByRole('button', { name: 'View permissions', exact: true })).not.toBeInTheDocument();
-  fixture.failRead = false;
-  await page.getByRole('button', { name: 'Check again', exact: true }).click();
-  await expect.element(page.getByText('Preview ready', { exact: true })).toBeVisible();
-  expect(lifetime.opened).toBe(1);
-});
-it('preserves a running preview while viewing permissions', async () => {
-  const { fixture, closeSettings } = mount(); fixture.canOpen = true;
-  await expect.element(page.getByText('Preview ready', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Permissions', exact: true }).click();
-  expect(lifetime.closed).toBe(0); closeSettings();
-  await expect.element(page.getByText('Preview ready', { exact: true })).toBeVisible();
-  expect(lifetime.opened).toBe(1);
-});
-it('requires a new exact-target review after the displayed artifact changes', async () => {
-  const { fixture, closeSettings, settingsOpen } = mount();
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  fixture.instance = 'replacement-preview'; fixture.artifact = 'artifact-2'; fixture.generation = 2;
-  await expect.element(page.getByRole('button', { name: 'View permissions', exact: true })).toBeEnabled();
-  closeSettings();
-  expect(lifetime.opened).toBe(0);
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  expect(JSON.parse(settingsOpen.mock.calls.at(-1)![0].resource!).pluginInstanceID).toBe('replacement-preview');
-  expect(lifetime.opened).toBe(0);
-});
 it('uses one short entrance and keeps diagnostics out of the primary reading order', async () => {
   mount();
-  await expect.element(page.getByRole('heading', { name: 'Preview needs permission' })).toBeVisible();
+  await expect.element(page.getByRole('heading', { name: 'Preview is restricted' })).toBeVisible();
   const card = document.querySelector<HTMLElement>('.plugin-preview-access-card')!;
   const animation = card.getAnimations()[0]!;
   expect(animation.effect?.getTiming().duration).toBe(180);
@@ -174,7 +103,7 @@ it('respects reduced motion and fits the mobile preview', async () => {
   await page.viewport(390, 844); await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
   mount();
   await page.getByRole('tab', { name: 'Preview', exact: true }).click();
-  await expect.element(page.getByRole('heading', { name: 'Preview needs permission' })).toBeVisible();
+  await expect.element(page.getByRole('heading', { name: 'Preview is restricted' })).toBeVisible();
   const card = document.querySelector<HTMLElement>('.plugin-preview-access-card')!;
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   expect(card.getAnimations()).toHaveLength(0);
@@ -182,7 +111,7 @@ it('respects reduced motion and fits the mobile preview', async () => {
 });
 it('provides accessible names, contrast and disclosure for the permission guidance', async () => {
   mount();
-  await expect.element(page.getByRole('heading', { name: 'Preview needs permission' })).toBeVisible();
+  await expect.element(page.getByRole('heading', { name: 'Preview is restricted' })).toBeVisible();
   const section = document.querySelector<HTMLElement>('[data-plugin-preview-access]')!;
   await Promise.all(section.getAnimations({ subtree: true }).map(animation => animation.finished));
   const result = await axe.run(section, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } });
@@ -192,8 +121,9 @@ it.each(['light', 'dark'])('keeps the Chinese access card readable in %s mode', 
   localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, 'zh-CN');
   document.documentElement.classList.add(theme);
   mount();
-  await expect.element(page.getByRole('heading', { name: '预览需要授权', exact: true })).toBeVisible();
-  await expect.element(page.getByRole('button', { name: '查看权限', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('heading', { name: '预览受到限制', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: '查看诊断', exact: true })).toBeVisible();
   await Promise.all(document.querySelector('.plugin-preview-access-card')!.getAnimations().map(animation => animation.finished));
-  await page.screenshot({ path: `__screenshots__/preview-access-zh-${theme}.png` });
+  const card = document.querySelector<HTMLElement>('.plugin-preview-access-card')!;
+  expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
 });

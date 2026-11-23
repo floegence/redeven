@@ -33,8 +33,6 @@ import { installedPluginLaunchLabel } from './pluginInstalledLaunch';
 import { InspectionReview } from './ExternalPluginInstallDialog';
 import { createInstallPermissionChoices } from './InstallPermissionChoices';
 import { PLUGIN_PACKAGE_DIALOG_CLASS } from './pluginPresentation';
-import { useSettingsPanelHost } from '../../../../../settings_ui/src/SettingsPanelHost';
-import { pluginAuthorSettingsResource, type PluginAuthorSettingsTarget } from './pluginSettingsTarget';
 import { getPluginSurfaceActionState, type PluginSurfaceContextMenuEvent, type PluginSurfaceSelectionEvent } from '@floegence/redevplugin-ui';
 import { PluginCommentCanvas, type PluginCapturePlacement } from './PluginCommentCanvas';
 import { PluginCommentEntry, PluginCommentToolbar } from './PluginCommentToolbar';
@@ -81,7 +79,6 @@ export type PluginCreationWorkspaceProps = Readonly<{
 
 export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JSX.Element {
   const i18n = useI18n();
-  const settingsHost = useSettingsPanelHost();
   const initialID = props.draftID;
   const requestID = crypto.randomUUID();
   const [draft, setDraft] = createSignal<PluginDraft>();
@@ -91,9 +88,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   const [composerSaved, setComposerSaved] = createSignal(false);
   const [renameOpen, setRenameOpen] = createSignal(false);
   const [capabilitiesOpen, setCapabilitiesOpen] = createSignal(false);
-  const [previewReview, setPreviewReview] = createSignal<string>();
-  const [accessChecking, setAccessChecking] = createSignal(false);
-  const [accessCheckFailed, setAccessCheckFailed] = createSignal(false);
   const [name, setName] = createSignal('');
   const [error, setError] = createSignal('');
   const [packageConflict, setPackageConflict] = createSignal(false);
@@ -651,28 +645,11 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     undefined,
     { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
-  const previewIdentity = createMemo(() => {
-    const owner = draft(), selected = snapshot()?.preview;
-    return JSON.stringify([owner?.id, owner?.workspace_id, selected?.artifact_id, selected?.plugin_instance_id, selected?.generation]);
-  });
   const previewAccess = createMemo(() => {
     const target = preview()?.target;
     const record = snapshot()?.plugins.find(item => item.plugin_instance_id === target?.pluginInstanceID);
     return record?.action_state && target ? getPluginSurfaceActionState({ action_state: record.action_state }, target.surfaceID) : undefined;
   });
-  const reviewPreviewPermissions = (target: PluginAuthorSettingsTarget) => {
-    if (!settingsHost || !props.visible || applying() || previewClosed()
-      || target.workspaceID !== draft()?.workspace_id || target.draftID !== draft()?.id || !target.pluginInstanceID) return;
-    // Reviewing a running plugin must preserve its frame and unsaved state.
-    // Only a blocked preview waits here for permission recovery.
-    if (target.pluginInstanceID === snapshot()?.preview.plugin_instance_id && (!previewAccess()?.can_open || accessCheckFailed())) setPreviewReview(previewIdentity());
-    setAccessCheckFailed(false);
-    settingsHost.open({ section: 'plugins', resource: pluginAuthorSettingsResource(target) });
-  };
-  const reviewCurrentPreview = () => {
-    const owner = draft(), instance = snapshot()?.preview.plugin_instance_id;
-    if (owner?.workspace_id && instance) reviewPreviewPermissions({ kind: 'author_preview', draftID: owner.id, workspaceID: owner.workspace_id, pluginInstanceID: instance });
-  };
   const refresh = (): Promise<void> => {
     const id = draft()?.workspace_id;
     if (!id || disposed || !props.visible || draft()?.lifecycle !== 'active' || applying() || leaving() || deleting()) return Promise.resolve();
@@ -691,37 +668,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
     });
     return refreshPending;
   };
-  const checkPreviewAccess = async () => {
-    if (accessChecking() || !props.visible || applying() || leaving()) return;
-    const identity = previewIdentity();
-    setAccessChecking(true); setAccessCheckFailed(false);
-    let checked = false;
-    try {
-      // A pre-review request cannot certify post-review access. Wait for it,
-      // then read the selected artifact and canonical inventory afresh.
-      await refreshPending?.catch(() => {});
-      if (disposed || identity !== previewIdentity() || !props.visible || applying() || leaving()) return;
-      await refresh();
-      checked = true;
-    } catch {
-      checked = true;
-      if (!disposed && identity === previewIdentity()) setAccessCheckFailed(true);
-    } finally {
-      if (!disposed && identity === previewIdentity()) {
-        setAccessChecking(false);
-        if (checked) setPreviewReview(undefined);
-      }
-    }
-  };
-  createEffect(on(previewIdentity, () => {
-    setPreviewReview(undefined); setAccessChecking(false); setAccessCheckFailed(false);
-  }, { defer: true }));
-  if (settingsHost) createEffect(on(settingsHost.present, (present, previous) => {
-    if (previous && !present && previewReview()) void checkPreviewAccess();
-  }, { defer: true }));
-  createEffect(on(() => props.visible, visible => {
-    if (visible && previewReview() && !settingsHost?.present()) void checkPreviewAccess();
-  }, { defer: true }));
   const schedule = () => {
     if (disposed) return;
     timer = setTimeout(async () => {
@@ -1294,7 +1240,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
             ...(!currentInstalled() && installedInstance() && props.onOpenInstalled ? [{ id: 'open', label: installedActionLabel(), disabled: openingInstalled() }] : []),
             ...(narrow() && preview() ? [{ id: 'comment', label: i18n.t('uiCopy.plugin.creation.comment') }] : []),
             ...(draft()?.workspace_id ? [{ id: 'capabilities', label: i18n.t('uiCopy.plugin.creation.capabilities.action'), disabled: applying() || previewClosed() }] : []),
-            ...(settingsHost && snapshot()?.preview.plugin_instance_id ? [{ id: 'permissions', label: i18n.t('uiCopy.plugin.external.permissions') }] : []),
             { id: 'checks', label: i18n.t('uiCopy.plugin.creation.checks') },
             { id: 'rename', label: i18n.t('uiCopy.plugin.creation.rename') },
             { id: 'delete', label: i18n.t('uiCopy.plugin.creation.deleteDraft') },
@@ -1308,8 +1253,6 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               toggleCommentMode();
             } else if (id === 'capabilities') {
               setCapabilitiesOpen(true);
-            } else if (id === 'permissions') {
-              reviewCurrentPreview();
             } else if (id === 'checks') {
               setChecks(true);
             } else if (id === 'rename') {
@@ -1330,8 +1273,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       </header>
       <PluginAuthorCapabilities open={capabilitiesOpen() && props.visible && !applying() && !previewClosed()}
         workspaceID={draft()?.workspace_id ?? ''} artifactID={snapshot()?.preview.artifact_id}
-        onOpenChange={setCapabilitiesOpen}
-        onPermissions={settingsHost ? reviewPreviewPermissions : undefined} />
+        onOpenChange={setCapabilitiesOpen} />
       <Show when={error()}>
         <div role="alert" class="flex shrink-0 items-center gap-2 border-b px-3 py-2 text-xs text-destructive">
           <span class="min-w-0 flex-1 break-words">{error()}</span>
@@ -1488,18 +1430,16 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               }
             >
               {(value) => (
-                <Show when={previewAccess()?.can_open && !previewReview() && !accessCheckFailed()} fallback={
-                  <PluginPreviewAccess state={accessCheckFailed() ? undefined : previewAccess()}
-                    checking={accessChecking()} reviewOpen={!!previewReview() && !accessChecking()} checkFailed={accessCheckFailed()}
-                    onReview={settingsHost && props.canManage && !accessCheckFailed() ? reviewCurrentPreview : undefined}
-                    onCheck={() => void checkPreviewAccess()} onDetails={() => setCapabilitiesOpen(true)} />
+                <Show when={previewAccess()?.can_open} fallback={
+                  <PluginPreviewAccess state={previewAccess()} onDetails={() => setCapabilitiesOpen(true)} />
                 }>
                   <PluginAuthorPreview
                     workspaceID={draft()!.workspace_id!}
                     target={value.target}
                     refreshInventory={async () => {
+                      if (disposed || !props.visible || applying() || leaving() || deleting() || previewClosed()) return false;
                       await refresh();
-                      return true;
+                      return !disposed && props.visible && !applying() && !leaving() && !deleting() && preview() === value && previewAccess()?.can_open === true;
                     }}
                     centerEntry={props.centerEntry}
                     visible={props.visible && (!narrow() || tab() === 'preview')}

@@ -127,10 +127,10 @@ render(
           <Show when={items().find(item => item.pluginInstanceID === installedTarget()?.pluginInstanceID)}>{item => <PluginPermissionInventory
             item={item()} canManage commandPending={false} onCommand={command => void lifecycle.execute(command).then(refreshInstalled).catch(fail)} />}</Show>
         </Dialog>
-        <Dialog open={!!settings()} onOpenChange={open => { if (!open) setSettings(null); }} title="Preview permissions">
+        <Dialog open={!!settings()} onOpenChange={open => { if (!open) setSettings(null); }} title="Preview connections">
           <Show when={settingsTarget()}>{target => <div data-preview-settings-instance={target().pluginInstanceID}>
             <PluginAuthorAccess workspaceID={target().workspaceID} pluginInstanceID={target().pluginInstanceID!}
-              canManage visible={!!settings()} onChanged={async () => {}} onError={fail} />
+              canManage embeddedConnections visible={!!settings()} />
           </div>}</Show>
         </Dialog>
         </SettingsPanelContext.Provider>

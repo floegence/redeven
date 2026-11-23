@@ -349,6 +349,9 @@ func openConversationSurface(t *testing.T, f *installedConversationFixture, plat
 func openConversationSurfaceWithPermissions(t *testing.T, f *installedConversationFixture, platform *host.Host, permissions []string) {
 	t.Helper()
 	ctx := f.ctx
+	if platform != f.integration.host {
+		permissions = nil
+	}
 	current := func() registry.PluginRecord {
 		t.Helper()
 		records, err := platform.ListPlugins(ctx)

@@ -431,7 +431,12 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 	if err != nil {
 		return host.Config{}, nil, nil, err
 	}
-	ioModule, err := newIOModule(opts.AgentHomeDir, sessions.resolver.cache, opts.ResolveWorkspacePath)
+	var ioModule *host.IOModule
+	if withAssets {
+		ioModule, err = newIOModule(opts.AgentHomeDir, sessions.resolver.cache, opts.ResolveWorkspacePath)
+	} else {
+		ioModule, err = newDevelopmentIO(root, sessions.resolver.cache)
+	}
 	if err != nil {
 		return host.Config{}, nil, nil, err
 	}
@@ -441,7 +446,13 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 			return hostnetwork.NewTransport(config), nil
 		},
 	})
-	processSupervisor, err := newProcessSupervisor(sessions, opts.ResolveProcessSecret)
+	var supervisor *processruntime.Supervisor
+	if withAssets {
+		supervisor, err = newProcessSupervisor(sessions, opts.ResolveProcessSecret)
+	} else {
+		// Admit the package and its UI without giving a draft ambient processes or credentials.
+		supervisor, err = processruntime.NewSupervisor(processruntime.Options{Permission: func(context.Context, processruntime.Owner) error { return processruntime.ErrPermissionDenied }})
+	}
 	if err != nil {
 		return host.Config{}, nil, nil, err
 	}
@@ -510,7 +521,7 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 			PrivateNetwork:  newNetworkPolicyAdapter(sessions.resolver.cache),
 		},
 		Secrets:    &host.SecretsModule{Store: secretStore},
-		Process:    &host.ProcessModule{Supervisor: processSupervisor},
+		Process:    &host.ProcessModule{Supervisor: supervisor},
 		Background: &host.BackgroundModule{RunnerFactory: host.NewBackgroundWorkerRunner, Policy: newBackgroundPolicyAdapter(opts.PermissionPolicy)},
 		ExternalPackage: &host.ExternalPackageModule{
 			SourceID:  "redeven.external-package",
@@ -523,6 +534,7 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 	}
 	if !withAssets {
 		hostConfig.StateRoot = ""
+		hostConfig.Background = nil
 	}
 	closers = append(closers, func() error {
 		var failure error

@@ -55,6 +55,57 @@ type libraryBody struct {
 	Next string `json:"next_cursor,omitempty"`
 }
 
+// A development library is the current binding's history. Selected native
+// conversations keep their existing picker identity and independent authority.
+func (s *Service) developmentLibrary(ctx context.Context, meta *session.Meta, source capability.ExecutionBinding) (bool, error) {
+	s.mu.Lock()
+	h, ok := s.pluginFlowerHost.(interface {
+		DevelopmentLibrary(context.Context, *session.Meta, capability.ExecutionBinding) (bool, error)
+	})
+	s.mu.Unlock()
+	if !ok {
+		return false, nil
+	}
+	return h.DevelopmentLibrary(ctx, meta, source)
+}
+
+func (s *Service) scopedLibrary(ctx context.Context, meta *session.Meta, owner pluginflower.Owner, in libraryReadInput, development bool) (threadquery.Scope, error) {
+	if !development {
+		return s.pluginLibraryScope(ctx, meta, owner, in)
+	}
+	if meta == nil || !meta.CanRead || meta.UserPublicID != owner.User || meta.EndpointID != owner.Environment || meta.NamespacePublicID == "" || s.temporaryParent != nil {
+		return threadquery.Scope{}, pluginflower.ErrUnavailable
+	}
+	conversations, err := s.pluginFlower.Conversations(ctx, owner, in.Binding)
+	if err != nil {
+		return threadquery.Scope{}, err
+	}
+	scope := threadquery.Scope{Authority: pluginFlowerRequestKey(in.Binding, meta.NamespacePublicID, "development-library", in.Thread)}
+	for _, c := range conversations {
+		if c.ThreadID == "" || c.Lifecycle != "active" || in.Thread != "" && c.ThreadID != in.Thread {
+			continue
+		}
+		var creation pluginConversationPreferences
+		if err := decodePluginFlowerJSON(c.Creation, &creation); err != nil {
+			return threadquery.Scope{}, err
+		}
+		if !creation.HostAgent {
+			continue
+		}
+		row, err := s.threadsDB.GetThreadSettings(ctx, owner.Environment, c.ThreadID)
+		if err != nil {
+			return threadquery.Scope{}, err
+		}
+		if row != nil && row.NamespacePublicID == meta.NamespacePublicID {
+			scope.ThreadIDs = append(scope.ThreadIDs, identity.ThreadID(c.ThreadID))
+		}
+	}
+	if in.Thread != "" && len(scope.ThreadIDs) != 1 {
+		return threadquery.Scope{}, pluginflower.ErrUnavailable
+	}
+	return scope, nil
+}
+
 // Ordinary roots have the same product membership as the native sidebar. A
 // plugin authorization never adds that caller to ordinary execution or observations.
 func (s *Service) pluginLibraryScope(ctx context.Context, meta *session.Meta, owner pluginflower.Owner, in libraryReadInput) (threadquery.Scope, error) {
@@ -109,7 +160,7 @@ func (s *Service) pluginLibraryScope(ctx context.Context, meta *session.Meta, ow
 	}
 }
 
-func (s *Service) readPluginLibrary(ctx context.Context, meta *session.Meta, owner pluginflower.Owner, source capability.ExecutionBinding, arguments map[string]any) (any, error) {
+func (s *Service) readPluginLibrary(ctx context.Context, meta *session.Meta, owner pluginflower.Owner, source capability.ExecutionBinding, arguments map[string]any, development bool) (any, error) {
 	// This permission is distinct from reading the calling plugin's own history.
 	if source.Effect != capability.EffectRead || !slices.Contains(source.Permissions.Granted, "agent.conversation.library.read") {
 		return nil, pluginflower.ErrUnavailable
@@ -129,14 +180,16 @@ func (s *Service) readPluginLibrary(ctx context.Context, meta *session.Meta, own
 	if !ok {
 		return nil, pluginflower.ErrUnavailable
 	}
-	scope, err := s.pluginLibraryScope(ctx, meta, owner, in)
+	scope, err := s.scopedLibrary(ctx, meta, owner, in, development)
 	if err != nil {
 		return nil, err
 	}
 	var result any
 	switch source.TargetMethod {
 	case "agent.conversation.library.attachment":
-		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, pluginConversationScope{Owner: owner, BindingID: in.Binding, SharedThread: in.Thread})
+		if !development {
+			ctx = context.WithValue(ctx, pluginConversationScopeKey{}, pluginConversationScope{Owner: owner, BindingID: in.Binding, SharedThread: in.Thread})
+		}
 		result, err = s.pluginAttachment(ctx, meta, scope, in, in.Index, source)
 	case "agent.conversation.library.get":
 		if in.Thread == "" {
@@ -188,7 +241,7 @@ func (s *Service) readPluginLibrary(ctx context.Context, meta *session.Meta, own
 		return nil, err
 	}
 	if in.Thread != "" {
-		if _, err := s.pluginLibraryScope(ctx, meta, owner, in); err != nil {
+		if _, err := s.scopedLibrary(ctx, meta, owner, in, development); err != nil {
 			return nil, err
 		}
 	}

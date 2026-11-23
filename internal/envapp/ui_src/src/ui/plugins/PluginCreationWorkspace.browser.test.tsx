@@ -10,7 +10,6 @@ import type { PluginCreationWorkspaceProps } from './PluginCreationWorkspace';
 import type { PluginInventoryItem } from './pluginTypes';
 import { PluginCreationWorkspace } from './PluginCreationWorkspace';
 import { SettingsPanelContext } from '../../../../../settings_ui/src/SettingsPanelHost';
-import { pluginAuthorSettingsResource } from './pluginSettingsTarget';
 import { createFlowerComposerDraftCoordinator, type FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
 import type { PluginDraft } from './pluginCreationApi';
 import { removePluginComposer } from './pluginComposerPersistence';
@@ -796,7 +795,7 @@ it('shows actual failed build stages and bounded command output', async () => {
   await expect.element(page.getByText('Showing partial content (truncated).', { exact: true })).toBeVisible();
 });
 
-it('routes preview permissions to the global settings dialog with exact author identity', async () => {
+it('offers read-only capabilities without a preview grant command', async () => {
   const original = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (...args) => String(args[0]).endsWith('/status')
     ? Response.json({ data: { artifacts: [], preview: { plugin_instance_id: 'preview-exact', generation: 1 }, plugins: [] } })
@@ -804,18 +803,18 @@ it('routes preview permissions to the global settings dialog with exact author i
   const { settingsOpen } = mount();
   await expect.element(page.getByText('Task timer', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Permissions', exact: true }).click();
-  expect(settingsOpen).toHaveBeenCalledWith({ section: 'plugins', resource: pluginAuthorSettingsResource({ draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'preview-exact' }) });
+  await expect.element(page.getByRole('menuitem', { name: 'Capabilities', exact: true })).toBeVisible();
+  expect(page.getByRole('menuitem', { name: 'Permissions', exact: true }).query()).toBeNull();
+  expect(settingsOpen).not.toHaveBeenCalled();
   expect(document.querySelector('[data-plugin-author-access]')).toBeNull();
 });
 
-it('opens capability inspection and uses its observed preview for settings', async () => {
+it('refreshes capability diagnostics without navigating to installation settings', async () => {
   const original = vi.mocked(fetch).getMockImplementation()!;
   const binding = { binding_id: 'flower', contract: { contract_id: 'redevplugin.agent.conversation', contract_version: '1.3.0' }, contract_available: true, adapter_registered: true, methods: [{ method: 'agent.conversation.get', declared: true, confirmation_required: false, required_permissions: ['agent.conversation.read'], missing_permissions: ['agent.conversation.read'], blockers: ['permission_required'] }] };
   let missingAccess = false;
   vi.mocked(fetch).mockImplementation(async (...args) => String(args[0]).endsWith('/capabilities')
     ? Response.json({ data: { scope: 'author_preview', state: 'observed', platform_version: '3.33.0',
-      settings_target: { kind: 'author_preview', draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'inspected-preview' },
       preview: { artifact_id: 'build', workspace_id: 'author-1', generation: 1, capabilities: { plugin_instance_id: 'inspected-preview', plugin_version: '1.0.0', bindings: missingAccess ? [binding] : [] } },
     } }) : original(...args));
   const { settingsOpen } = mount();
@@ -826,8 +825,9 @@ it('opens capability inspection and uses its observed preview for settings', asy
   expect(page.getByRole('button', { name: 'View permissions', exact: true }).query()).toBeNull();
   missingAccess = true;
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  expect(settingsOpen).toHaveBeenCalledExactlyOnceWith({ section: 'plugins', resource: pluginAuthorSettingsResource({ draftID: 'draft-1', workspaceID: 'author-1', pluginInstanceID: 'inspected-preview' }) });
+  await expect.element(page.getByText('agent.conversation.get', { exact: true })).toBeVisible();
+  expect(page.getByRole('button', { name: 'View permissions', exact: true }).query()).toBeNull();
+  expect(settingsOpen).not.toHaveBeenCalled();
   expect(vi.mocked(fetch).mock.calls.filter(([input]) => /grant|install|surface\/open/u.test(String(input)))).toHaveLength(0);
 });
 

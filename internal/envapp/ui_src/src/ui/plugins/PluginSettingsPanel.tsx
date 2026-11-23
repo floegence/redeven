@@ -162,8 +162,7 @@ export function PluginSettingsPanel(props: { resource?: string; installed?: Plug
     <For each={visited()}>{entry => <div hidden={exactKey() !== entry.key || !props.resource} class="min-w-0">
       <PluginAuthorAccess workspaceID={entry.target.workspaceID} pluginInstanceID={entry.target.pluginInstanceID}
         embeddedConnections visible={active() && exactKey() === entry.key && !!props.resource}
-        authorityKey={authority()} refreshRevision={refresh()} canManage={!!authority() && ctx.canAdmin()}
-        onChanged={async () => { env.bumpSettingsSeq(); }} onError={error => ctx.notify.error(i18n.t('uiCopy.plugin.creation.accessLoadFailed'), String(error))} />
+        authorityKey={authority()} refreshRevision={refresh()} canManage={!!authority() && ctx.canAdmin()} />
     </div>}</For>
   </div>;
 }

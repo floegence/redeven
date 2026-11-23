@@ -21,7 +21,7 @@ func TestAuthorCapabilityFactsSurviveTheFinalModelBoundary(t *testing.T) {
 	result := ToolResult{ToolName: "plugin_author_get_status", Status: toolResultStatusSuccess, Data: map[string]any{
 		"workspace": map[string]any{"source_directory": "/managed/source"}, "documentation": authorguide.Catalog(),
 		"build": map[string]any{"output": strings.Repeat("log", 20000)}, "artifacts": []any{},
-		"preview_inspection": map[string]any{"scope": "author_preview", "state": "observed", "settings_target": map[string]any{"pluginInstanceID": "exact-preview"},
+		"preview_inspection": map[string]any{"scope": "author_preview", "state": "observed",
 			"preview": map[string]any{"artifact_id": "exact-artifact", "generation": 9, "latest_rejection": map[string]any{"method": "agent.conversation.bind", "business_error_code": "CONVERSATION_CONFLICT"}, "capabilities": map[string]any{"plugin_instance_id": "exact-preview", "bindings": []any{map[string]any{"binding_id": "example", "methods": methods}}}}},
 	}}
 	encoded, err := encodeModelToolResult(result)

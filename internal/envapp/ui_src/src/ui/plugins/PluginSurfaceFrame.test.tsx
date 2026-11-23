@@ -907,6 +907,24 @@ describe('PluginSurfaceBody', () => {
     expect(mount.querySelector('[data-plugin-surface-error]')?.textContent).toContain('surface terminated');
   });
 
+  it('replaces an invalid ready preview lease once and waits for the current inventory', async () => {
+    const mount = document.createElement('div'); document.body.append(mount);
+    const coordinator = createCoordinator(createHost());
+    const refreshInventory = vi.fn(async () => true);
+    dispose = render(() => <PluginSurfaceBody recoverInvalidLease coordinator={coordinator} confirmationQueue={createConfirmationQueue()}
+      target={target} visible refreshInventory={refreshInventory} onRetirementError={vi.fn()} />, mount);
+    await flushAsync();
+    const error = Object.assign(new Error('invalid lease'), { errorCode: 'PLUGIN_GATEWAY_TOKEN_INVALID' }) as PluginBridgeError;
+    vi.mocked(coordinator.open).mock.calls[0]?.[2]?.onError?.(error);
+    await flushAsync();
+    expect(coordinator.open).toHaveBeenCalledTimes(2);
+    expect(refreshInventory).toHaveBeenCalledOnce();
+    vi.mocked(coordinator.open).mock.calls[1]?.[2]?.onError?.(error);
+    await flushAsync();
+    expect(coordinator.open).toHaveBeenCalledTimes(2);
+    expect(mount.querySelector('[data-plugin-surface-error]')).not.toBeNull();
+  });
+
   it('keeps the first opening error visible when cleanup and open settlement also fail', async () => {
     const mount = document.createElement('div');
     document.body.append(mount);

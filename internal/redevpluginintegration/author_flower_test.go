@@ -25,7 +25,6 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/execution"
 	"github.com/floegence/redevplugin/v3/pkg/host"
 	"github.com/floegence/redevplugin/v3/pkg/manifest"
-	"github.com/floegence/redevplugin/v3/pkg/permissions"
 )
 
 func authorConversationFixture(t *testing.T, provider config.AIProvider, ui ...string) *installedConversationFixture {
@@ -365,10 +364,9 @@ func TestAuthorFlowerIsolationRevocationRestartAndDeletion(t *testing.T) {
 		p := *f
 		p.ctx = ctx
 		p.installed = env.Snapshot().PluginInstanceID
-		// Formal grants must not be inherited by the preview.
-		_, err = env.Host().CallInstalledCapability(ctx, host.InstalledCapabilityRequest{PluginInstanceID: p.installed, Method: "agent.conversation.bind", Params: map[string]any{"object_key": "same-object", "profile": map[string]any{"id": "assistant", "instructions": "Help", "methods": []any{}}}})
-		if !errors.Is(err, permissions.ErrPermissionDenied) {
-			t.Fatalf("preview inherited permission: %v", err)
+		grants, err := env.Host().ListPermissionGrants(ctx, host.ListPermissionGrantsRequest{PluginInstanceID: p.installed})
+		if err != nil || len(grants) != 0 {
+			t.Fatalf("unexpected development grants: %v %v", grants, err)
 		}
 		openConversationSurface(t, &p, env.Host(), nil)
 		binding, conversation := bind(&p)
@@ -397,7 +395,7 @@ func TestAuthorFlowerIsolationRevocationRestartAndDeletion(t *testing.T) {
 		t.Fatalf("preview inventory: %v %v", records, err)
 	}
 	r := records[0]
-	if _, err = p.fixture.platform.RevokePermission(scope, host.RevokePermissionRequest{PluginInstanceID: r.PluginInstanceID, PermissionID: "agent.conversation.read", ExpectedPolicyRevision: r.PolicyRevision, ExpectedManagementRevision: r.ManagementRevision, ExpectedRevokeEpoch: r.RevokeEpoch}); err != nil {
+	if _, err = p.fixture.platform.PutSecurityPolicy(scope, host.PutSecurityPolicyRequest{PluginInstanceID: r.PluginInstanceID, DeniedMethods: []string{"agent.conversation.observe", "agent.conversation.get"}, ExpectedPolicyRevision: r.PolicyRevision, ExpectedManagementRevision: r.ManagementRevision, ExpectedRevokeEpoch: r.RevokeEpoch}); err != nil {
 		t.Fatal(err)
 	}
 	deadline, cancel := context.WithTimeout(scope, 5*time.Second)
@@ -600,10 +598,7 @@ func TestAuthorFlowerBrowser(t *testing.T) {
 	p := *f
 	p.ctx = ctx
 	p.installed = env.Snapshot().PluginInstanceID
-	// First-use acceptance starts without preview grants. The browser must review
-	// capability facts and grant each permission through the trusted product UI.
-	// Opening the surface itself requires grants. Leave it unopened until the
-	// browser grants them through the exact preview's trusted settings.
+	// Leave the preview untouched. The browser must open it with no stored grant.
 	defer func() {
 		if !t.Failed() {
 			return

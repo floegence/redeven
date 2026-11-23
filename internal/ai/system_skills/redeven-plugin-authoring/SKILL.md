@@ -115,27 +115,25 @@ unknown. Do not infer a cause from error wording alone.
 After the workspace applies a build, inspect `preview_inspection` in status.
 For a failed action, check `preview.latest_rejection` and its method and business
 code. This is a past observation for the applied package, not a current grant
-decision. Fix missing role declarations and binding conflicts in the source;
-offer permission review only for an observed current permission blocker.
-It identifies the exact preview artifact and instance and reports registered
-adapters, method declarations, missing permissions and policy blockers. Use
+decision. Fix missing role declarations and binding conflicts in the source.
+Inspection identifies the exact preview artifact and instance and reports
+adapters, method declarations and policy blockers. Use
 `binding_id` and/or `method` to narrow a large result. Truncated results are
 partial; a failed inspection is unknown, and no applied preview is not a
 permission diagnosis. An undeclared method requires a source change and rebuild;
 granting permissions cannot declare it. Do not infer missing consent from a
-generic permission error or direct users to installed-instance settings for a
-preview. The workspace's More > Capabilities > View permissions opens the exact
-preview's trusted settings. Author full-access mode grants no plugin authority.
-
-The preview now presents Host-observed startup blockers directly, with View
-permissions for the exact preview and automatic continuation after review and a
-fresh inventory read. A policy restriction cannot be repaired by granting access.
+generic permission error. Use More > Capabilities for read-only diagnostics.
+Declared methods backed by development resources work without installation
+grants. Draft file mounts and plugin-owned conversations belong to the draft.
+Picking a real resource, configuring a connection, or confirming a specific
+action is separate from granting plugin permissions. A restricted resource
+cannot be unlocked by visiting settings. Installation has its own review.
 Follow the published guide's scoped `required_methods` instructions when local
 content can render before capability setup. Keep local content and configuration
 controls usable when binding or conversation setup is unavailable; do not remove
 features, guess grants, or turn every declared method into a startup dependency.
-First-use acceptance begins at the blocked preview itself: exercise cancellation,
-permission review and continuation without manually reloading the workspace.
+Verify the requested action from a fresh preview without manually granting
+permissions or reloading. Verify installation separately.
 
 Inspection does not invoke adapters or models. No observed admission blocker,
 successful package tests and installation readiness are separate from a working
@@ -335,6 +333,6 @@ Redeven goes through Plugin Center's inspect, review, and confirm flow. Ordinary
 plugin packages require no signature or publisher registration. Wait for the
 durable installation receipt before reporting success. The trusted install dialog
 lets the user allow specific permissions for the installed instance; never copy
-preview grants or add an application-owned Flower permission switch. A receipt is
+development access or add an application-owned Flower permission switch. A receipt is
 not proof of launch or a successful Flower turn. Recheck the installed instance
 and distinguish missing access from model configuration or a failed invocation.

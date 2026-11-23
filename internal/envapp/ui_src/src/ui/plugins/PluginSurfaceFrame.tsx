@@ -27,6 +27,7 @@ export type PluginSurfaceBodyProps = {
   visible: boolean;
   pointerLockEnabled?: boolean;
   refreshInventory?: () => Promise<boolean>;
+  recoverInvalidLease?: boolean;
   registerClose?: (close: (() => Promise<boolean>) | null) => void;
   onActivate?: () => void;
   onContextMenu?: (event: PluginSurfaceContextMenuEvent) => void;
@@ -45,6 +46,7 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
   let mounted = true;
   let closePromise: Promise<boolean> | undefined;
   let firstTerminalError: Error | undefined;
+  let attemptedLeaseRecovery = false;
   let themeObserver: MutationObserver | undefined;
   let surfaceContextRevision = 1;
   let currentSurfaceContext = createRedevenPluginSurfaceContext(surfaceContextRevision, i18n.locale());
@@ -113,15 +115,21 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
     setLoadState('error');
     settleCloseConfirmation?.(false);
     setErrorMessage(firstTerminalError.message || code || i18n.t('uiCopy.plugin.surfaceFailed'));
-    if (first) void Promise.resolve().then(() => {
+    if (first && !(props.recoverInvalidLease && code === 'PLUGIN_GATEWAY_TOKEN_INVALID')) void Promise.resolve().then(() => {
       if (mounted && slot === ownedSlot) return props.refreshInventory?.();
     }).catch(() => undefined);
     return { error: firstTerminalError, first };
   };
 
   const failSurface = (ownedSlot: PluginSurfaceSlot, error: unknown) => {
+    const wasReady = loadState() === 'ready';
     const terminal = recordTerminalError(ownedSlot, error);
-    if (terminal?.first) void props.coordinator.fail(ownedSlot, terminal.error).catch(props.onRetirementError);
+    if (!terminal?.first) return;
+    const recover = wasReady && props.visible && pageVisible() && props.recoverInvalidLease && !attemptedLeaseRecovery && errorCode() === 'PLUGIN_GATEWAY_TOKEN_INVALID';
+    if (recover) attemptedLeaseRecovery = true;
+    void props.coordinator.fail(ownedSlot, terminal.error).then(() => {
+      if (recover && mounted && slot === ownedSlot && props.visible && pageVisible()) return retrySurface();
+    }).catch(props.onRetirementError);
   };
 
   const publishContext = () => {

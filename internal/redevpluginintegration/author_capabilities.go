@@ -13,7 +13,7 @@ import (
 
 // Product notes complement the released reference, not its SDK/permission rules.
 const pluginAuthorHostGuide = `Redeven supports scoped Flower conversations and its official embedded view in installed plugins and author previews when the capability adapter is configured. Inspect the current preview to confirm its actual registration and method declarations. The author's chat model and full-access mode do not grant plugin authority.
-The creation preview presents canonical surface startup blockers before opening. Its View permissions action opens exact-instance settings and continues after review and a fresh authoritative read. More > Capabilities remains available for detailed inspection; its View permissions action and More > Permissions use the same preview target. Policy restrictions are not consent requests. Installed plugin settings apply only to that installed instance. Do not instruct preview users to install or switch instances to repair their current preview.
+Declared methods can use development resources directly. The preview does not use installation grants. More > Capabilities shows declarations, unavailable adapters and policy restrictions for this build. Select real resources or confirm specific operations only when requested by the host. An installed plugin uses its own explicitly reviewed permissions. Do not instruct preview users to grant permissions, install or switch instances to repair a preview.
 Read the agent-conversation overview for Flower integration, including model selection, lifetime, host review and the official view.
 Inspecting capabilities never selects a model or runs a provider. Successful build stages and ready_for_install are packaging/install facts only. Read the source and exercise the requested user flow before asserting business completion. If user authorization blocks acceptance, report the exact instance, method and observed blocker without inventing grants, querying private platform databases, removing requested features or treating all permission failures as consent requests.`
 
@@ -23,15 +23,7 @@ type authorCapabilityInspection struct {
 	PlatformVersion string                       `json:"platform_version"`
 	Code            string                       `json:"code,omitempty"`
 	Preview         *authoring.PreviewInspection `json:"preview,omitempty"`
-	SettingsTarget  *authorSettingsTarget        `json:"settings_target,omitempty"`
 	Filter          map[string]any               `json:"filter,omitempty"`
-}
-
-type authorSettingsTarget struct {
-	Kind             string `json:"kind"`
-	DraftID          string `json:"draftID"`
-	WorkspaceID      string `json:"workspaceID"`
-	PluginInstanceID string `json:"pluginInstanceID"`
 }
 
 func (a *authorBackend) inspectAuthorPreview(ctx context.Context, meta *session.Meta, id string) authorCapabilityInspection {
@@ -79,7 +71,6 @@ func (a *authorBackend) inspectAuthorPreview(ctx context.Context, meta *session.
 		result.State = "not_applied"
 		return result
 	}
-	result.SettingsTarget = &authorSettingsTarget{Kind: "author_preview", DraftID: draft.ID, WorkspaceID: id, PluginInstanceID: inspection.Capabilities.PluginInstanceID}
 	return result
 }
 

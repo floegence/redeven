@@ -29,26 +29,22 @@ it.each(['none', 'connection', 'permission'] as const)('projects %s options from
   api.catalog.mockResolvedValue({ plugins: [installed] });
   api.requirements.mockResolvedValue({ ...requirements, required_permissions: mode === 'permission' ? ['metrics.read'] : [] });
   const controller = new AbortController();
-  await expect(loadAuthorSettingsAvailability('author-a', controller.signal)).resolves.toEqual({ pluginInstanceID: 'preview-a', hasOptions: mode !== 'none' });
+  await expect(loadAuthorSettingsAvailability('author-a', controller.signal)).resolves.toEqual({ pluginInstanceID: 'preview-a', hasOptions: mode === 'connection' });
   expect(api.identity).toHaveBeenCalledWith('author-a', controller.signal); expect(api.client).toHaveBeenCalledWith('author-a');
   expect(api.catalog).toHaveBeenCalledWith({ signal: controller.signal });
-  expect(api.requirements).toHaveBeenCalledWith({ plugin_instance_id: 'preview-a' }, { signal: controller.signal });
+  expect(api.requirements).not.toHaveBeenCalled();
 });
 it('does not open a platform when the draft has no preview', async () => {
   api.identity.mockResolvedValue({ preview: {} });
   await expect(loadAuthorSettingsAvailability('author-a', new AbortController().signal)).resolves.toBeNull();
   expect(api.client).not.toHaveBeenCalled();
 });
-it.each(['catalog', 'requirements', 'fingerprint', 'revision', 'version'])('rejects an inconsistent %s snapshot', async mismatch => {
-  if (mismatch === 'catalog') api.catalog.mockResolvedValue({ plugins: [] });
-  else api.requirements.mockResolvedValue({ ...requirements, ...({
-    requirements: { plugin_instance_id: 'other-instance' }, fingerprint: { active_fingerprint: 'changed' },
-    revision: { management_revision: 3 }, version: { plugin_version: '2.0.0' },
-  }[mismatch]) });
+it('rejects a missing preview instead of substituting another instance', async () => {
+  api.catalog.mockResolvedValue({ plugins: [{ ...record, plugin_instance_id: 'other-instance' }] });
   await expect(loadAuthorSettingsAvailability('author-a', new AbortController().signal)).rejects.toThrow('Preview settings identity changed');
 });
 it('does not turn failed reads into no-options metadata', async () => {
-  api.requirements.mockRejectedValue(new Error('offline'));
+  api.catalog.mockRejectedValue(new Error('offline'));
   await expect(loadAuthorSettingsAvailability('author-a', new AbortController().signal)).rejects.toThrow('offline');
 });
 it('rejects canceled identity and catalog replies', async () => {

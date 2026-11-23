@@ -29,7 +29,7 @@ Keep each thread's [working directory](flower-task-files.md) separate from the e
 
 `plugin_author_get_status` returns released guide catalog and exact `author_preview`. `plugin_author_read_guide` requires owned thread/read permission, accepts only catalog ID, returns imported version/reference, declarations and Redeven notes for trusted settings. Generic SDK guidance remains upstream. Docs are context, not requests or grants.
 
-Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding alone declares or grants nothing. Separate `method_not_declared`, missing grant, denial, unavailable adapter, `unavailable` read and `not_applied`. Filters report exact matches, never substitute; partial output keeps identity, complete visible blockers, counts and retained full result. Historical method rejection includes method/reason/time/validated error code, not prompt/reply, and cannot decide current admission. Use [preview checks](../ui/plugin-creation-interaction.md) then exercise the real flow; neither inspection nor `ready_for_install` proves completion. Configuration uses released `agent.configure` and trusted review/save even when availability reports a blocker. No inspection effect.
+Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding alone declares no method. A declared method backed by a development resource needs no installation grant. Distinguish `method_not_declared`, policy denial, absent adapter, `unavailable` inspection and `not_applied`. Filters report exact matches; partial output retains identity, blockers, counts and full result. Historical rejections include method/reason/time/validated error code, not prompt/reply, and do not decide current admission. Use [preview checks](../ui/plugin-creation-interaction.md) then exercise the real flow; neither inspection nor `ready_for_install` proves completion. Configuration uses released `agent.configure` and trusted review/save. Inspection has no side effects.
 
 ## Candidate and installation lifecycle
 
@@ -55,6 +55,6 @@ No direct registry writes, minted tokens, product-route asset exposure, inspecti
 
 # Evidence
 
-`author_capabilities_test.go` and final-encoding tests distinguish binding-only and declared-but-ungranted previews and preserve exact identity, partial markers and full output. Author browser acceptance verifies zero-grant review and deterministic native execution, not arbitrary package behavior.
+`author_capabilities_test.go` checks that a declared method can run without stored grants and that an undeclared method is diagnosed correctly. Final-encoding tests preserve exact identity, partial markers and full output. Author browser acceptance covers first use with no grant prompts, formal install review and deterministic native execution.
 
 `system_skills/redeven-plugin-authoring/SKILL.md` and AI authoring tests own guidance/scope. `author_icon_qualification_test.go` checks packaging, not aesthetics. `PluginFlowerAdmission` uses fixtures; `PluginCanvasWorkflow` verifies real WebGL annotation. `desktop/scripts/check-plugin-comment-capture.mjs` verifies post-query-navigation compositor capture excludes chrome. `plugin_comment_image_integration_test.go` verifies immutable image admission and restart bytes.

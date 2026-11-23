@@ -13,7 +13,6 @@ const api = vi.hoisted(() => ({ inspect: vi.fn() }));
 vi.mock('./pluginAuthorApi', async original => ({ ...await original<typeof import('./pluginAuthorApi')>(), inspectAuthorCapabilities: api.inspect }));
 const observed: AuthorCapabilityInspection = {
   scope: 'author_preview', state: 'observed', platform_version: '3.33.0',
-  settings_target: { kind: 'author_preview', draftID: 'draft', workspaceID: 'workspace', pluginInstanceID: 'preview-only' },
   preview: { workspace_id: 'workspace', artifact_id: 'artifact', generation: 2, capabilities: {
     plugin_instance_id: 'preview-only', plugin_version: '1.0.0', package_sha256: 'hash', observed_at: '2026-11-17T00:00:00Z',
     bindings: [{ binding_id: 'flower', contract: { contract_id: 'redevplugin.agent.conversation', contract_version: '1.1.0' }, contract_available: true, adapter_registered: true, official_view: true,
@@ -33,18 +32,16 @@ beforeEach(() => {
 afterEach(() => { dispose?.(); dispose = undefined; document.body.replaceChildren(); });
 function mount() {
   const [open, setOpen] = createSignal(true), [artifact, setArtifact] = createSignal('artifact');
-  const onPermissions = vi.fn();
   const root = document.createElement('div'); document.body.append(root);
-  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginAuthorCapabilities open={open()} workspaceID="workspace" artifactID={artifact()} onOpenChange={setOpen} onPermissions={onPermissions} /></I18nProvider></FloeConfigProvider>, root);
-  return { setOpen, setArtifact, onPermissions };
+  dispose = render(() => <FloeConfigProvider><I18nProvider><PluginAuthorCapabilities open={open()} workspaceID="workspace" artifactID={artifact()} onOpenChange={setOpen} /></I18nProvider></FloeConfigProvider>, root);
+  return { setOpen, setArtifact };
 }
-it('distinguishes missing declarations from grants and navigates to the inspected preview', async () => {
-  const { onPermissions } = mount();
+it('shows observed blockers without offering a development grant', async () => {
+  mount();
   await expect.element(page.getByText('Method not declared', { exact: true })).toBeVisible();
   expect(document.querySelector('[data-capability-method="agent.conversation.configure"]')!.textContent).not.toContain('Permission required');
   await expect.element(page.getByText('Permission required', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'View permissions', exact: true }).click();
-  expect(onPermissions).toHaveBeenCalledExactlyOnceWith(observed.settings_target);
+  expect(page.getByRole('button', { name: 'View permissions', exact: true }).query()).toBeNull();
   expect(api.inspect).toHaveBeenCalledTimes(1);
 });
 it('shows failure as unknown and retries without preserving a successful result', async () => {
@@ -80,11 +77,10 @@ it('keeps long method identifiers readable at phone width', async () => {
   binding.methods = Array.from({ length: 30 }, (_, index) => ({ ...binding.methods[1]!, method: `agent.conversation.longMethodIdentifier${index}` }));
   api.inspect.mockResolvedValue(large);
   mount();
-  await expect.element(page.getByRole('button', { name: 'View permissions', exact: true })).toBeVisible();
+  await expect.element(page.getByText('agent.conversation.longMethodIdentifier0', { exact: true })).toBeVisible();
   const body = document.querySelector('[data-plugin-author-capabilities]')!;
   expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
-  const button = [...document.querySelectorAll('button')].find(element => element.textContent === 'View permissions')!;
-  expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  expect(document.querySelectorAll('[data-capability-method]')).toHaveLength(30);
 });
 it('explains a past role conflict without asking for permissions when access is granted', async () => {
   const result = structuredClone(observed);
