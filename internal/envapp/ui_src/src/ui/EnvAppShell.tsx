@@ -11,7 +11,6 @@ import { createFlowerAskPage, type FlowerAskOwner } from '../../../../flower_ui/
 import type { ContextMenuRequest } from '@floegence/floe-webapp-core/ui';
 import { createFlowerContextSources, FlowerContextSources, FlowerContextSource } from './flower/FlowerContextSource';
 import type { ManualScreenshotSource } from '../../../../flower_ui/src/manualScreenshot';
-import { mountFlowerPageBackdrop } from './flower/flowerPageBackdrop';
 import { buildAskFlowerContextAction } from './contextActions/askFlower';
 import { FlowerHeaderAnchor, FlowerHeaderIsland, type IslandFilter, type IslandPage } from './flower/FlowerHeaderIsland';
 import { DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR } from '../../../../../desktop/src/shared/windowChromeContract';
@@ -1191,6 +1190,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   onCleanup(() => activityFlowerCompletionController.dispose());
   const [activityFlowerComposerFocusRequest, setActivityFlowerComposerFocusRequest] = createSignal(0);
+  const [overlayComposerFocusRequest, setOverlayComposerFocusRequest] = createSignal(0);
   const [activityFlowerOverlayHost, setActivityFlowerOverlayHost] = createSignal<HTMLElement | null>(null);
   const [activityFlowerCompanionContentHost, setActivityFlowerCompanionContentHost] = createSignal<HTMLElement | null>(null);
   const [activityFlowerCompanionPhase, setActivityFlowerCompanionPhase] = createSignal<BottomBarCompanionPhase>('collapsed');
@@ -1234,7 +1234,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (islandPage() === 'recent' && islandVisibleRows().length) return 36 + 26 * islandVisibleRows().length;
     return 32;
   };
-  const [islandActions, setIslandActions] = createSignal<FlowerIslandActions>();
+  const [productActions, setProductActions] = createSignal<FlowerIslandActions>();
+  const [overlayActions, setOverlayActions] = createSignal<FlowerIslandActions>();
+  const islandActions = () => overlayConversationOpen() ? overlayActions() : productActions();
   let islandTrigger: HTMLButtonElement | undefined;
   createEffect(on([flowerScopeKey, accessGateVisible], () => {
     setIslandJournal([]); setIslandRows(undefined); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed');
@@ -1577,6 +1579,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [languageMenuOpenSeq, setLanguageMenuOpenSeq] = createSignal(0);
   const [aiThreadFocusRequest, setAIThreadFocusRequest] = createSignal<FlowerThreadFocusRequest | null>(null);
   const [activityFlowerFocusRequest, setActivityFlowerFocusRequest] = createSignal<FlowerThreadFocusRequest | null>(null);
+  const [overlayThreadRequest, setOverlayThreadRequest] = createSignal<FlowerThreadFocusRequest | null>(null);
   let aiThreadFocusRequestSequence = 0;
   let activityFlowerFocusRequestSequence = 0;
   let lastWorkbenchPointerAnchor: (EnvWorkbenchHandoffAnchor & { observedAtMs: number }) | null = null;
@@ -2816,11 +2819,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     ));
   };
 
-  const focusActivityFlowerThread = (threadId: string) => {
+  const focusActivityFlowerThread = (threadId: string, overlay = false) => {
     const tid = trimString(threadId);
     if (!tid) return;
     activityFlowerFocusRequestSequence += 1;
-    setActivityFlowerFocusRequest({
+    (overlay ? setOverlayThreadRequest : setActivityFlowerFocusRequest)({
       request_id: `env-activity-flower-focus-${activityFlowerFocusRequestSequence}`,
       thread_id: tid,
     });
@@ -2835,12 +2838,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const activityFlowerPlacement = createMemo<'collapsed' | 'expanded' | 'full_page'>(() => (
-    activityFlowerPresentation() !== 'expanded' && !standalone && !pluginPageOpen() && viewMode() === 'activity' && workspaceActivityTab() === 'ai'
+    !standalone && !pluginPageOpen() && viewMode() === 'activity' && workspaceActivityTab() === 'ai'
       ? 'full_page'
       : activityFlowerPresentation()
   ));
   const flowerProductPlacement = createMemo<'collapsed' | 'expanded' | 'full_page' | 'workbench'>(() => (
-    viewMode() === 'workbench' && !pluginPageOpen() && activityFlowerPresentation() !== 'expanded' && flowerWorkbenchHost()?.isConnected
+    viewMode() === 'workbench' && !pluginPageOpen() && flowerWorkbenchHost()?.isConnected
       ? 'workbench'
       : activityFlowerPlacement()
   ));
@@ -2856,31 +2859,28 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (requestedHost?.isConnected) setFlowerProductMountHost(requestedHost);
   });
 
-  const [flowerPageBackdrop, setFlowerPageBackdrop] = createSignal<HTMLElement>();
+  const flowerPageInPlace = () => !layout.isMobile() && (flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench');
+  const overlayConversationOpen = () => flowerPageInPlace() && activityFlowerPresentation() === 'expanded';
+  const [overlayMounted, setOverlayMounted] = createSignal(false);
+  const [overlayComposePending, setOverlayComposePending] = createSignal(false);
+  createEffect(on([flowerScopeKey, flowerPageInPlace, canUseFlower, accessGateVisible], () => {
+    setOverlayMounted(false); setOverlayComposePending(false);
+  }));
   createEffect(() => {
-    const backdrop = flowerPageBackdrop();
-    if (!backdrop) return;
-    const host = viewMode() === 'workbench' ? flowerWorkbenchHost() : activityFlowerFullPageHost();
-    if (flowerProductPlacement() !== 'expanded' || !activityContentAvailable() || recoveryBlocking() || !canUseFlower() || pluginPageOpen() || backdrop.parentElement !== host) {
-      backdrop.remove(); setFlowerPageBackdrop(undefined);
-    }
+    if (!overlayConversationOpen()) { setOverlayComposePending(false); setOverlayThreadRequest(null); return; }
+    const compose = overlayActions()?.compose;
+    if (overlayComposePending() && compose) { setOverlayComposePending(false); untrack(compose); }
   });
-  onCleanup(() => flowerPageBackdrop()?.remove());
 
   const openActivityFlowerCompanion = (options: Readonly<{ focusComposer?: boolean }> = {}) => {
     if (!canUseFlower()) return;
     activityFlowerCompletionController.clear();
     if (layout.isMobile() && !standaloneFilePreview) openSurface('ai', { reason: 'direct_navigation', focus: false, ensureVisible: true });
     else batch(() => {
-      const host = flowerProductMountHost(), panel = flowerProductPanelRef;
-      if (!standaloneFilePreview && (flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench') && host && panel && flowerSurfaceVisible()) {
-        setFlowerPageBackdrop(mountFlowerPageBackdrop(host, panel));
-      }
+      if (flowerPageInPlace()) setOverlayMounted(true);
       setActivityFlowerPresentation('expanded');
     });
-    if (options.focusComposer) {
-      setActivityFlowerComposerFocusRequest((request) => request + 1);
-    }
+    if (options.focusComposer) (overlayConversationOpen() ? setOverlayComposerFocusRequest : setActivityFlowerComposerFocusRequest)(request => request + 1);
   };
 
   const collapseActivityFlowerCompanion = (restoreFocus = true) => {
@@ -5553,12 +5553,31 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} journal={islandJournal()} counts={islandCounts()} readings={islandDeviceReadings()} conversation={islandActions()}
       filter={islandFilter()} onFilter={setIslandFilter} onDraftHeight={setIslandDraftHeight}
       canAsk={hasRWXPermissions(env()) && !foregroundAskOwner()?.disabled} onAsk={() => askCurrentPage()}
-      onResume={() => { const actions = islandActions(); if (actions) actions.resume(); else openActivityFlowerCompanion({ focusComposer: true }); }}
+      onResume={() => {
+        if (flowerPageInPlace()) {
+          const initialThread = !overlayMounted() && productActions()?.threadID();
+          openActivityFlowerCompanion({ focusComposer: true });
+          if (initialThread) focusActivityFlowerThread(initialThread, true);
+        } else if (productActions()) productActions()!.resume();
+        else openActivityFlowerCompanion({ focusComposer: true });
+      }}
       triggerRef={element => { islandTrigger = element; }} host={setActivityFlowerCompanionContentHost}
-      canCompose={Boolean(islandActions()?.compose)} onCompose={() => { openActivityFlowerCompanion({ focusComposer: true }); islandActions()?.compose?.(); }}
-      onThread={id => { openActivityFlowerCompanion({ focusComposer: true }); focusActivityFlowerThread(id); }}
+      canCompose={Boolean(productActions()?.compose)} onCompose={() => { openActivityFlowerCompanion({ focusComposer: true }); if (overlayConversationOpen()) setOverlayComposePending(true); else productActions()?.compose?.(); }}
+      onThread={id => { openActivityFlowerCompanion({ focusComposer: true }); focusActivityFlowerThread(id, overlayConversationOpen()); }}
       onPage={page => batch(() => { setActivityFlowerPresentation('collapsed'); setIslandSheet(page); })} /></Show></BottomBarCompanion>
   );
+
+  const renderIslandConversation = () => <Show when={overlayMounted() && flowerPageInPlace() && activityFlowerCompanionContentHost()}>{host =>
+    <Portal mount={host()} ref={element => element.classList.add('flower-activity-product-portal')}><div class="flower-activity-product-root" data-flower-island-conversation data-floe-dialog-surface-host="true">
+      <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
+        <EnvAIPage islandOverlay presentation="companion" draftCoordinator={flowerDraftCoordinator} captureNewConversationContext={captureNewConversationContext}
+          engaged={overlayConversationOpen()} transcriptVisible={overlayConversationOpen() && !settingsSession.present()} companionOpen={overlayConversationOpen()}
+          companionRegionID="redeven-activity-flower-companion" companionCopy={activityFlowerCompanionCopy()} companionPresenceOwner={false}
+          focusRequestScope="activity" focusThreadRequest={overlayThreadRequest()}
+          focusComposerRequest={overlayConversationOpen() ? overlayComposerFocusRequest() : 0} onFocusThreadRequestConsumed={id => setOverlayThreadRequest(current => current?.request_id === id ? null : current)}
+          onOpenPluginCreation={openPluginCreation} registerIslandActions={setOverlayActions} settingsReturnSurfaceId="ai" />
+      </DialogPlacementProvider>
+    </div></Portal>}</Show>;
 
   const renderFlowerProduct = () => (
     <Show when={flowerProductMountRequested() && flowerProductMountHost()}>
@@ -5607,20 +5626,20 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               companionActionLabel={i18n.t('shell.flowerCompanion.summary.openPendingAction')}
               focusRequestScope={flowerProductPlacement() === 'workbench' ? 'workbench' : 'activity'}
               focusThreadRequest={flowerSurfaceVisible() ? activityFlowerFocusRequest() : null}
-              focusComposerRequest={flowerSurfaceVisible() ? activityFlowerComposerFocusRequest() : 0}
+              focusComposerRequest={flowerSurfaceVisible() && !overlayConversationOpen() ? activityFlowerComposerFocusRequest() : 0}
               mobileThreadsOpen={mobileFlowerThreadsOpen()}
               onMobileThreadsOpenChange={setMobileFlowerThreadsOpen}
               onFocusThreadRequestConsumed={consumeActivityFlowerFocusRequest}
               onCompanionOpenRequest={(threadID) => {
                 openActivityFlowerCompanion();
-                if (threadID) focusActivityFlowerThread(threadID);
+                if (threadID) focusActivityFlowerThread(threadID, overlayConversationOpen());
               }}
               onOpenPluginCreation={standaloneFilePreview ? undefined : openPluginCreation}
               companionCopy={activityFlowerCompanionCopy()}
               headerTrailingActions={standaloneFilePreview ? activityFlowerHeaderActions() : undefined}
               onPresenceChange={standaloneFilePreview ? handleActivityFlowerPresenceChange : undefined}
               onIslandRows={standaloneFilePreview ? undefined : receiveIslandRows}
-              registerIslandActions={standaloneFilePreview || layout.isMobile() ? undefined : setIslandActions}
+              registerIslandActions={standaloneFilePreview || layout.isMobile() ? undefined : setProductActions}
               settingsReturnSurfaceId={flowerProductPlacement() === 'workbench'
                 ? 'ai'
                 : lastActivitySurface() === 'ai' ? ENV_DEFAULT_SURFACE_ID : lastActivitySurface()}
@@ -5628,6 +5647,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           </DialogPlacementProvider>
         </div>
       </Portal>
+      {renderIslandConversation()}
     </Show>
   );
 

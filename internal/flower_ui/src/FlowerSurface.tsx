@@ -732,6 +732,7 @@ export type FlowerSurfaceProps = Readonly<{
   onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;
   onIslandRows?: (rows: readonly FlowerIslandRow[] | undefined, baseline?: boolean) => void;
   registerIslandActions?: (actions: FlowerIslandActions | undefined) => void;
+  islandOverlay?: boolean;
   islandMessagePlaceholder?: string;
   onFocusThreadRequestConsumed?: (requestID: string) => void;
   onCompanionOpenRequest?: (threadID?: string) => void;
@@ -798,9 +799,10 @@ const FlowerCompanionLiveTailText: Component<Readonly<{
 export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const presentation = () => props.presentation ?? 'full';
   const [embeddedDraftKeys, setEmbeddedDraftKeys] = createSignal<Record<string, string>>({});
+  const [islandNewDraft, setIslandNewDraft] = createSignal(false);
   const pendingDraftKey = () => props.embeddedConversation
     ? embeddedDraftKeys()[props.embeddedConversation.scope] ?? `${PENDING_NEW_THREAD_ID}:${props.embeddedConversation.scope}`
-    : PENDING_NEW_THREAD_ID;
+    : islandNewDraft() ? `${PENDING_NEW_THREAD_ID}:header-island` : PENDING_NEW_THREAD_ID;
   const isPendingDraftKey = (key: string) => key === PENDING_NEW_THREAD_ID || key.startsWith(`${PENDING_NEW_THREAD_ID}:`);
   const embeddedThreads = new Map<string, string>();
   const mobileInteraction = useMobileLayout();
@@ -964,7 +966,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     : entry.requestId;
 	let transportOutboxDisposed = false;
 	onMount(() => {
-    if (props.restoredTransportOutbox) return;
+		if (props.restoredTransportOutbox || props.islandOverlay) return;
 		void restoreTransportOutbox({ onExpired: outboxExpirationChanged }).then((restored) => {
 			if (transportOutboxDisposed) {
 				restored.dispose();
@@ -7601,6 +7603,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const startCompose = () => {
+    if (props.islandOverlay) setIslandNewDraft(true);
     resetCompose();
     capturePageContext(currentComposerSessionKey(), 'refresh');
   };
@@ -7609,6 +7612,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const register = props.registerIslandActions;
     if (register) register({ compose: surfaceReadOnly() || surfaceWarmupActive() ? undefined : startCompose,
       resume: () => { requestCompanionOpen(); requestComposerFocus(); },
+      threadID: selectedThreadID,
       title: () => selectedThreadID() ? selectedThreadTitle() : '',
       draftBody: () => !selectedThreadID() && !pendingThreadSelection() && !showSetupWelcome() && !surfaceWarmupActive()
         && !composerCommandMenuVisible() && sidePanel() === 'chat' ? islandChatBody() : undefined,
@@ -16327,7 +16331,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   return (
     <main
-      id="redeven-flower-surface"
+      id={props.islandOverlay ? 'redeven-flower-island-surface' : 'redeven-flower-surface'}
       ref={(node) => {
         surfaceRef = node;
         setSurfaceElement(node);

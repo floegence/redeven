@@ -83,6 +83,7 @@ export type EnvAIPageProps = Readonly<{
   onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;
   onIslandRows?: FlowerSurfaceProps['onIslandRows'];
   registerIslandActions?: FlowerSurfaceProps['registerIslandActions'];
+  islandOverlay?: boolean;
   settingsReturnSurfaceId?: EnvSurfaceId;
   class?: string;
 }>;
@@ -264,6 +265,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
           onPresenceChange={props.onPresenceChange}
           onIslandRows={props.onIslandRows}
           registerIslandActions={props.registerIslandActions}
+          islandOverlay={props.islandOverlay}
           islandMessagePlaceholder={i18n.t('flowerChat.composer.typeMessagePlaceholder')}
           focusThreadRequest={props.embeddedConversation ? null : props.focusRequestScope === 'activity' ? props.focusThreadRequest : env.aiThreadFocusRequest()}
           focusComposerRequest={props.focusComposerRequest}

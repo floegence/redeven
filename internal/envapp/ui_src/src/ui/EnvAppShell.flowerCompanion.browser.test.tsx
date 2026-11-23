@@ -796,7 +796,7 @@ vi.mock('./pages/EnvAIPage', () => ({
     const [dialogOpen, setDialogOpen] = createSignal(false);
     publishActivityFlowerPresence = setPresence;
     createEffect(() => props.onIslandRows?.(islandFixtureRows()));
-    onMount(() => props.registerIslandActions?.({ compose: () => undefined, resume: () => props.onCompanionOpenRequest?.(), title: () => 'Current conversation', draftBody: () => undefined, tools: () => [] }));
+    onMount(() => props.registerIslandActions?.({ compose: () => setComposerText(''), resume: () => props.onCompanionOpenRequest?.(), threadID: () => '', title: () => 'Current conversation', draftBody: () => undefined, tools: () => [] }));
     createEffect(() => {
       props.onPresenceChange?.(presence());
     });
@@ -2639,7 +2639,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.textarea.closest('[hidden],[inert]')).toBeNull();
   });
 
-  it.each(['activity', 'workbench'] as const)('keeps the %s Flower backdrop visible when opening an island thread', async mode => {
+  it.each(['activity', 'workbench'] as const)('keeps the original %s Flower page mounted when opening an island thread', async mode => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     setIslandFixtureRows([{ id: 'island-thread', title: 'An island conversation', status: 'success', queued: false, unread: false }]);
@@ -2655,19 +2655,15 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('.flower-island-link')!);
     await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-thread="island-thread"]')!);
-    expect(fixture.companion.contains(fixture.input)).toBe(true);
-    expect(fixture.product.dataset.presentation).toBe('expanded');
-    const backdrop = host.querySelector<HTMLElement>('[data-flower-page-backdrop]');
-    expect(backdrop).not.toBeNull();
-    expect(backdrop!.getBoundingClientRect().height).toBeGreaterThan(0);
-    expect(backdrop!.inert).toBe(true);
-    expect(backdrop!.shadowRoot?.querySelector('textarea')?.value).toBe('Original Flower draft');
-    expect(fixture.product.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('island-thread');
+    expect(host.contains(fixture.input)).toBe(true);
+    expect(fixture.input.value).toBe('Original Flower draft');
+    expect(host.querySelector('[data-flower-page-backdrop]')).toBeNull();
+    await vi.waitFor(() => expect(fixture.companion.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('island-thread'));
+    expect(fixture.product.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('');
     await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-collapse]')!);
     expect(host.contains(fixture.input)).toBe(true);
     expect(fixture.input.value).toBe('Original Flower draft');
     expect(host.querySelector('[data-flower-page-backdrop]')).toBeNull();
-    expect(envAIPageMountSequence).toBe(1);
   });
 
   it('keeps one EnvAIPage DOM node through collapsed, expanded, and Activity Bar full-page placement', async () => {
@@ -3400,7 +3396,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.poll(() => document.querySelector('[data-redeven-plugin-creation-page]')).toBeNull();
   });
 
-  it('moves the same Flower surface into and out of the Workbench host', async () => {
+  it('retains the Workbench page and island editors independently through disclosure', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     const flowerSurface = document.querySelector('[data-testid="env-ai-page"]');
@@ -3419,28 +3415,34 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
     expect(workbenchHost.contains(fixture.product)).toBe(true);
     expect(fixture.product.dataset.presentation).toBe('workbench');
+    await userEvent.fill(fixture.input, 'Keep the Workbench draft');
     workbenchHost.click();
     await vi.waitFor(() => expect(fixture.companion.getAttribute('aria-hidden')).toBeNull());
     const trigger = fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!;
     trigger.focus();
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-resume]')!);
-    expect(fixture.product.dataset.presentation).toBe('expanded');
-    await userEvent.fill(fixture.input, 'Keep the Workbench draft');
+    const islandInput = fixture.companion.querySelector<HTMLTextAreaElement>('textarea')!;
+    expect(islandInput).not.toBe(fixture.input);
+    await userEvent.fill(islandInput, 'Island draft');
     await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-collapse]')!);
     await vi.waitFor(() => expect(workbenchHost.contains(fixture.product)).toBe(true));
     expect(fixture.input.value).toBe('Keep the Workbench draft');
-    expect(document.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
+    expect(fixture.product.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
     expect(flowerSurface.dataset.mountId).toBe(mountID);
-    expect(document.querySelectorAll('[data-testid="env-ai-page"]')).toHaveLength(1);
-    expect(envAIPageMountSequence).toBe(1);
+    trigger.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-resume]')!);
+    expect(fixture.companion.querySelector('textarea')).toBe(islandInput);
+    expect(islandInput.value).toBe('Island draft');
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-collapse]')!);
 
     switchActivity.click();
     await flushAsync();
     expect(workbenchHost.contains(fixture.product)).toBe(false);
     expect(fixture.product.isConnected).toBe(true);
     expect(document.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
-    expect(envAIPageMountSequence).toBe(1);
+    expect(document.querySelectorAll('[data-testid="env-ai-page"]')).toHaveLength(1);
   });
 
   it('maps retained Flower dialogs to the active display-mode boundary', async () => {

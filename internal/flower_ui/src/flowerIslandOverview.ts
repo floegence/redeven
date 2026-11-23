@@ -10,6 +10,7 @@ export type FlowerIslandRow = Readonly<{
 }>;
 export type FlowerIslandActions = Readonly<{
   compose?: () => void; resume: () => void;
+  threadID: () => string;
   title: () => string; draftBody: () => HTMLElement | undefined; tools: () => readonly FlowerConversationAction[];
 }>;
 

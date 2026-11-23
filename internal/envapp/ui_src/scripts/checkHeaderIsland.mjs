@@ -75,8 +75,9 @@ const server = await createBuiltDistServer({ accessReady: true, renewPeerOnConne
   if (accessRevoked) { response.writeHead(403); response.end(); return true; }
   response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
   let sequence = 0;
+  const observerID = `ribbon-${subscriptions + 1}`;
   publish = envelope => {
-    const wire = Buffer.from(JSON.stringify({ schema_version: 3, observer_id: 'ribbon', ...envelope }));
+    const wire = Buffer.from(JSON.stringify({ schema_version: 3, observer_id: observerID, ...envelope }));
     response.write(`data: ${JSON.stringify({ envelope_id: `ribbon-${++sequence}`, fragment_index: 0, fragment_count: 1, total_bytes: wire.length, data_base64: wire.toString('base64') })}\n\n`);
   };
   subscriptions++;
@@ -428,23 +429,55 @@ try {
   await pageState('list');
   assert.equal(await fullPageProduct.count(), 1);
   const originalSubscriptions = subscriptions;
-  await island.locator('[data-island-thread="ribbon-2"]').click();
-  await pageState('chat');
-  await island.locator('#redeven-activity-flower-product').waitFor();
-  await decision.getByText('Release channel', { exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => globalThis.document.querySelectorAll('#redeven-activity-flower-product').length), 1);
-  const backdrop = page.locator('[data-flower-page-backdrop]');
-  await backdrop.locator('.flower-component-thread-rail').waitFor({ state: 'visible' });
-  assert.equal(await backdrop.locator('.flower-composer textarea').inputValue(), originalDraft);
-  assert.equal(await backdrop.getByText(/Flower contract error:/u).count(), 0);
-  assert.equal(await island.locator('[data-island-action="connections"], [data-island-action="computer-stage"], [data-island-action="subagents"], [aria-label="Restore viewer"]').count(), 0);
-  assert.equal(subscriptions, originalSubscriptions);
-  await settled();
-  await page.screenshot({ path: path.join(output, 'flower-page-open-thread.png') });
-  await island.locator('[data-island-back]').click();
-  await pageState('list');
-  await fullPageProduct.waitFor();
-  assert.equal(await backdrop.count(), 0);
+  const publishToPage = publish;
+  for (const theme of ['light', 'dark', 'custom']) {
+    await page.emulateMedia({ colorScheme: theme === 'dark' ? 'dark' : 'light' });
+    await page.locator(theme === 'dark' ? 'html.dark' : 'html:not(.dark)').waitFor();
+    if (theme === 'custom') await page.evaluate(() => globalThis.document.documentElement.style.setProperty('--redeven-surface-main', 'rgb(218, 234, 223)'));
+    await settled();
+    const readSamples = await fullPageProduct.evaluateHandle(root => {
+      const selectors = ['.flower-component-thread-rail', '.flower-chat-shell', '.flower-chat-transcript', '.flower-composer textarea'];
+      const nodes = selectors.map(selector => root.querySelector(selector));
+      const read = () => nodes.map((node, index) => {
+        const rect = node.getBoundingClientRect(), style = globalThis.getComputedStyle(node);
+        return [root.querySelector(selectors[index]) === node && node.isConnected, rect.x, rect.y, rect.width, rect.height,
+          node.scrollTop, node.scrollLeft, style.backgroundColor, style.color];
+      });
+      const baseline = read(), result = { baseline, changed: [], frames: 0, running: true };
+      const sample = () => {
+        if (!result.running) return;
+        result.frames++;
+        const actual = read();
+        if (JSON.stringify(actual) !== JSON.stringify(baseline) && !result.changed.length) result.changed.push(actual);
+        globalThis.requestAnimationFrame(sample);
+      };
+      sample(); return result;
+    });
+    await island.locator('[data-island-thread="ribbon-2"]').click();
+    await pageState('chat');
+    await decision.getByText('Release channel', { exact: true }).waitFor();
+    assert.equal(await fullPageProduct.locator('.flower-composer textarea').inputValue(), originalDraft);
+    assert.equal(await island.locator('[data-island-action="connections"], [data-island-action="computer-stage"], [data-island-action="subagents"], [aria-label="Restore viewer"]').count(), 0);
+    assert.equal(await island.locator('.flower-island-shell').evaluate(el => globalThis.getComputedStyle(el).backgroundColor), 'rgb(18, 20, 22)');
+    assert.equal(subscriptions, originalSubscriptions + 1);
+    if (theme === 'light') {
+      const row = listed.find(thread => thread.thread_id === 'ribbon-10');
+      const updated = { ...row, title: 'Updated while the island is open', title_generation: row.title_generation + 1, updated_at_unix_ms: revision + 900 };
+      publishToPage({ kind: 'summary.batch', summaries: [updated] });
+      await fullPageProduct.locator('.flower-component-thread-rail').getByText(updated.title, { exact: true }).waitFor();
+    }
+    await settled();
+    await page.screenshot({ path: path.join(output, `flower-page-open-thread-${theme}.png`) });
+    await island.locator('[data-island-back]').click();
+    await pageState('list');
+    await settled();
+    const samples = await readSamples.evaluate(result => { result.running = false; return result; });
+    await readSamples.dispose();
+    assert.ok(samples.frames >= 2);
+    assert.deepEqual(samples.changed, [], `The live Flower page must keep its paint and layout: ${theme} ${JSON.stringify(samples)}`);
+    if (theme === 'custom') assert.equal(samples.baseline[1][7], 'rgb(218, 234, 223)');
+  }
+  await page.evaluate(() => globalThis.document.documentElement.style.removeProperty('--redeven-surface-main'));
   await island.locator('[data-island-collapse]').click();
   await pageState('compact');
   await page.mouse.move(8, 140);
