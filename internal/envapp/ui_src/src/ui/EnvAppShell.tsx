@@ -16,7 +16,7 @@ import { FlowerHeaderAnchor, FlowerHeaderIsland, type IslandFilter, type IslandP
 import './workspace-header.css';
 import { DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR } from '../../../../../desktop/src/shared/windowChromeContract';
 import { createIslandDeviceReadings } from './flower/islandDeviceReadings';
-import { flowerIslandTransitions, islandRowActive, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
+import { countIslandRows, flowerIslandTransitions, hasIslandCounts, islandRowActivity, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
 import { installCenterEntryActivity } from './services/centerEntryActivity';
 import { prepareCenterPluginOrigin } from './services/pluginWebOrigin';
 import { flowerPageContextSnapshot } from './flower/flowerPageContext';
@@ -1217,22 +1217,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [islandRows, setIslandRows] = createSignal<readonly FlowerIslandRow[]>();
   const [islandJournal, setIslandJournal] = createSignal<readonly FlowerIslandRow[]>([]);
   const [islandFilter, setIslandFilter] = createSignal<IslandFilter>('all');
-  const islandCounts = createMemo(() => {
-    let active = 0, unread = 0;
-    const rows = islandRows();
-    for (const row of rows ?? []) {
-      if (islandRowActive(row)) active++;
-      if (row.unread) unread++;
-    }
-    return { active, unread, known: rows !== undefined };
-  }, undefined, { equals: (before, after) => before?.known === after.known && before.active === after.active && before.unread === after.unread });
+  const islandCounts = createMemo(() => countIslandRows(islandRows()), undefined, {
+    equals: (before, after) => before?.known === after.known && before.running === after.running && before.waiting === after.waiting && before.unread === after.unread,
+  });
   const islandVisibleRows = createMemo(() => {
     if (islandPage() === 'recent') return islandJournal().slice(0, 3);
     if (islandPage() !== 'list') return [];
     const rows = islandRows() ?? [];
-    if (islandFilter() === 'active') return rows.filter(islandRowActive);
-    if (islandFilter() === 'unread') return rows.filter(row => row.unread);
-    return rows;
+    const filter = islandFilter();
+    if (filter === 'all') return rows;
+    return rows.filter(row => filter === 'unread' ? row.unread : islandRowActivity(row) === filter);
   });
   createEffect(() => { if (islandPage() === 'compact') setIslandFilter('all'); });
   const [islandDraftHeight, setIslandDraftHeight] = createSignal(180);
@@ -3909,7 +3903,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const islandDeviceReadings = createIslandDeviceReadings(
     () => resourceCacheAccess().phase === 'ready' ? resourceCacheAccess().generation : null,
     createMemo(() => !standaloneFilePreview && !settingsSession.present() && activityFlowerCompanionVisible()
-      && islandPage() === 'compact' && !islandCounts().active && !islandCounts().unread),
+      && islandPage() === 'compact' && !hasIslandCounts(islandCounts())),
     () => rpc.monitor.getSysMonitor({ systemOnly: true }),
   );
   const activityFlowerResidentInFullPageHost = createMemo(() => {

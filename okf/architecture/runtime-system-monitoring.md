@@ -14,7 +14,7 @@ Monitor owns one CPU/memory/network/process snapshot for page and Workbench. All
 ## Sampling and presentation
 The service refreshes system metrics every two seconds and process metrics every ten seconds.
 
-The visible compact desktop island reads the cached system snapshot through the read-protected monitor RPC with `system_only`; this skips process copying, sorting and OS collection. Sampling starts once monitor access is ready, independently of Flower initialization. The island spaces reads six seconds apart, allows one outstanding request per authorized session, and stops scheduling when hidden, expanded, showing verified active or unread counts, or unauthorized. A new session cannot display a late result from its predecessor.
+The visible compact desktop island reads the cached system snapshot through the read-protected monitor RPC with `system_only`; this skips process copying, sorting and OS collection. Sampling starts once monitor access is ready, independently of Flower initialization. The island spaces reads six seconds apart, allows one outstanding request per authorized session, and stops scheduling when hidden, expanded, showing verified [conversation counts](../ui/flower-activity-companion.md#desktop-header-island), or unauthorized. A new session cannot display a late result from its predecessor.
 
 Activity and Workbench arrange the charts by the panel's available width. The network axis uses one rate unit for the visible upload/download window and evenly spaced numeric ticks. The shared chart measures rendered labels and retains the required gutter between samples. Header and hover readings keep per-sample units and precision; scale rounding never changes the measured rates.
 

@@ -1,5 +1,5 @@
 {
-  "flowerIsland": {"recent":"Notificações recentes","quiet":"Nenhuma notificação recente","all":"Todas","active":"Em andamento","resume":"Continuar conversa"},
+  "flowerIsland": {"recent":"Notificações recentes","quiet":"Nenhuma notificação recente","all":"Todas","active":"Em andamento","waiting":"Aguardando resposta","resume":"Continuar conversa"},
   "editContextMenu": {
     "undo": "Desfazer",
     "redo": "Refazer",

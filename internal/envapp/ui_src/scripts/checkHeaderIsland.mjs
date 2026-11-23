@@ -153,7 +153,8 @@ try {
     }
   };
   const history = Array.from({ length: 27 }, (_, index) => ({ ...threads[index % threads.length], thread_id: `ribbon-${index}`,
-    ...(index === 0 || index === 26 ? {} : { run_status: 'success', run_progress: undefined, active_run_id: undefined }),
+    ...(index === 26 ? {} : index === 0 || index === 1 ? { run_status: index === 0 ? 'waiting_user' : 'waiting_approval', run_progress: undefined }
+      : { run_status: 'success', run_progress: undefined, active_run_id: undefined }),
     read_status: { is_unread: index < 5, snapshot: { activity_revision: revision }, read_state: { last_seen_activity_revision: index < 5 ? revision - 1 : revision } },
   }));
   const paintGap = () => page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)))));
@@ -191,16 +192,21 @@ try {
   assert.equal(await trigger.getAttribute('aria-describedby'), null);
   await paintGap();
   const first = await page.evaluate(() => globalThis.islandStartupPaints);
-  assert.deepEqual(first.map(state => state.slice(0, 2)), [['compact', ''], ['compact', earlyReadings], ['compact', '2 进行中 5 未读']], JSON.stringify(first));
+  assert.deepEqual(first.map(state => state.slice(0, 2)), [['compact', ''], ['compact', earlyReadings], ['compact', '1 进行中 2 待交互 5 未读']], JSON.stringify(first));
+  assert.match(await trigger.getAttribute('aria-label'), /待交互/u);
+  const mixedBox = await capture('compact');
+  assert.equal(await trigger.evaluate(el => el.scrollWidth > el.clientWidth), false);
   const originalSubscription = subscriptions;
   disconnect();
   await waitForSubscriptionAfter(originalSubscription);
-  await deliver(history.map((row, index) => ({ ...row, ...(index === 26 ? {} : { run_status: 'success', active_run_id: undefined, run_progress: undefined }),
+  await deliver(history.map((row, index) => ({ ...row, ...(index === 0 ? {} : { run_status: 'success', active_run_id: undefined, run_progress: undefined }),
     read_status: { ...row.read_status, is_unread: false, read_state: { last_seen_activity_revision: revision } } })));
-  await summary.getByText('1', { exact: true }).waitFor();
+  await summary.getByText('待交互', { exact: true }).waitFor();
+  await page.waitForFunction(() => !globalThis.document.querySelector('.flower-island-trigger')?.innerText.includes('进行中'));
   await paintGap();
   const startupPaints = await page.evaluate(() => { globalThis.islandStartupDone = true; return globalThis.islandStartupPaints; });
-  assert.deepEqual(startupPaints.map(state => state.slice(0, 2)), [...first.map(state => state.slice(0, 2)), ['compact', '1 进行中']]);
+  assert.deepEqual(startupPaints.map(state => state.slice(0, 2)), [...first.map(state => state.slice(0, 2)), ['compact', '1 待交互']]);
+  assert.deepEqual(await island.boundingBox(), mixedBox);
   assert.ok(startupPaints.every(state => state[2] === first[0][2] && state[3] === first[0][3]));
   accessRevoked = true;
   disconnect();
@@ -231,8 +237,8 @@ try {
   listed = threads;
   publish({ kind: 'summary.batch', summaries: threads });
   for (const thread of threads) publish({ kind: 'viewer.read_state', thread_id: thread.thread_id, read_status: thread.read_status });
-  await summary.locator('.flower-island-count:not([data-unread])').getByText('16', { exact: true }).waitFor();
-  await summary.locator('[data-unread]').getByText('7', { exact: true }).waitFor();
+  await summary.locator('[data-count="running"]').getByText('16', { exact: true }).waitFor();
+  await summary.locator('[data-count="unread"]').getByText('7', { exact: true }).waitFor();
   await settled();
   assert.deepEqual(await island.boundingBox(), idleBox, 'Receiving initial activity and personal unread counts must not resize or move the compact island');
   assert.ok(await page.locator('html.dark[lang="zh-CN"]').count());
@@ -312,7 +318,10 @@ try {
   }));
   await page.screenshot({ path: path.join(output, 'conversations.png'), clip: { x: listBox.x - 38, y: 0, width: listBox.width + 76, height: listBox.height + 22 } });
   const active = island.locator('.flower-island-filters').getByRole('button', { name: '进行中' });
+  await island.getByRole('button', { name: '待交互', exact: true }).click();
+  assert.deepEqual((await list.locator('.flower-island-state').evaluateAll(nodes => nodes.map(node => node.dataset.tone))).sort(), ['waiting_approval', 'waiting_user']);
   await active.click();
+  assert.deepEqual(await list.locator('.flower-island-state').evaluateAll(nodes => [...new Set(nodes.map(node => node.dataset.tone))]), ['running']);
   const origin = list.locator('[data-island-thread]').last();
   await origin.scrollIntoViewIfNeeded();
   const scroll = await list.evaluate(el => el.scrollTop);
@@ -522,7 +531,11 @@ try {
       assert.ok(nav.x + nav.width < bounds.x && bounds.x + bounds.width < leftTool.x);
       const signal = await summary.boundingBox();
       assert.ok(signal.x >= bounds.x && signal.x + signal.width <= bounds.x + bounds.width, `${mode}, ${width}: summary must fit without clipping`);
-      assert.match(await island.locator('.flower-island-trigger').getAttribute('aria-label'), /进行中 \d+, 未读 \d+/u);
+      assert.match(await trigger.getAttribute('aria-label'), /进行中 \d+, 待交互 \d+, 未读 \d+/u);
+      assert.ok(await summary.locator('.flower-island-count b').evaluateAll(nodes => nodes.every(node => {
+        const rect = node.getBoundingClientRect(), trigger = node.closest('button').getBoundingClientRect();
+        return rect.width > 0 && rect.left >= trigger.left && rect.right <= trigger.right;
+      })), `${mode}, ${width}: all three counts must remain visible`);
       assert.deepEqual([leftTool.y, leftTool.width, leftTool.height], [rightTool.y, rightTool.width, rightTool.height]);
       assert.ok(leftTool.width >= 32 && rightTool.x + rightTool.width <= width);
       assert.equal(await tab.locator('span').isVisible(), width === 1280);

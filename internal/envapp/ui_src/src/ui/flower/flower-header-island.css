@@ -71,7 +71,7 @@
 .flower-island[data-island-page='compact'] .flower-island-spine { height: 24px; container-type: inline-size; }
 .flower-island[data-island-page='compact'] .flower-island-trigger { justify-content: center; }
 .flower-island-trigger { gap: 8px; flex: 1; min-width: 0; height: 100%; padding-inline: 7px; border-radius: 6px; white-space: nowrap; text-align: start; font-size: 12px; color: var(--muted-foreground); }
-.flower-island-signal { width: max-content; gap: 9px; font-size: 11px; font-weight: 450; white-space: nowrap; line-height: 1; color: var(--muted-foreground); }
+.flower-island-signal { width: max-content; max-width: 100%; gap: 9px; font-size: 11px; font-weight: 450; white-space: nowrap; line-height: 1; color: var(--muted-foreground); }
 .flower-island-glyph { display: block; flex: none; --island-glyph-wash: color-mix(in srgb, currentColor 36%, var(--island-paper)); }
 @media (forced-colors: active) {
   .flower-island-glyph { forced-color-adjust: auto; --island-paper: Canvas; --island-glyph-wash: Canvas; }
@@ -82,23 +82,35 @@
 .flower-island-bars i { width: 3px; height: 6px; background: currentColor; border-radius: 2px; }
 .flower-island-bars i:nth-child(2) { height: 12px; }
 .flower-island-bars i:last-child { height: 9px; background: var(--island-blue); }
-.flower-island-count { display: inline-flex; align-items: baseline; gap: 3px; }
+.flower-island-count { display: inline-flex; align-items: center; min-width: 0; gap: 3px; }
+.flower-island-count-label { overflow: hidden; text-overflow: ellipsis; }
+.flower-island-count svg { flex: none; }
+.flower-island-count:not(:first-child) > svg { display: none; }
 .flower-island-count b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--foreground); }
 .flower-island-count + .flower-island-count { border-inline-start: 1px solid var(--border); padding-inline-start: 9px; }
-.flower-island-count[data-unread] b, .flower-island-vitals > span:nth-child(3) svg { color: var(--island-blue); }
+.flower-island-count[data-count='waiting'] :is(b, svg) { color: var(--warning); }
+.flower-island-count[data-count='unread'] :is(b, svg), .flower-island-vitals > span:nth-child(3) svg { color: var(--island-blue); }
 .flower-island-vitals > span:nth-child(2) svg { color: var(--island-mint); }
 .flower-island-vitals { display: inline-grid; grid-template-columns: max-content repeat(2, 65px); gap: 8px; align-items: center; font-size: 10.5px; }
 .flower-island-vitals > span { display: flex; gap: 3px; align-items: center; }
 @container (max-width: 14rem) {
+  .flower-island-signal:has(.flower-island-count) { gap: 4px; }
+  .flower-island-count + .flower-island-count { padding-inline-start: 4px; }
+  .flower-island-count:not(:first-child) > svg { display: block; }
+  .flower-island-signal:has(.flower-island-count + .flower-island-count) .flower-island-count-label { display: none; }
   .flower-island-vitals { grid-template-columns: max-content; }
   .flower-island-vitals > span:not(:first-child) { display: none; }
 }
 @container (max-width: 11rem) {
   .flower-island-signal { gap: 4px; }
-  .flower-island-count > span, .flower-island-bars:has(+ [data-unread]) { display: none; }
-  .flower-island-count[data-unread] { align-items: center; }
-  .flower-island-count[data-unread]::before { content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--island-blue); }
-  .flower-island-count + .flower-island-count { padding-inline-start: 5px; }
+  .flower-island-count-label { display: none; }
+  .flower-island-trigger { padding-inline: 1px; }
+  .flower-island-count { gap: 2px; }
+  .flower-island-count + .flower-island-count { padding-inline-start: 0; border: 0; }
+  .flower-island-bars { width: 10px; gap: 1px; }
+  .flower-island-bars i { width: 2px; }
+  .flower-island-count[data-count='unread'] svg { display: none; }
+  .flower-island-count[data-count='unread']::before { content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--island-blue); }
 }
 .flower-island-vitals > span:first-child b { min-width: 4ch; }
 .flower-island-vitals svg { flex: none; color: var(--muted-foreground); }

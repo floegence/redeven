@@ -1,5 +1,5 @@
 {
-  "flowerIsland": {"recent":"最近の通知","quiet":"最近の通知はありません","all":"すべて","active":"進行中","resume":"会話を続ける"},
+  "flowerIsland": {"recent":"最近の通知","quiet":"最近の通知はありません","all":"すべて","active":"進行中","waiting":"応答待ち","resume":"会話を続ける"},
   "editContextMenu": {
     "undo": "元に戻す",
     "redo": "やり直す",
