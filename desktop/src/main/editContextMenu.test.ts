@@ -62,7 +62,7 @@ it('adds an owned-window action on blank content while keeping native frame edit
   expect(native.popup).toHaveBeenLastCalledWith(expect.objectContaining({ frame: params.frame }));
 });
 
-it('binds a separate content view without consuming its parent window requests', () => {
+it('keeps an edit-only content view independent of its parent menu', () => {
   native.build.mockReturnValue(native);
   native.popup.mockClear();
   native.closePopup.mockClear();
@@ -71,12 +71,14 @@ it('binds a separate content view without consuming its parent window requests',
   const window = Object.assign(new EventEmitter(), { webContents: parent, isDestroyed: () => false });
   attachDesktopEditContextMenu(window as unknown as BrowserWindow, () => 'en-US', {
     contents: contents as unknown as WebContents,
-    actions: () => [{ id: 'assistant.ask.flower', label: 'Ask Flower', click: vi.fn() }],
   });
   parent.emit('context-menu', {}, params);
+  contents.emit('context-menu', {}, { ...params, isEditable: false, selectionText: '' });
   expect(native.popup).not.toHaveBeenCalled();
+  contents.emit('context-menu', {}, { ...params, isEditable: false });
+  expect(native.build.mock.lastCall?.[0]).toEqual([{ role: 'copy', label: 'Copy', enabled: true }]);
   contents.emit('context-menu', {}, params);
-  expect(native.popup).toHaveBeenCalledOnce();
+  expect(native.build.mock.lastCall?.[0]).toEqual(desktopEditMenuItems(params, 'en-US'));
   contents.emit('did-start-navigation');
   expect(native.closePopup).toHaveBeenCalledWith(window);
 });

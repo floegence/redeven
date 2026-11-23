@@ -98,8 +98,10 @@ describe('Web Service toolbar theme continuity', () => {
     expect(document.getElementById('browser-devtools')?.getAttribute('aria-pressed')).toBe('true');
     document.getElementById('browser-reload')?.click();
     document.getElementById('browser-devtools')?.click();
+    document.getElementById('browser-open-external')?.click();
     expect(invoke).toHaveBeenCalledWith('redeven-desktop:web-service-browser-action', { action: 'stop' });
     expect(invoke).toHaveBeenCalledWith('redeven-desktop:web-service-browser-action', { action: 'toggle_devtools' });
+    expect(invoke).toHaveBeenCalledWith('redeven-desktop:web-service-browser-action', { action: 'open_external' });
   });
 
 

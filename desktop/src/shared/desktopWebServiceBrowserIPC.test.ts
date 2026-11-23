@@ -30,6 +30,10 @@ describe('desktopWebServiceBrowserIPC', () => {
     expect(normalizeDesktopWebServiceBrowserAction({ action: 'open-external' })).toBeNull();
   });
 
+  it('does not expose Ask Flower as a browser toolbar action', () => {
+    expect(normalizeDesktopWebServiceBrowserAction({ action: 'ask_flower' })).toBeNull();
+  });
+
   it('normalizes renderer-facing state and closed failures', () => {
     expect(normalizeDesktopWebServiceBrowserState({
       address: ' https://example.test/app ',

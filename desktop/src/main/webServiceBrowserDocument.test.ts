@@ -48,6 +48,7 @@ describe('webServiceBrowserDocument', () => {
     expect(document).toContain('id="browser-reload"');
     expect(document).toContain('id="browser-open-external"');
     expect(document).toContain('id="browser-devtools"');
+    expect(document).not.toContain('id="browser-ask-flower"');
     expect(document).toContain('aria-label="Developer tools (F12)"');
     expect(document).toContain('aria-pressed="false"');
     expect(document).toContain('<circle cx="12" cy="12" r="9"/>');

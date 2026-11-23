@@ -8155,7 +8155,9 @@ function createBrowserWindow(args: CreateBrowserWindowArgs): DesktopTrackedWindo
     },
   });
   const trackedWindow = trackBrowserWindow(win);
-  attachDesktopEditContextMenu(win, () => desktopLanguageState().getSnapshot().resolved_locale, { actions: params => ownedWindowAskMenuItems(win.webContents, params) });
+  attachDesktopEditContextMenu(win, () => desktopLanguageState().getSnapshot().resolved_locale, {
+    actions: args.role === 'web_service_child' ? undefined : params => ownedWindowAskMenuItems(win.webContents, params),
+  });
 
   if (usesDesktopChrome) {
     desktopThemeState().registerWindow(win);
@@ -8550,7 +8552,6 @@ function webServiceBrowserDocumentURL(): string {
     developerToolsLabel: i18n.t('webServiceBrowser.developerTools'),
     openExternalLabel: i18n.t('webServiceBrowser.openInBrowser'),
     secureRouteLabel: i18n.t('webServiceBrowser.secureRoute'),
-    askFlowerLabel: i18n.t('environmentCenter.askFlowerCardTitle'),
   }, desktopThemeState().getSnapshot());
 }
 
@@ -8804,8 +8805,6 @@ function createWebServiceBrowserController(
         }
         publishState();
         return { ok: true };
-      case 'ask_flower':
-        askFlowerFromOwnedWindow(contentView.webContents); return { ok: true };
       case 'toggle_devtools':
         toggleDevTools();
         return { ok: true };
@@ -8998,7 +8997,10 @@ function createWebServiceBrowserController(
   };
   win.webContents.on('before-input-event', handleDevToolsShortcut);
   contentView.webContents.on('before-input-event', handleDevToolsShortcut);
-  attachDesktopEditContextMenu(win, () => desktopLanguageState().getSnapshot().resolved_locale, { contents: contentView.webContents, actions: params => ownedWindowAskMenuItems(contentView.webContents, params) });
+  attachDesktopEditContextMenu(win, () => desktopLanguageState().getSnapshot().resolved_locale, {
+    contents: contentView.webContents,
+    actions: applicationWindow ? params => ownedWindowAskMenuItems(contentView.webContents, params) : undefined,
+  });
 
   webSession.webRequest.onBeforeRequest((details, callback) => {
     const redirectURL = loopbackGateway

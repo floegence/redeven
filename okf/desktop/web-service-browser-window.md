@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Desktop Web Service browser window
 tags: [desktop, managed-services, security, ui]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -14,6 +14,8 @@ Desktop owns protected target views, toolbar, navigation and cleanup over Runtim
 The address field always projects the protected route back onto the user's original service origin and current application path; it must not expose Runtime listener ports, private hostnames, `/pf/<id>` prefixes, forward identities, boot routes, entry tickets, or other transport details.
 
 [Managed opening](../architecture/managed-web-service-opening.md) owns the response and first-navigation boundary.
+
+In browser presentation, neither the toolbar nor the native context menu offers Ask Flower. Service pages own their custom context menus. For unhandled right-clicks, Desktop offers native text editing or selection copying and shows no menu on an empty background.
 
 For a marked upstream failure, the browser shows the Runtime terminal mark and the requested service port. A solid request line and interrupted return line distinguish a connected Environment from an unresponsive service. At narrow widths the route sits above the actions. The full service origin and checks stay in a native, initially closed disclosure. Reload and Reconnect retry the same authorized target with in-place feedback; another marked failure on that target directs the user to the service logs. No automatic retry or service restart is implied. Authentication rejections keep their entrance-specific recovery; application windows do not expose service addresses.
 
