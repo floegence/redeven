@@ -338,6 +338,7 @@ try {
   const vacancy = emptyRestored.locator('[data-terminal-vacant-slot]:visible');
   const picker = vacancy.getByRole('button', { name: 'Choose a group for the new session', exact: true });
   await expect(picker).toBeVisible();
+  await expect(picker).toBeEnabled();
   const beforeGroupChoice = await emptyRestored.locator('[data-terminal-session-id]').count();
   await picker.press('ArrowDown');
   const groupChoice = other.page.getByRole('menuitem', { name: 'Workspace B', exact: true });

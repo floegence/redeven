@@ -3563,7 +3563,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const terminalGroups = createMemo<readonly TerminalGroup[]>(() => terminalCatalog?.groups() ?? []);
   const vacancyGroupItems = createMemo<DropdownItem[]>(() => terminalGroups().filter(group => !group.pending).map(group => ({
     id: group.id, label: group.name,
-    icon: () => group.launcher ? <TerminalAgentGlyph identity={group.launcher} class="size-3.5" /> : <FolderIcon size={14} />,
+    icon: () => group.launcher ? <TerminalAgentGlyph identity={group.launcher} class="size-3.5" /> : <Folder class="size-3.5" />,
   })));
   createEffect(() => {
     const menu = terminalSidebarMenu();
@@ -5242,7 +5242,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       ));
                       return (
                         <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={
-                          <div class="terminal-vacant-slot relative" data-terminal-vacant-slot={sessionId} aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
+                          <div class="terminal-vacant-slot relative" data-terminal-vacant-slot={sessionId} data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true" aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
                             <Show when={isMobileLayout()}>{vacancyRemoveButton(sessionId)}</Show>
                             <Show when={slotCreation()?.viewId === workspace.activeViewId() && slotCreation()?.slotId === sessionId && slotCreation()?.error}>{message => <p role="alert" class="max-w-xs px-4 text-center text-xs text-destructive">{message()}</p>}</Show>
                             <div class="terminal-vacancy-actions">

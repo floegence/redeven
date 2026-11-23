@@ -480,6 +480,15 @@ describe('TerminalPanel loading continuity', () => {
     (trigger.element() as HTMLElement).focus();
     await userEvent.keyboard('{ArrowDown}');
     await expect.element(defaultOption).toHaveFocus();
+    const menu = defaultOption.element().closest<HTMLElement>('[role="menu"]')!;
+    const slot = host.querySelector<HTMLElement>('[data-terminal-vacant-slot="slot-b"]')!;
+    expect(slot.contains(menu)).toBe(true);
+    expect((defaultOption.element() as HTMLElement).offsetHeight).toBe(26);
+    const darkBackground = getComputedStyle(menu).backgroundColor;
+    slot.style.setProperty('--background', '#faf5ea');
+    slot.style.setProperty('--foreground', '#202c30');
+    expect(getComputedStyle(menu).backgroundColor).not.toBe(darkBackground);
+    await expect.element(defaultOption).toHaveStyle({ color: 'rgb(32, 44, 48)' });
     await userEvent.keyboard('{Escape}');
     await expect.element(trigger).toHaveFocus();
     expect(createSession).not.toHaveBeenCalled();
