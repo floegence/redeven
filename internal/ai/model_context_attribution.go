@@ -1,13 +1,13 @@
 package ai
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	flprovider "github.com/floegence/floret/v7/provider"
+	wirejson "github.com/segmentio/encoding/json"
 )
 
 func annotationString(v map[string]any, key string) string { s, _ := v[key].(string); return s }
@@ -25,7 +25,8 @@ func cloneMessageAttribution(a *flprovider.MessageAttribution) *flprovider.Messa
 // source. A mismatch suppresses optional distribution without changing the budget.
 func renderedContextAttribution(format flprovider.RequestFormat, raw []byte, req ModelGatewayRequest, aliases providerToolContract) []flprovider.RenderedContentAttribution {
 	var body map[string]any
-	if json.Unmarshal(raw, &body) != nil {
+	rest, err := wirejson.Parse(raw, &body, wirejson.ZeroCopy)
+	if err != nil || len(rest) != 0 {
 		return nil
 	}
 	out := []flprovider.RenderedContentAttribution{}

@@ -13,6 +13,23 @@ import (
 	flprovider "github.com/floegence/floret/v7/provider"
 )
 
+func TestRenderedContextAttributionReadsSingleFrozenObject(t *testing.T) {
+	req := ModelGatewayRequest{Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "a<b"}}, Attribution: &flprovider.MessageAttribution{Category: "model_context"}}}}
+	raw := `{"input":[{"role":"user","content":[{"type":"input_text","text":"a\u003cb"},{"type":"input_image","image_url":"data:image/png;base64,` + strings.Repeat("AQID", 1<<16) + `"}]}]}`
+	for _, suffix := range []string{"", " \r\n\t", "{}", "!"} {
+		got := renderedContextAttribution(flprovider.RequestFormatOpenAIResponses, []byte(raw+suffix), req, providerToolContract{})
+		if strings.TrimSpace(suffix) != "" {
+			if got != nil {
+				t.Fatal("attributed an invalid payload")
+			}
+			continue
+		}
+		if len(got) != 1 || got[0].Path != "/input/0/content/0/text" || got[0].Category != "model_context" {
+			t.Fatalf("unexpected attribution: %+v", got)
+		}
+	}
+}
+
 func TestRenderedContextAttributionProtocols(t *testing.T) {
 	for _, tc := range []struct{ provider, model, protocol string }{
 		{"openai", "gpt-4o", "openai-responses"}, {"openai", "gpt-4o", "openai-chat-completions"},
