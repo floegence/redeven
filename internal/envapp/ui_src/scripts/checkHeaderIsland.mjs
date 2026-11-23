@@ -34,7 +34,9 @@ const server = await createBuiltDistServer({ accessReady: true, tls, handleReque
   if (url.pathname.endsWith('/storage-generation')) return reply({ storage_generation: 'b'.repeat(32) });
   if (url.pathname.endsWith('/ai/turns') && request.method === 'POST') {
     submitted = await json(request);
-    return reply({ client_request_id: submitted.create.client_request_id, thread_id: `th_${'6'.repeat(24)}`, turn_id: `turn_${'7'.repeat(24)}`, run_id: `run_${'8'.repeat(24)}`, kind: 'start' });
+    const thread = { ...threads[0], thread_id: `th_${'6'.repeat(24)}`, title: submitted.input.text, active_run_id: `run_${'8'.repeat(24)}`, run_progress: undefined, updated_at_unix_ms: revision + 700 };
+    listed = [thread, ...listed];
+    return reply({ client_request_id: submitted.create.client_request_id, thread_id: thread.thread_id, turn_id: `turn_${'7'.repeat(24)}`, run_id: thread.active_run_id, kind: 'start' });
   }
   if (url.pathname.endsWith('/attachments/capabilities')) return reply({ model_id: url.searchParams.get('model_id'), enabled: true, revision: 'ribbon', max_count: 4, max_item_bytes: 4096, max_turn_bytes: 16384, media_types: [{ media_type: 'text/markdown', mode: 'tool_read' }] });
   if (url.pathname.endsWith('/upload-staging-scopes') && request.method === 'POST') {
@@ -53,7 +55,7 @@ const server = await createBuiltDistServer({ accessReady: true, tls, handleReque
     response.end(JSON.stringify({ threads: listed }));
     return true;
   }
-  const detail = /^\/_redeven_proxy\/api\/ai\/threads\/(ribbon-\d+)(?:\/history)?$/u.exec(url.pathname);
+  const detail = /^\/_redeven_proxy\/api\/ai\/threads\/(ribbon-\d+|th_[a-f0-9]{24})(?:\/history)?$/u.exec(url.pathname);
   if (detail) {
     const thread = listed.find(row => row.thread_id === detail[1]);
     assert.ok(thread);
@@ -182,7 +184,19 @@ try {
   await pageState('list');
   await settled();
   await shoulders('light-list');
+  const examples = ['success', 'running', 'waiting_user', 'waiting_approval', 'failed', 'canceled', 'idle'];
+  listed = listed.map((thread, index) => index >= 2 && index < examples.length ? { ...thread, run_status: examples[index], run_progress: undefined, active_run_id: ['waiting_user', 'waiting_approval'].includes(examples[index]) ? thread.active_run_id : undefined, updated_at_unix_ms: revision + 100 - index } : thread);
+  publish({ kind: 'summary.batch', summaries: listed.slice(2, examples.length) });
+  await list.locator('[data-tone="idle"]').waitFor();
+  await page.mouse.move(12, 150);
+  await settled();
   const listBox = await island.boundingBox();
+  const rowLayout = await list.locator('[data-island-thread]').evaluateAll(nodes => nodes.map(node => {
+    const state = node.querySelector('.flower-island-state');
+    const label = globalThis.document.createRange();
+    label.selectNodeContents(state.lastChild);
+    return { status: state.textContent, ink: globalThis.getComputedStyle(state).color, iconX: state.firstElementChild.getBoundingClientRect().x, labelX: label.getBoundingClientRect().x, arrowX: node.querySelector('.flower-island-forward').getBoundingClientRect().x };
+  }));
   await page.screenshot({ path: path.join(output, 'conversations.png'), clip: { x: listBox.x - 38, y: 0, width: listBox.width + 76, height: listBox.height + 22 } });
   const active = island.locator('.flower-island-filters').getByRole('button', { name: '进行中' });
   await active.click();
@@ -248,6 +262,16 @@ try {
   }));
   assert.ok((await failed.boundingBox()).y > (await badge.boundingBox()).y + 16);
   await captureChat('wrapped-error');
+  const actionMetrics = await island.locator('[data-attachment-status="upload_error"] .flower-attachment-icon-button, .flower-composer-reference-chip-remove').evaluateAll(buttons => buttons.map(button => {
+    const svg = button.querySelector('svg'), box = svg.getBBox(), transform = svg.getScreenCTM();
+    return { width: svg.clientWidth, inkWidth: box.width * transform.a, inkHeight: box.height * transform.d, stroke: Number(globalThis.getComputedStyle(svg).strokeWidth.replace('px', '')) * transform.a, hit: button.clientWidth };
+  }));
+  await writeFile(path.join(output, 'optics.json'), JSON.stringify({ rowLayout, actionMetrics }, null, 2));
+  const spread = numbers => Math.max(...numbers) - Math.min(...numbers);
+  assert.ok(spread(rowLayout.map(row => row.iconX)) < 1 && spread(rowLayout.map(row => row.labelX)) < 1 && spread(rowLayout.map(row => row.arrowX)) < 1, 'read and unread rows must share icon, label and arrow columns');
+  assert.equal(new Set(rowLayout.map(row => row.ink)).size, new Set(rowLayout.map(row => row.status)).size, 'each visible status has its own color');
+  assert.equal(new Set(rowLayout.map(row => row.status)).size, examples.length);
+  assert.ok(actionMetrics.length === 3 && actionMetrics.every(action => action.hit >= 26) && spread(actionMetrics.map(action => action.width)) < 1 && spread(actionMetrics.map(action => action.inkWidth)) <= 1.5 && spread(actionMetrics.map(action => action.inkHeight)) <= 1.5 && spread(actionMetrics.map(action => action.stroke)) < .35, `attachment actions must share optical size and weight: ${JSON.stringify(actionMetrics)}`);
   rejectUpload = false;
   await failed.locator('.flower-attachment-icon-button:not(.flower-attachment-remove)').click();
   await island.locator('[data-attachment-status="staged_ready"]').nth(2).waitFor();
@@ -262,6 +286,27 @@ try {
   await pageState('compact');
   await settled();
   await shoulders('light-compact');
+  const flowerEntry = page.locator('[data-floe-shell-slot="activity-bar"] button[aria-label="Flower"]');
+  await flowerEntry.click();
+  const instrument = page.locator('header [data-island-monitor]:visible');
+  await instrument.getByText('64 kB/s', { exact: true }).waitFor();
+  assert.match(await instrument.innerText(), /CPU\s*12%\s*64 kB\/s\s*2.5 MB\/s/);
+  assert.equal(await instrument.locator('button, [tabindex], .flower-island-count').count(), 0);
+  assert.equal(await island.isVisible(), false);
+  const meterBox = await instrument.boundingBox();
+  assert.equal(meterBox.y, compact.y);
+  assert.equal(meterBox.height, compact.height);
+  const monitorPoint = { x: meterBox.x + meterBox.width / 2, y: meterBox.y + meterBox.height / 2 };
+  await page.mouse.move(monitorPoint.x, monitorPoint.y);
+  publish({ kind: 'summary.batch', summaries: [{ ...listed.at(-1), run_status: 'success', active_run_id: undefined, run_progress: undefined, updated_at_unix_ms: revision + 800 }] });
+  await page.waitForTimeout(520);
+  assert.equal(await island.isVisible(), false);
+  await page.mouse.click(monitorPoint.x, monitorPoint.y);
+  assert.equal(await instrument.isVisible(), true);
+  await page.screenshot({ path: path.join(output, 'flower-page-monitor.png'), clip: { x: 0, y: 0, width: 1280, height: 112 } });
+  await page.locator('[data-floe-shell-slot="activity-bar"] button[data-floe-bar-key="terminal"]').click();
+  await summary.locator('.flower-island-count').first().waitFor();
+  assert.equal(await instrument.count(), 0);
   await writeFile(path.join(output, 'ribbon.json'), JSON.stringify({ compact, notice, recent, header, frames, additionalFlowerRequests: 0 }, null, 2));
 } catch (error) {
   await page.screenshot({ path: path.join(output, 'failure.png') });

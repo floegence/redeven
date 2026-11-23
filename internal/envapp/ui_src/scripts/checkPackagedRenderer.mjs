@@ -1097,8 +1097,8 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     assert.match(frozenPageText, /^Monitoring \(monitor\)\n/u);
     assert.match(frozenPageText, /env_[a-z_]+/u);
     assert.match(frozenPageText, /\nsort: /u);
-    if (await pageReference.locator('[data-flower-context-icon="page_context"]').count() !== 1) {
-      throw new Error('page context must use its shared purpose-designed icon');
+    if (await pageReference.locator('[data-island-glyph="quote"]').count() !== 1) {
+      throw new Error('the island must identify frozen page context with its quotation glyph');
     }
     const previewRoot = preview.locator('xpath=ancestor-or-self::*[@data-floe-geometry-surface="floating-window"]');
     if (Number(await previewRoot.evaluate(element => element.style.zIndex)) <= 2000) {

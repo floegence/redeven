@@ -1,6 +1,7 @@
 import { FlowerMessageImage } from '../chat/FlowerMessageImage';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
-import type { Component, JSX } from 'solid-js';
+import type { Component } from 'solid-js';
+import { IslandBadgeActionGlyph, IslandGlyph } from '../icons/IslandGlyph';
 import { createEffect, createSignal, Index, onCleanup, Show } from 'solid-js';
 import { FolderOpen, Refresh, X } from '@floegence/floe-webapp-core/icons';
 
@@ -40,7 +41,7 @@ export type FlowerAttachmentLaneProps = Readonly<{
   items: readonly FlowerAttachmentItem[];
   copy: FlowerAttachmentLaneCopy;
   locale?: string;
-  renderFileIcon?: (name: string) => JSX.Element;
+  island?: boolean;
   disabled?: boolean;
   onRetry: (localID: string) => void;
   onReselect: (localID: string) => void;
@@ -185,7 +186,7 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
               </Show>
             </span>
           );
-          const fileIcon = () => props.renderFileIcon ? props.renderFileIcon(item().name) : <FileItemIcon size={18} item={{ name: item().name, type: 'file' }} />;
+          const fileIcon = () => props.island ? <IslandGlyph kind="file" name={item().name}/> : <FileItemIcon size={18} item={{ name: item().name, type: 'file' }} />;
           const attachmentSummary = () => (
             <>
               <Show when={image()} fallback={<span class="flower-attachment-file-icon" aria-hidden="true">{fileIcon()}</span>}>
@@ -266,7 +267,7 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
                     disabled={props.disabled}
                     onClick={() => props.onRestore(item().local_id)}
                   >
-                    <Refresh aria-hidden="true" />
+                    {props.island ? <IslandBadgeActionGlyph action="restore"/> : <Refresh aria-hidden="true" />}
                   </button>
                 </Show>
                 <Show when={item().status === 'upload_error'}>
@@ -277,7 +278,7 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
                     title={props.copy.retry}
                     disabled={props.disabled}
                     onClick={() => props.onRetry(item().local_id)}
-                  ><Refresh /></button>
+                  >{props.island ? <IslandBadgeActionGlyph action="retry"/> : <Refresh />}</button>
                 </Show>
                 <Show when={item().status === 'reselect_required'}>
                   <button
@@ -288,7 +289,7 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
                     disabled={props.disabled}
                     onClick={() => props.onReselect(item().local_id)}
                   >
-                    <FolderOpen aria-hidden="true" />
+                    {props.island ? <IslandBadgeActionGlyph action="reselect"/> : <FolderOpen aria-hidden="true" />}
                   </button>
                 </Show>
                 <button
@@ -299,7 +300,7 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
                   title={props.copy.remove}
                   disabled={props.disabled}
                   onClick={() => removeWithFocus(item().local_id)}
-                ><X aria-hidden="true" /></button>
+                >{props.island ? <IslandBadgeActionGlyph action="remove"/> : <X aria-hidden="true" />}</button>
               </span>
             </div>
           );

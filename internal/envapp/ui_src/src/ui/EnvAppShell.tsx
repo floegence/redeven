@@ -1192,7 +1192,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [activityFlowerCompanionContentHost, setActivityFlowerCompanionContentHost] = createSignal<HTMLElement | null>(null);
   const [activityFlowerCompanionPhase, setActivityFlowerCompanionPhase] = createSignal<BottomBarCompanionPhase>('collapsed');
   const [activityFlowerFullPageHost, setActivityFlowerFullPageHost] = createSignal<HTMLElement | null>(null);
-  const [flowerWorkbenchHost, setFlowerWorkbenchHostElement] = createSignal<HTMLElement | null>(null);
+  const [workbenchFlower, setWorkbenchFlower] = createSignal<{ host: HTMLElement; selected?: () => boolean }>();
+  const flowerWorkbenchHost = () => workbenchFlower()?.host ?? null;
   const [flowerProductMountHost, setFlowerProductMountHost] = createSignal<HTMLElement | null>(null);
   const [flowerProductMountContainer, setFlowerProductMountContainer] = createSignal<HTMLDivElement | null>(null);
   const [flowerProductMountRequested, setFlowerProductMountRequested] = createSignal(false);
@@ -1238,13 +1239,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (canUseFlower() && !standaloneFilePreview) setFlowerProductMountRequested(true);
   });
   let flowerProductPanelRef: HTMLDivElement | undefined;
-  const setFlowerWorkbenchHost = (host: HTMLElement | null, foreground: boolean) => {
+  const setFlowerWorkbenchHost = (host: HTMLElement | null, foreground: boolean, selected?: () => boolean) => {
     if (foreground && host?.isConnected) {
-      setFlowerWorkbenchHostElement(host);
+      setWorkbenchFlower({ host, selected });
       return;
     }
     if (!host || flowerWorkbenchHost() === host) {
-      setFlowerWorkbenchHostElement(null);
+      setWorkbenchFlower(undefined);
     }
   };
   const toggleFilesMobileSidebar = () => setFilesMobileSidebarOpen((open) => !open);
@@ -3818,16 +3819,18 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     flowerTurnLauncherOpen() && flowerTurnLauncherHandoff()?.mode === 'activity'
   ));
   const activityFlowerExpanded = createMemo(() => activityFlowerPlacement() !== 'collapsed');
-  const activityFlowerCompanionVisible = createMemo(() => (
+  const flowerHeaderEligible = createMemo(() => (
     canUseFlower() && !pluginPageOpen()
     && (standaloneFilePreview ? flowerProductMountRequested() : !layout.isMobile())
-    && activityFlowerPlacement() !== 'full_page'
     && (standaloneFilePreview || viewMode() === 'workbench' || isEnvSurfaceId(workspaceActivityTab()))
     // Only the floating companion yields to Ask Flower; page hosts stay visible.
     && !activityFlowerLauncherVisible() && !flowerTurnLauncherOpen()
     && activityContentAvailable()
     && !recoveryBlocking()
   ));
+  const performanceIsland = createMemo(() => flowerHeaderEligible() && !standaloneFilePreview && (activityFlowerPlacement() === 'full_page' || (viewMode() === 'workbench' && workbenchFlower()?.selected?.() === true)));
+  const activityFlowerCompanionVisible = createMemo(() => flowerHeaderEligible() && !performanceIsland());
+  createEffect(() => { if (performanceIsland()) setActivityFlowerPresentation('collapsed'); });
   createEffect(() => {
     if (standaloneFilePreview || !activityFlowerCompanionVisible() || settingsSession.present()) return;
     const anchor = activityFlowerAnchor();
@@ -3838,7 +3841,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const islandDeviceReadings = createIslandDeviceReadings(
     () => resourceCacheAccess().phase === 'ready' ? resourceCacheAccess().generation : null,
-    () => !standaloneFilePreview && activityFlowerCompanionVisible() && !settingsSession.present() && islandPage() === 'compact' && !islandCounts().active && !islandCounts().unread,
+    () => !standaloneFilePreview && !settingsSession.present() && (performanceIsland() || (activityFlowerCompanionVisible() && islandPage() === 'compact' && !islandCounts().active && !islandCounts().unread)),
     () => rpc.monitor.getSysMonitor({ systemOnly: true }),
   );
   const activityFlowerResidentInFullPageHost = createMemo(() => {
@@ -5679,7 +5682,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onActivityReorder={ids => updatePlacement('activity', current => setBarOrder(current, ids))}
       activityBottomItems={activityBottomItems().map(withFlowerNavigationContext)}
       topBarActions={<HeaderActions />}
-      topBarAccessory={() => <FlowerHeaderAnchor counts={islandCounts()} ref={setActivityHeaderAnchor}/>}
+      topBarAccessory={() => <FlowerHeaderAnchor counts={islandCounts()} monitor={viewMode() === 'activity' && performanceIsland()} readings={islandDeviceReadings()} ref={setActivityHeaderAnchor}/>}
     >
       <div class="h-full min-h-0 overflow-hidden flex flex-col">
         <PageAssetRecoveryNotice reason={viewMode() === 'activity' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
@@ -5879,7 +5882,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               {
                 id: 'workbench',
                 render: () => (
-                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor counts={islandCounts()} ref={setWorkbenchHeaderAnchor}/>}>
+                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor counts={islandCounts()} monitor={viewMode() === 'workbench' && performanceIsland()} readings={islandDeviceReadings()} ref={setWorkbenchHeaderAnchor}/>}>
                     <div class="flex h-full min-h-0 flex-col overflow-hidden">
                       <PageAssetRecoveryNotice reason={viewMode() === 'workbench' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
                       <div class="min-h-0 flex-1 overflow-hidden">

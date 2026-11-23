@@ -1,8 +1,15 @@
-import { Activity, Check, CircleAlert, CodeXml, File, Folder, GitFork, Link2, List, MessageCircle, Monitor, Paperclip, Plus, Quote, Settings2, Terminal } from 'lucide-solid';
+import { Activity, CodeXml, File, Folder, FolderOpen, GitFork, Link2, List, MessageCircle, Monitor, Paperclip, Plus, Quote, RotateCw, Settings2, Terminal, Undo2, X } from 'lucide-solid';
+import { Dynamic } from 'solid-js/web';
 import { Match, Switch } from 'solid-js';
 import type { FlowerTurnLauncherContextTone } from '../flowerTurnLauncherCopy';
 
-type IslandGlyphKind = 'threads' | 'list' | 'compose' | 'agents' | 'settings' | 'folder' | 'connections' | 'monitor' | 'quote' | 'terminal' | 'activity' | 'selection' | 'attach' | 'done' | 'attention' | 'file';
+type IslandGlyphKind = 'threads' | 'list' | 'compose' | 'agents' | 'settings' | 'folder' | 'connections' | 'monitor' | 'quote' | 'terminal' | 'activity' | 'selection' | 'attach' | 'file';
+
+const badgeActions = { remove: X, retry: RotateCw, restore: Undo2, reselect: FolderOpen };
+export function IslandBadgeActionGlyph(props: { action: keyof typeof badgeActions }) {
+  const cross = () => props.action === 'remove';
+  return <Dynamic component={badgeActions[props.action]} size={15} viewBox={cross() ? '4.5 4.5 15 15' : '1 1 22 22'} strokeWidth={cross() ? 1.55 : 2.25} aria-hidden="true"/>;
+}
 
 export function islandReferenceKind(tone: FlowerTurnLauncherContextTone | 'page_context'): IslandGlyphKind {
   switch (tone) {
@@ -61,8 +68,6 @@ export function IslandGlyph(props: { kind: IslandGlyphKind; name?: string; size?
       <Match when={props.kind === 'list'}><List color="#b8c8df" strokeWidth={2.5}/><g fill="#86d8bb"><circle cx="3" cy="6" r="1.6"/><circle cx="3" cy="12" r="1.6"/><circle cx="3" cy="18" r="1.6"/></g></Match>
       <Match when={props.kind === 'activity'}><Activity color="#88ddc0" strokeWidth={2.4}/><circle cx="20.5" cy="12" r="2.3" fill="#a4c6ff"/></Match>
       <Match when={props.kind === 'attach'}><Paperclip color="#a2b3ca" strokeWidth={2.4}/><path d="m16 6-8.4 8.6a2 2 0 0 0 2.8 2.8l5.8-5.9" stroke="#a0ddce" stroke-width="2.4"/></Match>
-      <Match when={props.kind === 'done'}><circle cx="12" cy="12" r="10" fill="#82d7b5"/><Check color="#1b4b38" x="2.5" y="2.5" size={19} strokeWidth={3.2}/></Match>
-      <Match when={props.kind === 'attention'}><CircleAlert fill="#efc189" color="#efc189"/><path d="M12 7v6" stroke="#674321" stroke-width="2.6"/><circle cx="12" cy="16.5" r="1.35" fill="#674321"/></Match>
     </Switch>
   </svg>;
 }

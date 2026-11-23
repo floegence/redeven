@@ -264,7 +264,7 @@ function FlowerWidget(props: RedevenWorkbenchWidgetBodyProps) {
     let canceled = false;
     const register = () => {
       if (!canceled && host() === target && foreground()) {
-        env.setFlowerWorkbenchHost?.(target, true);
+        env.setFlowerWorkbenchHost?.(target, true, () => props.selected === true);
       }
     };
     // Projected widgets are constructed before their work layer is connected.

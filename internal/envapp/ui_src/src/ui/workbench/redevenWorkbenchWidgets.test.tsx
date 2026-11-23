@@ -563,16 +563,19 @@ describe('redevenWorkbenchWidgets assistant metadata', () => {
       expect(setFlowerWorkbenchHost).toHaveBeenLastCalledWith(
         host.querySelector('[data-flower-workbench-host]'),
         true,
+        expect.any(Function),
       );
     });
     const flowerHost = host.querySelector('[data-flower-workbench-host]');
     expect(flowerHost).toBeInstanceOf(HTMLElement);
-    expect(setFlowerWorkbenchHost).toHaveBeenLastCalledWith(flowerHost, true);
+    const isSelected = setFlowerWorkbenchHost.mock.lastCall![2];
+    expect(isSelected()).toBe(true);
 
     setSelected(false);
     setLifecycle('cold');
     await Promise.resolve();
-    expect(setFlowerWorkbenchHost).toHaveBeenLastCalledWith(flowerHost, true);
+    expect(setFlowerWorkbenchHost).toHaveBeenLastCalledWith(flowerHost, true, isSelected);
+    expect(isSelected()).toBe(false);
 
     setFiltered(true);
     await Promise.resolve();
@@ -580,7 +583,7 @@ describe('redevenWorkbenchWidgets assistant metadata', () => {
 
     setFiltered(false);
     await vi.waitFor(() => {
-      expect(setFlowerWorkbenchHost).toHaveBeenLastCalledWith(flowerHost, true);
+      expect(setFlowerWorkbenchHost).toHaveBeenLastCalledWith(flowerHost, true, expect.any(Function));
     });
 
     dispose();

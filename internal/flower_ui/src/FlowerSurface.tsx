@@ -108,7 +108,7 @@ import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
 import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
 import { FlowerChatContextPreview, type FlowerContextSnapshotPreviewProps } from './chat/FlowerChatContextPreview';
 import { FlowerContextIcon } from './icons/FlowerContextIcon';
-import { IslandGlyph, islandReferenceKind } from './icons/IslandGlyph';
+import { IslandBadgeActionGlyph, IslandGlyph, islandReferenceKind } from './icons/IslandGlyph';
 import { FlowerSubagentIcon } from './icons/FlowerSubagentIcon';
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { parseChatContextAction, parseChatMessageReferences, visualCommentOriginalName } from './chat/flowerChatContextModel';
@@ -15582,7 +15582,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             disabled={composerReferenceMutationCount() > 0 || !composerReferenceRemovalAllowed()}
                             onClick={() => void removeComposerReference(reference, index())}
                           >
-                            <XCircle class="h-3.5 w-3.5" aria-hidden="true" />
+                            {headerIsland() ? <IslandBadgeActionGlyph action="remove"/> : <XCircle class="h-3.5 w-3.5" aria-hidden="true" />}
                           </button>
                         </div>
                       ); }}
@@ -15592,7 +15592,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <Show when={composerHasAttachments()}>
                   <FlowerAttachmentLane
                     items={composerAttachmentItems()}
-                    renderFileIcon={headerIsland() ? name => <IslandGlyph kind="file" name={name}/> : undefined}
+                    island={headerIsland()}
                     loadAdmittedPreview={loadMessageAttachmentBlob}
                     copy={attachmentCopy()}
                     disabled={!composerAttachmentEditingAllowed()}

@@ -663,8 +663,9 @@ vi.mock('./workbench/EnvWorkbenchPage', () => ({
     const filePreview = useContext(FilePreviewContextMock);
     const fileBrowser = useContext(FileBrowserSurfaceContextMock);
     const [flowerHost, setFlowerHost] = createSignal<HTMLElement | null>(null);
+    const [selected, setSelected] = createSignal(false);
     const [workbenchState, setWorkbenchState] = createSignal(createDefaultWorkbenchState([]));
-    createEffect(() => env.setFlowerWorkbenchHost?.(flowerHost(), true));
+    createEffect(() => env.setFlowerWorkbenchHost?.(flowerHost(), true, selected));
     onCleanup(() => env.setFlowerWorkbenchHost?.(flowerHost(), false));
     return (
       <div>
@@ -677,6 +678,7 @@ vi.mock('./workbench/EnvWorkbenchPage', () => ({
         <div
           ref={setFlowerHost}
           data-testid="workbench-flower-host"
+          onClick={() => setSelected(true)}
           style={{ position: 'relative', width: '480px', height: '360px' }}
         />
         <button
@@ -3338,6 +3340,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
     expect(workbenchHost.contains(fixture.product)).toBe(true);
     expect(fixture.product.dataset.presentation).toBe('workbench');
+    workbenchHost.click();
+    await vi.waitFor(() => expect(fixture.host.querySelector('[data-island-monitor] .flower-island-vitals')).not.toBeNull());
+    expect(fixture.companion.getAttribute('aria-hidden')).toBe('true');
     expect(document.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
     expect(flowerSurface.dataset.mountId).toBe(mountID);
     expect(document.querySelectorAll('[data-testid="env-ai-page"]')).toHaveLength(1);
