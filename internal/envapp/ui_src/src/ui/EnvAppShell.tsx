@@ -5682,7 +5682,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onActivityReorder={ids => updatePlacement('activity', current => setBarOrder(current, ids))}
       activityBottomItems={activityBottomItems().map(withFlowerNavigationContext)}
       topBarActions={<HeaderActions />}
-      topBarAccessory={() => <FlowerHeaderAnchor counts={islandCounts()} monitor={viewMode() === 'activity' && performanceIsland()} readings={islandDeviceReadings()} ref={setActivityHeaderAnchor}/>}
+      topBarAccessory={() => <FlowerHeaderAnchor monitor={viewMode() === 'activity' && performanceIsland()} readings={islandDeviceReadings()} ref={setActivityHeaderAnchor}/>}
     >
       <div class="h-full min-h-0 overflow-hidden flex flex-col">
         <PageAssetRecoveryNotice reason={viewMode() === 'activity' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
@@ -5882,7 +5882,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               {
                 id: 'workbench',
                 render: () => (
-                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor counts={islandCounts()} monitor={viewMode() === 'workbench' && performanceIsland()} readings={islandDeviceReadings()} ref={setWorkbenchHeaderAnchor}/>}>
+                  <DisplayModePageShell logo={<ShellLogo />} actions={<HeaderActions />} topBarAccessory={() => <FlowerHeaderAnchor monitor={viewMode() === 'workbench' && performanceIsland()} readings={islandDeviceReadings()} ref={setWorkbenchHeaderAnchor}/>}>
                     <div class="flex h-full min-h-0 flex-col overflow-hidden">
                       <PageAssetRecoveryNotice reason={viewMode() === 'workbench' ? assetRecovery.reason() : null} ready={assetRecoveryReady()} />
                       <div class="min-h-0 flex-1 overflow-hidden">

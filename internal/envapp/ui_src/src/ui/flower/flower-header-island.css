@@ -3,7 +3,7 @@
   grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
 }
 [data-floe-shell-slot='top-bar']:has([data-flower-header-anchor]) > div > :last-child { justify-self: end; }
-[data-flower-header-anchor] { width: max-content; height: 26px; padding-inline: 13px; margin-inline: auto; opacity: 0; pointer-events: none; }
+[data-flower-header-anchor] { width: 16rem; height: 26px; margin-inline: auto; opacity: 0; pointer-events: none; }
 .flower-header-surface.floe-bottom-bar-companion[data-companion-phase], [data-island-monitor] {
   --floe-bottom-bar-companion-collapsed-radius: 0 0 13px 13px;
   --floe-bottom-bar-companion-expanded-radius: 0 0 28px 28px;
@@ -15,28 +15,32 @@
   --island-blue: #99c5ff;
   --island-iris: #ceb6fa;
   --island-coral: #ffab99;
-  --island-ink: #f0f2f4;
   --island-edge: #303436;
   --background: var(--island-paper);
-  --foreground: var(--island-ink);
+  --foreground: #f0f2f4;
   --card: #222527;
-  --card-foreground: var(--island-ink);
+  --card-foreground: var(--foreground);
   --muted: var(--card);
   --muted-foreground: #b1b8bc;
   --popover: #1d2022;
-  --popover-foreground: var(--island-ink);
+  --popover-foreground: var(--foreground);
   --primary: var(--island-mint);
   --primary-foreground: #102b24;
   --secondary: var(--card);
-  --secondary-foreground: var(--island-ink);
+  --secondary-foreground: var(--foreground);
   --accent: #303638;
-  --accent-foreground: var(--island-ink);
+  --accent-foreground: var(--foreground);
   --error: var(--island-coral);
   --warning: #f3c48b;
   --success: var(--island-mint);
   --ring: var(--island-blue);
   --border: var(--island-edge);
   --input: #474d50;
+  --redeven-surface-main: var(--background);
+  --redeven-surface-panel-soft: var(--muted);
+  --redeven-surface-panel-elevated: var(--card);
+  --redeven-surface-panel-border: var(--border);
+  --redeven-status-warning-foreground: var(--warning);
 }
 [data-flower-header-anchor][data-island-monitor] { position: relative; display: flex; align-items: center; justify-content: center; opacity: 1; border: 1px solid transparent; border-radius: 0 0 13px 13px; }
 [data-island-monitor] > .flower-island-signal { position: relative; }
@@ -72,15 +76,19 @@
 .flower-island-spine, .flower-island-trigger, .flower-island-tool, .flower-island-signal, .flower-island-actions, .flower-island-row, .flower-island-state, .flower-island-filters, .flower-mode-switch, .flower-mode-switch button, .flower-head-actions, .flower-head-search { display: flex; align-items: center; }
 .flower-island-spine { flex: none; justify-content: space-between; height: 30px; padding-inline: 5px; overflow: hidden; }
 .flower-island[data-island-page='compact'] .flower-island-spine { height: 24px; }
+.flower-island[data-island-page='compact'] .flower-island-trigger { justify-content: center; }
 .flower-island-trigger { gap: 8px; flex: 1; min-width: 0; height: 100%; padding-inline: 7px; border-radius: 6px; white-space: nowrap; text-align: start; font-size: 12px; color: var(--muted-foreground); }
 .flower-island-signal { width: max-content; gap: 9px; font-size: 11px; font-weight: 450; white-space: nowrap; line-height: 1; color: var(--muted-foreground); }
-.flower-island-glyph { display: block; flex: none; }
+.flower-island-glyph { display: block; flex: none; --island-glyph-wash: color-mix(in srgb, currentColor 36%, var(--island-paper)); }
+@media (forced-colors: active) {
+  .flower-island-glyph { forced-color-adjust: auto; --island-paper: Canvas; --island-glyph-wash: Canvas; }
+}
 .flower-island-meter, .flower-island-bars { width: 15px; height: 15px; flex: none; }
-.flower-island-meter { border-radius: 50%; background: conic-gradient(from -90deg, var(--island-mint) var(--meter-value), #495451 0); mask: radial-gradient(circle, transparent 44%, black 49%); }
+.flower-island-meter { border-radius: 50%; background: conic-gradient(from -90deg, var(--island-mint) var(--meter-value), var(--island-edge) 0); mask: radial-gradient(circle, transparent 44%, currentColor 49%); }
 .flower-island-bars { display: inline-flex; align-items: center; justify-content: center; gap: 2px; color: var(--island-mint); }
 .flower-island-bars i { width: 3px; height: 6px; background: currentColor; border-radius: 2px; }
-.flower-island-bars i:nth-child(2) { height: 12px; background: #a6e7d2; }
-.flower-island-bars i:last-child { height: 9px; background: #78bed4; }
+.flower-island-bars i:nth-child(2) { height: 12px; }
+.flower-island-bars i:last-child { height: 9px; background: var(--island-blue); }
 .flower-island-count { display: inline-flex; align-items: baseline; gap: 3px; }
 .flower-island-count b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--foreground); }
 .flower-island-count + .flower-island-count { border-inline-start: 1px solid var(--border); padding-inline-start: 9px; }
@@ -107,15 +115,13 @@
 .flower-island-state > span { overflow: hidden; text-overflow: ellipsis; }
 .flower-island-state[data-tone='running'] { color: var(--island-blue); }
 .flower-island-state[data-tone='running'] svg { stroke-width: 4; }
-.flower-island-state[data-tone='running'] path:first-child { stroke: #6ea7e5; }
-.flower-island-state[data-tone='running'] path:last-child { stroke: #b5dbff; }
 .flower-island-state[data-tone='success'] { color: var(--island-mint); }
-.flower-island-state[data-tone='waiting_user'] { color: var(--warning); }
+.flower-island-state[data-tone='waiting_user'] { color: var(--redeven-status-warning-foreground); }
 .flower-island-state[data-tone='waiting_approval'] { color: var(--island-iris); }
 .flower-island-state[data-tone='failed'] { color: var(--island-coral); }
-.flower-island-state[data-tone='canceled'] { color: #c6afbd; }
-.flower-island-state[data-tone='queued'] { color: #a3c7d3; }
-.flower-island-state[data-tone='read_only'] { color: #b7c2d3; }
+.flower-island-state[data-tone='canceled'] { color: color-mix(in srgb, var(--island-iris) 32%, var(--muted-foreground)); }
+.flower-island-state[data-tone='queued'] { color: color-mix(in srgb, var(--island-blue), var(--island-mint)); }
+.flower-island-state[data-tone='read_only'] { color: color-mix(in srgb, var(--island-blue) 35%, var(--muted-foreground)); }
 .flower-island-state:is([data-tone='success'], [data-tone='waiting_user'], [data-tone='waiting_approval'], [data-tone='failed']) svg > :first-child { fill: currentColor; }
 .flower-island-state:is([data-tone='success'], [data-tone='waiting_user'], [data-tone='waiting_approval'], [data-tone='failed']) svg > :not(:first-child) { stroke: var(--island-paper); stroke-width: 2.8; }
 .flower-island-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; color: var(--foreground); }
@@ -149,14 +155,13 @@
 .flower-island-chat .flower-surface .flower-attachment-item .flower-attachment-remove:disabled { opacity: .45; }
 .flower-island-chat .flower-composer-badges { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 6px; max-block-size: min(15rem, 32dvh); overflow-y: auto; overscroll-behavior: contain; }
 .flower-island-chat .flower-composer :is(.flower-composer-reference-lane, .flower-attachment-lane) { display: contents; }
-.flower-island-chat .flower-surface :is(.flower-composer-reference-chip, .flower-attachment-item[data-attachment-kind='file']) { --badge-tone: var(--island-mint); flex: 0 0 auto; max-width: 100%; color: var(--island-ink); background: color-mix(in srgb, var(--badge-tone) 11%, var(--island-paper)); border-color: transparent; }
+.flower-island-chat .flower-surface :is(.flower-composer-reference-chip, .flower-attachment-item[data-attachment-kind='file']) { --badge-tone: var(--island-mint); flex: 0 0 auto; max-width: 100%; color: var(--foreground); background: color-mix(in srgb, var(--badge-tone) 11%, var(--island-paper)); border-color: transparent; }
 .flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='file'] { --badge-tone: var(--island-blue); height: auto; min-height: 32px; padding-block: 2px; }
 .flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='file'] .flower-attachment-body { height: auto; padding: 2px 0; }
 .flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='file'] .flower-attachment-feedback { position: static; height: auto; max-width: 100%; overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 .flower-island-chat .flower-attachment-error { color: var(--island-coral); }
 .flower-island-chat .flower-surface :is(.flower-attachment-file-icon, .flower-composer-reference-chip-icon) { width: 18px; height: 18px; flex: none; }
 .flower-island-chat .flower-surface :is(.flower-attachment-icon-button, .flower-composer-reference-chip-remove) > svg { width: 15px; height: 15px; flex: none; }
-.flower-island-chat .flower-surface .flower-composer-submit:not(:disabled) { color: var(--island-paper); background: var(--island-mint); }
 .flower-island-chat .flower-attachment-name { font-size: 12px; }
 .flower-island-chat .flower-model-status-lane:not(:has(*)) { display: none; }
 .flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='image'] { border-radius: 18px; }

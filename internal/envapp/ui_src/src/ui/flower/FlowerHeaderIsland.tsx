@@ -27,12 +27,11 @@ function Signal(props: { counts: Counts; readings?: IslandDeviceReadings | null 
   </span>;
 }
 
-export function FlowerHeaderAnchor(props: { counts: Counts; monitor: boolean; readings: IslandDeviceReadings | null; ref: (el: HTMLDivElement) => void }) {
+export function FlowerHeaderAnchor(props: { monitor: boolean; readings: IslandDeviceReadings | null; ref: (el: HTMLDivElement) => void }) {
   const i18n = useI18n();
   return <div ref={props.ref} data-flower-header-anchor data-island-monitor={props.monitor ? '' : undefined} aria-hidden={props.monitor ? undefined : true}
     role={props.monitor ? 'group' : undefined} aria-label={props.monitor ? i18n.t('shell.nav.monitoring') : undefined}>
-    <Show when={props.monitor}><div class="flower-island-shell" aria-hidden="true"/></Show>
-    <Signal counts={props.monitor ? { active: 0, unread: 0 } : props.counts} readings={props.monitor ? props.readings : null}/>
+    <Show when={props.monitor}><div class="flower-island-shell" aria-hidden="true"/><Signal counts={{ active: 0, unread: 0 }} readings={props.readings}/></Show>
   </div>;
 }
 
@@ -115,7 +114,7 @@ export function FlowerHeaderIsland(props: {
     else props.onPage('list');
   };
   const overview = () => props.page === 'recent' || props.page === 'list';
-  return <div ref={root} class="flower-island" data-island-page={props.page} data-compact-draft={draftBody() ? '' : undefined}
+  return <div ref={root} class="flower-island" data-floe-theme="dark" data-island-page={props.page} data-compact-draft={draftBody() ? '' : undefined}
     onPointerEnter={event => {
       cancel();
       if (event.pointerType === 'mouse' && (props.page === 'compact' || props.page === 'notice')) pending = setTimeout(() => props.onPage('recent'), 300);
@@ -143,7 +142,7 @@ export function FlowerHeaderIsland(props: {
       </button>
       <Show when={overview() || props.page === 'chat'}><div class="flower-island-actions">
         <Show when={props.page === 'recent'}><button type="button" class="flower-island-tool flower-island-link" title={i18n.t('flowerSurface.threadList.title')} aria-label={i18n.t('flowerSurface.threadList.title')} onClick={() => props.onPage('list')}><IslandGlyph kind="list"/></button></Show>
-        <Show when={overview()}><button type="button" class="flower-island-tool" data-island-resume title={i18n.t('flowerIsland.resume')} aria-label={i18n.t('flowerIsland.resume')} onClick={props.onResume}><IslandGlyph kind="threads"/></button></Show>
+        <Show when={overview()}><button type="button" class="flower-island-tool" data-island-resume title={i18n.t('flowerIsland.resume')} aria-label={i18n.t('flowerIsland.resume')} onClick={props.onResume}><IslandGlyph kind="resume"/></button></Show>
         <Show when={props.page === 'list'}><button type="button" class="flower-island-tool" disabled={!props.canCompose} title={i18n.t('shell.flowerCompanion.threadSwitcher.newConversation')} aria-label={i18n.t('shell.flowerCompanion.threadSwitcher.newConversation')} onClick={props.onCompose}><IslandGlyph kind="compose"/></button></Show>
         <Show when={props.page === 'chat'}><For each={props.conversation?.tools()}>{tool => <button type="button" class="flower-island-tool" data-island-action={tool.id} title={tool.label} aria-label={tool.label} disabled={tool.disabled} onClick={event => tool.run(event.currentTarget)}>{tool.icon()}</button>}</For></Show>
         <Show when={props.page !== 'recent'}><button type="button" class="flower-island-tool" data-island-collapse title={i18n.t('shell.flowerCompanion.collapse')} aria-label={i18n.t('shell.flowerCompanion.collapse')} onClick={close}><ChevronUp size={14}/></button></Show>

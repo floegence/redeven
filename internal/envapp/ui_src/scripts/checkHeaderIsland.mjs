@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { json } from 'node:stream/consumers';
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
+import decisions from '../../../flower_ui/src/testdata/decisionCurrentViews.json' with { type: 'json' };
 import { createBuiltDistServer, createBuiltDistTLS, trustBuiltDistWebTransport } from './checkPackagedRenderer.mjs';
 
 const output = process.env.REDEVEN_ISLAND_CAPTURE_DIR;
@@ -60,7 +62,8 @@ const server = await createBuiltDistServer({ accessReady: true, tls, handleReque
     const thread = listed.find(row => row.thread_id === detail[1]);
     assert.ok(thread);
     response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ thread, current: { thread_id: thread.thread_id, view_version: 1, activity: 'active', run_id: thread.active_run_id, run_progress: thread.run_progress, items: [], interactions: [] } }));
+    const current = thread.run_status === 'waiting_user' ? decisions.ask_rich : { activity: 'active', items: [], interactions: [] };
+    response.end(JSON.stringify({ thread, current: { ...current, thread_id: thread.thread_id, view_version: 1, run_id: thread.active_run_id, run_progress: thread.run_progress } }));
     return true;
   }
   if (url.pathname !== '/_redeven_proxy/api/ai/flower/stream') return false;
@@ -129,11 +132,14 @@ try {
   await settled();
   await page.screenshot({ path: path.join(output, 'device.png'), clip: { x: 360, y: 0, width: 560, height: 80 } });
   await shoulders('dark-idle');
+  const idleBox = await island.boundingBox();
   listed = threads;
   publish({ kind: 'summary.batch', summaries: threads });
   for (const thread of threads) publish({ kind: 'viewer.read_state', thread_id: thread.thread_id, read_status: thread.read_status });
   await summary.locator('.flower-island-count:not([data-unread])').getByText('16', { exact: true }).waitFor();
   await summary.locator('[data-unread]').getByText('7', { exact: true }).waitFor();
+  await settled();
+  assert.deepEqual(await island.boundingBox(), idleBox, 'Receiving initial activity and personal unread counts must not resize or move the compact island');
   assert.ok(await page.locator('html.dark[lang="zh-CN"]').count());
   const requests = server.flowerRequests.length;
   const startupAssets = assetRequests.length;
@@ -190,6 +196,9 @@ try {
   await pageState('list');
   await settled();
   await shoulders('light-list');
+  const listGlyphs = await island.locator('.flower-island-spine [data-island-glyph]').evaluateAll(nodes => nodes.map(svg => ({ kind: svg.dataset.islandGlyph, color: globalThis.getComputedStyle(svg).color })));
+  assert.deepEqual(listGlyphs.map(glyph => glyph.kind), ['threads', 'resume', 'compose']);
+  assert.equal(new Set(listGlyphs.map(glyph => glyph.color)).size, 3, 'Conversation navigation, resume and compose must not share an accent');
   const overviewAssets = assetRequests.slice(startupAssets);
   await writeFile(path.join(output, 'overview-requests.json'), JSON.stringify({ startupAssets, overviewAssets }, null, 2));
   assert.deepEqual(overviewAssets, [], 'The island notice, preview and list must not fetch additional scripts or styles');
@@ -220,6 +229,35 @@ try {
   assert.equal(await active.getAttribute('aria-pressed'), 'true');
   assert.equal(await list.evaluate(el => el.scrollTop), scroll);
   assert.ok(await origin.evaluate(el => globalThis.document.activeElement === el));
+  await island.locator('.flower-island-filters').getByRole('button', { name: '全部' }).click();
+  await list.locator('[data-island-thread="ribbon-2"]').click();
+  const decision = island.locator('.flower-composer[data-flower-bottom-mode="input_request"]');
+  await decision.getByText('Release channel', { exact: true }).waitFor();
+  await decision.getByText('Stable', { exact: true }).click();
+  await page.addScriptTag({ path: fileURLToPath(import.meta.resolve('axe-core/axe.min.js')) });
+  for (const theme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.locator(theme === 'light' ? 'html:not(.dark)' : 'html.dark').waitFor();
+    await settled();
+    assert.equal(await island.locator('.flower-island-shell').evaluate(el => globalThis.getComputedStyle(el).backgroundColor), 'rgb(18, 20, 22)');
+    const result = await decision.evaluate(async el => {
+      const audit = await globalThis.axe.run(el, { runOnly: ['color-contrast'] });
+      return { tested: audit.passes.flatMap(rule => rule.nodes).length, violations: audit.violations.flatMap(rule => rule.nodes.map(node => node.failureSummary)) };
+    });
+    await island.screenshot({ path: path.join(output, `${theme}-decision.png`) });
+    assert.ok(result.tested > 0, 'Decision card text must be audited');
+    assert.deepEqual(result.violations, [], `${theme} workspace: decision text must meet WCAG AA: ${result.violations.join('; ')}`);
+    const stop = PNG.sync.read(await decision.locator('.flower-composer-stop').screenshot());
+    const luminanceAt = fraction => {
+      const index = 4 * (Math.floor(stop.height / 2) * stop.width + Math.floor(stop.width * fraction));
+      const channels = Array.from(stop.data.subarray(index, index + 3), value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+      return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+    };
+    assert.ok((luminanceAt(.5) + .05) / (luminanceAt(.2) + .05) >= 3, `${theme} workspace: stop icon must clear 3:1 against its button`);
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.locator('html:not(.dark)').waitFor();
+  await island.locator('[data-island-back]').click();
   await island.getByRole('button', { name: '新建对话', exact: true }).click();
   await pageState('chat');
   await island.locator('textarea:visible').fill('整理一下这份会议纪要。');
