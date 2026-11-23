@@ -44,7 +44,7 @@
     "@floegence/floe-webapp-core": "0.103.4",
     "@floegence/floe-webapp-protocol": "0.103.4",
     "@floegence/floebrowser": "0.1.28",
-    "@floegence/floeterm-terminal-web": "0.24.0",
+    "@floegence/floeterm-terminal-web": "0.24.1",
     "@floegence/flowersec-core": "5.12.0",
     "@floegence/redeven-service-templates": "https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz",
     "@floegence/redevplugin-contracts": "3.41.0",
