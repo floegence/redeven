@@ -68,7 +68,14 @@ try {
   const page = envPage();
   page.setDefaultTimeout(15000);
   const add = page.locator('[data-plugin-center-install-external]');
-  if (!await add.isVisible()) await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+  const plugins = page.locator('[aria-controls="redeven-plugin-switcher"], [data-workbench-dock-action="plugins"]').or(page.getByRole('button', { name: 'Plugins', exact: true })).filter({ visible: true }).first();
+  await add.or(plugins).filter({ visible: true }).first().waitFor({ timeout: 60000 });
+  if (!await add.isVisible()) {
+    await plugins.click();
+    const center = page.locator('[data-plugin-center-market-action]').filter({ visible: true }).first();
+    await add.or(center).filter({ visible: true }).first().waitFor();
+    if (!await add.isVisible()) await center.click();
+  }
   await add.click();
   await page.getByText('Install from source', { exact: true }).last().click();
   const dialog = page.getByRole('dialog').last();
@@ -93,10 +100,16 @@ try {
   finish.resolve();
   await expect(dialog.locator('[data-external-plugin-review]')).toBeVisible({ timeout: 60000 });
   await expect(dialog.locator('[data-external-plugin-identity]')).toContainText('Weather');
-  await expect(dialog.getByRole('button', { name: 'Install', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Install and allow', exact: true })).toBeVisible();
+  await dialog.getByRole('checkbox', { name: 'Network client', exact: true }).uncheck();
+  await expect(dialog.getByRole('button', { name: 'Install plugin', exact: true })).toBeVisible();
   assert.deepEqual(requests, [{ range: null, validator: null }, { range: `bytes=${offset}-`, validator: etag }]);
   await dialog.screenshot({ path: path.join(reportRoot, 'review.png') });
   await writeFile(path.join(reportRoot, 'qualification.json'), JSON.stringify({ total, offset, resumed: 2 * offset, requests, review: await dialog.innerText() }, null, 2));
+} catch (error) {
+  const page = browser?.contexts().flatMap(context => context.pages()).find(candidate => new URL(candidate.url()).pathname.startsWith('/_redeven_proxy/env/'));
+  if (page) await page.screenshot({ path: path.join(reportRoot, 'failed-window.png'), timeout: 5000 }).catch(() => {});
+  throw error;
 } finally {
   interrupt.resolve();
   reconnect.resolve();

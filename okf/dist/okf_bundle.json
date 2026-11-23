@@ -17011,15 +17011,15 @@
         "title": "Desktop qualification lifecycle",
         "type": "Development Contract"
       },
-      "body_length": 2551,
+      "body_length": 2959,
       "summary": "Desktop supervisor owns scenario/resource/cleanup deadlines. Acceptance leaves no owned processes, bridges or fixtures; preserve production Quit and independent Runtime. Names/ports grant no stop authority. Timeout/interruption/forced cleanup/residue fails with retained manifest evidence.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Choosing a launch path\nStart with `scripts/dev_desktop.sh --dry-run` in a task-owned profile through the configured test runner. Check where the profile, temporary files, caches, logs and evidence will live. For services outside the runner, verify their data directories before launch. An unsuitable host service rules out that launch path, not necessarily the test.\n\nIf the feature does not depend on a platform-specific API, try the real dev Desktop in a task-owned graphical environment on approved storage, such as a Linux VM whose disk and logs are on that volume. Do not move user data, change permissions or use another task's running profile. For a native-only feature, retain the native requirement and identify the exact assertion that remains blocked.\n\nExercise the user action in the actual product window and record the observable result and platform. A dry run, self-test, browser mock or working graphical session alone does not qualify the feature. Linux coverage does not certify macOS-specific behavior. When blocked, record the failing step and the applicable alternatives tried.\n\n## One lifecycle owner\nMaintained Electron and mixed browser launch entries use `scripts/desktop_test_session.mjs`. Normal completion, assertion failure, scenario deadline, SIGINT, SIGTERM, and worker failure enter the same idempotent cleanup promise.\n\nRuntime target-root registration precedes launch so a startup failure or restarted Runtime remains discoverable through the existing inventory/digest stop contract.\n\n## Cleanup and result ownership\nCleanup releases held requests, requests normal Desktop exit for at most five seconds, then identity-checks TERM and bounded escalation when necessary.\n\nRetry cleanup operates only on the explicit saved manifest and never upgrades its test result.",
-          "char_count": 1801
+          "body": "## Choosing a launch path\nStart with `scripts/dev_desktop.sh --dry-run` in a task-owned profile through the configured test runner. Check where the profile, temporary files, caches, logs and evidence will live. For services outside the runner, verify their data directories before launch. An unsuitable host service rules out that launch path, not necessarily the test.\n\nIf the feature does not depend on a platform-specific API, try the real dev Desktop in a task-owned graphical environment on approved storage, such as a Linux VM whose disk and logs are on that volume. Do not move user data, change permissions or use another task's running profile. For a native-only feature, retain the native requirement and identify the exact assertion that remains blocked.\n\nFor a Linux container on macOS, verify that the task's Runtime directory supports binding a Unix socket and changing its permissions. A shared checkout can build successfully while the Runtime cannot start on that filesystem. Use a task-owned Linux-native mount for the Runtime directory on the verified external Docker disk; keep reports in the project run directory and remove the mount with the session.\n\nExercise the user action in the actual product window and record the observable result and platform. A dry run, self-test, browser mock or working graphical session alone does not qualify the feature. Linux coverage does not certify macOS-specific behavior. When blocked, record the failing step and the applicable alternatives tried.\n\n## One lifecycle owner\nMaintained Electron and mixed browser launch entries use `scripts/desktop_test_session.mjs`. Normal completion, assertion failure, scenario deadline, SIGINT, SIGTERM, and worker failure enter the same idempotent cleanup promise.\n\nRuntime target-root registration precedes launch so a startup failure or restarted Runtime remains discoverable through the existing inventory/digest stop contract.\n\n## Cleanup and result ownership\nCleanup releases held requests, requests normal Desktop exit for at most five seconds, then identity-checks TERM and bounded escalation when necessary.\n\nRetry cleanup operates only on the explicit saved manifest and never upgrades its test result.",
+          "char_count": 2209
         },
         {
           "id": "boundaries",
@@ -25937,5 +25937,5 @@
       ]
     }
   ],
-  "source_sha256": "b2b0081709bf7da637cea5bfc04f9591ddd94d30f681c67dba6cd106133c282b"
+  "source_sha256": "2421d69f4c2f1e9b6f83fb7391375cf0e56f550f50ccd5d4ec2a4428efa7bb39"
 }

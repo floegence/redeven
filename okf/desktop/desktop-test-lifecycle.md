@@ -16,6 +16,8 @@ Start with `scripts/dev_desktop.sh --dry-run` in a task-owned profile through th
 
 If the feature does not depend on a platform-specific API, try the real dev Desktop in a task-owned graphical environment on approved storage, such as a Linux VM whose disk and logs are on that volume. Do not move user data, change permissions or use another task's running profile. For a native-only feature, retain the native requirement and identify the exact assertion that remains blocked.
 
+For a Linux container on macOS, verify that the task's Runtime directory supports binding a Unix socket and changing its permissions. A shared checkout can build successfully while the Runtime cannot start on that filesystem. Use a task-owned Linux-native mount for the Runtime directory on the verified external Docker disk; keep reports in the project run directory and remove the mount with the session.
+
 Exercise the user action in the actual product window and record the observable result and platform. A dry run, self-test, browser mock or working graphical session alone does not qualify the feature. Linux coverage does not certify macOS-specific behavior. When blocked, record the failing step and the applicable alternatives tried.
 
 ## One lifecycle owner
