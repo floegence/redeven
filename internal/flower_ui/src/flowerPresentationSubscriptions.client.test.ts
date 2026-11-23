@@ -134,6 +134,31 @@ it('projects process roles only for subscribed keys on admission and replacement
   } finally { dispose(); }
 }));
 
+it('does not reindex retained process subscriptions when one row arrives', () => createRoot(dispose => {
+  try {
+    const row = (key: string, turnID: string): FlowerTimelineEntry => ({ type: 'message', key, blocks: [],
+      message: { id: key, turn_id: turnID, role: 'assistant', content: key, status: 'complete', created_at_ms: 1 } });
+    const rows = Array.from({ length: 600 }, (_, index) => row(`history-${index}`, 'prior'));
+    const first = projectFlowerTurnProcess(rows);
+    const [projection, publish] = createSignal(first);
+    const subscribe = createFlowerProcessSubscriptions(projection);
+    const readers = rows.map(entry => subscribe(entry.key));
+    const added = subscribe('tail');
+    const next = projectFlowerTurnProcess([...rows, row('tail', 'live')], [], [], first);
+    const writes = vi.spyOn(Map.prototype, 'set');
+    try {
+      publish(next);
+      expect(writes.mock.calls.filter(([key]) => typeof key === 'string' && key.startsWith('history-')).length).toBe(0);
+    } finally { writes.mockRestore(); }
+    expect(added()?.turnID).toBe('live');
+    expect(readers.every(read => read()?.turnID === 'prior')).toBe(true);
+    publish(projectFlowerTurnProcess([row(rows[0].key, 'replacement')], [], [], next));
+    expect(readers[0]()?.turnID).toBe('replacement');
+    expect(readers[1]()).toBeUndefined();
+    expect(added()).toBeUndefined();
+  } finally { dispose(); }
+}));
+
 it('tracks final answer ownership across run changes and explicit clearing', () => createRoot(dispose => {
   try {
     const turn: FlowerRuntimeTurn = { turn_id: 'turn', run_id: 'run', started_at: '2026-10-28T00:00:00Z', elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
