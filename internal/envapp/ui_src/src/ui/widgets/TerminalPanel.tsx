@@ -1692,8 +1692,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     markSessionMounted(id);
     setActiveSessionId(id);
   };
-  const splitUnavailable = () => workspaceBusy() || !connected() || Boolean(terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready());
-  const closeUnavailable = (id: string) => !connected() || optimisticClosingSessionIds().has(id) || terminalCatalog?.viewCatalog.pendingSessionIds().has(id);
+  const splitUnavailable = () => workspaceBusy() || workspace.previewingClose() || !connected() || Boolean(terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready());
+  const closeUnavailable = (id: string) => !connected() || optimisticClosingSessionIds().has(id) || terminalCatalog?.viewCatalog.closingSessions().has(id) || terminalCatalog?.viewCatalog.pendingSessionIds().has(id);
   const vacancyRemoveButton = (slotId: string) => <Show when={workspace.displayedLayout()?.type === 'split'}>
     <Button size="sm" variant="ghost" class={isMobileLayout() ? 'absolute right-1 top-1 h-11 w-11 p-0' : 'h-6 w-6 shrink-0 p-0'}
       aria-label={i18n.t('terminalWorkspace.closePane')} title={i18n.t('terminalWorkspace.closePane')}
@@ -1730,7 +1730,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       });
     } finally { setWorkspaceBusy(false); }
   };
-  const vacancyCreationUnavailable = (slotId: string) => !connected() || workspaceBusy() || optimisticClosingSessionIds().has(slotId) || !terminalCatalog?.viewCatalog.ready();
+  const vacancyCreationUnavailable = (slotId: string) => splitUnavailable() || optimisticClosingSessionIds().has(slotId) || !terminalCatalog?.viewCatalog.ready();
   const addSessionToEmptyView = async (slotId: string, selectedGroupId?: string) => {
     if (vacancyCreationUnavailable(slotId) || !workspace.vacantPaneIds().includes(slotId)) return;
     const viewId = workspace.activeViewId();
@@ -3230,6 +3230,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     void (async () => {
       const normalizedSessionId = String(id ?? '').trim();
       let deleteFence: terminal_session_mutation_fence | null = null;
+      let cancelPreview: (() => void) | undefined;
       const closingSession = sessions().find(session => session.id === normalizedSessionId);
       try {
         if (!normalizedSessionId) return;
@@ -3248,7 +3249,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           ? pickActiveSessionAfterClose(normalizedSessionId)
           : activeDisplaySessionId();
         retainMountedSessionUntilAfterPaint(normalizedSessionId);
-        setOptimisticSessionClosing(normalizedSessionId, true);
+        batch(() => {
+          cancelPreview = terminalCatalog?.viewCatalog.previewClose(normalizedSessionId);
+          setOptimisticSessionClosing(normalizedSessionId, true);
+        });
         removeOptimisticTerminalSession(normalizedSessionId);
         if (activeDisplaySessionId() === normalizedSessionId) {
           setActiveSessionId(nextActiveSessionId);
@@ -3256,6 +3260,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
         await waitForTerminalUiPaint();
         if (!sessionMutationFenceIsCurrent(deleteFence)) {
+          cancelPreview?.();
           setOptimisticSessionClosing(normalizedSessionId, false);
           return;
         }
@@ -3263,6 +3268,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         if (props.sessionOperations) {
           await props.sessionOperations.deleteSession(normalizedSessionId);
           if (!sessionMutationFenceIsCurrent(deleteFence)) {
+            cancelPreview?.();
             setOptimisticSessionClosing(normalizedSessionId, false);
             return;
           }
@@ -3272,6 +3278,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           if (!sessionCoordinator) throw new Error('Terminal session catalog is unavailable');
           await sessionCoordinator.deleteSession(normalizedSessionId);
           if (!sessionMutationFenceIsCurrent(deleteFence)) {
+            cancelPreview?.();
             setOptimisticSessionClosing(normalizedSessionId, false);
             return;
           }
@@ -3279,6 +3286,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         }
         transport.forgetSession(normalizedSessionId);
       } catch (e) {
+        cancelPreview?.();
         setOptimisticSessionClosing(normalizedSessionId, false);
         if (deleteFence && !sessionMutationFenceIsCurrent(deleteFence)) return;
         if (props.sessionOperations && closingSession) {
@@ -5242,18 +5250,20 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       ));
                       return (
                         <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={
-                          <div class="terminal-vacant-slot relative" data-terminal-vacant-slot={sessionId} data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true" aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
+                          <div class="terminal-vacant-slot relative" data-terminal-vacant-slot={sessionId} data-custom-palette={terminalPrefs.customTheme(userTheme()) ? 'true' : undefined} data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true" aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
                             <Show when={isMobileLayout()}>{vacancyRemoveButton(sessionId)}</Show>
-                            <Show when={slotCreation()?.viewId === workspace.activeViewId() && slotCreation()?.slotId === sessionId && slotCreation()?.error}>{message => <p role="alert" class="max-w-xs px-4 text-center text-xs text-destructive">{message()}</p>}</Show>
-                            <div class="terminal-vacancy-actions">
-                              <Button variant="outline" size="sm" disabled={vacancyCreationUnavailable(sessionId)} onClick={() => void addSessionToEmptyView(sessionId)}>
-                                <Show when={workspaceBusy() && slotCreation()?.slotId === sessionId} fallback={<Plus class="h-3.5 w-3.5" />}><Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /></Show>
-                                {i18n.t('terminal.newSession')}
-                              </Button>
-                              <Dropdown align="end" disabled={vacancyCreationUnavailable(sessionId) || !vacancyGroupItems().length}
-                                triggerClass="terminal-vacancy-group-trigger" triggerAriaLabel={i18n.t('terminal.chooseSessionGroup')}
-                                trigger={<span class="grid size-full place-items-center" title={i18n.t('terminal.chooseSessionGroup')}><ChevronDown class="size-3.5" /></span>}
-                                items={vacancyGroupItems} onSelect={groupId => void addSessionToEmptyView(sessionId, groupId)} />
+                            <div class="terminal-vacancy-content">
+                              <Show when={slotCreation()?.viewId === workspace.activeViewId() && slotCreation()?.slotId === sessionId && slotCreation()?.error}>{message => <p role="alert" class="max-w-xs px-4 text-center text-xs text-destructive">{message()}</p>}</Show>
+                              <div class="terminal-vacancy-actions">
+                                <Button variant="outline" size="sm" disabled={vacancyCreationUnavailable(sessionId)} onClick={() => void addSessionToEmptyView(sessionId)}>
+                                  <Show when={workspaceBusy() && slotCreation()?.slotId === sessionId} fallback={<Plus class="h-3.5 w-3.5" />}><Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /></Show>
+                                  {i18n.t('terminal.newSession')}
+                                </Button>
+                                <Dropdown align="end" disabled={vacancyCreationUnavailable(sessionId) || !vacancyGroupItems().length}
+                                  triggerClass="terminal-vacancy-group-trigger" triggerAriaLabel={i18n.t('terminal.chooseSessionGroup')}
+                                  trigger={<span class="grid size-full place-items-center" title={i18n.t('terminal.chooseSessionGroup')}><ChevronDown class="size-3.5" /></span>}
+                                  items={vacancyGroupItems} onSelect={groupId => void addSessionToEmptyView(sessionId, groupId)} />
+                              </div>
                             </div>
                           </div>
                         }>

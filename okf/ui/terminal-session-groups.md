@@ -39,7 +39,7 @@ The editor suggests the program name for an agent group (for example `Pi`) or th
 
 Group disclosure and its chevron move together and can reverse mid-transition. Folding immediately removes children from keyboard and pointer interaction. Reduced motion switches states without animation. Each terminal pane reserves only 6px before the first column; the terminal grid measures the remaining width.
 
-In a vacant view pane, New session starts a shell as before. Its adjacent menu lists saved groups independently of sidebar search. The menu inherits the pane's live terminal palette, with compact desktop rows and 44px touch targets. Choosing a group starts its configured program in its startup directory and fills only that vacancy. Dismissing the menu creates nothing; an unavailable group is never replaced with Default.
+In a vacant view pane, New session starts a shell as before. Its adjacent menu lists saved groups independently of sidebar search. Opening or dismissing the menu leaves the split button stationary. Long lists scroll beside the trigger without covering it. Hover and keyboard focus keep labels readable against the terminal palette, independent of shell colors, with compact desktop rows and 44px touch targets. Choosing a group starts its configured program in its startup directory and fills only that vacancy. Dismissing the menu creates nothing; an unavailable group is never replaced with Default.
 
 Group and session marks share a 16px slot with at most 14px of artwork, independent of the larger drag target. Preserve the mark's aspect ratio without an avatar tile. Claude keeps its SVG ink, Codex uses its audited silhouette with the [brand gradient stops](https://github.com/lobehub/lobe-icons/blob/05260484d9f4de68f90cc87a634ae68fa4043efd/src/Codex/components/Color.tsx), and Pi uses the coral, blue and yellow pixel arrangement from the 1.5.2 CLI header. Forced colors use the system foreground. Browser acceptance checks visible bounds and at least 3:1 contrast against the rendered adjacent surface.
 
@@ -47,7 +47,7 @@ Rows/icons drag separately from buttons. Session preview follows scaled Workbenc
 
 A view row's context menu offers the same rename and delete commands as More without activating the view. A session's Move to group submenu lists only other groups. The terminal surface's Split pane submenu splits the clicked pane left, right, above or below. Both submenus open by hover, click or keyboard; Escape returns to the parent menu.
 
-Remove from view in the session row or terminal context menu releases only the owning view's slot. Its geometry and other views stay intact, including when the last slot becomes vacant. The session remains live and opens independently from its group.
+Explicitly closing a session collapses its pane immediately; siblings expand without waiting for the Runtime. The last pane becomes a vacancy. A failed close restores the pane against the latest saved layout. Remove from view instead releases the owning slot without collapsing it or closing the PTY.
 
 # Boundaries
 

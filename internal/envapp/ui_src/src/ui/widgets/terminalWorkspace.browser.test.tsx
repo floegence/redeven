@@ -200,6 +200,41 @@ it('keeps saved pane geometry when sessions disappear, including the last sessio
   expect(catalog.views()).toHaveLength(1);
 });
 
+it('collapses only the explicitly closed leaf while session and view updates arrive separately', async () => {
+  const { createTerminalViewCatalog } = await import('../services/terminalViewCatalog');
+  const slot = (id: string) => ({ type: 'pane' as const, id, empty: true as const });
+  const layout = { type: 'split' as const, id: 'rows', axis: 'y' as const, ratio: 0.4,
+    first: { type: 'split' as const, id: 'top', axis: 'x' as const, ratio: 0.5, first: { type: 'pane' as const, id: 'live' }, second: slot('right') },
+    second: { type: 'split' as const, id: 'bottom', axis: 'x' as const, ratio: 0.5, first: slot('left'), second: slot('last') } };
+  const view = { id: 'view', name: 'View', layout, revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+  const [ids, setIds] = createSignal(['live']);
+  const [active, setActive] = createSignal<string | null>('live');
+  let workspace!: ReturnType<typeof createTerminalWorkspace>;
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  let notify!: Parameters<Parameters<typeof createTerminalViewCatalog>[0]['rpc']['onViewsChanged']>[0];
+  dispose = render(() => {
+    catalog = createTerminalViewCatalog({ scope: () => 'env', connected: () => true, rpc: {
+      listViews: async () => ({ revision: 1, views: [view] }), updateViews: async () => { throw new Error('Unexpected layout write'); },
+      onViewsChanged: callback => { notify = callback; return () => undefined; },
+    } });
+    workspace = createTerminalWorkspace({ catalog, storageKey: () => 'terminal-workspace-test', sessionIds: ids, hydrated: () => true, activeId: active, select: setActive });
+    return <div />;
+  }, document.body);
+  await expect.poll(catalog.ready).toBe(true);
+  catalog.previewClose('live');
+  const collapsed = { ...layout, first: slot('right') };
+  expect(workspace.displayedLayout()).toEqual(collapsed);
+  expect(workspace.vacantPaneIds()).toEqual(['right', 'left', 'last']);
+  workspace.commit(collapsed);
+  expect(catalog.pending()).toBe(false);
+  setIds([]);
+  expect(workspace.displayedLayout()).toEqual(collapsed);
+  notify({ revision: 2, views: [{ ...view, revision: 2, layout: collapsed }] });
+  expect(workspace.displayedLayout()).toEqual(collapsed);
+  expect(workspace.previewingClose()).toBe(false);
+  expect(catalog.closingSessions().size).toBe(0);
+});
+
 it('arranges an inactive view without changing selection and preserves its vacant slots', async () => {
   const { createTerminalViewCatalog } = await import('../services/terminalViewCatalog');
   const { emptyViewSlots, viewSessionIds } = await import('../services/terminalViewLayout');

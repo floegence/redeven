@@ -19,6 +19,8 @@ export function createTerminalWorkspace(options: {
   const [activeVacancy, setActiveVacancy] = createSignal<string | null>(null);
   const [activeViewId, setActiveViewId] = createSignal<string | null>(null);
   const [layout, setLayout] = createSignal<SplitWorkspaceLayout | null>(null);
+  const hasClosePreview = (source: SplitWorkspaceLayout | null) => Boolean(catalog?.closingSessions().size && viewSessionIds(source).some(id => catalog.closingSessions().has(id)));
+  const previewingClose = () => Boolean(activeViewId() && hasClosePreview(layout()));
   let loadedKey = '';
   let legacyImportConsidered = false;
   createEffect(on(options.storageKey, key => {
@@ -41,6 +43,7 @@ export function createTerminalWorkspace(options: {
     writeUIStorageJSON(options.storageKey() + ':active-view', id);
   };
   const commit = (next: SplitWorkspaceLayout | null) => {
+    if (previewingClose()) return;
     if (catalog && !catalog.ready() && (activeViewId() || splitWorkspaceItems(next).length > 1)) return;
     setLayout(next);
     if (!catalog) { if (loadedKey === options.storageKey()) writeUIStorageJSON(loadedKey, next); return; }
@@ -84,7 +87,7 @@ export function createTerminalWorkspace(options: {
   const availableArrangements = (viewId: string | null = activeViewId()) => {
     if (!catalog?.ready()) return [];
     const view = catalog.views().find(item => item.id === viewId);
-    if (!view) return [];
+    if (!view || hasClosePreview(view.layout)) return [];
     const members = [...measureSplitWorkspace(view.layout).panes.entries()]
       .sort(([, a], [, b]) => Math.round(a.y * 1e6) - Math.round(b.y * 1e6) || a.x - b.x).map(([id]) => id);
     const empty = emptyViewSlots(view.layout);
@@ -167,7 +170,13 @@ export function createTerminalWorkspace(options: {
   });
   const paneIds = createMemo(() => splitWorkspaceItems(layout()));
   const displayedLayout = createMemo(() => {
-    if (catalog && activeViewId()) return layout();
+    if (catalog && activeViewId()) {
+      let next = layout();
+      if (previewingClose()) for (const id of viewSessionIds(next)) {
+        if (catalog.closingSessions().has(id)) next = removeSplitWorkspaceItem(next, id) ?? { type: 'pane', id, empty: true } as TerminalViewLayout;
+      }
+      return next;
+    }
     const active = options.activeId();
     return active && options.sessionIds().includes(active) && !paneIds().includes(active)
       ? splitWorkspacePane(active)
@@ -184,7 +193,7 @@ export function createTerminalWorkspace(options: {
     batch(() => { setActiveVacancy(vacant ? id : null); if (vacant) options.select(null); });
   };
   const fillVacancy = (slotId: string, sessionId: string) => {
-    if (!layout() || !activeViewId() || !vacantPaneIds().includes(slotId)) return false;
+    if (previewingClose() || !layout() || !activeViewId() || !vacantPaneIds().includes(slotId)) return false;
     const base = vacateViewSessions(layout()!, new Set([sessionId]));
     commit(mapSplitWorkspace(base, slotId, () => splitWorkspacePane(sessionId)));
     setActiveVacancy(null);
@@ -207,5 +216,5 @@ export function createTerminalWorkspace(options: {
     if (owner?.id !== viewId) return;
     catalog.put({ id: owner.id, name: owner.name, layout: vacateViewSessions(owner.layout, new Set([id])) });
   };
-  return { layout, displayedLayout, commit, availableArrangements, applyArrangement, paneIds, displayedPaneIds, vacantPaneIds, activePaneId, activatePane, fillVacancy, removeVacancy, detachSession, activeViewId, activateView, browseSession, removeView, renameView, newView, leaveView };
+  return { layout, displayedLayout, previewingClose, commit, availableArrangements, applyArrangement, paneIds, displayedPaneIds, vacantPaneIds, activePaneId, activatePane, fillVacancy, removeVacancy, detachSession, activeViewId, activateView, browseSession, removeView, renameView, newView, leaveView };
 }

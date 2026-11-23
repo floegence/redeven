@@ -19,6 +19,7 @@ export function createTerminalViewCatalog(options: {
   const [drafts, setDrafts] = createSignal<Map<string, ViewDraft | null>>(new Map());
   const [ready, setReady] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
+  const [closingSessions, setClosingSessions] = createSignal<ReadonlySet<string>>(new Set());
   const [error, setError] = createSignal<'load' | 'save' | null>(null);
   const baseRevisions = new Map<string, number>();
   let generation = 0;
@@ -61,7 +62,10 @@ export function createTerminalViewCatalog(options: {
         owners.add(id);
       }
     }
-    setSnapshot({ ...next, views });
+    batch(() => {
+      setSnapshot({ ...next, views });
+      setClosingSessions(current => [...current].some(id => !owners.has(id)) ? new Set([...current].filter(id => owners.has(id))) : current);
+    });
   };
   const reload = async () => {
     if (saving() || !options.connected() || options.enabled?.() === false) return;
@@ -109,7 +113,7 @@ export function createTerminalViewCatalog(options: {
     if (currentScope !== previousScope || currentEnabled !== previousEnabled) {
       previousScope = currentScope;
       previousEnabled = currentEnabled;
-      generation++; baseRevisions.clear(); setSnapshot({ revision: 0, views: [] }); setDrafts(new Map()); setReady(false); setSaving(false); setError(null);
+      generation++; baseRevisions.clear(); setSnapshot({ revision: 0, views: [] }); setDrafts(new Map()); setClosingSessions(new Set<string>()); setReady(false); setSaving(false); setError(null);
     }
     if (!connected || !currentEnabled) return;
     const epoch = generation;
@@ -131,7 +135,16 @@ export function createTerminalViewCatalog(options: {
   });
   onCleanup(() => { disposed = true; generation++; if (timer) clearTimeout(timer); });
   return {
-    views, ready, saving, pending: () => drafts().size > 0, pendingSessionIds, error, reload,
+    views, ready, saving, pending: () => drafts().size > 0, pendingSessionIds, closingSessions, error, reload,
+    previewClose: (id: string) => {
+      if (!views().some(view => viewSessionIds(view.layout).includes(id))) return;
+      const epoch = generation;
+      setClosingSessions(current => new Set(current).add(id));
+      return () => {
+        if (epoch !== generation) return;
+        setClosingSessions(current => new Set([...current].filter(session => session !== id)));
+      };
+    },
     ownerOf: (sessionId: string) => views().find(view => viewSessionIds(view.layout).includes(sessionId)),
     put: (draft: ViewDraft) => {
       if (!ready() || options.enabled?.() === false) return;

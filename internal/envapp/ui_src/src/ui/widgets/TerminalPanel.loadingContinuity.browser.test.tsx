@@ -416,20 +416,29 @@ describe('TerminalPanel loading continuity', () => {
 
   it('restores a failed close and lets sidebar close retry the same session', async () => {
     let sequence = 0;
-    const remove = vi.fn(async (_id: string) => undefined).mockRejectedValueOnce(new Error('Close failed'));
+    const pendingClose = deferred<undefined>();
+    const remove = vi.fn(async (_id: string) => undefined).mockImplementationOnce(() => pendingClose.promise);
     const host = renderCreateFlow(vi.fn(async () => createdSession('close-' + ++sequence)), undefined, remove);
     await expect.poll(() => runtimeState.propsBySession.has('close-1')).toBe(true);
     runtimeState.propsBySession.get('close-1').onInteractive?.('close-1');
     await userEvent.click(host.querySelector<HTMLButtonElement>('[aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => rpcState.views.length).toBe(1);
+    const sibling = host.querySelector<HTMLElement>('[data-floe-split-pane="close-2"]')!;
+    const initialWidth = sibling.offsetWidth;
     await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="close-1"] [aria-label="Close"]')!);
     await expect.poll(() => remove.mock.calls.length).toBe(1);
+    expect(splitWorkspaceItems(rpcState.views[0].layout)).toEqual(['close-1', 'close-2']);
+    expect(visibleElements(host, '[data-floe-split-pane]')).toEqual([sibling]);
+    expect(sibling.offsetWidth).toBeGreaterThan(initialWidth);
+    expect(host.querySelector('[data-terminal-vacant-slot]')).toBeNull();
+    pendingClose.reject(new Error('Close failed'));
     await expect.poll(() => host.querySelector('[data-terminal-session-close="close-1"]')).not.toBeNull();
+    expect(sibling.offsetWidth).toBe(initialWidth);
     expect(host.querySelector('[data-terminal-vacant-slot]')).toBeNull();
     const close = host.querySelector<HTMLButtonElement>('[data-terminal-session-close="close-1"]')!;
     close.focus();
-    expect(getComputedStyle(close).opacity).toBe('1');
+    await expect.poll(() => getComputedStyle(close).opacity).toBe('1');
     await userEvent.click(close);
     await expect.poll(() => remove.mock.calls.length).toBe(2);
     await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').length).toBe(1);
@@ -506,6 +515,72 @@ describe('TerminalPanel loading continuity', () => {
     expect(host.querySelector('[data-terminal-view-id="target"][aria-pressed="true"]')).not.toBeNull();
     expect(createSession).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps every vacancy action stationary and menu text readable across terminal palettes', async () => {
+    await page.viewport(1280, 800);
+    const vacancy = (id: string) => ({ type: 'pane', id, empty: true });
+    const row = (id: string) => ({ type: 'split', id, axis: 'x', ratio: 0.5, first: vacancy(id + '-left'), second: vacancy(id + '-right') });
+    rpcState.views = [{ id: 'grid', name: 'Grid view', revision: 1, createdAtMs: 1, updatedAtMs: 1,
+      layout: { type: 'split', id: 'grid-split', axis: 'y', ratio: 0.5, first: row('top'), second: row('bottom') } }];
+    rpcState.extraGroups = Array.from({ length: 8 }, (_, index) => ({ id: 'group-' + index, name: 'Group ' + index, defaultWorkingDir: '/', sortOrder: index + 1, isDefault: false, createdAtMs: 1, updatedAtMs: 1 }));
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '1100px', height: '720px' }); document.body.append(host);
+    disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" /></TerminalSessionCatalogProvider>, host);
+    await userEvent.click(page.getByRole('button', { name: 'Grid view', exact: true }));
+    const controls = () => [...host.querySelectorAll<HTMLElement>('.terminal-vacancy-actions')];
+    const positions = () => controls().map(control => control.getBoundingClientRect().toJSON());
+    await expect.poll(() => controls().length).toBe(4);
+    const initial = positions();
+    const trigger = controls()[2].querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
+    await userEvent.click(trigger);
+    const first = page.getByRole('menuitem', { name: 'Default', exact: true });
+    const second = page.getByRole('menuitem', { name: 'Group 0', exact: true });
+    await expect.element(first).toHaveFocus();
+    expect.soft(positions(), 'opened').toEqual(initial);
+    const menu = first.element().closest<HTMLElement>('[role="menu"]')!;
+    await expect.poll(() => getComputedStyle(menu).opacity).toBe('1');
+    const menuBox = menu.getBoundingClientRect();
+    const anchorBox = trigger.getBoundingClientRect();
+    expect.soft(menuBox.top >= anchorBox.bottom || menuBox.bottom <= anchorBox.top, `menu ${menuBox.top}:${menuBox.bottom} clears trigger ${anchorBox.top}:${anchorBox.bottom}`).toBe(true);
+    const preferences = useTerminalPreferences();
+    const originalTheme = preferences.userTheme();
+    const appearance = await personalUIFixture('terminal-vacancy-contrast');
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const luminance = (paint: string) => {
+      canvas.fillStyle = paint; canvas.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = Array.from(canvas.getImageData(0, 0, 1, 1).data, byte => {
+        const channel = byte / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const contrast = (option: Element) => {
+      const style = getComputedStyle(option);
+      const ink = luminance(style.color), surface = luminance(style.backgroundColor);
+      return (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05);
+    };
+    try {
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.element(second).toHaveFocus();
+      await first.hover();
+      for (const preset of TERMINAL_THEME_DEFINITIONS) {
+        await preferences.setUserTheme(preset.id);
+        await expect.poll(() => host.querySelector<HTMLElement>('[data-terminal-work-area]')!.style.getPropertyValue('--background')).toBe(preset.colors.background);
+        await Promise.all(menu.getAnimations({ subtree: true }).map(animation => animation.finished));
+        expect.soft(contrast(first.element()), preset.id + ' hover').toBeGreaterThanOrEqual(4.5);
+        expect.soft(contrast(second.element()), preset.id + ' focus').toBeGreaterThanOrEqual(4.5);
+      }
+      const custom = terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]);
+      await installTerminalTheme({ ...custom, colors: { ...custom.colors, background: '#363636aa', foreground: '#383838' } });
+      await expect.poll(() => menu.closest('[data-custom-palette="true"]') !== null).toBe(true);
+      await expect.poll(() => contrast(first.element())).toBeGreaterThanOrEqual(4.5);
+      await expect.poll(() => contrast(second.element())).toBeGreaterThanOrEqual(4.5);
+    } finally { await preferences.setUserTheme(originalTheme); appearance.dispose(); }
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.elementLocator(trigger)).toHaveFocus();
+    await expect.poll(() => menu.isConnected).toBe(false);
+    expect(positions()).toEqual(initial);
+  }, 30_000);
 
   it('keeps every empty slot reachable on mobile without selecting an unrelated session', async () => {
     await page.viewport(393, 740);
