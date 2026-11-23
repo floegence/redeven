@@ -11,6 +11,7 @@ import { createFlowerAskPage, type FlowerAskOwner } from '../../../../flower_ui/
 import type { ContextMenuRequest } from '@floegence/floe-webapp-core/ui';
 import { createFlowerContextSources, FlowerContextSources, FlowerContextSource } from './flower/FlowerContextSource';
 import type { ManualScreenshotSource } from '../../../../flower_ui/src/manualScreenshot';
+import { mountFlowerPageBackdrop } from './flower/flowerPageBackdrop';
 import { buildAskFlowerContextAction } from './contextActions/askFlower';
 import { FlowerHeaderAnchor, FlowerHeaderIsland, type IslandFilter, type IslandPage } from './flower/FlowerHeaderIsland';
 import { DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR } from '../../../../../desktop/src/shared/windowChromeContract';
@@ -2855,11 +2856,28 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (requestedHost?.isConnected) setFlowerProductMountHost(requestedHost);
   });
 
+  const [flowerPageBackdrop, setFlowerPageBackdrop] = createSignal<HTMLElement>();
+  createEffect(() => {
+    const backdrop = flowerPageBackdrop();
+    if (!backdrop) return;
+    const host = viewMode() === 'workbench' ? flowerWorkbenchHost() : activityFlowerFullPageHost();
+    if (flowerProductPlacement() !== 'expanded' || !activityContentAvailable() || recoveryBlocking() || !canUseFlower() || pluginPageOpen() || backdrop.parentElement !== host) {
+      backdrop.remove(); setFlowerPageBackdrop(undefined);
+    }
+  });
+  onCleanup(() => flowerPageBackdrop()?.remove());
+
   const openActivityFlowerCompanion = (options: Readonly<{ focusComposer?: boolean }> = {}) => {
     if (!canUseFlower()) return;
     activityFlowerCompletionController.clear();
     if (layout.isMobile() && !standaloneFilePreview) openSurface('ai', { reason: 'direct_navigation', focus: false, ensureVisible: true });
-    else setActivityFlowerPresentation('expanded');
+    else batch(() => {
+      const host = flowerProductMountHost(), panel = flowerProductPanelRef;
+      if (!standaloneFilePreview && (flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench') && host && panel && flowerSurfaceVisible()) {
+        setFlowerPageBackdrop(mountFlowerPageBackdrop(host, panel));
+      }
+      setActivityFlowerPresentation('expanded');
+    });
     if (options.focusComposer) {
       setActivityFlowerComposerFocusRequest((request) => request + 1);
     }
@@ -3992,7 +4010,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const receiveIslandRows = (rows: readonly FlowerIslandRow[] | undefined, baseline = false) => untrack(() => {
     if (accessGateVisible()) return;
-    if (!rows) { setIslandRows(undefined); setIslandJournal([]); setIslandSheet('compact'); return; }
+    if (!rows) { setIslandRows(undefined); setIslandJournal([]); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed'); return; }
     const previous = islandRows();
     const arrivals = previous && !baseline ? flowerIslandTransitions(previous, rows) : [];
     setIslandRows(rows);
@@ -5537,7 +5555,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       canAsk={hasRWXPermissions(env()) && !foregroundAskOwner()?.disabled} onAsk={() => askCurrentPage()}
       onResume={() => { const actions = islandActions(); if (actions) actions.resume(); else openActivityFlowerCompanion({ focusComposer: true }); }}
       triggerRef={element => { islandTrigger = element; }} host={setActivityFlowerCompanionContentHost}
-      canCompose={Boolean(islandActions()?.compose)} onCompose={() => { islandActions()?.compose?.(); openActivityFlowerCompanion({ focusComposer: true }); }}
+      canCompose={Boolean(islandActions()?.compose)} onCompose={() => { openActivityFlowerCompanion({ focusComposer: true }); islandActions()?.compose?.(); }}
       onThread={id => { openActivityFlowerCompanion({ focusComposer: true }); focusActivityFlowerThread(id); }}
       onPage={page => batch(() => { setActivityFlowerPresentation('collapsed'); setIslandSheet(page); })} /></Show></BottomBarCompanion>
   );
@@ -5594,8 +5612,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               onMobileThreadsOpenChange={setMobileFlowerThreadsOpen}
               onFocusThreadRequestConsumed={consumeActivityFlowerFocusRequest}
               onCompanionOpenRequest={(threadID) => {
-                if (threadID) focusActivityFlowerThread(threadID);
                 openActivityFlowerCompanion();
+                if (threadID) focusActivityFlowerThread(threadID);
               }}
               onOpenPluginCreation={standaloneFilePreview ? undefined : openPluginCreation}
               companionCopy={activityFlowerCompanionCopy()}

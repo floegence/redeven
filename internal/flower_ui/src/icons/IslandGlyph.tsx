@@ -1,12 +1,11 @@
-import { Activity, CodeXml, File, Folder, FolderOpen, GitFork, Link2, List, MessageSquare, Monitor, Paperclip, Play, Quote, RotateCw, Settings2, SquarePen, Terminal, Undo2, X } from 'lucide-solid';
+import { Activity, CodeXml, File, Folder, FolderOpen, List, MessageSquare, Paperclip, Play, Quote, RotateCw, Settings2, SquarePen, Terminal, Undo2, X } from 'lucide-solid';
 import { Dynamic } from 'solid-js/web';
 import { Match, Switch } from 'solid-js';
 import type { FlowerTurnLauncherContextTone } from '../flowerTurnLauncherCopy';
 
 const glyphTones = {
   threads: '--island-blue', list: '--warning', resume: '--island-mint', compose: '--island-coral',
-  agents: '--island-iris', settings: '--muted-foreground', folder: '--warning',
-  connections: '--island-mint', monitor: '--island-blue', quote: '--island-iris',
+  settings: '--muted-foreground', folder: '--warning', quote: '--island-iris',
   terminal: '--island-mint', activity: '--island-coral', selection: '--island-iris', attach: '--muted-foreground', file: '--island-blue',
 } as const;
 type IslandGlyphKind = keyof typeof glyphTones;
@@ -45,10 +44,6 @@ export function IslandGlyph(props: { kind: IslandGlyphKind; name?: string; size?
       <Match when={props.kind === 'threads'}><MessageSquare fill="currentColor"/><path d="M7 8h10m-10 4h6" stroke={cutout} stroke-width="2"/></Match>
       <Match when={props.kind === 'resume'}><path d="M7.5 3.5a9.5 9.5 0 1 0 9 0" stroke={wash} stroke-width="3"/><Play x="5" y="4" size={15} fill="currentColor"/></Match>
       <Match when={props.kind === 'compose'}><SquarePen fill={wash} strokeWidth={2.3}/></Match>
-      <Match when={props.kind === 'agents'}>
-        <GitFork strokeWidth={2.4}/>
-        <circle cx="6" cy="6" r="3" fill={wash}/><circle cx="18" cy="6" r="3" fill={wash}/><circle cx="12" cy="18" r="3.4" fill="currentColor"/>
-      </Match>
       <Match when={props.kind === 'settings'}>
         <Settings2 strokeWidth={2.6}/>
         <circle cx="7" cy="7" r="2.7" fill={wash}/><circle cx="17" cy="17" r="2.7" fill={wash}/>
@@ -65,8 +60,6 @@ export function IslandGlyph(props: { kind: IslandGlyphKind; name?: string; size?
       <Match when={props.kind === 'folder'}><Folder fill={wash}/><path d="M2.6 10.2h18.8v7.4a2.4 2.4 0 0 1-2.4 2.4H5a2.4 2.4 0 0 1-2.4-2.4Z" fill="currentColor"/></Match>
       <Match when={props.kind === 'quote'}><Quote fill={wash} strokeWidth={2.3}/></Match>
       <Match when={props.kind === 'terminal'}><Terminal strokeWidth={3.2}/><path d="M12 19h8" stroke={wash} stroke-width="3.2"/></Match>
-      <Match when={props.kind === 'connections'}><Link2 strokeWidth={3.4}/><path d="M9 17H7A5 5 0 0 1 7 7h2" stroke={wash} stroke-width="2"/></Match>
-      <Match when={props.kind === 'monitor'}><Monitor fill={wash}/><path d="m9 8 7 3-3.2 1.2L11 15Z" fill="currentColor"/></Match>
       <Match when={props.kind === 'selection'}><CodeXml strokeWidth={2.8}/><path d="m14.5 4-5 16" stroke={wash} stroke-width="2.8"/></Match>
       <Match when={props.kind === 'list'}><List strokeWidth={2.5}/><g fill="currentColor"><circle cx="3" cy="6" r="1.6"/><circle cx="3" cy="12" r="1.6"/><circle cx="3" cy="18" r="1.6"/></g></Match>
       <Match when={props.kind === 'activity'}><Activity strokeWidth={2.4}/><circle cx="20.5" cy="12" r="2.3" fill={wash}/></Match>

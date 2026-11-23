@@ -20,6 +20,13 @@
   inset: 0;
 }
 
+[data-flower-page-backdrop] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .flower-activity-overlay-host {
   --floe-bottom-bar-companion-safe-area-top: env(safe-area-inset-top, 0px);
   --floe-bottom-bar-companion-safe-area-right: env(safe-area-inset-right, 0px);

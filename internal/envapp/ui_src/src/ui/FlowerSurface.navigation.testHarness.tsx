@@ -1051,6 +1051,7 @@ const mountFlowerSurface = (
     transcriptVisible?: boolean;
     companionPresenceOwner?: boolean;
     companionCopy?: FlowerThreadSwitcherCopy;
+    registerIslandActions?: FlowerSurfaceProps['registerIslandActions'];
     companionSummary?: FlowerSurfaceProps['companionSummary'];
     onCompanionOpenRequest?: (threadID?: string) => void;
     onOpenPluginCreation?: FlowerSurfaceProps['onOpenPluginCreation'];
@@ -1084,6 +1085,7 @@ const mountFlowerSurface = (
       transcriptVisible={props.transcriptVisible}
       companionPresenceOwner={props.companionPresenceOwner}
       companionCopy={props.companionCopy}
+      registerIslandActions={props.registerIslandActions}
       companionSummary={props.companionSummary}
       onCompanionOpenRequest={props.onCompanionOpenRequest}
       onOpenPluginCreation={props.onOpenPluginCreation}
@@ -1164,6 +1166,7 @@ export function renderSurfaceWithAdapterProps(
     transcriptVisible?: boolean;
     companionPresenceOwner?: boolean;
     companionCopy?: FlowerThreadSwitcherCopy;
+    registerIslandActions?: FlowerSurfaceProps['registerIslandActions'];
     companionSummary?: FlowerSurfaceProps['companionSummary'];
     onCompanionOpenRequest?: (threadID?: string) => void;
     onOpenPluginCreation?: FlowerSurfaceProps['onOpenPluginCreation'];

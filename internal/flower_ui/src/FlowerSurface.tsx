@@ -8176,7 +8176,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const computerViewScope = createMemo(() => JSON.stringify([selectedThreadID(), selectedThread()?.active_run_id, selectedComputerStage()?.targetID]));
   createEffect(() => {
-    if (!computerUseEnabled()) {
+    if (!computerUseEnabled() || headerIsland()) {
       setComputerDialog(null);
       setComputerStageOpen(false);
       setPrivateControlRequested(false);
@@ -8233,6 +8233,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return resource_ref && sha256 ? { thread_id, target_id, resource_ref, sha256, ...(computerViewerKey() && live ? { viewer_revision: live.viewer_revision, sequence: live.sequence } : {}) } : undefined;
   });
   const computerStageAvailable = createMemo(() => {
+    if (headerIsland()) return false;
     const stage = selectedComputerStage();
     return Boolean(stage?.targetID && (stage.frame || privateControlRequested() || !computerStageHistorical()));
   });
@@ -11298,9 +11299,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               </Show>
               <Show when={selectedThreadReadOnly()}><span class="flower-decision-readonly-status" role="status">{selectedThreadReadOnlyDisplay()}</span></Show>
               <div class="flower-computer-control-actions">
-              <Show when={props.adapter.computerManagement && (selectedComputerAssistance().kind === 'access' || selectedComputerAssistance().kind === 'target')}><Button variant="secondary" disabled={inputRequestIsSubmitting()} onClick={() => setComputerDialog('settings')}>{copy().computer.title}</Button></Show>
+              <Show when={!headerIsland() && props.adapter.computerManagement && (selectedComputerAssistance().kind === 'access' || selectedComputerAssistance().kind === 'target')}><Button variant="secondary" disabled={inputRequestIsSubmitting()} onClick={() => setComputerDialog('settings')}>{copy().computer.title}</Button></Show>
               <Show when={selectedComputerAssistance().kind === 'desktop_setup'}><Button variant="primary" icon={Sparkles} loading={desktopRepairReading()} disabled={surfaceReadOnly() || inputRequestIsSubmitting() || desktopRepairPending() || desktopRepairReading()} onClick={() => void installDesktopFromTask()}>{copy().computer.desktopInstallWithFlower}</Button><Button variant="secondary" disabled={inputRequestIsSubmitting()} onClick={() => setComputerDialog('desktop_setup')}>{copy().computer.diagnostics}</Button></Show>
-              <Show when={selectedComputerAssistance().kind !== 'desktop_setup' && selectedComputerAssistance().kind !== 'connection' && selectedComputerAssistance().kind !== 'installation' && selectedComputerAssistance().kind !== 'access' && selectedComputerAssistance().kind !== 'authorized' && selectedComputerAssistance().kind !== 'target' && computerResourceStatus()?.state !== 'unavailable'}>
+              <Show when={!headerIsland() && selectedComputerAssistance().kind !== 'desktop_setup' && selectedComputerAssistance().kind !== 'connection' && selectedComputerAssistance().kind !== 'installation' && selectedComputerAssistance().kind !== 'access' && selectedComputerAssistance().kind !== 'authorized' && selectedComputerAssistance().kind !== 'target' && computerResourceStatus()?.state !== 'unavailable'}>
               <Button variant="secondary" data-computer-control-action="take" disabled={computerResponseSubmitting() || !computerObserverID() || !computerCurrentVerified() || !props.adapter.inputComputerControl || (privateControlRequested() && computerStageOpen() && computerControlReady() && !computerControlError() && !computerViewFailed())} onClick={(event) => takeComputerControl(event.currentTarget)}>{computerControlDisconnected() ? copy().chat.computerResumeControl : privateControlRequested() && computerControlReady() && !computerControlError() && !computerViewFailed() ? copy().chat.computerControlTaken : copy().chat.computerTakeControl}</Button>
               </Show>
               <Show when={selectedComputerAssistance().kind === 'installation'}><Button variant="primary" disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting()} onClick={() => setComputerDialog('installation')}>{copy().computer.browserInstallTitle}</Button></Show>
@@ -15846,8 +15847,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     finally { release(); if (tid === selectedThreadID()) setHistoryBusy(false); }
   };
 
-  const connectionAction = { id: 'connections', visible: () => Boolean(computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
-    label: () => copy().computer.title, icon: () => headerIsland() ? <IslandGlyph kind="connections"/> : <Link class="h-4 w-4" aria-hidden="true" />,
+  const connectionAction = { id: 'connections', visible: () => Boolean(!headerIsland() && computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
+    label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
     run: () => setComputerDialog('settings') };
   const settingsAction = { id: 'settings', visible: () => props.modelManagement !== false, label: () => copy().chat.settingsLabel,
     icon: () => headerIsland() ? <IslandGlyph kind="settings"/> : <Settings class="h-4 w-4" aria-hidden="true" />, run: openSettings };
@@ -15862,7 +15863,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       icon: () => headerIsland() ? <IslandGlyph kind="folder"/> : <Folder class="h-4 w-4" aria-hidden="true" />, run: () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); } },
     connectionAction,
     { id: 'computer-stage', visible: () => Boolean(computerStageAvailable() && selectedComputerStage()),
-      label: computerHeaderLabel, icon: () => headerIsland() ? <IslandGlyph kind="monitor"/> : <MonitorPointer size={15} aria-hidden="true" />,
+      label: computerHeaderLabel, icon: () => <MonitorPointer size={15} aria-hidden="true" />,
       run: source => {
         if (isBrowserInstallInput(selectedInputRequest())) { setComputerDialog('installation'); return; }
         if (isBrowserConnectionInput(selectedInputRequest())) { setComputerDialog('connection'); return; }
@@ -15871,8 +15872,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     { id: 'new-conversation', visible: () => presentation() === 'companion' && !props.embeddedConversation,
       label: () => copy().chat.newChat, icon: () => headerIsland() ? <IslandGlyph kind="compose"/> : <Plus class="h-4 w-4" aria-hidden="true" />,
       disabled: surfaceWarmupActive, run: startCompose },
-    { id: 'subagents', visible: () => true, label: subagentHeaderLabel,
-      icon: () => headerIsland() ? <IslandGlyph kind="agents"/> : <FlowerSubagentIcon class="h-4 w-4" />,
+    { id: 'subagents', visible: () => !headerIsland(), label: subagentHeaderLabel,
+      icon: () => <FlowerSubagentIcon class="h-4 w-4" />,
       run: source => { subagentTriggerRef = source; openSubagents(); } },
     settingsAction,
   ];
@@ -15948,7 +15949,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const chatPanel = () => (
     <div class="flower-chat-shell flower-chat-shell">
-      <Show when={headerIsland()}>{subagentDropdown()}</Show>
       <Show when={!props.embeddedConversation && !headerIsland()}>
       <div
         class="flower-chat-header border-b border-border/80"

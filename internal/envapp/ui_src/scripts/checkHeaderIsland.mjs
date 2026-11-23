@@ -40,9 +40,10 @@ const server = await createBuiltDistServer({ accessReady: true, renewPeerOnConne
   if (url.pathname.endsWith('/storage-generation')) return reply({ storage_generation: 'b'.repeat(32) });
   if (url.pathname.endsWith('/ai/turns') && request.method === 'POST') {
     submitted = await json(request);
-    const thread = { ...threads[0], thread_id: `th_${'6'.repeat(24)}`, title: submitted.input.text, active_run_id: `run_${'8'.repeat(24)}`, run_progress: undefined, updated_at_unix_ms: revision + 700 };
+    const runID = `run_${'8'.repeat(24)}`, turnID = `turn_${'7'.repeat(24)}`;
+    const thread = { ...threads[0], thread_id: `th_${'6'.repeat(24)}`, title: submitted.input.text, active_run_id: runID, run_progress: { run_id: runID, turn_id: turnID, phase: 'preparing' }, updated_at_unix_ms: revision + 700 };
     listed = [thread, ...listed];
-    return reply({ client_request_id: submitted.create.client_request_id, thread_id: thread.thread_id, turn_id: `turn_${'7'.repeat(24)}`, run_id: thread.active_run_id, kind: 'start' });
+    return reply({ client_request_id: submitted.create.client_request_id, thread_id: thread.thread_id, turn_id: turnID, run_id: runID, kind: 'start' });
   }
   if (url.pathname.endsWith('/attachments/capabilities')) return reply({ model_id: url.searchParams.get('model_id'), enabled: true, revision: 'ribbon', max_count: 4, max_item_bytes: 4096, max_turn_bytes: 16384, media_types: [{ media_type: 'text/markdown', mode: 'tool_read' }] });
   if (url.pathname.endsWith('/upload-staging-scopes') && request.method === 'POST') {
@@ -66,8 +67,8 @@ const server = await createBuiltDistServer({ accessReady: true, renewPeerOnConne
     const thread = listed.find(row => row.thread_id === detail[1]);
     assert.ok(thread);
     response.writeHead(200, { 'content-type': 'application/json' });
-    const current = thread.run_status === 'waiting_user' ? decisions.ask_rich : { activity: 'active', items: [], interactions: [] };
-    response.end(JSON.stringify({ thread, current: { ...current, thread_id: thread.thread_id, view_version: 1, run_id: thread.active_run_id, run_progress: thread.run_progress } }));
+    const current = thread.run_status === 'waiting_user' ? decisions.ask_rich : { activity: thread.active_run_id ? 'active' : 'idle', items: [], interactions: [] };
+    response.end(JSON.stringify({ thread, current: { ...current, thread_id: thread.thread_id, view_version: 1, turn_id: thread.run_progress?.turn_id ?? current.turn_id, run_id: thread.active_run_id, run_progress: thread.run_progress } }));
     return true;
   }
   if (url.pathname !== '/_redeven_proxy/api/ai/flower/stream') return false;
@@ -367,7 +368,7 @@ try {
     });
     return { kind: svg.dataset.islandGlyph, paintCount: new Set(paints).size, background: globalThis.getComputedStyle(node).backgroundColor };
   }));
-  for (const kind of ['compose', 'agents', 'settings', 'quote', 'file']) assert.ok(glyphs.some(glyph => glyph.kind === kind), kind);
+  for (const kind of ['compose', 'settings', 'quote', 'file']) assert.ok(glyphs.some(glyph => glyph.kind === kind), kind);
   for (const glyph of glyphs) {
     assert.ok(glyph.paintCount >= 2, `${glyph.kind}: color belongs to the drawing`);
     assert.equal(glyph.background, 'rgba(0, 0, 0, 0)', `${glyph.kind}: no enclosing tile`);
@@ -419,18 +420,31 @@ try {
   await fullPageProduct.waitFor();
   await pageState('compact');
   assert.deepEqual(await island.boundingBox(), compact);
+  const originalDraft = 'Keep the original page visible';
+  await fullPageProduct.locator('.flower-composer textarea').fill(originalDraft);
   await island.locator('.flower-island-trigger').click();
   await pageState('recent');
   await island.locator('.flower-island-link').click();
   await pageState('list');
   assert.equal(await fullPageProduct.count(), 1);
-  await island.locator('[data-island-resume]').click();
+  const originalSubscriptions = subscriptions;
+  await island.locator('[data-island-thread="ribbon-2"]').click();
   await pageState('chat');
   await island.locator('#redeven-activity-flower-product').waitFor();
-  assert.equal(await page.locator('#redeven-activity-flower-product').count(), 1);
+  await decision.getByText('Release channel', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => globalThis.document.querySelectorAll('#redeven-activity-flower-product').length), 1);
+  const backdrop = page.locator('[data-flower-page-backdrop]');
+  await backdrop.locator('.flower-component-thread-rail').waitFor({ state: 'visible' });
+  assert.equal(await backdrop.locator('.flower-composer textarea').inputValue(), originalDraft);
+  assert.equal(await backdrop.getByText(/Flower contract error:/u).count(), 0);
+  assert.equal(await island.locator('[data-island-action="connections"], [data-island-action="computer-stage"], [data-island-action="subagents"], [aria-label="Restore viewer"]').count(), 0);
+  assert.equal(subscriptions, originalSubscriptions);
+  await settled();
+  await page.screenshot({ path: path.join(output, 'flower-page-open-thread.png') });
   await island.locator('[data-island-back]').click();
   await pageState('list');
   await fullPageProduct.waitFor();
+  assert.equal(await backdrop.count(), 0);
   await island.locator('[data-island-collapse]').click();
   await pageState('compact');
   await page.mouse.move(8, 140);

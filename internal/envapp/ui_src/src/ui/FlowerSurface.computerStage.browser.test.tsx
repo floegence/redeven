@@ -10,6 +10,7 @@ import { render } from 'solid-js/web';
 import type { FlowerThreadSnapshot, FlowerComputerUserInput, FlowerLiveStreamEnvelope } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { FlowerComputerStage } from '../../../../flower_ui/src/FlowerComputerStage';
+import type { FlowerIslandActions } from '../../../../flower_ui/src/flowerIslandOverview';
 import { activityItem, activityTimeline, adapter, disposeRenderedSurface, renderSurfaceWithAdapterProps, runtimeCurrentView, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const STAGE_STATES = { awaiting_control: 'Waiting for you to take control', historical: 'Historical screenshot', stopped: 'Computer task stopped', disconnected: 'Connection lost', taking_control:'Taking control', user_control:'You are controlling', checking: 'Checking page', paused:'Viewing paused', running: 'Computer running', awaiting_user: 'Waiting for input or approval', completed: 'Computer task completed', failed: 'Computer task failed' };
@@ -47,6 +48,8 @@ describe('Flower computer stage', () => {
         }],
       });
       const listCandidates = vi.fn(async () => ({ current_target_id: '', candidates: [] }));
+      const [presentation, setPresentation] = createSignal<'full' | 'companion'>('full');
+      let islandActions: FlowerIslandActions | undefined;
       const runtime = renderSurfaceWithAdapterProps({ ...adapter(true),
         loadComputerFrame: async () => new Blob([Uint8Array.from(atob(ONE_PIXEL_PNG), value => value.charCodeAt(0))], { type: 'image/png' }),
         computerManagement: { openExtension: vi.fn(), loadExtensionStatus: vi.fn(async () => ({ installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: true, connected: false }], profiles: [] })), setupExtension: vi.fn(),
@@ -55,9 +58,15 @@ describe('Flower computer stage', () => {
 
         },
         listThreads: vi.fn(async () => [current]), loadThread: vi.fn(async () => computerBootstrap(current)),
-      }, { focusThreadRequest: { request_id: 'focus-surface-viewer', thread_id: threadID }, layout: true });
+      }, { focusThreadRequest: { request_id: 'focus-surface-viewer', thread_id: threadID }, layout: true,
+        get presentation() { return presentation(); }, companionOpen: true, registerIslandActions: actions => { islandActions = actions; } });
       runtime.style.cssText = 'width: 1200px; height: 800px; margin: 32px;';
       await waitFor(() => Boolean(runtime.querySelector('.flower-computer-entry')));
+      setPresentation('companion');
+      expect(islandActions?.tools().map(action => action.id)).toContain('new-conversation');
+      expect(islandActions?.tools().some(action => ['subagents', 'connections', 'computer-stage'].includes(action.id))).toBe(false);
+      expect(document.querySelector('[data-computer-launcher="true"], .flower-computer-stage, [aria-label="Restore viewer"]')).toBeNull();
+      setPresentation('full');
       const viewerEntry = runtime.querySelector<HTMLButtonElement>('.flower-computer-entry')!;
       const more = page.getByRole('button', { name: 'More actions', exact: true });
       expect(runtime.querySelector('.flower-chat-header-actions [aria-label="Browser and desktop"]')).toBeNull();

@@ -2639,6 +2639,37 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.textarea.closest('[hidden],[inert]')).toBeNull();
   });
 
+  it.each(['activity', 'workbench'] as const)('keeps the %s Flower backdrop visible when opening an island thread', async mode => {
+    await page.viewport(1280, 800);
+    const fixture = await mountShell();
+    setIslandFixtureRows([{ id: 'island-thread', title: 'An island conversation', status: 'success', queued: false, unread: false }]);
+    const entry = mode === 'activity' ? '[data-floe-shell-slot="activity-bar"] button[aria-label="Flower"]' : '[data-testid="activity-switch-workbench"]';
+    await userEvent.click(document.querySelector<HTMLButtonElement>(entry)!);
+    const host = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLElement>(mode === 'activity' ? '[data-activity-flower-full-page-host]' : '[data-testid="workbench-flower-host"]');
+      expect(element?.contains(fixture.input)).toBe(true);
+      return element!;
+    });
+    await userEvent.fill(fixture.input, 'Original Flower draft');
+    fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('.flower-island-link')!);
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-thread="island-thread"]')!);
+    expect(fixture.companion.contains(fixture.input)).toBe(true);
+    expect(fixture.product.dataset.presentation).toBe('expanded');
+    const backdrop = host.querySelector<HTMLElement>('[data-flower-page-backdrop]');
+    expect(backdrop).not.toBeNull();
+    expect(backdrop!.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(backdrop!.inert).toBe(true);
+    expect(backdrop!.shadowRoot?.querySelector('textarea')?.value).toBe('Original Flower draft');
+    expect(fixture.product.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('island-thread');
+    await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-collapse]')!);
+    expect(host.contains(fixture.input)).toBe(true);
+    expect(fixture.input.value).toBe('Original Flower draft');
+    expect(host.querySelector('[data-flower-page-backdrop]')).toBeNull();
+    expect(envAIPageMountSequence).toBe(1);
+  });
+
   it('keeps one EnvAIPage DOM node through collapsed, expanded, and Activity Bar full-page placement', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
