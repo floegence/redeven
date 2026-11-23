@@ -2514,9 +2514,12 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     };
     const viewportRect = elementRect(fixture.viewport);
     const quickRect = elementRect(quickEntry);
+    const header = quickEntry.closest('header')!;
     expect(Math.abs(
       (quickRect.left + quickRect.width / 2) - (viewportRect.left + viewportRect.width / 2),
     )).toBeLessThan(1);
+    expect(quickRect.left).toBeGreaterThanOrEqual(elementRect(header.firstElementChild!.firstElementChild!).right);
+    expect(quickRect.right).toBeLessThanOrEqual(elementRect(header.firstElementChild!.lastElementChild!).left);
     expect(quickRect.height).toBe(26);
     expect(quickRect.bottom).toBeLessThanOrEqual(elementRect(fixture.body).top);
     expect(quickRect.left).toBeGreaterThanOrEqual(viewportRect.left + 12);

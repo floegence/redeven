@@ -3,7 +3,7 @@
   grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
 }
 [data-floe-shell-slot='top-bar']:has([data-flower-header-anchor]) > div > :last-child { justify-self: end; }
-[data-flower-header-anchor] { width: clamp(8rem, 100vw - 12rem, 16rem); height: 26px; margin-inline: auto; opacity: 0; pointer-events: none; }
+[data-flower-header-anchor] { width: clamp(6rem, 100vw - 16rem, 16rem); height: 26px; margin-inline: auto; opacity: 0; pointer-events: none; }
 .flower-header-surface.floe-bottom-bar-companion[data-companion-phase] {
   --floe-bottom-bar-companion-collapsed-radius: 0 0 13px 13px;
   --floe-bottom-bar-companion-expanded-radius: 0 0 28px 28px;
@@ -73,7 +73,7 @@
 .flower-island button:focus-visible, .flower-head-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .flower-island-spine, .flower-island-trigger, .flower-island-tool, .flower-island-signal, .flower-island-actions, .flower-island-row, .flower-island-state, .flower-island-filters, .flower-mode-switch, .flower-mode-switch button, .flower-head-actions, .flower-head-search { display: flex; align-items: center; }
 .flower-island-spine { flex: none; justify-content: space-between; height: 30px; padding-inline: 5px; overflow: hidden; }
-.flower-island[data-island-page='compact'] .flower-island-spine { height: 24px; }
+.flower-island[data-island-page='compact'] .flower-island-spine { height: 24px; container-type: inline-size; }
 .flower-island[data-island-page='compact'] .flower-island-trigger { justify-content: center; }
 .flower-island-trigger { gap: 8px; flex: 1; min-width: 0; height: 100%; padding-inline: 7px; border-radius: 6px; white-space: nowrap; text-align: start; font-size: 12px; color: var(--muted-foreground); }
 .flower-island-signal { width: max-content; gap: 9px; font-size: 11px; font-weight: 450; white-space: nowrap; line-height: 1; color: var(--muted-foreground); }
@@ -93,10 +93,11 @@
 .flower-island-count[data-unread] b, .flower-island-vitals > span:nth-child(3) svg { color: var(--island-blue); }
 .flower-island-vitals > span:nth-child(2) svg { color: var(--island-mint); }
 .flower-island-vitals { display: inline-grid; grid-template-columns: max-content repeat(2, 65px); gap: 8px; align-items: center; font-size: 10.5px; }
-@media (max-width: 28rem) {
-  .flower-island-vitals { grid-template-columns: repeat(3, max-content); gap: 4px; }
-}
 .flower-island-vitals > span { display: flex; gap: 3px; align-items: center; }
+@container (max-width: 14rem) {
+  .flower-island-vitals { grid-template-columns: max-content; }
+  .flower-island-vitals > span:not(:first-child) { display: none; }
+}
 .flower-island-vitals > span:first-child b { min-width: 4ch; }
 .flower-island-vitals svg { flex: none; color: var(--muted-foreground); }
 .flower-island-vitals b { font-weight: 540; font-variant-numeric: tabular-nums; color: var(--foreground); }
