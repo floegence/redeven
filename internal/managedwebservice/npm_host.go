@@ -196,7 +196,7 @@ func (d *hostScriptDriver) installNPMRuntime(ctx context.Context, service *pfreg
 	if err := validateVerifiedPackageArtifact(artifact, d.manager.packageDownloader.client, defaultNodePackageOrigin); err != nil {
 		return "", ReleaseIdentity{}, err
 	}
-	identityKey := sha256.Sum256([]byte(spec.PackageName + "\x00" + release.Version + "\x00" + release.Integrity + "\x00" + currentPlatformKey()))
+	identityKey := sha256.Sum256([]byte(spec.PackageName + "\x00" + release.Version + "\x00" + release.Integrity + "\x00" + currentPlatformKey() + "\x00" + artifact.SHA256))
 	installRoot := filepath.Join(d.instanceRoot(service), "releases", hex.EncodeToString(identityKey[:16]))
 	executable := filepath.Join(installRoot, "bin", "managed-service")
 	verificationErr := verifyNPMRuntime(installRoot, spec, identity)

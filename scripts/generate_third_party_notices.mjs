@@ -1118,7 +1118,7 @@ Redeven downloads the following generic Host runtime only after an authorized us
 
 | Component | Default reviewed release | License | Source | Distribution note |
 | --- | --- | --- | --- | --- |
-| Node.js | 24.19.0 | MIT | https://github.com/nodejs/node | Official platform runtime downloaded on demand by host deployment using the URL, byte size, and SHA-256 pinned in the Redeven release. The distribution retains its bundled license and dependency notices. |
+| Node.js | 24.22.3 | MIT | https://github.com/nodejs/node | Official platform runtime downloaded on demand by host deployment using the URL, byte size, and SHA-256 pinned in the Redeven release. The distribution retains its bundled license and dependency notices. |
 
 ## Bundled Model Catalog
 

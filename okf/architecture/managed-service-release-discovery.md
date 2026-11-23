@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Managed service release discovery and version selection
 tags: [architecture, web-services, releases, npm, oci, updates]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ Registries provide release candidates; Manager validates immutable identity, com
 
 ## Release discovery
 - Host npm declares exact default, HTTPS registry, executable, optional Secret token and non-secret environment. Tokens exist only in requests/task-owned `0600` npm files, never persistent state, argv, logs, hooks or plaintext cache keys. Compatibility/stopped-state checks remain backend-owned.
+- Host npm compatibility snapshots are scoped to the managed Node version. Install directories also bind the official platform archive digest, so a new installation cannot reuse an old runtime or overwrite a rollback target. A Redeven upgrade alone does not replace existing installations or running processes.
+- When updating the managed Node pin, review the supported LTS line and [upstream security releases](https://nodejs.org/en/blog/vulnerability), verify the signed checksum list with the [Node release keys](https://github.com/nodejs/release-keys), and check every supported archive's actual size and SHA-256. This pin is independent of the build toolchain.
 - Single-container OCI discovers its repository; Compose has no single release identity. Consume cursors only after successful pages. After a failed recommendation check, disable install until verified selection or closing the template flow.
 - `managed_service_update_v2` is the sole old/target/phase journal; failure restores verified prior release/binding. [Version interaction](#version-interaction) owns selection, notices, stop guidance and handoff.
 

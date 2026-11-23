@@ -409,7 +409,7 @@ func releaseChannel(value string) string {
 func releaseSourceFingerprint(spec TemplateSpec) string {
 	parts := []string{string(spec.Kind), currentPlatformKey()}
 	if spec.Kind == DeploymentHost && spec.Host != nil && spec.Host.NPM != nil {
-		parts = append(parts, spec.Host.NPM.PackageName, normalizedRegistryURL(spec.Host.NPM.RegistryURL))
+		parts = append(parts, spec.Host.NPM.PackageName, normalizedRegistryURL(spec.Host.NPM.RegistryURL), nodeVersion)
 	} else if spec.Kind == DeploymentContainer && spec.Container != nil {
 		parts = append(parts, releaseImageRepository(spec.Container.Image))
 	}

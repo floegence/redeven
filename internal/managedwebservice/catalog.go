@@ -14,7 +14,7 @@ import (
 
 const (
 	defaultNodePackageOrigin = "https://nodejs.org"
-	nodeVersion              = "24.19.0"
+	nodeVersion              = "24.22.3"
 )
 
 type verifiedPackageArtifact struct {
@@ -77,10 +77,10 @@ func auditedNodeRuntimeArtifact(platform string) (verifiedPackageArtifact, bool)
 		Size   int64
 	}
 	identities := map[string]identity{
-		"darwin-arm64": {SHA256: "8294b7aa9b03997481c06babf1e8b270c859358f27da57a11509afe537ac381d", Size: 52234372},
-		"darwin-amd64": {SHA256: "d1b5e999db158c62fe8f7267a4476b035d8bd93b1a605bac24a3f0dd166e3316", Size: 53439583},
-		"linux-arm64":  {SHA256: "d28c8a5bf0a808f0ed434a1dce8c54ae98f0371c0bd86ac58abc613f73e6643f", Size: 57128466},
-		"linux-amd64":  {SHA256: "f625d97cd707df4ff96254916fbc5ff014f09c09effe5a1e0ca8f6d41a8789d4", Size: 57409532},
+		"darwin-arm64": {SHA256: "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd", Size: 53084299},
+		"darwin-amd64": {SHA256: "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7", Size: 54395976},
+		"linux-arm64":  {SHA256: "261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8", Size: 58051304},
+		"linux-amd64":  {SHA256: "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2", Size: 58330843},
 	}
 	entry, ok := identities[platform]
 	if !ok {

@@ -624,6 +624,7 @@ func TestNodeRangeCompatibilityFailsClosed(t *testing.T) {
 	}{
 		{rangeValue: ">=24 <25", compatible: true},
 		{rangeValue: "^24.0.0", compatible: true},
+		{rangeValue: "^24.22.3 || >=26.13.1", compatible: true},
 		{rangeValue: "~25.9.0", compatible: false},
 		{rangeValue: "22.x || 24.x", compatible: true},
 		{rangeValue: "workspace:*", compatible: false},
@@ -632,6 +633,36 @@ func TestNodeRangeCompatibilityFailsClosed(t *testing.T) {
 		if compatible != test.compatible {
 			t.Errorf("range %q compatible=%t, want %t", test.rangeValue, compatible, test.compatible)
 		}
+	}
+}
+
+func TestNPMReleaseCheckReevaluatesLegacyNodeCompatibility(t *testing.T) {
+	fixture := newUpdatePlanFixture(t)
+	ctx := context.Background()
+	service := &fixture.service
+	resolved, err := fixture.manager.resolveCurrentRuntime(ctx, service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	npm := resolved.Spec.Host.NPM
+	legacy := strings.Join([]string{string(DeploymentHost), currentPlatformKey(), npm.PackageName, normalizedRegistryURL(npm.RegistryURL)}, "\x00")
+	digest := sha256.Sum256([]byte(legacy))
+	now := time.Now()
+	old := ReleaseCandidateResult{CatalogStatus: "complete", CheckedAtUnixMs: now.UnixMilli(), NextCheckAtUnixMs: now.Add(releaseCheckInterval).UnixMilli(), Candidates: []ReleaseCandidate{{Version: "3.0.0-beta.1", ReasonCode: "NODE_VERSION_UNAVAILABLE"}}}
+	if err := fixture.manager.persistReleaseCheck(ctx, service.ServiceID, hex.EncodeToString(digest[:]), old); err != nil {
+		t.Fatal(err)
+	}
+	views, err := fixture.manager.List(ctx)
+	if err != nil || len(views) != 1 || views[0].ReleaseStatus.CheckStatus != "pending" {
+		t.Fatalf("expected a new compatibility check, got %+v: %v", views, err)
+	}
+	result, err := fixture.manager.ServiceReleaseCandidates(ctx, service.ServiceID, ReleaseCandidateRequest{Action: "open"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidate := candidateByVersion(t, result, "3.0.0-beta.1")
+	if !candidate.Selectable || candidate.VerificationStatus != "verified" {
+		t.Fatalf("restored an obsolete compatibility decision: %+v", candidate)
 	}
 }
 

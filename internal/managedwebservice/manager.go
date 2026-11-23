@@ -450,6 +450,10 @@ func (m *Manager) listServices(ctx context.Context, serviceID string, resources 
 			if summaryErr != nil {
 				return nil, serviceError("RELEASE_CHECK_INVALID", "The saved release check summary is invalid.", 409, false, summaryErr)
 			}
+			if resolved != nil && summary.SourceFingerprint != releaseSourceFingerprint(resolved.Spec) {
+				out = append(out, view)
+				continue
+			}
 			view.ReleaseStatus.LatestStableRelease = summary.LatestStableRelease
 			view.ReleaseStatus.LatestPreviewRelease = summary.LatestPreviewRelease
 			if summary.LatestStableRelease != nil {
