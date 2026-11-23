@@ -754,7 +754,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.4, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
+            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports. Floe owns the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
             "section_count": 3
           },
           {
@@ -11127,8 +11127,8 @@
         "title": "Env App upstream web dependencies",
         "type": "Frontend Contract"
       },
-      "body_length": 3415,
-      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.4, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports.",
+      "body_length": 3560,
+      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floeterm supplies Presentation/session exports. Floe owns the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
       "sections": [
         {
           "id": "contract",
@@ -11164,7 +11164,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.4, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floe",
+      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.103.5, FloeBrowser v0.1.28, Floeterm terminal-web v0.24.1, Flowersec Core v5.12.0. Floe",
       "links": [
         {
           "label": "Citations",
@@ -25920,5 +25920,5 @@
       ]
     }
   ],
-  "source_sha256": "4c8042766e2d071593578d7963203931c52886d2285490a7b26f723592e06db0"
+  "source_sha256": "5e7fc26566b2f61b1a950711b71cc44c5c557ede4d02169a7d99307902374812"
 }

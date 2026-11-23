@@ -11,9 +11,9 @@ const FLOE_WEBAPP_DEPENDENCIES = [
 ] as const;
 
 const FLOE_WEBAPP_RELEASE_SET = {
-  '@floegence/floe-webapp-boot': '0.101.44',
-  '@floegence/floe-webapp-core': '0.101.44',
-  '@floegence/floe-webapp-protocol': '0.101.44',
+  '@floegence/floe-webapp-boot': '0.103.5',
+  '@floegence/floe-webapp-core': '0.103.5',
+  '@floegence/floe-webapp-protocol': '0.103.5',
 } as const;
 
 const PUBLISHED_NPM_DEPENDENCIES = [...FLOE_WEBAPP_DEPENDENCIES, '@floegence/floeterm-terminal-web'] as const;
@@ -204,6 +204,14 @@ describe('published npm dependency policy', () => {
   it('consumes logical edge alignment from the published anchored layer owner', () => {
     expect(readInstalledFloeWebappCoreDeclaration('dist/components/ui/SurfaceAnchoredLayer.d.ts'))
       .toContain("align?: 'start' | 'center' | 'end'");
+  });
+
+  it('consumes header accessories and top-anchored geometry from the published shell', () => {
+    for (const owner of ['Shell', 'DisplayModePageShell']) {
+      expect(readInstalledFloeWebappCoreDeclaration(`dist/components/layout/${owner}.d.ts`)).toContain('topBarAccessory?');
+    }
+    expect(readInstalledFloeWebappCoreDeclaration('dist/components/layout/BottomBarCompanion.d.ts'))
+      .toContain("anchorEdge?: 'top' | 'bottom'");
   });
 
   it('consumes viewport menu placement from the published interaction owner', () => {
