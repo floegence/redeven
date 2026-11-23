@@ -62,7 +62,7 @@ function LayoutPicker(props: {
     let grid: HTMLDivElement | undefined;
     onMount(() => queueMicrotask(() => { if (open()) (grid?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? grid?.querySelector<HTMLButtonElement>('button'))?.focus({ preventScroll: true }); }));
     return <div class="terminal-layout-gallery" data-terminal-layout-gallery={props.create ? 'new' : props.viewId ?? 'current'}>
-      <div class="terminal-layout-heading">{props.create ? props.label : i18n.t('terminalWorkspace.adjustLayout')}</div>
+      <Show when={!props.create}><div class="terminal-layout-heading">{i18n.t('terminalWorkspace.adjustLayout')}</div></Show>
       <div ref={grid} class="terminal-layout-options" onKeyDown={event => {
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return; }
         const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
@@ -78,12 +78,11 @@ function LayoutPicker(props: {
           aria-pressed={props.create ? undefined : geometry(choice().layout) === selectedGeometry()}
           onClick={() => { const selected = choice(); close(); if (!disabled() && (props.create || geometry(selected.layout) !== selectedGeometry())) props.onSelect(selected); }}>
           <TerminalLayoutPreview layout={choice().layout} />
-          <Show when={props.create}><span>{choice().label}</span></Show>
         </button>; }}</For>
       </div>
     </div>;
   };
-  return <Popover open={open()} onOpenChange={next => { if (!disabled()) setOpen(next); }} placement="bottom-end" ariaLabel={props.label} class="terminal-layout-popover"
+  return <Popover open={open()} onOpenChange={next => { if (!disabled()) setOpen(next); }} placement="bottom-end" ariaLabel={props.label} class={props.create ? 'terminal-new-view-popover' : 'terminal-layout-popover'}
     trigger={binding => <Button {...binding} ref={trigger} size="sm" variant="ghost" class={props.create ? 'terminal-new-view-trigger' : props.compact ? 'terminal-view-layout-action' : 'terminal-layout-trigger'}
       data-testid={props.viewId || props.create ? undefined : 'terminal-workspace-layout'} data-terminal-view-layout={props.viewId}
       aria-label={props.label} title={props.label} disabled={disabled()}>

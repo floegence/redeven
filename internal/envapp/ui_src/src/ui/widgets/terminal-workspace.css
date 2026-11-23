@@ -179,9 +179,14 @@
 .terminal-layout-option[aria-pressed='true'] { color: var(--popover-foreground); background: var(--floe-state-selected); border-color: var(--popover-foreground); }
 .terminal-layout-option:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .terminal-new-view-trigger { width: 24px; height: 24px; padding: 0; }
-[data-terminal-layout-gallery='new'] .terminal-layout-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-[data-terminal-layout-gallery='new'] .terminal-layout-option { height: auto; min-height: 60px; flex-direction: column; gap: 5px; padding: 6px 3px; font-size: 11px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
-[data-terminal-layout-gallery='new'] [data-terminal-layout-preview] { width: 34px; height: 24px; }
+.terminal-new-view-popover { padding: 4px; border: 0; border-radius: 8px; }
+[data-terminal-layout-gallery='new'] { width: 140px; }
+[data-terminal-layout-gallery='new'] .terminal-layout-options { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; }
+[data-terminal-layout-gallery='new'] .terminal-layout-option { height: 34px; padding: 0; border: 0; border-radius: 4px; color: color-mix(in srgb, var(--popover-foreground) 70%, var(--popover)); background: transparent; }
+[data-terminal-layout-gallery='new'] .terminal-layout-option:is(:hover, :focus-visible) { background: var(--floe-state-hover); color: var(--popover-foreground); }
+[data-terminal-layout-gallery='new'] .terminal-layout-option:focus-visible { outline-offset: -2px; }
+[data-terminal-layout-gallery='new'] [data-terminal-layout-preview] { width: 25px; height: 18px; }
+@media (pointer: coarse) { [data-terminal-layout-gallery='new'] .terminal-layout-option { height: 44px; } }
 @media (pointer: coarse) { .terminal-new-view-trigger { width: 44px; height: 44px; } }
 @media (pointer: coarse) { .terminal-view-layout-action { width: 40px; height: 40px; padding: 8px; } .terminal-layout-option { height: 50px; } }
 @media (forced-colors: active) { .terminal-layout-option[aria-pressed='true'] { border: 2px solid Highlight; } }

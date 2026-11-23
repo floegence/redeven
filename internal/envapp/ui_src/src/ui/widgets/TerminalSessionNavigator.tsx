@@ -773,6 +773,8 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
         inert={props.mobile && (!props.drawerOpen || props.drawerModalCovered)}
         aria-hidden={props.mobile && (!props.drawerOpen || props.drawerModalCovered) ? 'true' : undefined}
         data-terminal-mobile-drawer={props.mobile ? "true" : undefined}
+        data-floe-dialog-surface-host={props.mobile && props.drawerOpen && !props.drawerModalCovered ? 'true' : undefined}
+        data-floe-surface-portal-layer={props.mobile && props.drawerOpen && !props.drawerModalCovered ? 'true' : undefined}
         role={props.mobile && props.drawerOpen ? 'dialog' : undefined}
         aria-modal={props.mobile && props.drawerOpen ? 'true' : undefined}
         aria-label={props.mobile && props.drawerOpen ? i18n.t('terminal.sessions') : undefined}

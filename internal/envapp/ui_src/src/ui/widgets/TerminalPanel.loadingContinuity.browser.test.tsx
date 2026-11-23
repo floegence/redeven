@@ -932,6 +932,12 @@ describe('TerminalPanel loading continuity', () => {
     const counts = [1, 2, 2, 3, 3, 4];
     const option = (index: number) => page.getByRole('button', { name: names[index], exact: true });
     await expect.element(option(0)).toHaveFocus();
+    const gallery = option(0).element().closest<HTMLElement>('[data-terminal-layout-gallery]')!;
+    expect(gallery.innerText.trim()).toBe('');
+    for (const button of gallery.querySelectorAll('button')) {
+      expect(button.title).toBe(button.getAttribute('aria-label'));
+      expect(getComputedStyle(button).borderTopWidth).toBe('0px');
+    }
     await userEvent.keyboard('{ArrowDown}');
     await expect.element(option(3)).toHaveFocus();
     await userEvent.keyboard('{Escape}');

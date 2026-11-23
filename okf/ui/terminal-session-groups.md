@@ -16,7 +16,7 @@ Open versioned apps/terminal/groups.sqlite and views.sqlite before readiness; fu
 
 Thumbnails omit visible labels but keep accessible names/keyboard.
 
-New view opens six labeled previews: single, two columns, two rows, three columns, main left and grid. Choosing one starts a fresh shell in the current group's startup directory; the other panes are independent vacancies. Dismissal creates nothing. Existing views and sessions are not rearranged.
+New view opens six unframed layout icons: single, two columns, two rows, three columns, main left and grid. No visible heading or captions; tooltips and accessible names identify each option. Choosing one starts a fresh shell in the current group's startup directory; other panes are independent vacancies. Dismissal changes nothing.
 
 Views: terminal_view_catalog v3; RPC2024–2027 list/put/delete/notify,2028 atomic batch, process-launch/access-gate protected. Store ID/name/published SplitWorkspace geometry/occupancy/revision/timestamps. Pane empty:true means vacancy, no session claim. Limits64 views/32 panes/depth16/64KiB layout/128-byte IDs/64-character names. Validate shape/unique nodes/axis/ratio. Check touched views/catalog revision atomically; reject duplicate ownership/stale transfer. Cross-view transfer writes both and emits one snapshot; view deletion preserves PTYs.
 
