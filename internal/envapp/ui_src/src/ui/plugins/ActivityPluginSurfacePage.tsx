@@ -2,7 +2,7 @@ import { registerFlowerPageReader } from '../flower/FlowerContextSource';
 import { Show, type Accessor, type JSX } from 'solid-js';
 
 import type { PluginConfirmationQueue } from './PluginConfirmationQueue';
-import type { PluginSurfaceInteractionEvent, PluginSurfacePlacementCoordinator } from './pluginPlatform';
+import type { PluginSurfacePlacementCoordinator } from './pluginPlatform';
 import type { PluginSurfaceLaunchTarget } from './pluginTypes';
 import { PluginSurfaceContainer, type PluginSurfaceResolver } from './PluginSurfaceContainer';
 
@@ -15,7 +15,6 @@ export type ActivityPluginSurfacePageProps = Readonly<{
   target: Accessor<PluginSurfaceLaunchTarget | null>;
   registerClose: (close: (() => Promise<boolean>) | null) => void;
   onRetirementError: (error: unknown) => void;
-  onInteraction?: (event: PluginSurfaceInteractionEvent) => void;
 }>;
 
 export function ActivityPluginSurfacePage(props: ActivityPluginSurfacePageProps): JSX.Element {
@@ -31,11 +30,6 @@ export function ActivityPluginSurfacePage(props: ActivityPluginSurfacePageProps)
             target={target()}
             visible={props.foreground}
             registerClose={props.registerClose}
-            onInteraction={(event) => {
-              if (props.foreground && (event.kind === 'activation' || event.kind === 'focus' || event.kind === 'action')) {
-                props.onInteraction?.(event);
-              }
-            }}
             onRetirementError={props.onRetirementError}
           />
         )}

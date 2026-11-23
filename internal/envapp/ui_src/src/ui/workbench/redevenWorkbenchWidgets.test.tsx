@@ -418,9 +418,7 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
     expect(wrapper?.getAttribute('data-redeven-workbench-action-surface')).toBe('true');
     expect(wrapper?.getAttribute(WORKBENCH_WIDGET_ACTIVATION_SURFACE_ATTR)).toBe('true');
     expect(workbenchMocks.registerPluginSurfaceClose).toHaveBeenCalledWith('widget-plugin-1', expect.any(Function));
-    pluginSurfaceMocks.render.mock.calls.at(-1)?.[0]?.onInteraction({
-      kind: 'activation', sequence: 1, localScroll: false, selectionActive: false,
-    });
+    pluginSurfaceMocks.render.mock.calls.at(-1)?.[0]?.onActivate();
     expect(requestActivate).toHaveBeenCalledWith({ focus: false });
     setSelected(true);
     expect(pluginSurfaceMocks.render.mock.calls.at(-1)?.[0]?.pointerLockEnabled).toBe(true);

@@ -328,11 +328,7 @@ export function ActivityPluginSurfaceWindow(props: ActivityPluginSurfaceWindowPr
         visible={windowVisible() && !closeFailed()}
         pointerLockEnabled={props.active}
         registerClose={registerCloseBody}
-        onInteraction={(event) => {
-          if (event.kind === 'activation' || event.kind === 'focus' || event.kind === 'action') {
-            activateWindow();
-          }
-        }}
+        onActivate={activateWindow}
         onRetirementError={props.onRetirementError}
       />
       <Show when={closeQueued()}>

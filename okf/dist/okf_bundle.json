@@ -20778,7 +20778,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-23",
         "tags": [
           "dialogs",
           "floating-windows",
@@ -20790,15 +20790,15 @@
         "title": "Env App floating layer order",
         "type": "UI Contract"
       },
-      "body_length": 2783,
+      "body_length": 3014,
       "summary": "Env App assigns global bands for windows, Flower, plugins, modals and commands; interaction reorders only its band. Upstream elastic dragging resists boundary overflow, retains a reachable header and returns the window inside safe bounds on release/interruption.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Drag-region synchronization\nDesktop projects iframe-relative native drag regions. A settled snapshot must not schedule another frame by rebuilding itself; native pointer/geometry ownership remains upstream.\n\n## Global bands\nOrdinary windows use 1000–1099; expanded Flower 2000; its context previews 2100–2199; plugin Panel 3000 and plugin context menu 3100; product modals 4000; command palette 5000. Local menus, tooltips and recovery UI stay within their surface's global band.\n\n## Dialog placement\nMobile plugin/tools navigation belongs to Shell content, not a global Launcher. Backdrop clicks close only the Dialog without reaching Activity beneath it; titlebar controls remain no-drag.\n\n## Visible viewport boundaries\nPublished Floe owns visible viewport/safe areas, Safari fixed-origin conversion and projected-surface intersection. Do not bypass it with fixed positions, uncapped viewport heights or transforms. Temporary constraints preserve preferred size.\n\nDragging a maximized header restores preferred size at the grab point and continues the gesture; controls, double-click and mounted body remain independent. Redeven supplies safe-area insets and persists only settled geometry.\n\n## Movable window order\nA Shell-lifetime provider registers stable IDs, retains multiply registered IDs until all owners unregister, and assigns bounded MRU order within each window band. Minimized Debug Console is a base-band launcher, not an open window.\n\n## Flower dismissal\nExpanded Flower sits above ordinary windows; owned previews sit above Flower and below plugin Panels. Dismissal never restores composer focus, which would expand it again. Host pointer/focus and trusted plugin bridge activation/focus/action events collapse Flower without consuming destination interaction, including cross-origin iframe interaction.\n\nPublished Floe keeps resize handles on the outer geometry surface, outside rounded content clipping. All eight handles remain pointer-reachable; compact and maximized windows expose none.",
-          "char_count": 2014
+          "body": "## Drag-region synchronization\nDesktop projects iframe-relative native drag regions. A settled snapshot must not schedule another frame by rebuilding itself; native pointer/geometry ownership remains upstream.\n\n## Global bands\nOrdinary windows use 1000–1099; expanded Flower 2000; its context previews 2100–2199; plugin Panel 3000 and plugin context menu 3100; product modals 4000; command palette 5000. Local menus, tooltips and recovery UI stay within their surface's global band.\n\n## Dialog placement\nMobile plugin/tools navigation belongs to Shell content, not a global Launcher. Backdrop clicks close only the Dialog without reaching Activity beneath it; titlebar controls remain no-drag.\n\n## Visible viewport boundaries\nPublished Floe owns visible viewport/safe areas, Safari fixed-origin conversion and projected-surface intersection. Do not bypass it with fixed positions, uncapped viewport heights or transforms. Temporary constraints preserve preferred size.\n\nDragging a maximized header restores preferred size at the grab point and continues the gesture; controls, double-click and mounted body remain independent. Redeven supplies safe-area insets and persists only settled geometry.\n\n## Movable window order\nA Shell-lifetime provider registers stable IDs, retains multiply registered IDs until all owners unregister, and assigns bounded MRU order within each window band. Minimized Debug Console is a base-band launcher, not an open window.\n\n## Flower dismissal\nExpanded Flower sits above ordinary windows; owned previews sit above Flower and below plugin Panels. Floe handles outside pointer input in the host document. For author previews, pinned pages, Workbench and plugin windows, the shared plugin frame reports trusted ReDevPlugin activation, focus and action from the current visible surface to the shell. Outside activation collapses the island without consuming the first click, restoring composer focus or losing the draft. Owned layers stay open. Wheel, selection and events from hidden, inert or retired frames cannot dismiss it.\n\nPublished Floe keeps resize handles on the outer geometry surface, outside rounded content clipping. All eight handles remain pointer-reachable; compact and maximized windows expose none.",
+          "char_count": 2245
         },
         {
           "id": "boundaries",
@@ -25961,5 +25961,5 @@
       ]
     }
   ],
-  "source_sha256": "91a18f775ffb6cec69e97a3f4a826bf986a2ec9016e4899ef513bde6237dd646"
+  "source_sha256": "d799fcebc6f6d031f9e56beb0380d19a9832985d36fa2db487bf7bf37b2488ff"
 }

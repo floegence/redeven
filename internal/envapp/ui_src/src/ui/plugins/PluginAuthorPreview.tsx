@@ -6,7 +6,6 @@ import {
   type FetchLike,
   type PluginSurfaceContextMenuEvent,
   type PluginSurfaceSelectionEvent,
-  type PluginSurfaceInteractionEvent,
 } from '@floegence/redevplugin-ui';
 import { PluginSurfaceBody } from './PluginSurfaceFrame';
 import { PluginConfirmationDialog, createPluginConfirmationQueue } from './PluginConfirmationQueue';
@@ -28,7 +27,6 @@ export function PluginAuthorPreview(props: {
   onContextMenu?: (event: PluginSurfaceContextMenuEvent) => void;
   onSelection?: (event: PluginSurfaceSelectionEvent) => void;
   selectionEnabled?: boolean;
-  onInteraction?: (event: PluginSurfaceInteractionEvent) => void;
   registerClose: (close: (() => Promise<boolean>) | null) => void;
 }): JSX.Element {
   const workspaceID = props.workspaceID;
@@ -69,7 +67,6 @@ export function PluginAuthorPreview(props: {
         onContextMenu={props.onContextMenu}
         onSelection={props.onSelection}
         selectionEnabled={props.selectionEnabled}
-        onInteraction={props.onInteraction}
       />
       <PluginConfirmationDialog queue={confirmations} />
     </>

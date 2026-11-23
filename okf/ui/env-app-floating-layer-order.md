@@ -3,7 +3,7 @@ type: UI Contract
 title: Env App floating layer order
 tags: [ui, floating-windows, flower, plugins, dialogs, focus]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -29,7 +29,7 @@ Dragging a maximized header restores preferred size at the grab point and contin
 A Shell-lifetime provider registers stable IDs, retains multiply registered IDs until all owners unregister, and assigns bounded MRU order within each window band. Minimized Debug Console is a base-band launcher, not an open window.
 
 ## Flower dismissal
-Expanded Flower sits above ordinary windows; owned previews sit above Flower and below plugin Panels. Dismissal never restores composer focus, which would expand it again. Host pointer/focus and trusted plugin bridge activation/focus/action events collapse Flower without consuming destination interaction, including cross-origin iframe interaction.
+Expanded Flower sits above ordinary windows; owned previews sit above Flower and below plugin Panels. Floe handles outside pointer input in the host document. For author previews, pinned pages, Workbench and plugin windows, the shared plugin frame reports trusted ReDevPlugin activation, focus and action from the current visible surface to the shell. Outside activation collapses the island without consuming the first click, restoring composer focus or losing the draft. Owned layers stay open. Wheel, selection and events from hidden, inert or retired frames cannot dismiss it.
 
 Published Floe keeps resize handles on the outer geometry surface, outside rounded content clipping. All eight handles remain pointer-reachable; compact and maximized windows expose none.
 

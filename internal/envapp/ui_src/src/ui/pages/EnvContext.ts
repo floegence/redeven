@@ -140,6 +140,7 @@ export type EnvContextValue = {
   openFlowerTurnLauncher: (intent: FlowerTurnLauncherIntent, anchor?: FlowerTurnLauncherAnchor) => void;
   sendFlowerTurn: (input: FlowerTurnLauncherSubmitInput, threadID?: string) => Promise<string>;
   openFlowerConversation: (threadID: string) => void;
+  activatePluginSurface?: (source: HTMLElement) => void;
   revealHostApplication?: (applicationID: string) => void;
   revealHostApplicationRequest?: () => RevealHostApplicationRequest | null;
   consumeRevealHostApplicationRequest?: (requestID: string) => void;

@@ -13,7 +13,7 @@ const harness = vi.hoisted(() => ({
   activateFloatingWindow: vi.fn(),
   closeBody: vi.fn<() => Promise<boolean>>(),
   mobile: true,
-  onInteraction: undefined as ((event: { kind: string }) => void) | undefined,
+  onActivate: undefined as (() => void) | undefined,
   registerClose: undefined as ((close: (() => Promise<boolean>) | null) => void) | undefined,
   registerCloseImmediately: true,
 }));
@@ -80,11 +80,11 @@ vi.mock('./PluginSurfaceFrame', () => ({
     registerClose?: (close: (() => Promise<boolean>) | null) => void;
     visible: boolean;
     pointerLockEnabled?: boolean;
-    onInteraction?: (event: { kind: string }) => void;
+    onActivate?: () => void;
   }) => {
     harness.registerClose = props.registerClose;
     if (harness.registerCloseImmediately) props.registerClose?.(harness.closeBody);
-    harness.onInteraction = props.onInteraction;
+    harness.onActivate = props.onActivate;
     return <div data-plugin-surface-stage data-body-visible={String(props.visible)} data-pointer-lock-enabled={String(props.pointerLockEnabled)}><iframe title="Plugin content" /></div>;
   },
 }));
@@ -104,7 +104,7 @@ beforeEach(() => {
   harness.closeBody.mockReset();
   harness.closeBody.mockResolvedValue(true);
   harness.mobile = true;
-  harness.onInteraction = undefined;
+  harness.onActivate = undefined;
   harness.registerClose = undefined;
   harness.registerCloseImmediately = true;
 });
@@ -312,17 +312,14 @@ describe('ActivityPluginSurfaceWindow', () => {
     expect(document.activeElement).toBe(external);
   });
 
-  it('raises the window for iframe activation, focus, and action interactions', () => {
+  it('raises the window for a plugin surface activation', () => {
     const { props } = mountWindow();
 
-    harness.onInteraction?.({ kind: 'activation' });
-    harness.onInteraction?.({ kind: 'focus' });
-    harness.onInteraction?.({ kind: 'action' });
-    harness.onInteraction?.({ kind: 'selection' });
+    harness.onActivate?.();
 
-    expect(props.onActivate).toHaveBeenCalledTimes(3);
+    expect(props.onActivate).toHaveBeenCalledOnce();
     expect(props.onActivate).toHaveBeenNthCalledWith(1, 'activity_plugin_surface_1');
-    expect(harness.activateFloatingWindow).toHaveBeenCalledTimes(3);
+    expect(harness.activateFloatingWindow).toHaveBeenCalledOnce();
     expect(harness.activateFloatingWindow).toHaveBeenCalledWith(
       'plugin-surface:activity_plugin_surface_1',
     );

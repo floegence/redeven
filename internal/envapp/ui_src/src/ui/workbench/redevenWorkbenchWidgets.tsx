@@ -184,9 +184,7 @@ function PluginWidget(props: RedevenWorkbenchWidgetBodyProps) {
             visible={host().workbenchVisible() && props.lifecycle !== 'cold' && !props.filtered}
             pointerLockEnabled={props.selected === true}
             registerClose={(close) => workbench.registerPluginSurfaceClose(props.widgetId, close)}
-            onInteraction={(event) => {
-              if (event.kind === 'activation' || event.kind === 'focus' || event.kind === 'action') props.requestActivate?.({ focus: false });
-            }}
+            onActivate={() => props.requestActivate?.({ focus: false })}
             onRetirementError={host().onRetirementError}
           />}
         </Show>

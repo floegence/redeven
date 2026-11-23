@@ -52,7 +52,7 @@ func TestSeedVisualCommentWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{ws.SourceDirectory, filepath.Join(ws.SourceDirectory, "dist")} {
-		if err := os.WriteFile(filepath.Join(dir, "ui", "index.html"), []byte(`<!doctype html><meta charset="utf-8"><title>Review board</title><style>body{margin:0;padding:3% 5%;font:15px system-ui;background:#181818;color:#ddd}main{width:62%;aspect-ratio:1;background-color:#38332a;background-image:linear-gradient(#998e7555 1px,transparent 1px),linear-gradient(90deg,#998e7555 1px,transparent 1px);background-size:7.14% 7.14%}</style><h3>Board review</h3><main aria-label="Board"></main>`), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "ui", "index.html"), []byte(`<!doctype html><meta charset="utf-8"><title>Review board</title><style>body{margin:0;padding:3% 5%;font:15px system-ui;background:#181818;color:#ddd}main{width:62%;aspect-ratio:1;background-color:#38332a;background-image:linear-gradient(#998e7555 1px,transparent 1px),linear-gradient(90deg,#998e7555 1px,transparent 1px);background-size:7.14% 7.14%}</style><h3>Board review</h3><main aria-label="Board"></main><input aria-label="Board note"><label><input type="checkbox">Reviewed</label>`), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}

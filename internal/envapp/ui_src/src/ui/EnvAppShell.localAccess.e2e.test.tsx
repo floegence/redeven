@@ -622,12 +622,14 @@ vi.mock('@floegence/floe-webapp-core/layout', () => ({
       <Show when={props.retained}>
         <div
           id={props.id}
+          data-floe-bottom-bar-companion="true"
           data-companion-phase={props.open ? 'expanded' : 'collapsed'}
           data-companion-visibility={props.visible ? 'visible' : 'hidden'}
           aria-hidden={props.visible ? undefined : 'true'}
           inert={!props.visible}
         >
           <div ref={(element) => props.contentHostRef?.(element)} />
+          {props.children}
         </div>
       </Show>
     );
@@ -971,7 +973,9 @@ vi.mock('./plugins/PluginSurfaceFrame', () => ({
 vi.mock('./plugins/ActivityPluginSurfacePage', () => ({
   ActivityPluginSurfacePage: (props: any) => {
     registerFlowerPageReader(() => ({ plugin_id: props.target()?.pluginID, instance_id: props.target()?.pluginInstanceID, surface_id: props.target()?.surfaceID }));
-    activityPluginPageState.interact = () => props.onInteraction?.({ kind: 'activation' });
+    const env = useContext(EnvContextMock);
+    let stage!: HTMLElement;
+    activityPluginPageState.interact = () => { stage.querySelector('iframe')!.focus(); env.activatePluginSurface(stage); };
     const requestClose = async () => {
       activityPluginPageState.closeCalls += 1;
       return !activityPluginPageState.failClose;
@@ -982,6 +986,7 @@ vi.mock('./plugins/ActivityPluginSurfacePage', () => ({
       <Show when={props.target?.()}>
         {(target) => (
           <section
+            ref={stage}
             data-plugin-surface-host
             data-activity-plugin-surface-page
             data-plugin-id={target().pluginID}
@@ -999,6 +1004,7 @@ vi.mock('./plugins/ActivityPluginSurfacePage', () => ({
 }));
 vi.mock('./plugins/ActivityPluginSurfaceWindow', () => ({
   ActivityPluginSurfaceWindow: (props: any) => {
+    const env = useContext(EnvContextMock);
     pluginSurfaceFrameState.lastProps = props;
     pluginSurfaceFrameState.propsByInstanceID.set(props.instanceID, props);
     const requestClose = async () => {
@@ -1027,7 +1033,7 @@ vi.mock('./plugins/ActivityPluginSurfaceWindow', () => ({
           aria-label="Close Plugin Surface"
           onClick={() => void (props.serializeClose?.(requestClose) ?? requestClose())}
         >Close</button>
-        <iframe data-plugin-surface-iframe />
+        <iframe data-plugin-surface-iframe onFocus={event => env.activatePluginSurface(event.currentTarget)} />
       </section>
     );
   },
@@ -5176,11 +5182,10 @@ describe('EnvAppShell environment entry affordances', () => {
       );
       await flushUntil(() => Boolean(document.querySelector('[data-plugin-surface-host]')));
 
-      const pluginWindow = pluginSurfaceFrameState.lastProps;
       expect(host.querySelector('#redeven-activity-flower-product')?.getAttribute('data-presentation'))
         .toBe('expanded');
 
-      pluginWindow.onActivate(pluginWindow.instanceID);
+      host.querySelector<HTMLIFrameElement>('[data-plugin-surface-iframe]')!.focus();
       await flushAsync();
 
       expect(host.querySelector('#redeven-activity-flower-product')?.getAttribute('data-presentation'))

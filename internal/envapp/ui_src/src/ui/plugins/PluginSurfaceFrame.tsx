@@ -8,12 +8,13 @@ import {
 } from '@floegence/redevplugin-ui';
 import { cn } from '@floegence/floe-webapp-core';
 import { AlertTriangle, Copy, Loader2, Refresh } from '@floegence/floe-webapp-core/icons';
-import { Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
+import { Show, createEffect, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from 'solid-js';
 
 import { useI18n } from '../i18n';
+import { EnvContext } from '../pages/EnvContext';
 import { ConfirmDialog } from '../primitives/EnvAppModal';
 import type { PluginConfirmationOwner, PluginConfirmationQueue } from './PluginConfirmationQueue';
-import type { PluginSurfaceInteractionEvent, PluginSurfacePlacementCoordinator } from './pluginPlatform';
+import type { PluginSurfacePlacementCoordinator } from './pluginPlatform';
 import { createRedevenPluginSurfaceContext, pluginSurfaceContextFingerprint } from './pluginSurfaceContext';
 import type { PluginSurfaceLaunchTarget } from './pluginTypes';
 import { PLUGIN_MOBILE_TOUCH_TARGET_CLASS } from './pluginPresentation';
@@ -27,7 +28,7 @@ export type PluginSurfaceBodyProps = {
   pointerLockEnabled?: boolean;
   refreshInventory?: () => Promise<boolean>;
   registerClose?: (close: (() => Promise<boolean>) | null) => void;
-  onInteraction?: (event: PluginSurfaceInteractionEvent) => void;
+  onActivate?: () => void;
   onContextMenu?: (event: PluginSurfaceContextMenuEvent) => void;
   onSelection?: (event: PluginSurfaceSelectionEvent) => void;
   selectionEnabled?: boolean;
@@ -38,6 +39,7 @@ type SurfaceLoadState = 'deferred' | 'opening' | 'ready' | 'closing' | 'error';
 
 export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
   const i18n = useI18n();
+  const env = useContext(EnvContext);
   let stage!: HTMLDivElement;
   let slot: PluginSurfaceSlot | undefined;
   let mounted = true;
@@ -148,7 +150,13 @@ export function PluginSurfaceBody(props: PluginSurfaceBodyProps): JSX.Element {
     }, {
       confirm: props.confirmationQueue.createHandler(confirmationOwner),
       confirmClose,
-      onInteraction: props.onInteraction,
+      onInteraction: event => {
+        if (event.kind !== 'activation' && event.kind !== 'focus' && event.kind !== 'action') return;
+        if (!mounted || slot !== ownedSlot || loadState() !== 'ready' || !props.visible || !pageVisible()
+          || !stage.isConnected || stage.closest('[inert], [hidden], [aria-hidden="true"]')) return;
+        env?.activatePluginSurface?.(stage);
+        props.onActivate?.();
+      },
       pointerLockEnabled: props.pointerLockEnabled !== false && props.visible && pageVisible(),
       onPointerLockChange: locked => { if (mounted && slot === ownedSlot) showPointerLockHint(locked); },
       onContextMenu: props.onContextMenu,

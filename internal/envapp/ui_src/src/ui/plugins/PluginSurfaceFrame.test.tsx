@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createPluginConfirmationQueue, type PluginConfirmationQueue } from './PluginConfirmationQueue';
 import { PluginSurfaceBody } from './PluginSurfaceFrame';
+import { EnvContext, type EnvContextValue } from '../pages/EnvContext';
 import { PluginSurfaceContainer, type PluginSurfaceResolution } from './PluginSurfaceContainer';
 import type { PluginSurfacePlacementCoordinator } from './pluginPlatform';
 import type { PluginSurfaceLaunchTarget } from './pluginTypes';
@@ -98,6 +99,27 @@ async function flushAsync(): Promise<void> {
 }
 
 describe('PluginSurfaceBody', () => {
+  it('reports activation from the live visible plugin to its shell without a placement callback', async () => {
+    const mount = document.createElement('div'); document.body.append(mount);
+    const activatePluginSurface = vi.fn(), coordinator = createCoordinator(createHost());
+    const [visible, setVisible] = createSignal(true);
+    dispose = render(() => <EnvContext.Provider value={{ activatePluginSurface } as unknown as EnvContextValue}>
+      <PluginSurfaceBody coordinator={coordinator} confirmationQueue={createConfirmationQueue()} target={target} visible={visible()} onRetirementError={vi.fn()} />
+    </EnvContext.Provider>, mount);
+    await flushAsync();
+    const interaction = vi.mocked(coordinator.open).mock.calls[0][2]!.onInteraction;
+    const notify = (kind: import('./pluginPlatform').PluginSurfaceInteractionEvent['kind']) => interaction?.({ kind, sequence: 1, localScroll: false, selectionActive: false });
+    const stage = mount.querySelector('[data-plugin-surface-stage]');
+    notify('wheel'); notify('text-selection');
+    expect(activatePluginSurface).not.toHaveBeenCalled();
+    notify('activation'); notify('focus'); notify('action');
+    expect(activatePluginSurface.mock.calls).toEqual([[stage], [stage], [stage]]);
+    setVisible(false); notify('activation');
+    setVisible(true); mount.setAttribute('inert', ''); notify('focus'); mount.removeAttribute('inert');
+    dispose(); dispose = undefined; notify('action');
+    expect(activatePluginSurface).toHaveBeenCalledTimes(3);
+  });
+
   it('routes selection through the platform and disables inspection when hidden without reopening', async () => {
     const mount = document.createElement('div'); document.body.append(mount);
     const host = createHost(), coordinator = createCoordinator(host), onSelection = vi.fn();

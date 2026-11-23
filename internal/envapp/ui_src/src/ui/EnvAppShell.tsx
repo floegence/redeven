@@ -1539,7 +1539,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               coordinator={pluginSurfaceCoordinator}
               confirmationQueue={pluginConfirmationQueue}
               target={target}
-              onInteraction={() => dismissActivityFlowerCompanion('outside-pointer')}
               registerClose={(requestClose) => {
                 if (requestClose) {
                   ownedClose = requestClose;
@@ -4036,13 +4035,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     activityFlowerPlacement() === 'expanded'
     || activityFlowerCompanionPhase() !== 'collapsed'
   ));
-  const activityFlowerInteractionOwned = (event: PointerEvent | KeyboardEvent) => (
-    event.target instanceof Element && Boolean(
-      event.target.closest(FLOWER_RELATED_SURFACE_SELECTOR)
-      || event.target.closest('[data-floe-dialog-overlay-root]')?.querySelector(FLOWER_RELATED_SURFACE_SELECTOR)
-      || event.target.closest('[data-floe-geometry-surface="floating-window"]')
-        ?.querySelector(':scope > [data-floe-floating-window-surface]')?.matches(FLOWER_RELATED_SURFACE_SELECTOR)
-    )
+  const flowerRelatedTarget = (target: Element) => Boolean(
+    target.closest(FLOWER_RELATED_SURFACE_SELECTOR)
+    || target.closest('[data-floe-dialog-overlay-root]')?.querySelector(FLOWER_RELATED_SURFACE_SELECTOR)
+    || target.closest('[data-floe-geometry-surface="floating-window"]')
+      ?.querySelector(':scope > [data-floe-floating-window-surface]')?.matches(FLOWER_RELATED_SURFACE_SELECTOR)
   );
   const dismissActivityFlowerCompanion = (reason: BottomBarCompanionDismissReason) => {
     if (reason === 'outside-pointer' && flowerProductPanelRef?.contains(document.activeElement)) {
@@ -4050,9 +4047,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     }
     collapseActivityFlowerCompanion(reason === 'escape');
   };
-  const handleActivityPluginSurfaceWindowInteraction = (instanceID: string) => {
-    dismissActivityFlowerCompanion('outside-pointer');
-    activatePluginSurfaceWindow(instanceID);
+  const activatePluginSurface = (source: HTMLElement) => {
+    if (islandPage() === 'compact' || !activityFlowerCompanionVisible() || settingsSession.present()) return;
+    if (activityFlowerCompanionContentHost()?.contains(source) || flowerRelatedTarget(source)) return;
+    collapseActivityFlowerCompanion(false);
   };
 
   let flowerWasVisible = false;
@@ -5547,7 +5545,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       maxHeight={islandHeight()}
       class={standaloneFilePreview ? 'flower-activity-companion' : 'flower-header-surface'}
       contentHostRef={standaloneFilePreview ? setActivityFlowerCompanionContentHost : undefined}
-      isOwnedInteraction={activityFlowerInteractionOwned}
+      isOwnedInteraction={event => event.target instanceof Element && flowerRelatedTarget(event.target)}
       onDismiss={dismissActivityFlowerCompanion}
       onPhaseChange={setActivityFlowerCompanionPhase}
     ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} journal={islandJournal()} counts={islandCounts()} readings={islandDeviceReadings()} conversation={islandActions()}
@@ -6021,7 +6019,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
             visible={visiblePluginWindows().includes(window)}
             active={visiblePluginWindows().at(-1) === window}
             focusRequest={activityPluginFocusRequests()[window.instanceID] ?? 0}
-            onActivate={handleActivityPluginSurfaceWindowInteraction}
+            onActivate={activatePluginSurfaceWindow}
             onClosed={closePluginSurfaceWindow}
             serializeClose={(close) => serializePluginPlacementOperation(close)}
             registerRequestClose={(instanceID, close) => {
@@ -6098,6 +6096,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         openFlowerTurnLauncher,
         sendFlowerTurn: (input, threadID) => sendFlowerTurn({ ...input, intent: withFlowerTurnExecutionContext(input.intent) }, threadID),
         openFlowerConversation,
+        activatePluginSurface,
         revealHostApplication: standaloneFilePreview ? undefined : revealHostApplication,
         revealHostApplicationRequest,
         consumeRevealHostApplicationRequest,
