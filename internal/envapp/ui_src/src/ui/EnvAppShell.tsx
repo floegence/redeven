@@ -3899,7 +3899,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
   const islandDeviceReadings = createIslandDeviceReadings(
     () => resourceCacheAccess().phase === 'ready' ? resourceCacheAccess().generation : null,
-    () => !standaloneFilePreview && !settingsSession.present() && activityFlowerCompanionVisible() && islandPage() === 'compact' && islandCounts().known && !islandCounts().active && !islandCounts().unread,
+    createMemo(() => !standaloneFilePreview && !settingsSession.present() && activityFlowerCompanionVisible()
+      && islandPage() === 'compact' && !islandCounts().active && !islandCounts().unread),
     () => rpc.monitor.getSysMonitor({ systemOnly: true }),
   );
   const activityFlowerResidentInFullPageHost = createMemo(() => {

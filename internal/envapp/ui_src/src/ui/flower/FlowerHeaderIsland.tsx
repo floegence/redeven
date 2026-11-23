@@ -112,8 +112,8 @@ export function FlowerHeaderIsland(props: {
     else props.onPage('list');
   };
   const overview = () => props.page === 'recent' || props.page === 'list';
-  const hasSummary = () => props.counts.known && Boolean(props.counts.active || props.counts.unread || props.readings);
-  const idleReadings = () => props.page === 'compact' && props.counts.known && !props.counts.active && !props.counts.unread && props.readings;
+  const compactReadings = () => props.page === 'compact' && !props.counts.active && !props.counts.unread ? props.readings : null;
+  const hasSummary = () => Boolean(props.counts.active || props.counts.unread || compactReadings());
   return <div ref={root} class="flower-island" data-floe-theme="dark" data-island-page={props.page} data-compact-draft={draftBody() ? '' : undefined}
     onPointerEnter={event => {
       cancel();
@@ -133,7 +133,7 @@ export function FlowerHeaderIsland(props: {
       <button type="button" ref={element => { trigger = element; props.triggerRef(element); }} class="flower-island-trigger" classList={{ 'flower-island-row': Boolean(notice()) }}
         hidden={props.page === 'chat'}
         aria-label={notice() ? `${status(notice()!)}: ${notice()!.title}` : props.counts.active || props.counts.unread ? `${i18n.t('flowerSurface.threadList.title')}: ${i18n.t('flowerIsland.active')} ${props.counts.active}, ${i18n.t('flowerSurface.threadList.unread')} ${props.counts.unread}` : i18n.t('flowerSurface.threadList.title')}
-        aria-describedby={idleReadings() ? 'flower-island-readings' : undefined}
+        aria-describedby={compactReadings() ? 'flower-island-readings' : undefined}
         aria-controls="flower-island-content" aria-expanded={props.page !== 'compact'} onClick={activate}
         onKeyDown={event => { if (event.key === 'ArrowDown' && (props.page === 'compact' || props.page === 'notice')) { event.preventDefault(); cancel(); props.onPage('recent'); } }}>
         <Show when={notice()} fallback={<Show when={props.page === 'chat' || props.page === 'list' || (props.page === 'recent' && !props.counts.active && !props.counts.unread) || (props.page === 'recent' && !props.journal.length)} fallback={<Show when={hasSummary()} fallback={<IslandGlyph kind="threads" size={16}/>}><Signal counts={props.counts} readings={props.readings}/></Show>}>
@@ -157,7 +157,7 @@ export function FlowerHeaderIsland(props: {
       <div ref={props.host} class="flower-island-chat" hidden={props.page !== 'chat'} inert={props.page !== 'chat'}/>
     </div>
     </div>
-    <Show when={idleReadings()}>{sample => <span class="sr-only" id="flower-island-readings">{i18n.t('runtimeMonitor.cpuUsage')} {i18n.formatNumber(sample().cpuUsage / 100, { style: 'percent' })}, {i18n.t('runtimeMonitor.upload')} {formatSpeed(sample().networkSpeedSent)}, {i18n.t('runtimeMonitor.download')} {formatSpeed(sample().networkSpeedReceived)}</span>}</Show>
+    <Show when={compactReadings()}>{sample => <span class="sr-only" id="flower-island-readings">{i18n.t('runtimeMonitor.cpuUsage')} {i18n.formatNumber(sample().cpuUsage / 100, { style: 'percent' })}, {i18n.t('runtimeMonitor.upload')} {formatSpeed(sample().networkSpeedSent)}, {i18n.t('runtimeMonitor.download')} {formatSpeed(sample().networkSpeedReceived)}</span>}</Show>
     <span class="sr-only" role="status">{notice() ? `${status(notice()!)}: ${notice()!.title}` : ''}</span>
   </div>;
 }

@@ -157,6 +157,11 @@ try {
     read_status: { is_unread: index < 5, snapshot: { activity_revision: revision }, read_state: { last_seen_activity_revision: index < 5 ? revision - 1 : revision } },
   }));
   const paintGap = () => page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)))));
+  const waitForSubscriptionAfter = async previous => {
+    const deadline = Date.now() + 10000;
+    while (subscriptions === previous && Date.now() < deadline) await page.waitForTimeout(50);
+    assert.equal(subscriptions, previous + 1);
+  };
   const deliver = async rows => {
     listed = rows;
     for (let start = 0; start < rows.length; start += 25) {
@@ -171,20 +176,25 @@ try {
     }
   };
   await pageState('compact');
-  await page.waitForFunction(() => globalThis.document.querySelector('.flower-island-trigger')?.getBoundingClientRect().width > 0);
-  assert.ok(await island.locator('.flower-island-trigger').isEnabled());
-  await page.waitForTimeout(400);
-  assert.equal(await island.locator('.flower-island-trigger').innerText(), '', 'Loading is not idle: no speculative CPU or unread totals');
+  const trigger = island.locator('.flower-island-trigger');
+  const vitals = island.locator('.flower-island-vitals');
+  assert.ok(await trigger.isEnabled());
+  await vitals.getByText('64 kB/s', { exact: true }).waitFor({ timeout: 8000 });
+  const earlyReadings = (await trigger.innerText()).replace(/\s+/gu, ' ').trim();
+  assert.match(earlyReadings, /^CPU\s*12%\s*64 kB\/s\s*2.5 MB\/s$/u);
+  assert.equal(await trigger.getAttribute('aria-describedby'), 'flower-island-readings');
+  assert.match(await island.locator('#flower-island-readings').innerText(), /12%.*64 kB\/s.*2.5 MB\/s/u);
+  await waitForSubscriptionAfter(0);
+  await paintGap();
   await deliver(history);
   await summary.getByText('5', { exact: true }).waitFor();
+  assert.equal(await trigger.getAttribute('aria-describedby'), null);
   await paintGap();
   const first = await page.evaluate(() => globalThis.islandStartupPaints);
-  assert.deepEqual(first.map(state => state.slice(0, 2)), [['compact', ''], ['compact', '2 进行中 5 未读']], JSON.stringify(first));
+  assert.deepEqual(first.map(state => state.slice(0, 2)), [['compact', ''], ['compact', earlyReadings], ['compact', '2 进行中 5 未读']], JSON.stringify(first));
   const originalSubscription = subscriptions;
   disconnect();
-  const deadline = Date.now() + 10000;
-  while (subscriptions === originalSubscription && Date.now() < deadline) await page.waitForTimeout(50);
-  assert.equal(subscriptions, originalSubscription + 1);
+  await waitForSubscriptionAfter(originalSubscription);
   await deliver(history.map((row, index) => ({ ...row, ...(index === 26 ? {} : { run_status: 'success', active_run_id: undefined, run_progress: undefined }),
     read_status: { ...row.read_status, is_unread: false, read_state: { last_seen_activity_revision: revision } } })));
   await summary.getByText('1', { exact: true }).waitFor();
@@ -194,13 +204,17 @@ try {
   assert.ok(startupPaints.every(state => state[2] === first[0][2] && state[3] === first[0][3]));
   accessRevoked = true;
   disconnect();
-  await island.locator('.flower-island-trigger [data-island-glyph="threads"]').waitFor();
-  assert.equal(await island.locator('.flower-island-trigger').innerText(), '');
+  await vitals.waitFor();
+  assert.equal(await island.locator('.flower-island-count').count(), 0, 'Flower access loss clears private counts while monitor access remains valid');
   accessRevoked = false;
-  automaticBaseline = true;
   listed = [];
+  const beforeReload = subscriptions;
   await page.reload();
-  await island.getByText('64 kB/s', { exact: true }).waitFor();
+  await vitals.getByText('64 kB/s', { exact: true }).waitFor();
+  await waitForSubscriptionAfter(beforeReload);
+  await paintGap();
+  automaticBaseline = true;
+  publish({ kind: 'summary.batch', summaries: [], baseline_complete: true, viewer_baseline_complete: true });
   await paintGap();
   const idlePaints = await page.evaluate(() => { globalThis.islandStartupDone = true; return globalThis.islandStartupPaints; });
   await writeFile(path.join(output, 'startup-paints.json'), JSON.stringify({ historyAndReconnect: startupPaints, empty: idlePaints }, null, 2));
@@ -208,7 +222,6 @@ try {
   assert.equal(idlePaints[0][1], '');
   assert.match(idlePaints[1][1], /CPU\s*12%/u);
   assert.ok(idlePaints.every(state => state[0] === 'compact' && state[2] === first[0][2] && state[3] === first[0][3]));
-  const vitals = island.locator('.flower-island-vitals');
   assert.match(await vitals.innerText(), /CPU\s*12%\s*64 kB\/s\s*2.5 MB\/s/);
   assert.equal(await vitals.evaluate(el => [...el.children].filter(child => child.scrollWidth > child.clientWidth + 1).length), 0);
   await settled();
