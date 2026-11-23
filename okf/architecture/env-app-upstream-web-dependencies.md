@@ -16,7 +16,7 @@ Published Floe Select sizes by content within trigger/viewport bounds. Segmented
 
 ## Mechanism
 
-CodeSpace, Web Service and templates load feature CSS with Vite lazy chunks. Shared headers import their own sheet; no duplicate root import. Enforce 122 KiB gzip initial CSS in every document, including Desktop dev.
+Ship the styles needed for first paint and immediate shell interaction, including the header island, in the document's static graph. CodeSpace, Web Service and templates load feature CSS with their Vite chunks. Shared headers import their own sheet; no duplicate root import. Each document, including Desktop dev, allows up to 500 KiB of gzip CSS independently of the 602 KiB JavaScript limit. Report the combined size; optional heavyweight modules stay outside the initial graph.
 
 Floe owns exact-source context capture, selection, menu icons and PromptCard actions. Secondary pointer/Monaco Shadow DOM actions retain drafts and read model selection. Redeven owns semantic readers/screenshot authorization and declares upload staging response header; boot forwards allowed headers without relaxing protocol.
 

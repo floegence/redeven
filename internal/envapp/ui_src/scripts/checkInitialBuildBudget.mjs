@@ -6,23 +6,13 @@ import { fileURLToPath } from 'node:url';
 import {
   analyzeInitialBuildGraph,
   findForbiddenInitialAssetNames,
+  initialBuildSizeFailures,
 } from './initialBuildGraphPolicy.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const outputDir = path.resolve(scriptDir, '../../ui/dist/env');
 const manifestPath = path.join(outputDir, '.vite/manifest.json');
 const chunkModulesPath = path.join(outputDir, '.vite/chunk-modules.json');
-const budgets = {
-  // Floe Webapp 0.52.7 adds 319 gzip bytes to the existing initial graph.
-  // Keep a small bounded margin for that published dependency baseline while
-  // retaining the forbidden-module and total-size guards below.
-  javascript: 602 * 1024,
-  // Floe 0.79 adds shared adaptive navigation and left-drawer styles. Keep the
-  // updated CSS baseline bounded across the Node/zlib versions used by local
-  // and hosted release builders; the total and forbidden-module limits remain.
-  css: 122 * 1024,
-  total: 720 * 1024,
-};
 const forbiddenInitialAssets = [
   'markdown',
   'katex',
@@ -70,9 +60,7 @@ for (const [entry, item] of Object.entries(manifest)) {
     `forbidden initial module: ${item.path.join(' -> ')} -> ${item.moduleId}`
   ));
   const failures = [
-    javascriptBytes > budgets.javascript ? `initial JS ${javascriptBytes} > ${budgets.javascript}` : '',
-    cssBytes > budgets.css ? `critical CSS ${cssBytes} > ${budgets.css}` : '',
-    totalBytes > budgets.total ? `initial total ${totalBytes} > ${budgets.total}` : '',
+    ...initialBuildSizeFailures(javascriptBytes, cssBytes),
     forbiddenNames.length > 0 ? `forbidden initial assets: ${forbiddenNames.join(', ')}` : '',
     ...forbiddenModules,
   ].filter(Boolean);

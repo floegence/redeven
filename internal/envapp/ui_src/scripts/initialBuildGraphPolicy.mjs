@@ -17,6 +17,16 @@ export function findForbiddenInitialAssetNames(assets, forbiddenNames) {
   ));
 }
 
+const maxInitialJavascriptBytes = 602 * 1024;
+const maxCriticalCssBytes = 500 * 1024;
+
+export function initialBuildSizeFailures(javascriptBytes, cssBytes) {
+  const failures = [];
+  if (javascriptBytes > maxInitialJavascriptBytes) failures.push(`initial JS ${javascriptBytes} > ${maxInitialJavascriptBytes}`);
+  if (cssBytes > maxCriticalCssBytes) failures.push(`critical CSS ${cssBytes} > ${maxCriticalCssBytes}`);
+  return failures;
+}
+
 function isForbiddenInitialModule(moduleId) {
   if (['PluginCenterView.tsx', 'PluginCreationWorkspace.tsx', 'PluginPageViewport.tsx', 'PluginCreationCanvasBackground.tsx', 'PluginDraftLibrary.tsx'].some(page =>
     moduleId.endsWith(`/src/ui/plugins/${page}`))) return true;
