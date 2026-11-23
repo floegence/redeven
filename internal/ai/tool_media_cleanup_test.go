@@ -14,6 +14,17 @@ import (
 	"github.com/floegence/redeven/internal/runtimeservice"
 )
 
+func (store toolMediaStore) sweepUnreferenced(ctx context.Context, retained func(context.Context) ([]string, error)) (int, error) {
+	return store.collectCandidates(ctx, func(ctx context.Context, candidates []string) (int, error) {
+		refs, err := retained(ctx)
+		if err != nil {
+			return 0, err
+		}
+		_, removed, err := store.collectUnreferenced(ctx, candidates, refs)
+		return removed, err
+	})
+}
+
 func TestEmptyToolMediaSweepDoesNotReadCanonicalInventory(t *testing.T) {
 	store := newToolMediaStore(t.TempDir())
 	if err := os.WriteFile(filepath.Join(store.directory, "unmanaged"), []byte("leave alone"), 0600); err != nil {

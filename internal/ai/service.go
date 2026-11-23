@@ -204,6 +204,7 @@ type Service struct {
 	workloadAdmission  WorkloadAdmission
 	workloadLeases     map[string]*aiWorkloadLease
 	mediaSweepWake     chan string
+	mediaSweepRetained retainedMediaCandidates
 	mediaSweepCancel   context.CancelFunc
 	mediaSweepDeferred bool
 

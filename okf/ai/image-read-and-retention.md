@@ -43,7 +43,7 @@ images, not browsers, temporary servers or Base64 result JSON. One in-process me
 
 One lifecycle-owned worker coalesces startup, periodic and deletion requests.
 An in-flight or deferred scan covers periodic ticks; a deletion during an active scan still requests a fresh inventory.
-It checks local candidates before requesting global authority. An admitted
+It enumerates local candidates under the write gate. After successful idle collection it may keep one in-memory digest of the surviving paths and a bounded set of their canonical journal owners. An identical set needs no collection while all those immutable journals remain published and ready. This check can only retain files: a changed set, missing owner, unavailable hint or restart requires a complete inventory before any deletion. No path digest or readiness result authorizes a read or deletion. An admitted
 foreground workload defers collection and can interrupt an existing scan;
 settlement wakes deferred work. Runtime activity observations may also yield a
 scan, but never authorize deletion. Upload maintenance has a separate budget.
