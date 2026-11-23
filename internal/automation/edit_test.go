@@ -396,7 +396,7 @@ func TestIncrementalEditMigrationPreservesExistingRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Exec("DROP TABLE workflow_edits; PRAGMA user_version=5"); err != nil {
+	if _, err = db.Exec("DROP INDEX runs_active; DROP TABLE workflow_edits; PRAGMA user_version=5"); err != nil {
 		t.Fatal(err)
 	}
 	_ = db.Close()

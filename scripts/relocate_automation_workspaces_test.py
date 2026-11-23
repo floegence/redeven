@@ -89,6 +89,14 @@ class AutomationRelocationTest(unittest.TestCase):
         self.assertFalse(self.source.exists())
         self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0], 8)
 
+    def test_relocation_preserves_active_run_index(self):
+        self.db.executescript("""PRAGMA user_version=9;
+            CREATE INDEX runs_active ON runs((json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped'))) WHERE (json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped'))=1;""")
+        self.assertEqual(environment_migration.relocate(self.state, apply=True)['automation']['status'], 'complete')
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone(), (9,))
+        self.assertEqual(self.db.execute("SELECT name FROM sqlite_schema WHERE name='runs_active'").fetchone(), ('runs_active',))
+        self.assertEqual(self.db.execute('PRAGMA integrity_check').fetchone(), ('ok',))
+
     def test_rebind_moved_environment_preserves_files_history_and_journal(self):
         migration.relocate(self.state, True)
         journal_before = (self.app / migration.JOURNAL).read_bytes()

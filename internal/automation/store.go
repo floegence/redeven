@@ -33,6 +33,11 @@ type Store struct {
 
 const editTable = `CREATE TABLE workflow_edits(workflow_id TEXT NOT NULL, request_id TEXT NOT NULL, request_hash TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(workflow_id,request_id))`
 
+const activeRunExpression = `(json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped'))`
+const activeRunPredicate = activeRunExpression + `=1`
+const activeRunIndex = `CREATE INDEX runs_active ON runs(` + activeRunExpression + `) WHERE ` + activeRunPredicate
+const activeRunsQuery = `SELECT owner_user,owner_env,body FROM runs WHERE ` + activeRunPredicate + ` ORDER BY rowid`
+
 var tables = []string{
 	`CREATE TABLE workflows(id TEXT PRIMARY KEY, owner_user TEXT NOT NULL, owner_env TEXT NOT NULL, request_id TEXT NOT NULL, request_hash TEXT NOT NULL, body TEXT NOT NULL, UNIQUE(owner_user,owner_env,request_id))`,
 	`CREATE TABLE publications(workflow_id TEXT NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(workflow_id,version))`,
@@ -78,6 +83,9 @@ func OpenWithSourceScope(path string, scope *filesystemscope.Registry) (*Store, 
 			if s != editTable || version >= 6 {
 				expected[s] = true
 			}
+		}
+		if version >= 9 {
+			expected[activeRunIndex] = true
 		}
 		rows, e := tx.Query(`SELECT sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name<>'__redeven_db_meta'`)
 		if e != nil {
@@ -132,7 +140,7 @@ func OpenWithSourceScope(path string, scope *filesystemscope.Registry) (*Store, 
 		}
 		return nil
 	}
-	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 8, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
+	spec := sqliteutil.Spec{Kind: "redeven_automation", CurrentVersion: 9, MinimumVersion: 1, Pragmas: []string{"PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"}, ValidateExisting: verify, Verify: verify, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 		for _, q := range []string{"ALTER TABLE grants RENAME TO grants_old", tables[2], "INSERT INTO grants(workflow_id,version,body) SELECT workflow_id,json_extract(body,'$.revision'),body FROM grants_old", "DROP TABLE grants_old"} {
 			if _, err := tx.Exec(q); err != nil {
 				return err
@@ -158,13 +166,17 @@ func OpenWithSourceScope(path string, scope *filesystemscope.Registry) (*Store, 
 		}
 		_, err = tx.Exec(`UPDATE workflows SET body=json_remove(body,'$.definition.working_directory') WHERE json_extract(body,'$.definition.format')=2`)
 		return err
+	}}, {FromVersion: 8, ToVersion: 9, Apply: func(tx *sql.Tx) error {
+		_, err := tx.Exec(activeRunIndex)
+		return err
 	}}}, Initialize: func(tx *sql.Tx) error {
 		for _, s := range tables {
 			if _, e := tx.Exec(s); e != nil {
 				return e
 			}
 		}
-		return nil
+		_, err := tx.Exec(activeRunIndex)
+		return err
 	}}
 	db, e := sqliteutil.Open(path, spec)
 	if e != nil {
@@ -848,7 +860,7 @@ func (s *Store) ThreadForWork(ctx context.Context, o Owner, workflow, run, attem
 
 // ActiveRuns enumerates durable product work without inferring execution outcomes.
 func (s *Store) ActiveRuns(ctx context.Context) ([]OwnedRun, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT owner_user,owner_env,body FROM runs WHERE json_extract(body,'$.status') NOT IN ('completed','partial','failed','canceled','skipped') ORDER BY rowid")
+	rows, err := s.db.QueryContext(ctx, activeRunsQuery)
 	if err != nil {
 		return nil, err
 	}

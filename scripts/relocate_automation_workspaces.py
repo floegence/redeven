@@ -48,7 +48,7 @@ def connect(state, write=False):
         raise ValueError('unique regular workflow database required')
     db = sqlite3.connect(path.as_uri() + ('?mode=rw' if write else '?mode=ro'), uri=True, timeout=5)
     try:
-        if db.execute('PRAGMA user_version').fetchone()[0] not in (6, 7, 8):
+        if db.execute('PRAGMA user_version').fetchone()[0] not in (6, 7, 8, 9):
             raise ValueError('unsupported automation schema')
         if db.execute('SELECT singleton,db_kind FROM __redeven_db_meta').fetchall() != [(1, 'redeven_automation')]:
             raise ValueError('unsupported automation database identity')

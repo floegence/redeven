@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Scheduled workflows and shared Flower work
 tags: [automation, flower, scheduling, context, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-18"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -40,6 +40,8 @@ Host allocates `StateDir/apps/automation/runs/<workflow>/<timestamp>_<run>`, not
 ## Persistence and lifecycle
 
 Lock and migrate `apps/automation/workflows.sqlite` atomically before readiness. 1→2 retains grants; 2→3 recovers revisions; 3→4 converts editable non-plugin drafts to task/block DAGs without joins, retaining template references and fencing old grants. Keep old publications/results/analysis; cancel work by original identity. Converted drafts require review and republication. 4→5 normalizes node arrays while retaining revisions/times/request hashes. 5→6 adds atomic edit receipts; 6→7 removes only editable `output_directory`. 7→8 removes editable format-2 working directories and fences new admission to affected versions until republication. Retain publications, grants, runs and receipts; restore/diff/undo omit retired placement. Existing directories stay authoritative until [offline relocation](storage-ownership.md#automation-run-relocation). Unsupported input stays unchanged; upstream schedules/Floret are opaque. Shutdown stops scheduler, drains control, stops AI and closes stores. Readiness leases gate model generation.
+
+8→9 indexes unfinished run membership from the stored status in the same transaction as each run write. The controller polls in admission order without parsing terminal run bodies. The index holds no run content or independent execution state; migration does not rewrite run records.
 
 # Boundaries
 
