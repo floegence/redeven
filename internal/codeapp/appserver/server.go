@@ -5969,6 +5969,30 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, apiResp{OK: true})
 			return
 
+		case action == "resume" && r.Method == http.MethodPost && len(parts) == 2:
+			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+			if !ok {
+				return
+			}
+			var body ai.ResumeThreadRequest
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&body); r.URL.RawQuery != "" || err != nil || dec.Decode(&struct{}{}) != io.EOF || body.TurnID == "" || body.RunID == "" {
+				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid resume target"})
+				return
+			}
+			if !g.requireAIService(w, aiSvc) {
+				return
+			}
+			resp, err := aiSvc.ResumeThread(r.Context(), meta, threadID, body)
+			if err != nil {
+				g.appendAudit(meta, "ai_thread_resume", "failure", map[string]any{"thread_id": threadID}, err)
+				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
+				return
+			}
+			g.appendAudit(meta, "ai_thread_resume", "success", map[string]any{"thread_id": threadID, "turn_id": body.TurnID, "run_id": body.RunID}, nil)
+			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
+			return
 		case action == "retry" && r.Method == http.MethodPost:
 			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 			if !ok {

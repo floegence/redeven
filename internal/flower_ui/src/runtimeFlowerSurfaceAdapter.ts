@@ -211,6 +211,7 @@ export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
   manageGoal?: FlowerSurfaceAdapter['manageGoal'];
   retryThread: (threadID: string) => Promise<unknown>;
   confirmTurnFinish?: FlowerSurfaceAdapter['confirmTurnFinish'];
+  resumeThread?: FlowerSurfaceAdapter['resumeThread'];
   stopThread: (threadID: string, input: FlowerStopThreadInput) => Promise<unknown>;
   submitInput: (input: FlowerSubmitInputRequest) => Promise<FlowerSubmitInputReceipt>;
   directoryFavorites?: FlowerSurfaceAdapter['directoryFavorites'];
@@ -774,6 +775,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
       return;
     },
     ...(options.confirmTurnFinish ? { confirmTurnFinish: options.confirmTurnFinish } : {}),
+    ...(options.resumeThread ? { resumeThread: options.resumeThread } : {}),
     stopThread: async (threadID, input) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(missingThreadIDMessage(options));
@@ -843,7 +845,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     'prepareMessageEdit', 'editLastMessage', 'loadMessageEditHistory', 'takeBackQueuedTurn', 'editQueuedTurn', 'sendQueuedTurnNow', 'forkThread', 'deleteThread',
     'loadAttachmentCapability', 'createAttachmentStagingScope', 'bindAttachmentStagingScope', 'releaseAttachmentStagingScope',
     'uploadAttachment', 'deleteStagedAttachment', 'readStagedLongText', 'loadStagedAttachmentPreview',
-    'previewStagedAttachment', 'inputComputerControl', 'manageGoal', 'compactThreadContext',
+    'previewStagedAttachment', 'inputComputerControl', 'manageGoal', 'compactThreadContext', 'resumeThread',
   ]);
   const requiredMutations = new Set<keyof FlowerSurfaceAdapter>([
     'launchTurn', 'retryThread', 'stopThread', 'submitInput', 'submitApproval',

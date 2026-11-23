@@ -310,6 +310,9 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		in.ClientRequestID = pluginFlowerRequestKey(scope.BindingID, id, "client.stop", in.ClientRequestID)
 		return s.StopThread(ctx, m, id, in)
 	}),
+	"turn.resume": pluginThreadOperation("execute", func(s *Service, ctx context.Context, m *session.Meta, id string, target ResumeThreadRequest) (RetryThreadContinuationResponse, error) {
+		return s.ResumeThread(ctx, m, id, target)
+	}),
 	"turn.retry": pluginThreadOperation("execute", func(s *Service, ctx context.Context, m *session.Meta, id string, _ pluginEmpty) (RetryThreadContinuationResponse, error) {
 		return s.RetryThreadContinuation(ctx, m, id)
 	}),

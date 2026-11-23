@@ -538,7 +538,7 @@ export function projectFlowerRuntimeComponents(
     turn_clock: sampleFlowerTurnClock(trim(current.turn_id), current.sampled_at_ms, base.turn_clock),
     active_run_id: activeRunID || undefined,
     current_execution: retainEqualValue(base.current_execution, trim(current.turn_id) && trim(current.run_id)
-      ? { turn_id: trim(current.turn_id), run_id: trim(current.run_id), status, ...(current.turn_kind ? { turn_kind: current.turn_kind } : {}) }
+      ? { turn_id: trim(current.turn_id), run_id: trim(current.run_id), status, ...(current.turn_kind ? { turn_kind: current.turn_kind } : {}), ...(current.can_resume === true ? { can_resume: true } : {}) }
       : undefined),
     run_progress: retainEqualValue(base.run_progress, runtimeRunProgress(current, base.run_progress)),
     cancellation: retainEqualValue(base.cancellation, mapFlowerCancellation(current.cancellation, threadID, trim(current.run_id), trim(current.turn_id))),

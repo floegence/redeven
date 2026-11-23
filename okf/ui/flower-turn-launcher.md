@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ The immutable transport outbox captures text/resources before asynchronous stora
 # Contract
 
 ## Submission
+
+An empty composer offers **Resume last task** only for Floret-confirmed eligible executions. Bind the click to the displayed thread, turn and run; never launch a user message. Drafts, attachments and references retain Send priority. Empty Enter does not resume. Reconnect or refresh only observes; a repeated click identifies the same admission. Unconfirmed effects retain **Inspect and continue** separately.
 
 Enter/Send uses `SteerAck`: idle starts; active guides the same execution at the steering boundary. Cmd+Enter (macOS)/Ctrl+Enter queues `SendAck`; Shift+Enter adds newline; IME never submits. Localize both modes. Frozen `submission_mode` crosses both adapters and defaults to queued for legacy callers. Structured answers, approvals, slash and inline edits are separate. Queue Send now uses `SteerQueued` on the exact item, preserving its idle configuration; release preparation only on confirmed consumption. `LookupSteer` reconciles consumed commands through cancellation/restart. Published Floret v7.116.0 withdraws pending authorization but preserves dispatched tools, Stop, restrictions and deadlines. `tools.YieldSignal` releases terminal waits while their process owner continues.
 

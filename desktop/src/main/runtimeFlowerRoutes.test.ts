@@ -11,6 +11,13 @@ it.each(['history', 'history-item', 'history-body', 'history-release', 'turn-err
   for (const extra of ['?source=other', '/child']) expect(() => runtimeFlowerPath(path + extra)).toThrow();
 });
 
+it('admits resume only as an exact POST on a single thread', () => {
+  const path = '/_redeven_proxy/api/ai/threads/thread-1/resume';
+  expect(runtimeFlowerPath(path)).toBe(path);
+  for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const) expect(runtimeFlowerMethodAllowed(path, method)).toBe(method === 'POST');
+  for (const suffix of ['?force=true', '/child']) expect(() => runtimeFlowerPath(path + suffix)).toThrow();
+});
+
 it('admits only an exact POST for directory creation', () => {
   const path = '/_redeven_proxy/api/fs/mkdir';
   expect(runtimeFlowerPath(path)).toBe(path);

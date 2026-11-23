@@ -978,6 +978,19 @@ describe('Env App and Desktop i18n contract', () => {
     }
   });
 
+  it('ships the same explicit resume controls in every Flower locale', () => {
+    for (const locale of SUPPORTED_LOCALES) {
+      const file = locale === 'en-US' ? 'en-US-flower' : locale;
+      const catalog = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), `../../../desktop/src/shared/i18n/locales/catalogs/${file}.json`), 'utf8'));
+      const desktop = locale === 'en-US' ? catalog : catalog.flowerSurface;
+      for (const key of ['resumeTask', 'resumingTask', 'resumePlaceholder'] as const) {
+        const rendered = dictionaries[locale].flowerSurface.chat[key];
+        expect(rendered, `${locale}:${key}`).toBeTruthy();
+        expect(rendered).toBe(desktop.chat[key]);
+      }
+    }
+  });
+
   it('keeps Flower surface catalogs identical and avoids default-English production fallback', () => {
     const envAIPage = fs.readFileSync(
       path.resolve(process.cwd(), 'src/ui/pages/EnvAIPage.tsx'),

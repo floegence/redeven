@@ -1155,6 +1155,9 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     confirmTurnFinish: async (threadID, input) => {
       await runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/confirm-finish`, input);
     },
+    resumeThread: async (threadID, input) => {
+      await runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/resume`, input);
+    },
     retryThread: async (threadID) => {
       const tid = trim(threadID);
       if (!tid) throw new Error('Missing thread id.');

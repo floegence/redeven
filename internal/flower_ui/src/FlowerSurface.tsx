@@ -77,7 +77,7 @@ import { Dynamic } from 'solid-js/web';
 import { For, Match, Show, Suspense, Switch, batch, createComputed, createEffect, createMemo, createResource, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
 import { cn, useMobileLayout, createAdaptiveSidebar, createRetainedContent } from '@floegence/floe-webapp-core';
 import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
-import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
+import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Play, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
 import { createInputHistoryController, MarkdownMedia, type InputHistoryEntry, type MarkdownMediaProps } from '@floegence/floe-webapp-core/chat';
 import { flowerInputHistoryEntries, flowerLatestUserMessageID } from './composer/flowerInputHistory';
 
@@ -10192,10 +10192,40 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     () => composerHistory.synchronize(),
   ));
 
+  const resumeTarget = () => {
+    const thread = selectedThread();
+    const execution = thread?.current_execution;
+    if (!thread || !execution?.can_resume || !props.adapter.resumeThread || thread.thread_id !== selectedThreadID()
+      || !livePresentationConfirmed() || pendingThreadSelection() || threadLoadError() || selectedThreadReadOnly()
+      || unconfirmedStops().has(thread.thread_id) || selectedThreadStopPending() || selectedThreadCanStop()
+      || selectedInputRequest() || selectedComposerApprovalDisplayAction() || threadRecoveryBlocked(thread, true)
+      || currentComposerSessionDraft().chatDraft.length || composerHasAttachments() || composerHasReferences()) return;
+    return { threadID: thread.thread_id, turn_id: execution.turn_id, run_id: execution.run_id };
+  };
+  type ResumeTarget = NonNullable<ReturnType<typeof resumeTarget>>;
+  const [resumingThreads, setResumingThreads] = createSignal<ReadonlySet<string>>(new Set());
+  const resumeConversation = async (target: ResumeTarget | undefined) => {
+    const current = resumeTarget();
+    if (!target || !current || current.threadID !== target.threadID || current.turn_id !== target.turn_id || current.run_id !== target.run_id
+      || resumingThreads().has(target.threadID) || !props.adapter.resumeThread) return;
+    const { threadID, turn_id, run_id } = target;
+    const signal = navigationReadController.signal;
+    setResumingThreads(previous => new Set(previous).add(threadID));
+    try {
+      await withFlowerRequestDeadline(() => props.adapter.resumeThread!(threadID, { turn_id, run_id }), copy().chat.syncTimeout, signal);
+    } catch (error) {
+      if (!signal.aborted && selectedThreadID() === threadID) notifyThreadActionError(getErrorMessage(error));
+    } finally {
+      try {
+        if (!signal.aborted && selectedThreadID() === threadID) await requestThreadDetail(threadID, 'user_action', true, true);
+      } finally { setResumingThreads(previous => { const next = new Set(previous); next.delete(threadID); return next; }); }
+    }
+  };
   const composerPlaceholder = createMemo(() => {
     if (goalCommand()) return copy().chat.goalEmpty;
     if (selectedThreadReadOnly()) return selectedThreadReadOnlyDisplay();
     if (surfaceWarmupActive() && !selectedInputRequest()) return copy().chat.warmupComposerPlaceholder;
+    if (resumeTarget()) return copy().chat.resumePlaceholder;
     if (!selectedInputRequest()) return copy().chat.composerPlaceholder(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter' : 'Ctrl+Enter');
     const question = activeInputQuestion();
     if (!question || !questionAllowsText(question)) {
@@ -10779,7 +10809,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     !goalCommand() && (longTextPreparing()
     || (Boolean(selectedThreadID()) && selectedThreadCanStop() && !composerTextOverLimit() && !composerChatDraftText() && !composerHasAttachments() && !composerHasReferences()))
   ));
-  type ComposerPrimaryAction = 'send' | 'stop' | 'compact' | 'goal' | 'cancel_long_text';
+  type ComposerPrimaryAction = 'send' | 'stop' | 'resume' | 'compact' | 'goal' | 'cancel_long_text';
   const composerPrimaryActionKind = createMemo<ComposerPrimaryAction>(() => (
     longTextPreparing()
       ? 'cancel_long_text'
@@ -10787,11 +10817,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? 'stop'
       : composerPrimaryActionIsCommand()
       ? (composerSlashCommand().kind === 'intent' && 'command' in composerSlashCommand() && (composerSlashCommand() as { command: string }).command === '/goal' || composerSlashCommand().kind === 'suggest' && composerCommandSuggested() === '/goal' ? 'goal' : 'compact')
-      : 'send'
+      : resumeTarget() ? 'resume' : 'send'
   ));
-  const composerPrimaryActionIcon = createMemo(() => composerPrimaryActionIsStop() ? FlowerStopIcon : composerPrimaryActionIsCommand() ? Clock : ArrowUp);
-  const composerPrimaryActionLabel = createMemo(() => composerPrimaryActionIsStop() ? selectedThreadStopLabel() : composerSendPreparing() ? copy().chat.preparingSend : selectedComposerPendingSend() ? copy().chat.pendingSending : composerPrimaryActionIsCommand() ? (goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext) : copy().chat.send);
+  const composerPrimaryActionIcon = createMemo(() => composerPrimaryActionKind() === 'resume' ? Play : composerPrimaryActionIsStop() ? FlowerStopIcon : composerPrimaryActionIsCommand() ? Clock : ArrowUp);
+  const composerPrimaryActionLabel = createMemo(() => resumingThreads().has(selectedThreadID()) ? copy().chat.resumingTask : composerPrimaryActionKind() === 'resume' ? copy().chat.resumeTask : composerPrimaryActionIsStop() ? selectedThreadStopLabel() : composerSendPreparing() ? copy().chat.preparingSend : selectedComposerPendingSend() ? copy().chat.pendingSending : composerPrimaryActionIsCommand() ? (goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext) : copy().chat.send);
   const composerPrimaryActionDisabled = createMemo(() => {
+    if (resumingThreads().has(selectedThreadID())) return true;
     if (goalCommand()) return !settingsReady() || !goalCommand()!.text.trim() || goalPending() || !props.adapter.manageGoal || props.adapter.canMutate === false || selectedThreadReadOnly();
     if (composerTakingBackQueuedTurn()) return true;
     if (composerReferenceMutationCount() > 0) return true;
@@ -10813,6 +10844,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return !readyForChat();
     }
     if (composerHasSubmissionBlockingAttachments()) return true;
+    if (composerPrimaryActionKind() === 'resume') return !readyForChat();
     if (composerTextOverLimit() && !currentAttachmentSnapshot().capability?.supports_long_text) return true;
     if (selectedThreadCanStop() && !composerTextOverLimit() && !composerHasAttachments() && !composerHasReferences()) return false;
     const hasSendableText = composerTextOverLimit() ? composerChatDraftHasRawText() : Boolean(composerChatDraftText());
@@ -10827,17 +10859,24 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || composerSlashCommand().kind !== 'none') return false;
     return !composerPrimaryActionDisabled() || Boolean(fallbackPrompt?.trim() && selectedThreadID());
   };
-  const composerPrimaryActionLoading = createMemo(() => selectedThreadStopPending() || (!composerPrimaryActionIsStop() && (composerSendPreparing() || Boolean(selectedComposerPendingSend()))));
+  const composerPrimaryActionLoading = createMemo(() => resumingThreads().has(selectedThreadID()) || selectedThreadStopPending() || (!composerPrimaryActionIsStop() && (composerSendPreparing() || Boolean(selectedComposerPendingSend()))));
 
   let capturedComposerPrimaryAction: ComposerPrimaryAction | undefined;
+  let capturedResumeTarget: ResumeTarget | undefined;
   const captureComposerPrimaryAction = () => {
     capturedComposerPrimaryAction = composerPrimaryActionKind();
+    capturedResumeTarget = capturedComposerPrimaryAction === 'resume' ? resumeTarget() : undefined;
   };
   const executeComposerPrimaryAction = (event: MouseEvent) => {
     const renderedAction = (event.currentTarget as HTMLElement).dataset.flowerPrimaryAction as ComposerPrimaryAction | undefined;
     const action = capturedComposerPrimaryAction ?? renderedAction ?? composerPrimaryActionKind();
+    const target = capturedComposerPrimaryAction ? capturedResumeTarget : resumeTarget();
     capturedComposerPrimaryAction = undefined;
+    capturedResumeTarget = undefined;
     switch (action) {
+      case 'resume':
+        void resumeConversation(target);
+        return;
       case 'cancel_long_text':
         cancelActiveLongTextSubmission?.();
         return;

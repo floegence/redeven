@@ -190,6 +190,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
       return { ...response.result, current: response.current, thread_id: threadID, client_request_id: input.client_request_id };
     },
     retryThread: id => thread('execute', 'turn.retry', id),
+    resumeThread: async (id, input) => { await thread('execute', 'turn.resume', id, input); },
     stopThread: (id, input) => thread('execute', 'turn.stop', id, input),
     submitInput: async input => {
       const response = await request<{ kind: string; consumed_waiting_prompt_id?: string; current: FlowerRuntimeCurrentView }>('execute', 'turn.input', {

@@ -16,6 +16,12 @@ import (
 )
 
 func TestFlowerPreciseStopPreservesStreamingContextAndRejectsRollover(t *testing.T) {
+	for _, resume := range []bool{false, true} {
+		t.Run(map[bool]string{false: "explicit_message", true: "resume"}[resume], func(t *testing.T) { testFlowerPreciseStop(t, resume) })
+	}
+}
+
+func testFlowerPreciseStop(t *testing.T, resume bool) {
 	var calls atomic.Int32
 	requests := make(chan map[string]any, 8)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -73,10 +79,31 @@ func TestFlowerPreciseStopPreservesStreamingContextAndRejectsRollover(t *testing
 		t.Fatal(err)
 	}
 	svc = openRealtimeTestService(t, state, server.URL)
-	if _, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "next", Input: RunInput{Text: "continue"}}); err != nil {
+	if resume {
+		target := ResumeThreadRequest{TurnID: identity.TurnID(first.TurnID), RunID: identity.RunID(first.RunID)}
+		if _, err := svc.ResumeThread(t.Context(), meta, thread.ThreadID, ResumeThreadRequest{TurnID: target.TurnID, RunID: "stale"}); !errors.Is(err, flruntime.ErrRequestConflict) {
+			t.Fatalf("stale resume: %v", err)
+		}
+		foreign := *meta
+		foreign.UserPublicID = "foreign"
+		if _, err := svc.ResumeThread(t.Context(), &foreign, thread.ThreadID, target); err == nil {
+			t.Fatal("resume accepted foreign caller")
+		}
+		for range 2 {
+			if _, err := svc.ResumeThread(t.Context(), meta, thread.ThreadID, target); err != nil {
+				t.Fatal(err)
+			}
+		}
+	} else if _, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "next", Input: RunInput{Text: "continue"}}); err != nil {
 		t.Fatal(err)
 	}
-	nextRequest := <-requests
+	var nextRequest map[string]any
+	select {
+	case nextRequest = <-requests:
+	case <-time.After(8 * time.Second):
+		view, _ := svc.threadRuntime.View(t.Context(), identity.ThreadID(thread.ThreadID))
+		t.Fatalf("no provider continuation: %+v", view.Failure)
+	}
 	encoded, err := json.Marshal(nextRequest["input"])
 	if err != nil {
 		t.Fatal(err)
@@ -84,9 +111,23 @@ func TestFlowerPreciseStopPreservesStreamingContextAndRejectsRollover(t *testing
 	if !strings.Contains(string(encoded), "STOP_PREFIX") || !strings.Contains(string(encoded), "turn_interruption") || !strings.Contains(string(encoded), first.RunID) {
 		t.Fatalf("next provider input lost interrupted history: %s", encoded)
 	}
-	waitPreciseStopView(t, svc, thread.ThreadID, func(v flruntime.ThreadView) bool {
+	if resume && !strings.Contains(string(encoded), "turn_resume") {
+		t.Fatalf("missing explicit resume: %s", encoded)
+	}
+	continued := waitPreciseStopView(t, svc, thread.ThreadID, func(v flruntime.ThreadView) bool {
 		return v.Activity == flruntime.ThreadActivityIdle && v.TurnID.String() != first.TurnID
 	})
+	if resume {
+		users := 0
+		for _, item := range continued.Items {
+			if item.Kind == flruntime.ThreadItemUser {
+				users++
+			}
+		}
+		if users != 1 || calls.Load() != 2 {
+			t.Fatalf("user items=%d provider calls=%d", users, calls.Load())
+		}
+	}
 	third, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "third", Input: RunInput{Text: "more"}})
 	if err != nil {
 		t.Fatal(err)
@@ -112,6 +153,35 @@ func TestFlowerPreciseStopPreservesStreamingContextAndRejectsRollover(t *testing
 	}
 	waitPreciseStopView(t, svc, thread.ThreadID, func(v flruntime.ThreadView) bool { return v.Activity == flruntime.ThreadActivityIdle })
 }
+func TestFlowerResumeAvailabilityUsesCanonicalFacts(t *testing.T) {
+	interrupted, failed, completed := flruntime.TurnOutcomeInterrupted, flruntime.TurnOutcomeFailed, flruntime.TurnOutcomeCompleted
+	base := flruntime.ThreadRuntimeFacts{Activity: flruntime.ThreadActivityIdle, LastOutcome: &interrupted}
+	for _, test := range []struct {
+		name   string
+		change func(*flruntime.ThreadRuntimeFacts)
+		want   bool
+	}{
+		{"interrupted", func(*flruntime.ThreadRuntimeFacts) {}, true},
+		{"completed", func(facts *flruntime.ThreadRuntimeFacts) { facts.LastOutcome = &completed }, false},
+		{"active", func(facts *flruntime.ThreadRuntimeFacts) { facts.Activity = flruntime.ThreadActivityActive }, false},
+		{"approval", func(facts *flruntime.ThreadRuntimeFacts) { facts.Attention.ApprovalCount = 1 }, false},
+		{"input", func(facts *flruntime.ThreadRuntimeFacts) { facts.Attention.InputCount = 1 }, false},
+		{"queue", func(facts *flruntime.ThreadRuntimeFacts) { facts.QueueCount = 1 }, false},
+		{"unknown effect", func(facts *flruntime.ThreadRuntimeFacts) {
+			facts.LastOutcome = &failed
+			facts.Failure = &flruntime.ThreadTurnFailure{Code: flruntime.ThreadTurnFailureEffectOutcomeUnknown}
+		}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			facts := base
+			test.change(&facts)
+			if got := projectFlowerFacts(facts, "thread", "turn", "run", time.Now()).CanResume; got != test.want {
+				t.Fatalf("can_resume=%v", got)
+			}
+		})
+	}
+}
+
 func waitPreciseStopView(t *testing.T, svc *Service, id string, ready func(flruntime.ThreadView) bool) flruntime.ThreadView {
 	t.Helper()
 	deadline := time.Now().Add(8 * time.Second)

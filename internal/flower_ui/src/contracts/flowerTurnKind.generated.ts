@@ -4,6 +4,7 @@ export const FLOWER_TURN_KINDS = [
   "context_compaction",
   "goal_continuation",
   "host_work_continuation",
+  "resume",
 ] as const;
 export type FlowerTurnKind = typeof FLOWER_TURN_KINDS[number];
 

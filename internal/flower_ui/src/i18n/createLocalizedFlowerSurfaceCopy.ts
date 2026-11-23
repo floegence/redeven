@@ -499,6 +499,9 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       runErrorTitle: t(i18n, k('chat.runErrorTitle')),
       runContinuationErrorTitle: t(i18n, k('chat.runContinuationErrorTitle')),
       retryReply: t(i18n, k('chat.retryReply')),
+      resumeTask: t(i18n, k('chat.resumeTask')),
+      resumingTask: t(i18n, k('chat.resumingTask')),
+      resumePlaceholder: t(i18n, k('chat.resumePlaceholder')),
       runErrorActions: {
         updateAPIKey: t(i18n, k('chat.runErrorActionUpdateAPIKey')),
         addAPIKey: t(i18n, k('chat.runErrorActionAddAPIKey')),
