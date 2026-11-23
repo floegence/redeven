@@ -12,7 +12,7 @@ export type TerminalAgentCliPresentation = Readonly<{
   iconPath: string;
   lightIconPath?: string;
   darkIconPath?: string;
-  render: 'image' | 'mask' | 'tinted-mask';
+  render: 'image' | 'mask';
   opticalSizePx: 20 | 21;
 }>;
 
@@ -24,7 +24,7 @@ function terminalAgentIconPath(fileName: string): string {
 
 export const TERMINAL_AGENT_CLI_PRESENTATIONS: Readonly<Record<TerminalAgentCliIdentity, TerminalAgentCliPresentation>> = Object.freeze({
   codex: { label: 'Codex', iconPath: terminalAgentIconPath('codex.svg'), render: 'mask', opticalSizePx: 21 },
-  claude: { label: 'Claude Code', iconPath: terminalAgentIconPath('claude.svg'), render: 'tinted-mask', opticalSizePx: 20 },
+  claude: { label: 'Claude Code', iconPath: terminalAgentIconPath('claude.svg'), render: 'image', opticalSizePx: 20 },
   opencode: { label: 'OpenCode', iconPath: terminalAgentIconPath('opencode.svg'), render: 'mask', opticalSizePx: 20 },
   kimi: { label: 'Kimi Code', iconPath: terminalAgentIconPath('kimi.svg'), render: 'image', opticalSizePx: 20 },
   gemini: { label: 'Gemini CLI', iconPath: terminalAgentIconPath('gemini.svg'), render: 'image', opticalSizePx: 20 },

@@ -23,7 +23,7 @@ import { For, Index, Show, batch, createEffect, createMemo, createSignal, create
 import { cn, createAdaptiveSidebar, createRetainedContent, createUIFirstSelection, deferAfterPaint, isMacLikePlatform, matchKeybind, useCurrentWidgetId, useLayout, useNotification, useResolvedFloeConfig, useTheme, useViewActivation } from '@floegence/floe-webapp-core';
 import { Activity, BugIcon, Copy, Download, Folder, FolderPlus, Link, Menu, Pencil, Plus, Refresh, Terminal, Trash, X } from '@floegence/floe-webapp-core/icons';
 import { FolderIcon } from '@floegence/floe-webapp-core/file-browser';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2 } from 'lucide-solid';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, PanelTopClose } from 'lucide-solid';
 
 import { useProtocol } from '@floegence/floe-webapp-protocol';
 import { FlowerContextMenuIcon } from '../icons/FlowerSoftAuraIcon';
@@ -4303,6 +4303,16 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     });
   };
 
+  const detachMenuItems = (id: string, closeMenu: () => void): FloatingContextMenuItem[] => {
+    const catalog = terminalCatalog?.viewCatalog;
+    const owner = catalog?.ownerOf(id);
+    if (!owner) return [];
+    return [{ id: 'detach-session', kind: 'action', label: i18n.t('terminalWorkspace.closePane'), icon: PanelTopClose,
+      disabled: splitUnavailable() || !sessionsHydrated() || Boolean(catalog?.error()) || optimisticClosingSessionIds().has(id),
+      onSelect: () => { closeMenu(); workspace.detachSession(id, owner.id); },
+    }];
+  };
+
   const buildTerminalAskMenuItems = (menu: NonNullable<ReturnType<typeof terminalAskMenu>>): FloatingContextMenuItem[] => {
     const item = sessionListItemById().get(menu.selection.sessionId);
     const primaryItems: FloatingContextMenuItem[] = [
@@ -4347,6 +4357,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         void splitWorkspaceSession(menu.selection.sessionId, direction.id);
       } })),
     });
+    items.push(...detachMenuItems(menu.selection.sessionId, () => setTerminalAskMenu(null)));
     items.push({
       id: 'clear-terminal-content',
       kind: 'action',
@@ -4456,6 +4467,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           duplicateSidebarItemSession(item);
         },
       },
+      ...detachMenuItems(item.id, () => setTerminalSidebarMenu(null)),
       ...(moveTargets.length > 0 ? [
         {
           id: 'sidebar-move-separator',
@@ -5199,7 +5211,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       {vacancyRemoveButton(sessionId)}
                     </>}>
                       <span class="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden" title={sessionListItemById().get(sessionId)?.fullPath}>
-                        <TerminalSessionChromeIcon avatar={sessionListItemById().get(sessionId)?.avatar ?? { kind: 'initial' }} class="h-3 w-3 shrink-0" />
+                        <TerminalSessionChromeIcon avatar={sessionListItemById().get(sessionId)?.avatar ?? { kind: 'initial' }} class="size-4 shrink-0" />
                         <span class="truncate text-xs font-medium">{sessionListItemById().get(sessionId)?.title}</span>
                         <span class="terminal-pane-path truncate text-[11px] text-muted-foreground">{sessionListItemById().get(sessionId)?.subtitle}</span>
                       </span>
@@ -5426,6 +5438,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
             <TerminalGroupEditorDialog
               open={groupEditorTarget() !== null}
               group={groupEditorTarget() === 'create' ? null : groupEditorTarget() as TerminalGroup | null}
+              existingNames={terminalGroups().map(group => group.name)}
               defaultWorkingDir={agentHomePathAbs() || '/'}
               pickerProps={groupPathPicker}
               onCancel={() => {

@@ -8,6 +8,7 @@ import { TerminalGroupEditorDialog, defaultTerminalGroupNameFromPath } from './T
 
 vi.mock('@floegence/floe-webapp-core/ui', async (importOriginal) => ({
   Select: (await importOriginal<typeof import('@floegence/floe-webapp-core/ui')>()).Select,
+  Checkbox: (await importOriginal<typeof import('@floegence/floe-webapp-core/ui')>()).Checkbox,
   createFloatingPresence: (options: { open: () => boolean }) => ({
     mounted: () => Boolean(options.open()),
     exiting: () => false,
@@ -71,7 +72,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(trigger.textContent).toBe('Shell');
     expect(onSubmit).not.toHaveBeenCalled();
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '');
+    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '', false);
     dispose();
   });
   it.each([false, true])('labels the startup directory when editing=%s', (editing) => {
@@ -154,5 +155,29 @@ describe('TerminalGroupEditorDialog', () => {
     expect(defaultTerminalGroupNameFromPath('/workspace/services///')).toBe('services');
     expect(defaultTerminalGroupNameFromPath('C:\\workspace\\client\\')).toBe('client');
     expect(defaultTerminalGroupNameFromPath('/')).toBe('/');
+  });
+
+  it('suggests an available name for each program in the same directory', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const submit = vi.fn();
+    const dispose = render(() => <TerminalGroupEditorDialog open group={null} defaultWorkingDir="/work/app"
+      existingNames={['APP', 'App · Pi']} onCancel={() => undefined} onSubmit={submit} />, host);
+    const name = host.querySelector('input')!;
+    expect(name.value).toBe('app · Shell');
+    const choose = (label: string) => {
+      host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
+      Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option => option.textContent === label)!.click();
+    };
+    choose('Pi');
+    expect(name.value).toBe('app · Pi 2');
+    choose('Codex');
+    expect(name.value).toBe('app · Codex');
+    Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
+    expect(submit).toHaveBeenCalledWith('app · Codex', '/work/app', 'codex', false);
+    name.value = 'My group';
+    name.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    choose('Pi');
+    expect(name.value).toBe('My group');
+    dispose();
   });
 });

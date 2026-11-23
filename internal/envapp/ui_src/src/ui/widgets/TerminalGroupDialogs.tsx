@@ -1,6 +1,6 @@
 import { Button, Checkbox, DirectoryPicker, Select, type PickerPanelProps } from '@floegence/floe-webapp-core/ui';
 import { FolderOpen, Terminal } from '@floegence/floe-webapp-core/icons';
-import { Show, createEffect, createSignal, createUniqueId } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, createUniqueId } from 'solid-js';
 
 import type { TerminalGroup, TerminalGroupLauncher } from '../protocol/redeven_v1/sdk/terminal';
 import { useI18n } from '../i18n';
@@ -30,6 +30,7 @@ export function defaultTerminalGroupNameFromPath(path: string): string {
 export function TerminalGroupEditorDialog(props: {
   open: boolean;
   group: TerminalGroup | null;
+  existingNames?: readonly string[];
   defaultWorkingDir: string;
   pickerProps?: PickerPanelProps;
   onCancel: () => void;
@@ -37,11 +38,23 @@ export function TerminalGroupEditorDialog(props: {
 }) {
   const i18n = useI18n();
   const launcherId = createUniqueId();
-  const [name, setName] = createSignal('');
+  const [explicitName, setExplicitName] = createSignal<string | null>(null);
   const [workingDir, setWorkingDir] = createSignal('');
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
   const [agentLabels, setAgentLabels] = createSignal(false);
-  const [nameTracksPath, setNameTracksPath] = createSignal(false);
+  const name = createMemo(() => {
+    const explicit = explicitName();
+    if (explicit !== null) return explicit;
+    const base = Array.from(defaultTerminalGroupNameFromPath(workingDir()));
+    const used = new Set(props.existingNames?.map(value => value.toLowerCase()));
+    const candidate = (suffix: string) => base.slice(0, 64 - suffix.length).join('') + suffix;
+    if (!used.has(candidate('').toLowerCase())) return candidate('');
+    const program = launcherOptions.find(option => option.value === launcher())!.label;
+    let index = 1;
+    let result = candidate(` · ${program}`);
+    while (used.has(result.toLowerCase())) result = candidate(` · ${program} ${++index}`);
+    return result;
+  });
   const [pickerOpen, setPickerOpen] = createSignal(false);
   createEffect(() => {
     if (!props.open) return;
@@ -49,16 +62,9 @@ export function TerminalGroupEditorDialog(props: {
     setWorkingDir(initialWorkingDir);
     setLauncher(props.group?.launcher ?? '');
     setAgentLabels(props.group?.agentLabels === true);
-    setName(props.group?.name ?? defaultTerminalGroupNameFromPath(initialWorkingDir));
-    setNameTracksPath(!props.group);
+    setExplicitName(props.group?.name ?? null);
     setPickerOpen(false);
   });
-  const updateWorkingDir = (value: string) => {
-    setWorkingDir(value);
-    if (!props.group && nameTracksPath()) {
-      setName(defaultTerminalGroupNameFromPath(value));
-    }
-  };
   const submit = () => {
     if (!name().trim() || !workingDir().trim()) return;
     props.onSubmit(name().trim(), workingDir().trim(), launcher(), Boolean(launcher()) && agentLabels());
@@ -85,10 +91,7 @@ export function TerminalGroupEditorDialog(props: {
               value={name()}
               maxlength={64}
               disabled={props.group?.isDefault}
-              onInput={(event) => {
-                setNameTracksPath(false);
-                setName(event.currentTarget.value);
-              }}
+              onInput={(event) => setExplicitName(event.currentTarget.value)}
               onKeyDown={(event) => { if (event.key === 'Enter') submit(); }}
               autofocus={!props.group?.isDefault}
             />
@@ -99,7 +102,7 @@ export function TerminalGroupEditorDialog(props: {
               <input data-floe-control="input"
                 class="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 font-mono text-[length:var(--floe-type-control)] outline-none"
                 value={workingDir()}
-                onInput={(event) => updateWorkingDir(event.currentTarget.value)}
+                onInput={(event) => setWorkingDir(event.currentTarget.value)}
                 onKeyDown={(event) => { if (event.key === 'Enter') submit(); }}
                 autofocus={props.group?.isDefault}
                 data-testid="terminal-group-path-input"
@@ -147,7 +150,7 @@ export function TerminalGroupEditorDialog(props: {
         title={i18n.t('terminal.selectGroupPath')}
         confirmText={i18n.t('common.actions.confirm')}
         cancelText={i18n.t('common.actions.cancel')}
-        onSelect={updateWorkingDir}
+        onSelect={setWorkingDir}
       />
     </>
   );

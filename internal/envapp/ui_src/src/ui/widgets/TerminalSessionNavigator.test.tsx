@@ -227,7 +227,7 @@ describe('TerminalSessionNavigator agent status presentation', () => {
     expect(host.querySelector('[data-terminal-output-state="streaming"]')).not.toBeNull();
     expect(host.querySelector('[data-terminal-output-attention="unread"]')).toBeNull();
     expect(host.querySelector('[data-terminal-attention-state="unread"]')).toBeNull();
-    expect(host.querySelector('[data-terminal-session-avatar="agent-session"]')?.className).toContain('h-8 w-8');
+    expect(host.querySelector('[data-terminal-session-avatar="agent-session"]')?.className).not.toMatch(/rounded|border|shadow|bg-/u);
     expect(host.querySelector('[data-terminal-session-avatar="agent-session"]')?.className).not.toContain('rgba(');
     expect(host.querySelector('[data-terminal-output-trigger="agent-session"]')?.className).toContain('h-6 w-6');
     const rowButton = host.querySelector<HTMLButtonElement>('button[data-terminal-session-id="agent-session"]')!;

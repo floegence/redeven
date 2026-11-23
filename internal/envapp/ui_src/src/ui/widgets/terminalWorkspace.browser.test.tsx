@@ -114,6 +114,20 @@ it('selects the owning view when browsing a member from another view', async () 
   expect(workspace.activeViewId()).toBe('view-ab');
   expect(workspace.displayedPaneIds()).toEqual(['a', 'b']);
   expect(active()).toBe('b');
+  workspace.detachSession('c', 'view-ab');
+  expect(catalog.ownerOf('c')?.id).toBe('view-cd');
+  workspace.detachSession('c', 'view-cd');
+  expect(catalog.ownerOf('c')).toBeUndefined();
+  expect(workspace.activeViewId()).toBe('view-ab');
+  workspace.detachSession('b', 'view-ab');
+  expect(active()).toBe('a');
+  expect(workspace.vacantPaneIds()).toHaveLength(1);
+  workspace.detachSession('a', 'view-ab');
+  expect(active()).toBeNull();
+  expect(workspace.vacantPaneIds()).toHaveLength(2);
+  batch(() => { workspace.browseSession('b'); setActive('b'); });
+  expect(workspace.activeViewId()).toBeNull();
+  expect(workspace.displayedPaneIds()).toEqual(['b']);
 });
 
 

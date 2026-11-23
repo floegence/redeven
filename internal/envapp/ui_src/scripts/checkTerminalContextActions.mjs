@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
-import { createSession, openEnvPage, readTLSServerSPKIHash, selectSurface, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
+import { activateSession, createSession, openEnvPage, readTLSServerSPKIHash, selectSurface, sendTerminalCommand, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
 
 const root = await mkdtemp(path.join(process.env.REDEVEN_TERMINAL_SMOKE_ROOT || os.tmpdir(), 'tcm-'));
 const report = { root, commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), checks: [] };
@@ -118,6 +118,36 @@ try {
     await expect(panel.locator(`[data-terminal-group-sessions="${groupId}"] [data-terminal-session-id="${fresh}"]`)).toHaveCount(1);
   }
   report.checks.push('All four content-menu directions split the clicked pane into a fresh same-group PTY; edge menus remain visible');
+  const targetView = await activeView.getAttribute('data-terminal-view-id');
+  const marker = path.join(root, 'detached-shell');
+  const shell = await activateSession(panel, source);
+  await sendTerminalCommand(page, 'detach_proof=$$', shell);
+  await sourcePane.locator('.redeven-terminal-surface').click({ button: 'right' });
+  const detach = menuItem('Remove from view');
+  await detach.click();
+  await expect(panes).toHaveCount(5);
+  await expect(panel.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(1);
+  await expect(panel.locator(`[data-terminal-group-sessions="${groupId}"] [data-terminal-session-id="${source}"]`)).toBeVisible();
+  const detached = await activateSession(panel, source);
+  await expect(activeView).toHaveCount(0);
+  await sendTerminalCommand(page, `test "$detach_proof" = "$$" && printf alive > '${marker.replaceAll("'", "'\\''")}'`, detached);
+  await expect.poll(() => readFile(marker, 'utf8').catch(() => '')).toBe('alive');
+  await row.click({ button: 'right' });
+  await expect(detach).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await panel.locator(`[data-terminal-view-id="${targetView}"]`).click();
+  const otherId = await panes.filter({ has: page.locator('.redeven-terminal-surface') }).first().getAttribute('data-floe-split-pane');
+  await panel.locator(`[data-terminal-session-id="${otherId}"]`).click({ button: 'right' });
+  await detach.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(2);
+  await expect(panel.getByRole('status', {name: 'Saving views'})).toHaveCount(0);
+  await page.reload();
+  const restored = await selectSurface(page, 'panel');
+  await restored.locator(`[data-terminal-view-id="${targetView}"]`).click();
+  await expect(restored.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(2);
+  await expect(restored.locator(`[data-terminal-session-id="${source}"]`)).toBeVisible();
+  report.checks.push('Pane and keyboard row detach preserve the original shell process, group, split geometry and persisted vacancies');
   assert.deepEqual(opened.problems.page, []);
   report.status = 'passed';
 } catch (error) {

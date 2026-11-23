@@ -128,16 +128,16 @@ try {
   await start();
   let panel = await selectSurface(page, 'panel');
   const programNames = { pi: 'Pi', codex: 'Codex', claude: 'Claude Code' };
+  const groupNames = { pi: path.basename(project), codex: `${path.basename(project)} · Codex`, claude: `${path.basename(project)} · Claude Code` };
   const checkGroupIcon = async (header, agent) => {
     const toggle = header.locator('[data-terminal-group-drag-handle]');
     await expect(toggle.locator(`[data-terminal-agent-glyph="${agent}"] + span`)).toBeVisible();
     await expect(toggle.locator('[data-file-icon-type="folder"]')).toHaveCount(0);
   };
-  const createGroup = async (agent, name) => {
+  const createGroup = async agent => {
     await panel.getByTestId('terminal-sidebar-add-group').click();
     const dialog = page.getByRole('dialog', { name: 'New group', exact: true });
     await dialog.getByTestId('terminal-group-path-input').fill(project);
-    await dialog.getByRole('textbox').first().fill(name);
     const program = dialog.getByRole('combobox', { name: 'Default program' });
     await expect(program).toHaveText('Shell');
     await program.click();
@@ -174,13 +174,14 @@ try {
     const chosen = dialog.locator(`[data-terminal-agent-glyph="${agent}"]:visible`);
     await expect(chosen).toHaveCount(1);
     await checkInk(chosen, `field/${agent}`);
+    await expect(dialog.getByRole('textbox').first()).toHaveValue(groupNames[agent]);
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
-    const header = panel.locator('[data-terminal-group-header]').filter({ hasText: name });
+    const header = panel.locator('[data-terminal-group-header]').filter({ has: page.getByText(groupNames[agent], { exact: true }) });
     await expect(header.getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
     await checkGroupIcon(header, agent);
     return header;
   };
-  const piGroup = await createGroup('pi', 'Pi test');
+  const piGroup = await createGroup('pi');
   const id = await piGroup.getAttribute('data-terminal-group-header');
   await piGroup.getByRole('button', { name: /New .* conversation/iu }).click();
   const row = panel.locator(`[data-terminal-group-sessions="${id}"] button[data-terminal-session-id]`);
@@ -219,7 +220,7 @@ try {
   await page.screenshot({ path: path.join(root, 'activity.png') });
   panel = await selectSurface(page, 'workbench');
   for (const [agent, name, rename] of [['codex','Codex test','/rename'], ['claude','Claude test','/rename']]) {
-    const header = await createGroup(agent, name);
+    const header = await createGroup(agent);
     await header.getByRole('button', {name:/New .* conversation/iu}).click();
     const groupID = await header.getAttribute('data-terminal-group-header');
     const liveRow = panel.locator(`[data-terminal-group-sessions="${groupID}"] button[data-terminal-session-id^="session-"]`);
@@ -252,11 +253,11 @@ try {
   await stop();
   await start(cert);
   panel = await selectSurface(page, 'panel');
-  for (const name of ['Pi test', 'Codex test', 'Claude test']) {
-    await expect(panel.locator('[data-terminal-group-header]').filter({ hasText: name }).getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
+  for (const name of Object.values(groupNames)) {
+    await expect(panel.locator('[data-terminal-group-header]').filter({ has: page.getByText(name, { exact: true }) }).getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
   }
   mark('A cold restart restores all three bindings');
-  const restoredPi = panel.locator('[data-terminal-group-header]').filter({ hasText: 'Pi test' });
+  const restoredPi = panel.locator('[data-terminal-group-header]').filter({ has: page.getByText(groupNames.pi, { exact: true }) });
   await restoredPi.getByRole('button', { name: /Group actions|Actions for/iu }).click();
   await page.getByRole('menuitem', { name: 'Edit group' }).click();
   const piEditor = page.getByRole('dialog', { name: 'Edit group' });
@@ -316,7 +317,7 @@ try {
   await page.screenshot({ path: path.join(root, 'group-icons-paper.png'), animations: 'disabled' });
   await paperSurface.evaluate(style => style.remove());
   mark('Program marks retain at least 3:1 rendered contrast in light, dark, forced colors and warm Paper sidebar states');
-  const header = panel.locator('[data-terminal-group-header]').filter({ hasText: 'Codex test' });
+  const header = panel.locator('[data-terminal-group-header]').filter({ hasText: groupNames.codex });
   await checkGroupIcon(header, 'codex');
   await header.getByRole('button', { name: /Group actions|Actions for/iu }).click();
   await page.getByRole('menuitem', { name: 'Edit group' }).click();

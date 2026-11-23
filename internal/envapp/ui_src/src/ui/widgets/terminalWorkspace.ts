@@ -201,5 +201,11 @@ export function createTerminalWorkspace(options: {
     if (!catalog?.ready() || !activeViewId() || !options.hydrated() || current?.type !== 'split' || !vacantPaneIds().includes(slotId)) return;
     commit(removeSplitWorkspaceItem(current, slotId));
   };
-  return { layout, displayedLayout, commit, availableArrangements, applyArrangement, paneIds, displayedPaneIds, vacantPaneIds, activePaneId, activatePane, fillVacancy, removeVacancy, activeViewId, activateView, browseSession, removeView, renameView, newView, leaveView };
+  const detachSession = (id: string, viewId: string) => {
+    if (!catalog?.ready() || catalog.error() || !options.hydrated()) return;
+    const owner = catalog.ownerOf(id);
+    if (owner?.id !== viewId) return;
+    catalog.put({ id: owner.id, name: owner.name, layout: vacateViewSessions(owner.layout, new Set([id])) });
+  };
+  return { layout, displayedLayout, commit, availableArrangements, applyArrangement, paneIds, displayedPaneIds, vacantPaneIds, activePaneId, activatePane, fillVacancy, removeVacancy, detachSession, activeViewId, activateView, browseSession, removeView, renameView, newView, leaveView };
 }

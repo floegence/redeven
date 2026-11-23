@@ -35,11 +35,15 @@ Search groups/paths/session presentation, temporarily reveal folded matches; vie
 
 Search/refresh replaces Quick switch. Desktop rows32px, larger mobile targets. The editor's Floe select shows the program icon in the field and beside each choice. After the disclosure, a group shows one leading icon: the bound agent's mark, or an open/closed folder for Shell. Rounded fill-selected session tiles, no rail. No view/group count badges; paths tooltip, secondary actions menu. Close visible hover/focus/touch; desktop24px actions/compact gap/indent, empty activity no title width. Reveal without title shift.
 
-Launcher marks take their ink from their own sidebar, field or option, independently of the terminal palette. A brand tint must keep the silhouette legible; forced colors use the system foreground. Browser acceptance measures at least 3:1 contrast against the rendered adjacent surface.
+The editor suggests the directory basename; on a name collision it adds the selected program, then a number if needed. A typed name or existing name never follows directory or program changes. Different launchers can share a directory without sharing membership.
+
+Agent marks have no avatar tile. Claude keeps its SVG ink, Codex uses its audited silhouette with the [brand gradient stops](https://github.com/lobehub/lobe-icons/blob/05260484d9f4de68f90cc87a634ae68fa4043efd/src/Codex/components/Color.tsx), and Pi fills the icon slot with its monochrome mark. Forced colors use the system foreground. Browser acceptance measures at least 3:1 contrast against the rendered adjacent surface.
 
 Rows/icons drag separately from buttons. Session preview follows scaled Workbench pointer; group preview stays sidebar. Split changes placement, group target membership/order. Metadata never remounts Runtime.
 
 A view row's context menu offers the same rename and delete commands as More without activating the view. A session's Move to group submenu lists only other groups. The terminal surface's Split pane submenu splits the clicked pane left, right, above or below. Both submenus open by hover, click or keyboard; Escape returns to the parent menu.
+
+Remove from view in the session row or terminal context menu releases only the owning view's slot. Its geometry and other views stay intact, including when the last slot becomes vacant. The session remains live and opens independently from its group.
 
 # Boundaries
 

@@ -28,14 +28,23 @@
 .terminal-navigation-filter input { height: 32px; }
 .terminal-navigation-content [data-testid='terminal-session-list'] { padding-inline: 4px; }
 .terminal-navigation-group { padding-bottom: var(--floe-gap-group); }
-.terminal-navigation-content [data-terminal-session-avatar] {
+.terminal-navigation-content [data-terminal-session-avatar]:not([data-terminal-agent-identity]) {
   width: 14px; height: 14px; border-radius: 4px;
   background: color-mix(in srgb, var(--sidebar) 90%, var(--sidebar-foreground));
   border: 1px solid color-mix(in srgb, var(--sidebar) 72%, var(--sidebar-foreground));
   box-shadow: none;
 }
 
-.terminal-navigation-content [data-terminal-agent-identity] > [data-terminal-agent-glyph] { max-width: 10px; max-height: 10px; }
+.terminal-agent-mask { mask-position: center; mask-repeat: no-repeat; mask-size: contain; background: currentColor; }
+[data-terminal-agent-glyph='pi'] .terminal-agent-mask {
+  mask-size: 158%; background-color: oklch(from currentColor round(l, 1) 0 0);
+}
+[data-terminal-agent-glyph='codex'] .terminal-agent-mask { background: linear-gradient(#b1a7ff, #7a9dff 50%, #3941ff); }
+[data-terminal-agent-glyph='claude'] img { filter: drop-shadow(0 0 .65px currentColor); }
+@media (forced-colors: active) {
+  [data-terminal-agent-glyph] img { display: none; }
+  [data-terminal-agent-glyph] .terminal-agent-mask { display: block; background: currentColor; forced-color-adjust: preserve-parent-color; }
+}
 .terminal-workspace-toolbar, .terminal-work-area .terminal-status-bar { border-color: var(--border); }
 .terminal-workspace-new-session { margin-left: 8px; --primary: var(--foreground); --primary-foreground: var(--background); }
 .terminal-workspace-group { max-width: 40%; }
