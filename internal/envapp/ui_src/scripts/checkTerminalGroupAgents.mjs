@@ -128,7 +128,7 @@ try {
   await start();
   let panel = await selectSurface(page, 'panel');
   const programNames = { pi: 'Pi', codex: 'Codex', claude: 'Claude Code' };
-  const groupNames = { pi: path.basename(project), codex: `${path.basename(project)} · Codex`, claude: `${path.basename(project)} · Claude Code` };
+  const groupNames = { pi: 'Pi', codex: 'Codex', claude: 'Claude Code' };
   const checkGroupIcon = async (header, agent) => {
     const toggle = header.locator('[data-terminal-group-drag-handle]');
     await expect(toggle.locator(`[data-terminal-agent-glyph="${agent}"] + span`)).toBeVisible();

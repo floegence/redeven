@@ -65,7 +65,7 @@ try {
       await editor.getByRole('combobox').click();
       await page.getByRole('option', {name: program, exact: true}).click();
     }
-    const name = identity ? `project · ${program}` : 'project';
+    const name = identity ? program : path.basename(project);
     await expect(editor.getByRole('textbox').first()).toHaveValue(name);
     await editor.getByRole('button', {name: 'Confirm'}).click();
     const header = panel.locator('[data-terminal-group-header]').filter({has: page.getByText(name, {exact: true})});

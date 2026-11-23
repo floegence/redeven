@@ -45,14 +45,13 @@ export function TerminalGroupEditorDialog(props: {
   const name = createMemo(() => {
     const explicit = explicitName();
     if (explicit !== null) return explicit;
-    const base = Array.from(defaultTerminalGroupNameFromPath(workingDir()));
+    const program = launcherOptions.find(option => option.value === launcher());
+    const base = Array.from(program?.value ? program.label : defaultTerminalGroupNameFromPath(workingDir()));
     const used = new Set(props.existingNames?.map(value => value.toLowerCase()));
     const candidate = (suffix: string) => base.slice(0, 64 - suffix.length).join('') + suffix;
-    if (!used.has(candidate('').toLowerCase())) return candidate('');
-    const program = launcherOptions.find(option => option.value === launcher())!.label;
     let index = 1;
-    let result = candidate(` · ${program}`);
-    while (used.has(result.toLowerCase())) result = candidate(` · ${program} ${++index}`);
+    let result = candidate('');
+    while (used.has(result.toLowerCase())) result = candidate(` ${++index}`);
     return result;
   });
   const [pickerOpen, setPickerOpen] = createSignal(false);

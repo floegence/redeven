@@ -161,19 +161,28 @@ describe('TerminalGroupEditorDialog', () => {
     const host = document.body.appendChild(document.createElement('div'));
     const submit = vi.fn();
     const dispose = render(() => <TerminalGroupEditorDialog open group={null} defaultWorkingDir="/work/app"
-      existingNames={['APP', 'App · Pi']} onCancel={() => undefined} onSubmit={submit} />, host);
+      existingNames={['APP', 'pi', 'Pi 2']} onCancel={() => undefined} onSubmit={submit} />, host);
     const name = host.querySelector('input')!;
-    expect(name.value).toBe('app · Shell');
+    expect(name.value).toBe('app 2');
     const choose = (label: string) => {
       host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
       Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option => option.textContent === label)!.click();
     };
     choose('Pi');
-    expect(name.value).toBe('app · Pi 2');
+    expect(name.value).toBe('Pi 3');
+    choose('Claude Code');
+    expect(name.value).toBe('Claude Code');
     choose('Codex');
-    expect(name.value).toBe('app · Codex');
+    expect(name.value).toBe('Codex');
+    const path = host.querySelector<HTMLInputElement>('[data-testid="terminal-group-path-input"]')!;
+    path.value = '/work/other';
+    path.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    expect(name.value).toBe('Codex');
+    choose('Shell');
+    expect(name.value).toBe('other');
+    choose('Codex');
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('app · Codex', '/work/app', 'codex', false);
+    expect(submit).toHaveBeenCalledWith('Codex', '/work/other', 'codex', false);
     name.value = 'My group';
     name.dispatchEvent(new InputEvent('input', { bubbles: true }));
     choose('Pi');
