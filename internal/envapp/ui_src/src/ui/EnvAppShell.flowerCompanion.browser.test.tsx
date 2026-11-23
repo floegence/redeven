@@ -1815,7 +1815,17 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const firstFrame = document.querySelector<HTMLIFrameElement>('[data-activity-plugin-surface-page] iframe')!;
     await expect.poll(() => firstFrame.contentDocument?.querySelector('input')).not.toBeNull();
     await expect.element(page.elementLocator(fixture.input)).not.toBeVisible();
-    expect(fixture.companion.inert).toBe(true);
+    await expect.element(page.elementLocator(fixture.companion.querySelector('.flower-island-trigger')!)).toBeVisible();
+    expect(fixture.companion.inert).toBe(false);
+    await resumeIslandEditor(fixture);
+    await expect.element(page.elementLocator(fixture.input)).toBeVisible();
+    expect(fixture.input.value).toBe('Retained Flower draft');
+    await userEvent.click(fixture.companion.querySelector('[data-island-collapse]')!);
+    fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.click(fixture.companion.querySelector('[data-island-ask]')!);
+    await expect.poll(() => document.activeElement?.matches('[data-floe-prompt-card] textarea')).toBe(true);
+    await userEvent.keyboard('{Escape}');
     const firstDocument = firstFrame.contentDocument!;
     const firstBounds = firstFrame.getBoundingClientRect();
     firstDocument.querySelector('input')!.value = 'Keep pinned edits';
@@ -2428,7 +2438,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
   });
 
-  it.each([['tessiven', 'Tessiven service canvas', false], ['tessiven', 'Tessiven service canvas', true], ['automation', 'Automations', false], ['automation', 'Automations', true]] as const)('hides the global Flower entry on %s (%s) from expanded=%s while retaining the draft and editor', async (activity, label, expanded) => {
+  it.each([['tessiven', 'Tessiven service canvas', false], ['tessiven', 'Tessiven service canvas', true], ['automation', 'Automations', false], ['automation', 'Automations', true]] as const)('keeps the island on %s (%s) from expanded=%s without redirecting unavailable page asks to the global draft', async (activity, label, expanded) => {
     seedBuiltinPins();
     const fixture = await mountShell();
     const surface = document.querySelector<HTMLElement>('[data-testid="env-ai-page"]')!;
@@ -2439,11 +2449,11 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
     await userEvent.click(page.getByRole('button', { name: label, exact: true }));
     await vi.waitFor(() => expect(document.querySelector('[data-testid="activity-body-content"]')?.getAttribute('data-active-id')).toBe(activity));
-    await vi.waitFor(() => expect(fixture.companion.getAttribute('aria-hidden')).toBe('true'));
-    expect(fixture.companion.hasAttribute('inert')).toBe(true);
-    expect(fixture.product.hidden).toBe(true);
-    expect(fixture.product.getAttribute('aria-hidden')).toBe('true');
-    expect(fixture.product.hasAttribute('inert')).toBe(true);
+    await expect.element(page.elementLocator(fixture.companion.querySelector('.flower-island-trigger')!)).toBeVisible();
+    expect(fixture.companion.inert).toBe(false);
+    registeredCommands.find(command => command.id === 'redeven.askFlower')!.execute();
+    await flushAsync();
+    expect(document.querySelector('[data-testid="flower-turn-launcher"]')).toBeNull();
     expect(surface.dataset.engaged).toBe('false');
     expect(surface.dataset.transcriptVisible).toBe('false');
     expect(fixture.input.getClientRects()).toHaveLength(0);

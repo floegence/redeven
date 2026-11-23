@@ -801,7 +801,8 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
     await expect.poll(() => document.querySelector(".automation-flower-window textarea")).not.toBeNull();
     return;
   }
-  await page.getByRole("button", { name: /Blank workflow/ }).first().click();
+  await page.getByRole("heading", { name: "Automations", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "询问 Flower", exact: true }).click();
   await expect.element(page.getByRole("heading", { name: "What would you like to automate?", exact: true })).toBeVisible();
   let editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
   await page.getByRole("textbox", { name: "Workflow", exact: true }).click({ button: "right" });

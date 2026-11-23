@@ -1305,19 +1305,22 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.locator('[aria-controls="redeven-activity-more"]').click();
     await page.locator('[data-activity-more-open="tessiven"]').click();
     await page.locator('.tessiven').waitFor({ state: 'visible' });
-    await companion.waitFor({ state: 'hidden' });
+    await companion.locator('.flower-island-trigger').waitFor();
     const tessivenPlacement = await product.evaluate(element => ({
-      hidden: element.hidden, inert: element.hasAttribute('inert'),
-      ariaHidden: element.getAttribute('aria-hidden'),
       editorBoxes: element.querySelector('.flower-composer textarea').getClientRects().length,
       sameSurface: globalThis.__redevenBuiltFlowerIdentity.surface === element.querySelector('#redeven-flower-surface'),
       sameComposer: globalThis.__redevenBuiltFlowerIdentity.composer === element.querySelector('.flower-composer textarea'),
     }));
-    if (!tessivenPlacement.hidden || !tessivenPlacement.inert || tessivenPlacement.ariaHidden !== 'true'
-      || tessivenPlacement.editorBoxes !== 0 || !tessivenPlacement.sameSurface || !tessivenPlacement.sameComposer
+    if (tessivenPlacement.editorBoxes !== 0 || !tessivenPlacement.sameSurface || !tessivenPlacement.sameComposer
       || await composer.inputValue() !== draftBeforeTessiven) {
-      throw new Error(`built Tessiven must hide the retained global Flower companion: ${JSON.stringify(tessivenPlacement)}`);
+      throw new Error(`Tessiven must retain the global draft behind the collapsed island: ${JSON.stringify(tessivenPlacement)}`);
     }
+    await companion.locator('.flower-island-trigger').focus();
+    await page.keyboard.press('ArrowDown');
+    await companion.locator('[data-island-ask]').click();
+    await page.waitForFunction(() => globalThis.document.activeElement?.matches('.tessiven textarea'));
+    assert.equal(await page.locator('[data-floe-prompt-card]:visible').count(), 0);
+    await page.getByRole('button', { name: 'Canvases', exact: true }).click();
 
     await page.getByRole('button', { name: 'Terminal', exact: true }).click();
     const terminalAnchor = page.locator('[data-floe-shell-slot="top-bar"]:visible [data-flower-header-anchor]');
@@ -1393,7 +1396,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       settings_panel_and_editor_retained: true,
       header_settings_shortcut_absent: true,
       activity_settings_entry_verified: true,
-      tessiven_companion_hidden: true,
+      tessiven_island_routes_to_canvas: true,
     };
   } finally {
     await page.close();

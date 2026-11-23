@@ -1,5 +1,5 @@
 import { AutomationFilePreview, type AutomationFileTarget } from "./AutomationFilePreview";
-import { createFlowerAskScope } from "../../../../../flower_ui/src/FlowerAskScope";
+import { createFlowerAskScope, type RegisterFlowerAsk } from "../../../../../flower_ui/src/FlowerAskScope";
 import type { FlowerEmbeddedConversation } from "../../../../../flower_ui/src/FlowerSurface";
 import { flowerPageContextSnapshot } from "../../../../../flower_ui/src/flowerPageContext";
 import type { CanvasSubject } from "./AutomationCanvas";
@@ -126,6 +126,8 @@ const WorkflowExtensions = lazy(() => import('./AutomationWorkflowExtensions'));
 type ValidationIssue = { node_id?: string; node_path?: string[]; field: string; code: string; value?: string };
 
 export type AutomationWorkspaceProps = {
+  registerAsk?: RegisterFlowerAsk;
+  visible?: boolean;
   canManageExtensions?: boolean;
   ready?: boolean;
   canWrite: boolean;
@@ -1262,8 +1264,8 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setTab("runs");
     await refreshRuns();
   }
-  const flowerDisabled = () => busy() || !!designerRequest() || !ready() || !canEdit() || !props.renderFlower;
-  createEffect(() => { if (!ready() || !canEdit()) cancelDesignerRequest(); });
+  const flowerDisabled = () => props.visible === false || busy() || !!designerRequest() || !ready() || !canEdit() || !props.renderFlower;
+  createEffect(() => { if (props.visible === false || !ready() || !canEdit()) cancelDesignerRequest(); });
   function prepareAsk(subject?: CanvasSubject, selection = "") {
     const owner = editorID();
     const current = flow();
@@ -1282,14 +1284,22 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       } });
     return async () => {
       if (disposed || editorID() !== owner || flowerDisabled()) return;
-      if (await design() && !disposed && editorID() === owner && flowerOpen() && ready() && canEdit()) {
+      if (await design() && !disposed && editorID() === owner && flowerOpen() && !flowerDisabled()) {
         setFlowerRequest({ nonce: ++flowerRequestNonce, context });
       }
     };
   }
   const askScope = createFlowerAskScope(() => flow() ? {
     disabled: flowerDisabled(), prepare: request => prepareAsk(undefined, request.selection),
-  } : undefined);
+  } : {
+    disabled: flowerDisabled() || libraryLoading() || !!libraryError(),
+    prepare: () => () => {
+      if (!disposed && !flow() && !flowerDisabled() && !libraryLoading() && !libraryError()) void action(async () => {
+        await create();
+        if (!disposed && props.visible !== false && starterSession()) setFlowerRequest({ nonce: ++flowerRequestNonce });
+      });
+    },
+  }, props.registerAsk);
   async function design() {
     const current = flow();
     if (!current || disposed || designerRequest() || !ready() || !canEdit() || !props.renderFlower) return false;

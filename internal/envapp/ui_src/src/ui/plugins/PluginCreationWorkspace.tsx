@@ -54,8 +54,11 @@ import type {
 } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { loadPluginComposer, savePluginComposer, removePluginComposer, loadPluginComment, savePluginComment } from './pluginComposerPersistence';
 import './plugin-creation-workspace.css';
+import { createFlowerAskScope, type RegisterFlowerAsk } from '../../../../../flower_ui/src/FlowerAskScope';
+import { flowerPageContextSnapshot } from '../../../../../flower_ui/src/flowerPageContext';
 
 export type PluginCreationWorkspaceProps = Readonly<{
+  registerAsk?: RegisterFlowerAsk;
   draftCoordinator: FlowerComposerDraftCoordinator;
   draftID: string;
   visible: boolean;
@@ -1133,6 +1136,16 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
       if (!disposed && previewClosed() && draft()?.lifecycle === 'active') await refresh().catch(fail);
     }
   };
+  const [askRequest, setAskRequest] = createSignal<FlowerEmbeddedConversation['request']>();
+  const askDisabled = () => !props.visible || loading() || leaving() || deleting() || applying() || !conversationParts() || (draft()?.lifecycle ?? 'active') !== 'active';
+  const askScope = createFlowerAskScope(() => ({ disabled: askDisabled(), prepare: ({ selection }) => {
+    const context = selection ? flowerPageContextSnapshot({ environmentID: '', environmentName: '', capturedAtMs: Date.now(),
+      pageID: draft()?.id ?? initialID, pageName: draft()?.title || i18n.t('uiCopy.plugin.creation.studio'), state: { selection } }) : undefined;
+    return () => {
+      if (disposed || askDisabled()) return;
+      batch(() => { setTab('conversation'); setAskRequest(previous => ({ nonce: (previous?.nonce ?? 0) + 1, context })); });
+    };
+  } }), props.registerAsk);
   const renderConversation = (parts: FlowerConversationParts) => {
     setConversationParts(() => parts);
     return (
@@ -1152,6 +1165,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
   };
   return (
     <section
+      ref={askScope}
       class="redeven-plugin-creation-page"
       data-plugin-creation-page
       data-plugin-creation-workspace
@@ -1347,6 +1361,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
               embeddedConversation: {
                 scope: `plugin-creation:${initialID === 'new' ? requestID : initialID}`,
                 get threadID() { return draft()?.thread_id; },
+                get request() { return askRequest(); },
                 get placeholder() { return i18n.t('uiCopy.plugin.flowerCreationPlaceholder'); },
                 get initialContextAction() { return reference() ? context([{
                   kind: 'text_snapshot', title: i18n.t('uiCopy.plugin.creation.reference'),

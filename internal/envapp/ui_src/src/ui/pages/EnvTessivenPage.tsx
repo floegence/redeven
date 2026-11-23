@@ -1,5 +1,6 @@
 import { FlowerContextSource, registerFlowerPageReader } from '../flower/FlowerContextSource';
 import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
+import type { RegisterFlowerAsk } from '../../../../../flower_ui/src/FlowerAskScope';
 import type { TessivenOpenRequest } from '../../../../../tessiven_ui/src/navigation';
 import { createMemo, onCleanup } from 'solid-js';
 import { createFlowerComposerDraftCoordinator } from '../../../../../flower_ui/src';
@@ -20,6 +21,7 @@ import { desktopShellWebServiceWindowOpenAvailable } from '../services/desktopSh
 
 export default function EnvTessivenPage(props: {
   visible: boolean;
+  registerAsk?: RegisterFlowerAsk;
   registerPageContext?: FlowerPageContextRegistrar;
   standalone?: boolean;
   openRequest?: TessivenOpenRequest | null;
@@ -52,7 +54,7 @@ export default function EnvTessivenPage(props: {
     : null;
   return (
     <FlowerContextSource id="tessiven:canvas" pageID="tessiven:canvas" pageName="Tessiven" mode="overlay" selected={props.visible}>
-    <TessivenPage registerPageContext={read => registerFlowerPageReader(read, props.registerPageContext, () => String(read().canvas_id ?? ''))}
+    <TessivenPage registerAsk={props.registerAsk} registerPageContext={read => registerFlowerPageReader(read, props.registerPageContext, () => String(read().canvas_id ?? ''))}
       locale={i18n.locale()}
       visible={props.visible}
       standalone={props.standalone}

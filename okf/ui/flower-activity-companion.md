@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower Activity companion and contextual Ask Flower placement
 tags: [ui, flower, activity, companion, read-state, floret]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ One retained Flower surface moves between authorized Activity/Workbench hosts. E
 ### Companion ownership
 Floe owns anchored geometry, viewport clamps and outer Escape/outside dismissal in the explicit shell overlay, never body. Desktop Activity and Workbench supply a central top-bar accessory; the island grows down without changing header or workspace height. The standalone file preview retains its upward bottom disclosure. Running work cannot prevent collapse or destination input.
 
-The global companion stays hidden and inert while a pinned Activity plugin page is selected or being restored. Returning to an eligible Activity page reveals the same Flower editor and draft. Opening a plugin in an independent window does not change the underlying page's eligibility.
+The same desktop island remains available on plugin pages (including pinned-page restoration), Automation, and Tessiven, including its independent canvas window. Disclosure, notifications, and explicit conversation navigation do not change with the foreground page.
 
 ### Desktop header island
 The surface meets the window edge with two outward-curving shoulders. While disclosed, titlebar space outside the island receives ordinary pointer input, including in embedded Desktop windows: either margin dismisses it, and controls keep their normal action. Collapse restores native dragging outside the compact entry without replacing the editor or its draft.
@@ -32,6 +32,8 @@ Every desktop header island, including Activity's Flower page and a selected Wor
 Retain one EnvAIPage/FlowerSurface after first access readiness. hidden/aria-hidden/inert change together. Available unfiltered Workbench placement survives deselection; selection owns focus/input only. [Settings](flower-setup-and-settings.md#retained-panels) owns retained forms.
 
 ### Contextual Ask Flower
+Ask Flower in the island overview, the shell shortcut and the page menu uses the foreground project's embedded composer in plugin creation, the current canvas in Tessiven, and the workflow designer in Automation. Their libraries open the existing unsent starter; opening Ask never submits a turn. A loading, unavailable or read-only owner does not fall through to global chat. Plugin Center, creation history and installed plugins use global Ask. Explicit list rows and Continue conversation still address the global conversation they identify; opening a page composer never overwrites that draft.
+
 Explicit new companions may capture Activity through a read-only reader; [launcher](flower-turn-launcher.md#submission) owns sending. Ask Flower suppresses only floating Activity companion. Full-page/mobile/Workbench preserve conversation/editor/transcript while the card owns focus. Dismissal/failed admission retains the source; success hands off once to the new task in captured host. File previews keep their own prompt/conversation even when narrow, without activating parent shells.
 
 ### Presence and summary

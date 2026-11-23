@@ -2,6 +2,7 @@ import { For, Show, createEffect, onCleanup, onMount } from 'solid-js';
 import { ArrowDown, ArrowUp, ChartNoAxesColumn, ChevronLeft, ChevronRight, ChevronUp, CircleCheck, CircleDot, CircleSlash, Hourglass, LockKeyhole, MessageCircleMore, ShieldCheck, TriangleAlert } from 'lucide-solid';
 import { Dynamic } from 'solid-js/web';
 import { IslandGlyph } from '../../../../../flower_ui/src/icons/IslandGlyph';
+import { FlowerContextMenuIcon } from '../icons/FlowerSoftAuraIcon';
 import type { FlowerIslandActions, FlowerIslandRow } from '../../../../../flower_ui/src/flowerIslandOverview';
 import { useI18n } from '../i18n';
 import { formatSpeed } from '../utils/monitorNetworkSpeed';
@@ -64,6 +65,7 @@ export function FlowerHeaderIsland(props: {
   filter: IslandFilter; onFilter: (filter: IslandFilter) => void;
   conversation?: FlowerIslandActions; onDraftHeight: (height: number) => void;
   canCompose: boolean; onPage: (page: 'compact' | 'recent' | 'list') => void;
+  canAsk: boolean; onAsk: () => void;
   onThread: (id: string) => void; onCompose: () => void; onResume: () => void; host: (element: HTMLElement) => void;
   triggerRef: (element: HTMLButtonElement) => void;
 }) {
@@ -141,6 +143,7 @@ export function FlowerHeaderIsland(props: {
       <Show when={overview() || props.page === 'chat'}><div class="flower-island-actions">
         <Show when={props.page === 'recent'}><button type="button" class="flower-island-tool flower-island-link" title={i18n.t('flowerSurface.threadList.title')} aria-label={i18n.t('flowerSurface.threadList.title')} onClick={() => props.onPage('list')}><IslandGlyph kind="list"/></button></Show>
         <Show when={overview()}><button type="button" class="flower-island-tool" data-island-resume title={i18n.t('flowerIsland.resume')} aria-label={i18n.t('flowerIsland.resume')} onClick={props.onResume}><IslandGlyph kind="resume"/></button></Show>
+        <Show when={overview()}><button type="button" class="flower-island-tool" data-island-ask disabled={!props.canAsk} title={i18n.t('flowerTurnLauncher.windowTitle')} aria-label={i18n.t('flowerTurnLauncher.windowTitle')} onClick={props.onAsk}><FlowerContextMenuIcon /></button></Show>
         <Show when={props.page === 'list'}><button type="button" class="flower-island-tool" disabled={!props.canCompose} title={i18n.t('shell.flowerCompanion.threadSwitcher.newConversation')} aria-label={i18n.t('shell.flowerCompanion.threadSwitcher.newConversation')} onClick={props.onCompose}><IslandGlyph kind="compose"/></button></Show>
         <Show when={props.page === 'chat'}><For each={props.conversation?.tools()}>{tool => <button type="button" class="flower-island-tool" data-island-action={tool.id} title={tool.label} aria-label={tool.label} disabled={tool.disabled} onClick={event => tool.run(event.currentTarget)}>{tool.icon()}</button>}</For></Show>
         <Show when={props.page !== 'recent'}><button type="button" class="flower-island-tool" data-island-collapse title={i18n.t('shell.flowerCompanion.collapse')} aria-label={i18n.t('shell.flowerCompanion.collapse')} onClick={close}><ChevronUp size={14}/></button></Show>

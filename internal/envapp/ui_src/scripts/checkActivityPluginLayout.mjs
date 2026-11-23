@@ -32,6 +32,14 @@ try {
       await page.locator('[data-activity-flower-full-page-host]:visible').waitFor();
       await item('plugins').click();
       await page.locator(selector).waitFor();
+      const trigger = page.locator('.flower-island-trigger');
+      await trigger.focus();
+      await page.keyboard.press('ArrowDown');
+      await page.locator('[data-island-ask]').click();
+      const editor = source === 'new' ? '[data-plugin-creation-flower] textarea' : '[data-floe-prompt-card] textarea';
+      await page.waitForFunction(selector => globalThis.document.activeElement?.matches(selector), editor);
+      if (source === 'new') assert.equal(await page.locator('[data-floe-prompt-card]:visible').count(), 0);
+      else await page.keyboard.press('Escape');
       const workspace = page.locator('[data-plugin-creation-content-host="activity"]');
       const sampled = await workspace.evaluateHandle(element => {
         const leftEdges = new Set();
@@ -59,5 +67,31 @@ try {
       assert.ok(leftEdges.every(left => Math.abs(left - railRight) < 1), `${source || 'center'} -> ${target}: ${JSON.stringify(leftEdges)} (rail ends at ${railRight})`);
       console.log(`PASS ${source || 'center'} -> ${target}: workspace stayed at ${railRight}px`);
     } finally { await context.close(); }
+  }
+  for (const [query, localEditor] of [
+    ['surface=tessiven&window=service-canvas', '.tessiven textarea'],
+    ['surface=automation', '.automation-flower-entry textarea'],
+  ]) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    try {
+      await trustBuiltDistWebTransport(page, tls);
+      await page.addInitScript(({ key, record }) => {
+        localStorage.setItem(key, JSON.stringify(record));
+        localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+      }, { key: navigationKey, record: navigationRecord('automation') });
+      await page.goto(new URL(`_redeven_proxy/env/?${query}`, server.baseURL).href);
+      if (query === 'surface=automation') await page.locator('[data-automation-workspace]').waitFor();
+      const trigger = page.locator('.flower-island-trigger');
+      await trigger.focus();
+      await page.keyboard.press('ArrowDown');
+      await page.locator('[data-island-ask]').click();
+      await page.waitForFunction(selector => globalThis.document.activeElement?.matches(selector), localEditor);
+      const editor = await page.locator(localEditor).elementHandle();
+      await trigger.focus();
+      await page.keyboard.press('ControlOrMeta+Shift+j');
+      await page.waitForFunction(element => element === globalThis.document.activeElement, editor);
+      assert.equal(await page.locator('[data-floe-prompt-card]:visible').count(), 0);
+      console.log(`PASS ${query}: island and shortcut focus the same embedded editor`);
+    } finally { await page.close(); }
   }
 } finally { await browser?.close(); await server?.close(); await tls.cleanup(); }

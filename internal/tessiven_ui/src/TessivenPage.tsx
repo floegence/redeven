@@ -1,5 +1,5 @@
 import type { TessivenOpenRequest } from './navigation';
-import { createFlowerAskScope } from "../../flower_ui/src/FlowerAskScope";
+import { createFlowerAskScope, type RegisterFlowerAsk } from "../../flower_ui/src/FlowerAskScope";
 import { Table2 } from 'lucide-solid';
 import type { JSX } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
@@ -60,6 +60,7 @@ import './tessiven.css';
 type Library = { canvases: Canvas[]; tags?: string[]; next_cursor?: string };
 
 export function TessivenPage(props: {
+  registerAsk?: RegisterFlowerAsk;
   registerPageContext?: (read: () => Readonly<Record<string, unknown>>) => void;
   transport: TessivenTransport;
   ready?: boolean;
@@ -240,19 +241,21 @@ export function TessivenPage(props: {
     if (value) askSelection(value, prompt);
     else if (editorID() && flowerSession()) flowerSession()!.update({ ...flowerRequest()!, prompt, nonce: ++flowerSelectionNonce });
   };
-  const askScope = createFlowerAskScope(() => editorID() ? {
-    disabled: !props.canWrite || props.ready === false || props.visible === false,
+  const askDisabled = () => !props.canWrite || props.ready === false || props.visible === false || busy() || openingCanvas() || !!canvas()?.deleting;
+  const askScope = createFlowerAskScope(() => ({
+    disabled: askDisabled(),
     prepare: () => {
       const owner = editorID();
       const value = selection();
       const frozen = value ? { ...value, object_refs: [...value.object_refs] } : undefined;
       return () => {
-        if (disposed || editorID() !== owner || !props.canWrite || props.ready === false || props.visible === false) return;
+        if (disposed || editorID() !== owner || askDisabled()) return;
+        if (!owner) createCanvas();
         if (frozen) askSelection(frozen);
         else ask();
       };
     },
-  } : undefined);
+  }), props.registerAsk);
   const removeFlowerReference = (objectRef: string) => {
     const session = canvasSession(canvas()?.id);
     if (!session?.request().selection) return;

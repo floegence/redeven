@@ -7,6 +7,7 @@ import { createManagedServiceSession } from './services/managedServiceSession';
 import { TerminalSettingsAttachmentsProvider } from './services/terminalSettingsTargets';
 import type { DesktopAskFlowerSource } from '../../../../../desktop/src/shared/manualScreenshotIPC';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
+import { createFlowerAskPage, type FlowerAskOwner } from '../../../../flower_ui/src/FlowerAskScope';
 import type { ContextMenuRequest } from '@floegence/floe-webapp-core/ui';
 import { createFlowerContextSources, FlowerContextSources, FlowerContextSource } from './flower/FlowerContextSource';
 import type { ManualScreenshotSource } from '../../../../flower_ui/src/manualScreenshot';
@@ -1158,7 +1159,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const canUseFlower = createMemo(() => !accessGateVisible());
   const [pendingAutoOpenAI, setPendingAutoOpenAI] = createSignal(false);
   const [desktopViewMode, setDesktopViewMode] = createSignal<EnvViewMode>(initialTessivenSurface ? 'activity' : (readPersistedDesktopViewMode() ?? 'workbench'));
-  const viewMode = createMemo<EnvViewMode>(() => (standaloneFilePreview || layout.isMobile() ? 'activity' : desktopViewMode()));
+  const viewMode = createMemo<EnvViewMode>(() => (standalone || layout.isMobile() ? 'activity' : desktopViewMode()));
   const [lastActivitySurface, setLastActivitySurface] = createSignal<EnvSurfaceId>(initialRegularSurface);
   const [lastRequestedSurface, setLastRequestedSurface] = createSignal<EnvSurfaceId>(initialRegularSurface);
   const [workbenchSurfaceActivationSeq, setWorkbenchSurfaceActivationSeq] = createSignal(0);
@@ -1253,6 +1254,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const initialActivitySurface = initialSurface;
 
   type EnvFlowerTurnHandoffContext = Readonly<{
+    pluginPage?: string;
     mode: EnvViewMode;
     activeSurface: EnvSurfaceId;
     activityFlowerOriginPlacement?: 'collapsed' | 'expanded' | 'full_page';
@@ -2095,6 +2097,23 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [pluginCreationReference, setPluginCreationReference] = createSignal<string>();
   const [pluginCreationURL, setPluginCreationURL] = createSignal(window.location.href);
   const pluginCreationOwner = createMemo(() => pluginCreationOpen() ? new URL(pluginCreationURL()).searchParams.get('plugin_draft') : null);
+  const pluginAsk = createFlowerAskPage(), tessivenAsk = createFlowerAskPage(), automationAsk = createFlowerAskPage();
+  const pageAsk = () => {
+    if (standalone) return standaloneTessiven ? tessivenAsk : undefined;
+    if (pluginPageOpen()) return pluginCreationOpen() && pluginCreationProjectID() !== 'library' ? pluginAsk : undefined;
+    if (viewMode() !== 'activity') return undefined;
+    return workspaceActivityTab() === ENV_TESSIVEN_ACTIVITY_ID ? tessivenAsk : workspaceActivityTab() === 'automation' ? automationAsk : undefined;
+  };
+  const globalPluginPage = () => pluginCenterOpen() ? 'center' : pluginCreationOpen() ? `creation:${pluginCreationOwner()}`
+    : viewMode() === 'activity' && workspaceActivityTab().startsWith(PLUGIN_ACTIVITY_COMPONENT_PREFIX) ? workspaceActivityTab() : undefined;
+  const unavailableAsk: FlowerAskOwner = { disabled: true, prepare: () => () => {} };
+  const foregroundAskOwner = (target?: Element | null) => {
+    if (settingsSession.present() || target?.closest('[data-redeven-plugin-activity-window], #redeven-activity-flower-product')) return undefined;
+    if ((!target || target === document.body || target.closest('.flower-island')) && visiblePluginWindows().length) return undefined;
+    if (target && flowerContextSources.captureTarget(target)?.value.file) return undefined;
+    const page = pageAsk();
+    return page ? page.read() ?? unavailableAsk : undefined;
+  };
   let pluginCreationNavigate: ((commit: () => unknown) => Promise<boolean>) | undefined;
   let pluginCreationSaveForRestart: (() => Promise<string | undefined>) | undefined;
   const [pluginPageBoundsHost, setPluginPageBoundsHost] = createSignal<HTMLElement>();
@@ -2163,7 +2182,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const backFromPluginHistory = () => { navigatePluginCreation(undefined); void openPluginCenter(); };
   const pluginSurfaceFailure = () => new Error(i18n.t('uiCopy.plugin.surfaceFailed'));
   const renderPluginCreation = () => <Show when={pluginCreationProjectID()} keyed>{id => <Show when={id !== 'library'} fallback={<PluginDraftLibrary shellNavigation onBack={backFromPluginHistory} onOpen={openPluginDraft} />}>
-    <PluginCreationPage owner={pluginInventorySource()} project={pluginCreationOpen() ? pluginCreationOwner() : undefined}
+    <PluginCreationPage registerAsk={pluginAsk.register} owner={pluginInventorySource()} project={pluginCreationOpen() ? pluginCreationOwner() : undefined}
       refresh={refetchPluginInventory} reconcile={instance => pluginSurfaceReconciliations.get(instance)?.()} command={handlePluginCenterCommand}
       launch={(target, project) => openPluginSurface(target, { windowOwner: { kind: 'creation', id: project } })}
       details={instance => void openPluginCenter(`instance:${instance}`).catch(reportPluginNavigationFailure)}
@@ -2805,12 +2824,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const activityFlowerPlacement = createMemo<'collapsed' | 'expanded' | 'full_page'>(() => (
-    activityFlowerPresentation() !== 'expanded' && !standaloneFilePreview && viewMode() === 'activity' && workspaceActivityTab() === 'ai'
+    activityFlowerPresentation() !== 'expanded' && !standalone && !pluginPageOpen() && viewMode() === 'activity' && workspaceActivityTab() === 'ai'
       ? 'full_page'
       : activityFlowerPresentation()
   ));
   const flowerProductPlacement = createMemo<'collapsed' | 'expanded' | 'full_page' | 'workbench'>(() => (
-    viewMode() === 'workbench' && activityFlowerPresentation() !== 'expanded' && flowerWorkbenchHost()?.isConnected
+    viewMode() === 'workbench' && !pluginPageOpen() && activityFlowerPresentation() !== 'expanded' && flowerWorkbenchHost()?.isConnected
       ? 'workbench'
       : activityFlowerPlacement()
   ));
@@ -2890,6 +2909,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     };
   };
   const openGlobalAskFlower = () => prepareGlobalAskFlower()();
+  const askCurrentPage = (target?: Element | null) => {
+    if (flowerTurnLauncherLocked() || !canUseFlower() || !hasRWXPermissions(env())) return;
+    if (flowerTurnLauncherOpen()) { openGlobalAskFlower(); return; }
+    const owner = foregroundAskOwner(target);
+    if (owner?.disabled) return;
+    if (!owner) { openGlobalAskFlower(); return; }
+    const ask = owner.prepare({ selection: target ? flowerContextSources.capture(target)?.selection ?? '' : '' });
+    collapseActivityFlowerCompanion(false);
+    ask();
+  };
 
   const openFlowerTurnLauncher = (intent: FlowerTurnLauncherIntent, anchor?: FlowerTurnLauncherAnchor) => {
     if (flowerTurnLauncherLocked()) return;
@@ -2908,6 +2937,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     setFlowerTurnLauncherAnchor(capturedAnchor ?? null);
     setFlowerTurnLauncherHandoff({
       mode: capturedMode,
+      pluginPage: globalPluginPage(),
       activeSurface: activeSurface(),
       ...(capturedMode === 'activity' ? { activityFlowerOriginPlacement: activityFlowerPlacement() } : {}),
       ...(capturedMode === 'workbench' ? { workbenchAnchor: resolveWorkbenchHandoffAnchor() } : {}),
@@ -3173,6 +3203,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       throw new Error(i18n.t('flowerChat.router.missingThreadID'));
     }
     const target = context;
+    if (!layout.isMobile() && target.pluginPage && target.mode === viewMode() && target.pluginPage === globalPluginPage()) {
+      focusActivityFlowerThread(tid);
+      openActivityFlowerCompanion();
+      return;
+    }
     if (standaloneFilePreview || target.mode === 'activity' || layout.isMobile()) {
       if (standaloneFilePreview) setFlowerProductMountRequested(true);
       else setViewMode('activity', { surfaceId: target.activeSurface, focusSurface: false });
@@ -3820,9 +3855,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   ));
   const activityFlowerExpanded = createMemo(() => activityFlowerPlacement() !== 'collapsed');
   const activityFlowerCompanionVisible = createMemo(() => (
-    canUseFlower() && !pluginPageOpen()
+    canUseFlower()
     && (standaloneFilePreview ? flowerProductMountRequested() : !layout.isMobile())
-    && (standaloneFilePreview || viewMode() === 'workbench' || isEnvSurfaceId(workspaceActivityTab()))
     // Only the floating companion yields to Ask Flower; page hosts stay visible.
     && !activityFlowerLauncherVisible() && !flowerTurnLauncherOpen()
     && activityContentAvailable()
@@ -3831,7 +3865,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   createEffect(() => {
     if (standaloneFilePreview || !activityFlowerCompanionVisible() || settingsSession.present()) return;
     const anchor = activityFlowerAnchor();
-    const target = islandPage() === 'compact' ? anchor : anchor?.closest('[data-floe-shell-slot="top-bar"]');
+    const target = islandPage() === 'compact' ? anchor : anchor?.closest('[data-floe-shell-slot="top-bar"], [data-tessiven-island-titlebar]');
     if (!target) return;
     target.setAttribute(DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR, 'true');
     onCleanup(() => target.removeAttribute(DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR));
@@ -3882,7 +3916,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           : activityFlowerCompanionVisible() && activityFlowerResidentInCompanionHost()))
     && activityContentAvailable()
     && !recoveryBlocking()
-    && !pluginPageOpen()
   ));
   const flowerSurfaceEngaged = createMemo(() => (
     flowerSurfaceVisible()
@@ -4486,13 +4519,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       sidebar: { order: 1, fullScreen: true },
     });
     list.push({
-      id: 'automation', name: i18n.t('automation.title'), icon: ActivityBarAutomationIcon, component: EnvAutomationPage, sidebar: {order:96,fullScreen:true},
+      id: 'automation', name: i18n.t('automation.title'), icon: ActivityBarAutomationIcon, component: () => <EnvAutomationPage registerAsk={automationAsk.register} visible={activityDocumentVisible('automation')} />, sidebar: {order:96,fullScreen:true},
     });
     list.push({
       id: ENV_TESSIVEN_ACTIVITY_ID,
       name: i18n.t('shell.tessivenLabel'),
       icon: ActivityBarTessivenIcon,
-      component: () => <EnvTessivenPage openRequest={tessivenOpenRequest()} visible={tessivenVisible()} />,
+      component: () => <EnvTessivenPage registerAsk={tessivenAsk.register} openRequest={tessivenOpenRequest()} visible={tessivenVisible() && !pluginPageOpen()} />,
       sidebar: { order: 97, fullScreen: true },
     });
     list.push({ id: PENDING_ACTIVITY_PLUGIN_ID, name: i18n.t('uiCopy.plugin.continuity.loading'), icon: ActivityBarPluginsIcon, component: ActivityPageLoading, sidebar: { order: 101, fullScreen: true } });
@@ -5178,7 +5211,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
     if (canUseFlower()) {
       list.push({ id: 'redeven.askFlower', title: i18n.t('flowerTurnLauncher.windowTitle'),
-        category: commandCategory, keybind: 'mod+shift+j', allowWhileTyping: true, icon: FlowerNavigationIcon, execute: openGlobalAskFlower });
+        category: commandCategory, keybind: 'mod+shift+j', allowWhileTyping: true, icon: FlowerNavigationIcon, execute: () => askCurrentPage(document.activeElement) });
       list.push({
         id: 'redeven.env.goToFlower',
         title: i18n.t('shell.commandPalette.goToFlowerTitle'),
@@ -5491,6 +5524,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onPhaseChange={setActivityFlowerCompanionPhase}
     ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} journal={islandJournal()} counts={islandCounts()} readings={islandDeviceReadings()} conversation={islandActions()}
       filter={islandFilter()} onFilter={setIslandFilter} onDraftHeight={setIslandDraftHeight}
+      canAsk={hasRWXPermissions(env()) && !foregroundAskOwner()?.disabled} onAsk={() => askCurrentPage()}
       onResume={() => { const actions = islandActions(); if (actions) actions.resume(); else openActivityFlowerCompanion({ focusComposer: true }); }}
       triggerRef={element => { islandTrigger = element; }} host={setActivityFlowerCompanionContentHost}
       canCompose={Boolean(islandActions()?.compose)} onCompose={() => { islandActions()?.compose?.(); openActivityFlowerCompanion({ focusComposer: true }); }}
@@ -5526,9 +5560,9 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               draftCoordinator={flowerDraftCoordinator}
               captureNewConversationContext={captureNewConversationContext}
               presentation={flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench' ? 'full' : 'companion'}
-              engaged={flowerSurfaceEngaged() && !pluginPageOpen()}
-              transcriptVisible={flowerSurfaceEngaged() && !pluginPageOpen() && !settingsSession.present()}
-              companionPresenceOwner={!accessGateVisible() && !pluginPageOpen()}
+              engaged={flowerSurfaceEngaged()}
+              transcriptVisible={flowerSurfaceEngaged() && !settingsSession.present()}
+              companionPresenceOwner={!accessGateVisible()}
               companionOpen={flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench' || (standaloneFilePreview ? activityFlowerCompanionDetailVisible() : islandPage() === 'chat')}
               companionRegionID="redeven-activity-flower-companion"
               companionSummary={{
@@ -5839,7 +5873,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         <ErrorBoundary fallback={() => <PageLoadError ready={assetRecoveryReady()} />}>
           <Suspense fallback={<ActivityPageLoading />}>
             <div class="h-full min-h-0 flex flex-col">
-              <div class="min-h-0 flex-1"><Show when={standaloneFilePreview} fallback={<EnvTessivenPage openRequest={tessivenOpenRequest()} visible standalone />}><FilePreviewStandalone /></Show></div>
+              <Show when={standaloneTessiven && !layout.isMobile()}><div class="shrink-0" data-tessiven-island-titlebar data-redeven-desktop-titlebar-drag-region="true"><FlowerHeaderAnchor ref={setActivityHeaderAnchor} /></div></Show>
+              <div class="min-h-0 flex-1"><Show when={standaloneFilePreview} fallback={<EnvTessivenPage registerAsk={tessivenAsk.register} openRequest={tessivenOpenRequest()} visible standalone />}><FilePreviewStandalone /></Show></div>
             </div>
           </Suspense>
         </ErrorBoundary>
@@ -5957,7 +5992,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   return (
     <GlobalFlowerContextMenu disabled={flowerTurnLauncherLocked()} enabled={canUseFlower() && hasRWXPermissions(env())} label={i18n.t('flowerTurnLauncher.windowTitle')}
       editingLabels={{ undo: i18n.t('editContextMenu.undo'), redo: i18n.t('editContextMenu.redo'), cut: i18n.t('editContextMenu.cut'), copy: i18n.t('editContextMenu.copy'), paste: i18n.t('editContextMenu.paste'), selectAll: i18n.t('editContextMenu.selectAll'), openLink: i18n.t('editContextMenu.openLink'), copyLink: i18n.t('editContextMenu.copyLink') }}
-      onError={error => notify.error(i18n.t('shell.notifications.copyFailedTitle'), String(error))} prepare={prepareGlobalAskFlower}>
+      onError={error => notify.error(i18n.t('shell.notifications.copyFailedTitle'), String(error))} pageOwner={foregroundAskOwner} prepare={prepareGlobalAskFlower}>
     <FlowerContextSources.Provider value={flowerContextSources}><EnvContext.Provider
       value={{
         resourceCacheAccess,
@@ -6114,7 +6149,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                       until modal exit completes; the global dialog remains a sibling. */}
                   <div data-env-work-surfaces class="h-full min-h-0" inert={restartPreparing() || settingsSession.present()} aria-hidden={restartPreparing() || settingsSession.present() ? 'true' : undefined}>
                     {standalone ? renderStandalone() : renderMainShell()}
-                    <Show when={!standaloneTessiven}>
                       <div
                         ref={setActivityFlowerOverlayHost}
                         class="flower-activity-overlay-host"
@@ -6126,7 +6160,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                         aria-hidden={mobilePluginModalOpen() ? 'true' : undefined}
                       />
                       {renderActivityFlowerCompanion()}
-                    </Show>
                     <Show when={fileBrowserSurfaceHostRequested()}><FileBrowserSurfaceHost /></Show>
                     {renderFlowerProduct()}
                   </div>

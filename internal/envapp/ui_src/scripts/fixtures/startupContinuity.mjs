@@ -31,6 +31,8 @@ export async function createContinuityServer(tls, { fileContinuity = false } = {
     '/_redeven_proxy/api/host-applications/sessions': () => [],
     '/_redeven_proxy/api/host-applications/running': () => catalog().running,
     '/_redeven_proxy/api/forwards': () => ({ forwards: empty ? [] : [{ forward_id: 'continuity-web', name: 'Continuity Web', target_url: 'http://localhost:3000', saved: true, description: '', access_mode: 'unified_proxy', created_at_unix_ms: 1, updated_at_unix_ms: 1, last_opened_at_unix_ms: 1, health: { status: 'healthy' } }] }),
+    '/_redeven_proxy/api/automation/options': () => ({ models: [], tools: [] }),
+    '/_redeven_proxy/api/automation/workflows': () => [],
     '/_redeven_proxy/api/managed-web-services': () => ({ services: [] }),
     '/_redeven_proxy/api/managed-web-services/catalog': () => ({ templates: [] }),
     '/_redeven_proxy/api/container-resources/runtimes': () => ({ engines: [{ endpoint_id: 'local-engine', engine: 'docker', state: 'ready', engine_version: '27.0', capabilities: { collection_stats: true } }] }),

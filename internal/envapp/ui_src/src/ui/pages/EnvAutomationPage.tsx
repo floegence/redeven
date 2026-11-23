@@ -9,7 +9,8 @@ import { EnvAIPage } from './EnvAIPage';
 import { useEnvContext } from './EnvContext';
 import { automationFileNavigation } from '../automation/automationFiles';
 import { AutomationWorkspace } from '../automation/AutomationWorkspace';
-export default function EnvAutomationPage() {
+import type { RegisterFlowerAsk } from '../../../../../flower_ui/src/FlowerAskScope';
+export default function EnvAutomationPage(props: { registerAsk?: RegisterFlowerAsk; visible?: boolean }) {
   const picker = useEnvFilesystemPicker(),
     i18n = useI18n();
   const [select, setSelect] = createSignal<{
@@ -34,6 +35,7 @@ export default function EnvAutomationPage() {
   return (
     <>
       <AutomationWorkspace
+        registerAsk={props.registerAsk} visible={props.visible}
         ready={ready()}
         selectDirectory={(path, accept, purpose) => setSelect({ kind: 'directory', path, accept, prompt: purpose === 'prompt' })}
         selectFile={(path, accept) => setSelect({ kind: 'file', path, accept })}

@@ -100,6 +100,19 @@ async function referenceDirectory() {
   await page.getByRole('button', { name: 'Add reference', exact: true }).click();
 }
 
+it('opens the canvas-local draft from library Ask Flower and binds only its first send', async () => {
+  const runtime = mount();
+  await page.getByRole('heading', { name: 'Tessiven', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ask Flower' }).click();
+  await expect.element(editor()).toHaveFocus();
+  expect(runtime.creates()).toHaveLength(0);
+  expect(runtime.launchTurn).not.toHaveBeenCalled();
+  await editor().fill('Map my service');
+  await send();
+  await expect.poll(() => runtime.launchTurn.mock.calls[0]?.[0].tessiven_canvas_id).toBe('canvas-1');
+  expect(genericAsk).not.toHaveBeenCalled();
+});
+
 it('keeps repeated visits, empty sends, examples and directory selection local while retaining the draft', async () => {
   const runtime = mount();
   for (let visit = 0; visit < 3; visit++) {
