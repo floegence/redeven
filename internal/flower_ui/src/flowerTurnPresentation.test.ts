@@ -41,6 +41,24 @@ const withRun = (value: MessageEntry, runID: string): MessageEntry => ({
 });
 
 describe('canonical turn process presentation', () => {
+  it('retains the process prefix when only a tail message gains turn membership', () => {
+    let reads = 0;
+    const rows = Array.from({ length: 641 }, (_, index) => {
+      const source = entry(`prose-${index}`);
+      return { ...source, get key() { reads++; return source.key; } };
+    });
+    const firstTurn = turn({ intermediate_item_ids: ['prose-0'], final_item_ids: [] });
+    const first = projectFlowerTurnProcess(rows, [firstTurn], ['turn']);
+    reads = 0;
+    const extended = { ...firstTurn, intermediate_item_ids: ['prose-0', 'prose-640'] };
+    const next = projectFlowerTurnProcess(rows, [extended], ['turn'], first);
+    expect(next.groups.get('turn')?.processKeys).toEqual(['prose-0', 'prose-640']);
+    expect(reads).toBeLessThan(64);
+    const corrected = { ...extended, intermediate_item_ids: ['prose-1', 'prose-640'] };
+    expect(projectFlowerTurnProcess(rows, [corrected], ['turn'], next).groups.get('turn')?.processKeys).toEqual(['prose-1', 'prose-640']);
+    expect(first.groups.get('turn')?.processKeys).toEqual(['prose-0']);
+  });
+
   it('does not reclassify stable history on tail edits and observes revised facts inside the prefix', () => {
     let keyReads = 0, proseLive = false;
     const rows = Array.from({ length: 640 }, (_, index) => {

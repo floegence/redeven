@@ -99,8 +99,14 @@ type WorkingTurn = {
 };
 type ProcessPrefix = {
   entries: readonly FlowerTimelineEntry[]; groups: Map<string, WorkingTurn>; facts: Map<string, TurnFacts>;
+  messageIDs: ReadonlySet<string>;
   rowKeys: string[]; rowOwners: string[]; live: Map<NonNullable<ProcessRowFacts['message']>, boolean>;
 };
+function preservesPrefixMembership(before: readonly string[] = [], after: readonly string[] = [], messageIDs: ReadonlySet<string>) {
+  if (after.length < before.length || !before.every((id, index) => after[index] === id)) return false;
+  for (let index = before.length; index < after.length; index++) if (messageIDs.has(after[index])) return false;
+  return true;
+}
 const processPrefixes = new WeakMap<FlowerTurnProcessProjection, { prefix: ProcessPrefix; rowKeys: string[]; rowOwners: string[] }>();
 function copyWorkingTurns(groups: Map<string, WorkingTurn>) {
   return new Map(Array.from(groups, ([id, group]) => [id, { ...group, processKeys: group.processKeys.slice(), responses: group.responses.slice() }]));
@@ -120,7 +126,11 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
   if (prefix && (prefix.entries.length > boundary || !prefix.entries.every((entry, index) => entry === entries[index]))) prefix = undefined;
   if (prefix) for (const id of prefix.groups.keys()) {
     const before = prefix.facts.get(id), after = facts.get(id);
-    if (before?.intermediate !== after?.intermediate || before?.final !== after?.final) { prefix = undefined; break; }
+    if (Boolean(before) !== Boolean(after)
+      || before?.intermediate !== after?.intermediate && !preservesPrefixMembership(before?.turn.intermediate_item_ids, after?.turn.intermediate_item_ids, prefix.messageIDs)
+      || before?.final !== after?.final && !preservesPrefixMembership(before?.turn.final_item_ids, after?.turn.final_item_ids, prefix.messageIDs)) {
+      prefix = undefined; break;
+    }
   }
   if (prefix) for (const [message, wasLive] of prefix.live) {
     if (Boolean(message.live) !== wasLive) { prefix = undefined; break; }
@@ -131,12 +141,13 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
   const retainedRows = rowKeys.length;
   const start = prefix?.entries.length ?? 0;
   const live = boundary > start ? new Map(prefix?.live) : undefined;
+  const messageIDs = boundary > start ? new Set(prefix?.messageIDs) : undefined;
   let breaks = 0;
   // Classify and count each row in one traversal. A growing turn must not
   // rebuild parallel position, membership and count indexes on every frame.
   for (let index = start; index < entries.length; index++) {
-    if (live && index === boundary) prefix = {
-      entries: entries.slice(0, boundary), facts, groups: copyWorkingTurns(groups), rowKeys: rowKeys.slice(), rowOwners: rowOwners.slice(), live,
+    if (live && messageIDs && index === boundary) prefix = {
+      entries: entries.slice(0, boundary), facts, groups: copyWorkingTurns(groups), rowKeys: rowKeys.slice(), rowOwners: rowOwners.slice(), live, messageIDs,
     };
     const entry = entries[index];
     if (coverage.readingBreaks?.has(entry.key)) breaks++;
@@ -156,6 +167,7 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
     let process = row.process;
     group.parentEventCount += row.parentEventCount;
     if (entry.type === 'message') {
+      if (messageIDs && index < boundary) messageIDs.add(message!.id);
       // Interaction responses remain in their canonical turn across runs.
       if (inputResponse) group.responses.push(index);
       group.terminalKey = entry.key;
