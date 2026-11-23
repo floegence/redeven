@@ -3,7 +3,7 @@ type: UI Contract
 title: Terminal session groups
 tags: [ui, terminal, groups, activity, workbench, sqlite]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -36,6 +36,8 @@ Search groups/paths/session presentation, temporarily reveal folded matches; vie
 Search/refresh replaces Quick switch. Desktop rows32px, larger mobile targets. The editor's Floe select shows the program icon in the field and beside each choice. After the disclosure, a group shows one leading icon: the bound agent's mark, or an open/closed folder for Shell. Rounded fill-selected session tiles, no rail. No view/group count badges; paths tooltip, secondary actions menu. Close visible hover/focus/touch; desktop24px actions/compact gap/indent, empty activity no title width. Reveal without title shift.
 
 The editor suggests the program name for an agent group (for example `Pi`) or the directory basename for a shell group. Only a name collision adds a number (`Pi 2`). A typed name or existing name never follows directory or program changes. Different launchers can share a directory without sharing membership.
+
+Group disclosure and its chevron move together and can reverse mid-transition. Folding immediately removes children from keyboard and pointer interaction. Reduced motion switches states without animation. Each terminal pane reserves only 6px before the first column; the terminal grid measures the remaining width.
 
 Group and session marks share a 16px slot with at most 14px of artwork, independent of the larger drag target. Preserve the mark's aspect ratio without an avatar tile. Claude keeps its SVG ink, Codex uses its audited silhouette with the [brand gradient stops](https://github.com/lobehub/lobe-icons/blob/05260484d9f4de68f90cc87a634ae68fa4043efd/src/Codex/components/Color.tsx), and Pi uses the coral, blue and yellow pixel arrangement from the 1.5.2 CLI header. Forced colors use the system foreground. Browser acceptance checks visible bounds and at least 3:1 contrast against the rendered adjacent surface.
 

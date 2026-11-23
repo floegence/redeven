@@ -282,6 +282,22 @@ function sanitizeDragPreviewClone(clone: HTMLElement) {
   }
 }
 
+function TerminalGroupSessions(props: { expanded: boolean; id: string; children: JSX.Element }) {
+  let region: HTMLDivElement | undefined;
+  const presence = createFloatingPresence({ open: () => props.expanded, element: () => region });
+  return (
+    <div ref={region} class="terminal-group-disclosure" inert={!props.expanded}>
+      <Show when={presence.mounted()}>
+        <div class="min-h-0 overflow-y-clip">
+          <div class="relative pt-0.5" data-terminal-group-sessions={props.id} data-terminal-tree-children={props.id}>
+            {props.children}
+          </div>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
 export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
   const i18n = useI18n();
   const sidebarWidth = () => (props.mobile ? 232 : props.width ?? 258);
@@ -611,7 +627,7 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
     if (!drawerDialogEl) return [];
     return Array.from(drawerDialogEl.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-    )).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+    )).filter((element) => !element.closest('[inert], [aria-hidden="true"]') && element.tabIndex >= 0);
   };
 
   createEffect(() => {
@@ -657,7 +673,7 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
   const focusSessionOrFallback = (sessionId: string | null) => {
     const replacement = sessionId
       ? Array.from(drawerDialogEl?.querySelectorAll<HTMLButtonElement>('button[data-terminal-session-id]') ?? [])
-          .find((button) => button.dataset.terminalSessionId === sessionId)
+          .find((button) => button.dataset.terminalSessionId === sessionId && !button.closest('[inert]'))
       : null;
     const fallback = replacement
       ?? drawerInitialFocus()
@@ -991,7 +1007,7 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
 ${navigationGroup().defaultWorkingDir}`}
                             onClick={() => props.onToggleGroup?.(navigationGroup().id)}
                           >
-                            <ChevronRight class={`h-3 w-3 shrink-0 text-muted-foreground transition-transform ${navigationGroup().expanded ? 'rotate-90' : ''}`} />
+                            <ChevronRight class="terminal-group-chevron h-3 w-3 shrink-0 text-muted-foreground" />
                             <Show when={navigationGroup().launcher} fallback={
                               <Show when={navigationGroup().expanded} fallback={<FolderIcon size={16} />}><FolderOpenIcon size={16} /></Show>
                             }>{agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}</Show>
@@ -1020,12 +1036,7 @@ ${navigationGroup().defaultWorkingDir}`}
                             </button>
                           </Show>
                         </div>
-                        <Show when={navigationGroup().expanded}>
-                          <div
-                            class="relative mt-0.5"
-                            data-terminal-group-sessions={navigationGroup().id}
-                            data-terminal-tree-children={navigationGroup().id}
-                          >
+                        <TerminalGroupSessions expanded={navigationGroup().expanded} id={navigationGroup().id}>
                             <For each={navigationGroup().itemIds}>
                     {(sessionId) => {
                       const navigationIndex = createMemo(() => props.itemIds.indexOf(sessionId));
@@ -1319,7 +1330,7 @@ ${navigationGroup().defaultWorkingDir}`}
                           <button type="button" class="terminal-session-close relative z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
                             disabled={!item().closable || (!props.connected && item().failureKind !== "creation")} data-terminal-session-close={sessionId} aria-label={i18n.t('terminal.close') + ': ' + item().title} title={i18n.t('terminal.close')}
                             onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); props.onCloseSession(sessionId); }}><X class="h-3 w-3" /></button>
-                          <button type="button" class={`terminal-session-more relative z-20 flex cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent ${props.mobile ? 'h-11 w-11' : 'h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}
+                          <button type="button" class={`terminal-session-more relative z-20 flex cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent ${props.mobile ? 'h-11 w-11' : 'h-6 w-6'}`}
                             data-testid={`terminal-session-actions-${sessionId}`}
                             aria-label={`${i18n.t('common.actions.more')}: ${item().title}`}
                             aria-haspopup="menu"
@@ -1331,8 +1342,7 @@ ${navigationGroup().defaultWorkingDir}`}
                       );
                     }}
                             </For>
-                          </div>
-                        </Show>
+                        </TerminalGroupSessions>
                       </div>
                     )}
                   </Index>

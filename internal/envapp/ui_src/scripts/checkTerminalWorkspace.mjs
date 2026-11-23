@@ -121,6 +121,14 @@ try {
   report.checks.push('Grid only rearranges existing view members and retains their runtime nodes');
   await expect(panel.locator('[data-floe-split-pane]:visible')).toHaveCount(4);
   const ids = await panel.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-floe-split-pane')));
+  for (const pane of await panel.locator('[data-floe-split-pane]:visible').all()) {
+    const canvas = await pane.locator('[data-terminal-semantic-canvas]').boundingBox();
+    const runtimeBox = await pane.locator('[data-terminal-runtime-session]').boundingBox();
+    assert.ok(canvas && runtimeBox);
+    assert.equal(canvas.x - runtimeBox.x, 6);
+    assert.equal(canvas.width, runtimeBox.width - 6);
+  }
+  report.checks.push('each split terminal canvas uses the full available width after a 6px left inset');
   const traces = [];
   for (const [index, id] of ids.entries()) {
     const pane = panel.locator('[data-floe-split-pane="' + id + '"]');

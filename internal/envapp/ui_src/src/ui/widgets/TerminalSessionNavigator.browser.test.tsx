@@ -3,7 +3,7 @@ import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -200,23 +200,56 @@ it.each(['light', 'dark'])('uses rounded session tiles and a clean selected row 
   await page.screenshot({ element: host, path: '../../../node_modules/.cache/terminal-workspace/sidebar-' + theme + '.png' });
 });
 
-it.each([false])('collapses groups and restores the compact folder row (mobile=%s)', async (mobile) => {
+it.each([false, true])('reverses a folding group without replacing the session rows (mobile=%s)', async (mobile) => {
   const host = mountNavigator(mobile);
   await settleLayout();
   const empty = host.querySelector('[data-terminal-tree-group="empty"]')!;
   expect(empty.querySelector('[data-terminal-tree-trunk], [data-terminal-tree-rail]')).toBeNull();
 
   const toggle = host.querySelector<HTMLButtonElement>('[data-testid="terminal-group-toggle-workspace"]')!;
+  const group = toggle.closest('[data-terminal-tree-group]')!;
+  const row = group.querySelector<HTMLButtonElement>('[data-terminal-session-id="first"]')!;
+  const initialHeight = group.getBoundingClientRect().height;
+  toggle.focus();
   toggle.click();
-  await settleLayout();
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
-  const folded = host.querySelector('[data-terminal-tree-group="workspace"]')!;
-  expect(folded.querySelector('[data-terminal-tree-trunk], [data-terminal-tree-rail], [data-terminal-tree-child]')).toBeNull();
-
+  expect(row.closest('[inert]')).not.toBeNull();
+  row.focus();
+  expect(document.activeElement).toBe(toggle);
+  const transition = group.getAnimations({ subtree: true }).find(animation =>
+    animation instanceof CSSTransition && animation.transitionProperty === 'grid-template-rows');
+  expect(transition).toBeDefined();
+  transition!.pause();
+  transition!.currentTime = Number(transition!.effect!.getTiming().duration) / 2;
+  const intermediate = group.getBoundingClientRect().height;
+  expect(intermediate).toBeLessThan(initialHeight);
+  expect(intermediate).toBeGreaterThan(toggle.getBoundingClientRect().height);
   toggle.click();
-  await settleLayout();
-  expect(toggle.getAttribute('aria-expanded')).toBe('true');
-  expectCompactGroup(host, 'workspace');
+  expect(group.querySelector('[data-terminal-session-id="first"]')).toBe(row);
+  expect(row.closest('[inert]')).toBeNull();
+  await expect.poll(() => group.getBoundingClientRect().height).toBe(initialHeight);
+  toggle.click();
+  await expect.poll(() => group.querySelector('[data-terminal-tree-child]')).toBeNull();
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => group.getBoundingClientRect().height).toBe(initialHeight);
+});
+
+it('folds immediately when reduced motion is requested', async () => {
+  const media = commands as unknown as { emulateMediaPreferences: (preferences: { reducedMotion: 'reduce' | null }) => Promise<void> };
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  try {
+    const host = mountNavigator(false);
+    const group = host.querySelector<HTMLElement>('[data-terminal-tree-group="workspace"]')!;
+    const toggle = group.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+    const fullHeight = group.offsetHeight;
+    toggle.click();
+    expect(group.offsetHeight).toBeLessThan(fullHeight);
+    expect(group.getAnimations({ subtree: true })).toHaveLength(0);
+    toggle.click();
+    expect(group.offsetHeight).toBe(fullHeight);
+  } finally {
+    await media.emulateMediaPreferences({ reducedMotion: null });
+  }
 });
 
 
@@ -229,6 +262,7 @@ it('opens mobile navigation without focusing an input and gives session actions 
   expect(action).not.toBeNull();
   expect(action!.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
   expect(action!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(getComputedStyle(action!).opacity).toBe('1');
   expect(host.querySelector('[data-terminal-tree-rail]')?.getBoundingClientRect().width ?? 0).toBe(0);
   await page.screenshot({ element: host, path: '../../../node_modules/.cache/mobile-navigation/terminal-populated.png' });
 });
@@ -278,7 +312,13 @@ it('preserves useful title width in the narrow sidebar without moving hover acti
   expect(title.getBoundingClientRect().width).toBeGreaterThanOrEqual(96);
   expect(row.querySelector('[data-terminal-output-slot]')).toBeNull();
   const before = title.getBoundingClientRect().width;
+  await page.getByTestId('terminal-session-filter').hover();
+  await expect.poll(() => getComputedStyle(more).opacity).toBe('0');
   await page.getByTestId('terminal-session-actions-first').hover();
+  await expect.poll(() => getComputedStyle(more).opacity).toBe('1');
+  close.focus();
+  await page.getByTestId('terminal-session-filter').hover();
+  expect(getComputedStyle(close).opacity).toBe('1');
   expect(title.getBoundingClientRect().width).toBe(before);
   expect(close.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
   expect(more.getBoundingClientRect().left).toBeGreaterThanOrEqual(close.getBoundingClientRect().right);
