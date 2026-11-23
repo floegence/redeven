@@ -1291,7 +1291,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
         const companion = frame.getBoundingClientRect();
         return { headerHeight: bounds.height, entryWidth: entry.width, entryHeight: entry.height,
           centered: Math.abs(entry.left + entry.width / 2 - bounds.left - bounds.width / 2) < 1,
-          inside: companion.top >= bounds.top && companion.bottom <= bounds.bottom,
+          inside: Math.abs(companion.top - anchor.parentElement.getBoundingClientRect().top) < 1 && companion.top >= bounds.top && companion.bottom <= bounds.bottom,
           aligned: Math.abs(companion.bottom - entry.bottom) < 1,
           footerAnchor: Boolean(globalThis.document.querySelector('[data-terminal-flower-anchor]')),
           sameComposer: globalThis.__redevenBuiltFlowerIdentity.composer === globalThis.document.querySelector('.flower-composer textarea'),

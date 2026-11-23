@@ -3,14 +3,15 @@
   grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
 }
 [data-floe-shell-slot='top-bar']:has([data-flower-header-anchor]) > div > :last-child { justify-self: end; }
-[data-flower-header-anchor] { width: 108px; height: 26px; margin: auto; position: relative; top: 50%; transform: translateY(-50%); pointer-events: none; }
+[data-flower-header-anchor] { width: 108px; height: 26px; margin-inline: auto; pointer-events: none; }
 .flower-header-surface.floe-bottom-bar-companion {
-  --floe-bottom-bar-companion-collapsed-radius: 16px;
-  --floe-bottom-bar-companion-expanded-radius: 17px;
+  --floe-bottom-bar-companion-collapsed-radius: 0 0 14px 14px;
+  --floe-bottom-bar-companion-expanded-radius: 0 0 17px 17px;
   --island-paper: color-mix(in srgb, var(--popover) 94%, var(--foreground));
   background: var(--island-paper); color: var(--popover-foreground);
   border-color: color-mix(in srgb, var(--foreground) 18%, var(--popover));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 4%, transparent), 0 2px 5px color-mix(in srgb, var(--foreground) 9%, transparent);
+  border-top-color: transparent;
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--foreground) 3%, transparent), 0 2px 5px color-mix(in srgb, var(--foreground) 9%, transparent);
   transform-origin: top center; app-region: no-drag;
   transition: width 270ms cubic-bezier(.2,.8,.2,1), height 270ms cubic-bezier(.2,.8,.2,1), left 270ms cubic-bezier(.2,.8,.2,1), border-radius 210ms ease, box-shadow 210ms ease;
 }
@@ -24,10 +25,11 @@
 .flower-island-spine { flex: none; height: 30px; justify-content: space-between; padding: 0 8px; }
 .flower-island[data-island-page='compact'] .flower-island-spine { padding: 0; height: 100%; }
 .flower-island-trigger { justify-content: center; gap: 8px; min-width: 0; height: 100%; border-radius: 14px; padding: 0 7px; }
-.flower-island[data-island-page='compact'] .flower-island-trigger { width: 100%; }
+.flower-island[data-island-page='compact'] .flower-island-trigger { width: 100%; gap: 5px; border-radius: 0 0 13px 13px; }
 .flower-island-mark { width: 16px; height: 16px; flex: none; }
 .flower-island-seam { height: 11px; width: 1px; background: var(--border); }
 .flower-island-counter { gap: 4px; font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; }
+.flower-island-meter { color: var(--success); flex: none; }
 .flower-island-actions { display: flex; gap: 2px; }
 .flower-island-counter i, .flower-island-unread { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--muted-foreground); }
 .flower-island-counter i[data-tone='active'] { background: var(--success); }

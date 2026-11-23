@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PenLine, CircleCheck, CircleAlert, CircleDot, Clock3, MessageSquareText } from 'lucide-solid';
+import { AudioLines, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, PenLine, CircleCheck, CircleAlert, CircleDot, Clock3, MessageSquareText } from 'lucide-solid';
 import { FlowerIcon } from '../../../../../flower_ui/src/icons/FlowerIcon';
 import { islandRowActive, islandRowNeedsInput, type FlowerIslandRow } from '../../../../../flower_ui/src/flowerIslandOverview';
 import { useI18n } from '../i18n';
@@ -17,6 +17,7 @@ export function FlowerHeaderIsland(props: {
   const [filter, setFilter] = createSignal<'all' | 'active' | 'unread'>('all');
   const activeCount = createMemo(() => props.rows.filter(islandRowActive).length);
   const unreadCount = createMemo(() => props.rows.filter(row => row.unread).length);
+  const countLabel = (count: number) => count > 99 ? '99+' : i18n.formatNumber(count);
   const rows = createMemo(() => props.page === 'notice' ? props.journal.slice(0, 1) : props.page === 'recent' ? props.journal.slice(0, 3) : props.page !== 'list' ? [] : props.rows.filter(row => filter() === 'all' || (filter() === 'active' ? islandRowActive(row) : row.unread)));
   let hover: ReturnType<typeof setTimeout> | undefined;
   let leave: ReturnType<typeof setTimeout> | undefined;
@@ -42,14 +43,14 @@ export function FlowerHeaderIsland(props: {
     onPointerLeave={() => { cancel(); if (props.page === 'recent' && !root.contains(document.activeElement)) leave = setTimeout(() => props.onPage('compact'), 240); }}
     onFocusOut={event => { if (props.page === 'recent' && event.relatedTarget instanceof Node && !root.contains(event.relatedTarget) && !root.matches(':hover')) props.onPage('compact'); }}>
     <div class="flower-island-spine"><button type="button" ref={element => { trigger = element; props.triggerRef(element); }}
-      class="flower-island-trigger" aria-label={`${i18n.t('shell.nav.flower')}: ${i18n.t('flowerSurface.threadList.statusRunning')} ${activeCount()}, ${i18n.t('flowerSurface.threadList.unread')} ${unreadCount()}`}
+      class="flower-island-trigger" aria-label={`${i18n.t('shell.nav.flower')}: ${i18n.t('flowerIsland.active')} ${activeCount()}, ${i18n.t('flowerSurface.threadList.unread')} ${unreadCount()}`}
       aria-controls="flower-island-content" aria-expanded={props.page !== 'compact'}
       onKeyDown={event => { if (event.key === 'ArrowDown') { event.preventDefault(); cancel(); props.onPage('recent'); } }}
       onClick={() => { cancel(); if (props.page === 'notice' && props.journal[0]) props.onThread(props.journal[0].id); else if (props.page === 'compact') props.onPage('recent'); else if (props.page === 'recent' || props.page === 'chat') props.onPage('list'); else close(); }}>
       <FlowerIcon class="flower-island-mark"/><span class="flower-island-seam" aria-hidden="true"/>
-      <span class="flower-island-counter" aria-hidden="true"><i data-tone={activeCount() ? 'active' : 'quiet'}/>{activeCount()}</span>
-      <Show when={unreadCount()}><span class="flower-island-counter" aria-hidden="true"><i data-tone="unread"/>{unreadCount()}</span></Show>
-      <Show when={props.page === 'compact'}><ChevronDown size={11}/></Show></button>
+      <span class="flower-island-counter" aria-hidden="true"><Show when={activeCount()} fallback={<i data-tone="quiet"/>}><AudioLines class="flower-island-meter" size={11}/></Show>{countLabel(activeCount())}</span>
+      <Show when={unreadCount()}><span class="flower-island-counter" aria-hidden="true"><i data-tone="unread"/>{countLabel(unreadCount())}</span></Show>
+      <Show when={props.page === 'compact' && !unreadCount()}><ChevronDown size={11}/></Show></button>
       <Show when={props.page !== 'compact'}><div class="flower-island-actions"><Show when={props.page === 'recent' || props.page === 'list'}><button class="flower-island-tool" data-island-resume type="button" aria-label={i18n.t('flowerIsland.resume')} title={i18n.t('flowerIsland.resume')} onClick={props.onResume}><MessageSquareText size={15}/></button></Show><button class="flower-island-tool" type="button" aria-label={i18n.t('shell.flowerCompanion.collapse')} title={i18n.t('shell.flowerCompanion.collapse')} onClick={close}><ChevronUp size={15}/></button></div></Show></div>
     <div id="flower-island-content" class="flower-island-content" hidden={props.page === 'compact'} inert={props.page === 'compact'}>
       <Show when={props.page !== 'compact' && props.page !== 'notice'}><div class="flower-island-heading">

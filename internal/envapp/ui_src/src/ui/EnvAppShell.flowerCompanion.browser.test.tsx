@@ -3873,6 +3873,21 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(announcement.hasAttribute('aria-live')).toBe(false);
   });
 
+  it('retracts an unattended notice and keeps its thread available from the keyboard', async () => {
+    await page.viewport(1280, 800);
+    const fixture = await mountShell();
+    setIslandFixtureRows([{ ...islandFixtureRows()[0], status: 'waiting_approval', unread: true }]);
+    const pageName = () => fixture.companion.querySelector<HTMLElement>('[data-island-page]')?.dataset.islandPage;
+    await vi.waitFor(() => expect(pageName()).toBe('notice'));
+    await vi.waitFor(() => expect(pageName()).toBe('compact'), { timeout: 5500 });
+    fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(pageName()).toBe('recent');
+    expect(fixture.companion.querySelector('.flower-island-row')?.textContent).toContain('Review release notes');
+    expect(document.querySelector('[data-testid="activity-flower-composer"]')).toBe(fixture.textarea);
+    expect(envAIPageMountSequence).toBe(1);
+  }, 10000);
+
   it('does not re-arm completion from late presence while expanded or on the full Flower page', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
