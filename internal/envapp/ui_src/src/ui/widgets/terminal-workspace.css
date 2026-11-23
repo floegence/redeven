@@ -178,5 +178,10 @@
 .terminal-layout-option:hover { color: var(--popover-foreground); background: var(--floe-state-hover); border-color: var(--muted-foreground); }
 .terminal-layout-option[aria-pressed='true'] { color: var(--popover-foreground); background: var(--floe-state-selected); border-color: var(--popover-foreground); }
 .terminal-layout-option:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.terminal-new-view-trigger { width: 24px; height: 24px; padding: 0; }
+[data-terminal-layout-gallery='new'] .terminal-layout-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+[data-terminal-layout-gallery='new'] .terminal-layout-option { height: auto; min-height: 60px; flex-direction: column; gap: 5px; padding: 6px 3px; font-size: 11px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+[data-terminal-layout-gallery='new'] [data-terminal-layout-preview] { width: 34px; height: 24px; }
+@media (pointer: coarse) { .terminal-new-view-trigger { width: 44px; height: 44px; } }
 @media (pointer: coarse) { .terminal-view-layout-action { width: 40px; height: 40px; padding: 8px; } .terminal-layout-option { height: 50px; } }
 @media (forced-colors: active) { .terminal-layout-option[aria-pressed='true'] { border: 2px solid Highlight; } }

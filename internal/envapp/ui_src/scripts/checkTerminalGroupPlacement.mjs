@@ -102,6 +102,7 @@ try {
     await page.screenshot({path: path.join(root, `${mode}.png`)});
   }
   await panel.getByRole('button', {name: 'New view', exact: true}).click();
+  await page.getByRole('button', {name: 'Single pane', exact: true}).click();
   const view = panel.locator('[data-terminal-view-id][aria-pressed=true]');
   const id = await view.getAttribute('data-terminal-view-id');
   const pane = panel.locator('[data-floe-split-pane]:visible');

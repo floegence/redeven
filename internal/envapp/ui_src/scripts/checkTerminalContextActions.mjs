@@ -25,9 +25,11 @@ try {
   const activeView = panel.locator('[data-terminal-view-id][aria-pressed=true]');
   const newView = panel.getByRole('button', { name: 'New view', exact: true });
   await newView.click();
+  await page.getByRole('button', { name: 'Single pane', exact: true }).click();
   const firstId = await activeView.getAttribute('data-terminal-view-id');
   const firstView = panel.locator(`[data-terminal-view-id="${firstId}"]`);
   await newView.click();
+  await page.getByRole('button', { name: 'Single pane', exact: true }).click();
   await expect(firstView).toHaveAttribute('aria-pressed', 'false');
   const sessions = panel.locator('[data-terminal-session-id]');
   const count = await sessions.count();

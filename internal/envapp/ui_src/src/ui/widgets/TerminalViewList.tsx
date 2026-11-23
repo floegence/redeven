@@ -1,10 +1,10 @@
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { Button, Dropdown } from '@floegence/floe-webapp-core/ui';
-import { MoreHorizontal, Pencil, Plus, Refresh, Trash } from '@floegence/floe-webapp-core/icons';
-import { type SplitWorkspaceArrangement } from '@floegence/floe-webapp-core/layout';
+import { MoreHorizontal, Pencil, Refresh, Trash } from '@floegence/floe-webapp-core/icons';
+import { type SplitWorkspaceArrangement, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import type { TerminalViewCatalog } from '../services/terminalViewCatalog';
 import { useI18n } from '../i18n';
-import { TerminalLayoutPicker } from './TerminalLayoutPicker';
+import { TerminalLayoutPicker, TerminalNewViewPicker } from './TerminalLayoutPicker';
 import { Dialog } from '../primitives/EnvAppModal';
 import { FloatingContextMenu } from './FloatingContextMenu';
 
@@ -14,7 +14,7 @@ export function TerminalViewList(props: {
   query: string;
   disabled: boolean;
   onSelect: (id: string) => void;
-  onNew: () => void;
+  onNew: (template: SplitWorkspaceLayout) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   arrangements: (id: string) => readonly SplitWorkspaceArrangement[];
@@ -46,7 +46,7 @@ export function TerminalViewList(props: {
   return <section class="terminal-view-list" aria-label={i18n.t('terminalWorkspace.views')} data-terminal-view-list>
     <div class="terminal-view-list-heading">
       <span class="flex items-center">{i18n.t('terminalWorkspace.views')}<Show when={props.catalog.pending() && !props.catalog.error()}><span class="ml-2" role="status" title={i18n.t('terminalWorkspace.savingViews')} aria-label={i18n.t('terminalWorkspace.savingViews')}><Refresh class="h-3 w-3 animate-spin motion-reduce:animate-none" /></span></Show></span>
-      <Button variant="ghost" size="sm" class="h-6 w-6 p-0" disabled={props.disabled || !props.catalog.ready()} onClick={props.onNew} title={i18n.t('terminalWorkspace.newView')} aria-label={i18n.t('terminalWorkspace.newView')}><Plus class="h-3.5 w-3.5" /></Button>
+      <TerminalNewViewPicker disabled={props.disabled || !props.catalog.ready()} onSelect={props.onNew} />
     </div>
     <Show when={props.catalog.error()}>
       <div role="alert" class="terminal-view-error"><span>{i18n.t('terminalWorkspace.viewSaveError')}</span><Button variant="ghost" size="sm" disabled={props.catalog.saving()} onClick={() => void props.catalog.reload()}>{i18n.t('terminalWorkspace.reloadViews')}</Button></div>

@@ -883,6 +883,7 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(() => rpcState.views.length).toBe(1);
     const first = rpcState.views[0];
     await userEvent.click(page.getByRole('button', { name: 'New view', exact: true }));
+    await userEvent.click(page.getByRole('button', { name: 'Single pane', exact: true }));
     await expect.poll(() => rpcState.views.length).toBe(2);
     expect(create).toHaveBeenCalledTimes(3);
     expect(rpcState.views.find(view => view.id !== first.id)?.layout).toEqual({ type: 'pane', id: 'new-view-3' });
@@ -902,6 +903,50 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').map(node => node.getAttribute('data-floe-split-pane'))).toEqual(['new-view-5']);
     expect(host.querySelector('[data-terminal-view-id][aria-pressed="true"]')).toBeNull();
     expect(rpcState.views).toHaveLength(2);
+  });
+
+  it('creates each pictured view with one fresh session and independent vacant panes', async () => {
+    await page.viewport(1280, 800);
+    let sequence = 0;
+    const create = vi.fn(async () => createdSession(`preset-session-${++sequence}`));
+    const host = renderCreateFlow(create);
+    await expect.poll(() => runtimeState.propsBySession.has('preset-session-1')).toBe(true);
+    const add = page.getByRole('button', { name: 'New view', exact: true });
+    await userEvent.click(add);
+    const names = ['Single pane', 'Two columns', 'Two rows', 'Three columns', 'Main left', 'Grid'];
+    const counts = [1, 2, 2, 3, 3, 4];
+    const option = (index: number) => page.getByRole('button', { name: names[index], exact: true });
+    await expect.element(option(0)).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect.element(option(3)).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(add).toHaveFocus();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(rpcState.views).toHaveLength(0);
+    const vacancies = new Set<string>();
+    const geometry = (element: Element) => [...element.querySelectorAll('rect')].map(rect => ['x', 'y', 'width', 'height'].map(attr => rect.getAttribute(attr)));
+    for (const [index, count] of counts.entries()) {
+      const previous = structuredClone(rpcState.views);
+      await userEvent.click(add);
+      const preview = geometry(option(index).element());
+      expect(preview).toHaveLength(count);
+      await userEvent.click(option(index));
+      await expect.poll(() => rpcState.views.length).toBe(index + 1);
+      expect(rpcState.views.slice(0, -1)).toEqual(previous);
+      expect(create).toHaveBeenCalledTimes(index + 2);
+      const view = rpcState.views.at(-1)!;
+      expect(host.querySelector(`[data-terminal-view-id="${view.id}"]`)?.getAttribute('aria-pressed')).toBe('true');
+      expect(geometry(host.querySelector(`[data-terminal-view-layout="${view.id}"]`)!)).toEqual(preview);
+      expect(splitWorkspaceItems(view.layout)[0]).toBe(`preset-session-${index + 2}`);
+      expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(count);
+      const empty = visibleElements(host, '[data-terminal-vacant-slot]');
+      expect(empty).toHaveLength(count - 1);
+      for (const slot of empty) {
+        const id = slot.getAttribute('data-terminal-vacant-slot')!;
+        expect(vacancies.has(id)).toBe(false);
+        vacancies.add(id);
+      }
+    }
   });
 
   it('keeps the existing pane active and visible while a split session is being created', async () => {

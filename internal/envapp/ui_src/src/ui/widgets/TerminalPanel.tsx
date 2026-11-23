@@ -1769,7 +1769,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     }
     workspace.commit(next);
   };
-  const createWorkspaceView = async () => {
+  const createWorkspaceView = async (template: SplitWorkspaceLayout) => {
     if (workspaceBusy() || !connected() || !terminalCatalog?.viewCatalog.ready()) return;
     const group = terminalGroups().find(group => group.id === activeGroupId()) ?? terminalGroups()[0];
     if (!group) return;
@@ -1780,7 +1780,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     try {
       const id = await beginCreateSession(undefined, group.defaultWorkingDir, group.id, false);
       if (id && env.env_id() === environment && workspace.activeViewId() === selectedView && activeSessionId() === selectedSession) batch(() => {
-        workspace.newView(id); markSessionMounted(id); setActiveSessionId(id);
+        workspace.newView(id, template); markSessionMounted(id); setActiveSessionId(id);
+        if (navigationOverlay()) setSessionDrawerOpen(false);
       });
     } finally { setWorkspaceBusy(false); }
   };
@@ -4924,7 +4925,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onFilterQueryChange={setSessionFilterQuery}
         viewList={<Show when={terminalCatalog?.viewCatalog}>{catalog => <TerminalViewList catalog={catalog()} activeId={workspace.activeViewId()} query={sessionFilterQuery()} disabled={workspaceBusy() || !connected()}
           contextMenuId={viewMenuId} menuRef={setViewMenuEl} onEditingChange={setEditingView}
-          onNew={() => void createWorkspaceView()} onSelect={id => { workspace.activateView(id); if (navigationOverlay()) setSessionDrawerOpen(false); }} onRename={workspace.renameView} onDelete={workspace.removeView} arrangements={workspace.availableArrangements} onArrange={applyWorkspaceArrangement} />}</Show>}
+          onNew={createWorkspaceView} onSelect={id => { workspace.activateView(id); if (navigationOverlay()) setSessionDrawerOpen(false); }} onRename={workspace.renameView} onDelete={workspace.removeView} arrangements={workspace.availableArrangements} onArrange={applyWorkspaceArrangement} />}</Show>}
         dragPreviewBoundary={navigationContainer}
         footerActions={<Show when={!navigationOverlay()}>
           <FeedbackIndicator label={i18n.t('terminal.title')} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => rootEl ?? undefined} entries={error() ? [{ id: 'terminal', severity: 'error', summary: error()! }] : []} />

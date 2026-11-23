@@ -240,6 +240,7 @@ try {
   report.checks.push('explicit split creates a fresh same-group PTY without reusing hidden sessions');
   const sessionsBeforeView = await restored.locator('[data-terminal-session-id]').count();
   await restored.getByRole('button', { name: 'New view', exact: true }).click();
+  await page.getByRole('button', { name: 'Single pane', exact: true }).click();
   await expect(restored.locator('[data-terminal-session-id]')).toHaveCount(sessionsBeforeView + 1);
   await expect(restored.locator('[data-terminal-view-id]')).toHaveCount(2);
   const secondViewId = await restored.locator('[data-terminal-view-id][aria-pressed="true"]').getAttribute('data-terminal-view-id');
