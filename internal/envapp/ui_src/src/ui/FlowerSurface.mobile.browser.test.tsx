@@ -339,7 +339,10 @@ it('lets the host toggle a retained mobile drawer and keeps search state through
 it('reveals a workspace selection when the mobile conversation drawer is reopened', async () => {
   await page.viewport(393, 720);
   const [open, setOpen] = createSignal(false);
-  const threads = Array.from({ length: 14 }, (_, index) => thread({ thread_id: `workspace-${index}`, title: `Workspace conversation ${index}`, working_dir: '/workspace/mobile', created_at_ms: 1000 - index }));
+  const threads = Array.from({ length: 14 }, (_, index) => thread({
+    thread_id: `workspace-${index}`, title: `Workspace conversation ${index}`,
+    working_dir: '/workspace/mobile', project_dir: '/workspace/mobile', created_at_ms: 1000 - index,
+  }));
   const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => threads,
     loadThread: async id => liveBootstrap(threads.find(item => item.thread_id === id)!) }, {
     get mobileThreadsOpen() { return open(); }, onMobileThreadsOpenChange: setOpen,

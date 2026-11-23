@@ -6,7 +6,6 @@ import { page, userEvent } from 'vitest/browser';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import {
   adapter,
-  mutableSettingsAdapter,
   renderSurfaceWithAdapterProps,
   settingsSnapshot,
   waitFor,
@@ -63,9 +62,16 @@ it.each([['light', 544], ['dark', 544], ['dark', 360]] as const)('keeps the comp
   expect(document.querySelector('[data-flower-composer-more-item="model_reasoning"]')).not.toBeNull();
 });
 
-it('keeps permission changes accessible through More without exposing a directory or replacing the draft', async () => {
+it.each([undefined, '/chosen-project'])('sends the retained draft after changing permission through More with directory preference %j', async rememberedDirectory => {
   await page.viewport(1280, 900);
-  const source = { ...mutableSettingsAdapter(true),
+  const source = {
+    ...adapter(true),
+    loadSettings: async () => ({
+      ...settingsSnapshot(true),
+      conversation_preferences: rememberedDirectory === undefined ? undefined : {
+        revision: 1, working_dir: rememberedDirectory, reasoning_by_model: {},
+      },
+    }),
     getWorkingDirectoryPathContext: vi.fn(async () => ({ agentHomePathAbs: '/workspace', homePathAbs: '/workspace', defaultRootId: 'workspace',
       roots: [{ id: 'workspace', label: 'Workspace', pathAbs: '/workspace', kind: 'home', permissions: { read: true, write: true } }] })),
     listWorkingDirectoryEntries: vi.fn(async () => []),
@@ -76,7 +82,8 @@ it('keeps permission changes accessible through More without exposing a director
   Object.assign(runtime.style, { width: '544px', height: '620px' });
   await waitFor(() => Boolean(runtime.querySelector('.flower-composer-more-button')));
   const editor = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
-  await userEvent.fill(editor, 'Retained draft 中文');
+  const draft = 'Retained draft 中文';
+  await userEvent.fill(editor, draft);
   expect(runtime.querySelectorAll('[data-flower-composer-inline-item]')).toHaveLength(0);
   expect(runtime.querySelector('.flower-working-directory-control')).toBeNull();
   await userEvent.click(runtime.querySelector<HTMLButtonElement>('.flower-composer-more-button')!);
@@ -86,12 +93,15 @@ it('keeps permission changes accessible through More without exposing a director
   await userEvent.click(document.querySelector<HTMLButtonElement>('.flower-permission-menu-item[data-permission-type="full_access"]')!);
   await waitFor(() => document.querySelector('[data-flower-composer-more-item="permission"] .flower-permission-selector')?.getAttribute('data-permission-type') === 'full_access');
   expect(runtime.querySelector('.flower-composer textarea')).toBe(editor);
-  expect(editor.value).toBe('Retained draft 中文');
+  expect(editor.value).toBe(draft);
   expect(runtime.querySelectorAll('[data-flower-composer-inline-item]')).toHaveLength(0);
-  await userEvent.fill(editor, 'Retained draft 中文');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => !document.querySelector('[data-flower-composer-more-panel]'));
+  await userEvent.click(editor);
   await userEvent.keyboard('{Enter}');
-  await waitFor(() => vi.mocked(source.launchTurn).mock.calls.length > 0);
-  expect(source.launchTurn).toHaveBeenCalledWith(expect.objectContaining({ working_dir: '/workspace', permission_type: 'full_access' }));
+  await vi.waitFor(() => expect(source.launchTurn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    prompt: draft, working_dir: rememberedDirectory ?? '', permission_type: 'full_access',
+  })));
 });
 
 it('treats a measured zero-width control viewport as no space rather than restoring every control', async () => {
