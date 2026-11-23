@@ -514,6 +514,34 @@ try {
   const bar = page.locator('[data-floe-shell-slot="top-bar"]:visible');
   const search = bar.getByRole('button', { name: '搜索命令...' });
   const downloads = bar.getByRole('button', { name: '下载', exact: true });
+  const slide = async (mode, reduced) => {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const tab = bar.getByRole('tab', { name: mode, exact: true });
+    const samples = await tab.evaluate(async target => {
+      const sliderPosition = () => {
+        const slider = [...globalThis.document.querySelectorAll('.workspace-header-mode-slider')].find(node => node.getClientRects().length);
+        const box = slider.getBoundingClientRect();
+        return (box.left - slider.parentElement.querySelector('button').getBoundingClientRect().left) / box.width;
+      };
+      const frames = [sliderPosition()];
+      target.click();
+      const end = globalThis.performance.now() + 500;
+      do {
+        await new Promise(resolve => globalThis.requestAnimationFrame(resolve));
+        frames.push(sliderPosition());
+      } while (globalThis.performance.now() < end);
+      return frames;
+    });
+    const end = mode === 'Workbench' ? 1 : 0;
+    assert.ok(Math.abs(samples[0] - (1 - end)) < .02 && Math.abs(samples.at(-1) - end) < .02, `${mode}: ${samples}`);
+    assert.equal(samples.some(value => value > .05 && value < .95), !reduced, `${mode}: ${samples}`);
+    assert.ok(samples.every((value, index) => !index || (end ? value >= samples[index - 1] - .02 : value <= samples[index - 1] + .02)));
+    assert.equal(await tab.getAttribute('aria-selected'), 'true');
+    return samples;
+  };
+  const slideFrames = [];
+  for (const reduced of [false, true]) for (const mode of ['Workbench', 'Activity']) slideFrames.push(await slide(mode, reduced));
+  await writeFile(path.join(output, 'header-motion.json'), JSON.stringify(slideFrames));
   for (const mode of ['Activity', 'Workbench']) {
     const tab = bar.getByRole('tab', { name: mode, exact: true });
     if (mode === 'Workbench') {
@@ -544,6 +572,11 @@ try {
     await downloads.click();
     const panel = page.getByRole('dialog', { name: '下载', exact: true });
     await panel.click({ trial: true });
+    await panel.click();
+    assert.equal(await downloads.getAttribute('aria-expanded'), 'true');
+    await page.mouse.click(340, 4);
+    await panel.waitFor({ state: 'hidden' });
+    await downloads.click();
     await page.keyboard.press('Escape');
     await panel.waitFor({ state: 'hidden' });
     await search.press('Enter');

@@ -14,7 +14,7 @@ import type { ManualScreenshotSource } from '../../../../flower_ui/src/manualScr
 import { buildAskFlowerContextAction } from './contextActions/askFlower';
 import { FlowerHeaderAnchor, FlowerHeaderIsland, type IslandFilter, type IslandPage } from './flower/FlowerHeaderIsland';
 import './workspace-header.css';
-import { DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR } from '../../../../../desktop/src/shared/windowChromeContract';
+import { retainTitlebarPointerInput } from './services/titlebarPointerInput';
 import { createIslandDeviceReadings } from './flower/islandDeviceReadings';
 import { countIslandRows, flowerIslandTransitions, hasIslandCounts, islandRowActivity, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
 import { installCenterEntryActivity } from './services/centerEntryActivity';
@@ -538,6 +538,7 @@ function EnvDisplayModeSwitcher(props: {
       role="tablist"
       aria-label={i18n.t('uiCopy.shell.displayMode')}
     >
+      <span aria-hidden="true" class="workspace-header-mode-slider" />
       {ENV_DISPLAY_MODE_SWITCHER_OPTIONS.map((option) => {
         const Icon = option.icon;
         const active = () => props.mode === option.id;
@@ -549,8 +550,6 @@ function EnvDisplayModeSwitcher(props: {
             aria-selected={active()}
             aria-label={label()}
             title={label()}
-            data-floe-surface={active() ? 'raised' : 'flat'}
-            data-floe-surface-part="tab"
             onClick={() => props.onChange(option.id)}
           >
             <Icon size={15} aria-hidden="true" />
@@ -3896,9 +3895,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (standaloneFilePreview || !activityFlowerCompanionVisible() || settingsSession.present()) return;
     const anchor = activityFlowerAnchor();
     const target = islandPage() === 'compact' ? anchor : anchor?.closest('[data-floe-shell-slot="top-bar"], [data-tessiven-island-titlebar]');
-    if (!target) return;
-    target.setAttribute(DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR, 'true');
-    onCleanup(() => target.removeAttribute(DESKTOP_WINDOW_CHROME_NO_DRAG_ATTR));
+    if (target) retainTitlebarPointerInput(target);
   });
   const islandDeviceReadings = createIslandDeviceReadings(
     () => resourceCacheAccess().phase === 'ready' ? resourceCacheAccess().generation : null,
@@ -5943,6 +5940,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           aria-hidden={mobilePluginModalOpen() ? 'true' : undefined}
           data-redeven-interaction-mode={layout.isMobile() ? 'mobile' : 'desktop'}
           data-env-shell-background
+          data-workspace-selection={viewModeSelection.visual()}
         >
           <KeepAliveStack
             class="redeven-env-shell-stage min-h-0 flex-1"

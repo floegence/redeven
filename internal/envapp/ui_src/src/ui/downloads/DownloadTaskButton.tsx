@@ -2,8 +2,10 @@ import { Show, Suspense, lazy, createEffect, createMemo, createSignal, onCleanup
 import { Download, Refresh, X } from '@floegence/floe-webapp-core/icons';
 import { TopBarIconButton } from '@floegence/floe-webapp-core/layout';
 import { createFloatingPresence } from '@floegence/floe-webapp-core/ui';
+import { DESKTOP_WINDOW_CHROME_DRAG_ROOT_SELECTORS } from '../../../../../../desktop/src/shared/windowChromeContract';
 
 import { useI18n } from '../i18n';
+import { retainTitlebarPointerInput } from '../services/titlebarPointerInput';
 import { useDownloadManager } from './DownloadContext';
 const DownloadTaskPanel = lazy(() => import('./DownloadTaskPanel').then(module => ({ default: module.DownloadTaskPanel })));
 
@@ -23,6 +25,8 @@ export function DownloadTaskButton(props: { tooltip?: string | false }) {
 
   createEffect(() => {
     if (!open()) return;
+    const titlebar = rootEl?.closest(DESKTOP_WINDOW_CHROME_DRAG_ROOT_SELECTORS.join(','));
+    if (titlebar) retainTitlebarPointerInput(titlebar);
 
     const closeOnPointerDown = (event: PointerEvent) => {
       const target = event.target;

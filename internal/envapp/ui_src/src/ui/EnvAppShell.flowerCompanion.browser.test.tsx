@@ -2046,6 +2046,13 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         const bounds = headers[0]!.getBoundingClientRect();
         expect(bounds.top).toBe(0);
         expect(bounds.height).toBeGreaterThanOrEqual(chrome.titleBarHeight);
+        const outerGap = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.75;
+        const navigation = headers[0]!.querySelector('.workspace-header-navigation')!.getBoundingClientRect();
+        const tools = headers[0]!.querySelector('.workspace-header-tools')!.getBoundingClientRect();
+        const island = headers[0]!.querySelector('[data-flower-header-anchor]')!.getBoundingClientRect();
+        expect(navigation.left).toBeCloseTo(chrome.contentInsetStart + outerGap, 0);
+        expect(width - tools.right).toBeCloseTo(chrome.contentInsetEnd + outerGap, 0);
+        expect(island.left + island.width / 2).toBeCloseTo(width / 2, 0);
         for (const button of headers[0]!.querySelectorAll<HTMLButtonElement>('button')) {
           const control = button.getBoundingClientRect();
           if (!control.width) continue;
@@ -3597,13 +3604,32 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.product.dataset.presentation).toBe('collapsed');
   });
 
+  it('releases the blank titlebar while Downloads is open and restores dragging on dismissal', async () => {
+    await page.viewport(1280, 800);
+    const fixture = await mountShell();
+    const header = fixture.host.querySelector<HTMLElement>('[data-floe-shell-slot="top-bar"]')!;
+    const downloads = header.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+    for (const x of [880, 1278]) {
+      const y = 18;
+      const draggable = () => buildDesktopEmbeddedDragRegionSnapshot()?.regions.some(rect => x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) ?? false;
+      expect(draggable()).toBe(true);
+      await userEvent.click(downloads);
+      await vi.waitFor(() => expect(downloads.getAttribute('aria-expanded')).toBe('true'));
+      expect(draggable()).toBe(false);
+      await userEvent.click(header, { position: { x, y } });
+      expect(downloads.getAttribute('aria-expanded')).toBe('false');
+      expect(draggable()).toBe(true);
+    }
+  });
+
   it('releases both titlebar margins for dismissal and restores native dragging without losing the draft', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     const header = fixture.host.querySelector<HTMLElement>('[data-floe-shell-slot="top-bar"]')!;
     const dragsAt = (x: number, y: number) => buildDesktopEmbeddedDragRegionSnapshot()?.regions.some(rect => x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) ?? false;
     const { left, right, top } = header.getBoundingClientRect();
-    for (const x of [left + 260, right - 300]) {
+    const navigation = header.querySelector('.workspace-header-navigation')!.getBoundingClientRect();
+    for (const x of [Math.ceil(navigation.right) + 4, right - 300]) {
       const y = top + 15;
       expect(dragsAt(x, y)).toBe(true);
       await resumeIslandEditor(fixture);
