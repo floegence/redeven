@@ -464,17 +464,29 @@ func (s *Service) GetThread(ctx context.Context, meta *session.Meta, threadID st
 		return nil, err
 	}
 	threadID = strings.TrimSpace(threadID)
-	current, err := s.readCanonicalThreadState(ctx, threadID)
-	if err != nil {
-		return nil, fmt.Errorf("read canonical Floret thread %s: %w", threadID, err)
-	}
 	typed, err := s.typedFloretRuntime()
 	if err != nil {
 		return nil, err
 	}
-	summary, err := threadSummaryFromRuntime(ctxOrBackground(ctx), typed, current.ThreadID)
+	summary, err := threadSummaryFromRuntime(ctxOrBackground(ctx), typed, identity.ThreadID(threadID))
 	if err != nil {
 		return nil, err
+	}
+	if summary.QueueCount == 0 && summary.Attention.InputCount == 0 && summary.PendingInput == nil && strings.TrimSpace(summary.LastItemPreview) != "" {
+		view, err := s.threadViewFromSummary(ctx, th, summary)
+		if err != nil {
+			return nil, err
+		}
+		view.Subagents, err = s.listFlowerSubagentsForParent(ctx, summary.ID)
+		if err != nil {
+			return nil, err
+		}
+		view.QueuedTurns = []QueuedTurnView{}
+		return &view, nil
+	}
+	current, err := typed.View(ctxOrBackground(ctx), identity.ThreadID(threadID))
+	if err != nil {
+		return nil, fmt.Errorf("read canonical Floret thread %s: %w", threadID, err)
 	}
 	view, err := s.threadViewFromRecord(ctx, th, current, &summary)
 	if err != nil {

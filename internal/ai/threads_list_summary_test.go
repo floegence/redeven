@@ -28,6 +28,52 @@ type countingListThreadRuntime struct {
 
 type pointReadCounterContextKey struct{}
 
+type pointReadPreviewRuntime struct {
+	*countingListThreadRuntime
+	preview string
+	queued  int
+	pending int
+}
+
+func (reader pointReadPreviewRuntime) Summary(ctx context.Context, threadID identity.ThreadID) (flruntime.ThreadSummary, error) {
+	summary, err := reader.countingListThreadRuntime.Summary(ctx, threadID)
+	summary.LastItemPreview, summary.QueueCount, summary.Attention.InputCount = reader.preview, reader.queued, reader.pending
+	return summary, err
+}
+
+func TestGetThreadWithCompleteSummarySkipsFullConversation(t *testing.T) {
+	svc := newSendTurnTestServiceWithActivation(t, true)
+	meta := testSendTurnMeta()
+	created, err := svc.CreateThread(t.Context(), meta, "point preview", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	counter := &countingListThreadRuntime{ThreadService: svc.threadRuntime, foregroundOnly: true}
+	svc.threadRuntime = pointReadPreviewRuntime{countingListThreadRuntime: counter, preview: "retained preview"}
+	ctx := context.WithValue(t.Context(), pointReadCounterContextKey{}, true)
+	view, err := svc.GetThread(ctx, meta, created.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.LastMessagePreview != "retained preview" || view.QueuedTurns == nil || view.Subagents == nil || view.WaitingPrompt != nil {
+		t.Fatalf("incomplete point response: %+v", view)
+	}
+	if counter.views.Load() != 0 || counter.summaries.Load() != 1 || counter.lists.Load() != 1 {
+		t.Fatalf("full views=%d summaries=%d child inventories=%d", counter.views.Load(), counter.summaries.Load(), counter.lists.Load())
+	}
+	for _, incomplete := range []pointReadPreviewRuntime{
+		{countingListThreadRuntime: counter},
+		{countingListThreadRuntime: counter, preview: "retained preview", queued: 1},
+		{countingListThreadRuntime: counter, preview: "retained preview", pending: 1},
+	} {
+		before := counter.views.Load()
+		svc.threadRuntime = incomplete
+		if _, err := svc.GetThread(ctx, meta, created.ThreadID); err != nil || counter.views.Load() != before+1 {
+			t.Fatalf("detail-bearing read skipped current state: %+v %v", incomplete, err)
+		}
+	}
+}
+
 func TestMarkFlowerReadUsesSummaryAndOnlyAcknowledgesPresentedRevision(t *testing.T) {
 	svc := newSendTurnTestService(t)
 	meta := testSendTurnMeta()
