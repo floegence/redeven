@@ -7,6 +7,7 @@ import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { terminalSettingsResource } from '../services/terminalSettingsTargets';
 import { personalUIFixture } from '../../test/personalUIFixture';
+import type { TerminalGroup } from '../protocol/redeven_v1/sdk/terminal';
 
 const layoutState = vi.hoisted(() => ({ mobile: false, active: (() => true) as () => boolean }));
 const protocolState = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const protocolState = vi.hoisted(() => ({
 const envState = vi.hoisted(() => ({ allowed: (() => true) as () => boolean, id: (() => 'env-1') as () => string, openSettings: vi.fn() }));
 const rpcState = vi.hoisted(() => ({
   sessions: [] as any[],
+  extraGroups: [] as TerminalGroup[],
   views: [] as any[],
   viewRevision: 1,
   viewListeners: new Set<(snapshot: { revision: number; views: any[] }) => void>(),
@@ -93,7 +95,7 @@ vi.mock('../protocol/redeven_v1', () => ({
           createdAtMs: 1,
           updatedAtMs: 1,
           isDefault: true,
-        }],
+        }, ...rpcState.extraGroups],
         revision: 1,
       })),
       createSession: vi.fn(),
@@ -256,6 +258,7 @@ describe('TerminalPanel loading continuity', () => {
     layoutState.mobile = false;
     layoutState.active = () => true;
     rpcState.sessions = [];
+    rpcState.extraGroups = [];
     rpcState.views = []; rpcState.viewRevision = 1;
     localStorage.removeItem("redeven_terminal_workspace:v1:env-1:terminal_page:active-view");
     runtimeState.propsBySession.clear();
@@ -405,6 +408,7 @@ describe('TerminalPanel loading continuity', () => {
     expect(host.querySelector('[data-terminal-session-id]')).toBeNull();
     await userEvent.click(button);
     await expect.poll(() => visibleElements(host, '[data-terminal-vacant-slot]').length).toBe(0);
+    expect(create).toHaveBeenLastCalledWith(undefined, '/', 'default');
     expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(1);
     expect(host.querySelector('[data-terminal-vacant-slot] [role="alert"]')).toBeNull();
     expect(host.querySelector('[data-terminal-view-id="' + viewId + '"][aria-pressed="true"]')).not.toBeNull();
@@ -457,6 +461,34 @@ describe('TerminalPanel loading continuity', () => {
     await userEvent.click(host.querySelector<HTMLButtonElement>('[data-terminal-view-id="source"]')!);
     expect(visibleElements(host, '[data-terminal-vacant-slot]')).toHaveLength(1);
     expect(visibleElements(host, '[data-terminal-vacant-slot] button')).toHaveLength(1);
+  });
+
+  it('creates in the chosen group and exact vacant slot only after menu confirmation', async () => {
+    rpcState.extraGroups = [{ id: 'project', name: 'Project', defaultWorkingDir: '/workspace/project', launcher: 'codex', sortOrder: 1, isDefault: false, createdAtMs: 1, updatedAtMs: 1 }];
+    const first = { type: 'pane', id: 'slot-a', empty: true };
+    rpcState.views = [{ id: 'target', name: 'Target', revision: 1, createdAtMs: 1, updatedAtMs: 1,
+      layout: { type: 'split', id: 'split', axis: 'x', ratio: 0.4, first, second: { type: 'pane', id: 'slot-b', empty: true } } }];
+    const creation = deferred<ReturnType<typeof createdSession>>();
+    const createSession = vi.fn(() => creation.promise);
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '1100px', height: '700px' }); document.body.append(host);
+    disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" sessionOperations={{ createSession, deleteSession: vi.fn() }} /></TerminalSessionCatalogProvider>, host);
+    await userEvent.click(page.getByRole('button', { name: 'Target', exact: true }));
+    const trigger = page.getByRole('button', { name: 'Choose a group for the new session', exact: true }).nth(1);
+    await expect.element(trigger).toBeVisible();
+    (trigger.element() as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowDown}{Escape}');
+    await expect.element(trigger).toHaveFocus();
+    expect(createSession).not.toHaveBeenCalled();
+    await userEvent.keyboard('{ArrowDown}{End}{Enter}');
+    await expect.poll(() => createSession.mock.calls.length).toBe(1);
+    expect(createSession).toHaveBeenCalledWith(undefined, '/workspace/project', 'project', true);
+    await expect.element(trigger).toHaveAttribute('aria-disabled', 'true');
+    creation.resolve({ ...createdSession('chosen'), groupId: 'project', workingDir: '/workspace/project' });
+    await expect.poll(() => rpcState.views[0].layout.second.id).toBe('chosen');
+    expect(rpcState.views[0].layout).toMatchObject({ ratio: 0.4, first });
+    expect(host.querySelector('[data-terminal-view-id="target"][aria-pressed="true"]')).not.toBeNull();
+    expect(createSession).toHaveBeenCalledTimes(1);
   });
 
   it('keeps every empty slot reachable on mobile without selecting an unrelated session', async () => {

@@ -19,9 +19,9 @@ import './adaptive-sidebar.css';
 import './terminal-workspace.css';
 import { SplitWorkspace, dockSplitWorkspaceItem, splitWorkspaceItems, splitWorkspacePane, type SplitWorkspaceEdge, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { createTerminalWorkspace } from './terminalWorkspace';
-import { For, Index, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack } from 'solid-js';
+import { For, Index, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, untrack } from 'solid-js';
 import { cn, createAdaptiveSidebar, createRetainedContent, createUIFirstSelection, deferAfterPaint, isMacLikePlatform, matchKeybind, useCurrentWidgetId, useLayout, useNotification, useResolvedFloeConfig, useTheme, useViewActivation } from '@floegence/floe-webapp-core';
-import { Activity, BugIcon, Copy, Download, Folder, FolderPlus, Link, Menu, Pencil, Plus, Refresh, Terminal, Trash, X } from '@floegence/floe-webapp-core/icons';
+import { Activity, BugIcon, ChevronDown, Copy, Download, Folder, FolderPlus, Link, Menu, Pencil, Plus, Refresh, Terminal, Trash, X } from '@floegence/floe-webapp-core/icons';
 import { FolderIcon } from '@floegence/floe-webapp-core/file-browser';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, PanelTopClose } from 'lucide-solid';
 
@@ -41,6 +41,7 @@ import {
 } from '@floegence/floeterm-terminal-web';
 import type { TerminalGroup, TerminalGroupLauncher, TerminalSessionInfo } from '../protocol/redeven_v1/sdk/terminal';
 import { TERMINAL_AGENT_CLI_PRESENTATIONS } from './terminalAgentSessionPresentation';
+import { TerminalAgentGlyph } from './TerminalAgentGlyph';
 import {
   createRedevenTerminalLiveBundle,
   createTerminalConnId,
@@ -1729,18 +1730,21 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       });
     } finally { setWorkspaceBusy(false); }
   };
-  const addSessionToEmptyView = async (slotId: string) => {
-    if (workspaceBusy() || !connected() || (terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready())) return;
+  const vacancyCreationUnavailable = (slotId: string) => !connected() || workspaceBusy() || optimisticClosingSessionIds().has(slotId) || !terminalCatalog?.viewCatalog.ready();
+  const addSessionToEmptyView = async (slotId: string, selectedGroupId?: string) => {
+    if (vacancyCreationUnavailable(slotId) || !workspace.vacantPaneIds().includes(slotId)) return;
     const viewId = workspace.activeViewId();
     const environment = env.env_id();
-    const group = terminalGroups().find(group => group.id === activeGroupId()) ?? terminalGroups()[0];
-    if (!group || !viewId) return;
+    const group = selectedGroupId === undefined
+      ? terminalGroups().find(group => group.id === activeGroupId()) ?? terminalGroups()[0]
+      : terminalGroups().find(group => group.id === selectedGroupId);
+    if (!group || group.pending || !viewId) return;
     setWorkspaceBusy(true);
     setSlotCreation({ viewId, slotId, error: null });
     try {
       const id = await beginCreateSession(undefined, group.defaultWorkingDir, group.id, false, message => {
         if (env.env_id() === environment && workspace.activeViewId() === viewId) setSlotCreation({ viewId, slotId, error: message });
-      });
+      }, selectedGroupId !== undefined);
       if (id && env.env_id() === environment && workspace.activeViewId() === viewId) batch(() => { if (workspace.fillVacancy(slotId, id)) { markSessionMounted(id); setActiveSessionId(id); } });
     } finally { setWorkspaceBusy(false); if (!slotCreation()?.error) setSlotCreation(null); }
   };
@@ -3557,6 +3561,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return sameSessionIdList(previous, next) ? previous : next;
   });
   const terminalGroups = createMemo<readonly TerminalGroup[]>(() => terminalCatalog?.groups() ?? []);
+  const vacancyGroupItems = createMemo<DropdownItem[]>(() => terminalGroups().filter(group => !group.pending).map(group => ({
+    id: group.id, label: group.name,
+    icon: () => group.launcher ? <TerminalAgentGlyph identity={group.launcher} class="size-3.5" /> : <FolderIcon size={14} />,
+  })));
   createEffect(() => {
     const menu = terminalSidebarMenu();
     if (menu?.kind === 'group' && !terminalGroups().some((group) => group.id === menu.groupId)) {
@@ -5237,8 +5245,16 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                           <div class="terminal-vacant-slot relative" data-terminal-vacant-slot={sessionId} aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
                             <Show when={isMobileLayout()}>{vacancyRemoveButton(sessionId)}</Show>
                             <Show when={slotCreation()?.viewId === workspace.activeViewId() && slotCreation()?.slotId === sessionId && slotCreation()?.error}>{message => <p role="alert" class="max-w-xs px-4 text-center text-xs text-destructive">{message()}</p>}</Show>
-                            <Button variant="outline" size="sm" disabled={!connected() || workspaceBusy() || optimisticClosingSessionIds().has(sessionId) || !terminalCatalog?.viewCatalog.ready()}
-                              onClick={() => void addSessionToEmptyView(sessionId)}><Show when={workspaceBusy() && slotCreation()?.slotId === sessionId} fallback={<Plus class="h-3.5 w-3.5" />}><Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /></Show>{i18n.t('terminal.newSession')}</Button>
+                            <div class="terminal-vacancy-actions">
+                              <Button variant="outline" size="sm" disabled={vacancyCreationUnavailable(sessionId)} onClick={() => void addSessionToEmptyView(sessionId)}>
+                                <Show when={workspaceBusy() && slotCreation()?.slotId === sessionId} fallback={<Plus class="h-3.5 w-3.5" />}><Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /></Show>
+                                {i18n.t('terminal.newSession')}
+                              </Button>
+                              <Dropdown align="end" disabled={vacancyCreationUnavailable(sessionId) || !vacancyGroupItems().length}
+                                triggerClass="terminal-vacancy-group-trigger" triggerAriaLabel={i18n.t('terminal.chooseSessionGroup')}
+                                trigger={<span class="grid size-full place-items-center" title={i18n.t('terminal.chooseSessionGroup')}><ChevronDown class="size-3.5" /></span>}
+                                items={vacancyGroupItems} onSelect={groupId => void addSessionToEmptyView(sessionId, groupId)} />
+                            </div>
                           </div>
                         }>
                         <Show when={mountedSessionForId()}>

@@ -59,11 +59,11 @@ try {
   assert.equal(await panel.locator('[data-floe-split-header]').first().evaluate(node => node.getBoundingClientRect().height), 28);
   await expect(panel.getByTestId('terminal-workspace-layout')).toBeDisabled();
   report.checks.push('compact 14px sidebar tiles and 28px headers; standalone sessions cannot apply view layouts');
-  const createGroup = async name => {
+  const createGroup = async (name, directory = tempDir) => {
     await panel.getByTestId('terminal-sidebar-add-group').click();
     const dialog = page.getByRole('dialog', { name: 'New group', exact: true });
     await dialog.getByRole('textbox').first().fill(name);
-    await dialog.getByTestId('terminal-group-path-input').fill(tempDir);
+    await dialog.getByTestId('terminal-group-path-input').fill(directory);
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
     const row = panel.locator('[data-terminal-group-header]').filter({ hasText: name });
     await row.waitFor();
@@ -71,7 +71,9 @@ try {
     return row;
   };
   const groupA = await createGroup('Workspace A');
-  const groupB = await createGroup('Workspace B');
+  const groupBDirectory = path.join(tempDir, 'workspace-b');
+  await mkdir(groupBDirectory);
+  const groupB = await createGroup('Workspace B', groupBDirectory);
   const groupAId = await groupA.getAttribute('data-terminal-group-header');
   const groupBId = await groupB.getAttribute('data-terminal-group-header');
   await panel.locator('[data-terminal-session-drag-handle="' + firstId + '"]').dragTo(groupA);
@@ -332,6 +334,33 @@ try {
   await expect(emptyRestored.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(0);
   await expect(restored.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(0);
   report.checks.push('sidebar close collapses the view across browsers and reload; its final empty state can start a session');
+  await emptyRestored.locator('[data-floe-split-pane]:visible').getByRole('button', { name: 'Close', exact: true }).click();
+  const vacancy = emptyRestored.locator('[data-terminal-vacant-slot]:visible');
+  const picker = vacancy.getByRole('button', { name: 'Choose a group for the new session', exact: true });
+  await expect(picker).toBeVisible();
+  const beforeGroupChoice = await emptyRestored.locator('[data-terminal-session-id]').count();
+  await picker.press('ArrowDown');
+  const groupChoice = other.page.getByRole('menuitem', { name: 'Workspace B', exact: true });
+  await expect(groupChoice).toBeVisible();
+  await other.page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  await expect(emptyRestored.locator('[data-terminal-session-id]')).toHaveCount(beforeGroupChoice);
+  await picker.click();
+  await expect(groupChoice).toBeVisible();
+  await other.page.screenshot({ path: path.join(evidence, 'vacant-pane-groups.png'), animations: 'disabled' });
+  await groupChoice.click();
+  await expect(vacancy).toHaveCount(0);
+  await expect(emptyRestored.locator('[data-terminal-session-id]')).toHaveCount(beforeGroupChoice + 1);
+  const chosenPane = emptyRestored.locator('[data-floe-split-pane]:visible');
+  const chosenId = await chosenPane.getAttribute('data-floe-split-pane');
+  await expect(emptyRestored.locator('[data-terminal-group-sessions="' + groupBId + '"] [data-terminal-session-id="' + chosenId + '"]')).toHaveCount(1);
+  await expect(restored.locator('[data-floe-split-pane="' + chosenId + '"]:visible')).toHaveCount(1);
+  const chosenRuntime = chosenPane.locator('[data-terminal-runtime-session]');
+  await waitForTrace(chosenRuntime, trace => trace.sequence > 0 && !trace.semantic_error);
+  const groupMarker = path.join(tempDir, 'selected-group-cwd');
+  await sendTerminalCommand(other.page, 'pwd > ' + groupMarker, chosenRuntime);
+  await expect.poll(() => readFile(groupMarker, 'utf8').catch(() => '')).toBe(groupBDirectory + '\n');
+  report.checks.push('vacant pane group selection starts exactly one PTY in the chosen group directory and both browsers retain the view');
   const sessionCountBeforeDelete = await emptyRestored.locator('[data-terminal-session-id]').count();
   await emptyRestored.getByRole('button', { name: 'Actions for Logs', exact: true }).click();
   await other.page.getByRole('menuitem', { name: 'Delete view', exact: true }).click();

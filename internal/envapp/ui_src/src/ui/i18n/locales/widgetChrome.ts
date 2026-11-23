@@ -665,6 +665,7 @@ export const enUSWidgetChrome = defineDictionary({
     expandGroup: 'Expand group',
     collapseGroup: 'Collapse group',
     newSessionInGroup: 'New session in {group}',
+    chooseSessionGroup: 'Choose a group for the new session',
     moveToGroup: 'Move to group',
     moveToGroupNamed: 'Move to {group}',
     draggingSession: 'Moving {session}',

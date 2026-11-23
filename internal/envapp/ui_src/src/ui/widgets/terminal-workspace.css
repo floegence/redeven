@@ -106,6 +106,12 @@
 }
 @media (pointer: coarse) { .terminal-session-close { width: 44px; height: 44px; } }
 .terminal-vacant-slot { display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; height: 100%; background: var(--background); }
+.terminal-vacancy-actions { display: inline-flex; align-items: stretch; }
+.terminal-vacancy-actions > button { border-start-end-radius: 0; border-end-end-radius: 0; }
+.terminal-vacancy-group-trigger { height: 100%; width: 28px; border: 1px solid var(--floe-line-strong); border-inline-start: 0; border-start-end-radius: var(--radius-md); border-end-end-radius: var(--radius-md); color: var(--muted-foreground); }
+.terminal-vacancy-group-trigger:is(:hover, [aria-expanded='true']) { color: var(--foreground); background: var(--floe-state-hover); }
+.terminal-vacancy-group-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (pointer: coarse) { .terminal-vacancy-actions > button { min-height: 44px; } .terminal-vacancy-group-trigger { width: 44px; } }
 .terminal-work-area [data-floe-split-drop] {
   border: 3px solid var(--foreground);
   background: color-mix(in srgb, var(--foreground) 24%, var(--background));
