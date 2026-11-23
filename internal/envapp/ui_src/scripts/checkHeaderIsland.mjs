@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { json } from 'node:stream/consumers';
+import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { createBuiltDistServer, createBuiltDistTLS, trustBuiltDistWebTransport } from './checkPackagedRenderer.mjs';
@@ -9,8 +12,9 @@ const output = process.env.REDEVEN_ISLAND_CAPTURE_DIR;
 assert.ok(output, 'Set REDEVEN_ISLAND_CAPTURE_DIR to a fresh report directory');
 await mkdir(output, { recursive: true });
 const revision = Date.UTC(2026, 10, 22, 12);
+const titles = ['整理本周会议纪要', '核对桌面版发布清单', '复查终端断线重连', '归档设计评审记录', '更新英文版本说明', '分析构建用时', '检查同步状态', '汇总待办事项'];
 const threads = Array.from({ length: 16 }, (_, index) => ({
-  thread_id: `ribbon-${index}`, title: index === 0 ? '查询长沙天气' : `Conversation ${index}`,
+  thread_id: `ribbon-${index}`, title: titles[index] ?? `Conversation ${index}`,
   title_status: 'ready', title_generation: 1, model_id: 'fixture/fixture-model', working_dir: '/workspace', permission_type: 'approval_required',
   run_status: 'running', active_run_id: `run-${index}`, run_progress: { run_id: `run-${index}`, turn_id: `turn-${index}`, phase: 'preparing' },
   created_at_unix_ms: revision - 100, updated_at_unix_ms: revision, last_message_at_unix_ms: revision,
@@ -19,10 +23,42 @@ const threads = Array.from({ length: 16 }, (_, index) => ({
 const tls = await createBuiltDistTLS();
 let publish;
 let listed = [];
-const server = await createBuiltDistServer({ accessReady: true, tls, handleRequest: (request, response, url) => {
+let rejectUpload = false;
+let submitted;
+const server = await createBuiltDistServer({ accessReady: true, tls, handleRequest: async (request, response, url) => {
+  const reply = (data, headers = {}) => {
+    response.writeHead(200, { 'content-type': 'application/json', ...headers });
+    response.end(JSON.stringify(data));
+    return true;
+  };
+  if (url.pathname.endsWith('/storage-generation')) return reply({ storage_generation: 'b'.repeat(32) });
+  if (url.pathname.endsWith('/ai/turns') && request.method === 'POST') {
+    submitted = await json(request);
+    return reply({ client_request_id: submitted.create.client_request_id, thread_id: `th_${'6'.repeat(24)}`, turn_id: `turn_${'7'.repeat(24)}`, run_id: `run_${'8'.repeat(24)}`, kind: 'start' });
+  }
+  if (url.pathname.endsWith('/attachments/capabilities')) return reply({ model_id: url.searchParams.get('model_id'), enabled: true, revision: 'ribbon', max_count: 4, max_item_bytes: 4096, max_turn_bytes: 16384, media_types: [{ media_type: 'text/markdown', mode: 'tool_read' }] });
+  if (url.pathname.endsWith('/upload-staging-scopes') && request.method === 'POST') {
+    const { target_id } = await json(request);
+    return reply({ target_id, staging_scope_id: 'ribbon-scope', expires_at_unix_ms: Date.now() + 60000 }, { 'Upload-Staging-Capability': 'ribbon-fixture' });
+  }
+  if (url.pathname.endsWith('/uploads') && request.method === 'POST') {
+    if (rejectUpload) { response.writeHead(503); response.end(); return true; }
+    const form = await new Response(Readable.toWeb(request), { headers: { 'Content-Type': request.headers['content-type'] } }).formData();
+    const file = form.get('file');
+    const digest = createHash('sha256').update(Buffer.from(await file.arrayBuffer())).digest('hex');
+    return reply({ attachment_id: `upl_${digest}`, display_name: file.name, detected_media_type: file.type, size_bytes: file.size, content_sha256: digest, logical_locator: `attachment://v1/upl_${digest}/${encodeURIComponent(file.name)}` });
+  }
   if (url.pathname === '/_redeven_proxy/api/ai/threads') {
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ threads: listed }));
+    return true;
+  }
+  const detail = /^\/_redeven_proxy\/api\/ai\/threads\/(ribbon-\d+)(?:\/history)?$/u.exec(url.pathname);
+  if (detail) {
+    const thread = listed.find(row => row.thread_id === detail[1]);
+    assert.ok(thread);
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ thread, current: { thread_id: thread.thread_id, view_version: 1, activity: 'active', run_id: thread.active_run_id, run_progress: thread.run_progress, items: [], interactions: [] } }));
     return true;
   }
   if (url.pathname !== '/_redeven_proxy/api/ai/flower/stream') return false;
@@ -106,10 +142,11 @@ try {
   await page.waitForTimeout(450);
   await pageState('compact');
   const sampling = island.evaluate(async element => {
+    const skin = element.querySelector('.flower-island-shell');
     const start = performance.now(), frames = [];
     while (performance.now() - start < 1050) {
       await new Promise(globalThis.requestAnimationFrame);
-      const rect = element.getBoundingClientRect();
+      const rect = skin.getBoundingClientRect();
       frames.push({ time: performance.now() - start, width: rect.width, top: rect.top, height: rect.height });
     }
     return frames;
@@ -145,6 +182,82 @@ try {
   await pageState('list');
   await settled();
   await shoulders('light-list');
+  const listBox = await island.boundingBox();
+  await page.screenshot({ path: path.join(output, 'conversations.png'), clip: { x: listBox.x - 38, y: 0, width: listBox.width + 76, height: listBox.height + 22 } });
+  const active = island.locator('.flower-island-filters').getByRole('button', { name: '进行中' });
+  await active.click();
+  const origin = list.locator('[data-island-thread]').last();
+  await origin.scrollIntoViewIfNeeded();
+  const scroll = await list.evaluate(el => el.scrollTop);
+  assert.ok(scroll > 0);
+  await origin.click();
+  await pageState('chat');
+  await island.locator('[data-island-back]').click();
+  await pageState('list');
+  assert.equal(await active.getAttribute('aria-pressed'), 'true');
+  assert.equal(await list.evaluate(el => el.scrollTop), scroll);
+  assert.ok(await origin.evaluate(el => globalThis.document.activeElement === el));
+  await island.getByRole('button', { name: '新建对话', exact: true }).click();
+  await pageState('chat');
+  await island.locator('textarea:visible').fill('整理一下这份会议纪要。');
+  const addFiles = names => island.locator('input[type=file]').setInputFiles(names.map(name => ({ name, mimeType: 'text/markdown', buffer: Buffer.from(name) })));
+  await addFiles(['notes.md', 'agenda.md']);
+  const badge = island.locator('.flower-attachment-item').filter({ hasText: 'notes.md' });
+  await page.waitForFunction(() => ['staged_ready', 'validation_error', 'upload_error'].includes(globalThis.document.querySelector('.flower-attachment-item')?.dataset.attachmentStatus));
+  assert.equal(await badge.getAttribute('data-attachment-status'), 'staged_ready', `${await badge.innerText()}: ${server.flowerRequests.slice(-16)}`);
+  await island.locator('[data-attachment-status="staged_ready"]').nth(1).waitFor();
+  const shortRow = await island.locator('.flower-composer-reference-chip, .flower-attachment-item').evaluateAll(nodes => nodes.map(el => Math.round(el.getBoundingClientRect().top + el.clientHeight / 2)));
+  assert.ok(shortRow.length === 3 && Math.max(...shortRow) - Math.min(...shortRow) <= 2, `short badges must share one row: ${shortRow}`);
+  await page.mouse.move(12, 150);
+  await settled();
+  const captureChat = async theme => {
+    await settled();
+    const box = await island.boundingBox();
+    await page.screenshot({ path: path.join(output, `${theme}-chat.png`), clip: { x: Math.floor(box.x - 50), y: 0, width: Math.ceil(box.width + 100), height: Math.ceil(box.height + 28) } });
+  };
+  const corner = el => parseFloat(globalThis.getComputedStyle(el).borderBottomLeftRadius);
+  assert.ok(await badge.evaluate(corner) >= 16);
+  assert.ok(await island.locator('.flower-island-shell').evaluate(corner) >= 26);
+  const glyphs = await island.locator('.flower-island-actions [data-island-action], .flower-attachment-file-icon, .flower-composer-reference-chip-preview').evaluateAll(nodes => nodes.map(node => {
+    const svg = node.querySelector('[data-island-glyph]');
+    const paints = [...svg.querySelectorAll('path, circle, rect, line')].flatMap(shape => {
+      const style = globalThis.getComputedStyle(shape);
+      return [style.fill, style.stroke].filter(paint => paint !== 'none' && paint !== 'rgba(0, 0, 0, 0)');
+    });
+    return { kind: svg.dataset.islandGlyph, paintCount: new Set(paints).size, background: globalThis.getComputedStyle(node).backgroundColor };
+  }));
+  for (const kind of ['compose', 'agents', 'settings', 'quote', 'file']) assert.ok(glyphs.some(glyph => glyph.kind === kind), kind);
+  for (const glyph of glyphs) {
+    assert.ok(glyph.paintCount >= 2, `${glyph.kind}: color belongs to the drawing`);
+    assert.equal(glyph.background, 'rgba(0, 0, 0, 0)', `${glyph.kind}: no enclosing tile`);
+  }
+  await captureChat('light');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.locator('html.dark').waitFor();
+  await captureChat('dark');
+  rejectUpload = true;
+  await addFiles(['research-and-development-project-review-follow-up-actions.md']);
+  const failed = island.locator('[data-attachment-status="upload_error"]');
+  await failed.waitFor();
+  await settled();
+  assert.ok(await failed.evaluate(el => {
+    const error = el.querySelector('.flower-attachment-error'), text = globalThis.document.createRange();
+    text.selectNodeContents(error);
+    const rect = text.getBoundingClientRect(), pill = el.getBoundingClientRect();
+    return rect.top >= pill.top + 2 && rect.bottom <= pill.bottom - 2 && rect.right < pill.right && error.parentElement.scrollWidth <= error.parentElement.clientWidth + 1;
+  }));
+  assert.ok((await failed.boundingBox()).y > (await badge.boundingBox()).y + 16);
+  await captureChat('wrapped-error');
+  rejectUpload = false;
+  await failed.locator('.flower-attachment-icon-button:not(.flower-attachment-remove)').click();
+  await island.locator('[data-attachment-status="staged_ready"]').nth(2).waitFor();
+  await badge.locator('.flower-attachment-remove').click();
+  await badge.waitFor({ state: 'hidden' });
+  await island.locator('.flower-composer-submit').click();
+  await page.waitForFunction(() => !globalThis.document.querySelector('[data-compact-draft]'));
+  assert.equal(submitted?.input?.text, '整理一下这份会议纪要。');
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.locator('html:not(.dark)').waitFor();
   await page.mouse.click(300, 18);
   await pageState('compact');
   await settled();

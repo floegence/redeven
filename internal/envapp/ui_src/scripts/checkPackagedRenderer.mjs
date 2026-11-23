@@ -581,7 +581,10 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
       if (accessReady && requestURL.pathname === '/_redeven_proxy/api/ai/models') {
         jsonResponse(response, {
           current_model: 'fixture/fixture-model',
-          models: [{ id: 'fixture/fixture-model', provider_id: 'fixture', model_name: 'fixture-model' }],
+          directory: {
+            models: [{ id: 'fixture/fixture-model', label: 'Fixture model', source: 'runtime_config', state: 'ready', provider_id: 'fixture', provider_name: 'Fixture', provider_type: 'openai_compatible', model_name: 'fixture-model', input_modalities: ['text'] }],
+            sources: [{ id: 'fixture', kind: 'runtime_config', state: 'ready' }],
+          },
         });
         return;
       }
@@ -953,19 +956,32 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       };
     });
 
-    const motionSamples = await page.evaluate(async () => {
+    const { motionSamples, baseline } = await page.evaluate(async () => {
       const frame = globalThis.document.querySelector('#redeven-activity-flower-companion');
-      const samples = [];
+      const skin = frame.querySelector('.flower-island-shell');
+      const chat = frame.querySelector('.flower-island-chat');
+      const samples = [], baseline = [];
+      while (baseline.length < 24) baseline.push(await new Promise(globalThis.requestAnimationFrame));
+      const started = baseline.at(-1);
       frame.querySelector('.flower-island-trigger').click();
       frame.querySelector('[data-island-resume]').click();
-      const started = performance.now();
       while (performance.now() - started < 450) {
-        await new Promise(globalThis.requestAnimationFrame);
-        const rect = frame.getBoundingClientRect();
-        samples.push({ width: rect.width, height: rect.height, top: rect.top });
+        const timestamp = await new Promise(globalThis.requestAnimationFrame);
+        const rect = skin.getBoundingClientRect();
+        samples.push({ width: rect.width, height: rect.height, top: rect.top, layoutWidth: chat.clientWidth, time: timestamp - started });
       }
-      return samples;
+      return { motionSamples: samples, baseline };
     });
+    const changing = motionSamples.filter(sample => sample.width > collapsedBox.width + 2 && sample.width < 542);
+    assert.ok(changing.length >= 4, 'the shell morph spans multiple painted frames');
+    assert.ok(new Set(changing.map(sample => sample.layoutWidth)).size <= 2, 'chat must not reflow with each animation frame');
+    const intervals = times => times.slice(1).map((time, index) => time - times[index]).sort((first, second) => first - second);
+    const quantile = (values, fraction) => values[Math.ceil(values.length * fraction) - 1];
+    const refresh = quantile(intervals(baseline), .5);
+    const animationIntervals = intervals([0, ...motionSamples.map(sample => sample.time)]);
+    const cadence = { baselineMedianMs: refresh, p95Ms: quantile(animationIntervals, .95), maxMs: animationIntervals.at(-1), late: animationIntervals.filter(duration => duration > refresh * 1.5).length };
+    if (process.env.REDEVEN_ISLAND_CAPTURE_DIR) await writeFile(path.join(process.env.REDEVEN_ISLAND_CAPTURE_DIR, 'motion.json'), JSON.stringify({ cadence, motionSamples }, null, 2));
+    assert.ok(cadence.p95Ms <= refresh * 2.1, `island animation missed repeated refresh intervals: ${JSON.stringify(cadence)}`);
     if (!motionSamples.some((sample) => sample.width > collapsedBox.width + 2 && sample.width < 542)
       || motionSamples.some((sample) => Math.abs(sample.top - collapsedBox.y) > 0.1)) {
       throw new Error('built Flower must widen continuously from the island with a fixed top edge');
@@ -980,8 +996,33 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
         .querySelector('#redeven-activity-flower-companion')
         ?.getAttribute('data-companion-phase') === 'expanded'
     ));
-    const expandedCompanionBox = await companion.boundingBox();
+    const settleIsland = () => companion.evaluate(async el => {
+      await new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)));
+      await Promise.allSettled(el.getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
+    });
+    const verifyComposerFooter = async () => {
+      await settleIsland();
+      const geometry = await companion.evaluate(el => {
+        const button = el.querySelector('.flower-composer-submit');
+        const rect = button.getBoundingClientRect();
+        const target = globalThis.document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return { bottomGap: el.getBoundingClientRect().bottom - rect.bottom, hit: button.disabled ? button.parentElement.contains(target) : button.contains(target), height: el.clientHeight, target: target?.className?.toString() };
+      });
+      assert.ok(geometry.bottomGap >= 6 && geometry.hit && geometry.height < 350, `draft footer must fit its island: ${JSON.stringify(geometry)}`);
+    };
+    await verifyComposerFooter();
     await captureIsland('conversation');
+    assert.equal(await companion.locator('.flower-chat-header:visible').count(), 0, 'the island owns the only conversation header');
+    const back = companion.locator('[data-island-back]');
+    await composer.fill('A draft survives the return to conversations');
+    await verifyComposerFooter();
+    await back.click();
+    await companion.locator('[data-island-page="list"]').waitFor();
+    await companion.locator('[data-island-resume]').click();
+    assert.equal(await composer.inputValue(), 'A draft survives the return to conversations');
+    await composer.fill('');
+    await settleIsland();
+    const expandedCompanionBox = await companion.boundingBox();
     const expandedComposerBox = await page.locator('.flower-composer').boundingBox();
     const expandedTextareaBox = await composer.boundingBox();
     if (!expandedCompanionBox || !expandedComposerBox || !expandedTextareaBox) {

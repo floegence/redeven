@@ -1,9 +1,17 @@
 import type { FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+import type { JSX } from 'solid-js';
+
+export type FlowerConversationAction = Readonly<{
+  id: string; label: string; icon: () => JSX.Element; disabled?: boolean; run: (source: HTMLElement) => void;
+}>;
 
 export type FlowerIslandRow = Readonly<{
   id: string; title: string; status: FlowerThreadSnapshot['status']; unread: boolean; queued: boolean;
 }>;
-export type FlowerIslandActions = Readonly<{ compose?: () => void; resume: () => void }>;
+export type FlowerIslandActions = Readonly<{
+  compose?: () => void; resume: () => void;
+  title: () => string; draftBody: () => HTMLElement | undefined; tools: () => readonly FlowerConversationAction[];
+}>;
 
 export function sameFlowerIslandRows(previous: readonly FlowerIslandRow[], next: readonly FlowerIslandRow[]) {
   return previous.length === next.length && previous.every((row, index) => {

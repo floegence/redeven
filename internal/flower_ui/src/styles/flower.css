@@ -9660,6 +9660,8 @@ button.flower-chat-md-link {
     0 12px 28px -20px color-mix(in srgb, var(--redeven-surface-shadow-source) 38%, transparent);
 }
 
+.flower-composer-badges { display: contents; }
+
 .flower-composer-reference-lane {
   display: flex;
   width: 100%;

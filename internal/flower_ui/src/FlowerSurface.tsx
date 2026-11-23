@@ -70,7 +70,7 @@ import { FlowerKeyedList } from './FlowerKeyedList';
 import { FlowerApprovalRow, FlowerApprovalDecisionActions } from './FlowerApprovalRow';
 import { createFlowerLiveFrameQueue } from './flowerLiveFrameQueue';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
-import { readPresentationValue, retainEqualValue, retainKeyedItems } from './presentationIdentity';
+import { retainEqualValue, retainKeyedItems } from './presentationIdentity';
 import { WebSearchActivity } from './WebSearchActivity';
 import type { Accessor, Component, JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -108,6 +108,7 @@ import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
 import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
 import { FlowerChatContextPreview, type FlowerContextSnapshotPreviewProps } from './chat/FlowerChatContextPreview';
 import { FlowerContextIcon } from './icons/FlowerContextIcon';
+import { IslandGlyph, islandReferenceKind } from './icons/IslandGlyph';
 import { FlowerSubagentIcon } from './icons/FlowerSubagentIcon';
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { parseChatContextAction, parseChatMessageReferences, visualCommentOriginalName } from './chat/flowerChatContextModel';
@@ -199,7 +200,7 @@ import type {
 import { flowerThreadIsStopping, flowerThreadHasActiveTurnEvidence, projectFlowerThreadListItem, trimString } from './flowerSurfaceModel';
 import { presentFlowerApproval } from './flowerApprovalPresentation';
 import { canonicalFlowerThreadSnapshotTitle, flowerForkTitle, flowerThreadDisplayTitle } from './flowerThreadTitle';
-import { sameFlowerIslandRows, type FlowerIslandActions, type FlowerIslandRow } from './flowerIslandOverview';
+import { sameFlowerIslandRows, type FlowerConversationAction, type FlowerIslandActions, type FlowerIslandRow } from './flowerIslandOverview';
 import { projectFlowerCompanionLiveTail, type FlowerCompanionProgressKind } from './flowerCompanionLiveTail';
 import {
   flowerRunProgress,
@@ -638,13 +639,7 @@ export type FlowerEmbeddedConversation = Readonly<{
   render: (parts: FlowerConversationParts) => JSX.Element;
 }>;
 
-export type FlowerConversationAction = Readonly<{
-  id: string;
-  label: string;
-  icon: () => JSX.Element;
-  disabled?: boolean;
-  run: (source: HTMLElement) => void;
-}>;
+export type { FlowerConversationAction } from './flowerIslandOverview';
 
 export type FlowerConversationParts = Readonly<{
   conversation: JSX.Element;
@@ -735,6 +730,7 @@ export type FlowerSurfaceProps = Readonly<{
   onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;
   onIslandRows?: (rows: readonly FlowerIslandRow[]) => void;
   registerIslandActions?: (actions: FlowerIslandActions | undefined) => void;
+  islandMessagePlaceholder?: string;
   onFocusThreadRequestConsumed?: (requestID: string) => void;
   onCompanionOpenRequest?: (threadID?: string) => void;
   /** Host-owned handoff for the single plugin creation command. */
@@ -831,6 +827,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [threadDrawerPresent, setThreadDrawerPresent] = createSignal(false);
   const threadDrawerOpen = () => navigationOverlay() && threadNavigationOpen();
   const companionCollapsed = () => presentation() === 'companion' && !(props.companionOpen ?? true);
+  const headerIsland = () => presentation() === 'companion' && Boolean(props.registerIslandActions);
+  const [islandChatBody, setIslandChatBody] = createSignal<HTMLElement>();
   const surfaceEngaged = () => props.engaged ?? true;
   const requestCompanionForEditing = () => {
     // Closing retains expanded content, but explicit editing restores engagement.
@@ -7594,7 +7592,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     const register = props.registerIslandActions;
     if (register) register({ compose: surfaceReadOnly() || surfaceWarmupActive() ? undefined : startCompose,
-      resume: () => { requestCompanionOpen(); requestComposerFocus(); } });
+      resume: () => { requestCompanionOpen(); requestComposerFocus(); },
+      title: () => selectedThreadID() ? selectedThreadTitle() : '',
+      draftBody: () => !selectedThreadID() && !pendingThreadSelection() && !showSetupWelcome() && !surfaceWarmupActive()
+        && !composerCommandMenuVisible() && sidePanel() === 'chat' ? islandChatBody() : undefined,
+      tools: () => conversationHeaderActions(),
+    });
     onCleanup(() => register?.(undefined));
   });
   const startComposeInDirectory = (path: string) => {
@@ -10226,6 +10229,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadReadOnly()) return selectedThreadReadOnlyDisplay();
     if (surfaceWarmupActive() && !selectedInputRequest()) return copy().chat.warmupComposerPlaceholder;
     if (resumeTarget()) return copy().chat.resumePlaceholder;
+    if (!selectedInputRequest() && headerIsland() && props.islandMessagePlaceholder) return props.islandMessagePlaceholder;
     if (!selectedInputRequest()) return copy().chat.composerPlaceholder(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter' : 'Ctrl+Enter');
     const question = activeInputQuestion();
     if (!question || !questionAllowsText(question)) {
@@ -14332,6 +14336,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <FlowerSetupWelcome copy={copy()} actions={noModelProfileSetupActions()} onOpenSettings={openSettings}
         onAction={(action) => void action.run().catch((error) => notifyComposerError(getErrorMessage(error)))} />
     );
+    if (headerIsland() && !warmupCanReplaceTranscript()) return null;
     return warmupCanReplaceTranscript()
       ? warmupPanel()
       : (
@@ -15540,10 +15545,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <span class="flower-visually-hidden" aria-live="polite" aria-atomic="true" data-flower-input-history-announcement>
                   {composerHistoryAnnouncement()}
                 </span>
+                <div class="flower-composer-badges">
                 <Show when={composerHasReferences()}>
                   <div class="flower-composer-reference-lane" role="list" aria-label={copy().chat.composerReferencesLabel}>
                     <For each={composerReferences()}>
-                      {(reference, index) => (
+                      {(reference, index) => {
+                        const contextTone = reference.kind === 'snapshot' ? reference.snapshot.kind === 'text' ? 'snapshot' : reference.snapshot.kind : reference.kind === 'thread' ? 'thread' : 'page_context';
+                        return (
                         <div
                           class="flower-composer-reference-chip"
                           role="listitem"
@@ -15552,13 +15560,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         >
                           <Show when={reference.kind === 'page_context' || reference.kind === 'thread' || reference.kind === 'snapshot'} fallback={<>
                             <span class="flower-composer-reference-chip-icon" aria-hidden="true">
-                              <FileItemIcon size={18} item={{ name: reference.label, type: reference.kind === 'directory' ? 'folder' : 'file' }} class="size-[18px] shrink-0" />
+                              <Show when={headerIsland()} fallback={<FileItemIcon size={18} item={{ name: reference.label, type: reference.kind === 'directory' ? 'folder' : 'file' }} class="size-[18px] shrink-0" />}><IslandGlyph kind={reference.kind === 'directory' ? 'folder' : 'file'} name={reference.label}/></Show>
                             </span>
                             <span class="flower-composer-reference-chip-label">{reference.label}</span>
                           </>}>
                             <button type="button" class="flower-composer-reference-chip-preview" title={reference.label}
                               onClick={() => { captureSnapshotPreviewFocus(); setComposerSnapshotPreviewID({ sessionKey: currentComposerSessionKey(), localID: reference.local_id }); }}>
-                              <FlowerContextIcon tone={reference.kind === 'snapshot' ? reference.snapshot.kind === 'text' ? 'snapshot' : reference.snapshot.kind : reference.kind === 'thread' ? 'thread' : 'page_context'} name={reference.label} />
+                              <Show when={headerIsland()} fallback={<FlowerContextIcon tone={contextTone} name={reference.label} />}><IslandGlyph kind={islandReferenceKind(contextTone)} name={reference.label}/></Show>
                               <span class="flower-composer-reference-chip-label">{reference.label}</span>
                             </button>
                           </Show>
@@ -15577,13 +15585,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             <XCircle class="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
-                      )}
+                      ); }}
                     </For>
                   </div>
                 </Show>
                 <Show when={composerHasAttachments()}>
                   <FlowerAttachmentLane
                     items={composerAttachmentItems()}
+                    renderFileIcon={headerIsland() ? name => <IslandGlyph kind="file" name={name}/> : undefined}
                     loadAdmittedPreview={loadMessageAttachmentBlob}
                     copy={attachmentCopy()}
                     disabled={!composerAttachmentEditingAllowed()}
@@ -15596,6 +15605,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     onFocusFallback={() => attachmentPickerButtonRef?.focus()}
                   />
                 </Show>
+                </div>
                 <Show when={!goalCommand() && composerTextOverLimit()}>
                   <div class="flower-composer-over-limit" role="status">
                     {attachmentCopy().overLimit(FLOWER_INLINE_TEXT_CODE_POINT_LIMIT)}
@@ -15624,7 +15634,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           attachmentPickerRef?.click();
                         }}
                       >
-                        <Plus aria-hidden="true" />
+                        <Show when={headerIsland()} fallback={<Plus aria-hidden="true" />}><IslandGlyph kind="attach"/></Show>
                       </button>
                       <Show when={props.embeddedConversation?.directoryReferencePicker}>
                         {picker => <button type="button" class="flower-composer-directory-reference"
@@ -15818,10 +15828,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const connectionAction = { id: 'connections', visible: () => Boolean(computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
-    label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
+    label: () => copy().computer.title, icon: () => headerIsland() ? <IslandGlyph kind="connections"/> : <Link class="h-4 w-4" aria-hidden="true" />,
     run: () => setComputerDialog('settings') };
   const settingsAction = { id: 'settings', visible: () => props.modelManagement !== false, label: () => copy().chat.settingsLabel,
-    icon: () => <Settings class="h-4 w-4" aria-hidden="true" />, run: openSettings };
+    icon: () => headerIsland() ? <IslandGlyph kind="settings"/> : <Settings class="h-4 w-4" aria-hidden="true" />, run: openSettings };
   const headerMoreActions = createMemo(() => presentation() === 'full' && selectedThreadID() && !props.embeddedConversation
     ? [connectionAction, settingsAction].filter(action => action.visible()) : []);
   const headerActionDefinitions: readonly (Omit<FlowerConversationAction, 'label' | 'disabled'> & {
@@ -15830,20 +15840,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     disabled?: Accessor<boolean>;
   })[] = [
     { id: 'task-files', visible: () => Boolean(props.adapter.loadTaskFiles && selectedThreadID()), label: () => copy().taskFiles.title,
-      icon: () => <Folder class="h-4 w-4" aria-hidden="true" />, run: () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); } },
+      icon: () => headerIsland() ? <IslandGlyph kind="folder"/> : <Folder class="h-4 w-4" aria-hidden="true" />, run: () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); } },
     connectionAction,
     { id: 'computer-stage', visible: () => Boolean(computerStageAvailable() && selectedComputerStage()),
-      label: computerHeaderLabel, icon: () => <MonitorPointer size={15} aria-hidden="true" />,
+      label: computerHeaderLabel, icon: () => headerIsland() ? <IslandGlyph kind="monitor"/> : <MonitorPointer size={15} aria-hidden="true" />,
       run: source => {
         if (isBrowserInstallInput(selectedInputRequest())) { setComputerDialog('installation'); return; }
         if (isBrowserConnectionInput(selectedInputRequest())) { setComputerDialog('connection'); return; }
         restoreComputerStage(source);
       } },
     { id: 'new-conversation', visible: () => presentation() === 'companion' && !props.embeddedConversation,
-      label: () => copy().chat.newChat, icon: () => <Plus class="h-4 w-4" aria-hidden="true" />,
+      label: () => copy().chat.newChat, icon: () => headerIsland() ? <IslandGlyph kind="compose"/> : <Plus class="h-4 w-4" aria-hidden="true" />,
       disabled: surfaceWarmupActive, run: startCompose },
     { id: 'subagents', visible: () => true, label: subagentHeaderLabel,
-      icon: () => <FlowerSubagentIcon class="h-4 w-4" />,
+      icon: () => headerIsland() ? <IslandGlyph kind="agents"/> : <FlowerSubagentIcon class="h-4 w-4" />,
       run: source => { subagentTriggerRef = source; openSubagents(); } },
     settingsAction,
   ];
@@ -15919,7 +15929,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const chatPanel = () => (
     <div class="flower-chat-shell flower-chat-shell">
-      <Show when={!props.embeddedConversation}>
+      <Show when={headerIsland()}>{subagentDropdown()}</Show>
+      <Show when={!props.embeddedConversation && !headerIsland()}>
       <div
         class="flower-chat-header border-b border-border/80"
         data-quiet={presentation() === 'full' ? '' : undefined}
@@ -16065,7 +16076,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         unavailableLabel={copy().chat.media.unavailable}
         onClose={() => setAttachmentPreview(null)}
       />
-      <div class="flower-chat-main" data-flower-action-layout={bottomActionMode()} data-setup-welcome={showSetupWelcome() && !companionCollapsed() ? 'true' : undefined}>
+      <div ref={setIslandChatBody} class="flower-chat-main" data-flower-action-layout={bottomActionMode()} data-setup-welcome={showSetupWelcome() && !companionCollapsed() ? 'true' : undefined}>
         <div class="flower-chat-notices">
           <Show when={!selectedThreadLoadFailed() || unconfirmedStops().size > 0}>{workspaceSyncNotice()}</Show>
           <Show when={!companionCollapsed()}>{settingsReadNotice(true)}</Show>

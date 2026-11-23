@@ -6,33 +6,62 @@
 [data-flower-header-anchor] { width: max-content; height: 26px; padding-inline: 13px; margin-inline: auto; opacity: 0; pointer-events: none; }
 .flower-header-surface.floe-bottom-bar-companion[data-companion-phase] {
   --floe-bottom-bar-companion-collapsed-radius: 0 0 13px 13px;
-  --floe-bottom-bar-companion-expanded-radius: 0 0 16px 16px;
-  --island-curve: cubic-bezier(.25,.68,.18,1);
-  --island-paper: color-mix(in srgb, var(--popover) 96%, var(--foreground));
-  --island-edge: color-mix(in srgb, var(--foreground) 15%, var(--popover));
-  background: var(--island-paper);
+  --floe-bottom-bar-companion-expanded-radius: 0 0 28px 28px;
+  --island-pill: 999px;
+  --island-inlay: color-mix(in srgb, var(--foreground) 6%, var(--island-paper));
+  color-scheme: dark;
+  --island-paper: #121416;
+  --island-mint: #86dfbf;
+  --island-blue: #99c5ff;
+  --island-iris: #ceb6fa;
+  --island-coral: #ffab99;
+  --island-ink: #f0f2f4;
+  --island-edge: #303436;
+  --background: var(--island-paper);
+  --foreground: var(--island-ink);
+  --card: #222527;
+  --card-foreground: var(--island-ink);
+  --muted: var(--card);
+  --muted-foreground: #b1b8bc;
+  --popover: #1d2022;
+  --popover-foreground: var(--island-ink);
+  --primary: var(--island-mint);
+  --primary-foreground: #102b24;
+  --secondary: var(--card);
+  --secondary-foreground: var(--island-ink);
+  --accent: #303638;
+  --accent-foreground: var(--island-ink);
+  --error: var(--island-coral);
+  --warning: #f3c48b;
+  --success: var(--island-mint);
+  --ring: var(--island-blue);
+  --border: var(--island-edge);
+  --input: #474d50;
+  background: transparent;
   color: var(--popover-foreground);
-  border-color: var(--island-edge);
-  border-top-color: transparent;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--foreground) 8%, transparent);
+  border-color: transparent;
+  box-shadow: none;
   transform-origin: top center;
   overflow: visible;
   app-region: no-drag;
-  transition: left 380ms var(--island-curve), width 380ms var(--island-curve), height 380ms var(--island-curve), border-radius 320ms ease;
+  transition: left 360ms step-start, width 360ms step-start, height 360ms step-start;
 }
-.dark .flower-header-surface.floe-bottom-bar-companion[data-companion-phase] { --island-paper: color-mix(in srgb, var(--popover) 78%, black); }
-.flower-header-surface > [data-floe-bottom-bar-companion-content] { border-radius: inherit; overflow: hidden; }
-.flower-header-surface::before, .flower-header-surface::after {
+.flower-header-surface > [data-floe-bottom-bar-companion-content] { border-radius: inherit; overflow: visible; }
+.flower-island-shell { position: absolute; inset: -1px; border: 1px solid var(--island-edge); border-top-color: transparent; background: var(--island-paper); border-radius: inherit; transform-origin: top left; pointer-events: none; box-shadow: 0 3px 10px color-mix(in srgb, var(--foreground) 8%, transparent); }
+.flower-island-shell::before, .flower-island-shell::after {
   content: ''; position: absolute; top: -1px; width: 13px; height: 13px; pointer-events: none;
   background: radial-gradient(circle at var(--shoulder-origin) bottom, transparent 11.75px, var(--island-edge) 12.25px 12.75px, var(--island-paper) 13.25px);
 }
-.flower-header-surface::before { right: 100%; --shoulder-origin: left; }
-.flower-header-surface::after { left: 100%; --shoulder-origin: right; }
+.flower-island-shell::before { right: 100%; --shoulder-origin: left; }
+.flower-island-shell::after { left: 100%; --shoulder-origin: right; }
 @media (forced-colors: active) {
-  .flower-header-surface::before, .flower-header-surface::after { forced-color-adjust: none; --island-edge: CanvasText; --island-paper: Canvas; }
+  .flower-island-shell, .flower-island-shell::before, .flower-island-shell::after { forced-color-adjust: none; --island-edge: CanvasText; --island-paper: Canvas; }
 }
-.flower-island, .flower-island-content { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.flower-island { height: 100%; }
+.flower-island-scene, .flower-island-content { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.flower-island, .flower-island-scene { position: relative; height: 100%; border-radius: inherit; }
+.flower-island { --island-radius: 13px; border-radius: 0 0 var(--island-radius) var(--island-radius); }
+.flower-island:is([data-island-page='notice'], [data-island-page='recent']) { --island-radius: 18px; }
+.flower-island:is([data-island-page='list'], [data-island-page='chat']) { --island-radius: 28px; }
 .flower-island [hidden] { display: none; }
 .flower-island button, .flower-head-actions > button, .flower-mode-switch button { cursor: pointer; }
 .flower-island button:focus-visible, .flower-head-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
@@ -41,17 +70,24 @@
 .flower-island[data-island-page='compact'] .flower-island-spine { height: 24px; }
 .flower-island-trigger { gap: 8px; flex: 1; min-width: 0; height: 100%; padding-inline: 7px; border-radius: 6px; white-space: nowrap; text-align: start; font-size: 12px; color: var(--muted-foreground); }
 .flower-island-signal { width: max-content; gap: 9px; font-size: 11px; font-weight: 450; white-space: nowrap; line-height: 1; color: var(--muted-foreground); }
-.flower-island-mark { width: 15px; height: 15px; flex: none; }
+.flower-island-glyph { display: block; flex: none; }
+.flower-island-meter, .flower-island-bars { width: 15px; height: 15px; flex: none; }
+.flower-island-meter { border-radius: 50%; background: conic-gradient(from -90deg, var(--island-mint) var(--meter-value), #495451 0); mask: radial-gradient(circle, transparent 44%, black 49%); }
+.flower-island-bars { display: inline-flex; align-items: center; justify-content: center; gap: 2px; color: var(--island-mint); }
+.flower-island-bars i { width: 3px; height: 6px; background: currentColor; border-radius: 2px; }
+.flower-island-bars i:nth-child(2) { height: 12px; background: #a6e7d2; }
+.flower-island-bars i:last-child { height: 9px; background: #78bed4; }
 .flower-island-count { display: inline-flex; align-items: baseline; gap: 3px; }
 .flower-island-count b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--foreground); }
 .flower-island-count + .flower-island-count { border-inline-start: 1px solid var(--border); padding-inline-start: 9px; }
-.flower-island-count[data-unread] b { color: var(--primary); }
+.flower-island-count[data-unread] b, .flower-island-vitals > span:nth-child(3) svg { color: var(--island-blue); }
+.flower-island-vitals > span:nth-child(2) svg { color: var(--island-mint); }
 .flower-island-vitals { display: inline-grid; grid-template-columns: max-content repeat(2, 65px); gap: 8px; align-items: center; font-size: 10.5px; }
 .flower-island-vitals > span { display: flex; gap: 3px; align-items: center; }
 .flower-island-vitals > span:first-child b { min-width: 4ch; }
 .flower-island-vitals svg { flex: none; color: var(--muted-foreground); }
 .flower-island-vitals b { font-weight: 540; font-variant-numeric: tabular-nums; color: var(--foreground); }
-.flower-island-actions { flex: none; gap: 1px; }
+.flower-island-actions { flex: none; gap: 4px; }
 .flower-island-tool, .flower-head-search { width: 26px; height: 26px; justify-content: center; border-radius: 6px; color: var(--muted-foreground); }
 .flower-island-content { flex: 1; }
 .flower-island-list { padding: 0 5px 4px; overflow: clip; }
@@ -60,23 +96,67 @@
 .flower-island-state { flex: none; gap: 4px; font-size: 11px; font-weight: 500; color: var(--muted-foreground); }
 .flower-island-state[data-tone='attention'] { color: var(--warning); }
 .flower-island-state[data-tone='done'] { color: var(--success); }
+.flower-island-state[data-tone='active'] { color: var(--island-mint); }
+.flower-island-list .flower-island-state { padding-inline: 4px; }
 .flower-island-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; color: var(--foreground); }
-.flower-island-unread { flex: none; width: 4px; height: 4px; border-radius: 50%; background: var(--primary); }
+.flower-island-unread { flex: none; width: 4px; height: 4px; border-radius: 50%; background: var(--island-blue); }
 .flower-island-forward { flex: none; color: var(--muted-foreground); }
 .flower-island-filters { flex: none; gap: 4px; height: 32px; padding-inline: 10px; }
 .flower-island-filters button { padding: 2px 8px; border-radius: 5px; color: var(--muted-foreground); font-size: 11px; }
-.flower-island[data-island-page='list'] .flower-island-list { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.flower-island[data-island-page='list'] .flower-island-list { max-height: 260px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.flower-island-list .flower-island-title { order: -1; }
 .flower-island[data-island-page='list'] .flower-island-row, .flower-island-list p { height: 32px; }
 .flower-island-list p { margin: 0; padding: 6px 7px; font-size: 12px; color: var(--muted-foreground); }
 .flower-island button:hover, .flower-head-search:hover, .flower-mode-switch button:hover, .flower-island-filters [aria-pressed='true'], .flower-mode-switch [aria-selected='true'] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 7%, transparent); }
 .flower-island-spine .flower-island-trigger:hover { background: transparent; }
-.flower-island-chat { position: relative; flex: 1; min-height: 0; width: min(542px, 100%); overflow: hidden; background: var(--popover); border-top: 1px solid var(--border); }
+.flower-island-chat { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+.flower-island[data-island-page='chat'] .flower-island-spine { height: 36px; padding: 0 8px; gap: 9px; }
+.flower-island-back { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 26px; padding-inline: 4px 7px; border-radius: 5px; color: var(--muted-foreground); font-size: 11px; }
+.flower-island-heading { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }
+.flower-island-back + .flower-island-heading { border-inline-start: 1px solid var(--island-edge); padding-inline-start: 10px; }
+.flower-island-tool:disabled { opacity: .42; cursor: default; }
+.flower-island-actions [data-island-action] + [data-island-collapse] { margin-inline-start: 4px; }
+.flower-island-chat .flower-chat-shell { --flower-chat-surface: var(--island-paper); background: var(--island-paper); }
+.flower-island-chat :is(.flower-surface, .flower-component-main, .flower-chat-main) { background: var(--island-paper); }
+.flower-island-chat .flower-surface:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock[data-flower-action-layout='chat'] { padding: 0 14px 10px; }
+.flower-island-chat .flower-surface:not(.flower-surface-companion-collapsed) .flower-composer[data-flower-bottom-mode='chat'] { padding: 9px 8px 2px; border: 0; border-top: 1px solid var(--island-edge); border-radius: 0; background: transparent; box-shadow: none; }
+.flower-island :is(.flower-island-back, .flower-island-tool, .flower-island-filters button, .flower-island-row) { border-radius: var(--island-pill); }
+.flower-island-chat .flower-surface :is(.flower-composer-reference-chip, .flower-attachment-item) { background: var(--island-inlay); border-radius: var(--island-pill); border-color: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.flower-island-chat .flower-surface :is(.flower-composer-reference-chip, .flower-attachment-item[data-attachment-kind='file']) { gap: 3px; padding-inline: 10px 2px; }
+.flower-island-chat .flower-surface :is(.flower-composer-reference-chip-preview, .flower-composer-reference-chip-remove, .flower-attachment-preview-trigger, .flower-attachment-icon-button) { border-radius: var(--island-pill); }
+.flower-island-chat .flower-surface .flower-composer-reference-chip-remove { width: 28px; height: 28px; }
+.flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='file'] .flower-attachment-actions { min-width: 0; }
+.flower-island-chat .flower-surface .flower-attachment-item .flower-attachment-remove { opacity: 1; pointer-events: auto; }
+.flower-island-chat .flower-surface .flower-attachment-item .flower-attachment-remove:disabled { opacity: .45; }
+.flower-island-chat .flower-composer-badges { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 6px; max-block-size: min(15rem, 32dvh); overflow-y: auto; overscroll-behavior: contain; }
+.flower-island-chat .flower-composer :is(.flower-composer-reference-lane, .flower-attachment-lane) { display: contents; }
+.flower-island-chat .flower-surface :is(.flower-composer-reference-chip, .flower-attachment-item[data-attachment-kind='file']) { --badge-tone: var(--island-mint); flex: 0 0 auto; max-width: 100%; color: var(--island-ink); background: color-mix(in srgb, var(--badge-tone) 11%, var(--island-paper)); border-color: transparent; }
+.flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='file'] { --badge-tone: var(--island-blue); height: auto; min-height: 32px; padding-block: 2px; }
+.flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='file'] .flower-attachment-body { height: auto; padding: 2px 0; }
+.flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='file'] .flower-attachment-feedback { position: static; height: auto; max-width: 100%; overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.flower-island-chat .flower-attachment-error { color: var(--island-coral); }
+.flower-island-chat .flower-surface :is(.flower-attachment-file-icon, .flower-composer-reference-chip-icon) { width: 18px; height: 18px; flex: none; }
+.flower-island-chat .flower-surface .flower-attachment-remove svg { width: 12px; height: 12px; }
+.flower-island-chat .flower-surface .flower-composer-submit:not(:disabled) { color: var(--island-paper); background: var(--island-mint); }
+.flower-island-chat .flower-attachment-name { font-size: 12px; }
+.flower-island-chat .flower-model-status-lane:not(:has(*)) { display: none; }
+.flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='image'] { border-radius: 18px; }
+.flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='image'] .flower-attachment-actions { inset: 3px 3px auto auto; }
+.flower-island-chat .flower-surface .flower-attachment-item:is([data-attachment-status='upload_error'], [data-attachment-status='validation_error'], [data-attachment-status='incompatible']) { --badge-tone: var(--island-coral); }
+.flower-island-list { padding-inline: 9px; }
+.flower-island[data-island-page='list'] .flower-island-list { padding-bottom: 8px; }
+.flower-island[data-compact-draft] .flower-chat-main { flex: none; padding-top: 4px; overflow: visible; }
+.flower-island[data-compact-draft] .flower-chat-notices { position: relative; inset: auto; flex: none; max-height: 8rem; }
+.flower-island[data-compact-draft] .flower-transcript-region { display: none; }
+.flower-island[data-compact-draft] .flower-chat-shell { overflow-y: auto; overscroll-behavior: contain; }
+.flower-island-chat .flower-composer-notices { font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
+.flower-island-chat .flower-chat-bottom-dock::before { box-shadow: none; }
 .flower-head-actions { gap: 3px; }
 .flower-mode-switch { gap: 2px; padding-inline-end: 6px; margin-inline-end: 3px; border-inline-end: 1px solid var(--border); }
 .flower-mode-switch button { gap: 5px; height: 26px; padding: 0 8px; border-radius: 5px; font-size: 12px; color: var(--muted-foreground); }
 @media (max-width: 950px) { .flower-mode-switch button span { position: absolute; clip-path: inset(50%); } }
 @media (prefers-reduced-motion: no-preference) {
-  .flower-island-actions, .flower-island-list, .flower-island-filters, .flower-island-chat:not([hidden]), .flower-island-trigger.flower-island-row > :not(.flower-island-mark) { animation: flower-island-reveal 280ms 55ms both ease-out; }
+  .flower-island-list, .flower-island-filters, .flower-island-trigger.flower-island-row > * { animation: flower-island-reveal 200ms both ease-out; }
   @keyframes flower-island-reveal { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 }
 @media (prefers-reduced-motion: reduce) { .flower-header-surface.floe-bottom-bar-companion[data-companion-phase] { transition: none; will-change: auto; } }

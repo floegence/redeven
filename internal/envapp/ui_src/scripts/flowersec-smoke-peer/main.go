@@ -72,7 +72,16 @@ func run(certificatePath, privateKeyPath, allowedOrigin, httpUpstream string, na
 		return fmt.Errorf("create endpoint set: %w", err)
 	}
 	expiresAt := time.Now().UTC().Add(4 * time.Minute).Truncate(time.Second)
-	projection := json.RawMessage(`{"appBasePath":"/_redeven_proxy/env/","http":{"additionalPathPrefixes":["/_redeven_proxy/api/","/_redevplugin/api/plugins"],"extraRequestHeaders":["X-ReDevPlugin-CSRF","X-ReDevPlugin-Expected-Management-Revision"]},"limits":{"maxBodyBytes":268435456},"mode":"service_worker","serviceWorker":{"scope":"/_redeven_proxy/env/","scriptUrl":"/_redeven_proxy/env/_redeven_sw.js"},"version":2}`)
+	requestHeaders := []string{"X-ReDevPlugin-CSRF", "X-ReDevPlugin-Expected-Management-Revision", "Upload-Staging-Scope-ID", "Upload-Staging-Capability", "Upload-Content-Length", "Upload-Content-SHA256", "Upload-Display-Name-SHA256", "Idempotency-Key"}
+	responseHeaders := []string{"Upload-Staging-Capability"}
+	projection, err := json.Marshal(map[string]any{
+		"appBasePath": "/_redeven_proxy/env/", "mode": "service_worker", "version": 2,
+		"http":   map[string]any{"additionalPathPrefixes": []string{"/_redeven_proxy/api/", "/_redevplugin/api/plugins"}, "extraRequestHeaders": requestHeaders, "extraResponseHeaders": responseHeaders},
+		"limits": map[string]int{"maxBodyBytes": 268435456}, "serviceWorker": map[string]string{"scope": "/_redeven_proxy/env/", "scriptUrl": "/_redeven_proxy/env/_redeven_sw.js"},
+	})
+	if err != nil {
+		return err
+	}
 	if nativeCode {
 		projection = json.RawMessage(`{"appBasePath":"/","controllerBridge":{"allowedOrigins":["https://app.native.test"]},"mode":"controller_bridge","version":2}`)
 	}
@@ -103,8 +112,8 @@ func run(certificatePath, privateKeyPath, allowedOrigin, httpUpstream string, na
 	if httpUpstream != "" {
 		proxy, err := flowersec.NewProxyServer(flowersec.ProxyServerOptions{
 			Upstream: httpUpstream, UpstreamOrigin: allowedOrigin,
-			ExtraRequestHeaders: []string{"X-ReDevPlugin-CSRF", "X-ReDevPlugin-Expected-Management-Revision"},
-			MaxBodyBytes:        256 << 20,
+			ExtraRequestHeaders: requestHeaders, ExtraResponseHeaders: responseHeaders,
+			MaxBodyBytes: 256 << 20,
 		})
 		if err != nil {
 			return err

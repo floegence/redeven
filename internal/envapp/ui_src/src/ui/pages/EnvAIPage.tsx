@@ -264,6 +264,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
           onPresenceChange={props.onPresenceChange}
           onIslandRows={props.onIslandRows}
           registerIslandActions={props.registerIslandActions}
+          islandMessagePlaceholder={i18n.t('flowerChat.composer.typeMessagePlaceholder')}
           focusThreadRequest={props.embeddedConversation ? null : props.focusRequestScope === 'activity' ? props.focusThreadRequest : env.aiThreadFocusRequest()}
           focusComposerRequest={props.focusComposerRequest}
           mobileThreadsOpen={props.mobileThreadsOpen}

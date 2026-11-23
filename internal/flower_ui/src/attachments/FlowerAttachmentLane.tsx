@@ -1,6 +1,6 @@
 import { FlowerMessageImage } from '../chat/FlowerMessageImage';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
-import type { Component } from 'solid-js';
+import type { Component, JSX } from 'solid-js';
 import { createEffect, createSignal, Index, onCleanup, Show } from 'solid-js';
 import { FolderOpen, Refresh, X } from '@floegence/floe-webapp-core/icons';
 
@@ -40,6 +40,7 @@ export type FlowerAttachmentLaneProps = Readonly<{
   items: readonly FlowerAttachmentItem[];
   copy: FlowerAttachmentLaneCopy;
   locale?: string;
+  renderFileIcon?: (name: string) => JSX.Element;
   disabled?: boolean;
   onRetry: (localID: string) => void;
   onReselect: (localID: string) => void;
@@ -184,13 +185,14 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
               </Show>
             </span>
           );
+          const fileIcon = () => props.renderFileIcon ? props.renderFileIcon(item().name) : <FileItemIcon size={18} item={{ name: item().name, type: 'file' }} />;
           const attachmentSummary = () => (
             <>
-              <Show when={image()} fallback={<span class="flower-attachment-file-icon" aria-hidden="true"><FileItemIcon size={18} item={{ name: item().name, type: 'file' }} /></span>}>
+              <Show when={image()} fallback={<span class="flower-attachment-file-icon" aria-hidden="true">{fileIcon()}</span>}>
                 <span class="flower-attachment-image-thumb" aria-hidden="true">
                   <Show when={item().admitted?.url && props.loadAdmittedPreview} fallback={<Show
                     when={!failedPreviews().has(previewKey()) && item().preview_url}
-                    fallback={<span class="flower-attachment-image-placeholder"><FileItemIcon size={18} item={{ name: item().name, type: 'file' }} /></span>}
+                    fallback={<span class="flower-attachment-image-placeholder">{fileIcon()}</span>}
                   >
                     {(url) => (
                       <img

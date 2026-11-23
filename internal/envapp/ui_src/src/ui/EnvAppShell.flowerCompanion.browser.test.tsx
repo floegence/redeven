@@ -790,7 +790,7 @@ vi.mock('./pages/EnvAIPage', () => ({
     const [dialogOpen, setDialogOpen] = createSignal(false);
     publishActivityFlowerPresence = setPresence;
     createEffect(() => props.onIslandRows?.(islandFixtureRows()));
-    onMount(() => props.registerIslandActions?.({ compose: () => undefined, resume: () => props.onCompanionOpenRequest?.() }));
+    onMount(() => props.registerIslandActions?.({ compose: () => undefined, resume: () => props.onCompanionOpenRequest?.(), title: () => 'Current conversation', draftBody: () => undefined, tools: () => [] }));
     createEffect(() => {
       props.onPresenceChange?.(presence());
     });
@@ -2573,11 +2573,12 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(collapsed.height).toBe(26);
     expect(collapsed.width).toBeCloseTo(elementRect(fixture.host.querySelector<HTMLElement>('[data-flower-header-anchor]')!).width, 0);
     const samples: Array<{ width: number; height: number; top: number }> = [];
+    const skin = fixture.panel.querySelector<HTMLElement>('.flower-island-shell')!;
     fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.click();
     fixture.companion.querySelector<HTMLButtonElement>('[data-island-resume]')!.click();
     for (let frame = 0; frame < 30; frame += 1) {
       await settleFrames(1);
-      const rect = elementRect(fixture.panel);
+      const rect = elementRect(skin);
       samples.push({ width: rect.width, height: rect.height, top: rect.top });
     }
     expect(samples.some((rect) => rect.width > collapsed.width + 2 && rect.width < 542)).toBe(true);

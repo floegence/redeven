@@ -1221,8 +1221,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return islandRows();
   });
   createEffect(() => { if (islandPage() === 'compact') setIslandFilter('all'); });
+  const [islandDraftHeight, setIslandDraftHeight] = createSignal(180);
   const islandHeight = () => {
-    if (standaloneFilePreview || islandPage() === 'chat') return 544;
+    if (standaloneFilePreview) return 544;
+    if (islandPage() === 'chat') return islandActions()?.draftBody() ? Math.min(544, islandDraftHeight()) : 544;
     if (islandPage() === 'list') return 68 + 32 * Math.max(1, Math.min(8, islandVisibleRows().length));
     if (islandPage() === 'recent' && islandVisibleRows().length) return 36 + 26 * islandVisibleRows().length;
     return 32;
@@ -5485,13 +5487,13 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       isOwnedInteraction={activityFlowerInteractionOwned}
       onDismiss={dismissActivityFlowerCompanion}
       onPhaseChange={setActivityFlowerCompanionPhase}
-    ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} journal={islandJournal()} counts={islandCounts()} readings={islandDeviceReadings()}
-      filter={islandFilter()} onFilter={setIslandFilter}
+    ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} journal={islandJournal()} counts={islandCounts()} readings={islandDeviceReadings()} conversation={islandActions()}
+      filter={islandFilter()} onFilter={setIslandFilter} onDraftHeight={setIslandDraftHeight}
       onResume={() => { const actions = islandActions(); if (actions) actions.resume(); else openActivityFlowerCompanion({ focusComposer: true }); }}
       triggerRef={element => { islandTrigger = element; }} host={setActivityFlowerCompanionContentHost}
       canCompose={Boolean(islandActions()?.compose)} onCompose={() => { islandActions()?.compose?.(); openActivityFlowerCompanion({ focusComposer: true }); }}
       onThread={id => { openActivityFlowerCompanion({ focusComposer: true }); focusActivityFlowerThread(id); }}
-      onPage={page => { setActivityFlowerPresentation('collapsed'); setIslandSheet(page); }} /></Show></BottomBarCompanion>
+      onPage={page => batch(() => { setActivityFlowerPresentation('collapsed'); setIslandSheet(page); })} /></Show></BottomBarCompanion>
   );
 
   const renderFlowerProduct = () => (
@@ -5554,7 +5556,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
               headerTrailingActions={standaloneFilePreview ? activityFlowerHeaderActions() : undefined}
               onPresenceChange={standaloneFilePreview ? handleActivityFlowerPresenceChange : undefined}
               onIslandRows={standaloneFilePreview ? undefined : receiveIslandRows}
-              registerIslandActions={standaloneFilePreview ? undefined : setIslandActions}
+              registerIslandActions={standaloneFilePreview || layout.isMobile() ? undefined : setIslandActions}
               settingsReturnSurfaceId={flowerProductPlacement() === 'workbench'
                 ? 'ai'
                 : lastActivitySurface() === 'ai' ? ENV_DEFAULT_SURFACE_ID : lastActivitySurface()}
