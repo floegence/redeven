@@ -995,7 +995,7 @@ ${navigationGroup().defaultWorkingDir}`}
                             <Show when={navigationGroup().launcher} fallback={
                               <Show when={navigationGroup().expanded} fallback={<FolderIcon size={16} />}><FolderOpenIcon size={16} /></Show>
                             }>{agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}</Show>
-                            <span class="min-w-0 truncate text-[var(--floe-type-control)] font-semibold">{navigationGroup().name}</span>
+                            <span class="min-w-0 truncate text-[var(--floe-type-control)] font-normal">{navigationGroup().name}</span>
                           </button>
                           <button
                             type="button"

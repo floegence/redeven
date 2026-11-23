@@ -116,6 +116,7 @@ function expectCompactGroup(host: HTMLElement, groupId: string, scale = 1) {
   const folder = header.querySelector('svg[data-file-icon-type="folder"]')!;
   expect(header.getBoundingClientRect().height / scale).toBeCloseTo(32, 1);
   expect(folder).not.toBeNull();
+  expect(getComputedStyle(header.querySelector('[data-terminal-group-drag-handle] > span:last-child')!).fontWeight).toBe('400');
   expect(header.querySelector('[data-terminal-group-drag-handle]')?.getAttribute('title')).toContain('/workspace/redeven');
   expect(header.textContent).not.toContain('/workspace/redeven');
   expect(group.querySelector('[data-terminal-tree-trunk], [data-terminal-tree-rail], [data-terminal-tree-connector]')).toBeNull();
