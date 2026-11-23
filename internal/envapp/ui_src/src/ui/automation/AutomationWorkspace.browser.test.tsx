@@ -3086,7 +3086,7 @@ it("browses all workflow runs and restores the list after inspecting another wor
   globalHistoryFixture();
   await mount(1200, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
-  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await page.getByRole("tab", { name: "Runs", exact: true }).click();
   await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(50);
   await page.getByRole("button", { name: "Older", exact: true }).click();
   await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(12);
@@ -3118,7 +3118,7 @@ it.each([["light", 1440], ["dark", 1440], ["light", 390], ["dark", 390]] as cons
   document.documentElement.classList.toggle("dark", theme === "dark");
   await mount(width, true, false);
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
-  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await page.getByRole("tab", { name: "Runs", exact: true }).click();
   await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(6);
   expect(host.scrollWidth).toBeLessThanOrEqual(width);
   for (const row of host.querySelectorAll<HTMLElement>(".automation-global-runs .automation-history-row")) expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
@@ -3132,7 +3132,7 @@ it("keeps global history loading, failure, retry and canceled navigation distinc
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
   let release!: () => void;
   state.historyWait = new Promise<void>(resolve => { release = resolve; });
-  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await page.getByRole("tab", { name: "Runs", exact: true }).click();
   await expect.element(page.getByText("Loading runs…", { exact: true })).toBeVisible();
   expect(host.querySelector(".automation-global-runs .automation-empty")).toBeNull();
   state.historyFailure = true; release();
@@ -3142,7 +3142,7 @@ it("keeps global history loading, failure, retry and canceled navigation distinc
   await expect.poll(() => host.querySelectorAll(".automation-global-runs .automation-history-row").length).toBe(50);
   state.runSelectionWait = new Promise<void>(resolve => { release = resolve; });
   host.querySelector<HTMLButtonElement>('.automation-global-runs [data-run-id="large"]')!.click();
-  await page.getByRole("button", { name: "Workflows", exact: true }).click();
+  await page.getByRole("tab", { name: "Workflows", exact: true }).click();
   release();
   await expect.poll(() => host.querySelector('.automation-global-runs [data-run-id="large"]')?.getAttribute("aria-busy")).toBe("false");
   expect(host.querySelector(".automation-run-header")).toBeNull();

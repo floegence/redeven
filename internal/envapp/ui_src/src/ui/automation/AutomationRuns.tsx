@@ -1,6 +1,6 @@
 import { batch, createEffect, createSignal, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { Button } from "@floegence/floe-webapp-core/ui";
+import { Button, TabPanel } from "@floegence/floe-webapp-core/ui";
 import { RefreshCw, Search } from "lucide-solid";
 import { request, type GlobalRunSummary } from "./api";
 import { AutomationChoice } from "./AutomationChoice";
@@ -8,6 +8,7 @@ import { AutomationRunHistory } from "./AutomationRunHistory";
 
 /** Retained owner-scoped history, independent of the currently opened workflow. */
 export function AutomationRuns(props: {
+  panelId: string; tabId: string;
   active: boolean; ready: boolean; locale: string; t: (key: string) => string;
   onOpen: (id: string, signal: AbortSignal) => Promise<void>;
 }) {
@@ -87,7 +88,8 @@ export function AutomationRuns(props: {
     else return;
     setLoaded(false); setNext(""); scroller.scrollTop = 0;
   }
-  return <div class="automation-global-runs" hidden={!props.active} inert={!props.active}>
+  return <TabPanel class="automation-global-runs" id={props.panelId} labelledBy={props.tabId} keepMounted
+    active={props.active} hidden={!props.active} inert={!props.active}>
     <div class="automation-runs-controls">
       <label class="automation-search" data-floe-input-surface><Search size={15} aria-hidden="true" /><input type="search" value={search()} aria-label={props.t("history.search")} placeholder={props.t("history.search")} onInput={event => setSearch(event.currentTarget.value)} /></label>
       <AutomationChoice label={props.t("history.status")} value={status()} items={[{ id: "", label: props.t("history.allStatuses") }, { id: "active", label: props.t("history.active") }, ...["completed", "failed", "partial", "review", "blocked", "queued", "canceled", "skipped"].map(id => ({ id, label: props.t(`states.${id}`) }))]}
@@ -99,5 +101,5 @@ export function AutomationRuns(props: {
         page={cursors().length - 1} hasNext={!!next()} canRun={false} filtered={!!query() || !!status()} onOpen={id => void open(id)} onPage={turn} onRun={() => {}}
         onRefresh={() => { setOpenError(""); setRefresh(value => value + 1); }} />
     </div>
-  </div>;
+  </TabPanel>;
 }

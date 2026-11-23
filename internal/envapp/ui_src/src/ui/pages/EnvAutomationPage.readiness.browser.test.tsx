@@ -2,7 +2,7 @@ import '../../index.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { EnvContext, type EnvContextValue } from './EnvContext';
 import EnvAutomationPage from './EnvAutomationPage';
 import { bindSessionHTTP } from '../services/sessionHTTP';
@@ -149,27 +149,52 @@ it('keeps genuine API failures visible and retries only the library reads', asyn
   expect(recovered).toHaveBeenCalledTimes(2);
 });
 
-it.each(['light', 'dark'] as const)('uses the shared resource header at desktop and narrow widths in %s mode', async theme => {
-  writeStoredLanguagePreference('zh-CN');
+it.each([['light', 'de-DE'], ['dark', 'zh-CN']] as const)('keeps the library switcher in one resource header in %s mode (%s)', async (theme, locale) => {
+  writeStoredLanguagePreference(locale);
   document.documentElement.classList.toggle('dark', theme === 'dark');
   await page.viewport(1440, 900);
   const setPhase = mount(1440);
   bind(vi.fn(async input => String(input).endsWith('/workflows') ? json([]) : response(input)));
   setPhase('ready');
   await expect.poll(() => host.querySelector('.automation-empty h2')?.textContent).toBeTruthy();
-  for (const width of [1440, 390]) {
+  await document.fonts.ready;
+  const workflows = page.getByRole('tab', { name: automationText(locale, 'history.workflows') });
+  const runs = page.getByRole('tab', { name: automationText(locale, 'runs') });
+  const main = host.querySelector<HTMLElement>('.automation-library')!;
+  for (const width of [1440, 390, 320]) {
     await page.viewport(width, 900); host.style.width = `${width}px`;
     const header = host.querySelector<HTMLElement>('.redeven-resource-header')!;
-    expect(header).not.toBeNull();
-    expect(header.getBoundingClientRect().top).toBe(host.getBoundingClientRect().top);
-    expect(header.getBoundingClientRect().height).toBe(40);
-    expect(getComputedStyle(header.querySelector('h1')!).fontSize).toBe('14px');
+    const title = header.querySelector('h1')!;
+    const bounds = header.getBoundingClientRect();
+    expect(bounds.top).toBe(host.getBoundingClientRect().top);
+    expect(bounds.height).toBe(40);
+    expect(main.getBoundingClientRect().top).toBe(bounds.bottom);
+    expect(getComputedStyle(title).fontSize).toBe('14px');
+    const tablist = header.querySelector<HTMLElement>('[role="tablist"]')!;
+    expect(tablist).not.toBeNull();
+    const tabs = tablist.getBoundingClientRect();
+    expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(tabs.left);
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+    expect(tablist.scrollWidth).toBeLessThanOrEqual(tablist.clientWidth);
+    expect(tabs.bottom).toBeLessThanOrEqual(bounds.bottom);
+    if (width === 1440) expect(tabs.left + tabs.width / 2).toBeCloseTo(bounds.left + bounds.width / 2, 0);
     expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
     expect(host.scrollWidth).toBeLessThanOrEqual(width);
-    const main = host.querySelector<HTMLElement>('.automation-library')!;
     main.scrollTop = 100;
     expect(header.getBoundingClientRect().top).toBe(host.getBoundingClientRect().top);
     main.scrollTop = 0;
-    await page.screenshot({ path: `__screenshots__/automation-header-${theme}-${width}.png` });
+    const evidence = import.meta.env.VITE_AUTOMATION_HEADER_EVIDENCE;
+    if (evidence) await page.screenshot({ element: host, path: `${evidence}/automation-header-${theme}-${width}.png` });
   }
+  await expect.element(workflows).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('searchbox', { name: automationText(locale, 'search') }).fill('retained filter');
+  await runs.click();
+  await expect.element(runs).toHaveAttribute('aria-selected', 'true');
+  await expect.element(page.getByRole('tabpanel', { name: automationText(locale, 'runs') })).toBeVisible();
+  expect(main.hidden).toBe(true);
+  runs.element().focus();
+  await userEvent.keyboard('{ArrowLeft}');
+  await expect.element(workflows).toHaveFocus();
+  await expect.element(workflows).toHaveAttribute('aria-selected', 'true');
+  await expect.element(page.getByRole('searchbox', { name: automationText(locale, 'search') })).toHaveValue('retained filter');
 });

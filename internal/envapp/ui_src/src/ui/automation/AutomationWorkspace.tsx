@@ -11,6 +11,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  createUniqueId,
   on,
   onCleanup,
   type JSX,
@@ -51,6 +52,8 @@ import {
   Checkbox,
   Dialog,
   DialogPlacementProvider,
+  Tabs,
+  TabPanel,
 } from "@floegence/floe-webapp-core/ui";
 import { FlowerIcon } from "../icons/FlowerIcon";
 import { ENV_APP_FLOATING_LAYER } from "../utils/envAppLayers";
@@ -154,6 +157,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     authorizationCopy = () => automationAuthorizationMessages[i18n.locale()];
   const [library, setLibrary] = createStore<{ items: Workflow[] }>({ items: [] });
   const [libraryTab, setLibraryTab] = createSignal<"workflows" | "runs">("workflows");
+  const workflowsTabId = createUniqueId(), runsTabId = createUniqueId();
   const [globalRun, setGlobalRun] = createSignal(false);
   const flows = () => library.items;
   const setFlows = (items: Workflow[]) => setLibrary("items", reconcile(items, { key: "id" }));
@@ -1409,14 +1413,24 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   return (
     <div ref={askScope} class="automation-workspace" data-automation-workspace>
       <div class="automation-home" hidden={!!flow()} inert={!!flow()}>
-            <header class="redeven-resource-header">
-              <h1>{t("title")}</h1>
-            </header>
-          <nav class="automation-home-tabs" aria-label={t("title")}>
-            <Button variant="ghost" size="sm" aria-current={libraryTab() === "workflows" ? "page" : undefined} onClick={() => setLibraryTab("workflows")}><Layers size={15} />{t("history.workflows")}</Button>
-            <Button variant="ghost" size="sm" aria-current={libraryTab() === "runs" ? "page" : undefined} onClick={() => setLibraryTab("runs")}><History size={15} />{t("runs")}</Button>
-          </nav>
-          <section class="automation-library" hidden={libraryTab() !== "workflows"} inert={libraryTab() !== "workflows"}>
+          <header class="redeven-resource-header automation-home-header">
+            <h1>{t("title")}</h1>
+            <Tabs
+              ariaLabel={t("title")}
+              items={[
+                { id: "workflows", domId: workflowsTabId, panelId: `${workflowsTabId}-panel`, label: t("history.workflows"), icon: <Layers size={15} aria-hidden="true" /> },
+                { id: "runs", domId: runsTabId, panelId: `${runsTabId}-panel`, label: t("runs"), icon: <History size={15} aria-hidden="true" /> },
+              ]}
+              activeId={libraryTab()}
+              onChange={id => setLibraryTab(id as ReturnType<typeof libraryTab>)}
+              activationTiming="immediate"
+              size="sm"
+              features={{ containerBorder: false, indicator: { mode: "none" }, scrollButtons: "never" }}
+              slotClassNames={{ scrollContainer: "automation-home-tablist", tab: "automation-home-tab" }}
+            />
+          </header>
+          <TabPanel class="automation-library" id={`${workflowsTabId}-panel`} labelledBy={workflowsTabId}
+            keepMounted active={libraryTab() === "workflows"} hidden={libraryTab() !== "workflows"} inert={libraryTab() !== "workflows"}>
             <section class="automation-starters" aria-label={t("startFrom")}>
               <For each={["blank", "guided"] as const}>
                 {(kind) => (
@@ -1558,8 +1572,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               </div>
             </Show>
             </Show>
-          </section>
-          <AutomationRuns active={!flow() && libraryTab() === "runs"} ready={ready()} locale={i18n.locale()} t={t} onOpen={openGlobalRun} />
+          </TabPanel>
+          <AutomationRuns panelId={`${runsTabId}-panel`} tabId={runsTabId} active={!flow() && libraryTab() === "runs"}
+            ready={ready()} locale={i18n.locale()} t={t} onOpen={openGlobalRun} />
       </div>
       <Show when={flow()}>
         <Show when={tab() === "runs" && run()} fallback={<>

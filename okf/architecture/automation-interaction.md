@@ -13,6 +13,8 @@ Automation combines a Flower-first editor with read-only run canvases. Drafts, s
 
 ## Library and authoring
 
+Workflows and Runs share the Automations title row. Center the switcher where space permits and keep it on the same row at narrow widths. Both views retain their state when switching.
+
 The library separates publication badges from unfinished execution; terminal results belong in history. Retain focus and menus during owner-scoped updates. Right-click, keyboard and overflow expose the same authorized edit/run/Flower/settings/history and confirmed deletion.
 
 Blank canvas places Flower above scenarios; guided creation asks one question at a time. Explicit selection inserts localized defaults without scrolling or stealing focus. Free drafts, attachments, refs and starters stay independent. Keep five editor lines and one horizontal parameter row. Only bracketed cadence/path/mode is editable; reject stale picks. Use placeholders until path selection. Open from text/chip or Alt+Down. Restore selected files; snapshot on publication. Dashed links are not dependencies and removal never deletes sources.
