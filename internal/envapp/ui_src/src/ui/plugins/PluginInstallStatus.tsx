@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from 'solid-js';
+import { createRenderEffect, For, Show, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { cn } from '@floegence/floe-webapp-core';
 import { AlertTriangle, CheckCircle, RefreshIcon } from '@floegence/floe-webapp-core/icons';
@@ -375,20 +375,29 @@ export function DownloadStatus(props: { progress: PluginDownloadProgress }): JSX
   const i18n = useI18n();
   const label = () => {
     switch (props.progress.stage) {
+      case 'connecting': return i18n.t(props.progress.received > 0 ? 'shell.status.reconnecting' : 'shell.status.connectingEllipsis');
       case 'failed': return i18n.t('common.actions.retry');
       case 'review': return i18n.t('uiCopy.plugin.external.inspect');
       case 'verifying': return i18n.t('uiCopy.plugin.installOperation.stageStatus.verify');
       default: return i18n.t('uiCopy.plugin.installOperation.stageStatus.download');
     }
   };
-  const fraction = () => props.progress.total && props.progress.stage === 'downloading' ? Math.min(1, props.progress.received / props.progress.total) : undefined;
-  return <div data-plugin-transfer-status class="min-w-0 space-y-1 text-xs tabular-nums">
-    <span>{label()}</span>
-    <Show when={props.progress.stage === 'downloading'}>
-      <span class="ms-2">{formatBytes(props.progress.received, i18n.locale())}<Show when={props.progress.total}>{(total) => <> / {formatBytes(total(), i18n.locale())} · {new Intl.NumberFormat(i18n.locale(), { style: 'percent' }).format(fraction() ?? 0)}</>}</Show></span>
-      <Show when={fraction() !== undefined} fallback={<progress aria-label={label()} class="block h-1 w-full accent-primary" />}>
-        <progress aria-label={label()} class="block h-1 w-full accent-primary" max={1} value={fraction()} />
+  const transferring = () => props.progress.stage === 'downloading' || props.progress.stage === 'connecting';
+  const fraction = () => props.progress.total ? Math.min(1, Math.max(0, props.progress.received / props.progress.total)) : undefined;
+  return <div data-plugin-transfer-status class="min-w-0 space-y-1.5 text-xs tabular-nums">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+      <span aria-live="polite">{label()}</span>
+      <Show when={transferring() && (props.progress.received > 0 || props.progress.total)}>
+        <span class="text-muted-foreground">{formatBytes(props.progress.received, i18n.locale())}<Show when={props.progress.total}>{(total) => <> / {formatBytes(total(), i18n.locale())} · {new Intl.NumberFormat(i18n.locale(), { style: 'percent' }).format(fraction() ?? 0)}</>}</Show></span>
       </Show>
+    </div>
+    <Show when={transferring()}>
+      <progress aria-label={label()} max={1} ref={meter => createRenderEffect(() => {
+        const value = fraction();
+        if (value === undefined) meter.removeAttribute('value');
+        else meter.value = value;
+      })}
+        class="block h-1 w-full overflow-hidden rounded-full accent-primary [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary motion-safe:[&::-webkit-progress-value]:transition-[width] motion-safe:[&::-webkit-progress-value]:duration-300 motion-safe:[&::-webkit-progress-value]:ease-out" />
     </Show>
   </div>;
 }

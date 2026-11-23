@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Plugin package and runtime lifecycle
 tags: [architecture, plugins, release, runtime]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-22"
 ---
 # Summary
 
@@ -14,6 +14,8 @@ ReDevPlugin owns package inspection, installation, source identity, durable rece
 ## Inspection and installation
 
 GitHub repositories may expose several plugins through `.redevplugin/index.json`; the user selects a plugin before inspection. A package URL or upload uses the same inspection contract.
+
+Closing the download dialog keeps the same active transfer on its card. During reconnection the UI retains the Host's byte count and shows a percentage only when the total is known. A replacement starts from zero. Explicit cancellation discards the partial transfer; restarting the Host does not recover it.
 
 Review binds exact inspected bytes, intended instance/revision, owner and session. Submission uses one request ID and the released durable `StartInspectedInstall` API. A lost response queries that same request; it never invents a replacement operation. The Shell restores owner-scoped receipts, including first-install failures with no inventory row. Closing Plugin Center does not stop observation; changing the authenticated owner cancels and clears it.
 

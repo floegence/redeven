@@ -4,7 +4,9 @@ import { render } from 'solid-js/web';
 import type { PluginExecution, PluginInspectedInstallOperation } from '@floegence/redevplugin-ui';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PluginInstallStatus, PluginInstallSummary } from './PluginInstallStatus';
+import { DownloadStatus, PluginInstallStatus, PluginInstallSummary } from './PluginInstallStatus';
+import { createSignal } from 'solid-js';
+import type { PluginDownloadProgress } from './pluginTypes';
 import type { PluginInstallExecutionProjection } from './pluginTypes';
 
 function execution(overrides: Partial<PluginExecution> = {}): PluginExecution {
@@ -40,6 +42,24 @@ function projection(overrides: Partial<PluginInstallExecutionProjection> = {}): 
 }
 
 describe('PluginInstallStatus', () => {
+  it('keeps the same meter and byte count while reconnecting, then advances it', () => {
+    const host = document.createElement('div');
+    const [progress, update] = createSignal<PluginDownloadProgress>({ stage: 'downloading', received: 512, total: 1024 });
+    const dispose = render(() => <DownloadStatus progress={progress()} />, host);
+    try {
+      const meter = host.querySelector('progress');
+      update({ stage: 'connecting', received: 512, total: 1024 });
+      expect(host.querySelector('progress')).toBe(meter);
+      expect(meter?.value).toBe(0.5);
+      expect(host.textContent).toMatch(/Reconnecting.*512/);
+      update({ stage: 'downloading', received: 768, total: 1024 });
+      expect(meter?.value).toBe(0.75);
+      update({ stage: 'connecting', received: 512 });
+      expect(meter?.hasAttribute('value')).toBe(false);
+      expect(host.textContent).not.toContain('%');
+    } finally { dispose(); }
+  });
+
   it('renders byte progress from the public Event envelope', () => {
     const host = document.createElement('div');
     document.body.append(host);
