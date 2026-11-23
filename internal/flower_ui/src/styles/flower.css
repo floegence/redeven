@@ -4732,9 +4732,9 @@
   display: inline-block;
   overflow: hidden;
   vertical-align: bottom;
-  width: 3ch;
+  width: max-content;
   white-space: nowrap;
-  animation: flower-model-status-dots-reveal 1.5s steps(4, end) infinite;
+  animation: flower-model-status-dots-reveal 1.5s steps(1, end) infinite;
 }
 
 @keyframes flower-model-status-flower-twirl {
@@ -4779,11 +4779,10 @@
 }
 
 @keyframes flower-model-status-dots-reveal {
-  0% { width: 0ch; }
-  25% { width: 1ch; }
-  50% { width: 2ch; }
-  75% { width: 3ch; }
-  100% { width: 3ch; }
+  0% { clip-path: inset(0 100% 0 0); }
+  25% { clip-path: inset(0 66.667% 0 0); }
+  50% { clip-path: inset(0 33.333% 0 0); }
+  75%, 100% { clip-path: inset(0); }
 }
 
 .flower-error-card {
@@ -11112,8 +11111,6 @@ button.flower-attachment-preview-trigger:disabled {
   white-space: nowrap;
 }
 
-/* Hold the reveal placeholder at full width: a width-animated ellipsis would
- * move the pill's own content on every cycle. */
 .flower-subagent-detail-progress .flower-model-status-dots {
   width: 3ch;
   animation: none;

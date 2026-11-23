@@ -75,12 +75,8 @@ describe('Flower progress indicator', () => {
     expect(css).not.toContain('flower-model-status-center-breathe');
     expect(css).toContain('.flower-model-status-flower,');
     expect(css).toContain('@keyframes flower-model-status-dots-reveal');
-    expect(css).toContain('animation: flower-model-status-dots-reveal 1.5s steps(4, end) infinite');
-    expect(css).toContain('width: 3ch');
-    expect(css).toContain('0% { width: 0ch; }');
-    expect(css).toContain('25% { width: 1ch; }');
-    expect(css).toContain('50% { width: 2ch; }');
-    expect(css).toContain('75% { width: 3ch; }');
+    expect(cssRule(css, '.flower-model-status-dots')).toContain('width: max-content');
+    expect(cssRule(css, '@keyframes flower-model-status-dots-reveal')).not.toMatch(/\bwidth\s*:/);
     expect(textRule).toContain('font-size: 0.75rem');
     expect(textRule).toContain('font-weight: 500');
     expect(textRule).toContain('white-space: nowrap');

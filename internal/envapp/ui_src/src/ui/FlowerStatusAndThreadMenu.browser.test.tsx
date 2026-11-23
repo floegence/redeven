@@ -96,6 +96,17 @@ describe('Flower status motion and thread menu', () => {
     expect(getComputedStyle(dots!).animationName).toBe('flower-model-status-dots-reveal');
     const flowerAnimation = flower.getAnimations()[0];
     const dotsAnimation = dots!.getAnimations()[0];
+    dotsAnimation.pause();
+    const widths = new Set<number>();
+    const reveals = new Set<string>();
+    for (const time of [0, 375, 750, 1125]) {
+      dotsAnimation.currentTime = time;
+      widths.add(text.getBoundingClientRect().width);
+      reveals.add(getComputedStyle(dots!).clipPath);
+    }
+    expect(widths.size).toBe(1);
+    expect(reveals.size).toBe(4);
+    dotsAnimation.play();
     const firstTransform = getComputedStyle(flower).transform;
     await new Promise((resolve) => window.setTimeout(resolve, 180));
     expect(getComputedStyle(flower).transform).not.toBe(firstTransform);
