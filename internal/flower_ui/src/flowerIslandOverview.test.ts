@@ -16,10 +16,21 @@ describe('header island summary projection', () => {
     expect(flowerIslandTransitions(next, next)).toEqual([]);
     expect(countIslandRows(next)).toEqual({ running: 1, waiting: 1, unread: 1, known: true });
   });
-  it('counts actual run status independently of queued turns and viewer receipts', () => {
+  it('counts each conversation only once as its run and receipt change', () => {
+    const counts = (status: FlowerIslandRow['status'], unread: boolean) => countIslandRows([row('conversation', status, unread)]);
+    const running = { running: 1, waiting: 0, unread: 0, known: true };
+    const waiting = { running: 0, waiting: 1, unread: 0, known: true };
+    expect(counts('running', true)).toEqual(running);
+    expect(counts('waiting_user', true)).toEqual(waiting);
+    expect(counts('waiting_approval', true)).toEqual(waiting);
+    expect(counts('success', true)).toEqual({ running: 0, waiting: 0, unread: 1, known: true });
+    expect(counts('success', false)).toEqual({ running: 0, waiting: 0, unread: 0, known: true });
+    expect(flowerIslandTransitions([row('conversation', 'idle', true)], [row('conversation', 'success', true)])).toEqual([]);
+  });
+  it('keeps queued turns out of the active categories', () => {
     const rows = [row('run', 'running'), row('reply', 'waiting_user', true), row('approve', 'waiting_approval'), row('queued', 'idle')]
       .map(thread => ({ ...thread, queued: true }));
-    expect(countIslandRows(rows)).toEqual({ running: 1, waiting: 2, unread: 1, known: true });
+    expect(countIslandRows(rows)).toEqual({ running: 1, waiting: 2, unread: 0, known: true });
     const finished = rows.map(thread => ({ ...thread, status: 'success' as const, queued: false }));
     expect(flowerIslandTransitions(rows, finished)).toEqual(finished);
     expect(countIslandRows(finished)).toEqual({ running: 0, waiting: 0, unread: 1, known: true });

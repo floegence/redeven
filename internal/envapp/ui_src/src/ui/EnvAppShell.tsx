@@ -16,7 +16,7 @@ import { FlowerHeaderAnchor, FlowerHeaderIsland, type IslandFilter, type IslandP
 import './workspace-header.css';
 import { retainTitlebarPointerInput } from './services/titlebarPointerInput';
 import { createIslandDeviceReadings } from './flower/islandDeviceReadings';
-import { countIslandRows, flowerIslandTransitions, hasIslandCounts, islandRowActivity, projectIslandPreview, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
+import { countIslandRows, flowerIslandTransitions, hasIslandCounts, islandRowCategory, projectIslandPreview, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
 import { installCenterEntryActivity } from './services/centerEntryActivity';
 import { prepareCenterPluginOrigin } from './services/pluginWebOrigin';
 import { flowerPageContextSnapshot } from './flower/flowerPageContext';
@@ -1222,7 +1222,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const islandNotice = createMemo(() => {
     const sheet = islandSheet();
     if (typeof sheet === 'string') return undefined;
-    return islandRows()?.find(row => row.id === sheet.id && row.status === sheet.status && (islandRowActivity(row) === 'waiting' || !row.queued));
+    return islandRows()?.find(row => row.id === sheet.id && row.status === sheet.status && (islandRowCategory(row) === 'waiting' || !row.queued));
   });
   const [islandFilter, setIslandFilter] = createSignal<IslandFilter>('all');
   const islandCounts = createMemo(() => countIslandRows(islandRows()), undefined, {
@@ -1236,7 +1236,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     const rows = islandRows() ?? [];
     const filter = islandFilter();
     if (filter === 'all') return rows;
-    return rows.filter(row => filter === 'unread' ? row.unread : islandRowActivity(row) === filter);
+    return rows.filter(row => islandRowCategory(row) === filter);
   });
   createEffect(() => { if (islandPage() === 'compact') setIslandFilter('all'); });
   const [islandDraftHeight, setIslandDraftHeight] = createSignal(180);

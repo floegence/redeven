@@ -2610,7 +2610,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const fixture = await mountShell();
     const trigger = fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!;
     expect(trigger.innerText).toMatch(/16\s*In progress/i);
-    expect(trigger.innerText).toMatch(/7\s*Unread/i);
+    expect(trigger.innerText).not.toMatch(/Unread/i);
+    expect(trigger.getAttribute('aria-label')).not.toMatch(/Unread/i);
     setIslandFixtureRows([{ ...baseline[0], status: 'success' }, ...baseline.slice(1)]);
     expect(fixture.panel.querySelector('[data-island-page="notice"] [data-tone="success"]')).not.toBeNull();
     trigger.focus();
@@ -2622,11 +2623,13 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(trigger.innerText).toMatch(/16\s*In progress/i);
     setIslandFixtureRows(baseline.map((row, index) => index === 0 ? { ...row, status: 'waiting_approval' } : index === 9 ? { ...row, status: 'waiting_user' } : row));
     expect(visibleRows()).toEqual([['ribbon-0', 'waiting_approval'], ['ribbon-9', 'waiting_user'], ['ribbon-1', 'running']]);
+    expect(list.querySelector('.flower-island-unread')).toBeNull();
     await settleFrames(30);
     expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
     setIslandFixtureRows(baseline.map(row => ({ ...row, status: 'success' })));
     expect(trigger.innerText).toContain('Unread results · 7');
     expect(visibleRows()).toEqual([['ribbon-0', 'success'], ['ribbon-1', 'success'], ['ribbon-2', 'success']]);
+    expect(list.querySelectorAll('.flower-island-unread')).toHaveLength(3);
     setIslandFixtureRows(baseline.map(row => ({ ...row, status: 'success', unread: false })));
     expect(visibleRows()).toEqual([]);
     expect(trigger.innerText).toMatch(/View all conversations/i);

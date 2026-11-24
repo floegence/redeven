@@ -21,18 +21,21 @@ export function sameFlowerIslandRows(previous: readonly FlowerIslandRow[], next:
   });
 }
 
-export function islandRowActivity(row: FlowerIslandRow) {
+function islandRowActivity(row: FlowerIslandRow) {
   if (row.status === 'running') return 'running';
   if (row.status === 'waiting_user' || row.status === 'waiting_approval') return 'waiting';
   return undefined;
 }
 
+export function islandRowCategory(row: FlowerIslandRow) {
+  return islandRowActivity(row) ?? (row.unread ? 'unread' : undefined);
+}
+
 export function countIslandRows(rows: readonly FlowerIslandRow[] | undefined) {
   const counts = { running: 0, waiting: 0, unread: 0, known: rows !== undefined };
   for (const row of rows ?? []) {
-    const activity = islandRowActivity(row);
-    if (activity) counts[activity]++;
-    if (row.unread) counts.unread++;
+    const category = islandRowCategory(row);
+    if (category) counts[category]++;
   }
   return counts;
 }
@@ -49,13 +52,13 @@ export function projectIslandPreview(rows: readonly FlowerIslandRow[]) {
   const unread: FlowerIslandRow[] = [];
   let unreadResults = 0;
   for (const row of rows) {
-    const activity = islandRowActivity(row);
-    if (activity === 'waiting') {
+    const category = islandRowCategory(row);
+    if (category === 'waiting') {
       waiting.push(row);
       if (waiting.length === limit) break;
-    } else if (activity === 'running') {
+    } else if (category === 'running') {
       if (running.length < limit) running.push(row);
-    } else if (row.unread && isResult(row) && !row.queued) {
+    } else if (category === 'unread' && isResult(row) && !row.queued) {
       unreadResults++;
       if (unread.length < limit) unread.push(row);
     }

@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChartNoAxesColumn, ChevronLeft, ChevronRight, Chevr
 import { Dynamic } from 'solid-js/web';
 import { IslandGlyph } from '../../../../../flower_ui/src/icons/IslandGlyph';
 import { FlowerContextMenuIcon } from '../icons/FlowerSoftAuraIcon';
-import { hasIslandCounts, type FlowerIslandActions, type FlowerIslandCounts, type FlowerIslandRow } from '../../../../../flower_ui/src/flowerIslandOverview';
+import { hasIslandCounts, islandRowCategory, type FlowerIslandActions, type FlowerIslandCounts, type FlowerIslandRow } from '../../../../../flower_ui/src/flowerIslandOverview';
 import { useI18n } from '../i18n';
 import { formatSpeed } from '../utils/monitorNetworkSpeed';
 import type { IslandDeviceReadings } from './islandDeviceReadings';
@@ -60,7 +60,7 @@ function EventLine(props: { row: FlowerIslandRow }) {
       <span>{label()}</span>
     </span>
     <span class="flower-island-title" title={props.row.title}>{props.row.title}</span>
-    <Show when={props.row.unread}><i class="flower-island-unread" aria-label={i18n.t('flowerSurface.threadList.unread')}/></Show>
+    <Show when={islandRowCategory(props.row) === 'unread'}><i class="flower-island-unread" aria-label={i18n.t('flowerSurface.threadList.unread')}/></Show>
     <ChevronRight size={12} class="flower-island-forward"/>
   </>;
 }
