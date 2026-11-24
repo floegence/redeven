@@ -2134,8 +2134,8 @@
 .tessiven-library-scope-title svg { width: 13px; height: 13px; }
 .tessiven-library-grid .tessiven-library-card > button { height: 306px; }
 .tessiven-library-grid .tessiven-card-preview { padding: 26px 20px 112px; }
-.tessiven-card-title > svg { opacity: 0.35; }
-.tessiven-library-card:is(:hover, :focus-within) .tessiven-card-title > svg { opacity: 0.9; }
+.tessiven-card-title > svg { opacity: var(--tessiven-card-title-icon-opacity, 0.35); }
+.tessiven-library-card:hover, .tessiven-library-card:focus-within { --tessiven-card-title-icon-opacity: 0.9; }
 .tessiven-card-pin { position: absolute; top: 10px; right: 50px; z-index: 2; }
 .tessiven-pin-button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 7px; color: var(--ts-glyph-accent); }
 .tessiven-card-pin .tessiven-pin-button { background: color-mix(in srgb, var(--card) 88%, transparent); }

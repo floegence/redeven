@@ -38,6 +38,18 @@ function chunkModuleManifest(): Plugin {
 
 export default defineConfig({
   plugins: [{
+    name: 'monaco-local-hover-focus',
+    enforce: 'pre',
+    transform(source, id) {
+      if (!id.endsWith('/monaco-editor/esm/vs/platform/hover/browser/hover.css')) return;
+      const lockedPointer = '.workbench-hover-container:not(:focus-within).locked .workbench-hover-pointer:after';
+      const focusedPointer = '.workbench-hover-container:focus-within .workbench-hover-pointer:after';
+      if (!source.includes(lockedPointer)) return;
+      if (!source.includes(focusedPointer)) throw new Error('Review the Monaco locked hover pointer styles');
+      return source.replace(lockedPointer, '.workbench-hover-container.locked .workbench-hover-pointer:after')
+        .replace(focusedPointer, `${focusedPointer}, .workbench-hover-container.locked:focus-within .workbench-hover-pointer:after`);
+    },
+  }, {
     name: 'redeven-document-reload-presentation',
     transformIndexHtml: {
       order: 'pre',

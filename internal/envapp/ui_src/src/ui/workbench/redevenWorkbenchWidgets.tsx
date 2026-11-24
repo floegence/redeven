@@ -65,7 +65,7 @@ function FilesWidget(props: RedevenWorkbenchWidgetBodyProps) {
   const env = useEnvContext();
   const workbench = useEnvWorkbenchInstancesContext();
   return (
-    <div class="redeven-workbench-body-surface h-full min-h-0 [content-visibility:auto]">
+    <div class="redeven-workbench-body-surface redeven-workbench-document h-full min-h-0">
       <Suspense fallback={<EnvPageLoading page="files" environment={env.env_id()} stateScope={buildWorkbenchFileBrowserStateScope(props.widgetId)} />}>
         <RemoteFileBrowser
           widgetId={props.widgetId}

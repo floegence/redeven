@@ -102,7 +102,10 @@
 .terminal-group-disclosure[inert] { grid-template-rows: 0fr; opacity: 0; }
 [aria-expanded='true'] > .terminal-group-chevron { transform: rotate(90deg); }
 @media (hover: hover) and (pointer: fine) {
-  :not([data-terminal-mobile-drawer]) > .redeven-terminal-session-sidebar [data-terminal-session-row]:not(:hover, :focus-within) :is(.terminal-session-close, .terminal-session-more) { opacity: 0; }
+  :not([data-terminal-mobile-drawer]) > .redeven-terminal-session-sidebar [data-terminal-session-row] { --terminal-session-action-opacity: 0; }
+  :not([data-terminal-mobile-drawer]) > .redeven-terminal-session-sidebar [data-terminal-session-row]:hover,
+  :not([data-terminal-mobile-drawer]) > .redeven-terminal-session-sidebar [data-terminal-session-row]:focus-within { --terminal-session-action-opacity: 1; }
+  .terminal-session-close, .terminal-session-more { opacity: var(--terminal-session-action-opacity, 1); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .terminal-group-disclosure { transition: grid-template-rows 275ms cubic-bezier(.22,.8,.24,1), opacity 190ms ease-out; }

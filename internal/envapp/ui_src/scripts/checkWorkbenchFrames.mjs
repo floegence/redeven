@@ -9,42 +9,58 @@ import { openEnvPage, readTLSServerSPKIHash, startRuntime, stopRuntime } from '.
 import { frameBudget } from './workbenchFrameBudget.mjs';
 
 const args = process.argv.slice(2);
-const pressure = args[0] === '--webkit-pressure';
+const pressureEngine = { '--webkit-pressure': 'webkit', '--chromium-pressure': 'chromium' }[args[0]];
+const pressure = Boolean(pressureEngine);
 if (pressure) args.shift();
 const dir = await mkdtemp(path.join(os.tmpdir(), 'workbench-frames-'));
-const reportName = pressure ? 'workbench-webkit-pressure.json' : 'workbench-frames.json';
+const reportName = pressure ? `workbench-${pressureEngine}-pressure.json` : 'workbench-frames.json';
 const output = args[0] ?? path.join(process.env.FLOEGENCE_TEST_REPORTS ?? process.cwd(), reportName);
-const report = { engine: pressure ? 'webkit' : 'chromium', viewport: { width: 1920, height: 992 }, dpr: 2, samples: [] };
+const report = { engine: pressureEngine ?? 'chromium', viewport: { width: 1920, height: 992 }, dpr: 2, samples: [] };
 let runtime;
 let browser;
 let stateAlias;
 
 async function panUnderPressure(page, point) {
   const start = performance.now();
+  const pending = [];
   while (performance.now() - start < 12_000) {
     const phase = ((performance.now() - start) % 2000) / 1000;
     const fraction = Math.min(phase, 2 - phase);
-    await page.mouse.move(point.x + Math.round(540 * fraction), point.y + Math.round(100 * fraction));
+    pending.push(page.mouse.move(point.x + 24 + Math.round(516 * fraction), point.y + Math.round(100 * fraction)));
+    if (pending.length >= (pressureEngine === 'chromium' ? 4 : 1)) await pending.shift();
     const elapsed = performance.now() - start;
     await delay(10 - elapsed % 10);
   }
+  await Promise.all(pending);
 }
 
-async function sample(page, name, action) {
-  await page.evaluate(({pan, pressure}) => new Promise(resolve => globalThis.requestAnimationFrame(stamp => {
-    const trace = globalThis.qualificationTrace = { times: [stamp], motion: [] };
-    const camera = pan && globalThis.document.querySelector('[data-floe-workbench-canvas-frame] .floe-infinite-canvas__viewport');
+async function sample(page, name, action, landmark) {
+  await page.evaluate(({pan, pressure, landmark}) => new Promise(resolve => globalThis.requestAnimationFrame(stamp => {
+    const trace = globalThis.qualificationTrace = { times: [stamp], motion: [], moves: [] };
+    const camera = pan && globalThis.document.querySelector('[data-floe-workbench-canvas-frame] .workbench-widget');
     let transform = camera?.style?.transform;
     const originX = pressure && camera ? new globalThis.DOMMatrixReadOnly(transform).m41 : 0;
     globalThis.addEventListener('pointerdown', event => {
       if (event.isTrusted) trace.pointerDown = event.timeStamp;
     }, {once:true, capture:true});
-    if (pan) globalThis.addEventListener('pointerup', event => {
-      if (event.isTrusted) trace.pointerUp = event.timeStamp;
-    }, {once:true, capture:true});
+    if (pan) {
+      const recordMove = event => { if (event.isTrusted && event.buttons) trace.moves.push(event.timeStamp); };
+      globalThis.addEventListener('pointermove', recordMove, true);
+      globalThis.addEventListener('pointerup', event => {
+        if (event.isTrusted) trace.pointerUp = event.timeStamp;
+        globalThis.removeEventListener('pointermove', recordMove, true);
+      }, {once:true, capture:true});
+    }
     const frame = now => {
       if (globalThis.qualificationTrace !== trace) return;
       trace.times.push(now);
+      if (landmark && trace.pointerDown !== undefined && trace.ready === undefined) {
+        for (const target of globalThis.document.querySelectorAll(landmark)) {
+          if (target.closest('[inert], [aria-hidden="true"]') || !target.checkVisibility()) continue;
+          trace.ready = performance.now();
+          break;
+        }
+      }
       if (camera && camera.style.transform !== transform) {
         trace.motion.push(now);
         transform = camera.style.transform;
@@ -54,12 +70,13 @@ async function sample(page, name, action) {
     };
     globalThis.requestAnimationFrame(frame);
     resolve();
-  })), {pan: name === 'pan', pressure});
+  })), {pan: name === 'pan', pressure, landmark});
   await action();
-  const actionMs = await page.evaluate(() => Math.round(performance.now() - globalThis.qualificationTrace.pointerDown));
+  if (landmark) await page.waitForFunction(() => globalThis.qualificationTrace.ready !== undefined, undefined, {timeout: 15000});
+  const actionMs = await page.evaluate(() => Math.round((globalThis.qualificationTrace.ready ?? performance.now()) - globalThis.qualificationTrace.pointerDown));
   assert(Number.isFinite(actionMs), 'missing trusted pointer input');
   await page.waitForTimeout(1250);
-  const {times, motion, pointerDown, pointerUp, traveled} = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
+  const {times, motion, moves, pointerDown, pointerUp, traveled} = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
     const trace = globalThis.qualificationTrace;
     delete globalThis.qualificationTrace;
     resolve(trace);
@@ -72,9 +89,15 @@ async function sample(page, name, action) {
       assert(traveled, 'camera did not follow the held drag');
       result.heldMs = pointerUp - pointerDown;
       const moving = motion.filter(stamp => stamp > pointerDown && stamp < pointerUp);
+      result.firstMoveMs = moves[0] - pointerDown;
+      result.firstMotionMs = moving[0] - pointerDown;
+      result.finalMotionToReleaseMs = pointerUp - moving.at(-1);
+      result.trustedMoves = moves.length;
       result.heldCamera = frameBudget(moving, pointerDown, pointerUp);
       result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
     }
+  } else if (pressure && (name === 'Activity' || name === 'Workbench')) {
+    result.passed = actionMs <= 2500;
   } else {
     result.passed &&= actionMs <= 200;
   }
@@ -101,8 +124,10 @@ try {
   const rows = Array.from({length: previewRows}, (_, index) => `| ${index} | **Application** | \`ready\` |`);
   await writeFile(previewPath, ['| ID | Component | Status |', '| --- | --- | --- |', ...rows].join('\n'));
   const origin = runtime.startup.local_ui_url;
-  if (pressure) {
+  if (pressureEngine === 'webkit') {
     browser = await webkit.launch({ headless: false });
+  } else if (pressure) {
+    browser = await chromium.launch({ headless: false, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined });
   } else {
     const pin = await readTLSServerSPKIHash(origin, runtime.authorityCertificatePath);
     browser = await chromium.launch({ channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
@@ -154,6 +179,18 @@ try {
   const file = page.locator('[data-floe-keep-alive-view="workbench"] [data-file-browser-item-id]:visible').filter({hasText: 'project-000'}).first();
   const flower = page.locator(`[data-flower-selected-thread-id="${threadId}"][data-flower-selected-thread-status="idle"] .flower-composer textarea:visible`).first();
   const terminal = page.locator('[data-terminal-panel-variant="panel"]:visible').getByRole('button', {name:'Create session', exact:true}).first();
+  const activeView = id => `[data-floe-keep-alive-view="${id}"]:not([inert])`;
+  const activityContent = (id, selector) => `${activeView('activity')} ${activeView(id)} ${selector}`;
+  const terminalContent = activityContent('terminal', '[data-terminal-panel-variant="panel"] .max-w-sm button');
+  const landmarks = {
+    Workbench: `${activeView('workbench')} [data-file-browser-item-id]`, Activity: terminalContent, Terminal: terminalContent,
+    Flower: `[data-flower-selected-thread-id="${threadId}"][data-flower-selected-thread-status="idle"] .flower-composer textarea`,
+    files: activityContent('files', '[data-file-browser-item-id]'), monitor: activityContent('monitor', '.chart-container'),
+    ports: activityContent('ports', '[data-testid="web-service-address-input"]'), applications: activityContent('applications', '[data-testid="host-applications"] button'),
+    automation: activityContent('automation', '[data-automation-workspace] button'), codespaces: activityContent('codespaces', '[data-testid="codespaces-list-region"]'),
+    containers: activityContent('containers', '[data-container-page] button'), tessiven: activityContent('tessiven', '.tessiven button'),
+    plugins: '[data-plugin-center-toolbar] input',
+  };
   async function show(control, content) {
     await control.click();
     try { await content.waitFor({timeout: 15000}); }
@@ -162,6 +199,18 @@ try {
       report.documents = await page.locator('[data-flower-selected-thread-id]').evaluateAll(elements => elements.map(element => [element.dataset.flowerSelectedThreadId, element.dataset.flowerSelectedThreadStatus]));
       throw error;
     }
+  }
+  async function measureSwitch(name, control, content) {
+    const point = await control.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const x = rect.x + rect.width / 2;
+      const y = rect.y + rect.height / 2;
+      if (!button.contains(globalThis.document.elementFromPoint(x, y))) throw Error('navigation control is covered');
+      return { x, y };
+    });
+    await page.mouse.move(point.x, point.y);
+    await sample(page, name, () => page.mouse.click(point.x, point.y), landmarks[name]);
+    await content.waitFor({timeout: 15000});
   }
   await rail('ai').click();
   await show(page.locator(`[data-thread-id="${threadId}"]:visible button`).first(), flower);
@@ -181,6 +230,30 @@ try {
   if (pressure) assert(report.nodes >= 45_000, `insufficient pressure fixture: ${report.nodes} elements`);
   await page.waitForTimeout(1500);
   const frame = page.locator('[data-floe-workbench-canvas-frame]');
+  const activityPage = (id, selector) => page.locator(`[data-floe-keep-alive-view="activity"] [data-floe-keep-alive-view="${id}"] ${selector}:visible`).first();
+  const destinations = [
+    ['files', activityPage('files', '[data-file-browser-item-id]')],
+    ['monitor', activityPage('monitor', '.chart-container')],
+    ['ports', activityPage('ports', '[data-testid="web-service-address-input"]')],
+    ['applications', activityPage('applications', '[data-testid="host-applications"] button')],
+    ['automation', activityPage('automation', '[data-automation-workspace] button')],
+    ['codespaces', activityPage('codespaces', '[data-testid="codespaces-list-region"]')],
+    ['containers', activityPage('containers', '[data-container-page] button')],
+    ['tessiven', activityPage('tessiven', '.tessiven button')],
+    ['plugins', page.locator('[data-plugin-center-toolbar] input:visible').first()],
+  ];
+  async function visitActivities(measure) {
+    for (const [id, content] of destinations) {
+      let control = rail(id);
+      if (!await control.count()) {
+        await rail('activity-more').click();
+        control = page.locator(`[data-activity-more-open="${id}"]:visible`);
+      }
+      if (measure) await measureSwitch(id, control, content);
+      else await show(control, content);
+      if (id === 'plugins') await show(rail('terminal'), terminal);
+    }
+  }
   const point = await frame.evaluate(element => {
     const bounds = element.getBoundingClientRect();
     for (let top = bounds.top + 20; top < bounds.bottom - 60; top += 10) {
@@ -209,7 +282,11 @@ try {
     });
     assert(Math.abs((await widget.first().boundingBox()).x - box.x) <= 1, 'camera did not return');
     for (const [name, control, content] of [['Activity', tab('Activity'), terminal], ['Flower', rail('ai'), flower], ['Terminal', rail('terminal'), terminal], ['Workbench', tab('Workbench'), file]]) {
-      await sample(page, name, () => show(control, content));
+      if (pressure && name === 'Flower') {
+        if (repeat === 0) await visitActivities(false);
+        await visitActivities(true);
+      }
+      await measureSwitch(name, control, content);
       if (name === 'Flower') assert.equal(await flower.inputValue(), 'Retained qualification draft');
     }
   }

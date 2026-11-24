@@ -4,7 +4,7 @@
 
 /* Floe owns viewport/keyboard geometry; the product reserves its shell header.
  * Inactive retained shells must not create a header on headerless mobile pages. */
-[data-floe-dialog-overlay-root][data-floe-dialog-mode='global']:where(:root:has([data-floe-shell-slot='top-bar']:not([data-floe-keep-alive-view][aria-hidden='true'] *)) *) {
+[data-floe-dialog-overlay-root][data-floe-dialog-mode='global']:where(:root:has([data-floe-visible-header]) *) {
   --redeven-dialog-shell-header-height: calc(2.5rem + 1px);
 }
 
@@ -175,6 +175,11 @@
 
 .redeven-workbench-page .workbench-surface {
   contain: layout paint;
+}
+
+.redeven-workbench-document {
+  contain: layout paint style;
+  transform: translateZ(0);
 }
 
 .redeven-workbench-page[data-redeven-workbench-render-transaction] .workbench-canvas__projected-layer {

@@ -8773,8 +8773,10 @@ button.flower-chat-md-link {
     background-color 120ms ease, border-color 120ms ease, opacity 120ms ease, color 120ms ease;
 }
 
-.flower-component-thread-rail:not(:hover):not(:focus-within) .flower-thread-refresh-button:not(:disabled) {
-  opacity: 0.42;
+.flower-component-thread-rail { --flower-refresh-opacity: 0.42; }
+.flower-component-thread-rail:hover, .flower-component-thread-rail:focus-within { --flower-refresh-opacity: 1; }
+.flower-thread-refresh-button:not(:disabled) {
+  opacity: var(--flower-refresh-opacity, 1);
 }
 
 .flower-thread-refresh-button:hover,
