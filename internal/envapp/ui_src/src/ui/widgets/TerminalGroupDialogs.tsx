@@ -3,13 +3,14 @@ import { FolderOpen, Terminal } from '@floegence/floe-webapp-core/icons';
 import { Show, createEffect, createMemo, createSignal, createUniqueId } from 'solid-js';
 
 import type { TerminalGroup, TerminalGroupLauncher } from '../protocol/redeven_v1/sdk/terminal';
+import { supportsTerminalGroupLabels, terminalGroupLaunchers } from '../protocol/redeven_v1/terminalGroupLaunchers';
 import { useI18n } from '../i18n';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { TerminalAgentGlyph } from './TerminalAgentGlyph';
 import { TERMINAL_AGENT_CLI_PRESENTATIONS } from './terminalAgentSessionPresentation';
 
-const launcherOptions = (['', 'pi', 'codex', 'claude'] as const).map(value => ({
+const launcherOptions = terminalGroupLaunchers.map(value => ({
   value, label: value === '' ? 'Shell' : value === 'pi' ? 'Pi' : TERMINAL_AGENT_CLI_PRESENTATIONS[value].label,
 }));
 
@@ -66,7 +67,7 @@ export function TerminalGroupEditorDialog(props: {
   });
   const submit = () => {
     if (!name().trim() || !workingDir().trim()) return;
-    props.onSubmit(name().trim(), workingDir().trim(), launcher(), Boolean(launcher()) && agentLabels());
+    props.onSubmit(name().trim(), workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels());
   };
   return (
     <>
@@ -135,7 +136,7 @@ export function TerminalGroupEditorDialog(props: {
                 <LauncherIcon value={launcher()} />
               </span>
             </div>
-            <Show when={launcher()}>
+            <Show when={supportsTerminalGroupLabels(launcher())}>
               <Checkbox class="mt-3" checked={agentLabels()} onChange={setAgentLabels} label={i18n.t('terminal.agentLabels')} />
             </Show>
           </div>

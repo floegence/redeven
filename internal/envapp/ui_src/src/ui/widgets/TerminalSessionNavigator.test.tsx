@@ -539,7 +539,7 @@ describe('TerminalSessionNavigator agent status presentation', () => {
     expect(host.querySelector('[data-terminal-session-path]')).toBeNull();
   });
 
-  it.each(['pi', 'codex', 'claude'] as const)('replaces the folder with a single leading %s mark', (launcher) => {
+  it.each(['pi', 'codex', 'claude', 'opencode'] as const)('replaces the folder with a single leading %s mark', (launcher) => {
     const item = navigationItem();
     const { host } = renderNavigator(item, vi.fn(), { groups: [{
       id: 'project', name: 'Project', defaultWorkingDir: '/work', isDefault: false,

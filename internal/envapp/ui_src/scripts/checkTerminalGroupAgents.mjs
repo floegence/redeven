@@ -162,7 +162,7 @@ try {
       await program.press('Home');
       await program.press('ArrowDown');
       await program.press('Enter');
-      mark('Light and dark program pickers show four icons; Escape retains the editor and arrow keys select Pi');
+      mark('Light and dark program pickers show the tested icons. Escape retains the editor and arrow keys select Pi');
     } else {
       await list.getByRole('option', { name: programNames[agent], exact: true }).click();
     }

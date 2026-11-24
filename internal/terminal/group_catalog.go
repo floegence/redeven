@@ -202,7 +202,7 @@ func (c *groupCatalog) create(name string, defaultWorkingDir string, launcher st
 		}
 	}
 	group := Group{ID: groupID, Name: name, DefaultWorkingDir: defaultWorkingDir, Launcher: launcher, SortOrder: maxOrder + 1, CreatedAtMs: now, UpdatedAtMs: now}
-	group.AgentLabels = labels && launcher != ""
+	group.AgentLabels = labels && supportsGroupAgentLabels(launcher)
 	if err := c.mutateLocked(func(tx *sql.Tx, revision uint64) error {
 		_, execErr := tx.Exec(`INSERT INTO terminal_groups(group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, group.ID, group.Name, group.DefaultWorkingDir, group.SortOrder, group.CreatedAtMs, group.UpdatedAtMs, group.Launcher, group.AgentLabels)
 		return execErr
@@ -253,7 +253,7 @@ func (c *groupCatalog) update(groupID string, name *string, defaultWorkingDir *s
 	if labels != nil {
 		group.AgentLabels = *labels
 	}
-	if group.Launcher == "" {
+	if !supportsGroupAgentLabels(group.Launcher) {
 		group.AgentLabels = false
 	}
 	if err := c.mutateLocked(func(tx *sql.Tx, revision uint64) error {

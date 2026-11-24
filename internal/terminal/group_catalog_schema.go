@@ -14,7 +14,7 @@ import (
 
 const (
 	terminalGroupCatalogSchemaKind           = "terminal_group_catalog"
-	terminalGroupCatalogCurrentSchemaVersion = 3
+	terminalGroupCatalogCurrentSchemaVersion = 4
 )
 
 func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
@@ -32,14 +32,18 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			if err := migrateTerminalGroupsLauncher(tx); err != nil {
 				return err
 			}
-			return migrateAgentLabels(tx)
+			if err := migrateAgentLabels(tx); err != nil {
+				return err
+			}
+			return migrateOpenCodeLauncher(tx)
 		},
 		Migrations: []sqliteutil.Migration{
 			{FromVersion: 0, ToVersion: 1, Apply: initialize},
 			{FromVersion: 1, ToVersion: 2, Apply: migrateTerminalGroupsLauncher},
 			{FromVersion: 2, ToVersion: 3, Apply: migrateAgentLabels},
+			{FromVersion: 3, ToVersion: 4, Apply: migrateOpenCodeLauncher},
 		},
-		Verify: verifyTerminalGroupCatalogSchema,
+		Verify: func(tx *sql.Tx) error { return verifyTerminalGroupCatalogSchema(tx, 4) },
 	}
 }
 
@@ -86,7 +90,20 @@ func migrateAgentLabels(tx *sql.Tx) error {
 	return err
 }
 
-func verifyTerminalGroupCatalogSchema(tx *sql.Tx) error {
+func migrateOpenCodeLauncher(tx *sql.Tx) error {
+	if err := verifyTerminalGroupCatalogSchema(tx, 3); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`
+ALTER TABLE terminal_groups ADD COLUMN new_launcher TEXT NOT NULL DEFAULT '' CHECK (new_launcher IN ('','pi','codex','claude','opencode'));
+UPDATE terminal_groups SET new_launcher = launcher;
+ALTER TABLE terminal_groups DROP COLUMN launcher;
+ALTER TABLE terminal_groups RENAME COLUMN new_launcher TO launcher;
+`)
+	return err
+}
+
+func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	tables, err := sqliteutil.ListUserTablesTx(tx)
 	if err != nil {
 		return err
@@ -96,7 +113,12 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx) error {
 	}
 	expectedColumns := map[string][]string{
 		"terminal_group_catalog": {"singleton_id", "revision"},
-		"terminal_groups":        {"group_id", "name", "default_working_dir", "sort_order", "created_at_unix_ms", "updated_at_unix_ms", "launcher", "agent_labels"},
+		"terminal_groups":        {"group_id", "name", "default_working_dir", "sort_order", "created_at_unix_ms", "updated_at_unix_ms"},
+	}
+	if version == 3 {
+		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "launcher", "agent_labels")
+	} else {
+		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "agent_labels", "launcher")
 	}
 	for tableName, expected := range expectedColumns {
 		columns, columnErr := sqliteutil.TableColumnNamesTx(tx, tableName)
@@ -140,7 +162,8 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx) error {
 		if groupID != strings.TrimSpace(groupID) || groupID == "" ||
 			name != strings.TrimSpace(name) || name == "" || utf8.RuneCountInString(name) > 64 ||
 			defaultWorkingDir != strings.TrimSpace(defaultWorkingDir) || !filepath.IsAbs(defaultWorkingDir) ||
-			sortOrder < 0 || createdAtMs <= 0 || updatedAtMs <= 0 || !validGroupLauncher(launcher) || (labels != 0 && (labels != 1 || launcher == "")) {
+			sortOrder < 0 || createdAtMs <= 0 || updatedAtMs <= 0 || !validGroupLauncher(launcher) || (version == 3 && launcher == "opencode") ||
+			(labels != 0 && (labels != 1 || !supportsGroupAgentLabels(launcher))) {
 			return fmt.Errorf("terminal group %q data invariant is invalid", groupID)
 		}
 		if groupID == DefaultTerminalGroupID {

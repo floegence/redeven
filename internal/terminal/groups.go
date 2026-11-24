@@ -54,7 +54,15 @@ func (m *Manager) CreateGroup(name string, defaultWorkingDir string) (GroupCatal
 var errUnknownLauncher = errors.New("unsupported terminal group launcher")
 
 func validGroupLauncher(launcher string) bool {
-	return launcher == "" || launcher == "pi" || launcher == "claude" || launcher == "codex"
+	switch launcher {
+	case "", "pi", "claude", "codex", "opencode":
+		return true
+	}
+	return false
+}
+
+func supportsGroupAgentLabels(launcher string) bool {
+	return launcher == "pi" || launcher == "claude" || launcher == "codex"
 }
 
 func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher string, labels bool) (GroupCatalogSnapshot, Group, error) {

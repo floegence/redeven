@@ -65,8 +65,8 @@ describe('TerminalGroupEditorDialog', () => {
     expect(trigger.textContent).toBe('Claude Code');
     trigger.click();
     const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
-    expect(options.map(option => option.textContent)).toEqual(['Shell', 'Pi', 'Codex', 'Claude Code']);
-    expect(options.slice(1).map(option => option.querySelector('[data-terminal-agent-glyph]')?.getAttribute('data-terminal-agent-glyph'))).toEqual(['pi', 'codex', 'claude']);
+    expect(options.map(option => option.textContent)).toEqual(['Shell', 'Pi', 'Codex', 'Claude Code', 'OpenCode']);
+    expect(options.slice(1).map(option => option.querySelector('[data-terminal-agent-glyph]')?.getAttribute('data-terminal-agent-glyph'))).toEqual(['pi', 'codex', 'claude', 'opencode']);
     expect(options[3]?.getAttribute('aria-selected')).toBe('true');
     options[0]!.click();
     expect(trigger.textContent).toBe('Shell');
@@ -170,6 +170,12 @@ describe('TerminalGroupEditorDialog', () => {
     };
     choose('Pi');
     expect(name.value).toBe('Pi 3');
+    host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    choose('OpenCode');
+    expect(name.value).toBe('OpenCode');
+    expect(host.querySelector('input[type=checkbox]')).toBeNull();
+    Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
+    expect(submit).toHaveBeenCalledWith('OpenCode', '/work/app', 'opencode', false);
     choose('Claude Code');
     expect(name.value).toBe('Claude Code');
     choose('Codex');
@@ -182,7 +188,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(name.value).toBe('other');
     choose('Codex');
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('Codex', '/work/other', 'codex', false);
+    expect(submit).toHaveBeenCalledWith('Codex', '/work/other', 'codex', true);
     name.value = 'My group';
     name.dispatchEvent(new InputEvent('input', { bubbles: true }));
     choose('Pi');

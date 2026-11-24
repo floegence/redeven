@@ -4722,6 +4722,10 @@ export const redevenWireSchemas = {
                   {
                     "kind": "literal",
                     "value": "claude"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "opencode"
                   }
                 ]
               },
@@ -5100,6 +5104,10 @@ export const redevenWireSchemas = {
                     {
                       "kind": "literal",
                       "value": "claude"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "opencode"
                     }
                   ]
                 },
@@ -5754,6 +5762,10 @@ export const redevenWireSchemas = {
               {
                 "kind": "literal",
                 "value": "claude"
+              },
+              {
+                "kind": "literal",
+                "value": "opencode"
               }
             ]
           },
@@ -6034,6 +6046,10 @@ export const redevenWireSchemas = {
                 {
                   "kind": "literal",
                   "value": "claude"
+                },
+                {
+                  "kind": "literal",
+                  "value": "opencode"
                 }
               ]
             },
@@ -6116,6 +6132,10 @@ export const redevenWireSchemas = {
               {
                 "kind": "literal",
                 "value": "claude"
+              },
+              {
+                "kind": "literal",
+                "value": "opencode"
               }
             ]
           },

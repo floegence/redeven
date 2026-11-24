@@ -9,6 +9,7 @@ import type {
   SemanticHistoryChunk,
   SemanticHistoryChunkRequest,
 } from '@floegence/floeterm-terminal-web/semantic';
+import type { TerminalGroupLauncher } from '../terminalGroupLaunchers';
 
 export type TerminalSessionInfo = FloetermTerminalSessionInfo & {
   conversation?: TerminalAgentConversation;
@@ -56,7 +57,7 @@ export type TerminalSessionDeleteResponse = {
   ok: boolean;
 };
 
-export type TerminalGroupLauncher = '' | 'pi' | 'claude' | 'codex';
+export type { TerminalGroupLauncher };
 export type TerminalAgentConversation = Readonly<{ agent: Exclude<TerminalGroupLauncher, ''>; title: string; preview?: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number }>;
 export type TerminalGroup = Readonly<{
   agentLabels?: boolean;

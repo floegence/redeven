@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +13,11 @@ const home = path.join(root, 'home');
 const project = path.join(home, 'project');
 await mkdir(project, { recursive: true });
 Object.assign(process.env, { HOME: home, PI_CODING_AGENT_DIR: path.join(home, '.pi'), CODEX_HOME: path.join(home, '.codex'), CLAUDE_CONFIG_DIR: path.join(home, '.claude'), PI_OFFLINE: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
+Object.assign(process.env, {
+  XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.data'),
+  XDG_STATE_HOME: path.join(home, '.state'), XDG_CACHE_HOME: path.join(home, '.cache'),
+  OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_MODELS_FETCH: '1',
+});
 await mkdir(process.env.CODEX_HOME, {recursive: true});
 await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), JSON.stringify({OPENAI_API_KEY: 'sk-local-acceptance'}));
 await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `openai_base_url="http://127.0.0.1:1/v1"\n[projects.${JSON.stringify(project)}]\ntrust_level="trusted"\n`);
@@ -57,22 +62,26 @@ const measureIcon = async (glyph, label) => {
 };
 try {
   await start();
-  for (const [program, identity] of [['Shell', ''], ['Pi', 'pi'], ['Codex', 'codex'], ['Claude Code', 'claude']]) {
+  for (const [program, identity] of [['Shell', ''], ['Pi', 'pi'], ['Codex', 'codex'], ['Claude Code', 'claude'], ['OpenCode', 'opencode']]) {
     await panel.getByTestId('terminal-sidebar-add-group').click();
     const editor = page.getByRole('dialog', {name: 'New group'});
     await editor.getByTestId('terminal-group-path-input').fill(project);
     if (identity) {
       await editor.getByRole('combobox').click();
+      if (identity === 'opencode') await page.screenshot({path: path.join(root, 'new-group-programs.png')});
       await page.getByRole('option', {name: program, exact: true}).click();
+      if (identity === 'opencode') await expect(editor.getByRole('checkbox')).toHaveCount(0);
     }
     const name = identity ? program : path.basename(project);
     await expect(editor.getByRole('textbox').first()).toHaveValue(name);
     await editor.getByRole('button', {name: 'Confirm'}).click();
     const header = panel.locator('[data-terminal-group-header]').filter({has: page.getByText(name, {exact: true})});
-    await header.getByRole('button', {name: /^New /u}).click();
+    await expect(header.getByRole('button', {name: /^New /u})).toBeEnabled();
     const group = await header.getAttribute('data-terminal-group-header');
     names.set(group, name);
     const row = panel.locator(`[data-terminal-group-sessions="${group}"] button[data-terminal-session-id^="session-"]`);
+    await expect(row).toHaveCount(0);
+    await header.getByRole('button', {name: /^New /u}).click();
     await expect(row).toHaveCount(1);
     const session = await row.getAttribute('data-terminal-session-id');
     const terminal = await activateSession(panel, session);
@@ -85,6 +94,11 @@ try {
       const rowInk = await measureIcon(avatar.locator('[data-terminal-agent-glyph]'), `${identity}/session`);
       assert(rowInk.every((size, index) => Math.abs(size - groupInk[index]) <= 1));
       await expect(panel.locator(`[data-floe-split-pane="${session}"] [data-floe-split-header] [data-terminal-agent-glyph="${identity}"]`)).toBeVisible();
+      if (identity === 'opencode') {
+        const database = path.join(process.env.XDG_DATA_HOME, 'opencode', 'opencode.db');
+        await expect.poll(() => stat(database).then(info => info.size).catch(() => 0), {timeout: 15_000}).toBeGreaterThan(0);
+        await page.screenshot({path: path.join(root, 'opencode-session.png')});
+      }
     } else {
       await sendTerminalCommand(page, `pwd > '${root}/cwd'`, terminal);
       await expect.poll(() => readFile(path.join(root, 'cwd'), 'utf8').catch(() => '')).toBe(project + '\n');
@@ -94,7 +108,7 @@ try {
   for (const mode of ['light', 'dark']) {
     await page.emulateMedia({colorScheme: mode});
     await expect.poll(() => page.locator('html').evaluate(element => element.classList.contains('dark'))).toBe(mode === 'dark');
-    for (const identity of ['pi', 'codex', 'claude']) {
+    for (const identity of ['pi', 'codex', 'claude', 'opencode']) {
       await measureIcon(panel.locator(`[data-terminal-group-drag-handle] [data-terminal-agent-glyph="${identity}"]`), `${mode}/${identity}/group`);
       await measureIcon(panel.locator(`[data-terminal-agent-identity="${identity}"] [data-terminal-agent-glyph]`), `${mode}/${identity}/session`);
     }
@@ -130,9 +144,17 @@ try {
   const cert = runtime.authorityCertificatePath;
   await stop(); await start(cert);
   for (const [group, name] of names) await expect(panel.locator(`[data-terminal-group-header="${group}"]`)).toContainText(name);
+  const openCode = panel.locator('[data-terminal-group-header]').filter({has: page.getByText('OpenCode', {exact: true})});
+  await openCode.getByRole('button', {name: /Group actions|Actions for/iu}).click();
+  await page.getByRole('menuitem', {name: 'Edit group'}).click();
+  const editor = page.getByRole('dialog', {name: 'Edit group'});
+  await expect(editor.getByRole('combobox')).toHaveText('OpenCode');
+  await expect(editor.getByTestId('terminal-group-path-input')).toHaveValue(project);
+  await expect(editor.getByRole('checkbox')).toHaveCount(0);
+  await editor.getByRole('button', {name: 'Cancel'}).click();
   await panel.locator(`[data-terminal-view-id="${id}"]`).click();
   await expect(panel.locator('[data-terminal-vacant-slot]:visible')).toHaveAttribute('data-terminal-vacant-slot', vacancy);
-  report.checks.push('Cold restart preserved all four named group IDs and the exact vacant slot');
+  report.checks.push('Cold restart preserved all five group IDs, the OpenCode program and directory, and the exact vacant slot');
   report.status = 'passed';
 } catch (error) {
   report.error = String(error.stack ?? error);

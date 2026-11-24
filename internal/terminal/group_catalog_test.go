@@ -136,6 +136,69 @@ func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
 	}
 }
 
+func TestOpenCodeGroupLaunch(t *testing.T) {
+	dir := t.TempDir()
+	manager := newQuietTestManager(t, dir)
+	t.Cleanup(manager.Cleanup)
+	_, group, err := manager.createGroup("OpenCode", dir, "opencode", true)
+	if err != nil || group.AgentLabels || len(manager.term.ListSessions()) != 0 {
+		t.Fatalf("create group: %+v, %v", group, err)
+	}
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	if _, err := manager.CreateGroupTerminal(group.ID, "missing", "", true); err == nil || len(manager.term.ListSessions()) != 0 {
+		t.Fatalf("missing OpenCode: %v", err)
+	}
+	if err := os.Symlink("/bin/sh", filepath.Join(bin, "opencode")); err != nil {
+		t.Fatal(err)
+	}
+	chat, err := manager.CreateGroupTerminal(group.ID, "chat", "", true)
+	if err != nil || chat.Conversation == nil || chat.Conversation.Agent != "opencode" || chat.Conversation.Phase != "unknown" || chat.GroupID != group.ID || mustEvalPath(t, chat.WorkingDir) != mustEvalPath(t, dir) {
+		t.Fatalf("OpenCode launch: %+v, %v", chat, err)
+	}
+}
+
+func TestOpenCodeMigratesV3GroupBindings(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "groups.sqlite")
+	spec := terminalGroupCatalogSchemaSpec(dir)
+	spec.CurrentVersion = 3
+	spec.Migrations = spec.Migrations[:3]
+	spec.Initialize = func(tx *sql.Tx) error {
+		for _, step := range spec.Migrations {
+			if err := step.Apply(tx); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	spec.Verify = nil
+	legacy, err := sqliteutil.Open(path, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.Exec(`INSERT INTO terminal_groups VALUES ('existing','Work',?,1,10,20,'codex',1); UPDATE terminal_group_catalog SET revision=8`, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := openPersistentGroupCatalog(path, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer catalog.Close()
+	want := Group{ID: "existing", Name: "Work", DefaultWorkingDir: dir, SortOrder: 1, CreatedAtMs: 10, UpdatedAtMs: 20, Launcher: "codex", AgentLabels: true}
+	if group, ok := catalog.Group(want.ID); !ok || group != want || catalog.Snapshot().Revision != 8 {
+		t.Fatalf("migrated group: %+v at revision %d", group, catalog.Snapshot().Revision)
+	}
+	launcher := "opencode"
+	snapshot, group, err := catalog.update(want.ID, nil, nil, &launcher, nil)
+	if err != nil || group.ID != want.ID || group.Launcher != launcher || group.AgentLabels || snapshot.Revision != 9 {
+		t.Fatalf("switch to OpenCode: %+v, %v", group, err)
+	}
+}
+
 func TestAgentLabelsSurviveReopenAndLegacyGroupEdits(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "groups.sqlite")
