@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower model and navigation presentation
 tags: [ai, flower, models, navigation]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -16,12 +16,14 @@ The composer always keeps its model label visible without an availability spinne
 
 After a first-send receipt and before thread settings arrive, the composer displays the accepted request's frozen choices read-only. They do not authorize actions or initialize other threads. Confirmed settings take precedence. Sending, running and settling keep unchanged toolbar labels and overflow placement stationary; real setting or viewport changes can reflow them.
 
-Its bounded scroll viewport exposes the complete configured catalog; selection and recent thread activity never reorder provider groups or model rows. Alias folding retains the selected identity in the original catalog slot. Closing retains the displayed selection and rows until unmount. Search, keyboard navigation, unavailable rows and management remain available. Selection focus restores only after saving and exit settle, to the visible model entry or More button, without overriding a newer focus choice.
+The composer and contextual launcher exclude disabled providers before grouping, searching and folding aliases. Enabled providers keep their catalog order and their unavailable models retain diagnostic labels. The composer scrolls within its existing viewport and freezes the closing menu until unmount. Ordinary selection restores focus to the visible model entry or More button after saving and dismissal.
 
 Runtime status distinguishes no Desktop provider (`not_configured`), configured but unavailable keys or catalog (`missing_keys` or `empty`), and actual connection or protocol errors.
 
 ## Model identity and recovery
 Thread snapshots, list items, and patches carry `model_id` and `reasoning_selection` as thread defaults. The last is a disabled, ungrouped display of a thread's missing model; Flower never silently replaces it.
+
+When the current thread model belongs to a disabled provider, its existing toolbar button keeps the model label, a compact disabled status and the picker affordance. The menu explains the reason above its management footer. Sending a draft opens the picker. Selecting a replacement repairs only this thread and returns focus to its draft after confirmation unless the user has moved focus. Re-enabling the original provider restores its availability from the directory. Historical use alone does not affect the composer.
 
 See [reasoning selection ownership](../ai/model-reasoning-runtime.md#selection-controls) for loading, draft, and submission rules.
 

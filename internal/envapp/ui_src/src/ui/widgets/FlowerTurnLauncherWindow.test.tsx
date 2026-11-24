@@ -558,10 +558,11 @@ describe('FlowerTurnLauncherWindow', () => {
   });
 
   it('distinguishes providers and preserves disabled model availability in the dropdown', async () => {
-    const directory: FlowerModelDirectory = { current_model_id: 'primary/sonnet', sources: [], models: [
+    const directory: FlowerModelDirectory = { current_model_id: 'disabled/sonnet', sources: [], models: [
       { id: 'primary/sonnet', label: 'Primary / Sonnet', provider_id: 'primary', provider_name: 'Primary', provider_type: 'anthropic', source: 'runtime_config', state: 'ready' },
       { id: 'gateway/sonnet', label: 'Gateway / Sonnet', provider_id: 'gateway', provider_name: 'Gateway', provider_type: 'openai_compatible', source: 'runtime_config', state: 'ready' },
       { id: 'gateway/unavailable', label: 'Gateway / Unavailable', provider_id: 'gateway', provider_name: 'Gateway', provider_type: 'openai_compatible', source: 'runtime_config', state: 'unavailable', reason: 'missing_keys' },
+      { id: 'disabled/sonnet', label: 'Disabled / Sonnet', provider_id: 'disabled', provider_name: 'Disabled', source: 'runtime_config', state: 'unavailable', reason: 'provider_disabled' },
     ] };
     const host = document.createElement('div'); document.body.appendChild(host);
     const [intent, setIntent] = createSignal<FlowerTurnLauncherSubmitInput['intent']>({ ...baseIntent, initial_prompt: 'Keep chosen model' });
@@ -569,7 +570,8 @@ describe('FlowerTurnLauncherWindow', () => {
     render(() => <FlowerTurnLauncherWindow open intent={intent()} onClose={() => undefined} onSubmit={onSubmit}
       modelSource={{ loadSettings: async () => ({ defaults: { permission_type: 'approval_required' }, model_profile: null, model_directory: directory, provider_secrets: [] }) }} />, host);
     const trigger = host.querySelector<HTMLButtonElement>('[role=combobox]')!;
-    await vi.waitFor(() => expect(trigger.textContent).toContain('Sonnet'));
+    await vi.waitFor(() => expect(trigger.textContent).toContain('Disabled / Sonnet · Disabled'));
+    expect(host.querySelector<HTMLButtonElement>('.floe-prompt-card-submit')!.disabled).toBe(true);
     trigger.click();
     await vi.waitFor(() => expect(host.querySelectorAll('[role=group]')).toHaveLength(2));
     const gateway = host.querySelector('[role=group][aria-label=Gateway]')!;

@@ -21,7 +21,7 @@ export function modelDirectoryWireFixture(settings: Pick<AgentSettingsResponse, 
     const source = model.source || (model.id.startsWith('platform/') ? 'platform' : model.id.startsWith('desktop:') ? 'desktop_model_source' : 'runtime_config');
     const [provider_id, ...parts] = model.id.split('/');
     const entry = { ...(index >= 0 ? directory.models[index] : {}), ...model, source,
-      state: 'ready' as const, label: model.label || model.id,
+      state: model.state ?? 'ready', label: model.label || model.id,
       ...(source === 'runtime_config' ? { provider_id, model_name: parts.join('/') } : {}),
     };
     if (index >= 0) (directory.models as FlowerModelDirectoryModel[])[index] = entry;

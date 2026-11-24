@@ -47,7 +47,6 @@ describe('Flower model availability independent of inventory reads', () => {
 
   it.each([
     ['missing_keys', DEFAULT_FLOWER_SURFACE_COPY.chat.modelUnavailableMissingKeys],
-    ['provider_disabled', DEFAULT_FLOWER_SURFACE_COPY.chat.modelUnavailableProviderDisabled],
     ['model_missing', DEFAULT_FLOWER_SURFACE_COPY.chat.modelUnavailableModelMissing],
   ])('explains %s and preserves the draft even when another model is ready', async (reason, message) => {
     const models: FlowerModelDirectory = { ...directory, models: [
@@ -62,5 +61,40 @@ describe('Flower model availability independent of inventory reads', () => {
     expect(editor.disabled).toBe(false);
     expect(editor.value).toBe('Preserve my draft');
     expect(launchTurn).not.toHaveBeenCalled();
+  });
+
+  it('keeps a disabled provider on the trigger and out of the searchable catalog', async () => {
+    const models: FlowerModelDirectory = { ...directory, models: [
+      { ...directory.models[0], provider_name: 'Disabled gateway', state: 'unavailable', reason: 'provider_disabled' },
+      { ...directory.models[0], id: 'other/gpt-5.2', provider_id: 'other', provider_name: 'Enabled gateway' },
+    ] };
+    const launchTurn = mount(models, async () => models);
+    await vi.waitFor(() => expect(host.querySelector('.flower-model-provider-disabled')?.textContent).toBe(DEFAULT_FLOWER_SURFACE_COPY.settings.providerDisabled));
+    expect(host.querySelector('.flower-setup-inline')).toBeNull();
+    const editor = host.querySelector<HTMLTextAreaElement>('textarea')!;
+    editor.value = 'Keep this draft'; editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    expect(host.querySelector<HTMLButtonElement>('.flower-composer-submit')!.disabled).toBe(true);
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await waitFor(() => Boolean(document.querySelector('.flower-model-menu input')));
+    const menu = document.querySelector<HTMLElement>('.flower-model-menu')!;
+    const search = menu.querySelector<HTMLInputElement>('input')!;
+    search.value = 'gpt-5.2'; search.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    expect([...menu.querySelectorAll('[role=group]')].map(group => group.getAttribute('aria-label'))).toEqual(['Enabled gateway']);
+    expect(menu.querySelector('.flower-model-menu-status')?.textContent).toContain(DEFAULT_FLOWER_SURFACE_COPY.chat.modelUnavailableProviderDisabled);
+    expect(editor.value).toBe('Keep this draft');
+    expect(launchTurn).not.toHaveBeenCalled();
+  });
+
+  it('keeps an uncatalogued current model on the trigger when all providers are disabled', async () => {
+    const models: FlowerModelDirectory = { ...directory, models: [{ id: directory.current_model_id, label: directory.current_model_id,
+      state: 'unavailable', reason: 'model_missing' }], sources: [{ ...directory.sources[0], state: 'unavailable', reason: 'provider_disabled' }] };
+    mount(models, async () => models);
+    await vi.waitFor(() => expect(host.querySelector('.flower-model-provider-disabled')?.textContent).toBe(DEFAULT_FLOWER_SURFACE_COPY.settings.providerDisabled));
+    const editor = host.querySelector<HTMLTextAreaElement>('textarea')!;
+    editor.value = 'Draft'; editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await waitFor(() => document.querySelector('.flower-model-menu-empty')?.textContent === DEFAULT_FLOWER_SURFACE_COPY.settings.dialog.catalog.noEnabledProviders);
+    expect(document.querySelector('.flower-model-menu-item')).toBeNull();
+    expect(document.querySelector('.flower-model-menu-manage')).not.toBeNull();
   });
 });

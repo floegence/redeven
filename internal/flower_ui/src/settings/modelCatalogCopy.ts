@@ -8,7 +8,7 @@ export type ModelCatalogCopy = SearchSettingsCopy & Readonly<{
   searchNeedsKey: string;
   searchPending: string; searchPartial: string;
   search: string; selected: string; selectAll: string; clearAll: string; refresh: string;
-  loading: string; empty: string; preview: string; experimental: string;
+  loading: string; empty: string; noEnabledProviders: string; preview: string; experimental: string;
   feedbackClose: string;
   unavailable: string; edit: string; reset: string; optionalKey: string;
 }>;
@@ -26,7 +26,15 @@ const messages: Record<string, readonly string[]> = {
   'ru-RU': ['Поиск моделей', 'Выбрано: {count}', 'Выбрать все', 'Снять выделение', 'Синхронизировать модели', 'Синхронизация моделей…', 'Подходящих моделей нет', 'Предварительная версия', 'Экспериментальная', 'Текущая модель недоступна. Выберите другую модель.', 'Изменить модель', 'Восстановить настройки', "Ключ API необязателен", "Поиск в интернете", "Поиск в интернете не поддерживается", "Поиск в интернете не подключён", "Требуется API-ключ поиска", "Возможность поиска ещё не проверена", "Поиск доступен для некоторых моделей", "Закрыть подробности уведомления", "В чате отображаются только выбранные модели. Новые модели не выбираются автоматически.", "Недоступна", "Псевдонимы", "Управление моделями", "Показать все выбранные модели", "Проверьте и сохраните выбор моделей, чтобы завершить обновление.", "Требуется настройка возможностей", "Вызовы инструментов", "Возможность рассуждения", "Не поддерживается", "Поддерживается", "Настроено · модель не выбрана", "Настроить возможности", "Эта конечная точка предоставила не все возможности модели. Перед сохранением укажите контекстное окно, максимальный вывод и поддержку инструментов.", "Выберите поддержку инструментов", "Не поддерживаются", "Возможности ввода неизвестны", "Конечная точка сообщает окно в {count} токенов. Заданное значение превышает его.", "Доступный ввод: {count} токенов"],
 };
 
+const noEnabledProviders: Record<string, string> = {
+  'en-US': 'No model providers are enabled.', 'zh-CN': '没有已启用的模型提供商。', 'zh-TW': '目前沒有已啟用的模型供應商。',
+  'ja-JP': '有効なモデルプロバイダーはありません。', 'ko-KR': '활성화된 모델 제공업체가 없습니다.',
+  'de-DE': 'Kein Modellanbieter ist aktiviert.', 'fr-FR': 'Aucun fournisseur de modèles n’est activé.',
+  'es-ES': 'No hay proveedores de modelos habilitados.', 'pt-BR': 'Nenhum provedor de modelos está habilitado.',
+  'ru-RU': 'Нет включённых поставщиков моделей.',
+};
+
 export function modelCatalogCopy(locale: string): ModelCatalogCopy {
   const [search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, configuredWithoutSelection, configure, configurationHint, toolsUnknown, toolsUnsupported, inputUnknown, contextOverrideWarning, usableInput] = messages[locale] ?? messages['en-US'];
-  return { ...searchSettingsCopy(locale), inputUnknown, contextOverrideWarning, usableInput, configure, configurationHint, toolsUnknown, toolsUnsupported, configuredWithoutSelection, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose };
+  return { ...searchSettingsCopy(locale), noEnabledProviders: noEnabledProviders[locale] ?? noEnabledProviders['en-US'], inputUnknown, contextOverrideWarning, usableInput, configure, configurationHint, toolsUnknown, toolsUnsupported, configuredWithoutSelection, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose };
 }

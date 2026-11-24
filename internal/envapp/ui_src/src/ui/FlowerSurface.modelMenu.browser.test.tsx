@@ -5,15 +5,72 @@ import './flower-feature.css';
 import './FlowerSurface.modelMenu.test.shared';
 beforeEach(() => page.viewport(1280, 900));
 
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
-import type { FlowerSettingsSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerModelDirectory, FlowerSettingsSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import { SUPPORTED_LOCALES } from './i18n/localeMeta';
 import type { EnvAppTranslationKey } from './i18n/locales';
 import { expectSingleLineButtonLabels } from '../test/buttonLayoutAssertions';
 import { adapter, composerModelTrigger, deferred, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, settingsSnapshot, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+
+it.each([390, 1280])('repairs only the current thread from the disabled model trigger at %s px', async width => {
+  const sourceModel = { id: 'cc/sol', model_name: 'sol', label: 'CC-Switch / GPT-6.1-Sol',
+    source: 'runtime_config' as const, provider_id: 'cc', provider_name: 'CC-Switch', state: 'ready' as const };
+  const enabled = { ...sourceModel, id: 'flow/sol', label: 'FlowNode / GPT-6.1-Sol', provider_id: 'flow', provider_name: 'FlowNode' };
+  const directory: FlowerModelDirectory = { current_model_id: enabled.id, models: [sourceModel, enabled], sources: [] };
+  const blocked: FlowerModelDirectory = { ...directory, models: [{ ...sourceModel, state: 'unavailable', reason: 'provider_disabled' }, enabled],
+    sources: [{ id: 'cc', kind: 'runtime_config', state: 'unavailable', reason: 'provider_disabled' }] };
+  const conversation = thread({ model_id: sourceModel.id });
+  const response = deferred<ReturnType<typeof liveBootstrap>>();
+  const setThreadModel = vi.fn(() => response.promise);
+  const base = adapter();
+  const persistDefaultModel = vi.fn(base.persistDefaultModel);
+  const saveConversationPreferences = vi.fn();
+  const launchTurn = vi.fn(base.launchTurn);
+  let publish!: (value: FlowerModelDirectory) => void;
+  const surface = renderSurfaceWithAdapter({ ...base, setThreadModel, persistDefaultModel, saveConversationPreferences, launchTurn,
+    listThreads: async () => [conversation], loadThread: async () => liveBootstrap(conversation),
+    loadSettings: async () => ({ ...settingsSnapshot(), model_directory: directory }), loadModelDirectory: async () => directory,
+    subscribeModelDirectory: listener => { publish = listener; return () => undefined; },
+  });
+  surface.style.cssText = 'width:100%;height:100vh';
+  await waitFor(() => Boolean(surface.querySelector('[data-thread-id="thread-1"] button')));
+  surface.querySelector<HTMLButtonElement>('[data-thread-id="thread-1"] button')!.click();
+  await waitFor(() => surface.querySelector('main')?.dataset.flowerSelectedThreadLoading === 'false' && surface.querySelector('.flower-model-reasoning-model-label')?.textContent === sourceModel.label);
+  await page.viewport(width, 900);
+  const editor = surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  editor.focus(); editor.value = 'Continue the review'; editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  const submit = surface.querySelector<HTMLButtonElement>('.flower-composer-submit')!;
+  await waitFor(() => !submit.disabled);
+  const height = editor.closest('.flower-composer')!.getBoundingClientRect().height;
+  publish(blocked);
+  await waitFor(() => submit.disabled);
+  expect(surface.querySelector('.flower-setup-inline')).toBeNull();
+  expect(editor.closest('.flower-composer')!.getBoundingClientRect().height).toBeCloseTo(height, 0);
+  publish(directory);
+  await waitFor(() => !submit.disabled);
+  publish(blocked);
+  editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true }));
+  expect(document.querySelector('.flower-model-menu')).toBeNull();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => Boolean(document.querySelector('.flower-model-menu:not([inert]) input')));
+  expect(document.querySelector('button.flower-model-reasoning-model-trigger')?.textContent).toContain('Disabled');
+  expect(document.querySelector('.flower-model-menu-group-label')?.textContent).toBe('FlowNode');
+  const choices = document.querySelectorAll<HTMLButtonElement>('.flower-model-menu-item');
+  expect(choices).toHaveLength(1);
+  choices[0].click();
+  expect(setThreadModel).toHaveBeenCalledWith(conversation.thread_id, enabled.id);
+  expect(submit.disabled).toBe(true);
+  response.resolve(liveBootstrap({ ...conversation, model_id: enabled.id, settings_revision: (conversation.settings_revision ?? 0) + 1, updated_at_ms: conversation.updated_at_ms + 1 }, conversation.updated_at_ms + 1));
+  await waitFor(() => !submit.disabled && document.activeElement === editor && !document.querySelector('.flower-model-menu'));
+  expect(editor.value).toBe('Continue the review');
+  expect(surface.querySelector('.flower-model-reasoning-model-label')?.textContent).toBe(enabled.label);
+  expect(launchTurn).not.toHaveBeenCalled();
+  expect(persistDefaultModel).not.toHaveBeenCalled();
+  expect(saveConversationPreferences).not.toHaveBeenCalled();
+});
 
 it.each([390, 1280])('keeps model search and management visible at %s px', async (width) => {
   await page.viewport(width, 900);

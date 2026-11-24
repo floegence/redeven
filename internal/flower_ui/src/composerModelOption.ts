@@ -1,4 +1,4 @@
-import type { FlowerModelDirectoryModel, FlowerProviderType, FlowerReasoningCapability, FlowerReasoningSelection } from './contracts/flowerSurfaceContracts';
+import type { FlowerModelDirectory, FlowerModelDirectoryModel, FlowerProviderType, FlowerReasoningCapability, FlowerReasoningSelection } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 
 export type ComposerModelOption = Readonly<{
@@ -10,6 +10,7 @@ export type ComposerModelOption = Readonly<{
   aliasKey?: string;
   source: 'model_profile' | 'desktop_model_source' | 'platform' | 'thread_snapshot';
   disabled?: boolean;
+  providerID?: string;
   providerType?: FlowerProviderType;
   reasoningCapability?: FlowerReasoningCapability;
   defaultReasoningSelection?: FlowerReasoningSelection;
@@ -19,7 +20,7 @@ export type ComposerModelOption = Readonly<{
 
 export function flowerComposerModelOption(model: FlowerModelDirectoryModel, copy: FlowerSurfaceCopy): ComposerModelOption {
   return {
-    id: model.id, label: model.label || model.id, billingSource: model.billing_source,
+    id: model.id, label: model.label || model.id, billingSource: model.billing_source, providerID: model.provider_id,
     name: model.label?.split(' / ').slice(1).join(' / ') || model.model_name,
     group: model.provider_name || (model.source === 'platform' ? 'Redeven AI' : model.source === 'desktop_model_source' ? 'Desktop' : copy.settings.dialog.catalog.unavailableModel),
     source: model.source === 'runtime_config' ? 'model_profile' : model.source || 'thread_snapshot',
@@ -28,4 +29,19 @@ export function flowerComposerModelOption(model: FlowerModelDirectoryModel, copy
     aliasKey: model.alias_group, reasoningCapability: model.reasoning_capability,
     defaultReasoningSelection: model.default_reasoning_selection,
   };
+}
+
+export function flowerComposerModelCatalog(directory: FlowerModelDirectory | null | undefined, copy: FlowerSurfaceCopy) {
+  const disabledProviders = new Set(directory?.sources.filter(source =>
+    source.kind === 'runtime_config' && source.reason === 'provider_disabled').map(source => source.id));
+  const models = directory?.models ?? [];
+  for (const model of models) {
+    if (model.reason === 'provider_disabled' && model.provider_id) disabledProviders.add(model.provider_id);
+  }
+  const providerDisabled = (id: string) => disabledProviders.has(id.split('/', 1)[0]);
+  const options = models.map(model => flowerComposerModelOption(model, copy));
+  const choices = options.filter(option => !providerDisabled(option.id));
+  const allProvidersDisabled = disabledProviders.size > 0 && !choices.length && !directory?.sources.some(source =>
+    source.kind === 'runtime_config' ? !disabledProviders.has(source.id) : source.state === 'ready' || source.state === 'pending');
+  return { options, choices, providerDisabled, allProvidersDisabled };
 }

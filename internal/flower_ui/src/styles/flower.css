@@ -2846,6 +2846,12 @@
   opacity: 0.82;
 }
 
+.flower-model-provider-disabled {
+  flex: none;
+  color: var(--flower-subagents-warning, var(--redeven-status-warning));
+  font-size: var(--floe-type-caption);
+}
+
 .flower-model-reasoning-divider {
   width: 1px;
   margin-block: 0.25rem;

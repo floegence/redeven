@@ -88,6 +88,7 @@ app.whenReady().then(() => new BrowserWindow({ width: 1280, height: 900, useCont
     await page.waitForFunction(() => document.querySelector('.flower-model-menu')?.dataset.floatingPresence === 'open');
     await page.locator('.flower-model-menu input').fill('Sol');
     assert.equal(await page.locator('.flower-model-menu-item').count(), 1);
+    assert.deepEqual(await page.locator('.flower-model-menu-group-label').allTextContents(), ['Gateway']);
     await page.keyboard.press('ArrowDown');
     await page.waitForFunction(() => document.activeElement?.matches('.flower-model-menu-item'));
     await page.keyboard.press('Escape');

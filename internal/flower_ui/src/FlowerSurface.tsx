@@ -40,7 +40,7 @@ import { withFlowerModelDirectory } from './modelDirectory';
 import { FlowerReadDeadlineError, FlowerRequestDeadlineError, withFlowerRequestDeadline, withFlowerReadDeadline } from './requestDeadline';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import { flowerMenuModels } from './modelMenu';
-import { flowerComposerModelOption, type ComposerModelOption } from './composerModelOption';
+import { flowerComposerModelCatalog, type ComposerModelOption } from './composerModelOption';
 import { FlowerModelOptionContent } from './composer/FlowerModelOptionContent';
 import { flowerDirectoryDesktopStatus } from './modelDirectory';
 import {
@@ -1287,7 +1287,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let composerApprovalCardRef: HTMLElement | undefined;
   let previousComposerApprovalAnnouncementKey = '';
   const [modelMenuOpen, setModelMenuOpen] = createSignal(false);
-  const [restoreModelMenuFocus, setRestoreModelMenuFocus] = createSignal(false);
+  const [restoreModelMenuFocus, setRestoreModelMenuFocus] = createSignal<false | 'trigger' | 'composer'>(false);
   const [modelQuery, setModelQuery] = createSignal('');
   let modelSearchRef: HTMLInputElement | undefined;
   const [modelTrigger, setModelTrigger] = createSignal<HTMLButtonElement>();
@@ -2835,9 +2835,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setPermissionMenuOpen(false);
     if (restoreFocus) queueMicrotask(() => { if (!permissionMenuOpen()) permissionTrigger()?.focus({ preventScroll: true }); });
   };
-  const closeModelMenu = (restoreFocus = false) => {
+  const closeModelMenu = (restoreFocus: boolean | 'composer' = false) => {
     setModelMenuOpen(false);
-    setRestoreModelMenuFocus(restoreFocus);
+    setRestoreModelMenuFocus(restoreFocus === true ? 'trigger' : restoreFocus);
   };
   const openModelMenu = () => {
     if (!composerModelInteractive() || modelPatchPending()) return;
@@ -2861,7 +2861,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!restoreModelMenuFocus() || modelMenuPresence.mounted() || modelPatchPending()) return;
     const trigger = modelTrigger();
     const overflow = composerOverflowControlIDs().includes('model_reasoning');
-    const target = overflow && !composerMoreOpen() ? composerMoreTrigger() : trigger;
+    const target = restoreModelMenuFocus() === 'composer' && !selectedProviderDisabled() ? composerRef
+      : overflow && !composerMoreOpen() ? composerMoreTrigger() : trigger;
     if (!target || target.disabled) return;
     const focusOwned = () => !deepActiveElement(document) || deepActiveElement(document) === document.body || deepActiveElement(document) === trigger || modelMenuRef?.contains(deepActiveElement(document));
     if (!focusOwned()) { setRestoreModelMenuFocus(false); return; }
@@ -2939,11 +2940,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const updateComposerModelID = async (modelID: string) => {
     const mid = trimString(modelID);
     const option = modelSelectOptions().find((item) => item.id === mid);
-    if (!mid || !option || !composerModelInteractive()) return;
+    if (!mid || !option || option.disabled || !composerModelInteractive() || modelPatchPending()) return;
     const adapter = props.adapter;
     const threadID = trimString(selectedThreadID());
     const sessionKey = currentComposerSessionKey();
     const previous = selectedComposerModelID();
+    const repairingThread = Boolean(threadID && selectedProviderDisabled());
     setPendingModelPatch({ threadID: threadID || sessionKey, requested: mid, previous });
     try {
       if (threadID) {
@@ -2963,6 +2965,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           reasoningModelID: draft.reasoningModelID === mid ? mid : undefined,
         }));
       }
+      if (repairingThread) return;
       // Same-value selection is still an explicit request to remember this field.
       try {
         if (adapter.saveConversationPreferences) {
@@ -3544,11 +3547,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const renameOriginalTitle = createMemo(() => threads().find((thread) => thread.thread_id === renameThreadID())?.title ?? '');
   const renameUnchanged = createMemo(() => trimString(renameDraft()) === trimString(renameOriginalTitle()));
   const [modelDirectory, setModelDirectory] = createSignal<FlowerModelDirectory | null>(null);
+  const composerCatalog = createMemo(() => flowerComposerModelCatalog(modelDirectory(), copy()));
   const currentModelID = createMemo(() => trimString(modelDirectory()?.current_model_id) || trimString(snapshot()?.model_profile?.current_model_id));
   const selectedComposerModelID = createMemo(() => {
     const pending = pendingModelPatch();
     const threadID = trimString(selectedThreadID());
-    if (pending && threadID && pending.threadID === threadID) return pending.requested;
+    if (pending && threadID && pending.threadID === threadID && !composerCatalog().providerDisabled(pending.previous)) return pending.requested;
     const thread = selectedThreadSettings();
     const threadModelID = thread?.thread_id === trimString(selectedThreadID())
       ? trimString(thread.model_id)
@@ -3580,7 +3584,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
     });
   });
-  const catalogModelOptions = createMemo<readonly ComposerModelOption[]>(() => (modelDirectory()?.models ?? []).map(model => flowerComposerModelOption(model, copy())));
+  const catalogModelOptions = () => composerCatalog().options;
+  const selectedProviderDisabled = createMemo(() => composerCatalog().providerDisabled(selectedComposerModelID()));
   const currentModelLabel = createMemo(() => catalogModelOptions().find(model => model.id === currentModelID())?.label || currentModelID() || copy().chat.noModelSelected);
   const reasoningControlLabel = createMemo(() => trimString(copy().chat.reasoningLabel) || DEFAULT_FLOWER_SURFACE_COPY.chat.reasoningLabel);
   const selectedThreadModelLabel = createMemo(() => {
@@ -3602,11 +3607,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     };
   });
   const modelSelectOptions = createMemo(() => {
-    const options = catalogModelOptions();
+    const options = composerCatalog().choices;
     const threadSnapshot = threadSnapshotModelOption();
-    return threadSnapshot ? [threadSnapshot, ...options] : options;
+    return threadSnapshot && !composerCatalog().providerDisabled(threadSnapshot.id) ? [threadSnapshot, ...options] : options;
   });
-  const selectedModelOption = createMemo(() => modelSelectOptions().find((option) => option.id === selectedComposerModelID()) ?? null);
+  const selectedModelOption = createMemo(() => catalogModelOptions().find((option) => option.id === selectedComposerModelID()) ?? null);
   // Retain the closing view while the confirmed composer selection changes.
   const menuSelectedModelID = createMemo<string>(previous => modelMenuPresence.mounted() && !modelMenuOpen() && previous !== undefined ? previous : selectedComposerModelID());
   const menuModelOptions = createMemo<readonly (ComposerModelOption & { aliases: readonly string[] })[]>(previous => modelMenuPresence.mounted() && !modelMenuOpen() && previous ? previous : flowerMenuModels(modelSelectOptions(), menuSelectedModelID(), modelQuery()));
@@ -3673,12 +3678,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const modelSource = createMemo(() => modelDirectory() ? flowerDirectoryDesktopStatus(modelDirectory()!) ?? null : null);
   const modelOptionReady = (option: ComposerModelOption | null | undefined): boolean => Boolean(option
     && catalogModelOptions().some(model => model.id === option.id && !model.disabled && !model.pending));
-  const readyForChat = createMemo(() => modelOptionReady(selectedModelOption()));
-  const anyModelReady = createMemo(() => catalogModelOptions().some(option => !option.disabled));
+  const readyForChat = createMemo(() => !modelPatchPending() && !selectedProviderDisabled() && modelOptionReady(selectedModelOption()));
+  const anyModelReady = createMemo(() => composerCatalog().choices.some(option => !option.disabled));
   const selectedModelNeedsAttention = createMemo(() => Boolean(snapshot() && selectedComposerModelID()
-    && !readyForChat() && !selectedModelOption()?.pending));
+    && !modelPatchPending() && !readyForChat() && !selectedModelOption()?.pending));
   const unavailablePlatformCatalog = createMemo(() => modelDirectory()?.sources.some(source => source.kind === 'platform' && source.state === 'unavailable') ?? false);
-  const selectedModelAvailabilityMessage = createMemo(() => selectedModelOption()?.unavailableReason
+  const selectedModelAvailabilityMessage = createMemo(() => selectedProviderDisabled() ? copy().chat.modelUnavailableProviderDisabled : selectedModelOption()?.unavailableReason
     ?? (unavailablePlatformCatalog() && selectedComposerModelID().startsWith('platform/') ? copy().chat.modelsCheckFailed : copy().chat.modelsUnavailable));
   const unavailableModelSource = createMemo<UnavailableFlowerModelSourceStatus | null>(() => {
     const source = modelSource();
@@ -3845,6 +3850,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     void composerPermissionType();
     void composerPermissionCopy()?.label;
     void selectedThreadModelLabel();
+    void selectedModelNeedsAttention();
+    void selectedProviderDisabled();
     void composerReasoningEnabled();
     void composerReasoningSelection();
     void selectedThreadReadOnlyDisplay();
@@ -7465,6 +7472,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedComposerPendingSend() || launchChatTurnInFlight.has(sessionKey)
       || !selectedThreadID() && (goalPreparingScopes().includes(sessionKey) || transportOutbox().forThread(sessionKey).some(entry => entry.operation === 'goal' && !entry.terminalError))) return;
     if (!prompt && !composerHasReadyAttachments() && !composerHasExplicitReferences()) return;
+    if (modelPatchPending()) return;
+    if (selectedProviderDisabled() && composerModelInteractive()) { openModelMenu(); return; }
     const retained = visibleTransportOutbox().find(entry => entry.presentation === 'composer'
       && (entry.delivery === 'failed' || entry.delivery === 'unknown'));
     if (retained) {
@@ -14482,7 +14491,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         disabled={option.disabled}
         onClick={() => {
           if (option.disabled) return;
-          closeModelMenu(true);
+          closeModelMenu(selectedProviderDisabled() ? 'composer' : true);
           void updateComposerModelID(option.id);
         }}
       >
@@ -14624,7 +14633,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <button type="button" class="flower-model-menu-close" aria-label={copy().settings.closeModelSelection} title={copy().settings.closeModelSelection} onClick={() => closeModelMenu(true)}><X aria-hidden="true" /></button>
           </div>
           <div class="flower-model-menu-list" role="listbox" aria-label={copy().settings.dialog.catalog.search}>
-            <Show when={menuModelOptions().length} fallback={<p class="flower-model-menu-empty">{copy().settings.dialog.catalog.empty}</p>}>
+            <Show when={menuModelOptions().length} fallback={<p class="flower-model-menu-empty">{composerCatalog().allProvidersDisabled ? copy().settings.dialog.catalog.noEnabledProviders : copy().settings.dialog.catalog.empty}</p>}>
               <For each={groupedModelOptions()}>{(group, index) => (
                 <div class={cn('flower-model-menu-group', index() > 0 && 'flower-model-menu-group-separated')} data-model-source-group={group.source} role="group" aria-label={group.label}>
                   <div class="flower-model-menu-group-label">{group.label}</div>
@@ -14652,7 +14661,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const composerNotices = () => (
     <Show when={bottomActionMode() === 'chat' && !companionCollapsed()}>
       <div class="flower-composer-notices">
-        <Show when={(needsSetup() || selectedModelNeedsAttention()) && !composerModelLoading() && !modelAvailabilityChecking() && (presentation() !== 'companion' || !unavailableModelSource())}>
+        <Show when={!selectedProviderDisabled() && (needsSetup() || selectedModelNeedsAttention()) && !composerModelLoading() && !modelAvailabilityChecking() && (presentation() !== 'companion' || !unavailableModelSource())}>
           <div class="flower-setup-inline" role="status">{modelAvailabilityChecking() ? copy().chat.modelsChecking : selectedModelNeedsAttention() ? selectedModelAvailabilityMessage() : unavailablePlatformCatalog() ? copy().chat.modelsCheckFailed : selectedComposerModelID() ? copy().chat.modelsUnavailable : copy().chat.configureProviderBeforeChat}</div>
         </Show>
         <Show when={!anyModelReady() || selectedComposerModelID().startsWith('desktop:')}>{modelSourceStatusRow('footer')}</Show>
@@ -14686,6 +14695,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </Show>
     </Show>
   );
+  const composerModelTriggerContents = () => (<>
+    <Show when={selectedModelNeedsAttention() && !selectedProviderDisabled()}><AlertTriangle class="flower-model-reasoning-warning" aria-hidden="true" /></Show>
+    <span class="flower-model-reasoning-model-label">{selectedThreadModelLabel()}</span>
+    <Show when={selectedProviderDisabled()}><span class="flower-model-provider-disabled">{copy().settings.providerDisabled}</span></Show>
+    <ChevronDown class="flower-model-reasoning-chevron" aria-hidden="true" />
+  </>);
   const modelReasoningSelector = (location: FlowerComposerControlLocation = 'inline') => (
     <Show
       when={!surfaceWarmupActive()}
@@ -14712,16 +14727,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             ? `${copy().chat.modelLabel}: ${selectedThreadModelLabel()}. ${selectedModelAvailabilityMessage()}`
             : `${copy().chat.modelLabel}: ${selectedThreadModelLabel()}`}
           title={selectedModelNeedsAttention()
-            ? selectedModelAvailabilityMessage()
+            ? `${selectedThreadModelLabel()}. ${selectedModelAvailabilityMessage()}`
             : `${copy().chat.modelLabel}: ${selectedThreadModelLabel()}`}
           onClick={() => { if (modelMenuOpen()) { closeModelMenu(false); return; } openModelMenu(); }}
           onKeyDown={handleModelTriggerKeyDown}
         >
-          <Show when={selectedModelNeedsAttention()}>
-            <AlertTriangle class="flower-model-reasoning-warning" aria-hidden="true" />
-          </Show>
-          <span class="flower-model-reasoning-model-label">{selectedThreadModelLabel()}</span>
-          <ChevronDown class="flower-model-reasoning-chevron" aria-hidden="true" />
+          {composerModelTriggerContents()}
         </button>
         {composerReasoningSegment()}
       </div>
@@ -14768,9 +14779,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             data-has-reasoning={composerReasoningVisible() || displayedReasoningLoading() ? 'true' : 'false'}
           >
             <span class="flower-model-reasoning-model-trigger">
-              <Show when={selectedModelNeedsAttention()}><AlertTriangle class="flower-model-reasoning-warning" aria-hidden="true" /></Show>
-              <span class="flower-model-reasoning-model-label">{selectedThreadModelLabel()}</span>
-              <ChevronDown class="flower-model-reasoning-chevron" aria-hidden="true" />
+              {composerModelTriggerContents()}
             </span>
             {composerReasoningSegment(true)}
           </span>

@@ -10,7 +10,7 @@ import type {
 import { createFlowerClientRequestID } from './flowerRequestIdentity';
 import { FlowerIcon } from './icons/FlowerIcon';
 import { DEFAULT_FLOWER_SURFACE_COPY, type FlowerSurfaceCopy } from './copy';
-import { flowerComposerModelOption, type ComposerModelOption } from './composerModelOption';
+import { flowerComposerModelCatalog, type ComposerModelOption } from './composerModelOption';
 import { FlowerModelOptionContent } from './composer/FlowerModelOptionContent';
 import { FlowerContextIcon } from './icons/FlowerContextIcon';
 import { flowerTurnAdmissionFailureKind } from './flowerTurnAdmission';
@@ -550,11 +550,18 @@ export function FlowerTurnLauncherWindow(props: FlowerTurnLauncherWindowProps) {
     });
   });
   const modelCopy = () => props.modelCopy ?? DEFAULT_FLOWER_SURFACE_COPY;
+  const catalog = createMemo(() => flowerComposerModelCatalog(directory(), modelCopy()));
+  const selectedDisabled = () => catalog().providerDisabled(controller.selectedModelID());
+  const modelBlocksSubmit = () => selectedDisabled() && !controller.admissionUnknown();
+  const modelPlaceholder = () => {
+    if (!selectedDisabled()) return copyValue(props.copy, 'select_model');
+    const model = catalog().options.find(option => option.id === controller.selectedModelID());
+    return `${model?.label ?? controller.selectedModelID()} · ${modelCopy().settings.providerDisabled}`;
+  };
   const modelOptions = createMemo<FlowerModelSelectOption[]>(() => {
-    const groups = new Map<string, ReturnType<typeof flowerComposerModelOption>[]>();
-    for (const model of directory()?.models ?? []) {
-      const option = flowerComposerModelOption(model, modelCopy());
-      const key = `${option.source}/${model.provider_id || option.group}`;
+    const groups = new Map<string, ComposerModelOption[]>();
+    for (const option of catalog().choices) {
+      const key = `${option.source}/${option.providerID || option.group}`;
       groups.set(key, [...groups.get(key) ?? [], option]);
     }
     return [...groups].flatMap(([group, options]) => options.map(option => ({
@@ -592,17 +599,17 @@ export function FlowerTurnLauncherWindow(props: FlowerTurnLauncherWindowProps) {
       }}
       inputLabel={copyValue(props.copy, 'you_label')}
       inputDisabled={controller.admissionUnknown()}
-      submitDisabled={!controller.canSubmit()}
+      submitDisabled={!controller.canSubmit() || modelBlocksSubmit()}
       submitLabel={copyValue(props.copy, controller.sending() ? 'sending' : 'send_turn')}
-      onSubmit={() => { void controller.submit(); }}
+      onSubmit={() => { if (!modelBlocksSubmit()) void controller.submit(); }}
       attachment={{ label: copyValue(props.copy, 'add_attachments'), onFiles: controller.addFiles }}
       tools={<Show when={props.screenshot}><Button variant="ghost" size="icon" icon={Camera}
         aria-label={props.screenshot!.label} title={props.screenshot!.label} loading={controller.capturing()}
         disabled={controller.sending() || controller.admissionUnknown()}
         onClick={() => { void controller.captureScreenshot(); }} /></Show>}
       selection={props.modelSource ? {
-        label: copyValue(props.copy, 'select_model'), placeholder: copyValue(props.copy, 'select_model'),
-        value: controller.selectedModelID(), options: modelOptions(),
+        label: copyValue(props.copy, 'select_model'), placeholder: modelPlaceholder(),
+        value: selectedDisabled() ? '' : controller.selectedModelID(), options: modelOptions(),
         renderOption: option => <FlowerModelOptionContent option={(option as FlowerModelSelectOption).model}
           selected={controller.selectedModelID() === option.value} pendingLabel={modelCopy().chat.modelsChecking}
           unavailableLabel={modelCopy().settings.dialog.catalog.unavailableModel} />,
