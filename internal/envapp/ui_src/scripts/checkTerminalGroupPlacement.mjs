@@ -130,14 +130,24 @@ try {
       await sendTerminalCommand(page, `pwd > '${root}/cwd'`, terminal);
       await expect.poll(() => readFile(path.join(root, 'cwd'), 'utf8').catch(() => '')).toBe(project + '\n');
       const resumedID = '01a1f37f-76d5-77d7-83bb-3d954ec0d2ba';
+      const fixture = path.join(root, 'saved-sessions');
+      await mkdir(fixture);
+      const timestamp = new Date().toISOString();
+      const entries = [
+        {type: 'session', version: 3, id: resumedID, cwd: project, timestamp},
+        {type: 'message', id: '00000001', parentId: null, timestamp, message: {role: 'user', content: 'Saved conversation', timestamp: Date.now()}},
+        {type: 'session_info', id: '00000002', parentId: '00000001', timestamp, name: 'Shell Pi acceptance'},
+      ];
+      await writeFile(path.join(fixture, `saved_${resumedID}.jsonl`), entries.map(entry => JSON.stringify(entry)).join('\n') + '\n');
       const title = panel.locator(`[data-terminal-session-title="${session}"]`);
-      await sendTerminalCommand(page, `pi --extension "$REDEVEN_PI_EXTENSION" --session-id ${resumedID} --name 'Shell Pi acceptance'`, terminal);
+      const resume = `pi --extension "$REDEVEN_PI_EXTENSION" --session-dir '${fixture}' --session ${resumedID}`;
+      await sendTerminalCommand(page, resume, terminal);
       await expect(title).toHaveText('Shell Pi acceptance', {timeout: 25_000});
       await sendTerminalCommand(page, '/name Saved Pi title', terminal);
       await expect(title).toHaveText('Saved Pi title');
       await sendTerminalCommand(page, '/quit', terminal);
       await expect(title).not.toHaveText('Saved Pi title');
-      await sendTerminalCommand(page, `pi --extension "$REDEVEN_PI_EXTENSION" --session ${resumedID}`, terminal);
+      await sendTerminalCommand(page, resume, terminal);
       await expect(title).toHaveText('Saved Pi title', {timeout: 25_000});
       await sendTerminalCommand(page, '/quit', terminal);
       await expect(title).not.toHaveText('Saved Pi title');

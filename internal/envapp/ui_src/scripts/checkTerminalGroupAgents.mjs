@@ -179,7 +179,8 @@ try {
     if (agent === 'pi') {
       const preview = dialog.getByRole('checkbox', {name: /first user message/iu});
       await expect(preview).not.toBeChecked();
-      await preview.check();
+      await dialog.locator('label[data-floe-checkbox-target]').filter({hasText: /first user message/iu}).click();
+      await expect(preview).toBeChecked();
     }
     const chosen = dialog.locator(`[data-terminal-agent-glyph="${agent}"]:visible`);
     await expect(chosen).toHaveCount(1);
@@ -279,7 +280,7 @@ try {
   await page.getByRole('menuitem', { name: 'Edit group' }).click();
   const piEditor = page.getByRole('dialog', { name: 'Edit group' });
   await expect(piEditor.getByRole('checkbox', {name: /first user message/iu})).toBeChecked();
-  await piEditor.getByRole('checkbox', {name: /Show conversation titles/iu}).uncheck();
+  await piEditor.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: /Show conversation titles/iu})}).click();
   await piEditor.getByRole('button', { name: 'Confirm' }).click();
   await restoredPi.getByRole('button', {name:/New .* conversation/iu}).click();
   const privateRow = panel.locator(`[data-terminal-group-sessions="${id}"] button[data-terminal-session-id^="session-"]`);
