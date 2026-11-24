@@ -35,6 +35,7 @@
     "test:terminal-font-carrier": "node scripts/checkTerminalFontCarrier.mjs",
     "test:terminal-font-electron": "node scripts/checkTerminalFontElectron.mjs",
     "test:terminal-workspace": "node scripts/checkTerminalWorkspace.mjs",
+    "test:terminal-view-list": "vitest run --config vitest.terminal-view-list.config.ts",
     "test:terminal-widget-views": "node scripts/checkTerminalWidgetViews.mjs",
     "test:terminal-context-actions": "node scripts/checkTerminalContextActions.mjs",
     "test:terminal-carrier": "node scripts/checkSemanticTerminalCarrier.mjs",

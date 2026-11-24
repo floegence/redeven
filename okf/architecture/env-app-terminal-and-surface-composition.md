@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ Published SplitWorkspace owns splits/adaptive layouts/docking/swaps/accessible r
 
 Cross-view drag atomically moves membership, leaving a vacancy. Pane/sidebar close terminates the named session and removes its pane once the Runtime confirms deletion. The sibling subtree fills the space without remounting other terminals. Removing an empty split pane edits only the layout. Closing its sole terminal leaves the named view with an unsplit New session surface. Delete view releases its members without stopping them. Creating a view saves the chosen geometry with all panes vacant, including when an existing session has focus.
 
-Footer targets current view; row picker targets its view without activation. Preserve members/unavailable sessions/vacancies/order/selection. Published options deduplicate balanced layouts for 2–32 slots; disable standalone/single-slot. Adjust layout offers accessible names/selection/keyboard. Apply to latest membership. Add only by explicit split/drag/vacancy creation. Split uses target group and verified local cwd or its startup directory; group/cwd stay independent.
+Footer targets current view; row picker targets its view without activation. Only the name truncates in a narrow sidebar; thumbnail, name and menu remain separate hit targets without horizontal scrolling. Preserve members/unavailable sessions/vacancies/order/selection. Published options deduplicate balanced layouts for 2–32 slots; disable standalone/single-slot. Adjust layout offers accessible names/selection/keyboard. Apply to latest membership. Add only by explicit split/drag/vacancy creation. Split uses target group and verified local cwd or its startup directory; group/cwd stay independent.
 
 Desktop begins at pane headers with preference-controlled Workbench indicators. Footer keeps layout/search/clear/settings/create; Groups scoped creation and overlay toolbar/drawer remain. Split/attach never globally covers panes. Environment/view changes fence placement. Mobile tabs do not rewrite desktop trees. No maximize mode; Alt+Shift+Left/Right cycles.
 
@@ -49,6 +49,7 @@ Redeven supplies placement/permission/local-path capability/copy, not parsing/ec
 
 # Evidence
 
+- `test:terminal-view-list`: WebKit and Chromium row geometry, hit targets and selection, including touch-sized controls.
 - redeven:internal/envapp/ui_src/src/ui/widgets/terminalWorkspace.ts
 - redeven:internal/envapp/ui_src/src/ui/services/terminalViewCatalog.ts
 - redeven:internal/envapp/ui_src/scripts/checkTerminalWorkspace.mjs: real PTYs, retained nodes, cross-browser views/mobile/reload.
