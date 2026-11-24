@@ -5596,6 +5596,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                     <Button
                       size="lg"
                       variant="primary"
+                      data-testid="terminal-empty-create"
                       onClick={createSession}
                       disabled={!connected()}
                     >

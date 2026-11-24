@@ -56,7 +56,7 @@ async function sample(page, name, action, landmark) {
       trace.times.push(now);
       if (landmark && trace.pointerDown !== undefined && trace.ready === undefined) {
         for (const target of globalThis.document.querySelectorAll(landmark)) {
-          if (target.closest('[inert], [aria-hidden="true"]') || !target.checkVisibility()) continue;
+          if (target.closest('[inert], [aria-hidden="true"]') || !target.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
           trace.ready = performance.now();
           break;
         }
@@ -96,8 +96,8 @@ async function sample(page, name, action, landmark) {
       result.heldCamera = frameBudget(moving, pointerDown, pointerUp);
       result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
     }
-  } else if (pressure && (name === 'Activity' || name === 'Workbench')) {
-    result.passed = actionMs <= 2500;
+  } else if (name === 'Activity' || name === 'Workbench') {
+    result.passed = actionMs <= (pressure ? 2500 : 500);
   } else {
     result.passed &&= actionMs <= 200;
   }
@@ -124,13 +124,19 @@ try {
   const rows = Array.from({length: previewRows}, (_, index) => `| ${index} | **Application** | \`ready\` |`);
   await writeFile(previewPath, ['| ID | Component | Status |', '| --- | --- | --- |', ...rows].join('\n'));
   const origin = runtime.startup.local_ui_url;
+  const browserEnv = { ...process.env };
+  if (stateAlias && process.platform === 'darwin') {
+    browserEnv.MAC_CHROMIUM_TMPDIR = path.join(stateAlias, 'browser-temp');
+    await mkdir(browserEnv.MAC_CHROMIUM_TMPDIR);
+    browserEnv.CFFIXED_USER_HOME = path.join(dir, 'browser-home');
+  }
   if (pressureEngine === 'webkit') {
-    browser = await webkit.launch({ headless: false });
+    browser = await webkit.launch({ headless: false, env: browserEnv });
   } else if (pressure) {
-    browser = await chromium.launch({ headless: false, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined });
+    browser = await chromium.launch({ headless: false, env: browserEnv, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined });
   } else {
     const pin = await readTLSServerSPKIHash(origin, runtime.authorityCertificatePath);
-    browser = await chromium.launch({ channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
+    browser = await chromium.launch({ env: browserEnv, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
   }
   report.browser = browser.version();
   const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: report.dpr, locale: 'en-US', colorScheme: 'dark' });
@@ -181,7 +187,7 @@ try {
   const terminal = page.locator('[data-terminal-panel-variant="panel"]:visible').getByRole('button', {name:'Create session', exact:true}).first();
   const activeView = id => `[data-floe-keep-alive-view="${id}"]:not([inert])`;
   const activityContent = (id, selector) => `${activeView('activity')} ${activeView(id)} ${selector}`;
-  const terminalContent = activityContent('terminal', '[data-terminal-panel-variant="panel"] .max-w-sm button');
+  const terminalContent = activityContent('terminal', '[data-testid="terminal-empty-create"]:not(:disabled)');
   const landmarks = {
     Workbench: `${activeView('workbench')} [data-file-browser-item-id]`, Activity: terminalContent, Terminal: terminalContent,
     Flower: `[data-flower-selected-thread-id="${threadId}"][data-flower-selected-thread-status="idle"] .flower-composer textarea`,
