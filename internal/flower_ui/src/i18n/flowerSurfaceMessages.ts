@@ -653,6 +653,7 @@ export const flowerSurfaceEnUS = {
     pinnedGroup: 'Pinned',
     pinnedBadge: 'Pinned',
     viewByTime: 'Time',
+    needsAttention: 'Needs attention',
     viewByDirectory: 'Directory',
     workspaces: 'Workspaces and conversations',
     noDirectory: 'No working directory',

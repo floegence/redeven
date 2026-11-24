@@ -6107,6 +6107,7 @@
       "pinnedGroup": "Fijadas",
       "pinnedBadge": "Fijada",
       "viewByTime": "Fecha",
+      "needsAttention": "Por atender",
       "viewByDirectory": "Carpeta",
       "workspaces": "Espacios de trabajo y conversaciones",
       "noDirectory": "Sin directorio de trabajo",

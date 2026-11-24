@@ -5,7 +5,8 @@ import { Plus, Search } from '@floegence/floe-webapp-core/icons';
 
 import type { FlowerThreadListCopy } from '../copy';
 import type { FlowerCompanionThreadListItem } from '../flowerCompanionPresence';
-import { filterFlowerThreadItems, flowerThreadIndicator, groupFlowerThreadItems, type FlowerThreadGroup } from './threadListModel';
+import { filterFlowerThreadItems, flowerInteractionTime, flowerThreadIndicator, groupFlowerThreadItems, type FlowerThreadGroup } from './threadListModel';
+import type { FlowerFrontPresentation } from './threadFrontRows';
 
 export type FlowerThreadSwitcherCopy = Readonly<{
   label: string;
@@ -23,8 +24,10 @@ function queuedTurnCount(item: FlowerCompanionThreadListItem): number {
 export function groupFlowerThreadSwitcherItems(
   items: readonly FlowerCompanionThreadListItem[],
   query: string,
+  front?: FlowerFrontPresentation,
 ): FlowerThreadGroup[] {
-  return groupFlowerThreadItems(filterFlowerThreadItems(items, query));
+  const groups = groupFlowerThreadItems(filterFlowerThreadItems(items, ''), front?.fronts, front?.now);
+  return query.trim() ? groups.map(group => ({ ...group, threads: filterFlowerThreadItems(group.threads, query) })).filter(group => group.threads.length) : groups;
 }
 
 function fmtUpdatedTime(ms: number, copy: FlowerThreadListCopy): string {
@@ -43,6 +46,7 @@ function fmtUpdatedTime(ms: number, copy: FlowerThreadListCopy): string {
 }
 
 export type FlowerThreadSwitcherProps = Readonly<{
+  front?: FlowerFrontPresentation;
   items: readonly FlowerCompanionThreadListItem[];
   activeThreadID?: string;
   query: string;
@@ -59,7 +63,7 @@ export const FlowerThreadSwitcher: Component<FlowerThreadSwitcherProps> = (props
   const listboxID = `flower-thread-switcher-list-${uid}`;
   let searchRef: HTMLInputElement | undefined;
   let mounted = true;
-  const groups = createMemo(() => groupFlowerThreadSwitcherItems(props.items, props.query));
+  const groups = createMemo(() => groupFlowerThreadSwitcherItems(props.items, props.query, props.front));
   const threadByID = createMemo(() => new Map(groups().flatMap((group) => group.threads).map((item) => [item.thread_id, item] as const)));
   const optionKeys = createMemo(() => ['new', ...groups().flatMap((group) => group.threads.map((item) => item.thread_id))]);
   const [highlightedKey, setHighlightedKey] = createSignal('new');
@@ -125,7 +129,7 @@ export const FlowerThreadSwitcher: Component<FlowerThreadSwitcherProps> = (props
     if (indicator.actionRequired || indicator.visual === 'wave') return indicator.title;
     if (queuedTurnCount(item) > 0) return props.copy.queued;
     if (groupKind === 'pinned') return props.copy.threadList.pinnedBadge;
-    return fmtUpdatedTime(item.updated_at_ms || item.created_at_ms, props.copy.threadList);
+    return fmtUpdatedTime(flowerInteractionTime(item), props.copy.threadList);
   };
 
   return (

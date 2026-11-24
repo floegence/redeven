@@ -115,6 +115,7 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 		PinnedAtUnixMs:      th.PinnedAtUnixMs,
 		PinRank:             th.PinRank,
 		SettingsRevision:    th.SettingsUpdatedAtUnixMs,
+		InteractionAtUnixMs: th.InteractionAtUnixMs,
 	}, nil
 }
 
@@ -605,41 +606,10 @@ func (s *Service) ListThreads(ctx context.Context, meta *session.Meta, limit int
 		return nil, errors.New("threads store not ready")
 	}
 
-	c, ok := threadstore.DecodeCursor(cursor)
-	if !ok {
-		return nil, errors.New("invalid cursor")
-	}
-
-	endpointID := strings.TrimSpace(meta.EndpointID)
 	if limit <= 0 {
 		limit = 50
 	}
-	limit = min(limit, 200)
-	// Fill pages from visible roots; a page of managed projects must not hide
-	// older ordinary conversations or consume their pagination capacity.
-	visible := make([]threadstore.ThreadSettings, 0, limit+1)
-	for len(visible) <= limit {
-		list, next, err := db.ListReadableRootSettings(ctx, endpointID, meta.NamespacePublicID, 200, c)
-		if err != nil {
-			return nil, err
-		}
-		list, err = s.visibleThreadSettings(ctx, list)
-		if err != nil {
-			return nil, err
-		}
-		visible = append(visible, list...)
-		if next == "" {
-			break
-		}
-		c, _ = threadstore.DecodeCursor(next)
-	}
-	next := ""
-	if len(visible) > limit {
-		visible = visible[:limit]
-		last := visible[len(visible)-1]
-		next = threadstore.EncodeCursor(threadstore.ThreadsCursor{PinnedAtUnixMs: last.PinnedAtUnixMs, SettingsCreatedAtUnixMs: last.SettingsCreatedAtUnixMs, ThreadID: last.ThreadID})
-	}
-	return s.threadListFromSettings(ctx, visible, next)
+	return s.sidebarPage(ctx, meta, min(limit, 200), cursor)
 }
 
 // A settings-only placeholder never invents canonical facts. The explicit

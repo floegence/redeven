@@ -6107,6 +6107,7 @@
       "pinnedGroup": "已釘選",
       "pinnedBadge": "已釘選",
       "viewByTime": "時間",
+      "needsAttention": "待處理",
       "viewByDirectory": "目錄",
       "workspaces": "工作區與對話",
       "noDirectory": "未指定工作目錄",

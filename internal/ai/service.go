@@ -119,6 +119,7 @@ type Options struct {
 }
 
 type Service struct {
+	sidebarPages           map[string]sidebarPageSnapshot
 	computerSettingsMu     sync.Mutex
 	computerOperations     map[chan struct{}]context.CancelFunc
 	globalRulesMu          sync.Mutex

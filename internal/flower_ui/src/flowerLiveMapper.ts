@@ -1473,6 +1473,7 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
     home_runtime_kind: options.runtimeKind,
     ...(trim(options.originEnvPublicID) ? { origin_env_public_id: trim(options.originEnvPublicID) } : {}),
     created_at_ms: unavailable ? 0 : unixMs(record.created_at_unix_ms, 'thread.created_at_unix_ms'),
+    ...(record.interaction_at_unix_ms ? { interaction_at_ms: unixMs(record.interaction_at_unix_ms, 'thread.interaction_at_unix_ms') } : {}),
     updated_at_ms: unavailable ? 0 : unixMs(record.updated_at_unix_ms ?? record.last_message_at_unix_ms, 'thread.updated_at_unix_ms'),
     ...(unavailable ? { summary_unavailable: { code: 'authority_corrupt' as const } } : {}),
     status,

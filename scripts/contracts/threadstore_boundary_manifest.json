@@ -184,6 +184,7 @@
         "computer_access_json",
         "computer_target_id",
         "endpoint_id",
+        "interaction_at_unix_ms",
         "model_id",
         "namespace_public_id",
         "parent_thread_id",
@@ -201,6 +202,7 @@
       "indexes": [
         "idx_ai_thread_settings_endpoint_rank_created",
         "idx_ai_thread_settings_endpoint_updated",
+        "idx_ai_thread_settings_sidebar",
         "idx_ai_thread_workspaces_unprepared",
         "sqlite_autoindex_ai_thread_settings_1"
       ],
@@ -230,6 +232,7 @@
             "threadstore.70b26601b1ba18cf",
             "threadstore.70dd725866651015",
             "threadstore.7658bdf0a617ae82",
+            "threadstore.7fc04e4cab647908",
             "threadstore.800ded64d758901b",
             "threadstore.840f8a318a9a0a7b",
             "threadstore.99f119b8babb76ed",
@@ -244,11 +247,12 @@
             "threadstore.c6f039127de30f5b",
             "threadstore.ce0fb1d35bdb0bf1",
             "threadstore.d8f24aba80dce36d",
-            "threadstore.e051d63e9a41c876",
+            "threadstore.e67d57d4448004d7",
             "threadstore.e68232d0fa4ec9a5",
             "threadstore.efea620c691ef4b7",
             "threadstore.f25a63d8ce44c050",
             "threadstore.f342f95195e324d0",
+            "threadstore.f4c6f92c56bb49c4",
             "threadstore.f87ecba020551579",
             "threadstore.fc22a153538a5454",
             "threadstore.fd0dc34f0f1493cc"
@@ -278,6 +282,7 @@
             "threadstore.70b26601b1ba18cf",
             "threadstore.70dd725866651015",
             "threadstore.7658bdf0a617ae82",
+            "threadstore.7fc04e4cab647908",
             "threadstore.800ded64d758901b",
             "threadstore.840f8a318a9a0a7b",
             "threadstore.99f119b8babb76ed",
@@ -292,11 +297,62 @@
             "threadstore.c6f039127de30f5b",
             "threadstore.ce0fb1d35bdb0bf1",
             "threadstore.d8f24aba80dce36d",
-            "threadstore.e051d63e9a41c876",
+            "threadstore.e67d57d4448004d7",
             "threadstore.e68232d0fa4ec9a5",
             "threadstore.efea620c691ef4b7",
             "threadstore.f25a63d8ce44c050",
             "threadstore.f342f95195e324d0",
+            "threadstore.f4c6f92c56bb49c4",
+            "threadstore.f87ecba020551579",
+            "threadstore.fc22a153538a5454",
+            "threadstore.fd0dc34f0f1493cc"
+          ]
+        },
+        {
+          "name": "idx_ai_thread_settings_sidebar",
+          "purpose": "accelerate reviewed product coordination, resource, routing, or settings queries",
+          "integrity_only": false,
+          "allowed_query_ids": [
+            "threadstore.06a7742eaba19e07",
+            "threadstore.0d5c3a1d1fdbfa4b",
+            "threadstore.18f0a98e6b38e014",
+            "threadstore.1f672a9203e31ba9",
+            "threadstore.27958659c3f5ca47",
+            "threadstore.2c98775a07b4d6a1",
+            "threadstore.3a7757a3a5867cb3",
+            "threadstore.3be4c9d433e1d158",
+            "threadstore.3f10590750eff409",
+            "threadstore.40c8cedd2f823e19",
+            "threadstore.4e62abc9d85290fd",
+            "threadstore.52281e79ee86490a",
+            "threadstore.59aa500dd1f111c9",
+            "threadstore.5ddda4286d4e5fe8",
+            "threadstore.63ef31522af013b2",
+            "threadstore.6b24632197817354",
+            "threadstore.70b26601b1ba18cf",
+            "threadstore.70dd725866651015",
+            "threadstore.7658bdf0a617ae82",
+            "threadstore.7fc04e4cab647908",
+            "threadstore.800ded64d758901b",
+            "threadstore.840f8a318a9a0a7b",
+            "threadstore.99f119b8babb76ed",
+            "threadstore.a063f35ee107fdcd",
+            "threadstore.a3798c37144a8810",
+            "threadstore.a628ccd789edca6e",
+            "threadstore.af134c278d3b3eeb",
+            "threadstore.b798ba5ae912054b",
+            "threadstore.bbe7529b6a93f7e6",
+            "threadstore.bc44d19b074454ab",
+            "threadstore.bd7f4d84facfcb2a",
+            "threadstore.c6f039127de30f5b",
+            "threadstore.ce0fb1d35bdb0bf1",
+            "threadstore.d8f24aba80dce36d",
+            "threadstore.e67d57d4448004d7",
+            "threadstore.e68232d0fa4ec9a5",
+            "threadstore.efea620c691ef4b7",
+            "threadstore.f25a63d8ce44c050",
+            "threadstore.f342f95195e324d0",
+            "threadstore.f4c6f92c56bb49c4",
             "threadstore.f87ecba020551579",
             "threadstore.fc22a153538a5454",
             "threadstore.fd0dc34f0f1493cc"
@@ -326,6 +382,7 @@
             "threadstore.70b26601b1ba18cf",
             "threadstore.70dd725866651015",
             "threadstore.7658bdf0a617ae82",
+            "threadstore.7fc04e4cab647908",
             "threadstore.800ded64d758901b",
             "threadstore.840f8a318a9a0a7b",
             "threadstore.99f119b8babb76ed",
@@ -340,11 +397,12 @@
             "threadstore.c6f039127de30f5b",
             "threadstore.ce0fb1d35bdb0bf1",
             "threadstore.d8f24aba80dce36d",
-            "threadstore.e051d63e9a41c876",
+            "threadstore.e67d57d4448004d7",
             "threadstore.e68232d0fa4ec9a5",
             "threadstore.efea620c691ef4b7",
             "threadstore.f25a63d8ce44c050",
             "threadstore.f342f95195e324d0",
+            "threadstore.f4c6f92c56bb49c4",
             "threadstore.f87ecba020551579",
             "threadstore.fc22a153538a5454",
             "threadstore.fd0dc34f0f1493cc"
@@ -837,7 +895,7 @@
       "path": "internal/persistence/sqliteutil/engine.go",
       "function": "ensureSchema",
       "method": "Exec",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "action": "execute",
       "consumer": "ensureSchema",
       "consumer_kind": "schema_maintenance",
@@ -849,7 +907,7 @@
       "path": "internal/ai/threadstore/uploads.go",
       "function": "Store.RescheduleUploadDeletion",
       "method": "ExecContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_uploads"
       ],
@@ -1122,7 +1180,7 @@
       "path": "internal/ai/threadstore/orphan_adoption.go",
       "function": "Store.GetThreadSettingsByCanonicalThreadID",
       "method": "QueryRowContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_thread_settings"
       ],
@@ -1168,7 +1226,7 @@
       "path": "internal/ai/threadstore/uploads.go",
       "function": "Store.PrepareExpiredUploadsForDeletion",
       "method": "ExecContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_uploads"
       ],
@@ -1338,7 +1396,7 @@
       "path": "internal/ai/threadstore/store.go",
       "function": "Store.ListThreadSettingsForRecoveryPage",
       "method": "QueryContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_thread_settings"
       ],
@@ -1494,7 +1552,7 @@
       "path": "internal/persistence/sqliteutil/inspect.go",
       "function": "TableColumnNamesTx",
       "method": "Query",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "action": "read",
       "consumer": "TableColumnNamesTx",
       "consumer_kind": "schema_maintenance",
@@ -1708,7 +1766,7 @@
       "path": "internal/ai/threadstore/reviewed_schema.go",
       "function": "inspectReviewedTableTx",
       "method": "Query",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "action": "read",
       "consumer": "inspectReviewedTableTx",
       "consumer_kind": "product_operation",
@@ -1948,7 +2006,7 @@
       "path": "internal/ai/threadstore/uploads.go",
       "function": "Store.FinalizeDeletedUploads",
       "method": "ExecContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_uploads"
       ],
@@ -1979,7 +2037,7 @@
       "path": "internal/ai/threadstore/uploads.go",
       "function": "Store.MaybeCompact",
       "method": "ExecContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "action": "execute",
       "consumer": "Store.MaybeCompact",
       "consumer_kind": "product_operation",
@@ -2083,7 +2141,7 @@
       "path": "internal/ai/threadstore/orphan_adoption.go",
       "function": "Store.AdoptCanonicalRootWithUploads",
       "method": "QueryRowContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_thread_settings"
       ],
@@ -2618,6 +2676,33 @@
       "consumer_kind": "product_operation"
     },
     {
+      "id": "threadstore.7fc04e4cab647908",
+      "path": "internal/ai/threadstore/store.go",
+      "function": "Store.ListRootThreadIDs",
+      "method": "QueryContext",
+      "sql_sha256": "fa27d675a274aac6b0bd896fc58e3e715a24901a4719944fd5943be1dc6270c1",
+      "tables": [
+        "ai_thread_settings"
+      ],
+      "lookup_keys": [
+        "endpoint_id",
+        "namespace_public_id",
+        "parent_thread_id"
+      ],
+      "read_columns": [
+        "endpoint_id",
+        "interaction_at_unix_ms",
+        "namespace_public_id",
+        "parent_thread_id",
+        "pin_rank",
+        "settings_created_at_unix_ms",
+        "thread_id"
+      ],
+      "action": "read",
+      "consumer": "Store.ListRootThreadIDs",
+      "consumer_kind": "product_operation"
+    },
+    {
       "id": "threadstore.800ded64d758901b",
       "path": "internal/ai/threadstore/schema.go",
       "function": "addPinRankColumnTx",
@@ -2850,7 +2935,7 @@
       "path": "internal/ai/threadstore/uploads.go",
       "function": "Store.FinalizeDeletedUploads",
       "method": "ExecContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_upload_refs"
       ],
@@ -2976,7 +3061,7 @@
       "path": "internal/ai/threadstore/store.go",
       "function": "Store.GetThreadSettings",
       "method": "QueryRowContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_thread_settings"
       ],
@@ -3315,7 +3400,7 @@
       "path": "internal/persistence/sqliteutil/engine.go",
       "function": "setUserVersionTx",
       "method": "Exec",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "action": "execute",
       "consumer": "setUserVersionTx",
       "consumer_kind": "schema_maintenance",
@@ -3542,7 +3627,7 @@
       "path": "internal/ai/threadstore/store.go",
       "function": "Store.listRootSettings",
       "method": "QueryContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_thread_settings"
       ],
@@ -3579,7 +3664,7 @@
       "path": "internal/ai/threadstore/reviewed_schema.go",
       "function": "inspectReviewedIndexTx",
       "method": "Query",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "action": "read",
       "consumer": "inspectReviewedIndexTx",
       "consumer_kind": "product_operation",
@@ -3591,7 +3676,7 @@
       "path": "internal/ai/threadstore/reviewed_schema.go",
       "function": "inspectReviewedTableTx",
       "method": "Query",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "action": "read",
       "consumer": "inspectReviewedTableTx",
       "consumer_kind": "product_operation",
@@ -4000,7 +4085,7 @@
       "path": "internal/ai/threadstore/uploads.go",
       "function": "collectUnreferencedUploadsTx",
       "method": "ExecContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_uploads"
       ],
@@ -4062,7 +4147,7 @@
       "path": "internal/ai/threadstore/uploads.go",
       "function": "collectUnreferencedUploadsTx",
       "method": "QueryContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_upload_refs",
         "ai_uploads"
@@ -4166,32 +4251,6 @@
       "consumer_kind": "product_operation"
     },
     {
-      "id": "threadstore.e051d63e9a41c876",
-      "path": "internal/ai/threadstore/store.go",
-      "function": "Store.ListRootThreadIDs",
-      "method": "QueryContext",
-      "sql_sha256": "5babb827bb170266e008dfa397bbe000ba4a9abfd692a37886bf4bda9181e305",
-      "tables": [
-        "ai_thread_settings"
-      ],
-      "lookup_keys": [
-        "endpoint_id",
-        "namespace_public_id",
-        "parent_thread_id"
-      ],
-      "read_columns": [
-        "endpoint_id",
-        "namespace_public_id",
-        "parent_thread_id",
-        "pin_rank",
-        "settings_created_at_unix_ms",
-        "thread_id"
-      ],
-      "action": "read",
-      "consumer": "Store.ListRootThreadIDs",
-      "consumer_kind": "product_operation"
-    },
-    {
       "id": "threadstore.e07199fd94b4953e",
       "path": "internal/ai/threadstore/upload_staging.go",
       "function": "Store.CompleteUploadAttemptToStaging",
@@ -4224,6 +4283,22 @@
       "action": "read",
       "consumer": "Store.SQLitePageStats",
       "consumer_kind": "product_operation"
+    },
+    {
+      "id": "threadstore.e67d57d4448004d7",
+      "path": "internal/ai/threadstore/sidebar_interaction.go",
+      "function": "addSidebarInteraction",
+      "method": "Exec",
+      "sql_sha256": "ff4cb0c728bd88bcd937ba5532b04be3ab34fb2f147566b41668370bd29464cc",
+      "tables": [
+        "ai_thread_settings"
+      ],
+      "lookup_keys": [
+        "parent_thread_id"
+      ],
+      "action": "schema",
+      "consumer": "addSidebarInteraction",
+      "consumer_kind": "schema_maintenance"
     },
     {
       "id": "threadstore.e68232d0fa4ec9a5",
@@ -4495,6 +4570,32 @@
       "consumer_kind": "product_operation"
     },
     {
+      "id": "threadstore.f4c6f92c56bb49c4",
+      "path": "internal/ai/threadstore/sidebar_interaction.go",
+      "function": "Store.AdvanceSidebarInteraction",
+      "method": "ExecContext",
+      "sql_sha256": "bdb16ccb6e86a81691dcf25a63254bc6683c7a9f2f68e14b84d89070b7c78f3b",
+      "tables": [
+        "ai_thread_settings"
+      ],
+      "lookup_keys": [
+        "endpoint_id",
+        "interaction_at_unix_ms",
+        "thread_id"
+      ],
+      "read_columns": [
+        "endpoint_id",
+        "interaction_at_unix_ms",
+        "thread_id"
+      ],
+      "write_columns": [
+        "interaction_at_unix_ms"
+      ],
+      "action": "update",
+      "consumer": "Store.AdvanceSidebarInteraction",
+      "consumer_kind": "product_operation"
+    },
+    {
       "id": "threadstore.f4dbf8ed81d29274",
       "path": "internal/ai/threadstore/upload_staging.go",
       "function": "Store.ReleaseExpiredUploadStagingScopes",
@@ -4591,7 +4692,7 @@
       "path": "internal/ai/threadstore/thread_lifecycle.go",
       "function": "deleteThreadScopedRowsTx",
       "method": "ExecContext",
-      "builder_sha256": "a4f9f692943531e8c219fbe56c1d24183ca440c3ae2e4d441c0fd7de3c218570",
+      "builder_sha256": "e0df8bf2fb321cf4302f1d10b4856c9f21a8ae165d289af944a8f71f2de4320c",
       "tables": [
         "ai_flower_execution_authority",
         "ai_upload_staging_scopes"

@@ -193,6 +193,7 @@ type ThreadView struct {
 	PinRank              int64                         `json:"pin_rank"`
 	PinnedAtUnixMs       int64                         `json:"pinned_at_unix_ms,omitempty"`
 	SettingsRevision     int64                         `json:"settings_revision"`
+	InteractionAtUnixMs  int64                         `json:"interaction_at_unix_ms,omitempty"`
 	CreatedAtUnixMs      int64                         `json:"created_at_unix_ms"`
 	UpdatedAtUnixMs      int64                         `json:"updated_at_unix_ms"`
 	LastMessageAtUnixMs  int64                         `json:"last_message_at_unix_ms"`

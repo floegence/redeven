@@ -8690,6 +8690,18 @@ button.flower-chat-md-link {
   color: var(--flower-thread-rail-muted);
 }
 
+.flower-thread-filters { display: flex; align-items: center; gap: .25rem; min-width: 0; }
+.flower-thread-filters button { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; flex: 1; min-width: 0; min-height: 28px; border-radius: var(--floe-radius-md); font-size: .75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.flower-thread-filters button:hover, .flower-thread-filters button[aria-pressed="true"] { color: var(--foreground); background: var(--muted); }
+.flower-filter-label, .flower-thread-filter-directory { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flower-filter-icon { display: none; }
+.flower-filter-icon svg { width: .875rem; height: .875rem; }
+.flower-thread-filter-directory { display: block; font-weight: normal; color: var(--muted-foreground); }
+@container (max-width: 18rem) {
+  .flower-thread-filters .flower-filter-icon { display: inline-flex; }
+  .flower-thread-filters .flower-filter-label { display: none; }
+}
+@media (pointer: coarse) { .flower-thread-filters button { min-height: 44px; } }
 .flower-thread-search-input {
   border-color: var(--flower-thread-rail-control-border);
   background: var(--flower-thread-rail-control);

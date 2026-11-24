@@ -907,6 +907,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       pinnedGroup: t(i18n, k('threadList.pinnedGroup')),
       pinnedBadge: t(i18n, k('threadList.pinnedBadge')),
       viewByTime: t(i18n, k('threadList.viewByTime')),
+      needsAttention: t(i18n, k('threadList.needsAttention')),
       viewByDirectory: t(i18n, k('threadList.viewByDirectory')),
       workspaces: t(i18n, k('threadList.workspaces')),
       noDirectory: t(i18n, k('threadList.noDirectory')),

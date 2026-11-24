@@ -6107,6 +6107,7 @@
       "pinnedGroup": "已置顶",
       "pinnedBadge": "已置顶",
       "viewByTime": "时间",
+      "needsAttention": "待处理",
       "viewByDirectory": "目录",
       "workspaces": "工作区与对话",
       "noDirectory": "未指定工作目录",

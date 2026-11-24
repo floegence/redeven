@@ -1195,6 +1195,7 @@
       "pinnedGroup": "Épinglées",
       "pinnedBadge": "Épinglée",
       "viewByTime": "Date",
+      "needsAttention": "À traiter",
       "viewByDirectory": "Dossier",
       "workspaces": "Espaces de travail et discussions",
       "noDirectory": "Aucun répertoire de travail",

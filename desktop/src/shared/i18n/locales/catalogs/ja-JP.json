@@ -1195,6 +1195,7 @@
       "pinnedGroup": "固定済み",
       "pinnedBadge": "固定済み",
       "viewByTime": "時間",
+      "needsAttention": "要対応",
       "viewByDirectory": "フォルダー",
       "workspaces": "ワークスペースと会話",
       "noDirectory": "作業ディレクトリなし",

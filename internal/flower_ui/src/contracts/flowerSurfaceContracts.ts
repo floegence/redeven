@@ -815,6 +815,7 @@ export type FlowerQueuedTurnAttachment = Readonly<{
 export type FlowerThreadSummary = Omit<FlowerThreadSnapshot, 'read_status'> & { readonly read_status?: FlowerThreadReadStatus };
 
 export type FlowerThreadSnapshot = Readonly<{
+  interaction_at_ms?: number;
   tessiven_canvas_id?: string;
   /** Settings-only placeholder; zero timestamps mean unavailable, never epoch time. */
   summary_unavailable?: Readonly<{ code: 'authority_corrupt' }>;
@@ -1293,6 +1294,7 @@ export type FlowerThreadPinMetadata = Readonly<{
 }>;
 
 export type FlowerThreadListItem = Readonly<{
+  interaction_at_ms?: number;
   summary_unavailable?: Readonly<{ code: 'authority_corrupt' }>;
   cancellation?: FlowerThreadCancellation;
   thread_id: string;

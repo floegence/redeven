@@ -49,6 +49,7 @@ export function projectFlowerThreadListItem(thread: FlowerThreadSnapshot, untitl
     pin_rank: thread.pin_rank ?? 0,
     ...(Number(thread.pinned_at_ms ?? 0) > 0 ? { pinned_at_ms: Number(thread.pinned_at_ms) } : {}),
     created_at_ms: thread.created_at_ms,
+    interaction_at_ms: thread.interaction_at_ms,
     updated_at_ms: thread.updated_at_ms,
     preview: lastMessage ?? '',
     status: thread.status,

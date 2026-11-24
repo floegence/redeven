@@ -6107,6 +6107,7 @@
       "pinnedGroup": "Fixadas",
       "pinnedBadge": "Fixada",
       "viewByTime": "Data",
+      "needsAttention": "Requer atenção",
       "viewByDirectory": "Pasta",
       "workspaces": "Espaços de trabalho e conversas",
       "noDirectory": "Sem diretório de trabalho",

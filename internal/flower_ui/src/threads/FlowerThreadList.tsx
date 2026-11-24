@@ -12,7 +12,8 @@ import { animateFlowerThreadRowsChange, flowerThreadMotionDuration, FlowerThread
 import { FlowerThreadWave } from '../FlowerThreadWave';
 import type { FlowerThreadPinPosition } from '../contracts/flowerSurfaceContracts';
 import { FlowerContextMenu } from '../FlowerContextMenu';
-import { flowerThreadProjectDirectory } from './threadListModel';
+import { flowerInteractionTime, flowerThreadProjectDirectory } from './threadListModel';
+import type { FlowerFrontPresentation } from './threadFrontRows';
 import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAvailability } from '../FlowerDirectoryMenuItems';
 
 import type { FlowerThreadListCopy, FlowerThreadTimeGroup } from '../copy';
@@ -32,6 +33,7 @@ type FlowerThreadRenderGroup = Readonly<{
   group?: TimeGroup;
   path?: string;
   runningCount?: number;
+  pendingCount?: number;
   threadIDs: readonly string[];
 }>;
 
@@ -58,6 +60,7 @@ export function fmtFlowerShortTime(
 }
 
 export type FlowerThreadCardProps = Readonly<{
+  directoryLabel?: string;
   item: FlowerThreadListItem;
   active: boolean;
   copy?: FlowerThreadListCopy;
@@ -149,7 +152,7 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
           title={titleDraggable() ? copy().dragPinned : undefined}
           onDragStart={(event) => props.onDragStart?.(event, props.item)}
           onDragEnd={() => props.onDragEnd?.()}
-        >{title()}</span>
+        >{title()}<Show when={props.directoryLabel}><small class="flower-thread-filter-directory">{props.directoryLabel}</small></Show></span>
       </button>
       <Show when={progressLabel()}>
         <span class="sr-only" role="status">{progressLabel()}</span>
@@ -157,7 +160,7 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
       <div class="flower-thread-card-trailing" data-has-timestamp={!indicator().actionRequired && !progressLabel() ? 'true' : undefined}>
         <div class="flower-thread-card-summary" aria-hidden="true">
           <Show when={indicator().actionRequired} fallback={
-            <span class="flower-thread-card-time" data-progress={progressLabel() ? 'true' : undefined} title={progressLabel()}>{props.item.summary_unavailable ? copy().statuses.read_only : progressLabel() || fmtFlowerShortTime(props.item.created_at_ms, copy())}</span>
+            <span class="flower-thread-card-time" data-progress={progressLabel() ? 'true' : undefined} title={progressLabel() || (flowerInteractionTime(props.item) ? new Date(flowerInteractionTime(props.item)).toLocaleString() : undefined)}>{props.item.summary_unavailable ? copy().statuses.read_only : progressLabel() || fmtFlowerShortTime(flowerInteractionTime(props.item), copy())}</span>
           }>
             <span class="flower-thread-card-action-indicator" title={indicator().ariaStatus}>
               <Show when={props.item.status === 'waiting_approval'} fallback={<MessageSquare class="flower-thread-card-action-icon" />}>
@@ -291,6 +294,8 @@ const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props)
 };
 
 export type FlowerThreadListProps = Readonly<{
+  front?: FlowerFrontPresentation;
+  statusReady?: boolean;
   items: readonly FlowerThreadListItem[];
   preferenceScope?: string;
   preferenceStorage?: FlowerDirectoryPreferenceStorage;
@@ -335,6 +340,25 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
   const [preferences, setPreferences] = createSignal(loadFlowerDirectoryPreferences(props.preferenceScope ?? 'default', props.preferenceStorage));
   const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set());
   const [limits, setLimits] = createSignal<ReadonlyMap<string, number>>(new Map());
+  type StatusFilter = 'pending' | 'running' | 'unread';
+  const [statusFilter, setStatusFilter] = createSignal<StatusFilter>();
+  let listScroll = 0;
+  const statusLabel = (status: StatusFilter) => status === 'pending' ? copy().needsAttention : status === 'running' ? copy().statuses.running : copy().unread;
+  const statusRows = createMemo(() => {
+    const rows: Record<StatusFilter, FlowerThreadListItem[]> = { pending: [], running: [], unread: [] };
+    for (const item of filterFlowerThreadItems(props.items, '')) {
+      const indicator = flowerThreadIndicator(item);
+      if (indicator.actionRequired) rows.pending.push(item);
+      else if (indicator.visual === 'wave') rows.running.push(item);
+      else if (indicator.attention === 'unread') rows.unread.push(item);
+    }
+    return rows;
+  });
+  const chooseFilter = (status: StatusFilter) => {
+    if (!statusFilter()) listScroll = scrollRef?.scrollTop ?? 0;
+    setStatusFilter(current => current === status ? undefined : status);
+    if (scrollRef) scrollRef.scrollTop = statusFilter() ? 0 : listScroll;
+  };
   const [workspaceLimits, setWorkspaceLimits] = createSignal<ReadonlyMap<string, number>>(new Map());
   const [workspacesOpen, setWorkspacesOpen] = createSignal(false);
   const [workspaceQuery, setWorkspaceQuery] = createSignal('');
@@ -360,16 +384,20 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     setPreferences(next);
     saveFlowerDirectoryPreferences(props.preferenceScope ?? 'default', next, props.preferenceStorage);
   };
-  const filtered = createMemo(() => filterFlowerThreadItems(props.items, props.query));
+  const filtered = createMemo(() => filterFlowerThreadItems(statusFilter() ? statusRows()[statusFilter()!] : props.items, props.query));
   const itemByID = createMemo(() => new Map(props.items.map((item) => [item.thread_id, item] as const)));
   const pinnedItems = createMemo(() => props.items.filter(item => item.pinned).sort(comparePinnedFlowerThreads));
   const filteredPins = createMemo(() => filterFlowerThreadItems(pinnedItems(), props.query));
-  const workspaceFiltered = createMemo(() => filterFlowerThreadItems(props.items, workspaceQuery()));
   const workspacePins = createMemo(() => filterFlowerThreadItems(pinnedItems(), workspaceQuery()));
   // Unfiltered sidebar and overview share the same summary grouping and activity counts.
-  const allDirectoryGroups = createMemo(() => groupFlowerThreadsByDirectory(filterFlowerThreadItems(props.items, ''), preferences().order));
-  const directoryGroups = createMemo(() => props.query.trim() ? groupFlowerThreadsByDirectory(filtered(), preferences().order) : allDirectoryGroups());
-  const workspaceGroups = createMemo(() => workspaceQuery().trim() ? groupFlowerThreadsByDirectory(workspaceFiltered(), preferences().order) : allDirectoryGroups());
+  const allDirectoryGroups = createMemo(() => groupFlowerThreadsByDirectory(filterFlowerThreadItems(props.items, ''), preferences().order, props.front?.fronts));
+  const matchingDirectories = (query: string) => {
+    if (!query.trim()) return allDirectoryGroups();
+    const paths = new Set(filterFlowerThreadItems(props.items, query).map(flowerThreadProjectDirectory));
+    return allDirectoryGroups().filter(group => paths.has(group.path)).map(group => ({ ...group, threads: filterFlowerThreadItems(group.threads, query) }));
+  };
+  const directoryGroups = createMemo(() => matchingDirectories(props.query));
+  const workspaceGroups = createMemo(() => matchingDirectories(workspaceQuery()));
   const workspaceGroupByPath = createMemo(() => new Map(workspaceGroups().map(group => [group.path, group] as const)));
   const workspacePaths = createMemo(() => workspaceGroups().map(group => group.path));
   const workspaceRowGroups = createMemo(() => [
@@ -400,15 +428,16 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
   const groups = createMemo<readonly FlowerThreadRenderGroup[]>(() => preferences().mode === 'directory'
     ? [
       ...(filteredPins().length ? [{ key: 'pinned', kind: 'pinned' as const, threadIDs: filteredPins().map(thread => thread.thread_id) }] : []),
-      ...directoryGroups().map(group => ({ key: `directory:${group.path}`, kind: 'directory' as const, path: group.path, runningCount: group.runningCount, threadIDs: group.threads.map(thread => thread.thread_id) })),
+      ...directoryGroups().map(group => ({ key: `directory:${group.path}`, kind: 'directory' as const, path: group.path, runningCount: group.runningCount, pendingCount: group.pendingCount, threadIDs: group.threads.map(thread => thread.thread_id) })),
     ]
-    : groupFlowerThreadItems(filtered()).map((group) => (
+    : groupFlowerThreadItems(filterFlowerThreadItems(props.items, ''), props.front?.fronts, props.front?.now).map(group => ({ ...group, threads: filterFlowerThreadItems(group.threads, props.query) })).filter(group => group.threads.length).map((group) => (
     group.kind === 'pinned'
       ? { key: 'pinned', kind: group.kind, threadIDs: group.threads.map((thread) => thread.thread_id) }
       : { key: `time:${group.group}`, kind: group.kind, group: group.group, threadIDs: group.threads.map((thread) => thread.thread_id) }
   )));
   const groupByKey = createMemo(() => new Map(groups().map((group) => [group.key, group] as const)));
-  const rowKeys = createMemo(() => groups().flatMap((group) => {
+  const rowKeys = createMemo(() => statusFilter() ? [...filtered()].sort((left, right) =>
+    (statusFilter() === 'pending' ? left.updated_at_ms - right.updated_at_ms : right.updated_at_ms - left.updated_at_ms) || left.thread_id.localeCompare(right.thread_id)).map(item => `thread:${item.thread_id}`) : groups().flatMap((group) => {
     if (group.kind !== 'directory') return [`group:${group.key}`, ...group.threadIDs.map(id => `thread:${id}`)];
     const path = group.path!;
     const shown = collapsed().has(path) ? [] : group.threadIDs.slice(0, limits().get(path) ?? FLOWER_DIRECTORY_PAGE_SIZE);
@@ -416,7 +445,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
       ...(!collapsed().has(path) && shown.length < group.threadIDs.length ? [`more:${group.key}`] : []), `end:${group.key}`];
   }));
   const pinnedIDs = createMemo(() => pinnedItems().map(item => item.thread_id));
-  const canReorder = createMemo(() => Boolean(props.onMovePinned && !props.pinBusy && !props.query.trim() && pinnedIDs().length > 1));
+  const canReorder = createMemo(() => Boolean(props.onMovePinned && !props.pinBusy && !statusFilter() && !props.query.trim() && pinnedIDs().length > 1));
   const [drag, setDrag] = createSignal<{ threadID: string; keys: readonly string[]; target?: FlowerThreadPinPosition } | null>(null);
   const [directoryDrag, setDirectoryDrag] = createSignal<{ path: string; target?: { path: string; placement: 'before' | 'after' } } | null>(null);
   const [reorderAnnouncement, setReorderAnnouncement] = createSignal('');
@@ -456,7 +485,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     if (item.pinned && (panel || preferences().mode === 'directory')) {
       const path = flowerThreadProjectDirectory(item);
       const projected = props.items.map(value => value.thread_id === item.thread_id ? { ...value, pinned: false } : value);
-      const group = groupFlowerThreadsByDirectory(filterFlowerThreadItems(projected, panel ? workspaceQuery() : props.query), preferences().order).find(value => value.path === path);
+      const group = groupFlowerThreadsByDirectory(filterFlowerThreadItems(projected, panel ? workspaceQuery() : props.query), preferences().order, props.front?.fronts).find(value => value.path === path);
       const index = group?.threads.findIndex(value => value.thread_id === item.thread_id) ?? -1;
       if (!panel && collapsed().has(path)) setCollapsed(previous => { const next = new Set(previous); next.delete(path); return next; });
       const currentLimits = panel ? workspaceLimits() : limits();
@@ -615,7 +644,6 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     document.addEventListener('selectstart', selection, true);
     document.addEventListener('contextmenu', selection, true);
   };
-  const visibleKeys = createMemo(() => drag()?.keys ?? rowKeys());
   let scrollFrame: number | undefined;
   let dragY = 0;
   const cancelDrag = () => {
@@ -710,6 +738,35 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     const item = itemByID().get(state.threadID);
     return item ? { ...state, item: { ...item, project_dir: state.projectDirectory } } : null;
   });
+  const [pressing, setPressing] = createSignal(false);
+  const [scrolling, setScrolling] = createSignal(false);
+  let settleScroll: ReturnType<typeof setTimeout> | undefined;
+  const releasePress = () => setPressing(false);
+  const holdScroll = () => {
+    setScrolling(true);
+    clearTimeout(settleScroll);
+    settleScroll = setTimeout(() => setScrolling(false), 150);
+  };
+  const visibleKeys = createMemo<readonly string[]>((previous) => {
+    const keys = rowKeys();
+    if (drag()) return drag()!.keys;
+    if (previous && (pressing() || scrolling() || menu())) {
+      const present = itemByID();
+      return previous.filter(key => !key.startsWith('thread:') || present.has(key.slice(7)));
+    }
+    return keys;
+  });
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pointerup', releasePress);
+    window.addEventListener('pointercancel', releasePress);
+    window.addEventListener('blur', releasePress);
+    onCleanup(() => {
+      clearTimeout(settleScroll);
+      window.removeEventListener('pointerup', releasePress);
+      window.removeEventListener('pointercancel', releasePress);
+      window.removeEventListener('blur', releasePress);
+    });
+  }
   const warmupRows = [0, 1, 2, 3, 4, 5] as const;
   const showLoadingSkeleton = createMemo(() => (props.warmup === true || props.loading === true) && props.items.length === 0);
   const showLoadError = createMemo(() => Boolean(props.error?.trim()) && !showLoadingSkeleton());
@@ -812,6 +869,14 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
             onInput={(event) => props.onQueryChange(event.currentTarget.value)}
           />
         </label>
+        <Show when={props.statusReady !== false && (statusFilter() || Object.values(statusRows()).some(rows => rows.length))}>
+          <div class="flower-thread-filters" role="group" aria-label={copy().title}>
+            <For each={['pending', 'running', 'unread'] as const}>{status => <button type="button" aria-pressed={statusFilter() === status}
+              title={statusLabel(status)} aria-label={`${statusLabel(status)} · ${statusRows()[status].length}`} onClick={() => chooseFilter(status)}>
+              <span class="flower-filter-icon" aria-hidden="true">{status === 'pending' ? <ShieldCheck /> : status === 'running' ? <Clock /> : <MessageSquare />}</span>
+              <span class="flower-filter-label">{statusLabel(status)}</span><span>{statusRows()[status].length}</span></button>}</For>
+          </div>
+        </Show>
       </div>
       <span class="sr-only" aria-live="polite">{reorderAnnouncement()}</span>
       <Show when={props.query.trim() && pinnedIDs().length > 1 && props.onMovePinned}>
@@ -820,9 +885,9 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
       <div
         ref={scrollRef}
         class="flower-scroll flex-1"
-        onWheel={() => { if (menu()) closeMenu(); }}
-        onTouchMove={() => { if (menu()) closeMenu(); }}
-        onPointerDown={(event) => { if (event.target === scrollRef && menu()) closeMenu(); }}
+        onWheel={() => { holdScroll(); if (menu()) closeMenu(); }}
+        onTouchMove={() => { if (!directoryDrag()) holdScroll(); if (menu()) closeMenu(); }}
+        onPointerDown={(event) => { setPressing(event.target instanceof Element && !!event.target.closest('[data-flower-thread-card]')); if (event.target === scrollRef && menu()) closeMenu(); }}
         onDragOver={overDrag}
         onDrop={dropDrag}
         onDragLeave={(event) => {
@@ -902,6 +967,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
                     <Show when={collapsed().has(path) && (group()?.runningCount ?? 0) > 0}>
                       <span class="flower-directory-running" data-flower-thread-indicator="wave" role="img" aria-label={copy().statuses.running} title={copy().statuses.running}><FlowerThreadWave /></span>
                     </Show>
+                    <Show when={collapsed().has(path) && (group()?.pendingCount ?? 0) > 0}><span class="flower-directory-count" title={copy().needsAttention} aria-label={`${copy().needsAttention} · ${group()?.pendingCount}`}><ShieldCheck class="inline h-3 w-3" /> {group()?.pendingCount}</span></Show>
                     <Show when={path && props.onNewInDirectory}><button type="button" class="flower-directory-new" aria-label={copy().newInDirectory(path)}
                       title={copy().newInDirectory(path)} disabled={props.warmup || props.loading} onClick={() => props.onNewInDirectory?.(path)}><Plus class="h-3.5 w-3.5" /></button></Show>
                   </div>;
@@ -925,6 +991,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
               const threadID = key.slice(7);
               const item = createMemo<FlowerThreadListItem>((previous) => itemByID().get(threadID) ?? previous!);
               return <FlowerThreadCard
+                directoryLabel={statusFilter() ? directoryLabel(flowerThreadProjectDirectory(item())) : undefined}
                 item={item()}
                 active={props.activeThreadID === threadID}
                 copy={copy()}
@@ -1019,7 +1086,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
                     <Show when={indicator().visual === 'dot'}><span class="flower-workspace-unread" /></Show>
                     <Show when={indicator().actionRequired}><Show when={item().status === 'waiting_approval'} fallback={<MessageSquare class="h-3 w-3" />}><ShieldCheck class="h-3 w-3" /></Show></Show>
                   </span>
-                  <span class="flower-workspace-thread-title">{item().title}</span><span class="flower-workspace-thread-time">{item().summary_unavailable ? copy().statuses.read_only : fmtFlowerShortTime(item().created_at_ms, copy())}</span>
+                  <span class="flower-workspace-thread-title">{item().title}</span><span class="flower-workspace-thread-time">{item().summary_unavailable ? copy().statuses.read_only : fmtFlowerShortTime(flowerInteractionTime(item()), copy())}</span>
                 </button>
                 <Show when={props.canPin && props.onMenuAction && canPinThreadItem(item())}><button type="button" class="flower-workspace-thread-pin" aria-label={`${item().pinned ? copy().unpin : copy().pin}: ${item().title}`}
                   title={item().pinned ? copy().unpin : copy().pin} aria-pressed={item().pinned} disabled={props.pinBusy} onClick={() => togglePin(item(), undefined, true)}>

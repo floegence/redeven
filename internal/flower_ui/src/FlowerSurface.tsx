@@ -259,6 +259,7 @@ import { FlowerThreadList, type FlowerThreadMenuAction } from './threads/FlowerT
 import type { FlowerDirectoryPreferenceStorage } from './threads/directoryPreferences';
 import { FlowerThreadWave } from './FlowerThreadWave';
 import { comparePinnedFlowerThreads } from './threads/threadListModel';
+import { createFlowerFrontRows } from './threads/threadFrontRows';
 import { FlowerThreadSwitcher, type FlowerThreadSwitcherCopy } from './threads/FlowerThreadSwitcher';
 import {
   createThreadCache,
@@ -3316,6 +3317,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       String(Number(t.pinned_at_ms ?? 0)),
       String(t.pin_rank ?? 0),
       String(t.created_at_ms),
+      String(t.interaction_at_ms ?? 0),
       t.source_label ?? '',
       t.model_id ?? '',
       t.target_labels?.join('\x1e') ?? '',
@@ -3334,6 +3336,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     String(t.pinned_at_ms ?? 0),
     String(t.pin_rank ?? 0),
     String(t.created_at_ms),
+    String(t.interaction_at_ms ?? 0),
     t.source_label,
     t.model_id,
     t.target_labels.join('\x1e'),
@@ -3370,6 +3373,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const [retryNow, setRetryNow] = createSignal(Date.now());
   const [viewerBaselineEpoch, setViewerBaselineEpoch] = createSignal<number>();
+  const sidebarFront = createFlowerFrontRows(sidebarListItems, () => props.threadListPreferenceScope ?? props.adapter.runtime.runtime_id,
+    () => props.threadListPreferenceStorage, () => viewerBaselineEpoch() !== undefined && threadListState() === 'ready');
   let publishedIslandEpoch: number | undefined;
   const islandRows = createMemo<readonly FlowerIslandRow[]>(() => {
     if (!props.onIslandRows || viewerBaselineEpoch() === undefined) return [];
@@ -15032,6 +15037,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             data-floating-presence={threadSwitcherPresence.state()}
             aria-hidden={threadSwitcherPresence.exiting() ? 'true' : undefined} inert={threadSwitcherPresence.exiting()}>
             <FlowerThreadSwitcher
+              front={sidebarFront()}
               items={companionThreadItems()}
               activeThreadID={activeThreadID()}
               query={threadSwitcherQuery()}
@@ -16201,6 +16207,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
         </div>
         <FlowerThreadList
+          front={sidebarFront()}
+          statusReady={viewerBaselineEpoch() !== undefined && threadListState() === 'ready'}
           items={sidebarListItems()}
           preferenceScope={props.threadListPreferenceScope ?? props.adapter.runtime.runtime_id}
           preferenceStorage={props.threadListPreferenceStorage}

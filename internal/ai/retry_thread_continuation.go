@@ -116,6 +116,9 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 			return RetryThreadContinuationResponse{}, err
 		}
 		_, err := resumer.Resume(ctx, target)
+		if err == nil {
+			s.recordSidebarInteraction(ctx, endpointID, threadID, requestID, 0)
+		}
 		return RetryThreadContinuationResponse{OK: err == nil}, err
 	}
 	if err := s.persistExecutionAuthorityRecord(ctx, authority, requestID, sourceTurn.String()); err != nil {
@@ -128,6 +131,7 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 	if retryView.TurnID == "" {
 		return RetryThreadContinuationResponse{}, errors.New("retry turn authority is unavailable")
 	}
+	s.recordSidebarInteraction(ctx, endpointID, threadID, requestID, 0)
 	persistCtx, cancelPersist := context.WithTimeout(context.Background(), s.persistTimeout())
 	defer cancelPersist()
 	if err := s.persistExecutionAuthorityRecord(persistCtx, authority, requestID, retryView.TurnID.String()); err != nil {

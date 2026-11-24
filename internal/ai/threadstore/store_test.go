@@ -36,6 +36,7 @@ ORDER BY name
 		"computer_access_json",
 		"computer_target_id",
 		"endpoint_id",
+		"interaction_at_unix_ms",
 		"model_id",
 		"namespace_public_id",
 		"parent_thread_id",

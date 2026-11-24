@@ -104,6 +104,7 @@ function mergeThreadActivity<T extends ThreadDetail>(
   return {
     ...runtime,
     updated_at_ms: Math.max(runtime.updated_at_ms, activity.updated_at_ms),
+    interaction_at_ms: Math.max(runtime.interaction_at_ms ?? 0, activity.interaction_at_ms ?? 0) || undefined,
     read_status: mergeThreadReadStatus(runtime.read_status, activity.read_status),
   };
 }

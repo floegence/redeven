@@ -96,6 +96,7 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 			return SubmitFlowerApprovalResponse{}, normalizeApprovalDecisionError(respondErr, "")
 		}
 		current = result
+		s.recordSidebarAnswers(ctx, meta.EndpointID, result, interactionIDs)
 	}
 	if current.ThreadID == "" {
 		current, err = typed.View(ctx, identity.ThreadID(threadID))

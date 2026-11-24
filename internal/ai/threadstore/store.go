@@ -116,6 +116,7 @@ type ThreadSettings struct {
 	PinRank         int64  `json:"pin_rank"`
 
 	SettingsCreatedAtUnixMs int64 `json:"settings_created_at_unix_ms"`
+	InteractionAtUnixMs     int64 `json:"interaction_at_unix_ms,omitempty"`
 	SettingsUpdatedAtUnixMs int64 `json:"settings_updated_at_unix_ms"`
 }
 
@@ -140,7 +141,7 @@ type ThreadSettingsRecoveryCursor struct {
 const threadSelectColumnsSQL = `
   thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready, working_dir_bound,
   pinned_at_unix_ms, pin_rank,
-  settings_created_at_unix_ms, settings_updated_at_unix_ms
+  settings_created_at_unix_ms, settings_updated_at_unix_ms, interaction_at_unix_ms
 `
 
 type rowScanner interface {
@@ -166,6 +167,7 @@ func scanThreadRow(scan rowScanner, t *ThreadSettings) error {
 		&t.PinRank,
 		&t.SettingsCreatedAtUnixMs,
 		&t.SettingsUpdatedAtUnixMs,
+		&t.InteractionAtUnixMs,
 	); err != nil {
 		return err
 	}
@@ -368,7 +370,7 @@ func (s *Store) ListRootThreadIDs(ctx context.Context, endpointID, namespace str
 	if s == nil || s.db == nil || ctx == nil || strings.TrimSpace(endpointID) == "" || strings.TrimSpace(namespace) == "" || maxBytes < 1 {
 		return nil, errors.New("invalid root identity inventory request")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? AND parent_thread_id = '' ORDER BY pin_rank DESC, settings_created_at_unix_ms DESC, thread_id ASC`, endpointID, namespace)
+	rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? AND parent_thread_id = '' ORDER BY pin_rank DESC, MAX(interaction_at_unix_ms, settings_created_at_unix_ms) DESC, thread_id ASC`, endpointID, namespace)
 	if err != nil {
 		return nil, err
 	}

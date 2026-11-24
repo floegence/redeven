@@ -20,9 +20,27 @@ export type FlowerDirectoryGroup = Readonly<{
   path: string;
   threads: FlowerThreadListItem[];
   runningCount: number;
+  pendingCount: number;
 }>;
 
 export const FLOWER_DIRECTORY_PAGE_SIZE = 6;
+
+export function flowerInteractionTime(thread: FlowerThreadListItem): number {
+  return Math.max(thread.created_at_ms, thread.interaction_at_ms ?? 0);
+}
+
+function compareRecent(left: FlowerThreadListItem, right: FlowerThreadListItem): number {
+  return flowerInteractionTime(right) - flowerInteractionTime(left) || left.thread_id.localeCompare(right.thread_id);
+}
+
+export type FlowerFrontRows = ReadonlyMap<string, readonly string[]>;
+
+function orderFront(rows: FlowerThreadListItem[], previous: readonly string[] = []): FlowerThreadListItem[] {
+  const front = rows.slice(0, FLOWER_DIRECTORY_PAGE_SIZE);
+  const retained = new Map(front.map(item => [item.thread_id, item]));
+  const stable = previous.flatMap(id => retained.has(id) ? [retained.get(id)!] : []);
+  return [...front.filter(item => !previous.includes(item.thread_id)), ...stable, ...rows.slice(front.length)];
+}
 
 export function flowerDirectoryName(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
@@ -34,24 +52,25 @@ export function flowerThreadProjectDirectory(thread: FlowerThreadListItem): stri
   return (thread.project_dir ?? '').trim();
 }
 
-export function groupFlowerThreadsByDirectory(threads: readonly FlowerThreadListItem[], order: readonly string[]): FlowerDirectoryGroup[] {
-  const byPath = new Map<string, { path: string; threads: FlowerThreadListItem[]; runningCount: number }>();
+export function groupFlowerThreadsByDirectory(threads: readonly FlowerThreadListItem[], order: readonly string[], fronts?: FlowerFrontRows): FlowerDirectoryGroup[] {
+  const byPath = new Map<string, { path: string; threads: FlowerThreadListItem[]; runningCount: number; pendingCount: number }>();
   const sorted = [...threads].sort((a, b) => b.created_at_ms - a.created_at_ms || a.thread_id.localeCompare(b.thread_id));
   for (const thread of sorted) {
     const path = flowerThreadProjectDirectory(thread);
     let group = byPath.get(path);
-    if (!group) { group = { path, threads: [], runningCount: 0 }; byPath.set(path, group); }
+    if (!group) { group = { path, threads: [], runningCount: 0, pendingCount: 0 }; byPath.set(path, group); }
     // Pins have one global owner. Keep their workspace available for new chats,
     // but never duplicate their rows or count their visible activity as hidden.
     if (thread.pinned) continue;
     group.threads.push(thread);
     if (thread.status === 'running' || flowerThreadIsStopping(thread)) group.runningCount++;
+    if (flowerThreadIndicator(thread).actionRequired) group.pendingCount++;
   }
   const remaining = new Set(byPath.keys());
   const ordered: FlowerDirectoryGroup[] = [];
   for (const path of order) if (remaining.delete(path)) ordered.push(byPath.get(path)!);
   for (const path of remaining) ordered.push(byPath.get(path)!);
-  return ordered;
+  return ordered.map(group => ({ ...group, threads: orderFront(group.threads.sort(compareRecent), fronts?.get(`directory:${group.path}`)) }));
 }
 
 export function moveFlowerDirectory(order: readonly string[], path: string, anchor: string, placement: 'before' | 'after'): string[] {
@@ -61,16 +80,12 @@ export function moveFlowerDirectory(order: readonly string[], path: string, anch
   return next;
 }
 
-function threadGroupTime(thread: FlowerThreadListItem): number {
-  return thread.created_at_ms;
-}
-
-export function groupFlowerThreadsByDate(threads: readonly FlowerThreadListItem[]): { group: TimeGroup; threads: FlowerThreadListItem[] }[] {
-  const now = new Date();
+export function groupFlowerThreadsByDate(threads: readonly FlowerThreadListItem[], now = new Date()): { group: TimeGroup; threads: FlowerThreadListItem[] }[] {
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const yesterdayStart = todayStart - 86_400_000;
+  const localStart = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).getTime();
+  const yesterdayStart = localStart(1);
   const dayOfWeek = now.getDay();
-  const weekStart = todayStart - ((dayOfWeek === 0 ? 6 : dayOfWeek - 1) * 86_400_000);
+  const weekStart = localStart(dayOfWeek === 0 ? 6 : dayOfWeek - 1);
   const groups: Record<TimeGroup, FlowerThreadListItem[]> = {
     today: [],
     yesterday: [],
@@ -78,7 +93,7 @@ export function groupFlowerThreadsByDate(threads: readonly FlowerThreadListItem[
     older: [],
   };
   for (const thread of threads) {
-    const ts = threadGroupTime(thread);
+    const ts = flowerInteractionTime(thread);
     if (ts >= todayStart) {
       groups.today.push(thread);
     } else if (ts >= yesterdayStart) {
@@ -98,18 +113,19 @@ export function comparePinnedFlowerThreads(a: Pick<FlowerThreadListItem, 'thread
   return (b.pin_rank ?? 0) - (a.pin_rank ?? 0) || b.created_at_ms - a.created_at_ms || a.thread_id.localeCompare(b.thread_id);
 }
 
-export function groupFlowerThreadItems(threads: readonly FlowerThreadListItem[]): FlowerThreadGroup[] {
+export function groupFlowerThreadItems(threads: readonly FlowerThreadListItem[], fronts?: FlowerFrontRows, now = new Date()): FlowerThreadGroup[] {
   const pinned = threads
     .filter((thread) => thread.pinned)
     .sort(comparePinnedFlowerThreads);
   const regular = threads
     .filter((thread) => !thread.pinned)
-    .sort((a, b) => b.created_at_ms - a.created_at_ms || a.thread_id.localeCompare(b.thread_id));
+    .sort(compareRecent);
   const out: FlowerThreadGroup[] = [];
   if (pinned.length > 0) {
     out.push({ kind: 'pinned', threads: pinned });
   }
-  out.push(...groupFlowerThreadsByDate(regular).map((group) => ({ kind: 'time' as const, ...group })));
+  out.push(...groupFlowerThreadsByDate(regular, now).map(group => ({ kind: 'time' as const, ...group,
+    threads: group.group === 'today' ? orderFront(group.threads, fronts?.get(`today:${now.toDateString()}`)) : group.threads })));
   return out;
 }
 

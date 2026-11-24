@@ -33,6 +33,13 @@ function thread(overrides: Partial<FlowerThreadListItem> = {}): FlowerThreadList
 }
 
 describe('groupFlowerThreadItems', () => {
+  it('returns a reawakened historical conversation to today and its directory front', () => {
+    const now = Date.now();
+    const old = thread({ thread_id: 'awakened', created_at_ms: 1, interaction_at_ms: now });
+    const newer = thread({ thread_id: 'recent', created_at_ms: now - 1000 });
+    expect(groupFlowerThreadItems([newer, old])[0]).toMatchObject({ group: 'today', threads: [old, newer] });
+    expect(groupFlowerThreadsByDirectory([newer, old], [])[0].threads).toEqual([old, newer]);
+  });
 	it('omits legacy empty-title summaries instead of rendering an untitled row', () => {
 		expect(filterFlowerThreadItems([thread({ thread_id: 'legacy-empty', title: '' })], '')).toEqual([]);
 	});

@@ -254,6 +254,9 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		}
 	}
 	finish := func(resp SendUserTurnResponse, err error) (SendUserTurnResponse, bool, error) {
+		if err == nil && !req.automationInternal {
+			s.recordSidebarInteraction(ctx, meta.EndpointID, resp.ThreadID, executionKey, 0)
+		}
 		s.typedSendMu.Lock()
 		close(operation.done)
 		delete(s.typedSendOps, opKey)
@@ -714,6 +717,7 @@ func (s *Service) SubmitRequestUserInputResponse(ctx context.Context, meta *sess
 	if err != nil {
 		return SubmitRequestUserInputResponseResponse{}, err
 	}
+	s.recordSidebarAnswers(ctx, meta.EndpointID, result, []string{interactionID})
 	return SubmitRequestUserInputResponseResponse{Kind: "accepted", ConsumedWaitingPromptID: promptID, Current: result}, nil
 }
 

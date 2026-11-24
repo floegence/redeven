@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-21"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -35,6 +35,10 @@ Localized labels sit beside title within bounded progress width; updates require
 Stable .flower-thread-rows owns actual/skeleton inline size; movable cards are not size containers. Keyboard/search/overlay order matches. Both views have one globally ranked pin region spanning directories; never duplicate pins. Heading identifies pins without permanent decorative pin. Leading slot remains for work/unread; hover/focus/touch exposes pin. Retain row/focus, expand required batches; failure reverses only its own presentation and reconciles via stream/one command read.
 
 ## Directory view
+
+Confirmed sends, queued input, explicit retry/resume and interaction decisions advance one product navigation timestamp. Repeated receipts retain the original time. Existing rows use their creation time until a confirmed interaction is recorded. Calendar groups use local midnight. The six most recent unpinned conversations in today's group and in each directory keep their relative positions while they remain in that group’s first six. A new member enters at the front. Search filters this same order. The host preference scope remembers only these front-row IDs across restarts.
+
+The sidebar can filter its authorized inventory by required action, running work or unread results across directories and pins. A filter shows the workspace on each matching row. Reading a filter leaves the existing read-confirmation contract in charge. Product list pages freeze scoped root identities for five minutes and recheck access on every read. The live baseline and a fresh page use the same interaction ordering.
 
 One header owns time/directory, workspace and refresh. At local width <=18 rem (22.5 coarse), published SegmentedControl shows centered icons in both modes; wider restores labels. Keep accessible names/tooltips/focus and 44 px targets. Unpinned rows group by full-path search, fixed folder slot reflects `aria-expanded`; pin-only directories still support New without changing personal defaults. Six initial/six more, reset on collapse. One summary pass reports collapsed unpinned work including unloaded rows, no per-header scans/polls/history.
 

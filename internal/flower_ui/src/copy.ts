@@ -130,6 +130,7 @@ export type FlowerThreadListCopy = Readonly<{
   pinnedGroup: string;
   pinnedBadge: string;
   viewByTime: string;
+  needsAttention: string;
   viewByDirectory: string;
   workspaces: string;
   noDirectory: string;
@@ -1587,6 +1588,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     pinnedGroup: 'Pinned',
     pinnedBadge: 'Pinned',
     viewByTime: 'Time',
+    needsAttention: 'Needs attention',
     viewByDirectory: 'Directory',
     workspaces: 'Workspaces and conversations',
     noDirectory: 'No working directory',

@@ -6,6 +6,7 @@ import { FloeProvider, builtInShellThemePresets, useTheme } from '@floegence/flo
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { FlowerThreadList } from '../../../../flower_ui/src/threads/FlowerThreadList';
+import { createFlowerFrontRows } from '../../../../flower_ui/src/threads/threadFrontRows';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
@@ -48,7 +49,7 @@ function item(id: string, path: string, index: number, pinned = false): FlowerTh
     created_at_ms: 1000 - index, updated_at_ms: 1000 - index, preview: '', status: 'idle', source_label: '', target_labels: [],
     read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } } };
 }
-function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'getItem' | 'setItem'>, theme?: string, localizedCopy: FlowerThreadListCopy = copy) {
+function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'getItem' | 'setItem'>, theme?: string, localizedCopy: FlowerThreadListCopy = copy, recent = false) {
   const host = document.createElement('div');
   host.className = 'flower-component-shell flower-surface';
   host.style.cssText = 'display:flex;flex-direction:column;width:272px;height:650px';
@@ -61,10 +62,12 @@ function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'g
   const [activeScope, setScope] = createSignal(scope);
   const onSelect = vi.fn(), onNew = vi.fn(), onMenu = vi.fn(), onMove = vi.fn(), onRefresh = vi.fn();
   function Theme() { const context = useTheme(); onMount(() => context.selectShellTheme(theme!.includes('dark') ? 'dark' : 'light', theme!)); return null; }
-  const list = () => <FlowerThreadList items={items()} activeThreadID={active()} preferenceScope={activeScope()} query={query()} copy={localizedCopy}
+  const list = () => {
+    const front = recent && createFlowerFrontRows(items, activeScope, () => storage, () => true);
+    return <FlowerThreadList items={items()} front={front ? front() : undefined} activeThreadID={active()} preferenceScope={activeScope()} query={query()} copy={localizedCopy}
     preferenceStorage={storage}
     onQueryChange={setQuery} onSelect={onSelect} onRefresh={onRefresh} onNewInDirectory={onNew} canPin canRename
-    onMenuAction={onMenu} onMovePinned={onMove} />;
+    onMenuAction={onMenu} onMovePinned={onMove} />; };
   disposers.push(render(() => theme ? <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets, defaultSurfaceStyle: 'soft-neumorphic' } }}><Theme />{list()}</FloeProvider> : list(), host));
   const header = (path: string) => Array.from(host.querySelectorAll<HTMLElement>('[data-flower-directory-header]')).find(node => node.dataset.flowerDirectoryHeader === path)!;
   const order = () => Array.from(host.querySelectorAll<HTMLElement>('[data-flower-directory-header]')).map(node => node.dataset.flowerDirectoryHeader);
@@ -72,6 +75,31 @@ function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'g
 }
 
 describe('Flower directory navigation', () => {
+  it('keeps familiar conversations in place and reveals work from beyond the visible batch', async () => {
+    const ui = mount(undefined, undefined, undefined, copy, true);
+    const now = Date.now();
+    ui.setItems(Array.from({ length: 8 }, (_, index) => ({ ...item(`work-${index}`, '/project', index), created_at_ms: now - 1000 - index })));
+    const visible = () => [...ui.host.querySelectorAll<HTMLElement>('[data-flower-thread-card]:not([data-flower-thread-exiting])')].map(row => row.dataset.threadId);
+    const interact = (id: string, at: number) => ui.setItems(previous => previous.map(row => row.thread_id === id ? { ...row, interaction_at_ms: at } : row));
+    const first = visible().slice(0, 6);
+    for (let round = 1; round <= 3; round++) for (const index of [1, 3, 5]) {
+      ui.setActive(`work-${index}`);
+      interact(`work-${index}`, now + round * 10 + index);
+      expect(visible().slice(0, 6)).toEqual(first);
+    }
+    interact('work-7', now + 50);
+    expect(visible().slice(0, 6)).toEqual(['work-7', 'work-0', 'work-1', 'work-2', 'work-3', 'work-5']);
+    await userEvent.click(page.getByRole('radio', { name: copy.viewByDirectory }));
+    expect(visible().slice(0, 6)).toEqual(['work-7', 'work-0', 'work-1', 'work-2', 'work-3', 'work-5']);
+    ui.setItems(previous => previous.map(row => row.thread_id === 'work-6' ? { ...row, status: 'running' } : row));
+    await userEvent.click(page.getByRole('button', { name: `${copy.statuses.running} · 1`, exact: true }));
+    expect(visible()).toEqual(['work-6']);
+    expect(ui.host.querySelector('.flower-thread-filter-directory')?.textContent).toBe('project');
+    ui.setItems(previous => previous.map(row => row.thread_id === 'work-6' ? { ...row, status: 'waiting_approval' } : row));
+    await userEvent.click(page.getByRole('button', { name: `${copy.needsAttention} · 1`, exact: true }));
+    expect(visible()).toEqual(['work-6']);
+    expect(ui.onSelect).not.toHaveBeenCalled();
+  });
   it('groups scratch conversations together without using private paths as directory choices', async () => {
     const ui = mount();
     ui.setItems([
