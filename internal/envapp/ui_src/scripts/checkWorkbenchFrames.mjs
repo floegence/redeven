@@ -44,10 +44,20 @@ async function sample(page, name, action, landmark, visit) {
       if (event.isTrusted) trace.pointerDown = event.timeStamp;
     }, {once:true, capture:true});
     if (pan) {
+      trace.interruptions = [];
+      const lifecycle = new globalThis.AbortController();
+      const observerOptions = { capture: true, signal: lifecycle.signal };
+      for (const kind of ['gotpointercapture', 'lostpointercapture', 'pointercancel', 'visibilitychange', 'blur']) {
+        globalThis.addEventListener(kind, event => {
+          if (trace.pointerDown === undefined || (kind === 'blur' && event.target !== globalThis)) return;
+          trace.interruptions.push({ kind, time: event.timeStamp, visibility: globalThis.document.visibilityState, connected: camera?.isConnected, pointerId: event.pointerId });
+        }, observerOptions);
+      }
       const recordMove = event => { if (event.isTrusted && event.buttons) trace.moves.push(event.timeStamp); };
       globalThis.addEventListener('pointermove', recordMove, true);
       globalThis.addEventListener('pointerup', event => {
         if (event.isTrusted) trace.pointerUp = event.timeStamp;
+        lifecycle.abort();
         globalThis.removeEventListener('pointermove', recordMove, true);
       }, {once:true, capture:true});
     }
@@ -76,7 +86,7 @@ async function sample(page, name, action, landmark, visit) {
   const actionMs = await page.evaluate(() => Math.round((globalThis.qualificationTrace.ready ?? performance.now()) - globalThis.qualificationTrace.pointerDown));
   assert(Number.isFinite(actionMs), 'missing trusted pointer input');
   await page.waitForTimeout(1250);
-  const {times, motion, moves, pointerDown, pointerUp, traveled} = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
+  const {times, motion, moves, pointerDown, pointerUp, traveled, interruptions} = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
     const trace = globalThis.qualificationTrace;
     delete globalThis.qualificationTrace;
     resolve(trace);
@@ -94,7 +104,7 @@ async function sample(page, name, action, landmark, visit) {
       result.finalMotionToReleaseMs = pointerUp - moving.at(-1);
       result.trustedMoves = moves.length;
       result.heldCamera = frameBudget(moving, pointerDown, pointerUp);
-      result.heldTrace = { pointerDown, pointerUp, motion: moving, moves };
+      result.heldTrace = { pointerDown, pointerUp, motion: moving, moves, interruptions };
       result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
     }
   } else if (name === 'Activity' || name === 'Workbench') {
