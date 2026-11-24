@@ -174,8 +174,7 @@ try {
     }
     await expect(program).toHaveText(programNames[agent]);
     const labels = dialog.getByRole('checkbox', {name: /Show conversation titles/iu});
-    if (agent === 'codex') await expect(labels).toHaveCount(0);
-    else await expect(labels).toBeChecked();
+    await expect(labels).toBeChecked();
     if (agent === 'pi') {
       const preview = dialog.getByRole('checkbox', {name: /first user message/iu});
       await expect(preview).not.toBeChecked();
@@ -221,7 +220,7 @@ try {
   await sendTerminalCommand(page, 'Independent conversation', secondTerminal);
   await expect(secondTitle).toHaveText('Independent conversation',{timeout:20_000});
   await sendTerminalCommand(page, '/new', secondTerminal);
-  await expect(secondTitle).toHaveText(/^Pi.*·/u,{timeout:20_000});
+  await expect(secondTitle).toHaveText(`π - ${path.basename(project)}`,{timeout:20_000});
   await expect(panel.locator(`[data-terminal-session-title="${sessionID}"]`)).toHaveText('Product smoke');
   mark('Pi previews unnamed first turns, follows rename and /new without mixing concurrent same-directory sessions');
   mark('Pi publishes a semantic working indicator and settles after a successful local model reply');
@@ -252,8 +251,9 @@ try {
     if (agent === 'codex') {
       await expect.poll(() => report.codexCompletion, {timeout:30_000}).toBe(true);
       await expect.poll(() => report.codexAutomaticTitle, {timeout:30_000}).toBe(true);
-      await expect(title).toHaveText(/^Codex.*·/u);
-      mark('Codex completes a turn and generates a native title while the unbound terminal keeps its own name');
+      await expect(title).toContainText('Local service health', {timeout:20_000});
+      await expect(panel.locator(`[data-floe-split-header="${chatID}"]`)).toContainText('Local service health');
+      mark('Codex shows the generated title in the session row and pane header');
       continue;
     }
     const running = panel.locator(`[data-terminal-output-trigger="${chatID}"][data-terminal-activity-source="semantic"]`);

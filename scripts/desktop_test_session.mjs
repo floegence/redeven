@@ -785,16 +785,18 @@ export async function createDesktopTestSession(meta, settings = {}) {
       applications.set(app, app.process().__desktopTestKey);
       await session.setGracefulClose(app.process(), async () => {
         await installQuitConfirmation(app, path.join(identity.directory, 'quit.jsonl'));
-        // Keep the inspector connected while product shutdown awaits its own work.
-        // Playwright closes it immediately when app.close() first calls app.quit().
-        await app.evaluate(
-          ({ app }) =>
-            new Promise((resolve) => {
-              app.once('will-quit', () => resolve());
-              app.quit();
-            }),
-        );
-        await app.close();
+        const child = app.process();
+        // A successful native exit can disconnect the inspector before its final reply.
+        const cleanExit = session.wait(child, options.gracefulMs);
+        const quit = async () => {
+          await app.evaluate(({ app }) => new Promise((resolve) => {
+            app.once('will-quit', resolve);
+            app.quit();
+          }));
+          await app.close();
+        };
+        await Promise.race([quit(), cleanExit]);
+        await cleanExit;
       });
       return app;
     },

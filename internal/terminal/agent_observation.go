@@ -31,6 +31,7 @@ var piSessionID = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$
 type agentConversation struct {
 	Agent           string `json:"agent"`
 	Title           string `json:"title"`
+	WindowTitle     string `json:"window_title,omitempty"`
 	Preview         string `json:"preview,omitempty"`
 	Phase           string `json:"phase"`
 	Revision        uint64 `json:"revision"`
@@ -49,6 +50,7 @@ type agentUpdate struct {
 	ContextRevision uint64 `json:"-"`
 	Identity        string
 	Title, Preview  *string
+	WindowTitle     *string `json:"-"`
 	Phase           string
 }
 type agentReader func(pid int) agentUpdate
@@ -108,7 +110,7 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 		if observed.dir != "" {
 			defer os.RemoveAll(observed.dir)
 		}
-		if read == nil {
+		if read == nil && !labels {
 			return
 		}
 		ticker := time.NewTicker(200 * time.Millisecond)
@@ -119,18 +121,23 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 			case <-ctx.Done():
 				return
 			case now := <-ticker.C:
-				pid, _ := session.ProgramObservation()
+				pid, title := session.ProgramObservation()
 				var update agentUpdate
-				if pid > 0 {
+				if pid > 0 && read != nil {
 					update = read(pid)
 				}
 				if update != (agentUpdate{}) {
 					lastSignal = now
-					m.applyAgentUpdate(id, observed, update)
 				} else if !lastSignal.IsZero() && now.Sub(lastSignal) >= 2*time.Second {
 					lastSignal = time.Time{}
 					blank := ""
-					m.applyAgentUpdate(id, observed, agentUpdate{Title: &blank, Preview: &blank, Phase: "unknown"})
+					update = agentUpdate{Title: &blank, Preview: &blank, Phase: "unknown"}
+				}
+				if labels {
+					update.WindowTitle = &title
+				}
+				if update != (agentUpdate{}) {
+					m.applyAgentUpdate(id, observed, update)
 				}
 			}
 		}
@@ -265,6 +272,10 @@ func claudeConfigDir() string {
 }
 
 func readAgentRecord(dir, name string, target any) bool {
+	return readAgentRecordSince(dir, name, target, 0)
+}
+
+func readAgentRecordSince(dir, name string, target any, started int64) bool {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return false
@@ -280,7 +291,7 @@ func readAgentRecord(dir, name string, target any) bool {
 	}
 	defer file.Close()
 	opened, err := file.Stat()
-	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(opened, info) {
+	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(opened, info) || opened.ModTime().UnixMilli() < started {
 		return false
 	}
 	body, err := io.ReadAll(io.LimitReader(file, 8193))
@@ -386,6 +397,9 @@ func (m *Manager) applyAgentUpdate(id string, session *groupAgentSession, update
 	}
 	if update.Title != nil {
 		next.Title = cleanAgentLabel(*update.Title)
+	}
+	if update.WindowTitle != nil {
+		next.WindowTitle = cleanAgentLabel(*update.WindowTitle)
 	}
 	if update.Preview != nil {
 		next.Preview = cleanAgentLabel(*update.Preview)

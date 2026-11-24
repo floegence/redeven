@@ -77,16 +77,8 @@ func (m *Manager) createObservedShell(name, cwd string) (*termgo.Session, error)
 						}
 					case "pi":
 						if dir != "" {
-							var value struct {
-								agentUpdate
-								ObservedAt int64
-							}
-							if readAgentRecord(dir, "pi-"+strconv.Itoa(pid)+".json", &value) && piSessionID.MatchString(value.Identity) && value.ObservedAt >= started {
-								update = agentUpdate{Identity: value.Identity, Title: value.Title, Phase: value.Phase}
-							}
+							update = piShellUpdate(dir, pid, started)
 						}
-					default:
-						continue
 					}
 				}
 				if session.ForegroundProcessGroup() != pid || session.ToSessionInfo().ExecutionContext.Revision != info.ExecutionContext.Revision {
@@ -94,16 +86,32 @@ func (m *Manager) createObservedShell(name, cwd string) (*termgo.Session, error)
 				}
 				if update == (agentUpdate{}) {
 					current := m.agentConversation(id)
-					if current == nil || current.ContextRevision != info.ExecutionContext.Revision {
+					if info.ForegroundWindowTitle == "" && (current == nil || current.ContextRevision != info.ExecutionContext.Revision) {
 						continue
 					}
 					blank := ""
 					update = agentUpdate{Title: &blank, Phase: "unknown"}
 				}
 				update.Agent, update.ContextRevision = app.Identity, info.ExecutionContext.Revision
+				update.WindowTitle = &info.ForegroundWindowTitle
 				m.applyAgentUpdate(id, observed, update)
 			}
 		}
 	}()
 	return session, nil
+}
+
+func piShellUpdate(dir string, pid int, started int64) agentUpdate {
+	if pid <= 0 {
+		return agentUpdate{}
+	}
+	var extension struct {
+		agentUpdate
+		ObservedAt int64
+	}
+	hasExtension := readAgentRecordSince(dir, "pi-"+strconv.Itoa(pid)+".json", &extension, started) && piSessionID.MatchString(extension.Identity) && extension.ObservedAt >= started
+	if hasExtension {
+		return agentUpdate{Identity: extension.Identity, Title: extension.Title, Phase: extension.Phase}
+	}
+	return agentUpdate{}
 }

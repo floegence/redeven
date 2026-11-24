@@ -51,6 +51,15 @@ describe('deriveTerminalSessionChrome', () => {
       expect(derive(session({ name: 'Pi · 2', conversation: { agent: 'pi', title, preview, phase: 'unknown', revision: 1 } })).title).toBe(expected);
     },
   );
+  it('uses the unchanged window title only in the local foreground context that published it', () => {
+    const current = session();
+    const context = {...current.executionContext!, application: {kind: 'agent_cli' as const, identity: 'codex', displayName: 'Codex'}};
+    const conversation = {agent: 'codex' as const, title: '', windowTitle: 'Copper | billing', phase: 'unknown' as const, revision: 2, contextRevision: context.revision};
+    expect(derive({...current, executionContext: context, conversation}).title).toBe('Copper | billing');
+    expect(derive({...current, executionContext: context, conversation: {...conversation, title: 'Copper'}}).title).toBe('Copper');
+    expect(derive({...current, executionContext: {...context, revision: context.revision + 1}, conversation}).title).toBe('Codex');
+    expect(derive({...current, conversation}).title).toBe('redeven');
+  });
   it.each([['working', 'wave'], ['waiting_user', 'attention'], ['idle', 'none'], ['unknown', 'none']] as const)(
     'uses conversation phase %s independently of terminal output', (phase, status) => {
       expect(derive(session({ conversation: { agent: 'pi', title: 'API review', phase, revision: 3 } }), { outputStreaming: true })).toMatchObject({

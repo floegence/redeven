@@ -58,7 +58,7 @@ export type TerminalSessionDeleteResponse = {
 };
 
 export type { TerminalGroupLauncher };
-export type TerminalAgentConversation = Readonly<{ agent: Exclude<TerminalGroupLauncher, ''>; title: string; preview?: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number; contextRevision?: number }>;
+export type TerminalAgentConversation = Readonly<{ agent: Exclude<TerminalGroupLauncher, ''>; title: string; windowTitle?: string; preview?: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number; contextRevision?: number }>;
 export type TerminalGroup = Readonly<{
   agentLabels?: boolean;
   agentPreview?: boolean;

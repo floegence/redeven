@@ -4732,6 +4732,9 @@ export const redevenWireSchemas = {
               "title": {
                 "kind": "string"
               },
+              "window_title": {
+                "kind": "string"
+              },
               "preview": {
                 "kind": "string"
               },
@@ -5115,6 +5118,9 @@ export const redevenWireSchemas = {
                   ]
                 },
                 "title": {
+                  "kind": "string"
+                },
+                "window_title": {
                   "kind": "string"
                 },
                 "preview": {
@@ -5776,6 +5782,9 @@ export const redevenWireSchemas = {
             ]
           },
           "title": {
+            "kind": "string"
+          },
+          "window_title": {
             "kind": "string"
           },
           "preview": {

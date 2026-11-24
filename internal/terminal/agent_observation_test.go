@@ -57,6 +57,35 @@ func TestPiManagedLauncher(t *testing.T) {
 	}
 }
 
+func TestPiShellMetadataFollowsOnlyItsLiveProcess(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pi-42.json")
+	started := time.Now().Add(-time.Second)
+	for _, record := range []struct{ json, id, title string }{
+		{`{"identity":"first","title":"One","observedAt":%d}`, "first", "One"},
+		{`{"identity":"second","title":"","observedAt":%d}`, "second", ""},
+		{`{"identity":"second","title":"Two","observedAt":%d}`, "second", "Two"},
+	} {
+		if err := os.WriteFile(path, []byte(fmt.Sprintf(record.json, time.Now().UnixMilli())), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got := piShellUpdate(dir, 42, started.UnixMilli())
+		if got.Identity != record.id || got.Title == nil || *got.Title != record.title || got.Preview != nil {
+			t.Fatalf("unexpected Pi metadata: %+v", got)
+		}
+		if got := piShellUpdate(dir, 43, started.UnixMilli()); got != (agentUpdate{}) {
+			t.Fatalf("published another process's session: %+v", got)
+		}
+	}
+	old := started.Add(-time.Minute)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if got := piShellUpdate(dir, 42, started.UnixMilli()); got != (agentUpdate{}) {
+		t.Fatalf("published a previous process generation: %+v", got)
+	}
+}
+
 func TestAgentLaunchersFollowPackageEntrypoint(t *testing.T) {
 	for _, test := range []struct {
 		command, name, entry string

@@ -48,7 +48,7 @@ export type wire_terminal_local_path_capability = {
   working_dir: string;
 };
 
-export type wire_terminal_agent_conversation = { agent: Exclude<TerminalGroupLauncher, ''>; title: string; preview?: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number; context_revision?: number };
+export type wire_terminal_agent_conversation = { agent: Exclude<TerminalGroupLauncher, ''>; title: string; window_title?: string; preview?: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number; context_revision?: number };
 export type wire_terminal_session_info = {
   conversation?: wire_terminal_agent_conversation;
   id: string;

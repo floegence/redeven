@@ -17,26 +17,27 @@ Object.assign(process.env, {
   XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.data'),
   XDG_STATE_HOME: path.join(home, '.state'), XDG_CACHE_HOME: path.join(home, '.cache'),
   OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_MODELS_FETCH: '1',
+  PI_CODING_AGENT_SESSION_DIR: path.join(root, 'saved-sessions'),
 });
 await mkdir(process.env.CODEX_HOME, {recursive: true});
-const openCodeConfig = path.join(process.env.XDG_CONFIG_HOME, 'opencode');
+const openCodeConfig = path.join(project, '.opencode/plugins/route-acceptance');
 await mkdir(openCodeConfig, {recursive: true});
 const routeDriver = path.join(openCodeConfig, 'route-driver.mjs');
-await writeFile(path.join(openCodeConfig, 'tui.json'), JSON.stringify({plugin: [routeDriver]}));
+await writeFile(path.join(openCodeConfig, 'package.json'), JSON.stringify({name: 'route-acceptance', type: 'module', version: '1.0.0', exports: {'./tui': './route-driver.mjs'}}));
 await writeFile(routeDriver, `import {readFile} from 'node:fs/promises';
-export default { id: 'acceptance.route', tui: async api => {
+export default { id: 'acceptance.route', setup(api) {
   let previous;
   const timer = setInterval(async () => {
     try {
       const command = await readFile(${JSON.stringify(path.join(root, 'route'))}, 'utf8');
       if (command === previous) return;
       previous = command;
-      if (command === 'home') return api.route.navigate('home');
+      if (command === 'home') return api.ui.router.navigate({type: 'home'});
       const result = await api.client.session.create({title: command});
-      api.route.navigate('session', {sessionID: result.data.id});
+      api.ui.router.navigate({type: 'session', sessionID: result.id});
     } catch {}
   }, 100);
-  api.lifecycle.onDispose(() => clearInterval(timer));
+  return () => clearInterval(timer);
 }}`);
 await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), JSON.stringify({OPENAI_API_KEY: 'sk-local-acceptance'}));
 await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `openai_base_url="http://127.0.0.1:1/v1"\n[features]\ndaemon_auto_start=false\n[projects.${JSON.stringify(project)}]\ntrust_level="trusted"\n`);
@@ -119,7 +120,7 @@ try {
         const title = panel.locator(`[data-terminal-session-title="${session}"]`);
         const stable = await title.innerText();
         await writeFile(path.join(root, 'route'), 'OpenCode route acceptance');
-        await expect(title).toHaveText('OpenCode route acceptance', {timeout: 20_000});
+        await expect(title).toContainText('OpenCode route acceptance', {timeout: 20_000});
         await expect(panel.locator(`[data-floe-split-header="${session}"]`)).toContainText('OpenCode route acceptance');
         await writeFile(path.join(root, 'route'), 'home');
         await expect(title).toHaveText(stable);
@@ -130,8 +131,8 @@ try {
       await sendTerminalCommand(page, `pwd > '${root}/cwd'`, terminal);
       await expect.poll(() => readFile(path.join(root, 'cwd'), 'utf8').catch(() => '')).toBe(project + '\n');
       const resumedID = '01a1f37f-76d5-77d7-83bb-3d954ec0d2ba';
-      const fixture = path.join(root, 'saved-sessions');
-      await mkdir(fixture);
+      const fixture = process.env.PI_CODING_AGENT_SESSION_DIR;
+      await mkdir(fixture, {recursive: true});
       const timestamp = new Date().toISOString();
       const entries = [
         {type: 'session', version: 3, id: resumedID, cwd: project, timestamp},
@@ -139,18 +140,23 @@ try {
         {type: 'session_info', id: '00000002', parentId: '00000001', timestamp, name: 'Shell Pi acceptance'},
       ];
       await writeFile(path.join(fixture, `saved_${resumedID}.jsonl`), entries.map(entry => JSON.stringify(entry)).join('\n') + '\n');
-      const title = panel.locator(`[data-terminal-session-title="${session}"]`);
-      const resume = `pi --extension "$REDEVEN_PI_EXTENSION" --session-dir '${fixture}' --session ${resumedID}`;
+      const title = panel.locator(`[data-terminal-session-row="${session}"] [data-terminal-session-title]`);
+      const paneHeader = panel.locator(`[data-floe-split-header="${session}"]`);
+      const resume = `pi --session ${resumedID}`;
       await sendTerminalCommand(page, resume, terminal);
-      await expect(title).toHaveText('Shell Pi acceptance', {timeout: 25_000});
+      await expect(title).toHaveText(`π - Shell Pi acceptance - ${path.basename(project)}`, {timeout: 25_000});
+      await expect(paneHeader).toContainText('Shell Pi acceptance');
       await sendTerminalCommand(page, '/name Saved Pi title', terminal);
-      await expect(title).toHaveText('Saved Pi title');
+      await expect(title).toHaveText(`π - Saved Pi title - ${path.basename(project)}`);
+      await expect(paneHeader).toContainText('Saved Pi title');
       await sendTerminalCommand(page, '/quit', terminal);
-      await expect(title).not.toHaveText('Saved Pi title');
+      await expect(title).not.toContainText('Saved Pi title');
+      await expect(paneHeader).not.toContainText('Saved Pi title');
       await sendTerminalCommand(page, resume, terminal);
-      await expect(title).toHaveText('Saved Pi title', {timeout: 25_000});
+      await expect(title).toHaveText(`π - Saved Pi title - ${path.basename(project)}`, {timeout: 25_000});
+      await expect(paneHeader).toContainText('Saved Pi title');
       await sendTerminalCommand(page, '/quit', terminal);
-      await expect(title).not.toHaveText('Saved Pi title');
+      await expect(title).not.toContainText('Saved Pi title');
       report.checks.push('Shell Pi follows native rename, exit, and exact-ID resume in the same PTY');
     }
     report.checks.push(`${program}: accepted automatic name, distinct group and session, rendered live terminal`);

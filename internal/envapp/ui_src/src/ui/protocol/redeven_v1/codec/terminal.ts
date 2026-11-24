@@ -191,8 +191,8 @@ export function fromWireTerminalOutputActivityInfo(
 }
 
 function fromWireConversation(value: NonNullable<wire_terminal_session_info['conversation']>) {
-  const {context_revision, ...conversation} = value;
-  return {...conversation, ...(context_revision === undefined ? {} : {contextRevision: context_revision})};
+  const {context_revision, window_title, ...conversation} = value;
+  return {...conversation, ...(window_title ? {windowTitle: window_title} : {}), ...(context_revision === undefined ? {} : {contextRevision: context_revision})};
 }
 
 function toTerminalSessionInfo(s: wire_terminal_session_info): TerminalSessionInfo {
