@@ -247,50 +247,17 @@ function isWorkbenchWidgetViewportControlTarget(host: HTMLElement, target: Event
 }
 
 function installProjectedLayerScrollGuard(host: HTMLElement): () => void {
-  const layerCleanups = new Map<HTMLElement, () => void>();
-
-  const guardLayer = (layer: HTMLElement) => {
-    if (layerCleanups.has(layer)) return;
-
-    const handleScroll = () => resetProjectedLayerScroll(layer);
+  for (const layer of host.querySelectorAll<HTMLElement>(WORKBENCH_PROJECTED_LAYER_SELECTOR)) {
     resetProjectedLayerScroll(layer);
-    layer.addEventListener('scroll', handleScroll, { passive: true });
-    layerCleanups.set(layer, () => {
-      layer.removeEventListener('scroll', handleScroll);
-    });
-  };
-
-  const syncLayers = () => {
-    for (const [layer, cleanup] of layerCleanups) {
-      if (!host.contains(layer)) {
-        cleanup();
-        layerCleanups.delete(layer);
-      }
-    }
-
-    const layers = host.querySelectorAll(WORKBENCH_PROJECTED_LAYER_SELECTOR);
-    for (const layer of layers) {
-      if (layer instanceof HTMLElement) {
-        guardLayer(layer);
-      }
-    }
-  };
-
-  syncLayers();
-
-  let observer: MutationObserver | null = null;
-  if (typeof MutationObserver === 'function') {
-    observer = new MutationObserver(syncLayers);
-    observer.observe(host, { childList: true, subtree: true });
   }
-
-  return () => {
-    observer?.disconnect();
-    for (const cleanup of layerCleanups.values()) {
-      cleanup();
+  const handleScroll = (event: Event) => {
+    const layer = event.target;
+    if (layer instanceof HTMLElement && layer.matches(WORKBENCH_PROJECTED_LAYER_SELECTOR)) {
+      resetProjectedLayerScroll(layer);
     }
-    layerCleanups.clear();
   };
+  host.addEventListener('scroll', handleScroll, { capture: true, passive: true });
+  return () => host.removeEventListener('scroll', handleScroll, true);
 }
 
 export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {

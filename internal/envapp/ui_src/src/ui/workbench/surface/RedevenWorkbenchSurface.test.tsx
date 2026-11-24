@@ -267,6 +267,18 @@ describe('RedevenWorkbenchSurface', () => {
 
     expect(layer!.scrollTop).toBe(0);
     expect(layer!.scrollLeft).toBe(0);
+
+    const scrollViewport = document.createElement('div');
+    layer!.append(scrollViewport);
+    scrollViewport.scrollTop = 80;
+    scrollViewport.dispatchEvent(new Event('scroll'));
+    expect(scrollViewport.scrollTop).toBe(80);
+
+    const replacement = layer!.cloneNode(false) as HTMLElement;
+    layer!.replaceWith(replacement);
+    replacement.scrollTop = 90;
+    replacement.dispatchEvent(new Event('scroll'));
+    expect(replacement.scrollTop).toBe(0);
   });
 
   it('maps the shared overview api to the local unfocusWidget alias', () => {
