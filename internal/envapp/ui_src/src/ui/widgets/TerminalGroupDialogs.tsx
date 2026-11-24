@@ -35,14 +35,15 @@ export function TerminalGroupEditorDialog(props: {
   defaultWorkingDir: string;
   pickerProps?: PickerPanelProps;
   onCancel: () => void;
-  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean) => void;
+  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean) => void;
 }) {
   const i18n = useI18n();
   const launcherId = createUniqueId();
   const [explicitName, setExplicitName] = createSignal<string | null>(null);
   const [workingDir, setWorkingDir] = createSignal('');
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
-  const [agentLabels, setAgentLabels] = createSignal(false);
+  const [agentLabels, setAgentLabels] = createSignal(true);
+  const [agentPreview, setAgentPreview] = createSignal(false);
   const name = createMemo(() => {
     const explicit = explicitName();
     if (explicit !== null) return explicit;
@@ -61,13 +62,14 @@ export function TerminalGroupEditorDialog(props: {
     const initialWorkingDir = props.group?.defaultWorkingDir ?? props.defaultWorkingDir;
     setWorkingDir(initialWorkingDir);
     setLauncher(props.group?.launcher ?? '');
-    setAgentLabels(props.group?.agentLabels === true);
+    setAgentLabels(!props.group || props.group.agentLabels === true);
+    setAgentPreview(props.group?.agentPreview === true);
     setExplicitName(props.group?.name ?? null);
     setPickerOpen(false);
   });
   const submit = () => {
     if (!name().trim() || !workingDir().trim()) return;
-    props.onSubmit(name().trim(), workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels());
+    props.onSubmit(name().trim(), workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview());
   };
   return (
     <>
@@ -138,6 +140,9 @@ export function TerminalGroupEditorDialog(props: {
             </div>
             <Show when={supportsTerminalGroupLabels(launcher())}>
               <Checkbox class="mt-3" checked={agentLabels()} onChange={setAgentLabels} label={i18n.t('terminal.agentLabels')} />
+              <Show when={launcher() === 'pi' && agentLabels()}>
+                <Checkbox class="mt-2" checked={agentPreview()} onChange={setAgentPreview} label={i18n.t('terminal.agentPreview')} />
+              </Show>
             </Show>
           </div>
         </div>

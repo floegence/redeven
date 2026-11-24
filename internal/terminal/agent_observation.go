@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -22,12 +23,18 @@ import (
 //go:embed agent_observers/labels.mjs
 var piObserver []byte
 
+//go:embed agent_observers/opencode.mjs
+var openCodeObserver []byte
+
+var piSessionID = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$`)
+
 type agentConversation struct {
-	Agent    string `json:"agent"`
-	Title    string `json:"title"`
-	Preview  string `json:"preview,omitempty"`
-	Phase    string `json:"phase"`
-	Revision uint64 `json:"revision"`
+	Agent           string `json:"agent"`
+	Title           string `json:"title"`
+	Preview         string `json:"preview,omitempty"`
+	Phase           string `json:"phase"`
+	Revision        uint64 `json:"revision"`
+	ContextRevision uint64 `json:"context_revision,omitempty"`
 }
 
 type groupAgentSession struct {
@@ -38,16 +45,18 @@ type groupAgentSession struct {
 }
 
 type agentUpdate struct {
-	Identity       string
-	Title, Preview *string
-	Phase          string
+	Agent           string `json:"-"`
+	ContextRevision uint64 `json:"-"`
+	Identity        string
+	Title, Preview  *string
+	Phase           string
 }
-type agentReader func(pid int, window string) agentUpdate
+type agentReader func(pid int) agentUpdate
 
 func (m *Manager) agentConversation(id string) *agentConversation {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if session := m.agentSessions[id]; session != nil {
+	if session := m.agentSessions[id]; session != nil && session.conversation.Agent != "" {
 		value := session.conversation
 		return &value
 	}
@@ -68,7 +77,7 @@ func (m *Manager) closeGroupAgent(id string) {
 	}
 }
 
-func (m *Manager) createAgentTerminal(agent, name, cwd string, labels bool) (*termgo.Session, error) {
+func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview bool) (*termgo.Session, error) {
 	if !validGroupLauncher(agent) || agent == "" {
 		return nil, terminalGroupRPCError(errUnknownLauncher)
 	}
@@ -79,7 +88,7 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels bool) (*te
 	ctx, cancel := context.WithCancel(context.Background())
 	observed := &groupAgentSession{conversation: agentConversation{Agent: agent, Phase: "unknown", Revision: 1}, cancel: cancel, done: make(chan struct{})}
 	program, read, dir := prepareAgentProgram(executable, func(program *termgo.Program, metadata *groupAgentSession) agentReader {
-		return configureAgentReader(agent, labels, m.agentCacheDir, metadata, program)
+		return configureAgentReader(agent, labels, preview, m.agentCacheDir, metadata, program)
 	})
 	observed.dir = dir
 	session, err := m.term.CreateProgramSession(name, cwd, program)
@@ -110,10 +119,10 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels bool) (*te
 			case <-ctx.Done():
 				return
 			case now := <-ticker.C:
-				pid, title := session.ProgramObservation()
+				pid, _ := session.ProgramObservation()
 				var update agentUpdate
 				if pid > 0 {
-					update = read(pid, title)
+					update = read(pid)
 				}
 				if update != (agentUpdate{}) {
 					lastSignal = now
@@ -158,22 +167,15 @@ func prepareAgentProgram(executable string, configure func(*termgo.Program, *gro
 	}
 }
 
-func configureAgentReader(agent string, labels bool, cache string, observed *groupAgentSession, program *termgo.Program) agentReader {
+func configureAgentReader(agent string, labels, preview bool, cache string, observed *groupAgentSession, program *termgo.Program) agentReader {
 	switch agent {
 	case "claude":
-		dir := os.Getenv("CLAUDE_CONFIG_DIR")
+		dir := claudeConfigDir()
 		if dir == "" {
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return nil
-			}
-			dir = filepath.Join(home, ".claude")
-		}
-		if !filepath.IsAbs(dir) {
 			return nil
 		}
 		started := time.Now().UnixMilli()
-		return func(pid int, _ string) agentUpdate { return claudeUpdate(dir, pid, started, labels) }
+		return func(pid int) agentUpdate { return claudeUpdate(dir, pid, started, labels) }
 	case "pi":
 		if !knownPiLauncher(program.Executable) || os.MkdirAll(cache, 0700) != nil {
 			return nil
@@ -188,32 +190,79 @@ func configureAgentReader(agent string, labels bool, cache string, observed *gro
 			return nil
 		}
 		program.Args = []string{"--extension", extension}
-		program.Env = []string{"REDEVEN_PI_STATE=" + filepath.Join(dir, "state.json"), "REDEVEN_PI_LABELS=" + strconv.FormatBool(labels)}
-		return func(int, string) agentUpdate {
+		program.Env = []string{"REDEVEN_PI_STATE=" + filepath.Join(dir, "state.json"), "REDEVEN_PI_LABELS=" + strconv.FormatBool(labels), "REDEVEN_PI_PREVIEW=" + strconv.FormatBool(labels && preview)}
+		return func(int) agentUpdate {
 			var value agentUpdate
-			if !readAgentRecord(dir, "state.json", &value) || !validAgentID(value.Identity) {
+			if !readAgentRecord(dir, "state.json", &value) || !piSessionID.MatchString(value.Identity) {
 				return agentUpdate{}
 			}
 			if !labels {
-				value.Title, value.Preview = nil, nil
+				value.Title = nil
+			}
+			if !labels || !preview {
+				value.Preview = nil
 			}
 			return value
 		}
-	case "codex":
-		if !knownCodexLauncher(program.Executable) {
+	case "opencode":
+		if _, customized := os.LookupEnv("OPENCODE_TUI_CONFIG"); !labels || customized || os.MkdirAll(cache, 0700) != nil {
 			return nil
 		}
-		if !labels {
-			program.Args = []string{"-c", `tui.terminal_title=["run-state"]`}
-			return func(_ int, title string) agentUpdate { return agentUpdate{Phase: codexUpdate(title).Phase} }
+		dir, err := os.MkdirTemp(cache, "rd-")
+		if err != nil {
+			return nil
 		}
-		program.Args = []string{"-c", `tui.terminal_title=["run-state","thread-title"]`}
-		return func(_ int, title string) agentUpdate { return codexUpdate(title) }
+		observed.dir = dir
+		program.Env = openCodeEnv(dir)
+		if len(program.Env) == 0 {
+			return nil
+		}
+		return func(pid int) agentUpdate { return openCodeUpdate(dir, pid, 0) }
 	}
 	return nil
 }
 
 func validAgentID(id string) bool { return len(id) == 36 && uuid.Validate(id) == nil }
+
+func openCodeEnv(dir string) []string {
+	if _, customized := os.LookupEnv("OPENCODE_TUI_CONFIG"); customized {
+		return nil
+	}
+	plugin := filepath.Join(dir, "observer.mjs")
+	config := filepath.Join(dir, "tui.json")
+	body, err := json.Marshal(map[string][]string{"plugin": {plugin}})
+	if err != nil || os.WriteFile(plugin, openCodeObserver, 0600) != nil || os.WriteFile(config, body, 0600) != nil {
+		return nil
+	}
+	return []string{"OPENCODE_TUI_CONFIG=" + config, "REDEVEN_OPENCODE_STATE_DIR=" + dir}
+}
+
+func openCodeUpdate(dir string, pid int, started int64) agentUpdate {
+	var value struct {
+		agentUpdate
+		ObservedAt int64
+	}
+	now := time.Now().UnixMilli()
+	if readAgentRecord(dir, "opencode-"+strconv.Itoa(pid)+".json", &value) && value.Title != nil && value.ObservedAt >= started && value.ObservedAt <= now && now-value.ObservedAt < 5000 {
+		return agentUpdate{Identity: value.Identity, Title: value.Title, Phase: "unknown"}
+	}
+	return agentUpdate{}
+}
+
+func claudeConfigDir() string {
+	dir := os.Getenv("CLAUDE_CONFIG_DIR")
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(home, ".claude")
+	}
+	if !filepath.IsAbs(dir) {
+		return ""
+	}
+	return dir
+}
 
 func readAgentRecord(dir, name string, target any) bool {
 	root, err := os.OpenRoot(dir)
@@ -264,20 +313,6 @@ func knownPiLauncher(path string) bool {
 	return err == nil && entry == resolved
 }
 
-func knownCodexLauncher(path string) bool {
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return false
-	}
-	dir := filepath.Dir(filepath.Dir(resolved))
-	var manifest struct{ Variant, Entrypoint string }
-	if readAgentRecord(dir, "codex-package.json", &manifest) {
-		return manifest.Variant == "codex" && filepath.IsLocal(manifest.Entrypoint) && filepath.Join(dir, manifest.Entrypoint) == resolved
-	}
-	return packageDeclaresAgent(resolved, "@openai/codex", "codex") ||
-		(filepath.Join(dir, "bin", "codex") == resolved && filepath.Base(filepath.Dir(dir)) == "codex" && filepath.Base(filepath.Dir(filepath.Dir(dir))) == "Caskroom")
-}
-
 func packageDeclaresAgent(executable, packageName, command string) bool {
 	for dir := filepath.Dir(executable); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
 		var manifest struct {
@@ -290,25 +325,6 @@ func packageDeclaresAgent(executable, packageName, command string) bool {
 		}
 	}
 	return false
-}
-
-func codexUpdate(window string) agentUpdate {
-	state, title, hasTitle := strings.Cut(window, " | ")
-	phase := ""
-	switch state {
-	case "Ready":
-		phase = "idle"
-	case "Working", "Thinking":
-		phase = "working"
-	case "Waiting for approval", "Action Required":
-		phase = "waiting_user"
-	default:
-		return agentUpdate{}
-	}
-	if !hasTitle || validAgentID(strings.TrimPrefix(title, "☁︎ ")) {
-		title = ""
-	}
-	return agentUpdate{Title: &title, Phase: phase}
 }
 
 func claudeUpdate(dir string, pid int, started int64, labels bool) agentUpdate {
@@ -357,6 +373,10 @@ func (m *Manager) applyAgentUpdate(id string, session *groupAgentSession, update
 	if m.agentSessions[id] != session {
 		m.mu.Unlock()
 		return
+	}
+	if update.Agent != "" && (update.Agent != next.Agent || update.ContextRevision != next.ContextRevision) {
+		next = agentConversation{Agent: update.Agent, ContextRevision: update.ContextRevision, Revision: previous.Revision, Phase: "unknown"}
+		session.identity = ""
 	}
 	if update.Identity != "" && update.Identity != session.identity {
 		session.identity = update.Identity

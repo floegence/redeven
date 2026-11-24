@@ -174,9 +174,13 @@ try {
     }
     await expect(program).toHaveText(programNames[agent]);
     const labels = dialog.getByRole('checkbox', {name: /Show conversation titles/iu});
-    await expect(labels).not.toBeChecked();
-    await dialog.locator('label[data-floe-checkbox-target]').click();
-    await expect(labels).toBeChecked();
+    if (agent === 'codex') await expect(labels).toHaveCount(0);
+    else await expect(labels).toBeChecked();
+    if (agent === 'pi') {
+      const preview = dialog.getByRole('checkbox', {name: /first user message/iu});
+      await expect(preview).not.toBeChecked();
+      await preview.check();
+    }
     const chosen = dialog.locator(`[data-terminal-agent-glyph="${agent}"]:visible`);
     await expect(chosen).toHaveCount(1);
     await checkInk(chosen, `field/${agent}`);
@@ -235,7 +239,7 @@ try {
     const chat = await activateSession(panel, chatID);
     console.log(`Checking ${agent} in ${root} (temporary directory: ${os.tmpdir()})`);
     const title = panel.locator(`[data-terminal-session-title="${chatID}"]`);
-    await expect(title).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout:30_000});
+    if (agent !== 'codex') await expect(title).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout:30_000});
     const send = async text => {
       if (agent !== 'codex') return sendTerminalCommand(page, text, chat);
       const input = chat.locator('textarea[data-terminal-input-bridge="semantic"]');
@@ -244,16 +248,17 @@ try {
       await page.keyboard.press('Enter');
     };
     await send('Test local turn');
+    if (agent === 'codex') {
+      await expect.poll(() => report.codexCompletion, {timeout:30_000}).toBe(true);
+      await expect.poll(() => report.codexAutomaticTitle, {timeout:30_000}).toBe(true);
+      await expect(title).toHaveText(/^Codex.*·/u);
+      mark('Codex completes a turn and generates a native title while the unbound terminal keeps its own name');
+      continue;
+    }
     const running = panel.locator(`[data-terminal-output-trigger="${chatID}"][data-terminal-activity-source="semantic"]`);
     await expect(running).toBeVisible({timeout:12_000});
     await expect(running).toHaveCount(0, {timeout:30_000});
     assert(report[`${agent}Completion`]);
-    if (agent === 'codex') {
-      await expect(title).toHaveText('Local service health', {timeout:30_000});
-      await expect(panel.locator(`[data-floe-split-header="${chatID}"]`).getByText('Local service health', {exact:true})).toBeVisible();
-      assert(report.codexAutomaticTitle);
-      mark('Codex publishes the generated first-turn title to the session list and pane header');
-    }
     await send(`${rename} ${name}`);
     await expect(title).toHaveText(name, {timeout:20_000});
     panel = await selectSurface(page, 'panel');
@@ -273,8 +278,8 @@ try {
   await restoredPi.getByRole('button', { name: /Group actions|Actions for/iu }).click();
   await page.getByRole('menuitem', { name: 'Edit group' }).click();
   const piEditor = page.getByRole('dialog', { name: 'Edit group' });
-  await expect(piEditor.getByRole('checkbox')).toBeChecked();
-  await piEditor.locator('label[data-floe-checkbox-target]').click();
+  await expect(piEditor.getByRole('checkbox', {name: /first user message/iu})).toBeChecked();
+  await piEditor.getByRole('checkbox', {name: /Show conversation titles/iu}).uncheck();
   await piEditor.getByRole('button', { name: 'Confirm' }).click();
   await restoredPi.getByRole('button', {name:/New .* conversation/iu}).click();
   const privateRow = panel.locator(`[data-terminal-group-sessions="${id}"] button[data-terminal-session-id^="session-"]`);

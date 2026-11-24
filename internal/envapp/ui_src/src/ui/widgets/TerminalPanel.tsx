@@ -3761,16 +3761,17 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setGroupEditorTarget(group);
   };
 
-  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean) => {
+  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean) => {
     const target = groupEditorTarget();
     if (!target || !terminalCatalog) return;
     setGroupEditorTarget(null);
     const operation = target === 'create'
-      ? terminalCatalog.createGroup({ name, defaultWorkingDir, ...(launcher ? {launcher, agentLabels} : {}) })
+      ? terminalCatalog.createGroup({ name, defaultWorkingDir, launcher, agentLabels, agentPreview })
       : terminalCatalog.updateGroup({
           groupId: target.id,
           ...(target.isDefault ? {} : { name }),
           ...(launcher !== (target.launcher || '') ? {launcher} : {}),
+          ...(agentPreview !== Boolean(target.agentPreview) ? {agentPreview} : {}),
           ...(agentLabels !== Boolean(target.agentLabels) ? {agentLabels} : {}),
           defaultWorkingDir,
         });

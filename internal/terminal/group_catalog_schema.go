@@ -14,7 +14,7 @@ import (
 
 const (
 	terminalGroupCatalogSchemaKind           = "terminal_group_catalog"
-	terminalGroupCatalogCurrentSchemaVersion = 4
+	terminalGroupCatalogCurrentSchemaVersion = 5
 )
 
 func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
@@ -35,15 +35,19 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			if err := migrateAgentLabels(tx); err != nil {
 				return err
 			}
-			return migrateOpenCodeLauncher(tx)
+			if err := migrateOpenCodeLauncher(tx); err != nil {
+				return err
+			}
+			return migrateAgentPreview(tx)
 		},
 		Migrations: []sqliteutil.Migration{
 			{FromVersion: 0, ToVersion: 1, Apply: initialize},
 			{FromVersion: 1, ToVersion: 2, Apply: migrateTerminalGroupsLauncher},
 			{FromVersion: 2, ToVersion: 3, Apply: migrateAgentLabels},
 			{FromVersion: 3, ToVersion: 4, Apply: migrateOpenCodeLauncher},
+			{FromVersion: 4, ToVersion: 5, Apply: migrateAgentPreview},
 		},
-		Verify: func(tx *sql.Tx) error { return verifyTerminalGroupCatalogSchema(tx, 4) },
+		Verify: func(tx *sql.Tx) error { return verifyTerminalGroupCatalogSchema(tx, 5) },
 	}
 }
 
@@ -120,6 +124,16 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	} else {
 		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "agent_labels", "launcher")
 	}
+	if version >= 5 {
+		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "agent_preview")
+		var invalid int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM terminal_groups WHERE agent_preview != 0 AND (launcher != 'pi' OR agent_labels != 1 OR agent_preview != 1)`).Scan(&invalid); err != nil {
+			return err
+		}
+		if invalid != 0 {
+			return fmt.Errorf("invalid terminal group preview permission")
+		}
+	}
 	for tableName, expected := range expectedColumns {
 		columns, columnErr := sqliteutil.TableColumnNamesTx(tx, tableName)
 		if columnErr != nil {
@@ -163,7 +177,7 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 			name != strings.TrimSpace(name) || name == "" || utf8.RuneCountInString(name) > 64 ||
 			defaultWorkingDir != strings.TrimSpace(defaultWorkingDir) || !filepath.IsAbs(defaultWorkingDir) ||
 			sortOrder < 0 || createdAtMs <= 0 || updatedAtMs <= 0 || !validGroupLauncher(launcher) || (version == 3 && launcher == "opencode") ||
-			(labels != 0 && (labels != 1 || !supportsGroupAgentLabels(launcher))) {
+			(labels != 0 && (labels != 1 || !supportsGroupAgentLabels(launcher) || (version < 5 && (launcher == "opencode" || launcher == "")))) {
 			return fmt.Errorf("terminal group %q data invariant is invalid", groupID)
 		}
 		if groupID == DefaultTerminalGroupID {
@@ -180,4 +194,14 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 		return fmt.Errorf("terminal group catalog requires exactly one Default group")
 	}
 	return nil
+}
+
+func migrateAgentPreview(tx *sql.Tx) error {
+	if err := verifyTerminalGroupCatalogSchema(tx, 4); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`ALTER TABLE terminal_groups ADD COLUMN agent_preview INTEGER NOT NULL DEFAULT 0 CHECK (agent_preview IN (0,1));
+UPDATE terminal_groups SET agent_preview = 1 WHERE launcher = 'pi' AND agent_labels = 1;
+UPDATE terminal_groups SET agent_labels = 1 WHERE launcher = ''`)
+	return err
 }

@@ -38,6 +38,14 @@ const derive = (value: TerminalSessionInfo, extras: Record<string, unknown> = {}
 });
 
 describe('deriveTerminalSessionChrome', () => {
+  it('releases shell conversation titles when the foreground context changes', () => {
+    const current = session();
+    const context = {...current.executionContext!, application: {kind: 'agent_cli' as const, identity: 'pi', displayName: 'Pi'}};
+    const conversation = {agent: 'pi' as const, title: 'Resume review', phase: 'idle' as const, revision: 2, contextRevision: context.revision};
+    expect(derive({...current, executionContext: context, conversation}).title).toBe('Resume review');
+    expect(derive({...current, executionContext: {...context, revision: context.revision + 1}, conversation}).title).toBe('Pi');
+    expect(derive({...current, conversation}).title).toBe('redeven');
+  });
   it.each([['Native name', 'First message', 'Native name'], ['', 'First message', 'First message'], ['', '', 'Pi · 2']])(
     'projects native title %j and preview %j as %j', (title, preview, expected) => {
       expect(derive(session({ name: 'Pi · 2', conversation: { agent: 'pi', title, preview, phase: 'unknown', revision: 1 } })).title).toBe(expected);

@@ -19,6 +19,25 @@ Object.assign(process.env, {
   OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_MODELS_FETCH: '1',
 });
 await mkdir(process.env.CODEX_HOME, {recursive: true});
+const openCodeConfig = path.join(process.env.XDG_CONFIG_HOME, 'opencode');
+await mkdir(openCodeConfig, {recursive: true});
+const routeDriver = path.join(openCodeConfig, 'route-driver.mjs');
+await writeFile(path.join(openCodeConfig, 'tui.json'), JSON.stringify({plugin: [routeDriver]}));
+await writeFile(routeDriver, `import {readFile} from 'node:fs/promises';
+export default { id: 'acceptance.route', tui: async api => {
+  let previous;
+  const timer = setInterval(async () => {
+    try {
+      const command = await readFile(${JSON.stringify(path.join(root, 'route'))}, 'utf8');
+      if (command === previous) return;
+      previous = command;
+      if (command === 'home') return api.route.navigate('home');
+      const result = await api.client.session.create({title: command});
+      api.route.navigate('session', {sessionID: result.data.id});
+    } catch {}
+  }, 100);
+  api.lifecycle.onDispose(() => clearInterval(timer));
+}}`);
 await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), JSON.stringify({OPENAI_API_KEY: 'sk-local-acceptance'}));
 await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `openai_base_url="http://127.0.0.1:1/v1"\n[features]\ndaemon_auto_start=false\n[projects.${JSON.stringify(project)}]\ntrust_level="trusted"\n`);
 const report = { root, commit: execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim(), checks: [], releasedPorts: [] };
@@ -70,7 +89,7 @@ try {
       await editor.getByRole('combobox').click();
       if (identity === 'opencode') await page.screenshot({path: path.join(root, 'new-group-programs.png')});
       await page.getByRole('option', {name: program, exact: true}).click();
-      if (identity === 'opencode') await expect(editor.getByRole('checkbox')).toHaveCount(0);
+      if (identity === 'opencode') await expect(editor.getByRole('checkbox')).toBeChecked();
     }
     const name = identity ? program : path.basename(project);
     await expect(editor.getByRole('textbox').first()).toHaveValue(name);
@@ -97,11 +116,32 @@ try {
       if (identity === 'opencode') {
         const canvas = terminal.locator('canvas');
         await expect.poll(async () => (await canvasEvidence(canvas)).color_count, {timeout: 20_000}).toBeGreaterThan(12);
+        const title = panel.locator(`[data-terminal-session-title="${session}"]`);
+        const stable = await title.innerText();
+        await writeFile(path.join(root, 'route'), 'OpenCode route acceptance');
+        await expect(title).toHaveText('OpenCode route acceptance', {timeout: 20_000});
+        await expect(panel.locator(`[data-floe-split-header="${session}"]`)).toContainText('OpenCode route acceptance');
+        await writeFile(path.join(root, 'route'), 'home');
+        await expect(title).toHaveText(stable);
+        report.checks.push('OpenCode native session route updates the row and pane header, returning home restores the terminal name');
         await page.screenshot({path: path.join(root, 'opencode-session.png')});
       }
     } else {
       await sendTerminalCommand(page, `pwd > '${root}/cwd'`, terminal);
       await expect.poll(() => readFile(path.join(root, 'cwd'), 'utf8').catch(() => '')).toBe(project + '\n');
+      const resumedID = '01a1f37f-76d5-77d7-83bb-3d954ec0d2ba';
+      const title = panel.locator(`[data-terminal-session-title="${session}"]`);
+      await sendTerminalCommand(page, `pi --extension "$REDEVEN_PI_EXTENSION" --session-id ${resumedID} --name 'Shell Pi acceptance'`, terminal);
+      await expect(title).toHaveText('Shell Pi acceptance', {timeout: 25_000});
+      await sendTerminalCommand(page, '/name Saved Pi title', terminal);
+      await expect(title).toHaveText('Saved Pi title');
+      await sendTerminalCommand(page, '/quit', terminal);
+      await expect(title).not.toHaveText('Saved Pi title');
+      await sendTerminalCommand(page, `pi --extension "$REDEVEN_PI_EXTENSION" --session ${resumedID}`, terminal);
+      await expect(title).toHaveText('Saved Pi title', {timeout: 25_000});
+      await sendTerminalCommand(page, '/quit', terminal);
+      await expect(title).not.toHaveText('Saved Pi title');
+      report.checks.push('Shell Pi follows native rename, exit, and exact-ID resume in the same PTY');
     }
     report.checks.push(`${program}: accepted automatic name, distinct group and session, rendered live terminal`);
   }
@@ -150,7 +190,7 @@ try {
   const editor = page.getByRole('dialog', {name: 'Edit group'});
   await expect(editor.getByRole('combobox')).toHaveText('OpenCode');
   await expect(editor.getByTestId('terminal-group-path-input')).toHaveValue(project);
-  await expect(editor.getByRole('checkbox')).toHaveCount(0);
+  await expect(editor.getByRole('checkbox')).toBeChecked();
   await editor.getByRole('button', {name: 'Cancel'}).click();
   await panel.locator(`[data-terminal-view-id="${id}"]`).click();
   await expect(panel.locator('[data-terminal-vacant-slot]:visible')).toHaveAttribute('data-terminal-vacant-slot', vacancy);

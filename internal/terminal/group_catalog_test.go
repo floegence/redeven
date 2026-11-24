@@ -92,10 +92,10 @@ func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
 	manager := newQuietTestManager(t, home)
 	defer manager.Cleanup()
 	manager.agentCacheDir = t.TempDir()
-	if _, _, err := manager.createGroup("Invalid", dir, "pi --help", false); !errors.Is(err, errUnknownLauncher) {
+	if _, _, err := manager.createGroup("Invalid", dir, "pi --help", false, false); !errors.Is(err, errUnknownLauncher) {
 		t.Fatal(err)
 	}
-	_, group, err := manager.createGroup("Chats", dir, "pi", false)
+	_, group, err := manager.createGroup("Chats", dir, "pi", false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,8 +140,8 @@ func TestOpenCodeGroupLaunch(t *testing.T) {
 	dir := t.TempDir()
 	manager := newQuietTestManager(t, dir)
 	t.Cleanup(manager.Cleanup)
-	_, group, err := manager.createGroup("OpenCode", dir, "opencode", true)
-	if err != nil || group.AgentLabels || len(manager.term.ListSessions()) != 0 {
+	_, group, err := manager.createGroup("OpenCode", dir, "opencode", true, false)
+	if err != nil || !group.AgentLabels || len(manager.term.ListSessions()) != 0 {
 		t.Fatalf("create group: %+v, %v", group, err)
 	}
 	bin := t.TempDir()
@@ -193,8 +193,8 @@ func TestOpenCodeMigratesV3GroupBindings(t *testing.T) {
 		t.Fatalf("migrated group: %+v at revision %d", group, catalog.Snapshot().Revision)
 	}
 	launcher := "opencode"
-	snapshot, group, err := catalog.update(want.ID, nil, nil, &launcher, nil)
-	if err != nil || group.ID != want.ID || group.Launcher != launcher || group.AgentLabels || snapshot.Revision != 9 {
+	snapshot, group, err := catalog.update(want.ID, nil, nil, &launcher, nil, nil)
+	if err != nil || group.ID != want.ID || group.Launcher != launcher || !group.AgentLabels || snapshot.Revision != 9 {
 		t.Fatalf("switch to OpenCode: %+v, %v", group, err)
 	}
 }
@@ -206,7 +206,7 @@ func TestAgentLabelsSurviveReopenAndLegacyGroupEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, group, err := catalog.create("Agent", home, "pi", true)
+	_, group, err := catalog.create("Agent", home, "pi", true, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,12 +220,12 @@ func TestAgentLabelsSurviveReopenAndLegacyGroupEdits(t *testing.T) {
 	defer catalog.Close()
 	name := "Renamed"
 	_, group, err = catalog.Update(group.ID, &name, nil)
-	if err != nil || !group.AgentLabels {
+	if err != nil || !group.AgentLabels || !group.AgentPreview {
 		t.Fatalf("legacy update: %+v, %v", group, err)
 	}
 	shell := ""
-	_, group, err = catalog.update(group.ID, nil, nil, &shell, nil)
-	if err != nil || group.AgentLabels {
+	_, group, err = catalog.update(group.ID, nil, nil, &shell, nil, nil)
+	if err != nil || !group.AgentLabels || group.AgentPreview {
 		t.Fatalf("shell update: %+v, %v", group, err)
 	}
 }

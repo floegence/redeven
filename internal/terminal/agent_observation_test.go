@@ -13,38 +13,10 @@ import (
 	termgo "github.com/floegence/floeterm/terminal-go"
 )
 
-func TestCodexWindowObservation(t *testing.T) {
-	for _, test := range []struct{ window, title, phase string }{{"Ready | f04666c8-da18-4e22-a5ba-6fb0034ed1a9", "", "idle"}, {"Ready | ☁︎ f04666c8-da18-4e22-a5ba-6fb0034ed1a9", "", "idle"}, {"Thinking | 查询长沙天气 | 明天", "查询长沙天气 | 明天", "working"}, {"Ready", "", "idle"}, {"project title", "", ""}} {
-		got := codexUpdate(test.window)
-		if got.Phase != test.phase || (got.Title != nil && *got.Title != test.title) || (got.Title == nil) != (test.phase == "") {
-			t.Errorf("%q: %+v", test.window, got)
-		}
-	}
-}
-
-func TestCodexDistributionManifest(t *testing.T) {
-	root := t.TempDir()
-	bin := filepath.Join(root, "bin")
-	if err := os.Mkdir(bin, 0700); err != nil {
-		t.Fatal(err)
-	}
-	entry := filepath.Join(bin, "codex")
-	if err := os.WriteFile(entry, nil, 0700); err != nil {
-		t.Fatal(err)
-	}
-	for _, test := range []struct {
-		manifest string
-		want     bool
-	}{
-		{`{"variant":"codex","entrypoint":"bin/codex"}`, true},
-		{`{"variant":"other","entrypoint":"bin/codex"}`, false},
-		{`{"variant":"codex","entrypoint":"bin/other"}`, false},
-	} {
-		if err := os.WriteFile(filepath.Join(root, "codex-package.json"), []byte(test.manifest), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if knownCodexLauncher(entry) != test.want {
-			t.Errorf("launcher recognition for %s", test.manifest)
+func TestPiSessionIdentity(t *testing.T) {
+	for id, want := range map[string]bool{"release.24-rc_1": true, "X": true, "": false, "-pi": false, "pi/../../other": false, "pi.": false} {
+		if piSessionID.MatchString(id) != want {
+			t.Errorf("unexpected session ID validation for %q", id)
 		}
 	}
 }
@@ -90,7 +62,6 @@ func TestAgentLaunchersFollowPackageEntrypoint(t *testing.T) {
 		command, name, entry string
 		known                func(string) bool
 	}{
-		{"codex", "@openai/codex", "bin/codex.js", knownCodexLauncher},
 		{"pi", "@earendil-works/pi-coding-agent", "dist/bundle/cli.js", knownPiLauncher},
 		{"pi", "@earendil-works/pi-coding-agent", "bin/cli.js", knownPiLauncher},
 	} {
@@ -164,7 +135,7 @@ func TestUnrecognizedLauncherReceivesNoMetadataArguments(t *testing.T) {
 		for _, labels := range []bool{false, true} {
 			program := termgo.Program{Executable: "/bin/sh"}
 			observed := &groupAgentSession{}
-			if read := configureAgentReader(agent, labels, t.TempDir(), observed, &program); read != nil || len(program.Args) > 0 || len(program.Env) > 0 {
+			if read := configureAgentReader(agent, labels, false, t.TempDir(), observed, &program); read != nil || len(program.Args) > 0 || len(program.Env) > 0 {
 				t.Fatalf("%s labels=%t: %+v", agent, labels, program)
 			}
 		}

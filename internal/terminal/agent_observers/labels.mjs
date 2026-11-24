@@ -1,7 +1,9 @@
 import { rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
-const path = process.env.REDEVEN_PI_STATE;
+const path = process.env.REDEVEN_PI_STATE || (process.env.REDEVEN_PI_STATE_DIR && join(process.env.REDEVEN_PI_STATE_DIR, `pi-${process.pid}.json`));
 const labels = process.env.REDEVEN_PI_LABELS === 'true';
+const allowPreview = labels && process.env.REDEVEN_PI_PREVIEW === 'true';
 let pending;
 let writing = false;
 let generation = 0;
@@ -33,13 +35,14 @@ export default function register(api) {
       const identity = session.getSessionId();
       if (!identity) return;
       phase = next;
-      if (labels && !preview) {
+      const title = labels ? (session.getSessionName() || '').slice(0, 160) : '';
+      if (allowPreview && !title && !preview) {
         const entry = session.getEntries().find(entry => entry.type === 'message' && entry.message?.role === 'user');
         const content = entry?.message?.content;
         const text = typeof content === 'string' ? content : content?.find?.(part => part.type === 'text')?.text;
         preview = text?.trim().split('\n', 1)[0].slice(0, 160) || '';
       }
-      pending = labels ? {identity, phase, preview, title: (session.getSessionName() || '').slice(0, 160)} : {identity, phase};
+      pending = {identity, phase, ...(labels && {title}), ...(allowPreview && {preview: title ? '' : preview}), ...(!process.env.REDEVEN_PI_STATE && {observedAt: Date.now()})};
       void flush();
     } catch {}
   }

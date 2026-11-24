@@ -602,7 +602,10 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
   ): TerminalSessionInfo[] => snapshot.flatMap((session) => {
     const pendingMove = pendingSessionGroupMoveById.get(session.id);
     const groupId = pendingMove?.targetGroupId ?? sessionGroupIdById.get(session.id) ?? '';
-    return groupId ? [{ ...session, groupId, conversation: conversations.get(session.id) } as TerminalSessionInfo] : [];
+    const observed = conversations.get(session.id);
+    const context = session.executionContext;
+    const conversation = !observed?.contextRevision || (context?.location?.kind === 'local' && context.revision === observed.contextRevision && context.application?.identity === observed.agent) ? observed : undefined;
+    return groupId ? [{ ...session, groupId, conversation } as TerminalSessionInfo] : [];
   });
 
   const publishProjectedSessions = (authoritative = false) => {
@@ -1093,6 +1096,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       defaultWorkingDir: request.defaultWorkingDir.trim(),
       launcher: request.launcher,
       agentLabels: request.agentLabels,
+      agentPreview: request.agentPreview,
       sortOrder: Math.max(0, ...groups().map((group) => group.sortOrder)) + 1,
       createdAtMs: now,
       updatedAtMs: now,

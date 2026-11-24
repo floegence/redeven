@@ -70,7 +70,8 @@ export function deriveTerminalSessionChrome(input: Readonly<{
     && canonicalDisplayWorkingDir === localCapabilityWorkingDir;
   const localWorkingDir = canUseLocalPath ? localCapabilityWorkingDir : '';
   const remoteWorkingDir = remote ? compact(location?.workingDirectory) : '';
-  const conversation = session.conversation;
+  const observed = session.conversation;
+  const conversation = !observed?.contextRevision || (!remote && observed.contextRevision === context.revision && observed.agent === application?.identity) ? observed : undefined;
   const agentIdentity = conversation?.agent ?? (application?.kind === 'agent_cli'
     ? application.identity as TerminalAgentCliIdentity
     : null);

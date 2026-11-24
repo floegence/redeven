@@ -4758,6 +4758,9 @@ export const redevenWireSchemas = {
               },
               "revision": {
                 "kind": "number"
+              },
+              "context_revision": {
+                "kind": "number"
               }
             },
             "required": [
@@ -5139,6 +5142,9 @@ export const redevenWireSchemas = {
                   ]
                 },
                 "revision": {
+                  "kind": "number"
+                },
+                "context_revision": {
                   "kind": "number"
                 }
               },
@@ -5798,6 +5804,9 @@ export const redevenWireSchemas = {
           },
           "revision": {
             "kind": "number"
+          },
+          "context_revision": {
+            "kind": "number"
           }
         },
         "required": [
@@ -6066,6 +6075,19 @@ export const redevenWireSchemas = {
                 }
               ]
             },
+            "agent_preview": {
+              "kind": "union",
+              "options": [
+                {
+                  "kind": "literal",
+                  "value": false
+                },
+                {
+                  "kind": "literal",
+                  "value": true
+                }
+              ]
+            },
             "id": {
               "kind": "string"
             },
@@ -6140,6 +6162,19 @@ export const redevenWireSchemas = {
             ]
           },
           "agent_labels": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "literal",
+                "value": false
+              },
+              {
+                "kind": "literal",
+                "value": true
+              }
+            ]
+          },
+          "agent_preview": {
             "kind": "union",
             "options": [
               {
