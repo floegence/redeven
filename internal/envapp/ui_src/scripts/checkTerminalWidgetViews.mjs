@@ -41,14 +41,23 @@ try {
   const selected = '[data-terminal-view-id][aria-pressed="true"]';
   const row = (pane, id) => pane.locator(`[data-terminal-view-id="${id}"]`);
   const waitSaved = pane => expect(pane.getByRole('status', { name: 'Saving views', exact: true })).toHaveCount(0);
-  const create = async pane => {
+  const create = async (pane, preset = 'columns') => {
+    const previous = await pane.locator('[data-terminal-view-id]').evaluateAll(rows => rows.map(row => row.dataset.terminalViewId));
     await pane.locator('.terminal-new-view-trigger:enabled').click();
-    await page.locator('[data-terminal-layout-gallery="new"] [data-terminal-layout-option="columns"]:visible').click();
+    await pane.locator(`[data-terminal-layout-gallery="new"] [data-terminal-layout-option="${preset}"]:visible`).click();
+    await expect(pane.locator('[data-terminal-view-id]')).toHaveCount(previous.length + 1);
     await expect(pane.locator(selected)).toHaveCount(1);
+    assert.ok(!previous.includes(await pane.locator(selected).getAttribute('data-terminal-view-id')));
     await waitSaved(pane);
     return { id: await pane.locator(selected).getAttribute('data-terminal-view-id'), name: await pane.locator(selected).innerText(), session: await pane.locator('[data-terminal-runtime-session]:visible').getAttribute('data-terminal-runtime-session') };
   };
+  await left.locator('[data-terminal-group-header="default"] button.terminal-group-action').first().click();
+  await expect(left.locator('[data-terminal-runtime-session]:visible')).toHaveCount(1);
+  await expect(left.locator('[data-terminal-view-id]')).toHaveCount(0);
+  const originalShell = await left.locator('[data-terminal-runtime-session]:visible').getAttribute('data-terminal-runtime-session');
   const first = await create(left), second = await create(right);
+  assert.notEqual(first.session, originalShell);
+  checks.push('create a named view with an existing standalone shell selected');
   assert.notEqual(first.id, second.id);
   await expect(row(right, first.id)).toHaveCount(0);
   await expect(row(left, second.id)).toHaveCount(0);
@@ -127,6 +136,19 @@ try {
   await expect(widget('tests')).toHaveCount(0);
   await expect(left.locator(`[data-terminal-runtime-session="${first.session}"]:visible`)).toHaveCount(1);
   checks.push('cancel retains the window and confirm closes only its two sessions');
+  const presets = { single: 1, columns: 2, rows: 2, 'three-columns': 3, 'main-left': 3, grid: 4 };
+  for (const [preset, panes] of Object.entries(presets)) {
+    const view = await create(left, preset);
+    await expect(left.locator(`[data-terminal-view-layout="${view.id}"] rect`)).toHaveCount(panes);
+    const tabs = left.getByRole('navigation', { name: 'Terminal panes' });
+    if (await tabs.isVisible()) await expect(tabs.getByRole('button')).toHaveCount(panes);
+    else await expect(left.locator('[data-floe-split-pane]:visible')).toHaveCount(panes);
+    await page.reload();
+    await tab('Workbench').click();
+    await expect(row(left, view.id)).toHaveAttribute('aria-pressed', 'true');
+    await expect(left.locator(`[data-terminal-runtime-session="${view.session}"]:visible`)).toHaveCount(1);
+    checks.push(`${preset}: creates, selects and restores the new view`);
+  }
   const output = JSON.stringify({ browser: browser.version(), checks }, null, 2);
   if (process.env.FLOEGENCE_TEST_REPORTS) await writeFile(path.join(process.env.FLOEGENCE_TEST_REPORTS, 'terminal-widget-views.json'), output);
   console.log(output);

@@ -16,7 +16,7 @@ Open versioned apps/terminal/groups.sqlite and views.sqlite before readiness; fu
 
 Thumbnails omit visible labels but keep accessible names/keyboard.
 
-New view opens six unframed layout icons: single, two columns, two rows, three columns, main left and grid. No visible heading or captions; tooltips and accessible names identify each option. Choosing one starts a fresh shell in the current group's startup directory; other panes are independent vacancies. Dismissal changes nothing.
+New view opens six unframed layout icons for single, two columns, two rows, three columns, main left and grid. Tooltips and accessible names identify each option. In Workbench the picker belongs to its terminal window so a template click stays inside that window even while a shell has focus. Choosing a template selects the new view and starts a fresh shell in the current group's startup directory. Other panes are independent vacancies. Dismissing the picker preserves the selection.
 
 Views use terminal_view_catalog v4 and RPC2024–2028 for list, put, delete, notifications and atomic batches. New records retain their creating Activity or widget home even after the last pane is vacated. Migration from v3 preserves every record and revision with an unspecified home. The catalog stores ID, name, published SplitWorkspace geometry, occupancy and timestamps. Only `empty:true` means vacancy. Limits are 64 views, 32 panes, depth 16, 64 KiB layouts, 128-byte IDs and 64-character names. Validate unique nodes, axis and ratio. Check touched revisions and unique session ownership atomically. Deleting a view preserves PTYs.
 

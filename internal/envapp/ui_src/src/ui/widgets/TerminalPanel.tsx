@@ -1805,9 +1805,16 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const selectedSession = activeSessionId();
     setWorkspaceBusy(true);
     try {
-      const id = await beginCreateSession(undefined, group.defaultWorkingDir, group.id, false);
-      if (id && env.env_id() === environment && workspace.activeViewId() === selectedView && (activeSessionId() === selectedSession || activeSessionId() === id)) batch(() => {
-        workspace.newView(id, template); markSessionMounted(id); setActiveSessionId(id);
+      const id = await beginCreateSession(undefined, group.defaultWorkingDir, group.id, false, setError);
+      if (!id || env.env_id() !== environment) return;
+      const active = activeSessionId();
+      const activate = workspace.activeViewId() === selectedView && (!active || active === selectedSession || active === id);
+      batch(() => {
+        workspace.newView(id, template, activate);
+        if (!activate) return;
+        markSessionMounted(id);
+        setActiveSessionId(id);
+        setSessionFilterQuery('');
         if (navigationOverlay()) setSessionDrawerOpen(false);
       });
     } finally { setWorkspaceBusy(false); }
@@ -2552,7 +2559,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   const shouldRestoreTerminalFocus = () => {
-    return !isMobileLayout() || mobileInputMode() === 'system';
+    return (!isMobileLayout() || mobileInputMode() === 'system') && !rootEl?.querySelector('[data-terminal-layout-gallery]');
   };
 
   const ownsTerminalAttachment = () => {
@@ -2643,7 +2650,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           return;
         }
       }
-      if (!terminalFocusOwner() || activeSessionId() !== intent.sessionId) return;
+      if (!terminalFocusOwner() || !shouldRestoreTerminalFocus() || activeSessionId() !== intent.sessionId) return;
       if (!focusOwnerMatchesRestoreIntent(intent)) return;
       if (options.activate === false) viewport.focus({ preventScroll: true });
       else actionsRegistry.get(intent.sessionId)?.focusIfInteractive();
@@ -5097,6 +5104,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       <Show when={!connected()}><div role="status" class="p-2 text-xs text-muted-foreground">{i18n.t('terminal.notConnected')}</div></Show>
       <Show when={connected() || (props.widgetId && permissionReady() && canLaunchProcess(env.env()?.permissions) && (sessions().length || workspace.activeViewId()))}>
         <div inert={!connected()} ref={setNavigationContainer} data-terminal-sidebar-presentation={navigationOverlay() ? 'overlay' : 'inline'}
+          data-floe-dialog-surface-host={variant === 'workbench' ? 'true' : undefined}
+          data-floe-surface-portal-layer={variant === 'workbench' ? 'true' : undefined}
           class="relative flex min-h-0 flex-1 overflow-hidden bg-background">
           <SessionNavigation />
           <div ref={setWorkArea} inert={desktopNavigationOverlay() && sessionDrawerPresent()} data-terminal-work-area="" class="terminal-work-area min-w-0 min-h-0 flex flex-1 flex-col" style={terminalWorkspaceVars()}>

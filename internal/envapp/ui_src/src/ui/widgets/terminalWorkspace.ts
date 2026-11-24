@@ -139,7 +139,7 @@ export function createTerminalWorkspace(options: {
     batch(() => { setActiveVacancy(null); selectViewId(owner?.id ?? null); setLayout(owner?.layout ?? splitWorkspacePane(id)); });
   };
   const leaveView = () => { batch(() => { selectViewId(null); setLayout(null); }); };
-  const newView = (sessionId: string, template: SplitWorkspaceLayout) => {
+  const newView = (sessionId: string, template: SplitWorkspaceLayout, activate = true) => {
     if (!catalog?.ready() || !sessionId) return;
     const firstPane = splitWorkspaceItems(template)[0];
     const instantiate = (node: SplitWorkspaceLayout): TerminalViewLayout => node.type === 'pane'
@@ -149,7 +149,10 @@ export function createTerminalWorkspace(options: {
       const id = 'view-' + crypto.randomUUID();
       const next = instantiate(template);
       catalog.put({ id, name: nextViewName(), home: options.home, layout: next });
-      selectViewId(id); setLayout(next);
+      if (activate) {
+        selectViewId(id);
+        setLayout(next);
+      }
     });
   };
   const removeView = (id: string) => {
