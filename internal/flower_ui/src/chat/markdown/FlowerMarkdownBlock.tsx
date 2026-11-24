@@ -8,7 +8,7 @@ import { cn } from '@floegence/floe-webapp-core';
 import { Check, Copy, ExternalLink } from '@floegence/floe-webapp-core/icons';
 import { enhanceCodeBlock } from '@floegence/floe-webapp-core/code-highlight';
 import { MarkdownMedia, readMarkdownMediaPlaceholder, type MarkdownMediaLabels, type MarkdownMediaProps } from '@floegence/floe-webapp-core/chat';
-import { markdownMediaKind } from '@floegence/floe-webapp-core/chat-media';
+import { markdownMediaKind, safeMarkdownMediaURL } from '@floegence/floe-webapp-core/chat-media';
 
 import { writeTextToClipboard } from '../../clipboard';
 import { createFlowerMarkdownRenderer, isFlowerHTMLPreviewFence } from './markedConfig';
@@ -218,6 +218,8 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
       if (!live || token.type === 'code' && isClosedFence(token.raw)) enhance();
       else finishers.push(enhance);
     }
+    const mountMedia = (node: HTMLElement, source: () => MarkdownMediaProps['source'], state?: () => MarkdownMediaProps['htmlState']) =>
+      render(() => <MarkdownMedia loadTimeoutMs={15_000} source={source()} htmlState={state?.()} labels={resolvedMediaLabels()} resolve={props.resolveMedia} onOpenLink={props.onOpenMediaLink} />, node, undefined, { owner });
     for (const node of element.querySelectorAll<HTMLElement>('[data-floe-markdown-media]')) {
       const source = readMarkdownMediaPlaceholder(node);
       if (!source) continue;
@@ -239,13 +241,35 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
         };
         finishers.push(() => updatePreview?.(current, false));
       }
-      cleanups.push(render(() => <MarkdownMedia loadTimeoutMs={15_000} source={mediaSource()} htmlState={mediaState()} labels={resolvedMediaLabels()} resolve={props.resolveMedia} onOpenLink={props.onOpenMediaLink} />, node));
+      cleanups.push(mountMedia(node, mediaSource, mediaState));
+    }
+    let syncParagraph: ((streaming: boolean) => void) | undefined;
+    if (token.type === 'paragraph' && props.mediaEnabled) {
+      let releasePreview: (() => void) | undefined;
+      syncParagraph = streaming => {
+        releasePreview?.(); releasePreview = undefined;
+        const paragraph = element.firstElementChild;
+        const inline = paragraph?.firstElementChild;
+        const link = inline?.firstElementChild;
+        if (streaming || paragraph?.tagName !== 'P' || paragraph.childNodes.length !== 1 || inline?.childNodes.length !== 1 || !link?.matches('a.flower-chat-md-link')) return;
+        const src = safeMarkdownMediaURL(link.getAttribute('href') ?? '');
+        const kind = src && markdownMediaKind(src);
+        if (!src || !kind || kind === 'html') return;
+        const source = { src, kind, title: link.textContent ?? '' };
+        const node = document.createElement('div');
+        element.append(node);
+        const dispose = mountMedia(node, () => source);
+        releasePreview = () => { dispose(); node.remove(); };
+      };
+      syncParagraph(live);
+      if (live) finishers.push(() => syncParagraph?.(false));
+      cleanups.push(() => releasePreview?.());
     }
     onCleanup(() => {
       for (const cleanup of cleanups) cleanup();
       for (const button of buttons) { iconCleanups.get(button)?.(); iconCleanups.delete(button); mountedButtons.delete(button); }
     });
-    return { dispose, update: (next: import('marked').Token, streaming: boolean) => updatePreview?.(next, streaming) ?? false,
+    return { dispose, syncParagraph, update: (next: import('marked').Token, streaming: boolean) => updatePreview?.(next, streaming) ?? false,
       finish: () => { for (const finish of finishers.splice(0)) finish(); } };
   });
   const isClosedFence = isClosedMarkdownFence;

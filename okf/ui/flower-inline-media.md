@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower inline media
 tags: [flower, media, preview, security]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ Shared Flower renders canonical images/video/audio/screenshots/self-contained HT
 
 ## Authoring and interaction
 `![Title](source)` displays image/video/audio; preview references are inert placeholders. Ordinary updates/health/labels do not reload ready media; real context changes cancel stale work. An `html preview` fence renders fragments/documents; plain `html` renders only a complete document beginning with doctype and html, leaving snippets as source.
+
+Remote links in prose stay navigable even when their URL ends in a media extension. A completed paragraph containing only such a link retains the link and adds a preview. Explicit embeds, local file previews and table previews keep their existing placement. If a resolved remote image cannot be decoded, Floe offers its authorized source link alongside Retry; a failed authorization never grants navigation.
 
 ## Request lifecycle and thread ownership
 One entry per rendered thread serves Markdown/Activity images. Children without trusted working directory cannot resolve against their parent's directory. Close/Escape restores only closing-window focus to a connected trigger, preserving navigation/composer focus.

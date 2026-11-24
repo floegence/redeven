@@ -3,7 +3,7 @@ import type { MarkdownUpdate, MarkdownBlockChange } from '@floegence/floe-webapp
 import { createStreamingTextReveal } from './streamingTextReveal';
 
 type Region = { start: number; length: number; element: HTMLDivElement; code?: { append(text: string): void }; inline?: HTMLSpanElement[]; lengths?: number[]; offsets?: number[]; token: Token; live: boolean; specializedCode?: boolean; incremental?: boolean };
-export type MarkdownDecoration = { dispose(): void; finish?(): void; update?(token: Token, live: boolean): boolean };
+export type MarkdownDecoration = { dispose(): void; finish?(): void; syncParagraph?(live: boolean): void; update?(token: Token, live: boolean): boolean };
 
 // Mutating one huge Text forces Chromium to reshape the complete line. Stable
 // inline boxes keep shaping local while preserving native selection and copy.
@@ -260,6 +260,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
               inlineCleanups.set(node, decorate(node, change.tokens[i], streaming));
             }
             reveal.reveal(added, previousText);
+            if (nodes.length === 1 || nodes.length - added.length + change.deleteCount === 1) cleanups.get(change.id)?.syncParagraph?.(streaming);
           }
         }
       }

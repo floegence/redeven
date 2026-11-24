@@ -111,6 +111,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
   // Tables retain navigable file references; their rich previews use the full
   // Markdown region below the table rather than inheriting a cell's width.
   let tableMedia: Map<string, string> | undefined;
+  let standaloneCellLink: Token | undefined;
   const media = (source: Parameters<typeof markdownMediaPlaceholder>[0], token: MarkdownLinkToken) => {
     const placeholder = markdownMediaPlaceholder(source);
     if (!tableMedia) return placeholder;
@@ -126,6 +127,11 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
         const table = Renderer.prototype.table.call(this, token);
         return table + (previews.size ? `<div class="flower-chat-md-table-previews">${[...previews.values()].join('')}</div>` : '');
       } finally { tableMedia = previous; }
+    },
+    tablecell(token: Tokens.TableCell) {
+      standaloneCellLink = token.tokens.length === 1 ? token.tokens[0] : undefined;
+      try { return Renderer.prototype.tablecell.call(this, token); }
+      finally { standaloneCellLink = undefined; }
     },
     text(token: Tokens.Text | Tokens.Escape) {
       if ('tokens' in token && token.tokens) return this.parser.parseInline(token.tokens);
@@ -145,7 +151,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
       const kind = markdownMediaKind(token.href);
       // HTML previews are host-authorized local files. An external HTML page
       // stays a normal link because the isolated media preview cannot load it.
-      if (options.media && kind && (kind !== 'html' || options.htmlPreviews !== false) && !isExternalHTMLPage(token.href) && safeMediaReference(token.href)) {
+      if (options.media && kind && (standaloneCellLink === token || !/^https?:/i.test(token.href)) && (kind !== 'html' || options.htmlPreviews !== false) && !isExternalHTMLPage(token.href) && safeMediaReference(token.href)) {
         return media({ kind, src: token.href, title: token.text }, token);
       }
       return renderLink(token);

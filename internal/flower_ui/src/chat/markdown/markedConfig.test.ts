@@ -56,6 +56,20 @@ describe('createFlowerMarkdownRenderer', () => {
     expect(escaped).toContain('data-flower-code-language="a&quot;"');
     expect(escaped).not.toContain(' onmouseover=');
   });
+  it('keeps remote media citations navigable in prose and explicitly embeds remote images', () => {
+    const marked = createMarked();
+    marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });
+    const url = 'https://github.com/example/project/blob/main/icons/icon.svg';
+    const prose = marked.parse(`The SVG matches [the committed icon](${url}).`);
+    expect(prose).toContain(`href="${url}"`);
+    expect(prose).not.toContain('data-floe-markdown-media');
+    expect(marked.parse(`The icon is ![Icon](${url}).`)).toContain('data-floe-markdown-media');
+    const table = marked.parse(`| Source |\n| --- |\n| Compared with [the icon](${url}). |`);
+    expect(table).toContain(`href="${url}"`);
+    expect(table).not.toContain('data-floe-markdown-media');
+    expect(marked.parse(`| Source |\n| --- |\n| [Icon](${url}) |`)).toContain('flower-chat-md-table-previews');
+  });
+
   it('opts assistant media into inert placeholders and leaves ordinary HTML code alone', () => {
     const marked = createMarkdownParser({ gfm: true, breaks: false });
     marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });
@@ -114,7 +128,7 @@ describe('createFlowerMarkdownRenderer', () => {
         expect(html).not.toContain('<svg');
       }
     }
-    for (const url of ['/project/report.html', './report.htm', 'https://example.com/demo.mp4', 'https://example.com/chart.png']) {
+    for (const url of ['/project/report.html', './report.htm']) {
       expect(marked.parse(`[Preview](${url})`)).toContain('data-floe-markdown-media');
     }
   });

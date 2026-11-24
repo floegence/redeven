@@ -34,6 +34,43 @@ async function imageBlob(): Promise<Blob> {
 }
 
 describe('Flower inline media', () => {
+  it('keeps a repository SVG citation inline without requesting it and decodes an explicit image', async () => {
+    const pageURL = 'https://github.com/example/project/blob/abc/assets/icon.svg';
+    const rawURL = 'https://example.org/assets/icon.svg';
+    const content = `我也核对了线上目录返回的 SVG 与[已提交的图标](${pageURL})一致。\n\n![Icon](${rawURL})`;
+    const svg = URL.createObjectURL(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>'], { type: 'image/svg+xml' }));
+    const resolve = vi.fn(async () => ({ src: svg }));
+    const root = document.createElement('div'); document.body.append(root);
+    const dispose = render(() => <FlowerMarkdownBlock content={content} mediaEnabled resolveMedia={resolve} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    onTestFinished(() => { dispose(); root.remove(); URL.revokeObjectURL(svg); });
+    await waitFor(() => root.querySelector<HTMLImageElement>('img')?.naturalWidth === 32);
+    const link = root.querySelector<HTMLAnchorElement>('p a');
+    expect(link?.href).toBe(pageURL);
+    expect(link?.closest('p')?.textContent).toBe('我也核对了线上目录返回的 SVG 与已提交的图标一致。');
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve).toHaveBeenCalledWith(expect.objectContaining({ src: rawURL }), expect.any(AbortSignal));
+  });
+
+  it('waits for a completed standalone remote link and never previews it once it becomes prose', async () => {
+    const url = 'https://example.org/icon.svg';
+    const [content, setContent] = createSignal(`[Icon](${url})`);
+    const [live, setLive] = createSignal(true);
+    const resolve = vi.fn(async () => ({ src: previewVideo }));
+    const root = document.createElement('div'); document.body.append(root);
+    const dispose = render(() => <FlowerMarkdownBlock content={content()} streaming={live()} mediaEnabled resolveMedia={resolve} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    onTestFinished(() => { dispose(); root.remove(); });
+    await waitFor(() => Boolean(root.querySelector('a')));
+    expect(root.querySelector('[data-media-kind]')).toBeNull();
+    setContent(content() + ' is the source.'); setLive(false);
+    expect(root.querySelector('[data-media-kind]')).toBeNull();
+    expect(resolve).not.toHaveBeenCalled();
+    setContent(`[Icon](${url})`);
+    await waitFor(() => Boolean(root.querySelector('[data-media-kind="image"]')));
+    expect(root.querySelector('p a')?.getAttribute('href')).toBe(url);
+    setContent(content() + ' is the source.');
+    expect(root.querySelector('[data-media-kind]')).toBeNull();
+  });
+
   it('renders an authorized static SVG file as a real image without a retry placeholder', async () => {
     await page.viewport(1200, 900);
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#385a83"/></svg>';
@@ -46,6 +83,19 @@ describe('Flower inline media', () => {
     await waitFor(() => runtime.querySelector<HTMLImageElement>('.chat-media-image')?.naturalWidth === 32);
     expect(loadMessageFile).toHaveBeenCalledWith(expect.objectContaining({ path: '/managed/source/ui/assets/plugin-icon.svg' }));
     expect(runtime.querySelector('[data-media-state=error]')).toBeNull();
+  });
+
+  it('offers the original remote page when an embedded image cannot decode', async () => {
+    const url = new URL('/', location.href).href;
+    const seed = thread({ thread_id: 'remote-page', messages: [{ id: 'icon', role: 'assistant', status: 'complete', turn_id: 'turn', created_at_ms: 2, content: `![Submitted icon](${url})` }] });
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [seed], loadThread: async () => liveBootstrap(seed, 1) });
+    await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="remote-page"] button')));
+    runtime.querySelector<HTMLButtonElement>('[data-thread-id="remote-page"] button')!.click();
+    await waitFor(() => Boolean(runtime.querySelector('.chat-media-retry')));
+    const link = runtime.querySelector<HTMLAnchorElement>('[data-media-kind="image"] a');
+    expect(link?.href).toBe(url);
+    expect(link?.textContent).toBe(markdownMediaEnUS.open);
+    expect(link?.rel).toBe('noopener noreferrer');
   });
 
   it('keeps embedded application HTML as source while preserving references and file opening', async () => {

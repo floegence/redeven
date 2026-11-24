@@ -339,7 +339,7 @@
         "retry": "重试",
         "expand": "放大预览",
         "collapse": "收起预览",
-        "open": "打开原文件",
+        "open": "打开原链接",
         "close": "关闭预览",
         "generating": "正在生成预览…",
         "incomplete": "生成已中断，可查看已生成的源码。",

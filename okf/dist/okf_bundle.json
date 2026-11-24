@@ -22440,7 +22440,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-08",
+        "reviewed_at": "2026-11-24",
         "tags": [
           "flower",
           "media",
@@ -22450,15 +22450,15 @@
         "title": "Flower inline media",
         "type": "UI Contract"
       },
-      "body_length": 2114,
+      "body_length": 2523,
       "summary": "Shared Flower renders canonical images/video/audio/screenshots/self-contained HTML through released Floe media/isolation. Ready HTML exposes direct authorized file/floating expansion plus source/more in a compact top row. Until ready, expansion is disabled; controls/insets cannot cover content.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Authoring and interaction\n`![Title](source)` displays image/video/audio; preview references are inert placeholders. Ordinary updates/health/labels do not reload ready media; real context changes cancel stale work. An `html preview` fence renders fragments/documents; plain `html` renders only a complete document beginning with doctype and html, leaving snippets as source.\n\n## Request lifecycle and thread ownership\nOne entry per rendered thread serves Markdown/Activity images. Children without trusted working directory cannot resolve against their parent's directory. Close/Escape restores only closing-window focus to a connected trigger, preserving navigation/composer focus.\n\n## Resource and document boundaries\n`/api/fs/file?preview=1` supplies bounded chat previews. SVG previews reuse the existing self-contained vector validator, read at most 512 KiB once, and serve those validated bytes with nosniff, no-store and restrictive sandbox CSP. Scripts, handlers, external resources, XML base, CSS escapes and foreign content remain rejected; non-preview SVG navigation stays unavailable. Released Floe renders the authenticated image blob without a new renderer.\n\nPresentation adds no durable message/lifecycle or Floret API.",
-          "char_count": 1236
+          "body": "## Authoring and interaction\n`![Title](source)` displays image/video/audio; preview references are inert placeholders. Ordinary updates/health/labels do not reload ready media; real context changes cancel stale work. An `html preview` fence renders fragments/documents; plain `html` renders only a complete document beginning with doctype and html, leaving snippets as source.\n\nRemote links in prose stay navigable even when their URL ends in a media extension. A completed paragraph containing only such a link retains the link and adds a preview. Explicit embeds, local file previews and table previews keep their existing placement. If a resolved remote image cannot be decoded, Floe offers its authorized source link alongside Retry; a failed authorization never grants navigation.\n\n## Request lifecycle and thread ownership\nOne entry per rendered thread serves Markdown/Activity images. Children without trusted working directory cannot resolve against their parent's directory. Close/Escape restores only closing-window focus to a connected trigger, preserving navigation/composer focus.\n\n## Resource and document boundaries\n`/api/fs/file?preview=1` supplies bounded chat previews. SVG previews reuse the existing self-contained vector validator, read at most 512 KiB once, and serve those validated bytes with nosniff, no-store and restrictive sandbox CSP. Scripts, handlers, external resources, XML base, CSS escapes and foreign content remain rejected; non-preview SVG navigation stays unavailable. Released Floe renders the authenticated image blob without a new renderer.\n\nPresentation adds no durable message/lifecycle or Floret API.",
+          "char_count": 1645
         },
         {
           "id": "boundaries",
@@ -25986,5 +25986,5 @@
       ]
     }
   ],
-  "source_sha256": "9e85bb08ba186ea9008e6010050ff21e5f47575e639a9716fc4351db6e308c34"
+  "source_sha256": "71706534bb5cae1f81423bbac1094b1d2484290a612e98481e3b8ed1f2bb9af4"
 }
