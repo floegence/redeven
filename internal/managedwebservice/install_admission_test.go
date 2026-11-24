@@ -159,6 +159,31 @@ func TestManagedWorkspaceReviewRenewalBoundaries(t *testing.T) {
 	}
 }
 
+func TestWorkspacePreviewCannotAdmitDeployment(t *testing.T) {
+	manager, registry, req, _ := admissionFixture(t, http.NotFound)
+	req.WorkspacePath, req.PlanDigest, req.WorkspaceOnly = "", "", true
+	preview, err := manager.PreflightInstall(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.PlanDigest, req.WorkspacePath = preview.PlanDigest, preview.WorkspacePath
+	if _, err := manager.Create(t.Context(), req); managedErrorCode(err) != "INSTALL_PREFLIGHT_REQUIRED" {
+		t.Fatalf("workspace-only creation: %v", err)
+	}
+	req.WorkspaceOnly = false
+	if _, err := manager.Create(t.Context(), req); managedErrorCode(err) != "RESOURCE_PLAN_STALE" {
+		t.Fatalf("preview used as admission: %v", err)
+	}
+	if stored, err := registry.GetManagedService(t.Context(), preview.ServiceID); err != nil || stored != nil {
+		t.Fatalf("preview persisted an instance: %v", err)
+	}
+	req.WorkspacePath = ""
+	plan, err := manager.PreflightInstall(t.Context(), req)
+	if err != nil || plan.ServiceID != preview.ServiceID || plan.WorkspacePath != preview.WorkspacePath || plan.PlanDigest == preview.PlanDigest {
+		t.Fatalf("review did not reuse the previewed directory: %+v %v", plan, err)
+	}
+}
+
 func TestInstallAdmissionKeepsChangedReleaseFailureObservable(t *testing.T) {
 	manager, registry, req, driver := admissionFixture(t, func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"versions": map[string]any{"1.0.0": map[string]any{"version": "1.0.0", "dist": map[string]string{"integrity": testNPMIntegrity("changed")}}}})

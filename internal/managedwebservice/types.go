@@ -161,6 +161,7 @@ type SourceSelection struct {
 	ExpectedSHA256 string `json:"expected_sha256,omitempty"`
 }
 type CreateRequest struct {
+	WorkspaceOnly           bool              `json:"workspace_only,omitempty"`
 	Source                  *SourceSelection  `json:"source,omitempty"`
 	SourceOwner             string            `json:"-"`
 	PlanDigest              string            `json:"plan_digest,omitempty"`

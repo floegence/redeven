@@ -2431,10 +2431,11 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     setDeploymentMarketItem(undefined);
   };
   onCleanup(cancelDeploymentSource);
-  const clearInstallSource = () => {
-    const previous = installSourcePreview(); setInstallSourcePreview(undefined);
+  const releaseInstallSource = () => {
+    const previous = installSourcePreview();
     if (previous) void fetchLocalApiJSON(`/_redeven_proxy/api/managed-web-service-templates/source-previews/${encodeURIComponent(previous.candidate_id)}`, {method:'DELETE'}).catch(() => undefined);
   };
+  const clearInstallSource = () => { releaseInstallSource(); setInstallSourcePreview(undefined); };
   const installSource = () => {
     const preview = installSourcePreview();
     return preview ? {candidate_id:preview.candidate_id, sha256:preview.sha256, expected_sha256:preview.expected_sha256} : undefined;
@@ -2632,14 +2633,17 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 	};
 
   const [installReviewSession, setInstallReviewSession] = createSignal(0);
-  const closeTemplateDrawer = () => {
+  let templateDrawerPresent = false;
+  let templateClosePending = false;
+  const finishTemplateClose = () => {
+    if (!templateClosePending) return;
+    templateClosePending = false;
     cancelDeploymentSource();
-    clearInstallSource();
+    setInstallSourcePreview(undefined);
     cancelTemplateDuplicate();
     setInstallReviewSession(value => value + 1);
     setManagedInstallSubmitting(false);
-	setInstallParameters({});
-    setTemplateDrawerOpen(false);
+    setInstallParameters({});
     setTemplateDrawerView('catalog');
     setSelectedTemplateID(null);
     setTemplateDraft(null);
@@ -2648,6 +2652,16 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 		setSelectedTemplateRelease(null);
 		setTemplateRecommendationUnavailable(false);
   };
+  const dismissTemplateDrawer = (transferSource: boolean) => {
+    if (templateClosePending) return;
+    templateClosePending = true;
+    deploymentSourceController?.abort();
+    deploymentSourceController = undefined;
+    if (!transferSource) releaseInstallSource();
+    setTemplateDrawerOpen(false);
+    if (!templateDrawerPresent) finishTemplateClose();
+  };
+  const closeTemplateDrawer = () => dismissTemplateDrawer(false);
 
   const acceptInstallReceipt = (submission: ManagedInstallSubmission, result: ManagedInstallReceipt, authority: () => boolean) => {
     if (!authority()) return;
@@ -2692,6 +2706,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 
   const reviewInstallSubmission = (submission: ManagedInstallSubmission) => {
     if (submission.phase !== 'failed') return;
+    finishTemplateClose();
     cancelDeploymentSource();
     clearInstallSource();
     setDeploymentMarketItem(submission.marketItem);
@@ -2731,8 +2746,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
       setSearchQuery('');
       setArchiveView('active');
       // The submission owns its source candidate until receipt reconciliation.
-      setInstallSourcePreview(undefined);
-      closeTemplateDrawer();
+      dismissTemplateDrawer(true);
     });
     window.requestAnimationFrame(() => {
       if (!authority() || disposed || templateDrawerOpen()) return;
@@ -2881,6 +2895,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     setGitImportOpen(false);
     setMarketSource(undefined);
     closeTemplateDrawer();
+    finishTemplateClose();
     managedOperationPresentation.pruneServices(new Set());
     setCheckingInstallRequests([]);
     setManagedInstallSubmitting(false);
@@ -2978,16 +2993,18 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   });
   const installSelection = createMemo(() => {
     const template = selectedTemplate();
-    if (!templateDrawerOpen() || templateDrawerView() !== 'install' || deploymentSourceLoading() || deploymentSourceError() || !template?.available || installedServiceForTemplate(template.template_id) || installSubmissions().some(item => item.template.service_family_id === template.service_family_id && item.phase !== 'failed') || !canManageManagedService() || templateRecommendationUnavailable() || !requiredNoticesAccepted(template.notices, installNoticeAcceptances())) return null;
+    if (!templateDrawerOpen() || templateDrawerView() !== 'install' || deploymentSourceLoading() || deploymentSourceError() || !template?.available || installedServiceForTemplate(template.template_id) || installSubmissions().some(item => item.template.service_family_id === template.service_family_id && item.phase !== 'failed') || !canManageManagedService()) return null;
     const parameters = {...selectedTemplateRelease()?.parameters, ...installParameters()};
-    if ((template.effective_spec?.parameters ?? template.spec?.parameters ?? []).some(parameter => parameter.required && !(parameters[parameter.name] ?? parameter.default ?? '').trim())) return null;
+    const workspaceOnly = templateRecommendationUnavailable() || !requiredNoticesAccepted(template.notices, installNoticeAcceptances()) || (template.effective_spec?.parameters ?? template.spec?.parameters ?? []).some(parameter => parameter.required && !(parameters[parameter.name] ?? parameter.default ?? '').trim());
+    if (workspaceOnly && workspacePath()) return null;
     return {
+      workspaceOnly,
       identity: JSON.stringify([installReviewSession(), managedResource.identity(), ctx.resourceCacheAccess?.().generation, template.template_id, template.revision, template.source_sha256]),
-      request: {source:installSource(), template_id: template.template_id, deployment: template.deployment, workspace_path: workspacePath().trim(), access_mode: managedAccessMode(), parameters, accepted_notice_revisions: acceptedNoticeRevisions(template.notices, installNoticeAcceptances()), target_release_id: selectedTemplateRelease()?.candidate.candidate_id},
+      request: {source:installSource(), template_id: template.template_id, deployment: template.deployment, workspace_path: workspacePath().trim(), access_mode: managedAccessMode(), parameters: workspaceOnly ? {} : parameters, accepted_notice_revisions: workspaceOnly ? {} : acceptedNoticeRevisions(template.notices, installNoticeAcceptances()), target_release_id: selectedTemplateRelease()?.candidate.candidate_id},
     };
   });
   const installPreparation = createManagedServiceInstallPreparation(installSelection);
-  const installWorkspacePath = () => installPreparation.workspacePath() ?? workspacePath();
+  const installWorkspacePath = createMemo<string>(previous => templateDrawerOpen() ? installPreparation.workspacePath() ?? workspacePath() : previous, '');
   const installPreparationError = () => {
     const error = installPreparation.error();
     if (installWorkspaceReviewLost()) return i18n.t('webServices.managed.installWorkspaceReviewLost');
@@ -3302,6 +3319,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   };
 
   const openTemplateCatalog = () => {
+    finishTemplateClose();
     setInstallReviewSession(value => value + 1);
     setManagedInstallSubmitting(false);
     setTemplateDrawerView('catalog');
@@ -3326,6 +3344,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   };
 
 	const beginTemplateInstall = (template: ManagedCatalogTemplate, preserveRelease = false) => {
+    finishTemplateClose();
     setInstallReviewSession(value => value + 1);
     setManagedInstallSubmitting(false);
 		if (!preserveRelease) {
@@ -3407,6 +3426,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 
   const beginTemplateEdit = (template: ManagedCatalogTemplate) => {
     if (!template.editable) return;
+    finishTemplateClose();
     setTemplateDraft(draftFromTemplate(template));
     setTemplateValidationVisible(false);
     setTemplateDrawerView('editor');
@@ -4203,6 +4223,10 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
       <EnvAppDrawer
         open={presented() && (templateDrawerOpen())}
         class={templateDrawerView() === 'install' ? 'service-template-install-drawer' : 'service-template-explorer-drawer'}
+        onPresenceChange={present => {
+          templateDrawerPresent = present;
+          if (!present) untrack(finishTemplateClose);
+        }}
         bodyClass="h-full"
         onOpenChange={(open) => {
           if (templateSaving()) return;
@@ -4322,9 +4346,9 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                     <h3>{i18n.t('webServices.managed.workspaceSection')}</h3>
                     <Button type="button" size="sm" variant="ghost" data-testid="managed-workspace-picker-trigger" onClick={openWorkspacePicker} disabled={managedInstallSubmitting()}>{i18n.t('webServices.managed.chooseWorkspace')}</Button>
                   </div>
-                  <div class="service-install-workspace">
+                  <div class="service-install-workspace" aria-busy={!installWorkspacePath() && installPreparation.loading()}>
                     <FolderOpen class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span class="min-w-0 break-all font-mono" title={installWorkspacePath()} data-testid="managed-workspace-path" data-path={installWorkspacePath()}>{installWorkspacePath() || i18n.t('webServices.managed.workspacePlaceholder')}</span>
+                    <span class="min-w-0 break-all font-mono" title={installWorkspacePath()} data-testid="managed-workspace-path" data-path={installWorkspacePath()}>{installWorkspacePath() || i18n.t('webServices.managed.defaultWorkspace')}</span>
                   </div>
                   <Show when={!workspaceUsesRecommendedPath()}>
                     <p class="service-install-warning"><AlertTriangle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{i18n.t('webServices.managed.workspaceCustomDescription')}</p>

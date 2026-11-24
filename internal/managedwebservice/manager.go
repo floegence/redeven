@@ -562,6 +562,9 @@ func servicePresentation(service pfregistry.ManagedService, facts ServiceFacts, 
 }
 
 func (m *Manager) Create(ctx context.Context, req CreateRequest) (*CreateResult, error) {
+	if req.WorkspaceOnly {
+		return nil, serviceError("INSTALL_PREFLIGHT_REQUIRED", "Review the complete deployment before installing.", 409, false, nil)
+	}
 	if err := validateRequestID(req.RequestID); err != nil {
 		return nil, err
 	}

@@ -223,7 +223,7 @@
   .service-install-field__heading h3, .service-install-parameter label { color: var(--floe-ink-soft); font-size: 12px; font-weight: 500; }
   .service-install-field__heading button { min-width: 0; height: auto; min-height: 28px; padding: 4px 8px; white-space: normal; text-align: end; }
   .service-install-release { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
-  .service-install-workspace { display: flex; align-items: flex-start; gap: 8px; color: var(--foreground); font-size: 12px; line-height: 1.7; }
+  .service-install-workspace { display: flex; align-items: flex-start; gap: 8px; min-block-size: 2lh; color: var(--foreground); font-size: 12px; line-height: 1.7; }
   .service-install-workspace > svg { margin-top: 2px; color: var(--floe-ink-soft); }
   .service-install-parameter { display: grid; gap: 8px; padding: 16px 0; }
   .service-install-warning { display: flex; align-items: flex-start; gap: 7px; margin-top: 10px; color: var(--warning); font-size: 11px; line-height: 1.6; }

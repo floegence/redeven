@@ -261,10 +261,10 @@ describe('Web Services product interaction', () => {
     expect(consent.getBoundingClientRect().bottom).toBeLessThan(submit.getBoundingClientRect().top);
     expect(details.open).toBe(true);
   });
-  it('prepares the chosen mode after consent and deploys with one click', async () => {
+  it.each([1120, 390])('prepares the chosen mode after consent and deploys with one click at %ipx', async width => {
     const template = installFixture(true);
     template.default_workspace_path = '';
-    const workspace = '/services/instances/compact-install/workspace';
+    const workspace = `/environment/${'dedicated-volume/'.repeat(5)}managed-web-services/instances/compact-install/workspace`;
     const normalFetch = api.fetch.getMockImplementation()!;
     let resolvePlan!: (value: unknown) => void;
     const plan = new Promise(resolve => {resolvePlan = resolve;});
@@ -274,28 +274,37 @@ describe('Web Services product interaction', () => {
       if (url.endsWith('/install-plans')) {
         const request = JSON.parse(String(options?.body));
         expect(request.workspace_path).toBe('');
-        if (request.access_mode === 'desktop_loopback') return {service_id: operation.service_id, expires_at_unix_ms: Date.now() + 60000, plan_digest: 'initial-review', workspace_path: workspace};
+        if (request.workspace_only) return {service_id: operation.service_id, expires_at_unix_ms: Date.now() + 60000, plan_digest: 'workspace-preview', workspace_path: workspace};
+        if (request.access_mode === 'desktop_loopback') {
+          expect(request.plan_digest).toBe('workspace-preview');
+          return {service_id: operation.service_id, expires_at_unix_ms: Date.now() + 60000, plan_digest: 'initial-review', workspace_path: workspace};
+        }
         expect(request.plan_digest).toBe('initial-review');
         return plan;
       }
       if (url.endsWith('/managed-web-services') && options?.method === 'POST') return {service: {...base, service_id: operation.service_id, template_id: template.template_id}, operation};
       return normalFetch(url, options);
     });
-    await mount();
+    await mount(width);
+    await page.viewport(width, 960);
     const panel = await openInstall();
     const submit = panel.querySelector<HTMLButtonElement>('[data-testid="managed-install-submit"]')!;
     const notice = panel.querySelector<HTMLElement>('[data-testid="managed-template-notices"]')!;
     expect(notice.getBoundingClientRect().height).toBeGreaterThan(0);
     expect(notice.closest('details')).toBeNull();
     expect(submit.disabled).toBe(true);
+    await expect.element(page.getByTestId('managed-workspace-path')).toHaveTextContent(workspace);
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+    const noticeTop = notice.getBoundingClientRect().top;
     await userEvent.click(page.elementLocator(notice.querySelector<HTMLInputElement>('input[type=checkbox]')!.closest('label')!));
     await expect.element(page.getByTestId('managed-install-submit')).toBeEnabled();
+    expect(notice.getBoundingClientRect().top).toBe(noticeTop);
     const details = panel.querySelector<HTMLDetailsElement>('[data-testid="managed-install-options"]')!;
     details.querySelector('summary')!.focus();
     await userEvent.keyboard('{Enter}');
     const radios = details.querySelectorAll<HTMLInputElement>('input[type="radio"]');
     radios[1].focus(); await userEvent.keyboard('{ArrowLeft}');
-    await expect.poll(() => api.fetch.mock.calls.filter(([url]) => String(url).endsWith('/install-plans')).length).toBe(2);
+    await expect.poll(() => api.fetch.mock.calls.filter(([url]) => String(url).endsWith('/install-plans')).length).toBe(3);
     expect(submit.disabled).toBe(true);
     expect(document.querySelector('[data-testid="managed-install-form"]')).toBeTruthy();
     expect(api.fetch.mock.calls.filter(([url]) => String(url).endsWith('/install-plans')).at(-1)?.[1]?.body).toContain('"access_mode":"unified_proxy"');
@@ -310,6 +319,24 @@ describe('Web Services product interaction', () => {
     const requests = api.fetch.mock.calls.filter(([url, options]) => String(url).endsWith('/managed-web-services') && options?.method === 'POST');
     expect(requests).toHaveLength(1);
     expect(JSON.parse(String(requests[0][1]?.body))).toMatchObject({access_mode: 'unified_proxy', accepted_notice_revisions: {'trusted-workspace': 1}, plan_digest: 'compact-reviewed', workspace_path: workspace});
+  });
+  it('keeps the deployment on screen until backdrop dismissal finishes', async () => {
+    installFixture();
+    await mount();
+    const panel = await openInstall();
+    await expect.element(page.getByTestId('managed-install-submit')).toBeEnabled();
+    const drawer = panel.querySelector<HTMLElement>('[data-testid="service-template-drawer"]')!;
+    const path = page.getByTestId('managed-workspace-path');
+    const visiblePath = path.element().textContent;
+    const outside = document.elementFromPoint(Math.max(1, panel.getBoundingClientRect().left / 2), window.innerHeight / 2) as HTMLElement;
+    expect(outside.hasAttribute('data-floe-dialog-backdrop')).toBe(true);
+    outside.click();
+    expect(drawer.isConnected).toBe(true);
+    expect(drawer.dataset.view).toBe('install');
+    expect(drawer.querySelector('[data-testid="managed-workspace-path"]')?.textContent).toBe(visiblePath);
+    await expect.poll(() => drawer.isConnected).toBe(false);
+    await userEvent.click(page.getByTestId('service-templates-button'));
+    await expect.element(page.getByTestId('service-template-primary')).toBeVisible();
   });
   for (const kind of ['host', 'container', 'compose'] as const) for (const width of [1120, 390]) {
     it(`deploys a discovered ${kind} directly with stable preparation and retry at ${width}px`, async () => {
@@ -382,8 +409,8 @@ describe('Web Services product interaction', () => {
       if (evidence) await page.screenshot({path: `${evidence}/market-${kind}-${width}-prepared.png`});
       await userEvent.click(page.elementLocator(submit));
       await expect.element(page.getByTestId('managed-install-submission')).toBeVisible();
-      expect(document.querySelector('[data-testid="managed-install-form"]')).toBeNull();
       expect(requests).toBe(1);
+      await expect.poll(() => document.querySelector('[data-testid="managed-install-form"]')).toBeNull();
       const operation = {operation_id: 'market-operation', service_id: 'compact-install', action: 'install', state: 'succeeded', stage: 'completed', progress_current: 7, progress_total: 7};
       const service = {...base, ...template, service_id: 'compact-install'};
       records = [service];

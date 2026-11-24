@@ -44,8 +44,13 @@ func (m *Manager) PreflightInstall(ctx context.Context, req CreateRequest) (*Ins
 	if !template.Available || template.Spec == nil {
 		return nil, serviceError("TEMPLATE_UNAVAILABLE", "The template needs to be corrected before installation.", 409, true, nil)
 	}
-	if _, _, err := resolveTemplateInputs(*template.Spec, req.Parameters, req.AcceptedNoticeRevisions); err != nil {
-		return nil, err
+	if !req.WorkspaceOnly {
+		if err := validateAcceptedNotices(*template, req.AcceptedNoticeRevisions); err != nil {
+			return nil, err
+		}
+		if _, _, err := resolveTemplateInputs(*template.Spec, req.Parameters, req.AcceptedNoticeRevisions); err != nil {
+			return nil, err
+		}
 	}
 	services, err := m.registry.ListManagedServices(ctx)
 	if err != nil {
@@ -82,7 +87,10 @@ func (m *Manager) PreflightInstall(ctx context.Context, req CreateRequest) (*Ins
 			return nil, serviceError("RESOURCE_IN_USE", "The workspace is already associated with another service. Choose an independent directory.", 409, true, nil)
 		}
 	}
-	fingerprint := installRequestFingerprint(req)
+	fingerprint := ""
+	if !req.WorkspaceOnly {
+		fingerprint = installRequestFingerprint(req)
+	}
 	plan := InstallPlan{ServiceID: id, WorkspacePath: req.WorkspacePath, WorkspaceOwnership: ownership, ExpiresAtUnixMs: time.Now().Add(updatePlanTTL).UnixMilli()}
 	plan.PlanDigest = requestFingerprint(id, fingerprint, digest, rand.Text())
 	m.mu.Lock()

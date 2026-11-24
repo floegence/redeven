@@ -2465,13 +2465,16 @@ describe('EnvPortForwardsPage', () => {
     } finally { dispose(); }
   });
 
-  it('waits for required inputs before preparing a deployment', async () => {
+  it('shows the managed directory before required inputs and retains it when inputs are cleared', async () => {
     const fixture = installHandoffFixture();
+    fixture.template.default_workspace_path = '';
     Object.assign(fixture.template.spec.parameters[1], {required: true});
     const dispose = render(() => <EnvPortForwardsPage />, host);
     try {
       await flushPage(); await fixture.open();
-      expect(localApiMocks.fetchLocalApiJSON.mock.calls.filter(([url]) => String(url).endsWith('/install-plans'))).toHaveLength(0);
+      const plans = () => localApiMocks.fetchLocalApiJSON.mock.calls.filter(([url]) => String(url).endsWith('/install-plans')).map(([, options]) => JSON.parse(String(options?.body)));
+      expect(plans()).toEqual([expect.objectContaining({workspace_only: true, parameters: {}, accepted_notice_revisions: {}})]);
+      expect(host.querySelector('[data-testid="managed-workspace-path"]')?.textContent).toBe(fixture.receipt.service.workspace_path);
       expect(fixture.findButton('Deploy').disabled).toBe(true);
       const input = host.querySelector<HTMLInputElement>('#install-parameter-registry_token')!;
       input.value = 'user-token'; input.dispatchEvent(new Event('input', {bubbles: true}));
@@ -2479,7 +2482,10 @@ describe('EnvPortForwardsPage', () => {
       expect(fixture.findButton('Deploy').disabled).toBe(false);
       expect(fixture.posts()).toHaveLength(0);
       input.value = ''; input.dispatchEvent(new Event('input', {bubbles: true}));
+      await flushPage();
       expect(fixture.findButton('Deploy').disabled).toBe(true);
+      expect(plans()).toHaveLength(2);
+      expect(host.querySelector('[data-testid="managed-workspace-path"]')?.textContent).toBe(fixture.receipt.service.workspace_path);
     } finally { dispose(); }
   });
 
