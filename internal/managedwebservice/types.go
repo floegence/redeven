@@ -508,6 +508,7 @@ type ManagedEntranceContext struct {
 }
 
 type OpenSession struct {
+	ManagedServiceID string                       `json:"managed_service_id,omitempty"`
 	LaunchGeneration string                       `json:"launch_generation,omitempty"`
 	ManagedEntrance  *ManagedEntranceContext      `json:"managed_entrance,omitempty"`
 	State            string                       `json:"state"`

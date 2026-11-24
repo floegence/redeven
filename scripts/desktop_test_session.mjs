@@ -166,7 +166,7 @@ export async function runCommand(command, superviseTree = true) {
   });
   const ended = new Promise((resolve, reject) => {
     child.once('error', reject);
-    child.once('exit', (code, signal) => resolve({ code, signal }));
+    child.once('close', (code, signal) => resolve({ code, signal }));
   });
   ended.catch(() => {});
   const identity = child.pid ? processIdentity(child.pid) : null;

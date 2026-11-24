@@ -3,7 +3,7 @@ export const DESKTOP_WEB_SERVICE_BROWSER_ACTION_CHANNEL = 'redeven-desktop:web-s
 export const DESKTOP_WEB_SERVICE_BROWSER_STATE_UPDATED_CHANNEL = 'redeven-desktop:web-service-browser-state-updated';
 
 export type DesktopWebServiceBrowserAction =
-  | Readonly<{ action: 'back' | 'forward' | 'reload' | 'stop' | 'toggle_devtools' | 'open_external' }>
+  | Readonly<{ action: 'back' | 'forward' | 'reload' | 'stop' | 'toggle_devtools' | 'open_external' | 'service_login' }>
   | Readonly<{ action: 'navigate'; address: string }>;
 
 export type DesktopWebServiceBrowserState = Readonly<{
@@ -14,6 +14,9 @@ export type DesktopWebServiceBrowserState = Readonly<{
   can_go_forward: boolean;
   devtools_open: boolean;
   open_external_available: boolean;
+  login_available?: boolean;
+  login_remembered?: boolean;
+  login_offer?: boolean;
   open_external_unavailable_reason?: string;
   error_message?: string;
 }>;
@@ -38,6 +41,7 @@ export function normalizeDesktopWebServiceBrowserAction(value: unknown): Desktop
     || action === 'stop'
     || action === 'toggle_devtools'
     || action === 'open_external'
+    || action === 'service_login'
   ) {
     return { action };
   }
@@ -59,6 +63,8 @@ export function normalizeDesktopWebServiceBrowserState(value: unknown): DesktopW
     can_go_forward: candidate.can_go_forward === true,
     devtools_open: candidate.devtools_open === true,
     open_external_available: candidate.open_external_available !== false,
+    ...(candidate.login_available === true ? { login_available: true, login_remembered: candidate.login_remembered === true } : {}),
+    ...(candidate.login_offer === true ? { login_offer: true } : {}),
     ...(externalUnavailableReason ? { open_external_unavailable_reason: externalUnavailableReason } : {}),
     ...(errorMessage ? { error_message: errorMessage } : {}),
   };

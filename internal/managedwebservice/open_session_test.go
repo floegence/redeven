@@ -144,7 +144,7 @@ func TestContainerAndComposeOpenPreserveAppliedNonRootPath(t *testing.T) {
 			spec.Endpoint.Path = "/changed"
 			updateRuntimeResolutionTestTemplate(t, registry, template, spec)
 			session, err := manager.OpenSession(context.Background(), service.ServiceID, OpenSessionRequest{RequestID: "applied-static-opening"})
-			if err != nil || session.AppPath != "/dashboard?tab=initial#panel" {
+			if err != nil || session.ManagedServiceID != service.ServiceID || session.ManagedEntrance != nil || session.AppPath != "/dashboard?tab=initial#panel" {
 				t.Fatalf("applied path=%+v err=%v", session, err)
 			}
 			session, err = manager.OpenSession(context.Background(), service.ServiceID, OpenSessionRequest{RequestID: "refresh-fixed-opening", Refresh: true})

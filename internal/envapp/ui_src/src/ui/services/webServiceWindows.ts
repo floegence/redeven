@@ -148,6 +148,8 @@ export async function openWebServiceRoute(
   preparationID?: string,
   managedEntrance?: ManagedWebEntranceContext,
   assertCurrent: () => void = () => {},
+  managedServiceID?: string,
+  temporaryLogin?: boolean,
 ): Promise<void> {
   let browserTargetURL: string;
   if (route.kind === 'center_application') {
@@ -178,6 +180,8 @@ export async function openWebServiceRoute(
       access_mode: accessMode,
       presentation,
       ...(managedEntrance ? {managed_entrance: managedEntrance} : {}),
+      ...(managedServiceID ? { managed_service_id: managedServiceID } : {}),
+      ...(managedServiceID && temporaryLogin ? { temporary_login: true } : {}),
       ...(preparationID ? { preparation_id: preparationID } : {}),
     });
     if (!response?.ok) throw new WebServiceWindowOpenError(response?.message || copy.desktopWindowFailed);

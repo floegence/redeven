@@ -10,6 +10,7 @@ import {
   processIdentity,
   stopOwnedProcess,
   processPorts,
+  runCommand,
   stopTarget,
 } from './desktop_test_session.mjs';
 import net from 'node:net';
@@ -17,6 +18,10 @@ import net from 'node:net';
 // Scope: acceptance orchestration only. Owner: the supervisor. Acceptance:
 // every outcome is bounded and verified; production quit/runtime semantics stay intact.
 const fixture = new URL('./fixtures/desktop-test-session/scenario.mjs', import.meta.url);
+test('cleanup commands drain inherited output before returning their JSON', async () => {
+  const output = await runCommand({ file: process.execPath, args: ['-e', `require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => console.log(JSON.stringify({done: true})), 150)'], {stdio: ['ignore', 1, 2]}).unref()`] });
+  assert.deepEqual(JSON.parse(output), { done: true });
+});
 test('Darwin reads the same cumulative CPU seconds as the measured process', { skip: process.platform !== 'darwin' }, () => {
   const sample = () => JSON.parse(execFileSync('python3', [path.join(import.meta.dirname, 'desktop_test_processes.py'), '--cpu-seconds', String(process.pid)], { encoding: 'utf8' }));
   const own = () => {

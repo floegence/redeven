@@ -38,6 +38,6 @@ export async function openWebServiceTarget(options: {
       openingLocalProxy: i18n.t('webServices.status.openingLocalProxy'), updating: i18n.t('webServices.status.updating'),
       requestingEntryTicket: i18n.t('webServices.status.requestingEntryTicket'), desktopWindowFailed: i18n.t('webServices.errors.desktopWindowFailed'),
       popupBlocked: i18n.t('webServices.errors.popupBlocked'),
-    }, popup, 'browser', undefined, managedEntrance, assertCurrent);
+    }, popup, 'browser', undefined, managedEntrance, assertCurrent, forward.managed_service_id, forward.temporary_login);
   } catch (error) { popup?.close(); throw error; }
 }

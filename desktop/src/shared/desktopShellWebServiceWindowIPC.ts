@@ -11,6 +11,8 @@ export type ForwardWindowPresentation = 'browser' | 'application' | 'desktop';
 export type ManagedWebEntranceContext = Readonly<{service_id: string; launch_generation: string}>;
 
 export type DesktopShellOpenWebServiceWindowRequest = Readonly<{
+  temporary_login?: boolean;
+  managed_service_id?: string;
   url: string;
   forward_id: string;
   target_url: string;
@@ -21,6 +23,8 @@ export type DesktopShellOpenWebServiceWindowRequest = Readonly<{
 }>;
 
 export type NormalizedDesktopShellOpenWebServiceWindowRequest = Readonly<{
+  temporary_login?: boolean;
+  managed_service_id?: string;
   url: string;
   forward_id: string;
   target_url: string;
@@ -76,7 +80,10 @@ export function normalizeDesktopShellOpenWebServiceWindowRequest(value: unknown)
       if (!entrance || !/^[a-zA-Z0-9_-]{1,128}$/u.test(compact(entrance.service_id)) || !compact(entrance.launch_generation) || compact(entrance.launch_generation).length > 512 || /[\r\n\0]/u.test(compact(entrance.launch_generation))) return null;
       managedEntrance = {service_id: compact(entrance.service_id), launch_generation: compact(entrance.launch_generation)};
     }
-    return { ...(managedEntrance ? {managed_entrance: managedEntrance} : {}), url: url.toString(), forward_id: forwardID, target_url: targetURL.toString(), access_mode: accessMode, presentation, ...(preparationID ? { preparation_id: preparationID } : {}) };
+    const instance = candidate.managed_service_id;
+    if (instance !== undefined && (typeof instance !== 'string' || !/^[\w-]{1,128}$/u.test(instance) || (managedEntrance && managedEntrance.service_id !== instance))) return null;
+    if (candidate.temporary_login !== undefined && (typeof candidate.temporary_login !== 'boolean' || !instance)) return null;
+    return { ...(candidate.temporary_login === true ? { temporary_login: true } : {}), ...(instance ? { managed_service_id: instance } : {}), ...(managedEntrance ? {managed_entrance: managedEntrance} : {}), url: url.toString(), forward_id: forwardID, target_url: targetURL.toString(), access_mode: accessMode, presentation, ...(preparationID ? { preparation_id: preparationID } : {}) };
   } catch {
     return null;
   }

@@ -108,7 +108,7 @@ func (m *Manager) openExistingSession(ctx context.Context, serviceID string, ref
 	if launchErr != nil || activeErr != nil || active != nil || currentLaunch.Generation != launch.Generation || current.RuntimeIdentity != service.RuntimeIdentity || current.RuntimeSpecSHA256 != service.RuntimeSpecSHA256 || *currentForward != *forward {
 		return nil, serviceError("RESOURCE_PLAN_STALE", "The service instance changed while its opening information was prepared. Open the current instance again.", 409, true, nil)
 	}
-	session := &OpenSession{State: "ready", Forward: forward, AppPath: appPath, LaunchGeneration: launch.Generation}
+	session := &OpenSession{State: "ready", ManagedServiceID: service.ServiceID, Forward: forward, AppPath: appPath, LaunchGeneration: launch.Generation}
 	if bootstrap {
 		session.ManagedEntrance = &ManagedEntranceContext{ServiceID: serviceID, LaunchGeneration: launch.Generation}
 	}

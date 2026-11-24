@@ -1985,6 +1985,11 @@
     "retry": "重新連線",
     "retrying": "正在重新連線…"
   },
+  "serviceLogin": {
+    "forgetAll": "清除此服務的所有登入資料",
+    "offers": "提示儲存登入資訊",
+    "title": "服務登入", "remember": "在此裝置記住登入狀態", "temporary": "在暫用視窗中重新開啟", "forget": "清除記住的登入狀態", "save": "儲存此表單中的登入資訊", "fill": "填入已儲存的登入資訊", "remove": "刪除已儲存的登入資訊…", "key": "服務存取金鑰", "unavailable": "目前無法安全儲存憑證，仍可手動登入。", "noForm": "沒有相符的登入欄位。若要儲存，請先填妥登入資訊，再送出表單。", "replace": "更新這筆已儲存的登入資訊？", "cancel": "取消"
+  },
   "webServiceBrowser": {
     "reservedPathTitle": "暫不支援此頁面",
     "viewDetails": "查看詳情",

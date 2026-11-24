@@ -18,6 +18,8 @@ export type WebServiceBrowserCopy = Readonly<{
   developerToolsLabel: string;
   openExternalLabel: string;
   secureRouteLabel: string;
+  loginLabel?: string;
+  saveLoginLabel?: string;
 }>;
 
 function htmlEscape(value: unknown): string {
@@ -79,6 +81,9 @@ export function buildWebServiceBrowserDocumentURL(
     .nav-button:disabled { opacity: .34; cursor: default; }
     .nav-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .nav-button svg[hidden] { display: none; }
+    .nav-button[hidden] { display: none; }
+    #browser-login[data-offer="true"] { background: var(--primary-soft); color: var(--primary); }
+    #browser-login[data-remembered="true"] { color: var(--primary); }
     .address-wrap { min-width: 0; height: 38px; flex: 1 1 auto; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--address); }
     .address-input::placeholder { color: inherit; opacity: 1; }
     .route-mark { width: 16px; height: 16px; flex: 0 0 16px; color: var(--foreground); }
@@ -131,6 +136,8 @@ export function buildWebServiceBrowserDocumentURL(
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
       </button>
     </div>
+    <button id="browser-login" class="nav-button" type="button" hidden aria-haspopup="menu" data-login-label="${htmlEscape(copy.loginLabel)}" data-offer-label="${htmlEscape(copy.saveLoginLabel)}" aria-label="${htmlEscape(copy.loginLabel)}" title="${htmlEscape(copy.loginLabel)}">
+    </button>
     <button id="browser-devtools" class="nav-button" type="button" aria-label="${htmlEscape(copy.developerToolsLabel)}" title="${htmlEscape(copy.developerToolsLabel)}" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 9-3 3 3 3"/><path d="m16 9 3 3-3 3"/><path d="m14 6-4 12"/></svg>
     </button>

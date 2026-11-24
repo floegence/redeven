@@ -3940,6 +3940,7 @@
       "delete": "削除",
       "cancel": "キャンセル",
       "openServiceTooltip": "サービスを開く",
+      "openTemporary": "一時ウィンドウで開く",
       "openEnvironmentService": "この環境の Web サービスで開く",
       "editServiceTooltip": "サービス情報を編集",
       "deleteServiceTooltip": "サービスを削除"

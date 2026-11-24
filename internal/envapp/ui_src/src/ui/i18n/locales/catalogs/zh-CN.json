@@ -3940,6 +3940,7 @@
       "delete": "删除",
       "cancel": "取消",
       "openServiceTooltip": "打开服务",
+      "openTemporary": "在临时窗口中打开",
       "openEnvironmentService": "在当前环境的 Web 服务中打开",
       "editServiceTooltip": "编辑服务信息",
       "deleteServiceTooltip": "删除服务"

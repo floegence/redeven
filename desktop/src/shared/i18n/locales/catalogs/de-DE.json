@@ -1985,6 +1985,11 @@
     "retry": "Erneut verbinden",
     "retrying": "Verbindung wird wiederhergestellt…"
   },
+  "serviceLogin": {
+    "forgetAll": "Alle Anmeldedaten für diesen Dienst löschen",
+    "offers": "Speichern von Anmeldedaten anbieten",
+    "title": "Dienstanmeldung", "remember": "Auf diesem Gerät angemeldet bleiben", "temporary": "In temporärem Fenster erneut öffnen", "forget": "Gespeicherte Sitzung löschen", "save": "Anmeldedaten aus diesem Formular speichern", "fill": "Gespeicherte Anmeldedaten einfügen", "remove": "Gespeicherte Anmeldedaten löschen…", "key": "Zugriffsschlüssel", "unavailable": "Der sichere Speicher ist nicht verfügbar. Eine manuelle Anmeldung ist weiterhin möglich.", "noForm": "Kein passendes Anmeldefeld. Zum Speichern die Anmeldedaten vor dem Absenden eingeben.", "replace": "Gespeicherte Anmeldedaten aktualisieren?", "cancel": "Abbrechen"
+  },
   "webServiceBrowser": {
     "reservedPathTitle": "Seite nicht unterstützt",
     "viewDetails": "Details anzeigen",

@@ -1985,6 +1985,11 @@
     "retry": "重新连接",
     "retrying": "正在重新连接…"
   },
+  "serviceLogin": {
+    "forgetAll": "忘记此服务的全部登录数据",
+    "offers": "提示保存登录信息",
+    "title": "服务登录", "remember": "在此设备记住登录状态", "temporary": "在临时窗口中重新打开", "forget": "清除记住的登录状态", "save": "保存此表单中的登录信息", "fill": "填入已保存的登录信息", "remove": "删除已保存的登录信息…", "key": "服务访问密钥", "unavailable": "安全凭据存储暂不可用，仍可手动登录。", "noForm": "没有匹配的登录字段。如需保存，请先填写登录信息，再提交表单。", "replace": "更新这条已保存的登录信息？", "cancel": "取消"
+  },
   "webServiceBrowser": {
     "reservedPathTitle": "此页面暂不支持",
     "viewDetails": "查看详情",

@@ -31,8 +31,12 @@ function resolveDesktopPreloadEntries(options: DesktopPreloadBuildOptions = {}):
       outfile: path.join(outDir, 'session.js'),
     },
     {
-      entryPoint: path.join(desktopRoot, 'src', 'preload', 'webServiceBrowser.ts'),
+      entryPoint: path.join(desktopRoot, 'src', 'preload', 'webServiceToolbar.ts'),
       outfile: path.join(outDir, 'web-service-browser.js'),
+    },
+    {
+      entryPoint: path.join(desktopRoot, 'src', 'preload', 'serviceLogin.ts'),
+      outfile: path.join(outDir, 'service-login.js'),
     },
     {
       entryPoint: path.join(desktopRoot, 'src', 'preload', 'hostApplicationWindow.ts'),
@@ -60,6 +64,7 @@ export async function buildDesktopPreloads(options: DesktopPreloadBuildOptions =
       bundle: true,
       format: 'cjs',
       platform: 'node',
+      ...(entry.outfile.endsWith('web-service-browser.js') ? { conditions: ['browser'] } : {}),
       target: 'node20',
       external: ['electron'],
       legalComments: 'none',

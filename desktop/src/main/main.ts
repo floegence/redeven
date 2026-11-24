@@ -65,6 +65,9 @@ import { hostname } from 'node:os';
 import { prepareGatewayEnvironmentAccess, type GatewayEnvironmentAccess } from './gatewayEnvironmentAccess';
 import { createRemoteNativeCodeSpaceRoute } from './codespaceNativeRemote';
 import { NativeCodeSpaceProfiles, nativeCodeSpaceIdentity } from './codespaceNativeProfiles';
+import { rememberedApplicationCookie, rememberedServiceRequestAllowed, serviceLoginScope, ServiceLoginStore } from './serviceLoginProfile';
+import { openServiceLoginMenu } from './serviceLoginMenu';
+import type { ServiceAccount } from '../shared/serviceLoginForm';
 import { installNativeCodeSpaceSession } from './codespaceNativeSession';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, powerMonitor, safeStorage, session, shell, webContents as electronWebContents, WebContentsView, type Session, type WebContents } from 'electron';
 import crypto from 'node:crypto';
@@ -1089,6 +1092,9 @@ type RuntimeRestartWindow = {
 const runtimeRestartWindows = new Map<number, RuntimeRestartWindow>();
 const sessionKeyByWebContentsID = new Map<number, DesktopSessionKey>();
 type DesktopWebServiceBrowserController = Readonly<{
+  partition: string;
+  loginScope: string | null;
+  temporaryLogin: boolean;
   windowRecord: DesktopTrackedWindow;
   contentView: WebContentsView;
   navigate: (address: string) => DesktopWebServiceBrowserActionResponse;
@@ -1101,7 +1107,8 @@ type DesktopWebServiceBrowserController = Readonly<{
   navigateProtectedRoute: (url: string, entrance?: NormalizedDesktopShellOpenWebServiceWindowRequest['managed_entrance']) => DesktopWebServiceBrowserActionResponse;
 }>;
 const webServiceBrowserByToolbarWebContentsID = new Map<number, DesktopWebServiceBrowserController>();
-const webServiceWindowOpenTasks = new Map<string, Promise<DesktopShellOpenWebServiceWindowResponse>>();
+const webServiceWindowOpenTasks = new Map<string, { identity: string; task: Promise<DesktopShellOpenWebServiceWindowResponse> }>();
+const retiringServicePartitions = new Map<string, Promise<void>>();
 
 function refreshWebServicePresentation(): void {
   for (const controller of webServiceBrowserByToolbarWebContentsID.values()) {
@@ -8511,6 +8518,7 @@ async function prepareWebServiceWindowPartition(
   loopbackGateway?: WebServiceLoopbackGateway,
   graphicalWindow = false,
 ): Promise<void> {
+  await retiringServicePartitions.get(partition);
   const webSession = session.fromPartition(partition);
   installDesktopDiagnosticsHooks(webSession, forwardID, loopbackGateway, graphicalWindow, sessionRecord.transport.partition);
   if (loopbackGateway) await webSession.setProxy({ mode: 'direct' });
@@ -8530,10 +8538,18 @@ function clearWebServiceWindowPartition(partition: string): void {
   webSession.webRequest.onCompleted(null);
   webSession.webRequest.onErrorOccurred(null);
   desktopDiagnosticsHookSessions.delete(webSession);
-  void Promise.all([
+  if (partition.startsWith('persist:redeven-service-')) {
+    webSession.webRequest.onBeforeRequest((_details, callback) => callback({ cancel: true }));
+    webSession.flushStorageData();
+    void webSession.cookies.flushStore().catch(() => undefined);
+    return;
+  }
+  const retired = Promise.all([
     webSession.clearStorageData(),
     webSession.clearCache(),
-  ]).catch(() => undefined);
+  ]).then(() => undefined);
+  retiringServicePartitions.set(partition, retired);
+  void retired.then(() => { if (retiringServicePartitions.get(partition) === retired) retiringServicePartitions.delete(partition); }, () => {});
 }
 
 function webServiceBrowserDocumentURL(): string {
@@ -8552,6 +8568,8 @@ function webServiceBrowserDocumentURL(): string {
     developerToolsLabel: i18n.t('webServiceBrowser.developerTools'),
     openExternalLabel: i18n.t('webServiceBrowser.openInBrowser'),
     secureRouteLabel: i18n.t('webServiceBrowser.secureRoute'),
+    loginLabel: i18n.t('serviceLogin.title'),
+    saveLoginLabel: i18n.t('serviceLogin.save'),
   }, desktopThemeState().getSnapshot());
 }
 
@@ -8601,6 +8619,8 @@ function createWebServiceBrowserController(
   partition: string,
   loopbackGateway?: WebServiceLoopbackGateway,
   preparedWindow?: DesktopTrackedWindow,
+  loginScope: string | null = null,
+  temporaryLogin = false,
 ): DesktopWebServiceBrowserController {
   let errorMessage = '';
   let pendingExternalURL = '';
@@ -8616,7 +8636,14 @@ function createWebServiceBrowserController(
   const webSession = session.fromPartition(partition);
   const targetAddress = new URL(request.target_url).origin;
   const applicationWindow = request.presentation !== 'browser';
+  const remembered = partition.startsWith('persist:redeven-service-');
+  const loginStore = new ServiceLoginStore(path.join(app.getPath('userData'), 'service-logins'));
+  let offer: ServiceAccount | undefined;
+  let offerTimeout: NodeJS.Timeout | undefined;
+  const dismissOffer = () => { clearTimeout(offerTimeout); offer = undefined; publishState(); };
   const onApplicationClosed = (closedWindow: Readonly<{ webContentsID: number }>) => {
+    clearTimeout(offerTimeout);
+    offer = undefined;
     entranceRequest.abort();
     webServiceBrowserByToolbarWebContentsID.delete(closedWindow.webContentsID);
     sessionKeyByWebContentsID.delete(closedWindow.webContentsID);
@@ -8651,7 +8678,7 @@ function createWebServiceBrowserController(
   const contentView = new WebContentsView({
     webPreferences: {
       partition,
-      ...(applicationWindow ? { preload: resolveHostApplicationWindowPreloadPath({ appPath: app.getAppPath() }) } : {}),
+      ...(applicationWindow ? { preload: resolveHostApplicationWindowPreloadPath({ appPath: app.getAppPath() }) } : loginScope && !temporaryLogin ? { preload: path.join(app.getAppPath(), 'dist', 'preload', 'service-login.js') } : {}),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -8660,6 +8687,21 @@ function createWebServiceBrowserController(
     },
   });
   const contentWebContents = contentView.webContents;
+  if (loginScope && !temporaryLogin) {
+    const origin = new URL(browserEntryURL).origin;
+    contentWebContents.on('dom-ready', () => {
+      if (!sessionRecord.closing && new URL(contentWebContents.getURL()).origin === origin && !loginStore.read(loginScope).suppressOffers) contentWebContents.mainFrame.send('redeven:service-login-offers', origin);
+    });
+    contentWebContents.ipc.on('redeven:service-login-submitted', (event, value) => {
+      if (sessionRecord.closing || !event.senderFrame || event.senderFrame !== contentWebContents.mainFrame || new URL(event.senderFrame.url).origin !== origin || loginStore.read(loginScope).suppressOffers) return;
+      if (typeof value?.username !== 'string' || typeof value.password !== 'string' || value.username.length > 512 || value.password.length > 8192) return;
+      const username = value.username || (offer?.password === '' ? offer.username : '');
+      offer = { username, password: value.password };
+      clearTimeout(offerTimeout);
+      offerTimeout = setTimeout(dismissOffer, 60000);
+      publishState();
+    });
+  }
   const contentViewIdentity = snapshotWebContentsIdentity(contentWebContents);
   sessionKeyByWebContentsID.set(contentViewIdentity.webContentsID, sessionRecord.session_key);
   win.contentView.addChildView(contentView);
@@ -8703,6 +8745,8 @@ function createWebServiceBrowserController(
       can_go_back: !contents.isDestroyed() && contents.navigationHistory.canGoBack(),
       can_go_forward: !contents.isDestroyed() && contents.navigationHistory.canGoForward(),
       devtools_open: !contents.isDestroyed() && contents.isDevToolsOpened(),
+      ...(loginScope ? { login_available: true, login_remembered: remembered } : {}),
+      ...(offer?.password ? { login_offer: true } : {}),
       open_external_available: request.access_mode === 'unified_proxy' && failureReason !== 'reserved_path',
       ...(failureReason === 'reserved_path' ? {
         open_external_unavailable_reason: createDesktopI18n(desktopLanguageState().getSnapshot().resolved_locale).t('webServiceBrowser.reservedPathTitle'),
@@ -8775,6 +8819,45 @@ function createWebServiceBrowserController(
     void contentView.webContents.loadURL(unavailablePageURL);
   };
   const perform = async (action: DesktopWebServiceBrowserAction): Promise<DesktopWebServiceBrowserActionResponse> => {
+    if (action.action === 'service_login') {
+      if (!loginScope || win.isDestroyed()) return { ok: false };
+      const i18n = createDesktopI18n(desktopLanguageState().getSnapshot().resolved_locale);
+      const current = () => !win.isDestroyed() && !sessionRecord.closing && sessionRecord.web_service_windows.get(request.forward_id) === windowRecord;
+      const store = loginStore;
+      try {
+        openServiceLoginMenu({ window: win, content: contentWebContents, origin: new URL(browserEntryURL).origin, scope: loginScope, store, remembered, temporary: temporaryLogin, isCurrent: current,
+          copy: { remember: i18n.t('serviceLogin.remember'), temporary: i18n.t('serviceLogin.temporary'), forget: i18n.t('serviceLogin.forget'), forgetAll: i18n.t('serviceLogin.forgetAll'), save: i18n.t('serviceLogin.save'), fill: i18n.t('serviceLogin.fill'), remove: i18n.t('serviceLogin.remove'), key: i18n.t('serviceLogin.key'), unavailable: i18n.t('serviceLogin.unavailable'), noForm: i18n.t('serviceLogin.noForm'), replace: i18n.t('serviceLogin.replace'), cancel: i18n.t('serviceLogin.cancel'), offers: i18n.t('serviceLogin.offers') },
+          takeOffer: () => { const value = offer?.password ? offer : undefined; dismissOffer(); return value; }, dismissOffer,
+          report: message => { errorMessage = message; publishState(); },
+          reopen: async mode => {
+            if (!current()) return;
+            const previous = store.read(loginScope).partition;
+            if (mode === 'remember') {
+              store.remember(loginScope);
+              if (!previous && !temporaryLogin) {
+                const origin = new URL(browserEntryURL).origin;
+                const destination = session.fromPartition(`persist:redeven-service-${store.read(loginScope).partition}`);
+                for (const cookie of await webSession.cookies.get({ domain: new URL(origin).hostname })) {
+                  if (!current()) return;
+                  const allowed = rememberedApplicationCookie(cookie, origin);
+                  if (allowed) await destination.cookies.set(allowed);
+                }
+              }
+            }
+            if (!current()) return;
+            if (mode === 'forget') store.forgetSession(loginScope);
+            if (mode === 'forgetAll') store.forget(loginScope);
+            win.destroy();
+            if ((mode === 'forget' || mode === 'forgetAll') && previous) await session.fromPartition(`persist:redeven-service-${previous}`).clearData();
+            if (!sessionRecord.closing && !sessionRecord.web_service_windows.has(request.forward_id)) {
+              const response = await openWebServiceWindowFromShell(sessionRecord, { ...request, temporary_login: mode === 'temporary' });
+              if (!response.ok) throw new Error('Service could not reopen');
+            }
+          },
+        });
+        return { ok: true };
+      } catch { return { ok: false, message: i18n.t('serviceLogin.unavailable') }; }
+    }
     if (contentView.webContents.isDestroyed()) {
       return { ok: false, message: DESKTOP_STALE_WINDOW_MESSAGE };
     }
@@ -9006,12 +9089,14 @@ function createWebServiceBrowserController(
     const redirectURL = loopbackGateway
       ? routeDesktopLoopbackTargetRequest(details.url, request.target_url, loopbackGateway.origin)
       : routeWebServiceTargetRequest(details.url, request.url, request.target_url, request.forward_id);
+    if (remembered && !redirectURL && !rememberedServiceRequestAllowed(details.url, browserEntryURL)) { callback({ cancel: true }); return; }
     callback(redirectURL ? { redirectURL } : {});
   });
 
   webSession.webRequest.onHeadersReceived((details, callback) => {
     const isTargetDocument = details.webContentsId !== undefined
       && electronWebContents.fromId(details.webContentsId) === contentView.webContents;
+    if (offer && isTargetDocument && details.resourceType === 'mainFrame' && details.statusCode >= 400) dismissOffer();
     const bootstrapDocument = new URL(details.url).pathname.replace(/\/$/u, '') === '/_redeven_boot';
     const transportFailure = isMarkedWebServiceUpstreamUnavailable(details);
     const reservedPath = !applicationWindow && isMarkedWebServiceReservedPath(details);
@@ -9038,6 +9123,9 @@ function createWebServiceBrowserController(
   });
 
   const controller: DesktopWebServiceBrowserController = {
+    partition,
+    loginScope,
+    temporaryLogin,
     windowRecord,
     contentView,
     navigate,
@@ -9058,6 +9146,7 @@ async function openWebServiceWindowFromShellNow(
   sessionRecord: DesktopSessionRecord | null,
   request: NormalizedDesktopShellOpenWebServiceWindowRequest,
   preparationOwner?: string,
+  temporaryLogin = !!request.temporary_login,
 ): Promise<DesktopShellOpenWebServiceWindowResponse> {
   if (!sessionRecord || sessionRecord.closing) {
     return { ok: false, message: DESKTOP_STALE_WINDOW_MESSAGE };
@@ -9072,11 +9161,17 @@ async function openWebServiceWindowFromShellNow(
   // The Env App already holds the verified Runtime handoff. Only an explicit
   // authentication retry prepares it again, while the existing window stays closable.
   if (request.preparation_id && (!preparationOwner || !hostApplicationPreparations.get(preparationOwner, request.preparation_id))) return { ok: false, message: 'The application preparation window was closed.' };
+  let loginScope: string | null = null;
+  if (request.managed_service_id && !request.managed_entrance && request.presentation === 'browser' && request.access_mode === 'unified_proxy' && sessionRecord.transport.kind === 'native_local_bridge' && sessionRecord.target.kind === 'local_environment') {
+    const owner = await sessionCodeSpaceIdentity(sessionRecord, 'managed-service-login').catch(() => '');
+    loginScope = serviceLoginScope({ owner, instance: request.managed_service_id, forward: request.forward_id, target: request.target_url, url: request.url, dedicated: true });
+  }
+  if (sessionRecord.closing) return { ok: false, message: DESKTOP_STALE_WINDOW_MESSAGE };
   const existing = sessionRecord.web_service_windows.get(request.forward_id);
   const existingWindow = liveTrackedBrowserWindow(existing);
   if (existing && existingWindow) {
     const controller = webServiceBrowserByToolbarWebContentsID.get(existing.webContentsID);
-    if (controller?.accessMode === request.access_mode && controller.targetURL === request.target_url && controller.presentation === request.presentation) {
+    if (controller?.accessMode === request.access_mode && controller.loginScope === loginScope && controller.temporaryLogin === temporaryLogin && controller.targetURL === request.target_url && controller.presentation === request.presentation) {
       const response = controller.navigateProtectedRoute(request.url,request.managed_entrance);
       if (!response.ok) return response;
       if (request.preparation_id && preparationOwner) hostApplicationPreparations.discard(preparationOwner, request.preparation_id);
@@ -9093,7 +9188,8 @@ async function openWebServiceWindowFromShellNow(
     sessionKeyByWebContentsID.delete(existing.webContentsID);
   }
 
-  const partition = sessionWebServicePartition(sessionRecord.session_key, request.forward_id);
+  const profile = loginScope && !temporaryLogin ? new ServiceLoginStore(path.join(app.getPath('userData'), 'service-logins')).read(loginScope).partition : undefined;
+  const partition = profile ? `persist:redeven-service-${profile}` : sessionWebServicePartition(sessionRecord.session_key, request.forward_id) + (temporaryLogin ? '-temporary' : '');
   let loopbackGateway: WebServiceLoopbackGateway | undefined;
   try {
     if (request.access_mode === 'desktop_loopback') {
@@ -9145,7 +9241,7 @@ async function openWebServiceWindowFromShellNow(
   const preparedExistingWindow = liveTrackedBrowserWindow(preparedExisting);
   if (preparedExisting && preparedExistingWindow) {
     const controller = webServiceBrowserByToolbarWebContentsID.get(preparedExisting.webContentsID);
-    if (controller?.accessMode === request.access_mode && controller.targetURL === request.target_url && controller.presentation === request.presentation) {
+    if (controller?.accessMode === request.access_mode && controller.loginScope === loginScope && controller.temporaryLogin === temporaryLogin && controller.targetURL === request.target_url && controller.presentation === request.presentation) {
       sessionRecord.web_service_loopback_gateways.delete(request.forward_id);
       await loopbackGateway?.close();
       const response = controller.navigateProtectedRoute(request.url,request.managed_entrance);
@@ -9169,7 +9265,7 @@ async function openWebServiceWindowFromShellNow(
     clearWebServiceWindowPartition(partition);
     return { ok: false, message: 'The application preparation window was closed.' };
   }
-  const controller = createWebServiceBrowserController(sessionRecord, request, partition, loopbackGateway, preparedWindow ?? undefined);
+  const controller = createWebServiceBrowserController(sessionRecord, request, partition, loopbackGateway, preparedWindow ?? undefined, loginScope, temporaryLogin);
   const { windowRecord } = controller;
   sessionRecord.web_service_windows.set(request.forward_id, windowRecord);
   sessionKeyByWebContentsID.set(windowRecord.webContentsID, sessionRecord.session_key);
@@ -9183,14 +9279,19 @@ async function openWebServiceWindowFromShell(
 ): Promise<DesktopShellOpenWebServiceWindowResponse> {
   if (!sessionRecord) return openWebServiceWindowFromShellNow(sessionRecord, request, preparationOwner);
   const taskKey = `${sessionRecord.session_key}:${request.forward_id}`;
+  const identity = JSON.stringify(request);
   const existing = webServiceWindowOpenTasks.get(taskKey);
-  if (existing) return existing;
+  if (existing) {
+    if (existing.identity === identity) return existing.task;
+    await existing.task;
+    return openWebServiceWindowFromShell(sessionRecord, request, preparationOwner);
+  }
   const task = openWebServiceWindowFromShellNow(sessionRecord, request, preparationOwner);
-  webServiceWindowOpenTasks.set(taskKey, task);
+  webServiceWindowOpenTasks.set(taskKey, { identity, task });
   try {
     return await task;
   } finally {
-    if (webServiceWindowOpenTasks.get(taskKey) === task) webServiceWindowOpenTasks.delete(taskKey);
+    if (webServiceWindowOpenTasks.get(taskKey)?.task === task) webServiceWindowOpenTasks.delete(taskKey);
   }
 }
 
@@ -9899,11 +10000,14 @@ async function finalizeSessionClosure(
     sessionRecord.codespace_native.clear();
     await Promise.all(nativeCodeSpaces.map((owner) => owner.close(options.closeWindows !== false)));
 
-    for (const [forwardID, webServiceWindow] of sessionRecord.web_service_windows) {
+    for (const webServiceWindow of sessionRecord.web_service_windows.values()) {
       sessionKeyByWebContentsID.delete(webServiceWindow.webContentsID);
       const browserWindow = liveTrackedBrowserWindow(webServiceWindow);
       if (options.closeWindows !== false && browserWindow) browserWindow.destroy();
-      clearWebServiceWindowPartition(sessionWebServicePartition(sessionKey, forwardID));
+      else {
+        const controller = webServiceBrowserByToolbarWebContentsID.get(webServiceWindow.webContentsID);
+        if (controller) clearWebServiceWindowPartition(controller.partition);
+      }
     }
     sessionRecord.web_service_windows.clear();
     await Promise.all(Array.from(sessionRecord.web_service_loopback_gateways.values(), (gateway) => gateway.close()));
@@ -20077,6 +20181,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     const record = sessionRecordForWebContentsID(event.sender.id);
     if (normalized.preparation_id && (!record || event.senderFrame !== event.sender.mainFrame)) return { ok: false, message: DESKTOP_STALE_WINDOW_MESSAGE };
+    if (normalized.managed_service_id && (!record || event.sender.id !== record.root_window.webContentsID || event.senderFrame !== event.sender.mainFrame || !isSessionRootScreenshotURL(event.sender.getURL(), record.entry_url))) return { ok: false, message: DESKTOP_STALE_WINDOW_MESSAGE };
     return openWebServiceWindowFromShell(record, normalized, record ? `${record.session_key}:${event.sender.id}` : undefined);
   });
   ipcMain.handle(OPEN_FILE_PREVIEW_WINDOW_CHANNEL, (event, request) => {
@@ -20299,6 +20404,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!action) return { ok: false, message: 'Invalid Web Service browser action.' };
     const controller = webServiceBrowserByToolbarWebContentsID.get(event.sender.id);
     if (!controller) return { ok: false, message: DESKTOP_STALE_WINDOW_MESSAGE };
+    if (action.action === 'service_login' && (event.senderFrame !== event.sender.mainFrame || !event.sender.getURL().startsWith('data:text/html;charset=utf-8,'))) return { ok: false };
     return await controller.perform(action);
   });
   ipcMain.handle(DESKTOP_SHELL_OPEN_DASHBOARD_CHANNEL, async (): Promise<DesktopShellOpenExternalURLResponse> => {

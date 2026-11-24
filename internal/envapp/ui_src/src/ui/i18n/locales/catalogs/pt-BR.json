@@ -3940,6 +3940,7 @@
       "delete": "Excluir",
       "cancel": "Cancelar",
       "openServiceTooltip": "Abrir serviço",
+      "openTemporary": "Abrir em uma janela temporária",
       "openEnvironmentService": "Abrir nos serviços web deste ambiente",
       "editServiceTooltip": "Editar detalhes do serviço",
       "deleteServiceTooltip": "Excluir serviço"

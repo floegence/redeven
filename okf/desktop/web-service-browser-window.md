@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Desktop Web Service browser window
 tags: [desktop, managed-services, security, ui]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -39,6 +39,14 @@ add nested Env access or an automatic loopback fallback.
 
 The semantic forward-window request optionally selects `presentation: application`. The same forward admission, isolated partition, request routing, window reuse, and teardown remain authoritative.
 
+### Remembering a managed service login
+
+Only a fixed entrance opened from the trusted Environment root, on a native local bridge with its exact `pf-<forward>.localhost` origin, offers device-local login controls. The ready Runtime response identifies the managed instance independently of bootstrap recovery. The profile binds Desktop user data, Environment/account, instance, forward, target and protected hostname. A different identity cannot select it even when names or ports match. Other routes retain temporary browsing. System browsers own their own login information.
+
+Remembering site data and saving credentials are independent opt-ins. A remembered Chromium partition accepts the current protected origin, not credentials for a new proxy session. On opt-in, only live, host-only, persistent application cookies may transfer from the same authorized origin; browser storage keeps its native origin and expiry rules. The transport port may change: origin-bound storage does not migrate. Sites that need external resources can reopen temporarily. Disabling persistence clears site data; temporary opening from the service list never opens the remembered profile first. Forgetting the service also removes its saved logins.
+
+Only trusted toolbar actions save or fill a credential. A same-origin main-frame form submission can offer a bounded, short-lived candidate; the toolbar receives eligibility, never values. Saving a replacement needs confirmation. Sandboxed isolated-world filling respects the current document, form destination and visible login fields; it never submits, imports deployment secrets, fills third-party frames, or completes a second factor. Credentials use OS-backed encryption under Desktop user data; a missing secure backend does not enable plaintext storage. Application logout and access revocation remain authoritative.
+
 The [application titlebar contract](host-application-titlebar.md) owns control layout, backend command routing and recovery presentation.
 
 Electron qualification checks that the compound address boundary has no visible
@@ -55,4 +63,5 @@ System-browser authorization and the persisted access-mode decision remain owned
 # Evidence
 
 - `redeven:desktop/src/shared/desktopShellWebServiceWindowIPC.ts:1` - Source.
+- `redeven:desktop/scripts/check-managed-service-logins.mjs` - Dedicated product qualification using an isolated OS account, a verified Runtime bundle and the upstream Magpie executable.
 - `redeven:desktop/scripts/check-web-service-reserved-path.mjs` - Collapsed and expanded native rendering across published themes, four locales and two widths, keyboard disclosure, address copying, redirect handling and ordinary application 404 preservation.

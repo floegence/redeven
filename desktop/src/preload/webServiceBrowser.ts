@@ -73,6 +73,7 @@ function bootstrap(): void {
   const reload = elementByID<HTMLButtonElement>('browser-reload');
   const developerTools = elementByID<HTMLButtonElement>('browser-devtools');
   const openExternal = elementByID<HTMLButtonElement>('browser-open-external');
+  const login = elementByID<HTMLButtonElement>('browser-login');
   const status = elementByID<HTMLDivElement>('browser-status');
   const progress = elementByID<HTMLDivElement>('browser-progress');
   const reloadIcon = reload?.querySelector<SVGElement>('.reload-icon') ?? null;
@@ -95,6 +96,13 @@ function bootstrap(): void {
     progress.dataset.loading = String(next.loading);
     developerTools.setAttribute('aria-pressed', String(next.devtools_open));
     openExternal.disabled = !next.open_external_available;
+    if (login) {
+      login.hidden = !next.login_available;
+      login.dataset.remembered = String(!!next.login_remembered);
+      login.dataset.offer = String(!!next.login_offer);
+      login.title = (next.login_offer ? login.dataset.offerLabel : login.dataset.loginLabel) ?? '';
+      login.setAttribute('aria-label', login.title);
+    }
     openExternal.title = next.open_external_unavailable_reason || openExternal.dataset.availableLabel || '';
     openExternal.setAttribute('aria-label', openExternal.dataset.availableLabel || '');
     status.textContent = next.error_message ?? '';
@@ -148,6 +156,7 @@ function bootstrap(): void {
   reload.addEventListener('click', () => void perform({ action: state.loading ? 'stop' : 'reload' }));
   developerTools.addEventListener('click', () => void perform({ action: 'toggle_devtools' }));
   openExternal.addEventListener('click', () => void perform({ action: 'open_external' }));
+  login?.addEventListener('click', event => { if (event.isTrusted) void perform({ action: 'service_login' }); });
 
   ipcRenderer.on(DESKTOP_WEB_SERVICE_BROWSER_STATE_UPDATED_CHANNEL, (_event, value) => {
     render(normalizeDesktopWebServiceBrowserState(value));

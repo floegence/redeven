@@ -101,6 +101,8 @@ type Health = Readonly<{
 type WebServiceAccessMode = 'unified_proxy' | 'desktop_loopback';
 
 export type PortForward = Readonly<{
+  managed_service_id?: string;
+  temporary_login?: boolean;
   forward_id: string;
   target_url: string;
   default_app_path?: string;
@@ -263,6 +265,7 @@ export type ManagedUpdatePlan = Readonly<{
 }>;
 
 type ManagedOpenSession = Readonly<{
+  managed_service_id?: string;
  managed_entrance?: ManagedWebEntranceContext;
 	state: 'ready' | 'preparing';
 	forward?: PortForward;
@@ -1739,7 +1742,7 @@ function managedActionUnavailableReason(capability: ManagedActionCapability, i18
   return i18n.t(`webServices.managed.actionUnavailable.${code}` as EnvAppTranslationKey);
 }
 
-export function ManagedServiceRow(props: { service: ManagedService; selected?: boolean; operation?: ManagedOperation | null; operationPhase?: ManagedOperationPresentationPhase; operationExpanded: boolean; busy: boolean; busyText?: string; canOpen: boolean; openUnavailableReason?: string; canManage: boolean; onOpen: () => void; onOpenResource: (resource: ManagedContainerResource) => void; onAction: (action: ManagedAction) => void; onOperationExpandedChange: (operationID: string, expanded: boolean) => void; onCancelOperation?: () => void; onDiagnosticCopyFailure?: (message: string) => void; onSettings?: () => void; onRestoreManagement?: () => void; onVersions?: () => void; onLogs: () => void; onUninstall: () => void; onInspect?: () => void }) {
+export function ManagedServiceRow(props: { service: ManagedService; selected?: boolean; operation?: ManagedOperation | null; operationPhase?: ManagedOperationPresentationPhase; operationExpanded: boolean; busy: boolean; busyText?: string; canOpen: boolean; openUnavailableReason?: string; canManage: boolean; onOpen: () => void; onOpenTemporary?: () => void; onOpenResource: (resource: ManagedContainerResource) => void; onAction: (action: ManagedAction) => void; onOperationExpandedChange: (operationID: string, expanded: boolean) => void; onCancelOperation?: () => void; onDiagnosticCopyFailure?: (message: string) => void; onSettings?: () => void; onRestoreManagement?: () => void; onVersions?: () => void; onLogs: () => void; onUninstall: () => void; onInspect?: () => void }) {
   const i18n = useI18n();
   const presentation = () => managedServicePresentation(props.service, i18n);
   const operation = () => props.operation ?? null;
@@ -1798,6 +1801,7 @@ export function ManagedServiceRow(props: { service: ManagedService; selected?: b
 			label: i18n.t('webServices.managed.versions'),
 			disabled: busy() || !props.canManage,
 		}] : []),
+    ...(props.onOpenTemporary && openAvailable() ? [{ id: 'temporary', label: i18n.t('webServices.actions.openTemporary'), disabled: busy() }] : []),
     ...(props.onSettings ? [{
       id: 'settings',
       label: i18n.t('common.actions.settings'),
@@ -1820,6 +1824,7 @@ export function ManagedServiceRow(props: { service: ManagedService; selected?: b
     },
   ];
   const selectMoreItem = (id: string) => {
+    if (id === 'temporary') { props.onOpenTemporary?.(); return; }
     if (id === 'inspect') { props.onInspect?.(); return; }
     if (id === 'restore-management') { props.onRestoreManagement?.(); return; }
     if (id.startsWith('resource:')) {
@@ -2627,7 +2632,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 		if (result.state !== 'ready' || !result.forward || !result.app_path) {
 			throw new Error(i18n.t('webServices.managed.openPreparationFailed'));
 		}
-		return { forward: result.forward, app_path: result.app_path, managed_entrance:result.managed_entrance };
+		return { forward: { ...result.forward, managed_service_id: result.managed_service_id === service.service_id ? service.service_id : undefined }, app_path: result.app_path, managed_entrance:result.managed_entrance };
 	};
 
   const [installReviewSession, setInstallReviewSession] = createSignal(0);
@@ -2845,14 +2850,14 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     finally { setManagementRestoreBusy(false); }
   };
 
-  const openManaged = async (service: ManagedService, refresh = false) => {
+  const openManaged = async (service: ManagedService, refresh = false, temporary = false) => {
     await runOpenTransaction(
       `managed:${service.service_id}`,
       `redeven_managed_${service.service_id}`,
       i18n.t('webServices.status.opening'),
       async () => {
         const session = await resolveManagedForwardSession(service, refresh);
-        return { forward: session.forward, appPath: session.app_path, managedEntrance:session.managed_entrance };
+        return { forward: { ...session.forward, temporary_login: temporary }, appPath: session.app_path, managedEntrance:session.managed_entrance };
       },
     );
   };
@@ -4053,6 +4058,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                               : undefined)}
                             canManage={canManageManagedService()}
                             onOpen={() => void openManaged(service())}
+                            onOpenTemporary={desktopShellWebServiceWindowOpenAvailable() ? () => void openManaged(service(), false, true) : undefined}
                             onRestoreManagement={() => void reviewManagement(service())}
                             onOpenResource={openManagedContainerResource}
                             onAction={(action) => void managedAction(serviceID, action)}

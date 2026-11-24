@@ -681,6 +681,11 @@ export const enUS = {
     retry: "Reconnect",
     retrying: "Reconnecting…",
   },
+  serviceLogin: {
+    forgetAll: 'Forget all sign-in data for this service',
+    offers: 'Offer to save logins',
+    title: 'Service sign-in', remember: 'Remember sign-in on this device', temporary: 'Reopen in a temporary window', forget: 'Clear remembered session', save: 'Save login from this form', fill: 'Fill saved login', remove: 'Delete saved login…', key: 'Service access key', unavailable: 'Secure login storage is unavailable. You can still sign in manually.', noForm: 'No matching sign-in field. To save, enter your login before submitting the form.', replace: 'Update this saved login?', cancel: 'Cancel',
+  },
   webServiceBrowser: {
     reservedPathTitle: "This page is not supported",
     viewDetails: "View details",
