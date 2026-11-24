@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -36,6 +36,8 @@ The session menu moves a running shell to another terminal window as a standalon
 One environment provider atomically checks source/destination revisions. Retain edits through ACK or conflict with explicit reload/discard. Catalog/edits await shell-confirmed access/current transport. Reconnect pauses requests, retains drafts and reloads on access; retired connections cannot publish. One lifecycle resets changed environment/permissions, preserving readiness/drafts when unchanged.
 
 Active view is panel-local. Import unowned legacyv1 local splits once, clearing only after backend acknowledgement. Missing sessions alone never prune geometry. Vacancies accept creation or an exact drop; in a split, each also has a labeled removal button on desktop and mobile. Within-view moves leave a vacancy. A failed close leaves the layout intact; an empty view stays selected rather than choosing an unrelated session. Views never restart PTYs.
+
+At Runtime startup, the session manager checks saved occupancy against its own session registry before publishing views. It releases expired references to vacant slots in one revision, preserving view identity, home and split geometry. A client reconnect or surface switch retains occupancy while the session list loads. Creating a session in a vacancy or splitting a pane from Activity uses the view's resolved terminal window when one exists. Both surfaces show the same resulting session.
 
 # Boundaries
 

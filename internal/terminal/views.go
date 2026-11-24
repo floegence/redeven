@@ -24,6 +24,14 @@ func (m *Manager) EnablePersistentViews(path string) error {
 	if err != nil {
 		return err
 	}
+	_, _, err = catalog.releaseSessionPanes(func(id string) bool {
+		_, exists := m.term.GetSession(id)
+		return !exists
+	}, false)
+	if err != nil {
+		_ = catalog.Close()
+		return err
+	}
 	previous := m.viewCatalog
 	m.viewCatalog = catalog
 	return previous.Close()
@@ -118,6 +126,10 @@ func registerTerminalViewRPCs(m *Manager, r *sessionrpc.Router, meta *session.Me
 }
 
 func (c *viewCatalog) closeSessionPane(sessionID string, removeSplit bool) (TerminalViewSnapshot, bool, error) {
+	return c.releaseSessionPanes(func(id string) bool { return id == sessionID }, removeSplit)
+}
+
+func (c *viewCatalog) releaseSessionPanes(shouldRelease func(string) bool, removeSplit bool) (TerminalViewSnapshot, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var changes []terminalViewChange
@@ -128,7 +140,7 @@ func (c *viewCatalog) closeSessionPane(sessionID string, removeSplit bool) (Term
 		}
 		changed := false
 		next := mapViewPanes(&root, func(pane *viewLayoutNode) *viewLayoutNode {
-			if pane.ID != sessionID || pane.Empty {
+			if pane.Empty || !shouldRelease(pane.ID) {
 				return pane
 			}
 			changed = true

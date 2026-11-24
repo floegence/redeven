@@ -199,6 +199,7 @@ export interface TerminalPanelProps {
   sessionPlacementState?: TerminalPanelSessionPlacementState;
   onSessionPlacementStateChange?: (next: TerminalPanelSessionPlacementState) => void;
   sessionOperations?: TerminalPanelSessionOperations;
+  resolveViewSessionCreator?: (view: Parameters<typeof terminalViewDestination>[0]) => Promise<TerminalPanelSessionOperations['createSession'] | undefined>;
   terminalGeometryPreferences?: TerminalPanelGeometryPreferences;
   workbenchSelected?: boolean;
   workbenchActivationSeq?: number;
@@ -1704,6 +1705,11 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setActiveSessionId(id);
   };
   const splitUnavailable = () => workspaceBusy() || workspace.previewingClose() || !connected() || Boolean(terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready());
+  const missingPaneLabel = () => {
+    if (!connected()) return i18n.t('terminal.reconnecting');
+    if (!sessionsHydrated()) return i18n.t('terminal.loadingSessions');
+    return i18n.t('terminalPlacement.unavailable');
+  };
   const closeUnavailable = (id: string) => !connected() || optimisticClosingSessionIds().has(id) || terminalCatalog?.viewCatalog.closingSessions().has(id) || terminalCatalog?.viewCatalog.pendingSessionIds().has(id);
   const vacancyRemoveButton = (slotId: string) => <Show when={workspace.displayedLayout()?.type === 'split'}>
     <Button size="sm" variant="ghost" class={isMobileLayout() ? 'absolute right-1 top-1 h-11 w-11 p-0' : 'h-6 w-6 shrink-0 p-0'}
@@ -1730,7 +1736,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const original = workspace.displayedLayout() ?? splitWorkspacePane(targetId);
     setWorkspaceBusy(true);
     try {
-      const id = await beginCreateSession(undefined, startupDir, target.groupId || 'default', false);
+      const id = await beginCreateSession(undefined, startupDir, target.groupId || 'default', false, setError, false, operationViewId);
       if (!id || env.env_id() !== operationEnvironment || workspace.activeViewId() !== operationViewId || (!operationViewId && activeSessionId() !== targetId) || !sessions().some(session => session.id === targetId)) return;
       const current = workspace.layout();
       const base = splitWorkspaceItems(current).includes(targetId) ? current : original;
@@ -1755,7 +1761,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     try {
       const id = await beginCreateSession(undefined, group.defaultWorkingDir, group.id, false, message => {
         if (env.env_id() === environment && workspace.activeViewId() === viewId) setSlotCreation({ viewId, slotId, error: message });
-      }, selectedGroupId !== undefined);
+      }, selectedGroupId !== undefined, viewId);
       if (id && env.env_id() === environment && workspace.activeViewId() === viewId) batch(() => { if (workspace.fillVacancy(slotId, id)) { markSessionMounted(id); setActiveSessionId(id); } });
     } finally { setWorkspaceBusy(false); if (!slotCreation()?.error) setSlotCreation(null); }
   };
@@ -3111,7 +3117,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return String(session?.id ?? '').trim() || null;
   };
 
-  const beginCreateSession = async (name: string | undefined, workingDir: string, groupId: string, activate = true, onFailure?: (message: string) => void, useGroupLauncher = false): Promise<string | null> => {
+  const beginCreateSession = async (name: string | undefined, workingDir: string, groupId: string, activate = true, onFailure?: (message: string) => void, useGroupLauncher = false, viewId?: string | null): Promise<string | null> => {
     const pendingSession = batch(() => {
       if (activate) workspace.leaveView();
       return createPendingSession(name, workingDir, groupId, activate, useGroupLauncher);
@@ -3127,7 +3133,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       return null;
     }
     try {
-      const result = await createPanelSession(name, pendingSession.workingDir, pendingSession.groupId ?? 'default', useGroupLauncher);
+      const view = viewId && workspace.localViews().find(candidate => candidate.id === viewId);
+      const createForView = view && props.resolveViewSessionCreator ? await props.resolveViewSessionCreator(view) : undefined;
+      if (!sessionMutationFenceIsCurrent(createFence) || (viewId && (!view || workspace.activeViewId() !== viewId))) {
+        removePendingSession(pendingSession.id);
+        return null;
+      }
+      const result = createForView
+        ? normalizeTerminalPanelSessionCreateResult(await createForView(name, pendingSession.workingDir, groupId, useGroupLauncher))
+        : await createPanelSession(name, pendingSession.workingDir, groupId, useGroupLauncher);
       if (!sessionMutationFenceIsCurrent(createFence)) {
         removePendingSession(pendingSession.id);
         return null;
@@ -3160,7 +3174,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           && candidate.status === 'creating'
           && pendingTerminalSessionsCompete(candidate, pendingSession)
       ));
-      const resolvedSessionId = hasCompetingCreate
+      const resolvedSessionId = viewId || hasCompetingCreate
         ? null
         : findResolvedSessionForRemovedPendingSession(pendingSession);
       if (resolvedSessionId) {
@@ -5277,7 +5291,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                 <For each={splitWorkspaceItems(workspace.displayedLayout())}>{id => <button type="button" aria-pressed={workspace.activePaneId() === id}
                   class="shrink-0 rounded px-2 text-xs" classList={{ 'bg-accent text-accent-foreground': workspace.activePaneId() === id }}
                   disabled={workspace.unavailablePaneIds().includes(id)}
-                  onClick={() => selectWorkspacePane(id)}>{workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title ?? i18n.t('terminalPlacement.unavailable')}</button>}</For>
+                  onClick={() => selectWorkspacePane(id)}>{workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title ?? missingPaneLabel()}</button>}</For>
               </nav>
             </Show>
             <div
@@ -5326,7 +5340,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{i18n.t('terminal.newSession')}</span>
                       {vacancyRemoveButton(sessionId)}
                     </>}>
-                      <Show when={!workspace.unavailablePaneIds().includes(sessionId)} fallback={<span class="truncate text-xs">{i18n.t('terminalPlacement.unavailable')}</span>}>
+                      <Show when={!workspace.unavailablePaneIds().includes(sessionId)} fallback={<span class="truncate text-xs">{missingPaneLabel()}</span>}>
                       <span class="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden" title={sessionListItemById().get(sessionId)?.fullPath}>
                         <TerminalSessionChromeIcon avatar={sessionListItemById().get(sessionId)?.avatar ?? { kind: 'initial' }} class="size-4 shrink-0" />
                         <span class="truncate text-xs font-medium">{sessionListItemById().get(sessionId)?.title}</span>
@@ -5369,7 +5383,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                             </div>
                           </div>
                         }>
-                        <Show when={workspace.unavailablePaneIds().includes(sessionId)}><div role="status" class="grid h-full place-items-center text-xs text-muted-foreground">{i18n.t('terminalPlacement.unavailable')}</div></Show>
+                        <Show when={workspace.unavailablePaneIds().includes(sessionId)}><div role="status" class="grid h-full place-items-center text-xs text-muted-foreground">{missingPaneLabel()}</div></Show>
                         <Show when={mountedSessionForId()}>
                           {/* Keep runtime identity tied to sessionId; metadata snapshots may replace session objects. */}
                           <div class="h-full">

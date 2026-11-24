@@ -9,7 +9,7 @@ export function uniqueTerminalMembers(widgets: readonly TerminalWidgetLocation[]
   return widgets.find(widget => widget.id === widgetId)?.sessionIds.filter(id => !elsewhere.has(id)) ?? [];
 }
 
-export function terminalViewDestination(view: { home?: string; layout: TerminalViewLayout }, widgets: readonly TerminalWidgetLocation[]): string | null {
+export function terminalViewDestination(view: { home?: string; layout: TerminalViewLayout }, widgets: readonly Pick<TerminalWidgetLocation, 'id' | 'sessionIds'>[]): string | null {
   if (view.home === 'activity') return null;
   const members = viewSessionIds(view.layout);
   if (view.home) {

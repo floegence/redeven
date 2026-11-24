@@ -268,6 +268,68 @@ func TestTerminalViewVacanciesPersistWithoutOwningSessions(t *testing.T) {
 	}
 }
 
+func TestTerminalRuntimeReopenReleasesOnlyMissingViewSessions(t *testing.T) {
+	manager := newQuietTestManager(t, t.TempDir())
+	t.Cleanup(manager.Cleanup)
+	live, err := manager.createSession("Live", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "views.sqlite")
+	catalog, err := openViewCatalog(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout := viewLayoutNode{Type: "split", ID: "outer", Axis: "x", Ratio: 0.37,
+		First: &viewLayoutNode{Type: "split", ID: "inner", Axis: "y", Ratio: 0.61,
+			First: &viewLayoutNode{Type: "pane", ID: "retired"}, Second: &viewLayoutNode{Type: "pane", ID: live.ID}},
+		Second: &viewLayoutNode{Type: "pane", ID: "existing-vacancy", Empty: true}}
+	raw, _ := json.Marshal(layout)
+	saved, err := catalog.Put(TerminalView{ID: "work", Home: "widget:logs", Name: "Services", LayoutJSON: string(raw)}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := catalog.Put(TerminalView{ID: "legacy", Name: "Legacy", LayoutJSON: `{"type":"pane","id":"previous-runtime"}`}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.EnablePersistentViews(path); err != nil {
+		t.Fatal(err)
+	}
+	recovered := manager.viewCatalog.Snapshot()
+	if len(recovered.Views) != 2 || recovered.Revision != legacy.Revision+1 {
+		t.Fatalf("expected one recovery revision for both saved views, got %#v", recovered)
+	}
+	for _, view := range recovered.Views {
+		var root viewLayoutNode
+		if err := json.Unmarshal([]byte(view.LayoutJSON), &root); err != nil {
+			t.Fatal(err)
+		}
+		if view.ID == legacy.ID {
+			if view.Name != legacy.Name || view.Home != "" || root.Type != "pane" || !root.Empty {
+				t.Fatalf("expected vacant legacy view, got %#v", view)
+			}
+			continue
+		}
+		if view.ID != saved.ID || view.Home != saved.Home || view.Name != saved.Name || view.CreatedAtMs != saved.CreatedAtMs || !root.First.First.Empty {
+			t.Fatalf("expected original view with one released occupancy, got %#v", view)
+		}
+		layout.First.First = root.First.First
+		if !reflect.DeepEqual(root, layout) {
+			t.Fatalf("recovery changed the surrounding layout: %#v", root)
+		}
+	}
+	if err := manager.EnablePersistentViews(path); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(recovered, manager.viewCatalog.Snapshot()) || !reflect.DeepEqual(manager.VisibleSessionIDs(), []string{live.ID}) {
+		t.Fatal("reopening modified the reconciled views or live sessions")
+	}
+}
+
 func TestTerminalSessionCloseCollapsesSplitAndPreservesNamedViewAfterReopen(t *testing.T) {
 	m := newQuietTestManager(t, t.TempDir())
 	t.Cleanup(m.Cleanup)

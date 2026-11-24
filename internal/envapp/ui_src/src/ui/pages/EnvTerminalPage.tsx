@@ -7,8 +7,27 @@ import { useEnvContext } from './EnvContext';
 import { ActivityPageLoading } from '../primitives/ActivityPageLoading';
 import { useI18n } from '../i18n';
 import { useTerminalSessionCatalog } from '../services/terminalSessionCatalog';
+import { createWorkbenchTerminalSession, getWorkbenchLayoutSnapshot } from '../services/workbenchLayoutApi';
+import { terminalViewDestination } from '../widgets/terminalWidgetViews';
 import { canLaunchProcess } from '../utils/permission';
-import { TerminalPanel } from '../widgets/TerminalPanel';
+import { TerminalPanel, type TerminalPanelProps } from '../widgets/TerminalPanel';
+
+const resolveViewSessionCreator: NonNullable<TerminalPanelProps['resolveViewSessionCreator']> = async view => {
+  if (view.home === 'activity') return;
+  const snapshot = await getWorkbenchLayoutSnapshot();
+  const widgets = snapshot.widgets.filter(widget => widget.widget_type === 'redeven.terminal').map(widget => {
+    const placement = snapshot.widget_states.find(state => state.widget_id === widget.widget_id)?.state;
+    return { id: widget.widget_id, sessionIds: placement?.kind === 'terminal' ? placement.session_ids : [] };
+  });
+  const owner = terminalViewDestination(view, widgets);
+  if (!owner) return;
+  return async (name, workingDir, groupId, useGroupLauncher) => {
+    const result = await createWorkbenchTerminalSession(owner, {
+      name, working_dir: workingDir, group_id: groupId, use_group_launcher: useGroupLauncher,
+    });
+    return result.session.id;
+  };
+};
 
 export function EnvTerminalPage(props: {
   registerPageContext?: FlowerPageContextRegistrar;
@@ -61,6 +80,7 @@ export function EnvTerminalPage(props: {
       >
         <TerminalPanel registerPageContext={props.registerPageContext}
           variant="panel"
+          resolveViewSessionCreator={resolveViewSessionCreator}
           mobileSessionsOpen={env.terminalSessionsOpen?.()}
           onMobileSessionsOpenChange={env.setTerminalSessionsOpen}
           mobileSessionsTrigger={env.terminalSessionsTrigger}
