@@ -1843,29 +1843,11 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     }
     workspace.commit(next);
   };
-  const createWorkspaceView = async (template: SplitWorkspaceLayout) => {
+  const createWorkspaceView = (template: SplitWorkspaceLayout) => {
     if (splitUnavailable() || !terminalCatalog?.viewCatalog.ready() || !canAddView()) return;
-    const group = terminalGroups().find(group => group.id === activeGroupId()) ?? terminalGroups()[0];
-    if (!group) return;
-    const environment = env.env_id();
-    const selectedView = workspace.activeViewId();
-    const selectedSession = activeSessionId();
-    setWorkspaceBusy(true);
-    try {
-      const id = await beginCreateSession(undefined, group.defaultWorkingDir, group.id, false, setError);
-      if (!id || env.env_id() !== environment) return;
-      if (!canAddView()) { setError(i18n.t('terminalLayoutLimit')); return; }
-      const active = activeSessionId();
-      const activate = workspace.activeViewId() === selectedView && (!active || active === selectedSession || active === id);
-      batch(() => {
-        workspace.newView(id, template, activate);
-        if (!activate) return;
-        markSessionMounted(id);
-        setActiveSessionId(id);
-        setSessionFilterQuery('');
-        if (navigationOverlay()) setSessionDrawerOpen(false);
-      });
-    } finally { setWorkspaceBusy(false); }
+    workspace.newView(template);
+    setSessionFilterQuery('');
+    if (navigationOverlay()) setSessionDrawerOpen(false);
   };
   const applyWorkspaceArrangement = (arrangementId: string, viewId?: string) => {
     if (workspaceBusy() || !connected()) return;

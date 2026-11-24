@@ -895,7 +895,7 @@ describe('TerminalPanel loading continuity', () => {
     await page.screenshot({ element: host, path: '../../../node_modules/.cache/terminal-workspace/views.png' });
   });
 
-  it('creates independent views with fresh sessions and ordinary sessions leave the current view', async () => {
+  it('creates an empty independent view, fills it on request and opens ordinary sessions separately', async () => {
     let sequence = 0;
     const create = vi.fn(async () => createdSession('new-view-' + ++sequence));
     const host = renderCreateFlow(create);
@@ -908,9 +908,11 @@ describe('TerminalPanel loading continuity', () => {
     await userEvent.click(page.getByRole('button', { name: 'New view', exact: true }));
     await userEvent.click(page.getByRole('button', { name: 'Single pane', exact: true }));
     await expect.poll(() => rpcState.views.length).toBe(2);
-    expect(create).toHaveBeenCalledTimes(3);
-    expect(rpcState.views.find(view => view.id !== first.id)?.layout).toEqual({ type: 'pane', id: 'new-view-3' });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(rpcState.views.find(view => view.id !== first.id)?.layout).toMatchObject({ type: 'pane', empty: true });
     expect(rpcState.views.find(view => view.id === first.id)?.layout).toEqual(first.layout);
+    await userEvent.click(page.elementLocator(host.querySelector('[data-terminal-vacant-slot]')!).getByRole('button', { name: 'New session', exact: true }));
+    await expect.poll(() => visibleElements(host, '[data-terminal-runtime-session="new-view-3"]').length).toBe(1);
     await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="new-view-3"] [aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => create.mock.calls.length).toBe(4);
@@ -928,7 +930,7 @@ describe('TerminalPanel loading continuity', () => {
     expect(rpcState.views).toHaveLength(2);
   });
 
-  it('creates the first grid when the catalog selects its first session during creation', async () => {
+  it('creates a four-vacancy grid in an environment with zero sessions', async () => {
     await page.viewport(1280, 800);
     const host = document.createElement('div');
     Object.assign(host.style, { width: '1100px', height: '700px' }); document.body.append(host);
@@ -938,9 +940,10 @@ describe('TerminalPanel loading continuity', () => {
     await userEvent.click(page.getByRole('button', { name: 'New view', exact: true }));
     await userEvent.click(page.getByRole('button', { name: 'Grid', exact: true }));
     await expect.poll(() => rpcState.views.length).toBe(1);
-    expect(createSession).toHaveBeenCalledTimes(1);
-    expect(visibleElements(host, '[data-terminal-vacant-slot]')).toHaveLength(3);
-    expect(splitWorkspaceItems(rpcState.views[0].layout)[0]).toBe('first-shell');
+    expect(createSession).not.toHaveBeenCalled();
+    expect(visibleElements(host, '[data-terminal-vacant-slot]')).toHaveLength(4);
+    expect(host.querySelectorAll('[data-terminal-session-id]')).toHaveLength(0);
+    expect(visibleElements(host, '[data-terminal-runtime-session]')).toHaveLength(0);
   });
 
   it('disables view and split creation at the persisted catalog and pane limits', async () => {
@@ -987,7 +990,7 @@ describe('TerminalPanel loading continuity', () => {
     expect(host.textContent).toContain('Terminal layout limit reached');
   });
 
-  it('creates each pictured view with one fresh session and independent vacant panes', async () => {
+  it('creates each pictured view with only independent vacant panes', async () => {
     await page.viewport(1280, 800);
     let sequence = 0;
     const create = vi.fn(async () => createdSession(`preset-session-${++sequence}`));
@@ -1021,14 +1024,14 @@ describe('TerminalPanel loading continuity', () => {
       await userEvent.click(option(index));
       await expect.poll(() => rpcState.views.length).toBe(index + 1);
       expect(rpcState.views.slice(0, -1)).toEqual(previous);
-      expect(create).toHaveBeenCalledTimes(index + 2);
+      expect(create).toHaveBeenCalledTimes(1);
       const view = rpcState.views.at(-1)!;
       expect(host.querySelector(`[data-terminal-view-id="${view.id}"]`)?.getAttribute('aria-pressed')).toBe('true');
       expect(geometry(host.querySelector(`[data-terminal-view-layout="${view.id}"]`)!)).toEqual(preview);
-      expect(splitWorkspaceItems(view.layout)[0]).toBe(`preset-session-${index + 2}`);
+      expect(visibleElements(host, '[data-terminal-runtime-session]')).toHaveLength(0);
       expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(count);
       const empty = visibleElements(host, '[data-terminal-vacant-slot]');
-      expect(empty).toHaveLength(count - 1);
+      expect(empty).toHaveLength(count);
       for (const slot of empty) {
         const id = slot.getAttribute('data-terminal-vacant-slot')!;
         expect(vacancies.has(id)).toBe(false);

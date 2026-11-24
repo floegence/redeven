@@ -12,7 +12,7 @@ const root = await mkdtemp(path.join(process.env.REDEVEN_TERMINAL_SMOKE_ROOT || 
 const report = { root, commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), checks: [] };
 let runtime, browser, page;
 try {
-  runtime = await startRuntime(root);
+  runtime = await startRuntime(root, { stateRoot: process.env.REDEVEN_TERMINAL_TEST_STATE_ROOT });
   report.port = Number(new URL(runtime.startup.local_ui_url).port);
   const hash = await readTLSServerSPKIHash(runtime.startup.local_ui_url, runtime.authorityCertificatePath);
   browser = await chromium.launch({ headless: true, args: ['--disable-breakpad', '--disable-crash-reporter', `--ignore-certificate-errors-spki-list=${hash}`] });
@@ -57,6 +57,9 @@ try {
   await expect(sessions).toHaveCount(count);
   report.checks.push('More and context menus share view actions; inactive rename and delete preserve selection and PTYs');
 
+  await sessions.first().dragTo(panel.locator('[data-terminal-vacant-slot]:visible'));
+  await expect(panel.locator('[data-terminal-runtime-session]:visible')).toHaveCount(1);
+  await expect(sessions).toHaveCount(count);
   const panes = panel.locator('[data-floe-split-pane]:visible');
   const source = await panes.getAttribute('data-floe-split-pane');
   const row = panel.locator(`[data-terminal-session-id="${source}"]`);

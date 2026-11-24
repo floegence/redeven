@@ -19,7 +19,7 @@ await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `openai_base_u
 const report = { root, commit: execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim(), checks: [], releasedPorts: [] };
 let runtime, browser, page, panel;
 const start = async certificate => {
-  runtime = await startRuntime(root, {restartCertificate: certificate});
+  runtime = await startRuntime(root, {restartCertificate: certificate, stateRoot: process.env.REDEVEN_TERMINAL_TEST_STATE_ROOT});
   const url = runtime.startup.local_ui_url;
   const hash = await readTLSServerSPKIHash(url, runtime.authorityCertificatePath);
   browser = await chromium.launch({args: [`--ignore-certificate-errors-spki-list=${hash}`]});
@@ -105,6 +105,8 @@ try {
   await page.getByRole('button', {name: 'Single pane', exact: true}).click();
   const view = panel.locator('[data-terminal-view-id][aria-pressed=true]');
   const id = await view.getAttribute('data-terminal-view-id');
+  await panel.locator('[data-terminal-vacant-slot]:visible').getByRole('button', {name: 'New session', exact: true}).click();
+  await expect(panel.locator('[data-terminal-runtime-session]:visible')).toHaveCount(1);
   const pane = panel.locator('[data-floe-split-pane]:visible');
   const session = await pane.getAttribute('data-floe-split-pane');
   const shell = await activateSession(panel, session);

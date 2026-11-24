@@ -241,11 +241,14 @@ try {
   const sessionsBeforeView = await restored.locator('[data-terminal-session-id]').count();
   await restored.getByRole('button', { name: 'New view', exact: true }).click();
   await page.getByRole('button', { name: 'Single pane', exact: true }).click();
-  await expect(restored.locator('[data-terminal-session-id]')).toHaveCount(sessionsBeforeView + 1);
   await expect(restored.locator('[data-terminal-view-id]')).toHaveCount(2);
+  await expect(restored.locator('[data-terminal-session-id]')).toHaveCount(sessionsBeforeView);
+  await expect(restored.locator('[data-terminal-runtime-session]:visible')).toHaveCount(0);
   const secondViewId = await restored.locator('[data-terminal-view-id][aria-pressed="true"]').getAttribute('data-terminal-view-id');
   await expect(restored.locator('[data-floe-split-pane]:visible')).toHaveCount(1);
   await expect(restored.getByTestId('terminal-workspace-layout')).toBeDisabled();
+  await restored.locator('[data-terminal-vacant-slot]:visible').getByRole('button', { name: 'New session', exact: true }).click();
+  await expect(restored.locator('[data-terminal-session-id]')).toHaveCount(sessionsBeforeView + 1);
   await restored.locator('[data-floe-split-pane]:visible').first().locator('button[aria-label="Split pane"]').click();
   await page.getByRole('menuitem', { name: 'Split right', exact: true }).click();
   await expect(restored.locator('[data-floe-split-pane]:visible')).toHaveCount(2);
@@ -260,7 +263,7 @@ try {
   await expect(restored.locator('[data-terminal-session-id]')).toHaveCount(sessionCountBeforeRows);
   await expect(restored.locator('[data-floe-split-pane]:visible')).toHaveCount(2);
   const secondViewSessions = await restored.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-floe-split-pane')));
-  assert.ok(secondViewSessions.every(id => !splitIds.includes(id)), 'New view and explicit splitting must create independent sessions');
+  assert.ok(secondViewSessions.every(id => !splitIds.includes(id)), 'Explicit vacancy and split actions must create independent sessions');
   await restored.getByRole('button', { name: 'Actions for View 2', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Rename view', exact: true }).click();
   const renameInput = page.getByRole('textbox', { name: 'View name', exact: true });

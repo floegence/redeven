@@ -46,6 +46,8 @@ try {
   const row = (pane, id) => pane.locator(`[data-terminal-view-id="${id}"]`);
   const waitSaved = pane => expect(pane.getByRole('status', { name: 'Saving views', exact: true })).toHaveCount(0);
   const create = async (pane, preset = 'columns') => {
+    const sessions = pane.locator('[data-terminal-session-id]');
+    const originalSessions = await sessions.evaluateAll(rows => rows.map(row => row.dataset.terminalSessionId).sort());
     const previous = await pane.locator('[data-terminal-view-id]').evaluateAll(rows => rows.map(row => row.dataset.terminalViewId));
     await pane.locator('.terminal-new-view-trigger:enabled').click();
     await pane.locator(`[data-terminal-layout-gallery="new"] [data-terminal-layout-option="${preset}"]:visible`).click();
@@ -53,15 +55,31 @@ try {
     await expect(pane.locator(selected)).toHaveCount(1);
     assert.ok(!previous.includes(await pane.locator(selected).getAttribute('data-terminal-view-id')));
     await waitSaved(pane);
-    return { id: await pane.locator(selected).getAttribute('data-terminal-view-id'), name: await pane.locator(selected).innerText(), session: await pane.locator('[data-terminal-runtime-session]:visible').getAttribute('data-terminal-runtime-session') };
+    assert.deepEqual(await sessions.evaluateAll(rows => rows.map(row => row.dataset.terminalSessionId).sort()), originalSessions);
+    await expect(pane.locator('[data-terminal-runtime-session]:visible')).toHaveCount(0);
+    return { id: await pane.locator(selected).getAttribute('data-terminal-view-id'), name: await pane.locator(selected).innerText() };
+  };
+  const fillFirstSlot = async pane => {
+    const sessions = pane.locator('[data-terminal-session-id]');
+    const before = await sessions.count();
+    await pane.locator('[data-terminal-vacant-slot]:visible').first().getByRole('button', { name: 'New session', exact: true }).click();
+    await expect(sessions).toHaveCount(before + 1);
+    const shell = pane.locator('[data-terminal-runtime-session]:visible');
+    await expect(shell).toHaveCount(1);
+    await waitSaved(pane);
+    return shell.getAttribute('data-terminal-runtime-session');
   };
   await left.locator('[data-terminal-group-header="default"] button.terminal-group-action').first().click();
   await expect(left.locator('[data-terminal-runtime-session]:visible')).toHaveCount(1);
   await expect(left.locator('[data-terminal-view-id]')).toHaveCount(0);
   const originalShell = await left.locator('[data-terminal-runtime-session]:visible').getAttribute('data-terminal-runtime-session');
   const first = await create(left), second = await create(right);
+  await expect(left.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(2);
+  await expect(right.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(2);
+  first.session = await fillFirstSlot(left);
+  second.session = await fillFirstSlot(right);
   assert.notEqual(first.session, originalShell);
-  checks.push('create a named view with an existing standalone shell selected');
+  checks.push('creating views in occupied and empty windows leaves session IDs untouched, then explicit slot actions create one shell each');
   assert.notEqual(first.id, second.id);
   await expect(row(right, first.id)).toHaveCount(0);
   await expect(row(left, second.id)).toHaveCount(0);
@@ -183,7 +201,6 @@ try {
   const created = [];
   for (const [preset, panes] of Object.entries(presets)) {
     const view = await create(left, preset);
-    created.push({ ...view, panes });
     await expect(left.locator(`[data-terminal-view-layout="${view.id}"] rect`)).toHaveCount(panes);
     const tabs = left.getByRole('navigation', { name: 'Terminal panes' });
     if (await tabs.isVisible()) await expect(tabs.getByRole('button')).toHaveCount(panes);
@@ -191,8 +208,10 @@ try {
     await page.reload();
     await tab('Workbench').click();
     await expect(row(left, view.id)).toHaveAttribute('aria-pressed', 'true');
-    await expect(left.locator(`[data-terminal-runtime-session="${view.session}"]:visible`)).toHaveCount(1);
-    checks.push(`${preset}: creates, selects and restores the new view`);
+    await expect(left.locator('[data-terminal-runtime-session]:visible')).toHaveCount(0);
+    await expect(left.locator('[data-terminal-vacant-slot]')).toHaveCount(panes);
+    created.push({ ...view, panes, session: await fillFirstSlot(left) });
+    checks.push(`${preset}: creates and restores a vacant layout, then starts one shell on request`);
   }
   const certificate = runtime.authorityCertificatePath;
   await browser.close();
