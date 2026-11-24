@@ -45,7 +45,7 @@ func TestThreadWorkspaceMigrationRollback(t *testing.T) {
 	for _, edge := range []struct {
 		version int
 		column  string
-	}{{13, "workspace_ready"}, {15, "working_dir_bound"}} {
+	}{{13, "workspace_ready"}, {15, "working_dir_bound"}, {16, "interaction_at_unix_ms"}} {
 		t.Run(fmt.Sprint(edge.version), func(t *testing.T) {
 			testThreadWorkspaceMigrationRollback(t, edge.version, edge.column)
 		})

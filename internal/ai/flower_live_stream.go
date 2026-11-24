@@ -509,15 +509,16 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		}
 		summaries = page.Threads
 	}
+	readState := s.ThreadReadState()
 	batches := []*flowerLiveEncodedBatch{newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{
-		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: summaries, ObserverID: subscriber.observerID, BaselineComplete: &complete, ViewerBaselineComplete: complete && len(summaries) == 0,
+		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: summaries, ObserverID: subscriber.observerID, BaselineComplete: &complete, ViewerBaselineComplete: complete && (len(summaries) == 0 || readState == nil),
 	})}
-	if s.ThreadReadState() != nil {
+	if readState != nil {
 		snapshots := make(map[string]threadreadstate.FlowerSnapshot, len(summaries))
 		for _, summary := range summaries {
 			snapshots[summary.ThreadID] = threadreadstate.FlowerSnapshot{ActivityRevision: summary.FlowerActivity.ActivityRevision}
 		}
-		records, err := s.ThreadReadState().EnsureFlower(ctx, subscriber.endpointID, subscriber.userPublicID, snapshots)
+		records, err := readState.EnsureFlower(ctx, subscriber.endpointID, subscriber.userPublicID, snapshots)
 		if err != nil {
 			return err
 		}

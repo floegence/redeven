@@ -18,7 +18,8 @@ import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAvailability } from '
 
 import type { FlowerThreadListCopy, FlowerThreadTimeGroup } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
-import type { FlowerThreadListItem } from '../contracts/flowerSurfaceContracts';
+import type { FlowerSurfaceAdapter, FlowerThreadListItem } from '../contracts/flowerSurfaceContracts';
+import { createStatusTimes } from './threadStatusTimes';
 import { comparePinnedFlowerThreads, filterFlowerThreadItems, flowerDirectoryName, flowerThreadIndicator, groupFlowerThreadItems, groupFlowerThreadsByDirectory, moveFlowerDirectory, FLOWER_DIRECTORY_PAGE_SIZE, type FlowerThreadGroup } from './threadListModel';
 import { canForkThreadItem, canPinThreadItem, canRenameThreadItem, canStopThreadItem } from './threadListActions';
 import { loadFlowerDirectoryPreferences, saveFlowerDirectoryPreferences, type FlowerDirectoryPreferenceStorage } from './directoryPreferences';
@@ -60,6 +61,7 @@ export function fmtFlowerShortTime(
 }
 
 export type FlowerThreadCardProps = Readonly<{
+  timingLabel?: string;
   directoryLabel?: string;
   item: FlowerThreadListItem;
   active: boolean;
@@ -95,6 +97,8 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
     indicator().attention === 'unread' ? copy().unread : '',
     props.item.pinned ? copy().pinnedGroup : '',
     props.busyLabel,
+    props.directoryLabel,
+    props.timingLabel,
   ].filter(Boolean).join(', ');
 
   return (
@@ -160,7 +164,7 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
       <div class="flower-thread-card-trailing" data-has-timestamp={!indicator().actionRequired && !progressLabel() ? 'true' : undefined}>
         <div class="flower-thread-card-summary" aria-hidden="true">
           <Show when={indicator().actionRequired} fallback={
-            <span class="flower-thread-card-time" data-progress={progressLabel() ? 'true' : undefined} title={progressLabel() || (flowerInteractionTime(props.item) ? new Date(flowerInteractionTime(props.item)).toLocaleString() : undefined)}>{props.item.summary_unavailable ? copy().statuses.read_only : progressLabel() || fmtFlowerShortTime(flowerInteractionTime(props.item), copy())}</span>
+            <span class="flower-thread-card-time" data-progress={progressLabel() ? 'true' : undefined} title={progressLabel() || props.timingLabel || (flowerInteractionTime(props.item) ? new Date(flowerInteractionTime(props.item)).toLocaleString() : undefined)}>{props.item.summary_unavailable ? copy().statuses.read_only : progressLabel() || props.timingLabel || fmtFlowerShortTime(flowerInteractionTime(props.item), copy())}</span>
           }>
             <span class="flower-thread-card-action-indicator" title={indicator().ariaStatus}>
               <Show when={props.item.status === 'waiting_approval'} fallback={<MessageSquare class="flower-thread-card-action-icon" />}>
@@ -294,6 +298,7 @@ const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props)
 };
 
 export type FlowerThreadListProps = Readonly<{
+  loadHistoryPage?: FlowerSurfaceAdapter['loadHistoryPage'];
   front?: FlowerFrontPresentation;
   statusReady?: boolean;
   items: readonly FlowerThreadListItem[];
@@ -385,6 +390,21 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     saveFlowerDirectoryPreferences(props.preferenceScope ?? 'default', next, props.preferenceStorage);
   };
   const filtered = createMemo(() => filterFlowerThreadItems(statusFilter() ? statusRows()[statusFilter()!] : props.items, props.query));
+  const statusTimes = createStatusTimes(() => props.loadHistoryPage, () => props.visible !== false && props.statusReady !== false && (statusFilter() === 'running' || statusFilter() === 'pending') ? filtered() : []);
+  const [minute, setMinute] = createSignal(0);
+  createEffect(() => {
+    if (statusFilter() !== 'running' || props.visible === false) return;
+    const interval = setInterval(() => setMinute(value => value + 1), 60_000);
+    onCleanup(() => clearInterval(interval));
+  });
+  const runDuration = (threadID: string) => {
+    if (statusFilter() !== 'running') return undefined;
+    minute();
+    const since = statusTimes().get(threadID);
+    if (since === undefined) return copy().statuses.running;
+    const days = Math.floor((Date.now() - since) / 86_400_000);
+    return days > 0 ? copy().days(days) : fmtFlowerShortTime(since, copy());
+  };
   const itemByID = createMemo(() => new Map(props.items.map((item) => [item.thread_id, item] as const)));
   const pinnedItems = createMemo(() => props.items.filter(item => item.pinned).sort(comparePinnedFlowerThreads));
   const filteredPins = createMemo(() => filterFlowerThreadItems(pinnedItems(), props.query));
@@ -437,7 +457,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
   )));
   const groupByKey = createMemo(() => new Map(groups().map((group) => [group.key, group] as const)));
   const rowKeys = createMemo(() => statusFilter() ? [...filtered()].sort((left, right) =>
-    (statusFilter() === 'pending' ? left.updated_at_ms - right.updated_at_ms : right.updated_at_ms - left.updated_at_ms) || left.thread_id.localeCompare(right.thread_id)).map(item => `thread:${item.thread_id}`) : groups().flatMap((group) => {
+    (statusFilter() === 'pending' ? (statusTimes().get(left.thread_id) ?? Infinity) - (statusTimes().get(right.thread_id) ?? Infinity) : 0) || right.updated_at_ms - left.updated_at_ms || left.thread_id.localeCompare(right.thread_id)).map(item => `thread:${item.thread_id}`) : groups().flatMap((group) => {
     if (group.kind !== 'directory') return [`group:${group.key}`, ...group.threadIDs.map(id => `thread:${id}`)];
     const path = group.path!;
     const shown = collapsed().has(path) ? [] : group.threadIDs.slice(0, limits().get(path) ?? FLOWER_DIRECTORY_PAGE_SIZE);
@@ -869,12 +889,12 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
             onInput={(event) => props.onQueryChange(event.currentTarget.value)}
           />
         </label>
-        <Show when={props.statusReady !== false && (statusFilter() || Object.values(statusRows()).some(rows => rows.length))}>
-          <div class="flower-thread-filters" role="group" aria-label={copy().title}>
+        <Show when={props.items.length || statusFilter()}>
+          <div class="flower-thread-filters" role="group" aria-label={copy().title} aria-busy={props.statusReady === false}>
             <For each={['pending', 'running', 'unread'] as const}>{status => <button type="button" aria-pressed={statusFilter() === status}
-              title={statusLabel(status)} aria-label={`${statusLabel(status)} · ${statusRows()[status].length}`} onClick={() => chooseFilter(status)}>
+              disabled={props.statusReady === false} title={statusLabel(status)} aria-label={props.statusReady === false ? statusLabel(status) : `${statusLabel(status)} · ${statusRows()[status].length}`} onClick={() => chooseFilter(status)}>
               <span class="flower-filter-icon" aria-hidden="true">{status === 'pending' ? <ShieldCheck /> : status === 'running' ? <Clock /> : <MessageSquare />}</span>
-              <span class="flower-filter-label">{statusLabel(status)}</span><span>{statusRows()[status].length}</span></button>}</For>
+              <span class="flower-filter-label">{statusLabel(status)}</span><span>{props.statusReady === false ? '…' : statusRows()[status].length}</span></button>}</For>
           </div>
         </Show>
       </div>
@@ -965,7 +985,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
                       <span class="flower-directory-name" data-full-path={duplicateDirectoryNames().has(directoryLabel(path)) ? 'true' : undefined}>{duplicateDirectoryNames().has(directoryLabel(path)) ? path : directoryLabel(path)}</span><span class="flower-directory-count">{group()?.threadIDs.length}</span>
                     </button>
                     <Show when={collapsed().has(path) && (group()?.runningCount ?? 0) > 0}>
-                      <span class="flower-directory-running" data-flower-thread-indicator="wave" role="img" aria-label={copy().statuses.running} title={copy().statuses.running}><FlowerThreadWave /></span>
+                      <span class="flower-directory-running" data-flower-thread-indicator="wave" role="img" aria-label={copy().statuses.running} title={`${copy().statuses.running} · ${group()?.runningCount}`}><FlowerThreadWave />{group()?.runningCount}</span>
                     </Show>
                     <Show when={collapsed().has(path) && (group()?.pendingCount ?? 0) > 0}><span class="flower-directory-count" title={copy().needsAttention} aria-label={`${copy().needsAttention} · ${group()?.pendingCount}`}><ShieldCheck class="inline h-3 w-3" /> {group()?.pendingCount}</span></Show>
                     <Show when={path && props.onNewInDirectory}><button type="button" class="flower-directory-new" aria-label={copy().newInDirectory(path)}
@@ -991,6 +1011,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
               const threadID = key.slice(7);
               const item = createMemo<FlowerThreadListItem>((previous) => itemByID().get(threadID) ?? previous!);
               return <FlowerThreadCard
+                timingLabel={runDuration(threadID)}
                 directoryLabel={statusFilter() ? directoryLabel(flowerThreadProjectDirectory(item())) : undefined}
                 item={item()}
                 active={props.activeThreadID === threadID}

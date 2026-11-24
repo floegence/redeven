@@ -40,6 +40,8 @@ Confirmed sends, queued input, explicit retry/resume and interaction decisions a
 
 The sidebar can filter its authorized inventory by required action, running work or unread results across directories and pins. A filter shows the workspace on each matching row. Reading a filter leaves the existing read-confirmation contract in charge. Product list pages freeze scoped root identities for five minutes and recheck access on every read. The live baseline and a fresh page use the same interaction ordering.
 
+Opening the running or action filter requests a bounded canonical item page per matching active run with at most three concurrent reads. Running rows show elapsed time from the matching turn start. Decisions with a verified pending timestamp appear oldest first. Missing timing leaves the status visible. Closing the filter cancels outstanding reads.
+
 One header owns time/directory, workspace and refresh. At local width <=18 rem (22.5 coarse), published SegmentedControl shows centered icons in both modes; wider restores labels. Keep accessible names/tooltips/focus and 44 px targets. Unpinned rows group by full-path search, fixed folder slot reflects `aria-expanded`; pin-only directories still support New without changing personal defaults. Six initial/six more, reset on collapse. One summary pass reports collapsed unpinned work including unloaded rows, no per-header scans/polls/history.
 
 Floe height/opacity disclosure 280 ms (support minified ms/s) keeps following groups below. Departing rows become inert/hidden immediately, then unmount; reversal retains geometry/identity. Reorder independent. Search/removal instant; mode change opacity-only, no remount; respect reduced motion.

@@ -977,7 +977,7 @@ export type FlowerHistoryWindow = Readonly<{ skipped_range?: Readonly<{ leaf_id:
 export type FlowerHistoryBodyRequest = Readonly<{ item_id: string; run_id?: string; source_id?: string; entry_id?: string; field: string; through_bytes: number; offset_bytes: number }>;
 export type FlowerHistoryBodyChunk = FlowerHistoryBodyRequest & Readonly<{ thread_id: string; bytes: number; text: string; source_changed?: boolean }>;
 // Demand-only canonical records; this is never an observation baseline.
-export type FlowerHistoryPageRequest = Readonly<{ ancestor_leaf_id?: string; anchor_id: string; direction: 'before' | 'after'; limit: number }>;
+export type FlowerHistoryPageRequest = Readonly<{ ancestor_leaf_id?: string; anchor_id: string; direction: 'before' | 'after'; limit: number; preview_bytes?: number }>;
 export type FlowerHistoryPage = Readonly<{ thread_id: string; leaf_id: string; first_item_id?: string; last_item_id?: string;
   has_before: boolean; has_after: boolean; items: readonly FlowerRuntimeCurrentItem[]; turns?: readonly FlowerRuntimeTurn[] }>;
 
@@ -1294,6 +1294,7 @@ export type FlowerThreadPinMetadata = Readonly<{
 }>;
 
 export type FlowerThreadListItem = Readonly<{
+  active_run_id?: string;
   interaction_at_ms?: number;
   summary_unavailable?: Readonly<{ code: 'authority_corrupt' }>;
   cancellation?: FlowerThreadCancellation;

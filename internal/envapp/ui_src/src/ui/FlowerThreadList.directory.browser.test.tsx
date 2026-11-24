@@ -12,7 +12,7 @@ import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import type { EnvAppTranslationKey } from './i18n';
 import type { FlowerThreadListCopy } from '../../../../flower_ui/src/copy';
-import type { FlowerThreadListItem } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerSurfaceAdapter, FlowerThreadListItem } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
 const copy = DEFAULT_FLOWER_SURFACE_COPY.threadList;
 const disposers: (() => void)[] = [];
@@ -49,14 +49,14 @@ function item(id: string, path: string, index: number, pinned = false): FlowerTh
     created_at_ms: 1000 - index, updated_at_ms: 1000 - index, preview: '', status: 'idle', source_label: '', target_labels: [],
     read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } } };
 }
-function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'getItem' | 'setItem'>, theme?: string, localizedCopy: FlowerThreadListCopy = copy, recent = false) {
+function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'getItem' | 'setItem'>, theme?: string, localizedCopy: FlowerThreadListCopy = copy, recent = false, initialRows?: readonly FlowerThreadListItem[], loadHistoryPage?: FlowerSurfaceAdapter['loadHistoryPage']) {
   const host = document.createElement('div');
   host.className = 'flower-component-shell flower-surface';
   host.style.cssText = 'display:flex;flex-direction:column;width:272px;height:650px';
   document.body.append(host);
   const seed = [...Array.from({ length: 15 }, (_, i) => item(`alpha-${i}`, '/one/project', i, i === 14)),
     item('beta', '/two/project', 20), item('unassigned', '', 21)];
-  const [items, setItems] = createSignal<readonly FlowerThreadListItem[]>(seed);
+  const [items, setItems] = createSignal<readonly FlowerThreadListItem[]>(initialRows ?? seed);
   const [query, setQuery] = createSignal('');
   const [active, setActive] = createSignal('');
   const [activeScope, setScope] = createSignal(scope);
@@ -65,7 +65,7 @@ function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'g
   const list = () => {
     const front = recent && createFlowerFrontRows(items, activeScope, () => storage, () => true);
     return <FlowerThreadList items={items()} front={front ? front() : undefined} activeThreadID={active()} preferenceScope={activeScope()} query={query()} copy={localizedCopy}
-    preferenceStorage={storage}
+    preferenceStorage={storage} loadHistoryPage={loadHistoryPage}
     onQueryChange={setQuery} onSelect={onSelect} onRefresh={onRefresh} onNewInDirectory={onNew} canPin canRename
     onMenuAction={onMenu} onMovePinned={onMove} />; };
   disposers.push(render(() => theme ? <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets, defaultSurfaceStyle: 'soft-neumorphic' } }}><Theme />{list()}</FloeProvider> : list(), host));
@@ -98,6 +98,27 @@ describe('Flower directory navigation', () => {
     ui.setItems(previous => previous.map(row => row.thread_id === 'work-6' ? { ...row, status: 'waiting_approval' } : row));
     await userEvent.click(page.getByRole('button', { name: `${copy.needsAttention} · 1`, exact: true }));
     expect(visible()).toEqual(['work-6']);
+    expect(ui.onSelect).not.toHaveBeenCalled();
+    const rows = ui.items();
+    disposers.pop()!();
+    ui.host.remove();
+    const restored = mount(ui.scope, undefined, undefined, copy, true, rows);
+    expect([...restored.host.querySelectorAll<HTMLElement>('[data-flower-thread-card]')].slice(0, 6).map(row => row.dataset.threadId)).toEqual(['work-7', 'work-0', 'work-1', 'work-2', 'work-3', 'work-5']);
+  });
+  it('reads timing only on demand and orders decisions by their actual pending time', async () => {
+    const now = Date.now();
+    const rows = ['recent', 'older', 'unknown', 'running'].map((id, index): FlowerThreadListItem => ({ ...item(id, '/project', index), status: id === 'running' ? 'running' : 'waiting_approval', updated_at_ms: now + index, active_run_id: 'current', approval_pending_count: 1 }));
+    const load = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryPage']>>(async id => ({ thread_id: id, leaf_id: 'leaf', has_after: false, has_before: true,
+      items: [{ id: 'question', ordinal: 1, kind: 'interaction', run_id: 'current', created_at: new Date(now - (id === 'older' ? 120_000 : 60_000)).toISOString(), interaction: { id: 'ask', run_id: 'current', turn_id: 'turn', kind: 'approval', resolved: id === 'unknown' } }],
+      turns: [{ run_id: 'current', turn_id: 'turn', started_at: new Date(now - 15 * 60_000).toISOString(), elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0, final_item_ids: [], final_boundary_complete: false }],
+    }));
+    const ui = mount(undefined, undefined, undefined, copy, true, rows, load);
+    expect(load).not.toHaveBeenCalled();
+    await userEvent.click(page.getByRole('button', { name: `${copy.needsAttention} · 3`, exact: true }));
+    await expect.poll(() => [...ui.host.querySelectorAll<HTMLElement>('[data-flower-thread-card]')].map(row => row.dataset.threadId)).toEqual(['older', 'recent', 'unknown']);
+    await userEvent.click(page.getByRole('button', { name: `${copy.statuses.running} · 1`, exact: true }));
+    await expect.poll(() => ui.host.querySelector('.flower-thread-card-time')?.textContent).toBe(copy.minutes(15));
+    expect(load.mock.calls.at(-1)?.[1]).toEqual({ direction: 'before', anchor_id: '', limit: 1, preview_bytes: 128 });
     expect(ui.onSelect).not.toHaveBeenCalled();
   });
   it('groups scratch conversations together without using private paths as directory choices', async () => {

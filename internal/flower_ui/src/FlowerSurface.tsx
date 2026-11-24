@@ -3318,6 +3318,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       String(t.pin_rank ?? 0),
       String(t.created_at_ms),
       String(t.interaction_at_ms ?? 0),
+      t.active_run_id ?? '',
       t.source_label ?? '',
       t.model_id ?? '',
       t.target_labels?.join('\x1e') ?? '',
@@ -3337,6 +3338,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     String(t.pin_rank ?? 0),
     String(t.created_at_ms),
     String(t.interaction_at_ms ?? 0),
+    t.active_run_id ?? '',
     t.source_label,
     t.model_id,
     t.target_labels.join('\x1e'),
@@ -16207,6 +16209,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
         </div>
         <FlowerThreadList
+          loadHistoryPage={props.adapter.loadHistoryPage}
           front={sidebarFront()}
           statusReady={viewerBaselineEpoch() !== undefined && threadListState() === 'ready'}
           items={sidebarListItems()}
