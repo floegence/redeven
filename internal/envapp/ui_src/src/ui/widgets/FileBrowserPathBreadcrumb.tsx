@@ -40,7 +40,7 @@ export function FileBrowserPathBreadcrumb(props: FileBrowserPathBreadcrumbProps)
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(entries => {
     let changed = false
     for (const entry of entries) {
-      const width = entry.borderBoxSize[0]?.inlineSize
+      const width = Math.round(entry.borderBoxSize[0]?.inlineSize ?? 0)
       if (width && widths.get(entry.target) !== width) {
         widths.set(entry.target, width)
         changed = true

@@ -24,7 +24,7 @@ Exported local-scroll viewport props declare `data-floe-canvas-wheel-interactive
 ## Surface lifetime
 Selection/loading/recovery retain widget identity. Floe owns Dock focus and sorting; [navigation placement](activity-navigation-restoration.md) owns independent Dock pin/order preferences, hidden-entry access and window retention. Selected Terminal viewports own wheel without DOM focus, unselected viewports remain canvas-owned. Shared recovery overlays make retained content inert without a visibility store.
 
-Files and preview bodies allow the browser to skip offscreen rendering while retaining their documents. Breadcrumbs consume observed border-box sizes without forcing synchronous layout on a mode switch. Monitoring continues sampling under its existing permissions while offscreen. Returning to the panel shows current processes and the bounded chart history, including samples collected while hidden.
+Files and preview bodies allow the browser to skip offscreen rendering while retaining their documents. Breadcrumbs round each observed border-box width to the nearest CSS pixel before deciding which directories fit. Monitoring continues sampling under its existing permissions while offscreen. Returning to the panel shows current processes and the bounded chart history, including samples collected while hidden.
 
 [Page loading](page-loading-continuity.md#page-continuity) supplies per-widget Suspense/initial presentation while the canvas stays mounted; [Activity companion](flower-activity-companion.md#companion) owns retained Flower placement. Lazy delivery adds no lifecycle and cannot pre-mount inactive features or initialize Flower providers eagerly.
 

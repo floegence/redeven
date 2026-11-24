@@ -16,6 +16,28 @@ afterEach(() => {
 
 const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
+it('preserves whole CSS pixel breadcrumb thresholds when labels and available space have fractional widths', async () => {
+  const host = document.createElement('div');
+  host.style.cssText = 'width:960px;height:480px';
+  document.body.append(host);
+  const currentPath = '/workspace/assets/icons';
+  dispose = render(() => <FloeConfigProvider><LayoutProvider>
+    <FileBrowserWorkspace mode="files" onModeChange={() => {}} files={[]} currentPath={currentPath}
+      initialPath={currentPath} instanceId="breadcrumb-fractional-widths" resetKey={0} open={false} />
+  </LayoutProvider></FloeConfigProvider>, host);
+  const breadcrumb = host.querySelector<HTMLElement>('nav[aria-label="Breadcrumb"]')!;
+  const measures = breadcrumb.querySelectorAll<HTMLElement>('[aria-hidden="true"] > button');
+  expect(measures.length).toBe(5);
+  for (const measure of Array.from(measures).slice(0, -1)) measure.style.width = '40.6px';
+  const collapsed = () => !!breadcrumb.querySelector('button[title="Show hidden path segments"]');
+  breadcrumb.style.flex = '0 0 254px';
+  await expect.poll(collapsed).toBe(true);
+  breadcrumb.style.flex = '0 0 254.75px';
+  await expect.poll(collapsed).toBe(false);
+  breadcrumb.style.flex = '0 0 254.25px';
+  await expect.poll(collapsed).toBe(true);
+});
+
 it.each([16, 20])('aligns the sidebar and file toolbar dividers at a %s px root size', async rootSize => {
   await page.viewport(1800, 850);
   document.documentElement.style.fontSize = `${rootSize}px`;
