@@ -4864,6 +4864,7 @@ export const enUS = defineDictionary({
       operationStarting: 'Submitting request…',
       installPreparing: 'Checking deployment…',
       installPreparationFailed: 'Could not check this deployment. Try again.',
+      installWorkspaceReviewLost: 'Retry to prepare a new workspace. Your deployment settings will be kept.',
       installSubmissionFailed: "Installation request failed",
       installSubmissionUnknown: "Submission status unknown",
       installSubmissionUnknownDetail: "The submission could not be confirmed. Check its status before trying again.",

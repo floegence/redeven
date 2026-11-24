@@ -4665,6 +4665,7 @@
       },
       "installPreparing": "Bereitstellung wird geprüft…",
       "installPreparationFailed": "Die Bereitstellung konnte nicht geprüft werden. Bitte erneut versuchen.",
+      "installWorkspaceReviewLost": "Versuchen Sie es erneut, um einen neuen Arbeitsbereich vorzubereiten. Ihre Bereitstellungseinstellungen bleiben erhalten.",
       "installSubmissionFailed": "Installationsanfrage fehlgeschlagen",
       "installSubmissionUnknown": "Übermittlungsstatus unbekannt",
       "installSubmissionUnknownDetail": "Die Übermittlung konnte nicht bestätigt werden. Prüfen Sie den Status, bevor Sie es erneut versuchen.",

@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createManagedServiceInstallPreparation } from './managedServiceInstallPreparation';
 
 const api = vi.hoisted(() => ({ fetch: vi.fn() }));
-vi.mock('../services/localApi', () => ({ fetchLocalApiJSON: api.fetch }));
-const selection = (accessMode = 'unified_proxy', identity = 'session-one', workspace = '/services/example') => ({
+vi.mock('../services/localApi', async (original) => ({ ...await original<typeof import('../services/localApi')>(), fetchLocalApiJSON: api.fetch }));
+const selection = (accessMode = 'unified_proxy', identity = 'session-one', workspace = '') => ({
   identity, request: { template_id: 'example', deployment: 'host', workspace_path: workspace, access_mode: accessMode, parameters: {}, accepted_notice_revisions: {} },
 });
 const plan = (id: string, expires = Date.now() + 60_000, workspace = '/services/example/instance') => ({service_id: id, plan_digest: id, workspace_path: workspace, expires_at_unix_ms: expires});
@@ -36,7 +36,7 @@ describe('managed install preparation', () => {
 
   it('invalidates edits immediately and ignores a late result without blocking the next check', async () => {
     let finishOld!: (value: unknown) => void;
-    api.fetch.mockResolvedValueOnce(plan('initial')).mockImplementationOnce(() => new Promise(resolve => {finishOld = resolve;})).mockResolvedValue(plan('latest'));
+    api.fetch.mockResolvedValueOnce(plan('initial')).mockImplementationOnce(() => new Promise(resolve => {finishOld = resolve;})).mockResolvedValue({...plan('latest'), service_id: 'initial'});
     const state = setup(selection());
     await flush();
     state.setTarget(selection('desktop_loopback'));
@@ -46,22 +46,22 @@ describe('managed install preparation', () => {
     state.setTarget({...selection(), request: {...selection().request, parameters: {display_name: 'Latest'}}});
     await flush();
     expect(api.fetch.mock.calls[1][1].signal.aborted).toBe(true);
-    expect(state.current()?.plan.service_id).toBe('latest');
+    expect(state.current()?.plan.plan_digest).toBe('latest');
     expect(state.current()?.request.parameters).toEqual({display_name: 'Latest'});
     finishOld(plan('stale', Date.now() + 60_000, '/wrong-directory'));
     await flush();
-    expect(state.current()?.plan.service_id).toBe('latest');
-    expect(JSON.parse(api.fetch.mock.calls[2][1].body).workspace_path).toBe('/services/example/instance');
+    expect(state.current()?.plan.plan_digest).toBe('latest');
+    expect(JSON.parse(api.fetch.mock.calls[2][1].body)).toMatchObject({workspace_path: '', plan_digest: 'initial'});
   });
 
   it('renews expired plans using the same final directory and never deploys', async () => {
     vi.useFakeTimers();
-    api.fetch.mockResolvedValueOnce(plan('old', Date.now() + 1000)).mockImplementation(async () => plan('renewed'));
+    api.fetch.mockResolvedValueOnce(plan('old', Date.now() + 1000)).mockImplementation(async () => ({...plan('renewed'), service_id: 'old'}));
     const state = setup(selection());
     await flush();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(state.current()?.plan.service_id).toBe('renewed');
-    expect(JSON.parse(api.fetch.mock.calls[1][1].body).workspace_path).toBe('/services/example/instance');
+    expect(state.current()?.plan.plan_digest).toBe('renewed');
+    expect(JSON.parse(api.fetch.mock.calls[1][1].body)).toMatchObject({workspace_path: '', plan_digest: 'old'});
     expect(api.fetch.mock.calls.every(([url]) => url.endsWith('/install-plans'))).toBe(true);
   });
 
@@ -75,7 +75,8 @@ describe('managed install preparation', () => {
     state.setTarget(selection('unified_proxy', 'session-two'));
     expect(state.current()).toBeNull();
     await flush();
-    expect(JSON.parse(api.fetch.mock.calls[2][1].body).workspace_path).toBe('/services/example');
+    expect(JSON.parse(api.fetch.mock.calls[2][1].body).workspace_path).toBe('');
+    expect(JSON.parse(api.fetch.mock.calls[2][1].body)).not.toHaveProperty('plan_digest');
   });
 
   it('discards closed sessions and disposes expiry timers', async () => {

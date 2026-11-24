@@ -4665,6 +4665,7 @@
       },
       "installPreparing": "Comprobando el despliegue…",
       "installPreparationFailed": "No se pudo comprobar el despliegue. Vuelve a intentarlo.",
+      "installWorkspaceReviewLost": "Vuelve a intentarlo para preparar un nuevo espacio de trabajo. Se conservarán los ajustes del despliegue.",
       "installSubmissionFailed": "Error en la solicitud de instalación",
       "installSubmissionUnknown": "Estado del envío desconocido",
       "installSubmissionUnknownDetail": "No se pudo confirmar el envío. Comprueba su estado antes de volver a intentarlo.",

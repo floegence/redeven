@@ -71,6 +71,21 @@ func TestMarketDeployReviewHasNoEffectsAndCommitsReceiptWithSource(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	foreign := req
+	foreign.WorkspacePath = plan.WorkspacePath
+	if _, err := m.PreflightInstall(ctx, foreign); managedErrorCode(err) != "WORKSPACE_UNAVAILABLE" {
+		t.Fatalf("preflight accepted another plan's directory: %v", err)
+	}
+	req.PlanDigest = plan.PlanDigest
+	req.AccessMode = pfregistry.AccessModeDesktopLoopback
+	renewed, err := m.PreflightInstall(ctx, req)
+	if err != nil || renewed.ServiceID != plan.ServiceID || renewed.WorkspacePath != plan.WorkspacePath || renewed.PlanDigest == plan.PlanDigest {
+		t.Fatalf("edited review did not retain its managed workspace: old=%+v new=%+v err=%v", plan, renewed, err)
+	}
+	if _, err := os.Stat(plan.WorkspacePath); !os.IsNotExist(err) {
+		t.Fatalf("preflight created its workspace: %v", err)
+	}
+	plan = renewed
 	req.PlanDigest, req.WorkspacePath = plan.PlanDigest, plan.WorkspacePath
 	if sources, _ := m.registry.ListManagedTemplateSources(ctx); len(sources) != 0 {
 		t.Fatal("preflight installed source")
@@ -81,6 +96,9 @@ func TestMarketDeployReviewHasNoEffectsAndCommitsReceiptWithSource(t *testing.T)
 	result, err := m.Create(ctx, req)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if result.Service.ServiceID != plan.ServiceID || result.Service.WorkspacePath != plan.WorkspacePath || len(m.installPlans) != 0 {
+		t.Fatal("admission did not consume the reviewed workspace")
 	}
 	source, verified, err := m.registry.GetServiceTemplateSource(ctx, result.Service.ServiceID)
 	if err != nil || !verified || source.SHA256 != snapshot.SHA256 {

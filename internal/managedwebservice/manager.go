@@ -719,6 +719,13 @@ func (m *Manager) Create(ctx context.Context, req CreateRequest) (*CreateResult,
 		}
 		return nil, sourceCommitError(err)
 	}
+	m.mu.Lock()
+	for key, cached := range m.installPlans {
+		if cached.Plan.ServiceID == serviceID {
+			delete(m.installPlans, key)
+		}
+	}
+	m.mu.Unlock()
 	m.requestMu.Unlock()
 	locked = false
 	m.launch(service, op, operationInputs{})

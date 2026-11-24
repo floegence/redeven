@@ -263,13 +263,21 @@ describe('Web Services product interaction', () => {
   });
   it('prepares the chosen mode after consent and deploys with one click', async () => {
     const template = installFixture(true);
+    template.default_workspace_path = '';
+    const workspace = '/services/instances/compact-install/workspace';
     const normalFetch = api.fetch.getMockImplementation()!;
     let resolvePlan!: (value: unknown) => void;
     const plan = new Promise(resolve => {resolvePlan = resolve;});
     const operation = {operation_id: 'compact-install', service_id: 'compact-install', action: 'install', state: 'succeeded', stage: 'completed', progress_current: 7, progress_total: 7};
     api.stream.mockResolvedValue(new Response(`event: snapshot\ndata: ${JSON.stringify(operation)}\n\n`, {headers: {'Content-Type': 'text/event-stream'}}));
     api.fetch.mockImplementation(async (url: string, options?: RequestInit) => {
-      if (url.endsWith('/install-plans')) return plan;
+      if (url.endsWith('/install-plans')) {
+        const request = JSON.parse(String(options?.body));
+        expect(request.workspace_path).toBe('');
+        if (request.access_mode === 'desktop_loopback') return {service_id: operation.service_id, expires_at_unix_ms: Date.now() + 60000, plan_digest: 'initial-review', workspace_path: workspace};
+        expect(request.plan_digest).toBe('initial-review');
+        return plan;
+      }
       if (url.endsWith('/managed-web-services') && options?.method === 'POST') return {service: {...base, service_id: operation.service_id, template_id: template.template_id}, operation};
       return normalFetch(url, options);
     });
@@ -281,7 +289,7 @@ describe('Web Services product interaction', () => {
     expect(notice.closest('details')).toBeNull();
     expect(submit.disabled).toBe(true);
     await userEvent.click(page.elementLocator(notice.querySelector<HTMLInputElement>('input[type=checkbox]')!.closest('label')!));
-    expect(submit.disabled).toBe(true);
+    await expect.element(page.getByTestId('managed-install-submit')).toBeEnabled();
     const details = panel.querySelector<HTMLDetailsElement>('[data-testid="managed-install-options"]')!;
     details.querySelector('summary')!.focus();
     await userEvent.keyboard('{Enter}');
@@ -292,16 +300,16 @@ describe('Web Services product interaction', () => {
     expect(document.querySelector('[data-testid="managed-install-form"]')).toBeTruthy();
     expect(api.fetch.mock.calls.filter(([url]) => String(url).endsWith('/install-plans')).at(-1)?.[1]?.body).toContain('"access_mode":"unified_proxy"');
     expect(api.fetch.mock.calls.filter(([url, options]) => String(url).endsWith('/managed-web-services') && options?.method === 'POST')).toHaveLength(0);
-    resolvePlan({service_id: operation.service_id, expires_at_unix_ms: Date.now() + 60000, plan_digest: 'compact-reviewed', workspace_path: template.default_workspace_path + '/instance'});
+    resolvePlan({service_id: operation.service_id, expires_at_unix_ms: Date.now() + 60000, plan_digest: 'compact-reviewed', workspace_path: workspace});
     await expect.poll(() => submit.disabled).toBe(false);
     expect(submit.textContent).toBe('Deploy');
     expect(submit.disabled).toBe(false);
-    expect(panel.querySelector('[data-testid="managed-workspace-path"]')?.textContent).toBe(template.default_workspace_path + '/instance');
+    expect(panel.querySelector('[data-testid="managed-workspace-path"]')?.textContent).toBe(workspace);
     await userEvent.click(page.elementLocator(submit));
     await expect.poll(() => document.querySelector('[data-testid="managed-install-form"]')).toBeNull();
     const requests = api.fetch.mock.calls.filter(([url, options]) => String(url).endsWith('/managed-web-services') && options?.method === 'POST');
     expect(requests).toHaveLength(1);
-    expect(JSON.parse(String(requests[0][1]?.body))).toMatchObject({access_mode: 'unified_proxy', accepted_notice_revisions: {'trusted-workspace': 1}, plan_digest: 'compact-reviewed'});
+    expect(JSON.parse(String(requests[0][1]?.body))).toMatchObject({access_mode: 'unified_proxy', accepted_notice_revisions: {'trusted-workspace': 1}, plan_digest: 'compact-reviewed', workspace_path: workspace});
   });
   for (const kind of ['host', 'container', 'compose'] as const) for (const width of [1120, 390]) {
     it(`deploys a discovered ${kind} directly with stable preparation and retry at ${width}px`, async () => {

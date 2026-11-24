@@ -4665,6 +4665,7 @@
       },
       "installPreparing": "Vérification du déploiement…",
       "installPreparationFailed": "Impossible de vérifier le déploiement. Réessayez.",
+      "installWorkspaceReviewLost": "Réessayez pour préparer un nouvel espace de travail. Vos paramètres de déploiement seront conservés.",
       "installSubmissionFailed": "Échec de la demande d’installation",
       "installSubmissionUnknown": "État de l’envoi inconnu",
       "installSubmissionUnknownDetail": "L’envoi n’a pas pu être confirmé. Vérifiez son état avant de réessayer.",

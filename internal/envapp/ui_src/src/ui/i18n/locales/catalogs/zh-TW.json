@@ -4665,6 +4665,7 @@
       },
       "installPreparing": "正在檢查部署設定…",
       "installPreparationFailed": "無法檢查部署設定。請重試。",
+      "installWorkspaceReviewLost": "請重試以準備新的工作區。已填寫的部署設定會保留。",
       "installSubmissionFailed": "安裝請求失敗",
       "installSubmissionUnknown": "提交結果待確認",
       "installSubmissionUnknownDetail": "目前無法確認提交結果。請先檢查狀態，再決定後續操作。",

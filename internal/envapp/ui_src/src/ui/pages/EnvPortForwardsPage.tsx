@@ -360,6 +360,7 @@ export type ManagedInstallSubmission = Readonly<{
   template: ManagedCatalogTemplate;
   presentation: ServiceTemplatePresentation;
   workspace: string;
+  usesManagedWorkspace: boolean;
   accessMode: WebServiceAccessMode;
   parameters: Readonly<Record<string, string>>;
   notices: Readonly<Record<string, boolean>>;
@@ -2697,7 +2698,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     setDeploymentSourceMode(window.redevenDesktopTemplateSources ? 'desktop_transfer' : 'remote_download');
     if (submission.sourcePreview) setInstallSourcePreview(submission.sourcePreview);
     beginTemplateInstall(submission.template);
-    setWorkspacePath(submission.workspace);
+    setWorkspacePath(submission.usesManagedWorkspace ? '' : submission.workspace);
     setManagedAccessMode(submission.accessMode);
     setInstallParameters({...submission.parameters});
     setInstallNoticeAcceptances({...submission.notices});
@@ -2721,7 +2722,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     const submission: ManagedInstallSubmission = {
       sourcePreview: installSourcePreview(),
       marketItem: deploymentMarketItem(),
-      requestID, serviceID: review.service_id, template, presentation: templatePresentation(template), workspace: review.workspace_path, accessMode: managedAccessMode(),
+      requestID, serviceID: review.service_id, template, presentation: templatePresentation(template), workspace: review.workspace_path, usesManagedWorkspace: !workspacePath(), accessMode: managedAccessMode(),
       parameters: Object.fromEntries(Object.entries(request.parameters).filter(([name]) => !secretNames.has(name))), notices: {...installNoticeAcceptances()},
       release: release ? {candidate: release.candidate, parameters: {}} : null, phase: 'submitting',
     };
@@ -2989,7 +2990,13 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   const installWorkspacePath = () => installPreparation.workspacePath() ?? workspacePath();
   const installPreparationError = () => {
     const error = installPreparation.error();
+    if (installWorkspaceReviewLost()) return i18n.t('webServices.managed.installWorkspaceReviewLost');
+    if (error instanceof LocalApiError && error.code === 'WORKSPACE_UNAVAILABLE') return i18n.t('webServices.managed.workspacePlaceholder');
     return error instanceof LocalApiError ? managedFailureMessage(error.code, i18n) : error ? i18n.t('webServices.managed.installPreparationFailed') : '';
+  };
+  const installWorkspaceReviewLost = () => {
+    const error = installPreparation.error();
+    return !workspacePath() && error instanceof LocalApiError && (error.code === 'RESOURCE_PLAN_STALE' || error.code === 'WORKSPACE_UNAVAILABLE');
   };
   const deploymentBlocker = () => {
     const code = deploymentSourceError();
@@ -3003,6 +3010,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   const retryDeployment = () => {
     const error = installPreparation.error();
     if (deploymentMarketItem() && (deploymentSourceError() || !selectedTemplate()?.available || error instanceof LocalApiError && error.code === 'TEMPLATE_SOURCE_REVIEW_STALE')) void prepareMarketDeployment();
+    else if (installWorkspaceReviewLost()) installPreparation.restart();
     else installPreparation.refresh();
   };
   const workspaceUsesRecommendedPath = createMemo(() => {
@@ -3346,12 +3354,10 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     try {
       const preview = await inspectTemplateSource({source: item.source, expected: {repository_id: item.source.repository_id, commit_sha: item.source.commit_sha, sha256: item.sha256}, mode: deploymentSourceMode(), token: deploymentSourceToken()}, controller.signal);
       if (controller.signal.aborted || deploymentSourceController !== controller || !authority() || disposed) return;
-      const draft = {workspace: workspacePath(), parameters: installParameters(), notices: installNoticeAcceptances(), access: managedAccessMode()};
       batch(() => {
         clearInstallSource();
         setInstallSourcePreview(preview);
-        beginTemplateInstall(preview.template, hadPreview);
-        if (hadPreview) { setWorkspacePath(draft.workspace); setInstallParameters(draft.parameters); setInstallNoticeAcceptances(draft.notices); setManagedAccessMode(draft.access); }
+        if (!hadPreview) beginTemplateInstall(preview.template);
         setDeploymentSourceToken('');
       });
     } catch (error) {

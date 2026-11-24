@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Managed Web Services
 tags: [architecture, web-services, runtime, containers, security]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Redeven owns instances/resources/bindings/operations/forwards; verified template
 - portforward_registry_v2 schema 8 preserves v1 lineage: template/configuration/release/binding/digest, workspace/resources, desired/observed state, protected Forward/artifact/failures; no executable template snapshots or duplicate deployment; Git source metadata, personal-template base references and per-instance digest bindings retain original directories. Schema 2 added ordinary-forward paths; managed open-session follows [session policy](web-service-browser-sessions.md#browser-sessions).
 
 ## Install admission
+An empty `workspace_path` selects an instance-owned directory. A repeat `install-plans` request keeps it empty and presents the previous `plan_digest` to retain the server-assigned instance for the same caller and template content. A path alone cannot claim a managed directory. The bounded plan cache permits renewal for one plan lifetime after expiry, never admission with the expired digest. Each review issues a fresh digest; Create uses the reviewed absolute path and current digest. Successful admission consumes the instance's cached reviews, not its durable receipt.
+
 Preflight and Create inspect local template/input, notice, family, workspace and reviewed-plan contracts only. Create atomically persists service/forward/operation and returns 202 without Registry requests or Docker probes under the request lock. The operation begins at `release_validation`, verifies its persisted exact selection, then performs `environment_check` and runtime work. Failure/cancellation remains queryable before any workspace or runtime creation. GET `managed-web-services/install-requests/{request_id}` requires lifecycle permissions, is uncached and returns the durable receipt or null without executing work.
 
 ## Host release application

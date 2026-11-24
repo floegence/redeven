@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from 'solid-js';
 
-import { fetchLocalApiJSON } from '../services/localApi';
+import { fetchLocalApiJSON, LocalApiError } from '../services/localApi';
 
 export type ManagedInstallRequest = Readonly<{
   source?: {candidate_id: string; sha256: string; expected_sha256: string};
@@ -25,7 +25,7 @@ export function createManagedServiceInstallPreparation(selection: Accessor<Insta
   const [prepared, setPrepared] = createSignal<{ key: string; plan: InstallPlan; request: ManagedInstallRequest } | null>(null);
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal<unknown>(null);
-  const [workspace, setWorkspace] = createSignal<{ identity: string; requested: string; resolved: string }>();
+  const [workspace, setWorkspace] = createSignal<{ identity: string; requested: string; plan: InstallPlan }>();
   const key = createMemo(() => JSON.stringify(selection()));
   let generation = 0;
   let controller: AbortController | undefined;
@@ -47,20 +47,20 @@ export function createManagedServiceInstallPreparation(selection: Accessor<Insta
     setLoading(Boolean(target));
     if (!target) return;
     const request = { ...target.request };
-    // Keep the server's final directory stable across edits and plan renewal.
     const resolved = workspace();
-    if (resolved?.identity === target.identity && resolved.requested === request.workspace_path) request.workspace_path = resolved.resolved;
+    const previous = !request.workspace_path && resolved?.identity === target.identity && resolved.requested === request.workspace_path ? resolved.plan : undefined;
     void Promise.resolve().then(async () => {
       if (requestGeneration !== generation) return;
       const abort = new AbortController();
       controller = abort;
       try {
         const plan = await fetchLocalApiJSON<InstallPlan>('/_redeven_proxy/api/managed-web-services/install-plans', {
-          method: 'POST', signal: abort.signal, body: JSON.stringify(request),
+          method: 'POST', signal: abort.signal, body: JSON.stringify({ ...request, plan_digest: previous?.plan_digest }),
         });
         if (requestGeneration !== generation || abort.signal.aborted) return;
         if (!plan.service_id || !plan.plan_digest || !plan.workspace_path || !Number.isFinite(plan.expires_at_unix_ms) || plan.expires_at_unix_ms <= Date.now()) throw new Error('Invalid installation preparation');
-        setWorkspace({ identity: target.identity, requested: target.request.workspace_path, resolved: plan.workspace_path });
+        if (previous && (plan.service_id !== previous.service_id || plan.workspace_path !== previous.workspace_path)) throw new LocalApiError({ code: 'RESOURCE_PLAN_STALE', status: 409, message: 'Installation workspace changed during renewal' });
+        setWorkspace({ identity: target.identity, requested: target.request.workspace_path, plan });
         setPrepared({ key: requestKey, plan, request: { ...request, workspace_path: plan.workspace_path } });
         expiry = setTimeout(refresh, plan.expires_at_unix_ms - Date.now());
       } catch (failure) {
@@ -79,7 +79,8 @@ export function createManagedServiceInstallPreparation(selection: Accessor<Insta
   const workspacePath = () => {
     const target = selection();
     const resolved = workspace();
-    return target && resolved?.identity === target.identity && resolved.requested === target.request.workspace_path ? resolved.resolved : target?.request.workspace_path;
+    return target && resolved?.identity === target.identity && resolved.requested === target.request.workspace_path ? resolved.plan.workspace_path : target?.request.workspace_path;
   };
-  return { current, workspacePath, loading, error, refresh };
+  const restart = () => { setWorkspace(undefined); refresh(); };
+  return { current, workspacePath, loading, error, refresh, restart };
 }

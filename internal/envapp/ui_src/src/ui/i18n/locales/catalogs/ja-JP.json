@@ -4665,6 +4665,7 @@
       },
       "installPreparing": "デプロイ設定を確認しています…",
       "installPreparationFailed": "デプロイ設定を確認できませんでした。もう一度お試しください。",
+      "installWorkspaceReviewLost": "再試行して新しいワークスペースを準備してください。入力したデプロイ設定は保持されます。",
       "installSubmissionFailed": "インストール要求に失敗しました",
       "installSubmissionUnknown": "送信結果を確認できません",
       "installSubmissionUnknownDetail": "送信結果を確認できませんでした。再試行する前に状態を確認してください。",

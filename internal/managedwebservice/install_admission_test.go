@@ -111,6 +111,54 @@ func TestInstallAdmissionReturnsWhileRegistryIsBlocked(t *testing.T) {
 	}
 }
 
+func TestManagedWorkspaceReviewRenewalBoundaries(t *testing.T) {
+	manager, _, req, _ := admissionFixture(t, http.NotFound)
+	ctx := t.Context()
+	customDigest := req.PlanDigest
+	req.PlanDigest, req.WorkspacePath, req.SourceOwner = "", "", "reviewer"
+	first, err := manager.PreflightInstall(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*CreateRequest){
+		func(other *CreateRequest) { other.SourceOwner = "another-reviewer" },
+		func(other *CreateRequest) { other.PlanDigest = "unknown" },
+		func(other *CreateRequest) { other.WorkspacePath = first.WorkspacePath },
+		func(other *CreateRequest) { other.PlanDigest, other.SourceOwner = customDigest, "" },
+	} {
+		other := req
+		other.PlanDigest = first.PlanDigest
+		change(&other)
+		if _, err := manager.PreflightInstall(ctx, other); managedErrorCode(err) != "RESOURCE_PLAN_STALE" {
+			t.Fatalf("invalid workspace renewal: %v", err)
+		}
+	}
+	req.PlanDigest = first.PlanDigest
+	cached := manager.installPlans[first.PlanDigest]
+	cached.Plan.ExpiresAtUnixMs = time.Now().Add(-time.Second).UnixMilli()
+	manager.installPlans[first.PlanDigest] = cached
+	admit := req
+	admit.WorkspacePath = first.WorkspacePath
+	if _, err := manager.Create(ctx, admit); managedErrorCode(err) != "RESOURCE_PLAN_STALE" {
+		t.Fatalf("expired review admitted: %v", err)
+	}
+	if _, err := manager.PreflightInstall(ctx, CreateRequest{TemplateID: req.TemplateID}); err != nil {
+		t.Fatal(err)
+	}
+	renewed, err := manager.PreflightInstall(ctx, req)
+	if err != nil || renewed.WorkspacePath != first.WorkspacePath || renewed.ServiceID != first.ServiceID || renewed.PlanDigest == first.PlanDigest {
+		t.Fatalf("expiry renewal: %+v %v", renewed, err)
+	}
+	if _, err := manager.Create(ctx, admit); managedErrorCode(err) != "RESOURCE_PLAN_STALE" {
+		t.Fatalf("renewal reactivated the expired admission: %v", err)
+	}
+	cached.Plan.ExpiresAtUnixMs = time.Now().Add(-2 * updatePlanTTL).UnixMilli()
+	manager.installPlans[first.PlanDigest] = cached
+	if _, err := manager.PreflightInstall(ctx, req); managedErrorCode(err) != "RESOURCE_PLAN_STALE" {
+		t.Fatalf("retired workspace renewed: %v", err)
+	}
+}
+
 func TestInstallAdmissionKeepsChangedReleaseFailureObservable(t *testing.T) {
 	manager, registry, req, driver := admissionFixture(t, func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"versions": map[string]any{"1.0.0": map[string]any{"version": "1.0.0", "dist": map[string]string{"integrity": testNPMIntegrity("changed")}}}})

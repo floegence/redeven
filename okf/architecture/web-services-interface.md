@@ -3,7 +3,7 @@ type: UI Contract
 title: Web Services interface
 tags: [architecture, ui, desktop, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -30,7 +30,7 @@ Template and installed versions share bounded directory/detail panes: version/st
 ## Installation feedback
 Compact form shows service/environment, selected version/change and complete wrapping path/folder action. Avoid duplicate facts, recommendation cards and default explanations. Optional facts/access mode use a closed disclosure summarized by selected mode; published button radios preserve keyboard. Required acknowledgements/advisories/custom-workspace warnings stay outside.
 
-Complete inputs/consent automatically prepare an effect-free local plan. Display resolved directory before single Deploy; no extra manual review/success message. Edits immediately invalidate admission; expiry renews in place without path movement. Inline checking/errors retain footer; failures offer Retry. Close/reopen/identity/permission changes fence stale replies. Deployment needs a fresh click bound to the exact plan. Keep return/close, with narrow Deploy after return on its own row.
+Complete inputs/consent automatically prepare an effect-free local plan. Display the resolved directory before one Deploy action. Edits invalidate admission; renewals retain the assigned workspace using the previous review, not its displayed path. If the assignment is lost, explicit Retry prepares a fresh workspace and preserves form inputs. An unavailable custom directory calls for another accessible directory, not uninstall. Inline checking/errors retain the footer. Close/reopen/identity/permission changes fence stale replies. Deployment needs a fresh click bound to the exact plan. Keep return/close, with narrow Deploy after return on its own row.
 
 Final submission returns immediately to collection with appended accessible status row; admission proceeds independently. Accepted operation supplies validation/environment/deployment progress before inventory. Filters cannot hide it. Status explicitly opens details; completion opens nothing automatically. Rejection offers fresh review; uncertainty looks up the receipt; accepted failures use service recovery. [Progress](managed-service-operation-progress.md#install-admission-and-handoff) owns handoff.
 

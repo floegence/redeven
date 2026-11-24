@@ -2,6 +2,7 @@ package managedwebservice
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,7 @@ type InstallPlan struct {
 type cachedInstallPlan struct {
 	Plan                        InstallPlan
 	Fingerprint, TemplateDigest string
+	TemplateID, Owner           string
 	Workspace                   ServiceResourceFact
 }
 type InstallPlanningBackend interface {
@@ -52,7 +54,12 @@ func (m *Manager) PreflightInstall(ctx context.Context, req CreateRequest) (*Ins
 	if err := validateServiceFamilyAvailability(services, *template); err != nil {
 		return nil, err
 	}
-	id, err := randomID("mws")
+	_, digest, err := canonicalTemplateSpec(*template.Spec)
+	if err != nil {
+		return nil, err
+	}
+	digest = templateSourceRuntimeDigest(digest, template.SourceSHA256)
+	id, err := m.installReviewServiceID(req, template.TemplateID, digest)
 	if err != nil {
 		return nil, err
 	}
@@ -75,21 +82,21 @@ func (m *Manager) PreflightInstall(ctx context.Context, req CreateRequest) (*Ins
 			return nil, serviceError("RESOURCE_IN_USE", "The workspace is already associated with another service. Choose an independent directory.", 409, true, nil)
 		}
 	}
-	_, digest, err := canonicalTemplateSpec(*template.Spec)
-	if err != nil {
-		return nil, err
-	}
-	digest = templateSourceRuntimeDigest(digest, template.SourceSHA256)
 	fingerprint := installRequestFingerprint(req)
 	plan := InstallPlan{ServiceID: id, WorkspacePath: req.WorkspacePath, WorkspaceOwnership: ownership, ExpiresAtUnixMs: time.Now().Add(updatePlanTTL).UnixMilli()}
-	plan.PlanDigest = requestFingerprint(id, fingerprint, digest)
+	plan.PlanDigest = requestFingerprint(id, fingerprint, digest, rand.Text())
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if req.PlanDigest != "" {
+		if _, ok := m.installPlans[req.PlanDigest]; !ok {
+			return nil, staleInstallReview()
+		}
+	}
 	if m.installPlans == nil {
 		m.installPlans = map[string]cachedInstallPlan{}
 	}
 	for key, value := range m.installPlans {
-		if value.Plan.ExpiresAtUnixMs < time.Now().UnixMilli() {
+		if !value.renewable() {
 			delete(m.installPlans, key)
 		}
 	}
@@ -102,8 +109,29 @@ func (m *Manager) PreflightInstall(ctx context.Context, req CreateRequest) (*Ins
 		}
 		delete(m.installPlans, oldest)
 	}
-	m.installPlans[plan.PlanDigest] = cachedInstallPlan{Plan: plan, Fingerprint: fingerprint, TemplateDigest: digest, Workspace: workspace}
+	m.installPlans[plan.PlanDigest] = cachedInstallPlan{Plan: plan, Fingerprint: fingerprint, TemplateDigest: digest, TemplateID: template.TemplateID, Owner: req.SourceOwner, Workspace: workspace}
 	return &plan, nil
+}
+
+func (cached cachedInstallPlan) renewable() bool {
+	return time.Now().Before(time.UnixMilli(cached.Plan.ExpiresAtUnixMs).Add(updatePlanTTL))
+}
+
+func staleInstallReview() error {
+	return serviceError("RESOURCE_PLAN_STALE", "The installation review is no longer available. Prepare the installation again.", 409, true, nil)
+}
+
+func (m *Manager) installReviewServiceID(req CreateRequest, templateID, digest string) (string, error) {
+	if req.PlanDigest == "" {
+		return randomID("mws")
+	}
+	m.mu.Lock()
+	cached, ok := m.installPlans[req.PlanDigest]
+	m.mu.Unlock()
+	if !ok || !cached.renewable() || cached.Owner != req.SourceOwner || cached.TemplateID != templateID || cached.TemplateDigest != digest || req.WorkspacePath != "" || cached.Plan.WorkspacePath != m.managedWorkspacePath(cached.Plan.ServiceID) {
+		return "", staleInstallReview()
+	}
+	return cached.Plan.ServiceID, nil
 }
 
 func (m *Manager) reviewedInstall(req CreateRequest, template Template) (*InstallPlan, error) {
@@ -114,7 +142,7 @@ func (m *Manager) reviewedInstall(req CreateRequest, template Template) (*Instal
 	digest = templateSourceRuntimeDigest(digest, template.SourceSHA256)
 	workspace := cached.Workspace
 	inspectDirectory(&workspace)
-	if err != nil || !ok || cached.Plan.ExpiresAtUnixMs < time.Now().UnixMilli() || cached.Fingerprint != installRequestFingerprint(req) || cached.TemplateDigest != digest || workspace.Presence != cached.Workspace.Presence || workspace.Generation != cached.Workspace.Generation || workspace.StableIdentity != cached.Workspace.StableIdentity {
+	if err != nil || !ok || cached.Owner != req.SourceOwner || cached.Plan.ExpiresAtUnixMs <= time.Now().UnixMilli() || cached.Fingerprint != installRequestFingerprint(req) || cached.TemplateDigest != digest || workspace.Presence != cached.Workspace.Presence || workspace.Generation != cached.Workspace.Generation || workspace.StableIdentity != cached.Workspace.StableIdentity {
 		return nil, serviceError("RESOURCE_PLAN_STALE", "The installation review expired or its template or directory changed. Review the installation again.", 409, true, err)
 	}
 	return &cached.Plan, nil

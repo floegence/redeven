@@ -1969,6 +1969,37 @@ describe('EnvPortForwardsPage', () => {
     } finally { dispose(); }
   });
 
+  it('recovers a lost managed assignment without losing inputs or deploying automatically', async () => {
+    const fixture = installHandoffFixture();
+    fixture.template.default_workspace_path = '';
+    const original = localApiMocks.fetchLocalApiJSON.getMockImplementation()!;
+    const requests: Record<string, unknown>[] = [];
+    localApiMocks.fetchLocalApiJSON.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/install-plans')) return original(url, init);
+      requests.push(JSON.parse(String(init?.body)));
+      if (requests.length === 2) throw new LocalApiError({code: 'RESOURCE_PLAN_STALE', status: 409, message: ''});
+      const id = `review-${requests.length}`;
+      return {service_id: id, workspace_path: `/instances/${id}/workspace`, plan_digest: id, expires_at_unix_ms: Date.now() + 60000};
+    });
+    const dispose = render(() => <EnvPortForwardsPage />, host);
+    try {
+      await flushPage(); await fixture.open();
+      const input = host.querySelector<HTMLInputElement>('[id$="display_name"]')!;
+      input.value = 'Custom name'; input.dispatchEvent(new Event('input', {bubbles: true}));
+      await waitForAssertion(() => expect(host.querySelector('[data-testid="managed-install-blocker"]')?.textContent).toContain('Retry to prepare a new workspace'));
+      expect(requests[1]).toMatchObject({workspace_path: '', plan_digest: 'review-1'});
+      fixture.findButton('Retry').click(); await flushPage();
+      expect(requests[2]).toMatchObject({workspace_path: '', parameters: {display_name: 'Custom name'}});
+      expect(requests[2]).not.toHaveProperty('plan_digest');
+      expect(fixture.posts()).toHaveLength(0);
+      fixture.setReject(new LocalApiError({code: 'RESOURCE_PLAN_STALE', status: 409, message: ''}));
+      await fixture.submit(); fixture.findButton('Review installation').click(); await flushPage();
+      expect(requests.at(-1)).toMatchObject({workspace_path: '', parameters: {display_name: 'Custom name'}});
+      expect(requests.at(-1)).not.toHaveProperty('plan_digest');
+      expect(fixture.posts()).toHaveLength(1);
+    } finally { dispose(); }
+  });
+
   it('keeps deployment visible when source inspection finds Docker unavailable', async () => {
     const fixture = installHandoffFixture();
     const normalFetch = localApiMocks.fetchLocalApiJSON.getMockImplementation()!;

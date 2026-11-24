@@ -4665,6 +4665,7 @@
       },
       "installPreparing": "Verificando a implantação…",
       "installPreparationFailed": "Não foi possível verificar a implantação. Tente novamente.",
+      "installWorkspaceReviewLost": "Tente novamente para preparar um novo espaço de trabalho. Suas configurações de implantação serão mantidas.",
       "installSubmissionFailed": "Falha na solicitação de instalação",
       "installSubmissionUnknown": "Status do envio desconhecido",
       "installSubmissionUnknownDetail": "Não foi possível confirmar o envio. Verifique o status antes de tentar novamente.",
