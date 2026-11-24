@@ -670,7 +670,7 @@ describe('continuous history navigation', () => {
     toggle.click();
     expect(surface.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(expectedGroups);
     expect(surface.querySelector('.flower-tool-sequence-toggle')).toBe(toggle);
-    expect(toggle.textContent).toBe('100 tool calls0 failed');
+    expect(toggle.textContent).toBe('100 tool calls');
     expect(pages).toHaveBeenCalledTimes(5);
     expect(bodies).not.toHaveBeenCalled();
   });

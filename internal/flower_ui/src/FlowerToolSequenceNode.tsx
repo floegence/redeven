@@ -53,18 +53,17 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
     const group = props.group, copy = context.copy();
     const warning = 'flower-tool-sequence-failures';
     if (!group.countsComplete) return [{ text: copy.continuousTools, style: '' }];
-    if (!props.expanded && group.toolCount) return [
-      { text: copy.toolCalls(group.toolCount), style: '' },
-      { text: copy.failedCalls(group.failedCount), style: group.failedCount ? warning : '' },
-    ];
-    return [
+    const counts = [
       { text: group.toolCount && copy.toolCalls(group.toolCount), style: '' },
       { text: group.failedCount && copy.failedCalls(group.failedCount), style: warning },
+    ];
+    if (props.expanded || !group.toolCount) counts.push(
       { text: group.uncertainCount && `${copy.effectUncertain} · ${group.uncertainCount}`, style: warning },
       { text: group.failedSubagentEventCount && copy.failedSubtaskUpdates(group.failedSubagentEventCount), style: 'flower-tool-sequence-subagent-failures' },
       { text: group.subagentEventCount && copy.subtaskUpdates(group.subagentEventCount), style: 'flower-tool-sequence-subtasks' },
       { text: group.runningCount && copy.runningTools(group.runningCount), style: 'flower-tool-sequence-running' },
-    ].filter(part => part.text);
+    );
+    return counts.filter(part => part.text);
   });
   const previewKeys = createMemo(() => props.group.recentToolKey ? [props.group.recentToolKey] : props.group.activeKeys);
   const preview = () => !props.expanded && previewKeys().length > 0;

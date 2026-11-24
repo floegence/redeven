@@ -109,7 +109,8 @@ describe('consecutive tools in the shared Flower surface', () => {
     header.click();
     expect(titles()).toEqual(['Execute next']);
     push([...calls, thought, finished('next', 5000), item('answer', 'assistant', 'Done.')], [], true);
-    await expect.poll(() => header.textContent).toBe('3 tool calls0 failed');
+    await expect.poll(() => header.textContent).toBe('3 tool calls');
+    expect(header.getAttribute('aria-label')).toBe('Expand tool calls: 3 tool calls');
   });
   it('shows exact folded history totals without treating a partial group as complete', async () => {
     const { root } = await mount([tool('partial'), tool('partial-error', 'error'), item('boundary', 'assistant'),
@@ -577,7 +578,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const tail = [item('progress', 'assistant'), tool('active-a'), tool('active-b', 'running')];
     const { root, push } = await mount([...history, ...tail]);
     const header = toggle(root, 'deferred-0');
-    expect(header.textContent).toBe('300 tool calls0 failed');
+    expect(header.textContent).toBe('300 tool calls');
     expect(collapsed(root, 'deferred-0')).toBe(true);
     expect(root.querySelector('[data-flower-activity-item-id="deferred-0"]')).toBeNull();
     expect(root.querySelector('[data-flower-activity-item-id="deferred-299"]')).toBeNull();
@@ -914,7 +915,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const { root } = await mount([item('leading', 'thinking'), tool('a'), item('inside', 'thinking'), tool('b'), item('outside', 'thinking'),
       item('progress', 'assistant', 'A useful progress report.'), tool('failure', 'error'), tool('c'), tool('d', 'running')]);
     const firstToggle = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
-    expect(firstToggle.textContent).toBe('2 tool calls0 failed');
+    expect(firstToggle.textContent).toBe('2 tool calls');
     expect(firstToggle.textContent).not.toMatch(/thinking segment/i);
     expect(collapsed(root, 'a')).toBe(true);
     expect(collapsed(root, 'b')).toBe(true);

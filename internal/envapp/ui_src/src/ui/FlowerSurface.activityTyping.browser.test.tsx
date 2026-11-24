@@ -332,7 +332,7 @@ it('starts tool shimmer only after the complete title reveal', async () => {
 it('does not replay tools first received in the completed runtime snapshot', async () => {
   const { root, push } = await mount();
   push([tool('history', 'success'), tool('instant', 'success')], [], true);
-  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent === '2 tool calls0 failed');
+  await waitFor(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent === '2 tool calls');
   expect(title(root, 'instant')).toBeUndefined();
 });
 

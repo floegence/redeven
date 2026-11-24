@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-23"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Exact boundaries/items/events are required for counts; otherwise show the generi
 
 Draft reads and edit receipt lookups have distinct localized activity titles. Consecutive failed canvas reads with the same recorded validation cause form a separately expandable sequence; exact complete repetitions can fold while the turn is live. Different causes, unclassified errors and other tools do not join it. No matching on error text or hidden-body reads.
 
-Sequences start collapsed. The button presents current tools or live thinking, with their icons and recorded timing, on one line in canonical order. Between activities, the trailing group of the confirmed running turn shows its most recently finished tool without running emphasis. Recorded end time selects the tool; timeline order breaks ties or selects among untimed calls. Historical groups show exact tool and failure counts, including zero failures, when coverage is complete; partial history keeps the neutral group name. Neither presentation adds a group outcome badge. Expansion shows the full breakdown and individual results. A standalone active tool has no disclosure. Receiving prose does not wait for a sequence transition.
+Sequences start collapsed. The button presents current tools or live thinking, with their icons and recorded timing, on one line in canonical order. Between activities, the trailing group of the confirmed running turn shows its most recently finished tool without running emphasis. Recorded end time selects the tool; timeline order breaks ties or selects among untimed calls. With complete history, the folded button shows the tool count and adds the failure count only when at least one call failed. Partial history keeps the neutral group name. Neither presentation adds a group outcome badge. Expansion shows the full breakdown and individual results. A standalone active tool has no disclosure. Receiving prose does not wait for a sequence transition.
 
 Explicit expansion reveals every member inline in the transcript; individual details retain their own disclosures. Runtime/thread/tool keys preserve choices across updates and navigation. Unseen inactive rows mount on first inspection; later folds retain hidden, inert details. Visible thinking uses its displayed body locator in the shared two-slot priority queue.
 
