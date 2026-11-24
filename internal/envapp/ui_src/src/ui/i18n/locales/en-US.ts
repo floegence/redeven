@@ -7,7 +7,7 @@ import { enUSDebugConsole } from './debugConsole';
 
 export const enUS = defineDictionary({
   terminalPlacement: { unavailable: 'Terminal unavailable', move: 'Move to terminal window', detach: 'Remove from view', find: 'Find an existing terminal', remove: 'Remove {title}?', end: 'End sessions and remove', consequence: 'Sessions that will end: {count}' },
-  flowerIsland: { recent: 'Recent notifications', quiet: 'No recent notifications', all: 'All', active: 'In progress', waiting: 'Needs input', resume: 'Continue conversation' },
+  flowerIsland: { unreadResults: 'Unread results', viewAll: 'View all conversations', all: 'All', active: 'In progress', waiting: 'Needs input', resume: 'Continue conversation' },
   marketStatistics: {
     sort: 'Sort',
     popular: 'Popular · 30 days',

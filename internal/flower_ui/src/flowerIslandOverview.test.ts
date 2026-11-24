@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countIslandRows, flowerIslandTransitions, sameFlowerIslandRows, type FlowerIslandRow } from './flowerIslandOverview';
+import { countIslandRows, flowerIslandTransitions, projectIslandPreview, sameFlowerIslandRows, type FlowerIslandRow } from './flowerIslandOverview';
 
 const row = (id: string, status: FlowerIslandRow['status'], unread = false): FlowerIslandRow => ({ id, title: id, status, unread, queued: false });
 
@@ -27,5 +27,14 @@ describe('header island summary projection', () => {
   it('ignores equal summary replacements but retains personal unread changes', () => {
     expect(sameFlowerIslandRows([row('a', 'running')], [row('a', 'running')])).toBe(true);
     expect(sameFlowerIslandRows([row('a', 'running')], [row('a', 'running', true)])).toBe(false);
+  });
+  it('offers only unread outcomes when there is no current work', () => {
+    const queued = { ...row('queued', 'success', true), queued: true };
+    const finished = [row('failed', 'failed', true), row('done', 'success', true), row('stopped', 'canceled', true), row('fourth', 'success', true)];
+    const inactive = [queued, row('idle', 'idle', true), row('read', 'success')];
+    expect(projectIslandPreview(inactive)).toEqual({ rows: [], unreadResults: 0 });
+    expect(projectIslandPreview([...inactive, ...finished])).toEqual({ rows: finished.slice(0, 3), unreadResults: 4 });
+    const running = row('new', 'running');
+    expect(projectIslandPreview([...finished, running])).toEqual({ rows: [running], unreadResults: 0 });
   });
 });

@@ -1,4 +1,4 @@
-import { For, Show, createEffect, onCleanup, onMount } from 'solid-js';
+import { For, Show, createEffect, createMemo, onCleanup, onMount } from 'solid-js';
 import { ArrowDown, ArrowUp, ChartNoAxesColumn, ChevronLeft, ChevronRight, ChevronUp, CircleCheck, CircleDot, CircleSlash, Hourglass, LockKeyhole, Mail, MessageCircleMore, ShieldCheck, TriangleAlert } from 'lucide-solid';
 import { Dynamic } from 'solid-js/web';
 import { IslandGlyph } from '../../../../../flower_ui/src/icons/IslandGlyph';
@@ -66,7 +66,7 @@ function EventLine(props: { row: FlowerIslandRow }) {
 }
 
 export function FlowerHeaderIsland(props: {
-  page: IslandPage; counts: FlowerIslandCounts; readings: IslandDeviceReadings | null; rows: readonly FlowerIslandRow[]; journal: readonly FlowerIslandRow[];
+  page: IslandPage; counts: FlowerIslandCounts; readings: IslandDeviceReadings | null; rows: readonly FlowerIslandRow[]; notice?: FlowerIslandRow; unreadResults: number;
   filter: IslandFilter; onFilter: (filter: IslandFilter) => void;
   conversation?: FlowerIslandActions; onDraftHeight: (height: number) => void;
   canCompose: boolean; onPage: (page: 'compact' | 'recent' | 'list') => void;
@@ -99,7 +99,7 @@ export function FlowerHeaderIsland(props: {
   onCleanup(cancel);
   createEffect(() => { if (props.page === 'compact') { rowID = ''; listOffset = 0; } cancel(); });
   const status = (row: FlowerIslandRow) => i18n.t(statusMarks[rowState(row)][1]);
-  const notice = () => props.page === 'notice' ? props.journal[0] : undefined;
+  const notice = () => props.page === 'notice' ? props.notice : undefined;
   const close = () => { props.onPage('compact'); trigger.focus({ preventScroll: true }); };
   const back = () => {
     props.onPage('list');
@@ -117,6 +117,13 @@ export function FlowerHeaderIsland(props: {
     else props.onPage('list');
   };
   const overview = () => props.page === 'recent' || props.page === 'list';
+  const emptyPreview = () => props.page === 'recent' && !props.rows.length;
+  const previewHeading = () => {
+    if (props.page !== 'recent' || props.counts.running || props.counts.waiting) return undefined;
+    return props.unreadResults ? `${i18n.t('flowerIsland.unreadResults')} · ${i18n.formatNumber(props.unreadResults)}` : i18n.t('flowerIsland.viewAll');
+  };
+  const rowsByID = createMemo(() => new Map(props.rows.map(row => [row.id, row])));
+  const visibleIDs = createMemo(() => [...rowsByID().keys()]);
   const hasCounts = () => hasIslandCounts(props.counts);
   const compactReadings = () => props.page === 'compact' && !hasCounts() ? props.readings : null;
   const countsLabel = () => countKinds.filter(kind => props.counts[kind]).map(kind => `${i18n.t(filterLabels[kind])} ${i18n.formatNumber(props.counts[kind])}`).join(', ');
@@ -136,18 +143,18 @@ export function FlowerHeaderIsland(props: {
       <Show when={props.page === 'chat'}><button type="button" class="flower-island-back" data-island-back
         aria-label={`${i18n.t('common.actions.back')}: ${i18n.t('flowerSurface.threadList.title')}`} onClick={back}><ChevronLeft size={14}/>{i18n.t('flowerSurface.threadList.title')}</button>
         <span class="flower-island-heading" title={props.conversation?.title() || undefined}>{props.conversation?.title() || i18n.t('shell.flowerCompanion.threadSwitcher.newConversation')}</span></Show>
-      <button type="button" ref={element => { trigger = element; props.triggerRef(element); }} class="flower-island-trigger" classList={{ 'flower-island-row': Boolean(notice()) }}
+      <button type="button" ref={element => { trigger = element; props.triggerRef(element); }} class="flower-island-trigger" classList={{ 'flower-island-row': Boolean(notice()), 'flower-island-link': emptyPreview() }}
         hidden={props.page === 'chat'}
-        aria-label={notice() ? `${status(notice()!)}: ${notice()!.title}` : hasCounts() ? `${i18n.t('flowerSurface.threadList.title')}: ${countsLabel()}` : i18n.t('flowerSurface.threadList.title')}
+        aria-label={notice() ? `${status(notice()!)}: ${notice()!.title}` : previewHeading() ?? (hasCounts() ? `${i18n.t('flowerSurface.threadList.title')}: ${countsLabel()}` : i18n.t('flowerSurface.threadList.title'))}
         aria-describedby={compactReadings() ? 'flower-island-readings' : undefined}
         aria-controls="flower-island-content" aria-expanded={props.page !== 'compact'} onClick={activate}
         onKeyDown={event => { if (event.key === 'ArrowDown' && (props.page === 'compact' || props.page === 'notice')) { event.preventDefault(); cancel(); props.onPage('recent'); } }}>
-        <Show when={notice()} fallback={<Show when={props.page === 'chat' || props.page === 'list' || (props.page === 'recent' && (!hasCounts() || !props.journal.length))} fallback={<Show when={hasCounts() || compactReadings()} fallback={<IslandGlyph kind="threads" size={16}/>}><Signal counts={props.counts} readings={compactReadings()}/></Show>}>
-          <IslandGlyph kind="threads" size={16}/>{i18n.t(props.page === 'recent' && props.counts.known ? props.journal.length ? 'flowerIsland.recent' : 'flowerIsland.quiet' : 'flowerSurface.threadList.title')}
+        <Show when={notice()} fallback={<Show when={props.page === 'chat' || props.page === 'list' || previewHeading()} fallback={<Show when={hasCounts() || compactReadings()} fallback={<IslandGlyph kind="threads" size={16}/>}><Signal counts={props.counts} readings={compactReadings()}/></Show>}>
+          <IslandGlyph kind={emptyPreview() ? 'list' : 'threads'} size={16}/>{previewHeading() ?? i18n.t('flowerSurface.threadList.title')}
         </Show>}>{row => <EventLine row={row()}/>}</Show>
       </button>
       <Show when={overview() || props.page === 'chat'}><div class="flower-island-actions">
-        <Show when={props.page === 'recent'}><button type="button" class="flower-island-tool flower-island-link" title={i18n.t('flowerSurface.threadList.title')} aria-label={i18n.t('flowerSurface.threadList.title')} onClick={() => props.onPage('list')}><IslandGlyph kind="list"/></button></Show>
+        <Show when={props.page === 'recent' && !emptyPreview()}><button type="button" class="flower-island-tool flower-island-link" title={i18n.t('flowerIsland.viewAll')} aria-label={i18n.t('flowerIsland.viewAll')} onClick={() => props.onPage('list')}><IslandGlyph kind="list"/></button></Show>
         <Show when={overview()}><button type="button" class="flower-island-tool" data-island-resume title={i18n.t('flowerIsland.resume')} aria-label={i18n.t('flowerIsland.resume')} onClick={props.onResume}><IslandGlyph kind="resume"/></button></Show>
         <Show when={overview()}><button type="button" class="flower-island-tool" data-island-ask disabled={!props.canAsk} title={i18n.t('flowerTurnLauncher.windowTitle')} aria-label={i18n.t('flowerTurnLauncher.windowTitle')} onClick={props.onAsk}><FlowerContextMenuIcon /></button></Show>
         <Show when={props.page === 'list'}><button type="button" class="flower-island-tool" disabled={!props.canCompose} title={i18n.t('shell.flowerCompanion.threadSwitcher.newConversation')} aria-label={i18n.t('shell.flowerCompanion.threadSwitcher.newConversation')} onClick={props.onCompose}><IslandGlyph kind="compose"/></button></Show>
@@ -157,8 +164,8 @@ export function FlowerHeaderIsland(props: {
     </div>
     <div id="flower-island-content" class="flower-island-content" hidden={props.page === 'compact' || props.page === 'notice'}>
       <Show when={props.page === 'list'}><div class="flower-island-filters"><For each={['all', ...countKinds] as const}>{key => <button type="button" aria-pressed={props.filter === key} onClick={() => props.onFilter(key)}>{i18n.t(filterLabels[key])}</button>}</For></div></Show>
-      <Show when={overview()}><div class="flower-island-list" aria-label={i18n.t(props.page === 'recent' ? 'flowerIsland.recent' : 'flowerSurface.threadList.title')}>
-        <For each={props.rows} fallback={<Show when={props.page === 'list' && props.counts.known}><p>{i18n.t('shell.flowerCompanion.threadSwitcher.empty')}</p></Show>}>{row => <button type="button" class="flower-island-row" data-island-thread={row.id} onClick={event => { rowID = row.id; listOffset = props.page === 'list' ? event.currentTarget.parentElement!.scrollTop : 0; props.onThread(row.id); }}><EventLine row={row}/></button>}</For>
+      <Show when={overview()}><div class="flower-island-list" aria-label={previewHeading() ?? i18n.t('flowerSurface.threadList.title')}>
+        <For each={visibleIDs()} fallback={<Show when={props.page === 'list' && props.counts.known}><p>{i18n.t('shell.flowerCompanion.threadSwitcher.empty')}</p></Show>}>{id => <button type="button" class="flower-island-row" data-island-thread={id} onClick={event => { rowID = id; listOffset = props.page === 'list' ? event.currentTarget.parentElement!.scrollTop : 0; props.onThread(id); }}><EventLine row={rowsByID().get(id)!}/></button>}</For>
       </div></Show>
       <div ref={props.host} class="flower-island-chat" hidden={props.page !== 'chat'} inert={props.page !== 'chat'}/>
     </div>

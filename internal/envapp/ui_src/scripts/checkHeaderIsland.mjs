@@ -133,8 +133,9 @@ try {
   const capture = async state => {
     await pageState(state);
     await settled();
-    await page.screenshot({ path: path.join(output, `${state}.png`), clip: { x: 360, y: 0, width: 560, height: 100 } });
-    return island.boundingBox();
+    const box = await island.boundingBox();
+    await page.screenshot({ path: path.join(output, `${state}.png`), clip: { x: 360, y: 0, width: 560, height: Math.ceil(box.y + box.height + 16) } });
+    return box;
   };
   const summary = island.locator('.flower-island-signal');
   const shoulders = async name => {
@@ -273,10 +274,11 @@ try {
   await island.hover();
   const recent = await capture('recent');
   const frames = await sampling;
-  assert.equal(recent.height, 62);
+  assert.equal(recent.height, 114);
   assert.ok(frames.filter(frame => frame.width > compact.width + 1 && frame.width < recent.width - 1).length >= 4);
   assert.ok(frames.every(frame => Math.abs(frame.top - compact.y) < 0.1));
   const list = island.locator('.flower-island-list');
+  assert.deepEqual(await list.locator('[data-tone]').evaluateAll(nodes => nodes.map(node => node.dataset.tone)), ['running', 'running', 'running']);
   assert.equal(await list.evaluate(el => el.scrollHeight - el.clientHeight), 0);
   await page.mouse.move(12, 150);
   await page.waitForTimeout(150);

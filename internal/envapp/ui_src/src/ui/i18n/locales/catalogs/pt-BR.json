@@ -1,6 +1,6 @@
 {
   "terminalPlacement": {"unavailable":"Terminal indisponível","move":"Mover para uma janela de terminal","detach":"Remover da visualização","find":"Buscar um terminal existente","remove":"Remover “{title}”?","end":"Encerrar sessões e remover","consequence":"Sessões que serão encerradas: {count}"},
-  "flowerIsland": {"recent":"Notificações recentes","quiet":"Nenhuma notificação recente","all":"Todas","active":"Em andamento","waiting":"Aguardando resposta","resume":"Continuar conversa"},
+  "flowerIsland": {"unreadResults":"Resultados não lidos","viewAll":"Ver todas as conversas","all":"Todas","active":"Em andamento","waiting":"Aguardando resposta","resume":"Continuar conversa"},
   "editContextMenu": {
     "undo": "Desfazer",
     "redo": "Refazer",

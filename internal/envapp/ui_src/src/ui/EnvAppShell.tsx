@@ -16,7 +16,7 @@ import { FlowerHeaderAnchor, FlowerHeaderIsland, type IslandFilter, type IslandP
 import './workspace-header.css';
 import { retainTitlebarPointerInput } from './services/titlebarPointerInput';
 import { createIslandDeviceReadings } from './flower/islandDeviceReadings';
-import { countIslandRows, flowerIslandTransitions, hasIslandCounts, islandRowActivity, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
+import { countIslandRows, flowerIslandTransitions, hasIslandCounts, islandRowActivity, projectIslandPreview, type FlowerIslandActions, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
 import { installCenterEntryActivity } from './services/centerEntryActivity';
 import { prepareCenterPluginOrigin } from './services/pluginWebOrigin';
 import { flowerPageContextSnapshot } from './flower/flowerPageContext';
@@ -1212,16 +1212,26 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [activityHeaderAnchor, setActivityHeaderAnchor] = createSignal<HTMLElement | null>(null);
   const [workbenchHeaderAnchor, setWorkbenchHeaderAnchor] = createSignal<HTMLElement | null>(null);
   const activityFlowerAnchor = () => standaloneFilePreview ? activityFlowerViewportAnchor() : viewMode() === 'activity' ? activityHeaderAnchor() : workbenchHeaderAnchor();
-  const [islandSheet, setIslandSheet] = createSignal<'compact' | 'recent' | 'notice' | 'list'>('compact');
-  const islandPage = (): IslandPage => activityFlowerPresentation() === 'expanded' ? 'chat' : islandSheet();
+  const [islandSheet, setIslandSheet] = createSignal<'compact' | 'recent' | 'list' | Pick<FlowerIslandRow, 'id' | 'status'>>('compact');
+  const islandPage = (): IslandPage => {
+    if (activityFlowerPresentation() === 'expanded') return 'chat';
+    const sheet = islandSheet();
+    return typeof sheet === 'string' ? sheet : 'notice';
+  };
   const [islandRows, setIslandRows] = createSignal<readonly FlowerIslandRow[]>();
-  const [islandJournal, setIslandJournal] = createSignal<readonly FlowerIslandRow[]>([]);
+  const islandNotice = createMemo(() => {
+    const sheet = islandSheet();
+    if (typeof sheet === 'string') return undefined;
+    return islandRows()?.find(row => row.id === sheet.id && row.status === sheet.status && (islandRowActivity(row) === 'waiting' || !row.queued));
+  });
   const [islandFilter, setIslandFilter] = createSignal<IslandFilter>('all');
   const islandCounts = createMemo(() => countIslandRows(islandRows()), undefined, {
     equals: (before, after) => before?.known === after.known && before.running === after.running && before.waiting === after.waiting && before.unread === after.unread,
   });
+  const islandPreview = createMemo(() => islandPage() === 'recent' ? projectIslandPreview(islandRows() ?? []) : undefined);
   const islandVisibleRows = createMemo(() => {
-    if (islandPage() === 'recent') return islandJournal().slice(0, 3);
+    const preview = islandPreview();
+    if (preview) return preview.rows;
     if (islandPage() !== 'list') return [];
     const rows = islandRows() ?? [];
     const filter = islandFilter();
@@ -1242,7 +1252,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const islandActions = () => overlayConversationOpen() ? overlayActions() : productActions();
   let islandTrigger: HTMLButtonElement | undefined;
   createEffect(on([flowerScopeKey, accessGateVisible], () => {
-    setIslandJournal([]); setIslandRows(undefined); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed');
+    setIslandRows(undefined); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed');
   }));
   createEffect(() => {
     if (canUseFlower() && !standaloneFilePreview) setFlowerProductMountRequested(true);
@@ -4011,16 +4021,16 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const receiveIslandRows = (rows: readonly FlowerIslandRow[] | undefined, baseline = false) => untrack(() => {
     if (accessGateVisible()) return;
-    if (!rows) { setIslandRows(undefined); setIslandJournal([]); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed'); return; }
+    if (!rows) { setIslandRows(undefined); setIslandSheet('compact'); setActivityFlowerPresentation('collapsed'); return; }
     const previous = islandRows();
-    const arrivals = previous && !baseline ? flowerIslandTransitions(previous, rows) : [];
+    const mayNotify = previous && !baseline && !document.hidden && !settingsSession.present() && activityFlowerCompanionVisible() && (islandPage() === 'compact' || islandPage() === 'notice');
+    const arrival = mayNotify ? flowerIslandTransitions(previous, rows)[0] : undefined;
     setIslandRows(rows);
-    const valid = new Set(rows.map(row => row.id));
-    setIslandJournal(previous => !arrivals.length && previous.every(row => valid.has(row.id)) ? previous : [...arrivals, ...previous.filter(row => valid.has(row.id) && !arrivals.some(item => item.id === row.id))].slice(0, 12));
-    if (arrivals.length && !document.hidden && !settingsSession.present() && activityFlowerCompanionVisible() && (islandPage() === 'compact' || islandPage() === 'notice')) setIslandSheet('notice');
+    if (arrival) setIslandSheet({ id: arrival.id, status: arrival.status });
+    else if (islandPage() === 'notice' && (baseline || !islandNotice())) setIslandSheet('compact');
   });
   createEffect(() => {
-    if (islandPage() !== 'notice' || !islandJournal()[0]) return;
+    if (islandPage() !== 'notice') return;
     const timer = window.setTimeout(() => setIslandSheet('compact'), 4200);
     onCleanup(() => window.clearTimeout(timer));
   });
@@ -5547,7 +5557,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       isOwnedInteraction={event => event.target instanceof Element && flowerRelatedTarget(event.target)}
       onDismiss={dismissActivityFlowerCompanion}
       onPhaseChange={setActivityFlowerCompanionPhase}
-    ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} journal={islandJournal()} counts={islandCounts()} readings={islandDeviceReadings()} conversation={islandActions()}
+    ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} notice={islandNotice()} unreadResults={islandPreview()?.unreadResults ?? 0} counts={islandCounts()} readings={islandDeviceReadings()} conversation={islandActions()}
       filter={islandFilter()} onFilter={setIslandFilter} onDraftHeight={setIslandDraftHeight}
       canAsk={hasRWXPermissions(env()) && !foregroundAskOwner()?.disabled} onAsk={() => askCurrentPage()}
       onResume={() => {

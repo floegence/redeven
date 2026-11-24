@@ -2603,7 +2603,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   });
 
-  it('labels each compact count and fits a single recent event in a shallow ribbon', async () => {
+  it('shows current work while a previously completed conversation runs again in the open preview', async () => {
+    await page.viewport(1280, 800);
     const baseline = Array.from({ length: 16 }, (_, index) => ({ id: `ribbon-${index}`, title: `Review ${index}`, status: 'running' as const, unread: index < 7, queued: false }));
     setIslandFixtureRows(baseline);
     const fixture = await mountShell();
@@ -2611,17 +2612,35 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(trigger.innerText).toMatch(/16\s*In progress/i);
     expect(trigger.innerText).toMatch(/7\s*Unread/i);
     setIslandFixtureRows([{ ...baseline[0], status: 'success' }, ...baseline.slice(1)]);
-    await vi.waitFor(() => expect(fixture.companion.dataset.companionPhase).toBe('expanded'));
-    expect(elementRect(fixture.panel).height).toBeLessThanOrEqual(40);
+    expect(fixture.panel.querySelector('[data-island-page="notice"] [data-tone="success"]')).not.toBeNull();
     trigger.focus();
     await userEvent.keyboard('{ArrowDown}');
-    await vi.waitFor(() => expect(elementRect(fixture.panel).height).toBeGreaterThan(40));
-    await settleFrames(30);
-    expect(elementRect(fixture.panel).height).toBeLessThanOrEqual(64);
     const list = fixture.panel.querySelector<HTMLElement>('.flower-island-list')!;
+    const visibleRows = () => [...list.querySelectorAll<HTMLElement>('[data-island-thread]')].map(node => [node.dataset.islandThread, node.querySelector<HTMLElement>('[data-tone]')?.dataset.tone]);
+    setIslandFixtureRows(baseline);
+    expect(visibleRows()).toEqual([['ribbon-0', 'running'], ['ribbon-1', 'running'], ['ribbon-2', 'running']]);
+    expect(trigger.innerText).toMatch(/16\s*In progress/i);
+    setIslandFixtureRows(baseline.map((row, index) => index === 0 ? { ...row, status: 'waiting_approval' } : index === 9 ? { ...row, status: 'waiting_user' } : row));
+    expect(visibleRows()).toEqual([['ribbon-0', 'waiting_approval'], ['ribbon-9', 'waiting_user'], ['ribbon-1', 'running']]);
+    await settleFrames(30);
     expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
-    expect(list.innerText).toContain('Review 0');
-    expect(list.innerText).toContain('Done');
+    setIslandFixtureRows(baseline.map(row => ({ ...row, status: 'success' })));
+    expect(trigger.innerText).toContain('Unread results · 7');
+    expect(visibleRows()).toEqual([['ribbon-0', 'success'], ['ribbon-1', 'success'], ['ribbon-2', 'success']]);
+    setIslandFixtureRows(baseline.map(row => ({ ...row, status: 'success', unread: false })));
+    expect(visibleRows()).toEqual([]);
+    expect(trigger.innerText).toMatch(/View all conversations/i);
+    trigger.click();
+    expect(fixture.panel.querySelector('[data-island-page="list"]')).not.toBeNull();
+  });
+
+  it('retracts a completion notice as soon as the thread starts its next run', async () => {
+    const fixture = await mountShell();
+    const thread = islandFixtureRows()[0];
+    setIslandFixtureRows([{ ...thread, status: 'success' }]);
+    expect(fixture.panel.querySelector('[data-island-page="notice"] [data-tone="success"]')).not.toBeNull();
+    setIslandFixtureRows([{ ...thread, status: 'running' }]);
+    expect(fixture.panel.querySelector('[data-island-page="compact"] [data-count="running"]')).not.toBeNull();
   });
 
   it('grows the compact desktop island downwards from the same top edge', async () => {

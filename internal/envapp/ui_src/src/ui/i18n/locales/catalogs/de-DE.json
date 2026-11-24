@@ -1,6 +1,6 @@
 {
   "terminalPlacement": {"unavailable":"Terminal nicht verfügbar","move":"In Terminalfenster verschieben","detach":"Aus Ansicht entfernen","find":"Vorhandenes Terminal suchen","remove":"„{title}“ entfernen?","end":"Sitzungen beenden und entfernen","consequence":"Anzahl der Sitzungen, die beendet werden: {count}"},
-  "flowerIsland": {"recent":"Letzte Mitteilungen","quiet":"Keine neuen Mitteilungen","all":"Alle","active":"In Arbeit","waiting":"Eingabe nötig","resume":"Unterhaltung fortsetzen"},
+  "flowerIsland": {"unreadResults":"Ungelesene Ergebnisse","viewAll":"Alle Unterhaltungen anzeigen","all":"Alle","active":"In Arbeit","waiting":"Eingabe nötig","resume":"Unterhaltung fortsetzen"},
   "editContextMenu": {
     "undo": "Rückgängig",
     "redo": "Wiederholen",
