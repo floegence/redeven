@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, expect } from 'playwright/test';
 import { PNG } from 'pngjs';
-import { activateSession, openEnvPage, readTLSServerSPKIHash, selectSurface, sendTerminalCommand, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
+import { activateSession, canvasEvidence, openEnvPage, readTLSServerSPKIHash, selectSurface, sendTerminalCommand, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
 
 const root = await mkdtemp(path.join(process.env.REDEVEN_TERMINAL_SMOKE_ROOT || os.tmpdir(), 'placement-'));
 const home = path.join(root, 'home');
@@ -20,7 +20,7 @@ Object.assign(process.env, {
 });
 await mkdir(process.env.CODEX_HOME, {recursive: true});
 await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), JSON.stringify({OPENAI_API_KEY: 'sk-local-acceptance'}));
-await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `openai_base_url="http://127.0.0.1:1/v1"\n[projects.${JSON.stringify(project)}]\ntrust_level="trusted"\n`);
+await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `openai_base_url="http://127.0.0.1:1/v1"\n[features]\ndaemon_auto_start=false\n[projects.${JSON.stringify(project)}]\ntrust_level="trusted"\n`);
 const report = { root, commit: execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim(), checks: [], releasedPorts: [] };
 let runtime, browser, page, panel;
 const start = async certificate => {
@@ -95,8 +95,8 @@ try {
       assert(rowInk.every((size, index) => Math.abs(size - groupInk[index]) <= 1));
       await expect(panel.locator(`[data-floe-split-pane="${session}"] [data-floe-split-header] [data-terminal-agent-glyph="${identity}"]`)).toBeVisible();
       if (identity === 'opencode') {
-        const database = path.join(process.env.XDG_DATA_HOME, 'opencode', 'opencode.db');
-        await expect.poll(() => stat(database).then(info => info.size).catch(() => 0), {timeout: 15_000}).toBeGreaterThan(0);
+        const canvas = terminal.locator('canvas');
+        await expect.poll(async () => (await canvasEvidence(canvas)).color_count, {timeout: 20_000}).toBeGreaterThan(12);
         await page.screenshot({path: path.join(root, 'opencode-session.png')});
       }
     } else {
