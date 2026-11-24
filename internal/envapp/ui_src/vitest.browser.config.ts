@@ -825,11 +825,12 @@ export default mergeConfig(viteConfig, defineConfig({
         dragNavigationOverflow: async ({ page }, key: string, outcome: 'canvas' | 'cancel' | 'quick-cancel' | 'dock' | 'blur') => {
           const selector = `[data-activity-more-open="${key}"]`;
           const frame = await frameForSelector(page, selector);
-          const source = await frame.locator(selector).boundingBox();
+          const button = frame.locator(selector);
+          await button.hover();
           const canvas = await frame.locator('[data-floe-workbench-canvas-frame]').first().boundingBox();
           const dock = await frame.locator('[data-workbench-dock-action=more]').boundingBox();
+          const source = await button.boundingBox();
           if (!source || !canvas || !dock) throw new Error('Overflow drag geometry is unavailable');
-          await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
           await page.mouse.down();
           if (outcome === 'quick-cancel') {
             await page.mouse.move(source.x + source.width / 2 + 8, source.y + source.height / 2);
