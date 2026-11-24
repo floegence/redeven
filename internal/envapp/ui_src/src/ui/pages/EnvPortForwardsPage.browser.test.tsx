@@ -52,6 +52,19 @@ describe('EnvPortForwardsPage browser presentation', () => {
     document.documentElement.classList.remove('dark');
   });
 
+  it.each([true, false])('respects address focus ownership on activation (%s)', async focusAddressOnActivation => {
+    cacheBrowser.scope = crypto.randomUUID();
+    cacheBrowser.fetch.mockResolvedValue({ forwards: [], services: [] });
+    const trigger = document.body.appendChild(document.createElement('button'));
+    const host = document.body.appendChild(document.createElement('div'));
+    trigger.focus();
+    dispose = render(() => <EnvPortForwardsPage focusAddressOnActivation={focusAddressOnActivation} />, host);
+    await settle();
+    const address = host.querySelector('[data-testid="web-service-address-input"]');
+    expect(address?.hasAttribute('autofocus')).toBe(false);
+    expect(document.activeElement).toBe(focusAddressOnActivation ? address : trigger);
+  });
+
   it.each(['host','container','compose'].flatMap(kind => [390,1440].map(width => ({kind,width}))))('completes personal $kind copy and editor at $width px without overlap', async ({kind,width}) => {
     await page.viewport(width,900);
     cacheBrowser.scope=`personal-${kind}-${width}-${crypto.randomUUID()}`;

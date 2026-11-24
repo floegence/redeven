@@ -231,7 +231,7 @@ function PortsWidget() {
       class="redeven-workbench-body-surface h-full min-h-0 overflow-auto"
     >
       <Suspense fallback={<EnvPageLoading page="ports" />}>
-        <EnvPortForwardsPage />
+        <EnvPortForwardsPage focusAddressOnActivation={false} />
       </Suspense>
     </div>
   );

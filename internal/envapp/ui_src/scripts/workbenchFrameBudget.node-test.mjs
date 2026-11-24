@@ -11,3 +11,10 @@ test('every complete rolling second meets 50 FPS, including the tail', () => {
   assert.throws(() => frameBudget([0, 100, 100, 1000]));
   assert.throws(() => frameBudget([0, 999]));
 });
+
+test('held input includes leading and trailing stalls without counting either boundary as motion', () => {
+  const motion = Array.from({length: 59}, (_, index) => 1100 + index * 16);
+  assert.equal(frameBudget(motion, 0, 3100).minimumFps, 0);
+  assert.equal(frameBudget(motion, 0, 3100).maxMs, 1100);
+  assert.equal(frameBudget(motion, 1000, 2100).minimumFps, 57);
+});

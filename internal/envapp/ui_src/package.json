@@ -25,6 +25,7 @@
     "test:built-dist-shell": "node scripts/checkPackagedRenderer.mjs",
     "test:canvas-runtime": "node scripts/checkCanvasRuntime.mjs",
     "test:workbench-frames": "node --test scripts/workbenchFrameBudget.node-test.mjs && node scripts/checkWorkbenchFrames.mjs",
+    "test:workbench-webkit-pressure": "node scripts/checkWorkbenchFrames.mjs --webkit-pressure",
     "test:document-reload": "node scripts/checkDocumentReload.mjs",
     "test:startup-continuity": "node scripts/checkStartupContinuity.mjs",
     "test:activity-plugin-layout": "node scripts/checkActivityPluginLayout.mjs",

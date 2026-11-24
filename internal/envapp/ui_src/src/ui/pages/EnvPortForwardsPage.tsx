@@ -37,7 +37,7 @@ import { GitTemplateImport, type SourcePreview } from './GitTemplateImport';
 import { inspectTemplateSource, type TemplateSourceTransferMode } from './templateSourceAcquisition';
 import type { ManagedWebEntranceContext } from '../../../../../../desktop/src/shared/desktopShellWebServiceWindowIPC';
 import type { ResolvedSource } from '@floegence/redeven-service-templates';
-import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, untrack, on, onCleanup, onMount, type JSX } from 'solid-js';
+import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, untrack, on, onCleanup, type JSX } from 'solid-js';
 import { cn, useNotification, useViewActivation } from '@floegence/floe-webapp-core';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle, Clock, Copy, Info, Package, Terminal, ChevronDown, ChevronRight, ExternalLink, Loader2, Filter, FileText, FolderOpen, Globe, MoreHorizontal, Pencil, Plus, RefreshIcon, Save, Search, ShieldCheck, Trash, Play, Stop, Refresh } from '@floegence/floe-webapp-core/icons';
 import { SnakeLoader } from '@floegence/floe-webapp-core/loading';
@@ -2284,7 +2284,7 @@ export function ForwardMetadataDialog(props: Readonly<{
 // Main Component
 // ============================================================================
 
-export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageContextRegistrar; settingsOnly?: boolean } = {}) {
+export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageContextRegistrar; settingsOnly?: boolean; focusAddressOnActivation?: boolean } = {}) {
   const settingsPresented = useSettingsPresentation('services');
   const presented = () => !props.settingsOnly || settingsPresented();
   let collectionHeading: HTMLHeadingElement | undefined;
@@ -2321,17 +2321,14 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   const [forwardMetadataTarget, setForwardMetadataTarget] = createSignal<ForwardMetadataTarget | null>(null);
   const [forwardMetadataSaving, setForwardMetadataSaving] = createSignal(false);
 
-  onMount(() => {
-    if (canExecute()) addressInput?.focus({ preventScroll: true });
-  });
-
   createEffect(on(() => [activation.active(), activation.activationSeq()], () => {
-    if (!activation.active() || !canExecute()) return;
+    if (props.focusAddressOnActivation === false || !activation.active() || !canExecute()) return;
 
-    window.requestAnimationFrame(() => {
-      if (!activation.active() || addressInput?.disabled) return;
-      addressInput?.focus({ preventScroll: true });
+    const frame = window.requestAnimationFrame(() => {
+      if (!addressInput?.isConnected || addressInput.disabled) return;
+      addressInput.focus({ preventScroll: true });
     });
+    onCleanup(() => window.cancelAnimationFrame(frame));
   }));
 
   const serviceSession = ctx.managedServiceSession ?? createManagedServiceSession(ctx, {
@@ -3861,7 +3858,6 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                       'h-10 w-full pl-10 pr-12 font-mono text-[length:var(--floe-type-body)]',
                       addressValidationVisible() && 'border-warning/45',
                     )}
-                    autofocus
                     disabled={!canExecute() || addressOpening()}
                     data-testid="web-service-address-input"
                   />

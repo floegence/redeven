@@ -196,7 +196,7 @@ async function stopRuntime(runtime) {
   }
 }
 
-async function startRuntime(tempDir, { bind = '127.0.0.1:0', accessPassword, processSession, restartCertificate, binary, stateRoot = path.join(tempDir, 'state') } = {}) {
+async function startRuntime(tempDir, { bind = '127.0.0.1:0', protocol = 'https', accessPassword, processSession, restartCertificate, binary, stateRoot = path.join(tempDir, 'state') } = {}) {
   const binaryPath = path.join(tempDir, 'redeven');
   if (!restartCertificate) {
     if (binary) await copyFile(binary, binaryPath);
@@ -224,7 +224,7 @@ async function startRuntime(tempDir, { bind = '127.0.0.1:0', accessPassword, pro
     '--mode', 'local',
     '--state-root', stateRoot,
     '--local-ui-bind', bind,
-    '--local-ui-protocol', 'https',
+    '--local-ui-protocol', protocol,
     '--presentation', 'machine',
     '--startup-report-file', startupReportPath,
   ], {

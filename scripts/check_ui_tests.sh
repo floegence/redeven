@@ -38,6 +38,10 @@ check_envapp_ui() {
     run_terminal_performance
     ui_pkg_run_pnpm run build
     ui_pkg_run_pnpm run test:workbench-frames
+    if [[ $(uname -s) == Darwin ]]; then
+      ui_pkg_run_pnpm exec playwright install webkit
+      ui_pkg_run_pnpm run test:workbench-webkit-pressure
+    fi
   )
 }
 

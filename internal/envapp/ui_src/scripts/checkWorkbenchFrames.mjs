@@ -3,24 +3,44 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, webkit } from 'playwright';
 import { openEnvPage, readTLSServerSPKIHash, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
 import { frameBudget } from './workbenchFrameBudget.mjs';
 
+const args = process.argv.slice(2);
+const pressure = args[0] === '--webkit-pressure';
+if (pressure) args.shift();
 const dir = await mkdtemp(path.join(os.tmpdir(), 'workbench-frames-'));
-const output = process.argv[2] ?? path.join(process.env.FLOEGENCE_TEST_REPORTS ?? process.cwd(), 'workbench-frames.json');
-const report = { viewport: { width: 1920, height: 992 }, dpr: 2, samples: [] };
+const reportName = pressure ? 'workbench-webkit-pressure.json' : 'workbench-frames.json';
+const output = args[0] ?? path.join(process.env.FLOEGENCE_TEST_REPORTS ?? process.cwd(), reportName);
+const report = { engine: pressure ? 'webkit' : 'chromium', viewport: { width: 1920, height: 992 }, dpr: 2, samples: [] };
 let runtime;
 let browser;
 let stateAlias;
 
+async function panUnderPressure(page, point) {
+  const start = performance.now();
+  while (performance.now() - start < 12_000) {
+    const phase = ((performance.now() - start) % 2000) / 1000;
+    const fraction = Math.min(phase, 2 - phase);
+    await page.mouse.move(point.x + Math.round(540 * fraction), point.y + Math.round(100 * fraction));
+    const elapsed = performance.now() - start;
+    await delay(10 - elapsed % 10);
+  }
+}
+
 async function sample(page, name, action) {
-  await page.evaluate(pan => new Promise(resolve => globalThis.requestAnimationFrame(stamp => {
+  await page.evaluate(({pan, pressure}) => new Promise(resolve => globalThis.requestAnimationFrame(stamp => {
     const trace = globalThis.qualificationTrace = { times: [stamp], motion: [] };
     const camera = pan && globalThis.document.querySelector('[data-floe-workbench-canvas-frame] .floe-infinite-canvas__viewport');
     let transform = camera?.style?.transform;
+    const originX = pressure && camera ? new globalThis.DOMMatrixReadOnly(transform).m41 : 0;
     globalThis.addEventListener('pointerdown', event => {
       if (event.isTrusted) trace.pointerDown = event.timeStamp;
+    }, {once:true, capture:true});
+    if (pan) globalThis.addEventListener('pointerup', event => {
+      if (event.isTrusted) trace.pointerUp = event.timeStamp;
     }, {once:true, capture:true});
     const frame = now => {
       if (globalThis.qualificationTrace !== trace) return;
@@ -28,17 +48,18 @@ async function sample(page, name, action) {
       if (camera && camera.style.transform !== transform) {
         trace.motion.push(now);
         transform = camera.style.transform;
+        if (pressure && !trace.traveled) trace.traveled = new globalThis.DOMMatrixReadOnly(transform).m41 - originX > 500;
       }
       globalThis.requestAnimationFrame(frame);
     };
     globalThis.requestAnimationFrame(frame);
     resolve();
-  })), name === 'pan');
+  })), {pan: name === 'pan', pressure});
   await action();
   const actionMs = await page.evaluate(() => Math.round(performance.now() - globalThis.qualificationTrace.pointerDown));
   assert(Number.isFinite(actionMs), 'missing trusted pointer input');
   await page.waitForTimeout(1250);
-  const {times, motion} = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
+  const {times, motion, pointerDown, pointerUp, traveled} = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
     const trace = globalThis.qualificationTrace;
     delete globalThis.qualificationTrace;
     resolve(trace);
@@ -47,6 +68,13 @@ async function sample(page, name, action) {
   if (name === 'pan') {
     result.camera = frameBudget(motion);
     result.passed &&= result.camera.minimumFps >= 50;
+    if (pressure) {
+      assert(traveled, 'camera did not follow the held drag');
+      result.heldMs = pointerUp - pointerDown;
+      const moving = motion.filter(stamp => stamp > pointerDown && stamp < pointerUp);
+      result.heldCamera = frameBudget(moving, pointerDown, pointerUp);
+      result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
+    }
   } else {
     result.passed &&= actionMs <= 200;
   }
@@ -63,27 +91,40 @@ try {
     await symlink(state, alias);
     stateAlias = alias;
   }
-  runtime = await startRuntime(dir, { binary: process.argv[3], stateRoot: stateAlias ?? state });
+  runtime = await startRuntime(dir, { binary: args[1], stateRoot: stateAlias ?? state, protocol: pressure ? 'http' : 'https' });
   const fixtureHome = path.join(dir, 'home');
   await Promise.all(Array.from({length: 120}, (_, index) => writeFile(path.join(fixtureHome, `bench-${String(index).padStart(3, '0')}.txt`), 'fixture')));
   await Promise.all(Array.from({length: 180}, (_, index) => mkdir(path.join(fixtureHome, `project-${String(index).padStart(3, '0')}`))));
   const previewName = 'qualification.md';
   const previewPath = path.join(fixtureHome, previewName);
-  const rows = Array.from({length: 720}, (_, index) => `| ${index} | **Application** | \`ready\` |`);
+  const previewRows = pressure ? 1300 : 720;
+  const rows = Array.from({length: previewRows}, (_, index) => `| ${index} | **Application** | \`ready\` |`);
   await writeFile(previewPath, ['| ID | Component | Status |', '| --- | --- | --- |', ...rows].join('\n'));
   const origin = runtime.startup.local_ui_url;
-  const pin = await readTLSServerSPKIHash(origin, runtime.authorityCertificatePath);
-  browser = await chromium.launch({ channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
+  if (pressure) {
+    browser = await webkit.launch({ headless: false });
+  } else {
+    const pin = await readTLSServerSPKIHash(origin, runtime.authorityCertificatePath);
+    browser = await chromium.launch({ channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
+  }
   report.browser = browser.version();
   const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: report.dpr, locale: 'en-US', colorScheme: 'dark' });
   await context.addInitScript(() => localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity'));
   const { page, problems } = await openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
-  const threadId = await page.evaluate(async ({ previewPath, previewName }) => {
+  const threadId = await page.evaluate(async ({ previewPath, previewName, pressure }) => {
     const url = '/_redeven_proxy/api/workbench/layout';
     const snapshot = await (await fetch(`${url}/snapshot`)).json();
-    const types = [...Array(9).fill('files'), ...Array(4).fill('terminal'), 'ports', 'preview', 'preview', 'preview', 'preview', 'monitor'];
-    const widgets = types.map((type, index) => ({ widget_id: `widget-frame-${index}`, widget_type: `redeven.${type}`, x: 200 + index % 5 * 950, y: 180 + Math.floor(index / 5) * 3480, width: 890, height: type === 'files' ? 3420 : 710, z_index: index + 1 }));
-    const response = await fetch(url, {method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({base_revision:snapshot.data.revision, widgets, sticky_notes:[], annotations:[], background_layers:[]})});
+    const types = [...Array(9).fill('files'), ...Array(4).fill('terminal'), ...(pressure ? ['terminal', 'terminal', 'git-diff', 'codespaces'] : []), 'ports', 'preview', 'preview', 'preview', 'preview', 'monitor'];
+    const widgets = types.map((type, index) => ({
+      widget_id: `widget-frame-${index}`, widget_type: `redeven.${type}`,
+      x: pressure ? 120 + index % 6 * 1080 : 200 + index % 5 * 950,
+      y: pressure ? 120 + Math.floor(index / 6) * 920 : 180 + Math.floor(index / 5) * 3480,
+      width: 890, height: type === 'files' ? 3420 : 710, z_index: index + 1,
+    }));
+    const sticky_notes = pressure ? ['tab', 'ruled'].map((material, index) => ({ id: `note-${index}`, material, x: 180 + 500 * index, y: 300, width: 350, height: 460, body: 'Qualification' })) : [];
+    const annotations = pressure ? Array.from({length: 9}, (_, index) => ({ id: `text-${index}`, x: 300 * index, y: 80, width: 680, height: 60, text: 'Workbench qualification' })) : [];
+    const background_layers = pressure ? ['frame', 'solid', 'hatched'].map((material, index) => ({ id: `layer-${index}`, material, x: 100 + 1000 * index, y: 150, width: 1080, height: 1140, opacity: 0.7 })) : [];
+    const response = await fetch(url, {method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({base_revision:snapshot.data.revision, widgets, sticky_notes, annotations, background_layers})});
     if (!response.ok) throw Error(await response.text());
     for (const widget of widgets.filter(item => item.widget_type === 'redeven.preview')) {
       const state = await fetch(`/_redeven_proxy/api/workbench/widgets/${widget.widget_id}/state`, {
@@ -105,7 +146,7 @@ try {
     });
     const created = await request('threads', 'POST', {client_request_id:'frame-qualification', title:'Frame qualification'});
     return created.thread.thread_id;
-  }, {previewPath, previewName});
+  }, {previewPath, previewName, pressure});
   await page.reload();
   const tab = name => page.getByRole('tab', { name, exact: true }).first();
   const rail = name => page.locator(`nav button[data-floe-bar-key="${name}"]:visible`).first();
@@ -131,11 +172,13 @@ try {
   for (let index = 0; index < 16 && (await zoom.innerText()) !== '40%'; index++) await page.getByRole('button', { name:'Zoom out', exact:true }).first().click();
   report.scale = await zoom.innerText();
   assert.equal(report.scale, '40%');
-  assert.equal(await widget.count(), 19);
-  await page.waitForFunction(() => globalThis.document.querySelectorAll('.workbench-widget table td strong').length >= 4 * 720);
+  assert.equal(await widget.count(), pressure ? 23 : 19);
+  await page.waitForFunction(rows => globalThis.document.querySelectorAll('.workbench-widget table td strong').length >= 4 * rows, previewRows);
+  await page.waitForFunction(() => globalThis.document.querySelectorAll('[data-file-browser-item-id]').length >= 9 * 75);
   report.fileRows = await page.locator('[data-file-browser-item-id]').count();
   assert(report.fileRows >= 9 * 75, `insufficient file rows: ${report.fileRows}`);
   report.nodes = await page.locator('*').count();
+  if (pressure) assert(report.nodes >= 45_000, `insufficient pressure fixture: ${report.nodes} elements`);
   await page.waitForTimeout(1500);
   const frame = page.locator('[data-floe-workbench-canvas-frame]');
   const point = await frame.evaluate(element => {
@@ -149,17 +192,22 @@ try {
     throw Error('canvas has no draggable space');
   });
   for (let repeat = 0; repeat < 3; repeat++) {
+    const box = await widget.first().boundingBox();
+    await page.mouse.move(point.x, point.y);
     await sample(page, 'pan', async () => {
-      const box = await widget.first().boundingBox();
-      await page.mouse.move(point.x, point.y);
       await page.mouse.down();
       try {
-        await page.mouse.move(point.x + 540, point.y + 100, {steps: 65});
-        assert((await widget.first().boundingBox()).x > box.x + 500, 'camera did not pan');
-        await page.mouse.move(point.x, point.y, {steps: 65});
+        if (pressure) {
+          await panUnderPressure(page, point);
+          await page.mouse.move(point.x, point.y);
+        } else {
+          await page.mouse.move(point.x + 540, point.y + 100, {steps: 65});
+          assert((await widget.first().boundingBox()).x > box.x + 500, 'camera did not pan');
+          await page.mouse.move(point.x, point.y, {steps: 65});
+        }
       } finally { await page.mouse.up(); }
-      assert(Math.abs((await widget.first().boundingBox()).x - box.x) <= 1, 'camera did not return');
     });
+    assert(Math.abs((await widget.first().boundingBox()).x - box.x) <= 1, 'camera did not return');
     for (const [name, control, content] of [['Activity', tab('Activity'), terminal], ['Flower', rail('ai'), flower], ['Terminal', rail('terminal'), terminal], ['Workbench', tab('Workbench'), file]]) {
       await sample(page, name, () => show(control, content));
       if (name === 'Flower') assert.equal(await flower.inputValue(), 'Retained qualification draft');
