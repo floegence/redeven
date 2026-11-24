@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/floegence/flowersec/flowersec-go/v5/controlplane"
+	"github.com/floegence/flowersec/flowersec-go/v7/controlplane"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
 

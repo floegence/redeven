@@ -1,6 +1,6 @@
 package config
 
-import "github.com/floegence/flowersec/flowersec-go/v5/egress"
+import "github.com/floegence/flowersec/flowersec-go/v7/egress"
 
 func (c *Config) CloudProxy() (*egress.HTTPSProxy, error) {
 	if err := c.ValidateCloudRoute(); err != nil {

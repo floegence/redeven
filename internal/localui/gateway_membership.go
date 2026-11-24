@@ -8,7 +8,7 @@ import (
 	"context"
 	"errors"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
 	"github.com/floegence/redeven/internal/agent"
 	"github.com/floegence/redeven/internal/gatewaymembership"
 )

@@ -21,8 +21,8 @@ import (
 
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
-	flowercontrol "github.com/floegence/flowersec/flowersec-go/v5/controlplane"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowercontrol "github.com/floegence/flowersec/flowersec-go/v7/controlplane"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/gatewaymembership"
 	"github.com/floegence/redeven/internal/runtimeservice"
@@ -317,7 +317,7 @@ func writeCloudRuntimeLinkResponse(t *testing.T, w http.ResponseWriter, r *http.
 		LocalEnvironmentPublicID, EnvPublicID, CloudOrigin string
 		ExpectedBindingGeneration                          int64
 	}{LocalEnvironmentPublicID: enrollment.RuntimePublicID, EnvPublicID: enrollment.Authorization.EnvPublicID, CloudOrigin: "https://" + r.Host}
-	endpointURL := "wss://example.com/flowersec/v3/direct"
+	endpointURL := "wss://example.com/flowersec/v5/direct"
 	if len(endpointURLs) != 0 {
 		endpointURL = endpointURLs[0]
 	}

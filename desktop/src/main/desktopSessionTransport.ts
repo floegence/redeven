@@ -92,7 +92,7 @@ export function desktopPrivateBridgeRequestHeaders(
     }
     if (scope.graphicalWindow && webServiceForwardID && !(
       request.pathname.startsWith(`/pf/${webServiceForwardID}/`)
-      || request.pathname === '/flowersec/v3/direct'
+      || request.pathname === '/flowersec/v5/direct'
       || request.pathname === '/_redeven_proxy/window-transport.js'
       || request.pathname.startsWith('/_redeven_proxy/host-application-assets/')
     )) return requestHeaders;

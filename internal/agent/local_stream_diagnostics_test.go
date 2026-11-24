@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"testing"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
 )
 
 func TestLocalStreamDiagnosticsReportsBurstWithoutPayload(t *testing.T) {

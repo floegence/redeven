@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	flowercontrol "github.com/floegence/flowersec/flowersec-go/v5/controlplane"
+	flowercontrol "github.com/floegence/flowersec/flowersec-go/v7/controlplane"
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 )
 
@@ -218,7 +218,7 @@ func TestBootstrapAndPersistedPoolsRejectSharedContractDrift(t *testing.T) {
 func bootstrapTestControlArtifactPool(t *testing.T, generation int64) *bootstrapControlArtifactPool {
 	t.Helper()
 	endpoints, err := flowercontrol.NewEndpointSet(flowercontrol.EndpointConfig{
-		ID: "websocket", URL: "wss://example.com/flowersec/v3/direct", TLS: flowercontrol.CAPolicy(),
+		ID: "websocket", URL: "wss://example.com/flowersec/v5/direct", TLS: flowercontrol.CAPolicy(),
 	})
 	if err != nil {
 		t.Fatal(err)

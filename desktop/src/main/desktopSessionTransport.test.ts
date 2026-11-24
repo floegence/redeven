@@ -285,7 +285,7 @@ describe('desktopPrivateBridgeRequestHeaders', () => {
   it('limits graphical windows to the numeric carrier and their own bootstrap', () => {
     const transport = resolveDesktopSessionTransport(localTarget, localStartup);
     const scope = { webServiceForwardID: 'owned', graphicalWindow: true };
-    for (const path of ['/pf/owned/_redeven_desktop/', '/pf/owned/_redeven_window/connect', '/pf/owned/_redeven_window/spend', '/flowersec/v3/direct', '/_redeven_proxy/host-application-assets/digest/js/Client.js']) {
+    for (const path of ['/pf/owned/_redeven_desktop/', '/pf/owned/_redeven_window/connect', '/pf/owned/_redeven_window/spend', '/flowersec/v5/direct', '/_redeven_proxy/host-application-assets/digest/js/Client.js']) {
       for (const scheme of ['http', 'ws']) {
         expect(desktopPrivateBridgeRequestHeaders(transport, localStartup, `${scheme}://127.0.0.1:43123${path}`, {}, scope))
           .toEqual({ 'X-Redeven-Desktop-Bridge-Token': localStartup.local_ui_bridge_token });
@@ -310,7 +310,7 @@ describe('desktopPrivateBridgeRequestHeaders', () => {
     expect(desktopPrivateBridgeRequestHeaders(
       transport,
       localStartup,
-      'ws://127.0.0.1:43123/flowersec/v3/direct',
+      'ws://127.0.0.1:43123/flowersec/v5/direct',
       { Upgrade: 'websocket' },
     )).toEqual({
       Upgrade: 'websocket',
@@ -319,7 +319,7 @@ describe('desktopPrivateBridgeRequestHeaders', () => {
     expect(desktopPrivateBridgeRequestHeaders(
       transport,
       localStartup,
-      'https://127.0.0.1:43123/flowersec/v3/direct',
+      'https://127.0.0.1:43123/flowersec/v5/direct',
       { Accept: '*/*' },
     )).toEqual({ Accept: '*/*' });
     expect(desktopPrivateBridgeRequestHeaders(

@@ -88,7 +88,7 @@ try {
     await page.evaluate(() => window.carriers.at(-1).close());
     assert.deepEqual(await inspect(), { status: 200, ok: true, hasToken: true });
     assert.ok(sockets.length >= 2, 'reconnection must acquire a fresh native carrier');
-    assert.ok(sockets.every(url => new URL(url).pathname === '/flowersec/v3/direct'), 'no raw graphical data sockets');
+    assert.ok(sockets.every(url => new URL(url).pathname === '/flowersec/v5/direct'), 'no raw graphical data sockets');
     await page.evaluate(() => window.transport.dispose());
     assert.equal(await page.evaluate(async base => {
       try { await window.transport.fetch(base + '/_redeven_desktop/ticket'); return false; } catch { return true; }

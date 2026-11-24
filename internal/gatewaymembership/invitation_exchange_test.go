@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
 )
 
 func TestInvitationCodePreviewDoesNotConsumeOrMutateStore(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
 

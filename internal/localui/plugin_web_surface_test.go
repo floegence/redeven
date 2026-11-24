@@ -18,7 +18,7 @@ func TestDesktopPluginOriginNeverEntersPrivateManagement(t *testing.T) {
 	s.localUIBridgeToken = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 	child := strings.Repeat("a", 48) + ".localhost:24000"
 	for _, token := range []string{"", s.localUIBridgeToken} {
-		for _, path := range []string{"/_redevplugin_web/bootstrap", "/api/local/runtime", "/_redevplugin/api/plugins/catalog", "/flowersec/v3/direct"} {
+		for _, path := range []string{"/_redevplugin_web/bootstrap", "/api/local/runtime", "/_redevplugin/api/plugins/catalog", "/flowersec/v5/direct"} {
 			req := httptest.NewRequest(http.MethodGet, "http://"+child+path, nil)
 			req.Header.Set(localDesktopBridgeTokenHeader, token)
 			response := httptest.NewRecorder()
@@ -131,7 +131,7 @@ func TestPublicPluginOriginRequiresCurrentLoopbackListener(t *testing.T) {
 			s := newTestServer(t, nil)
 			s.protocol = tc.protocol
 			s.publicAccess.authorities = map[string]struct{}{tc.parent: {}}
-			for _, path := range []string{"/_redevplugin_web/bootstrap", "/api/local/runtime", "/_redevplugin/api/plugins/catalog/query", "/flowersec/v3/direct"} {
+			for _, path := range []string{"/_redevplugin_web/bootstrap", "/api/local/runtime", "/_redevplugin/api/plugins/catalog/query", "/flowersec/v5/direct"} {
 				req := httptest.NewRequest(http.MethodGet, "http://"+tc.authority+path, nil)
 				response := httptest.NewRecorder()
 				s.networkHandler().ServeHTTP(response, req)

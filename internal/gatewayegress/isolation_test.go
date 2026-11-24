@@ -20,8 +20,8 @@ import (
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/gatewaystate"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
-	"github.com/floegence/flowersec/flowersec-go/v5/controlplane"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	"github.com/floegence/flowersec/flowersec-go/v7/controlplane"
 	"github.com/floegence/redeven/internal/gatewayegress"
 	"github.com/floegence/redeven/internal/gatewayflow"
 	"github.com/floegence/redeven/internal/gatewaymembership"

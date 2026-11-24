@@ -2785,7 +2785,7 @@ SOFTWARE.
 | github.com/floegence/floe-native-apps | v0.27.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floe-native-apps@v0.27.1 | Detected from LICENSE. |
 | github.com/floegence/floeterm/terminal-go | v0.27.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.27.0 | Floegence first-party dependency. |
 | github.com/floegence/floret/v7 | v7.121.4 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.121.4 | Detected from LICENSE. |
-| github.com/floegence/flowersec/flowersec-go/v5 | v5.12.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v5@v5.12.0 | Floegence first-party dependency. |
+| github.com/floegence/flowersec/flowersec-go/v7 | v7.2.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v7@v7.2.0 | Floegence first-party dependency. |
 | github.com/floegence/redeven-service-templates | v0.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redeven-service-templates@v0.8.2 | Floegence first-party versioned Managed Service template catalog. |
 | github.com/floegence/redevplugin/v3 | v3.44.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redevplugin/v3@v3.44.0 | Floegence first-party dependency. |
 | github.com/flynn/noise | v1.1.0 | BSD-style | Runtime | https://pkg.go.dev/github.com/flynn/noise@v1.1.0 | Detected from LICENSE. |
@@ -2856,7 +2856,7 @@ SOFTWARE.
 | github.com/pquerna/otp | v1.5.0 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/pquerna/otp@v1.5.0 | Detected from LICENSE. |
 | github.com/ProtonMail/go-crypto | v1.4.1 | BSD-style | Runtime | https://pkg.go.dev/github.com/ProtonMail/go-crypto@v1.4.1 | Detected from LICENSE. |
 | github.com/quic-go/qpack | v0.6.0 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/qpack@v0.6.0 | Detected from LICENSE.md. |
-| github.com/quic-go/quic-go | v0.62.0 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/quic-go@v0.62.0 | Detected from LICENSE. |
+| github.com/quic-go/quic-go | v0.64.1 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/quic-go@v0.64.1 | Detected from LICENSE. |
 | github.com/quic-go/webtransport-go | v0.13.0 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/webtransport-go@v0.13.0 | Detected from LICENSE. |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-style | Runtime | https://pkg.go.dev/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec | Detected from LICENSE. |
 | github.com/santhosh-tekuri/jsonschema/v5 | v5.3.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/santhosh-tekuri/jsonschema/v5@v5.3.1 | Detected from LICENSE. |
@@ -3055,17 +3055,17 @@ SOFTWARE.
 | @exodus/bytes | 1.15.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40exodus%2Fbytes/v/1.15.0 |  |
 | @exodus/bytes | 1.15.1 | MIT | Desktop shell | https://www.npmjs.com/package/%40exodus%2Fbytes/v/1.15.1 | License verified from the exact registry package manifest. |
 | @exodus/bytes | 1.16.0 | MIT | Env App UI | https://www.npmjs.com/package/%40exodus%2Fbytes/v/1.16.0 |  |
-| @floegence/floe-webapp-boot | 0.103.7 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-boot/v/0.103.7 |  |
-| @floegence/floe-webapp-core | 0.103.7 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-core/v/0.103.7 |  |
-| @floegence/floe-webapp-protocol | 0.103.7 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-protocol/v/0.103.7 |  |
+| @floegence/floe-webapp-boot | 0.104.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-boot/v/0.104.0 |  |
+| @floegence/floe-webapp-core | 0.104.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-core/v/0.104.0 |  |
+| @floegence/floe-webapp-protocol | 0.104.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-protocol/v/0.104.0 |  |
 | @floegence/floebrowser | 0.1.28 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloebrowser/v/0.1.28 |  |
 | @floegence/floeterm-terminal-web | 0.25.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloeterm-terminal-web/v/0.25.0 | Built-in theme attribution and license texts are reproduced below from the verified 0.25.0 package. |
-| @floegence/flowersec-core | 5.12.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-core/v/5.12.0 |  |
-| @floegence/flowersec-node-native-darwin-arm64 | 5.12.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-arm64/v/5.12.0 |  |
-| @floegence/flowersec-node-native-darwin-x64 | 5.12.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-x64/v/5.12.0 |  |
-| @floegence/flowersec-node-native-linux-arm64-gnu | 5.12.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-arm64-gnu/v/5.12.0 |  |
-| @floegence/flowersec-node-native-linux-x64-gnu | 5.12.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-x64-gnu/v/5.12.0 |  |
-| @floegence/flowersec-node-native | 5.12.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native/v/5.12.0 |  |
+| @floegence/flowersec-core | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-core/v/7.2.0 |  |
+| @floegence/flowersec-node-native-darwin-arm64 | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-arm64/v/7.2.0 |  |
+| @floegence/flowersec-node-native-darwin-x64 | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-x64/v/7.2.0 |  |
+| @floegence/flowersec-node-native-linux-arm64-gnu | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-arm64-gnu/v/7.2.0 |  |
+| @floegence/flowersec-node-native-linux-x64-gnu | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-x64-gnu/v/7.2.0 |  |
+| @floegence/flowersec-node-native | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native/v/7.2.0 |  |
 | @floegence/redeven-service-templates | 0.8.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredeven-service-templates/v/0.8.2 | Floegence first-party SDK; the catalog module license policy below also covers this SDK from the same v0.8.2 source release. The SDK manifest omits its license field. |
 | @floegence/redevplugin-contracts | 3.44.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredevplugin-contracts/v/3.44.0 |  |
 | @floegence/redevplugin-ui | 3.44.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredevplugin-ui/v/3.44.0 | License inherited from floegence/redevplugin root LICENSE. |
@@ -3633,7 +3633,6 @@ SOFTWARE.
 | react-dom | 18.3.1 | MIT | Env App UI | https://www.npmjs.com/package/react-dom/v/18.3.1 |  |
 | react | 18.3.1 | MIT | Env App UI | https://www.npmjs.com/package/react/v/18.3.1 |  |
 | react | 19.2.8 | MIT | Desktop shell | https://www.npmjs.com/package/react/v/19.2.8 | License verified from the exact registry package manifest. |
-| react | 19.3.1 | MIT | Desktop shell | https://www.npmjs.com/package/react/v/19.3.1 |  |
 | read-binary-file-arch | 1.0.6 | MIT | Desktop shell | https://www.npmjs.com/package/read-binary-file-arch/v/1.0.6 |  |
 | readable-stream | 2.3.8 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/readable-stream/v/2.3.8 |  |
 | regex-recursion | 6.0.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/regex-recursion/v/6.0.2 |  |
@@ -3720,7 +3719,8 @@ SOFTWARE.
 | totalist | 3.0.1 | MIT | Env App UI | https://www.npmjs.com/package/totalist/v/3.0.1 |  |
 | tough-cookie | 6.0.1 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/tough-cookie/v/6.0.1 |  |
 | tough-cookie | 6.0.2 | BSD-3-Clause | Env App UI | https://www.npmjs.com/package/tough-cookie/v/6.0.2 |  |
-| tr46 | 6.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/tr46/v/6.0.0 |  |
+| tr46 | 6.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/tr46/v/6.0.0 |  |
+| tr46 | 7.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/tr46/v/7.0.0 |  |
 | trim-lines | 3.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/trim-lines/v/3.0.1 |  |
 | truncate-utf8-bytes | 1.0.2 | WTFPL | Desktop shell | https://www.npmjs.com/package/truncate-utf8-bytes/v/1.0.2 |  |
 | ts-api-utils | 2.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ts-api-utils/v/2.4.0 |  |
@@ -3765,8 +3765,8 @@ SOFTWARE.
 | wrap-ansi | 7.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/wrap-ansi/v/7.0.0 |  |
 | wrappy | 1.0.2 | ISC | Desktop shell | https://www.npmjs.com/package/wrappy/v/1.0.2 |  |
 | ws | 8.21.0 | MIT | Env App UI | https://www.npmjs.com/package/ws/v/8.21.0 |  |
-| ws | 8.21.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ws/v/8.21.3 |  |
-| ws | 8.22.0 | MIT | Env App UI | https://www.npmjs.com/package/ws/v/8.22.0 |  |
+| ws | 8.21.3 | MIT | Desktop shell | https://www.npmjs.com/package/ws/v/8.21.3 |  |
+| ws | 8.22.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ws/v/8.22.0 |  |
 | xml-name-validator | 5.0.0 | Apache-2.0 | Desktop shell, Env App UI | https://www.npmjs.com/package/xml-name-validator/v/5.0.0 |  |
 | xmlbuilder | 15.1.1 | MIT | Desktop shell | https://www.npmjs.com/package/xmlbuilder/v/15.1.1 |  |
 | xmlchars | 2.2.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/xmlchars/v/2.2.0 |  |
@@ -7406,7 +7406,7 @@ libavoid-js is maintained by Vladyslav Hnatiuk.
 
 Corresponding source, build scripts, and license are included at
 `dist/licenses/libavoid-sources.tar.gz` in the exact published Floe package:
-https://registry.npmjs.org/@floegence/floe-webapp-core/-/floe-webapp-core-0.103.7.tgz
+https://registry.npmjs.org/@floegence/floe-webapp-core/-/floe-webapp-core-0.104.0.tgz
 The source revisions are
 https://github.com/Aksem/libavoid-js/tree/5062a42fbd82fff562afeebcbb7b1ed45eed8e75
 and https://github.com/Aksem/adaptagrams/tree/0ab3467b4ed3523bb3e404a0dd7da7647d9eb13d.
@@ -7927,7 +7927,7 @@ That's all there is to it!
 Floe supplies the standalone browser artifact of @aiden0z/pptx-renderer 1.3.0 under Apache-2.0. Its embedded mtx-decompressor 1.4.2 remains MPL-2.0; that license applies to the covered files and does not replace Redeven's license. The renderer is used without source changes. System fonts are not redistributed.
 
 The exact unmodified MPL source and original notices are included under dist/licenses/pptx/ in the published Floe package:
-https://registry.npmjs.org/@floegence/floe-webapp-core/-/floe-webapp-core-0.103.7.tgz
+https://registry.npmjs.org/@floegence/floe-webapp-core/-/floe-webapp-core-0.104.0.tgz
 Corresponding source: https://github.com/ChristopherVR/mtx-decompressor/archive/refs/tags/v1.4.2.tar.gz
 Source archive SHA-256: e4edf429b1614a8f7366a55cffe58b35c58e784f0d4719d209cc3aa28ef3d970
 

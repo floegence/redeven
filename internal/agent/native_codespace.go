@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/codeapp/appserver"
 	"github.com/floegence/redeven/internal/session"

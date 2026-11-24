@@ -11,7 +11,7 @@ require (
 	github.com/floegence/floe-native-apps v0.27.1
 	github.com/floegence/floeterm/terminal-go v0.27.0
 	github.com/floegence/floret/v7 v7.121.4
-	github.com/floegence/flowersec/flowersec-go/v5 v5.12.0
+	github.com/floegence/flowersec/flowersec-go/v7 v7.2.0
 	github.com/floegence/redeven-service-templates v0.8.2
 	github.com/floegence/redevplugin/v3 v3.44.0
 	github.com/go-openapi/runtime v0.33.3
@@ -126,7 +126,7 @@ require (
 	github.com/pkoukk/tiktoken-go v0.1.8 // indirect
 	github.com/power-devops/perfstat v0.0.0-20240221224432-82ca36839d55 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
-	github.com/quic-go/quic-go v0.62.0 // indirect
+	github.com/quic-go/quic-go v0.64.1 // indirect
 	github.com/quic-go/webtransport-go v0.13.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/sassoftware/relic/v8 v8.2.0 // indirect

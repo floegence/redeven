@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -21,11 +22,11 @@ import (
 )
 
 const (
-	flowersecGoModule    = "github.com/floegence/flowersec/flowersec-go/v5"
-	flowersecGoVersion   = "v5.12.0"
+	flowersecGoModule    = "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersecGoVersion   = "v7.2.0"
 	flowersecCorePackage = "@floegence/flowersec-core"
-	flowersecCoreVersion = "5.12.0"
-	floeWebappVersion    = "0.103.6"
+	flowersecCoreVersion = "7.2.0"
+	floeWebappVersion    = "0.104.0"
 	floeEnvCoreVersion   = floeWebappVersion
 	floretVersion        = "v7.121.3"
 )
@@ -158,6 +159,8 @@ func TestFlowersecGoImportPolicyRejectsRetiredModulePaths(t *testing.T) {
 		{name: "v2", path: "github.com/floegence/flowersec/flowersec-go/" + "v2", flowersec: true, current: false},
 		{name: "v3", path: "github.com/floegence/flowersec/flowersec-go/" + "v3", flowersec: true, current: false},
 		{name: "v4", path: "github.com/floegence/flowersec/flowersec-go/" + "v4", flowersec: true, current: false},
+		{name: "v5", path: "github.com/floegence/flowersec/flowersec-go/" + "v5/controlplane", flowersec: true, current: false},
+		{name: "v6", path: "github.com/floegence/flowersec/flowersec-go/" + "v6", flowersec: true, current: false},
 		{name: "nearby module", path: "github.com/floegence/flowersec-tools", flowersec: false, current: false},
 	}
 	for _, test := range tests {
@@ -315,7 +318,7 @@ func TestFlowersecTransportPoliciesAreExplicit(t *testing.T) {
 		t.Fatal("EnvAppShell.tsx must consume the root protocol provider through one connection runtime")
 	}
 	streamConsumers := map[string]string{
-		"internal/envapp/ui_src/src/ui/services/terminalTransport.ts": "current.openStream(kind, options)",
+		"internal/envapp/ui_src/src/ui/services/terminalTransport.ts": "current.openStream(kind, streamOptions)",
 		"internal/envapp/ui_src/src/ui/utils/fileStreamReader.ts":     "session.openStream(redevenV1StreamKinds.fs.readFile)",
 	}
 	for path, marker := range streamConsumers {
@@ -449,9 +452,9 @@ func TestFloeWebappDependenciesUsePublishedSecurityRelease(t *testing.T) {
 			"@floegence/flowersec-core | " + flowersecCoreVersion,
 		},
 		"okf/architecture/runtime-transport-dependencies.md": {
-			"terminal-go v0.25.0",
+			"terminal-go v0.27.0",
 			"Flowersec Go " + flowersecGoVersion,
-			"Env App and Desktop consume Flowersec TypeScript v" + flowersecCoreVersion,
+			"Env App and Desktop use Flowersec TypeScript v" + flowersecCoreVersion,
 		},
 		"okf/architecture/env-app-upstream-web-dependencies.md": {
 			"terminal-web v0.25.0",
@@ -1676,10 +1679,7 @@ func assertOnlyCurrentFlowersecGoImports(t *testing.T, root string) {
 }
 
 func classifyFlowersecGoImport(importPath string) (flowersec bool, current bool) {
-	moduleRoot, versionSuffix, found := strings.Cut(flowersecGoModule, "/v5")
-	if !found || versionSuffix != "" || moduleRoot == "" {
-		return false, false
-	}
+	moduleRoot := path.Dir(flowersecGoModule)
 	if importPath != moduleRoot && !strings.HasPrefix(importPath, moduleRoot+"/") {
 		return false, false
 	}

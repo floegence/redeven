@@ -128,7 +128,7 @@ func bindWebApplicationCarrier(r *http.Request) bool {
 		return true
 	}
 	lease := webEntry(r)
-	if lease == nil || id == "" || r.URL.Path != "/flowersec/v3/direct" {
+	if lease == nil || id == "" || r.URL.Path != "/flowersec/v5/direct" {
 		return false
 	}
 	origin, err := webbinding.ApplicationOrigin(lease.Binding.Origin, "pf", id)

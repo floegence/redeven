@@ -1773,7 +1773,7 @@ beforeEach(async () => {
     return {
       transport: 'direct',
       direct_info: {
-        ws_url: 'wss://localhost/flowersec/v3/direct',
+        ws_url: 'wss://localhost/flowersec/v5/direct',
         channel_id: 'ch_local',
         e2ee_psk_b64u: 'secret',
         channel_init_expire_at_unix_s: 1,

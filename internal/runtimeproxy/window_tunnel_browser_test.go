@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
-	"github.com/floegence/flowersec/flowersec-go/v5/controlplane"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	"github.com/floegence/flowersec/flowersec-go/v7/controlplane"
 	"github.com/gorilla/websocket"
 )
 

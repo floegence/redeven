@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/floegence/flowersec/flowersec-go/v5/egress"
+	"github.com/floegence/flowersec/flowersec-go/v7/egress"
 	"github.com/floegence/redeven/internal/config"
 )
 

@@ -18,7 +18,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/floegence/flowersec/flowersec-go/v5/egress"
+	"github.com/floegence/flowersec/flowersec-go/v7/egress"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
 

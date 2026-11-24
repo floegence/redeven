@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-const carrierPath = '/flowersec/v3/direct';
+const carrierPath = '/flowersec/v5/direct';
 
 export function validateWindowSpend(binding: SpendBindingView, config: WindowTransportConfig, origin: string): void {
   const target = binding.targetBinding as Record<string, unknown> | null;

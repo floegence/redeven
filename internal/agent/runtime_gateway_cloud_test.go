@@ -29,7 +29,7 @@ func TestCloudCardAcceptanceFixture(t *testing.T) {
 		t.Skip("real Desktop acceptance owns the fixture directory")
 	}
 	server := cloudLinkTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		writeCloudRuntimeLinkResponse(t, w, r, "desktop-card", "wss://127.0.0.1:1/flowersec/v3/direct")
+		writeCloudRuntimeLinkResponse(t, w, r, "desktop-card", "wss://127.0.0.1:1/flowersec/v5/direct")
 	})
 	defer server.Close()
 	serverURL, _ := url.Parse(server.URL)

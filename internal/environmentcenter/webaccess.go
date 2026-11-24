@@ -501,7 +501,7 @@ func (a *webAccess) serve(w http.ResponseWriter, r *http.Request) {
 		if op.parent != nil {
 			p.Out.URL.Path = "/api/local/web-applications/" + op.appKind + "/" + op.appID + p.In.URL.Path
 			p.Out.URL.RawPath = ""
-			if op.appKind == "pf" && p.In.URL.Path == "/flowersec/v3/direct" {
+			if op.appKind == "pf" && p.In.URL.Path == "/flowersec/v5/direct" {
 				p.Out.URL.Path = p.In.URL.Path
 				p.Out.Header.Set("X-Redeven-Web-App-ID", op.appID)
 			}

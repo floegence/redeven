@@ -14,7 +14,7 @@ import (
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 
 	termgo "github.com/floegence/floeterm/terminal-go"
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
 )
 
 const (

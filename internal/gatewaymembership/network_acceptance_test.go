@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v5"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
 	"github.com/floegence/redeven/internal/gatewayflow"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 	"golang.org/x/net/dns/dnsmessage"
