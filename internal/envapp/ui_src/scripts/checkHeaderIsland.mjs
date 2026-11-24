@@ -240,7 +240,7 @@ try {
   await shoulders('dark-idle');
   const idleBox = await island.boundingBox();
   listed = threads;
-  publish({ kind: 'summary.batch', summaries: threads });
+  publish({ kind: 'summary.batch', summaries: [...threads].reverse() });
   for (const thread of threads) publish({ kind: 'viewer.read_state', thread_id: thread.thread_id, read_status: thread.read_status });
   await summary.locator('[data-count="running"]').getByText('16', { exact: true }).waitFor();
   await settled();
@@ -304,6 +304,23 @@ try {
   await pageState('list');
   await settled();
   await shoulders('light-list');
+  const firstThread = list.locator('[data-island-thread]').first();
+  assert.equal(await firstThread.getAttribute('data-island-thread'), completed.thread_id, 'The latest completion must be first regardless of baseline arrival order');
+  const previouslyRunning = threads[15];
+  const latestRevision = revision + 200;
+  const justFinished = { ...previouslyRunning, run_status: 'success', active_run_id: undefined, run_progress: undefined, updated_at_unix_ms: latestRevision,
+    read_status: { is_unread: false, snapshot: { activity_revision: latestRevision }, read_state: { last_seen_activity_revision: latestRevision } } };
+  listed = listed.map(thread => thread.thread_id === justFinished.thread_id ? justFinished : thread);
+  publish({ kind: 'summary.batch', summaries: [{ ...justFinished, read_status: undefined }] });
+  publish({ kind: 'viewer.read_state', thread_id: justFinished.thread_id, read_status: justFinished.read_status });
+  const finishedRow = list.locator(`[data-island-thread="${justFinished.thread_id}"]`);
+  await finishedRow.locator('[data-tone="success"]').waitFor();
+  await finishedRow.locator('.flower-island-unread').waitFor({ state: 'hidden' });
+  assert.equal(await firstThread.getAttribute('data-island-thread'), justFinished.thread_id, 'An already-read completion must move to the top of the open All list');
+  assert.ok(await finishedRow.evaluate(row => {
+    const viewport = row.parentElement.getBoundingClientRect(), bounds = row.getBoundingClientRect();
+    return bounds.top >= viewport.top && bounds.bottom <= viewport.bottom;
+  }), 'The newest row must remain visible while viewing the top of the list');
   const listGlyphs = await island.locator('.flower-island-spine [data-island-glyph]').evaluateAll(nodes => nodes.map(svg => ({ kind: svg.dataset.islandGlyph, color: globalThis.getComputedStyle(svg).color })));
   assert.deepEqual(listGlyphs.map(glyph => glyph.kind), ['threads', 'resume', 'compose']);
   assert.equal(new Set(listGlyphs.map(glyph => glyph.color)).size, 3, 'Conversation navigation, resume and compose must not share an accent');
@@ -326,7 +343,7 @@ try {
   await page.screenshot({ path: path.join(output, 'conversations.png'), clip: { x: listBox.x - 38, y: 0, width: listBox.width + 76, height: listBox.height + 22 } });
   const active = island.locator('.flower-island-filters').getByRole('button', { name: '进行中' });
   await island.getByRole('button', { name: '未读', exact: true }).click();
-  assert.deepEqual((await list.locator('[data-island-thread]').evaluateAll(nodes => nodes.map(node => node.dataset.islandThread))).sort(), ['ribbon-0', 'ribbon-4', 'ribbon-5', 'ribbon-6']);
+  assert.deepEqual(await list.locator('[data-island-thread]').evaluateAll(nodes => nodes.map(node => node.dataset.islandThread)), ['ribbon-0', 'ribbon-4', 'ribbon-5', 'ribbon-6']);
   assert.equal(await list.locator('.flower-island-unread').count(), 4);
   await island.getByRole('button', { name: '待交互', exact: true }).click();
   assert.deepEqual((await list.locator('.flower-island-state').evaluateAll(nodes => nodes.map(node => node.dataset.tone))).sort(), ['waiting_approval', 'waiting_user']);

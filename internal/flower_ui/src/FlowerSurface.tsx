@@ -3374,7 +3374,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const islandRows = createMemo<readonly FlowerIslandRow[]>(() => {
     if (!props.onIslandRows || viewerBaselineEpoch() === undefined) return [];
     localReadVisibilityRevision();
-    return threads().map(thread => ({ id: thread.thread_id,
+    const recentThreads = [...threads()].sort((left, right) =>
+      threadSnapshotRevision(right) - threadSnapshotRevision(left) || left.thread_id.localeCompare(right.thread_id));
+    return recentThreads.map(thread => ({ id: thread.thread_id,
       title: flowerThreadDisplayTitle(thread, copy().threadList.untitled), status: thread.status,
       unread: threadWithLocalReadVisibility(thread).read_status.is_unread,
       queued: (thread.queued_turn_count ?? thread.queued_turns?.length ?? 0) > 0,
