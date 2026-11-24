@@ -147,7 +147,7 @@ export function FlowerHeaderIsland(props: {
         hidden={props.page === 'chat'}
         aria-label={notice() ? `${status(notice()!)}: ${notice()!.title}` : previewHeading() ?? (hasCounts() ? `${i18n.t('flowerSurface.threadList.title')}: ${countsLabel()}` : i18n.t('flowerSurface.threadList.title'))}
         aria-describedby={compactReadings() ? 'flower-island-readings' : undefined}
-        aria-controls="flower-island-content" aria-expanded={props.page !== 'compact'} onClick={activate}
+        aria-controls="flower-island-content" aria-expanded={props.page !== 'compact' && props.page !== 'notice'} onClick={activate}
         onKeyDown={event => { if (event.key === 'ArrowDown' && (props.page === 'compact' || props.page === 'notice')) { event.preventDefault(); cancel(); props.onPage('recent'); } }}>
         <Show when={notice()} fallback={<Show when={props.page === 'chat' || props.page === 'list' || previewHeading()} fallback={<Show when={hasCounts() || compactReadings()} fallback={<IslandGlyph kind="threads" size={16}/>}><Signal counts={props.counts} readings={compactReadings()}/></Show>}>
           <IslandGlyph kind={emptyPreview() ? 'list' : 'threads'} size={16}/>{previewHeading() ?? i18n.t('flowerSurface.threadList.title')}

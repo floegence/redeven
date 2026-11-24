@@ -7,13 +7,15 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, webkit } from 'playwright';
 import { openEnvPage, readTLSServerSPKIHash, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
 import { frameBudget } from './workbenchFrameBudget.mjs';
+import { qualifyFlowerPan } from './fixtures/workbenchFlowerPan.mjs';
 
 const args = process.argv.slice(2);
-const pressureEngine = { '--webkit-pressure': 'webkit', '--chromium-pressure': 'chromium' }[args[0]];
+const flowerPan = ['--chromium-flower', '--webkit-flower'].includes(args[0]);
+const pressureEngine = { '--webkit-pressure': 'webkit', '--chromium-pressure': 'chromium', '--webkit-flower': 'webkit', '--chromium-flower': 'chromium' }[args[0]];
 const pressure = Boolean(pressureEngine);
 if (pressure) args.shift();
 const dir = await mkdtemp(path.join(os.tmpdir(), 'workbench-frames-'));
-const reportName = pressure ? `workbench-${pressureEngine}-pressure.json` : 'workbench-frames.json';
+const reportName = pressure ? `workbench-${pressureEngine}-${flowerPan ? 'flower' : 'pressure'}.json` : 'workbench-frames.json';
 const output = args[0] ?? path.join(process.env.FLOEGENCE_TEST_REPORTS ?? process.cwd(), reportName);
 const report = { engine: pressureEngine ?? 'chromium', viewport: { width: 1920, height: 992 }, dpr: 2, samples: [] };
 let runtime;
@@ -116,7 +118,7 @@ async function sample(page, name, action, landmark, visit) {
   console.log(name, result.minimumFps, result.p95Ms.toFixed(1), result.maxMs.toFixed(1), actionMs);
 }
 
-try {
+async function qualify() {
   const state = path.join(dir, 'state');
   if (process.env.FLOEGENCE_TEST_PROJECT_ROOT) {
     const alias = path.join(process.env.FLOEGENCE_TEST_PROJECT_ROOT, `.${randomBytes(3).toString('hex')}`);
@@ -127,13 +129,6 @@ try {
   }
   runtime = await startRuntime(dir, { binary: args[1], stateRoot: stateAlias ?? state, protocol: pressure ? 'http' : 'https' });
   const fixtureHome = path.join(dir, 'home');
-  await Promise.all(Array.from({length: 120}, (_, index) => writeFile(path.join(fixtureHome, `bench-${String(index).padStart(3, '0')}.txt`), 'fixture')));
-  await Promise.all(Array.from({length: 180}, (_, index) => mkdir(path.join(fixtureHome, `project-${String(index).padStart(3, '0')}`))));
-  const previewName = 'qualification.md';
-  const previewPath = path.join(fixtureHome, previewName);
-  const previewRows = pressure ? 1300 : 720;
-  const rows = Array.from({length: previewRows}, (_, index) => `| ${index} | **Application** | \`ready\` |`);
-  await writeFile(previewPath, ['| ID | Component | Status |', '| --- | --- | --- |', ...rows].join('\n'));
   const origin = runtime.startup.local_ui_url;
   const browserEnv = { ...process.env };
   if (stateAlias && process.platform === 'darwin') {
@@ -142,9 +137,9 @@ try {
     browserEnv.CFFIXED_USER_HOME = path.join(dir, 'browser-home');
   }
   if (pressureEngine === 'webkit') {
-    browser = await webkit.launch({ headless: false, env: browserEnv });
+    browser = await webkit.launch({ headless: flowerPan, env: browserEnv });
   } else if (pressure) {
-    browser = await chromium.launch({ headless: false, env: browserEnv, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined });
+    browser = await chromium.launch({ headless: flowerPan, env: browserEnv, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || (flowerPan ? 'chromium' : undefined) });
   } else {
     const pin = await readTLSServerSPKIHash(origin, runtime.authorityCertificatePath);
     browser = await chromium.launch({ env: browserEnv, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
@@ -152,7 +147,20 @@ try {
   report.browser = browser.version();
   const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: report.dpr, locale: 'en-US', colorScheme: 'dark' });
   await context.addInitScript(() => localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity'));
-  const { page, problems } = await openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
+  const open = () => openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
+  if (flowerPan) {
+    await qualifyFlowerPan({ open, origin, fixtureHome, report, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan: panUnderPressure });
+    assert(report.samples.every(result => result.passed), 'Flower pan frame budget exceeded');
+    return;
+  }
+  const { page, problems } = await open();
+  await Promise.all(Array.from({length: 120}, (_, index) => writeFile(path.join(fixtureHome, `bench-${String(index).padStart(3, '0')}.txt`), 'fixture')));
+  await Promise.all(Array.from({length: 180}, (_, index) => mkdir(path.join(fixtureHome, `project-${String(index).padStart(3, '0')}`))));
+  const previewName = 'qualification.md';
+  const previewPath = path.join(fixtureHome, previewName);
+  const previewRows = pressure ? 1300 : 720;
+  const rows = Array.from({length: previewRows}, (_, index) => `| ${index} | **Application** | \`ready\` |`);
+  await writeFile(previewPath, ['| ID | Component | Status |', '| --- | --- | --- |', ...rows].join('\n'));
   const threadId = await page.evaluate(async ({ previewPath, previewName, pressure }) => {
     const url = '/_redeven_proxy/api/workbench/layout';
     const snapshot = await (await fetch(`${url}/snapshot`)).json();
@@ -318,6 +326,10 @@ try {
   assert.equal(await previewCell.innerText(), 'Application');
   assert.deepEqual(problems.page, []);
   assert(report.samples.every(result => result.passed), 'interaction frame budget exceeded');
+}
+
+try {
+  await qualify();
 } catch (error) {
   report.error = String(error);
   throw error;

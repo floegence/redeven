@@ -314,6 +314,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   onMount(() => { onCleanup(props.scroll.registerDestination(sequenceLayout.prepareDestination)); });
   const subscribeProcess = createFlowerProcessSubscriptions(processes);
   const subscribeContinuation = createFlowerMembershipSubscriptions(() => sequences().continuingEntries);
+  const subscribeGroupedEntry = createFlowerMembershipSubscriptions(() => sequences().groupedEntries);
   const [previewSlots, setPreviewSlot] = createStore<Record<string, HTMLSpanElement | undefined>>({});
   const sequenceContext = {
     previewSlot: (key: string) => previewSlots[key],
@@ -355,6 +356,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const row = (key: string, entry: Accessor<FlowerTimelineEntry>) => {
     const state = subscribeProcess(key);
     const continuation = subscribeContinuation(key);
+    const groupedEntry = subscribeGroupedEntry(key);
     const sequenceMember = sequenceContext.subscribe(key);
     const group = () => processes().rows.get(key);
     const process = () => state()?.process ?? false;
@@ -441,6 +443,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         data-flower-row-event-id={entry().type === 'parent_event' ? (entry() as Extract<FlowerTimelineEntry, { type: 'parent_event' }>).event.id : undefined}
         data-flower-row-decoration-id={entry().type === 'context_compaction' ? (entry() as Extract<FlowerTimelineEntry, { type: 'context_compaction' }>).decoration.decoration_id : undefined}
         data-flower-sequence-continues={continuation() ? 'true' : undefined}
+        data-flower-grouped-entry={groupedEntry() ? '' : undefined}
         data-flower-turn-settled={settled() ? 'true' : undefined}>
         <Show when={!requestRow()}><Header /></Show>
         <div id={contentID(key)} class="flower-turn-row-viewport" ref={motion.bindViewport}

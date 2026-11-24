@@ -295,6 +295,7 @@ function FlowerWidget(props: RedevenWorkbenchWidgetBodyProps) {
         {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS}
         class="redeven-workbench-body-surface relative h-full min-h-0 min-w-0"
         data-flower-workbench-host
+        data-flower-static-stream-ink={props.selected ? undefined : ''}
       />
     </Show>
   );

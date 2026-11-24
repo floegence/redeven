@@ -53,6 +53,17 @@ it.each(['drag', 'resize'] as const)('keeps live text immediate during %s and re
   expect(revealed()).toBe(' after');
 });
 
+it('shows background widget text immediately and reveals only new text after selection', async () => {
+  const { setContent } = mount('Start');
+  root.setAttribute('data-flower-static-stream-ink', '');
+  setContent('Start immediately'); await frame();
+  expect(root.querySelector('p')!.textContent).toBe('Start immediately');
+  expect(highlights()).toHaveLength(0);
+  root.removeAttribute('data-flower-static-stream-ink');
+  setContent('Start immediately selected'); await frame();
+  expect(revealed()).toBe(' selected');
+});
+
 it('reveals appended text while retaining selection and exact Unicode content', async () => {
   const { setContent, setStreaming } = mount('Already read');
   expect(highlights()).toHaveLength(0);

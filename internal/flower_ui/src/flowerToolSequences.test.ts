@@ -189,6 +189,7 @@ describe('consecutive tool presentation', () => {
     const updated = entries.map(entry => entry !== paragraphs ? entry : { ...paragraphs,
       blocks: paragraphs.blocks.map(block => block.type === 'content' ? { ...block, content: 'More streamed text.' } : block) });
     expect(projectFlowerToolSequences(updated, 'thread', [], first)).toBe(first);
+    expect(first.groupedEntries).toEqual(new Set(['a', 'b', 'c', 'd']));
   });
   it('keeps field-backed safety facts identical to complete presentation boundaries', () => {
     for (const [complete, summary] of [
@@ -356,6 +357,7 @@ describe('consecutive tool presentation', () => {
     expect(result.members.get('parent-event:report')?.group).toBe(group);
     expect(result.members.get('parent-event:completed')?.group).toBe(group);
     expect(result.continuingEntries).toEqual(new Set(entries.slice(0, -1).map(entry => entry.key)));
+    expect(result.groupedEntries).toEqual(new Set(entries.map(entry => entry.key)));
   });
   it.each(['input_required', 'approval_required'] as const)('keeps parent %s events as sequence boundaries', kind => {
     const entries = [tool('a'), parentEvent('interaction', kind), tool('b')];

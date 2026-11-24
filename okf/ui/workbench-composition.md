@@ -3,7 +3,7 @@ type: UI Contract
 title: Workbench composition, input and surface lifetime
 tags: [ui, workbench, composition, editing, persistence]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -28,6 +28,8 @@ Files and preview bodies retain their documents and isolate layout and paint whi
 
 Activating Workbench leaves keyboard focus with the canvas or intended widget. The Web Services address field requests focus on Activity activation only. Its Workbench instance accepts focus through user input.
 
+Panning with a live Flower widget does not suspend its output, replace its transcript, or clear the draft. A held pan uses Floe's drag motion preference. Unselected Flower widgets render new text immediately at full contrast; selecting the widget restores the normal reveal for subsequent text. Style changes for goals, tool groups, header actions and global dialogs target their own elements, not the entire live conversation.
+
 [Page loading](page-loading-continuity.md#page-continuity) supplies per-widget Suspense/initial presentation while the canvas stays mounted; [Activity companion](flower-activity-companion.md#companion) owns retained Flower placement. Lazy delivery adds no lifecycle and cannot pre-mount inactive features or initialize Flower providers eagerly.
 
 ## Integration boundary
@@ -46,6 +48,8 @@ Changes to Env App, its embedded UI surfaces, the Node toolchain or the gate its
 The full local UI gate includes `pnpm run test:workbench-frames` from the Env App UI package against a production build. Its isolated 19-widget workspace includes nine Files windows, four Markdown previews and an offscreen monitor at 40% zoom. Three rounds qualify camera movement, Activity/Workbench returns and Flower/Terminal switches with a retained draft. For dragging and Activity destinations, every rolling second must contain at least 50 animation frames, including the 1.25 seconds after each interaction. The moving camera must also change at least 50 times per rolling second. The frame interval budget is 20 ms at p95 and 50 ms maximum with 0.1 ms timestamp tolerance. An Activity destination must reveal usable content within 200 ms of trusted input. Switching the entire workspace between Activity and Workbench has a 500 ms readiness budget in this fixture. Reports include browser version, fixture size and frame timestamps.
 
 The macOS browser pressure gates hold the pointer for 12 seconds across 23 overlapping windows with 5,200 rendered Markdown rows, nine Files windows, sticky notes, annotations and background regions. From the initial Terminal surface, first opening Flower must reveal the seeded conversation. Later visits must restore its composer and draft. Other Activity destinations are measured on their first and repeat visits, including entries reached through More and Plugin Center. Each click samples the first frame with visible, accessible content. Reports retain trusted move and camera timestamps for the full hold, including the first and final displacement. Both gestures and Activity navigation retain the frame budgets above. Switching between Activity and Workbench has a separate 2.5-second readiness limit under this load. Run `pnpm run test:workbench-webkit-pressure` for WebKit or `pnpm run test:workbench-chromium-pressure` for Chromium. Safari application qualification requires a separate observation in Safari.
+
+The explicit Flower pressure check uses the same budgets on a two-widget Flower/Files canvas. `pnpm run test:workbench-flower-pan` (Chromium) or `pnpm run test:workbench-webkit-flower-pan` (WebKit) serves a local model with 145 initial Markdown paragraphs and one delta every 20 ms. It checks idle, running without new text, three 12-second streaming drags and completion during a held drag. It requires visible updates throughout streaming, uninterrupted pointer capture, exact rendered paragraphs and the original draft. Only the model service is simulated.
 
 - `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.
 - `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.

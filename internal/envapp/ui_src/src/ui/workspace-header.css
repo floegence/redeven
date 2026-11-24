@@ -4,7 +4,7 @@
   container: workspace-header / inline-size;
 }
 
-[data-floe-shell-slot='top-bar'] > div:has(> [data-floe-top-bar-accessory]) > :last-child { justify-self: end; }
+[data-floe-shell-slot='top-bar'] [data-floe-top-bar-accessory] + div { justify-self: end; }
 
 .workspace-header-navigation, .workspace-header-tools, .workspace-header-modes, .workspace-header-modes button {
   display: inline-flex;

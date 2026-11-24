@@ -45,7 +45,7 @@ export function createStreamingTextReveal(root: HTMLElement) {
   // Consume Floe's published DOM contract without importing its UI entry point.
   // Settle decorative ink during direct manipulation; text still commits
   // immediately and only additions after release may start another reveal.
-  const allowed = () => supported && !preference?.matches && !document.hidden
+  const allowed = () => supported && !preference?.matches && !document.hidden && !root.closest('[data-flower-static-stream-ink]')
     && !document.documentElement.getAttribute('data-floe-hot-interaction')?.split(/\s+/).some(kind => kind === 'drag' || kind === 'resize');
   const tick = (now: number) => {
     frame = 0;

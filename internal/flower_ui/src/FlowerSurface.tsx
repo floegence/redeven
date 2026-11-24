@@ -15171,8 +15171,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const goalPresence = createFloatingPresence({ open: goalPopupOpen, element: () => goalPanelRef });
   let composerCommandMenuRef: HTMLDivElement | undefined;
   const commandPresence = createFloatingPresence({ open: composerCommandMenuVisible, element: () => composerCommandMenuRef });
+  const showGoalControl = createMemo(() => Boolean(selectedGoal()?.status !== 'completed' && (selectedGoal()?.text || goalEditor())));
   const goalControls = () => (
-    <Show when={selectedGoal()?.status !== 'completed' && (selectedGoal()?.text || goalEditor())}>
+    <Show when={showGoalControl()}>
       <button ref={goalTriggerRef} type="button" class="flower-goal-tag" aria-label={copy().chat.goalTitle}
         title={selectedGoal()?.text || copy().chat.goalDraft} aria-haspopup="dialog" aria-expanded={goalPopupOpen()}
         data-goal-status={selectedGoal()?.status} onClick={() => goalPopupOpen() ? closeGoalEditor() : openGoalEditor()}>
@@ -15265,7 +15266,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   );
 
   const progressLane = (conversation = false) => (
-    <div class={cn('flower-model-status-lane', conversation && 'flower-model-status-lane--conversation')}>
+    <div class={cn('flower-model-status-lane', conversation && 'flower-model-status-lane--conversation')} data-flower-goal-visible={showGoalControl() ? '' : undefined}>
       <Show when={selectedThreadStopPending()} fallback={
         <Show when={!props.adapter.connectLiveStream || livePresentationConfirmed()}>
           <FlowerProgressIndicator

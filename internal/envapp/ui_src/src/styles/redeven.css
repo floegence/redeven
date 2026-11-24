@@ -4,7 +4,7 @@
 
 /* Floe owns viewport/keyboard geometry; the product reserves its shell header.
  * Inactive retained shells must not create a header on headerless mobile pages. */
-[data-floe-dialog-overlay-root][data-floe-dialog-mode='global']:where(:root:has([data-floe-visible-header]) *) {
+:where(:root:has([data-floe-visible-header])) [data-floe-dialog-overlay-root][data-floe-dialog-mode='global'] {
   --redeven-dialog-shell-header-height: calc(2.5rem + 1px);
 }
 

@@ -4064,9 +4064,13 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   it('retracts an unattended notice and keeps its thread available from the keyboard', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
+    const compact = fixture.companion.getBoundingClientRect();
     setIslandFixtureRows([{ ...islandFixtureRows()[0], status: 'waiting_approval', unread: true }]);
     const pageName = () => fixture.companion.querySelector<HTMLElement>('[data-island-page]')?.dataset.islandPage;
     await vi.waitFor(() => expect(pageName()).toBe('notice'));
+    await vi.waitFor(() => expect(fixture.companion.dataset.companionPhase).toBe('expanded'));
+    expect(fixture.companion.getBoundingClientRect().toJSON()).toEqual(compact.toJSON());
+    expect(fixture.companion.querySelector('.flower-island-trigger')?.getAttribute('aria-expanded')).toBe('false');
     await vi.waitFor(() => expect(pageName()).toBe('compact'), { timeout: 5500 });
     fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.focus();
     await userEvent.keyboard('{ArrowDown}');

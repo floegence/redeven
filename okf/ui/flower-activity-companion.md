@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower Activity companion and contextual Ask Flower placement
 tags: [ui, flower, activity, companion, read-state, floret]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -18,6 +18,8 @@ Floe owns anchored geometry, viewport clamps and outer Escape/outside dismissal 
 The same desktop island remains available on plugin pages (including pinned-page restoration), Automation, and Tessiven, including its independent canvas window. Disclosure, notifications, and explicit conversation navigation do not change with the foreground page.
 
 ### Desktop header island
+An automatic single-line notice uses the compact anchor's footprint without animating the overlay geometry. It remains actionable and dismissible; opening the preview, list or chat still expands the island.
+
 The surface meets the window edge with two outward-curving shoulders. While disclosed, titlebar space outside the island receives ordinary pointer input, including in embedded Desktop windows: either margin dismisses it, and controls keep their normal action. Collapse restores native dragging outside the compact entry without replacing the editor or its draft.
 
 The island keeps the same black surface in either workspace theme. Fields, decisions and actions resolve their materials inside that dark scope. Sent text, links, code, turn summaries and both ends of the waiting-text shimmer use island colors, independently of the underlying conversation. Back restores the list, filter, scroll position and focus; Collapse dismisses the island. A fresh draft fits its editor without a welcome panel. References and files share a wrapping row; upload feedback sizes to the full message. Previews, retry and removal remain separate controls. The toolbar reflects the retained conversation's available actions. Conversation overview, resume and compose have distinct silhouettes and accents; Back and Collapse stay neutral. Only the outline and reveal animate towards Floe's destination rectangle; reduced motion skips the reveal.

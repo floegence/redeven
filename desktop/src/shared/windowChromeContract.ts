@@ -145,11 +145,11 @@ ${topBarDragSelector} > div:first-child {
   grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   padding-inline: .75rem;
 }
-:root[data-redeven-desktop-window-chrome-mode][data-redeven-desktop-window-controls-side] ${topBarDragSelector} > div:has(> [data-floe-top-bar-accessory]) > :first-child {
+:root[data-redeven-desktop-window-chrome-mode][data-redeven-desktop-window-controls-side] ${topBarDragSelector} > div > :first-child:has(+ [data-floe-top-bar-accessory]) {
   justify-self: start;
   margin-inline-start: var(--redeven-desktop-titlebar-start-inset);
 }
-:root[data-redeven-desktop-window-chrome-mode][data-redeven-desktop-window-controls-side] ${topBarDragSelector} > div:has(> [data-floe-top-bar-accessory]) > :last-child {
+:root[data-redeven-desktop-window-chrome-mode][data-redeven-desktop-window-controls-side] ${topBarDragSelector} > div > [data-floe-top-bar-accessory] + :last-child {
   justify-self: end;
   margin-inline-end: var(--redeven-desktop-titlebar-end-inset);
 }

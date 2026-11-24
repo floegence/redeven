@@ -565,12 +565,14 @@ describe('redevenWorkbenchWidgets assistant metadata', () => {
     });
     const flowerHost = host.querySelector('[data-flower-workbench-host]');
     expect(flowerHost).toBeInstanceOf(HTMLElement);
+    expect(flowerHost?.hasAttribute('data-flower-static-stream-ink')).toBe(false);
     const registrations = setFlowerWorkbenchHost.mock.calls.length;
 
     setSelected(false);
     setLifecycle('cold');
     await Promise.resolve();
     expect(setFlowerWorkbenchHost).toHaveBeenCalledTimes(registrations);
+    expect(flowerHost?.hasAttribute('data-flower-static-stream-ink')).toBe(true);
 
     setFiltered(true);
     await Promise.resolve();

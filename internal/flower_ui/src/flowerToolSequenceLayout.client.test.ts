@@ -19,6 +19,7 @@ const project = (groups: FlowerToolSequence[]): FlowerToolSequenceProjection => 
   members: new Map(groups.flatMap(value => value.nodeKeys.map((key, index) => [key,
     { group: value, first: index === 0, last: index === value.nodeKeys.length - 1, active: false }] as const))),
   continuingEntries: new Set(),
+  groupedEntries: new Set(),
   standaloneActiveTools: new Set(),
 });
 const fixture = (groups: FlowerToolSequence[]) => {

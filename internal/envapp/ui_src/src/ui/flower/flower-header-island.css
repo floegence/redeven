@@ -61,14 +61,14 @@
 .flower-island-scene, .flower-island-content { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .flower-island, .flower-island-scene { position: relative; height: 100%; border-radius: inherit; }
 .flower-island { --island-radius: 13px; border-radius: 0 0 var(--island-radius) var(--island-radius); }
-.flower-island:is([data-island-page='notice'], [data-island-page='recent']) { --island-radius: 18px; }
+.flower-island[data-island-page='recent'] { --island-radius: 18px; }
 .flower-island:is([data-island-page='list'], [data-island-page='chat']) { --island-radius: 28px; }
 .flower-island [hidden] { display: none; }
 .flower-island button { cursor: pointer; }
 .flower-island button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .flower-island-spine, .flower-island-trigger, .flower-island-tool, .flower-island-signal, .flower-island-actions, .flower-island-row, .flower-island-state, .flower-island-filters { display: flex; align-items: center; }
 .flower-island-spine { flex: none; justify-content: space-between; height: 30px; padding-inline: 5px; overflow: hidden; }
-.flower-island[data-island-page='compact'] .flower-island-spine { height: 24px; container-type: inline-size; }
+.flower-island:is([data-island-page='compact'], [data-island-page='notice']) .flower-island-spine { height: 24px; container-type: inline-size; }
 .flower-island[data-island-page='compact'] .flower-island-trigger { justify-content: center; }
 .flower-island-trigger { gap: 8px; flex: 1; min-width: 0; height: 100%; padding-inline: 7px; border-radius: 6px; white-space: nowrap; text-align: start; font-size: 12px; color: var(--muted-foreground); }
 .flower-island-signal { width: max-content; max-width: 100%; gap: 9px; font-size: 11px; font-weight: 450; white-space: nowrap; line-height: 1; color: var(--muted-foreground); }
@@ -205,7 +205,7 @@
 .flower-island-chat .flower-composer-notices { font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
 .flower-island-chat .flower-chat-bottom-dock::before { box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .flower-island-list, .flower-island-filters, .flower-island-trigger.flower-island-row > * { animation: flower-island-reveal 200ms both ease-out; }
+  .flower-island-list, .flower-island-filters { animation: flower-island-reveal 200ms both ease-out; }
   @keyframes flower-island-reveal { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 }
 @media (prefers-reduced-motion: reduce) { .flower-header-surface.floe-bottom-bar-companion[data-companion-phase] { transition: none; will-change: auto; } }

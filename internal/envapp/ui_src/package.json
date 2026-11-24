@@ -26,6 +26,8 @@
     "test:canvas-runtime": "node scripts/checkCanvasRuntime.mjs",
     "test:workbench-frames": "node --test scripts/workbenchFrameBudget.node-test.mjs && node scripts/checkWorkbenchFrames.mjs",
     "test:workbench-webkit-pressure": "node scripts/checkWorkbenchFrames.mjs --webkit-pressure",
+    "test:workbench-flower-pan": "node scripts/checkWorkbenchFrames.mjs --chromium-flower",
+    "test:workbench-webkit-flower-pan": "node scripts/checkWorkbenchFrames.mjs --webkit-flower",
     "test:workbench-chromium-pressure": "node scripts/checkWorkbenchFrames.mjs --chromium-pressure",
     "test:document-reload": "node scripts/checkDocumentReload.mjs",
     "test:startup-continuity": "node scripts/checkStartupContinuity.mjs",

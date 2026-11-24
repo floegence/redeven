@@ -488,7 +488,7 @@ describe('RedevenWorkbenchSurface interaction contract', () => {
     expect(readState().viewport.scale).toBeGreaterThan(canvasScale);
   });
 
-  it('keeps viewport interaction active until a blank-canvas pan pointer is released', async () => {
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture', 'blur'])('settles blank-canvas pan motion on %s', async end => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
@@ -536,6 +536,7 @@ describe('RedevenWorkbenchSurface interaction contract', () => {
     expect(onViewportInteractionStart).toHaveBeenLastCalledWith('viewport_pan');
     expect(onViewportInteractionEnd).not.toHaveBeenCalled();
     expect(onViewportInteractionPulse).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.hasAttribute('data-floe-hot-interaction')).toBe(false);
 
     dispatchPointerEvent('pointermove', window, {
       pointerId: 71,
@@ -556,13 +557,15 @@ describe('RedevenWorkbenchSurface interaction contract', () => {
 
     expect(onViewportInteractionEnd).not.toHaveBeenCalled();
     expect(onViewportInteractionPulse).toHaveBeenCalledTimes(2);
+    expect(document.documentElement.getAttribute('data-floe-hot-interaction')).toBe('drag');
 
     await new Promise<void>((resolve) => window.setTimeout(() => resolve(), 260));
     await flushWorkbenchInteraction();
 
     expect(onViewportInteractionEnd).not.toHaveBeenCalled();
 
-    dispatchPointerEvent('pointerup', window, {
+    if (end === 'blur') window.dispatchEvent(new Event('blur'));
+    else dispatchPointerEvent(end, window, {
       pointerId: 71,
       clientX: 106,
       clientY: 101,
@@ -571,6 +574,7 @@ describe('RedevenWorkbenchSurface interaction contract', () => {
 
     expect(onViewportInteractionEnd).toHaveBeenCalledTimes(1);
     expect(onViewportInteractionEnd).toHaveBeenLastCalledWith('viewport_pan');
+    expect(document.documentElement.hasAttribute('data-floe-hot-interaction')).toBe(false);
 
     dispatchPointerEvent('pointerdown', widgetBody!, {
       pointerId: 72,

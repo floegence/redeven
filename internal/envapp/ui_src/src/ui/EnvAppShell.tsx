@@ -1242,6 +1242,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [islandDraftHeight, setIslandDraftHeight] = createSignal(180);
   const islandHeight = () => {
     if (standaloneFilePreview) return 544;
+    if (islandPage() === 'notice') return 26;
     if (islandPage() === 'chat') return islandActions()?.draftBody() ? Math.min(544, islandDraftHeight()) : 544;
     if (islandPage() === 'list') return 68 + 32 * Math.max(1, Math.min(8, islandVisibleRows().length));
     if (islandPage() === 'recent' && islandVisibleRows().length) return 36 + 26 * islandVisibleRows().length;
@@ -5550,7 +5551,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       id="redeven-activity-flower-companion"
       label={i18n.t('shell.nav.flower')}
       anchorEdge={standaloneFilePreview ? 'bottom' : 'top'}
-      expandedWidth={standaloneFilePreview || islandPage() === 'chat' ? 544 : islandPage() === 'list' ? 396 : 316}
+      expandedWidth={standaloneFilePreview || islandPage() === 'chat' ? 544 : islandPage() === 'notice' ? undefined : islandPage() === 'list' ? 396 : 316}
       maxHeight={islandHeight()}
       class={standaloneFilePreview ? 'flower-activity-companion' : 'flower-header-surface'}
       contentHostRef={standaloneFilePreview ? setActivityFlowerCompanionContentHost : undefined}

@@ -1,5 +1,5 @@
 import { createEffect, createMemo, onCleanup } from 'solid-js';
-import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
+import { startHotInteraction, type UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
 import {
   WorkbenchSurface,
   workbenchCompositionMessages,
@@ -289,7 +289,13 @@ export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {
       startClientX: number;
       startClientY: number;
       release: () => void;
+      endMotion?: () => void;
     } | null = null;
+    const releasePan = () => {
+      viewportPanCandidate?.endMotion?.();
+      viewportPanCandidate?.release();
+      viewportPanCandidate = null;
+    };
     let viewportWheelSettleTimer: number | undefined;
 
     const cancelViewportWheelSettle = () => {
@@ -325,10 +331,11 @@ export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {
       });
     };
     const handleCanvasViewportPointerDownCapture = (event: PointerEvent) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || props.state().locked) return;
       if (event.pointerType === 'touch') return;
       if (!isWorkbenchCanvasEventTarget(host, event.target)) return;
 
+      releasePan();
       viewportPanCandidate = {
         pointerId: event.pointerId,
         startClientX: event.clientX,
@@ -348,13 +355,13 @@ export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {
       ) {
         return;
       }
+      candidate.endMotion ??= startHotInteraction({ kind: 'drag', cursor: 'grabbing', lockDocumentStyles: false });
       props.onViewportInteractionPulse?.();
     };
     const handleCanvasViewportPointerEndCapture = (event: PointerEvent) => {
       const candidate = viewportPanCandidate;
       if (!candidate || event.pointerId !== candidate.pointerId) return;
-      viewportPanCandidate = null;
-      candidate.release();
+      releasePan();
     };
     const handleWidgetViewportControlClickCapture = (event: MouseEvent) => {
       if (event.button !== 0) return;
@@ -435,6 +442,8 @@ export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {
       capture: true,
       passive: true,
     });
+    window.addEventListener('lostpointercapture', handleCanvasViewportPointerEndCapture, true);
+    window.addEventListener('blur', releasePan);
     host.addEventListener('click', handleWidgetViewportControlClickCapture, {
       capture: true,
       passive: true,
@@ -449,14 +458,15 @@ export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {
     });
 
     onCleanup(() => {
-      viewportPanCandidate?.release();
-      viewportPanCandidate = null;
+      releasePan();
       releaseWheelInteraction();
       host.removeEventListener('pointerdown', handleWidgetTextSelectionPointerDownCapture, true);
       host.removeEventListener('pointerdown', handleCanvasViewportPointerDownCapture, true);
       window.removeEventListener('pointermove', handleCanvasViewportPointerMoveCapture, true);
       window.removeEventListener('pointerup', handleCanvasViewportPointerEndCapture, true);
       window.removeEventListener('pointercancel', handleCanvasViewportPointerEndCapture, true);
+      window.removeEventListener('lostpointercapture', handleCanvasViewportPointerEndCapture, true);
+      window.removeEventListener('blur', releasePan);
       host.removeEventListener('click', handleWidgetViewportControlClickCapture, true);
       host.removeEventListener('wheel', handleTerminalWheelCapture, true);
       host.removeEventListener('wheel', handleCanvasViewportWheelCapture, true);
