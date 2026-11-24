@@ -33,9 +33,11 @@ check_envapp_ui() {
     cd "$ENV_UI_DIR"
     ui_pkg_ensure_dependencies "$ENV_UI_DIR"
     ui_pkg_run_pnpm exec playwright install chromium
-    ui_pkg_run_pnpm test
-    ui_pkg_run_pnpm run test:browser
-    run_terminal_performance
+    if [[ ${1:-} != --workbench ]]; then
+      ui_pkg_run_pnpm test
+      ui_pkg_run_pnpm run test:browser
+      run_terminal_performance
+    fi
     ui_pkg_run_pnpm run build
     ui_pkg_run_pnpm run test:workbench-frames
     if [[ $(uname -s) == Darwin ]]; then
@@ -56,6 +58,11 @@ check_codeapp_ui() {
   )
 }
 
+if [[ $# == 1 && $1 == --workbench ]]; then
+  check_envapp_ui --workbench
+  exit 0
+fi
+[[ $# == 0 ]] || ui_pkg_die "usage: check_ui_tests.sh [--workbench]"
 ui_pkg_log "Running complete local UI test gates..."
 check_envapp_ui
 check_codeapp_ui

@@ -27,6 +27,7 @@
       "integration-source",
       "integration-dependencies",
       "integration-releases",
+      "integration-workbench",
       "integration-runtime",
       "integration-hygiene"
     ]
@@ -104,6 +105,21 @@
         "releases"
       ],
       "context": []
+    },
+    {
+      "id": "integration-workbench",
+      "command": [
+        "bash",
+        "scripts/check_final_integration.sh",
+        "--group",
+        "workbench"
+      ],
+      "context": ["base"],
+      "environment": {
+        "paths": [
+          "internal/envapp/ui_src/node_modules"
+        ]
+      }
     },
     {
       "id": "integration-runtime",

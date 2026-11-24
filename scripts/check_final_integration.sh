@@ -52,7 +52,7 @@ done
 if [[ -n "$group" ]]; then
   [[ "${LOCAL_GATE_ACTIVE:-}" == 1 ]] || { echo '[ERROR] select groups through scripts/local_gate.py' >&2; exit 2; }
   base="${LOCAL_GATE_BASE:-}"
-  case "$group" in source|dependencies|releases|runtime|hygiene) ;; *) echo '[ERROR] unknown integration group' >&2; exit 2 ;; esac
+  case "$group" in source|dependencies|releases|workbench|runtime|hygiene) ;; *) echo '[ERROR] unknown integration group' >&2; exit 2 ;; esac
   tip="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 else
   [ -n "$base" ] && [ -n "$tip" ] || { usage >&2; exit 2; }
@@ -229,6 +229,12 @@ run_step "testing self-contained installer contracts" env GOWORK=off go test ./i
 run_step "testing ReDevPlugin release artifact verifier" ./scripts/check_redevplugin_release_artifacts.sh --self-test
 run_step "testing ReDevPlugin consumption gate" ./scripts/check_redevplugin_consumption_gate.sh --self-test
 run_step "testing ReDevPlugin artifact staging" ./scripts/stage_redevplugin_release_artifacts.sh --self-test
+fi
+if [[ "$group" == workbench ]]; then
+  changed="$(git diff --name-only "${base}...${tip}")"
+  if grep -Eq '^(internal/(envapp|flower_ui|tessiven_ui|settings_ui)/|\.node-version$|scripts/(local_gate_groups\.json|check_final_integration\.sh|check_ui_tests\.sh)$)' <<< "$changed"; then
+    run_step "qualifying Workbench interactions" ./scripts/check_ui_tests.sh --workbench
+  fi
 fi
 if [[ "$group" == runtime ]]; then
 run_step "checking ReDevPlugin integration" ./scripts/check_plugin_integration.sh --ci

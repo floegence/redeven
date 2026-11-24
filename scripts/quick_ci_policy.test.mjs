@@ -146,9 +146,27 @@ test("ordinary GitHub CI is one bounded source-only job", () => {
     "terminal-carrier",
     "check_flower_ui",
     "check_desktop",
+    "check_ui_tests",
+    "test:workbench-chromium-pressure",
+    "test:workbench-webkit-pressure",
     "docker",
   ]) {
     assert.doesNotMatch(workflow, new RegExp(forbidden, "i"));
+  }
+});
+
+test("Workbench pressure qualification is local push-only", () => {
+  const manifest = JSON.parse(readFileSync(new URL("./local_gate_groups.json", import.meta.url), "utf8"));
+  assert.ok(manifest.profiles.full.includes("integration-workbench"));
+  assert.ok(!manifest.profiles.commit.includes("integration-workbench"));
+  const group = manifest.groups.find(({ id }) => id === "integration-workbench");
+  assert.deepEqual(group?.command, ["bash", "scripts/check_final_integration.sh", "--group", "workbench"]);
+  assert.deepEqual(group.context, ["base"]);
+  assert.match(finalGate, /\[\[ "\$group" == workbench \]\]/u);
+  for (const engine of ["chromium", "webkit"]) assert.ok(uiGate.includes(`ui_pkg_run_pnpm run test:workbench-${engine}-pressure`));
+  for (const source of [workflow, quickGate]) {
+    assert.doesNotMatch(source, /check_ui_tests/u);
+    assert.doesNotMatch(source, /test:workbench-(?:chromium|webkit)-pressure/u);
   }
 });
 
@@ -202,6 +220,8 @@ test("quick gate remains a closed source-only command set", () => {
     "check_final_integration",
     "check_ui_tests",
     "check_renderer_e2e",
+    "test:workbench-chromium-pressure",
+    "test:workbench-webkit-pressure",
     "check_flower_ui",
     "check_desktop",
     "docker",
@@ -231,7 +251,8 @@ test("exact-main pre-push remains bounded and delegates broad qualification", ()
   ]) {
     assert.doesNotMatch(finalGate, new RegExp(forbidden.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
   }
-  assert.doesNotMatch(finalGate, /run_step "[^"]+" .*check_ui_tests\.sh/u);
+  assert.match(finalGate, /run_step "qualifying Workbench interactions" \.\/scripts\/check_ui_tests\.sh --workbench$/mu);
+  assert.doesNotMatch(finalGate, /run_step "[^"]+" .*check_ui_tests\.sh$/mu);
   assert.doesNotMatch(finalGate, /run_step "[^"]+" .*check_flower_ui\.sh/u);
   assert.doesNotMatch(finalGate, /run_step "[^"]+" .*check_desktop\.sh/u);
   assert.doesNotMatch(finalGate, /run_step "[^"]+" .*check_computer_(?:execution|private_desktop)\.sh/u);
