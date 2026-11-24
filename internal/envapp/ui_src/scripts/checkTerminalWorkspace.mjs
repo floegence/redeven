@@ -76,7 +76,7 @@ try {
     await dialog.getByRole('textbox').first().fill(name);
     await dialog.getByTestId('terminal-group-path-input').fill(directory);
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
-    const row = panel.locator('[data-terminal-group-header]').filter({ hasText: name });
+    const row = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({ hasText: name });
     await row.waitFor();
     await expect(row.getByRole('button', { name: 'New session in ' + name, exact: true })).toBeEnabled();
     return row;
@@ -351,7 +351,10 @@ try {
   await expect(emptyRestored.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(0);
   await expect(restored.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(0);
   report.checks.push('sidebar close collapses the view across browsers and reload; its final empty state can start a session');
-  await emptyRestored.locator('[data-floe-split-pane]:visible').getByRole('button', { name: 'Close', exact: true }).click();
+  const closingPane = emptyRestored.locator('[data-floe-split-pane]:visible');
+  const closingSessionId = await closingPane.getAttribute('data-floe-split-pane');
+  await closingPane.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(emptyRestored.locator(`[data-terminal-session-id="${closingSessionId}"]`)).toHaveCount(0);
   const vacancy = emptyRestored.locator('[data-terminal-vacant-slot]:visible');
   const picker = vacancy.getByRole('button', { name: 'Choose a group for the new session', exact: true });
   await expect(picker).toBeVisible();
