@@ -1,4 +1,5 @@
 {
+  "terminalPlacement": {"unavailable":"终端暂不可用","move":"移动到终端窗口","detach":"从视图移除","find":"查找已有终端","remove":"移除“{title}”？","end":"结束会话并移除","consequence":"将结束的会话数：{count}"},
   "flowerIsland": {"recent":"最近通知","quiet":"暂无最近通知","all":"全部","active":"进行中","waiting":"待交互","resume":"继续对话"},
   "editContextMenu": {
     "undo": "撤销",

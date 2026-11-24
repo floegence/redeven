@@ -73,7 +73,7 @@ func TestTerminalViewsRejectMalformedLayoutsWithoutMutation(t *testing.T) {
 }
 
 func TestTerminalViewDatabaseRejectsFutureAndDriftUnchanged(t *testing.T) {
-	for _, statement := range []string{"PRAGMA user_version=4", "ALTER TABLE terminal_views ADD COLUMN drift TEXT", "CREATE INDEX drift ON terminal_views(name)"} {
+	for _, statement := range []string{"PRAGMA user_version=5", "ALTER TABLE terminal_views ADD COLUMN drift TEXT", "CREATE INDEX drift ON terminal_views(name)"} {
 		t.Run(statement, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "views.sqlite")
 			c, err := openViewCatalog(path)
@@ -196,6 +196,49 @@ func TestTerminalViewsRejectDuplicateSessionOwnership(t *testing.T) {
 	}
 	if got := c.Snapshot(); len(got.Views) != 1 || got.Revision != before.Revision {
 		t.Fatalf("rejected write changed catalog: %#v", got)
+	}
+}
+
+func TestTerminalViewHomeSurvivesLegacyEditsAndRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "views.sqlite")
+	catalog, err := openViewCatalog(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := catalog.Put(TerminalView{ID: "logs", Name: "Logs", Home: "widget:left", LayoutJSON: `{"type":"pane","id":"empty","empty":true}`}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view.Home = "widget:right"
+	if _, err = catalog.Put(view, view.Revision); !errors.Is(err, errViewConflict) {
+		t.Fatalf("home reassignment: %v", err)
+	}
+	view.Home, view.Name = "", "Build logs"
+	if _, err = catalog.Put(view, view.Revision); err != nil {
+		t.Fatal(err)
+	}
+	catalog.Close()
+	restored, err := openViewCatalog(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	if got := restored.Snapshot().Views[0]; got.Home != "widget:left" || got.Name != view.Name || got.LayoutJSON != view.LayoutJSON {
+		t.Fatalf("restored: %#v", got)
+	}
+}
+
+func TestWidgetSessionMoveOnlySplitsTheRequestedPane(t *testing.T) {
+	pane := func(id string) *viewLayoutNode { return &viewLayoutNode{Type: "pane", ID: id} }
+	original := &viewLayoutNode{Type: "split", ID: "pair", Axis: "x", Ratio: .6, First: pane("one"), Second: pane("two")}
+	proposal := *original
+	proposal.Second = &viewLayoutNode{Type: "split", ID: "added", Axis: "y", Ratio: .5, First: pane("moving"), Second: pane("two")}
+	if !isExactPaneInsertion(original, &proposal, "two", "moving") {
+		t.Fatal("rejected a single edge split")
+	}
+	proposal.First = pane("replacement")
+	if isExactPaneInsertion(original, &proposal, "two", "moving") {
+		t.Fatal("accepted a modified sibling")
 	}
 }
 
@@ -342,7 +385,7 @@ func TestTerminalViewVacancyMigrationPreservesVersionTwoRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := c.Snapshot()
-	if _, err = c.db.Exec("PRAGMA user_version=2"); err != nil {
+	if _, err = c.db.Exec("ALTER TABLE terminal_views DROP COLUMN home; PRAGMA user_version=2"); err != nil {
 		t.Fatal(err)
 	}
 	if err = c.Close(); err != nil {
@@ -357,7 +400,7 @@ func TestTerminalViewVacancyMigrationPreservesVersionTwoRecords(t *testing.T) {
 		t.Fatal("v2 migration rewrote existing views")
 	}
 	var version int
-	if err = c.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 3 {
+	if err = c.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 4 {
 		t.Fatalf("migration version: %d, %v", version, err)
 	}
 }

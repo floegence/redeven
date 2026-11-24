@@ -30,6 +30,7 @@ func (m *Manager) EnablePersistentViews(path string) error {
 }
 
 type terminalViewPutReq struct {
+	Home         string `json:"home,omitempty"`
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	LayoutJSON   string `json:"layout_json"`
@@ -43,6 +44,9 @@ type terminalViewDeleteReq struct {
 	ID           string `json:"id"`
 	BaseRevision uint64 `json:"base_revision"`
 }
+
+func IsViewConflict(err error) bool { return errors.Is(err, errViewConflict) }
+func IsInvalidView(err error) bool  { return errors.Is(err, errInvalidView) }
 
 func viewRPCError(err error) error {
 	code := uint32(500)
@@ -90,7 +94,7 @@ func registerTerminalViewRPCs(m *Manager, r *sessionrpc.Router, meta *session.Me
 		if req == nil {
 			return nil, viewRPCError(errInvalidView)
 		}
-		if _, err := m.viewCatalog.Put(TerminalView{ID: req.ID, Name: req.Name, LayoutJSON: req.LayoutJSON}, req.BaseRevision); err != nil {
+		if _, err := m.viewCatalog.Put(TerminalView{ID: req.ID, Name: req.Name, Home: req.Home, LayoutJSON: req.LayoutJSON}, req.BaseRevision); err != nil {
 			return nil, viewRPCError(err)
 		}
 		snapshot := m.viewCatalog.Snapshot()

@@ -1373,6 +1373,62 @@ func TestServiceRemoveTerminalSessionFromAllWidgets(t *testing.T) {
 	}
 }
 
+func TestServiceTerminalMoveRollbackAndCloseFences(t *testing.T) {
+	ctx := context.Background()
+	svc := openTestService(t)
+	widgets := sampleWidgets()
+	target := widgets[1]
+	target.WidgetID = "second-terminal"
+	target.ZIndex++
+	if _, err := svc.Replace(ctx, PutLayoutRequest{Widgets: append(widgets, target)}); err != nil {
+		t.Fatal(err)
+	}
+	source, err := svc.AppendTerminalSession(ctx, widgets[1].WidgetID, "shell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewPath := filepath.Join(t.TempDir(), "views.db")
+	move := func(write func(*sql.Tx, []string) error) ([]WidgetState, error) {
+		return svc.MoveTerminalSession(ctx, source.WidgetID, target.WidgetID, "shell", source.Revision, 0, viewPath, write)
+	}
+	conflict := errors.New("view revision changed")
+	before, err := svc.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = move(func(*sql.Tx, []string) error { return conflict }); !errors.Is(err, conflict) {
+		t.Fatalf("move: %v", err)
+	}
+	after, err := svc.Snapshot(ctx)
+	if err != nil || !reflect.DeepEqual(before, after) {
+		t.Fatalf("partial transfer after conflict: %#v, %v", after, err)
+	}
+	states, err := move(func(*sql.Tx, []string) error { return nil })
+	if err != nil || len(states) != 2 || len(states[0].State.SessionIDs) != 0 || !reflect.DeepEqual(states[1].State.SessionIDs, []string{"shell"}) {
+		t.Fatalf("transfer: %#v, %v", states, err)
+	}
+	var stale *WidgetStateRevisionConflictError
+	if _, err = svc.ReleaseOwnedTerminalSession(ctx, source.WidgetID, "shell"); !errors.As(err, &stale) {
+		t.Fatalf("foreign close: %v", err)
+	}
+	oldRevision := int64(0)
+	if _, _, err = svc.ClearTerminalSessionsAtRevision(ctx, target.WidgetID, &oldRevision); !errors.As(err, &stale) {
+		t.Fatalf("stale window close: %v", err)
+	}
+	if _, err = move(func(*sql.Tx, []string) error { t.Fatal("stale move reached the view writer"); return nil }); !errors.As(err, &stale) {
+		t.Fatalf("duplicate move: %v", err)
+	}
+	if _, err = svc.AppendTerminalSession(ctx, source.WidgetID, "shell"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = svc.ReleaseOwnedTerminalSession(ctx, source.WidgetID, "shell"); !errors.As(err, &stale) {
+		t.Fatalf("shared close: %v", err)
+	}
+	if _, closing, err := svc.ClearTerminalSessions(ctx, source.WidgetID); err != nil || len(closing) != 0 {
+		t.Fatalf("shared shell must remain live: %v, %v", closing, err)
+	}
+}
+
 func TestServiceMigratesV2DatabaseToV3(t *testing.T) {
 	t.Parallel()
 

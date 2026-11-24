@@ -149,9 +149,10 @@ export function createTerminalViewCatalog(options: {
     put: (draft: ViewDraft) => {
       if (!ready() || options.enabled?.() === false) return;
       const next = new Map(drafts());
-      const stage = (id: string, value: ViewDraft | null) => {
+      const stage = (id: string, value: ViewDraft) => {
         if (!baseRevisions.has(id)) baseRevisions.set(id, snapshot().views.find(view => view.id === id)?.revision ?? 0);
-        next.set(id, value);
+        const home = views().find(view => view.id === id)?.home ?? value.home;
+        next.set(id, home ? { ...value, home } : value);
       };
       const members = new Set(viewSessionIds(draft.layout));
       for (const other of views()) {

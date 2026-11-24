@@ -1,4 +1,5 @@
 {
+  "terminalPlacement": {"unavailable":"Terminal indisponible","move":"Déplacer vers une fenêtre de terminal","detach":"Retirer de la vue","find":"Rechercher un terminal existant","remove":"Retirer « {title} » ?","end":"Terminer les sessions et retirer","consequence":"Nombre de sessions qui seront terminées : {count}"},
   "flowerIsland": {"recent":"Notifications récentes","quiet":"Aucune notification récente","all":"Toutes","active":"En cours","waiting":"Réponse requise","resume":"Reprendre la conversation"},
   "editContextMenu": {
     "undo": "Annuler",

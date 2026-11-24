@@ -29,6 +29,10 @@ import {
 } from './terminalTabActivity';
 
 export type TerminalSessionCatalogValue = Readonly<{
+  navigation?: {
+    target: Accessor<import('../widgets/terminalWidgetViews').TerminalNavigationTarget | null>;
+    open: (target: import('../widgets/terminalWidgetViews').TerminalNavigationTarget | null) => void;
+  };
   viewCatalog: TerminalViewCatalog;
   sessions: Accessor<readonly TerminalSessionInfo[]>;
   groups: Accessor<readonly TerminalGroup[]>;
@@ -126,6 +130,8 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
   const [error, setError] = createSignal<string | null>(null);
   const [permissionDenied, setPermissionDenied] = createSignal(false);
   const [connectionEpoch, setConnectionEpoch] = createSignal(0);
+  const [navigationTarget, openNavigationTarget] = createSignal<import('../widgets/terminalWidgetViews').TerminalNavigationTarget | null>(null);
+  createEffect(() => { env.env_id(); connectionEpoch(); openNavigationTarget(null); });
   const [remoteOpeningEpochRevision, setRemoteOpeningEpochRevision] = createSignal(0);
   const [coordinator, setCoordinator] = createSignal<TerminalSessionsCoordinator | null>(null);
   const [agentUnreadSessionIds, setAgentUnreadSessionIds] = createSignal<ReadonlySet<string>>(new Set());
@@ -1413,6 +1419,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
   });
 
   const value: TerminalSessionCatalogValue = {
+    navigation: { target: navigationTarget, open: openNavigationTarget },
     viewCatalog,
     sessions,
     groups,

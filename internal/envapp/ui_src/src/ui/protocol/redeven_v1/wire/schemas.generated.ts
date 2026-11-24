@@ -13,6 +13,9 @@ export const redevenWireSchemas = {
         "item": {
           "kind": "object",
           "properties": {
+            "home": {
+              "kind": "string"
+            },
             "id": {
               "kind": "string"
             },

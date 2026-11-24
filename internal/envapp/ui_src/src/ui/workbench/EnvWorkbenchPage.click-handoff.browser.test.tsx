@@ -184,6 +184,7 @@ vi.mock('../services/uiStorage', () => ({
 }));
 
 vi.mock('../services/workbenchLayoutApi', () => ({
+  moveWorkbenchTerminalSession: vi.fn(),
   getWorkbenchLayoutSnapshot: layoutApiMocks.getWorkbenchLayoutSnapshot,
   putWorkbenchLayout: layoutApiMocks.putWorkbenchLayout,
   putWorkbenchWidgetState: layoutApiMocks.putWorkbenchWidgetState,

@@ -183,6 +183,9 @@ function renderPreviewWidget(options: {
       <EnvWorkbenchInstancesContext.Provider
         value={{
           latestWidgetIdByType: () => ({}),
+          terminalWidgets: () => [],
+          focusTerminalWidget: vi.fn(),
+          moveTerminal: vi.fn(),
           markLatestWidget: vi.fn(),
           terminalPanelState: () => ({ sessionIds: [], activeSessionId: null }),
           terminalGeometryPreferences: () => ({ fontSize: 12, fontFamilyId: 'monaco' }),

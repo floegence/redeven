@@ -138,10 +138,18 @@ func (s *Service) AppendTerminalSession(ctx context.Context, widgetID string, se
 }
 
 func (s *Service) RemoveTerminalSession(ctx context.Context, widgetID string, sessionID string) (WidgetState, error) {
+	return s.removeTerminalSession(ctx, widgetID, sessionID, false)
+}
+
+func (s *Service) ReleaseOwnedTerminalSession(ctx context.Context, widgetID string, sessionID string) (WidgetState, error) {
+	return s.removeTerminalSession(ctx, widgetID, sessionID, true)
+}
+
+func (s *Service) removeTerminalSession(ctx context.Context, widgetID string, sessionID string, requireMember bool) (WidgetState, error) {
 	if s == nil || s.store == nil {
 		return WidgetState{}, errors.New("workbench layout service not initialized")
 	}
-	state, event, err := s.store.removeTerminalSession(ctx, widgetID, sessionID)
+	state, event, err := s.store.removeTerminalSession(ctx, widgetID, sessionID, requireMember)
 	if err != nil {
 		return WidgetState{}, err
 	}
@@ -150,10 +158,14 @@ func (s *Service) RemoveTerminalSession(ctx context.Context, widgetID string, se
 }
 
 func (s *Service) ClearTerminalSessions(ctx context.Context, widgetID string) (WidgetState, []string, error) {
+	return s.ClearTerminalSessionsAtRevision(ctx, widgetID, nil)
+}
+
+func (s *Service) ClearTerminalSessionsAtRevision(ctx context.Context, widgetID string, expected *int64) (WidgetState, []string, error) {
 	if s == nil || s.store == nil {
 		return WidgetState{}, nil, errors.New("workbench layout service not initialized")
 	}
-	state, sessionIDs, event, err := s.store.clearTerminalSessions(ctx, widgetID)
+	state, sessionIDs, event, err := s.store.clearTerminalSessions(ctx, widgetID, expected)
 	if err != nil {
 		return WidgetState{}, nil, err
 	}
@@ -655,7 +667,7 @@ func (s *Store) appendTerminalSession(ctx context.Context, widgetID string, sess
 	return nextState, event, nil
 }
 
-func (s *Store) removeTerminalSession(ctx context.Context, widgetID string, sessionID string) (WidgetState, Event, error) {
+func (s *Store) removeTerminalSession(ctx context.Context, widgetID string, sessionID string, requireMember bool) (WidgetState, Event, error) {
 	nowUnixMs := time.Now().UnixMilli()
 	normalizedSessionIDs := normalizeSessionIDs([]string{sessionID})
 	if len(normalizedSessionIDs) != 1 {
@@ -693,6 +705,9 @@ func (s *Store) removeTerminalSession(ctx context.Context, widgetID string, sess
 			UpdatedAtUnixMs: nowUnixMs,
 			State:           terminalStateData(nil, nil),
 		}
+		if requireMember {
+			return WidgetState{}, Event{}, &WidgetStateRevisionConflictError{WidgetID: widgetID}
+		}
 		event, err := upsertWidgetStateTx(ctx, tx, nextState)
 		if err != nil {
 			return WidgetState{}, Event{}, err
@@ -704,6 +719,15 @@ func (s *Store) removeTerminalSession(ctx context.Context, widgetID string, sess
 	}
 
 	nextSessionIDs := make([]string, 0, len(current.State.SessionIDs))
+	if requireMember {
+		others, err := otherTerminalMembers(ctx, tx, widgetID)
+		if err != nil {
+			return WidgetState{}, Event{}, err
+		}
+		if others[sessionID] {
+			return WidgetState{}, Event{}, &WidgetStateRevisionConflictError{WidgetID: widgetID, CurrentRevision: current.Revision}
+		}
+	}
 	changed := false
 	for _, existing := range current.State.SessionIDs {
 		if existing == sessionID {
@@ -713,6 +737,9 @@ func (s *Store) removeTerminalSession(ctx context.Context, widgetID string, sess
 		nextSessionIDs = append(nextSessionIDs, existing)
 	}
 	if !changed {
+		if requireMember {
+			return WidgetState{}, Event{}, &WidgetStateRevisionConflictError{WidgetID: widgetID, CurrentRevision: current.Revision}
+		}
 		if err := tx.Commit(); err != nil {
 			return WidgetState{}, Event{}, err
 		}
@@ -736,7 +763,7 @@ func (s *Store) removeTerminalSession(ctx context.Context, widgetID string, sess
 	return nextState, event, nil
 }
 
-func (s *Store) clearTerminalSessions(ctx context.Context, widgetID string) (WidgetState, []string, Event, error) {
+func (s *Store) clearTerminalSessions(ctx context.Context, widgetID string, expected *int64) (WidgetState, []string, Event, error) {
 	nowUnixMs := time.Now().UnixMilli()
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -760,6 +787,13 @@ func (s *Store) clearTerminalSessions(ctx context.Context, widgetID string) (Wid
 	current, err := loadWidgetStateByIDTx(ctx, tx, widgetID)
 	if err != nil {
 		return WidgetState{}, nil, Event{}, err
+	}
+	var revision int64
+	if current != nil {
+		revision = current.Revision
+	}
+	if expected != nil && *expected != revision {
+		return WidgetState{}, nil, Event{}, &WidgetStateRevisionConflictError{WidgetID: widgetID, CurrentRevision: revision}
 	}
 	if current == nil {
 		nextState := WidgetState{
@@ -793,6 +827,16 @@ func (s *Store) clearTerminalSessions(ctx context.Context, widgetID string) (Wid
 		}
 		return *current, nil, Event{}, nil
 	}
+	others, err := otherTerminalMembers(ctx, tx, widgetID)
+	if err != nil {
+		return WidgetState{}, nil, Event{}, err
+	}
+	var closing []string
+	for _, id := range sessionIDs {
+		if !others[id] {
+			closing = append(closing, id)
+		}
+	}
 
 	nextState := WidgetState{
 		WidgetID:        widgetID,
@@ -808,7 +852,7 @@ func (s *Store) clearTerminalSessions(ctx context.Context, widgetID string) (Wid
 	if err := tx.Commit(); err != nil {
 		return WidgetState{}, nil, Event{}, err
 	}
-	return nextState, sessionIDs, event, nil
+	return nextState, closing, event, nil
 }
 
 func (s *Store) pruneTerminalSessions(ctx context.Context, liveSessionIDs []string) ([]WidgetState, []Event, error) {

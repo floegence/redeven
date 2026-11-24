@@ -14,6 +14,9 @@ import type {
 import type { RuntimeWorkbenchGitDiffTarget, RuntimeWorkbenchPluginWidgetState, RuntimeWorkbenchPreviewItem } from './runtimeWorkbenchLayout';
 
 export type EnvWorkbenchInstancesContextValue = Readonly<{
+  terminalWidgets: Accessor<readonly import('../widgets/terminalWidgetViews').TerminalWidgetLocation[]>;
+  focusTerminalWidget: (id: string) => boolean;
+  moveTerminal: (move: import('../widgets/terminalWidgetViews').TerminalMove) => Promise<void>;
   latestWidgetIdByType: Accessor<Partial<Record<WorkbenchWidgetType, string>>>;
   markLatestWidget: (type: WorkbenchWidgetType, widgetId: string) => void;
   terminalPanelState: (widgetId: string) => RedevenWorkbenchTerminalPanelState;

@@ -5,6 +5,7 @@ import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EnvWorkbenchPage } from './EnvWorkbenchPage';
+vi.mock('../primitives/EnvAppModal', () => ({ ConfirmDialog: (props: { onConfirm: () => void }) => <button data-testid="confirm-terminal-removal" onClick={props.onConfirm} /> }));
 import { useEnvWorkbenchInstancesContext } from './EnvWorkbenchInstancesContext';
 import { subscribeWorkbenchLocalPreferences, writeWorkbenchTheme } from '../services/workbenchLocalPreferences';
 
@@ -3518,7 +3519,7 @@ describe('EnvWorkbenchPage', () => {
     expect(surfaceApiMocks.updateWidgetTitle).toHaveBeenCalledWith(latestWidget.id, 'other.txt');
   });
 
-  it('starts terminal widget session cleanup without blocking widget removal', async () => {
+  it('confirms the session consequences before starting terminal widget cleanup', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const terminalWidget = persistedWidget('widget-terminal-1', 'redeven.terminal', 'Terminal', 1, 100);
@@ -3533,7 +3534,8 @@ describe('EnvWorkbenchPage', () => {
         runtimeTerminalState('widget-terminal-1', ['session-1']),
       ],
     });
-    layoutApiMocks.closeWorkbenchTerminalWidgetSessions.mockImplementation(() => new Promise(() => {}));
+    const close = deferred<any>();
+    layoutApiMocks.closeWorkbenchTerminalWidgetSessions.mockImplementation(() => close.promise);
 
     mount(() => <EnvWorkbenchPage />, host);
     await flushMicrotasks();
@@ -3541,16 +3543,13 @@ describe('EnvWorkbenchPage', () => {
     surfaceApiMocks.lastSurfaceProps.onRequestDelete(terminalWidget.id);
     await flushMicrotasks();
 
-    const widgetElement = host.querySelector('[data-testid="widget-body-widget-terminal-1"]') as HTMLElement | null;
-    expect(widgetElement?.dataset.redevenWorkbenchWidgetClosing).toBe('true');
-    expect(widgetElement?.style.pointerEvents).toBe('none');
-
-    await advanceTimersByTimeAndFlush(16);
-    expect(layoutApiMocks.closeWorkbenchTerminalWidgetSessions).toHaveBeenCalledWith('widget-terminal-1');
+    expect(layoutApiMocks.closeWorkbenchTerminalWidgetSessions).not.toHaveBeenCalled();
+    host.querySelector<HTMLButtonElement>('[data-testid="confirm-terminal-removal"]')!.click();
+    expect(layoutApiMocks.closeWorkbenchTerminalWidgetSessions).toHaveBeenCalledWith('widget-terminal-1', 1);
 
     const surface = host.querySelector('[data-testid="env-workbench-surface"]') as HTMLElement | null;
     expect(surface?.dataset.widgetIds).toBe(terminalWidget.id);
-
+    close.resolve({ widget_state: runtimeTerminalState('widget-terminal-1', [], 2), accepted_session_ids: ['session-1'], failed_sessions: [] });
     await advanceTimersByTimeAndFlush(32);
     expect(surface?.dataset.widgetIds).toBe('');
   });
@@ -3614,7 +3613,7 @@ describe('EnvWorkbenchPage', () => {
     expect(surface?.dataset.widgetIds).toBe('');
   });
 
-  it('does not revive a terminal widget when an in-flight create returns after close', async () => {
+  it('includes the in-flight creation in the close confirmation before removing the widget', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const terminalWidget = persistedWidget('widget-terminal-1', 'redeven.terminal', 'Terminal', 1, 100);
@@ -3657,16 +3656,14 @@ describe('EnvWorkbenchPage', () => {
 
     surfaceApiMocks.lastSurfaceProps.onRequestDelete(terminalWidget.id);
     await flushMicrotasks();
-    await advanceTimersByTimeAndFlush(16);
-    expect(layoutApiMocks.closeWorkbenchTerminalWidgetSessions).toHaveBeenCalledTimes(1);
-
-    await advanceTimersByTimeAndFlush(32);
-    let surface = host.querySelector('[data-testid="env-workbench-surface"]') as HTMLElement | null;
-    expect(surface?.dataset.widgetIds).toBe('');
+    expect(layoutApiMocks.closeWorkbenchTerminalWidgetSessions).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-testid="confirm-terminal-removal"]')).toBeNull();
 
     createDeferred.resolve({
       session: {
         id: 'session-created-after-close',
+        group_id: 'default',
+        foreground_command: { phase: 'idle', display_name: '', revision: 1, updated_at_ms: 1 },
         name: 'repo',
         working_dir: '/workspace',
         created_at_ms: 1,
@@ -3683,10 +3680,12 @@ describe('EnvWorkbenchPage', () => {
     await flushMicrotasks();
     await advanceTimersByTimeAndFlush(16);
 
-    surface = host.querySelector('[data-testid="env-workbench-surface"]') as HTMLElement | null;
+    host.querySelector<HTMLButtonElement>('[data-testid="confirm-terminal-removal"]')!.click();
+    await flushMicrotasks();
+    const surface = host.querySelector('[data-testid="env-workbench-surface"]') as HTMLElement | null;
     expect(surface?.dataset.widgetIds).toBe('');
-    expect(terminalCreateResults).toEqual([null]);
-    expect(layoutApiMocks.closeWorkbenchTerminalWidgetSessions).toHaveBeenCalledTimes(2);
+    expect(terminalCreateResults[0]?.id).toBe('session-created-after-close');
+    expect(layoutApiMocks.closeWorkbenchTerminalWidgetSessions).toHaveBeenCalledWith('widget-terminal-1', 2);
   });
 
   it('falls back to the previous focused widget when the selected widget is closed', async () => {

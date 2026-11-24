@@ -7,6 +7,20 @@ import type { TerminalViewSnapshot, TerminalViewsUpdateRequest } from '../protoc
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); });
 const view = { id: 'view-a', name: 'A', layout: { type: 'pane' as const, id: 'a' }, revision: 2, createdAtMs: 1, updatedAtMs: 1 };
+it('keeps the original widget home when renaming an unacknowledged empty view', async () => {
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  dispose = render(() => {
+    catalog = createTerminalViewCatalog({ scope: () => 'env', connected: () => true, rpc: {
+      listViews: async () => ({ revision: 1, views: [] }), updateViews: vi.fn(), onViewsChanged: () => () => undefined,
+    } });
+    return <div />;
+  }, document.body);
+  await expect.poll(catalog.ready).toBe(true);
+  const layout = { type: 'pane' as const, id: 'vacant', empty: true as const };
+  catalog.put({ id: 'logs', name: 'Logs', home: 'widget:left', layout });
+  catalog.put({ id: 'logs', name: 'Build logs', layout });
+  expect(catalog.views()[0]).toMatchObject({ name: 'Build logs', home: 'widget:left' });
+});
 it('keeps the edit base on concurrent notifications and never blindly retries a conflict', async () => {
   let notify!: (value: TerminalViewSnapshot) => void;
   const updateViews = vi.fn(async (_req: TerminalViewsUpdateRequest): Promise<TerminalViewSnapshot> => { throw new Error('conflict'); });

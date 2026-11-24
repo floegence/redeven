@@ -19,6 +19,9 @@ import './adaptive-sidebar.css';
 import './terminal-workspace.css';
 import { SplitWorkspace, dockSplitWorkspaceItem, splitWorkspaceItems, splitWorkspacePane, type SplitWorkspaceEdge, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { createTerminalWorkspace } from './terminalWorkspace';
+import { terminalViewDestination, type TerminalNavigationTarget, type TerminalWidgetLocation } from './terminalWidgetViews';
+import { useResizeObserver } from '@floegence/floe-webapp-core';
+import { measureSplitWorkspace } from '@floegence/floe-webapp-core/layout';
 import { For, Index, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, untrack } from 'solid-js';
 import { cn, createAdaptiveSidebar, createRetainedContent, createUIFirstSelection, deferAfterPaint, isMacLikePlatform, matchKeybind, useCurrentWidgetId, useLayout, useNotification, useResolvedFloeConfig, useTheme, useViewActivation } from '@floegence/floe-webapp-core';
 import { Activity, BugIcon, ChevronDown, Copy, Download, Folder, FolderPlus, Link, Menu, Pencil, Plus, Refresh, Terminal, Trash, X } from '@floegence/floe-webapp-core/icons';
@@ -177,6 +180,10 @@ export type TerminalPanelGeometryPreferences = TerminalGeometryPreferences & Rea
 }>;
 
 export interface TerminalPanelProps {
+  widgetId?: string;
+  terminalWidgets?: () => readonly TerminalWidgetLocation[];
+  focusTerminalWidget?: (id: string) => boolean;
+  moveTerminal?: (move: import('./terminalWidgetViews').TerminalMove) => Promise<void>;
   registerPageContext?: FlowerPageContextRegistrar;
   variant?: TerminalPanelVariant;
   mobileSessionsOpen?: boolean;
@@ -942,6 +949,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const theme = useTheme();
   const floe = useResolvedFloeConfig();
   const widgetId = (() => {
+    if (props.widgetId) return props.widgetId;
     try {
       return useCurrentWidgetId();
     } catch {
@@ -1676,6 +1684,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const [slotCreation, setSlotCreation] = createSignal<{ viewId: string; slotId: string; error: string | null } | null>(null);
   let vacancyDrop: { slotId: string; sessionId: string } | null = null;
   const workspace = createTerminalWorkspace({
+    home: props.widgetId ? `widget:${props.widgetId}` : 'activity',
+    includesView: view => !props.widgetId || terminalViewDestination(view, props.terminalWidgets?.() ?? []) === props.widgetId,
     catalog: terminalCatalog?.viewCatalog,
     viewName: index => i18n.t('terminalWorkspace.viewName', { index }),
     storageKey: () => 'redeven_terminal_workspace:v1:' + String(env.env_id() ?? '') + ':' + panelId,
@@ -1686,6 +1696,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     select: setActiveSessionId,
   });
   const selectWorkspacePane = (id: string) => {
+    if (workspace.unavailablePaneIds().includes(id)) return;
     workspace.activatePane(id);
     if (workspace.vacantPaneIds().includes(id)) return;
     clearPendingTerminalFocusIntent();
@@ -1751,16 +1762,32 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const handleVacancyDrop = (event: DragEvent) => {
     const pane = (event.target as Element).closest<HTMLElement>('[data-floe-split-pane]');
     const slotId = pane?.dataset.floeSplitPane;
-    if (!slotId || !workspace.vacantPaneIds().includes(slotId)) return;
+    if (!pane || !slotId) return;
     const source = event.dataTransfer?.getData('application/x-redeven-terminal-session') || event.dataTransfer?.getData('application/x-floe-split-workspace');
-    if (!source || !sessions().some(session => session.id === source)) return;
+    if (!source) return;
+    if (!sessions().some(session => session.id === source)) {
+      const owners = props.terminalWidgets?.().filter(widget => widget.sessionIds.includes(source));
+      const targetView = workspace.activeViewId();
+      if (props.widgetId && targetView && owners?.length === 1 && owners[0].id !== props.widgetId && !vacancyCreationUnavailable(slotId)) {
+        const empty = workspace.vacantPaneIds().includes(slotId);
+        const edge = pane.querySelector<HTMLElement>('[data-floe-split-drop]')?.dataset.floeSplitDrop;
+        const tree = workspace.displayedLayout();
+        const next = !empty && tree && (edge === 'left' || edge === 'right' || edge === 'top' || edge === 'bottom')
+          ? dockSplitWorkspaceItem(tree, source, slotId, edge, 'split-' + createClientId()) : null;
+        if (!empty && !next) return;
+        event.preventDefault();
+        void moveTerminal({ sessionId: source, source: owners[0].id, destination: props.widgetId, targetView, targetSlot: slotId, targetLayout: next ?? undefined });
+      }
+      return;
+    }
+    if (!workspace.vacantPaneIds().includes(slotId)) return;
     // Let Floe finish the native drop lifecycle and clear its preview; only
     // adapt the resulting placement to product-owned vacant-slot semantics.
     vacancyDrop = { slotId, sessionId: source };
     setTimeout(() => { vacancyDrop = null; }, 0);
   };
   const commitWorkspaceLayout = (next: SplitWorkspaceLayout | null) => {
-    if (workspaceBusy() || !connected() || !terminalCatalog?.viewCatalog.ready()) return;
+    if (workspaceBusy() || !connected() || !terminalCatalog?.viewCatalog.ready() || workspace.unavailablePaneIds().length) return;
     if (vacancyDrop) {
       const { slotId, sessionId } = vacancyDrop;
       vacancyDrop = null;
@@ -2645,6 +2672,50 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     requestSessionSelection(sessionId, true);
   };
 
+  const [workArea, setWorkArea] = createSignal<HTMLDivElement>();
+  const workAreaSize = useResizeObserver(workArea, { preserveWhenHidden: true });
+  const compactPanes = createMemo(() => {
+    if (isMobileLayout()) return true;
+    const size = workAreaSize();
+    const tree = workspace.displayedLayout();
+    if (!props.widgetId || !size || tree?.type !== 'split') return false;
+    return [...measureSplitWorkspace(tree).panes.values()].some(pane => size.width * pane.width / 100 < 240 || size.height * pane.height / 100 < 100);
+  });
+  const externalResults = createMemo(() => {
+    const query = sessionFilterQuery().trim().toLocaleLowerCase();
+    if (!query || !props.widgetId || !terminalCatalog?.viewCatalog.ready()) return [];
+    const widgets = props.terminalWidgets?.() ?? [];
+    const hits: { title: string; target: TerminalNavigationTarget; location: string }[] = [];
+    const add = (title: string, target: TerminalNavigationTarget) => {
+      const location = widgets.find(widget => widget.id === target.widgetId)?.title ?? 'Activity';
+      if (target.widgetId !== props.widgetId && `${title} ${location}`.toLocaleLowerCase().includes(query)) hits.push({ title, target, location });
+    };
+    for (const view of terminalCatalog.viewCatalog.views()) add(view.name, { viewId: view.id, widgetId: terminalViewDestination(view, widgets) });
+    for (const session of visibleAllSessions()) {
+      if (placedSessionIds()?.includes(session.id)) continue;
+      const view = terminalCatalog.viewCatalog.ownerOf(session.id);
+      const owners = widgets.filter(widget => widget.sessionIds.includes(session.id));
+      const owner = view ? terminalViewDestination(view, widgets) : owners.length === 1 ? owners[0].id : null;
+      add(buildTerminalSessionLabel(session, session.id), { sessionId: session.id, widgetId: owner });
+    }
+    return hits;
+  });
+  const navigateToTerminal = (target: TerminalNavigationTarget) => {
+    if (!terminalCatalog?.navigation || !externalResults().some(hit => hit.target === target)) return;
+    if (target.widgetId && !props.focusTerminalWidget?.(target.widgetId)) { setError(i18n.t('terminalPlacement.unavailable')); return; }
+    setSessionDrawerOpen(false);
+    terminalCatalog.navigation.open(target);
+    if (!target.widgetId) env.setViewMode('activity', { surfaceId: 'terminal', focusSurface: true });
+  };
+  createEffect(() => {
+    const target = terminalCatalog?.navigation?.target();
+    if (!target || target.widgetId !== (props.widgetId ?? null) || !terminalFocusOwner() || !sessionsHydrated() || !terminalCatalog?.viewCatalog.ready()) return;
+    terminalCatalog.navigation?.open(null);
+    if (target.sessionId && sessions().some(session => session.id === target.sessionId)) requestSessionSelection(target.sessionId, true);
+    else if (target.viewId && workspace.localViews().some(view => view.id === target.viewId)) workspace.activateView(target.viewId);
+    else setError(i18n.t('terminalPlacement.unavailable'));
+  });
+
   const previewSidebarSessionSelection = (event: PointerEvent, sessionId: string) => {
     if (event.button !== 0) return;
     sessionSelection.preview(sessionId);
@@ -3358,7 +3429,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       .filter((session) => !visibleSessionIds.has(session.id));
     return preserveStableTerminalSessionReferences([...list, ...retainedSessions], previous);
   }, []);
-  const sessionPanelIds = createMemo(() => [...new Set([...renderableSessions().map(session => session.id), ...workspace.vacantPaneIds()])]);
+  const sessionPanelIds = createMemo(() => [...new Set([...renderableSessions().map(session => session.id), ...workspace.vacantPaneIds(), ...workspace.unavailablePaneIds()])]);
   createEffect(() => {
     for (const id of workspace.paneIds()) {
       if (sessions().some(session => session.id === id)) markSessionMounted(id);
@@ -4320,14 +4391,30 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     });
   };
 
+  const moveTerminal = async (move: import('./terminalWidgetViews').TerminalMove) => {
+    if (workspaceBusy() || !props.moveTerminal) return;
+    setWorkspaceBusy(true);
+    try { await props.moveTerminal(move); }
+    catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+    finally { setWorkspaceBusy(false); }
+  };
+
   const detachMenuItems = (id: string, closeMenu: () => void): FloatingContextMenuItem[] => {
     const catalog = terminalCatalog?.viewCatalog;
     const owner = catalog?.ownerOf(id);
-    if (!owner) return [];
-    return [{ id: 'detach-session', kind: 'action', label: i18n.t('terminalWorkspace.closePane'), icon: PanelTopClose,
+    const items: FloatingContextMenuItem[] = [];
+    const source = props.widgetId;
+    const destinations = props.terminalWidgets?.().filter(widget => widget.id !== source) ?? [];
+    if (source && destinations.length) items.push({ id: 'move-widget', kind: 'submenu', label: i18n.t('terminalPlacement.move'), icon: Terminal,
+      disabled: splitUnavailable() || catalog?.pending() || Boolean(catalog?.error()), children: destinations.map(widget => ({ id: widget.id, label: widget.title, icon: Terminal, onSelect: () => {
+        closeMenu(); void moveTerminal({ source, destination: widget.id, sessionId: id });
+      } })),
+    });
+    if (owner) items.push({ id: 'detach-session', kind: 'action', label: i18n.t('terminalPlacement.detach'), icon: PanelTopClose,
       disabled: splitUnavailable() || !sessionsHydrated() || Boolean(catalog?.error()) || optimisticClosingSessionIds().has(id),
       onSelect: () => { closeMenu(); workspace.detachSession(id, owner.id); },
-    }];
+    });
+    return items;
   };
 
   const buildTerminalAskMenuItems = (menu: NonNullable<ReturnType<typeof terminalAskMenu>>): FloatingContextMenuItem[] => {
@@ -4923,9 +5010,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onOpenTreeContextMenu={openTerminalTreeMenu}
         onRefresh={handleRefresh}
         onFilterQueryChange={setSessionFilterQuery}
-        viewList={<Show when={terminalCatalog?.viewCatalog}>{catalog => <TerminalViewList catalog={catalog()} activeId={workspace.activeViewId()} query={sessionFilterQuery()} disabled={workspaceBusy() || !connected()}
+        viewList={<Show when={terminalCatalog?.viewCatalog}>{catalog => <><TerminalViewList catalog={catalog()} localViews={workspace.localViews()} activeId={workspace.activeViewId()} query={sessionFilterQuery()} disabled={workspaceBusy() || !connected()}
           contextMenuId={viewMenuId} menuRef={setViewMenuEl} onEditingChange={setEditingView}
-          onNew={createWorkspaceView} onSelect={id => { workspace.activateView(id); if (navigationOverlay()) setSessionDrawerOpen(false); }} onRename={workspace.renameView} onDelete={workspace.removeView} arrangements={workspace.availableArrangements} onArrange={applyWorkspaceArrangement} />}</Show>}
+          onNew={createWorkspaceView} onSelect={id => { workspace.activateView(id); if (navigationOverlay()) setSessionDrawerOpen(false); }} onRename={workspace.renameView} onDelete={workspace.removeView} arrangements={workspace.availableArrangements} onArrange={applyWorkspaceArrangement} />
+          <Show when={externalResults().length}><div class="max-h-40 shrink-0 overflow-y-auto px-2"><For each={externalResults()}>{hit => <button type="button" class="terminal-view-select w-full" data-terminal-navigation-target={hit.target.viewId ?? hit.target.sessionId} onClick={() => navigateToTerminal(hit.target)}><span class="min-w-0 flex-1 truncate">{hit.title}</span><span class="max-w-1/2 truncate text-muted-foreground">{hit.location} ↗</span></button>}</For></div></Show></>}</Show>}
         dragPreviewBoundary={navigationContainer}
         footerActions={<Show when={!navigationOverlay()}>
           <FeedbackIndicator label={i18n.t('terminal.title')} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => rootEl ?? undefined} entries={error() ? [{ id: 'terminal', severity: 'error', summary: error()! }] : []} />
@@ -5006,11 +5094,12 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           )}
         </Show>
       </div>
-      <Show when={connected()} fallback={<div class="p-4 text-xs text-muted-foreground">{i18n.t('terminal.notConnected')}</div>}>
-        <div ref={setNavigationContainer} data-terminal-sidebar-presentation={navigationOverlay() ? 'overlay' : 'inline'}
+      <Show when={!connected()}><div role="status" class="p-2 text-xs text-muted-foreground">{i18n.t('terminal.notConnected')}</div></Show>
+      <Show when={connected() || (props.widgetId && permissionReady() && canLaunchProcess(env.env()?.permissions) && (sessions().length || workspace.activeViewId()))}>
+        <div inert={!connected()} ref={setNavigationContainer} data-terminal-sidebar-presentation={navigationOverlay() ? 'overlay' : 'inline'}
           class="relative flex min-h-0 flex-1 overflow-hidden bg-background">
           <SessionNavigation />
-          <div inert={desktopNavigationOverlay() && sessionDrawerPresent()} data-terminal-work-area="" class="terminal-work-area min-w-0 min-h-0 flex flex-1 flex-col" style={terminalWorkspaceVars()}>
+          <div ref={setWorkArea} inert={desktopNavigationOverlay() && sessionDrawerPresent()} data-terminal-work-area="" class="terminal-work-area min-w-0 min-h-0 flex flex-1 flex-col" style={terminalWorkspaceVars()}>
             <Show when={navigationOverlay()}>
               <div
                 ref={(element) => {
@@ -5174,11 +5263,12 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
               </div>
 
             </Show>
-            <Show when={isMobileLayout() && splitWorkspaceItems(workspace.displayedLayout()).length > 1}>
+            <Show when={compactPanes() && splitWorkspaceItems(workspace.displayedLayout()).length > 1}>
               <nav aria-label={i18n.t('terminalWorkspace.panes')} class="flex h-9 shrink-0 gap-1 overflow-x-auto border-b border-border px-1">
                 <For each={splitWorkspaceItems(workspace.displayedLayout())}>{id => <button type="button" aria-pressed={workspace.activePaneId() === id}
                   class="shrink-0 rounded px-2 text-xs" classList={{ 'bg-accent text-accent-foreground': workspace.activePaneId() === id }}
-                  onClick={() => selectWorkspacePane(id)}>{workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title}</button>}</For>
+                  disabled={workspace.unavailablePaneIds().includes(id)}
+                  onClick={() => selectWorkspacePane(id)}>{workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title ?? i18n.t('terminalPlacement.unavailable')}</button>}</For>
               </nav>
             </Show>
             <div
@@ -5217,16 +5307,17 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                 }}>
                   <SplitWorkspace
                     itemIds={sessionPanelIds()} layout={workspace.displayedLayout()} activeId={workspace.activePaneId() ?? activeDisplaySessionId()}
-                    compact={isMobileLayout()}
-                    showHeaders={!isMobileLayout() && !(workspace.displayedLayout()?.type === 'pane' && workspace.vacantPaneIds().length > 0)}
+                    compact={compactPanes()}
+                    showHeaders={!compactPanes() && !(workspace.displayedLayout()?.type === 'pane' && workspace.vacantPaneIds().length > 0)}
                     resizeLabel={i18n.t('terminalWorkspace.resize')}
                     onLayoutChange={commitWorkspaceLayout} onActivate={selectWorkspacePane}
                     externalDragType={terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready() ? undefined : "application/x-redeven-terminal-session"}
-                    resolveExternalDrag={event => event.dataTransfer?.getData('application/x-redeven-terminal-session') || null}
+                    resolveExternalDrag={event => { const id = event.dataTransfer?.getData('application/x-redeven-terminal-session'); return id && sessions().some(session => session.id === id) ? id : null; }}
                     renderHeader={sessionId => <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<>
                       <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{i18n.t('terminal.newSession')}</span>
                       {vacancyRemoveButton(sessionId)}
                     </>}>
+                      <Show when={!workspace.unavailablePaneIds().includes(sessionId)} fallback={<span class="truncate text-xs">{i18n.t('terminalPlacement.unavailable')}</span>}>
                       <span class="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden" title={sessionListItemById().get(sessionId)?.fullPath}>
                         <TerminalSessionChromeIcon avatar={sessionListItemById().get(sessionId)?.avatar ?? { kind: 'initial' }} class="size-4 shrink-0" />
                         <span class="truncate text-xs font-medium">{sessionListItemById().get(sessionId)?.title}</span>
@@ -5243,6 +5334,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                         items={splitDirections().map(({ id, label, icon: Icon }) => ({ id, label, icon: () => <Icon class="h-3.5 w-3.5" /> }))}
                         onSelect={edge => void splitWorkspaceSession(sessionId, edge as SplitWorkspaceEdge)} />
                       <Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminal.close')} title={i18n.t('terminal.close')} disabled={closeUnavailable(sessionId)} onClick={() => closeSession(sessionId)}><X class="h-3 w-3" /></Button>
+                      </Show>
                     </Show>}
                     renderItem={(sessionId, visible) => {
                       const sessionForId = createMemo(() => renderableSessions().find((session) => session.id === sessionId) ?? null);
@@ -5252,7 +5344,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       return (
                         <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={
                           <div class="terminal-vacant-slot relative" data-terminal-vacant-slot={sessionId} data-custom-palette={terminalPrefs.customTheme(userTheme()) ? 'true' : undefined} data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true" aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
-                            <Show when={isMobileLayout()}>{vacancyRemoveButton(sessionId)}</Show>
+                            <Show when={compactPanes()}>{vacancyRemoveButton(sessionId)}</Show>
                             <div class="terminal-vacancy-content">
                               <Show when={slotCreation()?.viewId === workspace.activeViewId() && slotCreation()?.slotId === sessionId && slotCreation()?.error}>{message => <p role="alert" class="max-w-xs px-4 text-center text-xs text-destructive">{message()}</p>}</Show>
                               <div class="terminal-vacancy-actions">
@@ -5268,6 +5360,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                             </div>
                           </div>
                         }>
+                        <Show when={workspace.unavailablePaneIds().includes(sessionId)}><div role="status" class="grid h-full place-items-center text-xs text-muted-foreground">{i18n.t('terminalPlacement.unavailable')}</div></Show>
                         <Show when={mountedSessionForId()}>
                           {/* Keep runtime identity tied to sessionId; metadata snapshots may replace session objects. */}
                           <div class="h-full">
@@ -5457,6 +5550,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                     >
                       {i18n.t('terminal.createSession')}
                     </Button>
+                    <Show when={props.widgetId}><Button size="sm" variant="ghost" onClick={() => {
+                      if (navigationOverlay()) setSessionDrawerOpen(true);
+                      requestAnimationFrame(() => rootEl?.querySelector<HTMLInputElement>('[data-testid="terminal-session-filter"]')?.focus());
+                    }}>{i18n.t('terminalPlacement.find')}</Button></Show>
                   </div>
                 </div>
               </Show>

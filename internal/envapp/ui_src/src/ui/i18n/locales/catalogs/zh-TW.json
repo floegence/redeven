@@ -1,4 +1,5 @@
 {
+  "terminalPlacement": {"unavailable":"終端機暫時無法使用","move":"移動到終端機視窗","detach":"從檢視中移除","find":"尋找現有終端機","remove":"移除「{title}」？","end":"結束工作階段並移除","consequence":"即將結束的工作階段數：{count}"},
   "flowerIsland": {"recent":"近期通知","quiet":"近期沒有通知","all":"全部","active":"進行中","waiting":"待回應","resume":"繼續對話"},
   "editContextMenu": {
     "undo": "復原",

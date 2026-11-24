@@ -65,6 +65,7 @@ func TestTerminalViewOwnershipMigrationPreservesUniqueSessions(t *testing.T) {
 	spec := viewCatalogSchemaSpec()
 	spec.CurrentVersion = 1
 	spec.Migrations = spec.Migrations[:1]
+	spec.Initialize = spec.Migrations[0].Apply
 	spec.Verify = func(tx *sql.Tx) error { _, err := readViewsTx(tx); return err }
 	db, err := sqliteutil.Open(path, spec)
 	if err != nil {
@@ -114,6 +115,7 @@ func TestTerminalViewOwnershipMigrationRejectsInvalidV1Unchanged(t *testing.T) {
 	spec := viewCatalogSchemaSpec()
 	spec.CurrentVersion = 1
 	spec.Migrations = spec.Migrations[:1]
+	spec.Initialize = spec.Migrations[0].Apply
 	spec.Verify = func(tx *sql.Tx) error { _, err := readViewsTx(tx); return err }
 	db, err := sqliteutil.Open(path, spec)
 	if err != nil {

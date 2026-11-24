@@ -10,6 +10,7 @@ import { FloatingContextMenu } from './FloatingContextMenu';
 
 export function TerminalViewList(props: {
   catalog: TerminalViewCatalog;
+  localViews?: ReturnType<TerminalViewCatalog['views']>;
   activeId: string | null;
   query: string;
   disabled: boolean;
@@ -42,7 +43,8 @@ export function TerminalViewList(props: {
     else if (action === 'delete') props.onDelete(id);
   };
   const submit = () => { if (editing() && name().trim()) { props.onRename(editing()!, name().trim()); setEditing(null); } };
-  const visible = () => props.catalog.views().filter(view => view.name.toLocaleLowerCase().includes(props.query.trim().toLocaleLowerCase()));
+  const localViews = () => props.localViews ?? props.catalog.views();
+  const visible = () => localViews().filter(view => view.name.toLocaleLowerCase().includes(props.query.trim().toLocaleLowerCase()));
   return <section class="terminal-view-list" aria-label={i18n.t('terminalWorkspace.views')} data-terminal-view-list>
     <div class="terminal-view-list-heading">
       <span class="flex items-center">{i18n.t('terminalWorkspace.views')}<Show when={props.catalog.pending() && !props.catalog.error()}><span class="ml-2" role="status" title={i18n.t('terminalWorkspace.savingViews')} aria-label={i18n.t('terminalWorkspace.savingViews')}><Refresh class="h-3 w-3 animate-spin motion-reduce:animate-none" /></span></Show></span>
@@ -51,7 +53,7 @@ export function TerminalViewList(props: {
     <Show when={props.catalog.error()}>
       <div role="alert" class="terminal-view-error"><span>{i18n.t('terminalWorkspace.viewSaveError')}</span><Button variant="ghost" size="sm" disabled={props.catalog.saving()} onClick={() => void props.catalog.reload()}>{i18n.t('terminalWorkspace.reloadViews')}</Button></div>
     </Show>
-    <Show when={props.catalog.ready() && !props.catalog.views().length}>
+    <Show when={props.catalog.ready() && !localViews().length}>
       <p class="terminal-view-empty">{i18n.t('terminalWorkspace.viewsEmpty')}</p>
     </Show>
     <div class="terminal-view-list-items">

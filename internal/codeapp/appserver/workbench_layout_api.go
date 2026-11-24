@@ -1,6 +1,7 @@
 package appserver
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -49,6 +50,34 @@ func (g *Server) handleWorkbenchLayoutAPI(w http.ResponseWriter, r *http.Request
 	}
 
 	switch {
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/workbench/actions/move_terminal_session":
+		if _, ok := g.requirePermission(w, r, requiredPermissionFull); !ok {
+			return true
+		}
+		var req terminal.WidgetSessionMove
+		if err := decodeStrictJSON(r.Body, &req); err != nil {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid terminal move"})
+			return true
+		}
+		mover, ok := g.term.(interface {
+			MoveWidgetSession(terminal.WidgetSessionMove, terminal.WidgetMoveCommit) error
+		})
+		if !ok {
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "terminal move unavailable"})
+			return true
+		}
+		var states []workbenchlayout.WidgetState
+		err := mover.MoveWidgetSession(req, func(path string, write func(*sql.Tx, []string) error) error {
+			var err error
+			states, err = g.layouts.MoveTerminalSession(r.Context(), req.Source, req.Destination, req.SessionID, req.SourceRevision, req.DestinationRevision, path, write)
+			return err
+		})
+		if err != nil {
+			writeWorkbenchLayoutError(w, err)
+			return true
+		}
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: states})
+		return true
 	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/workbench/actions/open_git_diff":
 		if _, ok := g.requirePermission(w, r, requiredPermissionWrite); !ok {
 			return true
@@ -242,7 +271,16 @@ func (g *Server) handleWorkbenchWidgetStateAPI(w http.ResponseWriter, r *http.Re
 			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "terminal service not ready"})
 			return true
 		}
-		state, sessionIDs, err := g.layouts.ClearTerminalSessions(r.Context(), widgetID)
+		var expected *int64
+		if r.URL.Query().Has("base_revision") {
+			revision, err := strconv.ParseInt(r.URL.Query().Get("base_revision"), 10, 64)
+			if err != nil || revision < 0 {
+				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid base revision"})
+				return true
+			}
+			expected = &revision
+		}
+		state, sessionIDs, err := g.layouts.ClearTerminalSessionsAtRevision(r.Context(), widgetID, expected)
 		if err != nil {
 			writeWorkbenchLayoutError(w, err)
 			return true
@@ -284,7 +322,7 @@ func (g *Server) handleWorkbenchWidgetStateAPI(w http.ResponseWriter, r *http.Re
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid session id"})
 			return true
 		}
-		state, err := g.layouts.RemoveTerminalSession(r.Context(), widgetID, sessionID)
+		state, err := g.layouts.ReleaseOwnedTerminalSession(r.Context(), widgetID, sessionID)
 		if err != nil {
 			writeWorkbenchLayoutError(w, err)
 			return true
@@ -320,6 +358,14 @@ func parseWorkbenchWidgetPath(path string) (widgetID string, tail string, ok boo
 }
 
 func writeWorkbenchLayoutError(w http.ResponseWriter, err error) {
+	if terminal.IsViewConflict(err) {
+		writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: err.Error()})
+		return
+	}
+	if terminal.IsInvalidView(err) {
+		writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: err.Error()})
+		return
+	}
 	var validation *workbenchlayout.ValidationError
 	if errors.As(err, &validation) {
 		writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: err.Error()})

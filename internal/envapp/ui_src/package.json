@@ -33,6 +33,7 @@
     "test:terminal-font-carrier": "node scripts/checkTerminalFontCarrier.mjs",
     "test:terminal-font-electron": "node scripts/checkTerminalFontElectron.mjs",
     "test:terminal-workspace": "node scripts/checkTerminalWorkspace.mjs",
+    "test:terminal-widget-views": "node scripts/checkTerminalWidgetViews.mjs",
     "test:terminal-context-actions": "node scripts/checkTerminalContextActions.mjs",
     "test:terminal-carrier": "node scripts/checkSemanticTerminalCarrier.mjs",
     "test:terminal-performance": "node scripts/checkTerminalInteractionPerformance.mjs",

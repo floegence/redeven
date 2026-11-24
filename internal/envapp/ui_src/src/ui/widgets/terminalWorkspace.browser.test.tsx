@@ -194,6 +194,11 @@ it('keeps saved pane geometry when sessions disappear, including the last sessio
   }, document.body);
   await expect.poll(catalog.ready).toBe(true);
   setIds(['b']); await tick();
+  expect(workspace.unavailablePaneIds()).toEqual(['a']);
+  expect(workspace.vacantPaneIds()).toEqual([]);
+  workspace.removeVacancy('a');
+  expect(workspace.fillVacancy('a', 'b')).toBe(false);
+  expect(catalog.pending()).toBe(false);
   expect(measureSplitWorkspace(workspace.displayedLayout()).panes.size).toBe(2);
   setIds([]); await tick();
   expect(measureSplitWorkspace(workspace.displayedLayout()).panes.size).toBe(2);

@@ -9,12 +9,12 @@ export function fromWireTerminalViewSnapshot(value: wire_terminal_view_snapshot_
     const layout: JsonValue = JSON.parse(view.layout_json);
     if (!view.id || ids.has(view.id) || !view.name.trim() || !Number.isSafeInteger(view.revision) || view.revision < 1 || view.revision > value.revision || !layout || typeof layout !== 'object' || Array.isArray(layout)) throw new Error('Invalid terminal view');
     ids.add(view.id);
-    return { id: view.id, name: view.name, layout, revision: view.revision, createdAtMs: view.created_at_ms, updatedAtMs: view.updated_at_ms };
+    return { id: view.id, name: view.name, ...(view.home ? { home: view.home } : {}), layout, revision: view.revision, createdAtMs: view.created_at_ms, updatedAtMs: view.updated_at_ms };
   });
   return { revision: value.revision, views };
 }
 export function toWireTerminalViewPutRequest(req: TerminalViewPutRequest): wire_terminal_view_put_req {
-  return { id: req.id, name: req.name, layout_json: JSON.stringify(req.layout), base_revision: req.baseRevision };
+  return { id: req.id, name: req.name, ...(req.home ? { home: req.home } : {}), layout_json: JSON.stringify(req.layout), base_revision: req.baseRevision };
 }
 export function toWireTerminalViewDeleteRequest(req: TerminalViewDeleteRequest): wire_terminal_view_delete_req {
   return { id: req.id, base_revision: req.baseRevision };

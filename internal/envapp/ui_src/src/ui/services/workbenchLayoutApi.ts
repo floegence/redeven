@@ -1,4 +1,17 @@
 import { readSessionEvents } from './sessionHTTP';
+import type { TerminalMove } from '../widgets/terminalWidgetViews';
+
+export async function moveWorkbenchTerminalSession(input: TerminalMove, sourceRevision: number, destinationRevision: number, sourceView?: { id: string; revision: number }, targetRevision?: number) {
+  const data = await fetchWorkbenchLayoutJSON<unknown[]>('/_redeven_proxy/api/workbench/actions/move_terminal_session', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: input.sessionId, source_widget_id: input.source, destination_widget_id: input.destination,
+      source_revision: sourceRevision, destination_revision: destinationRevision, source_view: sourceView?.id, source_view_revision: sourceView?.revision,
+      target_view: input.targetView, target_revision: targetRevision, target_slot: input.targetSlot, target_layout: input.targetLayout }),
+  });
+  const states = data.map(normalizeRuntimeWorkbenchWidgetState);
+  if (states.length !== 2 || states[0]?.widget_id !== input.source || states[1]?.widget_id !== input.destination) throw new Error('Invalid terminal move response');
+  return [states[0], states[1]];
+}
 import { prepareLocalApiRequestInit } from './localApi';
 import { normalizeTerminalForegroundCommandDisplayName } from '@floegence/floeterm-terminal-web/sessions';
 import {
@@ -289,10 +302,11 @@ export async function deleteWorkbenchTerminalSession(
 
 export async function closeWorkbenchTerminalWidgetSessions(
   widgetId: string,
+  baseRevision?: number,
 ): Promise<RuntimeWorkbenchTerminalWidgetSessionsCloseResponse> {
   const response = normalizeRuntimeWorkbenchTerminalWidgetSessionsCloseResponse(
     await fetchWorkbenchLayoutJSON(
-      `/_redeven_proxy/api/workbench/widgets/${encodeURIComponent(String(widgetId ?? '').trim())}/terminal/sessions`,
+      `/_redeven_proxy/api/workbench/widgets/${encodeURIComponent(String(widgetId ?? '').trim())}/terminal/sessions${baseRevision === undefined ? '' : `?base_revision=${baseRevision}`}`,
       { method: 'DELETE' },
     ),
   );

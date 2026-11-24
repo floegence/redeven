@@ -1,6 +1,8 @@
 import { isSessionEventAuthorizationError } from '../services/sessionHTTP';
 import { useNotification } from '@floegence/floe-webapp-core';
 import { Button } from '@floegence/floe-webapp-core/ui';
+import { uniqueTerminalMembers } from '../widgets/terminalWidgetViews';
+import { ConfirmDialog } from '../primitives/EnvAppModal';
 import {
   createDefaultWorkbenchState,
   sanitizeWorkbenchState,
@@ -42,6 +44,7 @@ import {
 } from '../services/terminalGeometry';
 import {
   closeWorkbenchTerminalWidgetSessions,
+  moveWorkbenchTerminalSession,
   connectWorkbenchLayoutEventStream,
   createWorkbenchTerminalSession,
   deleteWorkbenchTerminalSession,
@@ -733,6 +736,9 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
     createEmptyRuntimeWorkbenchLayoutSnapshot(),
   );
   let runtimeLayoutGeneration = 0;
+  const creatingTerminals = new Map<string, number>();
+  const deferredTerminalRemovals = new Set<string>();
+  const [removalTarget, setRemovalTarget] = createSignal<{ id: string; title: string; revision: number; count: number } | null>(null);
   const [runtimeLayoutReady, setRuntimeLayoutReady] = createSignal(false);
   const [layoutError, setLayoutError] = createSignal<'load' | 'save' | 'conflict' | null>(null);
   const [layoutLoadAttempt, setLayoutLoadAttempt] = createSignal(0);
@@ -1488,6 +1494,9 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
   createEffect(() => {
     layoutLoadAttempt();
     runtimeLayoutGeneration += 1;
+    creatingTerminals.clear();
+    deferredTerminalRemovals.clear();
+    setRemovalTarget(null);
     setLayoutError(null);
     setPluginPlacementState(null);
     const localKey = localPreferencesKey();
@@ -2441,38 +2450,28 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
     });
   };
 
-  const scheduleWorkbenchTerminalWidgetSessionClose = (widgetId: string) => {
-    const normalizedWidgetId = compact(widgetId);
-    if (!normalizedWidgetId) {
-      return;
+  const closeTerminalWindow = async (widgetId: string, revision: number) => {
+    const generation = runtimeLayoutGeneration;
+    markTerminalWidgetClosing(widgetId);
+    try {
+      const response = await closeWorkbenchTerminalWidgetSessions(widgetId, revision);
+      if (generation !== runtimeLayoutGeneration) return;
+      applyRuntimeWidgetState(response.widget_state);
+      if (response.failed_sessions.length) {
+        notify.error(i18n.t('terminal.title'), response.failed_sessions.map(failure => `${failure.session_id}: ${failure.error}`).join('\n'));
+      } else removeWidget(widgetId);
+    } catch (error) {
+      if (generation === runtimeLayoutGeneration) notify.error(i18n.t('terminal.title'), error instanceof Error ? error.message : String(error));
+    } finally {
+      if (generation === runtimeLayoutGeneration) setClosingTerminalWidgetIds(previous => {
+        const next = new Set(previous);
+        next.delete(widgetId);
+        return next;
+      });
     }
-    markTerminalWidgetClosing(normalizedWidgetId);
-    requestPostInteractionFrame(() => {
-      void closeWorkbenchTerminalWidgetSessions(normalizedWidgetId)
-        .then((response) => {
-          const responseState = response.widget_state;
-          if (
-            responseState.widget_id === normalizedWidgetId
-            && responseState.widget_type === 'redeven.terminal'
-            && responseState.state.kind === 'terminal'
-            && (
-              runtimeWidgetExists(normalizedWidgetId, 'redeven.terminal')
-              || workbenchState().widgets.some((widget) => widget.id === normalizedWidgetId && widget.type === 'redeven.terminal')
-            )
-          ) {
-            applyRuntimeWidgetState(responseState);
-          }
-          if (response.failed_sessions.length > 0) {
-            console.warn('Workbench terminal widget session cleanup was partially accepted:', response.failed_sessions);
-          }
-        })
-        .catch((error) => {
-          console.warn('Failed to start workbench terminal widget session cleanup:', error);
-        });
-    });
   };
 
-  const requestWidgetRemoval = (widgetId: string) => {
+  const requestWidgetRemoval = (widgetId: string, confirmedRevision?: number) => {
     const normalizedWidgetId = compact(widgetId);
     if (!normalizedWidgetId) {
       return;
@@ -2517,7 +2516,19 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       return;
     }
     if (widget?.type === 'redeven.terminal') {
-      scheduleWorkbenchTerminalWidgetSessionClose(normalizedWidgetId);
+      if (terminalWidgetClosing(normalizedWidgetId)) return;
+      if (creatingTerminals.has(normalizedWidgetId)) {
+        deferredTerminalRemovals.add(normalizedWidgetId);
+        return;
+      }
+      const state = runtimeWidgetStateById()[normalizedWidgetId];
+      const count = uniqueTerminalMembers(workbenchInstancesContextValue.terminalWidgets(), normalizedWidgetId).length;
+      if (count && confirmedRevision !== state?.revision) {
+        setRemovalTarget({ id: normalizedWidgetId, title: widget.title || i18n.t('terminal.title'), count, revision: state.revision });
+        return;
+      }
+      void closeTerminalWindow(normalizedWidgetId, state?.revision ?? 0);
+      return;
     }
     const host = surfaceHost();
     const widgetElement = host?.querySelector(
@@ -2615,7 +2626,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       sessionIds: uniqueSessionIds,
       activeSessionId: normalizedActiveSessionId && uniqueSessionIds.includes(normalizedActiveSessionId)
         ? normalizedActiveSessionId
-        : uniqueSessionIds[0] ?? null,
+        : null,
     };
     setInstanceState((previous) => {
       const current = previous.terminalPanelsByWidgetId[normalizedWidgetId] ?? EMPTY_TERMINAL_PANEL_STATE;
@@ -2633,6 +2644,32 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
   };
 
   const workbenchInstancesContextValue: EnvWorkbenchInstancesContextValue = {
+    moveTerminal: async move => {
+      const catalog = terminalCatalog?.viewCatalog;
+      if (!catalog?.ready() || catalog.pending() || catalog.error() || terminalWidgetClosing(move.source) || terminalWidgetClosing(move.destination)) throw new Error(i18n.t('terminalPlacement.unavailable'));
+      const fence = captureTerminalMutationFence();
+      const states = await moveWorkbenchTerminalSession(move, runtimeWidgetStateById()[move.source]?.revision ?? 0,
+        runtimeWidgetStateById()[move.destination]?.revision ?? 0, catalog.ownerOf(move.sessionId), catalog.views().find(view => view.id === move.targetView)?.revision);
+      if (!terminalMutationFenceIsCurrent(fence)) return;
+      batch(() => states.forEach(applyRuntimeWidgetState));
+      if (workbenchInstancesContextValue.focusTerminalWidget(move.destination)) terminalCatalog?.navigation?.open({ widgetId: move.destination, sessionId: move.sessionId });
+    },
+    terminalWidgets: createMemo(() => {
+      const widgets = workbenchState().widgets.filter(widget => widget.type === 'redeven.terminal');
+      const titles = widgets.map(widget => widget.title || i18n.t('terminal.title'));
+      return widgets.map((widget, index) => ({
+        id: widget.id,
+        title: titles.indexOf(titles[index]) === titles.lastIndexOf(titles[index]) ? titles[index] : `${titles[index]} · ${index + 1}`,
+        sessionIds: runtimeTerminalSessionIds(widget.id),
+      }));
+    }),
+    focusTerminalWidget: id => {
+      const api = surfaceApi();
+      const target = api?.findWidgetById(id);
+      if (!api || target?.type !== 'redeven.terminal' || terminalWidgetClosing(id)) return false;
+      api.focusWidget(target, { centerViewport: !isWorkbenchWidgetProjectedVisible(target, workbenchState().viewport, resolveCanvasFrameSize()) });
+      return true;
+    },
     latestWidgetIdByType: createMemo(() => instanceState().latestWidgetIdByType),
     markLatestWidget: (type, widgetId) => {
       const normalizedWidgetId = compact(widgetId);
@@ -2657,11 +2694,11 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       if (!normalizedWidgetId) {
         return EMPTY_TERMINAL_PANEL_STATE;
       }
-      const sessionIds = runtimeTerminalSessionIds(normalizedWidgetId);
+      const sessionIds = uniqueTerminalMembers(workbenchInstancesContextValue.terminalWidgets(), normalizedWidgetId);
       const local = instanceState().terminalPanelsByWidgetId[normalizedWidgetId] ?? EMPTY_TERMINAL_PANEL_STATE;
       const activeSessionId = local.activeSessionId && sessionIds.includes(local.activeSessionId)
         ? local.activeSessionId
-        : sessionIds[0] ?? null;
+        : local.activeSessionId === null && instanceState().terminalPanelsByWidgetId[normalizedWidgetId] ? null : sessionIds[0] ?? null;
       return {
         sessionIds,
         activeSessionId,
@@ -2702,6 +2739,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       persistLocalTerminalPanelState(normalizedWidgetId, sharedSessionIds, next.activeSessionId);
     },
     createTerminalSession: async (widgetId, name, workingDir, groupId, useGroupLauncher) => {
+      const generation = runtimeLayoutGeneration;
       const normalizedWidgetId = compact(widgetId);
       const normalizedGroupId = compact(groupId);
       const mutationFence = captureTerminalMutationFence();
@@ -2714,6 +2752,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
         return null;
       }
       try {
+        creatingTerminals.set(normalizedWidgetId, (creatingTerminals.get(normalizedWidgetId) ?? 0) + 1);
         const result = await createWorkbenchTerminalSession(normalizedWidgetId, {
           name: compact(name) || undefined,
           working_dir: normalizeAbsolutePath(workingDir) || undefined,
@@ -2725,9 +2764,6 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
           || terminalWidgetClosing(normalizedWidgetId)
           || !workbenchState().widgets.some((widget) => widget.id === normalizedWidgetId && widget.type === 'redeven.terminal')
         ) {
-          if (terminalWidgetClosing(normalizedWidgetId)) {
-            scheduleWorkbenchTerminalWidgetSessionClose(normalizedWidgetId);
-          }
           return null;
         }
         applyRuntimeWidgetState(result.widget_state);
@@ -2744,11 +2780,19 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
           return null;
         }
         if (terminalWidgetClosing(normalizedWidgetId)) {
-          scheduleWorkbenchTerminalWidgetSessionClose(normalizedWidgetId);
           return null;
         }
         console.warn('Failed to create workbench terminal session:', error);
         throw error;
+      } finally {
+        if (generation === runtimeLayoutGeneration) {
+          const remaining = (creatingTerminals.get(normalizedWidgetId) ?? 1) - 1;
+          if (remaining) creatingTerminals.set(normalizedWidgetId, remaining);
+          else {
+            creatingTerminals.delete(normalizedWidgetId);
+            if (deferredTerminalRemovals.delete(normalizedWidgetId) && terminalMutationFenceIsCurrent(mutationFence)) requestWidgetRemoval(normalizedWidgetId);
+          }
+        }
       }
     },
     deleteTerminalSession: async (widgetId, sessionId) => {
@@ -3074,6 +3118,9 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
           onMinimizeCanvasScale={minimizeCanvasScale}
           onFitSelectedWidget={fitSelectedWidgetToViewport}
         />
+        <Show when={removalTarget()} keyed>{target => <ConfirmDialog open variant="destructive" title={i18n.t('terminalPlacement.remove', { title: target.title })}
+          bodyDescription={i18n.t('terminalPlacement.consequence', { count: target.count })} confirmText={i18n.t('terminalPlacement.end')}
+          onOpenChange={open => { if (!open) setRemovalTarget(null); }} onConfirm={() => { setRemovalTarget(null); requestWidgetRemoval(target.id, target.revision); }} />}</Show>
         <Show when={(!runtimeLayoutReady() || !surfaceApi()) && layoutError() !== 'load'}>
           <div class="absolute inset-0"><ActivityPageLoading /></div>
         </Show>

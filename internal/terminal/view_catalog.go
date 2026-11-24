@@ -23,6 +23,7 @@ var (
 )
 
 type TerminalView struct {
+	Home        string `json:"home,omitempty"`
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	LayoutJSON  string `json:"layout_json"`
@@ -36,6 +37,7 @@ type TerminalViewSnapshot struct {
 }
 
 type viewCatalog struct {
+	path     string
 	mu       sync.Mutex
 	db       *sql.DB
 	revision uint64
@@ -48,6 +50,12 @@ func newMemoryViewCatalog() *viewCatalog {
 
 // Validate the serialized published SplitWorkspace contract; placement mechanics remain upstream.
 func validateView(view TerminalView) error {
+	if view.Home != "" && view.Home != "activity" {
+		widget, ok := strings.CutPrefix(view.Home, "widget:")
+		if !ok || widget == "" || strings.TrimSpace(widget) != widget || len(widget) > 128 {
+			return errInvalidView
+		}
+	}
 	if strings.TrimSpace(view.ID) != view.ID || view.ID == "" || len(view.ID) > 128 || strings.TrimSpace(view.Name) != view.Name || view.Name == "" || utf8.RuneCountInString(view.Name) > 64 || len(view.LayoutJSON) > 65536 {
 		return errInvalidView
 	}
@@ -104,7 +112,7 @@ func viewCatalogSchemaSpec() sqliteutil.Spec {
  `)
 		return err
 	}
-	verify := func(tx *sql.Tx) error {
+	verify := func(tx *sql.Tx, scoped bool) error {
 		tables, err := sqliteutil.ListUserTablesTx(tx)
 		if err != nil {
 			return err
@@ -113,6 +121,9 @@ func viewCatalogSchemaSpec() sqliteutil.Spec {
 			return fmt.Errorf("terminal view table set mismatch: %v", tables)
 		}
 		for table, expected := range map[string][]string{"terminal_view_catalog": {"singleton_id", "revision"}, "terminal_views": {"id", "name", "layout_json", "revision", "created_at_ms", "updated_at_ms"}} {
+			if scoped && table == "terminal_views" {
+				expected = append(expected, "home")
+			}
 			cols, err := sqliteutil.TableColumnNamesTx(tx, table)
 			if err != nil {
 				return err
@@ -136,7 +147,11 @@ func viewCatalogSchemaSpec() sqliteutil.Spec {
 		if count != 1 || revision < 1 {
 			return errors.New("invalid terminal view revision")
 		}
-		rows, err := tx.Query("SELECT id,name,layout_json,revision,created_at_ms,updated_at_ms FROM terminal_views")
+		homeColumn := "''"
+		if scoped {
+			homeColumn = "home"
+		}
+		rows, err := tx.Query("SELECT id,name,layout_json,revision,created_at_ms,updated_at_ms," + homeColumn + " FROM terminal_views")
 		if err != nil {
 			return err
 		}
@@ -144,7 +159,7 @@ func viewCatalogSchemaSpec() sqliteutil.Spec {
 		count = 0
 		for rows.Next() {
 			var v TerminalView
-			if err := rows.Scan(&v.ID, &v.Name, &v.LayoutJSON, &v.Revision, &v.CreatedAtMs, &v.UpdatedAtMs); err != nil {
+			if err := rows.Scan(&v.ID, &v.Name, &v.LayoutJSON, &v.Revision, &v.CreatedAtMs, &v.UpdatedAtMs, &v.Home); err != nil {
 				return err
 			}
 			count++
@@ -157,16 +172,28 @@ func viewCatalogSchemaSpec() sqliteutil.Spec {
 		}
 		return rows.Err()
 	}
-	return sqliteutil.Spec{Kind: "terminal_view_catalog", CurrentVersion: 3, Pragmas: []string{"PRAGMA journal_mode=WAL;", "PRAGMA busy_timeout=3000;"},
-		Initialize: initialize,
+	upgrade := func(tx *sql.Tx) error {
+		if err := verify(tx, false); err != nil {
+			return err
+		}
+		_, err := tx.Exec("ALTER TABLE terminal_views ADD COLUMN home TEXT NOT NULL DEFAULT ''")
+		return err
+	}
+	return sqliteutil.Spec{Kind: "terminal_view_catalog", CurrentVersion: 4, Pragmas: []string{"PRAGMA journal_mode=WAL;", "PRAGMA busy_timeout=3000;"},
+		Initialize: func(tx *sql.Tx) error {
+			if err := initialize(tx); err != nil {
+				return err
+			}
+			return upgrade(tx)
+		},
 		Migrations: []sqliteutil.Migration{{FromVersion: 0, ToVersion: 1, Apply: initialize}, {FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
-			if err := verify(tx); err != nil {
+			if err := verify(tx, false); err != nil {
 				return err
 			}
 			return migrateViewOwnership(tx)
-		}}, {FromVersion: 2, ToVersion: 3, Apply: verify}},
+		}}, {FromVersion: 2, ToVersion: 3, Apply: func(tx *sql.Tx) error { return verify(tx, false) }}, {FromVersion: 3, ToVersion: 4, Apply: upgrade}},
 		Verify: func(tx *sql.Tx) error {
-			if err := verify(tx); err != nil {
+			if err := verify(tx, true); err != nil {
 				return err
 			}
 			views, err := readViewsTx(tx)
@@ -183,12 +210,13 @@ func openViewCatalog(path string) (*viewCatalog, error) {
 		return nil, err
 	}
 	c := newMemoryViewCatalog()
+	c.path = path
 	c.db = db
 	if err = db.QueryRow("SELECT revision FROM terminal_view_catalog WHERE singleton_id=1").Scan(&c.revision); err != nil {
 		db.Close()
 		return nil, err
 	}
-	rows, err := db.Query("SELECT id,name,layout_json,revision,created_at_ms,updated_at_ms FROM terminal_views")
+	rows, err := db.Query("SELECT id,name,layout_json,revision,created_at_ms,updated_at_ms,home FROM terminal_views")
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -196,7 +224,7 @@ func openViewCatalog(path string) (*viewCatalog, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var v TerminalView
-		if err = rows.Scan(&v.ID, &v.Name, &v.LayoutJSON, &v.Revision, &v.CreatedAtMs, &v.UpdatedAtMs); err != nil {
+		if err = rows.Scan(&v.ID, &v.Name, &v.LayoutJSON, &v.Revision, &v.CreatedAtMs, &v.UpdatedAtMs, &v.Home); err != nil {
 			db.Close()
 			return nil, err
 		}
@@ -234,6 +262,7 @@ func (c *viewCatalog) snapshotLocked() TerminalViewSnapshot {
 }
 
 type terminalViewChange struct {
+	Home         string `json:"home,omitempty"`
 	ID           string `json:"id"`
 	Name         string `json:"name,omitempty"`
 	LayoutJSON   string `json:"layout_json,omitempty"`
@@ -277,6 +306,12 @@ func (c *viewCatalog) updateLocked(changes []terminalViewChange) (TerminalViewSn
 		view := TerminalView{ID: change.ID, Name: change.Name, LayoutJSON: change.LayoutJSON, Revision: c.revision + 1, CreatedAtMs: now, UpdatedAtMs: now}
 		if exists {
 			view.CreatedAtMs = previous.CreatedAtMs
+			view.Home = previous.Home
+			if change.Home != "" && change.Home != view.Home {
+				return TerminalViewSnapshot{}, errViewConflict
+			}
+		} else {
+			view.Home = change.Home
 		}
 		if err := validateView(view); err != nil {
 			return TerminalViewSnapshot{}, err
@@ -317,7 +352,7 @@ func (c *viewCatalog) updateLocked(changes []terminalViewChange) (TerminalViewSn
 	return c.snapshotLocked(), nil
 }
 func (c *viewCatalog) Put(view TerminalView, base uint64) (TerminalView, error) {
-	snapshot, err := c.Update([]terminalViewChange{{ID: view.ID, Name: view.Name, LayoutJSON: view.LayoutJSON, BaseRevision: base}})
+	snapshot, err := c.Update([]terminalViewChange{{ID: view.ID, Name: view.Name, LayoutJSON: view.LayoutJSON, Home: view.Home, BaseRevision: base}})
 	if err != nil {
 		return TerminalView{}, err
 	}
@@ -334,6 +369,9 @@ func (c *viewCatalog) Delete(id string, base uint64) error {
 }
 func writeViewTx(tx *sql.Tx, view TerminalView) error {
 	_, err := tx.Exec("INSERT INTO terminal_views(id,name,layout_json,revision,created_at_ms,updated_at_ms) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,layout_json=excluded.layout_json,revision=excluded.revision,updated_at_ms=excluded.updated_at_ms", view.ID, view.Name, view.LayoutJSON, view.Revision, view.CreatedAtMs, view.UpdatedAtMs)
+	if err == nil && view.Home != "" {
+		_, err = tx.Exec("UPDATE terminal_views SET home=? WHERE id=?", view.Home, view.ID)
+	}
 	return err
 }
 

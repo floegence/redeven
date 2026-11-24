@@ -94,6 +94,10 @@ function TerminalWidget(props: RedevenWorkbenchWidgetBodyProps) {
     <Suspense fallback={<EnvPageLoading page="terminal" />}>
       <TerminalPanel
         variant="workbench"
+        widgetId={props.widgetId}
+        terminalWidgets={workbench.terminalWidgets}
+        focusTerminalWidget={workbench.focusTerminalWidget}
+        moveTerminal={workbench.moveTerminal}
         openSessionRequest={workbench.terminalOpenRequest(props.widgetId)}
         onOpenSessionRequestHandled={workbench.consumeTerminalOpenRequest}
         sessionPlacementState={panelState()}
