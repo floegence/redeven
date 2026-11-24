@@ -28,6 +28,7 @@ export type TerminalFilesAvailability = 'available' | 'remote' | 'verifying' | '
 export type TerminalSessionNavigationItem = Readonly<{
   conversationPhase?: 'unknown' | 'idle' | 'working' | 'waiting_user';
   id: string;
+  rowKey?: string;
   label: string;
   title: string;
   avatarInitial: string;
@@ -728,7 +729,12 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
     queueMicrotask(() => {
       if (!focusOwnedByNavigator) return;
       const active = document.activeElement;
-      if ((drawerDialogEl?.contains(active) && !active?.closest('[inert]')) || props.isFocusWithinOwnedLayer?.(active)) return;
+      if (drawerDialogEl?.contains(active) && !active?.closest('[inert]')) {
+        const row = active?.closest<HTMLElement>('[data-terminal-session-row]');
+        if (row?.dataset.terminalSessionRow) lastFocusedSessionId = row.dataset.terminalSessionRow;
+        return;
+      }
+      if (props.isFocusWithinOwnedLayer?.(active)) return;
       focusSessionOrFallback(replacementSessionId);
     });
   });
@@ -913,6 +919,14 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
                   <TerminalSidebarRows ids={navigationGroups().map(group => group.id)}>
                     {groupId => {
                       const navigationGroup = createMemo(() => navigationGroups().find(group => group.id === groupId)!);
+                      const itemsByRowKey = createMemo(() => {
+                        const items = new Map<string, TerminalSessionNavigationItem>();
+                        for (const id of navigationGroup().itemIds) {
+                          const item = props.itemById.get(id)!;
+                          items.set(item.rowKey ?? id, item);
+                        }
+                        return items;
+                      });
                       return (
                       <div
                         class="group/tree terminal-navigation-group relative transition-opacity duration-150"
@@ -1042,12 +1056,12 @@ ${navigationGroup().defaultWorkingDir}`}
                           </Show>
                         </div>
                         <TerminalGroupSessions expanded={navigationGroup().expanded} id={navigationGroup().id}>
-                            <TerminalSidebarRows ids={navigationGroup().itemIds}>
-                    {(sessionId) => {
-                      const navigationIndex = createMemo(() => props.itemIds.indexOf(sessionId));
-                      const item = createMemo(() => props.itemById.get(sessionId)!);
-                      const sidebarActive = () => props.sidebarActiveSessionId === sessionId;
-                      const committedActive = () => props.activeSessionId === sessionId;
+                            <TerminalSidebarRows ids={Array.from(itemsByRowKey().keys())}>
+                    {(rowKey) => {
+                      const item = createMemo<TerminalSessionNavigationItem>(previous => itemsByRowKey().get(rowKey) ?? previous!);
+                      const navigationIndex = createMemo(() => props.itemIds.indexOf(item().id));
+                      const sidebarActive = () => props.sidebarActiveSessionId === item().id;
+                      const committedActive = () => props.activeSessionId === item().id;
                       const agentIdentity = createMemo<TerminalAgentCliIdentity | null>(() => {
                         const avatar = item().avatar;
                         return avatar.kind === 'agent' ? avatar.identity : null;
@@ -1058,21 +1072,22 @@ ${navigationGroup().defaultWorkingDir}`}
                       const statusDescription = createMemo(() => describeTerminalSessionNavigationItem(item(), i18n.t));
                       const rowDropIntent = createMemo(() => {
                         const intent = dropIntent();
-                        return intent?.targetSessionId === sessionId ? intent : null;
+                        return intent?.targetSessionId === item().id ? intent : null;
                       });
                       return (
                         <div
                           class="relative transition-[translate,opacity] duration-150"
                           classList={{
-                            'opacity-35': draggedSessionId() === sessionId,
+                            'opacity-35': draggedSessionId() === item().id,
                             'translate-y-[3px]': rowDropIntent()?.position === 'before',
                             '-translate-y-[3px]': rowDropIntent()?.position === 'after',
                           }}
-                          data-terminal-tree-child={sessionId}
+                          data-terminal-tree-child={item().id}
                           data-terminal-session-drop-position={rowDropIntent()?.position}
                           onDragOver={(event) => {
                             if (!acceptsTerminalSessionDrag(event)) return;
                             const draggedId = draggedSessionFromEvent(event);
+                            const sessionId = item().id;
                             if (!draggedId || draggedId === sessionId) {
                               setDropIntent(null);
                               return;
@@ -1119,7 +1134,7 @@ ${navigationGroup().defaultWorkingDir}`}
                             {(intent) => (
                               <span
                                 class={`pointer-events-none absolute -left-[22px] right-0 z-30 flex items-center ${intent.position === 'before' ? '-top-px' : '-bottom-px'}`}
-                                data-terminal-session-drop-hint={sessionId}
+                                data-terminal-session-drop-hint={item().id}
                                 data-terminal-session-drop-hint-position={intent.position}
                                 aria-hidden="true"
                               >
@@ -1138,16 +1153,16 @@ ${navigationGroup().defaultWorkingDir}`}
                             }
                             props.onResetSessionPreview();
                             event.dataTransfer.effectAllowed = 'move';
-                            event.dataTransfer.setData('application/x-redeven-terminal-session', sessionId);
+                            event.dataTransfer.setData('application/x-redeven-terminal-session', item().id);
                             beginDragPreview(event, 'session', event.currentTarget);
-                            setDraggedSessionId(sessionId);
+                            setDraggedSessionId(item().id);
                             setDraggedGroupId(null);
                             setDropIntent(null);
                             setGroupDropIntent(null);
                           }}
                           onDragEnd={returnDragPreview}
-                          data-terminal-session-row={sessionId}
-                          aria-grabbed={draggedSessionId() === sessionId ? 'true' : 'false'}
+                          data-terminal-session-row={item().id}
+                          aria-grabbed={draggedSessionId() === item().id ? 'true' : 'false'}
                           class={`group relative grid cursor-pointer items-center overflow-hidden rounded-md border border-transparent text-xs transition-[background-color,border-color,color,transform,opacity] duration-150 ${props.mobile
                             ? 'min-h-[64px] grid-cols-[36px_minmax(0,1fr)_44px_44px] gap-x-2 px-2.5 py-1'
                             : 'h-8 grid-cols-[24px_minmax(0,1fr)_24px_24px] gap-x-0.5 pl-4 pr-0.5 py-0'} ${sidebarActive()
@@ -1171,16 +1186,16 @@ ${navigationGroup().defaultWorkingDir}`}
                             <button
                               type="button"
                               class="h-full w-full cursor-pointer rounded-md focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
-                              data-terminal-session-id={sessionId}
+                              data-terminal-session-id={item().id}
                               data-terminal-session-active={sidebarActive() ? 'true' : 'false'}
                               data-terminal-session-index={navigationIndex() + 1}
                               aria-label={`${item().label}: ${item().title}${agentPresentation() ? `, ${agentPresentation()!.label}` : ''}${item().subtitle ? ` ${item().subtitle}` : ''}`}
-                              aria-describedby={statusDescription() ? `${props.accessibilityIdPrefix}-session-status-${sessionId}` : undefined}
+                              aria-describedby={statusDescription() ? `${props.accessibilityIdPrefix}-session-status-${item().id}` : undefined}
                               aria-current={committedActive() ? 'page' : undefined}
-                              onPointerDown={(event) => props.onPreviewSession(event, sessionId)}
+                              onPointerDown={(event) => props.onPreviewSession(event, item().id)}
                               onPointerUp={() => queueMicrotask(props.onResetSessionPreview)}
                               onPointerCancel={props.onResetSessionPreview}
-                              onClick={() => props.onSelectSession(sessionId)}
+                              onClick={() => props.onSelectSession(item().id)}
                               onKeyDown={(event) => props.onOpenKeyboardMenu(event, item())}
                             >
                               <span class="sr-only">{item().label}</span>
@@ -1194,7 +1209,7 @@ ${navigationGroup().defaultWorkingDir}`}
                                 <span class="sr-only" data-terminal-tab-status="none" />
                               </Show>
                               <Show when={statusDescription()}>
-                                <span class="sr-only" id={`${props.accessibilityIdPrefix}-session-status-${sessionId}`}>{statusDescription()}</span>
+                                <span class="sr-only" id={`${props.accessibilityIdPrefix}-session-status-${item().id}`}>{statusDescription()}</span>
                               </Show>
                             </button>
                           </Tooltip>
@@ -1203,12 +1218,12 @@ ${navigationGroup().defaultWorkingDir}`}
                             tabIndex={-1}
                             draggable={item().transitionState === 'none'}
                             class={`relative z-10 flex shrink-0 cursor-pointer select-none items-center justify-center rounded transition-colors duration-150 hover:bg-sidebar-accent/60 focus:outline-none ${props.mobile ? 'h-9 w-9' : 'h-6 w-6'}`}
-                            classList={{ '!cursor-grabbing': draggedSessionId() === sessionId }}
-                            data-terminal-session-drag-handle={sessionId}
+                            classList={{ '!cursor-grabbing': draggedSessionId() === item().id }}
+                            data-terminal-session-drag-handle={item().id}
                             aria-label={`${item().label}: ${item().title}`}
                             onClick={(event) => {
                               event.stopPropagation();
-                              props.onSelectSession(sessionId);
+                              props.onSelectSession(item().id);
                             }}
                           >
                             <Show
@@ -1216,7 +1231,7 @@ ${navigationGroup().defaultWorkingDir}`}
                               fallback={(
                                 <span
                                   class="pointer-events-none relative flex h-5 w-5 shrink-0 items-center justify-center text-muted-foreground"
-                                  data-terminal-session-avatar={sessionId}
+                                  data-terminal-session-avatar={item().id}
                                   aria-hidden="true"
                                 >
                                   <TerminalSessionChromeIcon avatar={item().avatar} class="h-3 w-3" />
@@ -1227,7 +1242,7 @@ ${navigationGroup().defaultWorkingDir}`}
                               {(identity) => (
                                 <TerminalAgentIdentity
                                   identity={identity()}
-                                  sessionId={sessionId}
+                                  sessionId={item().id}
                                   transitionIndicator={item().transitionIndicator}
                                 />
                               )}
@@ -1235,18 +1250,18 @@ ${navigationGroup().defaultWorkingDir}`}
                           </button>
                           <span
                             class={`pointer-events-none relative z-10 grid ${props.mobile ? 'min-h-9' : 'h-8'} min-w-0 content-center overflow-hidden text-left`}
-                            data-terminal-session-content={sessionId}
+                            data-terminal-session-content={item().id}
                           >
                             <span class="flex h-6 min-w-0 items-center gap-1">
                               <span
                                 class="min-w-0 flex-1 truncate text-xs font-medium leading-4"
-                                data-terminal-session-title={sessionId}
+                                data-terminal-session-title={item().id}
                                 data-terminal-conversation-phase={item().conversationPhase}
                               >
                                 {item().title}
                               </span>
                               <Show when={item().outputState !== 'none' || item().attentionState !== 'none'}>
-                                <span class="terminal-session-activity-slot pointer-events-auto flex h-6 w-6 shrink-0 items-center justify-center" data-terminal-output-slot={sessionId} data-terminal-attention-slot={sessionId}>
+                                <span class="terminal-session-activity-slot pointer-events-auto flex h-6 w-6 shrink-0 items-center justify-center" data-terminal-output-slot={item().id} data-terminal-attention-slot={item().id}>
                                   <Show
                                     when={item().outputState !== 'none'}
                                     fallback={(
@@ -1273,7 +1288,7 @@ ${navigationGroup().defaultWorkingDir}`}
                                             type="button"
                                             class="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-warning transition-colors duration-75 hover:bg-warning/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-sidebar-ring forced-colors:border forced-colors:border-current"
                                             aria-label={i18n.t('terminalAgentActivity.userInputRequired')}
-                                            data-terminal-attention-trigger={sessionId}
+                                            data-terminal-attention-trigger={item().id}
                                           >
                                             <span
                                               class="h-2 w-2 rounded-full bg-current shadow-[0_0_0_3px_color-mix(in_srgb,var(--warning)_14%,transparent)]"
@@ -1306,7 +1321,7 @@ ${navigationGroup().defaultWorkingDir}`}
                                           i18n.t,
                                         )}
                                         data-terminal-activity-source={item().activitySource}
-                                        data-terminal-output-trigger={sessionId}
+                                        data-terminal-output-trigger={item().id}
                                       >
                                         <TerminalOutputStatusGlyph
                                           state={item().outputState as Exclude<TerminalSessionOutputState, 'none'>}
@@ -1324,8 +1339,8 @@ ${navigationGroup().defaultWorkingDir}`}
                                 </Show>
                                 <span
                                   class="pointer-events-none min-w-0 flex-1 cursor-pointer truncate text-[10px] leading-3 text-muted-foreground/75"
-                                  data-terminal-session-path={sessionId}
-                                  data-testid={`terminal-session-path-${sessionId}`}
+                                  data-terminal-session-path={item().id}
+                                  data-testid={`terminal-session-path-${item().id}`}
                                 >
                                   {item().subtitle}
                                 </span>
@@ -1333,10 +1348,10 @@ ${navigationGroup().defaultWorkingDir}`}
                             </Show>
                           </span>
                           <button type="button" class="terminal-session-close relative z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                            disabled={!item().closable || (!props.connected && item().failureKind !== "creation")} data-terminal-session-close={sessionId} aria-label={i18n.t('terminal.close') + ': ' + item().title} title={i18n.t('terminal.close')}
-                            onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); props.onCloseSession(sessionId); }}><X class="h-3 w-3" /></button>
+                            disabled={!item().closable || (!props.connected && item().failureKind !== "creation")} data-terminal-session-close={item().id} aria-label={i18n.t('terminal.close') + ': ' + item().title} title={i18n.t('terminal.close')}
+                            onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); props.onCloseSession(item().id); }}><X class="h-3 w-3" /></button>
                           <button type="button" class={`terminal-session-more relative z-20 flex cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent ${props.mobile ? 'h-11 w-11' : 'h-6 w-6'}`}
-                            data-testid={`terminal-session-actions-${sessionId}`}
+                            data-testid={`terminal-session-actions-${item().id}`}
                             aria-label={`${i18n.t('common.actions.more')}: ${item().title}`}
                             aria-haspopup="menu"
                             onClick={(event) => props.onOpenContextMenu(event, item())}>

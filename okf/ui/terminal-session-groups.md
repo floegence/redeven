@@ -3,7 +3,7 @@ type: UI Contract
 title: Terminal session groups
 tags: [ui, terminal, groups, activity, workbench, sqlite]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -44,6 +44,8 @@ The editor suggests the program name for an agent group (for example `Pi`) or th
 Group disclosure and its chevron move together and can reverse mid-transition. Folding immediately removes children from keyboard and pointer interaction. Reduced motion switches states without animation. Each terminal pane reserves only 6px before the first column; the terminal grid measures the remaining width.
 
 View, group and session rows open and close space as they appear and disappear. Departing rows immediately leave keyboard and pointer navigation. Reordering moves the existing rows to their new slots. Drag a view name or use Move up or Move down in its actions menu. View order is a local preference for that environment and panel. New views append, search preserves order, and clearing the search restores sorting controls.
+
+Creating a session opens one row. The pending row keeps its button, focus and animation as the session appears in the catalog and the create reply arrives, in either order. Rows below move down once. Actions on the confirmed row use the runtime session ID.
 
 In a vacant view pane, New session starts a shell as before. Its adjacent menu lists saved groups independently of sidebar search. Opening or dismissing the menu leaves the split button stationary. Long lists scroll beside the trigger without covering it. Hover and keyboard focus keep labels readable against the terminal palette, independent of shell colors, with compact desktop rows and 44px touch targets. Choosing a group starts its configured program in its startup directory and fills only that vacancy. Dismissing the menu creates nothing; an unavailable group is never replaced with Default.
 

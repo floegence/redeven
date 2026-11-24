@@ -405,7 +405,8 @@ describe('TerminalPanel loading continuity', () => {
     await userEvent.click(button);
     await expect.poll(() => slot.querySelector('[role="alert"]')?.textContent).toBe('Start failed; retry');
     expect(button.disabled).toBe(false);
-    expect(host.querySelector('[data-terminal-session-id]')).toBeNull();
+    expect(host.querySelector('[data-terminal-session-id]:not([inert] *)')).toBeNull();
+    await expect.poll(() => host.querySelector('[data-terminal-session-id]')).toBeNull();
     await userEvent.click(button);
     await expect.poll(() => visibleElements(host, '[data-terminal-vacant-slot]').length).toBe(0);
     expect(create).toHaveBeenLastCalledWith(undefined, '/', 'default');
@@ -1234,6 +1235,37 @@ describe('TerminalPanel loading continuity', () => {
       runtime.onRuntimeStatus('created-session', { state: 'idle' });
       expect(host.scrollWidth).toBe(host.clientWidth);
     }
+  });
+
+  it.each(['catalog first', 'reply first'])('keeps the same sidebar slot and button through creation (%s)', async order => {
+    const create = deferred<ReturnType<typeof createdSession>>();
+    const createSession = vi.fn(() => create.promise);
+    const remove = vi.fn(async (_id: string) => undefined);
+    const host = renderCreateFlow(createSession, undefined, remove);
+    await vi.waitFor(() => expect(createSession).toHaveBeenCalledOnce());
+    const button = host.querySelector<HTMLButtonElement>('button[data-terminal-session-id]')!;
+    const slot = button.closest<HTMLElement>('[data-terminal-motion-slot]')!;
+    const siblings = slot.parentElement!;
+    const session = createdSession();
+    expect(button.dataset.terminalSessionId).not.toBe(session.id);
+    button.focus();
+
+    if (order === 'catalog first') {
+      rpcState.sessions = [session];
+      host.querySelector<HTMLButtonElement>('[data-testid="terminal-sidebar-refresh"]')!.click();
+      await vi.waitFor(() => expect(button.dataset.terminalSessionId).toBe(session.id));
+    }
+    create.resolve(session);
+    await vi.waitFor(() => expect(button.dataset.terminalSessionId).toBe(session.id));
+    runtimeState.propsBySession.get(session.id).onInteractive(session.id);
+    expect(siblings.children).toHaveLength(1);
+    expect(siblings.firstElementChild).toBe(slot);
+    expect(document.activeElement).toBe(button);
+    const close = slot.querySelector<HTMLButtonElement>('[data-terminal-session-close]')!;
+    expect(close.dataset.terminalSessionClose).toBe(session.id);
+    expect(close.disabled).toBe(false);
+    close.click();
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledWith(session.id));
   });
 
   it('keeps one animated curtain node while only its text changes from creating to attaching', async () => {

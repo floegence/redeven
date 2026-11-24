@@ -13,6 +13,55 @@ const evidence = process.env.FLOEGENCE_TEST_REPORTS ?? root;
 const stateRoot = process.env.REDEVEN_TERMINAL_TEST_STATE_ROOT ?? path.join(root, 'state');
 const commit = process.env.REDEVEN_TEST_COMMIT ?? execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const report = { commit, stateRoot, root, checks: [] };
+
+async function traceCreation(button, followingGroup) {
+  const probe = await button.evaluateHandle(async (trigger, followingGroup) => {
+    const group = trigger.closest('[data-terminal-tree-group]');
+    const panel = group.closest('[data-terminal-panel-variant]');
+    const following = panel.querySelector(`[data-terminal-tree-group="${followingGroup}"]`);
+    const header = following.querySelector('[data-terminal-group-header]');
+    const sibling = following.querySelector('[data-terminal-session-row]');
+    let previousTop = header.getBoundingClientRect().top;
+    let stableFrames = 0;
+    const deadline = performance.now() + 5000;
+    while (stableFrames < 4) {
+      if (performance.now() > deadline) throw new Error('Following group did not settle before creation');
+      await new Promise(resolve => globalThis.requestAnimationFrame(resolve));
+      const top = header.getBoundingClientRect().top;
+      stableFrames = top === previousTop ? stableFrames + 1 : 0;
+      previousTop = top;
+    }
+    const slots = () => [...group.querySelectorAll('[data-terminal-motion-slot]')];
+    const existing = new Set(slots());
+    const observed = new Set();
+    const animations = new Set();
+    const frames = [];
+    const result = new Promise(resolve => trigger.addEventListener('click', () => {
+      const start = performance.now();
+      const sample = () => {
+        const elapsed = performance.now() - start;
+        frames.push({ elapsed, header: header.getBoundingClientRect().top, sibling: sibling.getBoundingClientRect().top });
+        const added = slots().filter(slot => !existing.has(slot));
+        for (const slot of added) {
+          observed.add(slot);
+          for (const animation of slot.getAnimations()) animations.add(animation.id);
+        }
+        const id = added[0]?.querySelector('[data-terminal-session-row]')?.dataset.terminalSessionRow;
+        const attached = Boolean(id && panel.querySelector(`[data-terminal-runtime-session="${globalThis.CSS.escape(id)}"]`));
+        if (elapsed > 10000 || (elapsed > 350 && attached && added.length === 1 && !added[0].getAnimations().length)) {
+          resolve({ frames, slots: observed.size, animations: [...animations], attached });
+        } else globalThis.requestAnimationFrame(sample);
+      };
+      sample();
+    }, { capture: true, once: true }));
+    return { result };
+  }, followingGroup);
+  try {
+    await button.click();
+    return await probe.evaluate(({ result }) => result);
+  } finally { await probe.dispose(); }
+}
+
 let runtime, browser, page;
 try {
   runtime = await startRuntime(root, { stateRoot });
@@ -39,6 +88,32 @@ try {
   const first = await createGroup('Build');
   const second = await createGroup('Review');
   const groupId = await first.getAttribute('data-terminal-group-header');
+  const reviewId = await second.getAttribute('data-terminal-group-header');
+  await second.getByRole('button', { name: 'New session in Review' }).click();
+  await expect(panel.locator(`[data-terminal-group-sessions="${reviewId}"] [data-terminal-session-drag-handle][draggable="true"]`)).toBeVisible();
+  await panel.evaluate(async element => {
+    await Promise.allSettled(element.getAnimations({ subtree: true }).filter(animation => animation.id.startsWith('terminal-row-')).map(animation => animation.finished));
+  });
+  report.creations = [];
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion });
+    const trace = await traceCreation(panel.getByRole('button', { name: 'New session in Default' }), reviewId);
+    report.creations.push({ reducedMotion, ...trace });
+    assert(trace.attached);
+    assert.equal(trace.slots, 1);
+    assert.deepEqual(trace.animations, reducedMotion === 'reduce' ? [] : ['terminal-row-enter']);
+    for (const target of ['header', 'sibling']) {
+      const positions = trace.frames.map(frame => frame[target]);
+      let maximum = positions[0];
+      for (const position of positions) {
+        assert(position >= maximum - 0.5, `${target} reversed by ${maximum - position}px`);
+        maximum = Math.max(position, maximum);
+      }
+      assert(Math.abs(positions.at(-1) - positions[0] - 34) < 0.5, `${target} must move by one row`);
+    }
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  report.checks.push('one slot per creation and monotonic displacement of the following group and session with normal and reduced motion');
   await second.dragTo(first, { targetPosition: { x: 48, y: 2 } });
   await expect(panel.locator('[data-terminal-group-header]').nth(1)).toHaveText('Review');
   await session.dragTo(first);

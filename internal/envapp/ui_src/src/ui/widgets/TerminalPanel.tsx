@@ -809,7 +809,7 @@ function pendingTerminalSessionsCompete(
 export function resolvePendingTerminalSessions(
   pendingSessions: readonly pending_terminal_session[],
   visibleSessions: readonly TerminalSessionInfo[],
-  authoritativeSessionIds: ReadonlySet<string> = new Set<string>(),
+  authoritativeSessionIds: Iterable<string> = [],
 ): resolved_pending_terminal_session[] {
   const claimedSessionIds = new Set(authoritativeSessionIds);
   const resolved: resolved_pending_terminal_session[] = [];
@@ -1092,8 +1092,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   let disposed = false;
   let nextCreateOperationSequence = 0;
   let lastSidebarPresentedEpoch = -1;
-  const [authoritativelyClaimedSessionIds, setAuthoritativelyClaimedSessionIds] = createSignal<ReadonlySet<string>>(
-    new Set<string>(),
+  const [confirmedRowKeys, setConfirmedRowKeys] = createSignal<ReadonlyMap<string, string>>(
+    new Map(),
   );
   createEffect(() => {
     transport.syncConnectionEpoch(protocol.session?.() ?? null);
@@ -1480,7 +1480,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     resolvePendingTerminalSessions(
       pendingTerminalSessions(),
       sessions(),
-      authoritativelyClaimedSessionIds(),
+      confirmedRowKeys().keys(),
     )
   ));
 
@@ -1493,6 +1493,14 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const visiblePendingTerminalSessions = createMemo<pending_terminal_session[]>(() => {
     const resolvedPendingIds = new Set(resolvedPendingTerminalSessions().map((session) => session.pendingSessionId));
     return pendingTerminalSessions().filter((session) => !resolvedPendingIds.has(session.id));
+  });
+
+  const sessionRowKeys = createMemo(() => {
+    const resolved = resolvedPendingTerminalSessions();
+    if (!resolved.length) return confirmedRowKeys();
+    const keys = new Map(confirmedRowKeys());
+    for (const { sessionId, pendingSessionId } of resolved) keys.set(sessionId, pendingSessionId);
+    return keys;
   });
 
   const emptySessionListLoading = createMemo(() => (
@@ -3033,9 +3041,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       ...(useGroupLauncher ? {useGroupLauncher} : {}),
       groupId,
     });
-    const session = response.session;
-    if (!terminalCatalog) sessionCoordinator.upsertSession(session);
-    return normalizeTerminalPanelSessionCreateResult(session);
+    return normalizeTerminalPanelSessionCreateResult(response.session);
   };
 
   const createPendingSession = (name: string | undefined, workingDir: string, groupId: string, activate = true, useGroupLauncher = false): pending_terminal_session => {
@@ -3110,31 +3116,22 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const normalizedSessionId = String(sessionId ?? '').trim();
     if (!normalizedPendingSessionId || !normalizedSessionId) return;
 
-    setAuthoritativelyClaimedSessionIds((previous) => {
-      if (previous.has(normalizedSessionId)) return previous;
-      const next = new Set(previous);
-      next.add(normalizedSessionId);
-      return next;
-    });
-
-    if (!pendingTerminalSessionById(normalizedPendingSessionId)) {
-      markSessionMounted(normalizedSessionId);
-      if (activate) activateSession(normalizedSessionId);
-      return;
-    }
     batch(() => {
-      if (activate) handoffTerminalCreationTransition(normalizedPendingSessionId, normalizedSessionId);
-      removePendingSession(normalizedPendingSessionId, { retainCreationTransition: true });
+      setConfirmedRowKeys(previous => new Map(previous).set(normalizedSessionId, normalizedPendingSessionId));
+      if (pendingTerminalSessionById(normalizedPendingSessionId)) {
+        if (activate) handoffTerminalCreationTransition(normalizedPendingSessionId, normalizedSessionId);
+        removePendingSession(normalizedPendingSessionId, { retainCreationTransition: true });
+      }
       markSessionMounted(normalizedSessionId);
       if (activate) activateSession(normalizedSessionId);
     });
   };
 
   const findResolvedSessionForRemovedPendingSession = (pendingSession: pending_terminal_session): string | null => {
-    const authoritativeSessionIds = authoritativelyClaimedSessionIds();
+    const claimed = confirmedRowKeys();
     const session = sessions()
       .filter((candidate) => (
-        !authoritativeSessionIds.has(candidate.id)
+        !claimed.has(candidate.id)
           && terminalSessionMatchesPendingSession(candidate, pendingSession)
       ))
       .sort((left, right) => left.createdAtMs - right.createdAtMs || left.id.localeCompare(right.id))[0];
@@ -3171,10 +3168,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         return null;
       }
       if (!result) throw new Error(i18n.t('terminal.invalidCreateResponse'));
-      if (result.session) {
-        mergeOptimisticTerminalSession(result.session);
-        terminalCatalog?.upsertSession(result.session);
-      } else {
+      if (!result.session) {
         await (terminalCatalog?.refresh() ?? fallbackSessionsCoordinator?.refresh());
         if (!sessionMutationFenceIsCurrent(createFence)) {
           removePendingSession(pendingSession.id);
@@ -3186,7 +3180,14 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         operation_sequence: pendingSession.operationSequence,
         session_ref: pseudonymousTerminalSessionRef(sessionId),
       });
-      resolvePendingSession(pendingSession.id, sessionId, activate);
+      batch(() => {
+        if (result.session) {
+          mergeOptimisticTerminalSession(result.session);
+          if (terminalCatalog) terminalCatalog.upsertSession(result.session);
+          else if (!createForView && !props.sessionOperations) fallbackSessionsCoordinator?.upsertSession(result.session);
+        }
+        resolvePendingSession(pendingSession.id, sessionId, activate);
+      });
       return sessionId;
     } catch (e) {
       if (!sessionMutationFenceIsCurrent(createFence)) {
@@ -3592,6 +3593,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       });
       return {
         id: s.id,
+        rowKey: sessionRowKeys().get(s.id),
         label: fallbackLabel,
         title: chrome.title,
         conversationPhase: s.conversation?.phase,
