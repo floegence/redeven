@@ -5229,6 +5229,8 @@
       "copyReference": "Copiar referencia",
       "uploading": "Subiendo",
       "queued": "Pendiente de subida",
+      "preparingUpload": "Preparando la subida",
+      "uploadPaused": "Subida en pausa",
       "ready": "Listo",
       "failed": "Error de subida",
       "incompatible": "No compatible con este modelo",

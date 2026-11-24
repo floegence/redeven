@@ -21949,7 +21949,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-24",
         "tags": [
           "accessibility",
           "attachments",
@@ -21960,15 +21960,15 @@
         "title": "Flower composer attachments",
         "type": "UI Contract"
       },
-      "body_length": 2999,
+      "body_length": 3824,
       "summary": "One Flower controller owns attachment select/paste/drop/retry/remove/preview/send. The chat toolbar always retains its leftmost Plus attachment button. Thread-detail loads, model-capability refreshes and temporary editing restrictions disable it without removing its DOM node or shifting the toolbar.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Every editable conversation can select attachments once its transport and capability are ready; read-only and unavailable states keep the same visible, disabled entry. Drafts and staged files remain scoped to their conversation.\n\nText above 50,000 Unicode code points converts only after successful staging.\n\nSelection during capability loading retains queued local bytes. Invalid Unicode, drift, quota, upload/restore or pre-capture failure preserves the editor. Once captured, the transport outbox owns submission and explicit recovery; later failures never overwrite newer composer edits. Attachment-only sends never synthesize prompts; restoration never sends automatically.\n\nAll file types remain selectable and sendable regardless of model modalities or tool support. Upload limits and transport readiness remain authoritative; presentation routes never mark staged files incompatible. Model changes, revision changes and capability refreshes preserve staged readiness without uploading again. The model menu does not pre-judge attachment support or poll each model for attachment compatibility. Desktop IPC and Env App preview loaders accept canonical opaque bytes; preview availability does not decide whether a file can be sent. Models receive native content when supported or an honest attachment manifest and choose how to process it.\n\n## Connection-local editing\nEnv App uses one Shell-owned coordinator across Activity/Workbench; Desktop uses one per connection, never a module singleton. Admission uncertainty retains request identity for reconciliation/retry.\n\n## Queued content\nExecution leaves select/paste/drop/reference controls usable. Users may add/remove/send resources; staged copies survive queue removal and canonical bytes remain immutable.\n\n## Canonical Presentation\nPreviews use authenticated `loadMessageAttachment`: Env App prepares local credentials; Desktop uses scoped Runtime IPC GET with bounded canonical-MIME bytes. Chromium coverage includes 320 CSS pixels without horizontal overflow.",
-          "char_count": 2023
+          "body": "Every editable conversation can select attachments once its transport and capability are ready; read-only and unavailable states keep the same visible, disabled entry. Drafts and staged files remain scoped to their conversation.\n\nText above 50,000 Unicode code points converts only after successful staging.\n\nSelection during capability loading retains queued local bytes. Invalid Unicode, drift, quota, upload/restore or pre-capture failure preserves the editor. Once captured, the transport outbox owns submission and explicit recovery; later failures never overwrite newer composer edits. Attachment-only sends never synthesize prompts; restoration never sends automatically.\n\nAll file types remain selectable and sendable regardless of model modalities or tool support. Upload limits and transport readiness remain authoritative; presentation routes never mark staged files incompatible. Model changes, revision changes and capability refreshes preserve staged readiness without uploading again. The model menu does not pre-judge attachment support or poll each model for attachment compatibility. Desktop IPC and Env App preview loaders accept canonical opaque bytes; preview availability does not decide whether a file can be sent. Models receive native content when supported or an honest attachment manifest and choose how to process it.\n\n## Connection-local editing\nEnv App uses one Shell-owned coordinator across Activity/Workbench; Desktop uses one per connection, never a module singleton. Admission uncertainty retains request identity for reconciliation/retry.\n\nEach mounted surface binds its available transport to the conversation's shared attachment controller. Detaching a view must not interrupt another editable view. Losing the last writable binding pauses uploads and retains local bytes; a new writable binding resumes them unless the Runtime is explicitly suspended. The attachment tile distinguishes preparation, capacity wait, pause, transfer and failure. Renderer diagnostics identify state transitions without file contents, names or staging credentials.\n\nClick, Enter and queue shortcuts require the complete draft attachment set. A missing or unready attachment blocks outbox capture without consuming text or files. When all files are staged, only an explicit submission sends the text and all selected IDs together. Removing an unwanted file remains an explicit edit.\n\n## Queued content\nExecution leaves select/paste/drop/reference controls usable. Users may add/remove/send resources; staged copies survive queue removal and canonical bytes remain immutable.\n\n## Canonical Presentation\nPreviews use authenticated `loadMessageAttachment`: Env App prepares local credentials; Desktop uses scoped Runtime IPC GET with bounded canonical-MIME bytes. Chromium coverage includes 320 CSS pixels without horizontal overflow.",
+          "char_count": 2848
         },
         {
           "id": "boundaries",
@@ -25986,5 +25986,5 @@
       ]
     }
   ],
-  "source_sha256": "b707da761b8459e7c512b23a06a568ebf6241fadb7c563de83c9c5c975f080d9"
+  "source_sha256": "9e85bb08ba186ea9008e6010050ff21e5f47575e639a9716fc4351db6e308c34"
 }

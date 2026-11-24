@@ -1996,8 +1996,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   }));
   const threadLoadingFeedbackVisible = () => Boolean(threadLoadingFeedbackKey()
     && threadLoadingFeedbackKey() === visibleThreadLoadingKey());
-	const attachmentControllers = new Map<string, FlowerAttachmentController>();
-	const attachmentControllerUnsubscribers = new Map<string, () => void>();
+  const attachmentBindings = new Map<FlowerAttachmentController, { setAvailable: (available: boolean) => void; release: () => void }>();
 	const draftSessions = new Map<string, FlowerComposerDraftSession>();
 	const draftSessionSnapshots = new Map<string, () => FlowerComposerDraftSnapshot>();
 	const draftSessionUnsubscribers = new Map<string, () => void>();
@@ -2375,25 +2374,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     | Readonly<{ kind: 'reselect'; localID: string; file: File }>;
   const attachmentControllerFor = (rawSessionKey: string): FlowerAttachmentController => {
     const sessionKey = trimString(rawSessionKey) || pendingDraftKey();
-    const existing = attachmentControllers.get(sessionKey);
     const controller = draftCoordinator.attachmentController(sessionKey, () => createFlowerAttachmentController({
       stagingScope: draftCoordinator.attachmentStagingScope(sessionKey),
-      upload: props.adapter.uploadAttachment,
-      deleteStaged: props.adapter.deleteStagedAttachment,
-      readStagedLongText: props.adapter.readStagedLongText,
     }));
-    controller.setTransport({
-      get upload() { return props.adapter.uploadAttachment; },
-      get deleteStaged() { return props.adapter.deleteStagedAttachment; },
-      get readStagedLongText() { return props.adapter.readStagedLongText; },
+    if (attachmentBindings.has(controller)) return controller;
+    batch(() => {
+      const binding = controller.attachTransport({
+        get upload() { return props.adapter.uploadAttachment; },
+        get deleteStaged() { return props.adapter.deleteStagedAttachment; },
+        get readStagedLongText() { return props.adapter.readStagedLongText; },
+      }, !surfaceReadOnly() && settingsReady());
+      const unsubscribe = controller.subscribe(() => setAttachmentStateRevision(revision => revision + 1));
+      attachmentBindings.set(controller, { setAvailable: binding.setAvailable, release: () => { unsubscribe(); binding.release(); } });
     });
-    if (existing === controller) return controller;
-    controller.setSuspended(surfaceReadOnly() || !settingsReady());
-    attachmentControllerUnsubscribers.get(sessionKey)?.();
-    attachmentControllers.set(sessionKey, controller);
-    attachmentControllerUnsubscribers.set(sessionKey, controller.subscribe(() => {
-      setAttachmentStateRevision((revision) => revision + 1);
-    }));
     return controller;
   };
   const ensureAttachmentStagingScope = async (rawSessionKey: string): Promise<FlowerAttachmentStagingScope> => {
@@ -2458,6 +2451,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       controller: attachmentControllerFor(sessionKey),
     };
   };
+  const loadComposerAttachmentCapability = (modelID: string) => withFlowerReadDeadline(
+    () => props.adapter.loadAttachmentCapability!(modelID), attachmentCopy().errorUploadFailed,
+  );
   const retryComposerAttachment = (operation: ComposerDraftOperation, localID: string,
     isCurrent = () => composerDraftOperationCurrent(operation)) => {
     const modelID = selectedComposerModelID();
@@ -2465,7 +2461,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!isCurrent() || selectedComposerModelID() !== modelID
         || draftSubmissionActive(operation.session.snapshot().value)) return;
       if (!operation.controller.snapshot().capability && props.adapter.loadAttachmentCapability) {
-        const capability = await props.adapter.loadAttachmentCapability(modelID);
+        const capability = await loadComposerAttachmentCapability(modelID);
         if (!isCurrent() || selectedComposerModelID() !== modelID) return;
         if (capability.model_id !== modelID) throw new Error('Attachment capability model identity changed.');
         operation.controller.setCapability(capability);
@@ -2659,14 +2655,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   onCleanup(() => {
     surfaceDisposed = true;
-    for (const controller of attachmentControllers.values()) controller.setSuspended(true);
+    for (const binding of attachmentBindings.values()) binding.release();
+    attachmentBindings.clear();
     releaseNavigationReads();
     detailLoader.dispose();
     referenceReadController?.abort();
     subagentDetailReadController?.abort();
     composerAutosizeController?.dispose();
     composerAutosizeController = undefined;
-    for (const unsubscribe of attachmentControllerUnsubscribers.values()) unsubscribe();
     for (const unsubscribe of draftSessionUnsubscribers.values()) unsubscribe();
     for (const session of draftSessions.values()) {
       const snapshot = session.snapshot();
@@ -2905,8 +2901,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     queueMicrotask(() => requestAnimationFrame(() => { if (permissionMenuOpen()) focusPermissionMenuItem(permissionMenuActiveIndex()); }));
   };
   createEffect(() => {
-    const suspended = surfaceReadOnly() || !settingsReady();
-    for (const controller of attachmentControllers.values()) controller.setSuspended(suspended);
+    const available = !surfaceReadOnly() && settingsReady();
+    for (const binding of attachmentBindings.values()) binding.setAvailable(available);
   });
   const preferenceAdapterCurrent = (adapter: FlowerSurfaceAdapter) => !surfaceDisposed && props.adapter === adapter;
   const acceptSettingsSnapshot = (adapter: FlowerSurfaceAdapter, next: FlowerSettingsSnapshot) => {
@@ -3568,18 +3564,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const modelID = selectedComposerModelID();
     const controller = attachmentControllerFor(sessionKey);
     const sequence = ++attachmentCapabilitySequence;
-    controller.setCapability(null);
     if (!modelID || !props.adapter.loadAttachmentCapability || !props.adapter.uploadAttachment) return;
-    void props.adapter.loadAttachmentCapability(modelID).then((capability) => {
+    if (controller.snapshot().capability?.model_id !== modelID) controller.setCapability(null);
+    void loadComposerAttachmentCapability(modelID).then((capability) => {
       if (
-        sequence !== attachmentCapabilitySequence
+        surfaceDisposed || sequence !== attachmentCapabilitySequence
         || currentComposerSessionKey() !== sessionKey
         || selectedComposerModelID() !== modelID
       ) return;
       if (capability.model_id === modelID) controller.setCapability(capability);
       else controller.markCapabilityUnavailable();
     }).catch(() => {
-      if (sequence === attachmentCapabilitySequence && currentComposerSessionKey() === sessionKey) {
+      if (!surfaceDisposed && sequence === attachmentCapabilitySequence && currentComposerSessionKey() === sessionKey) {
         controller.markCapabilityUnavailable();
       }
     });
@@ -7047,12 +7043,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const submissionSession = () => submissionScopeKey() === launchSessionKey ? operation.session : draftSessionFor(submissionScopeKey());
     const frozenDraft = operationClaim.snapshot.value;
     const frozenTextRevision = operationClaim.snapshot.text_revision;
-    const frozenDraftAttachmentLocalIDs = new Set(frozenDraft.attachments.map((item) => item.local_id));
-    const frozenAttachmentLocalIDs = new Set(
-      launchController.snapshot().items
-        .filter((item) => frozenDraftAttachmentLocalIDs.has(item.local_id) && item.status === 'staged_ready')
-        .map((item) => item.local_id),
-    );
+    const frozenAttachmentLocalIDs = new Set(frozenDraft.attachments.map(item => item.local_id));
     const draftReasoningSelection = !selectedID ? frozenReasoningSelection : undefined;
     const draftModelID = !selectedID ? frozenDraft.model_id ?? '' : '';
     const launchModelID = frozenDraft.model_id ?? frozenModelID;
@@ -7106,6 +7097,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     try {
       let attachmentSnapshot = launchController.snapshot();
       let attachmentItems = attachmentItemsForSubmission(attachmentSnapshot);
+      if (attachmentItems.length !== attachmentSnapshot.items.length || attachmentItems.length !== frozenAttachmentLocalIDs.size
+        || flowerAttachmentIDs(attachmentItems) === null) return;
       let launchStagingScope = attachmentSnapshot.staging_scope;
       if (launchStagingScope && selectedID && launchStagingScope.target_id !== selectedID) {
         launchStagingScope = await ensureAttachmentStagingScope(submissionScopeKey());
@@ -7124,7 +7117,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (attachmentSnapshot.capability?.model_id !== launchModelID) {
           const capabilitySequence = ++attachmentCapabilitySequence;
           try {
-            const capability = await props.adapter.loadAttachmentCapability(launchModelID);
+            const capability = await loadComposerAttachmentCapability(launchModelID);
             if (!submissionCurrent() || capabilitySequence !== attachmentCapabilitySequence) return;
             if (capability.model_id !== launchModelID) throw new Error('Attachment capability model identity changed.');
             launchController.setCapability(capability);
@@ -7206,8 +7199,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         setLongTextPreparing(false);
       }
       const prompt = inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT ? '' : promptInput;
-      const readyItems = attachmentItems.filter((item) => item.status === 'staged_ready');
+      attachmentSnapshot = launchController.snapshot();
+      const readyItems = attachmentItemsForSubmission(attachmentSnapshot);
       const attachmentIDs = flowerAttachmentIDs(readyItems);
+      if (!attachmentIDs || readyItems.length !== frozenAttachmentLocalIDs.size + (preparedLongTextLocalID ? 1 : 0)) return;
       launchStagingScope = attachmentSnapshot.staging_scope ?? launchStagingScope;
       if (attachmentIDs.length > 0 && !launchStagingScope) {
         notifyComposerError(attachmentCopy().unavailable);
@@ -7468,6 +7463,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (threadLoadError() && selectedThreadID()) return;
+    if (composerHasSubmissionBlockingAttachments()) return;
     const sessionKey = currentComposerSessionKey();
     if (selectedComposerPendingSend() || launchChatTurnInFlight.has(sessionKey)
       || !selectedThreadID() && (goalPreparingScopes().includes(sessionKey) || transportOutbox().forThread(sessionKey).some(entry => entry.operation === 'goal' && !entry.terminalError))) return;
@@ -7480,7 +7476,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const sameDraft = (retained.draftText ?? retained.input.prompt) === promptInput
         && JSON.stringify(retained.draftReferences ?? []) === JSON.stringify(currentComposerSessionDraft().references)
         && JSON.stringify(retained.draftAttachments?.map(item => item.local_id) ?? [])
-          === JSON.stringify(currentAttachmentSnapshot().items.filter(item => item.status === 'staged_ready').map(item => item.local_id));
+          === JSON.stringify(currentAttachmentSnapshot().items.map(item => item.local_id));
       if (sameDraft) {
         if (retained.delivery === 'failed' && !retained.terminalError) retryOutboxEntry(retained);
         else notifyComposerError(retained.terminalError ? copy().chat.sendPreparationRecoveryDescription : copy().chat.sendUnknownDescription);
@@ -9708,10 +9704,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     composerAttachmentItems().some((item) => item.status === 'staged_ready')
   ));
   const composerHasSubmissionBlockingAttachments = createMemo(() => (
-    composerAttachmentItems().some((item) => item.status !== 'staged_ready')
+    flowerAttachmentIDs(composerAttachmentItems()) === null
   ));
   const composerAttachmentCapabilityEnabled = createMemo(() => (
     currentAttachmentSnapshot().capability?.enabled === true
+    && currentAttachmentSnapshot().capability?.model_id === selectedComposerModelID()
     && typeof props.adapter.createAttachmentStagingScope === 'function'
     && typeof props.adapter.uploadAttachment === 'function'
   ));

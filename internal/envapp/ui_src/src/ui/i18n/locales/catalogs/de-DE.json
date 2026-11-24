@@ -5229,6 +5229,8 @@
       "copyReference": "Referenz kopieren",
       "uploading": "Wird hochgeladen",
       "queued": "Wartet auf Upload",
+      "preparingUpload": "Upload wird vorbereitet",
+      "uploadPaused": "Upload pausiert",
       "ready": "Bereit",
       "failed": "Upload fehlgeschlagen",
       "incompatible": "Von diesem Modell nicht unterstützt",

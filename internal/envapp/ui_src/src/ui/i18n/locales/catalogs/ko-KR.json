@@ -5229,6 +5229,8 @@
       "copyReference": "참조 복사",
       "uploading": "업로드 중",
       "queued": "업로드 대기 중",
+      "preparingUpload": "업로드 준비 중",
+      "uploadPaused": "업로드 일시 중지됨",
       "ready": "준비됨",
       "failed": "업로드 실패",
       "incompatible": "이 모델에서 지원하지 않음",

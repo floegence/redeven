@@ -5229,6 +5229,8 @@
       "copyReference": "复制引用",
       "uploading": "正在上传",
       "queued": "等待上传",
+      "preparingUpload": "正在准备上传",
+      "uploadPaused": "上传已暂停",
       "ready": "就绪",
       "failed": "上传失败",
       "incompatible": "所选模型不支持",

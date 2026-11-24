@@ -186,8 +186,11 @@ export function normalizeFlowerUploadProgress(
 
 export function flowerAttachmentIDs(
   attachments: readonly Readonly<{ status: string; staged?: FlowerStagedAttachment }>[]
-): readonly string[] {
-  return attachments.flatMap((item) => (
-    item.status === 'staged_ready' && item.staged?.attachment_id ? [item.staged.attachment_id] : []
-  ));
+): readonly string[] | null {
+  const ids: string[] = [];
+  for (const item of attachments) {
+    if (item.status !== 'staged_ready' || !item.staged?.attachment_id) return null;
+    ids.push(item.staged.attachment_id);
+  }
+  return ids;
 }

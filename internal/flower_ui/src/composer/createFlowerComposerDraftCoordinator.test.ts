@@ -170,6 +170,28 @@ describe('createFlowerComposerDraftCoordinator', () => {
     expect(coordinator.attachmentStagingScope('')).toBeNull();
   });
 
+  it('releases a late staging response without replacing the explicit retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const coordinator = createFlowerComposerDraftCoordinator({ now: () => 100 });
+      const late = { staging_scope_id: 'late', target_id: 'thread', capability: 'old', expires_at_unix_ms: 10_000 };
+      const fresh = { ...late, staging_scope_id: 'fresh', capability: 'new' };
+      let resolveLate!: (scope: typeof late) => void;
+      const release = vi.fn(async () => undefined);
+      const first = coordinator.ensureAttachmentStagingScope('thread', () => new Promise(resolve => { resolveLate = resolve; }), release);
+      const timeout = expect(first).rejects.toThrow('Attachment staging did not respond');
+      await vi.advanceTimersByTimeAsync(120_000);
+      await timeout;
+      expect(coordinator.attachmentStagingScope('thread')).toBeNull();
+      await coordinator.ensureAttachmentStagingScope('thread', async () => fresh, release);
+      resolveLate(late);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(release).toHaveBeenCalledExactlyOnceWith(late);
+      expect(coordinator.attachmentStagingScope('thread')).toBe(fresh);
+      coordinator.dispose();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('settles a pending staging creation into the moved target scope', async () => {
     const coordinator = createFlowerComposerDraftCoordinator({ now: () => 100 });
     let resolveCreation!: (scope: {

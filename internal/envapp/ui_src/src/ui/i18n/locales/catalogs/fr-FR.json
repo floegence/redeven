@@ -5229,6 +5229,8 @@
       "copyReference": "Copier la référence",
       "uploading": "Téléversement en cours",
       "queued": "En attente de téléversement",
+      "preparingUpload": "Préparation du téléversement",
+      "uploadPaused": "Téléversement en pause",
       "ready": "Prêt",
       "failed": "Échec du téléversement",
       "incompatible": "Non pris en charge par ce modèle",

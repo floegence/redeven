@@ -115,6 +115,7 @@ describe('Flower composer attachment browser presentation', () => {
     const body = 'Explain the attached diagram.\n\nKeep this second paragraph after sending.';
     const modelID = 'deepseek/deepseek-flash';
     const image = await imageFile('diagram.png');
+    const imageUpload = deferred<void>();
     const files = withFile ? [image, new File(['Review notes'], 'notes.txt', { type: 'text/plain' })] : [image];
     const conversation = thread({ thread_id: 'mixed-send-thread', model_id: modelID, messages: [] });
     let messageID = '';
@@ -146,11 +147,13 @@ describe('Flower composer attachment browser presentation', () => {
         max_attachments: 10, max_file_size_bytes: 1_000_000, max_total_size_bytes: 2_000_000,
         routes: { 'image/png': 'native_full_content', 'text/plain': 'tool_read' },
       }),
-      uploadAttachment: async input => ({ attachment_id: `upl_${input.file.name}`, name: input.file.name,
-        mime_type: input.file.type, size_bytes: input.file.size, digest_sha256: 'a'.repeat(64),
-        locator: `attachment://v1/upl_${input.file.name}/${input.file.name}`,
-        source: input.source, capability_revision: input.capability_revision,
-      }),
+      uploadAttachment: async input => {
+        if (input.file === image) await imageUpload.promise;
+        return { attachment_id: `upl_${input.file.name}`, name: input.file.name,
+          mime_type: input.file.type, size_bytes: input.file.size, digest_sha256: 'a'.repeat(64),
+          locator: `attachment://v1/upl_${input.file.name}/${input.file.name}`,
+          source: input.source, capability_revision: input.capability_revision };
+      },
       loadMessageAttachment: vi.fn(async input => files.find(file => input.url.includes(`/upl_${file.name}?`))!),
     };
     const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
@@ -163,10 +166,17 @@ describe('Flower composer attachment browser presentation', () => {
     const picker = runtime.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(picker, 'files', { configurable: true, value: transfer.files });
     picker.dispatchEvent(new Event('change', { bubbles: true }));
-    await waitFor(() => runtime.querySelectorAll('[data-attachment-status="staged_ready"]').length === files.length);
     const editor = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
-    editor.value = body;
-    editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: body }));
+    await userEvent.fill(editor, body);
+    await waitFor(() => Boolean(runtime.querySelector('[data-attachment-status="uploading"]')));
+    expect(runtime.querySelector<HTMLButtonElement>('.flower-composer-submit')!.disabled).toBe(true);
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+    expect(launchTurn).not.toHaveBeenCalled();
+    expect(editor.value).toBe(body);
+    imageUpload.resolve();
+    await waitFor(() => runtime.querySelectorAll('[data-attachment-status="staged_ready"]').length === files.length);
+    expect(launchTurn).not.toHaveBeenCalled();
     await userEvent.click(runtime.querySelector('.flower-composer-submit')!);
     await waitFor(() => launchTurn.mock.calls.length === 1);
     expect(launchTurn).toHaveBeenCalledWith(expect.objectContaining({ prompt: body, attachment_ids: files.map(file => `upl_${file.name}`) }));
@@ -456,6 +466,7 @@ describe('Flower composer attachment browser presentation', () => {
       preview: 'Den vollständigen langen Text in einem neuen Fenster anzeigen',
       copyReference: 'Den kanonischen Verweispfad dieses Anhangs kopieren',
       uploading: 'Wird hochgeladen', queued: 'Wartet', ready: 'Bereit', failed: 'Fehlgeschlagen',
+      preparingUpload: 'Upload wird vorbereitet', uploadPaused: 'Upload pausiert',
       incompatible: 'Nicht kompatibel', reselectRequired: 'Die lokale Datei muss erneut ausgewählt werden',
       errorTooLarge: 'Zu groß', errorCountExceeded: 'Zu viele Anhänge',
       errorTotalSizeExceeded: 'Gesamtgröße überschritten', errorUnsupported: 'Nicht unterstützt',
@@ -527,6 +538,7 @@ describe('Flower composer attachment browser presentation', () => {
       preview: 'Den vollständigen langen Text in einem neuen Fenster anzeigen',
       copyReference: 'Den kanonischen Verweispfad dieses Anhangs kopieren',
       uploading: 'Wird hochgeladen', queued: 'Wartet', ready: 'Bereit', failed: 'Fehlgeschlagen',
+      preparingUpload: 'Upload wird vorbereitet', uploadPaused: 'Upload pausiert',
       incompatible: 'Nicht kompatibel', reselectRequired: 'Erneut auswählen',
       errorTooLarge: 'Zu groß', errorCountExceeded: 'Zu viele Anhänge',
       errorTotalSizeExceeded: 'Gesamtgröße überschritten', errorUnsupported: 'Nicht unterstützt',

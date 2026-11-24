@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower composer attachments
 tags: [ui, flower, attachments, composer, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -21,6 +21,10 @@ All file types remain selectable and sendable regardless of model modalities or 
 
 ## Connection-local editing
 Env App uses one Shell-owned coordinator across Activity/Workbench; Desktop uses one per connection, never a module singleton. Admission uncertainty retains request identity for reconciliation/retry.
+
+Each mounted surface binds its available transport to the conversation's shared attachment controller. Detaching a view must not interrupt another editable view. Losing the last writable binding pauses uploads and retains local bytes; a new writable binding resumes them unless the Runtime is explicitly suspended. The attachment tile distinguishes preparation, capacity wait, pause, transfer and failure. Renderer diagnostics identify state transitions without file contents, names or staging credentials.
+
+Click, Enter and queue shortcuts require the complete draft attachment set. A missing or unready attachment blocks outbox capture without consuming text or files. When all files are staged, only an explicit submission sends the text and all selected IDs together. Removing an unwanted file remains an explicit edit.
 
 ## Queued content
 Execution leaves select/paste/drop/reference controls usable. Users may add/remove/send resources; staged copies survive queue removal and canonical bytes remain immutable.

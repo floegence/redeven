@@ -44,6 +44,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       copyReference: t(i18n, k('attachments.copyReference')),
       uploading: t(i18n, k('attachments.uploading')),
       queued: t(i18n, k('attachments.queued')),
+      preparingUpload: t(i18n, k('attachments.preparingUpload')),
+      uploadPaused: t(i18n, k('attachments.uploadPaused')),
       ready: t(i18n, k('attachments.ready')),
       failed: t(i18n, k('attachments.failed')),
       incompatible: t(i18n, k('attachments.incompatible')),

@@ -430,6 +430,8 @@ export type FlowerSurfaceCopy = Readonly<{
     copyReference: string;
     uploading: string;
     queued: string;
+    preparingUpload: string;
+    uploadPaused: string;
     ready: string;
     failed: string;
     incompatible: string;
@@ -961,6 +963,8 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     copyReference: 'Copy reference',
     uploading: 'Uploading',
     queued: 'Waiting to upload',
+    preparingUpload: 'Preparing upload',
+    uploadPaused: 'Upload paused',
     ready: 'Ready',
     failed: 'Upload failed',
     incompatible: 'Not supported by this model',

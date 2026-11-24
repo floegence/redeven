@@ -9,6 +9,7 @@ import type {
   FlowerQueuedTurnAttachment,
 } from '../contracts/flowerSurfaceContracts';
 import type { FlowerAttachmentController, FlowerAttachmentItem } from '../attachments/createFlowerAttachmentController';
+import { withFlowerRequestDeadline } from '../requestDeadline';
 
 export function flowerComposerDraftAttachments(
   items: readonly FlowerAttachmentItem[],
@@ -379,7 +380,7 @@ export function createFlowerComposerDraftCoordinator(
         promise: Promise.resolve(null as never),
         release,
       };
-      const creation = create().then((scope) => {
+      const acquisition = create().then((scope) => {
         const owner = operation.owner;
         if (disposed || !owner || owner.stagingScopeOperation !== operation) {
           void release(scope).catch(() => undefined);
@@ -391,7 +392,8 @@ export function createFlowerComposerDraftCoordinator(
         owner.releaseStagingScope = release;
         owner.attachmentController?.setStagingScope(scope);
         return scope;
-      }).finally(() => {
+      });
+      const creation = withFlowerRequestDeadline(() => acquisition, 'Attachment staging did not respond.').finally(() => {
         const owner = operation.owner;
         if (owner?.stagingScopeOperation === operation) owner.stagingScopeOperation = null;
       });

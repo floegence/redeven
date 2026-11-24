@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   FlowerAttachmentCapability,
   FlowerAttachmentStagingScope,
+  FlowerAttachmentUploadInput,
   FlowerAttachmentUploadProgress,
   FlowerStagedAttachment,
 } from '../contracts/flowerSurfaceContracts';
@@ -518,11 +519,15 @@ it('rebinds retained draft uploads and removal after readiness returns without l
   const first = vi.fn(async (input) => staged({ id: 'old-upload', file: input.file }));
   const next = vi.fn(async (input) => staged({ id: 'new-upload', file: input.file }));
   const remove = vi.fn(async () => {});
-  const controller = createFlowerAttachmentController({ capability: capability(), stagingScope, upload: first });
+  const controller = createFlowerAttachmentController({ capability: capability(), stagingScope });
+  const previous = controller.attachTransport({ upload: first }, true);
   controller.setSuspended(true);
   const file = new File(['retained'], 'notes.txt', { type: 'text/plain' });
   const [id] = controller.addFiles([file], 'file');
-  controller.setTransport({ upload: next, deleteStaged: remove });
+  previous.release();
+  const current = controller.attachTransport({ upload: next, deleteStaged: remove }, true);
+  expect(controller.snapshot().items[0].wait_reason).toBe('paused');
+  expect(next).not.toHaveBeenCalled();
   expect(controller.localFiles()).toEqual([{ local_id: id, file }]);
   controller.setSuspended(false);
   await controller.waitForIdle();
@@ -531,5 +536,29 @@ it('rebinds retained draft uploads and removal after readiness returns without l
   expect(controller.snapshot().items[0].status).toBe('staged_ready');
   controller.cancel(id);
   expect(remove).toHaveBeenCalledExactlyOnceWith('new-upload', stagingScope);
+  current.release();
   controller.dispose();
+});
+
+it('preserves an active attempt with a writable peer and pauses only on loss of the last writer', async () => {
+  const controller = createFlowerAttachmentController({ capability: capability(), stagingScope });
+  let rejectFirst!: (error: Error) => void;
+  const firstUpload = vi.fn((_input: FlowerAttachmentUploadInput) => new Promise<FlowerStagedAttachment>((_, reject) => { rejectFirst = reject; }));
+  const nextUpload = vi.fn(async (input: FlowerAttachmentUploadInput) => staged({ id: 'next', file: input.file }));
+  const first = controller.attachTransport({ upload: firstUpload }, true);
+  const peer = controller.attachTransport({ upload: nextUpload }, true);
+  const file = new File(['bytes'], 'image.png', { type: 'image/png' });
+  controller.addFiles([file], 'paste');
+  first.release();
+  expect(firstUpload.mock.calls[0][0].signal.aborted).toBe(false);
+  expect(nextUpload).not.toHaveBeenCalled();
+  peer.setAvailable(false);
+  expect(firstUpload.mock.calls[0][0].signal.aborted).toBe(true);
+  expect(controller.snapshot().items[0]).toMatchObject({ status: 'queued', wait_reason: 'paused' });
+  rejectFirst(new Error('Aborted'));
+  peer.setAvailable(true);
+  await controller.waitForIdle();
+  expect(nextUpload).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ file, request_id: firstUpload.mock.calls[0][0].request_id }));
+  expect(controller.snapshot().items[0]).toMatchObject({ status: 'staged_ready', staged: { attachment_id: 'next' } });
+  peer.release(); controller.dispose();
 });

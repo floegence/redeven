@@ -16,6 +16,7 @@ const copy: FlowerAttachmentLaneCopy = {
   listLabel: 'Attachments', retry: 'Retry', reselect: 'Select file', cancel: 'Cancel', remove: 'Remove',
   restore: 'Restore', preview: 'Preview', copyReference: 'Copy reference', uploading: 'Uploading',
   queued: 'Queued', ready: 'Ready', failed: 'Failed', incompatible: 'Incompatible',
+  preparingUpload: 'Preparing upload', uploadPaused: 'Upload paused',
   reselectRequired: 'Select again', errorTooLarge: 'Too large', errorCountExceeded: 'Too many',
   errorTotalSizeExceeded: 'Total too large', errorUnsupported: 'Unsupported',
   errorInvalidEncoding: 'Invalid encoding', errorUploadFailed: 'Upload failed',

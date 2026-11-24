@@ -19,6 +19,8 @@ export type FlowerAttachmentLaneCopy = Readonly<{
   copyReference: string;
   uploading: string;
   queued: string;
+  preparingUpload: string;
+  uploadPaused: string;
   ready: string;
   failed: string;
   incompatible: string;
@@ -70,8 +72,9 @@ function formatIECBytes(bytes: number, locale?: string): string {
 
 function itemStatus(item: FlowerAttachmentItem, copy: FlowerAttachmentLaneCopy): string {
   switch (item.status) {
-    case 'local_validating':
-    case 'queued': return copy.queued;
+    case 'local_validating': return copy.preparingUpload;
+    case 'queued': return item.wait_reason === 'paused' ? copy.uploadPaused
+      : item.wait_reason === 'capability' || item.wait_reason === 'staging' ? copy.preparingUpload : copy.queued;
     case 'uploading': return copy.uploading;
     case 'staged_ready': return copy.ready;
     case 'reselect_required': return copy.reselectRequired;
@@ -99,13 +102,17 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
   const [failedPreviews, setFailedPreviews] = createSignal<ReadonlySet<string>>(new Set());
   const [announcement, setAnnouncement] = createSignal<Readonly<{ id: number; text: string }> | null>(null);
   let announcementID = 0;
-  let previousStatuses = new Map<string, FlowerAttachmentItem['status']>();
+  let previousItems = new Map<string, FlowerAttachmentItem>();
   createEffect(() => {
     const messages: string[] = [];
-    const currentStatuses = new Map<string, FlowerAttachmentItem['status']>();
+    const currentItems = new Map<string, FlowerAttachmentItem>();
     for (const item of props.items) {
-      const previous = previousStatuses.get(item.local_id);
-      currentStatuses.set(item.local_id, item.status);
+      const previousItem = previousItems.get(item.local_id);
+      const previous = previousItem?.status;
+      currentItems.set(item.local_id, item);
+      if (previous !== item.status || previousItem?.wait_reason !== item.wait_reason) {
+        console.debug('Flower attachment state changed.', { local_id: item.local_id, status: item.status, wait_reason: item.wait_reason });
+      }
       if (!previous && (item.status === 'upload_error' || item.status === 'validation_error')) {
         messages.push(props.copy.uploadFailedAnnouncement(item.name));
       } else if (!previous) {
@@ -116,7 +123,7 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
         messages.push(props.copy.uploadFailedAnnouncement(item.name));
       }
     }
-    previousStatuses = currentStatuses;
+    previousItems = currentItems;
     if (messages.length > 0) setAnnouncement({ id: ++announcementID, text: messages.join(' ') });
   });
   const removeWithFocus = (localID: string) => {
@@ -230,6 +237,7 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
               data-attachment-kind={image() ? 'image' : 'file'}
               data-attachment-source={item().source}
               data-attachment-status={item().status}
+              data-attachment-wait-reason={item().wait_reason}
               aria-label={[
                 item().name,
                 formatIECBytes(item().size_bytes, props.locale),

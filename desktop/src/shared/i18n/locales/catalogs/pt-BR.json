@@ -283,6 +283,8 @@
       "copyReference": "Copiar referência",
       "uploading": "Enviando",
       "queued": "Aguardando envio",
+      "preparingUpload": "Preparando envio",
+      "uploadPaused": "Envio pausado",
       "ready": "Pronto",
       "failed": "Falha no envio",
       "incompatible": "Não compatível com este modelo",

@@ -27,6 +27,8 @@ export const flowerSurfaceEnUS = {
     copyReference: 'Copy reference',
     uploading: 'Uploading',
     queued: 'Waiting to upload',
+    preparingUpload: 'Preparing upload',
+    uploadPaused: 'Upload paused',
     ready: 'Ready',
     failed: 'Upload failed',
     incompatible: 'Not supported by this model',

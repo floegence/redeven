@@ -45,6 +45,7 @@ export type FlowerAttachmentItem = Readonly<{
   size_bytes: number;
   text_stats?: Readonly<{ code_points: number; lines: number }>;
   status: FlowerAttachmentItemStatus;
+  wait_reason?: 'paused' | 'capability' | 'staging' | 'capacity';
   loaded_bytes: number;
   total_bytes?: number;
   progress_indeterminate: boolean;
@@ -89,8 +90,10 @@ export type FlowerLongTextAddResult =
   | Readonly<{ kind: 'accepted'; local_id: string }>
   | Readonly<{ kind: 'rejected'; error_code: FlowerAttachmentErrorCode }>;
 
+type AttachmentTransport = Pick<FlowerAttachmentControllerOptions, 'upload' | 'deleteStaged' | 'readStagedLongText'>;
+
 export type FlowerAttachmentController = Readonly<{
-  setTransport: (transport: Pick<FlowerAttachmentControllerOptions, 'upload' | 'deleteStaged' | 'readStagedLongText'>) => void;
+  attachTransport: (transport: AttachmentTransport, available: boolean) => { setAvailable: (available: boolean) => void; release: () => void };
   localFiles: () => readonly Readonly<{ local_id: string; file: File }>[];
   restoreLocalFiles: (files: readonly Readonly<{ local_id: string; file: File }>[]) => void;
   setSuspended: (suspended: boolean) => void;
@@ -199,12 +202,14 @@ function uploadFailure(error: unknown): Readonly<{ code: FlowerAttachmentErrorCo
 export function createFlowerAttachmentController(
   options: FlowerAttachmentControllerOptions,
 ): FlowerAttachmentController {
-  let transport = options;
+  let transport: AttachmentTransport = options;
+  const bindings = new Set<{ transport: AttachmentTransport; available: boolean }>();
   let capability = options.capability ?? null;
   let capabilityUnavailable = false;
   let stagingScope = options.stagingScope ?? null;
   let disposed = false;
   let suspended = false;
+  let explicitlySuspended = false;
   const concurrency = Math.max(1, Math.floor(options.concurrency ?? FLOWER_ATTACHMENT_UPLOAD_CONCURRENCY));
   const now = options.now ?? Date.now;
   let longTextOrdinal = 0;
@@ -223,7 +228,8 @@ export function createFlowerAttachmentController(
   const snapshot = (): FlowerAttachmentControllerSnapshot => ({
     capability,
     staging_scope: stagingScope,
-    items: items.map(readonlyItem),
+    items: items.map(item => item.status === 'queued' ? { ...readonlyItem(item), wait_reason: suspended || !transport.upload ? 'paused'
+      : !capability ? 'capability' : !stagingScope ? 'staging' : 'capacity' } : readonlyItem(item)),
     active_uploads: items.filter((item) => item.status === 'uploading').length,
     queued_uploads: items.filter((item) => item.status === 'queued').length,
   });
@@ -294,6 +300,7 @@ export function createFlowerAttachmentController(
       const controller = new AbortController();
       item.controller = controller;
       const upload = transport.upload;
+      const deleteStaged = transport.deleteStaged;
       const uploadCapability = capability;
       const uploadStagingScope = stagingScope;
       const uploadPromise = upload({
@@ -318,7 +325,7 @@ export function createFlowerAttachmentController(
         if (item.attempt_id !== attemptID || item.status !== 'uploading') {
           const current = items.find((candidate) => candidate.local_id === item.local_id);
           if (!current || current.request_id !== uploadRequestID) {
-            if (staged.attachment_id) void transport.deleteStaged?.(staged.attachment_id, uploadStagingScope).catch(() => undefined);
+            if (staged.attachment_id) void deleteStaged?.(staged.attachment_id, uploadStagingScope).catch(() => undefined);
             return;
           }
           if (current.staged?.attachment_id === staged.attachment_id) return;
@@ -332,7 +339,7 @@ export function createFlowerAttachmentController(
             current.error_code = undefined;
             return;
           }
-          if (staged.attachment_id) void transport.deleteStaged?.(staged.attachment_id, uploadStagingScope).catch(() => undefined);
+          if (staged.attachment_id) void deleteStaged?.(staged.attachment_id, uploadStagingScope).catch(() => undefined);
           return;
         }
         applyStagedMetadata(item, staged);
@@ -382,8 +389,34 @@ export function createFlowerAttachmentController(
     return localID;
   };
 
+  const syncTransport = () => {
+    if (disposed) return;
+    const active = [...bindings].find(binding => binding.available && binding.transport.upload);
+    transport = active?.transport ?? options;
+    const pause = explicitlySuspended || !transport.upload;
+    if (suspended === pause) { if (!pause) pump(); return; }
+    suspended = pause;
+    if (pause) {
+      for (const item of items) {
+        if (item.status !== 'uploading') continue;
+        invalidateAttempt(item);
+        item.status = 'queued';
+      }
+    }
+    emit();
+    pump();
+  };
+
   return {
-    setTransport: (next) => { transport = next; },
+    attachTransport: (next, available) => {
+      const binding = { transport: next, available };
+      bindings.add(binding);
+      syncTransport();
+      return {
+        setAvailable: ready => { binding.available = ready; syncTransport(); },
+        release: () => { bindings.delete(binding); syncTransport(); },
+      };
+    },
     localFiles: () => items.flatMap(item => item.file ? [{ local_id: item.local_id, file: item.file }] : []),
     restoreLocalFiles: (files) => {
       for (const restored of files) {
@@ -398,16 +431,8 @@ export function createFlowerAttachmentController(
       pump();
     },
     setSuspended: (next) => {
-      if (suspended === next) return;
-      suspended = next;
-      if (next) {
-        for (const item of items) {
-          if (item.status !== 'uploading') continue;
-          invalidateAttempt(item);
-          item.status = 'queued';
-        }
-        emit();
-      } else pump();
+      explicitlySuspended = next;
+      syncTransport();
     },
     snapshot,
     subscribe: (listener) => {
@@ -646,6 +671,7 @@ export function createFlowerAttachmentController(
     },
     dispose: () => {
       disposed = true;
+      bindings.clear();
       for (const item of items) {
         invalidateAttempt(item);
         releaseLocalPreviewURL(item);

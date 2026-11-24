@@ -5229,6 +5229,8 @@
       "copyReference": "参照をコピー",
       "uploading": "アップロード中",
       "queued": "アップロード待ち",
+      "preparingUpload": "アップロードを準備中",
+      "uploadPaused": "アップロードを一時停止中",
       "ready": "準備完了",
       "failed": "アップロードに失敗しました",
       "incompatible": "このモデルではサポートされていません",
