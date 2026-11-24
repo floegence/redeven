@@ -6,11 +6,13 @@ import (
 	"time"
 
 	flprovider "github.com/floegence/floret/v7/provider"
+	"github.com/floegence/redeven/internal/config"
 	responses "github.com/openai/openai-go/v3/responses"
 )
 
-func (p *openAIProvider) httpMeasurementIdentity() string {
-	if !p.officialOpenAI || p.transportIdentity.Account == "" {
+func (p *openAIProvider) httpMeasurementIdentity(model string) string {
+	kimi := p.providerType == "kimi_code" && model == "k3.1-pro" && config.IsKimiCodeEndpoint(p.transportIdentity.Endpoint) && p.measurementCredential != ""
+	if (!p.officialOpenAI && !kimi) || p.transportIdentity.Account == "" {
 		return ""
 	}
 	return "http:" + openAIHash([]any{p.transportIdentity, p.measurementCredential})
@@ -24,24 +26,50 @@ func (p *openAIProvider) preparedMeasurementIdentity(req ModelGatewayRequest) st
 			return "ws:" + openAIHash(p.transportIdentity) + ":" + e.measurementID
 		}
 	}
-	return p.httpMeasurementIdentity()
+	return p.httpMeasurementIdentity(req.Model)
+}
+
+func (p *openAIProvider) kimiMeasuredInput(model json.RawMessage, completed responses.Response, response *http.Response) bool {
+	if response == nil || response.Request == nil || response.Request.URL == nil || response.Request.URL.String() != p.transportIdentity.Endpoint+"/responses" {
+		return false
+	}
+	var requested string
+	if json.Unmarshal(model, &requested) != nil || requested != completed.Model || completed.Truncation != "disabled" || completed.PreviousResponseID != "" {
+		return false
+	}
+	usage := completed.Usage
+	if !usage.JSON.InputTokens.Valid() || !usage.JSON.OutputTokens.Valid() || !usage.JSON.TotalTokens.Valid() || usage.InputTokens <= 0 || usage.TotalTokens-usage.OutputTokens != usage.InputTokens {
+		return false
+	}
+	for _, item := range completed.Output {
+		switch item.Type {
+		case "message", "reasoning", "function_call":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // These facts come from this response or this socket's handshake. A protocol
 // name, configured model or a prior HTTP response cannot establish inclusion.
 func (p *openAIProvider) responseMeasurement(payload []byte, completed responses.Response, result ModelGatewayResult, lease *openAIConnectionLease, response *http.Response) *flprovider.RequestMeasurement {
-	if !p.officialOpenAI || p.transportIdentity.Account == "" || completed.Status != "completed" || completed.ID == "" || !result.Usage.InputTokensReported || !result.Usage.Available {
+	identity := p.httpMeasurementIdentity(completed.Model)
+	if identity == "" || completed.Status != "completed" || completed.ID == "" || !result.Usage.InputTokensReported || !result.Usage.Available {
 		return nil
 	}
-	identity, included := p.httpMeasurementIdentity(), false
+	included := false
 	if lease != nil {
 		identity = "ws:" + openAIHash(p.transportIdentity) + ":" + lease.entry.measurementID
 		included = lease.entry.reasoningIncluded
-	} else if response != nil {
+	} else if response != nil && p.officialOpenAI {
 		included = response.Header.Values("x-reasoning-included") != nil
 	}
 	var body map[string]json.RawMessage
 	if json.Unmarshal(payload, &body) != nil || len(body["previous_response_id"]) > 0 {
+		return nil
+	}
+	if p.providerType == "kimi_code" && (lease != nil || !p.kimiMeasuredInput(body["model"], completed, response)) {
 		return nil
 	}
 	// Hosted execution can aggregate hidden calls. It has no complete-input proof.

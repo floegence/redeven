@@ -6,11 +6,15 @@ import (
 	"strings"
 )
 
+func IsKimiCodeEndpoint(baseURL string) bool {
+	endpoint := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	return endpoint == "https://api.kimi.com/coding/v1" || endpoint == "https://api.kimi.ai/coding/v1"
+}
+
 // Kimi Code is a user-owned subscription, separate from the Moonshot API.
 // An unrecognized model can be silently routed elsewhere by the service.
 func validateKimiCodeProvider(p AIProvider) error {
-	endpoint := strings.TrimRight(strings.TrimSpace(p.BaseURL), "/")
-	if endpoint != "https://api.kimi.com/coding/v1" && endpoint != "https://api.kimi.ai/coding/v1" {
+	if !IsKimiCodeEndpoint(p.BaseURL) {
 		return fmt.Errorf("Kimi Code requires an official coding endpoint")
 	}
 	if p.ModelSelection != nil {

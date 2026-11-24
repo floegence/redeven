@@ -3,7 +3,7 @@ type: Runtime Qualification
 title: Flower context qualification methods and historical attribution limits
 tags: [ai, flower, context, compaction, qualification]
 lifecycle: active_evidence
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Qualify published Floret context through production Runtime/surfaces with isolat
 `scripts/check_flower_context_ollama.sh` is explicit, outside CI/push gates. Small history requires one noop/context_too_small, no summary request, retained facts; manual crosses target independently of automatic pressure, growth separately exercises engine/pre_request/threshold. Browser checks own keyboard/tooltips/localization/errors. Close owned services/proxy/stores; only successful process exit certifies all scenarios.
 
 # Evidence
+
+For official Kimi Code, explicitly supply `REDEVEN_KIMI_CONTEXT_TEST_ENDPOINT` and `REDEVEN_KIMI_CONTEXT_TEST_KEY` from the selected local profile without logging credentials. Run `GOWORK=off go test ./internal/ai -run '^TestKimiCodeLive(ContextCalibration|FullWindowToolReplay)$' -count=1 -v` through the local test entry. Both lanes use synthetic data only. The six-image thread compares pressure against native usage, crosses a reduced threshold, installs one summary and continues. The full-window lane uses two synthetic tool exchanges and six desktop/mobile previews to check that an unchanged prefix still fits when the uncalibrated estimate crosses 224,132 tokens. Neither lane sends an existing conversation or executes the synthetic tool calls. Desktop remote sources without end-to-end measurement proof continue to use conservative estimates.
 
 October25 v7.87.0 UI compaction/collapse/reopen/reload passed5.323s. Original fixture lacked reading interest and failed; opening canonical window/published SSE restored coverage without production/assertion changes. Private historical-copy/real-provider lanes were not rerun. Schema23→24 migration/adoption passed with original one-second race timeout retained; Go/race/Node passed while nine browser failures reproduced baseline e5781b318. Official-account character/usage scopes imply no causal token share. `flower_compaction_ui_test.go` and [managed context](../ai/flower-managed-model-context.md) own current evidence; Git retains earlier provider/cache details.
 

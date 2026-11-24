@@ -245,6 +245,20 @@ it('keeps canonical decision diagnostics out of the concise message estimate', (
   expect(compactionDividerDetail(compaction({ decision }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('Token counts unavailable.');
 });
 
+it('explains automatic token pressure from the frozen decision only', () => {
+  const copy = DEFAULT_FLOWER_SURFACE_COPY;
+  const pressure = { compaction_needed: true, projected_input_tokens: 230534, threshold_tokens: 224132, context_window_tokens: 249036, pressure_source: 'full_request_estimate' };
+  const operation = compaction({ status: 'compacting', trigger: 'pre_request', reason: 'threshold', tokens_before: 107303, decision: { pressure } });
+  const detail = compactionDividerDetail(operation, copy);
+  expect(detail).toContain(copy.chat.compactionDivider.threshold('230.5k', '224.1k'));
+  expect(detail).toContain(copy.chat.compactionDivider.estimatedHistory);
+  expect(detail).toContain('249k');
+  expect(detail).toContain(copy.chat.compactionDivider.messageEstimate('107.3k'));
+  for (const alternate of [{ ...operation, decision: undefined }, { ...operation, reason: 'manual' }, { ...operation, decision: { pressure: { ...pressure, threshold_tokens: undefined } } }]) {
+    expect(compactionDividerDetail(alternate, copy)).not.toContain('224.1k');
+  }
+});
+
 it('keeps every lifecycle detail short without claiming unsuccessful token savings', () => {
   const copy = DEFAULT_FLOWER_SURFACE_COPY;
   expect(compactionDividerDetail(compaction({ status: 'compacting', tokens_before: 128400 }), copy)).toBe('Preparing summary · Message text estimate: ≈ 128.4k tokens');

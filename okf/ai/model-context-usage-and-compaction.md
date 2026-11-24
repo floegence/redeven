@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Context usage, measurement and compaction
 tags: [ai, models, context, compaction]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -23,8 +23,12 @@ RPC reconstructs upstream typed cause before Engine recovery; version handshake 
 ### Timeline
 One compact row/short separators and surface-owned tooltip, no expansion/reflow. Success explicitly labels message-text estimates, not full request input. Localize absent/running/canceled counts; wrap original errors and localize only missing fallback. Tooltip follows surface/global theme, prefers above unless bounded, permits hover/selection through delayed pointer exit, and dismisses on Escape/Tab/blur/outside/process collapse. Retain touch/keyboard and independent Retry.
 
+Automatic token-pressure rows show the projected input and threshold from the frozen decision. Details distinguish the effective window, measured history plus estimated additions, and an uncalibrated full estimate from message-text savings. Never backfill a historical decision with the latest thread reading.
+
 ## Request measurement
 Pressure uses qualified native prefix plus remaining frozen estimate, or full estimate without matching proof. Desktop prepares on credential owner, returning estimate/fingerprint; execution/refits/retries share frozen input. DeepSeek uses upstream credential-scoped expiring authorized image uploads across preparations. RPC claims native proof only if transferred and validated.
+
+Official Kimi Code `k3.1-pro` HTTP Responses may qualify the submitted input only: the completed response must confirm the requested model, disabled truncation and consistent native input/output totals. Cached input counts once. No hidden continuation, hosted execution, encrypted reasoning or response-end calibration. Floret checks the attempt, execution identity and unchanged prefix before projecting new text, tool exchanges and images. Other Kimi models remain unqualified. The opt-in `TestKimiCodeLiveContextCalibration` compares both estimates with actual service usage on synthetic input and exercises automatic compression in a reduced test window.
 
 Logical preparation context owns Desktop handles through settlement/discard; closing one attempt retains replay while context lives. Published Floret v7.107.4 validates saved DeepSeek assistant boundaries within Runtime-grouped messages when Retry adds a tool after reasoning. Forward opaque state unchanged; restart/Fork retain effects/history without replay.
 

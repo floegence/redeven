@@ -30,8 +30,8 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
   dispose = render(() => <FlowerContextCompactionDivider copy={copy} decoration={{
     decoration_id: 'context-compaction:one', kind: 'context_compaction', ordinal: 0,
     anchor: { target_kind: 'message', message_id: 'message-1', edge: 'after' },
-    compaction: { operation_id: 'one', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', tokens_before: 159143, tokens_after_estimate: 17462, updated_at_ms: 1,
-      decision: { pressure: { projected_input_tokens: 480000, threshold_tokens: 472500, request_safe_limit_tokens: 500000, pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' },
+    compaction: { operation_id: 'one', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', reason: 'threshold', trigger: 'pre_request', tokens_before: 159143, tokens_after_estimate: 17462, updated_at_ms: 1,
+      decision: { pressure: { compaction_needed: true, projected_input_tokens: 480000, threshold_tokens: 472500, context_window_tokens: 525000, request_safe_limit_tokens: 500000, pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' },
         before: { payload_fingerprint: 'trigger', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {}, calibration_request_id: 'qualified-request' },
         after: { payload_fingerprint: 'replacement', provider: 'test', model: 'model', estimated_input_tokens: 37594, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {} } },
     },
@@ -40,7 +40,11 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
   await userEvent.hover(trigger);
   const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
   await expect.poll(() => getComputedStyle(tooltip).opacity).toBe('1');
-  expect(tooltip.textContent).toBe(copy.chat.compactionDivider.tokenChange('159.1k', '17.5k'));
+  expect(trigger.textContent).toContain(copy.chat.compactionDivider.threshold('480k', '472.5k'));
+  expect(trigger.scrollWidth).toBeLessThanOrEqual(trigger.clientWidth);
+  expect(tooltip.textContent).toContain(copy.chat.compactionDivider.tokenChange('159.1k', '17.5k'));
+  expect(tooltip.textContent).toContain(copy.chat.compactionDivider.measuredHistory);
+  expect(tooltip.textContent).toContain('525k');
   expect(tooltip.scrollWidth).toBeLessThanOrEqual(tooltip.clientWidth);
   const bounds = tooltip.getBoundingClientRect();
   expect(bounds.left).toBeGreaterThanOrEqual(0);
@@ -48,7 +52,7 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
   expect(bounds.top).toBeGreaterThanOrEqual(0);
   expect(bounds.bottom).toBeLessThanOrEqual(640);
   expect(tooltip.scrollHeight).toBeLessThanOrEqual(tooltip.clientHeight);
-  expect(bounds.height).toBeLessThan(52);
+  expect(bounds.bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top);
   expect(getComputedStyle(tooltip).whiteSpace).toBe('pre-wrap');
   trigger.focus();
   await userEvent.keyboard('{Escape}');

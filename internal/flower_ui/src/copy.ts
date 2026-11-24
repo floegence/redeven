@@ -837,6 +837,9 @@ export type FlowerSurfaceCopy = Readonly<{
       unavailableDetail: string;
       tokenChange: (before: string, after: string) => string;
       messageEstimate: (tokens: string) => string;
+      threshold: (input: string, limit: string) => string;
+      measuredHistory: string;
+      estimatedHistory: string;
       requestBytes: (actual: string, limit: string) => string;
       providerBytes: string;
       compactingImages: string;
@@ -1425,6 +1428,9 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       unavailableDetail: 'Token counts unavailable.',
       tokenChange: (before, after) => 'Message text estimate: ≈ ' + before + ' → ' + after + ' tokens',
       messageEstimate: (tokens) => 'Message text estimate: ≈ ' + tokens + ' tokens',
+      threshold: (input, limit) => `Estimated input ≈ ${input} · Compression threshold ${limit} tokens`,
+      measuredHistory: 'Prior measured input plus estimated additions',
+      estimatedHistory: 'Full request estimate without a verified prior measurement',
       requestBytes: (actual, limit) => 'Request size ' + actual + ' MiB exceeds the ' + limit + ' MiB transport limit',
       compactingImages: 'Organizing image history…',
       imageCount: (actual, limit) => actual + ' images exceed the ' + limit + '-image request limit',

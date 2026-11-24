@@ -5,7 +5,7 @@ import { Dynamic } from 'solid-js/web';
 
 import type { FlowerTimelineDecoration } from '../contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from '../copy';
-import { compactionDividerDetail, compactionDividerLabel } from './flowerContextPresentation';
+import { compactionDividerDetail, compactionDividerLabel, compactionThresholdLabel } from './flowerContextPresentation';
 
 function FlowerContextCompactionRunningIcon() {
   return (
@@ -25,6 +25,7 @@ export function FlowerContextCompactionDivider(props: {
   const compaction = createMemo(() => props.decoration.compaction);
   const detail = createMemo(() => compactionDividerDetail(compaction(), props.copy));
   const label = createMemo(() => compactionDividerLabel(compaction(), props.copy));
+  const threshold = createMemo(() => compactionThresholdLabel(compaction(), props.copy));
   const running = createMemo(() => compaction().status === 'compacting');
   const statusIcon = () => {
     switch (compaction().status) {
@@ -133,7 +134,7 @@ export function FlowerContextCompactionDivider(props: {
             <FlowerContextCompactionRunningIcon />
           </Show>
           <span class="flower-compaction-divider-copy">
-            <span class="flower-compaction-divider-label">{label()}</span>
+            <span class="flower-compaction-divider-label">{label()}<Show when={threshold()}> · {threshold()}</Show></span>
           </span>
         </div>
         <Show when={props.onRetry}>

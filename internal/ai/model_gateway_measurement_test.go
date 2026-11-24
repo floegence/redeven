@@ -29,6 +29,54 @@ func TestFlowerUnboundPreparedInputDoesNotFingerprintPayload(t *testing.T) {
 	}
 }
 
+func TestKimiCodeQualifiesOnlyVerifiedInput(t *testing.T) {
+	const endpoint = "https://api.kimi.com/coding/v1"
+	const payload = `{"model":"k3.1-pro","input":[{"role":"user","content":"synthetic"}]}`
+	const completion = `{"model":"k3.1-pro","id":"response","status":"completed","truncation":"disabled","usage":{"input_tokens":120,"input_tokens_details":{"cached_tokens":40},"output_tokens":10,"total_tokens":130}}`
+	for _, tc := range []struct {
+		name, endpoint, payload, completion string
+		want                                bool
+	}{
+		{"complete", endpoint, payload, completion, true},
+		{"other_endpoint", "https://example.invalid/coding/v1", payload, completion, false},
+		{"routed_model", endpoint, payload, strings.ReplaceAll(completion, "k3.1-pro", "k3"), false},
+		{"wrong_requested_model", endpoint, strings.ReplaceAll(payload, "k3.1-pro", "k3"), completion, false},
+		{"wrong_total", endpoint, payload, strings.ReplaceAll(completion, `"total_tokens":130`, `"total_tokens":131`), false},
+		{"hosted_output", endpoint, payload, strings.Replace(completion, `"usage":`, `"output":[{"type":"web_search_call"}],"usage":`, 1), false},
+		{"missing_truncation", endpoint, payload, strings.Replace(completion, `"truncation":"disabled",`, "", 1), false},
+		{"truncated", endpoint, payload, strings.Replace(completion, "disabled", "auto", 1), false},
+		{"incomplete", endpoint, payload, strings.Replace(completion, "completed", "incomplete", 1), false},
+		{"no_input_count", endpoint, payload, strings.Replace(completion, `"input_tokens":120,`, "", 1), false},
+		{"hosted_tool", endpoint, strings.Replace(payload, `"input":`, `"tools":[{"type":"web_search"}],"input":`, 1), completion, false},
+		{"continuation", endpoint, strings.Replace(payload, `"input":`, `"previous_response_id":"old","input":`, 1), completion, false},
+		{"opaque", endpoint, strings.Replace(payload, `"role":"user"`, `"encrypted_content":"opaque"`, 1), completion, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gateway, err := newProviderAdapter("kimi_code", tc.endpoint, "fixture", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			configureOpenAIConnections(gateway, "subscription", tc.endpoint, "test-account", nil)
+			var completed responses.Response
+			if err := json.Unmarshal([]byte(tc.completion), &completed); err != nil {
+				t.Fatal(err)
+			}
+			usage, _ := turnUsageFromOpenAIResponse(completed.Usage)
+			request, err := http.NewRequest(http.MethodPost, tc.endpoint+"/responses", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			evidence := gateway.(*openAIProvider).responseMeasurement([]byte(tc.payload), completed, ModelGatewayResult{Usage: usage}, nil, &http.Response{Request: request})
+			if (evidence != nil) != tc.want {
+				t.Fatalf("qualified=%t, want %t", evidence != nil, tc.want)
+			}
+			if evidence != nil && (!evidence.CompleteInput || evidence.OpaqueInput || evidence.ResponseEnd.Fingerprint != "" || evidence.Input.ExecutionIdentity == "" || usage.InputTokens+usage.CacheReadTokens != 120) {
+				t.Fatal("invalid full-input measurement")
+			}
+		})
+	}
+}
+
 func TestResponsesHTTPMeasurementUsesCurrentResponseEvidence(t *testing.T) {
 	for _, known := range []bool{false, true} {
 		for _, included := range []bool{false, true} {

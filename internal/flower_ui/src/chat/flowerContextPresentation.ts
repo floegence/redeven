@@ -210,7 +210,27 @@ export function compactionDividerLabel(compaction: FlowerContextCompaction, copy
   }
 }
 
+export function compactionThresholdLabel(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
+  const pressure = compaction.decision?.pressure;
+  if (compaction.reason !== 'threshold' || compaction.trigger !== 'pre_request' || compaction.decision?.capacity || !pressure?.compaction_needed) return '';
+  const input = pressure.projected_input_tokens;
+  const limit = pressure.threshold_tokens;
+  if (!input || !limit || input < limit) return '';
+  return copy.chat.compactionDivider.threshold(formatContextTokenCount(input), formatContextTokenCount(limit));
+}
+
 export function compactionDividerDetail(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
+  const threshold = compactionThresholdLabel(compaction, copy);
+  const lifecycle = compactionLifecycleDetail(compaction, copy);
+  if (!threshold) return lifecycle;
+  const pressure = compaction.decision!.pressure;
+  const source = pressure.pressure_source === 'usage_anchored_delta' ? copy.chat.compactionDivider.measuredHistory
+    : pressure.pressure_source === 'full_request_estimate' ? copy.chat.compactionDivider.estimatedHistory : '';
+  const window = formatContextTokenCount(pressure.context_window_tokens);
+  return [threshold, window && `${copy.settings.dialog.contextWindow}: ${window}`, source, lifecycle].filter(Boolean).join(' · ');
+}
+
+function compactionLifecycleDetail(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
   if (compaction.status === 'noop') {
     switch (compaction.reason) {
       case 'context_too_small': return copy.chat.compactionContextTooSmall;

@@ -8971,7 +8971,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-06",
+        "reviewed_at": "2026-11-24",
         "tags": [
           "ai",
           "compaction",
@@ -8981,15 +8981,15 @@
         "title": "Context usage, measurement and compaction",
         "type": "AI Runtime Contract"
       },
-      "body_length": 4436,
+      "body_length": 5407,
       "summary": "Floret owns confirmed usage, pressure, bounded compaction and canonical installation. Redeven projects independent token/byte/image evidence; exact image counts/decoded bytes retain preparation/response stage and never occupy another unit's fields. Failed compaction never installs a partial checkpoint. Hosts present these facts without reconstructing canonical model history.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Usage and recovery\n### Evidence and projection\nRetain frozen trigger candidates, pressure and validated replacement. Install complete actor-owned context before version publication. Changed context bypasses text cadence; equal snapshots coalesce bounded text. Host never accumulates usage, reconstructs lifecycle, invents budgets or infers capacity from weights.\n\n### Independent capacity evidence\nPublished request-byte/image evidence is independent of token pressure. Preparation failures retain actual/limit bytes; HTTP413 invents no counts. Keep last confirmed token ratio even if low and explain the separate capacity cause/message-text estimate. Cause-only events, reload and Desktop RPC preserve this distinction; absent historical evidence is unknown, without error-text inference.\n\nRPC reconstructs upstream typed cause before Engine recovery; version handshake rejects incompatible peers. Localized inline image-history organizing divider shows measured details. Floret owns bounded ordered image-summary batches, protected current inputs, replacement validation and schema34 migration. Failed/canceled summaries install no partial checkpoint; completed tools never replay.\n\n### Timeline\nOne compact row/short separators and surface-owned tooltip, no expansion/reflow. Success explicitly labels message-text estimates, not full request input. Localize absent/running/canceled counts; wrap original errors and localize only missing fallback. Tooltip follows surface/global theme, prefers above unless bounded, permits hover/selection through delayed pointer exit, and dismisses on Escape/Tab/blur/outside/process collapse. Retain touch/keyboard and independent Retry.\n\n## Request measurement\nPressure uses qualified native prefix plus remaining frozen estimate, or full estimate without matching proof. Desktop prepares on credential owner, returning estimate/fingerprint; execution/refits/retries share frozen input. DeepSeek uses upstream credential-scoped expiring authorized image uploads across preparations. RPC claims native proof only if transferred and validated.\n\nLogical preparation context owns Desktop handles through settlement/discard; closing one attempt retains replay while context lives. Published Floret v7.107.4 validates saved DeepSeek assistant boundaries within Runtime-grouped messages when Retry adds a tool after reasoning. Forward opaque state unchanged; restart/Fork retain effects/history without replay.\n\nOne-part request credit, bounded response reassembly and per-request cancellation isolate slow consumers. Handle ownership transfers only on client acknowledgement; earlier cancellation releases Desktop resources. Old peers fail handshake. Upstream owns90% threshold/output reservation. Unknown gateways, hosted execution, automatic truncation and hidden continuation provide no measurement proof. Failed/canceled attempts provide no committed response evidence.\n\n## Manual compaction\nPure compact stops after install/noop. Goal continuation prepares context under existing Engine/current review in the same execution; upstream owns Stop/Retry/restart.\n\n### Explicit manual intent\nPOST /_redeven_proxy/api/ai/threads/{id}/context/compact accepts storage_generation/client_request_id/optional continue_goal. True becomes goal_continuation only when admission finds an active canonical Goal. Failure/noop retains actionable result.",
-          "char_count": 3377
+          "body": "## Usage and recovery\n### Evidence and projection\nRetain frozen trigger candidates, pressure and validated replacement. Install complete actor-owned context before version publication. Changed context bypasses text cadence; equal snapshots coalesce bounded text. Host never accumulates usage, reconstructs lifecycle, invents budgets or infers capacity from weights.\n\n### Independent capacity evidence\nPublished request-byte/image evidence is independent of token pressure. Preparation failures retain actual/limit bytes; HTTP413 invents no counts. Keep last confirmed token ratio even if low and explain the separate capacity cause/message-text estimate. Cause-only events, reload and Desktop RPC preserve this distinction; absent historical evidence is unknown, without error-text inference.\n\nRPC reconstructs upstream typed cause before Engine recovery; version handshake rejects incompatible peers. Localized inline image-history organizing divider shows measured details. Floret owns bounded ordered image-summary batches, protected current inputs, replacement validation and schema34 migration. Failed/canceled summaries install no partial checkpoint; completed tools never replay.\n\n### Timeline\nOne compact row/short separators and surface-owned tooltip, no expansion/reflow. Success explicitly labels message-text estimates, not full request input. Localize absent/running/canceled counts; wrap original errors and localize only missing fallback. Tooltip follows surface/global theme, prefers above unless bounded, permits hover/selection through delayed pointer exit, and dismisses on Escape/Tab/blur/outside/process collapse. Retain touch/keyboard and independent Retry.\n\nAutomatic token-pressure rows show the projected input and threshold from the frozen decision. Details distinguish the effective window, measured history plus estimated additions, and an uncalibrated full estimate from message-text savings. Never backfill a historical decision with the latest thread reading.\n\n## Request measurement\nPressure uses qualified native prefix plus remaining frozen estimate, or full estimate without matching proof. Desktop prepares on credential owner, returning estimate/fingerprint; execution/refits/retries share frozen input. DeepSeek uses upstream credential-scoped expiring authorized image uploads across preparations. RPC claims native proof only if transferred and validated.\n\nOfficial Kimi Code `k3.1-pro` HTTP Responses may qualify the submitted input only: the completed response must confirm the requested model, disabled truncation and consistent native input/output totals. Cached input counts once. No hidden continuation, hosted execution, encrypted reasoning or response-end calibration. Floret checks the attempt, execution identity and unchanged prefix before projecting new text, tool exchanges and images. Other Kimi models remain unqualified. The opt-in `TestKimiCodeLiveContextCalibration` compares both estimates with actual service usage on synthetic input and exercises automatic compression in a reduced test window.\n\nLogical preparation context owns Desktop handles through settlement/discard; closing one attempt retains replay while context lives. Published Floret v7.107.4 validates saved DeepSeek assistant boundaries within Runtime-grouped messages when Retry adds a tool after reasoning. Forward opaque state unchanged; restart/Fork retain effects/history without replay.\n\nOne-part request credit, bounded response reassembly and per-request cancellation isolate slow consumers. Handle ownership transfers only on client acknowledgement; earlier cancellation releases Desktop resources. Old peers fail handshake. Upstream owns90% threshold/output reservation. Unknown gateways, hosted execution, automatic truncation and hidden continuation provide no measurement proof. Failed/canceled attempts provide no committed response evidence.\n\n## Manual compaction\nPure compact stops after install/noop. Goal continuation prepares context under existing Engine/current review in the same execution; upstream owns Stop/Retry/restart.\n\n### Explicit manual intent\nPOST /_redeven_proxy/api/ai/threads/{id}/context/compact accepts storage_generation/client_request_id/optional continue_goal. True becomes goal_continuation only when admission finds an active canonical Goal. Failure/noop retains actionable result.",
+          "char_count": 4348
         },
         {
           "id": "boundaries",
@@ -18076,7 +18076,7 @@
       ],
       "frontmatter": {
         "lifecycle": "active_evidence",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-24",
         "tags": [
           "ai",
           "compaction",
@@ -18087,7 +18087,7 @@
         "title": "Flower context qualification methods and historical attribution limits",
         "type": "Runtime Qualification"
       },
-      "body_length": 2206,
+      "body_length": 3062,
       "summary": "Qualify published Floret context through production Runtime/surfaces with isolated deterministic, installed Ollama and official DeepSeek lanes. Native tokens and visible characters have different scopes. Keep failed attribution, original source identities and untested providers; local scenarios do not replace full-run or migration evidence.",
       "sections": [
         {
@@ -18101,8 +18101,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "October25 v7.87.0 UI compaction/collapse/reopen/reload passed5.323s. Original fixture lacked reading interest and failed; opening canonical window/published SSE restored coverage without production/assertion changes. Private historical-copy/real-provider lanes were not rerun. Schema23→24 migration/adoption passed with original one-second race timeout retained; Go/race/Node passed while nine browser failures reproduced baseline e5781b318. Official-account character/usage scopes imply no causal token share. `flower_compaction_ui_test.go` and [managed context](../ai/flower-managed-model-context.md) own current evidence; Git retains earlier provider/cache details.",
-          "char_count": 668
+          "body": "For official Kimi Code, explicitly supply `REDEVEN_KIMI_CONTEXT_TEST_ENDPOINT` and `REDEVEN_KIMI_CONTEXT_TEST_KEY` from the selected local profile without logging credentials. Run `GOWORK=off go test ./internal/ai -run '^TestKimiCodeLive(ContextCalibration|FullWindowToolReplay)$' -count=1 -v` through the local test entry. Both lanes use synthetic data only. The six-image thread compares pressure against native usage, crosses a reduced threshold, installs one summary and continues. The full-window lane uses two synthetic tool exchanges and six desktop/mobile previews to check that an unchanged prefix still fits when the uncalibrated estimate crosses 224,132 tokens. Neither lane sends an existing conversation or executes the synthetic tool calls. Desktop remote sources without end-to-end measurement proof continue to use conservative estimates.\n\nOctober25 v7.87.0 UI compaction/collapse/reopen/reload passed5.323s. Original fixture lacked reading interest and failed; opening canonical window/published SSE restored coverage without production/assertion changes. Private historical-copy/real-provider lanes were not rerun. Schema23→24 migration/adoption passed with original one-second race timeout retained; Go/race/Node passed while nine browser failures reproduced baseline e5781b318. Official-account character/usage scopes imply no causal token share. `flower_compaction_ui_test.go` and [managed context](../ai/flower-managed-model-context.md) own current evidence; Git retains earlier provider/cache details.",
+          "char_count": 1524
         },
         {
           "id": "boundaries",
@@ -25986,5 +25986,5 @@
       ]
     }
   ],
-  "source_sha256": "c97eaaf923bf5b19058675f55027ba9d778fa02205f0bcb9be649f5cb88923b4"
+  "source_sha256": "58fabad0f0b15c8238a326ba57245f432c664a425d8ccdbdfa4d275a0aebe17a"
 }
