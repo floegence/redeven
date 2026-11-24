@@ -1,4 +1,5 @@
 {
+  "terminalLayoutLimit": "La disposition des terminaux a atteint sa limite. Utilisez un volet existant.",
   "terminalPlacement": {"unavailable":"Terminal indisponible","move":"Déplacer vers une fenêtre de terminal","detach":"Retirer de la vue","find":"Rechercher un terminal existant","remove":"Retirer « {title} » ?","end":"Terminer les sessions et retirer","consequence":"Nombre de sessions qui seront terminées : {count}"},
   "flowerIsland": {"unreadResults":"Résultats non lus","viewAll":"Voir toutes les conversations","all":"Toutes","active":"En cours","waiting":"Réponse requise","resume":"Reprendre la conversation"},
   "editContextMenu": {

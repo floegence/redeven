@@ -1396,6 +1396,12 @@ func TestServiceTerminalMoveRollbackAndCloseFences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := svc.MoveTerminalSession(ctx, "", target.WidgetID, "shell", 0, 0, viewPath, func(*sql.Tx, []string) error {
+		t.Fatal("a claimed session was treated as unplaced")
+		return nil
+	}); err == nil {
+		t.Fatal("expected conflicting ownership")
+	}
 	if _, err = move(func(*sql.Tx, []string) error { return conflict }); !errors.Is(err, conflict) {
 		t.Fatalf("move: %v", err)
 	}

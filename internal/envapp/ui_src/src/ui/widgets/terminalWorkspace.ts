@@ -79,6 +79,7 @@ export function createTerminalWorkspace(options: {
       if (owner) { selectViewId(owner.id); setLayout(owner.layout); }
       return;
     }
+    if (!options.hydrated()) return;
     legacyImportConsidered = true;
     const owner = options.activeId() ? owningView(options.activeId()!) : undefined;
     if (owner) { selectViewId(owner.id); setLayout(owner.layout); return; }
@@ -88,7 +89,11 @@ export function createTerminalWorkspace(options: {
       const id = 'legacy-' + options.storageKey().split(':').slice(2).join('-');
       if (!views.some(view => view.id === id)) {
         const available = reconcileSplitWorkspace(legacy, splitWorkspaceItems(legacy).filter(session => !catalog.ownerOf(session)));
-        if (available) { catalog.put({ id, name: nextViewName(), home: options.home, layout: available }); selectViewId(id); }
+        if (available) {
+          const retired = new Set(viewSessionIds(available).filter(session => !options.sessionIds().includes(session)));
+          catalog.put({ id, name: nextViewName(), home: options.home, layout: vacateViewSessions(available, retired) });
+          selectViewId(id);
+        }
         else writeUIStorageJSON(options.storageKey(), null);
       } else selectViewId(id);
     }

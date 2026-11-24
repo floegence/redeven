@@ -135,6 +135,39 @@ try {
   await expect(left.locator(selected)).toHaveCount(0);
   checks.push('the session menu moves a shell as a standalone session');
 
+  await selectSurface(page, 'panel');
+  await row(activity, first.id).click();
+  await activity.locator(`[data-terminal-session-drag-handle="${second.session}"]`).dragTo(activity.locator('[data-terminal-vacant-slot]:visible').first());
+  await expect(activity.locator(`[data-terminal-runtime-session="${second.session}"]:visible`)).toHaveCount(1);
+  await selectSurface(page, 'workbench');
+  await expect(left.locator(`[data-terminal-session-id="${second.session}"]`)).toBeVisible();
+  await expect(right.locator(`[data-terminal-session-id="${second.session}"]`)).toHaveCount(0);
+  await selectSurface(page, 'panel');
+  await row(activity, second.id).click();
+  await activity.locator(`[data-terminal-session-drag-handle="${second.session}"]`).dragTo(activity.locator(`[data-floe-split-pane="${thirdID}"]`), { targetPosition: { x: 6, y: 70 } });
+  await expect(activity.locator(`[data-terminal-runtime-session="${second.session}"]:visible`)).toHaveCount(1);
+  checks.push('Activity transfers a live shell between widget views using both a vacancy and a pane edge');
+  await activity.locator('[data-terminal-group-header="default"] button.terminal-group-action').first().click();
+  const loose = activity.locator('[data-terminal-runtime-session]:visible');
+  await expect(activity.locator(selected)).toHaveCount(0);
+  await expect(loose).toHaveCount(1);
+  const looseId = await loose.getAttribute('data-terminal-runtime-session');
+  await row(activity, first.id).click();
+  await activity.locator(`[data-terminal-session-drag-handle="${looseId}"]`).dragTo(activity.locator('[data-terminal-vacant-slot]:visible').first());
+  await selectSurface(page, 'workbench');
+  await expect(left.locator(`[data-terminal-session-id="${looseId}"]`)).toBeVisible();
+  await expect(right.locator(`[data-terminal-session-id="${second.session}"]`)).toBeVisible();
+  checks.push('dropping a previously unplaced Activity shell assigns the existing session to the target window');
+  await selectSurface(page, 'panel');
+  await row(activity, first.id).click();
+  await activity.locator(`[data-terminal-session-drag-handle="${originalShell}"]`).dragTo(activity.locator(`[data-floe-split-pane="${looseId}"]`));
+  await expect(activity.locator(`[data-terminal-runtime-session="${originalShell}"]:visible`)).toHaveCount(1);
+  await selectSurface(page, 'workbench');
+  await row(left, first.id).click();
+  await expect(left.locator(`[data-terminal-runtime-session="${originalShell}"]:visible`)).toHaveCount(1);
+  await expect(left.locator(`[data-terminal-session-id="${looseId}"]`)).toBeVisible();
+  checks.push('a center drop within the same window replaces just the pane and keeps the displaced shell available');
+
   const closeRight = page.locator('[data-floe-workbench-widget-id="tests"]').getByRole('button', { name: 'Remove widget', exact: true }).first();
   if (!await closeRight.count()) throw Error('Missing close control: ' + await widget('tests').evaluate(element => element.closest('article')?.querySelector('header')?.outerHTML));
   await closeRight.click();
@@ -144,7 +177,7 @@ try {
   await closeRight.click();
   await page.getByRole('button', { name: 'End sessions and remove', exact: true }).click();
   await expect(widget('tests')).toHaveCount(0);
-  await expect(left.locator(`[data-terminal-runtime-session="${first.session}"]:visible`)).toHaveCount(1);
+  await expect(left.locator(`[data-terminal-session-id="${first.session}"]`)).toBeVisible();
   checks.push('cancel retains the window and confirm closes only its two sessions');
   const presets = { single: 1, columns: 2, rows: 2, 'three-columns': 3, 'main-left': 3, grid: 4 };
   const created = [];

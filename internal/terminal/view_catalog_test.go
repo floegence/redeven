@@ -120,7 +120,12 @@ func TestTerminalViewRPCPermissionAndNotification(t *testing.T) {
 	detach := m.RegisterWithAccessGate(router, &session.Meta{CanRead: true, CanWrite: true, CanExecute: true}, peer, nil)
 	defer detach()
 	var snapshot TerminalViewSnapshot
-	req := terminalViewPutReq{ID: "view-a", Name: "Services", LayoutJSON: "{\"type\":\"pane\",\"id\":\"session-a\"}"}
+	live, err := m.createSession("Live", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout, _ := json.Marshal(viewLayoutNode{Type: "pane", ID: live.ID})
+	req := terminalViewPutReq{ID: "view-a", Name: "Services", LayoutJSON: string(layout)}
 	if err := peer.Call(context.Background(), TypeID_TERMINAL_VIEW_PUT, req, &snapshot); err != nil {
 		t.Fatal(err)
 	}
@@ -150,6 +155,21 @@ func TestTerminalViewRPCPermissionAndNotification(t *testing.T) {
 	}
 	if len(m.viewCatalog.Snapshot().Views) != 1 {
 		t.Fatal("denied write mutated state")
+	}
+	if err := m.DeleteSession(live.ID); err != nil {
+		t.Fatal(err)
+	}
+	afterClose := m.viewCatalog.Snapshot()
+	before = notifications
+	if err := peer.Call(context.Background(), TypeID_TERMINAL_VIEW_PUT, req, &snapshot); err == nil {
+		t.Fatal("late create accepted a closed session")
+	}
+	stale := terminalViewsUpdateReq{Changes: []terminalViewChange{
+		{ID: "view-b", BaseRevision: afterClose.Views[0].Revision, Delete: true},
+		{ID: "view-c", Name: "Stale", LayoutJSON: string(layout)},
+	}}
+	if err := peer.Call(context.Background(), TypeID_TERMINAL_VIEWS_UPDATE, stale, &snapshot); err == nil || notifications != before || !reflect.DeepEqual(m.viewCatalog.Snapshot(), afterClose) {
+		t.Fatal("late transfer changed views after session closure")
 	}
 }
 
@@ -228,16 +248,20 @@ func TestTerminalViewHomeSurvivesLegacyEditsAndRestart(t *testing.T) {
 	}
 }
 
-func TestWidgetSessionMoveOnlySplitsTheRequestedPane(t *testing.T) {
+func TestWidgetSessionMoveOnlyChangesTheRequestedPane(t *testing.T) {
 	pane := func(id string) *viewLayoutNode { return &viewLayoutNode{Type: "pane", ID: id} }
 	original := &viewLayoutNode{Type: "split", ID: "pair", Axis: "x", Ratio: .6, First: pane("one"), Second: pane("two")}
 	proposal := *original
 	proposal.Second = &viewLayoutNode{Type: "split", ID: "added", Axis: "y", Ratio: .5, First: pane("moving"), Second: pane("two")}
-	if !isExactPaneInsertion(original, &proposal, "two", "moving") {
+	if !isExactPaneDrop(original, &proposal, "two", "moving") {
 		t.Fatal("rejected a single edge split")
 	}
+	proposal.Second = pane("moving")
+	if !isExactPaneDrop(original, &proposal, "two", "moving") {
+		t.Fatal("rejected a center drop onto the requested pane")
+	}
 	proposal.First = pane("replacement")
-	if isExactPaneInsertion(original, &proposal, "two", "moving") {
+	if isExactPaneDrop(original, &proposal, "two", "moving") {
 		t.Fatal("accepted a modified sibling")
 	}
 }

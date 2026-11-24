@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 import { startRuntime, stopRuntime, readTLSServerSPKIHash, openEnvPage, selectSurface, createSession, sendTerminalCommand, waitForTrace, runtimeTrace } from './checkSemanticTerminalCarrier.mjs';
 const tempDir = await mkdtemp(path.join(tmpdir(), 'tw-'));
-const evidence = path.resolve('node_modules/.cache/terminal-workspace');
+const evidence = path.resolve(process.env.FLOEGENCE_TEST_REPORTS ?? 'node_modules/.cache', 'terminal-workspace');
 await mkdir(evidence, { recursive: true });
 let runtime, browser, page, releasePermissions;
 const report = { status: 'running', checks: [] };
@@ -26,7 +26,7 @@ try {
     await passwordInput.press('Enter');
     await expect(passwordInput).toHaveCount(0);
   };
-  runtime = await startRuntime(tempDir, { accessPassword });
+  runtime = await startRuntime(tempDir, { accessPassword, stateRoot: process.env.REDEVEN_TERMINAL_TEST_STATE_ROOT });
   const spki = await readTLSServerSPKIHash(runtime.startup.local_ui_url, runtime.authorityCertificatePath);
   browser = await chromium.launch({ headless: true, args: ['--ignore-certificate-errors-spki-list=' + spki] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 940 } });

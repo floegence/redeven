@@ -442,6 +442,26 @@ function recordFixedTerminalPerformanceMetric(
 describe('TerminalSessionRuntime semantic-only surface', () => {
   const mounted: Array<ReturnType<typeof harness>> = [];
 
+  it('uses the stream palette on attach and resyncs when control returns', async () => {
+    const runtime = harness();
+    mounted.push(runtime);
+    await waitForHistoryAttachment(runtime);
+    expect(runtime.updateColors).not.toHaveBeenCalled();
+    runtime.emitController({ epoch: 2, isController: false, sessionId: SESSION.id });
+    runtime.emitController({ epoch: 3, isController: true, sessionId: SESSION.id });
+    await vi.waitFor(() => expect(runtime.updateColors).toHaveBeenCalledExactlyOnceWith(SESSION.id, 1, 3, { foreground: '#eeeeee', background: '#111111' }));
+  });
+
+  it('publishes a theme change made while the attachment is opening', async () => {
+    let settle!: () => void;
+    const runtime = harness({ attachSettlement: new Promise<void>(resolve => { settle = resolve; }) });
+    mounted.push(runtime);
+    await vi.waitFor(() => expect(runtime.attachWithPresentation).toHaveBeenCalledOnce());
+    runtime.setThemeColors({ foreground: '#abcdef', background: '#121212' });
+    settle();
+    await vi.waitFor(() => expect(runtime.updateColors).toHaveBeenCalledExactlyOnceWith(SESSION.id, 1, 1, { foreground: '#abcdef', background: '#121212' }));
+  });
+
   it('syncs only the current controller palette without reconnecting on color failure', async () => {
     const runtime = harness({ controller: false });
     mounted.push(runtime);

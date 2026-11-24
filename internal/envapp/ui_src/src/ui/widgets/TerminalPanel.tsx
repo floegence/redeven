@@ -19,6 +19,7 @@ import './adaptive-sidebar.css';
 import './terminal-workspace.css';
 import { SplitWorkspace, dockSplitWorkspaceItem, splitWorkspaceItems, splitWorkspacePane, type SplitWorkspaceEdge, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { createTerminalWorkspace } from './terminalWorkspace';
+import { isTerminalViewLayout, terminalSplitTargets, terminalViewLimit } from '../services/terminalViewLayout';
 import { terminalViewDestination, type TerminalNavigationTarget, type TerminalWidgetLocation } from './terminalWidgetViews';
 import { useResizeObserver } from '@floegence/floe-webapp-core';
 import { measureSplitWorkspace } from '@floegence/floe-webapp-core/layout';
@@ -200,6 +201,14 @@ export interface TerminalPanelProps {
   onSessionPlacementStateChange?: (next: TerminalPanelSessionPlacementState) => void;
   sessionOperations?: TerminalPanelSessionOperations;
   resolveViewSessionCreator?: (view: Parameters<typeof terminalViewDestination>[0]) => Promise<TerminalPanelSessionOperations['createSession'] | undefined>;
+  placeWindowSession?: (request: {
+    view: Parameters<typeof terminalViewDestination>[0] & { id: string; revision: number };
+    sourceView?: { id: string; revision: number };
+    sessionId: string;
+    slotId: string;
+    layout?: SplitWorkspaceLayout;
+    current: () => boolean;
+  }) => Promise<boolean>;
   terminalGeometryPreferences?: TerminalPanelGeometryPreferences;
   workbenchSelected?: boolean;
   workbenchActivationSeq?: number;
@@ -1683,7 +1692,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const [workspaceBusy, setWorkspaceBusy] = createSignal(false);
   const [slotCreation, setSlotCreation] = createSignal<{ viewId: string; slotId: string; error: string | null } | null>(null);
-  let vacancyDrop: { slotId: string; sessionId: string } | null = null;
+  let paneDrop: { slotId: string; sessionId: string } | null = null;
   const workspace = createTerminalWorkspace({
     home: props.widgetId ? `widget:${props.widgetId}` : 'activity',
     includesView: view => !props.widgetId || terminalViewDestination(view, props.terminalWidgets?.() ?? []) === props.widgetId,
@@ -1697,6 +1706,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     select: setActiveSessionId,
   });
   const selectWorkspacePane = (id: string) => {
+    if ((workspaceBusy() || paneDrop?.sessionId === id) && !workspace.paneIds().includes(id)) return;
     if (workspace.unavailablePaneIds().includes(id)) return;
     workspace.activatePane(id);
     if (workspace.vacantPaneIds().includes(id)) return;
@@ -1704,7 +1714,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     markSessionMounted(id);
     setActiveSessionId(id);
   };
-  const splitUnavailable = () => workspaceBusy() || workspace.previewingClose() || !connected() || Boolean(terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready());
+  const splitUnavailable = () => workspaceBusy() || workspace.previewingClose() || !connected() || Boolean(terminalCatalog?.viewCatalog && (!terminalCatalog.viewCatalog.ready() || terminalCatalog.viewCatalog.error()));
+  const splittablePanes = createMemo(() => terminalSplitTargets(workspace.displayedLayout()));
+  const canAddView = () => (terminalCatalog?.viewCatalog.views().length ?? 0) < terminalViewLimit;
+  const withinDropLimits = (layout: SplitWorkspaceLayout) => {
+    if (isTerminalViewLayout(layout) && (layout.type === 'pane' || workspace.activeViewId() || canAddView())) return true;
+    setError(i18n.t('terminalLayoutLimit'));
+    return false;
+  };
+  const canSplitPane = (id: string) => splittablePanes().has(id) && (Boolean(workspace.activeViewId()) || canAddView());
   const missingPaneLabel = () => {
     if (!connected()) return i18n.t('terminal.reconnecting');
     if (!sessionsHydrated()) return i18n.t('terminal.loadingSessions');
@@ -1724,7 +1742,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     { id: 'bottom', label: i18n.t('terminalWorkspace.bottom'), icon: ArrowDown },
   ] as const;
   const splitWorkspaceSession = async (targetId: string, edge: SplitWorkspaceEdge) => {
-    if (splitUnavailable() || !workspace.displayedPaneIds().includes(targetId)) return;
+    if (splitUnavailable() || !canSplitPane(targetId) || !workspace.displayedPaneIds().includes(targetId)) return;
     const target = sessions().find(session => session.id === targetId);
     if (!target) return;
     const operationEnvironment = env.env_id();
@@ -1738,8 +1756,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     try {
       const id = await beginCreateSession(undefined, startupDir, target.groupId || 'default', false, setError, false, operationViewId);
       if (!id || env.env_id() !== operationEnvironment || workspace.activeViewId() !== operationViewId || (!operationViewId && activeSessionId() !== targetId) || !sessions().some(session => session.id === targetId)) return;
-      const current = workspace.layout();
-      const base = splitWorkspaceItems(current).includes(targetId) ? current : original;
+      const base = operationViewId ? workspace.layout() : original;
+      if (!canSplitPane(targetId) || !splitWorkspaceItems(base).includes(targetId)) return;
       batch(() => {
         workspace.commit(dockSplitWorkspaceItem(base, id, targetId, edge, 'split-' + createClientId()));
         markSessionMounted(id);
@@ -1765,7 +1783,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       if (id && env.env_id() === environment && workspace.activeViewId() === viewId) batch(() => { if (workspace.fillVacancy(slotId, id)) { markSessionMounted(id); setActiveSessionId(id); } });
     } finally { setWorkspaceBusy(false); if (!slotCreation()?.error) setSlotCreation(null); }
   };
-  const handleVacancyDrop = (event: DragEvent) => {
+  const handleWorkspaceDrop = (event: DragEvent) => {
     const pane = (event.target as Element).closest<HTMLElement>('[data-floe-split-pane]');
     const slotId = pane?.dataset.floeSplitPane;
     if (!pane || !slotId) return;
@@ -1778,32 +1796,53 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         const empty = workspace.vacantPaneIds().includes(slotId);
         const edge = pane.querySelector<HTMLElement>('[data-floe-split-drop]')?.dataset.floeSplitDrop;
         const tree = workspace.displayedLayout();
-        const next = !empty && tree && (edge === 'left' || edge === 'right' || edge === 'top' || edge === 'bottom')
+        const next = !empty && tree && (edge === 'left' || edge === 'right' || edge === 'top' || edge === 'bottom' || edge === 'center')
           ? dockSplitWorkspaceItem(tree, source, slotId, edge, 'split-' + createClientId()) : null;
-        if (!empty && !next) return;
+        if (!empty && (!next || !withinDropLimits(next))) return;
         event.preventDefault();
         void moveTerminal({ sessionId: source, source: owners[0].id, destination: props.widgetId, targetView, targetSlot: slotId, targetLayout: next ?? undefined });
       }
       return;
     }
-    if (!workspace.vacantPaneIds().includes(slotId)) return;
-    // Let Floe finish the native drop lifecycle and clear its preview; only
-    // adapt the resulting placement to product-owned vacant-slot semantics.
-    vacancyDrop = { slotId, sessionId: source };
-    setTimeout(() => { vacancyDrop = null; }, 0);
+    paneDrop = { slotId, sessionId: source };
+    setTimeout(() => { paneDrop = null; }, 0);
+  };
+  const placeDroppedSession = async (drop: { slotId: string; sessionId: string }, next: SplitWorkspaceLayout | null) => {
+    const { slotId, sessionId } = drop;
+    const catalog = terminalCatalog?.viewCatalog;
+    const target = workspace.localViews().find(view => view.id === workspace.activeViewId());
+    const vacant = workspace.vacantPaneIds().includes(slotId);
+    if (!vacant && next && !withinDropLimits(next)) return;
+    if (target && target.home !== 'activity' && props.placeWindowSession && !workspace.paneIds().includes(sessionId)) {
+      if (!next || !catalog || catalog.error() || catalog.pending()) { setError(i18n.t('terminalWorkspace.viewSaveError')); return; }
+      const fence = captureSessionMutationFence();
+      const source = catalog.ownerOf(sessionId);
+      const current = () => sessionMutationFenceIsCurrent(fence) && displayModeSelected() && workspace.activeViewId() === target.id
+        && catalog.ready() && !catalog.error() && !catalog.pending() && workspace.layout() === target.layout
+        && catalog.ownerOf(sessionId)?.id === source?.id && catalog.ownerOf(sessionId)?.revision === source?.revision;
+      setWorkspaceBusy(true);
+      try {
+        const handled = await props.placeWindowSession({ view: target, sourceView: source, sessionId, slotId, layout: vacant ? undefined : next, current });
+        if (handled || !current()) return;
+      } catch (error) {
+        if (sessionMutationFenceIsCurrent(fence)) setError(error instanceof Error ? error.message : String(error));
+        return;
+      } finally { setWorkspaceBusy(false); }
+    }
+    if (vacant) workspace.fillVacancy(slotId, sessionId);
+    else workspace.commit(next);
   };
   const commitWorkspaceLayout = (next: SplitWorkspaceLayout | null) => {
-    if (workspaceBusy() || !connected() || !terminalCatalog?.viewCatalog.ready() || workspace.unavailablePaneIds().length) return;
-    if (vacancyDrop) {
-      const { slotId, sessionId } = vacancyDrop;
-      vacancyDrop = null;
-      if (!optimisticClosingSessionIds().has(slotId)) workspace.fillVacancy(slotId, sessionId);
+    if (splitUnavailable() || !terminalCatalog?.viewCatalog.ready() || workspace.unavailablePaneIds().length) return;
+    if (paneDrop) {
+      const drop = paneDrop;
+      if (!optimisticClosingSessionIds().has(drop.slotId)) void placeDroppedSession(drop, next);
       return;
     }
     workspace.commit(next);
   };
   const createWorkspaceView = async (template: SplitWorkspaceLayout) => {
-    if (workspaceBusy() || !connected() || !terminalCatalog?.viewCatalog.ready()) return;
+    if (splitUnavailable() || !terminalCatalog?.viewCatalog.ready() || !canAddView()) return;
     const group = terminalGroups().find(group => group.id === activeGroupId()) ?? terminalGroups()[0];
     if (!group) return;
     const environment = env.env_id();
@@ -1813,6 +1852,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     try {
       const id = await beginCreateSession(undefined, group.defaultWorkingDir, group.id, false, setError);
       if (!id || env.env_id() !== environment) return;
+      if (!canAddView()) { setError(i18n.t('terminalLayoutLimit')); return; }
       const active = activeSessionId();
       const activate = workspace.activeViewId() === selectedView && (!active || active === selectedSession || active === id);
       batch(() => {
@@ -4476,7 +4516,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     });
     items.push({
       id: 'split-pane', kind: 'submenu', label: i18n.t('terminalWorkspace.split'), icon: Columns2,
-      disabled: !item || splitUnavailable(),
+      disabled: !item || splitUnavailable() || !canSplitPane(menu.selection.sessionId),
       children: splitDirections().map(direction => ({ ...direction, onSelect: () => {
         setTerminalAskMenu(null);
         void splitWorkspaceSession(menu.selection.sessionId, direction.id);
@@ -5320,13 +5360,13 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
               </Show>
               <Show when={workspace.activeViewId() || sessions().length > 0 || visiblePendingTerminalSessions().length > 0}>
                 <div class="h-full" ref={element => {
-                  element.addEventListener('drop', handleVacancyDrop, true);
+                  element.addEventListener('drop', handleWorkspaceDrop, true);
                   const preventVacancyDrag = (event: DragEvent) => {
                     const id = (event.target as Element).closest<HTMLElement>('[data-floe-split-header]')?.dataset.floeSplitHeader;
                     if (id && workspace.vacantPaneIds().includes(id)) { event.preventDefault(); event.stopImmediatePropagation(); }
                   };
                   element.addEventListener('dragstart', preventVacancyDrag, true);
-                  onCleanup(() => { element.removeEventListener('drop', handleVacancyDrop, true); element.removeEventListener('dragstart', preventVacancyDrag, true); });
+                  onCleanup(() => { element.removeEventListener('drop', handleWorkspaceDrop, true); element.removeEventListener('dragstart', preventVacancyDrag, true); });
                 }}>
                   <SplitWorkspace
                     itemIds={sessionPanelIds()} layout={workspace.displayedLayout()} activeId={workspace.activePaneId() ?? activeDisplaySessionId()}
@@ -5353,7 +5393,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                           <Show when={paneWorkState(sessionId) === 'active'} fallback={<Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />}><Activity class="h-3.5 w-3.5" /></Show>
                         </span>
                       </Show>
-                      <Dropdown align="end" disabled={splitUnavailable()} trigger={<Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminalWorkspace.split')} disabled={splitUnavailable()}><Plus class="h-3 w-3" /></Button>}
+                      <Dropdown align="end" disabled={splitUnavailable() || !canSplitPane(sessionId)} trigger={<Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminalWorkspace.split')} disabled={splitUnavailable() || !canSplitPane(sessionId)}><Plus class="h-3 w-3" /></Button>}
                         items={splitDirections().map(({ id, label, icon: Icon }) => ({ id, label, icon: () => <Icon class="h-3.5 w-3.5" /> }))}
                         onSelect={edge => void splitWorkspaceSession(sessionId, edge as SplitWorkspaceEdge)} />
                       <Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminal.close')} title={i18n.t('terminal.close')} disabled={closeUnavailable(sessionId)} onClick={() => closeSession(sessionId)}><X class="h-3 w-3" /></Button>

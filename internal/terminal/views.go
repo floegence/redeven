@@ -56,6 +56,15 @@ type terminalViewDeleteReq struct {
 func IsViewConflict(err error) bool { return errors.Is(err, errViewConflict) }
 func IsInvalidView(err error) bool  { return errors.Is(err, errInvalidView) }
 
+func (m *Manager) updateSessionViews(changes []terminalViewChange) (TerminalViewSnapshot, error) {
+	catalog := m.viewCatalog
+	catalog.mu.Lock()
+	defer catalog.mu.Unlock()
+	return catalog.updateLocked(changes, func(id string) bool {
+		return m.sessionAvailableForInteraction(id) && !m.isContainerExecSession(id)
+	})
+}
+
 func viewRPCError(err error) error {
 	code := uint32(500)
 	message := "terminal view operation failed"
@@ -87,7 +96,7 @@ func registerTerminalViewRPCs(m *Manager, r *sessionrpc.Router, meta *session.Me
 		if req == nil {
 			return nil, viewRPCError(errInvalidView)
 		}
-		snapshot, err := m.viewCatalog.Update(req.Changes)
+		snapshot, err := m.updateSessionViews(req.Changes)
 		if err != nil {
 			return nil, viewRPCError(err)
 		}
@@ -102,10 +111,10 @@ func registerTerminalViewRPCs(m *Manager, r *sessionrpc.Router, meta *session.Me
 		if req == nil {
 			return nil, viewRPCError(errInvalidView)
 		}
-		if _, err := m.viewCatalog.Put(TerminalView{ID: req.ID, Name: req.Name, Home: req.Home, LayoutJSON: req.LayoutJSON}, req.BaseRevision); err != nil {
+		snapshot, err := m.updateSessionViews([]terminalViewChange{{ID: req.ID, Name: req.Name, Home: req.Home, LayoutJSON: req.LayoutJSON, BaseRevision: req.BaseRevision}})
+		if err != nil {
 			return nil, viewRPCError(err)
 		}
-		snapshot := m.viewCatalog.Snapshot()
 		m.broadcastTerminalMetadata(TypeID_TERMINAL_VIEWS_CHANGED, snapshot)
 		return &snapshot, nil
 	})
@@ -161,6 +170,6 @@ func (c *viewCatalog) releaseSessionPanes(shouldRelease func(string) bool, remov
 	if len(changes) == 0 {
 		return c.snapshotLocked(), false, nil
 	}
-	snapshot, err := c.updateLocked(changes)
+	snapshot, err := c.updateLocked(changes, nil)
 	return snapshot, err == nil, err
 }

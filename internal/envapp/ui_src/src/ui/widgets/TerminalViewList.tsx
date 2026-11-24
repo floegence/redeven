@@ -3,6 +3,7 @@ import { Button, Dropdown } from '@floegence/floe-webapp-core/ui';
 import { MoreHorizontal, Pencil, Refresh, Trash } from '@floegence/floe-webapp-core/icons';
 import { type SplitWorkspaceArrangement, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import type { TerminalViewCatalog } from '../services/terminalViewCatalog';
+import { terminalViewLimit } from '../services/terminalViewLayout';
 import { useI18n } from '../i18n';
 import { TerminalLayoutPicker, TerminalNewViewPicker } from './TerminalLayoutPicker';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -48,7 +49,7 @@ export function TerminalViewList(props: {
   return <section class="terminal-view-list" aria-label={i18n.t('terminalWorkspace.views')} data-terminal-view-list>
     <div class="terminal-view-list-heading">
       <span class="flex items-center">{i18n.t('terminalWorkspace.views')}<Show when={props.catalog.pending() && !props.catalog.error()}><span class="ml-2" role="status" title={i18n.t('terminalWorkspace.savingViews')} aria-label={i18n.t('terminalWorkspace.savingViews')}><Refresh class="h-3 w-3 animate-spin motion-reduce:animate-none" /></span></Show></span>
-      <TerminalNewViewPicker disabled={props.disabled || !props.catalog.ready()} onSelect={props.onNew} />
+      <TerminalNewViewPicker disabled={props.disabled || !props.catalog.ready() || Boolean(props.catalog.error()) || props.catalog.views().length >= terminalViewLimit} onSelect={props.onNew} />
     </div>
     <Show when={props.catalog.error()}>
       <div role="alert" class="terminal-view-error"><span>{i18n.t('terminalWorkspace.viewSaveError')}</span><Button variant="ghost" size="sm" disabled={props.catalog.saving()} onClick={() => void props.catalog.reload()}>{i18n.t('terminalWorkspace.reloadViews')}</Button></div>

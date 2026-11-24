@@ -1,7 +1,7 @@
 import '../../index.css';
 
 import { createSignal } from 'solid-js';
-import { removeSplitWorkspaceItem, splitWorkspaceItems } from '@floegence/floe-webapp-core/layout';
+import { removeSplitWorkspaceItem, splitWorkspaceItems, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -444,6 +444,29 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').length).toBe(1);
     expect(remove.mock.calls.map(call => call[0])).toEqual(['close-1', 'close-1']);
     expect(visibleElements(host, '[data-terminal-vacant-slot]')).toHaveLength(0);
+  });
+
+  it('keeps a concurrently transferred target in its new view when a split finishes', async () => {
+    rpcState.sessions = [createdSession('moving')];
+    const source = { id: 'source', name: 'Source', revision: 1, createdAtMs: 1, updatedAtMs: 1, layout: { type: 'pane', id: 'moving' } };
+    rpcState.views = [source];
+    const creation = deferred<ReturnType<typeof createdSession>>();
+    const createSession = vi.fn(() => creation.promise);
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '1100px', height: '700px' }); document.body.append(host);
+    disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" sessionOperations={{ createSession, deleteSession: vi.fn() }} /></TerminalSessionCatalogProvider>, host);
+    await userEvent.click(page.getByRole('button', { name: 'Source', exact: true }));
+    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="moving"] [aria-label="Split pane"]')!);
+    await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
+    await expect.poll(() => createSession.mock.calls.length).toBe(1);
+    rpcState.views = [{ ...source, revision: 2, layout: { type: 'pane', id: 'released', empty: true } }, { ...source, id: 'target', name: 'Target', revision: 2 }];
+    rpcState.viewRevision = 2;
+    for (const notify of rpcState.viewListeners) notify({ revision: 2, views: rpcState.views });
+    creation.resolve(createdSession('fresh'));
+    await expect.poll(() => host.querySelector('[data-terminal-session-id="fresh"]')).not.toBeNull();
+    await expect.poll(() => host.querySelector('[data-terminal-vacant-slot="released"] button')?.hasAttribute('disabled')).toBe(false);
+    expect(rpcState.views.find(view => view.id === 'target').layout).toEqual(source.layout);
+    expect(host.querySelector('[data-terminal-view-id="source"]')?.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('fills an exact vacant slot by native dragging and leaves the source slot recoverable', async () => {
@@ -918,6 +941,48 @@ describe('TerminalPanel loading continuity', () => {
     expect(createSession).toHaveBeenCalledTimes(1);
     expect(visibleElements(host, '[data-terminal-vacant-slot]')).toHaveLength(3);
     expect(splitWorkspaceItems(rpcState.views[0].layout)[0]).toBe('first-shell');
+  });
+
+  it('disables view and split creation at the persisted catalog and pane limits', async () => {
+    const ids = Array.from({ length: 32 }, (_, index) => `capacity-${index}`);
+    const balanced = (members: string[]): SplitWorkspaceLayout => members.length === 1 ? { type: 'pane', id: members[0] } : {
+      type: 'split', id: crypto.randomUUID(), axis: 'x', ratio: 0.5,
+      first: balanced(members.slice(0, members.length / 2)), second: balanced(members.slice(members.length / 2)),
+    };
+    rpcState.sessions = [createdSession(ids[0])];
+    rpcState.views = Array.from({ length: 64 }, (_, index) => ({ id: `view-${index}`, name: `View ${index}`, revision: 1, createdAtMs: 1, updatedAtMs: 1,
+      layout: index === 0 ? balanced(ids) : { type: 'pane', id: `vacant-${index}`, empty: true },
+    }));
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '1100px', height: '700px' }); document.body.append(host);
+    disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" /></TerminalSessionCatalogProvider>, host);
+    await userEvent.click(page.getByRole('button', { name: 'View 0', exact: true }));
+    expect(host.querySelector<HTMLButtonElement>('.terminal-new-view-trigger')?.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="capacity-0"] button[aria-label="Split pane"]')?.disabled).toBe(true);
+  });
+
+  it('keeps both standalone sessions in place when a drop would create a 65th view', async () => {
+    rpcState.sessions = [createdSession('standalone'), createdSession('dragged')];
+    rpcState.views = Array.from({ length: 64 }, (_, index) => ({ id: `view-${index}`, name: `View ${index}`, revision: 1, createdAtMs: 1, updatedAtMs: 1,
+      layout: { type: 'pane', id: `vacant-${index}`, empty: true },
+    }));
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '1100px', height: '700px' }); document.body.append(host);
+    disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" /></TerminalSessionCatalogProvider>, host);
+    await expect.poll(() => host.querySelector('[data-terminal-session-id="standalone"]')).not.toBeNull();
+    await userEvent.click(page.elementLocator(host.querySelector('[data-terminal-session-id="standalone"]')!));
+    await expect.poll(() => host.querySelectorAll('[data-terminal-view-id]').length).toBe(64);
+    const transfer = new DataTransfer();
+    transfer.setData('application/x-redeven-terminal-session', 'dragged');
+    const target = host.querySelector<HTMLElement>('[data-floe-split-pane="standalone"]')!;
+    const box = target.getBoundingClientRect();
+    const event = { bubbles: true, cancelable: true, dataTransfer: transfer, clientX: box.right - 4, clientY: box.top + box.height / 2 };
+    target.dispatchEvent(new DragEvent('dragover', event));
+    expect(['left', 'right', 'top', 'bottom']).toContain(target.querySelector('[data-floe-split-drop]')?.getAttribute('data-floe-split-drop'));
+    target.dispatchEvent(new DragEvent('drop', event));
+    expect(visibleElements(host, '[data-floe-split-pane]').map(pane => pane.getAttribute('data-floe-split-pane'))).toEqual(['standalone']);
+    expect(host.querySelectorAll('[data-terminal-view-id]')).toHaveLength(64);
+    expect(host.textContent).toContain('Terminal layout limit reached');
   });
 
   it('creates each pictured view with one fresh session and independent vacant panes', async () => {

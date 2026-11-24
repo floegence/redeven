@@ -6,6 +6,7 @@ import { enUSActivityChrome } from './activityChrome';
 import { enUSDebugConsole } from './debugConsole';
 
 export const enUS = defineDictionary({
+  terminalLayoutLimit: 'Terminal layout limit reached. Use an existing pane.',
   terminalPlacement: { unavailable: 'Terminal unavailable', move: 'Move to terminal window', detach: 'Remove from view', find: 'Find an existing terminal', remove: 'Remove {title}?', end: 'End sessions and remove', consequence: 'Sessions that will end: {count}' },
   flowerIsland: { unreadResults: 'Unread results', viewAll: 'View all conversations', all: 'All', active: 'In progress', waiting: 'Needs input', resume: 'Continue conversation' },
   marketStatistics: {

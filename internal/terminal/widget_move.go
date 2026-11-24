@@ -27,12 +27,15 @@ type WidgetSessionMove struct {
 type WidgetMoveCommit func(path string, writeViews func(*sql.Tx, []string) error) error
 
 func (m *Manager) MoveWidgetSession(req WidgetSessionMove, commit WidgetMoveCommit) error {
-	if req.SessionID == "" || req.Source == "" || req.Destination == "" || req.Source == req.Destination || !slices.Contains(m.VisibleSessionIDs(), req.SessionID) {
+	if req.SessionID == "" || req.Destination == "" || ((req.Source == "" || req.Source == req.Destination) && req.TargetView == "") {
 		return errInvalidView
 	}
 	catalog := m.viewCatalog
 	catalog.mu.Lock()
 	defer catalog.mu.Unlock()
+	if !m.sessionAvailableForInteraction(req.SessionID) || m.isContainerExecSession(req.SessionID) {
+		return errViewConflict
+	}
 	if catalog.path == "" {
 		return errors.New("terminal view store unavailable")
 	}
@@ -112,7 +115,7 @@ func (m *Manager) MoveWidgetSession(req WidgetSessionMove, commit WidgetMoveComm
 			if err := json.Unmarshal([]byte(view.LayoutJSON), &original); err != nil {
 				return err
 			}
-			if !isExactPaneInsertion(&original, &proposed, req.TargetSlot, req.SessionID) {
+			if !isExactPaneDrop(&original, &proposed, req.TargetSlot, req.SessionID) {
 				return errInvalidView
 			}
 			result = &proposed
@@ -162,16 +165,19 @@ func (m *Manager) MoveWidgetSession(req WidgetSessionMove, commit WidgetMoveComm
 	return nil
 }
 
-func isExactPaneInsertion(original, next *viewLayoutNode, target, session string) bool {
+func isExactPaneDrop(original, next *viewLayoutNode, target, session string) bool {
 	if original.Type == "pane" {
-		if original.ID != target || original.Empty || next.Type != "split" {
+		if original.ID != target || original.Empty {
 			return false
 		}
 		inserted := &viewLayoutNode{Type: "pane", ID: session}
+		if next.Type == "pane" {
+			return reflect.DeepEqual(next, inserted)
+		}
 		return reflect.DeepEqual(next.First, original) && reflect.DeepEqual(next.Second, inserted) || reflect.DeepEqual(next.Second, original) && reflect.DeepEqual(next.First, inserted)
 	}
 	if next.Type != "split" || original.ID != next.ID || original.Axis != next.Axis || original.Ratio != next.Ratio {
 		return false
 	}
-	return reflect.DeepEqual(original.First, next.First) && isExactPaneInsertion(original.Second, next.Second, target, session) || reflect.DeepEqual(original.Second, next.Second) && isExactPaneInsertion(original.First, next.First, target, session)
+	return reflect.DeepEqual(original.First, next.First) && isExactPaneDrop(original.Second, next.Second, target, session) || reflect.DeepEqual(original.Second, next.Second) && isExactPaneDrop(original.First, next.First, target, session)
 }

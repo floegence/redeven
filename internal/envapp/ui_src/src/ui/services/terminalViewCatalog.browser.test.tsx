@@ -114,6 +114,35 @@ it('retains failed drafts until an explicit successful reload', async () => {
   expect(updateViews).toHaveBeenCalledTimes(1);
 });
 
+it('retains an uncertain save across reconnect and ignores the retired acknowledgement', async () => {
+  const [connected, setConnected] = createSignal(true);
+  let resolveRetired!: (value: TerminalViewSnapshot) => void;
+  let resolveCurrent!: (value: TerminalViewSnapshot) => void;
+  const retired = new Promise<TerminalViewSnapshot>(resolve => { resolveRetired = resolve; });
+  const current = new Promise<TerminalViewSnapshot>(resolve => { resolveCurrent = resolve; });
+  const listViews = vi.fn().mockResolvedValueOnce({ revision: 2, views: [view] }).mockReturnValueOnce(current)
+    .mockResolvedValue({ revision: 3, views: [{ ...view, name: 'Remote', revision: 3 }] });
+  const updateViews = vi.fn().mockReturnValue(retired);
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  dispose = render(() => { catalog = createTerminalViewCatalog({ scope: () => 'env', connected, rpc: {
+    listViews, updateViews, onViewsChanged: () => () => undefined,
+  } }); return <div />; }, document.body);
+  await expect.poll(catalog.ready).toBe(true);
+  catalog.put({ ...view, name: 'Draft' });
+  await expect.poll(catalog.saving).toBe(true);
+  setConnected(false); setConnected(true);
+  expect(catalog.ready()).toBe(false);
+  resolveRetired({ revision: 8, views: [{ ...view, revision: 8, name: 'Retired' }] });
+  resolveCurrent({ revision: 3, views: [{ ...view, revision: 3, name: 'Remote' }] });
+  await expect.poll(catalog.ready).toBe(true);
+  expect(catalog.pending()).toBe(true);
+  expect(catalog.error()).toBe('save');
+  expect(catalog.views()[0].name).toBe('Draft');
+  await catalog.reload();
+  expect(catalog.views()[0].name).toBe('Remote');
+  expect(updateViews).toHaveBeenCalledTimes(1);
+});
+
 it('rejects malformed published layouts before exposing them to the workspace', async () => {
   let catalog!: ReturnType<typeof createTerminalViewCatalog>;
   dispose = render(() => { catalog = createTerminalViewCatalog({ scope: () => 'env', connected: () => true, rpc: {

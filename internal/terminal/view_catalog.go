@@ -275,9 +275,9 @@ type terminalViewChange struct {
 func (c *viewCatalog) Update(changes []terminalViewChange) (TerminalViewSnapshot, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.updateLocked(changes)
+	return c.updateLocked(changes, nil)
 }
-func (c *viewCatalog) updateLocked(changes []terminalViewChange) (TerminalViewSnapshot, error) {
+func (c *viewCatalog) updateLocked(changes []terminalViewChange, canPlace func(string) bool) (TerminalViewSnapshot, error) {
 	if len(changes) == 0 || len(changes) > 64 {
 		return TerminalViewSnapshot{}, errInvalidView
 	}
@@ -315,6 +315,13 @@ func (c *viewCatalog) updateLocked(changes []terminalViewChange) (TerminalViewSn
 		}
 		if err := validateView(view); err != nil {
 			return TerminalViewSnapshot{}, err
+		}
+		if canPlace != nil {
+			for _, sessionID := range viewSessionIDs(view.LayoutJSON) {
+				if !canPlace(sessionID) {
+					return TerminalViewSnapshot{}, errViewConflict
+				}
+			}
 		}
 		next[view.ID] = view
 	}

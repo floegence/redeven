@@ -1,4 +1,5 @@
 {
+  "terminalLayoutLimit": "ターミナルのレイアウトが上限に達しました。既存のペインを使用してください。",
   "terminalPlacement": {"unavailable":"ターミナルを利用できません","move":"別のターミナルウィンドウに移動","detach":"ビューから外す","find":"既存のターミナルを検索","remove":"「{title}」を削除しますか？","end":"セッションを終了して削除","consequence":"終了するセッション数：{count}"},
   "flowerIsland": {"unreadResults":"未読の結果","viewAll":"すべての会話を表示","all":"すべて","active":"進行中","waiting":"応答待ち","resume":"会話を続ける"},
   "editContextMenu": {

@@ -1,5 +1,5 @@
-import { batch, createEffect, createMemo, createSignal, onCleanup, type Accessor } from 'solid-js';
-import { splitWorkspaceItems, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
+import { batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import type { SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { isTerminalViewLayout, viewSessionIds, vacateViewSessions } from './terminalViewLayout';
 import type { RedevenV1Rpc } from '../protocol/redeven_v1/contract';
 import type { TerminalView, TerminalViewSnapshot, TerminalViewsUpdateRequest } from '../protocol/redeven_v1/sdk/terminalViews';
@@ -45,7 +45,7 @@ export function createTerminalViewCatalog(options: {
     const owners = new Set<string>();
     const views = next.views.map(view => {
       // Layout validation belongs at the UI adapter, using the published owner.
-      if (!isTerminalViewLayout(view.layout) || splitWorkspaceItems(view.layout).length > 32) throw new Error('Invalid terminal view layout');
+      if (!isTerminalViewLayout(view.layout)) throw new Error('Invalid terminal view layout');
       for (const id of viewSessionIds(view.layout)) {
         if (owners.has(id)) throw new Error('Duplicate terminal view membership');
         owners.add(id);
@@ -126,7 +126,17 @@ export function createTerminalViewCatalog(options: {
       if (!active || disposed || epoch !== generation) return;
       try { accept(next); } catch { setError(current => current === 'save' || drafts().size > 0 ? 'save' : 'load'); }
     });
-    onCleanup(() => { active = false; unsubscribe(); });
+    onCleanup(() => {
+      active = false;
+      generation++;
+      unsubscribe();
+      batch(() => {
+        if (untrack(saving)) setError('save');
+        setSaving(false);
+        setReady(false);
+        setClosingSessions(new Set<string>());
+      });
+    });
   });
   createEffect(() => {
     drafts(); saving(); error(); ready(); options.connected();

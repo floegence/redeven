@@ -9,8 +9,9 @@ export async function moveWorkbenchTerminalSession(input: TerminalMove, sourceRe
       target_view: input.targetView, target_revision: targetRevision, target_slot: input.targetSlot, target_layout: input.targetLayout }),
   });
   const states = data.map(normalizeRuntimeWorkbenchWidgetState);
-  if (states.length !== 2 || states[0]?.widget_id !== input.source || states[1]?.widget_id !== input.destination) throw new Error('Invalid terminal move response');
-  return [states[0], states[1]];
+  const expected = input.source && input.source !== input.destination ? [input.source, input.destination] : [input.destination];
+  if (states.length !== expected.length || states.some((state, index) => state?.widget_id !== expected[index])) throw new Error('Invalid terminal move response');
+  return states.filter((state): state is RuntimeWorkbenchWidgetState => state !== null);
 }
 import { prepareLocalApiRequestInit } from './localApi';
 import { normalizeTerminalForegroundCommandDisplayName } from '@floegence/floeterm-terminal-web/sessions';

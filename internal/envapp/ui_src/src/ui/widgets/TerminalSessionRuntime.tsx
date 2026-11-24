@@ -298,6 +298,10 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   );
 
   const resolvedPalette = createMemo(() => terminalPalette(props.themeColors()));
+  let paletteGeneration = 0;
+  let lastColorKey = '';
+  const colorKey = (generation: number, epoch: number, colors: NonNullable<ReturnType<typeof terminalQueryColors>>) =>
+    `${generation}:${epoch}:${colors.foreground}:${colors.background}`;
 
   const cellMetrics = (): SemanticTerminalCellMetrics => renderer?.getCellMetrics() ?? {
     cellWidthCssPx: SEMANTIC_CELL_WIDTH_CSS_PX,
@@ -434,6 +438,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     setLoading(ready() ? 'reconnecting' : 'attaching');
     setStatus({ state: ready() ? 'reconnecting' : 'idle' });
     try {
+      const streamColors = terminalQueryColors(untrack(props.themeColors));
       const result = await props.transport.attachWithPresentation(
         sessionId,
         requested.cols,
@@ -442,6 +447,8 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       if (disposed || operation !== attachmentOperation) return;
       attached = true;
       runtimeAttachGeneration = result.runtimeAttachGeneration;
+      paletteGeneration = runtimeAttachGeneration;
+      lastColorKey = result.isController && streamColors ? colorKey(paletteGeneration, result.controllerEpoch, streamColors) : '';
       historyController?.setTransportGeneration(runtimeAttachGeneration);
       historySearchController?.setTransportGeneration(runtimeAttachGeneration);
       acceptController({ epoch: result.controllerEpoch, isController: result.isController });
@@ -1284,15 +1291,14 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   });
 
   let colorSync = Promise.resolve();
-  let lastColorKey = '';
   createEffect(() => {
     const palette = resolvedPalette();
     renderer?.setPalette(palette);
     controllerRevision();
     const colors = terminalQueryColors(palette);
     const epoch = controllerEpoch, generation = runtimeAttachGeneration;
-    if (!attached || !isController || !colors || !props.transport.updateColors) { lastColorKey = ''; return; }
-    const key = `${generation}:${epoch}:${colors.foreground}:${colors.background}`;
+    if (!attached || generation !== paletteGeneration || !isController || !colors || !props.transport.updateColors) { lastColorKey = ''; return; }
+    const key = colorKey(generation, epoch, colors);
     if (key === lastColorKey) return;
     lastColorKey = key;
     colorSync = colorSync.then(async () => {

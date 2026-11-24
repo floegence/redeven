@@ -13,6 +13,30 @@ afterEach(() => {
   localStorage.removeItem('terminal-workspace-other');
 });
 const tick = () => new Promise<void>(resolve => queueMicrotask(resolve));
+it('imports legacy splits after session hydration with retired panes available for reuse', async () => {
+  const { createTerminalViewCatalog } = await import('../services/terminalViewCatalog');
+  const saved = presetSplitWorkspace('columns', ['live', 'retired'], () => 'pair')!;
+  localStorage.setItem('terminal-workspace-test', JSON.stringify(saved));
+  const [hydrated, setHydrated] = createSignal(false);
+  const [active, setActive] = createSignal<string | null>('live');
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  let workspace!: ReturnType<typeof createTerminalWorkspace>;
+  dispose = render(() => {
+    catalog = createTerminalViewCatalog({ scope: () => 'env', connected: () => true, rpc: {
+      listViews: async () => ({ revision: 1, views: [] }), updateViews: async () => { throw Error('offline'); }, onViewsChanged: () => () => undefined,
+    } });
+    workspace = createTerminalWorkspace({ catalog, storageKey: () => 'terminal-workspace-test', sessionIds: () => hydrated() ? ['live'] : [], hydrated, activeId: active, select: setActive });
+    return <div />;
+  }, document.body);
+  await expect.poll(catalog.ready).toBe(true);
+  expect(catalog.pending()).toBe(false);
+  setHydrated(true);
+  expect(workspace.displayedPaneIds()).toEqual(['live']);
+  expect(workspace.vacantPaneIds()).toHaveLength(1);
+  expect(workspace.unavailablePaneIds()).toEqual([]);
+  expect(catalog.ownerOf('retired')).toBeUndefined();
+  expect(JSON.parse(localStorage.getItem('terminal-workspace-test')!)).toEqual(saved);
+});
 it('waits for hydration, browses unplaced sessions without rewriting splits, and preserves membership on close', async () => {
   let n = 0;
   const saved = presetSplitWorkspace('grid', ['a','b','c','d'], () => 'split-' + ++n)!;

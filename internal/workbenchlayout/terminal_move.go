@@ -25,7 +25,7 @@ func otherTerminalMembers(ctx context.Context, tx *sql.Tx, widget string) (map[s
 }
 
 func (s *Service) MoveTerminalSession(ctx context.Context, source, destination, session string, sourceRevision, destinationRevision int64, viewPath string, writeViews func(*sql.Tx, []string) error) ([]WidgetState, error) {
-	if source == destination || session == "" {
+	if destination == "" || session == "" || (source == "" && sourceRevision != 0) {
 		return nil, &ValidationError{Message: "invalid terminal move"}
 	}
 	conn, err := s.store.db.Conn(ctx)
@@ -44,7 +44,11 @@ func (s *Service) MoveTerminalSession(ctx context.Context, source, destination, 
 	defer tx.Rollback()
 	var events []Event
 	var states []WidgetState
-	for _, widget := range []string{source, destination} {
+	widgets := []string{destination}
+	if source != "" && source != destination {
+		widgets = []string{source, destination}
+	}
+	for _, widget := range widgets {
 		kind, err := loadWidgetTypeByIDTx(ctx, tx, widget)
 		if err != nil {
 			return nil, err
@@ -62,21 +66,27 @@ func (s *Service) MoveTerminalSession(ctx context.Context, source, destination, 
 		ids := slices.Clone(state.State.SessionIDs)
 		index := slices.Index(ids, session)
 		conflict := &WidgetStateRevisionConflictError{WidgetID: widget, CurrentRevision: state.Revision}
-		if widget == source {
+		if widget == source || source == "" {
 			others, err := otherTerminalMembers(ctx, tx, source)
 			if err != nil {
 				return nil, err
 			}
-			if sourceRevision != state.Revision || index < 0 || others[session] {
+			if others[session] || (widget == source && (sourceRevision != state.Revision || index < 0)) {
 				return nil, conflict
 			}
+		}
+		if widget != destination {
 			ids = slices.Delete(ids, index, index+1)
 		} else {
-			if destinationRevision != state.Revision || index >= 0 {
+			if destinationRevision != state.Revision || (index >= 0 && source != destination) {
 				return nil, conflict
 			}
 			if err = writeViews(tx, ids); err != nil {
 				return nil, err
+			}
+			if source == destination {
+				states = append(states, *state)
+				continue
 			}
 			ids = append(ids, session)
 		}
