@@ -159,7 +159,7 @@ it.each([2, 3, 4, 5, 8, 16, 32])('preserves every saved member and focus when ar
   const { createTerminalViewCatalog } = await import('../services/terminalViewCatalog');
   const ids = ['a', 'b', ...Array.from({ length: count - 2 }, (_, index) => 'missing-' + index)];
   let layout: SplitWorkspaceLayout = { type: 'pane', id: ids[0] };
-  for (const id of ids.slice(1)) layout = dockSplitWorkspaceItem(layout, id, ids[0], 'right', 'split-' + id)!;
+  for (const [index, id] of ids.slice(1).entries()) layout = dockSplitWorkspaceItem(layout, id, ids[Math.floor(index / 2)], 'right', 'split-' + id)!;
   const views = [
     { id: 'current', name: 'Current', layout, revision: 2, createdAtMs: 1, updatedAtMs: 1 },
     { id: 'other', name: 'Other', layout: { type: 'pane' as const, id: 'outside' }, revision: 3, createdAtMs: 1, updatedAtMs: 1 },

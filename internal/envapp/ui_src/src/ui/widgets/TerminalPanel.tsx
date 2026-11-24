@@ -1692,7 +1692,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const [workspaceBusy, setWorkspaceBusy] = createSignal(false);
   const [slotCreation, setSlotCreation] = createSignal<{ viewId: string; slotId: string; error: string | null } | null>(null);
-  let paneDrop: { slotId: string; sessionId: string } | null = null;
+  type PaneDrop = { slotId: string; sessionId: string; rejected?: boolean };
+  let paneDrop: PaneDrop | null = null;
   const workspace = createTerminalWorkspace({
     home: props.widgetId ? `widget:${props.widgetId}` : 'activity',
     includesView: view => !props.widgetId || terminalViewDestination(view, props.terminalWidgets?.() ?? []) === props.widgetId,
@@ -1706,6 +1707,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     select: setActiveSessionId,
   });
   const selectWorkspacePane = (id: string) => {
+    if (paneDrop?.sessionId === id && paneDrop.rejected) return;
     if ((workspaceBusy() || paneDrop?.sessionId === id) && !workspace.paneIds().includes(id)) return;
     if (workspace.unavailablePaneIds().includes(id)) return;
     workspace.activatePane(id);
@@ -1807,12 +1809,12 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     paneDrop = { slotId, sessionId: source };
     setTimeout(() => { paneDrop = null; }, 0);
   };
-  const placeDroppedSession = async (drop: { slotId: string; sessionId: string }, next: SplitWorkspaceLayout | null) => {
+  const placeDroppedSession = async (drop: PaneDrop, next: SplitWorkspaceLayout | null) => {
     const { slotId, sessionId } = drop;
     const catalog = terminalCatalog?.viewCatalog;
     const target = workspace.localViews().find(view => view.id === workspace.activeViewId());
     const vacant = workspace.vacantPaneIds().includes(slotId);
-    if (!vacant && next && !withinDropLimits(next)) return;
+    if (!vacant && next && !withinDropLimits(next)) { drop.rejected = true; return; }
     if (target && target.home !== 'activity' && props.placeWindowSession && !workspace.paneIds().includes(sessionId)) {
       if (!next || !catalog || catalog.error() || catalog.pending()) { setError(i18n.t('terminalWorkspace.viewSaveError')); return; }
       const fence = captureSessionMutationFence();

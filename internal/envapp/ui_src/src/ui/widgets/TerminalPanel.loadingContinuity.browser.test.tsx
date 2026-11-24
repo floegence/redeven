@@ -962,7 +962,8 @@ describe('TerminalPanel loading continuity', () => {
   });
 
   it('keeps both standalone sessions in place when a drop would create a 65th view', async () => {
-    rpcState.sessions = [createdSession('standalone'), createdSession('dragged')];
+    await page.viewport(1280, 800);
+    rpcState.sessions = [createdSession('standalone'), { ...createdSession('dragged'), isActive: false }];
     rpcState.views = Array.from({ length: 64 }, (_, index) => ({ id: `view-${index}`, name: `View ${index}`, revision: 1, createdAtMs: 1, updatedAtMs: 1,
       layout: { type: 'pane', id: `vacant-${index}`, empty: true },
     }));
@@ -972,6 +973,7 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(() => host.querySelector('[data-terminal-session-id="standalone"]')).not.toBeNull();
     await userEvent.click(page.elementLocator(host.querySelector('[data-terminal-session-id="standalone"]')!));
     await expect.poll(() => host.querySelectorAll('[data-terminal-view-id]').length).toBe(64);
+    await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').map(pane => pane.getAttribute('data-floe-split-pane'))).toEqual(['standalone']);
     const transfer = new DataTransfer();
     transfer.setData('application/x-redeven-terminal-session', 'dragged');
     const target = host.querySelector<HTMLElement>('[data-floe-split-pane="standalone"]')!;
