@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,11 +14,108 @@ import (
 )
 
 func TestCodexWindowObservation(t *testing.T) {
-	for _, test := range []struct{ window, title, phase string }{{"Ready | f04666c8-da18-4e22-a5ba-6fb0034ed1a9", "", "idle"}, {"Thinking | topic | part two", "topic | part two", "working"}, {"Ready", "", "idle"}, {"project title", "", ""}} {
+	for _, test := range []struct{ window, title, phase string }{{"Ready | f04666c8-da18-4e22-a5ba-6fb0034ed1a9", "", "idle"}, {"Ready | ☁︎ f04666c8-da18-4e22-a5ba-6fb0034ed1a9", "", "idle"}, {"Thinking | 查询长沙天气 | 明天", "查询长沙天气 | 明天", "working"}, {"Ready", "", "idle"}, {"project title", "", ""}} {
 		got := codexUpdate(test.window)
 		if got.Phase != test.phase || (got.Title != nil && *got.Title != test.title) || (got.Title == nil) != (test.phase == "") {
 			t.Errorf("%q: %+v", test.window, got)
 		}
+	}
+}
+
+func TestCodexDistributionManifest(t *testing.T) {
+	root := t.TempDir()
+	bin := filepath.Join(root, "bin")
+	if err := os.Mkdir(bin, 0700); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(bin, "codex")
+	if err := os.WriteFile(entry, nil, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		manifest string
+		want     bool
+	}{
+		{`{"variant":"codex","entrypoint":"bin/codex"}`, true},
+		{`{"variant":"other","entrypoint":"bin/codex"}`, false},
+		{`{"variant":"codex","entrypoint":"bin/other"}`, false},
+	} {
+		if err := os.WriteFile(filepath.Join(root, "codex-package.json"), []byte(test.manifest), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if knownCodexLauncher(entry) != test.want {
+			t.Errorf("launcher recognition for %s", test.manifest)
+		}
+	}
+}
+
+func TestPiManagedLauncher(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"bin", "install"} {
+		if err := os.Mkdir(filepath.Join(root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	launcher := filepath.Join(root, "bin", "pi")
+	if err := os.WriteFile(launcher, nil, 0700); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(t.TempDir(), "pi")
+	if err := os.Symlink(launcher, entry); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		schema     int
+		kind, path string
+		want       bool
+	}{
+		{1, "script", launcher, true},
+		{1, "symlink", entry, true},
+		{1, "symlink", filepath.Join(root, "other"), false},
+		{1, "unknown", entry, false},
+		{2, "symlink", entry, false},
+	} {
+		marker := fmt.Sprintf(`{"kind":"pi-managed-install","schemaVersion":%d,"layout":"releases-v1","entrypoint":{"type":%q,"path":%q}}`, test.schema, test.kind, test.path)
+		if err := os.WriteFile(filepath.Join(root, "install", "managed-install.json"), []byte(marker), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if knownPiLauncher(entry) != test.want {
+			t.Errorf("managed launcher recognition for %s", marker)
+		}
+	}
+}
+
+func TestAgentLaunchersFollowPackageEntrypoint(t *testing.T) {
+	for _, test := range []struct {
+		command, name, entry string
+		known                func(string) bool
+	}{
+		{"codex", "@openai/codex", "bin/codex.js", knownCodexLauncher},
+		{"pi", "@earendil-works/pi-coding-agent", "dist/bundle/cli.js", knownPiLauncher},
+		{"pi", "@earendil-works/pi-coding-agent", "bin/cli.js", knownPiLauncher},
+	} {
+		t.Run(test.command+"/"+test.entry, func(t *testing.T) {
+			root := t.TempDir()
+			entry := filepath.Join(root, test.entry)
+			if err := os.MkdirAll(filepath.Dir(entry), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(entry, nil, 0700); err != nil {
+				t.Fatal(err)
+			}
+			for _, candidate := range []struct {
+				name, entry string
+				want        bool
+			}{{test.name, test.entry, true}, {"other", test.entry, false}, {test.name, "other.js", false}} {
+				manifest := fmt.Sprintf(`{"name":%q,"version":"99.0.0","bin":{%q:%q}}`, candidate.name, test.command, candidate.entry)
+				if err := os.WriteFile(filepath.Join(root, "package.json"), []byte(manifest), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if test.known(entry) != candidate.want {
+					t.Errorf("launcher recognition for %s", manifest)
+				}
+			}
+		})
 	}
 }
 
@@ -39,6 +138,18 @@ func TestClaudeObservationRejectsStaleAndUnboundRecords(t *testing.T) {
 	}
 	if got := claudeUpdate(dir, 123, 101, true); got != (agentUpdate{}) {
 		t.Fatal(got)
+	}
+	for _, source := range []string{"auto", "derived", "collision"} {
+		if err := os.WriteFile(path, []byte(strings.Replace(record, `"user"`, strconv.Quote(source), 1)), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got := claudeUpdate(dir, 123, 99, true)
+		if got.Title == nil || (*got.Title == "Review") != (source == "auto") {
+			t.Errorf("unexpected title for %s: %+v", source, got)
+		}
+		if got := claudeUpdate(dir, 123, 99, false); got.Title != nil {
+			t.Errorf("disabled labels published %s name", source)
+		}
 	}
 	if err := os.WriteFile(path, []byte("{"), 0600); err != nil {
 		t.Fatal(err)

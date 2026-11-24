@@ -12,7 +12,8 @@ import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { startRuntime, stopRuntime, readTLSServerSPKIHash, openEnvPage, selectSurface, activateSession, sendTerminalCommand } from './checkSemanticTerminalCarrier.mjs';
 
 const root = await mkdtemp(path.join(process.env.REDEVEN_TERMINAL_SMOKE_ROOT || os.tmpdir(), 'tga-'));
-assert(Buffer.byteLength(path.join(root, 'state/local-environment/runtime/control.sock')) <= 100, 'Set REDEVEN_TERMINAL_SMOKE_ROOT to a shorter test storage path');
+const stateRoot = process.env.REDEVEN_TERMINAL_TEST_STATE_ROOT || path.join(root, 'state');
+assert(Buffer.byteLength(path.join(stateRoot, 'local-environment/runtime/control.sock')) <= 100, 'Set REDEVEN_TERMINAL_TEST_STATE_ROOT to a short task-owned state path');
 const home = path.join(root, 'home');
 const project = path.join(home, 'Agent project');
 await mkdir(project, { recursive: true });
@@ -20,7 +21,7 @@ for (const [key, value] of Object.entries(process.env)) {
   if (value && /^(?:ANTHROPIC|OPENAI|CLAUDE|CODEX|PI_|AWS_|GOOGLE_|GEMINI_|AZURE_|OTEL_)/u.test(key)) delete process.env[key];
 }
 Object.assign(process.env, { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.data'), XDG_STATE_HOME: path.join(home, '.state'), XDG_CACHE_HOME: path.join(home, '.cache'), PI_CODING_AGENT_DIR: path.join(home, '.pi'), CODEX_HOME: path.join(home, '.codex'), CLAUDE_CONFIG_DIR: path.join(home, '.claude'), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
-const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), root, project, ports: [], releasedPorts: [], checks: [] };
+const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), root, stateRoot, project, ports: [], releasedPorts: [], checks: [] };
 report.versions = Object.fromEntries(['codex', 'claude', 'pi'].map(agent => [agent, execFileSync(agent, ['--version'], {cwd: project, encoding: 'utf8', timeout: 15_000}).trim()]));
 const endpoint = createHTTPServer(async (request, response) => {
   if (request.method !== 'POST') { response.writeHead(404).end(); return; }
@@ -35,14 +36,18 @@ const endpoint = createHTTPServer(async (request, response) => {
   };
   setTimeout(() => {
     if (route?.endsWith('/responses')) {
-      const message = { type: 'message', id: 'msg_local', role: 'assistant', content: [{type: 'output_text', text: reply, annotations: []}], status: 'completed' };
-      const data = {id: 'resp_local', object: 'response', model: 'gpt-5.5', status: 'in_progress', output: []};
+      const payload = JSON.parse(Buffer.concat(chunks));
+      const isTitle = payload.text?.format?.type === 'json_schema' && Boolean(payload.text.format.schema?.properties?.title);
+      const text = isTitle ? JSON.stringify({title: 'Local service health'}) : reply;
+      const message = { type: 'message', id: 'msg_local', role: 'assistant', content: [{type: 'output_text', text, annotations: []}], status: 'completed' };
+      const data = {id: 'resp_local', object: 'response', model: payload.model, status: 'in_progress', output: []};
       sendEvents([
         ['response.created', {response: data}], ['response.output_item.added', {output_index: 0, item: {...message, status: 'in_progress', content: []}}],
-        ['response.output_text.delta', {output_index: 0, content_index: 0, item_id: message.id, delta: reply}], ['response.output_item.done', {output_index: 0, item: message}],
+        ['response.output_text.delta', {output_index: 0, content_index: 0, item_id: message.id, delta: text}], ['response.output_item.done', {output_index: 0, item: message}],
         ['response.completed', {response: {...data, status: 'completed', output: [message], usage: {input_tokens: 10, output_tokens: 5, total_tokens: 15}}}],
       ]);
-      report.codexCompletion = true;
+      if (isTitle) report.codexAutomaticTitle = true;
+      else report.codexCompletion = true;
       return;
     }
     if (route?.endsWith('/messages')) {
@@ -81,10 +86,11 @@ await Promise.all([process.env.PI_CODING_AGENT_DIR, process.env.CODEX_HOME, proc
 await writeFile(path.join(process.env.PI_CODING_AGENT_DIR, 'models.json'), JSON.stringify({providers: {smoke: {baseUrl: baseURL + '/v1', api: 'openai-completions', apiKey: 'test', models: [{id:'test-model'}]}}}));
 await writeFile(path.join(process.env.PI_CODING_AGENT_DIR, 'settings.json'), JSON.stringify({defaultProvider:'smoke', defaultModel:'test-model'}));
 await writeFile(path.join(process.env.CODEX_HOME, 'auth.json'), JSON.stringify({OPENAI_API_KEY:'sk-local-acceptance'}));
-await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `model = "gpt-5.5"\nopenai_base_url = "${baseURL}/v1"\n[projects.${JSON.stringify(project)}]\ntrust_level = "trusted"\n`);
+await writeFile(path.join(process.env.CODEX_HOME, 'config.toml'), `model = "gpt-6-sol"\nmodel_provider = "fixture"\n[model_providers.fixture]\nname = "Local test provider"\nbase_url = "${baseURL}/v1"\nwire_api = "responses"\n[features]\ndaemon_auto_start = false\n[projects.${JSON.stringify(project)}]\ntrust_level = "trusted"\n`);
 Object.assign(process.env, { ANTHROPIC_BASE_URL: baseURL, ANTHROPIC_API_KEY: 'sk-ant-local-acceptance', CLAUDE_CODE_MAX_RETRIES: '0' });
 await writeFile(path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json'), JSON.stringify({hasCompletedOnboarding:true, theme:'dark', customApiKeyResponses:{approved:['sk-ant-local-acceptance'.slice(-20)]}, projects:{[project]:{hasTrustDialogAccepted:true}}}));
 const mark = message => { report.checks.push(message); console.log(message); };
+const contrastFailures = [];
 const checkInk = async (glyph, sample) => {
   const { data, width, height } = PNG.sync.read(await glyph.screenshot({ animations: 'disabled' }));
   const luminance = offset => [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
@@ -98,7 +104,7 @@ const checkInk = async (glyph, sample) => {
   }).sort((first, second) => second - first);
   const contrast = ratios[Math.ceil(ratios.length * 0.05) - 1];
   (report.iconContrast ??= {})[sample] = Number(contrast.toFixed(2));
-  assert(contrast >= 3, `${sample}: less than 5% of the icon clears 3:1 against its actual background (${contrast.toFixed(2)}:1)`);
+  if (contrast < 3) contrastFailures.push(`${sample}: less than 5% of the icon clears 3:1 against its actual background (${contrast.toFixed(3)}:1)`);
 };
 let runtime, browser, page;
 const verifyPortReleased = async port => {
@@ -108,7 +114,7 @@ const verifyPortReleased = async port => {
   report.releasedPorts.push(port);
 };
 const start = async restartCertificate => {
-  runtime = await startRuntime(root, { restartCertificate });
+  runtime = await startRuntime(root, { restartCertificate, stateRoot });
   report.ports.push(Number(new URL(runtime.startup.local_ui_url).port));
   const hash = await readTLSServerSPKIHash(runtime.startup.local_ui_url, runtime.authorityCertificatePath);
   browser = await chromium.launch({ headless: true, args: ['--disable-breakpad', '--disable-crash-reporter', `--ignore-certificate-errors-spki-list=${hash}`] });
@@ -229,7 +235,7 @@ try {
     const chat = await activateSession(panel, chatID);
     console.log(`Checking ${agent} in ${root} (temporary directory: ${os.tmpdir()})`);
     const title = panel.locator(`[data-terminal-session-title="${chatID}"]`);
-    if (agent === 'claude') await expect(title).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout:20_000});
+    await expect(title).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout:30_000});
     const send = async text => {
       if (agent !== 'codex') return sendTerminalCommand(page, text, chat);
       const input = chat.locator('textarea[data-terminal-input-bridge="semantic"]');
@@ -242,6 +248,12 @@ try {
     await expect(running).toBeVisible({timeout:12_000});
     await expect(running).toHaveCount(0, {timeout:30_000});
     assert(report[`${agent}Completion`]);
+    if (agent === 'codex') {
+      await expect(title).toHaveText('Local service health', {timeout:30_000});
+      await expect(panel.locator(`[data-floe-split-header="${chatID}"]`).getByText('Local service health', {exact:true})).toBeVisible();
+      assert(report.codexAutomaticTitle);
+      mark('Codex publishes the generated first-turn title to the session list and pane header');
+    }
     await send(`${rename} ${name}`);
     await expect(title).toHaveText(name, {timeout:20_000});
     panel = await selectSurface(page, 'panel');
@@ -316,7 +328,6 @@ try {
   await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(root, 'group-icons-paper.png'), animations: 'disabled' });
   await paperSurface.evaluate(style => style.remove());
-  mark('Program marks retain at least 3:1 rendered contrast in light, dark, forced colors and warm Paper sidebar states');
   const header = panel.locator('[data-terminal-group-header]').filter({ hasText: groupNames.codex });
   await checkGroupIcon(header, 'codex');
   await header.getByRole('button', { name: /Group actions|Actions for/iu }).click();
@@ -336,6 +347,8 @@ try {
   await toggle.click();
   await expect(folder).toHaveAttribute('data-file-icon-open', 'true');
   mark('Editing a persisted agent group back to Shell restores its closed and open folder icons');
+  assert.deepEqual(contrastFailures, [], 'Rendered agent icon contrast');
+  mark('Program marks retain at least 3:1 rendered contrast in light, dark, forced colors and warm Paper sidebar states');
   report.status = 'passed';
 } catch (error) {
   report.status = 'failed';

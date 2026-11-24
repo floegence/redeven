@@ -243,12 +243,25 @@ func knownPiLauncher(path string) bool {
 	if err != nil {
 		return false
 	}
-	dir := filepath.Dir(filepath.Dir(filepath.Dir(resolved)))
-	var manifest struct {
-		Name, Version string
-		Bin           struct{ Pi string }
+	if packageDeclaresAgent(resolved, "@earendil-works/pi-coding-agent", "pi") {
+		return true
 	}
-	return readAgentRecord(dir, "package.json", &manifest) && manifest.Name == "@earendil-works/pi-coding-agent" && manifest.Version == "1.5.2" && manifest.Bin.Pi == "dist/bundle/cli.js" && filepath.Join(dir, manifest.Bin.Pi) == resolved
+	agentDir := filepath.Dir(filepath.Dir(resolved))
+	if resolved != filepath.Join(agentDir, "bin", "pi") {
+		return false
+	}
+	var marker struct {
+		Kind, Layout  string
+		SchemaVersion int
+		Entrypoint    struct{ Type, Path string }
+	}
+	if !readAgentRecord(filepath.Join(agentDir, "install"), "managed-install.json", &marker) ||
+		marker.Kind != "pi-managed-install" || marker.SchemaVersion != 1 || marker.Layout != "releases-v1" ||
+		(marker.Entrypoint.Type != "script" && marker.Entrypoint.Type != "symlink") || !filepath.IsAbs(marker.Entrypoint.Path) {
+		return false
+	}
+	entry, err := filepath.EvalSymlinks(marker.Entrypoint.Path)
+	return err == nil && entry == resolved
 }
 
 func knownCodexLauncher(path string) bool {
@@ -256,15 +269,27 @@ func knownCodexLauncher(path string) bool {
 	if err != nil {
 		return false
 	}
-	if strings.HasSuffix(resolved, "/Caskroom/codex/0.153.4/bin/codex") {
-		return true
-	}
 	dir := filepath.Dir(filepath.Dir(resolved))
-	var manifest struct {
-		Name, Version string
-		Bin           struct{ Codex string }
+	var manifest struct{ Variant, Entrypoint string }
+	if readAgentRecord(dir, "codex-package.json", &manifest) {
+		return manifest.Variant == "codex" && filepath.IsLocal(manifest.Entrypoint) && filepath.Join(dir, manifest.Entrypoint) == resolved
 	}
-	return readAgentRecord(dir, "package.json", &manifest) && manifest.Name == "@openai/codex" && manifest.Version == "0.153.4" && manifest.Bin.Codex == "bin/codex.js" && filepath.Join(dir, manifest.Bin.Codex) == resolved
+	return packageDeclaresAgent(resolved, "@openai/codex", "codex") ||
+		(filepath.Join(dir, "bin", "codex") == resolved && filepath.Base(filepath.Dir(dir)) == "codex" && filepath.Base(filepath.Dir(filepath.Dir(dir))) == "Caskroom")
+}
+
+func packageDeclaresAgent(executable, packageName, command string) bool {
+	for dir := filepath.Dir(executable); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		var manifest struct {
+			Name string
+			Bin  map[string]string
+		}
+		if readAgentRecord(dir, "package.json", &manifest) && manifest.Name != "" {
+			entry := manifest.Bin[command]
+			return manifest.Name == packageName && filepath.IsLocal(entry) && filepath.Join(dir, entry) == executable
+		}
+	}
+	return false
 }
 
 func codexUpdate(window string) agentUpdate {
@@ -280,7 +305,7 @@ func codexUpdate(window string) agentUpdate {
 	default:
 		return agentUpdate{}
 	}
-	if !hasTitle || validAgentID(title) {
+	if !hasTitle || validAgentID(strings.TrimPrefix(title, "☁︎ ")) {
 		title = ""
 	}
 	return agentUpdate{Title: &title, Phase: phase}
@@ -304,11 +329,12 @@ func claudeUpdate(dir string, pid int, started int64, labels bool) agentUpdate {
 	case "waiting", "blocked", "needs_input":
 		update.Phase = "waiting_user"
 	}
-	if labels && record.NameSource == "user" {
-		update.Title = &record.Name
-	} else if record.NameSource == "derived" {
-		blank := ""
-		update.Title = &blank
+	if labels {
+		title := ""
+		if record.NameSource == "user" || record.NameSource == "auto" {
+			title = record.Name
+		}
+		update.Title = &title
 	}
 	return update
 }
