@@ -11,6 +11,17 @@ const evidence = path.resolve(process.env.FLOEGENCE_TEST_REPORTS ?? 'node_module
 await mkdir(evidence, { recursive: true });
 let runtime, browser, page, releasePermissions;
 const report = { status: 'running', checks: [] };
+
+async function expectTerminalTopInset(pane) {
+  const runtime = pane.locator('[data-terminal-runtime-session]');
+  const canvas = runtime.locator('[data-terminal-semantic-canvas]');
+  await expect(canvas).toBeVisible();
+  const runtimeBox = await runtime.boundingBox();
+  const canvasBox = await canvas.boundingBox();
+  assert.equal(canvasBox.y - runtimeBox.y, 4);
+  await expect(runtime.locator('[data-floeterm-scrollbar]')).toHaveCSS('top', '4px');
+}
+
 try {
   const accessPassword = 'terminal-workspace-fixture-password';
   const unlock = async (targetPage, problems) => {
@@ -124,13 +135,14 @@ try {
   await expect(panel.locator('[data-floe-split-pane]:visible')).toHaveCount(4);
   const ids = await panel.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-floe-split-pane')));
   for (const pane of await panel.locator('[data-floe-split-pane]:visible').all()) {
+    await expectTerminalTopInset(pane);
     const canvas = await pane.locator('[data-terminal-semantic-canvas]').boundingBox();
     const runtimeBox = await pane.locator('[data-terminal-runtime-session]').boundingBox();
     assert.ok(canvas && runtimeBox);
     assert.equal(canvas.x - runtimeBox.x, 6);
     assert.equal(canvas.width, runtimeBox.width - 6);
   }
-  report.checks.push('each split terminal canvas uses the full available width after a 6px left inset');
+  report.checks.push('split canvases use the full width after a 6px left inset and share a 4px top inset with their history tracks');
   const traces = [];
   for (const [index, id] of ids.entries()) {
     const pane = panel.locator('[data-floe-split-pane="' + id + '"]');
@@ -194,6 +206,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(panel.locator('[data-floe-split-pane]:visible')).toHaveCount(1);
   await page.getByRole('navigation', { name: 'Terminal panes' }).getByRole('button').first().click();
+  await expectTerminalTopInset(panel.locator('[data-floe-split-pane]:visible'));
   await page.screenshot({ path: path.join(evidence, 'mobile-real.png') });
   await panel.getByTestId('terminal-workspace-layout').click();
   const mobileGallery = page.locator('[data-terminal-layout-gallery]');

@@ -3,7 +3,7 @@ type: UI Contract
 title: Workbench terminal interaction
 tags: [ui, terminal, workbench, activity, semantic]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -13,6 +13,8 @@ Floeterm terminal-go owns PTY, VT, geometry, controller epoch, semantic history 
 
 ## Ownership
 One SessionActor owns each session; sequence/geometry generation only advance. All views receive the same canonical-dimension Presentation. Paint complete background before cells/graphics/selection/cursor to prevent stale resize/activation/theme edges. Floeterm owns attachment/geometry arbitration; browser views never parse bytes, own history or hide extra renderers.
+
+Activity and Workbench leave 4 CSS pixels above the terminal grid in each pane, including narrow layouts. The history scrollbar starts at the same height. The measured space below the inset determines how many complete rows fit.
 
 Layout grants no attachment/control/input authority. TerminalInputBridge sends confirmed Unicode once, structured keys to native encoder and bounded paste. Reject script/malformed URLs, stale capabilities and remote paths.
 

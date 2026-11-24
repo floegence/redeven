@@ -1,6 +1,7 @@
 /* Product geometry follows the approved workspace; colors follow the selected terminal. */
 .terminal-work-area { color: var(--foreground); background: var(--background); }
-.terminal-work-area [data-terminal-semantic-surface] { top: 14px; left: 6px; right: 0; }
+.terminal-work-area :is([data-terminal-semantic-surface], [data-floeterm-scrollbar]) { top: 4px; }
+.terminal-work-area [data-terminal-semantic-surface] { left: 6px; right: 0; }
 [data-floeterm-scrollbar] { opacity: 0; transition: opacity 120ms ease; }
 [data-floeterm-scrollbar]:is(:hover, :focus-visible, [data-dragging='true'], [data-scrolling='true']) { opacity: 1; }
 [data-floeterm-scrollbar-thumb] { background: color-mix(in srgb, var(--foreground) 65%, var(--background)); box-shadow: 0 0 0 1px var(--background); }
@@ -53,7 +54,6 @@
   .terminal-workspace-context-path { display: none; }
 }
 @media (max-width: 767px) {
-  .terminal-work-area [data-terminal-semantic-surface] { top: 8px; }
   .terminal-workspace-group, .terminal-workspace-breadcrumb-separator, .terminal-workspace-new-session span { display: none; }
   .terminal-workspace-new-session { margin-left: 0; padding-inline: 8px; }
 }
