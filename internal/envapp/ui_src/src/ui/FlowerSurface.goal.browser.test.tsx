@@ -482,12 +482,15 @@ it.each([['en-US', 1100, 'light'], ['zh-CN', 390, 'light'], ['en-US', 1100, 'dar
     { id: 'goal-user-set', ordinal: 3, canonical_ordinal: 3, kind: 'goal', goal: { goal: { ...goal, status: 'active', actor: 'user' }, operation: 'set', actor: 'user', at: '2026-10-18T00:00:30Z' } },
     { id: 'goal-done', ordinal: 4, canonical_ordinal: 4, kind: 'goal', goal: { goal, operation: 'completed', actor: 'model', at: '2026-10-18T00:01:00Z' } },
     { id: 'goal-alignment-prose', ordinal: 5, canonical_ordinal: 5, turn_id: 'goal-turn', run_id: 'goal-run', kind: 'assistant', text: 'Goal history shares this transcript edge.' },
+    { id: 'workspace-tool', ordinal: 6, canonical_ordinal: 6, turn_id: 'goal-turn', run_id: 'goal-run', kind: 'tool', activity: { item_id: 'workspace-call', tool_id: 'workspace-call', tool_name: 'terminal_exec', kind: 'tool', status: 'success', severity: 'normal' } },
   ] };
   const surface = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [snapshot], loadThread: async () => ({ thread: applyFlowerRuntimeCurrentView(snapshot, current), current }) }, { copy, focusThreadRequest: focus });
   surface.style.cssText = 'width:100%;height:800px;position:relative;';
   await waitFor(() => surface.querySelectorAll('.flower-goal-history').length === 3, 10000);
   expect(surface.querySelector('.flower-goal-tag')).toBeNull();
   expect(surface.querySelector('[data-flower-tool-call-id="goal-call"]')).toBeNull();
+  const toolTitle = surface.querySelector('[data-flower-activity-item-id="workspace-call"] .flower-activity-inline-title')!;
+  const toolFontSize = getComputedStyle(toolTitle).fontSize;
   if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: surface, path: '__screenshots__/flower-goal-history-' + locale + '-' + theme + '.png' });
   for (const [index, label] of [copy.chat.goalSet, copy.chat.goalSet, copy.chat.goalCompleted].entries()) {
     const row = surface.querySelectorAll<HTMLDetailsElement>('.flower-goal-history')[index]!;
@@ -495,9 +498,13 @@ it.each([['en-US', 1100, 'light'], ['zh-CN', 390, 'light'], ['en-US', 1100, 'dar
     expect(summary.querySelector('[data-flower-goal-icon]')).not.toBeNull();
     const prose = surface.querySelector('[data-flower-message-id="goal-alignment-prose"] .flower-message-bubble')!;
     expect(Math.abs(summary.querySelector('[data-flower-goal-icon]')!.getBoundingClientRect().left - prose.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
-    expect(summary.querySelector('.flower-goal-history-label')?.textContent).toBe(label);
-    expect(summary.querySelector('.flower-goal-history-preview')?.textContent).toBe(text);
-    expect(getComputedStyle(summary.querySelector('.flower-goal-history-preview')!).textOverflow).toBe('ellipsis');
+    const goalLabel = summary.querySelector('.flower-goal-history-label')!;
+    const preview = summary.querySelector('.flower-goal-history-preview')!;
+    expect(goalLabel.textContent).toBe(label);
+    expect(preview.textContent).toBe(text);
+    expect(getComputedStyle(goalLabel).fontSize).toBe(toolFontSize);
+    expect(getComputedStyle(preview).fontSize).toBe(toolFontSize);
+    expect(getComputedStyle(preview).textOverflow).toBe('ellipsis');
     expect(row.open).toBe(false);
     expect(summary.getBoundingClientRect().height).toBeLessThan(40);
     expect(summary.scrollWidth).toBeLessThanOrEqual(summary.clientWidth + 1);
