@@ -927,6 +927,8 @@ export const enUS = defineDictionary({
   },
   common: {
     actions: {
+      moveUp: 'Move up',
+      moveDown: 'Move down',
       back: 'Back',
       more: 'More actions',
       open: 'Open',

@@ -5,6 +5,7 @@ import { render } from 'solid-js/web';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TerminalSidebarRows } from './TerminalSidebarRows';
 
 import {
   TerminalSessionNavigator,
@@ -25,6 +26,7 @@ afterEach(() => {
 function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
   onCreateGroup?: () => void;
   onCreateSessionInGroup?: (groupId: string) => void;
+  reorder?: (reverse: () => void) => void;
 }) {
   const host = document.createElement('div');
   Object.assign(host.style, {
@@ -71,6 +73,7 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
     expanded: true,
     totalSessionCount: group.itemIds.length,
   })));
+  actions?.reorder?.(() => setGroups(([fixed, first, second]) => [fixed, second, first]));
   dispose = render(() => (
     <TerminalSessionNavigator
       accessibilityIdPrefix="terminal-tree-geometry"
@@ -195,9 +198,62 @@ it.each(['light', 'dark'])('uses rounded session tiles and a clean selected row 
   expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   expect(row.querySelector('.absolute.left-0')).toBeNull();
   const agent = host.querySelector<HTMLElement>('[data-terminal-session-avatar="second"]')!;
-  expect(agent.getBoundingClientRect().width).toBe(14);
-  expect(getComputedStyle(agent).borderRadius).toBe(style.borderRadius);
+  expect(agent.getBoundingClientRect().width).toBe(16);
+  expect(agent.querySelector('.terminal-agent-mask')!.getBoundingClientRect().width).toBe(14);
+  expect(getComputedStyle(agent).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   await page.screenshot({ element: host, path: '../../../node_modules/.cache/terminal-workspace/sidebar-' + theme + '.png' });
+});
+
+it('moves the same group and session nodes through the space between their slots', async () => {
+  let reorder!: () => void;
+  const host = mountNavigator(false, 0.75, 258, { reorder: action => { reorder = action; } });
+  await settleLayout();
+  const group = host.querySelector<HTMLElement>('[data-terminal-tree-group="workspace"]')!;
+  const session = group.querySelector('[data-terminal-session-id="first"]');
+  const start = group.getBoundingClientRect().top;
+  reorder();
+  await Promise.resolve();
+  expect(host.querySelector('[data-terminal-tree-group="workspace"]') === group).toBe(true);
+  expect(group.querySelector('[data-terminal-session-id="first"]')).toBe(session);
+  const motion = group.closest('[data-terminal-motion-slot]')?.getAnimations()[0];
+  expect(motion).toBeDefined();
+  motion!.pause();
+  motion!.currentTime = 0;
+  expect(group.getBoundingClientRect().top).toBeCloseTo(start, 0);
+  motion!.currentTime = Number(motion!.effect!.getTiming().duration) / 2;
+  const middle = group.getBoundingClientRect().top;
+  motion!.finish();
+  expect(middle).toBeGreaterThan(start);
+  expect(middle).toBeLessThan(group.getBoundingClientRect().top);
+});
+
+it('opens space for a row, then closes from its painted height when interrupted', async () => {
+  const [ids, setIds] = createSignal(['anchor']);
+  dispose = render(() => <TerminalSidebarRows ids={ids()}>{id => <button style={{ height: '40px' }}>{id}</button>}</TerminalSidebarRows>, document.body);
+  const anchor = document.querySelector<HTMLElement>('[data-terminal-motion-slot="anchor"]')!;
+  const start = anchor.offsetTop;
+  setIds(['new', 'anchor']);
+  await Promise.resolve();
+  const row = document.querySelector<HTMLElement>('[data-terminal-motion-slot="new"]')!;
+  const enter = row.getAnimations()[0];
+  enter.pause();
+  enter.currentTime = 60;
+  const partial = row.offsetHeight;
+  expect(partial).toBeGreaterThan(0);
+  expect(partial).toBeLessThan(40);
+  expect(anchor.offsetTop).toBe(start + partial);
+  setIds(['anchor']);
+  expect(row.inert).toBe(true);
+  expect(row.getAttribute('aria-hidden')).toBe('true');
+  const exit = row.getAnimations().find(animation => animation.id === 'terminal-row-exit')!;
+  exit.pause();
+  exit.currentTime = 0;
+  expect(row.offsetHeight).toBe(partial);
+  exit.currentTime = 90;
+  expect(row.offsetHeight).toBeLessThan(partial);
+  exit.finish();
+  await expect.poll(() => row.isConnected).toBe(false);
+  expect(anchor.offsetTop).toBe(start);
 });
 
 it.each([false, true])('reverses a folding group without replacing the session rows (mobile=%s)', async (mobile) => {
@@ -247,6 +303,15 @@ it('folds immediately when reduced motion is requested', async () => {
     expect(group.getAnimations({ subtree: true })).toHaveLength(0);
     toggle.click();
     expect(group.offsetHeight).toBe(fullHeight);
+    const [ids, setIds] = createSignal(['first', 'second']);
+    const release = render(() => <TerminalSidebarRows ids={ids()}>{id => <span>{id}</span>}</TerminalSidebarRows>, host);
+    try {
+      setIds(['second', 'first', 'new']);
+      setIds(['new', 'second']);
+      await Promise.resolve();
+      expect(host.getAnimations({ subtree: true }).filter(animation => animation.id.startsWith('terminal-row-'))).toHaveLength(0);
+      expect(host.querySelector('[data-terminal-motion-slot="new"]')?.textContent).toBe('new');
+    } finally { release(); }
   } finally {
     await media.emulateMediaPreferences({ reducedMotion: null });
   }

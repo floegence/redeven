@@ -238,6 +238,8 @@
   },
   "common": {
     "actions": {
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
       "back": "Retour",
       "open": "Ouvrir",
       "save": "Enregistrer",

@@ -5056,6 +5056,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onRefresh={handleRefresh}
         onFilterQueryChange={setSessionFilterQuery}
         viewList={<Show when={terminalCatalog?.viewCatalog}>{catalog => <><TerminalViewList catalog={catalog()} localViews={workspace.localViews()} activeId={workspace.activeViewId()} query={sessionFilterQuery()} disabled={workspaceBusy() || !connected()}
+          orderStorageKey={`redeven_terminal_view_order:v1:${env.env_id() ?? ''}:${panelId}`}
           contextMenuId={viewMenuId} menuRef={setViewMenuEl} onEditingChange={setEditingView}
           onNew={createWorkspaceView} onSelect={id => { workspace.activateView(id); if (navigationOverlay()) setSessionDrawerOpen(false); }} onRename={workspace.renameView} onDelete={workspace.removeView} arrangements={workspace.availableArrangements} onArrange={applyWorkspaceArrangement} />
           <Show when={externalResults().length}><div class="max-h-40 shrink-0 overflow-y-auto px-2"><For each={externalResults()}>{hit => <button type="button" class="terminal-view-select w-full" data-terminal-navigation-target={hit.target.viewId ?? hit.target.sessionId} onClick={() => navigateToTerminal(hit.target)}><span class="min-w-0 flex-1 truncate">{hit.title}</span><span class="max-w-1/2 truncate text-muted-foreground">{hit.location} ↗</span></button>}</For></div></Show></>}</Show>}

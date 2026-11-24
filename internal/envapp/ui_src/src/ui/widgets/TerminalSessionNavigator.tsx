@@ -1,6 +1,6 @@
 import './terminal-mobile-navigation.css';
 import './terminal-workspace.css';
-import { For, Index, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
+import { Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { ResizeHandle, Sidebar, SidebarContent, SidebarItemList, SidebarSection } from '@floegence/floe-webapp-core/layout';
 import { Button, Input, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, Link, MoreHorizontal, Plus, Refresh, Search, Terminal, X } from '@floegence/floe-webapp-core/icons';
@@ -17,6 +17,7 @@ import {
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import type { TerminalSessionChromeAvatar } from '../services/terminalSessionChrome';
 import { TerminalAgentGlyph } from './TerminalAgentGlyph';
+import { TerminalSidebarRows } from './TerminalSidebarRows';
 
 export type TerminalSessionTransitionIndicator = 'none' | 'spinner' | 'failed';
 export type TerminalSessionAttentionState = 'none' | 'waiting' | 'unread';
@@ -727,7 +728,7 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
     queueMicrotask(() => {
       if (!focusOwnedByNavigator) return;
       const active = document.activeElement;
-      if (drawerDialogEl?.contains(active) || props.isFocusWithinOwnedLayer?.(active)) return;
+      if ((drawerDialogEl?.contains(active) && !active?.closest('[inert]')) || props.isFocusWithinOwnedLayer?.(active)) return;
       focusSessionOrFallback(replacementSessionId);
     });
   });
@@ -909,8 +910,10 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
                   {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS}
                   class="flex min-h-0 h-full flex-col overflow-y-auto overflow-x-hidden pr-0.5 [scrollbar-gutter:stable]"
                 >
-                  <Index each={navigationGroups()}>
-                    {(navigationGroup) => (
+                  <TerminalSidebarRows ids={navigationGroups().map(group => group.id)}>
+                    {groupId => {
+                      const navigationGroup = createMemo(() => navigationGroups().find(group => group.id === groupId)!);
+                      return (
                       <div
                         class="group/tree terminal-navigation-group relative transition-opacity duration-150"
                         classList={{
@@ -1039,7 +1042,7 @@ ${navigationGroup().defaultWorkingDir}`}
                           </Show>
                         </div>
                         <TerminalGroupSessions expanded={navigationGroup().expanded} id={navigationGroup().id}>
-                            <For each={navigationGroup().itemIds}>
+                            <TerminalSidebarRows ids={navigationGroup().itemIds}>
                     {(sessionId) => {
                       const navigationIndex = createMemo(() => props.itemIds.indexOf(sessionId));
                       const item = createMemo(() => props.itemById.get(sessionId)!);
@@ -1059,7 +1062,7 @@ ${navigationGroup().defaultWorkingDir}`}
                       });
                       return (
                         <div
-                          class="relative mb-0.5 transition-[transform,opacity] duration-150 last:mb-0"
+                          class="relative transition-[translate,opacity] duration-150"
                           classList={{
                             'opacity-35': draggedSessionId() === sessionId,
                             'translate-y-[3px]': rowDropIntent()?.position === 'before',
@@ -1343,11 +1346,11 @@ ${navigationGroup().defaultWorkingDir}`}
                         </div>
                       );
                     }}
-                            </For>
+                            </TerminalSidebarRows>
                         </TerminalGroupSessions>
                       </div>
-                    )}
-                  </Index>
+                    ); }}
+                  </TerminalSidebarRows>
                   <div
                     class="relative min-h-6 flex-1"
                     data-terminal-group-list-end

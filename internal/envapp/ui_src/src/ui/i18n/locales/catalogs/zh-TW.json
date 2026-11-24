@@ -238,6 +238,8 @@
   },
   "common": {
     "actions": {
+      "moveUp": "上移",
+      "moveDown": "下移",
       "back": "返回",
       "open": "開啟",
       "save": "儲存",

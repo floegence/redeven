@@ -238,6 +238,8 @@
   },
   "common": {
     "actions": {
+      "moveUp": "Nach oben verschieben",
+      "moveDown": "Nach unten verschieben",
       "back": "Zurück",
       "open": "Öffnen",
       "save": "Speichern",

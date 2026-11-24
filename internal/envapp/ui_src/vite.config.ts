@@ -98,7 +98,7 @@ export default defineConfig({
   },
   test: {
     // Keep published Solid components in the same DOM runtime and mock graph.
-    server: { deps: { inline: [/@floegence\/floe-webapp-core/] } },
+    server: { deps: { inline: [/@floegence\/floe-webapp-core/, /@solid-primitives\/transition-group/] } },
     execArgv: ['--no-experimental-webstorage'],
     environmentOptions: {
       jsdom: { url: 'https://localhost/_redeven_proxy/env/' },
