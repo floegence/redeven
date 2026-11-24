@@ -35,6 +35,7 @@ func TestTerminalRPCTypeIDsAreUnique(t *testing.T) {
 		"group update":              TypeID_TERMINAL_GROUP_UPDATE,
 		"group delete":              TypeID_TERMINAL_GROUP_DELETE,
 		"session move":              TypeID_TERMINAL_SESSION_MOVE,
+		"session set title":         TypeID_TERMINAL_SESSION_SET_TITLE,
 		"group catalog changed":     TypeID_TERMINAL_GROUP_CATALOG_CHANGED,
 		"group reorder":             TypeID_TERMINAL_GROUP_REORDER,
 	} {
@@ -132,6 +133,7 @@ func TestContextWorkAndGroupRPCTypeIDsAreGloballyUnique(t *testing.T) {
 		TypeID_TERMINAL_GROUP_UPDATE:             "terminal group update",
 		TypeID_TERMINAL_GROUP_DELETE:             "terminal group delete",
 		TypeID_TERMINAL_SESSION_MOVE:             "terminal session move",
+		TypeID_TERMINAL_SESSION_SET_TITLE:        "terminal session set title",
 		TypeID_TERMINAL_GROUP_CATALOG_CHANGED:    "terminal group catalog notification",
 		TypeID_TERMINAL_GROUP_REORDER:            "terminal group reorder",
 	}

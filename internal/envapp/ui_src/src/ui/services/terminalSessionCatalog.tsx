@@ -594,6 +594,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
   };
 
   const conversations = new Map<string, NonNullable<TerminalSessionInfo['conversation']>>();
+  const customTitles = new Map<string, string>();
   const observeConversation = (id: string, value: TerminalSessionInfo['conversation']) => {
     if (value && value.revision > (conversations.get(id)?.revision ?? 0)) conversations.set(id, value);
   };
@@ -605,7 +606,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     const observed = conversations.get(session.id);
     const context = session.executionContext;
     const conversation = !observed?.contextRevision || (context?.location?.kind === 'local' && context.revision === observed.contextRevision && context.application?.identity === observed.agent) ? observed : undefined;
-    return groupId ? [{ ...session, groupId, conversation } as TerminalSessionInfo] : [];
+    return groupId ? [{ ...session, groupId, conversation, customTitle: customTitles.get(session.id) } as TerminalSessionInfo] : [];
   });
 
   const publishProjectedSessions = (authoritative = false) => {
@@ -633,6 +634,8 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       const groupId = String(session.groupId ?? '').trim();
       if (!sessionId || !groupId) continue;
       listedIds.add(sessionId);
+      if (session.customTitle) customTitles.set(sessionId, session.customTitle);
+      else customTitles.delete(sessionId);
       observeConversation(sessionId, session.conversation);
       if ((sessionGroupWriteRevisionById.get(sessionId) ?? 0) > fence.membershipRevision) continue;
       sessionGroupIdById.set(sessionId, groupId);
@@ -642,6 +645,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       if ((sessionGroupWriteRevisionById.get(sessionId) ?? 0) > fence.membershipRevision) continue;
       sessionGroupIdById.delete(sessionId);
       conversations.delete(sessionId);
+      customTitles.delete(sessionId);
       sessionGroupCatalogRevisionById.delete(sessionId);
     }
     publishProjectedSessions();
@@ -724,6 +728,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     setCoordinator(null);
     if (!preserveSnapshot) {
       conversations.clear();
+      customTitles.clear();
       removedSessionIds.clear();
       sessionGroupIdById.clear();
       sessionGroupWriteRevisionById.clear();

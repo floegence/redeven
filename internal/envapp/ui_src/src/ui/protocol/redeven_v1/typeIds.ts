@@ -68,6 +68,7 @@ export const redevenV1TypeIds = {
     viewDelete: 2026,
     viewsChanged: 2027,
     viewsUpdate: 2028,
+    sessionSetTitle: 2029,
   },
   monitor: {
     sysMonitor: 3001,

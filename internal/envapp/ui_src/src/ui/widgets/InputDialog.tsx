@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from 'solid-js';
+import { createEffect, createSignal, createUniqueId } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';
@@ -9,6 +9,7 @@ export interface InputDialogProps {
   label: string;
   value: string;
   placeholder?: string;
+  maxLength?: number;
   confirmText?: string;
   cancelText?: string;
   loading?: boolean;
@@ -18,6 +19,7 @@ export interface InputDialogProps {
 
 export function InputDialog(props: InputDialogProps) {
   const i18n = useI18n();
+  const inputId = createUniqueId();
   const [inputValue, setInputValue] = createSignal(props.value);
 
   createEffect(() => {
@@ -45,14 +47,17 @@ export function InputDialog(props: InputDialogProps) {
       )}
     >
       <div>
-        <label class="block text-xs text-muted-foreground mb-1">{props.label}</label>
+        <label for={inputId} class="block text-xs text-muted-foreground mb-1">{props.label}</label>
         <input data-floe-control="input"
           type="text"
+          id={inputId}
+          maxlength={props.maxLength}
           class="w-full px-3 py-2 text-[length:var(--floe-type-control)] border border-border rounded-md bg-background text-foreground"
           value={inputValue()}
           placeholder={props.placeholder}
           onInput={(e) => setInputValue(e.currentTarget.value)}
           onKeyDown={(e) => {
+            if (e.isComposing || e.keyCode === 229) return;
             if (e.key === 'Enter' && !props.loading) {
               props.onConfirm(inputValue());
             } else if (e.key === 'Escape') {

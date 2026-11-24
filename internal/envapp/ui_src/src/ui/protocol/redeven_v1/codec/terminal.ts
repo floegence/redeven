@@ -28,6 +28,7 @@ import type {
   wire_terminal_session_create_resp,
   wire_terminal_session_delete_req,
   wire_terminal_session_delete_resp,
+  wire_terminal_session_title_resp,
   wire_terminal_session_info,
   wire_terminal_session_list_resp,
   wire_terminal_session_move_req,
@@ -202,6 +203,7 @@ function toTerminalSessionInfo(s: wire_terminal_session_info): TerminalSessionIn
   return {
     id: String(s?.id ?? ''),
     groupId: String(s?.group_id ?? '').trim(),
+    ...(s.custom_title ? {customTitle: s.custom_title} : {}),
     ...(s?.conversation ? { conversation: fromWireConversation(s.conversation) } : {}),
     name: String(s?.name ?? ''),
     workingDir: String(s?.working_dir ?? ''),
@@ -453,6 +455,10 @@ export function fromWireTerminalSessionDeleteResponse(resp: wire_terminal_sessio
   return { ok: Boolean(resp?.ok ?? false) };
 }
 
+export function fromWireTerminalSessionTitleResponse(resp: wire_terminal_session_title_resp): string {
+  return resp.title;
+}
+
 export function fromWireTerminalNameUpdateNotify(payload: wire_terminal_name_update_notify): TerminalNameUpdateEvent | null {
   const sessionId = String(payload?.session_id ?? '').trim();
   if (!sessionId) return null;
@@ -507,6 +513,7 @@ export function fromWireTerminalWorkStateUpdateNotify(
 export function fromWireTerminalSessionsChangedNotify(payload: wire_terminal_sessions_changed_notify): TerminalSessionsChangedEvent | null {
   const reasonRaw = String((payload as any)?.reason ?? '').trim();
   const reason = reasonRaw === 'created'
+    || reasonRaw === 'renamed'
     || reasonRaw === 'closing'
     || reasonRaw === 'closed'
     || reasonRaw === 'deleted'

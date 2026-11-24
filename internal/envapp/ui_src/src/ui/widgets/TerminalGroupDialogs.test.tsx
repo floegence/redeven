@@ -54,6 +54,25 @@ afterEach(() => {
 });
 
 describe('TerminalGroupEditorDialog', () => {
+  it('enables both Pi defaults when choosing an agent from an opted-out group', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const submit = vi.fn();
+    const dispose = render(() => <TerminalGroupEditorDialog open group={{ id: 'g', name: 'Work', defaultWorkingDir: '/work', isDefault: false, sortOrder: 1, createdAtMs: 1, updatedAtMs: 1 }} defaultWorkingDir="/" onCancel={() => undefined} onSubmit={submit} />, host);
+    const choose = (program: string) => {
+      host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => option.textContent === program)!.click();
+    };
+    expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
+    choose('Pi');
+    const checks = () => [...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+    expect(checks().map(check => check.checked)).toEqual([true, true]);
+    checks()[1]!.click();
+    Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
+    expect(submit).toHaveBeenCalledWith('Work', '/work', 'pi', true, false);
+    choose('Codex');
+    expect(checks().map(check => check.checked)).toEqual([true]);
+    dispose();
+  });
   it('keeps the selected launcher when editing and supports an explicit return to Shell', () => {
     const host = document.createElement('div');
     const onSubmit = vi.fn();
@@ -72,7 +91,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(trigger.textContent).toBe('Shell');
     expect(onSubmit).not.toHaveBeenCalled();
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '', false);
+    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '', false, false);
     dispose();
   });
   it.each([false, true])('labels the startup directory when editing=%s', (editing) => {
@@ -173,9 +192,9 @@ describe('TerminalGroupEditorDialog', () => {
     host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
     choose('OpenCode');
     expect(name.value).toBe('OpenCode');
-    expect(host.querySelector('input[type=checkbox]')).toBeNull();
+    expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('OpenCode', '/work/app', 'opencode', false);
+    expect(submit).toHaveBeenCalledWith('OpenCode', '/work/app', 'opencode', true, false);
     choose('Claude Code');
     expect(name.value).toBe('Claude Code');
     choose('Codex');
@@ -188,7 +207,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(name.value).toBe('other');
     choose('Codex');
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('Codex', '/work/other', 'codex', true);
+    expect(submit).toHaveBeenCalledWith('Codex', '/work/other', 'codex', true, false);
     name.value = 'My group';
     name.dispatchEvent(new InputEvent('input', { bubbles: true }));
     choose('Pi');

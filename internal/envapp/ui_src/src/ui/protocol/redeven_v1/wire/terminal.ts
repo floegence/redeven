@@ -50,6 +50,7 @@ export type wire_terminal_local_path_capability = {
 
 export type wire_terminal_agent_conversation = { agent: Exclude<TerminalGroupLauncher, ''>; title: string; window_title?: string; preview?: string; phase: 'unknown' | 'idle' | 'working' | 'waiting_user'; revision: number; context_revision?: number };
 export type wire_terminal_session_info = {
+  custom_title?: string;
   conversation?: wire_terminal_agent_conversation;
   id: string;
   group_id: string;
@@ -172,6 +173,8 @@ export type wire_terminal_session_delete_resp = {
   ok: boolean;
 };
 
+export type wire_terminal_session_title_resp = { title: string };
+
 export type wire_terminal_group = {
   launcher?: TerminalGroupLauncher;
   agent_labels?: boolean;
@@ -226,7 +229,7 @@ export type wire_terminal_group_catalog_changed_notify = {
 };
 
 export type wire_terminal_sessions_changed_notify = {
-  reason: 'created' | 'closing' | 'closed' | 'deleted' | 'close_failed_hidden';
+  reason: 'created' | 'renamed' | 'closing' | 'closed' | 'deleted' | 'close_failed_hidden';
   session_id?: string;
   timestamp_ms?: number;
   lifecycle?: 'open' | 'closing' | 'closed' | 'close_failed_hidden';

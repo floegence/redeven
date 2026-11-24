@@ -12,6 +12,7 @@ import type {
 import type { TerminalGroupLauncher } from '../terminalGroupLaunchers';
 
 export type TerminalSessionInfo = FloetermTerminalSessionInfo & {
+  customTitle?: string;
   conversation?: TerminalAgentConversation;
   groupId: string;
   localPathCapability?: {
@@ -162,7 +163,7 @@ export type TerminalSessionLifecycle =
   | 'close_failed_hidden';
 
 export type TerminalSessionsChangedEvent = {
-  reason: 'created' | 'closing' | 'closed' | 'deleted' | 'close_failed_hidden';
+  reason: 'created' | 'renamed' | 'closing' | 'closed' | 'deleted' | 'close_failed_hidden';
   sessionId?: string;
   timestampMs?: number;
   lifecycle?: TerminalSessionLifecycle;

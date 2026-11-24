@@ -42,6 +42,7 @@ const (
 	TypeID_TERMINAL_SESSION_MOVE              uint32 = 2021
 	TypeID_TERMINAL_GROUP_CATALOG_CHANGED     uint32 = 2022 // notify (agent -> client): group catalog or membership changed
 	TypeID_TERMINAL_GROUP_REORDER             uint32 = 2023
+	TypeID_TERMINAL_SESSION_SET_TITLE         uint32 = 2029
 
 	terminalSemanticHistoryRPCPayloadBudget = 96 * 1024
 )
@@ -90,6 +91,7 @@ type Manager struct {
 }
 
 type SessionInfo struct {
+	CustomTitle         string                   `json:"custom_title,omitempty"`
 	Conversation        *agentConversation       `json:"conversation,omitempty"`
 	ID                  string                   `json:"id"`
 	GroupID             string                   `json:"group_id"`
@@ -296,6 +298,8 @@ func (m *Manager) CreateGroupTerminal(groupID, name, workingDir string, useGroup
 	info := sess.ToSessionInfo()
 	result := toSessionInfo(info, m.validatedLocalPathCapability(info), m.sessionGroupID(info.ID))
 	result.Conversation = m.agentConversation(info.ID)
+	record, _ := m.lifecycleRecord(info.ID)
+	result.CustomTitle = record.customTitle
 	return result, nil
 }
 
@@ -352,6 +356,8 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 			}
 			result := toWireSessionInfo(s, m.validatedLocalPathCapability(s), groupID)
 			result.Conversation = m.agentConversation(s.ID)
+			record, _ := m.lifecycleRecord(s.ID)
+			result.CustomTitle = record.customTitle
 			out = append(out, result)
 		}
 		return &terminalListResp{Sessions: out}, nil
@@ -527,6 +533,7 @@ func (m *Manager) RegisterWithAccessGate(r *sessionrpc.Router, meta *session.Met
 	})
 
 	registerTerminalGroupRPCs(m, r, meta, gate)
+	registerTerminalSessionTitleRPC(m, r, meta, gate)
 	registerTerminalViewRPCs(m, r, meta, gate)
 
 	return detachSink
@@ -1271,6 +1278,7 @@ func (h *eventHandler) OnTerminalError(sessionID string, err error) {
 // --- wire types (snake_case JSON) ---
 
 type terminalSessionInfo struct {
+	CustomTitle         string                   `json:"custom_title,omitempty"`
 	Conversation        *agentConversation       `json:"conversation,omitempty"`
 	ID                  string                   `json:"id"`
 	GroupID             string                   `json:"group_id"`

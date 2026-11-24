@@ -240,6 +240,7 @@ function normalizeRuntimeTerminalSessionInfo(session: RuntimeWorkbenchTerminalSe
     name: compact(session.name),
     workingDir: normalizeAbsolutePath(session.working_dir),
     ...(session.conversation ? {conversation: session.conversation} : {}),
+    ...(session.custom_title ? {customTitle: session.custom_title} : {}),
     createdAtMs: normalizeRuntimeTerminalTimestamp(session.created_at_ms),
     lastActiveAtMs: normalizeRuntimeTerminalTimestamp(session.last_active_at_ms),
     isActive: Boolean(session.is_active),

@@ -4705,6 +4705,9 @@ export const redevenWireSchemas = {
       "session": {
         "kind": "object",
         "properties": {
+          "custom_title": {
+            "kind": "string"
+          },
           "conversation": {
             "kind": "object",
             "properties": {
@@ -5093,6 +5096,9 @@ export const redevenWireSchemas = {
         "item": {
           "kind": "object",
           "properties": {
+            "custom_title": {
+              "kind": "string"
+            },
             "conversation": {
               "kind": "object",
               "properties": {
@@ -6035,6 +6041,17 @@ export const redevenWireSchemas = {
       "ok"
     ]
   },
+  "wire_terminal_session_title_resp": {
+    "kind": "object",
+    "properties": {
+      "title": {
+        "kind": "string"
+      }
+    },
+    "required": [
+      "title"
+    ]
+  },
   "wire_terminal_group_list_resp": {
     "kind": "object",
     "properties": {
@@ -6330,6 +6347,10 @@ export const redevenWireSchemas = {
           },
           {
             "kind": "literal",
+            "value": "renamed"
+          },
+          {
+            "kind": "literal",
             "value": "closing"
           },
           {
@@ -6465,6 +6486,7 @@ export const redevenWireSchemaNames = {
   "fromWireTerminalSemanticHistoryResponse": "wire_terminal_history_resp",
   "fromWireTerminalSemanticClearResponse": "wire_terminal_clear_resp",
   "fromWireTerminalSessionDeleteResponse": "wire_terminal_session_delete_resp",
+  "fromWireTerminalSessionTitleResponse": "wire_terminal_session_title_resp",
   "fromWireTerminalNameUpdateNotify": "wire_terminal_name_update_notify",
   "fromWireTerminalForegroundCommandUpdateNotify": "wire_terminal_foreground_command_update_notify",
   "fromWireTerminalOutputActivityUpdateNotify": "wire_terminal_output_activity_update_notify",

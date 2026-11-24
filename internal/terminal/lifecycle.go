@@ -18,6 +18,7 @@ const (
 )
 
 type SessionLifecycleRecord struct {
+	customTitle        string
 	Lifecycle          SessionLifecycle `json:"lifecycle"`
 	OwnerWidgetID      string           `json:"owner_widget_id,omitempty"`
 	CloseRequestedAtMs int64            `json:"close_requested_at_ms,omitempty"`

@@ -97,6 +97,9 @@ describe('TerminalPanel semantic contracts', () => {
 
     expect(next[0]).toBe(moved);
     expect(next[0]).not.toBe(previous);
+    const renamed = { ...previous, customTitle: 'Review' };
+    expect(preserveStableTerminalSessionReferences([renamed], [previous])[0]).toBe(renamed);
+    expect(preserveStableTerminalSessionReferences([previous], [renamed])[0]).toBe(previous);
   });
 
   it('lets view-local theme defaults change without replacing explicit ANSI colors', () => {

@@ -194,6 +194,7 @@ export type RuntimeWorkbenchTerminalOutputActivityInfo = Readonly<{
 }>;
 
 export type RuntimeWorkbenchTerminalSessionInfo = Readonly<{
+  custom_title?: string;
   conversation?: import('../protocol/redeven_v1/sdk/terminal').TerminalAgentConversation;
   id: string;
   group_id: string;

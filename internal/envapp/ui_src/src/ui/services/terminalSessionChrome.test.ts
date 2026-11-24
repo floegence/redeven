@@ -38,6 +38,11 @@ const derive = (value: TerminalSessionInfo, extras: Record<string, unknown> = {}
 });
 
 describe('deriveTerminalSessionChrome', () => {
+  it('retains a manual title over agent updates without changing status, then releases it', () => {
+    const current = session({customTitle: 'Budget', conversation: {agent: 'pi', title: 'New subject', phase: 'working', revision: 2}});
+    expect(derive(current)).toMatchObject({title: 'Budget', status: 'wave'});
+    expect(derive({...current, customTitle: ''}).title).toBe('New subject');
+  });
   it('releases shell conversation titles when the foreground context changes', () => {
     const current = session();
     const context = {...current.executionContext!, application: {kind: 'agent_cli' as const, identity: 'pi', displayName: 'Pi'}};

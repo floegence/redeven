@@ -154,6 +154,7 @@ import {
   type TerminalSessionTransitionIndicator,
 } from './TerminalSessionNavigator';
 import { TerminalGroupDeleteDialog, TerminalGroupEditorDialog } from './TerminalGroupDialogs';
+import { InputDialog } from './InputDialog';
 import { TerminalSearchOverlay } from './TerminalSearchOverlay';
 import { useEnvFilesystemPicker } from '../services/filesystemPicker';
 
@@ -649,6 +650,7 @@ function normalizeTerminalSessionInfo(value: TerminalSessionInfo): TerminalSessi
     executionContext: normalizeTerminalExecutionContextInfo(value?.executionContext),
     workState: normalizeTerminalWorkStateInfo(value?.workState),
     conversation: value.conversation,
+    customTitle: value.customTitle,
     ...(localCapabilityWorkingDir
       ? { localPathCapability: { workingDir: localCapabilityWorkingDir } }
       : {}),
@@ -685,6 +687,7 @@ function sameTerminalSessionInfo(a: TerminalSessionInfo | null | undefined, b: T
     && a.id === b.id
     && a.groupId === b.groupId
     && a.name === b.name
+    && a.customTitle === b.customTitle
     && a.workingDir === b.workingDir
     && a.createdAtMs === b.createdAtMs
     && a.lastActiveAtMs === b.lastActiveAtMs
@@ -1009,6 +1012,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   const [groupEditorTarget, setGroupEditorTarget] = createSignal<TerminalGroup | 'create' | null>(null);
+  const [titleEditor, setTitleEditor] = createSignal<{id: string; value: string; client: ReturnType<typeof protocol.session>} | null>(null);
+  const [savingTitle, setSavingTitle] = createSignal(false);
   const [groupDeleteTarget, setGroupDeleteTarget] = createSignal<TerminalGroup | null>(null);
 
   const [searchOpen, setSearchOpen] = createSignal(false);
@@ -3673,6 +3678,25 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   });
   const sessionListItemById = createMemo(() => new Map(sessionListItems().map((item) => [item.id, item])));
   createEffect(() => {
+    const target = titleEditor();
+    if (target && (target.client !== protocol.session() || !connected() || !sessions().some(session => session.id === target.id))) setTitleEditor(null);
+  });
+  const saveSessionTitle = async (title: string) => {
+    const target = titleEditor();
+    if (!target || savingTitle() || !connected() || target.client !== protocol.session()) return;
+    setSavingTitle(true);
+    try {
+      await rpc.terminal.setSessionTitle({sessionId: target.id, title: title.trim()});
+      if (target !== titleEditor()) return;
+      setTitleEditor(null);
+      await (terminalCatalog?.refresh() ?? fallbackSessionsCoordinator?.refresh());
+    } catch (cause) {
+      if (target.client === protocol.session()) notify.error(i18n.t('terminal.editSessionTitle'), cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setSavingTitle(false);
+    }
+  };
+  createEffect(() => {
     const menu = terminalSidebarMenu();
     if (menu?.kind === 'session' && !sessionListItemById().has(menu.sessionId)) {
       setTerminalSidebarMenu(null);
@@ -4619,6 +4643,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           duplicateSidebarItemSession(item);
         },
       },
+      {
+        id: 'sidebar-edit-title', kind: 'action', label: i18n.t('terminal.editSessionTitle'), icon: Pencil,
+        disabled: !connected() || !sessions().some(session => session.id === item.id),
+        onSelect: () => {
+          const session = sessions().find(candidate => candidate.id === item.id);
+          setTerminalSidebarMenu(null);
+          if (session) setTitleEditor({id: session.id, value: session.customTitle ?? '', client: protocol.session()});
+        },
+      },
       ...detachMenuItems(item.id, () => setTerminalSidebarMenu(null)),
       ...(moveTargets.length > 0 ? [
         {
@@ -5023,7 +5056,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onResize={resizeSidebar}
         onResizeEnd={saveSidebarWidth}
         drawerOpen={sessionDrawerOpen()}
-        drawerModalCovered={editingView() || groupEditorTarget() !== null || groupDeleteTarget() !== null}
+        drawerModalCovered={editingView() || groupEditorTarget() !== null || groupDeleteTarget() !== null || titleEditor() !== null}
         connected={connected()}
         refreshing={refreshing()}
         activeTitle={activeToolbarTitle()}
@@ -5629,6 +5662,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
               onCancel={() => setGroupDeleteTarget(null)}
               onConfirm={confirmDeleteGroup}
             />
+            <InputDialog open={titleEditor() !== null} title={i18n.t('terminal.editSessionTitle')} label={i18n.t('terminal.sessionTitle')}
+              value={titleEditor()?.value ?? ''} maxLength={120} placeholder={i18n.t('terminal.automaticTitle')} loading={savingTitle()}
+              onCancel={() => { if (!savingTitle()) setTitleEditor(null); }} onConfirm={value => void saveSessionTitle(value)} />
 
             <Show when={showTerminalStatusBar()}>
               <div

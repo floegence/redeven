@@ -14,6 +14,8 @@ const launcherOptions = terminalGroupLaunchers.map(value => ({
   value, label: value === '' ? 'Shell' : value === 'pi' ? 'Pi' : TERMINAL_AGENT_CLI_PRESENTATIONS[value].label,
 }));
 
+const optionRow = 'min-h-9 w-full min-w-0 rounded-md px-2 py-1.5 text-start hover:bg-accent/50 focus-within:bg-accent/50 pointer-coarse:min-h-11';
+
 function LauncherIcon(props: { value: TerminalGroupLauncher }) {
   return <Show when={props.value || null} fallback={<Terminal class="size-4 shrink-0" aria-hidden="true" />}>
     {agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}
@@ -63,10 +65,16 @@ export function TerminalGroupEditorDialog(props: {
     setWorkingDir(initialWorkingDir);
     setLauncher(props.group?.launcher ?? '');
     setAgentLabels(!props.group || props.group.agentLabels === true);
-    setAgentPreview(props.group?.agentPreview === true);
+    setAgentPreview(props.group?.launcher === 'pi' && (!props.group.agentLabels || props.group.agentPreview === true));
     setExplicitName(props.group?.name ?? null);
     setPickerOpen(false);
   });
+  const chooseLauncher = (next: TerminalGroupLauncher) => {
+    if (next === launcher()) return;
+    setLauncher(next);
+    if (next) setAgentLabels(true);
+    setAgentPreview(next === 'pi');
+  };
   const submit = () => {
     if (!name().trim() || !workingDir().trim()) return;
     props.onSubmit(name().trim(), workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview());
@@ -131,7 +139,7 @@ export function TerminalGroupEditorDialog(props: {
             <div class="relative mt-1">
               <Select id={launcherId} ariaLabel={i18n.t('terminal.groupLauncher')} class="h-9 cursor-pointer ps-9"
                 value={launcher()} options={launcherOptions} zIndex={ENV_APP_FLOATING_LAYER.productModal + 1}
-                onChange={value => setLauncher(value as TerminalGroupLauncher)}
+                onChange={value => chooseLauncher(value as TerminalGroupLauncher)}
                 renderOption={option => <><LauncherIcon value={option.value as TerminalGroupLauncher} /><span>{option.label}</span></>}
               />
               <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-foreground">
@@ -139,10 +147,14 @@ export function TerminalGroupEditorDialog(props: {
               </span>
             </div>
             <Show when={supportsTerminalGroupLabels(launcher())}>
-              <Checkbox class="mt-3" checked={agentLabels()} onChange={setAgentLabels} label={i18n.t('terminal.agentLabels')} />
-              <Show when={launcher() === 'pi' && agentLabels()}>
-                <Checkbox class="mt-2" checked={agentPreview()} onChange={setAgentPreview} label={i18n.t('terminal.agentPreview')} />
-              </Show>
+              <div class="mt-2 grid min-w-0 gap-0.5" data-terminal-title-options>
+                <Checkbox class={optionRow} checked={agentLabels()} onChange={setAgentLabels} label={i18n.t('terminal.agentLabels')} />
+                <Show when={launcher() === 'pi'}>
+                  <div class="ms-4 min-w-0 border-s border-border ps-2">
+                    <Checkbox class={optionRow} disabled={!agentLabels()} checked={agentLabels() && agentPreview()} onChange={setAgentPreview} label={i18n.t('terminal.agentPreview')} />
+                  </div>
+                </Show>
+              </div>
             </Show>
           </div>
         </div>

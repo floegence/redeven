@@ -76,7 +76,7 @@ export function deriveTerminalSessionChrome(input: Readonly<{
     ? application.identity as TerminalAgentCliIdentity
     : null);
   const agentTitle = conversation ? conversation.title || conversation.preview || conversation.windowTitle || session.name : agentIdentity ? compact(application?.displayName) : '';
-  const title = agentTitle
+  const title = compact(session.customTitle) || agentTitle
     || (remote ? remoteTitle(location) : '')
     || compact(input.foregroundDisplayName)
     || compact(input.directoryTitle)

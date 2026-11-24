@@ -1,0 +1,30 @@
+import '../../index.css';
+import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
+import { render } from 'solid-js/web';
+import { expect, it, onTestFinished } from 'vitest';
+import { page } from 'vitest/browser';
+import { I18nProvider } from '../i18n';
+import { writeStoredLanguagePreference } from '../i18n/storage';
+import { TerminalGroupEditorDialog } from './TerminalGroupDialogs';
+
+it.each([360, 1100])('stacks Chinese title options inside the group dialog at %i pixels', async width => {
+  await page.viewport(width, 760);
+  writeStoredLanguagePreference('zh-CN');
+  const host = document.body.appendChild(document.createElement('div'));
+  const dispose = render(() => <FloeConfigProvider><LayoutProvider><I18nProvider><TerminalGroupEditorDialog open group={null} defaultWorkingDir="/workspace" onCancel={() => undefined} onSubmit={() => undefined} /></I18nProvider></LayoutProvider></FloeConfigProvider>, host);
+  onTestFinished(() => { dispose(); host.remove(); writeStoredLanguagePreference('system'); });
+  await page.getByRole('combobox').click();
+  await page.getByRole('option', {name: 'Pi', exact: true}).click();
+  const titles = page.getByRole('checkbox', {name: '在新会话中显示对话标题'});
+  const preview = page.getByRole('checkbox', {name: '没有标题时显示首条用户消息'});
+  await expect.element(titles).toBeChecked();
+  await expect.element(preview).toBeChecked();
+  const first = titles.element().closest('label')!.getBoundingClientRect();
+  const second = preview.element().closest('label')!.getBoundingClientRect();
+  expect(first.bottom).toBeLessThanOrEqual(second.top);
+  expect(second.left).toBeGreaterThan(first.left);
+  expect(second.right).toBeLessThanOrEqual(width);
+  await page.screenshot({element: page.getByRole('dialog'), path: `__screenshots__/group-title-options-${width}.png`});
+  (titles.element().closest('label') as HTMLLabelElement).click();
+  await expect.element(preview).toBeDisabled();
+});

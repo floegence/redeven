@@ -78,7 +78,7 @@ await session.run(async () => {
     if (launcher === 'pi') {
       await dialog.getByRole('combobox', {name: 'Default program'}).click();
       await page.getByRole('option', {name: 'Pi', exact: true}).click();
-      await expect(dialog.getByRole('checkbox', {name: /first user message/iu})).not.toBeChecked();
+      await expect(dialog.getByRole('checkbox', {name: /first user message/iu})).toBeChecked();
     }
     const groupName = `Fresh ${launcher}`;
     await dialog.getByRole('textbox').first().fill(groupName);
@@ -141,10 +141,31 @@ await session.run(async () => {
       return body.split('\n').slice(0, -1).map(line => JSON.parse(line));
     };
     await expect.poll(async () => (await records()).some(entry => entry.type === 'message' && entry.message?.role === 'assistant' && entry.message.stopReason === 'stop')).toBe(true);
+    const editTitle = async title => {
+      await row.click({button: 'right'});
+      await page.getByRole('menuitem', {name: 'Edit session title', exact: true}).click();
+      const editor = page.getByRole('dialog', {name: 'Edit session title', exact: true});
+      await editor.getByRole('textbox', {name: 'Session title'}).fill(title);
+      await editor.getByRole('button', {name: 'Confirm', exact: true}).click();
+      await expect(editor).toHaveCount(0);
+    };
+    if (launcher === 'pi') {
+      await verifyTitle('Review the copper counter');
+      await editTitle('Budget follow-up');
+      await verifyTitle('Budget follow-up');
+    }
     await send('/name Balance review');
     await expect.poll(async () => (await records()).some(entry => entry.type === 'session_info' && entry.name === 'Balance review')).toBe(true);
     report.checks.push('Pi persisted its native title after a completed turn');
     const expected = launcher === 'shell' ? `π - Balance review - ${path.basename(project)}` : 'Balance review';
+    if (launcher === 'pi') {
+      await verifyTitle('Budget follow-up');
+      await page.reload();
+      await selectSurface(page, 'panel');
+      await activateSession(panel, id);
+      await verifyTitle('Budget follow-up');
+      await editTitle('');
+    }
     await verifyTitle(expected);
     await send('/quit');
     if (launcher === 'shell') {
