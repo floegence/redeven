@@ -34,7 +34,7 @@ async function panUnderPressure(page, point) {
   await Promise.all(pending);
 }
 
-async function sample(page, name, action, landmark) {
+async function sample(page, name, action, landmark, visit) {
   await page.evaluate(({pan, pressure, landmark}) => new Promise(resolve => globalThis.requestAnimationFrame(stamp => {
     const trace = globalThis.qualificationTrace = { times: [stamp], motion: [], moves: [] };
     const camera = pan && globalThis.document.querySelector('[data-floe-workbench-canvas-frame] .workbench-widget');
@@ -81,7 +81,7 @@ async function sample(page, name, action, landmark) {
     delete globalThis.qualificationTrace;
     resolve(trace);
   })));
-  const result = { name, actionMs, ...frameBudget(times), times };
+  const result = { name, visit, actionMs, ...frameBudget(times), times };
   if (name === 'pan') {
     result.camera = frameBudget(motion);
     result.passed &&= result.camera.minimumFps >= 50;
@@ -206,7 +206,7 @@ try {
       throw error;
     }
   }
-  async function measureSwitch(name, control, content) {
+  async function measureSwitch(name, control, content, visit) {
     const point = await control.evaluate(button => {
       const rect = button.getBoundingClientRect();
       const x = rect.x + rect.width / 2;
@@ -215,7 +215,7 @@ try {
       return { x, y };
     });
     await page.mouse.move(point.x, point.y);
-    await sample(page, name, () => page.mouse.click(point.x, point.y), landmarks[name]);
+    await sample(page, name, () => page.mouse.click(point.x, point.y), landmarks[name], visit);
     await content.waitFor({timeout: 15000});
   }
   await rail('ai').click();
@@ -248,15 +248,14 @@ try {
     ['tessiven', activityPage('tessiven', '.tessiven button')],
     ['plugins', page.locator('[data-plugin-center-toolbar] input:visible').first()],
   ];
-  async function visitActivities(measure) {
+  async function visitActivities(visit) {
     for (const [id, content] of destinations) {
       let control = rail(id);
       if (!await control.count()) {
         await rail('activity-more').click();
         control = page.locator(`[data-activity-more-open="${id}"]:visible`);
       }
-      if (measure) await measureSwitch(id, control, content);
-      else await show(control, content);
+      await measureSwitch(id, control, content, visit);
       if (id === 'plugins') await show(rail('terminal'), terminal);
     }
   }
@@ -289,8 +288,7 @@ try {
     assert(Math.abs((await widget.first().boundingBox()).x - box.x) <= 1, 'camera did not return');
     for (const [name, control, content] of [['Activity', tab('Activity'), terminal], ['Flower', rail('ai'), flower], ['Terminal', rail('terminal'), terminal], ['Workbench', tab('Workbench'), file]]) {
       if (pressure && name === 'Flower') {
-        if (repeat === 0) await visitActivities(false);
-        await visitActivities(true);
+        await visitActivities(repeat === 0 ? 'first' : 'repeat');
       }
       await measureSwitch(name, control, content);
       if (name === 'Flower') assert.equal(await flower.inputValue(), 'Retained qualification draft');
