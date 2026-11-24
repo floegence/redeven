@@ -212,33 +212,32 @@
     background: color-mix(in srgb, var(--redeven-surface-control-muted) 46%, transparent);
   }
 
-  .service-install { display: flex; min-width: 0; flex-direction: column; gap: 20px; max-width: 38rem; margin-inline: auto; }
-  .service-install-identity { padding: 4px 0 8px; }
-  .service-install-identity h3 { white-space: normal; overflow-wrap: anywhere; }
-  .service-install-context { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; color: var(--floe-ink-soft); font-size: 11px; line-height: 1.5; }
-  .service-install-fields { border-top: 1px solid var(--floe-line-quiet); border-bottom: 1px solid var(--floe-line-quiet); }
-  .service-install-field { padding: 12px 0 16px; }
-  .service-install-field + .service-install-field, .service-install-parameter { border-top: 1px solid var(--floe-line-quiet); }
-  .service-install-field__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-  .service-install-field__heading h3, .service-install-parameter label { color: var(--floe-ink-soft); font-size: 12px; font-weight: 500; }
-  .service-install-field__heading button { min-width: 0; height: auto; min-height: 28px; padding: 4px 8px; white-space: normal; text-align: end; }
-  .service-install-release { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
-  .service-install-workspace { display: flex; align-items: flex-start; gap: 8px; min-block-size: 2lh; color: var(--foreground); font-size: 12px; line-height: 1.7; }
-  .service-install-workspace > svg { margin-top: 2px; color: var(--floe-ink-soft); }
-  .service-install-parameter { display: grid; gap: 8px; padding: 16px 0; }
-  .service-install-warning { display: flex; align-items: flex-start; gap: 7px; margin-top: 10px; color: var(--warning); font-size: 11px; line-height: 1.6; }
+  .service-install { display: grid; min-width: 0; gap: 20px; max-width: 38rem; margin-inline: auto; }
+  .service-install-identity { display: flex; align-items: center; gap: 14px; padding-block: 8px 4px; }
+  .service-install-identity__mark { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: var(--floe-radius-md); background: var(--floe-well); border: 1px solid var(--floe-line-quiet); }
+  .service-install-identity h3 { color: var(--foreground); font-size: 20px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+  .service-install-context { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 4px; color: var(--floe-ink-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .service-install-fields { border: 1px solid var(--floe-line-quiet); border-radius: var(--floe-radius-md); }
+  .service-install-fields > * + * { border-top: 1px solid var(--floe-line-quiet); }
+  .service-install-parameter { display: grid; gap: 8px; padding: 14px 16px; }
+  .service-install-parameter label, .service-install-choice__label { color: var(--floe-ink-soft); font-size: 12px; line-height: 18px; font-weight: 500; }
+  .service-install-release { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; }
+  .service-install-workspace { display: block; font: 400 12px/1.6 var(--font-mono); overflow-wrap: anywhere; }
+  .service-install-warning { display: flex; align-items: flex-start; gap: 7px; margin: 0 16px 10px; color: var(--warning); font-size: 12px; line-height: 1.6; }
   .service-install-warning > svg { margin-top: 2px; }
-  .service-install-reset { margin-top: 6px; padding-inline: 0; font-size: 11px; }
-  .service-install-options > summary { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; list-style: none; color: var(--floe-ink-soft); font-size: 12px; }
+  .service-install-reset { margin: 0 16px 10px; font-size: 12px; }
+  .service-install-details { border-block: 1px solid var(--floe-line-quiet); }
+  .service-install-details > details + details { border-top: 1px solid var(--floe-line-quiet); }
+  .service-install-options > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; list-style: none; color: var(--foreground); font-size: 13px; font-weight: 500; }
   .service-install-options > summary::-webkit-details-marker { display: none; }
   .service-install-options > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: var(--floe-radius-sm); }
   .service-install-options[open] > summary > svg { transform: rotate(90deg); }
-  .service-install-options__value { margin-left: auto; text-align: end; font-size: 11px; color: var(--floe-ink-soft); }
-  .service-install-options__body { display: grid; gap: 16px; padding: 16px 0 0 22px; }
+  .service-install-options__value { margin-inline-start: auto; text-align: end; font-size: 12px; color: var(--floe-ink-soft); }
+  .service-install-options__body { display: grid; gap: 16px; padding: 4px 4px 18px 22px; }
   .service-install-options__body dl { font-size: 12px; }
   .service-install-options__body dt { color: var(--floe-ink-soft); margin-bottom: 4px; }
   .service-install-options__body dd { color: var(--foreground); }
-  .service-install-notices { display: grid; gap: 16px; padding-top: 4px; }
+  .service-install-notices { display: grid; gap: 12px; padding-inline-start: 14px; border-inline-start: 2px solid color-mix(in srgb, var(--warning) 54%, var(--floe-line-quiet)); }
   .service-install-blocker { position: absolute; inset-inline: 0; bottom: calc(100% + 16px); z-index: 2; display: grid; gap: 10px; max-height: min(24rem, 50dvh); overflow-y: auto; padding: 16px; border: 1px solid var(--error); border-radius: var(--floe-radius-md); background: var(--redeven-surface-panel-elevated); box-shadow: 0 8px 24px color-mix(in srgb, var(--redeven-surface-shadow-source) 12%, transparent); color: var(--foreground); font-size: 12px; line-height: 1.6; }
   @media (max-width: 639px) { .service-install { gap: 16px; } .service-install-options__body { padding-left: 0; } }
 
@@ -354,6 +353,22 @@
 
 .service-template-loading-list { display: grid; gap: 12px; padding-top: 40px; }
 [data-floe-dialog-panel].env-app-drawer-panel.service-template-install-drawer { width: min(42rem, calc(100% - 4rem)); }
+.service-install .service-install-choice { display: block; min-width: 0; width: 100%; height: auto; padding: 14px 16px; white-space: normal; text-align: start; border-radius: var(--floe-radius-md); }
+.service-install-choice__layout { display: grid; grid-template-columns: 24px minmax(0,1fr) 16px; align-items: center; gap: 12px; width: 100%; }
+.service-install-choice__icon, .service-install-choice__arrow { color: var(--floe-ink-soft); }
+.service-install-choice__icon svg { height: 20px; width: 20px; }
+.service-install-choice__arrow { width: 16px; height: 16px; }
+.service-install-choice__copy { display: grid; min-width: 0; gap: 4px; }
+.service-install-choice__value { display: block; min-width: 0; min-height: 20px; color: var(--foreground); line-height: 20px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .service-install-identity { animation: service-install-arrive 180ms var(--floe-ease-out); }
+  .service-install-choice__arrow, .service-install-options > summary > svg { transition: transform 160ms var(--floe-ease-out); }
+  .service-install-details > details[open] > .service-install-options__body { animation: service-install-arrive 160ms var(--floe-ease-out); }
+  @media (hover: hover) {
+    button.service-install-choice:not(:disabled):hover .service-install-choice__arrow { transform: translateX(2px); }
+  }
+}
+@keyframes service-install-arrive { from { transform: translateY(3px); } to { transform: none; } }
 @media (max-width: 639px) {
   [data-floe-dialog-panel].env-app-drawer-panel.service-template-install-drawer { width: 100%; }
 }

@@ -2,6 +2,7 @@ import { MarketAdoption, MarketSortControl } from '../market/MarketAdoption';
 import type { AdoptionCount, MarketSort } from '../market/adoption';
 import type { Spec, TemplateParameter, HostTemplateSpec, ContainerTemplateSpec, ContainerMountSpec } from '@floegence/redeven-service-templates';
 import { For, Show, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { cn } from '@floegence/floe-webapp-core';
 import {
   AlertTriangle,
@@ -438,12 +439,11 @@ function templateIconSource(icon: ServiceTemplateIcon | undefined): string | und
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(icon.data)}`;
 }
 
-function TemplateKindIcon(props: { kind: ServiceTemplateKind; icon?: ServiceTemplateIcon; class?: string }): JSX.Element {
+export function TemplateKindIcon(props: { kind: ServiceTemplateKind; icon?: ServiceTemplateIcon; class?: string }): JSX.Element {
   const source = () => templateIconSource(props.icon);
-  if (source()) return <img src={source()} class={props.class} alt="" aria-hidden="true" />;
-  if (props.kind === 'host') return <Cpu class={props.class} aria-hidden="true" />;
-  if (props.kind === 'compose') return <Layers class={props.class} aria-hidden="true" />;
-  return <Package class={props.class} aria-hidden="true" />;
+  return <Show when={source()} fallback={<Dynamic component={props.kind === 'host' ? Cpu : props.kind === 'compose' ? Layers : Package} class={props.class} aria-hidden="true" />}>
+    {src => <img src={src()} class={props.class} alt="" aria-hidden="true" />}
+  </Show>;
 }
 
 function templateIconClass(icon: ServiceTemplatePresentation['icon'], compact = false): string {

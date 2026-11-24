@@ -151,8 +151,10 @@ describe('Managed service version drawer', () => {
     await expect.poll(() => document.querySelector('[data-testid="managed-service-version"]')).toBeTruthy();
     await userEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="managed-service-version"]')!);
     await expect.poll(() => document.querySelector('[data-release-id="1.2.0"]')).toBeTruthy();
+    const drawer = document.querySelector<HTMLElement>('.managed-service-version-drawer')!;
+    await expect.poll(() => drawer.dataset.floatingPresence).toBe('open');
+    await Promise.all(drawer.getAnimations().map(animation => animation.finished));
     if (!workbench) {
-      const drawer = document.querySelector<HTMLElement>('.managed-service-version-drawer')!;
       await expect.poll(() => Math.round(drawer.getBoundingClientRect().right)).toBe(width);
       expect(Math.round(drawer.getBoundingClientRect().width)).toBe(width > 720 ? Math.min(736, width - 64) : width);
     }
@@ -193,6 +195,14 @@ describe('Managed service version drawer', () => {
     expect(page.getByRole('heading', { name: 'Choose version', exact: true })).toBeTruthy();
     await select();
     assertGeometry();
+    const selectedRow = document.querySelector<HTMLElement>('.managed-release-option-selected')!;
+    expect(getComputedStyle(selectedRow).boxShadow).toBe('none');
+    expect(getComputedStyle(selectedRow).borderInlineStartWidth).toBe(getComputedStyle(selectedRow).borderInlineEndWidth);
+    const mark = selectedRow.querySelector<SVGElement>('.managed-release-selection-mark')!;
+    const versionLabel = selectedRow.querySelector<HTMLElement>('.managed-release-version-label')!;
+    expect(getComputedStyle(mark).color).toBe(getComputedStyle(versionLabel).color);
+    expect(mark.getBoundingClientRect().left).toBeGreaterThan(versionLabel.getBoundingClientRect().right);
+    expect(document.querySelectorAll('.managed-release-selection-mark')).toHaveLength(1);
     expect(submit().textContent).toContain('Update to 1.2.0');
     expect(submit().disabled).toBe(false);
     expect(operations).toHaveLength(0);
@@ -277,6 +287,19 @@ describe('Managed service version drawer', () => {
     expect(operations).toHaveLength(0);
   });
 
+  it('starts each new release review at its heading without moving focus from the directory', async () => {
+    await mount(390);
+    await select();
+    const detail = page.getByTestId('managed-release-plan-pane').element() as HTMLElement;
+    detail.scrollTop = detail.scrollHeight;
+    expect(detail.scrollTop).toBeGreaterThan(32);
+    const first = document.querySelector<HTMLButtonElement>('[data-release-id="1.2.0"]')!;
+    first.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect.poll(() => detail.querySelector('h3')?.textContent).toBe('1.1.0');
+    expect(detail.scrollTop).toBe(0);
+    expect(document.activeElement?.getAttribute('data-release-id')).toBe('1.1.0');
+  });
   it('keeps the selected plan beside a stable candidate list', async () => {
     notices = [notice];
     await mount();

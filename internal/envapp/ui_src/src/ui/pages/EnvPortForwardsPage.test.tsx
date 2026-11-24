@@ -120,7 +120,8 @@ vi.mock('@floegence/floe-webapp-core/layout', () => ({
   PanelContent: (props: any) => <div class={props.class}>{props.children}</div>,
 }));
 
-vi.mock('@floegence/floe-webapp-core/loading', () => ({
+vi.mock('@floegence/floe-webapp-core/loading', async importOriginal => ({
+  ...await importOriginal<typeof import('@floegence/floe-webapp-core/loading')>(),
   LoadingOverlay: (props: any) => (props.visible ? <div>{props.message}</div> : null),
   SkeletonCard: (props: any) => <div class={props.class} data-testid="skeleton-card" />,
   SnakeLoader: () => <div data-testid="snake-loader" />,
@@ -1866,7 +1867,7 @@ describe('EnvPortForwardsPage', () => {
     host.querySelector<HTMLButtonElement>('[data-testid="service-template-primary"]')?.click();
     await flushPage();
 
-    const chooseVersion = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((button) => controlText(button)?.trim() === 'Choose version');
+    const chooseVersion = host.querySelector<HTMLButtonElement>('button[aria-label="Choose version"]');
     chooseVersion?.click();
     await waitForAssertion(() => expect(host.querySelector('[data-testid="managed-release-candidates"]')).toBeTruthy());
     const staleButton = host.querySelector<HTMLButtonElement>('[data-release-id="stale-recommendation"]')!;
@@ -1880,7 +1881,7 @@ describe('EnvPortForwardsPage', () => {
     expect(install?.disabled).toBe(true);
     expect(controlText(host)).toContain('The recommended release is unavailable. Refresh and choose an available release.');
 
-    Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find((button) => controlText(button)?.trim() === 'Choose version')?.click();
+    host.querySelector<HTMLButtonElement>('button[aria-label="Choose version"]')?.click();
     await waitForAssertion(() => expect(host.querySelector('[data-release-id="verified-release"]')).toBeTruthy());
     host.querySelector<HTMLButtonElement>('[data-release-id="verified-release"]')?.click();
     await flushPage();

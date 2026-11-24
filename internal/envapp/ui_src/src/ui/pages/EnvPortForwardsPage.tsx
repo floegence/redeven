@@ -40,7 +40,7 @@ import type { ResolvedSource } from '@floegence/redeven-service-templates';
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, untrack, on, onCleanup, type JSX } from 'solid-js';
 import { cn, useNotification, useViewActivation } from '@floegence/floe-webapp-core';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle, Clock, Copy, Info, Package, Terminal, ChevronDown, ChevronRight, ExternalLink, Loader2, Filter, FileText, FolderOpen, Globe, MoreHorizontal, Pencil, Plus, RefreshIcon, Save, Search, ShieldCheck, Trash, Play, Stop, Refresh } from '@floegence/floe-webapp-core/icons';
-import { SnakeLoader } from '@floegence/floe-webapp-core/loading';
+import { Skeleton, SnakeLoader } from '@floegence/floe-webapp-core/loading';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
 import { ManagedServiceManagementDrawer, managementStatusKey, managementProblemKey, type ManagementAction, type ManagementRequest } from './ManagedServiceManagementDrawer';
 import { EnvAppDrawer } from '../primitives/EnvAppDrawer';
@@ -62,6 +62,7 @@ import {
   type ServiceTemplateCollection,
   HostLifecyclePlanDetails,
   ServiceTemplateIdentity,
+  TemplateKindIcon,
   type HostLifecyclePlan,
   type ServiceTemplateCategory,
   type ServiceTemplateKind,
@@ -70,6 +71,7 @@ import {
   type ServiceTemplateRuntimeSpec,
 } from './ServiceTemplateCatalog';
 import { ServiceTemplateActions } from './ServiceTemplateActions';
+import { ServiceDeploymentChoice } from './ServiceDeploymentChoice';
 import {
   ManagedServiceSettingsDrawer,
   type ManagedServiceReconfigureDraft,
@@ -1515,6 +1517,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
 }>): JSX.Element {
 	const i18n = useI18n();
 	let scrollViewport: HTMLDivElement | undefined;
+	let detailViewport: HTMLDivElement | undefined;
 	let viewportFrame: number | undefined;
 	const candidates = createMemo(() => (props.result?.candidates ?? []).filter((candidate) => {
 		if (props.filter !== 'all' && candidate.channel !== props.filter) return false;
@@ -1587,7 +1590,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
       )}</Show>
 			<Show when={props.result?.last_error_code}>{(code) => <div class="shrink-0 rounded-lg border border-warning/30 bg-warning/[0.06] p-3 text-xs text-warning"><div>{releaseSourceErrorLabel(code(), i18n)}</div><div class="mt-1 text-[10px] text-muted-foreground">{i18n.t('webServices.managed.releaseCheckStale')}</div></div>}</Show>
 			<div class="managed-release-browser-toolbar flex shrink-0 flex-wrap gap-2">
-				<div class="min-w-48 flex-1"><Input value={props.query} onInput={(event) => props.onQueryChange(event.currentTarget.value)} placeholder={i18n.t('webServices.managed.releaseSearch')} aria-label={i18n.t('webServices.managed.releaseSearch')} class="w-full" /></div>
+				<div class="min-w-48 flex-1"><Input leftIcon={<Search class="size-4" aria-hidden="true" />} value={props.query} onInput={(event) => props.onQueryChange(event.currentTarget.value)} placeholder={i18n.t('webServices.managed.releaseSearch')} aria-label={i18n.t('webServices.managed.releaseSearch')} class="w-full" /></div>
         <SegmentedControl
           value={props.filter}
           onChange={(value) => props.onFilterChange(value as 'all' | 'stable' | 'preview')}
@@ -1597,7 +1600,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
 			</div>
       <div class="managed-release-workspace" data-split="true">
       <div class="managed-release-list-pane">
-      <h3 class="managed-release-list-heading">{i18n.t('webServices.managed.releaseListLabel')}<span class="tabular-nums">{candidates().length}</span></h3>
+      <h3 class="managed-release-list-heading">{i18n.t('webServices.managed.releaseListLabel')}<span class="tabular-nums">{i18n.formatNumber(candidates().length)}</span></h3>
 			<div class="flex min-h-0 flex-1 flex-col gap-2">
 				<Show when={props.result} fallback={<div class={cn('flex min-h-0 flex-1 items-center justify-center rounded-lg border p-3 text-[length:var(--floe-type-body)]', props.error ? 'border-destructive/30 bg-destructive/[0.06] text-destructive' : 'text-muted-foreground')}>{props.error || i18n.t('common.status.loading')}</div>}>
 					<div
@@ -1629,17 +1632,12 @@ export function ManagedReleaseCandidates(props: Readonly<{
 			const isQueued = () => queuedVerificationIDs().has(candidate.candidate_id);
       return <div class={cn('managed-release-option', isSelected() && 'managed-release-option-selected')}><button type="button" role="radio" class={cn('managed-release-compact-row w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', candidate.verification_status === 'unavailable' && 'cursor-not-allowed opacity-65')} disabled={props.disabled || candidate.verification_status === 'unavailable'} tabindex={isSelected() || (!selectedVisible() && candidate === candidates()[0]) ? 0 : -1} aria-checked={isSelected()} aria-busy={isChecking() || isQueued() || undefined} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
 								event.stopPropagation();
-								if (candidate.verification_status === 'pending') {
-									props.onSelect(candidate.candidate_id);
-									props.onVerify?.(candidate.candidate_id);
-								} else {
-									props.onSelect(candidate.candidate_id);
-								}
+								if (!isSelected() && detailViewport) detailViewport.scrollTop = 0;
+								props.onSelect(candidate.candidate_id);
+								if (candidate.verification_status === 'pending') props.onVerify?.(candidate.candidate_id);
 							}} data-release-id={candidate.candidate_id} data-verification-status={candidate.verification_status}>
-                <div class="managed-release-option-title">
-                  <span class="managed-release-version-label" title={candidate.version || candidate.tag} data-testid="managed-release-version-label">{candidate.version || candidate.tag}</span>
-                  <Check class={cn('managed-release-selection-mark', !isSelected() && 'invisible')} aria-hidden="true" />
-                </div>
+                <span class="managed-release-version-label" title={candidate.version || candidate.tag} data-testid="managed-release-version-label">{candidate.version || candidate.tag}</span>
+                <Show when={isSelected()}><Check class="managed-release-selection-mark" aria-hidden="true" /></Show>
                 <div class="managed-release-verification">
                   <Show when={candidate.verification_status === 'pending'}><span>{i18n.t('webServices.managed.releaseVerification.' + (isChecking() ? 'active' : isQueued() ? 'queued' : 'pending') as EnvAppTranslationKey)}</span></Show>
                   <Show when={candidate.is_current}><span class="text-success">{i18n.t('webServices.managed.releaseBadge.current')}</span></Show>
@@ -1664,8 +1662,8 @@ export function ManagedReleaseCandidates(props: Readonly<{
 
 			</div>
       </div>
-        <div {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} class="managed-release-plan-pane" data-testid="managed-release-plan-pane" tabindex="0">
-          <Show when={selected()} fallback={<p class="managed-release-plan-placeholder">{i18n.t(props.compact ? 'webServices.managed.chooseUpdateVersion' : 'webServices.managed.chooseVersion')}</p>}>
+        <div {...REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS} ref={detailViewport} role="region" aria-label={i18n.t('webServices.managed.targetRelease')} class="managed-release-plan-pane" data-testid="managed-release-plan-pane" tabindex="0">
+          <Show when={selected()} fallback={<p class="managed-release-plan-placeholder"><Package class="size-6" aria-hidden="true" />{i18n.t(props.compact ? 'webServices.managed.chooseUpdateVersion' : 'webServices.managed.chooseVersion')}</p>}>
             {(candidate) => <>
               <Show when={candidate().candidate_id} keyed>{(id) => <div class="managed-release-plan-heading" data-candidate-id={id}>
                 <span class="text-xs text-muted-foreground">{i18n.t('webServices.managed.targetRelease')}</span>
@@ -2987,9 +2985,16 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     () => JSON.stringify([managedResource.identity(), ctx.resourceCacheAccess?.().generation]),
   );
   const filteredTemplates = () => templateCollection() === 'library' ? matchingTemplates() : rankedTemplates();
-  const selectedTemplatePresentation = createMemo(() => {
+  const deploymentIdentity = createMemo(() => {
     const template = selectedTemplate();
-    return template ? templatePresentation(template) : null;
+    if (template) return templatePresentation(template);
+    const item = deploymentMarketItem();
+    if (!item) return null;
+    return {
+      name: item.localizations[i18n.locale()]?.name ?? item.localizations[item.default_locale]?.name ?? item.document_template_id,
+      kind: item.deployment, deploymentLabel: managedDeploymentLabel(item.deployment, i18n), source: 'git',
+      icon: item.icon?.media_type === 'image/svg+xml' ? {...item.icon, media_type: 'image/svg+xml' as const} : undefined,
+    };
   });
   const installSelection = createMemo(() => {
     const template = selectedTemplate();
@@ -4304,52 +4309,41 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
             />
           </Show>
 
-          <Show when={templateDrawerView() === 'install' && !selectedTemplate() && deploymentMarketItem()}>{item => (
-            <div class="service-install" data-testid="managed-install-preparing" aria-busy={deploymentSourceLoading()}>
-              <header class="service-install-identity"><h3 class="text-base font-semibold">{item().localizations[i18n.locale()]?.name ?? item().localizations[item().default_locale]?.name ?? item().document_template_id}</h3><div class="service-install-context">{managedDeploymentLabel(item().deployment as ManagedDeployment, i18n)}<span aria-hidden="true">·</span>{ctx.env()?.name || ctx.env_id()}</div></header>
-              <div class="service-install-fields" aria-hidden="true">
-                <div class="service-install-field"><h3 class="mb-3 text-xs text-muted-foreground">{i18n.t('webServices.managed.versions')}</h3><div class="h-5 w-40 rounded bg-muted/60" /></div>
-                <div class="service-install-field"><h3 class="mb-3 text-xs text-muted-foreground">{i18n.t('webServices.managed.workspaceSection')}</h3><div class="h-5 w-3/4 rounded bg-muted/60" /></div>
-              </div>
-              <p class="break-all text-xs text-muted-foreground">{item().source.repository} · {item().source.path}</p>
-            </div>
-          )}</Show>
-          <Show when={templateDrawerView() === 'install' && selectedTemplate()} keyed>{(template) => (
-            <div class="service-install" data-testid="managed-install-form">
-              <Show when={selectedTemplatePresentation()}>{presentation => (
+          <Show when={templateDrawerView() === 'install'}>
+            <div class="service-install" data-testid={selectedTemplate() ? 'managed-install-form' : 'managed-install-preparing'} aria-busy={deploymentSourceLoading()}>
+              <Show when={deploymentIdentity()}>{presentation => (
                 <header class="service-install-identity">
-                  <ServiceTemplateIdentity template={presentation()} compact metadata={
-                    <div class="service-install-context">
+                  <span class="service-install-identity__mark"><TemplateKindIcon kind={presentation().kind} icon={presentation().icon} class="size-7 object-contain" /></span>
+                  <div class="min-w-0"><h3 dir="auto">{presentation().name}</h3><div class="service-install-context">
                       <span>{presentation().deploymentLabel}</span><span aria-hidden="true">·</span>
                       <span>{ctx.env()?.name || ctx.env_id()}</span>
-                      <Show when={template.source === 'builtin'}><span aria-hidden="true">·</span><span>{i18n.t('webServices.managed.builtIn')}</span></Show>
-                    </div>
-                  } />
+                      <Show when={presentation().source === 'builtin'}><span aria-hidden="true">·</span><span>{i18n.t('webServices.managed.builtIn')}</span></Show>
+                  </div></div>
                 </header>
               )}</Show>
-
+              <Show when={selectedTemplate()} keyed fallback={<><div class="service-install-fields" aria-hidden="true">
+                <Show when={deploymentMarketItem()?.deployment !== 'compose'}><ServiceDeploymentChoice label={i18n.t('webServices.managed.versions')} icon={<Package />}><Skeleton class="h-3 w-20" /></ServiceDeploymentChoice></Show>
+                <ServiceDeploymentChoice label={i18n.t('webServices.managed.workspaceSection')} icon={<FolderOpen />}><Skeleton class="h-3 w-3/4" /></ServiceDeploymentChoice>
+              </div><Show when={deploymentMarketItem()}>{item => <p class="break-all text-xs text-muted-foreground">{item().source.repository} · {item().source.path}</p>}</Show></>}>{template => {
+                const canChooseVersion = managedTemplateKind(template) === 'container' || Boolean(template.spec?.host?.npm);
+                return <>
               <div class="service-install-fields">
-                <section class="service-install-field" data-testid="managed-install-version">
-                  <div class="service-install-field__heading">
-                    <h3>{i18n.t('webServices.managed.versions')}</h3>
-                    <Button size="sm" variant="ghost" onClick={() => openTemplateReleasePicker(template.template_id)} disabled={managedInstallSubmitting()}>{i18n.t('webServices.managed.chooseVersion')}</Button>
-                  </div>
-                  <div class="service-install-release">
+                <Show when={canChooseVersion || (template.recommended_release && template.recommended_release.kind !== 'none')}><section class="service-install-field" data-testid="managed-install-version">
+                  <ServiceDeploymentChoice label={i18n.t('webServices.managed.versions')} action={i18n.t('webServices.managed.chooseVersion')} icon={<Package />}
+                    onChoose={canChooseVersion ? () => openTemplateReleasePicker(template.template_id) : undefined} disabled={managedInstallSubmitting()}>
+                    <span class="service-install-release">
                     <span class="font-mono">{selectedTemplateRelease()?.candidate.version || selectedTemplateRelease()?.candidate.tag || (template.recommended_release ? releaseIdentityLabel(template.recommended_release) : '—')}</span>
                     <Show when={!selectedTemplateRelease() && template.source === 'builtin'}><Tag size="sm" tone="soft">{i18n.t('webServices.managed.recommended')}</Tag></Show>
-                  </div>
+                    </span>
+                  </ServiceDeploymentChoice>
                   <Show when={templateRecommendationUnavailable()}><p class="service-install-warning" role="status">{i18n.t('webServices.managed.releaseSourceError.RECOMMENDED_RELEASE_UNAVAILABLE')}</p></Show>
-                </section>
+                </section></Show>
 
                 <section class="service-install-field" data-testid="managed-install-workspace">
-                  <div class="service-install-field__heading">
-                    <h3>{i18n.t('webServices.managed.workspaceSection')}</h3>
-                    <Button type="button" size="sm" variant="ghost" data-testid="managed-workspace-picker-trigger" onClick={openWorkspacePicker} disabled={managedInstallSubmitting()}>{i18n.t('webServices.managed.chooseWorkspace')}</Button>
-                  </div>
-                  <div class="service-install-workspace" aria-busy={!installWorkspacePath() && installPreparation.loading()}>
-                    <FolderOpen class="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span class="min-w-0 break-all font-mono" title={installWorkspacePath()} data-testid="managed-workspace-path" data-path={installWorkspacePath()}>{installWorkspacePath() || i18n.t('webServices.managed.defaultWorkspace')}</span>
-                  </div>
+                  <ServiceDeploymentChoice label={i18n.t('webServices.managed.workspaceSection')} action={i18n.t('webServices.managed.chooseWorkspace')} icon={<FolderOpen />}
+                    testID="managed-workspace-picker-trigger" onChoose={openWorkspacePicker} disabled={managedInstallSubmitting()}>
+                    <span class="service-install-workspace" dir="auto" title={installWorkspacePath()} data-testid="managed-workspace-path" data-path={installWorkspacePath()} aria-busy={!installWorkspacePath() && installPreparation.loading()}>{installWorkspacePath() || i18n.t('webServices.managed.defaultWorkspace')}</span>
+                  </ServiceDeploymentChoice>
                   <Show when={!workspaceUsesRecommendedPath()}>
                     <p class="service-install-warning"><AlertTriangle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{i18n.t('webServices.managed.workspaceCustomDescription')}</p>
                     <Button type="button" size="sm" variant="ghost" class="service-install-reset" onClick={() => setWorkspacePath(template.default_workspace_path ?? "")} disabled={managedInstallSubmitting()}><Refresh class="mr-1.5 h-3 w-3" aria-hidden="true" />{i18n.t('webServices.managed.restoreRecommendedWorkspace')}</Button>
@@ -4363,7 +4357,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                 </div>}</For>
               </div>
 
-              <details class="service-install-options" data-testid="managed-install-options">
+              <div class="service-install-details"><details class="service-install-options" data-testid="managed-install-options">
                 <summary><ChevronRight class="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{i18n.t('webServices.managed.deploymentInformation')}</span><span class="service-install-options__value">{i18n.t(managedAccessMode() === 'desktop_loopback' ? 'webServices.accessMode.desktopLoopbackShort' : 'webServices.accessMode.unifiedProxyShort')}</span></summary>
                 <div class="service-install-options__body">
                   <AccessModePicker compact value={managedAccessMode()} targetURL={`${template.spec?.endpoint.scheme ?? 'http'}://127.0.0.1`} disabled={managedInstallSubmitting()} onChange={setManagedAccessMode} />
@@ -4379,7 +4373,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                   <Show when={template.git_source}><a href={`https://github.com/${template.git_source!.repository}/tree/${template.git_source!.commit_sha}/${template.git_source!.path}`} target="_blank" rel="noreferrer" class="text-xs text-primary hover:underline">{i18n.t('webServices.managed.sourceCode')}</a></Show>
                   <details><summary class="cursor-pointer text-xs">{i18n.t('webServices.sources.executionChanges')}</summary><pre class="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-all text-[11px]">{JSON.stringify(template.effective_spec ?? template.spec, null, 2)}</pre></details>
                 </div>
-              </details>}</Show>
+              </details>}</Show></div>
 
               <Show when={installReleaseRiskHints().length > 0 || (template.notices?.length ?? 0) > 0}>
                 <div class="service-install-notices">
@@ -4387,8 +4381,9 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                   <Show when={(template.notices?.length ?? 0) > 0}><ManagedTemplateNotices presentation="inline" notices={localizedManagedNotices(template.notices, template.localizations, i18n.locale(), template.default_locale)} accepted={installNoticeAcceptances()} disabled={managedInstallSubmitting()} onAcceptedChange={(noticeID, accepted) => setInstallNoticeAcceptances(current => ({...current, [noticeID]: accepted}))} /></Show>
                 </div>
               </Show>
+              </>}}</Show>
             </div>
-          )}</Show>
+          </Show>
 
           <Show when={templateDrawerView() === 'editor' && templateDraft()}>{(currentDraft) => {
             const draft = () => currentDraft() as TemplateEditorDraft;

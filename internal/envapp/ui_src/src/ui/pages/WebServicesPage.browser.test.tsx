@@ -166,6 +166,31 @@ describe('Web Services product interaction', () => {
     expect(document.querySelector('[data-testid="managed-install-form"]')).toBeNull();
     expect(api.fetch.mock.calls.filter(([url, options]) => String(url).endsWith('/managed-web-services') && options?.method === 'POST')).toHaveLength(0);
   });
+  it.each(['reduce', 'no-preference'] as const)('opens deployment choices from their values with %s motion', async preference => {
+    await media.emulateMediaPreferences({ reducedMotion: preference });
+    installFixture();
+    await mount();
+    const panel = await openInstall();
+    const version = page.getByText('0.2.0-rc.2', {exact: true});
+    const workspace = page.getByTestId('managed-workspace-path');
+    const folderButton = page.getByTestId('managed-workspace-picker-trigger');
+    expect(folderButton.element().contains(workspace.element())).toBe(true);
+    expect(folderButton.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await userEvent.click(version);
+    await expect.element(page.getByTestId('managed-release-footer')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => document.querySelector('[data-testid="managed-release-footer"]')).toBeNull();
+    const details = panel.querySelector<HTMLDetailsElement>('[data-testid="managed-install-options"]')!;
+    const summary = details.querySelector('summary')!;
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(details.open).toBe(true);
+    const indicator = summary.querySelector('svg')!;
+    const duration = parseFloat(getComputedStyle(indicator).transitionDuration);
+    if (preference === 'reduce') expect(duration).toBe(0);
+    else expect(duration).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(summary);
+  });
   it('returns to the selected template with keyboard focus after reviewing deployment', async () => {
     const first = installFixture();
     const second = {...first, template_id: 'second-harness', service_family_id: 'second-harness', name: 'Second Harness', localizations: {'en-US': {...first.localizations['en-US'], name: 'Second Harness'}}};
@@ -250,7 +275,7 @@ describe('Web Services product interaction', () => {
       expect(bounds.right, element.textContent ?? '').toBeLessThanOrEqual(321);
       expect(element.scrollWidth, element.textContent ?? '').toBeLessThanOrEqual(element.clientWidth + 1);
     };
-    for (const element of panel.querySelectorAll<HTMLElement>('.service-install, .service-install-field__heading, [data-testid="managed-workspace-path"], [role="radiogroup"], [data-floe-choice-variant], [data-testid="managed-install-submit"]')) assertContained(element);
+    for (const element of panel.querySelectorAll<HTMLElement>('.service-install, .service-install-choice, [data-testid="managed-workspace-path"], [role="radiogroup"], [data-floe-choice-variant], [data-testid="managed-install-submit"]')) assertContained(element);
     const submit = panel.querySelector<HTMLElement>('[data-testid="managed-install-submit"]')!;
     expect(submit.getBoundingClientRect().bottom).toBeLessThanOrEqual(720);
     expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
@@ -376,6 +401,8 @@ describe('Web Services product interaction', () => {
       await Promise.allSettled(panel.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished));
       const submit = document.querySelector<HTMLButtonElement>('[data-testid="managed-install-submit"]')!;
       const bounds = submit.getBoundingClientRect();
+      const identity = panel.querySelector('.service-install-identity');
+      expect(identity?.textContent).toContain('Market ' + kind);
       expect(submit.textContent).toBe('Deploy'); expect(submit.disabled).toBe(true);
       expect(panel.innerText).not.toContain('Review template'); expect(panel.innerText).not.toContain('Continue to deployment');
       expect(panel.innerText).not.toContain('Loading');
@@ -398,6 +425,8 @@ describe('Web Services product interaction', () => {
       expect(submit.getBoundingClientRect().width).toBe(bounds.width);
       resolveSource(preview);
       await expect.element(page.getByTestId('managed-install-submit')).toBeEnabled();
+      expect(panel.querySelector('.service-install-identity')).toBe(identity);
+      expect(Boolean(panel.querySelector('[data-testid="managed-install-version"] button'))).toBe(kind !== 'compose');
       expect(attempts).toBe(2); expect(requests).toBe(0);
       expect(submit.getBoundingClientRect().bottom).toBe(bounds.bottom);
       expect(submit.getBoundingClientRect().width).toBe(bounds.width);
