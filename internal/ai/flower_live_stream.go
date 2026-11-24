@@ -285,6 +285,7 @@ type flowerLiveCurrentEncodingDiagnostics struct {
 }
 
 type flowerLiveSubscriber struct {
+	childFacts         map[identity.ThreadID]flowerChildStatus
 	reader             *FlowerLiveStreamSubscription
 	parkedEvents       *temporaryEventCursor // guarded by Service.mu
 	namespacePublicID  string
@@ -1183,6 +1184,7 @@ func closeFlowerLiveSubscriberLocked(service *Service, subscriber *flowerLiveSub
 	queuedBytes := subscriber.queuedBytes + subscriber.mediaBytes
 	globalBytes := service.flowerLiveQueuedBytes
 	subscriber.closed = true
+	subscriber.childFacts = nil
 	if p := subscriber.parkedEvents; p != nil {
 		p.idle.Stop()
 		subscriber.parkedEvents = nil

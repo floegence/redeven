@@ -4676,20 +4676,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const margin = skippedFolded ? HISTORY_EDGE_MARGIN_PX : 2;
     return direction === 'before' ? viewport.scrollTop < margin : viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < margin;
   };
-  const protectedHistoryItems = (scroll: FlowerScrollTailController) => {
+  const protectedHistoryItems = (scroll: FlowerScrollTailController, readable?: Set<string>) => {
     const viewport = scroll.viewport();
     if (!viewport) return [];
     const bounds = viewport.getBoundingClientRect();
     const selection = document.getSelection();
+    const ranges = hasSelectedRange(selection) ? Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index)) : [];
+    const focused = deepActiveElement(document);
     const edit = scroll === transcriptScroll ? currentMessageEdit() : undefined;
     return [...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id]')].filter(element => {
+      const rect = element.getBoundingClientRect();
+      if (rect.height > 0) readable?.add(element.dataset.flowerMessageId!);
       if (edit && element.dataset.flowerMessageId === edit.target.item_id
         && !threadCache().runtimePreviewItem(edit.threadID, edit.target.item_id)) return false;
-      const rect = element.getBoundingClientRect();
       return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom
-        || element.contains(deepActiveElement(document))
+        || element.contains(focused)
         || element.querySelector('[data-flower-message-editing]') !== null
-        || Boolean(hasSelectedRange(selection) && Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(element)));
+        || ranges.some(range => range.intersectsNode(element));
     }).map(element => element.dataset.flowerMessageId!).filter(Boolean);
   };
   const readingSelection = (tid: string, page: readonly import('./contracts/flowerSurfaceContracts').FlowerRuntimeCurrentItem[], direction: 'before' | 'after', scroll: FlowerScrollTailController) => {
@@ -4744,11 +4747,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       transcriptScroll.followingLatest(), historyScrollDirection, historyReadingInput, mainReadAhead.margin(viewport.clientHeight, performance.now()));
     explicitHistoryRead = undefined;
     if (!input) return;
-    const protectedIDs = protectedHistoryItems(transcriptScroll);
+    const readable = new Set<string>();
+    const protectedIDs = protectedHistoryItems(transcriptScroll, readable);
     const key = historyReadingKey(tid, window, input, protectedIDs);
     if (historyEdgeKey === key) return;
     historyEdgeKey = key;
-    const readable = readableHistoryItems(viewport);
     historyEdgeRecoverable = false;
     const signal = navigationReadController.signal;
     const epoch = liveTransport.connectionEpoch();
@@ -6159,8 +6162,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         // otherwise it exposes partial groups while that HTTP read is pending.
         if (!pendingThreadSelection() && baseline && envelope.window && !envelope.window.leaf_id && threadCache().views.has(baseline.thread_id)) {
           const scroll = childReading ? subagentDetailScroll : transcriptScroll;
-          const anchor = visibleHistoryAnchor(scroll);
-          if (anchor && !scroll.followingLatest()) scroll.preserveLayoutAnchor(anchor);
+          const anchor = scroll.followingLatest() ? undefined : visibleHistoryAnchor(scroll);
+          if (anchor) scroll.preserveLayoutAnchor(anchor);
           batch(() => {
             if (childReading) subagentAcceptedReadingRevision = readingRevision;
             else historyAcceptedReadingRevision = readingRevision;
@@ -6826,11 +6829,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       subagentDetailScroll.followingLatest(), subagentHistoryDirection, subagentReadingInput, childReadAhead.margin(viewport.clientHeight, performance.now()));
     subagentExplicitHistoryRead = undefined;
     if (!input) return;
-    const protectedIDs = protectedHistoryItems(subagentDetailScroll);
+    const readable = new Set<string>();
+    const protectedIDs = protectedHistoryItems(subagentDetailScroll, readable);
     const key = historyReadingKey(active.childThreadID, window, input, protectedIDs);
     if (key === subagentHistoryEdgeKey) return;
     subagentHistoryEdgeKey = key;
-    const readable = readableHistoryItems(viewport);
     subagentEdgeRecoverable = false;
     let interest = foldedReading(active.childThreadID, viewport, input, protectedIDs);
     const quiet = hasReadingTail(window, subagentReadingInput);

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
+	"github.com/floegence/floret/v7/observation"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/logsafe"
 )
@@ -228,8 +229,61 @@ func (s *Service) handleFlowerRuntimeUpdate(update flruntime.ThreadUpdate) {
 	}
 }
 
+type flowerChildStatus struct {
+	turn         identity.TurnID
+	run          identity.RunID
+	kind         flruntime.TurnKind
+	attention    flruntime.AttentionSummary
+	queued       int
+	phase        flruntime.ThreadRunPhase
+	request      identity.LogicalRequestID
+	attempt      string
+	epoch        int
+	transport    observation.ProviderTransportProgress
+	hasTransport bool
+}
+
+func flowerChildStreamStatus(parentID string, update flruntime.ThreadUpdate) (flowerChildStatus, bool) {
+	facts := update.Facts
+	if parentID == "" || facts.Activity != flruntime.ThreadActivityActive || facts.Cancellation != nil || facts.Failure != nil || facts.LastOutcome != nil {
+		return flowerChildStatus{}, false
+	}
+	status := flowerChildStatus{turn: update.TurnID, run: update.RunID, kind: facts.TurnKind, attention: facts.Attention, queued: facts.QueueCount}
+	if progress := facts.RunProgress; progress != nil {
+		if progress.Phase != flruntime.ThreadRunPhaseStreaming || progress.Retry != nil {
+			return flowerChildStatus{}, false
+		}
+		status.phase = progress.Phase
+		if progress.Transport != nil {
+			status.hasTransport = true
+			status.transport = *progress.Transport
+		}
+		if progress.Request != nil {
+			status.request, status.attempt, status.epoch = progress.Request.LogicalRequestID, progress.Request.AttemptID, progress.Request.AttemptEpoch
+		}
+	}
+	return status, true
+}
+
+func (s *Service) needsFlowerWorkspaceFacts(endpointID string, threadID identity.ThreadID, status flowerChildStatus, streaming bool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !streaming {
+		return s.flowerLiveSubscribersByEndpoint[endpointID] > 0
+	}
+	for _, subscriber := range s.flowerLiveSubscribers {
+		if !subscriber.closed && subscriber.endpointID == endpointID {
+			if previous, ok := subscriber.childFacts[threadID]; !ok || previous != status {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, update flruntime.ThreadUpdate) {
-	if s.flowerLiveSubscriberCount(endpointID) == 0 {
+	status, streaming := flowerChildStreamStatus(parentID, update)
+	if !s.needsFlowerWorkspaceFacts(endpointID, update.ThreadID, status, streaming) {
 		return
 	}
 	audience, ok := s.pluginEventAudience(update.ThreadID.String())
@@ -248,6 +302,20 @@ func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, upda
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
 		if !subscriber.closed && subscriber.endpointID == endpointID && subscriber.acceptsPluginAudience(audience) {
+			if streaming {
+				if previous, ok := subscriber.childFacts[update.ThreadID]; ok && previous == status {
+					continue
+				}
+				if subscriber.childFacts == nil {
+					subscriber.childFacts = make(map[identity.ThreadID]flowerChildStatus)
+				}
+				if len(subscriber.childFacts) >= 256 {
+					clear(subscriber.childFacts)
+				}
+				subscriber.childFacts[update.ThreadID] = status
+			} else {
+				delete(subscriber.childFacts, update.ThreadID)
+			}
 			enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
 		}
 	}

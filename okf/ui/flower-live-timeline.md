@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Floret owns canonical history/versions; Redeven authorizes one workspace stream 
 # Contract
 
 ## Baseline and windows
+
+Each workspace subscriber receives the first authorized active child status and its lifecycle changes. Repeated child text and token counts with the same status and attempt use the child's reading window. Reconnecting starts with a fresh baseline and fresh status delivery.
 
 Body-free workspace/account/Computer facts await baseline; accepted reads bypass sidebar preparation. One worker coalesces up to 64 dirty parents. The [adapter](../ai/floret-redeven-adapter-and-projection.md) authorizes. Register before freezing ordered roots. Ready admits the transport; each page carries up to 25 shared summaries followed by the viewer's private read states. `baseline_complete` closes summary membership. `viewer_baseline_complete` marks the final private record, or the completing empty Ready/page when no records follow. Neither barrier delays sidebar paint. Broken observation invalidates rather than omitting pins. Cancel drains without Next. HTTP uses 25 rows/page and retains partial success. Desktop cancels history/item POSTs. Shared reads coalesce after baseline except command confirmation.
 
