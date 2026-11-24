@@ -182,7 +182,7 @@ try {
     await checkInk(chosen, `field/${agent}`);
     await expect(dialog.getByRole('textbox').first()).toHaveValue(groupNames[agent]);
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
-    const header = panel.locator('[data-terminal-group-header]').filter({ has: page.getByText(groupNames[agent], { exact: true }) });
+    const header = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({ has: page.getByText(groupNames[agent], { exact: true }) });
     await expect(header.getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
     await checkGroupIcon(header, agent);
     return header;
@@ -190,7 +190,7 @@ try {
   const piGroup = await createGroup('pi');
   const id = await piGroup.getAttribute('data-terminal-group-header');
   await piGroup.getByRole('button', { name: /New .* conversation/iu }).click();
-  const row = panel.locator(`[data-terminal-group-sessions="${id}"] button[data-terminal-session-id]`);
+  const row = panel.locator(`[data-terminal-group-sessions="${id}"] button[data-terminal-session-id^="session-"]`);
   await expect(row).toHaveCount(1);
   const mounted = panel.locator('[data-terminal-runtime-session]:visible').last();
   await expect(mounted).toBeVisible();
@@ -320,6 +320,8 @@ try {
   };
   await checkSidebarInk('dark');
   const paper = builtInShellThemePresets.find(preset => preset.name === 'paper');
+  await page.emulateMedia({ colorScheme: paper.mode });
+  await expect(page.locator('html')).not.toHaveClass(/\bdark\b/u);
   const sidebar = panel.locator('.redeven-terminal-session-sidebar');
   const paperSurface = await page.addStyleTag({ content: `.redeven-terminal-session-sidebar { ${Object.entries(paper.semanticTokens).map(([key, value]) => `${key}: ${value};`).join('\n')} }` });
   const paperRGB = Buffer.from(paper.preview.sidebar.slice(1), 'hex');

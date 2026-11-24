@@ -75,7 +75,7 @@ try {
     const name = identity ? program : path.basename(project);
     await expect(editor.getByRole('textbox').first()).toHaveValue(name);
     await editor.getByRole('button', {name: 'Confirm'}).click();
-    const header = panel.locator('[data-terminal-group-header]').filter({has: page.getByText(name, {exact: true})});
+    const header = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({has: page.getByText(name, {exact: true})});
     await expect(header.getByRole('button', {name: /^New /u})).toBeEnabled();
     const group = await header.getAttribute('data-terminal-group-header');
     names.set(group, name);
