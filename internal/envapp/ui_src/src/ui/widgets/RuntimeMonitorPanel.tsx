@@ -3,6 +3,7 @@ import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
 import { FeedbackIndicator, Button, MonitoringChart } from '@floegence/floe-webapp-core/ui';
 import { writeTextToClipboard } from '../utils/clipboard';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
+import { createStore, reconcile } from 'solid-js/store';
 import { useNotification } from '@floegence/floe-webapp-core';
 import { Copy, Trash } from '@floegence/floe-webapp-core/icons';
 import { Panel, PanelContent } from '@floegence/floe-webapp-core/layout';
@@ -136,9 +137,10 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
   }), props.registerPageContext);
 
   // Sort client-side as a safety net in case the runtime-side ordering changes.
-  const processes = createMemo<SysMonitorProcessInfo[]>(() => {
+  const [processRows, setProcessRows] = createStore<SysMonitorProcessInfo[]>([]);
+  createEffect(() => {
     const list = data()?.processes ?? [];
-    const copied = [...list];
+    const copied = list.map(process => ({ ...process }));
     const mode = sortBy();
     copied.sort((a, b) => {
       const ac = Number(a?.cpuPercent ?? 0);
@@ -147,7 +149,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
       const bm = Number(b?.memoryBytes ?? 0);
       return mode === 'memory' ? (bm - am) : (bc - ac);
     });
-    return copied;
+    setProcessRows(reconcile(copied, { key: 'pid' }));
   });
 
   const isInternalSession = (s: ActiveSession): boolean => isInternalEnvAppSessionKind(s.sessionKind);
@@ -331,7 +333,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
   createEffect(() => {
     const selectedPid = selectedProcessPid();
     if (selectedPid === null) return;
-    if (!processes().some((process) => normalizeProcessPid(process.pid) === selectedPid)) {
+    if (!processRows.some((process) => normalizeProcessPid(process.pid) === selectedPid)) {
       setSelectedProcessPid(null);
     }
   });
@@ -346,7 +348,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
     setProcessContextMenu({
       x: event.clientX,
       y: event.clientY,
-      process,
+      process: { ...process },
       snapshot: snapshot ? { platform: snapshot.platform, timestampMs: snapshot.timestampMs } : null,
     });
   };
@@ -631,17 +633,17 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    <Show when={processes().length > 0} fallback={
+                    <Show when={processRows.length > 0} fallback={
                       <tr>
                         <td colSpan={5} class="py-6 px-2 text-[11px] text-muted-foreground text-center">
                           {loading() ? i18n.t('runtimeMonitor.loading') : i18n.t('runtimeMonitor.noProcessData')}
                         </td>
                       </tr>
                     }>
-                      <For each={processes()}>
+                      <For each={processRows}>
                         {(proc) => {
-                          const cpuPresentation = getMonitorProcessCpuUsagePresentation(Number(proc.cpuPercent ?? 0));
-                          const memoryPresentation = getMonitorProcessMemoryUsagePresentation(Number(proc.memoryBytes ?? 0));
+                          const cpuPresentation = createMemo(() => getMonitorProcessCpuUsagePresentation(Number(proc.cpuPercent ?? 0)));
+                          const memoryPresentation = createMemo(() => getMonitorProcessMemoryUsagePresentation(Number(proc.memoryBytes ?? 0)));
                           const pid = normalizeProcessPid(proc.pid);
                           const selected = () => {
                             const activePid = selectedProcessPid();
@@ -658,16 +660,16 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
                               <td class="py-1 px-2 font-mono text-[11px] text-muted-foreground">{proc.pid}</td>
                               <td class="py-1 px-2 truncate max-w-[220px]" title={proc.name}>{proc.name}</td>
                               <td
-                                class={`py-1 px-2 text-right font-mono tabular-nums ${cpuPresentation.className}`}
+                                class={`py-1 px-2 text-right font-mono tabular-nums ${cpuPresentation().className}`}
                                 data-monitor-metric="cpu"
-                                data-monitor-metric-tone={cpuPresentation.tone}
+                                data-monitor-metric-tone={cpuPresentation().tone}
                               >
                                 {Number(proc.cpuPercent ?? 0).toFixed(1)}
                               </td>
                               <td
-                                class={`py-1 px-2 text-right font-mono tabular-nums ${memoryPresentation.className}`}
+                                class={`py-1 px-2 text-right font-mono tabular-nums ${memoryPresentation().className}`}
                                 data-monitor-metric="memory"
-                                data-monitor-metric-tone={memoryPresentation.tone}
+                                data-monitor-metric-tone={memoryPresentation().tone}
                               >
                                 {formatMonitorProcessBytes(Number(proc.memoryBytes ?? 0))}
                               </td>

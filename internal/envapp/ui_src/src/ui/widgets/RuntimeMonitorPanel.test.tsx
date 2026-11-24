@@ -599,6 +599,28 @@ describe('RuntimeMonitorPanel', () => {
     expect(selectedRows[1]?.getAttribute('data-monitor-process-selected')).toBe('true');
   });
 
+  it('updates and reorders retained process rows without replacing their input targets', async () => {
+    rpcMocks.monitor.getSysMonitor.mockResolvedValue(makeSnapshot(1, [
+      { pid: 101, name: 'worker', cpuPercent: 20 }, { pid: 102, name: 'editor', cpuPercent: 10 },
+    ]));
+    const dispose = render(() => <RuntimeMonitorPanel variant="workbench" />, host);
+    try {
+      await flushPanel();
+      const rows = () => Array.from(host.querySelectorAll('tr[data-monitor-process-selected]'));
+      const [worker, editor] = rows();
+      worker!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      rpcMocks.monitor.getSysMonitor.mockResolvedValue(makeSnapshot(2001, [
+        { pid: 101, name: 'renamed worker', cpuPercent: 2 }, { pid: 102, name: 'editor', cpuPercent: 75 },
+      ]));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(rows()[0]).toBe(editor);
+      expect(rows()[1]).toBe(worker);
+      expect(worker?.textContent).toContain('renamed worker');
+      expect(worker?.getAttribute('data-monitor-process-selected')).toBe('true');
+      expect(editor?.querySelector('[data-monitor-metric="cpu"]')?.textContent).toBe('75.0');
+    } finally { dispose(); }
+  });
+
   it('renders Ask Flower before the destructive Kill action in the row context menu', async () => {
     rpcMocks.monitor.getSysMonitor.mockResolvedValue(
       makeSnapshot(1, [
