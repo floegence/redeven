@@ -25816,7 +25816,7 @@
         "title": "Workbench composition, input and surface lifetime",
         "type": "UI Contract"
       },
-      "body_length": 5655,
+      "body_length": 5796,
       "summary": "Published Floe owns canvas composition and generic input mechanics; Redeven supplies permission, persistence and selected-widget adapters. Pristine runtimes receive one English welcome canvas: two editable notes beside Files, Terminal and Monitoring in three unnamed regions.",
       "sections": [
         {
@@ -25837,8 +25837,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "The full local UI gate includes `pnpm run test:workbench-frames` from the Env App UI package against a production build. Its isolated 19-widget workspace includes nine Files windows, four Markdown previews and an offscreen monitor at 40% zoom. Three rounds qualify camera movement, Activity/Workbench returns and Flower/Terminal switches with a retained draft. For dragging and Activity destinations, every rolling second must contain at least 50 animation frames, including the 1.25 seconds after each interaction. The moving camera must also change at least 50 times per rolling second. The frame interval budget is 20 ms at p95 and 50 ms maximum with 0.1 ms timestamp tolerance. An Activity destination must reveal usable content within 200 ms of trusted input. Switching the entire workspace between Activity and Workbench has a 500 ms readiness budget in this fixture. Reports include browser version, fixture size and frame timestamps.\n\nThe macOS browser pressure gates hold the pointer for 12 seconds across 23 overlapping windows with 5,200 rendered Markdown rows, nine Files windows, sticky notes, annotations and background regions. They measure first and repeat visits to the remaining Activity destinations after opening Flower and Terminal, including entries reached through More and Plugin Center. Each click samples the first frame with visible, accessible content. Camera timing covers the full hold including the first and final displacement. Both gestures and Activity navigation retain the frame budgets above. Switching between Activity and Workbench has a separate 2.5-second readiness limit under this load. Run `pnpm run test:workbench-webkit-pressure` for WebKit or `pnpm run test:workbench-chromium-pressure` for Chromium. Safari application qualification requires a separate observation in Safari.\n\n- `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.",
-          "char_count": 2101
+          "body": "The full local UI gate includes `pnpm run test:workbench-frames` from the Env App UI package against a production build. Its isolated 19-widget workspace includes nine Files windows, four Markdown previews and an offscreen monitor at 40% zoom. Three rounds qualify camera movement, Activity/Workbench returns and Flower/Terminal switches with a retained draft. For dragging and Activity destinations, every rolling second must contain at least 50 animation frames, including the 1.25 seconds after each interaction. The moving camera must also change at least 50 times per rolling second. The frame interval budget is 20 ms at p95 and 50 ms maximum with 0.1 ms timestamp tolerance. An Activity destination must reveal usable content within 200 ms of trusted input. Switching the entire workspace between Activity and Workbench has a 500 ms readiness budget in this fixture. Reports include browser version, fixture size and frame timestamps.\n\nThe macOS browser pressure gates hold the pointer for 12 seconds across 23 overlapping windows with 5,200 rendered Markdown rows, nine Files windows, sticky notes, annotations and background regions. From the initial Terminal surface, first opening Flower must reveal the seeded conversation. Later visits must restore its composer and draft. Other Activity destinations are measured on their first and repeat visits, including entries reached through More and Plugin Center. Each click samples the first frame with visible, accessible content. Reports retain trusted move and camera timestamps for the full hold, including the first and final displacement. Both gestures and Activity navigation retain the frame budgets above. Switching between Activity and Workbench has a separate 2.5-second readiness limit under this load. Run `pnpm run test:workbench-webkit-pressure` for WebKit or `pnpm run test:workbench-chromium-pressure` for Chromium. Safari application qualification requires a separate observation in Safari.\n\n- `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.",
+          "char_count": 2242
         }
       ],
       "evidence": [
@@ -25986,5 +25986,5 @@
       ]
     }
   ],
-  "source_sha256": "1d5323b711837b49c5a8582d2a981dd744b68e7ec5357eb117889a5906a67fce"
+  "source_sha256": "e057962ee636840fdbd2b0084c40b51db7c637bb0ee2e33758d5fef0576574a6"
 }

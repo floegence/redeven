@@ -56,7 +56,7 @@ async function sample(page, name, action, landmark, visit) {
       trace.times.push(now);
       if (landmark && trace.pointerDown !== undefined && trace.ready === undefined) {
         for (const target of globalThis.document.querySelectorAll(landmark)) {
-          if (target.closest('[inert], [aria-hidden="true"]') || !target.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
+          if (target.matches(':disabled') || target.closest('[inert], [aria-hidden="true"]') || !target.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue;
           trace.ready = performance.now();
           break;
         }
@@ -94,6 +94,7 @@ async function sample(page, name, action, landmark, visit) {
       result.finalMotionToReleaseMs = pointerUp - moving.at(-1);
       result.trustedMoves = moves.length;
       result.heldCamera = frameBudget(moving, pointerDown, pointerUp);
+      result.heldTrace = { pointerDown, pointerUp, motion: moving, moves };
       result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
     }
   } else if (name === 'Activity' || name === 'Workbench') {
@@ -190,6 +191,7 @@ try {
   const terminalContent = activityContent('terminal', '[data-testid="terminal-empty-create"]:not(:disabled)');
   const landmarks = {
     Workbench: `${activeView('workbench')} [data-file-browser-item-id]`, Activity: terminalContent, Terminal: terminalContent,
+    FlowerList: `${activeView('activity')} [data-thread-id="${threadId}"] button`,
     Flower: `[data-flower-selected-thread-id="${threadId}"][data-flower-selected-thread-status="idle"] .flower-composer textarea`,
     files: activityContent('files', '[data-file-browser-item-id]'), monitor: activityContent('monitor', '.chart-container'),
     ports: activityContent('ports', '[data-testid="web-service-address-input"]'), applications: activityContent('applications', '[data-testid="host-applications"] button'),
@@ -218,8 +220,10 @@ try {
     await sample(page, name, () => page.mouse.click(point.x, point.y), landmarks[name], visit);
     await content.waitFor({timeout: 15000});
   }
-  await rail('ai').click();
-  await show(page.locator(`[data-thread-id="${threadId}"]:visible button`).first(), flower);
+  const thread = page.locator(`[data-thread-id="${threadId}"]:visible button`).first();
+  if (pressure) await measureSwitch('FlowerList', rail('ai'), thread, 'first');
+  else await rail('ai').click();
+  await show(thread, flower);
   await flower.fill('Retained qualification draft');
   await show(rail('terminal'), terminal);
   await show(tab('Workbench'), file);
