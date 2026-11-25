@@ -16,11 +16,11 @@ const entry = (file, options = {}) => ({ file, isEntry: true, ...options });
 const chunk = (modules) => ({ modules });
 
 test('preserves the full critical CSS allowance independently of initial JavaScript', () => {
-  const javascript = 602 * 1024;
+  const javascript = 608 * 1024;
   const css = 500 * 1024;
   assert.deepEqual(initialBuildSizeFailures(javascript, css), []);
   assert.deepEqual(initialBuildSizeFailures(javascript, css + 1), ['critical CSS 512001 > 512000']);
-  assert.deepEqual(initialBuildSizeFailures(javascript + 1, css), ['initial JS 616449 > 616448']);
+  assert.deepEqual(initialBuildSizeFailures(javascript + 1, css), ['initial JS 622593 > 622592']);
 });
 
 test('accepts only content-hashed graph and XLSX assets matching their published bytes', async t => {

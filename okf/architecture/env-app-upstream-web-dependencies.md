@@ -16,7 +16,7 @@ Published Floe Select sizes by content within trigger/viewport bounds. Segmented
 
 ## Mechanism
 
-Ship the styles needed for first paint and immediate shell interaction, including the header island, in the document's static graph. CodeSpace, Web Service and templates load feature CSS with their Vite chunks. Shared headers import their own sheet; no duplicate root import. Each document, including Desktop dev, allows up to 500 KiB of gzip CSS independently of the 602 KiB JavaScript limit. Report the combined size; optional heavyweight modules stay outside the initial graph.
+Ship the styles needed for first paint and immediate shell interaction, including the header island, in the document's static graph. CodeSpace, Web Service and templates load feature CSS with their Vite chunks. Shared headers import their own sheet; no duplicate root import. Each document, including Desktop dev, allows up to 500 KiB of gzip CSS independently of the 608 KiB JavaScript limit. Report the combined size; optional heavyweight modules stay outside the initial graph.
 
 Group small static dependencies by the entries that use them, keeping the access page separate from the workspace. Evaluate cold request count alongside gzip bytes for both documents. Once the island is ready, notifications, hover previews and the conversation list need no additional scripts or styles.
 

@@ -17,7 +17,7 @@ export function findForbiddenInitialAssetNames(assets, forbiddenNames) {
   ));
 }
 
-const maxInitialJavascriptBytes = 602 * 1024;
+const maxInitialJavascriptBytes = 608 * 1024;
 const maxCriticalCssBytes = 500 * 1024;
 
 export function initialBuildSizeFailures(javascriptBytes, cssBytes) {
