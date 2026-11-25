@@ -83,9 +83,10 @@ export function TerminalGroupEditorDialog(props: {
     while (unavailable(result)) result = candidate(` ${++index}`);
     return result;
   });
-  const conflict = () => !props.saving && unavailable(name().trim());
+  const validatingName = () => props.open && !props.saving;
+  const conflict = () => validatingName() && unavailable(name().trim());
   const nameHint = () => {
-    if (props.saving) return '';
+    if (!validatingName()) return '';
     const other = findConflict(explicitName() === null ? directoryName() : name().trim());
     if (conflict() && name().trim().toLowerCase() === 'default') return i18n.t('terminal.groupNameReserved');
     if (!other || (!conflict() && other.defaultWorkingDir === workingDir().trim())) return '';

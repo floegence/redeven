@@ -4,6 +4,7 @@ import { access, constants, mkdir, mkdtemp, readFile, realpath, stat, writeFile 
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { PNG } from 'pngjs';
 import { chromium, expect } from 'playwright/test';
 import { activateSession, openEnvPage, readTLSServerSPKIHash, selectSurface, sendTerminalCommand, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
 
@@ -57,7 +58,44 @@ const select = async label => {
   await dialog().getByRole('combobox').click();
   await page.getByRole('option',{name:label,exact:true}).click();
 };
-const save = async () => { await dialog().getByRole('button',{name:'Confirm'}).click(); await expect(dialog()).toHaveCount(0); };
+const save = async () => {
+  const validation = await dialog().evaluateHandle(element => {
+    const messages = [];
+    const observer = new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof Element && node.matches('p[aria-live]')) messages.push(node.textContent);
+      }
+    });
+    observer.observe(element, {childList:true, subtree:true});
+    return () => { observer.disconnect(); return messages; };
+  });
+  await dialog().getByRole('button',{name:'Confirm'}).click();
+  await expect(page.getByRole('dialog', {includeHidden:true})).toHaveCount(0);
+  (report.saveHints ??= []).push(...await validation.evaluate(finish => finish()));
+  await validation.dispose();
+};
+
+async function shellInkOffset(option) {
+  await option.scrollIntoViewIfNeeded();
+  const columns = await option.evaluate(row => {
+    const left = row.getBoundingClientRect().left;
+    return ['[data-terminal-shell-glyph]', 'span[title]'].map(selector => {
+      const rect = row.querySelector(selector).getBoundingClientRect();
+      return [Math.ceil(rect.left - left), Math.floor(rect.right - left)];
+    });
+  });
+  const {data, width, height} = PNG.sync.read(await option.screenshot({scale:'css', animations:'disabled'}));
+  const [icon, label] = columns.map(([left, right]) => {
+    const rows = [];
+    for (let row = 0; row < height; row++) for (let column = left; column < right; column++) {
+      const offset = (row * width + column) * 4;
+      if (Math.max(...data.subarray(offset, offset + 3)) < 144) { rows.push(row); break; }
+    }
+    assert(rows.length > 0, 'Expected visible ink in the light-theme option');
+    return (rows[0] + rows.at(-1)) / 2;
+  });
+  return icon - label;
+}
 const create = async (program, name) => {
   await panel.getByTestId('terminal-sidebar-add-group').click();
   await dialog().getByTestId('terminal-group-path-input').fill(project);
@@ -82,6 +120,11 @@ const create = async (program, name) => {
       await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('dark'))).toBe(colorScheme === 'dark');
       await page.screenshot({path:path.join(root, `new-group-${mode}.png`), animations:'disabled'});
     }
+    report.initialOffsets = {};
+    for (const row of await options.filter({has:page.locator('.terminal-shell-initials')}).all()) {
+      report.initialOffsets[await row.innerText()] = await shellInkOffset(row);
+    }
+    if (Object.keys(report.initialOffsets).length) await page.screenshot({path:path.join(root, 'shell-initials.png'), animations:'disabled'});
     report.checks.push('The flat picker lists default and all four agents first; each explicit mark points to an installed executable');
   }
   if (program === 'Pi') {
@@ -120,6 +163,14 @@ try {
   const defaults = await create('Default shell (Zsh)');
   const explicit = await create('Zsh');
   const agent = await create('Pi','Agent');
+  await create('OpenCode');
+  await panel.getByTestId('terminal-sidebar-add-group').click();
+  await select('OpenCode');
+  await dialog().getByRole('textbox').first().fill('services');
+  await expect(dialog().getByText(/already used by OpenCode/)).toBeVisible();
+  await expect(dialog().getByRole('button',{name:'Confirm'})).toBeDisabled();
+  await dialog().getByRole('button',{name:'Cancel'}).click();
+  await expect(page.getByRole('dialog',{includeHidden:true})).toHaveCount(0);
   assert.notEqual(defaults,explicit);
   for (const id of [defaults,explicit,agent]) await expect(rows(id)).toHaveCount(0);
   await assertShell((await launch(defaults)).surface,'default-proof','zsh');
@@ -150,6 +201,8 @@ try {
   }
   await assertShell((await launch(agent)).surface,'restart-proof','bash');
   report.checks.push('Cold restart preserves all three group IDs and selections; a new Bash PTY works after restart');
+  assert.deepEqual(report.saveHints, [], 'Saving must not announce a conflict with the saved group');
+  for (const [label, offset] of Object.entries(report.initialOffsets)) assert(Math.abs(offset) <= 1.5, `${label} initials sit ${offset}px away from the label center`);
   report.status = 'passed';
 } catch (error) {
   report.error = String(error.stack ?? error);

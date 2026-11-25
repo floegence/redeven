@@ -37,7 +37,8 @@
 }
 
 .terminal-agent-mask, .terminal-shell-mask { mask-position: center; mask-repeat: no-repeat; mask-size: contain; background: currentColor; }
-.terminal-shell-initials::before { content: attr(data-initials); font: 700 11px/1 var(--font-mono); }
+.terminal-shell-initials { display: grid; place-items: center; width: 100%; height: 100%; font: 700 11px/1 var(--font-mono); }
+.terminal-shell-initials::before { content: attr(data-initials); }
 [data-terminal-agent-glyph='pi'] .terminal-agent-mask {
   mask-size: 158%;
   background: linear-gradient(to bottom, #e48a7a 26.8%, transparent 26.8%), conic-gradient(#e48a7a 25%, #eab65d 25% 50%, #4f8eb3 50%);
