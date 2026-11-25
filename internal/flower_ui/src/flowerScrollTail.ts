@@ -140,14 +140,20 @@ export function createFlowerScrollTailController(
     const resolveTarget = (target: HTMLElement) => {
       const message = target.closest<HTMLElement>('[data-flower-message-id]');
       const rect = target.getBoundingClientRect();
-      if (target === message && message.querySelector('[data-flower-history-body-pending]') && anchor?.reading && node!.contains(anchor.title)) {
+      const pending = message?.querySelector('[data-flower-history-body-pending]');
+      if (pending && !target.matches('tr')) {
+        const footer = pending.querySelector<HTMLElement>('.flower-answer-actions');
+        const box = footer?.getBoundingClientRect();
+        if (footer && box && box.top <= bounds.top + 40 && box.bottom > bounds.top && message!.getBoundingClientRect().top < bounds.top) return outerReadingTarget(footer);
+      }
+      if (target === message && pending && anchor?.reading && node!.contains(anchor.title)) {
         const previous = anchor.title.getBoundingClientRect();
         if (previous.height > 0 && previous.bottom > bounds.top && previous.top < bounds.bottom) return anchor.title;
       }
       // A trailing fragment above the reading band belongs to the preceding
       // message. Otherwise keep the paragraph/row the reader is looking at.
       const clippedFragment = !target.matches('tr') && rect.top < bounds.top && rect.bottom < bounds.top + 40;
-      if ((!target.matches('p, pre, li, tr') || clippedFragment) && message?.querySelector('[data-flower-history-body-pending]')
+      if ((!target.matches('p, pre, li, tr') || clippedFragment) && pending && message
         && message.getBoundingClientRect().top < bounds.top) return outerReadingTarget(nextVisibleMessage() ?? target);
       return outerReadingTarget(target);
     };

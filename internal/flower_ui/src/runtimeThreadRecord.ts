@@ -50,6 +50,16 @@ function retainBody(before: ItemRecord | undefined, incoming: FlowerRuntimeCurre
   const body = incoming.body;
   if (!body || !['assistant', 'thinking', 'user'].includes(incoming.kind)
     || body.run_id && body.run_id !== incoming.run_id) return;
+  if (!body.run_id && !incoming.live && !before.item.live && !before.item.body && !source?.run_id) {
+    const expectedField = incoming.kind === 'thinking' ? 'reasoning' : 'content';
+    const matchesLocator = incoming.kind === 'user' ? body.entry_id === incoming.id && !body.source_id
+      : body.source_id === incoming.id && !body.entry_id;
+    if (!historyItemConfirmsPrefix(incoming, before.item) || !matchesLocator || body.field !== expectedField
+      || source && (source.field !== body.field || source.source_id !== body.source_id || source.entry_id !== body.entry_id)
+      || (source?.bytes ?? before.bytes) !== body.bytes || utf8.encode(incoming.text ?? '').length !== body.preview_bytes
+      || !(before.item.text ?? '').startsWith(incoming.text ?? '')) return;
+    return { item: { ...incoming, text: before.item.text, body: undefined }, bytes: before.bytes, preview: incoming, retained: true };
+  }
   const sameSource = source
     ? source.run_id === body.run_id && source.source_id === body.source_id && source.entry_id === body.entry_id && source.field === body.field
     : Boolean(before.item.live) === Boolean(incoming.live);

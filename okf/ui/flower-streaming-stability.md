@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -28,6 +28,8 @@ During generation a simple unfinished inline destination shows its inert label; 
 The alternatives address different problems. [Streamdown](https://github.com/vercel/streamdown/tree/main/packages/streamdown) repairs unfinished syntax for presentation and memoizes rendered work. [VS Code Chat](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatMarkdownContentPart.ts) can morph incremental DOM for active responses while retaining the full source. [Streaming Markdown](https://github.com/thetarnav/streaming-markdown) favors append-only DOM so readers can select already printed text. Flower retains those benefits without adding another parser or delaying visible output: preview only a lexer-confirmed link, reuse sealed DOM and reconcile against the exact source at completion. Escaped punctuation is content, not an instruction to repair the author's Markdown.
 
 ## Text/layout
+
+A smaller history preview cannot demote a verified complete body from the same immutable source or trigger an end-of-body read. Final membership owns the answer toolbar and timestamp; pending text disables whole-answer copy and export, not fork. [History scrolling checks](../../internal/envapp/ui_src/src/ui/FlowerSurface.coldHistory.browser.test.tsx) cover focus, spacing, cold reads and readiness.
 
 Fade new prose with its theme foreground over 320 ms with 20 fixed CSS highlights, not DOM splits/style reads/per-frame writes. Use the originating element's foreground token: highlight `currentColor` resolves against the highlight tree. History/corrections/links/code/media retain ink. Bound 32 groups per owner and diff 8,192 chars/128 nodes per region; larger or unsupported immediate. Clear on hidden/reset/dispose/reduced-motion/forced-colors, settle on completion or hot drag/resize without losing selection.
 

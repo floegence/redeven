@@ -298,6 +298,39 @@ describe('runtime item records', () => {
 });
 
 describe('bounded history body residency', () => {
+  it.each(['inline', 'hydrated', 'trimmed'] as const)('keeps complete %s canonical text across different preview budgets', mode => {
+    const { current, initial } = fixture();
+    const full = { ...current.items![0], canonical_ordinal: 4, live: false, text: '中文🌸' };
+    const body = { field: 'content', source_id: full.id, bytes: mode === 'trimmed' ? 12 : 10, preview_bytes: 6 };
+    const preview = { ...full, text: '中文', body };
+    const load = (item: typeof full | typeof preview, previous?: ReturnType<typeof createRuntimeThreadRecord>) => {
+      const page = { ...current, items: [item] };
+      return createRuntimeThreadRecord(page, applyFlowerRuntimeCurrentView(initial, page), previous);
+    };
+    const opened = load(mode === 'inline' ? full : preview);
+    if (mode !== 'inline') expect(opened.appendBody({ ...body, thread_id: 'thread', item_id: full.id,
+      bytes: 10, offset_bytes: 6, through_bytes: 10, text: '🌸' })).toBe('applied');
+    const smaller = { ...preview, text: '中', body: { ...body, preview_bytes: 3 } };
+    const paged = load(smaller, opened);
+    expect(paged.previewItem(full.id)).toEqual(smaller);
+    expect(paged.item(full.id)?.body).toBeUndefined();
+    expect(paged.initializeThread().messages[0]).toMatchObject({ content: full.text });
+    expect(paged.initializeThread().messages[0].body_pending).toBeUndefined();
+  });
+
+  it.each(['source', 'position', 'prefix', 'extent'] as const)('restarts the canonical read on mismatch: %s', mismatch => {
+    const { current, initial } = fixture();
+    const full = { ...current.items![0], canonical_ordinal: 4, live: false, text: '中文🌸' };
+    const page = { ...current, items: [full] };
+    const opened = createRuntimeThreadRecord(page, applyFlowerRuntimeCurrentView(initial, page));
+    const preview = { ...full, text: mismatch === 'prefix' ? '花' : '中', canonical_ordinal: mismatch === 'position' ? 5 : 4,
+      body: { field: 'content', source_id: mismatch === 'source' ? 'different' : full.id, bytes: mismatch === 'extent' ? 9 : 10, preview_bytes: 3 } };
+    const next = { ...page, items: [preview] };
+    const paged = createRuntimeThreadRecord(next, applyFlowerRuntimeCurrentView(initial, next), opened);
+    expect(paged.item(full.id)?.body).toEqual(preview.body);
+    expect(paged.bodyOffset(full.id)).toBe(3);
+  });
+
   it('retains an expanded immutable body across an identical baseline without another fetch', () => {
     const { current, initial } = fixture();
     const preview = { ...current.items![0], live: false, text: '中文', body: { field: 'content' as const, source_id: 'one', bytes: 10, preview_bytes: 6 } };

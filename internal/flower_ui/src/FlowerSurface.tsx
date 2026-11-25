@@ -9602,17 +9602,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const MessageCopyButton: Component<{
     message: FlowerChatMessage;
     text: string;
+    pending?: boolean;
     placement: 'assistant' | 'user';
   }> = (buttonProps) => {
     const value = () => trimString(buttonProps.text);
     const copied = () => copiedMessageAction() === messageCopyActionKey(buttonProps.message);
     const label = () => copied() ? copy().chat.messageCopied : copy().chat.copyMessage;
     return (
-      <Show when={Boolean(value())}>
+      <Show when={buttonProps.pending || Boolean(value())}>
         <button
           type="button"
           class={cn('flower-message-action', 'flower-message-copy-button', `flower-message-copy-button-${buttonProps.placement}`)}
           data-copied={copied() ? 'true' : 'false'}
+          disabled={buttonProps.pending}
           aria-label={label()}
           title={label()}
           onClick={(event) => {
@@ -13070,7 +13072,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     message: Accessor<FlowerChatMessage>,
     block: Accessor<Extract<FlowerRenderableMessageBlock, { type: 'content' }>>,
     streaming: Accessor<boolean>,
-    showCopyAction: Accessor<boolean>,
+    showAnswerFooter: Accessor<boolean>,
     copyText: Accessor<string>,
     thread: Accessor<FlowerThreadSnapshot | null | undefined>,
     media: ReturnType<typeof createThreadMedia>,
@@ -13094,13 +13096,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const ended = timestamp ? Date.parse(timestamp) : NaN;
       return Number.isFinite(ended) ? ended : message().created_at_ms;
     });
-    const AnswerFooter: Component = () => <Show when={showCopyAction()}>
+    const AnswerFooter: Component = () => <Show when={showAnswerFooter()}>
       <FlowerAnswerActions
-        copyButton={<MessageCopyButton message={message()} text={copyText()} placement="assistant" />}
+        copyButton={<MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="assistant" />}
         timestamp={answerTime()}
         exportLabel={copy().chat.exportAnswerHTML} exportedLabel={copy().chat.answerExported}
         forkLabel={copy().chat.forkFromAnswer} forkBusyLabel={copy().threadList.forkCreating}
         settled={message().status === 'complete' && message().live !== true}
+        bodyPending={Boolean(message().body_pending)}
         forkBusy={threadActionBusy() !== null}
         onExport={async () => {
           try {
@@ -13205,10 +13208,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     );
   };
 
-  const lastCopyableContentBlockKey = (blocks: readonly FlowerRenderableMessageBlock[]): string => {
+  const answerFooterBlockKey = (blocks: readonly FlowerRenderableMessageBlock[], pendingText: boolean): string => {
     for (let index = blocks.length - 1; index >= 0; index -= 1) {
       const block = blocks[index];
-      if (block?.type === 'content' && block.block_type !== 'thinking' && trimString(block.content)) return block.key;
+      if (block?.type === 'content' && block.block_type !== 'thinking' && (pendingText || trimString(block.content))) return block.key;
     }
     return '';
   };
@@ -13361,7 +13364,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     block: Accessor<FlowerRenderableMessageBlock>,
     streamingBlockKey: Accessor<string>,
     copyText: Accessor<string>,
-    assistantCopyBlockKey: Accessor<string>,
+    footerBlockKey: Accessor<string>,
     viewportScope: FlowerScrollTailController,
     thread: Accessor<FlowerThreadSnapshot | null | undefined>,
     media: ReturnType<typeof createThreadMedia>,
@@ -13387,8 +13390,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             )}
           >
             {(contentBlock) => {
-                const showCopyAction = () => !message().body_pending && message().role === 'assistant'
-                  && contentBlock().key === assistantCopyBlockKey();
+                const showAnswerFooter = () => contentBlock().key === footerBlockKey();
                 const streaming = () => streamingBlockKey() === contentBlock().key;
                 let shell!: HTMLDivElement;
                 const [thinkingElement, setThinkingElement] = createSignal<HTMLDivElement>();
@@ -13452,7 +13454,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   untrack(() => loadHistoryItem(tid, itemID, controller.signal, viewportScope, contentBlock().block_type === 'thinking' ? 'interactive' : undefined));
                 });
                 return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
-                  {messageContentBubble(message, contentBlock, streaming, showCopyAction, copyText, thread, media, viewportScope, setThinkingElement)}
+                  {messageContentBubble(message, contentBlock, streaming, showAnswerFooter, copyText, thread, media, viewportScope, setThinkingElement)}
                   <Show when={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
                     {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
                   </Show>
@@ -13500,8 +13502,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const blockKeys = createMemo(() => blocks().map((block) => block.key));
     const blocksByKey = createMemo(() => new Map(blocks().map((block) => [block.key, block] as const)));
     const streamingBlockKey = createMemo(() => activeCursor() ? lastContentBlockKey(blocks()) : '');
-    // Copy normalization belongs to the visible action boundary, not each delta.
-    const copyText = () => messageCopyText(message(), blocks());
     const messageTime = createMemo(() => formatMessageTime(message().created_at_ms));
     const pendingDelivery = createMemo(() => message().role === 'user' && !message().turn_id
       ? visibleTransportOutbox().find(value => `user:${value.requestId}` === message().id) : undefined);
@@ -13509,8 +13509,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const current = message();
       return (viewportScope === transcriptScroll ? selectedFinalItems : childFinalItems)(thread()?.thread_id, current.turn_id, current.run_id, current.id);
     });
-    const assistantCopyBlockKey = createMemo(() => message().role === 'assistant' && finalItem()()
-      ? lastCopyableContentBlockKey(blocks()) : '');
+    // Copy normalization belongs to the visible action boundary, not each delta.
+    const copyText = () => message().body_pending && finalItem()() ? '' : messageCopyText(message(), blocks());
+    const footerBlockKey = createMemo(() => message().role === 'assistant' && finalItem()()
+      ? answerFooterBlockKey(blocks(), message().body_pending?.kind === 'text') : '');
     const canActivateContextChip = (chip: FlowerChatContextChip): boolean => {
       const action = chip.action;
       if (!action) return false;
@@ -13615,7 +13617,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           value,
                           streamingBlockKey,
                           copyText,
-                          assistantCopyBlockKey,
+                          footerBlockKey,
                           viewportScope,
                           thread,
                           media,
@@ -13634,7 +13636,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 blocks={blocks()}
                 originalImageName={visualCommentOriginalName(message().references)}
                 originalImageLabel={copy().chat.originalImage}
-                renderBlock={(block) => messageBlockView(message, block, streamingBlockKey, copyText, assistantCopyBlockKey, viewportScope, thread, media)}
+                renderBlock={(block) => messageBlockView(message, block, streamingBlockKey, copyText, footerBlockKey, viewportScope, thread, media)}
                 references={(
                   <Show when={contextDisplay()}>
                     {(display) => <FlowerChatContextChips

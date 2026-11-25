@@ -9,6 +9,7 @@ export const FlowerAnswerActions: Component<{
   forkLabel: string;
   forkBusyLabel: string;
   settled: boolean;
+  bodyPending?: boolean;
   forkBusy: boolean;
   onExport: () => boolean | Promise<boolean>;
   onFork?: () => void;
@@ -24,7 +25,7 @@ export const FlowerAnswerActions: Component<{
     <div class="flower-answer-action-buttons">
       {props.copyButton}
       <button type="button" class="flower-answer-action" aria-label={exported() ? props.exportedLabel : props.exportLabel} title={exported() ? props.exportedLabel : props.exportLabel}
-        disabled={!props.settled || exporting()} aria-busy={exporting()} data-exported={exported()} onClick={async () => {
+        disabled={!props.settled || props.bodyPending || exporting()} aria-busy={exporting()} data-exported={exported()} onClick={async () => {
           if (exporting()) return;
           setExporting(true);
           try {

@@ -6,6 +6,58 @@ import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurre
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
+it('keeps the focused final answer toolbar and following message spacing when scrolling into a smaller history preview', async () => {
+  await page.viewport(1100, 820);
+  const seed = thread({ thread_id: 'answer-reader', messages: [] });
+  const text = 'Historical answer. '.repeat(96);
+  const answer: FlowerRuntimeCurrentItem = { id: 'answer', kind: 'assistant', ordinal: 2, canonical_ordinal: 2,
+    turn_id: 'finished', run_id: 'past', text };
+  const previous = { ...answer, id: 'earlier', kind: 'user' as const, ordinal: 1, canonical_ordinal: 1, text: 'Previous question.' };
+  const following = { ...previous, id: 'following', ordinal: 3, canonical_ordinal: 3, turn_id: 'next', run_id: 'running', text: 'Next question.' };
+  const live = { id: 'draft', kind: 'assistant' as const, ordinal: 4, turn_id: 'next', run_id: 'running', live: true, text: 'In progress.' };
+  const turns = [{ turn_id: 'finished', run_id: 'past', outcome: 'completed' as const, final_boundary_complete: true, final_item_ids: ['answer'],
+    started_at: '2026-10-01T00:00:00Z', ended_at: '2026-10-01T00:01:00Z', elapsed_ms: 60000, waiting_ms: 0, work_duration_ms: 60000 }];
+  const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
+    const paging = Boolean(request.anchor_id || request.item_ids);
+    const selected = paging ? [previous, { ...answer, text: text.slice(0, 1024), body: { source_id: answer.id, field: 'content', bytes: text.length, preview_bytes: 1024 } }, following, live] : [answer, following, live];
+    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, view_version: 1, activity: 'active', turn_id: 'next', run_id: 'running', run_progress: { phase: 'streaming' },
+      turns, items: selected, window: { leaf_id: 'leaf', first_item_id: selected[0].id, last_item_id: live.id, has_before: !paging, has_after: false } };
+    return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
+  });
+  const held = deferred<void>();
+  const body = vi.fn(async () => { await held.promise; return answer; });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [seed], loadHistory: history, loadHistoryItem: body,
+    async *connectLiveStream({ signal }) {
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'reader', summaries: [seed] };
+      await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  try {
+    const toolbar = () => root.querySelector<HTMLElement>('[data-flower-message-id=answer] .flower-answer-actions');
+    await waitFor(() => Boolean(toolbar()) && !root.querySelector('[data-flower-tail-preparing=true]'));
+    const original = toolbar()!;
+    const copy = original.querySelector<HTMLButtonElement>('button')!;
+    const prose = root.querySelector<HTMLElement>('[data-flower-message-id=answer] .flower-chat-md-content')!;
+    const next = root.querySelector<HTMLElement>('[data-flower-message-id=following]')!;
+    const spacing = () => next.getBoundingClientRect().top - prose.getBoundingClientRect().bottom;
+    const before = spacing();
+    copy.focus({ preventScroll: true });
+    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+    viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
+    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id=earlier]')));
+    for (let frame = 0; frame < 3; frame++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      expect(toolbar()).toBe(original);
+      expect(document.activeElement).toBe(copy);
+      expect(copy.disabled).toBe(false);
+      expect(Math.abs(spacing() - before)).toBeLessThanOrEqual(1);
+    }
+    expect(history.mock.calls.some(([, request]) => request.item_ids?.includes(answer.id))).toBe(true);
+    expect(body).not.toHaveBeenCalled();
+  } finally { held.resolve(); }
+});
+
 it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offset: 40, chunked: true }, { offset: -28, chunked: true }])('keeps the visible table row fixed when a clipped preview completes (%j)', async ({ offset, chunked }) => {
   await page.viewport(1440, 1000);
   const seed = thread({ thread_id: 'visible-table-reader', messages: [] });
@@ -136,7 +188,7 @@ it.each([
     const end = first ? preview.length + 200 : text.length;
     return { ...input, thread_id: seed.thread_id, bytes: text.length, text: text.slice(input.offset_bytes, end) };
   });
-  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history, loadHistoryItem: body, ...(chunked ? { loadHistoryBody: chunks } : {}),
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history, loadHistoryItem: body, forkThread: vi.fn(), ...(chunked ? { loadHistoryBody: chunks } : {}),
     async *connectLiveStream({ signal }) {
       yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'cold-observer', summaries: [seed] };
       const abort = () => wake?.(); signal.addEventListener('abort', abort, { once: true });
@@ -176,6 +228,10 @@ it.each([
     await waitFor(() => chunked ? chunks.mock.calls.length === 2 : body.mock.calls.length > 0);
     const oldRow = root.querySelector<HTMLElement>('[data-flower-message-id=old-answer]')!;
     const bubble = oldRow.querySelector('.flower-message-bubble');
+    const toolbar = oldRow.querySelector<HTMLElement>('.flower-answer-actions')!;
+    expect(toolbar.querySelector('time')).not.toBeNull();
+    const buttons = [...toolbar.querySelectorAll('button')];
+    expect(buttons.map(button => button.disabled)).toEqual([true, true, false]);
     expect(oldRow.textContent).toContain('A completed report with a long results table.');
     expect(oldRow.querySelector('table')).toBeNull();
     const answer = items.at(-1)!; const suffix = 'Live updates continue.\n\n';
@@ -205,6 +261,8 @@ it.each([
     if (native) expect(anchor.getBoundingClientRect().top - expectedTop).toBeCloseTo(60, 0);
     expect(root.textContent).toContain(suffix.trim());
     expect(oldRow.querySelector('.flower-message-bubble')).toBe(bubble);
+    expect(oldRow.querySelector('.flower-answer-actions')).toBe(toolbar);
+    expect(buttons.every(button => button.isConnected && !button.disabled)).toBe(true);
     expect(oldRow.querySelectorAll('tbody tr')).toHaveLength(36);
     expect(oldRow.querySelector('[data-flower-history-body-pending]')).toBeNull();
     expect(root.querySelector('textarea')).toBe(editor);
