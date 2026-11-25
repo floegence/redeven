@@ -919,12 +919,12 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
                 >
                   <TerminalSidebarRows ids={navigationGroups().map(group => group.id)}>
                     {groupId => {
-                      const navigationGroup = createMemo(() => navigationGroups().find(group => group.id === groupId)!);
+                      const navigationGroup = createMemo<TerminalSessionNavigationGroup>(previous => navigationGroups().find(group => group.id === groupId) ?? previous!);
                       const itemsByRowKey = createMemo(() => {
                         const items = new Map<string, TerminalSessionNavigationItem>();
                         for (const id of navigationGroup().itemIds) {
-                          const item = props.itemById.get(id)!;
-                          items.set(item.rowKey ?? id, item);
+                          const item = props.itemById.get(id);
+                          if (item) items.set(item.rowKey ?? id, item);
                         }
                         return items;
                       });

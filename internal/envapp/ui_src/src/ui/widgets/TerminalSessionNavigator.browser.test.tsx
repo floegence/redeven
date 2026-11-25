@@ -27,6 +27,7 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
   onCreateGroup?: () => void;
   onCreateSessionInGroup?: (groupId: string) => void;
   reorder?: (reverse: () => void) => void;
+  reconnect?: (setConnected: (connected: boolean) => void) => void;
 }) {
   const host = document.createElement('div');
   Object.assign(host.style, {
@@ -74,20 +75,22 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
     totalSessionCount: group.itemIds.length,
   })));
   actions?.reorder?.(() => setGroups(([fixed, first, second]) => [fixed, second, first]));
+  const [connected, setConnected] = createSignal(true);
+  actions?.reconnect?.(setConnected);
   dispose = render(() => (
     <TerminalSessionNavigator
       accessibilityIdPrefix="terminal-tree-geometry"
       mobile={mobile}
       width={width}
       drawerOpen={mobile}
-      connected
+      connected={connected()}
       refreshing={false}
       activeTitle="first"
       activeAvatar={{ kind: 'initial' }}
       filterQuery=""
-      itemIds={items.map((item) => item.id)}
-      itemById={new Map(items.map((item) => [item.id, item]))}
-      groups={groups()}
+      itemIds={connected() ? items.map((item) => item.id) : []}
+      itemById={new Map((connected() ? items : []).map((item) => [item.id, item]))}
+      groups={connected() ? groups() : []}
       sidebarActiveSessionId="first"
       activeSessionId="first"
       copiedPathSessionId={null}
@@ -288,6 +291,22 @@ it.each([false, true])('reverses a folding group without replacing the session r
   await expect.poll(() => group.querySelector('[data-terminal-tree-child]')).toBeNull();
   await userEvent.keyboard('{Enter}');
   await expect.poll(() => group.getBoundingClientRect().height).toBe(initialHeight);
+});
+
+it('retires terminal groups when the catalog disconnects and restores usable rows on reconnect', async () => {
+  let setConnected!: (connected: boolean) => void;
+  const host = mountNavigator(false, 1, 258, { reconnect: setter => { setConnected = setter; } });
+  await settleLayout();
+  const row = host.querySelector<HTMLElement>('[data-terminal-tree-group="workspace"]')!;
+  expect(row.isConnected).toBe(true);
+  setConnected(false);
+  expect(row.closest('[inert]')).not.toBeNull();
+  await expect.poll(() => row.isConnected).toBe(false);
+  setConnected(true);
+  const toggle = host.querySelector<HTMLButtonElement>('[data-testid="terminal-group-toggle-workspace"]')!;
+  expect(toggle.closest('[inert]')).toBeNull();
+  toggle.click();
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
 
 it('folds immediately when reduced motion is requested', async () => {
