@@ -11,7 +11,7 @@ Flowersec owns acquisition, framing, retries, connection replacement, RPC and st
 
 # Contract
 
-Runtime uses terminal-go v0.28.2 and Flowersec Go v7.3.0. Env App and Desktop use Flowersec TypeScript v7.2.1. Public sessions require Transport v5 on both peers and the issuing control plane; there is no wire negotiation. Each Env App shares one current protocol session; switching thread/Activity/Workbench/terminal/file cannot reconnect it. Register complete AI inventory in direct/remote profiles before session freeze; declared methods cannot become router404. Stop is one RPC lifecycle command,no fallback.
+Runtime uses terminal-go v0.28.2 and Flowersec Go v7.3.0. Env App and Desktop use Flowersec TypeScript v7.3.0. Public sessions require Transport v5 on both peers and the issuing control plane; there is no wire negotiation. Each Env App shares one current protocol session; switching thread/Activity/Workbench/terminal/file cannot reconnect it. Register complete AI inventory in direct/remote profiles before session freeze; declared methods cannot become router404. Stop is one RPC lifecycle command,no fallback.
 
 Desktop and Runtime require compatibility epoch 74 for this transport. Local UI opens only `StateRoot/local-ui/flowersec-v7/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Within it, invalid retained records or a missing decryption key still prevent startup; a valid restart retires outstanding one-shot grants.
 

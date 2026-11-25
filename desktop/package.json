@@ -34,7 +34,7 @@
     "node": ">=26.0.0 <27"
   },
   "overrides": {
-    "@floegence/flowersec-core": "7.2.1",
+    "@floegence/flowersec-core": "7.3.0",
     "@babel/core": "^7.29.7",
     "@electron/asar": "^4.2.1",
     "@electron/universal": "^3.0.6",
@@ -75,7 +75,7 @@
       "esbuild"
     ],
     "overrides": {
-      "@floegence/flowersec-core": "7.2.1",
+      "@floegence/flowersec-core": "7.3.0",
       "@babel/core": "^7.29.7",
       "@electron/asar": "^4.2.1",
       "@electron/universal": "^3.0.6",
@@ -110,7 +110,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@floegence/floe-webapp-core": "0.105.2",
+    "@floegence/floe-webapp-core": "0.105.3",
     "@floegence/redevplugin-ui": "3.44.0",
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource/iosevka": "^5.2.5",
@@ -145,8 +145,8 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "@floegence/floe-webapp-boot": "0.105.2",
-    "@floegence/flowersec-core": "7.2.1",
+    "@floegence/floe-webapp-boot": "0.105.3",
+    "@floegence/flowersec-core": "7.3.0",
     "@floegence/redeven-service-templates": "https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz",
     "builder-util-runtime": "^9.7.0",
     "electron-updater": "^6.8.9",

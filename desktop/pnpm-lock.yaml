@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@floegence/flowersec-core': 7.2.1
+  '@floegence/flowersec-core': 7.3.0
   '@babel/core': ^7.29.7
   '@electron/asar': ^4.2.1
   '@electron/universal': ^3.0.6
@@ -42,11 +42,11 @@ importers:
   .:
     dependencies:
       '@floegence/floe-webapp-boot':
-        specifier: 0.105.2
-        version: 0.105.2
+        specifier: 0.105.3
+        version: 0.105.3
       '@floegence/flowersec-core':
-        specifier: 7.2.1
-        version: 7.2.1
+        specifier: 7.3.0
+        version: 7.3.0
       '@floegence/redeven-service-templates':
         specifier: https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz
         version: https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz
@@ -64,8 +64,8 @@ importers:
         specifier: ^9.39.4
         version: 9.39.5
       '@floegence/floe-webapp-core':
-        specifier: 0.105.2
-        version: 0.105.2(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
+        specifier: 0.105.3
+        version: 0.105.3(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
       '@floegence/redevplugin-ui':
         specifier: 3.44.0
         version: 3.44.0
@@ -550,12 +550,12 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@floegence/floe-webapp-boot@0.105.2':
-    resolution: {integrity: sha512-WuN0y7UkRpVyFU9d/uwtYONFrNFcfi+b5ukdvhu58LggMuK32/le+9FWrm22vAspaAtj9wBaYhdO6cMqxVcSdQ==}
+  '@floegence/floe-webapp-boot@0.105.3':
+    resolution: {integrity: sha512-aS2sVuaSzrmiIj9Tx+4dzQ1exxDnGR2NjcyIfjUNoHssBmx9xZYLMhk6ADC+hvKg0OvGxFPt1AtoYk4E7xuhMg==}
     engines: {node: '>=24.20.0'}
 
-  '@floegence/floe-webapp-core@0.105.2':
-    resolution: {integrity: sha512-EVs9czkBHZiX70gjsP+PmDOVzhErHNW+sUgcEjDImrPnjyCLdcy4sujC0Uv7EcpOkbpMwlU8ynpW3/vPdeVY1g==}
+  '@floegence/floe-webapp-core@0.105.3':
+    resolution: {integrity: sha512-Snth/7w0T9KJdU1JRNA2THnqdyQVh7WflTeqTJgHoBAuYalTZqh8qrAytTburGXAZkLW/1h7kIDTLBoAgcn+Fw==}
     engines: {node: '>=24.20.0'}
     peerDependencies:
       katex: 0.18.10
@@ -567,39 +567,39 @@ packages:
       pele:
         optional: true
 
-  '@floegence/flowersec-core@7.2.1':
-    resolution: {integrity: sha512-AqakohWGDX4QdgS06hircFYgnVVTsmxu9eQKfJRrE7B6CWZPmg6k23muiIrvjuGxIUqAALILUD/eTaG99sIbGg==}
+  '@floegence/flowersec-core@7.3.0':
+    resolution: {integrity: sha512-ADyDdLmQLX08P2TNkRbe+lwp2e+O+fNQX+XWaCG5WfurQ6wVWt+/uQeB8kRbFQXWwnzOUbEpZ1Be2JVpC+l3Eg==}
     engines: {node: '>=24.20.0'}
     hasBin: true
 
-  '@floegence/flowersec-node-native-darwin-arm64@7.2.1':
-    resolution: {integrity: sha512-A3ra+t5Y6qZw8lef4Pcmtz/qHzqe/hzsxPm7r756I/MH18AD3gaS7MNnE0qctaCF3yj4ZIypTf5zflQd5f8QWw==}
+  '@floegence/flowersec-node-native-darwin-arm64@7.3.0':
+    resolution: {integrity: sha512-nXo0WOXLfxVEenUgp8fOmaKopItpL6kctcwaKQTpDnbqxkmrmrJruyAc9u0HebW1U3Fkr3BQi0uQgG4x/gzwfQ==}
     engines: {node: '>=24.20.0'}
     cpu: [arm64]
     os: [darwin]
 
-  '@floegence/flowersec-node-native-darwin-x64@7.2.1':
-    resolution: {integrity: sha512-8OzITMwX/Bnn0hHVVm0aZXJ9v+puWLfJkvCBsL4ok+2thgGIXA0FJgt0Mjf8tRluZV13GL1UpC7bdnX2Nr6OHw==}
+  '@floegence/flowersec-node-native-darwin-x64@7.3.0':
+    resolution: {integrity: sha512-iW8lP5eR0sOqfz/w1/MsoOM7SgANugb81WcAUzb2VNQJ3s2CYzTRt+nt19aeTIZPmeN1nP4fmCdP+9ItYoG06Q==}
     engines: {node: '>=24.20.0'}
     cpu: [x64]
     os: [darwin]
 
-  '@floegence/flowersec-node-native-linux-arm64-gnu@7.2.1':
-    resolution: {integrity: sha512-KWSWvJ/vwHRU+anHfPRm1O9KHGSA8x81RK32fTU1wycvxKPcdlZPdpqvndbV6f5PwMLORAU1CVsiCcBnzrh+Zg==}
+  '@floegence/flowersec-node-native-linux-arm64-gnu@7.3.0':
+    resolution: {integrity: sha512-v8OocdIaaFmB854KywO75JehIMfKJyp+Dj7mqAvP/e7uYLAFSOKvOwDBT5aS74Fv+7nkD95ofSfEStTrZcNElA==}
     engines: {node: '>=24.20.0'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@floegence/flowersec-node-native-linux-x64-gnu@7.2.1':
-    resolution: {integrity: sha512-5IMb7oQjbyG9+URfnG/X1sHPOMsyesQewXFgznendEhlH1qhrq9KWw8DDkuXw2ofxbAg6EFOWxFSauaVL8nvCw==}
+  '@floegence/flowersec-node-native-linux-x64-gnu@7.3.0':
+    resolution: {integrity: sha512-uuN9K075VvGcsBbvvzuqwEOclLumqwuH8kn9OR2He756ofWifLl5mOxHrOtUYBaRKw6SirGvozOH1OOUex0bpQ==}
     engines: {node: '>=24.20.0'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@floegence/flowersec-node-native@7.2.1':
-    resolution: {integrity: sha512-UGCKkNuLuFUXTa+A/oDPwlLIndLV9iG8Qa6O9sMFi8t6x837Omc5Mt/j6jp6ULlM1SXNsJ6PoILYIUILTuq3VA==}
+  '@floegence/flowersec-node-native@7.3.0':
+    resolution: {integrity: sha512-qvJ7ieJEw0UMdIwxTCKCfbPbF9bxv7h7k49WHxDQcETnx1NZC2icb8stjHtUm6NWyymnsIKHiELLqNkDgUKyQQ==}
     engines: {node: '>=24.20.0'}
 
   '@floegence/redeven-service-templates@https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz':
@@ -3367,15 +3367,15 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.4.0
 
-  '@floegence/floe-webapp-boot@0.105.2':
+  '@floegence/floe-webapp-boot@0.105.3':
     dependencies:
-      '@floegence/flowersec-core': 7.2.1
+      '@floegence/flowersec-core': 7.3.0
       '@noble/hashes': 2.4.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/floe-webapp-core@0.105.2(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)':
+  '@floegence/floe-webapp-core@0.105.3(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)':
     dependencies:
       clsx: 2.1.1
       diff: 8.0.4
@@ -3394,7 +3394,7 @@ snapshots:
       katex: 0.18.10
       pele: 1.13.0
 
-  '@floegence/flowersec-core@7.2.1':
+  '@floegence/flowersec-core@7.3.0':
     dependencies:
       '@noble/ciphers': 2.4.0
       '@noble/curves': 2.4.0
@@ -3403,29 +3403,29 @@ snapshots:
       tr46: 7.0.0
       ws: 8.22.0
     optionalDependencies:
-      '@floegence/flowersec-node-native': 7.2.1
+      '@floegence/flowersec-node-native': 7.3.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/flowersec-node-native-darwin-arm64@7.2.1':
+  '@floegence/flowersec-node-native-darwin-arm64@7.3.0':
     optional: true
 
-  '@floegence/flowersec-node-native-darwin-x64@7.2.1':
+  '@floegence/flowersec-node-native-darwin-x64@7.3.0':
     optional: true
 
-  '@floegence/flowersec-node-native-linux-arm64-gnu@7.2.1':
+  '@floegence/flowersec-node-native-linux-arm64-gnu@7.3.0':
     optional: true
 
-  '@floegence/flowersec-node-native-linux-x64-gnu@7.2.1':
+  '@floegence/flowersec-node-native-linux-x64-gnu@7.3.0':
     optional: true
 
-  '@floegence/flowersec-node-native@7.2.1':
+  '@floegence/flowersec-node-native@7.3.0':
     optionalDependencies:
-      '@floegence/flowersec-node-native-darwin-arm64': 7.2.1
-      '@floegence/flowersec-node-native-darwin-x64': 7.2.1
-      '@floegence/flowersec-node-native-linux-arm64-gnu': 7.2.1
-      '@floegence/flowersec-node-native-linux-x64-gnu': 7.2.1
+      '@floegence/flowersec-node-native-darwin-arm64': 7.3.0
+      '@floegence/flowersec-node-native-darwin-x64': 7.3.0
+      '@floegence/flowersec-node-native-linux-arm64-gnu': 7.3.0
+      '@floegence/flowersec-node-native-linux-x64-gnu': 7.3.0
     optional: true
 
   '@floegence/redeven-service-templates@https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz': {}
