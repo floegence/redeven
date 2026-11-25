@@ -74,6 +74,7 @@ it.each([
   for (let index = 0; index < 4; index++) await frame();
   expect(editor.value).toBe('');
   expect(editor.placeholder).toBe(locale === 'zh-CN' ? '设置目标' : 'Set a goal');
+  expect(getComputedStyle(editor, '::placeholder').fontSize).toBe(inputStyle.fontSize);
   if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') {
     await page.screenshot({ element: surface, path: `__screenshots__/goal-entry-${locale}-${theme}-${width}-${presentation}.png` });
   }

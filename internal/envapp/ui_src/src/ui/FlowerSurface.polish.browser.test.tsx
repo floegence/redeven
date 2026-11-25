@@ -3,7 +3,7 @@ import './flower-feature.css';
 import { afterEach, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
-import { expectSingleInputFocus, expectStableComposerFocus } from '../styles/inputFocus.test-support';
+import { expectStableComposerFocus } from '../styles/inputFocus.test-support';
 import { selectionColors } from '../styles/selectionContrast.test-support';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { adapter, composerModelTrigger, liveBootstrap, renderSurfaceWithAdapterProps, settingsSnapshot, thread, waitFor } from './FlowerSurface.navigation.testHarness';
@@ -100,7 +100,7 @@ it.each(['paper', 'porcelain-dark'])('keeps the composer quiet, stable and reada
   expect(composer.getBoundingClientRect().right).toBeLessThanOrEqual(390);
   await page.screenshot({ element: composer, path: '__screenshots__/flower-composer-polish-' + theme + '-390.png' });
   await media.emulateMediaPreferences({ forcedColors: 'active' });
-  expectSingleInputFocus(editor);
+  expectStableComposerFocus(editor);
 });
 
 it('distinguishes the editable writing surface on a running thread across all theme palettes and materials', async () => {
@@ -113,6 +113,14 @@ it('distinguishes the editable writing surface on a running thread across all th
   const composer = host.querySelector<HTMLElement>('.flower-composer')!;
   const editor = composer.querySelector('textarea')!;
   expect(editor.matches(':read-write')).toBe(true);
+  expect(editor.matches(':placeholder-shown')).toBe(true);
+  const draftStyle = getComputedStyle(editor);
+  const hintStyle = getComputedStyle(editor, '::placeholder');
+  const paint = () => [composer, editor].map(element => {
+    const style = getComputedStyle(element);
+    return [style.backgroundColor, style.borderColor, style.boxShadow, style.outline, style.color];
+  }).concat([[hintStyle.color, hintStyle.opacity, hintStyle.fontSize]]);
+  expect(parseFloat(hintStyle.fontSize), 'shortcut hint is smaller than the draft').toBeLessThan(parseFloat(draftStyle.fontSize));
   const header = host.querySelector<HTMLElement>('.flower-chat-header')!;
   const root = document.documentElement;
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
@@ -130,6 +138,7 @@ it('distinguishes the editable writing surface on a running thread across all th
       const style = getComputedStyle(composer);
       const outside = background(composer.parentElement);
       const face = background(editor);
+      const restingPaint = paint();
       const restingEdge = mix(rgba(style.borderTopColor), face);
       const highContrast = preset.features?.includes('high-contrast');
       if (preset.name === 'porcelain-light' && material === 'soft-neumorphic') {
@@ -144,29 +153,26 @@ it('distinguishes the editable writing surface on a running thread across all th
         expect(style.borderTopColor, `${label}: no resting outline`).toBe('rgba(0, 0, 0, 0)');
         expect.soft(contrast(face, outside), `${label}: distinct writing surface`).toBeGreaterThanOrEqual(1.15);
       }
-      for (const state of ['rest', 'hover']) {
-        if (state === 'hover') await userEvent.hover(editor);
-        const surface = background(editor);
-        if (state === 'hover' && preset.mode === 'light') {
-          expect.soft(surface, `${label}: hovering does not dim the paper`).toEqual(face);
-          const hoveredEdge = mix(rgba(style.borderTopColor), surface);
-          if (!highContrast) expect.soft(contrast(hoveredEdge, surface), `${label}: hover cue`).toBeGreaterThan(contrast(restingEdge, face));
-        } else if (state === 'hover') expect(surface, `${label}: hover cue`).not.toEqual(face);
-        for (const ink of [getComputedStyle(editor), getComputedStyle(editor, '::placeholder')]) {
-          const paint = rgba(ink.color);
-          paint[3] *= Number(ink.opacity);
-          expect.soft(contrast(mix(paint, surface), surface), `${label}/${state}: legible ${ink.color}`).toBeGreaterThanOrEqual(4.5);
-        }
-      }
+      const inkContrast = (ink: CSSStyleDeclaration) => {
+        const color = rgba(ink.color);
+        color[3] *= Number(ink.opacity);
+        return contrast(mix(color, face), face);
+      };
+      const hintContrast = inkContrast(hintStyle);
+      expect.soft(hintContrast, `${label}: legible hint`).toBeGreaterThanOrEqual(4.5);
+      expect.soft(inkContrast(draftStyle), `${label}: draft has stronger ink than the hint`).toBeGreaterThan(hintContrast);
+      await userEvent.hover(editor);
+      expect(paint(), `${label}: hover`).toEqual(restingPaint);
       await userEvent.click(editor);
-      const pointerEdge = mix(rgba(style.borderTopColor), background(editor));
-      if (highContrast) expect.soft(contrast(pointerEdge, outside), `${label}: pointer edge`).toBeGreaterThanOrEqual(3);
-      else expect.soft(contrast(pointerEdge, background(editor)), `${label}: subtle pointer edge`).toBeLessThan(2);
+      expect(paint(), `${label}: pointer focus`).toEqual(restingPaint);
       await userEvent.keyboard('{Tab}');
+      expect(composer.contains(document.activeElement)).toBe(true);
+      expect(paint(), `${label}: toolbar focus`).toEqual(restingPaint);
       await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
       expect(document.activeElement === editor, `${label}: Tab returns to the editor`).toBe(true);
-      const focusedFace = background(editor);
-      expect.soft(contrast(mix(rgba(style.borderTopColor), focusedFace), focusedFace), `${label}: keyboard focus`).toBeGreaterThanOrEqual(3);
+      expect(paint(), `${label}: keyboard focus`).toEqual(restingPaint);
+      editor.blur();
+      expect(paint(), `${label}: blur`).toEqual(restingPaint);
     }
   }
   await userEvent.fill(editor, 'Keep this draft');

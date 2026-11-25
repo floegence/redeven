@@ -3,7 +3,7 @@ type: UI Contract
 title: Shared surface material
 tags: [ui, desktop, flower, themes, performance]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -23,7 +23,9 @@ Flower's five petals meet beneath the yellow center. Navigation follows host siz
 
 ## Composer and layers
 
-In light themes the dedicated, editable chat composer stays at least as bright as its canvas, including while a thread runs. A quiet Floe line defines it on white; hovering the editor strengthens the line without dimming the fill. In dark themes a lighter fill separates the composer without a resting outline and brightens on hover. Increased contrast and system colors retain a distinct edge. [Keyboard focus](input-focus-boundaries.md) never resizes the surface. Plus attachment leads; permission is unframed text/mode icon with focus underline. Dedicated pages keep equal 8 px side/bottom insets, concentric Send and shared chat/approval/input geometry; coarse targets at least 44 px. Companions keep their existing treatment and editor identity.
+In light themes the dedicated, editable chat composer stays at least as bright as its canvas, including while a thread runs. A quiet Floe line defines it on white. In dark themes a lighter fill separates the composer without an outline. Hover and [focus transfers](input-focus-boundaries.md) leave the fill, edge, shadow and text unchanged. Increased contrast and system colors retain a distinct, stable edge. Plus attachment leads; permission is unframed text/mode icon with focus underline. Dedicated pages keep equal 8 px side/bottom insets, concentric Send and shared chat/approval/input geometry; coarse targets at least 44 px. Companions keep their existing treatment and editor identity.
+
+The dedicated composer's native placeholder keeps both localized send and queue shortcuts visible when empty. Use smaller, secondary text than the draft, with at least 4.5:1 contrast against the writing surface at rest and on hover. Contextual instructions and typed text keep their own hierarchy.
 
 Published popover/presence owns all composer layers; exits inert immediately and reversible. Preserve hover context content/scroll while hidden. Slash rows use wrapped localized descriptions; one `/compact` requests unfinished Goal continuation via pointer/keyboard.
 

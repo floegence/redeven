@@ -1282,18 +1282,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let attachmentPickerSessionKey = '';
   let surfaceDisposed = false;
   const [composerFocused, setComposerFocused] = createSignal(false);
-  const [composerTabNavigation, setComposerTabNavigation] = createSignal(false);
-  createEffect(() => {
-    if (presentation() !== 'full' || props.embeddedConversation) return;
-    const tab = (event: KeyboardEvent) => { if (event.key === 'Tab') setComposerTabNavigation(true); };
-    const pointer = () => setComposerTabNavigation(false);
-    document.addEventListener('keydown', tab, true);
-    document.addEventListener('pointerdown', pointer, true);
-    onCleanup(() => {
-      document.removeEventListener('keydown', tab, true);
-      document.removeEventListener('pointerdown', pointer, true);
-    });
-  });
   const [composerHistoryBrowsing, setComposerHistoryBrowsing] = createSignal(false);
   const [composerHistoryAnnouncement, setComposerHistoryAnnouncement] = createSignal('');
   let composerApprovalCardRef: HTMLElement | undefined;
@@ -10277,13 +10265,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       } finally { setResumingThreads(previous => { const next = new Set(previous); next.delete(threadID); return next; }); }
     }
   };
-  const composerPlaceholder = createMemo(() => {
+  const composerContextPlaceholder = createMemo(() => {
+    if (bottomActionMode() === 'chat' && props.embeddedConversation?.placeholder != null) return props.embeddedConversation.placeholder;
     if (goalCommand()) return copy().chat.goalEmpty;
     if (selectedThreadReadOnly()) return selectedThreadReadOnlyDisplay();
     if (surfaceWarmupActive() && !selectedInputRequest()) return copy().chat.warmupComposerPlaceholder;
     if (resumeTarget()) return copy().chat.resumePlaceholder;
     if (!selectedInputRequest() && headerIsland() && props.islandMessagePlaceholder) return props.islandMessagePlaceholder;
-    if (!selectedInputRequest()) return copy().chat.composerPlaceholder(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter' : 'Ctrl+Enter');
+    if (!selectedInputRequest()) return undefined;
     const question = activeInputQuestion();
     if (!question || !questionAllowsText(question)) {
       return chatCopyValue('inputRequestChoicePlaceholder', 'Choose an option to continue.');
@@ -10291,6 +10280,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return trimString(question.write_placeholder)
       || chatCopyValue('inputRequestComposerPlaceholder', 'Reply to continue this conversation.');
   });
+  const composerPlaceholder = createMemo(() => composerContextPlaceholder()
+    ?? copy().chat.composerPlaceholder(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter' : 'Ctrl+Enter'));
 
   const composerTextareaReadOnly = createMemo(() => (
     composerTakingBackQueuedTurn() || composerReferenceMutationCount() > 0
@@ -15096,7 +15087,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             onCleanup(() => { autosize.dispose(); });
           }}
           class="w-full flower-body-copy leading-6 text-foreground placeholder:text-muted-foreground"
-          placeholder={bottomActionMode() === 'chat' ? props.embeddedConversation?.placeholder ?? composerPlaceholder() : composerPlaceholder()}
+          placeholder={composerPlaceholder()}
+          data-flower-shortcut-hint={composerContextPlaceholder() === undefined ? '' : undefined}
           value={composerTextValue()}
           disabled={composerTextareaDisabled()}
           readOnly={composerTextareaReadOnly()}
@@ -15162,7 +15154,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }}
         type="password"
         class="w-full flower-body-copy leading-6 text-foreground placeholder:text-muted-foreground"
-        placeholder={bottomActionMode() === 'chat' ? props.embeddedConversation?.placeholder ?? composerPlaceholder() : composerPlaceholder()}
+        placeholder={composerPlaceholder()}
         value={composerTextValue()}
         disabled={composerTextareaDisabled()}
         readOnly={composerTextareaReadOnly()}
@@ -15303,7 +15295,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 )}
                 aria-busy={composerReferenceMutationCount() > 0 ? 'true' : undefined}
                 data-flower-bottom-mode={bottomActionMode()}
-                data-flower-tab-navigation={composerTabNavigation() || undefined}
                 data-flower-companion-compact={companionCompactComposer() ? 'true' : undefined}
                 data-flower-attachment-drag={attachmentDragActive() ? 'true' : undefined}
                 data-flower-text-entry={(bottomActionMode() === 'chat' || (bottomActionMode() === 'input_request' && activeInputQuestionUsesTextEditor())) && !composerTextareaDisabled() ? 'true' : undefined}

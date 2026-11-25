@@ -9656,22 +9656,17 @@ button.flower-chat-md-link {
     color: color-mix(in srgb, currentColor 40%, var(--muted-foreground));
     opacity: 1;
   }
-
-  @media (hover: hover) {
-    &:where(:has(textarea:hover)) {
-      --flower-writing-fill: color-mix(in srgb, var(--foreground) 14%, var(--flower-chat-surface));
-    }
-    &:where(:has(textarea:hover:focus)) {
-      --flower-writing-edge: color-mix(in srgb, var(--foreground) 13%, transparent);
-    }
+  & textarea[data-flower-shortcut-hint]::placeholder {
+    color: var(--floe-ink-soft);
+    font-size: var(--floe-type-control);
+  }
+  :where(:root.dark) & textarea[data-flower-shortcut-hint]::placeholder {
+    color: color-mix(in srgb, var(--floe-ink-soft) 84%, currentColor);
   }
 
   :where(:root:not(.dark)) &:where(:has(textarea:read-write)) {
     --flower-writing-fill: color-mix(in srgb, var(--redeven-surface-highlight-source) 70%, var(--flower-chat-surface));
     --flower-writing-edge: var(--floe-line);
-    @media (hover: hover) {
-      &:where(:has(textarea:hover)) { --flower-writing-edge: var(--floe-line-strong); }
-    }
   }
 
   :root[data-floe-theme-features~='high-contrast'] & {
@@ -9680,12 +9675,8 @@ button.flower-chat-md-link {
   @media (prefers-contrast: more) {
     & { --flower-writing-edge: var(--foreground); }
   }
-  &[data-flower-tab-navigation]:has(textarea:focus-visible) {
-    --flower-writing-edge: var(--muted-foreground);
-  }
   @media (forced-colors: active) {
-    & { border-color: ButtonText; }
-    &:focus-within { border-color: Highlight; }
+    & { --flower-writing-edge: ButtonText; }
   }
 }
 
