@@ -123,13 +123,52 @@ func checkFlowerAppendedResponsesInput(t *testing.T, reference bool) {
 		fmt.Fprintf(w, "event: response.completed\ndata: %s\n\n", raw)
 	}))
 	defer server.Close()
-	base, err := newProviderAdapter("openai", server.URL, "fixture", nil)
+	checkFlowerInputPressure(t, "openai", "fixture-sol", server.URL, &calls, reference)
+}
+
+func TestFlowerNativeInputAcrossHTTPProviders(t *testing.T) {
+	for _, tc := range []struct{ providerType, model string }{
+		{"openai", "fixture-sol"}, {"kimi_code", "k3.1-pro"}, {"deepseek", "deepseek-v4-flash"}, {"anthropic", "claude-sonnet-4-6"},
+		{"google", "gemini-3.8-flash"}, {"moonshot", "kimi-k2.6"}, {"openai_compatible", "fixture"}, {"openrouter", "fixture"},
+		{"qwen", "fixture"}, {"chatglm", "fixture"}, {"xai", "fixture"}, {"groq", "fixture"}, {"ollama", "fixture"},
+	} {
+		t.Run(tc.providerType, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				w.Header().Set("Content-Type", "text/event-stream")
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/responses"):
+					fmt.Fprint(w, `data: {"type":"response.completed","response":{"id":"reply","status":"completed","output":[{"type":"message","id":"msg","role":"assistant","status":"completed","content":[{"type":"output_text","text":"ACK"}]}],"usage":{"input_tokens":1200,"output_tokens":3,"total_tokens":1203}}}`+"\n\n")
+				case strings.HasSuffix(r.URL.Path, "/chat/completions"):
+					fmt.Fprint(w, `data: {"id":"reply","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","content":"ACK"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1200,"completion_tokens":3,"total_tokens":1203}}`+"\n\ndata: [DONE]\n\n")
+				case strings.HasSuffix(r.URL.Path, "/messages"):
+					for _, event := range []struct{ kind, fields string }{
+						{"message_start", `,"message":{"id":"reply","role":"assistant","type":"message","content":[],"usage":{"input_tokens":400,"cache_read_input_tokens":800,"output_tokens":0}}`},
+						{"content_block_start", `,"index":0,"content_block":{"type":"text","text":""}`}, {"content_block_delta", `,"index":0,"delta":{"type":"text_delta","text":"ACK"}`},
+						{"content_block_stop", `,"index":0`}, {"message_delta", `,"delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}`}, {"message_stop", ""},
+					} {
+						fmt.Fprintf(w, "event: %s\ndata: {\"type\":%q%s}\n\n", event.kind, event.kind, event.fields)
+					}
+				default:
+					t.Errorf("unexpected endpoint: %s", r.URL.Path)
+				}
+			}))
+			defer server.Close()
+			checkFlowerInputPressure(t, tc.providerType, tc.model, server.URL, &calls, tc.providerType == "openai" || tc.providerType == "kimi_code" || tc.providerType == "anthropic")
+		})
+	}
+}
+
+func checkFlowerInputPressure(t *testing.T, providerType, model, endpoint string, calls *atomic.Int32, reference bool) {
+	t.Helper()
+	base, err := newProviderAdapter(providerType, endpoint, "fixture", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	configureOpenAIConnections(base, "fixture", server.URL, "api_key:", nil)
-	adapter := newFloretProviderAdapter(base, "openai", "fixture-sol", ProviderControls{}, TurnBudgets{}, "")
-	adapter.identity, err = redevenFloretGatewayIdentity("fixture", "openai", server.URL, "fixture-sol", adapter.stateCompatibilityRoute(), "api_key")
+	configureOpenAIConnections(base, "fixture", endpoint, "api_key:", nil)
+	adapter := newFloretProviderAdapter(base, providerType, model, ProviderControls{}, TurnBudgets{}, "")
+	adapter.identity, err = redevenFloretGatewayIdentity("fixture", providerType, endpoint, model, adapter.stateCompatibilityRoute(), "api_key")
 	if err != nil {
 		t.Fatal(err)
 	}
