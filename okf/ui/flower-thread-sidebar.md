@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -53,7 +53,7 @@ Workspace uses Floe Dialog/Card, fixed search and sole result scroll; independen
 ## Stable presentation and convergence
 Key rows by ThreadID/labels separately. Publish each summary batch once under revision/title rules; retain focus/menus/waves.
 
-Selection changes row and text colors, not title weight or truncation. At a fixed sidebar width, switching by pointer or keyboard preserves each unchanged title's visible prefix and keeps keyboard focus visible.
+Only overflowing conversation titles fade at the right edge, without an ellipsis. Titles that fit, timestamps, status and actions stay clear. Selection changes colors, not title weight or visible prefix; keyboard focus stays visible and the accessible name retains the full title.
 
 # Boundaries
 

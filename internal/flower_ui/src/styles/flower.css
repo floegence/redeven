@@ -8601,6 +8601,22 @@ button.flower-chat-md-link {
   font-weight: 400;
 }
 
+.flower-thread-card-title {
+  flex: 1;
+  min-width: 0;
+  container-type: inline-size;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.flower-thread-card-title-text {
+  display: block;
+  width: max-content;
+  --title-overflow: calc(100% - 100cqi);
+  --title-fade: clamp(0px, var(--title-overflow), 1.25em);
+  mask-image: linear-gradient(to right, #000 calc(100cqi - var(--title-fade)), transparent 100cqi);
+}
+
 /* Status and actions share one bounded slot; neither hover nor long copy adds a row. */
 .flower-thread-card-trailing {
   display: grid;

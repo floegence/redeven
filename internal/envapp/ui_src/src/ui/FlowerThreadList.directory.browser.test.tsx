@@ -150,7 +150,7 @@ describe('Flower directory navigation', () => {
     expect(row.getBoundingClientRect().right).toBeCloseTo(rows.getBoundingClientRect().right, 0);
     expect(title.getBoundingClientRect().width).toBeCloseTo(timeTitleWidth, 0);
     expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
-    expect(getComputedStyle(title).textOverflow).toBe('ellipsis');
+    expect(getComputedStyle(title).textOverflow).toBe('clip');
     expect(getComputedStyle(row, '::before').content).toBe('none');
     const toggle = ui.header('/one/project').querySelector<HTMLButtonElement>('.flower-directory-toggle')!;
     expect(toggle.firstElementChild?.classList.contains('flower-directory-icon')).toBe(true);

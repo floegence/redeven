@@ -82,7 +82,7 @@ describe('Flower pinned conversation interaction', () => {
     expect(getComputedStyle(row).backgroundColor).toBe(selected);
   });
 
-  it.each([220, 380])('keeps truncated titles stable through pointer and keyboard selection at %ipx', async (width) => {
+  it.each([220, 380])('keeps faded titles stable through pointer and keyboard selection at %ipx', async (width) => {
     const ui = mount([
       { ...item('first', 1), title: 'OpenMausBot 调研：自建 AI Agent 还是复用用户已有的 Agent' },
       { ...item('second', 0), title: '对比 Redeven Flower 与其他 Agent 的会话管理和交互设计' },
@@ -95,7 +95,8 @@ describe('Flower pinned conversation interaction', () => {
     const metrics = () => buttons.map(button => {
       const title = button.querySelector<HTMLElement>('.flower-thread-list-title')!;
       const { left, width } = title.getBoundingClientRect();
-      expect(getComputedStyle(title).textOverflow).toBe('ellipsis');
+      expect(getComputedStyle(title).textOverflow).toBe('clip');
+      expect(button.getAttribute('aria-label')).toContain(title.textContent);
       expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
       return { left, width, text: title.textContent, textWidth: title.scrollWidth, weight: getComputedStyle(title).fontWeight };
     });
@@ -107,6 +108,24 @@ describe('Flower pinned conversation interaction', () => {
     await userEvent.keyboard('{Enter}');
     expect(buttons[0].getAttribute('aria-current')).toBe('true');
     expect(metrics()).toEqual(before);
+  });
+
+  it('fades only overflowing title text as the sidebar resizes', async () => {
+    const ui = mount([{ ...item('first', 1), title: 'Review workspace settings' }]);
+    const title = ui.row('first').querySelector<HTMLElement>('.flower-thread-list-title')!;
+    const text = title.querySelector<HTMLElement>('.flower-thread-card-title-text')!;
+    await document.fonts.ready;
+    const fitWidth = ui.host.clientWidth + text.getBoundingClientRect().width - title.getBoundingClientRect().width;
+    for (const spare of [1, -32, 1]) {
+      ui.host.style.width = `${fitWidth + spare}px`;
+      await frame();
+      expect(title.getBoundingClientRect().width - text.getBoundingClientRect().width).toBeCloseTo(spare, 0);
+      const painted = await page.screenshot({ element: title, save: false });
+      text.style.maskImage = 'linear-gradient(black, black)';
+      const opaque = await page.screenshot({ element: title, save: false });
+      text.style.removeProperty('mask-image');
+      expect(painted === opaque, `fully opaque title with ${spare}px to spare`).toBe(spare >= 0);
+    }
   });
 
   it.each([220, 224, 272, 360])('keeps direct pin actions visible and clickable at %ipx width', async (width) => {

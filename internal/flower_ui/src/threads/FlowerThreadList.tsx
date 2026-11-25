@@ -151,12 +151,15 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
           <div class="flower-thread-status-dot h-1.5 w-1.5 rounded-full" />
         </div>
         <span
-          class="flower-thread-list-title flex-1 truncate"
+          class="flower-thread-list-title flower-thread-card-title"
           draggable={titleDraggable()}
           title={titleDraggable() ? copy().dragPinned : undefined}
           onDragStart={(event) => props.onDragStart?.(event, props.item)}
           onDragEnd={() => props.onDragEnd?.()}
-        >{title()}<Show when={props.directoryLabel}><small class="flower-thread-filter-directory">{props.directoryLabel}</small></Show></span>
+        >
+          <span class="flower-thread-card-title-text">{title()}</span>
+          <Show when={props.directoryLabel}><small class="flower-thread-filter-directory">{props.directoryLabel}</small></Show>
+        </span>
       </button>
       <Show when={progressLabel()}>
         <span class="sr-only" role="status">{progressLabel()}</span>
