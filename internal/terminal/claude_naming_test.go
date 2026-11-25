@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,6 +11,47 @@ import (
 
 	"github.com/google/uuid"
 )
+
+func TestClaudeNamingProposesShortUserMessages(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "session")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(namingHookEnv, dir)
+	id := uuid.NewString()
+	for _, prompt := range []string{" ", "/rename", "hi"} {
+		body, err := json.Marshal(map[string]string{"hook_event_name": "UserPromptSubmit", "session_id": id, "prompt": prompt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		RunClaudeTitleHook(bytes.NewReader(body))
+		var proposal titleProposal
+		if submitted := readAgentRecord(dir, "request.json", &proposal); submitted != (prompt == "hi") || (submitted && proposal.SessionID != id) {
+			t.Fatalf("prompt %q submitted=%t, proposal=%+v", prompt, submitted, proposal)
+		}
+	}
+}
+
+func TestClaudeNamingCacheRetainsTopicAndOpeningState(t *testing.T) {
+	store := t.TempDir()
+	for _, entry := range []struct {
+		value any
+		want  claudeName
+	}{
+		{"Previous title", claudeName{"Previous title", "topic"}},
+		{claudeName{"Friendly greeting", "opening"}, claudeName{"Friendly greeting", "opening"}},
+		{claudeName{"Weather", "topic"}, claudeName{"Weather", "topic"}},
+		{claudeName{"Invalid", "unknown"}, claudeName{}},
+		{claudeName{"Two\nlines", "topic"}, claudeName{}},
+	} {
+		if !writeNamingJSON(filepath.Join(store, "test.json"), entry.value) {
+			t.Fatal("failed to write title record")
+		}
+		if got := cachedClaudeName(store, "test"); got != entry.want {
+			t.Errorf("record %+v: got %+v, want %+v", entry.value, got, entry.want)
+		}
+	}
+}
 
 func TestClaudeNamingGrantsOnlyObservedOptedInConversation(t *testing.T) {
 	home := t.TempDir()

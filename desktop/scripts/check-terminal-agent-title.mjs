@@ -94,9 +94,7 @@ await session.run(async () => {
     await expect(dialog.getByRole('checkbox', {name: /Show conversation titles/iu})).toBeChecked();
     await dialog.getByRole('button', {name: 'Confirm', exact: true}).click();
     const group = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({has: page.getByText(groupName, {exact: true})});
-    const settings = group.getByRole('button', {name: namingLabel});
-    if (launcher === 'claude') await expect(settings).toHaveAttribute('data-terminal-claude-naming', 'on');
-    else await expect(settings).toHaveCount(0);
+    await expect(group.getByRole('button', {name: namingLabel})).toHaveCount(0);
     await group.getByRole('button', {name: launcher !== 'shell' ? /New .* conversation/iu : /New session in/iu}).click();
     const groupID = await group.getAttribute('data-terminal-group-header');
     const row = panel.locator(`[data-terminal-group-sessions="${groupID}"] button[data-terminal-session-id^="session-"]`);
@@ -146,34 +144,51 @@ await session.run(async () => {
       await expect.poll(transcripts).toHaveLength(1);
       const [original] = await transcripts();
       await answered(original, 1);
+      const cachedName = async () => {
+        const store = path.join(stateRoot, 'local-environment/cache/terminal/group-agents/claude-titles');
+        const files = (await readdir(store)).filter(name => name.endsWith('.json'));
+        assert.equal(files.length, 1);
+        return JSON.parse(await readFile(path.join(store, files[0]), 'utf8'));
+      };
+      if (launcher === 'claude') {
+        const opening = async (prompt, expected) => {
+          await expect.poll(async () => (await cachedName().catch(() => null))?.kind, {timeout: 30000}).toBe('opening');
+          await verifyTitle(expected);
+          const actual = await label.innerText();
+          assert.equal((await cachedName()).title, actual);
+          report.checks.push({prompt, generated: actual, kind: 'opening'});
+        };
+        await opening('hi', liveNaming ? /[a-z]/iu : 'Opening greeting');
+        await send('你好呀');
+        await answered(original, 2);
+        await opening('你好呀', liveNaming ? /\p{Script=Han}/u : '友好问候');
+      }
       if (liveNaming) {
         await send('长沙天气');
         await verifyTitle(/长沙/u);
         const actual = await label.innerText();
-        const cached = path.join(stateRoot, 'local-environment/cache/terminal/group-agents/claude-titles');
-        const titles = (await readdir(cached)).filter(name => name.endsWith('.json'));
-        assert.equal(titles.length, 1);
-        assert.equal(JSON.parse(await readFile(path.join(cached, titles[0]), 'utf8')), actual);
-        await answered(original, 2);
+        assert.deepEqual(await cachedName(), {title: actual, kind: 'topic'});
+        await answered(original, 3);
         assert.deepEqual(await transcripts(), [original]);
         report.checks.push({provider: 'live', prompt: '长沙天气', generated: actual, savedConversations: 1});
         return;
       }
       await send('Review the red ledger');
       if (launcher === 'claude') await expect.poll(() => readFile(path.join(project, 'naming-failed')).then(() => true, () => false), {timeout: 25000}).toBe(true);
-      await answered(original, 2);
+      const previous = launcher === 'claude' ? 2 : 1;
+      await answered(original, previous + 1);
       await send('Review the copper counter');
-      await answered(original, 3);
+      await answered(original, previous + 2);
       const expected = launcher === 'shell' ? /^(?:✳ )?Native shell topic$/u : 'Copper inventory variance';
       if (launcher === 'shell') await send('/rename Native shell topic');
       await verifyTitle(expected);
       await send('Continue please');
-      await answered(original, 4);
+      await answered(original, previous + 3);
       assert.deepEqual(await transcripts(), [original]);
       const content = await readFile(original, 'utf8');
       assert(!content.includes('Name the conversation described'));
       assert(!content.includes('Copper inventory variance'));
-      report.checks.push({originalSession: path.basename(original), turns: 4, savedConversations: 1});
+      report.checks.push({originalSession: path.basename(original), turns: previous + 3, savedConversations: 1});
       await page.reload();
       await selectSurface(page, 'panel');
       await activateSession(panel, id);
@@ -207,14 +222,18 @@ await session.run(async () => {
       } else {
         await editTitle('Pinned operator title');
         await verifyTitle('Pinned operator title');
-        await settings.click();
+        const openSettings = async () => {
+          await group.getByTestId(`terminal-group-actions-${groupID}`).click();
+          await page.getByRole('menuitem', {name: 'Edit group', exact: true}).click();
+        };
+        await openSettings();
         const edit = page.getByRole('dialog', {name: 'Edit group', exact: true});
         const opt = edit.getByRole('checkbox', {name: namingLabel});
         await expect(opt).toBeChecked();
         await edit.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: namingLabel})}).click();
         await edit.getByRole('button', {name: 'Confirm', exact: true}).click();
-        await expect(settings).toHaveAttribute('data-terminal-claude-naming', 'off');
-        await settings.click();
+        await expect(edit).toHaveCount(0);
+        await openSettings();
         await expect(opt).not.toBeChecked();
         report.checks.push({defaultEnabled: true, savedOptOut: true});
       }

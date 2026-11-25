@@ -51,10 +51,13 @@ def main():
                         (project / 'naming-failed').touch()
                         self.send_error(403)
                         return
-                    if 'copper counter' not in json.dumps(body['messages']):
-                        self.send_error(400)
-                        return
-                    text = 'Copper inventory variance'
+                    prompt = json.dumps(body['messages'], ensure_ascii=False)
+                    if 'copper counter' in prompt:
+                        text = json.dumps(dict(kind='topic', title='Copper inventory variance'))
+                    elif '你好呀' in prompt:
+                        text = json.dumps(dict(kind='opening', title='友好问候'), ensure_ascii=False)
+                    else:
+                        text = json.dumps(dict(kind='opening', title='Opening greeting'))
                 message = dict(id='msg_local', type='message', role='assistant', model=body.get('model'), content=[], stop_reason=None, usage=dict(input_tokens=2, output_tokens=0))
                 if not body.get('stream'):
                     self.send_response(200)
@@ -118,7 +121,7 @@ export default {id:'acceptance.route',setup(api){let last;const timer=setInterva
         if not {'codex-title', 'codex-turn'}.issubset(requests):
             raise RuntimeError('Expected distinct Codex conversation and title requests')
     if result.returncode == 0 and env.get('REDEVEN_TEST_CLAUDE_NAMING') == '1':
-        expected = 2 if launcher == 'claude' else 0
+        expected = 4 if launcher == 'claude' else 0
         if requests.count('claude-naming') != expected:
             raise RuntimeError(f'Expected {expected} Claude naming calls in {launcher}, got {requests}')
     return result.returncode
