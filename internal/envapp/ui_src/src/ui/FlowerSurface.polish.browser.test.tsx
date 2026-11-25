@@ -6,7 +6,7 @@ import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { expectSingleInputFocus, expectStableComposerFocus } from '../styles/inputFocus.test-support';
 import { selectionColors } from '../styles/selectionContrast.test-support';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
-import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, composerModelTrigger, liveBootstrap, renderSurfaceWithAdapterProps, settingsSnapshot, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 const media = commands as unknown as { emulateMediaPreferences: (value: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none'; contrast?: 'more' | 'no-preference' }) => Promise<void> };
@@ -177,6 +177,41 @@ it('distinguishes the editable writing surface on a running thread across all th
   expect(document.activeElement === editor).toBe(true);
   expect([editor.value, editor.selectionStart, editor.selectionEnd]).toEqual(['Keep this draft', 5, 9]);
 }, 30_000);
+
+it('keeps model name descenders inside the single-line label inline and in More', async () => {
+  const modelName = 'mag/gq-6.2-professional-long-context-reasoning-preview';
+  const settings = settingsSnapshot();
+  const profile = settings.model_profile!;
+  const provider = { ...profile.providers[0], id: 'magpie', name: 'magpie', models: [{ model_name: modelName }] };
+  const host = await mount(1200, { ...adapter(), loadSettings: async () => ({ ...settings,
+    model_profile: { ...profile, current_model_id: `magpie/${modelName}`, providers: [provider] },
+    provider_secrets: [{ ...settings.provider_secrets[0], provider_id: 'magpie' }],
+  }) });
+  for (const width of [1200, 320]) {
+    await page.viewport(width, 850);
+    await frame(); await frame(); await frame();
+    const trigger = await composerModelTrigger(host);
+    const label = trigger.querySelector<HTMLElement>('.flower-model-reasoning-model-label')!;
+    expect(trigger.closest('.flower-composer-more-panel') !== null).toBe(width === 320);
+    expect(label.textContent).toContain(modelName);
+    expect(trigger.getAttribute('aria-label')).toContain(modelName);
+    const style = getComputedStyle(label);
+    expect(style.textOverflow).toBe('ellipsis');
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+    const baseline = document.createElement('span');
+    baseline.style.display = 'inline-block';
+    label.prepend(baseline);
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const ink = context.measureText('magpie / mag/gq');
+    const bounds = label.getBoundingClientRect();
+    const baselineY = baseline.getBoundingClientRect().bottom;
+    baseline.remove();
+    await page.screenshot({ element: trigger, path: `__screenshots__/flower-model-descenders-${width}.png` });
+    expect.soft(baselineY - ink.actualBoundingBoxAscent - bounds.top, `${width}: space above ink`).toBeGreaterThanOrEqual(1);
+    expect.soft(bounds.bottom - baselineY - ink.actualBoundingBoxDescent, `${width}: space below descenders`).toBeGreaterThanOrEqual(1);
+  }
+});
 
 it('reverses a closing menu without remounting or losing its search', async () => {
   const host = await mount();

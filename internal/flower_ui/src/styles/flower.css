@@ -2834,6 +2834,7 @@
 
 .flower-model-reasoning-model-label {
   min-width: 0;
+  line-height: var(--floe-line-control);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
