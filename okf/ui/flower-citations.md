@@ -30,7 +30,7 @@ Theme changes preserve focus, selection, DOM and geometry; see [message appearan
 Sources start collapsed, showing the count and a deduplicated stack of up to four website icons plus an overflow count. Sources never expose their own copy button. Inline citations retain their existing links.
 
 ## Website icons
-The shared Flower UI bundles 27 common website marks from pinned theSVG assets with audited per-icon licenses. Icon enhancement runs independently after Markdown rendering; collapse/expand never restarts it.
+The shared Flower UI bundles 27 common website marks from pinned theSVG assets with audited per-icon licenses. Ordinary Markdown links to a recognized credential-free HTTP(S) destination show its mark before the label, regardless of the label text. The mark is decorative: selection, copying, accessible names and navigation retain the authored link. Pending links and unknown sites have no mark and never request a favicon for prose. Source cards enhance their icons independently after Markdown rendering; collapse/expand never restarts it.
 
 The renderer receives image bytes, never a third-party tracking URL.
 

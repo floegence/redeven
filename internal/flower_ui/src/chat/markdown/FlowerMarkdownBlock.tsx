@@ -15,7 +15,7 @@ import { createFlowerMarkdownRenderer, isFlowerHTMLPreviewFence } from './marked
 import { createMarkdownRenderModel } from './streamingMarkdownModel';
 import { createIncrementalMarkdownDOM } from './incrementalMarkdownDOM';
 import { createIncrementalCitations } from './incrementalCitations';
-import { enhanceFlowerSourceIcons, type FlowerSourceIconResolver } from './flowerSourceIcons';
+import { enhanceFlowerSourceIcons, flowerLinkIconAttributes, type FlowerSourceIconResolver } from './flowerSourceIcons';
 import { parseFlowerSourceFence, renderFlowerSourceCards } from './flowerSourceCards';
 import type { FlowerCitationSource, FlowerMessageTextSource, FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
 import { FlowerContextMenu } from '../../FlowerContextMenu';
@@ -57,6 +57,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   });
   marked.use({ renderer: createFlowerMarkdownRenderer({
     media: props.mediaEnabled === true,
+    linkIconAttributes: flowerLinkIconAttributes,
     get messageLink() { return props.messageLink; },
     get htmlPreviews() { return props.htmlPreviews; },
     diagrams: !!props.diagramLabels,

@@ -1,4 +1,4 @@
-import { safeFlowerCitationURL } from './flowerCitations';
+import { parseFlowerWebsiteURL } from './flowerWebsiteURL';
 import { flowerSourceIconPlaceholder } from './flowerSourceIcons';
 import { escapeFlowerMarkdownHtml as escape } from './markedConfig';
 
@@ -20,7 +20,7 @@ export function parseFlowerSourceFence(token: { text: string; lang?: string; raw
   const numbers = new Set<string>();
   for (let index = 0; index < content.length; index += 2) {
     const title = /^\[([1-9]\d*)\]\s+(.+)$/.exec(content[index]);
-    const url = safeFlowerCitationURL(content[index + 1]);
+    const url = parseFlowerWebsiteURL(content[index + 1])?.href;
     if (!title || !url || numbers.has(title[1])) return null;
     numbers.add(title[1]);
     sources.push({ number: title[1], title: title[2], url });

@@ -5536,6 +5536,24 @@ button.flower-composer-context-source:focus-visible,
   color: inherit;
 }
 
+.flower-chat-md-link[data-flower-link-icon]::before {
+  content: '';
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-inline-end: 0.25em;
+  vertical-align: -0.1em;
+}
+
+.flower-chat-md-link[data-flower-link-icon='mono']::before {
+  background-color: currentColor;
+  mask: var(--flower-link-icon) center / contain no-repeat;
+}
+
+.flower-chat-md-link[data-flower-link-icon='color']::before {
+  background: var(--flower-link-icon) center / contain no-repeat;
+}
+
 button.flower-chat-md-link {
   display: inline;
   max-width: 100%;

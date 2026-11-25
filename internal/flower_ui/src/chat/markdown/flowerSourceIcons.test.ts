@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bundledFlowerSourceIcon, createFlowerSourceIconResolver, flowerSourceIconPlaceholder, type FlowerSourceIcon } from './flowerSourceIcons';
+import { bundledFlowerSourceIcon, createFlowerSourceIconResolver, flowerLinkIconAttributes, flowerSourceIconPlaceholder, type FlowerSourceIcon } from './flowerSourceIcons';
 
 const icon = (): FlowerSourceIcon => ({ expires_at: new Date(Date.now() + 90 * 86400000).toISOString(), data_url: 'data:image/png;base64,aW1hZ2U=' });
 
@@ -13,6 +13,15 @@ describe('Flower source icons', () => {
   it('bundles common sites and matches domain boundaries without spoofing', () => {
     for (const host of ['github.com', 'docs.github.com', 'arxiv.org', 'openai.com', 'wikipedia.org', 'stackoverflow.com', 'zhihu.com']) expect(bundledFlowerSourceIcon(host)).toBeTruthy();
     for (const host of ['github.com.evil.example', 'fakegithub.com', 'unknown.example']) expect(bundledFlowerSourceIcon(host)).toBeUndefined();
+  });
+
+  it('only decorates complete credential-free web destinations with a bundled mark', () => {
+    expect(flowerLinkIconAttributes('HTTPS://Docs.GitHub.com/en')).toContain('data-flower-link-icon="mono"');
+    expect(flowerLinkIconAttributes('http://youtu.be/video')).toContain('data-flower-link-icon="color"');
+    for (const href of ['https://', 'https:github.com', '//github.com', 'https://user@github.com', 'https://github.com@unknown.example',
+      'https://unknown.example/github.com', 'mailto:hello@github.com', './github.com', '#github', 'javascript:alert(1)']) {
+      expect(flowerLinkIconAttributes(href)).toBe('');
+    }
   });
 
   it('deduplicates pending loads and reuses the same bytes until expiry', async () => {

@@ -1,5 +1,6 @@
 import manifest from '../../../../../assets/flower_source_icons.json';
 import { escapeFlowerMarkdownHtml } from './markedConfig';
+import { parseFlowerWebsiteURL } from './flowerWebsiteURL';
 
 // Vite emits the audited assets into both carriers; no public CDN is used.
 const assets: Record<string, string> = {
@@ -34,10 +35,17 @@ const assets: Record<string, string> = {
 export type FlowerSourceIcon = Readonly<{ data_url?: string; expires_at: string }>;
 export type FlowerSourceIconResolver = (origin: string) => Promise<FlowerSourceIcon>;
 
-export function bundledFlowerSourceIcon(hostname: string): string | undefined {
+export function bundledFlowerSourceIcon(hostname: string) {
   const host = hostname.toLowerCase();
   const asset = manifest.assets.find(asset => asset.domains.some(domain => host === domain || host.endsWith('.' + domain)));
-  return asset ? assets[asset.file] : undefined;
+  return asset ? { src: assets[asset.file], monochrome: asset.monochrome } : undefined;
+}
+
+export function flowerLinkIconAttributes(href: string): string {
+  const url = parseFlowerWebsiteURL(href);
+  const icon = url && bundledFlowerSourceIcon(url.hostname);
+  if (!icon) return '';
+  return ` data-flower-link-icon="${icon.monochrome ? 'mono' : 'color'}" style="--flower-link-icon:url(&quot;${escapeFlowerMarkdownHtml(icon.src)}&quot;)"`;
 }
 
 export function flowerSourceIconPlaceholder(url: URL): string {
@@ -109,9 +117,8 @@ export function enhanceFlowerSourceIcons(root: HTMLElement, resolve?: FlowerSour
     };
     const bundled = bundledFlowerSourceIcon(url.hostname);
     if (bundled) {
-      const monochrome = manifest.assets.find(asset => assets[asset.file] === bundled)?.monochrome;
-      if (monochrome) node.dataset.monochrome = 'true';
-      apply(bundled);
+      if (bundled.monochrome) node.dataset.monochrome = 'true';
+      apply(bundled.src);
     } else if (resolve) void Promise.resolve().then(() => resolve(url.origin)).then(icon => {
       // Runtime supplies verified bytes, never a remote image URL.
       if (icon.data_url && /^data:image\/(?:png|jpeg|gif|x-icon|svg\+xml);base64,[a-z0-9+/=]+$/i.test(icon.data_url)) apply(icon.data_url);

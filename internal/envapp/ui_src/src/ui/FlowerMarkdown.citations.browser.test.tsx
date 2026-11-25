@@ -22,6 +22,51 @@ const prefix = '你好😀 ';
 const source = { title: 'Official source', url: 'https://example.com/docs', start_index: 4, end_index: 4 + [...marker].length };
 
 describe('Flower canonical citations in Chromium', () => {
+  it('marks known website links in prose without changing their names, destinations or selection', async () => {
+    const workflow = 'https://github.com/jianyintang/magpie-in-redeven/actions/workflows/sync-magpie.yml';
+    const run = 'https://github.com/jianyintang/magpie-in-redeven/actions/runs/45431508412';
+    const [content, setContent] = createSignal(`已在 [Magpie 模板仓库](${workflow}`);
+    const [streaming, setStreaming] = createSignal(true);
+    const request = vi.fn();
+    root = document.createElement('div'); root.className = 'flower-message-bubble flower-message-bubble-assistant'; document.body.append(root);
+    dispose = render(() => <FlowerMarkdownBlock content={content()} streaming={streaming()} resolveSourceIcon={request} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    const first = root.querySelector('a')!;
+    expect(first.hasAttribute('href')).toBe(false);
+    expect(getComputedStyle(first, '::before').content).toBe('none');
+    const selection = document.getSelection()!, range = document.createRange();
+    range.selectNodeContents(first); selection.removeAllRanges(); selection.addRange(range);
+    setContent(text => text + ') 启用版本检查。'); await frame();
+    expect(root.querySelector('a')).toBe(first);
+    expect(selection.toString()).toBe('Magpie 模板仓库'); selection.removeAllRanges();
+    setContent(text => text + `\n\n[**GitHub 手动试跑**](${run})已通过。[视频](https://www.youtube.com/watch?v=test) · [GitHub](https://github.com.example.org) · [本地](./report.md)`);
+    setStreaming(false); await frame();
+    const links = Array.from(root.querySelectorAll('a'));
+    expect(links.map(link => link.textContent)).toEqual(['Magpie 模板仓库', 'GitHub 手动试跑', '视频', 'GitHub', '本地']);
+    expect(links.slice(0, 2).map(link => link.href)).toEqual([workflow, run]);
+    await expect.element(page.getByRole('link', { name: 'Magpie 模板仓库', exact: true })).toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'GitHub 手动试跑', exact: true })).toBeVisible();
+    expect(links[1].querySelector('strong')).not.toBeNull();
+    for (const link of links.slice(0, 2)) {
+      const icon = getComputedStyle(link, '::before');
+      expect(icon.maskImage).not.toBe('none');
+      expect(icon.content).toBe('""');
+      expect(parseFloat(icon.width)).toBeGreaterThan(10);
+      expect(link.target).toBe('_blank');
+      expect(link.relList.contains('noopener')).toBe(true);
+    }
+    expect(getComputedStyle(links[2], '::before').backgroundImage).not.toBe('none');
+    for (const link of links.slice(3)) expect(getComputedStyle(link, '::before').content).toBe('none');
+    expect(request).not.toHaveBeenCalled();
+    for (const theme of ['classic-light', 'classic-dark']) {
+      document.documentElement.classList.toggle('dark', theme === 'classic-dark');
+      document.documentElement.dataset.floeShellTheme = theme;
+      root.style.width = theme === 'classic-light' ? '760px' : '220px';
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+      expect(getComputedStyle(first, '::before').backgroundColor).toBe(getComputedStyle(first).color);
+      await page.screenshot({ element: root, path: `__screenshots__/flower-inline-websites-${theme}.png` });
+    }
+  });
+
   it('hides streamed markers, binds late sources and fits narrow reading surfaces', async () => {
     const [content, setContent] = createSignal(prefix);
     const [sources, setSources] = createSignal<readonly FlowerCitationSource[]>([]);

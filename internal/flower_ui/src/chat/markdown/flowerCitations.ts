@@ -1,21 +1,14 @@
 import { Marked, type Token } from 'marked';
 import type { FlowerCitationSource } from '../../contracts/flowerSurfaceContracts';
 import { escapeFlowerMarkdownHtml } from './markedConfig';
-
-export function safeFlowerCitationURL(value: unknown): string | null {
-  if (typeof value !== 'string' || !/^https?:\/\/[^/?#]/i.test(value) || /[\s\\]|\p{Cc}/u.test(value)) return null;
-  try {
-    const url = new URL(value);
-    return url.hostname && !url.username && !url.password ? url.href : null;
-  } catch { return null; }
-}
+import { parseFlowerWebsiteURL } from './flowerWebsiteURL';
 
 export function mapFlowerCitationSources(value: unknown): readonly FlowerCitationSource[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((source): FlowerCitationSource[] => {
     if (!source || typeof source !== 'object') return [];
     const record = source as Record<string, unknown>;
-    const url = safeFlowerCitationURL(record.url);
+    const url = parseFlowerWebsiteURL(record.url)?.href;
     if (!url) return [];
     const title = typeof record.title === 'string' ? record.title.trim() : '';
     const start = record.start_index;
