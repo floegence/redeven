@@ -1556,8 +1556,8 @@ export function ManagedReleaseCandidates(props: Readonly<{
 				? i18n.t('webServices.managed.releaseSelectedVerificationProgress', { version: selectedLabel })
 				: i18n.t('webServices.managed.releaseVerificationProgress', { count: props.verificationCount ?? 0 });
 			default:
-				if (props.result?.catalog_status === 'partial') return i18n.t('webServices.managed.releasePartial', { count: loadedCount });
 				if (props.result?.has_more) return i18n.t('webServices.managed.releaseLoadMoreHint', { count: loadedCount });
+				if (props.result?.catalog_status === 'partial') return i18n.t('webServices.managed.releasePartial', { count: loadedCount });
 				if (props.result) return i18n.t('webServices.managed.releaseLoadedSummary', { count: loadedCount });
 				return '';
 		}

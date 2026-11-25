@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,7 +23,8 @@ import (
 const (
 	maxRegistryTagsBytes     = 8 << 20
 	maxRegistryManifestBytes = 4 << 20
-	registryTagPageSize      = 100
+	registryTagPageSize      = 1000
+	maxRegistryTagPages      = 256
 	registryVerifyWorkers    = 4
 )
 
@@ -38,15 +40,9 @@ type RegistryCredential struct {
 	Secret   string
 }
 
-type OCIReleaseTagPageRequest struct {
+type OCIReleaseTagsRequest struct {
 	Reference  string
 	Credential RegistryCredential
-	Cursor     string
-}
-
-type OCIReleaseTagPage struct {
-	Tags       []string
-	NextCursor string
 }
 
 type OCIReleaseVerificationRequest struct {
@@ -115,57 +111,63 @@ func unavailableOCIRelease(tag, platformOS, platformArch string, err error) (OCI
 	}, true
 }
 
-func (d OCIReleaseDiscovery) ListTagsPage(ctx context.Context, request OCIReleaseTagPageRequest) (OCIReleaseTagPage, error) {
+func (d OCIReleaseDiscovery) ListTags(ctx context.Context, request OCIReleaseTagsRequest) ([]string, error) {
 	client := d.Client
 	if client == nil {
 		client = &http.Client{Timeout: 45 * time.Second}
 	}
 	reference, err := parseRegistryReference(request.Reference)
 	if err != nil {
-		return OCIReleaseTagPage{}, err
+		return nil, err
 	}
-	endpoint := strings.TrimSpace(request.Cursor)
-	if endpoint == "" {
-		endpoint = reference.APIBase + "/tags/list?n=" + strconv.Itoa(registryTagPageSize)
-	} else if !validRegistryCursor(endpoint, reference) {
-		return OCIReleaseTagPage{}, fmt.Errorf("%w: unsafe pagination cursor", ErrImageRegistryResponseInvalid)
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	endpoint := reference.APIBase + "/tags/list?n=" + strconv.Itoa(registryTagPageSize)
+	visited := map[string]struct{}{}
+	seen := map[string]struct{}{}
+	tags := []string{}
+	token := ""
+	for endpoint != "" {
+		if _, duplicate := visited[endpoint]; duplicate || len(visited) >= maxRegistryTagPages {
+			return nil, fmt.Errorf("%w: unsafe tag pagination", ErrImageRegistryResponseInvalid)
+		}
+		visited[endpoint] = struct{}{}
+		response, refreshed, err := registryRequest(ctx, client, http.MethodGet, endpoint, reference.Repository, request.Credential, token, "application/json")
+		if err != nil {
+			return nil, err
+		}
+		token = refreshed
+		page, next, err := registryTagPage(response, reference)
+		if err != nil {
+			return nil, err
+		}
+		for _, tag := range page {
+			if _, exists := seen[tag]; !exists && registryTagPattern.MatchString(tag) {
+				seen[tag] = struct{}{}
+				tags = append(tags, tag)
+			}
+		}
+		endpoint = next
 	}
-	response, _, err := registryRequest(ctx, client, http.MethodGet, endpoint, reference.Repository, request.Credential, "", "application/json")
-	if err != nil {
-		return OCIReleaseTagPage{}, err
-	}
+	return tags, nil
+}
+
+func registryTagPage(response *http.Response, reference parsedRegistryReference) ([]string, string, error) {
 	raw, err := readRegistryBody(response, maxRegistryTagsBytes)
 	if err != nil {
-		return OCIReleaseTagPage{}, err
+		return nil, "", err
 	}
 	var document struct {
 		Tags []string `json:"tags"`
 	}
 	if err := json.Unmarshal(raw, &document); err != nil {
-		return OCIReleaseTagPage{}, fmt.Errorf("%w: invalid tag response", ErrImageRegistryResponseInvalid)
+		return nil, "", fmt.Errorf("%w: invalid tag response", ErrImageRegistryResponseInvalid)
 	}
 	if len(document.Tags) > registryTagPageSize {
-		return OCIReleaseTagPage{}, fmt.Errorf("%w: tag page exceeded its safe limit", ErrImageRegistryResponseInvalid)
+		return nil, "", fmt.Errorf("%w: tag page exceeded its safe limit", ErrImageRegistryResponseInvalid)
 	}
-	seen := map[string]struct{}{}
-	tags := make([]string, 0, min(len(document.Tags), registryTagPageSize))
-	for _, tag := range document.Tags {
-		tag = strings.TrimSpace(tag)
-		if !registryTagPattern.MatchString(tag) {
-			continue
-		}
-		if _, ok := seen[tag]; ok {
-			continue
-		}
-		seen[tag] = struct{}{}
-		tags = append(tags, tag)
-	}
-	link := response.Header.Get("Link")
-	next := registryNextLink(response.Request.URL, link, reference.RegistryHost)
-	if next == "" && strings.Contains(strings.ToLower(link), `rel="next"`) {
-		return OCIReleaseTagPage{}, fmt.Errorf("%w: unsafe pagination link", ErrImageRegistryResponseInvalid)
-	}
-	return OCIReleaseTagPage{Tags: tags, NextCursor: next}, nil
+	next, err := registryNextLink(response.Request.URL, response.Header.Values("Link"), reference)
+	return document.Tags, next, err
 }
 
 func (d OCIReleaseDiscovery) VerifyTags(ctx context.Context, request OCIReleaseVerificationRequest) ([]OCIRelease, error) {
@@ -687,31 +689,22 @@ func registryContentDigest(header string, raw []byte) (string, error) {
 	return computed, nil
 }
 
-func registryNextLink(current *url.URL, value, expectedHost string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return ""
-	}
-	before, parameters, ok := strings.Cut(value, ";")
-	if !ok || !strings.Contains(strings.ToLower(parameters), `rel="next"`) {
-		return ""
-	}
-	target, err := url.Parse(strings.Trim(strings.TrimSpace(before), "<>"))
-	if err != nil {
-		return ""
-	}
-	target = current.ResolveReference(target)
-	if target.Scheme != "https" || target.Host != expectedHost || target.User != nil || target.Fragment != "" || target.Path != current.Path {
-		return ""
-	}
-	if pageSize := target.Query().Get("n"); pageSize != "" {
-		value, parseErr := strconv.Atoi(pageSize)
-		if parseErr != nil || value <= 0 || value > registryTagPageSize {
-			return ""
+func registryNextLink(current *url.URL, links []string, reference parsedRegistryReference) (string, error) {
+	next := ""
+	for _, link := range links {
+		target, parameters, ok := strings.Cut(strings.TrimSpace(link), ">")
+		_, attributes, err := mime.ParseMediaType("link" + strings.TrimSpace(parameters))
+		if !ok || !strings.HasPrefix(target, "<") || err != nil {
+			return "", fmt.Errorf("%w: malformed pagination link", ErrImageRegistryResponseInvalid)
 		}
+		if !slices.Contains(strings.Fields(strings.ToLower(attributes["rel"])), "next") {
+			continue
+		}
+		cursor, err := current.Parse(target[1:])
+		if err != nil || next != "" || cursor.RawQuery == "" || !validRegistryCursor(cursor.String(), reference) {
+			return "", fmt.Errorf("%w: unsafe pagination link", ErrImageRegistryResponseInvalid)
+		}
+		next = cursor.String()
 	}
-	if target.RawQuery == "" {
-		return ""
-	}
-	return target.String()
+	return next, nil
 }

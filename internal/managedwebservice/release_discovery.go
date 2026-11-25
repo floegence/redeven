@@ -21,6 +21,7 @@ const (
 	releaseCandidateTTL           = 15 * time.Minute
 	releaseCheckInterval          = 6 * time.Hour
 	maxReleaseCatalogCandidates   = 10_000
+	releaseBrowsePageSize         = 100
 	maxReleaseVerificationBatch   = 20
 )
 
@@ -44,7 +45,7 @@ type cachedReleaseCandidate struct {
 type cachedReleaseCursor struct {
 	Scope             string
 	SourceFingerprint string
-	Next              string
+	Remaining         []string
 	ExpiresAt         time.Time
 }
 
@@ -546,14 +547,14 @@ func (m *Manager) refreshServiceReleaseCatalog(ctx context.Context, serviceID st
 	if err != nil {
 		return err
 	}
-	for page := 0; result.HasMore && page < 100; page++ {
+	for result.HasMore && result.CatalogStatus == "loading" && result.CheckStatus == "fresh" {
 		result, err = m.ServiceReleaseCandidates(ctx, serviceID, ReleaseCandidateRequest{Action: "continue", CursorID: result.CursorID})
 		if err != nil {
 			return err
 		}
 	}
-	if result.HasMore {
-		return serviceError("RELEASE_SOURCE_RESPONSE_INVALID", "The Container Registry pagination exceeded its safe limit.", 502, true, nil)
+	if result.CheckStatus != "fresh" {
+		return nil
 	}
 	verifyIDs := pendingReleaseVerificationIDs(result.Candidates)
 	if len(verifyIDs) > 0 {

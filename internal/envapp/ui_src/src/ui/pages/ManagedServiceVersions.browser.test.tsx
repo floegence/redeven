@@ -53,6 +53,7 @@ describe('Managed service version drawer', () => {
   let refreshedCandidates: ReturnType<typeof candidate>[] | null;
   let staleOpenCatalog: boolean;
   let partialCatalog: boolean;
+  let hasMore: boolean;
   let recommendationUnchecked: boolean;
   let refreshResponseGate: Promise<void> | null;
   let refreshStarted: boolean;
@@ -77,6 +78,7 @@ describe('Managed service version drawer', () => {
     refreshedCandidates = null;
     staleOpenCatalog = false;
     partialCatalog = false;
+    hasMore = false;
     recommendationUnchecked = false;
     refreshResponseGate = null;
     refreshStarted = false;
@@ -101,7 +103,7 @@ describe('Managed service version drawer', () => {
           refreshedCandidates = null;
         }
         if (request.action === 'lookup' && request.tag !== '2.0.0') throw new LocalApiError({ status: 404, code: 'RELEASE_NOT_FOUND', message: 'missing' });
-        return { ...service.release_status, recommendation_unchecked: recommendationUnchecked, candidates: [...candidates], lookup_candidate: request.action === 'lookup' ? candidate(request.tag) : undefined, catalog_status: partialCatalog ? 'partial' : 'complete', has_more: false, loaded_count: partialCatalog ? 10000 : candidates.length, check_status: request.action === 'open' && staleOpenCatalog ? 'stale' : 'fresh', checked_at_unix_ms: Date.now() };
+        return { ...service.release_status, recommendation_unchecked: recommendationUnchecked, candidates: [...candidates], lookup_candidate: request.action === 'lookup' ? candidate(request.tag) : undefined, catalog_status: partialCatalog ? 'partial' : 'complete', has_more: hasMore, cursor_id: hasMore ? 'more-ranked-tags' : undefined, loaded_count: partialCatalog && !hasMore ? 10000 : candidates.length, check_status: request.action === 'open' && staleOpenCatalog ? 'stale' : 'fresh', checked_at_unix_ms: Date.now() };
       }
       if (url.endsWith('/update-plans')) {
         if (pendingPlan) return new Promise((_resolve, reject) => options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
@@ -194,6 +196,27 @@ describe('Managed service version drawer', () => {
     if (directory) await page.screenshot({ path: `${directory}/${name}.png` });
     else expect((await page.screenshot({ save: false })).length).toBeGreaterThan(1000);
   }
+
+  it('shows recent releases on first open without scrolling or selecting a version', async () => {
+    partialCatalog = hasMore = true;
+    service.release_status.current_release = { ...currentRelease, tag: '0.1.12' };
+    candidates = Array.from({ length: 100 }, (_, index) => candidate(`0.1.${15002 - index}`));
+    candidates.push(candidate('0.1.12', 'same', { is_current: true }));
+    await mount(390);
+    const viewport = document.querySelector<HTMLElement>('[data-testid="managed-release-candidate-scroll"]')!;
+    const bounds = viewport.getBoundingClientRect();
+    const firstRows = [...viewport.querySelectorAll<HTMLElement>('[data-release-id]')].slice(0, 3);
+    expect(firstRows.map(row => row.dataset.releaseId)).toEqual(['0.1.15002', '0.1.15001', '0.1.15000']);
+    for (const row of firstRows) {
+      expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(bounds.top);
+      expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.bottom);
+    }
+    expect(viewport.scrollTop).toBe(0);
+    expect(viewport.querySelector('[aria-checked="true"]')).toBeNull();
+    expect(api.fetch.mock.calls.filter(([url]) => url.endsWith('/release-candidates')).map(([, options]) => JSON.parse(options!.body).action)).toEqual(['open']);
+    await screenshot('ranked-first-page');
+    expect(document.querySelector('[data-testid="managed-release-more-sentinel"]')?.textContent).toContain('Scroll');
+  });
 
   it('looks up an exact tag outside a partial catalog without changing the selected release', async () => {
     partialCatalog = true;

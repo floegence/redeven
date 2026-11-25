@@ -259,6 +259,7 @@
 @container (max-width: 34rem) {
   .managed-release-workspace[data-split] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(15rem, 1.15fr) minmax(6rem, 1fr); overflow-y: auto; gap: 16px; }
   .managed-release-list-pane { padding-inline-end: 0; padding-bottom: 12px; border-inline-end: 0; border-bottom: 1px solid var(--floe-line-quiet); }
+  .managed-release-compact-row { min-height: 56px; padding-block: 7px; }
   .managed-release-plan-heading { padding-bottom: 16px; }
   .managed-release-browser-toolbar > :first-child { min-width: 0; flex-basis: 100%; }
 }

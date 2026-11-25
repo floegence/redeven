@@ -36,7 +36,7 @@ func TestExactOCIReleaseLookupPreservesCatalogAndRequiresExplicitSelection(t *te
 	manager := &Manager{releaseClient: server.Client()}
 	browse := releaseBrowseContext{Scope: "service:one", Spec: TemplateSpec{Kind: DeploymentContainer, Container: &ContainerTemplateSpec{Image: repository + ":1.0.0@" + testReleaseDigest("a")}}}
 	ctx := context.Background()
-	catalog, err := manager.replaceReleaseView(ctx, browse, []cachedReleaseCandidate{pendingOCIReleaseCandidate(browse, "1.0.0")}, "loading", "next")
+	catalog, err := manager.replaceReleaseView(ctx, browse, []cachedReleaseCandidate{pendingOCIReleaseCandidate(browse, "1.0.0")}, "loading", []string{"0.1.0"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

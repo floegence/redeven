@@ -35,11 +35,12 @@ func TestCatalogLimitDoesNotClaimCompleteness(t *testing.T) {
 		items[index].Candidate = ReleaseCandidate{SourceKind: "oci", Tag: strconv.Itoa(index)}
 	}
 	for _, tc := range []struct {
-		count      int
-		next, want string
-	}{{maxReleaseCatalogCandidates, "", "complete"}, {maxReleaseCatalogCandidates, "next", "partial"}, {len(items), "", "partial"}} {
+		count int
+		next  []string
+		want  string
+	}{{maxReleaseCatalogCandidates, nil, "complete"}, {maxReleaseCatalogCandidates, []string{"other"}, "partial"}, {len(items), nil, "partial"}} {
 		manager := &Manager{}
-		result, err := manager.replaceReleaseView(context.Background(), releaseBrowseContext{Scope: "test", Spec: TemplateSpec{Kind: DeploymentContainer}}, items[:tc.count], "complete", tc.next)
+		result, err := manager.replaceReleaseView(context.Background(), releaseBrowseContext{Scope: "test", Spec: TemplateSpec{Kind: DeploymentContainer}}, items[:tc.count], "complete", tc.next, "")
 		if err != nil || result.CatalogStatus != tc.want || result.LoadedCount != maxReleaseCatalogCandidates || result.HasMore {
 			t.Fatalf("count=%d next=%q: status=%s loaded=%d hasMore=%t err=%v", tc.count, tc.next, result.CatalogStatus, result.LoadedCount, result.HasMore, err)
 		}
@@ -178,7 +179,7 @@ func TestReleaseCatalogVerificationDoesNotReorderCandidates(t *testing.T) {
 	result, err := manager.replaceReleaseView(context.Background(), browse, []cachedReleaseCandidate{
 		pendingOCIReleaseCandidate(browse, "1.0.0"),
 		pendingOCIReleaseCandidate(browse, "2.0.0"),
-	}, "complete", "")
+	}, "complete", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -447,7 +448,7 @@ func TestOCIRecommendationKeepsVerifiedDigestSelectableWhenItsTagDisappears(t *t
 		Spec:        TemplateSpec{SchemaVersion: templateSpecSchemaVersion, Kind: DeploymentContainer, Container: &ContainerTemplateSpec{Image: host + "/team/webtop:recommended@" + digest}},
 		Recommended: &ReleaseIdentity{SchemaVersion: 1, Kind: "oci", Source: host + "/team/webtop", Tag: "recommended", Digest: digest, Platform: "linux/" + runtime.GOARCH},
 	}
-	result, err := manager.replaceReleaseView(context.Background(), browse, []cachedReleaseCandidate{pendingOCIReleaseCandidate(browse, "recommended")}, "complete", "")
+	result, err := manager.replaceReleaseView(context.Background(), browse, []cachedReleaseCandidate{pendingOCIReleaseCandidate(browse, "recommended")}, "complete", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -565,7 +566,11 @@ func TestOCIReleaseCatalogKeepsPaginationCursorAfterCancellation(t *testing.T) {
 		}
 		if request.URL.Query().Get("last") == "" {
 			response.Header().Set("Link", `</v2/team/app/tags/list?n=100&last=1.0.0>; rel="next"`)
-			_ = json.NewEncoder(response).Encode(map[string]any{"tags": []string{"1.0.0"}})
+			tags := make([]string, releaseBrowsePageSize)
+			for index := range tags {
+				tags[index] = "1.0." + strconv.Itoa(index)
+			}
+			_ = json.NewEncoder(response).Encode(map[string]any{"tags": tags})
 			return
 		}
 		_ = json.NewEncoder(response).Encode(map[string]any{"tags": []string{"2.0.0"}})
@@ -592,10 +597,10 @@ func TestOCIReleaseCatalogKeepsPaginationCursorAfterCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cursor was consumed by cancellation: %v", err)
 	}
-	if result.HasMore || len(result.Candidates) != 2 {
+	if result.HasMore || len(result.Candidates) != releaseBrowsePageSize+1 {
 		t.Fatalf("retried page = %#v", result)
 	}
-	if got := []string{result.Candidates[0].Tag, result.Candidates[1].Tag}; !slices.Equal(got, []string{"2.0.0", "1.0.0"}) {
+	if got := []string{result.Candidates[0].Tag, result.Candidates[len(result.Candidates)-1].Tag}; !slices.Equal(got, []string{"2.0.0", "1.0.0"}) {
 		t.Fatalf("paginated display order = %v, want semantic versions descending", got)
 	}
 }

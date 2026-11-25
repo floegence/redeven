@@ -279,7 +279,7 @@ func dockerLifecycleCandidate(t *testing.T, ctx context.Context, m *Manager, tem
 		t.Fatalf("verify release %s: %+v, %v", tag, items, err)
 	}
 	candidate := verifiedOCIReleaseCandidate(browse, pendingOCIReleaseCandidate(browse, tag), items[0])
-	view, err := m.replaceReleaseView(ctx, browse, []cachedReleaseCandidate{candidate}, "complete", "")
+	view, err := m.replaceReleaseView(ctx, browse, []cachedReleaseCandidate{candidate}, "complete", nil, "")
 	if err != nil || len(view.Candidates) != 1 {
 		t.Fatalf("release selection: %+v, %v", view, err)
 	}

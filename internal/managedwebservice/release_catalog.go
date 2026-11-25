@@ -61,7 +61,7 @@ func (m *Manager) browseReleaseCandidates(ctx context.Context, browse releaseBro
 				items[index].Candidate.VerificationStatus = "unavailable"
 			}
 		}
-		return m.replaceReleaseView(ctx, browse, items, "complete", "")
+		return m.replaceReleaseView(ctx, browse, items, "complete", nil, "")
 	}
 	if browse.Spec.Kind != DeploymentContainer || browse.Spec.Container == nil {
 		return nil, serviceError("RELEASE_DISCOVERY_UNSUPPORTED", "Release discovery supports npm Host and single-container templates.", 409, false, nil)
@@ -79,21 +79,18 @@ func (m *Manager) browseReleaseCandidates(ctx context.Context, browse releaseBro
 		if result, ok := m.restoreReleaseView(ctx, browse); ok {
 			return result, nil
 		}
-		return m.listOCIReleasePage(ctx, m.withSourceRecommendation(ctx, browse), "", true)
+		return m.openOCIReleaseIndex(ctx, m.withSourceRecommendation(ctx, browse))
 	case "refresh":
-		return m.listOCIReleasePage(withReleaseSourceRefresh(ctx), m.withSourceRecommendation(ctx, browse), "", true)
+		return m.openOCIReleaseIndex(withReleaseSourceRefresh(ctx), m.withSourceRecommendation(ctx, browse))
 	case "lookup":
 		return m.lookupOCIReleaseTag(ctx, browse, strings.TrimSpace(request.Tag))
 	case "continue":
-		cursor, err := m.releaseCursor(browse, request.CursorID)
+		remaining, err := m.releaseCursor(browse, request.CursorID)
 		if err != nil {
 			return nil, err
 		}
-		result, err := m.listOCIReleasePage(ctx, browse, cursor, false)
-		if err == nil && result.CheckStatus == "fresh" {
-			m.discardReleaseCursor(request.CursorID)
-		}
-		return result, err
+		end := min(releaseBrowsePageSize, len(remaining))
+		return m.storeOCIReleasePage(ctx, browse, remaining[:end], remaining[end:], strings.TrimSpace(request.CursorID))
 	default:
 		return m.verifyOCIReleaseCandidates(ctx, browse, request.CandidateIDs)
 	}
@@ -163,6 +160,9 @@ func (m *Manager) activeReleaseBrowseView(scope string) (ReleaseCandidateResult,
 	if !ok || result.CatalogStatus == "error" {
 		return ReleaseCandidateResult{}, false
 	}
+	if len(result.Candidates) == 0 && now.Sub(time.UnixMilli(result.CheckedAtUnixMs)) > releaseCandidateTTL {
+		return ReleaseCandidateResult{}, false
+	}
 	for _, candidate := range result.Candidates {
 		cached, exists := m.releaseItems[candidate.CandidateID]
 		if !exists || cached.Scope != scope || now.After(cached.ExpiresAt) {
@@ -178,48 +178,47 @@ func (m *Manager) activeReleaseBrowseView(scope string) (ReleaseCandidateResult,
 	return result, true
 }
 
-func (m *Manager) listOCIReleasePage(ctx context.Context, browse releaseBrowseContext, cursor string, replace bool) (*ReleaseCandidateResult, error) {
-	page, err := m.listOCIReleaseTags(ctx, browse.Spec, cursor)
+func (m *Manager) openOCIReleaseIndex(ctx context.Context, browse releaseBrowseContext) (*ReleaseCandidateResult, error) {
+	tags, err := m.listOCIReleaseTags(ctx, browse.Spec)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return m.releaseBrowseFailure(ctx, browse, err)
 	}
-	tags := page.Tags
-	if replace {
-		tags = prependPinnedOCITags(browse, tags)
+	sort.Slice(tags, func(left, right int) bool { return releaseVersionDisplayLess(tags[left], tags[right]) })
+	end := min(releaseBrowsePageSize, len(tags))
+	first := tags[:end:end]
+	pins := pinnedOCITags(browse)
+	for _, tag := range pins {
+		if !slices.Contains(first, tag) {
+			first = append(first, tag)
+		}
 	}
+	remaining := slices.DeleteFunc(tags[end:], func(tag string) bool { return slices.Contains(pins, tag) })
+	limit := min(len(remaining), maxReleaseCatalogCandidates+1-len(first))
+	return m.storeOCIReleasePage(ctx, browse, first, slices.Clone(remaining[:limit]), "")
+}
+
+func (m *Manager) storeOCIReleasePage(ctx context.Context, browse releaseBrowseContext, tags, remaining []string, cursorID string) (*ReleaseCandidateResult, error) {
 	items := make([]cachedReleaseCandidate, 0, len(tags))
 	for _, tag := range tags {
 		items = append(items, pendingOCIReleaseCandidate(browse, tag))
 	}
 	status := "complete"
-	if page.NextCursor != "" {
+	if len(remaining) > 0 {
 		status = "loading"
 	}
-	return m.replaceReleaseView(ctx, browse, items, status, page.NextCursor, replace)
+	return m.replaceReleaseView(ctx, browse, items, status, remaining, cursorID)
 }
 
-func prependPinnedOCITags(browse releaseBrowseContext, tags []string) []string {
+func pinnedOCITags(browse releaseBrowseContext) []string {
 	repository := releaseImageRepository(browse.Spec.Container.Image)
-	seen := make(map[string]struct{}, len(tags)+2)
-	result := make([]string, 0, len(tags)+2)
-	appendIdentity := func(identity *ReleaseIdentity) {
-		if identity == nil || identity.Kind != "oci" || identity.Source != repository || strings.TrimSpace(identity.Tag) == "" {
-			return
+	var result []string
+	for _, identity := range []*ReleaseIdentity{browse.Current, browse.Recommended} {
+		if identity != nil && identity.Kind == "oci" && identity.Source == repository && identity.Tag != "" && !slices.Contains(result, identity.Tag) {
+			result = append(result, identity.Tag)
 		}
-		if _, ok := seen[identity.Tag]; ok {
-			return
-		}
-		seen[identity.Tag] = struct{}{}
-		result = append(result, identity.Tag)
-	}
-	appendIdentity(browse.Current)
-	appendIdentity(browse.Recommended)
-	for _, tag := range tags {
-		if _, ok := seen[tag]; ok {
-			continue
-		}
-		seen[tag] = struct{}{}
-		result = append(result, tag)
 	}
 	return result
 }
@@ -282,32 +281,32 @@ func (m *Manager) releaseRegistryCredential(ctx context.Context, spec TemplateSp
 	return m.containers.RegistryCredential(ctx, containerengine.EngineDocker, releaseRegistryHost(reference))
 }
 
-func (m *Manager) listOCIReleaseTags(ctx context.Context, spec TemplateSpec, cursor string) (containerengine.OCIReleaseTagPage, error) {
+func (m *Manager) listOCIReleaseTags(ctx context.Context, spec TemplateSpec) ([]string, error) {
 	discovery := containerengine.OCIReleaseDiscovery{Client: m.releaseHTTPClient()}
-	request := containerengine.OCIReleaseTagPageRequest{Reference: releaseImageRepository(spec.Container.Image), Cursor: cursor}
-	page, err := discovery.ListTagsPage(ctx, request)
+	request := containerengine.OCIReleaseTagsRequest{Reference: releaseImageRepository(spec.Container.Image)}
+	tags, err := discovery.ListTags(ctx, request)
 	if err == nil {
-		return page, nil
+		return tags, nil
 	}
 	if !errors.Is(err, containerengine.ErrImageAccessDenied) {
-		return page, mapOCIReleaseSourceError(err, nil)
+		return nil, mapOCIReleaseSourceError(err, nil)
 	}
 	credential, credentialErr := m.releaseRegistryCredential(ctx, spec)
 	if ctx.Err() != nil {
-		return page, ctx.Err()
+		return nil, ctx.Err()
 	}
 	if credentialErr != nil {
-		return page, mapOCIReleaseSourceError(err, credentialErr)
+		return nil, mapOCIReleaseSourceError(err, credentialErr)
 	}
 	if credential.Username == "" && credential.Secret == "" {
-		return page, mapOCIReleaseSourceError(err, nil)
+		return nil, mapOCIReleaseSourceError(err, nil)
 	}
 	request.Credential = credential
-	page, err = discovery.ListTagsPage(ctx, request)
+	tags, err = discovery.ListTags(ctx, request)
 	if err != nil {
-		return page, mapOCIReleaseSourceError(err, nil)
+		return nil, mapOCIReleaseSourceError(err, nil)
 	}
-	return page, nil
+	return tags, nil
 }
 
 func (m *Manager) verifyOCIReleaseTags(ctx context.Context, spec TemplateSpec, tags []string) ([]containerengine.OCIRelease, error) {
@@ -478,15 +477,23 @@ func releaseSourceFingerprint(spec TemplateSpec) string {
 	if spec.Kind == DeploymentHost && spec.Host != nil && spec.Host.NPM != nil {
 		parts = append(parts, spec.Host.NPM.PackageName, normalizedRegistryURL(spec.Host.NPM.RegistryURL), nodeVersion)
 	} else if spec.Kind == DeploymentContainer && spec.Container != nil {
-		parts = append(parts, releaseImageRepository(spec.Container.Image))
+		parts = append(parts, releaseImageRepository(spec.Container.Image), "ranked-tag-index-v1")
 	}
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(sum[:])
 }
 
-func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseContext, items []cachedReleaseCandidate, catalogStatus, next string, replace ...bool) (*ReleaseCandidateResult, error) {
+func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseContext, items []cachedReleaseCandidate, catalogStatus string, next []string, cursorID string) (*ReleaseCandidateResult, error) {
 	now := time.Now()
 	m.releaseMu.Lock()
+	if err := ctx.Err(); err != nil {
+		m.releaseMu.Unlock()
+		return nil, err
+	}
+	if cursorID != "" && m.releaseViews[browse.Scope].CursorID != cursorID {
+		m.releaseMu.Unlock()
+		return nil, serviceError("RELEASE_CURSOR_EXPIRED", "Refresh the version list before loading more releases.", 409, true, nil)
+	}
 	if m.releaseItems == nil {
 		m.releaseItems = map[string]cachedReleaseCandidate{}
 	}
@@ -496,7 +503,7 @@ func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseCo
 	if m.releaseCursors == nil {
 		m.releaseCursors = map[string]cachedReleaseCursor{}
 	}
-	shouldReplace := len(replace) == 0 || replace[0]
+	shouldReplace := cursorID == ""
 	if shouldReplace {
 		m.removeReleaseScopeLocked(browse.Scope)
 	}
@@ -525,7 +532,7 @@ func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseCo
 			if browse.Spec.Kind == DeploymentContainer {
 				catalogStatus = "partial"
 			}
-			next = ""
+			next = nil
 			break
 		}
 		id, err := randomID("rel")
@@ -553,23 +560,28 @@ func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseCo
 		result.Candidates = append(result.Candidates, item.Candidate)
 		existingTags[key] = struct{}{}
 	}
-	if len(result.Candidates) >= maxReleaseCatalogCandidates && next != "" {
-		catalogStatus, next = "partial", ""
+	if len(result.Candidates)+len(next) > maxReleaseCatalogCandidates {
+		catalogStatus = "partial"
+		if len(result.Candidates) >= maxReleaseCatalogCandidates {
+			next = nil
+		}
+	}
+	if result.CheckStatus == "stale" && catalogStatus != "partial" {
+		catalogStatus = "stale"
 	}
 	result.CatalogStatus = catalogStatus
-	result.CheckStatus = "fresh"
-	result.LastErrorCode, result.LastErrorMessage = "", ""
 	result.CursorID, result.HasMore = "", false
-	if next != "" {
-		cursorID, err := randomID("rlc")
+	if len(next) > 0 {
+		nextID, err := randomID("rlc")
 		if err != nil {
 			m.releaseMu.Unlock()
 			return nil, err
 		}
-		m.releaseCursors[cursorID] = cachedReleaseCursor{Scope: browse.Scope, SourceFingerprint: releaseSourceFingerprint(browse.Spec), Next: next, ExpiresAt: now.Add(releaseCandidateTTL)}
-		result.CursorID, result.HasMore = cursorID, true
+		m.releaseCursors[nextID] = cachedReleaseCursor{Scope: browse.Scope, SourceFingerprint: releaseSourceFingerprint(browse.Spec), Remaining: next, ExpiresAt: now.Add(releaseCandidateTTL)}
+		result.CursorID, result.HasMore = nextID, true
 	}
 	m.recomputeReleaseViewLocked(&result)
+	delete(m.releaseCursors, cursorID)
 	m.releaseViews[browse.Scope] = result
 	m.releaseMu.Unlock()
 	if err := m.persistReleaseView(ctx, browse, result); err != nil {
@@ -704,6 +716,10 @@ func releaseCandidateDisplayLess(left, right ReleaseCandidate) bool {
 	if rightValue == "" {
 		rightValue = right.Tag
 	}
+	return releaseVersionDisplayLess(leftValue, rightValue)
+}
+
+func releaseVersionDisplayLess(leftValue, rightValue string) bool {
 	leftSemantic := strings.TrimPrefix(leftValue, "v")
 	rightSemantic := strings.TrimPrefix(rightValue, "v")
 	_, leftOK := parseSemanticVersion(leftSemantic)
@@ -714,7 +730,9 @@ func releaseCandidateDisplayLess(left, right ReleaseCandidate) bool {
 		return leftOK
 	}
 	if leftOK && leftSemantic != rightSemantic {
-		return compareReleaseVersions(leftSemantic, rightSemantic) > 0
+		if order := compareReleaseVersions(leftSemantic, rightSemantic); order != 0 {
+			return order > 0
+		}
 	}
 	if leftValue != rightValue {
 		return leftValue > rightValue
@@ -744,21 +762,15 @@ func (m *Manager) removeReleaseScopeLocked(scope string) {
 	delete(m.releaseViews, scope)
 }
 
-func (m *Manager) releaseCursor(browse releaseBrowseContext, cursorID string) (string, error) {
+func (m *Manager) releaseCursor(browse releaseBrowseContext, cursorID string) ([]string, error) {
 	m.releaseMu.Lock()
 	defer m.releaseMu.Unlock()
 	cursorID = strings.TrimSpace(cursorID)
 	cursor, ok := m.releaseCursors[cursorID]
 	if !ok || cursor.Scope != browse.Scope || cursor.SourceFingerprint != releaseSourceFingerprint(browse.Spec) || time.Now().After(cursor.ExpiresAt) {
-		return "", serviceError("RELEASE_CURSOR_EXPIRED", "Refresh the version list before loading more releases.", 409, true, nil)
+		return nil, serviceError("RELEASE_CURSOR_EXPIRED", "Refresh the version list before loading more releases.", 409, true, nil)
 	}
-	return cursor.Next, nil
-}
-
-func (m *Manager) discardReleaseCursor(cursorID string) {
-	m.releaseMu.Lock()
-	delete(m.releaseCursors, strings.TrimSpace(cursorID))
-	m.releaseMu.Unlock()
+	return cursor.Remaining, nil
 }
 
 func (m *Manager) releaseBrowseFailure(ctx context.Context, browse releaseBrowseContext, err error) (*ReleaseCandidateResult, error) {
@@ -852,7 +864,7 @@ func (m *Manager) restoreReleaseView(ctx context.Context, browse releaseBrowseCo
 	if summary.CatalogStatus == "partial" {
 		status = "partial"
 	}
-	result, err := m.replaceReleaseView(ctx, restoreBrowse, items, status, "", true)
+	result, err := m.replaceReleaseView(ctx, restoreBrowse, items, status, nil, "")
 	if err != nil {
 		return nil, false
 	}

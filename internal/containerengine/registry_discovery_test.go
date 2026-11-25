@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func TestOCIReleaseDiscoveryPaginatesAndSelectsPlatformDigest(t *testing.T) {
 		}
 		switch {
 		case request.URL.Path == "/v2/team/app/tags/list" && request.URL.Query().Get("last") == "":
-			response.Header().Set("Link", `</v2/team/app/tags/list?n=100&last=1.0.0>; rel="next"`)
+			response.Header().Set("Link", `</v2/team/app/tags/list?n=100&last=1.0.0>; rel=next`)
 			_ = json.NewEncoder(response).Encode(map[string]any{"tags": []string{"1.0.0"}})
 		case request.URL.Path == "/v2/team/app/tags/list":
 			_ = json.NewEncoder(response).Encode(map[string]any{"tags": []string{"arm-only", "bad tag"}})
@@ -46,20 +47,15 @@ func TestOCIReleaseDiscoveryPaginatesAndSelectsPlatformDigest(t *testing.T) {
 	t.Cleanup(server.Close)
 	host := strings.TrimPrefix(server.URL, "https://")
 	discovery := OCIReleaseDiscovery{Client: server.Client()}
-	request := OCIReleaseTagPageRequest{Reference: host + "/team/app:old", Credential: RegistryCredential{Username: "user", Secret: "secret"}}
-	first, err := discovery.ListTagsPage(context.Background(), request)
+	request := OCIReleaseTagsRequest{Reference: host + "/team/app:old", Credential: RegistryCredential{Username: "user", Secret: "secret"}}
+	tags, err := discovery.ListTags(context.Background(), request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first.Tags) != 1 || first.Tags[0] != "1.0.0" || first.NextCursor == "" {
-		t.Fatalf("unexpected first tag page: %#v", first)
+	if len(tags) != 2 || tags[0] != "1.0.0" || tags[1] != "arm-only" {
+		t.Fatalf("unexpected tag index: %v", tags)
 	}
-	request.Cursor = first.NextCursor
-	second, err := discovery.ListTagsPage(context.Background(), request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	items, err := discovery.VerifyTags(context.Background(), OCIReleaseVerificationRequest{Reference: request.Reference, PlatformOS: "linux", PlatformArch: "amd64", Credential: request.Credential, Tags: append(first.Tags, second.Tags...)})
+	items, err := discovery.VerifyTags(context.Background(), OCIReleaseVerificationRequest{Reference: request.Reference, PlatformOS: "linux", PlatformArch: "amd64", Credential: request.Credential, Tags: tags})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,11 +101,11 @@ func TestOCIReleaseDiscoveryUsesBearerChallengeAndVerifiesSingleManifestPlatform
 	t.Cleanup(server.Close)
 	host := strings.TrimPrefix(server.URL, "https://")
 	discovery := OCIReleaseDiscovery{Client: server.Client()}
-	page, err := discovery.ListTagsPage(context.Background(), OCIReleaseTagPageRequest{Reference: host + "/team/app"})
+	tags, err := discovery.ListTags(context.Background(), OCIReleaseTagsRequest{Reference: host + "/team/app"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, err := discovery.VerifyTags(context.Background(), OCIReleaseVerificationRequest{Reference: host + "/team/app", PlatformOS: "linux", PlatformArch: "amd64", Tags: page.Tags, ResolvePublishedAt: true})
+	items, err := discovery.VerifyTags(context.Background(), OCIReleaseVerificationRequest{Reference: host + "/team/app", PlatformOS: "linux", PlatformArch: "amd64", Tags: tags, ResolvePublishedAt: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,11 +163,11 @@ func TestOCIReleaseDiscoveryKeepsUnverifiableTagVisibleButDisabled(t *testing.T)
 	t.Cleanup(server.Close)
 	host := strings.TrimPrefix(server.URL, "https://")
 	discovery := OCIReleaseDiscovery{Client: server.Client()}
-	page, err := discovery.ListTagsPage(context.Background(), OCIReleaseTagPageRequest{Reference: host + "/team/app"})
+	tags, err := discovery.ListTags(context.Background(), OCIReleaseTagsRequest{Reference: host + "/team/app"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, err := discovery.VerifyTags(context.Background(), OCIReleaseVerificationRequest{Reference: host + "/team/app", PlatformOS: "linux", PlatformArch: "amd64", Tags: page.Tags})
+	items, err := discovery.VerifyTags(context.Background(), OCIReleaseVerificationRequest{Reference: host + "/team/app", PlatformOS: "linux", PlatformArch: "amd64", Tags: tags})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,9 +194,9 @@ func TestOCIReleaseDiscoveryListsWithoutResolvingManifests(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	host := strings.TrimPrefix(server.URL, "https://")
-	page, err := (OCIReleaseDiscovery{Client: server.Client()}).ListTagsPage(context.Background(), OCIReleaseTagPageRequest{Reference: host + "/team/app"})
-	if err != nil || len(page.Tags) != 2 || manifestRequests != 0 {
-		t.Fatalf("tag page = %#v, manifest requests = %d, error = %v", page, manifestRequests, err)
+	tags, err := (OCIReleaseDiscovery{Client: server.Client()}).ListTags(context.Background(), OCIReleaseTagsRequest{Reference: host + "/team/app"})
+	if err != nil || len(tags) != 2 || manifestRequests != 0 {
+		t.Fatalf("tags = %#v, manifest requests = %d, error = %v", tags, manifestRequests, err)
 	}
 }
 
@@ -226,15 +222,51 @@ func TestOCIReleaseDiscoveryPreservesVerifiedSiblingsOnSourceFailure(t *testing.
 	}
 }
 
+func TestOCIReleaseIndexRejectsIncompleteTagScans(t *testing.T) {
+	for _, scenario := range []string{"cycle", "page-budget", "page-size"} {
+		t.Run(scenario, func(t *testing.T) {
+			pages := 0
+			server := httptest.NewTLSServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+				pages++
+				if pages > maxRegistryTagPages {
+					t.Error("scan continued past its request budget")
+					http.Error(response, "too many pages", http.StatusBadRequest)
+					return
+				}
+				next := "cycle"
+				tags := []string{"1.0.0"}
+				switch scenario {
+				case "page-budget":
+					next = strconv.Itoa(pages)
+				case "page-size":
+					tags = make([]string, registryTagPageSize+1)
+				}
+				response.Header().Set("Link", "<?last="+next+">; rel=\"next\"")
+				_ = json.NewEncoder(response).Encode(map[string]any{"tags": tags})
+			}))
+			t.Cleanup(server.Close)
+			repo := strings.TrimPrefix(server.URL, "https://") + "/team/app"
+			tags, err := (OCIReleaseDiscovery{Client: server.Client()}).ListTags(t.Context(), OCIReleaseTagsRequest{Reference: repo})
+			if tags != nil || !errors.Is(err, ErrImageRegistryResponseInvalid) {
+				t.Fatalf("incomplete scan returned tags=%v, err=%v", tags, err)
+			}
+		})
+	}
+}
+
 func TestRegistryNextLinkRejectsCrossRegistryPagination(t *testing.T) {
 	requestURL := mustParseURLForTest(t, "https://registry.example/v2/team/app/tags/list")
+	reference, err := parseRegistryReference("registry.example/team/app")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, link := range []string{
 		`<https://attacker.example/v2/team/app/tags/list?last=one&n=100>; rel="next"`,
 		`<https://registry.example/v2/team/app/tags/list-extra?last=one&n=100>; rel="next"`,
 		`<https://user:secret@registry.example/v2/team/app/tags/list?last=one&n=100>; rel="next"`,
-		`<https://registry.example/v2/team/app/tags/list?last=one&n=101>; rel="next"`,
+		`<https://registry.example/v2/team/app/tags/list?last=one&n=1001>; rel="next"`,
 	} {
-		if got := registryNextLink(requestURL, link, "registry.example"); got != "" {
+		if got, err := registryNextLink(requestURL, []string{link}, reference); got != "" || !errors.Is(err, ErrImageRegistryResponseInvalid) {
 			t.Fatalf("accepted unsafe pagination URL %q from %q", got, link)
 		}
 	}
@@ -267,12 +299,12 @@ func TestOCIReleaseDiscoveryPreservesRateLimitAndCancellation(t *testing.T) {
 	t.Cleanup(server.Close)
 	host := strings.TrimPrefix(server.URL, "https://")
 	discovery := OCIReleaseDiscovery{Client: server.Client()}
-	if _, err := discovery.ListTagsPage(context.Background(), OCIReleaseTagPageRequest{Reference: host + "/team/app"}); !errors.Is(err, ErrImageRateLimited) {
+	if _, err := discovery.ListTags(context.Background(), OCIReleaseTagsRequest{Reference: host + "/team/app"}); !errors.Is(err, ErrImageRateLimited) {
 		t.Fatalf("rate limit error = %v", err)
 	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := discovery.ListTagsPage(cancelled, OCIReleaseTagPageRequest{Reference: host + "/team/app"}); !errors.Is(err, context.Canceled) {
+	if _, err := discovery.ListTags(cancelled, OCIReleaseTagsRequest{Reference: host + "/team/app"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation error = %v", err)
 	}
 }
