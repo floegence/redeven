@@ -729,7 +729,9 @@ func (p *openAIProvider) streamResponsesTurn(ctx context.Context, aliases provid
 			return ModelGatewayResult{}, err
 		}
 	}
-	result.Measurement = p.responseMeasurement(payload, completed, result, lease, httpResponse)
+	if len(hosted.started) == 0 {
+		result.Measurement = p.responseMeasurement(payload, completed, result, lease, httpResponse)
+	}
 	if result.Measurement != nil {
 		result.Measurement.AttemptID = native.Request.AttemptID
 	}

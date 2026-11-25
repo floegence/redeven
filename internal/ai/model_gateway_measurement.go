@@ -3,6 +3,7 @@ package ai
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	flprovider "github.com/floegence/floret/v7/provider"
@@ -12,7 +13,8 @@ import (
 
 func (p *openAIProvider) httpMeasurementIdentity(model string) string {
 	kimi := p.providerType == "kimi_code" && model == "k3.1-pro" && config.IsKimiCodeEndpoint(p.transportIdentity.Endpoint) && p.measurementCredential != ""
-	if (!p.officialOpenAI && !kimi) || p.transportIdentity.Account == "" {
+	compatible := p.providerType == "openai" && !p.chatGPT && p.measurementCredential != "" && p.transportIdentity.Endpoint != ""
+	if (!p.officialOpenAI && !kimi && !compatible) || p.transportIdentity.Account == "" {
 		return ""
 	}
 	return "http:" + openAIHash([]any{p.transportIdentity, p.measurementCredential})
@@ -29,7 +31,7 @@ func (p *openAIProvider) preparedMeasurementIdentity(req ModelGatewayRequest) st
 	return p.httpMeasurementIdentity(req.Model)
 }
 
-func (p *openAIProvider) kimiMeasuredInput(model json.RawMessage, completed responses.Response, response *http.Response) bool {
+func (p *openAIProvider) confirmedResponsesInput(model json.RawMessage, completed responses.Response, response *http.Response) bool {
 	if response == nil || response.Request == nil || response.Request.URL == nil || response.Request.URL.String() != p.transportIdentity.Endpoint+"/responses" {
 		return false
 	}
@@ -51,6 +53,86 @@ func (p *openAIProvider) kimiMeasuredInput(model json.RawMessage, completed resp
 	return true
 }
 
+func attributedResponsesInput(body map[string]json.RawMessage, completed responses.Response) bool {
+	type itemUsage struct {
+		Input  *int64 `json:"input_tokens"`
+		Output *int64 `json:"output_tokens"`
+	}
+	var report struct {
+		Attribution struct {
+			Items  map[string]itemUsage `json:"items"`
+			Fields map[string]itemUsage `json:"request_fields"`
+		} `json:"attribution"`
+	}
+	var input []struct {
+		ID   string `json:"id"`
+		Type string `json:"type"`
+	}
+	if json.Unmarshal([]byte(completed.Usage.RawJSON()), &report) != nil || json.Unmarshal(body["input"], &input) != nil || len(input) == 0 || len(report.Attribution.Items) != len(input)+len(completed.Output) {
+		return false
+	}
+	if tools := body["tools"]; len(tools) != 0 && string(tools) != "[]" {
+		count, ok := report.Attribution.Fields["tools"]
+		if !ok || count.Input == nil || *count.Input <= 0 {
+			return false
+		}
+	}
+	if instructions := body["instructions"]; len(instructions) != 0 && string(instructions) != `""` {
+		count := report.Attribution.Fields["instructions"]
+		if count.Input == nil || *count.Input <= 0 {
+			return false
+		}
+	}
+	remainingInput, remainingOutput := completed.Usage.InputTokens, completed.Usage.OutputTokens
+	consume := func(count itemUsage, output bool) bool {
+		if count.Input == nil || count.Output == nil || *count.Input < 0 || *count.Input > remainingInput || *count.Output < 0 || *count.Output > remainingOutput || !output && *count.Output != 0 {
+			return false
+		}
+		remainingInput -= *count.Input
+		remainingOutput -= *count.Output
+		return true
+	}
+	items := report.Attribution.Items
+	for _, item := range completed.Output {
+		count, ok := items[item.ID]
+		if !ok || item.ID == "" || !consume(count, true) {
+			return false
+		}
+		delete(items, item.ID)
+	}
+	generated := map[string]int{}
+	for _, item := range input {
+		switch item.Type {
+		case "", "message", "function_call", "function_call_output", "reasoning":
+		default:
+			return false
+		}
+		if item.ID != "" {
+			count, ok := items[item.ID]
+			if !ok || !consume(count, false) {
+				return false
+			}
+			delete(items, item.ID)
+		} else {
+			prefix := map[string]string{"": "msg", "message": "msg", "reasoning": "rs", "function_call": "fc", "function_call_output": "fco"}[item.Type]
+			generated[prefix]++
+		}
+	}
+	for id, count := range items {
+		prefix, suffix, ok := strings.Cut(id, "_")
+		if !ok || suffix == "" || generated[prefix] == 0 || !consume(count, false) {
+			return false
+		}
+		generated[prefix]--
+	}
+	for field, count := range report.Attribution.Fields {
+		if field == "" || !consume(count, false) {
+			return false
+		}
+	}
+	return remainingInput == 0 && remainingOutput == 0
+}
+
 // These facts come from this response or this socket's handshake. A protocol
 // name, configured model or a prior HTTP response cannot establish inclusion.
 func (p *openAIProvider) responseMeasurement(payload []byte, completed responses.Response, result ModelGatewayResult, lease *openAIConnectionLease, response *http.Response) *flprovider.RequestMeasurement {
@@ -69,8 +151,17 @@ func (p *openAIProvider) responseMeasurement(payload []byte, completed responses
 	if json.Unmarshal(payload, &body) != nil || len(body["previous_response_id"]) > 0 {
 		return nil
 	}
-	if p.providerType == "kimi_code" && (lease != nil || !p.kimiMeasuredInput(body["model"], completed, response)) {
-		return nil
+	attributed := false
+	if !p.officialOpenAI {
+		if lease != nil || !p.confirmedResponsesInput(body["model"], completed, response) {
+			return nil
+		}
+		if p.providerType != "kimi_code" {
+			attributed = attributedResponsesInput(body, completed)
+			if !attributed {
+				return nil
+			}
+		}
 	}
 	// Hosted execution can aggregate hidden calls. It has no complete-input proof.
 	if string(body["truncation"]) == "\"auto\"" {
@@ -81,7 +172,7 @@ func (p *openAIProvider) responseMeasurement(payload []byte, completed responses
 		return nil
 	}
 	for _, tool := range tools {
-		if tool.Type != "function" && tool.Type != "namespace" {
+		if tool.Type != "function" && tool.Type != "namespace" && !(attributed && tool.Type == "web_search") {
 			return nil
 		}
 	}
