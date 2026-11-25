@@ -64,6 +64,18 @@ func retainSourceVersion(tx *sql.Tx, s ManagedTemplateSource) error {
 	_, err = tx.Exec(`INSERT INTO managed_web_service_source_versions(template_id,sha256,source_json,directory) VALUES(?,?,?,?) ON CONFLICT(template_id,sha256) DO NOTHING`, s.TemplateID, s.SHA256, string(raw), s.Directory)
 	return err
 }
+
+func (r *Registry) RetainTemplateSourceVersion(ctx context.Context, source ManagedTemplateSource) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := retainSourceVersion(tx, source); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 func (r *Registry) GetServiceTemplateSource(ctx context.Context, id string) (*ManagedTemplateSource, bool, error) {
 	var raw, directory string
 	var verified int
@@ -102,7 +114,7 @@ func (r *Registry) ListRetainedTemplateDirectories(ctx context.Context) ([]strin
 	return dirs, rows.Err()
 }
 func (r *Registry) CollectUnreferencedTemplateVersions(ctx context.Context) error {
-	_, err := r.db.ExecContext(nonNilContext(ctx), `DELETE FROM managed_web_service_source_versions WHERE NOT EXISTS(SELECT 1 FROM managed_web_service_template_bases b WHERE b.source_template_id=managed_web_service_source_versions.template_id AND b.sha256=managed_web_service_source_versions.sha256) AND NOT EXISTS(SELECT 1 FROM managed_web_service_template_sources s WHERE s.template_id=managed_web_service_source_versions.template_id AND s.sha256=managed_web_service_source_versions.sha256) AND NOT EXISTS(SELECT 1 FROM managed_web_service_source_bindings b WHERE b.template_id=managed_web_service_source_versions.template_id AND b.sha256=managed_web_service_source_versions.sha256) AND NOT EXISTS(SELECT 1 FROM managed_web_services s JOIN managed_web_service_operations o ON o.service_id=s.service_id WHERE s.template_id=managed_web_service_source_versions.template_id AND (o.state IN ('pending','running','cancelling') OR s.runtime_manifest_json LIKE '%redeven.managed_service_reconfigure.v1%'))`)
+	_, err := r.db.ExecContext(nonNilContext(ctx), `DELETE FROM managed_web_service_source_versions WHERE NOT EXISTS(SELECT 1 FROM managed_web_service_template_bases b WHERE b.source_template_id=managed_web_service_source_versions.template_id AND b.sha256=managed_web_service_source_versions.sha256) AND NOT EXISTS(SELECT 1 FROM managed_web_service_template_sources s WHERE s.template_id=managed_web_service_source_versions.template_id AND s.sha256=managed_web_service_source_versions.sha256) AND NOT EXISTS(SELECT 1 FROM managed_web_service_source_bindings b WHERE b.template_id=managed_web_service_source_versions.template_id AND b.sha256=managed_web_service_source_versions.sha256) AND NOT EXISTS(SELECT 1 FROM managed_web_services s JOIN managed_web_service_operations o ON o.service_id=s.service_id WHERE s.template_id=managed_web_service_source_versions.template_id AND (o.state IN ('pending','running','cancelling') OR json_extract(s.runtime_manifest_json,'$.kind') IN ('redeven.managed_service_reconfigure.v1','redeven.managed_service_update.v2')))`)
 	return err
 }
 

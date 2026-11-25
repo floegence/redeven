@@ -190,6 +190,9 @@ type TemplateDuplicateRequest struct {
 }
 
 type OperationRequest struct {
+	StopForUpdate           bool                `json:"stop_for_update,omitempty"`
+	AcceptRuntimeChanges    bool                `json:"accept_runtime_changes,omitempty"`
+	UpdateParameters        map[string]string   `json:"update_parameters,omitempty"`
 	RetainResourceIDs       []string            `json:"retain_resource_ids,omitempty"`
 	PlanDigest              string              `json:"plan_digest,omitempty"`
 	SkipHooks               bool                `json:"skip_hooks,omitempty"`
@@ -261,6 +264,7 @@ type ReleaseCandidateRequest struct {
 }
 
 type ReleaseCandidateResult struct {
+	sourceSnapshot          *templatecontract.Snapshot
 	SchemaVersion           int                `json:"schema_version"`
 	CurrentRelease          *ReleaseIdentity   `json:"current_release,omitempty"`
 	RecommendedRelease      *ReleaseIdentity   `json:"recommended_release,omitempty"`
@@ -299,15 +303,21 @@ type UpdatePlanRequest struct {
 }
 
 type UpdatePlan struct {
-	SchemaVersion           int              `json:"schema_version"`
-	UpdatePlanID            string           `json:"update_plan_id"`
-	CurrentRelease          ReleaseIdentity  `json:"current_release"`
-	TargetRelease           ReleaseIdentity  `json:"target_release"`
-	Notices                 []TemplateNotice `json:"notices,omitempty"`
-	AcceptedNoticeRevisions map[string]int64 `json:"accepted_notice_revisions,omitempty"`
-	RiskIDs                 []string         `json:"risk_ids,omitempty"`
-	RequiresStopped         bool             `json:"requires_stopped,omitempty"`
-	ExpiresAtUnixMs         int64            `json:"expires_at_unix_ms"`
+	RuntimeChanges          []ReleaseRuntimeChange          `json:"runtime_changes,omitempty"`
+	RequiresRuntimeConsent  bool                            `json:"requires_runtime_consent,omitempty"`
+	RequiresAdmin           bool                            `json:"requires_admin,omitempty"`
+	MissingParameters       []TemplateParameter             `json:"missing_parameters,omitempty"`
+	Localizations           map[string]TemplateLocalization `json:"localizations,omitempty"`
+	DefaultLocale           string                          `json:"default_locale,omitempty"`
+	SchemaVersion           int                             `json:"schema_version"`
+	UpdatePlanID            string                          `json:"update_plan_id"`
+	CurrentRelease          ReleaseIdentity                 `json:"current_release"`
+	TargetRelease           ReleaseIdentity                 `json:"target_release"`
+	Notices                 []TemplateNotice                `json:"notices,omitempty"`
+	AcceptedNoticeRevisions map[string]int64                `json:"accepted_notice_revisions,omitempty"`
+	RiskIDs                 []string                        `json:"risk_ids,omitempty"`
+	RequiresStopped         bool                            `json:"requires_stopped,omitempty"`
+	ExpiresAtUnixMs         int64                           `json:"expires_at_unix_ms"`
 }
 
 type ServiceMetadataPatch struct {

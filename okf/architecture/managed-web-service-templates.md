@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Managed service template publication, acquisition and formats
 tags: [architecture, templates, managed-services, localization, supply-chain]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Marketplace discovery, acquisition, browsing and qualification follow [the servi
 `<managed-state>/template-sources/source_<opaque-id>/` retains original files. Registry schema 8 stores source-version metadata and per-instance bindings, not copied executable specifications. Updating the library does not update instances. New instances bind the accepted digest; retained originals survive restart and library updates. The v6-to-v7 migration marks historical bindings unverified and preserves user rows. Execution requires matching applied runtime evidence; passive settings permit explicit source repair without guessing missing history.
 
 Settings expose current/available source versions. An explicit source review preserves instance overrides and installed application release, includes required notices, and binds the source digest to reconfiguration preflight. Applying requires a stopped instance. Source binding and configuration revision commit together; the existing journal carries old/target digests for container/Compose rollback and interrupted-operation recovery. Host hooks take effect on their next matching lifecycle action. Garbage collection protects current, bound and journal/active-operation source versions. Missing bindings or modified originals block execution. Hooks receive `REDEVEN_TEMPLATE_DIR` for the retained originals.
+
+For single-container Git services, [release selection](managed-service-release-discovery.md#release-discovery) can instead apply the source that declares the exact selected image during one transactional update. Other instances and the library keep their bindings.
 
 Personal derivation, immutable base retention and editor restrictions are defined in [personal service templates](personal-service-templates.md).
 

@@ -280,6 +280,7 @@ func sourceSnapshotRecommendation(browse releaseBrowseContext, snapshot template
 		return browse
 	}
 	browse.Recommended, browse.RecommendationUnchecked = identity, false
+	browse.sourceSnapshot = &snapshot
 	return browse
 }
 

@@ -50,7 +50,11 @@ func (m *Manager) stageInstallSource(ctx context.Context, id string, selection *
 		return nil, err
 	}
 	source := *candidate.Preview.Template.GitSource
-	retained, err := m.registry.GetTemplateSourceVersion(ctx, id, selection.SHA256)
+	return m.stageSourceVersion(ctx, source, candidate.Snapshot.Files)
+}
+
+func (m *Manager) stageSourceVersion(ctx context.Context, source pfregistry.ManagedTemplateSource, files []template.File) (*pfregistry.ManagedTemplateSource, error) {
+	retained, err := m.registry.GetTemplateSourceVersion(ctx, source.TemplateID, source.SHA256)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +76,7 @@ func (m *Manager) stageInstallSource(ctx context.Context, id string, selection *
 	if err != nil {
 		return nil, err
 	}
-	if err := template.WriteDirectory(directory, candidate.Snapshot.Files); err != nil {
+	if err := template.WriteDirectory(directory, files); err != nil {
 		_ = os.RemoveAll(directory)
 		return nil, err
 	}

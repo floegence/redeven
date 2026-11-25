@@ -158,7 +158,7 @@ func TestContainerUpdateRollbackRecordsTheRuntimeThatActuallyExists(t *testing.T
 		{name: "rebuild running runtime after it was stopped", runtimeExists: true, desiredState: "running", phase: updatePhaseOldStopped, wantRebuilt: 1, wantRemoved: 1, wantStarted: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			manager, service, _ := reconfigureManagerForTest(t)
+			manager, service, operation := reconfigureManagerForTest(t)
 			manager.healthCheck = func(context.Context, *pfregistry.ManagedService) error { return nil }
 			service.DesiredState, service.ObservedState = test.desiredState, test.desiredState
 			oldDigest := service.RuntimeSpecSHA256
@@ -199,7 +199,7 @@ func TestContainerUpdateRollbackRecordsTheRuntimeThatActuallyExists(t *testing.T
 			if test.runtimeExists {
 				driver.foundRuntime = service.RuntimeIdentity
 			}
-			if err := manager.rollbackContainerUpdate(context.Background(), service, journal, driver); err != nil {
+			if err := manager.rollbackContainerUpdate(context.Background(), service, journal, driver, operation.OperationID); err != nil {
 				t.Fatal(err)
 			}
 			stored, err := manager.registry.GetManagedService(context.Background(), service.ServiceID)
@@ -404,7 +404,7 @@ func TestUpdatePlanAllowsDeprecatedDowngradeWithAdvisoryRisksButRequiresStoppedS
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fixture.manager.resolveUpdatePlan(ctx, stored, plan.UpdatePlanID); managedErrorCode(err) != "UPDATE_REQUIRES_STOPPED" {
+	if _, err := fixture.manager.resolveUpdatePlan(ctx, stored, plan.UpdatePlanID, false); managedErrorCode(err) != "UPDATE_REQUIRES_STOPPED" {
 		t.Fatalf("running downgrade resolve error = %v", err)
 	}
 }
@@ -433,7 +433,7 @@ func TestUpdatePlanRejectsEmptyAndExpiredPlans(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fixture.manager.resolveUpdatePlan(ctx, stored, plan.UpdatePlanID); managedErrorCode(err) != "UPDATE_PLAN_EXPIRED" {
+	if _, err := fixture.manager.resolveUpdatePlan(ctx, stored, plan.UpdatePlanID, false); managedErrorCode(err) != "UPDATE_PLAN_EXPIRED" {
 		t.Fatalf("expired plan resolve error = %v", err)
 	}
 }

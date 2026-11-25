@@ -26,6 +26,7 @@ const (
 )
 
 type containerUpdateRelease struct {
+	TemplateSourceSHA256  string `json:"template_source_sha256,omitempty"`
 	ConfigurationJSON     string `json:"configuration_json"`
 	ConfigurationRevision int64  `json:"configuration_revision"`
 	ConfigurationSHA256   string `json:"configuration_sha256"`
@@ -41,10 +42,11 @@ type containerUpdateRelease struct {
 }
 
 type containerUpdateJournal struct {
-	Kind   string                 `json:"kind"`
-	Phase  string                 `json:"phase"`
-	Old    containerUpdateRelease `json:"old"`
-	Target containerUpdateRelease `json:"target"`
+	StagedSecrets bool                   `json:"staged_secrets,omitempty"`
+	Kind          string                 `json:"kind"`
+	Phase         string                 `json:"phase"`
+	Old           containerUpdateRelease `json:"old"`
+	Target        containerUpdateRelease `json:"target"`
 }
 
 type containerUpdateDriver interface {
@@ -64,7 +66,8 @@ type updateExecutionError struct {
 
 func updateReleaseFromService(service pfregistry.ManagedService) containerUpdateRelease {
 	return containerUpdateRelease{
-		ConfigurationJSON: service.ConfigurationJSON, ConfigurationRevision: service.ConfigurationRevision, ConfigurationSHA256: service.ConfigurationSHA256,
+		TemplateSourceSHA256: service.TemplateSourceSHA256,
+		ConfigurationJSON:    service.ConfigurationJSON, ConfigurationRevision: service.ConfigurationRevision, ConfigurationSHA256: service.ConfigurationSHA256,
 		DesiredState: service.DesiredState, ObservedState: service.ObservedState, RuntimeIdentity: service.RuntimeIdentity,
 		RuntimeSpecSHA256: service.RuntimeSpecSHA256, ArtifactReference: service.ArtifactReference,
 		ReleaseIdentityJSON: service.ReleaseIdentityJSON, ReleaseIdentitySHA256: service.ReleaseIdentitySHA256,
@@ -106,6 +109,9 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 	}
 	if targetRuntime.Spec.Kind != DeploymentHost || targetRuntime.Spec.Host == nil || targetRuntime.Spec.Host.NPM == nil {
 		return serviceError("UPDATE_UNSUPPORTED", "The selected release is not a compatible npm Host release.", 409, false, nil)
+	}
+	if candidate.KeepStopped {
+		targetService.DesiredState, targetService.ObservedState = "stopped", "stopped"
 	}
 	journal := containerUpdateJournal{
 		Kind: managedServiceUpdateJournalKind, Phase: updatePhasePreparing,
@@ -208,10 +214,11 @@ func (m *Manager) runHostReleaseUpdate(ctx context.Context, service *pfregistry.
 	if err := m.waitHealthy(ctx, &targetService); err != nil {
 		return readinessFailure(err)
 	}
-	if journal.Old.DesiredState == "stopped" {
+	if journal.Target.DesiredState == "stopped" {
 		if err := driver.Stop(ctx, &targetService); err != nil {
 			return err
 		}
+		journal.Target.RuntimeIdentity = ""
 	}
 	journal.Phase = updatePhaseTargetVerified
 	if err := m.writeContainerUpdateJournal(ctx, service.ServiceID, journal); err != nil {
@@ -290,17 +297,28 @@ func (e *updateExecutionError) Unwrap() error {
 }
 
 func (m *Manager) runContainerReleaseUpdate(ctx context.Context, service *pfregistry.ManagedService, op *pfregistry.ManagedOperation, accepted map[string]int64, candidate cachedReleaseCandidate, driver containerUpdateDriver) error {
-	target, resolved, err := m.releaseUpdateTarget(ctx, service, candidate.Identity, accepted)
-	if err != nil {
-		return err
+	var target pfregistry.ManagedService
+	var resolved *resolvedRuntime
+	var secrets *serviceSecrets
+	if candidate.SourceTarget != nil {
+		target, resolved, secrets = candidate.SourceTarget.Service, candidate.SourceTarget.Runtime, candidate.SourceTarget.Secrets
+	} else {
+		var err error
+		target, resolved, err = m.releaseUpdateTarget(ctx, service, candidate.Identity, accepted)
+		if err != nil {
+			return err
+		}
+	}
+	if candidate.KeepStopped {
+		target.DesiredState, target.ObservedState = "stopped", "stopped"
 	}
 	if resolved.Spec.Kind != DeploymentContainer || resolved.Spec.Container == nil {
 		return serviceError("UPDATE_NOT_AVAILABLE", "The selected release has no single-container Runtime definition.", 409, false, nil)
 	}
-	return m.runContainerUpdateTarget(ctx, service, op, target, resolved, driver)
+	return m.runContainerUpdateTarget(ctx, service, op, target, resolved, driver, secrets)
 }
 
-func (m *Manager) runContainerUpdateTarget(ctx context.Context, service *pfregistry.ManagedService, op *pfregistry.ManagedOperation, targetService pfregistry.ManagedService, targetRuntime *resolvedRuntime, driver containerUpdateDriver) (runErr error) {
+func (m *Manager) runContainerUpdateTarget(ctx context.Context, service *pfregistry.ManagedService, op *pfregistry.ManagedOperation, targetService pfregistry.ManagedService, targetRuntime *resolvedRuntime, driver containerUpdateDriver, secrets *serviceSecrets) (runErr error) {
 	if targetRuntime == nil || targetRuntime.Spec.Container == nil {
 		return serviceError("UPDATE_NOT_AVAILABLE", "The selected release has no single-container Runtime definition.", 409, false, nil)
 	}
@@ -315,14 +333,28 @@ func (m *Manager) runContainerUpdateTarget(ctx context.Context, service *pfregis
 	}
 	journalPersisted := false
 	committed := false
+	if secrets != nil {
+		previous, err := m.serviceSecretDocument(service.ServiceID)
+		if err != nil {
+			return err
+		}
+		if err = m.stageReconfigureSecrets(service.ServiceID, op.OperationID, previous, *secrets); err != nil {
+			m.removeReconfigureStage(service.ServiceID, op.OperationID)
+			return err
+		}
+		journal.StagedSecrets = true
+	}
 	defer func() {
 		if m.isClosing() {
 			return
 		}
 		if runErr == nil || committed || !journalPersisted {
+			if journal.StagedSecrets {
+				m.removeReconfigureStage(service.ServiceID, op.OperationID)
+			}
 			return
 		}
-		rollbackErr := m.rollbackContainerUpdate(context.Background(), service, journal, driver)
+		rollbackErr := m.rollbackContainerUpdate(context.Background(), service, journal, driver, op.OperationID)
 		runErr = &updateExecutionError{Cause: runErr, RollbackErr: rollbackErr}
 	}()
 
@@ -367,6 +399,11 @@ func (m *Manager) runContainerUpdateTarget(ctx context.Context, service *pfregis
 		return err
 	}
 	m.progress(op, "installing", 4)
+	if secrets != nil {
+		if err := m.writeServiceSecretDocument(service.ServiceID, *secrets); err != nil {
+			return err
+		}
+	}
 	runtimeID, err := driver.CreateRuntime(ctx, &targetService, targetRuntime.Spec, artifact)
 	if err != nil {
 		return err
@@ -386,7 +423,7 @@ func (m *Manager) runContainerUpdateTarget(ctx context.Context, service *pfregis
 	if err := m.waitHealthy(ctx, &targetService); err != nil {
 		return serviceError("HEALTH_CHECK_FAILED", "The updated managed Web Service did not become healthy on its loopback port.", 502, true, err)
 	}
-	if journal.Old.DesiredState == "stopped" {
+	if journal.Target.DesiredState == "stopped" {
 		if err := driver.Stop(ctx, &targetService); err != nil {
 			return err
 		}
@@ -436,6 +473,7 @@ func decodeContainerUpdateJournal(raw string) (containerUpdateJournal, error) {
 }
 
 func serviceFromUpdateRelease(base pfregistry.ManagedService, release containerUpdateRelease) pfregistry.ManagedService {
+	base.TemplateSourceSHA256 = release.TemplateSourceSHA256
 	base.ConfigurationJSON = release.ConfigurationJSON
 	base.ConfigurationRevision = release.ConfigurationRevision
 	base.ConfigurationSHA256 = release.ConfigurationSHA256
@@ -454,6 +492,7 @@ func serviceFromUpdateRelease(base pfregistry.ManagedService, release containerU
 func (m *Manager) commitContainerUpdate(ctx context.Context, service *pfregistry.ManagedService, release containerUpdateRelease) error {
 	emptyManifest, blank := "{}", ""
 	patch := pfregistry.ManagedServicePatch{
+		TemplateSourceSHA256:  release.TemplateSourceSHA256,
 		ConfigurationJSON:     &release.ConfigurationJSON,
 		ConfigurationRevision: &release.ConfigurationRevision, ConfigurationSHA256: &release.ConfigurationSHA256,
 		DesiredState: &release.DesiredState, ObservedState: &release.ObservedState,
@@ -472,7 +511,7 @@ func (m *Manager) commitContainerUpdate(ctx context.Context, service *pfregistry
 	return nil
 }
 
-func (m *Manager) rollbackContainerUpdate(ctx context.Context, service *pfregistry.ManagedService, journal containerUpdateJournal, driver containerUpdateDriver) error {
+func (m *Manager) rollbackContainerUpdate(ctx context.Context, service *pfregistry.ManagedService, journal containerUpdateJournal, driver containerUpdateDriver, operationID string) error {
 	target := serviceFromUpdateRelease(*service, journal.Target)
 	if target.RuntimeIdentity == "" && phaseAtLeast(journal.Phase, updatePhaseTargetCreating) {
 		identity, err := driver.FindRuntime(ctx, service.ServiceID)
@@ -493,6 +532,15 @@ func (m *Manager) rollbackContainerUpdate(ctx context.Context, service *pfregist
 		}
 	}
 
+	if journal.StagedSecrets {
+		previous, err := m.stagedReconfigureSecrets(service.ServiceID, operationID, "old")
+		if err != nil {
+			return err
+		}
+		if err = m.writeServiceSecretDocument(service.ServiceID, previous); err != nil {
+			return err
+		}
+	}
 	old := serviceFromUpdateRelease(*service, journal.Old)
 	oldExists, oldMatchesCurrent, err := m.journaledContainerRuntimeExists(ctx, &old, journal.Old.RuntimeSpecSHA256, driver)
 	if err != nil {
@@ -536,7 +584,13 @@ func (m *Manager) rollbackContainerUpdate(ctx context.Context, service *pfregist
 		return err
 	}
 	journal.Old.RuntimeIdentity = old.RuntimeIdentity
-	return m.commitContainerUpdate(ctx, service, journal.Old)
+	if err := m.commitContainerUpdate(ctx, service, journal.Old); err != nil {
+		return err
+	}
+	if journal.StagedSecrets {
+		m.removeReconfigureStage(service.ServiceID, operationID)
+	}
+	return nil
 }
 
 func (m *Manager) journaledContainerRuntimeExists(ctx context.Context, service *pfregistry.ManagedService, runtimeSpecSHA256 string, driver containerUpdateDriver) (bool, bool, error) {
@@ -584,6 +638,15 @@ func (m *Manager) recoverInterruptedContainerUpdate(service *pfregistry.ManagedS
 		if !validRuntimeSpecSHA256(journal.Target.RuntimeSpecSHA256) {
 			return serviceError("UPDATE_JOURNAL_INVALID", "The verified update journal has no valid runtime digest.", 409, false, nil)
 		}
+		if journal.StagedSecrets {
+			secrets, err := m.stagedReconfigureSecrets(service.ServiceID, operation.OperationID, "target")
+			if err != nil {
+				return err
+			}
+			if err = m.writeServiceSecretDocument(service.ServiceID, secrets); err != nil {
+				return err
+			}
+		}
 		target := serviceFromUpdateRelease(*service, journal.Target)
 		if target.RuntimeIdentity == "" {
 			target.RuntimeIdentity, err = driver.FindRuntime(context.Background(), service.ServiceID)
@@ -592,14 +655,14 @@ func (m *Manager) recoverInterruptedContainerUpdate(service *pfregistry.ManagedS
 			}
 		}
 		exists, matchesCurrent, specErr := m.journaledContainerRuntimeExists(context.Background(), &target, journal.Target.RuntimeSpecSHA256, driver)
-		if specErr == nil && !exists {
+		if specErr == nil && (!exists || (journal.Target.TemplateSourceSHA256 != "" && !matchesCurrent)) {
 			specErr = errors.New("the verified updated runtime identity is unavailable")
 		}
 		if specErr == nil {
-			if journal.Old.DesiredState == "running" && matchesCurrent {
+			if journal.Target.DesiredState == "running" && matchesCurrent {
 				_, specErr = m.startRuntime(context.Background(), &target, driver)
 			} else {
-				if journal.Old.DesiredState == "stopped" {
+				if journal.Target.DesiredState == "stopped" {
 					specErr = driver.Stop(context.Background(), &target)
 				}
 			}
@@ -610,6 +673,9 @@ func (m *Manager) recoverInterruptedContainerUpdate(service *pfregistry.ManagedS
 				return err
 			}
 			operation.State, operation.Stage = "succeeded", "completed"
+			if journal.StagedSecrets {
+				m.removeReconfigureStage(service.ServiceID, operation.OperationID)
+			}
 			operation.ProgressCurrent = operation.ProgressTotal
 			operation.FinishedAtUnixMs = time.Now().UnixMilli()
 			blank := ""
@@ -617,7 +683,7 @@ func (m *Manager) recoverInterruptedContainerUpdate(service *pfregistry.ManagedS
 		}
 		m.log.Warn("finalize verified interrupted managed Web Service update", "service_id", service.ServiceID, "operation_id", operation.OperationID, "cause", safeManagedFailureCause(specErr))
 	}
-	if err := m.rollbackContainerUpdate(context.Background(), service, journal, driver); err != nil {
+	if err := m.rollbackContainerUpdate(context.Background(), service, journal, driver, operation.OperationID); err != nil {
 		return fmt.Errorf("rollback interrupted update: %w", err)
 	}
 	return nil
@@ -631,7 +697,7 @@ func (m *Manager) recoverInterruptedHostUpdate(service *pfregistry.ManagedServic
 	if journal.Kind != managedServiceUpdateJournalKind {
 		return serviceError("UPDATE_JOURNAL_INVALID", "The interrupted Host update does not use the supported update journal.", 409, false, nil)
 	}
-	if phaseAtLeast(journal.Phase, updatePhaseTargetCreating) && journal.Target.RuntimeIdentity != "" {
+	if phaseAtLeast(journal.Phase, updatePhaseTargetCreating) && (journal.Target.RuntimeIdentity != "" || journal.Phase == updatePhaseTargetVerified && journal.Target.DesiredState == "stopped") {
 		target := serviceFromUpdateRelease(*service, journal.Target)
 		observer, ok := driver.(runtimeObserver)
 		if !ok {
@@ -643,18 +709,20 @@ func (m *Manager) recoverInterruptedHostUpdate(service *pfregistry.ManagedServic
 		}
 		runtimeID := target.RuntimeIdentity
 		var startErr error
-		if !running {
+		if !running && journal.Phase == updatePhaseTargetVerified && journal.Target.DesiredState == "stopped" {
+			runtimeID = ""
+		} else if !running {
 			startErr = serviceError("SERVICE_NOT_RUNNING", "The interrupted update target is no longer running.", 409, true, nil)
 		} else {
 			startErr = m.waitHealthy(context.Background(), &target)
 		}
 
-		if startErr == nil && journal.Old.DesiredState == "stopped" {
+		if startErr == nil && running && journal.Target.DesiredState == "stopped" {
 			startErr = driver.Stop(context.Background(), &target)
 		}
 		if startErr == nil {
 			journal.Target.RuntimeIdentity = runtimeID
-			if journal.Old.DesiredState == "stopped" {
+			if journal.Target.DesiredState == "stopped" {
 				journal.Target.RuntimeIdentity = ""
 			}
 			if err := m.commitContainerUpdate(context.Background(), service, journal.Target); err != nil {

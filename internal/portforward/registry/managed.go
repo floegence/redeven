@@ -272,6 +272,7 @@ func decodeManagedOperationProgressDetailVersion(raw string, schemaVersion int) 
 }
 
 type ManagedServicePatch struct {
+	TemplateSourceSHA256  string
 	ConfigurationJSON     *string
 	ConfigurationRevision *int64
 	ConfigurationSHA256   *string
@@ -709,7 +710,26 @@ func (r *Registry) updateManagedService(ctx context.Context, serviceID string, p
 		where += " AND configuration_revision=? AND management_state=? AND runtime_manifest_json=? AND desired_state=? AND observed_state=?"
 		args = append(args, old.ConfigurationRevision, old.ManagementState, old.RuntimeManifestJSON, old.DesiredState, old.ObservedState)
 	}
-	result, err := r.db.ExecContext(nonNilContext(ctx), `UPDATE managed_web_services SET `+strings.Join(sets, ", ")+where, args...)
+	query := `UPDATE managed_web_services SET ` + strings.Join(sets, ", ") + where
+	if patch.TemplateSourceSHA256 != "" {
+		tx, err := r.db.BeginTx(nonNilContext(ctx), nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if err := bindServiceSource(tx, serviceID, patch.TemplateSourceSHA256); err != nil {
+			return err
+		}
+		result, err := tx.ExecContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		if count, err := result.RowsAffected(); err != nil || count != 1 {
+			return ErrManagedServiceRuntimeChanged
+		}
+		return tx.Commit()
+	}
+	result, err := r.db.ExecContext(nonNilContext(ctx), query, args...)
 	if err != nil {
 		return err
 	}
@@ -771,13 +791,8 @@ func (r *Registry) CommitManagedServiceReconfiguration(ctx context.Context, serv
 	}
 	defer tx.Rollback()
 	if len(sourceSHA256) > 0 && sourceSHA256[0] != "" {
-		result, err := tx.Exec(`INSERT INTO managed_web_service_source_bindings(service_id,template_id,sha256,verified) SELECT s.service_id,s.template_id,v.sha256,1 FROM managed_web_services s JOIN managed_web_service_source_versions v ON v.template_id=s.template_id WHERE s.service_id=? AND v.sha256=? ON CONFLICT(service_id) DO UPDATE SET sha256=excluded.sha256,verified=1`, serviceID, sourceSHA256[0])
-		if err != nil {
+		if err := bindServiceSource(tx, serviceID, sourceSHA256[0]); err != nil {
 			return 0, err
-		}
-		count, err := result.RowsAffected()
-		if err != nil || count != 1 {
-			return 0, ErrManagedTemplateSourceChanged
 		}
 	}
 	nextRevision := expectedRevision + 1
@@ -794,6 +809,17 @@ func (r *Registry) CommitManagedServiceReconfiguration(ctx context.Context, serv
 		return 0, errors.New("managed service configuration revision conflict")
 	}
 	return nextRevision, tx.Commit()
+}
+
+func bindServiceSource(tx *sql.Tx, serviceID, digest string) error {
+	result, err := tx.Exec(`INSERT INTO managed_web_service_source_bindings(service_id,template_id,sha256,verified) SELECT s.service_id,s.template_id,v.sha256,1 FROM managed_web_services s JOIN managed_web_service_source_versions v ON v.template_id=s.template_id WHERE s.service_id=? AND v.sha256=? ON CONFLICT(service_id) DO UPDATE SET sha256=excluded.sha256,verified=1`, serviceID, digest)
+	if err != nil {
+		return err
+	}
+	if count, err := result.RowsAffected(); err != nil || count != 1 {
+		return ErrManagedTemplateSourceChanged
+	}
+	return nil
 }
 
 func (r *Registry) ListManagedServiceResources(ctx context.Context, serviceID string) ([]ManagedServiceResource, error) {

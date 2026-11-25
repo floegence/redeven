@@ -129,6 +129,12 @@ export default mergeConfig(viteConfig, defineConfig({
         ? { port: configuredBrowserPort }
         : undefined,
       commands: {
+        captureReleaseDrawer: async ({ page }, name: string) => {
+          const directory = process.env.FLOEGENCE_TEST_ARTIFACTS;
+          if (!directory || !/^[a-z0-9-]+$/iu.test(name)) throw new Error('An isolated artifact directory and a screenshot name are required');
+          const frame = await frameForSelector(page, '.managed-service-version-drawer');
+          await frame.locator('body').screenshot({ path: path.join(directory, `${name}.png`) });
+        },
         verifyFlowerServicePopup: async ({ page }) => {
           const frame = await frameForSelector(page, '[data-flower-message-link]');
           const link = frame.getByRole('link', { name: 'Service preview' });

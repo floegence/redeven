@@ -255,6 +255,12 @@ type ManagedReleaseStatus = Readonly<{
 }>;
 
 export type ManagedUpdatePlan = Readonly<{
+	runtime_changes?: ReadonlyArray<{field: string; details?: readonly string[]}>;
+	requires_runtime_consent?: boolean;
+	requires_admin?: boolean;
+	missing_parameters?: ReadonlyArray<{name: string; label: string; description?: string; type: string}>;
+	localizations?: Readonly<Record<string, ManagedTemplateLocalization>>;
+	default_locale?: string;
 	schema_version: 4;
   accepted_notice_revisions?: Readonly<Record<string, number>>;
 	update_plan_id: string;
@@ -265,6 +271,18 @@ export type ManagedUpdatePlan = Readonly<{
   requires_stopped?: boolean;
   expires_at_unix_ms: number;
 }>;
+
+const updateChangeLabels: Record<string, EnvAppTranslationKey> = {
+  mounts: 'webServices.managed.settings.section.storage', environment: 'webServices.managed.settings.section.environment',
+  command: 'webServices.managed.settings.section.lifecycle', ports: 'webServices.managed.settings.additionalPorts',
+  endpoint: 'webServices.managed.settings.section.network', startup: 'webServices.managed.settings.section.lifecycle',
+  parameters: 'webServices.managed.settings.templateParameters', files: 'webServices.sources.changedFiles',
+  labels: 'webServices.managed.settings.labels', privileged: 'webServices.managed.settings.privileged', devices: 'webServices.managed.settings.devices',
+  capAdd: 'webServices.managed.settings.capAdd', capDrop: 'webServices.managed.settings.capDrop', securityOptions: 'webServices.managed.settings.securityOptions',
+  restartPolicy: 'webServices.managed.settings.restartPolicy', networkMode: 'webServices.managed.settings.networkMode', pidMode: 'webServices.managed.settings.pidMode', ipcMode: 'webServices.managed.settings.ipcMode',
+  containerUser: 'webServices.managed.settings.containerUser', readOnlyRoot: 'webServices.managed.settings.readOnlyRoot', cpus: 'webServices.managed.settings.cpus',
+  memoryBytes: 'webServices.managed.settings.memoryBytes', pidsLimit: 'webServices.managed.settings.pidsLimit', sharedMemoryBytes: 'webServices.managed.settings.sharedMemoryBytes', runtimeProfile: 'webServices.managed.details.runtimeProfile',
+};
 
 type ManagedOpenSession = Readonly<{
   managed_service_id?: string;
@@ -960,6 +978,9 @@ function managedFailureMessage(errorCode: string, i18n: WebServicesI18n): string
     case 'HOST_EXITED_BEFORE_READY': return i18n.t('webServices.managed.exitedBeforeReady');
     case 'HEALTH_CHECK_FAILED': return i18n.t('webServices.managed.readinessFailed');
     case 'TEMPLATE_SOURCE_REVIEW_STALE': return i18n.t('webServices.sources.stale');
+    case 'ADMIN_REQUIRED': return i18n.t('webServices.management.problems.adminRequired');
+    case 'CURRENT_TEMPLATE_PARAMETERS_INCOMPATIBLE':
+    case 'MANAGED_DATA_ANCHOR_LOCKED': return i18n.t('webServices.managed.updateSettingsConflict');
     case 'STOP_SCRIPT_FAILED':
     case 'STOP_SCRIPT_UNAVAILABLE':
     case 'UNINSTALL_SCRIPT_FAILED':
@@ -1499,6 +1520,7 @@ function releaseIdentityLabel(identity: ManagedReleaseIdentity): string {
 }
 
 export function ManagedReleaseCandidates(props: Readonly<{
+  onRefresh?: () => void;
 	result: ManagedReleaseCandidateResult | null;
 	loading: boolean;
 	requestPhase?: ManagedReleaseRequestPhase;
@@ -1623,6 +1645,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
           aria-label={i18n.t('webServices.managed.releaseFilterLabel')}
           options={(['all', 'stable', 'preview'] as const).map((value) => ({ value, label: i18n.t('webServices.managed.releaseFilter.' + value as EnvAppTranslationKey) }))}
         />
+        <Show when={props.onRefresh}><Button size="sm" variant="ghost" class="ml-auto" onClick={() => props.onRefresh?.()} disabled={props.loading || props.disabled} title={i18n.t('common.actions.refresh')} aria-label={i18n.t('common.actions.refresh')}><Refresh class="size-4" /></Button></Show>
 			</div>
       <div class="managed-release-workspace" data-split="true">
       <div class="managed-release-list-pane">
@@ -2791,13 +2814,13 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     }
   };
 
-	const managedAction = async (serviceID: string, action: ManagedAction | 'update', noticeRevisions: Readonly<Record<string, number>> = {}, updatePlanID = '', callbacks?: Readonly<{ onAccepted?: (operation: ManagedOperation) => void; onFailure?: (error: unknown) => boolean }>) => {
+	const managedAction = async (serviceID: string, action: ManagedAction | 'update', noticeRevisions: Readonly<Record<string, number>> = {}, updatePlanID = '', callbacks?: Readonly<{ onAccepted?: (operation: ManagedOperation) => void; onFailure?: (error: unknown) => boolean }>, updateOptions?: Readonly<{stop_for_update?: boolean; accept_runtime_changes?: boolean; update_parameters?: Record<string,string>}>) => {
     if (!canManageManagedService() || managedOperationActive(managedRowOperation(serviceID))) return;
     const authority = serviceSession.captureAuthority();
     const submission = managedOperations.begin(serviceID, action);
     let operationID = submission.operation_id;
     try {
-		const result = await serviceSession.admit(submission, { request_id: managedRequestID(), action, accepted_notice_revisions: noticeRevisions, ...(updatePlanID ? { update_plan_id: updatePlanID } : {}) });
+		const result = await serviceSession.admit(submission, { request_id: managedRequestID(), action, accepted_notice_revisions: noticeRevisions, ...(updatePlanID ? { update_plan_id: updatePlanID, ...updateOptions } : {}) });
       if (!authority()) return;
       operationID = result.operation_id;
       const operationPromise = managedOperations.track(result);
@@ -3098,6 +3121,14 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   });
   const updatePreparation = createManagedServiceUpdatePreparation(updateSelection);
   const managedUpdatePlan = updatePreparation.plan;
+  const [runtimeConsent, setRuntimeConsent] = createSignal(false);
+  const [updateParameters, setUpdateParameters] = createSignal<Record<string,string>>({});
+  createEffect(on(() => managedUpdatePlan()?.update_plan_id, () => {
+    setRuntimeConsent(false);
+    setUpdateParameters({});
+    if (managedUpdatePlan()?.localizations) setUpdateNoticeAcceptances({});
+  }));
+  const updateAdminRequired = () => managedUpdatePlan()?.requires_admin && !ctx.env()?.permissions?.can_admin && !ctx.env()?.permissions?.is_owner;
   const updateRiskIDs = createMemo(() => (managedUpdatePlan()?.risk_ids ?? []).filter(id => id !== 'non_default_release'));
   const managedUpdatePlanLoading = updatePreparation.loading;
   const updateNotices = createMemo(() => (managedUpdatePlan()?.notices ?? []).filter((notice) => managedUpdatePlan()?.accepted_notice_revisions?.[notice.id] !== notice.revision));
@@ -3107,20 +3138,23 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   const releaseServiceStopped = () => releasePickerService()?.desired_state === 'stopped' && releasePickerService()?.observed_state === 'stopped';
   const managedUpdatePlanRequiresStopped = () => Boolean((managedUpdatePlan()?.requires_stopped || ['older', 'unknown'].includes(selectedReleaseCandidate()?.relation ?? '')) && !releaseServiceStopped());
   const releaseOperationActive = () => Boolean(releasePickerTarget()?.kind === 'service' && managedOperationActive(managedRowOperation(releasePickerTarget()!.id)));
-  const updateError = () => managedUpdatePlanError() || (updatePreparation.error() ? updatePreparation.error() instanceof LocalApiError ? releaseSourceErrorLabel(updatePreparation.error(), i18n) : i18n.t('webServices.managed.updatePreparationFailed') : '');
+  const updateError = () => {
+    const error = updatePreparation.error();
+    return managedUpdatePlanError() || (error instanceof LocalApiError ? managedFailureMessage(error.code ?? '', i18n) : error ? i18n.t('webServices.managed.updatePreparationFailed') : '');
+  };
   const selectedVersionLabel = () => selectedReleaseCandidate()?.version || selectedReleaseCandidate()?.tag || '';
   const updateActionLabel = (version = selectedVersionLabel()) => {
     if (managedReleaseSubmitting() || releaseOperationActive()) return i18n.t('webServices.managed.operationStarting');
     if (selectedReleaseCandidate()?.verification_status === 'pending' || managedUpdatePlanLoading()) return i18n.t('webServices.managed.verifyingUpdate');
     if (selectedReleaseCandidate()?.verification_status === 'unavailable') return i18n.t('webServices.managed.releaseSelectionUnavailable');
-    if (managedUpdatePlanRequiresStopped()) return i18n.t('webServices.managed.stopForUpdate');
+    if (managedUpdatePlanRequiresStopped()) return i18n.t('webServices.managed.stopForUpdate', { version });
     const candidate = selectedReleaseCandidate();
     if (!candidate) return i18n.t('webServices.managed.update');
     const key = candidate?.tag_moved ? 'updateImageTo' : candidate?.relation === 'older' ? 'downgradeTo' : candidate?.relation === 'unknown' ? 'switchTo' : 'updateTo';
     return i18n.t(`webServices.managed.${key}` as EnvAppTranslationKey, { version });
   };
   const updateActionParts = createMemo(() => updateActionLabel("\uFFFC").split("\uFFFC"));
-  const updateActionDisabled = () => !canManageManagedService() || !releasePickerService() || !managedUpdatePlan() || managedUpdatePlanLoading() || managedReleaseSubmitting() || releaseOperationActive() || (managedUpdatePlanRequiresStopped() ? releasePickerService()?.actions?.stop?.available === false : !managedUpdatePlanNoticesAccepted());
+  const updateActionDisabled = () => !canManageManagedService() || !releasePickerService() || !managedUpdatePlan() || managedUpdatePlanLoading() || managedReleaseSubmitting() || releaseOperationActive() || !managedUpdatePlanNoticesAccepted() || (managedUpdatePlanRequiresStopped() && releasePickerService()?.actions?.stop?.available === false) || Boolean(updateAdminRequired()) || Boolean(managedUpdatePlan()?.requires_runtime_consent && !runtimeConsent()) || Boolean(managedUpdatePlan()?.missing_parameters?.some(parameter => !updateParameters()[parameter.name]?.trim()));
   const focusUpdateNotices = () => {
     const checkbox = document.querySelector<HTMLInputElement>('[data-testid="managed-update-plan"] input[type="checkbox"]:not(:checked)');
     checkbox?.scrollIntoView({ block: 'nearest' });
@@ -3344,12 +3378,10 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
     const stopping = managedUpdatePlanRequiresStopped();
     setManagedReleaseSubmitting(true);
     setManagedUpdatePlanError('');
-    await managedAction(target.id, stopping ? 'stop' : 'update', stopping ? {} : acceptedNoticeRevisions(updateNotices(), updateNoticeChecks()), stopping ? '' : plan.update_plan_id, {
+    await managedAction(target.id, 'update', acceptedNoticeRevisions(updateNotices(), updateNoticeChecks()), plan.update_plan_id, {
       onAccepted: (operation) => {
-        if (!stopping) {
           setOperationReleases(current => ({ ...current, [operation.operation_id]: { current: releaseIdentityLabel(plan.current_release), target: releaseIdentityLabel(plan.target_release) } }));
           if (session === releasePickerSession) { closeReleasePicker(); setManagementTarget({ service: target.service!, action: 'inspect' }); }
-        }
       },
       onFailure: (error) => {
         if (session !== releasePickerSession) return false;
@@ -3358,7 +3390,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
         if (['UPDATE_PLAN_EXPIRED', 'UPDATE_PLAN_STALE', 'NOTICE_ACKNOWLEDGEMENT_STALE', 'NOTICE_ACKNOWLEDGEMENT_REQUIRED'].includes(code)) updatePreparation.refresh();
         return true;
       },
-    });
+    }, {stop_for_update: stopping || undefined, accept_runtime_changes: plan.requires_runtime_consent || undefined, update_parameters: plan.missing_parameters?.length ? updateParameters() : undefined});
     if (session === releasePickerSession) setManagedReleaseSubmitting(false);
   };
 
@@ -4663,7 +4695,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
           bodyClass="h-full min-h-0"
           onOpenChange={(open) => { if (!open) closeReleasePicker(); }}
           title={releasePickerTarget()?.kind === 'service'
-            ? i18n.t('webServices.managed.chooseVersion')
+            ? `${releasePickerTarget()?.name} · ${i18n.t('webServices.managed.chooseVersion')}`
             : i18n.t('webServices.managed.releaseTitle', { name: releasePickerTarget()?.name ?? '' })}
           footer={<div class="w-full space-y-3" data-testid="managed-release-footer">
             <Show when={releasePickerTarget()?.kind === 'service'}>
@@ -4679,7 +4711,6 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
               </div>
             </Show>
             <ServiceTemplateActions class="managed-release-actions" secondary={<>
-              <Button size="lg" variant="ghost" onClick={() => void loadReleaseCandidates(releasePickerTarget(), 'refresh')} disabled={releaseCandidatesLoading() || managedReleaseSubmitting()} aria-label={i18n.t('common.actions.refresh')}><Refresh class="mr-1.5 h-3.5 w-3.5" />{i18n.t('common.actions.refresh')}</Button>
               <Button size="lg" variant="outline" onClick={closeReleasePicker}>{i18n.t('webServices.actions.cancel')}</Button>
             </>}>
               <Show when={releasePickerTarget()?.kind === 'template'}><Button size="lg" variant="default" onClick={confirmReleaseSelection} disabled={!canManageManagedService() || !selectedReleaseCandidate()?.selectable}>{releaseSelectionActionLabel('webServices.managed.deploySelectedRelease')}</Button></Show>
@@ -4693,6 +4724,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
             <div class="min-h-0 flex-1">
               <ManagedReleaseCandidates
                 result={releaseCandidates()} loading={releaseCandidatesLoading()} requestPhase={releaseRequestPhase()}
+                onRefresh={() => void loadReleaseCandidates(releasePickerTarget(), 'refresh')}
                 queuedVerificationCount={releaseVerificationQueuedIDs().length} verificationCount={releaseVerificationActiveIDs().length}
                 queuedVerificationIDs={releaseVerificationQueuedIDs()} checkingVerificationIDs={releaseVerificationActiveIDs()}
                 error={releaseLookupError() || releaseCandidatesError()} query={releaseQuery()} filter={releaseFilter()} selectedID={selectedReleaseID()}
@@ -4704,13 +4736,14 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                 showRiskHints={releasePickerTarget()?.kind === 'template'} defaultKind={selectedReleaseDefaultKind()}
                 compact={releasePickerTarget()?.kind === 'service'} disabled={managedReleaseSubmitting() || releaseOperationActive()}
                 renderSelectedContent={managedUpdatePlan() ? () => <Show when={releasePickerTarget()?.kind === 'service' && managedUpdatePlan()}><section class="space-y-4" data-testid="managed-update-plan">
-                  <dl class="managed-release-plan-facts">
-                    <div><dt>{i18n.t('webServices.managed.deployment')}</dt><dd>{releasePickerService() ? managedDeploymentLabel(releasePickerService()!.deployment, i18n) : '—'}</dd></div>
-                    <div><dt>{i18n.t('webServices.management.workspace')}</dt><dd>{i18n.t('webServices.management.retained')}</dd></div>
-                    <div><dt>{i18n.t('webServices.management.data')}</dt><dd>{i18n.t('webServices.management.retained')}</dd></div>
-                  </dl>
-                  <p class="managed-release-plan-impact">{managedUpdatePlanRequiresStopped() ? i18n.t('webServices.managed.stopBeforeSwitch') : releaseServiceStopped() ? i18n.t('webServices.managed.updateKeepsStopped') : i18n.t('webServices.managed.updateInterruptsService')}</p>
-                  <Show when={updateNotices().length > 0}><ManagedTemplateNotices presentation="inline" notices={localizedManagedNotices(updateNotices(), releasePickerService()?.localizations, i18n.locale(), releasePickerService()?.default_locale)} accepted={updateNoticeChecks()} disabled={managedReleaseSubmitting()} onAcceptedChange={(id, accepted) => setUpdateNoticeAcceptances((current) => ({ ...current, [id]: accepted ? updateNotices().find((notice) => notice.id === id)!.revision : 0 }))} /></Show>
+                  <Show when={managedUpdatePlan()?.runtime_changes?.length}><section class="managed-release-changes">
+                    <h4>{i18n.t('webServices.sources.executionChanges')}</h4>
+                    <dl><For each={managedUpdatePlan()?.runtime_changes}>{change => <div><dt>{i18n.t(updateChangeLabels[change.field] ?? 'webServices.sources.executionChanges')}</dt><For each={change.details}>{detail => <dd>{detail}</dd>}</For></div>}</For></dl>
+                    <Show when={managedUpdatePlan()?.requires_runtime_consent}><Checkbox size="sm" checked={runtimeConsent()} disabled={managedReleaseSubmitting() || Boolean(updateAdminRequired())} onChange={setRuntimeConsent} label={i18n.t('webServices.managed.acceptRuntimeChanges')} /></Show>
+                    <Show when={updateAdminRequired()}><p>{i18n.t('webServices.management.problems.adminRequired')}</p></Show>
+                  </section></Show>
+                  <For each={managedUpdatePlan()?.missing_parameters}>{parameter => <label class="grid gap-1.5 text-xs"><span class="font-medium">{parameter.label || parameter.name}</span><Input type={parameter.type === 'secret' ? 'password' : 'text'} required autocomplete="off" disabled={managedReleaseSubmitting()} value={updateParameters()[parameter.name] ?? ''} onInput={event => setUpdateParameters(previous => ({...previous,[parameter.name]:event.currentTarget.value}))}/><Show when={parameter.description}><span class="text-muted-foreground">{parameter.description}</span></Show></label>}</For>
+                  <Show when={updateNotices().length > 0}><ManagedTemplateNotices presentation="inline" notices={localizedManagedNotices(updateNotices(), managedUpdatePlan()?.localizations ?? releasePickerService()?.localizations, i18n.locale(), managedUpdatePlan()?.default_locale ?? releasePickerService()?.default_locale)} accepted={updateNoticeChecks()} disabled={managedReleaseSubmitting()} onAcceptedChange={(id, accepted) => setUpdateNoticeAcceptances((current) => ({ ...current, [id]: accepted ? updateNotices().find((notice) => notice.id === id)!.revision : 0 }))} /></Show>
                   <Show when={updateRiskIDs().length > 0}><div class={cn(updateNotices().length > 0 && 'border-t border-border/60 pt-3')}><ManagedReleaseRiskHints quiet riskIDs={updateRiskIDs()} /></div></Show>
                   <details class="managed-release-details text-xs"><summary class="cursor-pointer text-muted-foreground">{i18n.t('webServices.managed.releaseDetails')}</summary><dl class="mt-3 grid gap-2 text-xs">
                     <div><dt class="text-muted-foreground">{i18n.t('webServices.management.workspace')}</dt><dd class="mt-1 break-all font-mono">{releasePickerService()?.workspace_path}</dd></div>

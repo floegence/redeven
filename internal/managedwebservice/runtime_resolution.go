@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"strings"
 
 	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
@@ -97,12 +98,19 @@ func (m *Manager) resolveCurrentRuntime(ctx context.Context, service *pfregistry
 	return m.resolveRuntimeInputs(ctx, service, resolved)
 }
 func (m *Manager) resolveRuntimeInputs(ctx context.Context, service *pfregistry.ManagedService, resolved *resolvedRuntime) (*resolvedRuntime, error) {
-	template, materialized, savedConfiguration := &resolved.Template, resolved.BaseSpec, resolved.Configuration
-	release, binding := &resolved.Release, &resolved.Binding
-	parameters, err := m.serviceParameters(service)
+	secrets, err := m.serviceSecretDocument(service.ServiceID)
 	if err != nil {
 		return nil, err
 	}
+	return resolveRuntimeInputsWithSecrets(service, resolved, secrets)
+}
+
+func resolveRuntimeInputsWithSecrets(service *pfregistry.ManagedService, resolved *resolvedRuntime, secrets serviceSecrets) (*resolvedRuntime, error) {
+	template, materialized, savedConfiguration := &resolved.Template, resolved.BaseSpec, resolved.Configuration
+	release, binding := &resolved.Release, &resolved.Binding
+	parameters := map[string]string{}
+	maps.Copy(parameters, savedConfiguration.Parameters)
+	maps.Copy(parameters, secrets.Parameters)
 	validated, _, err := resolveTemplateInputs(materialized, parameters, savedConfiguration.AcceptedNoticeRevisions)
 	if err != nil {
 		return nil, serviceError("CURRENT_TEMPLATE_PARAMETERS_INCOMPATIBLE", "The current template requires service settings that are not available.", 409, false, err)
@@ -116,10 +124,6 @@ func (m *Manager) resolveRuntimeInputs(ctx context.Context, service *pfregistry.
 		return nil, err
 	}
 	effectiveConfigurationJSON, effectiveConfigurationDigest, err := canonicalServiceConfiguration(validated)
-	if err != nil {
-		return nil, err
-	}
-	secrets, err := m.serviceSecretDocument(service.ServiceID)
 	if err != nil {
 		return nil, err
 	}

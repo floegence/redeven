@@ -32,14 +32,17 @@ const (
 )
 
 type cachedReleaseCandidate struct {
-	Scope       string
-	TemplateID  string
-	Notices     []TemplateNotice
-	Candidate   ReleaseCandidate
-	Identity    ReleaseIdentity
-	Spec        TemplateSpec
-	ExpiresAt   time.Time
-	ExactLookup bool
+	UpdateSource *updateSource
+	KeepStopped  bool
+	SourceTarget *sourceUpdateTarget
+	Scope        string
+	TemplateID   string
+	Notices      []TemplateNotice
+	Candidate    ReleaseCandidate
+	Identity     ReleaseIdentity
+	Spec         TemplateSpec
+	ExpiresAt    time.Time
+	ExactLookup  bool
 }
 
 type cachedReleaseCursor struct {

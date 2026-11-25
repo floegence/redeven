@@ -836,6 +836,13 @@ func (m *Manager) Operate(ctx context.Context, serviceID string, req OperationRe
 	noticeJSON, _ := json.Marshal(req.AcceptedNoticeRevisions)
 	reconfigureJSON, _ := json.Marshal(req.Reconfigure)
 	fingerprint := requestFingerprint("operate", strings.TrimSpace(serviceID), string(req.Action), fmt.Sprint(req.DeleteData), fmt.Sprint(req.DeleteWorkspace), strings.TrimSpace(req.UpdatePlanID), string(noticeJSON), string(reconfigureJSON), req.PlanDigest, fmt.Sprint(req.SkipHooks))
+	if req.StopForUpdate || req.AcceptRuntimeChanges || len(req.UpdateParameters) > 0 {
+		if req.Action != ActionUpdate {
+			return nil, serviceError("REQUEST_INVALID", "Update settings require an update action.", 400, false, nil)
+		}
+		inputs, _ := json.Marshal(req.UpdateParameters)
+		fingerprint = requestFingerprint(fingerprint, fmt.Sprint(req.StopForUpdate), fmt.Sprint(req.AcceptRuntimeChanges), string(inputs))
+	}
 	if existing, err := m.registry.GetManagedOperationByRequestID(ctx, req.RequestID); err != nil {
 		return nil, err
 	} else if existing != nil {
@@ -934,19 +941,18 @@ func (m *Manager) Operate(ctx context.Context, serviceID string, req OperationRe
 	var updatePlan *cachedUpdatePlan
 	acceptedNotices := req.AcceptedNoticeRevisions
 	if req.Action == ActionUpdate {
-		updatePlan, err = m.resolveUpdatePlan(ctx, service, req.UpdatePlanID)
+		updatePlan, err = m.resolveUpdatePlan(ctx, service, req.UpdatePlanID, req.StopForUpdate)
 		if err != nil {
 			return nil, err
 		}
-		configuration, err := decodeServiceConfiguration(service.ConfigurationJSON)
-		if err != nil {
-			return nil, err
-		}
-		acceptedNotices, err = resolveUpdateNoticeRevisions(updatePlan.Release.Notices, configuration.AcceptedNoticeRevisions, req.AcceptedNoticeRevisions)
+		acceptedNotices, err = resolveUpdateNoticeRevisions(updatePlan.Release.Notices, updatePlan.Plan.AcceptedNoticeRevisions, req.AcceptedNoticeRevisions)
 		if err != nil {
 			return nil, err
 		}
 		releaseCandidate = &updatePlan.Release
+		if err := m.admitUpdateSource(ctx, service, updatePlan, req, acceptedNotices); err != nil {
+			return nil, err
+		}
 	}
 	m.mu.Lock()
 	active, err := m.registry.HasActiveManagedOperation(ctx, service.ServiceID)

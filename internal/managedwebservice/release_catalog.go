@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	templatecontract "github.com/floegence/redeven-service-templates/template"
 	"runtime"
 	"slices"
 	"sort"
@@ -16,6 +17,7 @@ import (
 )
 
 type releaseBrowseContext struct {
+	sourceSnapshot          *templatecontract.Snapshot
 	Scope                   string
 	ServiceID               string
 	TemplateID              string
@@ -514,6 +516,7 @@ func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseCo
 			Candidates: []ReleaseCandidate{}, CheckStatus: "fresh", CheckedAtUnixMs: now.UnixMilli(), NextCheckAtUnixMs: now.Add(releaseCheckInterval).UnixMilli(),
 		}
 		result.RecommendationUnchecked = browse.RecommendationUnchecked
+		result.sourceSnapshot = browse.sourceSnapshot
 	}
 	result.Candidates = slices.Clone(result.Candidates)
 	if result.Candidates == nil {

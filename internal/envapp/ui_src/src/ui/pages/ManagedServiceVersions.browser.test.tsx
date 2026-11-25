@@ -62,7 +62,7 @@ describe('Managed service version drawer', () => {
   let failure: string;
   let pendingPlan: boolean;
   let pendingSubmission: boolean;
-  let stopFails: boolean;
+  let sourcePlan: Record<string,unknown>;
   let host: HTMLDivElement;
   let attributes: [string, string][];
   let preferences: [string, string][];
@@ -85,7 +85,8 @@ describe('Managed service version drawer', () => {
     notices = [];
     accepted = {};
     failure = '';
-    pendingPlan = pendingSubmission = stopFails = false;
+    pendingPlan = pendingSubmission = false;
+    sourcePlan = {};
     operations = [];
     workbenchState = undefined;
     api.fetch.mockReset().mockImplementation(async (url: string, options?: RequestInit) => {
@@ -108,15 +109,14 @@ describe('Managed service version drawer', () => {
       if (url.endsWith('/update-plans')) {
         if (pendingPlan) return new Promise((_resolve, reject) => options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
         const selected = [...candidates, candidate('2.0.0')].find((item) => item.candidate_id === JSON.parse(String(options?.body)).target_candidate_id)!;
-        return { schema_version: 4, update_plan_id: `plan-${selected.candidate_id}`, current_release: service.release_status.current_release, target_release: { ...currentRelease, tag: selected.tag, digest: selected.digest }, notices, accepted_notice_revisions: accepted, risk_ids: [...(service.template_source === 'git' ? ['non_default_release'] : []), ...(selected.channel === 'preview' ? ['non_recommended_release', 'preview_release'] : []), ...(selected.relation === 'older' ? ['downgrade'] : [])], requires_stopped: ['older', 'unknown'].includes(selected.relation), expires_at_unix_ms: Date.now() + 60_000 };
+        return { ...sourcePlan, schema_version: 4, update_plan_id: `plan-${selected.candidate_id}`, current_release: service.release_status.current_release, target_release: { ...currentRelease, tag: selected.tag, digest: selected.digest }, notices, accepted_notice_revisions: accepted, risk_ids: [...(service.template_source === 'git' ? ['non_default_release'] : []), ...(selected.channel === 'preview' ? ['non_recommended_release', 'preview_release'] : []), ...(selected.relation === 'older' ? ['downgrade'] : [])], requires_stopped: ['older', 'unknown'].includes(selected.relation), expires_at_unix_ms: Date.now() + 60_000 };
       }
       if (url.endsWith('/operations')) {
         const request = JSON.parse(String(options?.body));
         operations.push(request);
         if (failure) throw new LocalApiError({ status: 409, code: failure, message: 'Backend details must not be rendered' });
         if (pendingSubmission) return new Promise(() => {});
-        if (request.action === 'stop' && !stopFails) service = { ...service, desired_state: 'stopped', observed_state: 'stopped' };
-        return { operation_id: `operation-${operations.length}`, service_id: service.service_id, action: request.action, state: stopFails && request.action === 'stop' ? 'failed' : 'succeeded', stage: 'completed', error_code: stopFails ? 'STOP_SCRIPT_FAILED' : undefined };
+        return { operation_id: `operation-${operations.length}`, service_id: service.service_id, action: request.action, state: 'succeeded', stage: 'completed' };
       }
       throw new Error(`Unexpected test request ${url}`);
     });
@@ -159,7 +159,7 @@ describe('Managed service version drawer', () => {
     await userEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="managed-service-version"]')!);
     await expect.poll(() => document.querySelector('[data-release-id]')).toBeTruthy();
     const drawer = document.querySelector<HTMLElement>('.managed-service-version-drawer')!;
-    await expect.poll(() => drawer.dataset.floatingPresence).toBe('open');
+    await expect.poll(() => document.querySelector<HTMLElement>('.managed-service-version-drawer')?.dataset.floatingPresence, {timeout: 4000}).toBe('open');
     await Promise.all(drawer.getAnimations().map(animation => animation.finished));
     if (!workbench) {
       await expect.poll(() => Math.round(drawer.getBoundingClientRect().right)).toBe(width);
@@ -193,7 +193,7 @@ describe('Managed service version drawer', () => {
     await expect.poll(() => document.querySelector<HTMLElement>('[data-testid="managed-release-more-sentinel"]')?.dataset.phase).toBe('idle');
     await settle();
     const directory = import.meta.env.VITE_REDEVEN_VERSION_SCREENSHOTS;
-    if (directory) await page.screenshot({ path: `${directory}/${name}.png` });
+    if (directory) await (commands as unknown as {captureReleaseDrawer(name: string): Promise<void>}).captureReleaseDrawer(name);
     else expect((await page.screenshot({ save: false })).length).toBeGreaterThan(1000);
   }
 
@@ -276,7 +276,7 @@ describe('Managed service version drawer', () => {
 
   for (const dark of [false, true]) for (const width of [1440, 390]) it(`keeps a clear single-screen update at ${width}px in ${dark ? 'dark' : 'light'} mode`, async () => {
     await mount(width, dark);
-    expect(page.getByRole('heading', { name: 'Choose version', exact: true })).toBeTruthy();
+    await expect.element(page.getByRole('heading', { name: 'Workspace · Choose version', exact: true })).toBeVisible();
     await select();
     assertGeometry();
     const selectedRow = document.querySelector<HTMLElement>('.managed-release-option-selected')!;
@@ -333,7 +333,7 @@ describe('Managed service version drawer', () => {
     await select('1.1.0');
     expect(document.querySelector<HTMLInputElement>('[data-testid="managed-update-plan"] input')?.checked).toBe(true);
     expect(submit().disabled).toBe(false);
-    await userEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="managed-release-footer"] button[aria-label="Refresh"]')!);
+    await page.getByTestId('managed-release-candidates').getByRole('button', {name:'Refresh'}).click();
     await settle();
     expect(document.querySelector<HTMLInputElement>('[data-testid="managed-update-plan"] input')?.checked).toBe(true);
     await userEvent.click(submit());
@@ -363,7 +363,7 @@ describe('Managed service version drawer', () => {
     refreshedCandidates = candidates.map((item) => item.candidate_id === '1.1.0'
       ? { ...item, candidate_id: 'refreshed-1.1.0', digest: `sha256:${'c'.repeat(64)}` }
       : { ...item, candidate_id: `refreshed-${item.candidate_id}` });
-    await userEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="managed-release-footer"] button[aria-label="Refresh"]')!);
+    await page.getByTestId('managed-release-candidates').getByRole('button', {name:'Refresh'}).click();
     await expect.poll(() => document.querySelector('[data-release-id="refreshed-1.1.0"]')).toBeTruthy();
     expect(document.querySelector('[data-release-id="refreshed-1.1.0"]')?.getAttribute('aria-checked')).toBe('false');
     expect(document.querySelector('[data-testid="managed-update-plan"]')).toBeNull();
@@ -435,9 +435,7 @@ describe('Managed service version drawer', () => {
     expect(buttonText.scrollWidth).toBeLessThanOrEqual(buttonText.clientWidth + 1);
     await screenshot(`preview-${width}-${locale}-${dark ? 'dark' : 'light'}`);
     await userEvent.click(submit());
-    await expect.poll(() => operations.map((item) => item.action)).toEqual(['stop']);
-    await expect.poll(() => submit().disabled).toBe(false);
-    expect(document.querySelector('[data-release-id="1.1.0"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(operations).toMatchObject([{action:'update',stop_for_update:true}]);
   });
 
   it('keeps keyboard-operated version details in the local viewport with a fixed footer', async () => {
@@ -466,26 +464,29 @@ describe('Managed service version drawer', () => {
     expect(operations[0].accepted_notice_revisions).toEqual({});
   });
 
-  it('stops in place, retains the selection, and waits for an explicit downgrade', async () => {
+  it('admits one explicitly authorized stop and version switch', async () => {
     await mount(); await select('0.18.0');
-    expect(submit().textContent).toBe('Stop service and continue');
+    expect(submit().textContent).toBe('Stop and switch to 0.18.0');
     await screenshot('stop-before-downgrade');
     await userEvent.click(submit());
-    await expect.poll(() => submit().textContent).toBe('Downgrade to 0.18.0');
-    expect(operations.map((item) => item.action)).toEqual(['stop']);
-    expect(document.querySelector('[data-release-id="0.18.0"]')?.getAttribute('aria-checked')).toBe('true');
-    expect(document.querySelector('[data-testid="managed-release-impact"]')?.textContent).toContain('remain stopped');
-    await userEvent.click(submit());
-    expect(operations.map((item) => item.action)).toEqual(['stop', 'update']);
+    await expect.poll(() => operations.map((item) => item.action)).toEqual(['update']);
+    expect(operations[0]).toMatchObject({stop_for_update: true, update_plan_id: 'plan-0.18.0'});
   });
 
-  it('retains a failed stop and never attempts the update', async () => {
-    stopFails = true;
-    await mount(); await select('0.18.0');
-    await userEvent.click(submit());
-    await expect.poll(() => submit().textContent).toBe('Stop service and continue');
-    expect(document.querySelector('[data-testid="managed-release-footer"] [role="alert"]')).toBeTruthy();
-    expect(operations.map((item) => item.action)).toEqual(['stop']);
+  it.each([[1440,false],[390,true]] as const)('keeps new permissions and inputs in the selected plan at %ipx', async (width,dark) => {
+    sourcePlan = {runtime_changes:[{field:'mounts',details:['workspace → /workspace (rw)']}],requires_runtime_consent:true,missing_parameters:[{name:'API_KEY',label:'API key',type:'secret'}]};
+    await mount(width,dark); await select();
+    const consent = page.getByRole('checkbox', {name:'Allow these runtime changes'});
+    const input = page.getByLabelText('API key');
+    await expect.element(input).toHaveAttribute('type','password');
+    await screenshot(`runtime-changes-${width}-${dark ? 'dark' : 'light'}`);
+    const allow = () => userEvent.click(consent.element().closest('label')!);
+    await allow(); expect(submit().disabled).toBe(true);
+    await input.fill('private-fixture'); expect(submit().disabled).toBe(false);
+    await select('0.18.0'); await expect.element(consent).not.toBeChecked(); await expect.element(input).toHaveValue('');
+    expect(submit().disabled).toBe(true);expect(operations).toHaveLength(0);
+    await allow();await input.fill('fresh-fixture');await userEvent.click(submit());
+    expect(operations).toMatchObject([{action:'update',stop_for_update:true,accept_runtime_changes:true,update_parameters:{API_KEY:'fresh-fixture'}}]);
   });
 
   it('keeps submission failures in place with the accepted new notice', async () => {

@@ -2,6 +2,7 @@ package managedwebservice
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,13 +20,15 @@ const (
 )
 
 type cachedUpdatePlan struct {
-	Plan                UpdatePlan
-	ServiceID           string
-	TemplateID          string
-	TemplateSpecSHA256  string
-	SelectedCandidateID string
-	Release             cachedReleaseCandidate
-	ExpiresAt           time.Time
+	Plan                  UpdatePlan
+	ServiceID             string
+	TemplateID            string
+	TemplateSpecSHA256    string
+	ConfigurationRevision int64
+	RuntimeSpecSHA256     string
+	SelectedCandidateID   string
+	Release               cachedReleaseCandidate
+	ExpiresAt             time.Time
 }
 
 func (m *Manager) CreateUpdatePlan(ctx context.Context, serviceID string, request UpdatePlanRequest) (*UpdatePlan, error) {
@@ -61,17 +64,29 @@ func (m *Manager) CreateUpdatePlan(ctx context.Context, serviceID string, reques
 	if sameReleaseIdentity(*current, targetIdentity) {
 		return nil, serviceError("UPDATE_NOT_REQUIRED", "The selected application release is already installed.", 409, false, nil)
 	}
+	view, _ := m.releaseView("service:" + service.ServiceID)
+	if view.CheckStatus == "stale" && view.sourceSnapshot == nil && targetTemplate.GitSource != nil && targetIdentity.Kind == "oci" {
+		fresh := m.withSourceRecommendation(ctx, releaseBrowseContext{Spec: *targetTemplate.Spec, GitSource: targetTemplate.GitSource, Recommended: view.RecommendedRelease})
+		view.sourceSnapshot, view.RecommendedRelease = fresh.sourceSnapshot, fresh.Recommended
+	}
+	source, err := m.matchingUpdateSource(ctx, targetTemplate, view, targetIdentity)
+	if err != nil {
+		return nil, err
+	}
+	if source != nil {
+		targetTemplate = source.Template
+	}
 	targetSpec, err := materializeReleaseSpec(*targetTemplate.Spec, targetIdentity)
 	if err != nil {
 		return nil, err
 	}
-	_, templateSpecSHA256, err := canonicalTemplateSpec(*targetTemplate.Spec)
+	_, templateSpecSHA256, err := canonicalTemplateSpec(*resolved.Template.Spec)
 	if err != nil {
 		return nil, err
 	}
 
 	relation := releaseRelation(current, targetIdentity)
-	if view, ok := m.releaseView("service:" + service.ServiceID); ok {
+	if view.RecommendedRelease != nil {
 		targetTemplate.RecommendedRelease = view.RecommendedRelease
 	}
 	riskHints := updatePlanRiskHints(targetTemplate, selected, current, targetIdentity, true, relation)
@@ -88,12 +103,43 @@ func (m *Manager) CreateUpdatePlan(ctx context.Context, serviceID string, reques
 		RequiresStopped:         requiresStopped, ExpiresAtUnixMs: expiresAt.UnixMilli(),
 	}
 	release := cachedReleaseCandidate{
-		Scope: "service:" + service.ServiceID, TemplateID: service.TemplateID,
+		UpdateSource: source,
+		Scope:        "service:" + service.ServiceID, TemplateID: service.TemplateID,
 		Notices: append([]TemplateNotice(nil), targetTemplate.Notices...), Identity: targetIdentity, Spec: targetSpec, ExpiresAt: expiresAt,
 	}
 	release.Candidate = selected.Candidate
-	templateSpecSHA256 = templateSourceRuntimeDigest(templateSpecSHA256, targetTemplate.SourceSHA256)
-	cached := cachedUpdatePlan{Plan: plan, ServiceID: service.ServiceID, TemplateID: service.TemplateID, TemplateSpecSHA256: templateSpecSHA256, SelectedCandidateID: selectedCandidateID, Release: release, ExpiresAt: expiresAt}
+	if source != nil {
+		effective, err := applyServiceConfiguration(targetSpec, resolved.Configuration, targetTemplate.Source)
+		if err != nil {
+			return nil, err
+		}
+		plan.RuntimeChanges = releaseSourceChanges(resolved.Spec, effective)
+		if err := validateManagedAnchors(*resolved.Spec.Container, containerRuntimeSettingsFromSpec(*effective.Container, nil)); err != nil {
+			return nil, err
+		}
+		if len(source.ChangedFiles) > 0 {
+			plan.RuntimeChanges = append(plan.RuntimeChanges, ReleaseRuntimeChange{Field: "files", Details: source.ChangedFiles})
+		}
+		risks := reconfigureRisks(resolved.Spec, effective, targetTemplate.Source)
+		for _, risk := range risks {
+			if risk.RequiresAdmin {
+				plan.RequiresAdmin = true
+			}
+		}
+		plan.RequiresRuntimeConsent = plan.RequiresAdmin || slices.ContainsFunc(plan.RuntimeChanges, updateChangeNeedsConsent)
+		for id := range plan.AcceptedNoticeRevisions {
+			if !sameUpdateNotice(resolved.Template, targetTemplate, id) {
+				delete(plan.AcceptedNoticeRevisions, id)
+			}
+		}
+		plan.MissingParameters, err = missingUpdateParameters(resolved.Spec.Parameters, effective.Parameters, resolved.Parameters)
+		if err != nil {
+			return nil, err
+		}
+		plan.Localizations, plan.DefaultLocale = targetTemplate.Localizations, targetTemplate.DefaultLocale
+	}
+	templateSpecSHA256 = templateSourceRuntimeDigest(templateSpecSHA256, resolved.Template.SourceSHA256)
+	cached := cachedUpdatePlan{Plan: plan, ServiceID: service.ServiceID, TemplateID: service.TemplateID, TemplateSpecSHA256: templateSpecSHA256, ConfigurationRevision: service.ConfigurationRevision, RuntimeSpecSHA256: resolved.RuntimeSpecSHA256, SelectedCandidateID: selectedCandidateID, Release: release, ExpiresAt: expiresAt}
 	m.releaseMu.Lock()
 	if err := ctx.Err(); err != nil {
 		m.releaseMu.Unlock()
@@ -202,7 +248,7 @@ func uniqueStrings(values []string) []string {
 	return result
 }
 
-func (m *Manager) resolveUpdatePlan(ctx context.Context, service *pfregistry.ManagedService, planID string) (*cachedUpdatePlan, error) {
+func (m *Manager) resolveUpdatePlan(ctx context.Context, service *pfregistry.ManagedService, planID string, stopForUpdate bool) (*cachedUpdatePlan, error) {
 	planID = strings.TrimSpace(planID)
 	if planID == "" {
 		return nil, serviceError("UPDATE_PLAN_REQUIRED", "Create and review an update plan before updating this managed Web Service.", 409, false, nil)
@@ -226,7 +272,7 @@ func (m *Manager) resolveUpdatePlan(ctx context.Context, service *pfregistry.Man
 	if err != nil {
 		return nil, err
 	}
-	if templateSourceRuntimeDigest(templateSpecSHA256, template.SourceSHA256) != cached.TemplateSpecSHA256 {
+	if templateSourceRuntimeDigest(templateSpecSHA256, template.SourceSHA256) != cached.TemplateSpecSHA256 || cached.ConfigurationRevision != service.ConfigurationRevision || cached.RuntimeSpecSHA256 != resolved.RuntimeSpecSHA256 {
 		return nil, serviceError("UPDATE_PLAN_STALE", "The service template changed after this update plan was created.", 409, true, nil)
 	}
 	targetIdentity := cached.Plan.TargetRelease
@@ -239,16 +285,10 @@ func (m *Manager) resolveUpdatePlan(ctx context.Context, service *pfregistry.Man
 			return nil, serviceError("UPDATE_PLAN_STALE", "The selected release changed after this update plan was created.", 409, true, nil)
 		}
 	}
-	targetSpec, err := materializeReleaseSpec(*template.Spec, targetIdentity)
-	if err != nil {
-		return nil, err
-	}
-	if cached.Plan.RequiresStopped && (service.DesiredState != "stopped" || service.ObservedState != "stopped") {
+	cached.Release.KeepStopped = cached.Plan.RequiresStopped && stopForUpdate
+	if cached.Plan.RequiresStopped && !cached.Release.KeepStopped && (service.DesiredState != "stopped" || service.ObservedState != "stopped") {
 		return nil, serviceError("UPDATE_REQUIRES_STOPPED", "Stop the service before applying a downgrade or a release with unknown version order.", 409, false, nil)
 	}
-	cached.Release.Spec = targetSpec
-	cached.Release.Identity = targetIdentity
-	cached.Release.Notices = append([]TemplateNotice(nil), template.Notices...)
 	return &cached, nil
 }
 

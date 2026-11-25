@@ -2837,7 +2837,7 @@ describe('EnvPortForwardsPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 180));
     await waitForAssertion(() => expect(host.querySelector('[data-testid="managed-release-loading-spinner"]')).toBeNull());
     expect(host.querySelector('[data-release-id="cached-release"]')).toBeTruthy();
-    const refreshButton = Array.from(host.querySelectorAll<HTMLButtonElement>('[data-testid="env-app-drawer-mock"] button')).find((button) => controlText(button)?.trim() === 'Refresh');
+    const refreshButton = host.querySelector<HTMLButtonElement>('[data-testid="managed-release-candidates"] button[aria-label="Refresh"]');
     expect(refreshButton?.disabled).toBe(false);
   });
 
