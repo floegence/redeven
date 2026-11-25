@@ -2329,6 +2329,7 @@
     "groupLauncher": "Standardprogramm",
     "agentLabels": "Gesprächstitel in neuen Sitzungen anzeigen",
     "agentPreview": "Bei fehlendem Titel die erste Nutzernachricht anzeigen",
+    "claudeNaming": "Fehlende Titel mit Claude generieren (nutzt dein Kontingent)",
     "editSessionTitle": "Sitzungstitel bearbeiten",
     "sessionTitle": "Sitzungstitel",
     "automaticTitle": "Automatischer Titel",

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { activateSession, selectSurface, sendTerminalCommand } from '../../internal/envapp/ui_src/scripts/checkSemanticTerminalCarrier.mjs';
-import { createDesktopTestSession } from '../../scripts/desktop_test_session.mjs';
+import { createDesktopTestSession, stopTarget } from '../../scripts/desktop_test_session.mjs';
 import { waitFor } from '../../scripts/smoke_desktop_plugins.mjs';
 
 const desktop = fileURLToPath(new URL('../', import.meta.url));
@@ -20,8 +20,8 @@ assert(path.isAbsolute(bundle ?? '') && path.isAbsolute(evidence ?? ''), 'Supply
 const agent = process.env.REDEVEN_TEST_TITLE_AGENT ?? 'pi';
 assert(['pi', 'codex', 'claude', 'opencode'].includes(agent));
 const launcher = process.env.REDEVEN_TEST_TITLE_LAUNCHER ?? 'shell';
-assert(['pi', 'shell'].includes(launcher));
-assert(launcher === 'shell' || agent === 'pi');
+const autoName = agent === 'claude' && process.env.REDEVEN_TEST_CLAUDE_NAMING === '1';
+assert(launcher === 'shell' || launcher === 'pi' && agent === 'pi' || launcher === 'claude' && autoName);
 const prefix = path.join(evidence, `${launcher}-${agent}-title`);
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 180000, reportFile: `${prefix}-lifecycle.json` });
 await session.run(async () => {
@@ -65,16 +65,29 @@ await session.run(async () => {
       REDEVEN_DESKTOP_AUTO_START_RUNTIME: '1', REDEVEN_DESKTOP_OPEN_DEVTOOLS: '0', REDEVEN_DESKTOP_LOCAL_UI_BIND: `127.0.0.1:${port}`, REDEVEN_DESKTOP_BUNDLE_VERSION: manifest.version, REDEVEN_DESKTOP_BUNDLE_COMMIT: manifest.commit };
     report.version = execFileSync(agent, ['--version'], {cwd: project, env, encoding: 'utf8'}).trim();
     const electron = createRequire(import.meta.url)('electron');
-    app = await session.launchElectron(_electron, {executablePath: electron, args: [desktop, `--user-data-dir=${env.REDEVEN_DESKTOP_USER_DATA_ROOT}`], cwd: directory, env});
-    const context = app.context();
-    await context.addInitScript(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
-    const welcome = await waitFor(() => context.pages().find(entry => entry.url().includes('/welcome/')), 60000, 'Desktop welcome');
-    await welcome.getByRole('button', {name: /^((Open|Show) window|(打开|显示)窗口)$/}).first().click();
-    page = await waitFor(() => context.pages().find(entry => entry.url().includes('/_redeven_proxy/env/')), 30000, 'Desktop environment');
-    const panel = await selectSurface(page, 'panel');
+    const openPanel = async () => {
+      app = await session.launchElectron(_electron, {executablePath: electron, args: [desktop, `--user-data-dir=${env.REDEVEN_DESKTOP_USER_DATA_ROOT}`], cwd: directory, env});
+      const context = app.context();
+      await context.addInitScript(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
+      const welcome = await waitFor(() => context.pages().find(entry => entry.url().includes('/welcome/')), 60000, 'Desktop welcome');
+      await welcome.getByRole('button', {name: /^((Open|Show) window|(打开|显示)窗口)$/}).first().click();
+      page = await waitFor(() => context.pages().find(entry => entry.url().includes('/_redeven_proxy/env/')), 30000, 'Desktop environment');
+      return selectSurface(page, 'panel');
+    };
+    let panel = await openPanel();
     await panel.getByTestId('terminal-sidebar-add-group').click();
     const dialog = page.getByRole('dialog', {name: 'New group', exact: true});
     await dialog.getByTestId('terminal-group-path-input').fill(project);
+    if (launcher === 'claude') {
+      await dialog.getByRole('combobox', {name: 'Default program'}).click();
+      await page.getByRole('option', {name: /Claude/u}).click();
+    }
+    if (autoName) {
+      const opt = dialog.getByRole('checkbox', {name: /Generate missing titles with Claude/});
+      await expect(opt).not.toBeChecked();
+      await dialog.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: /Generate missing titles with Claude/})}).click();
+      await expect(opt).toBeChecked();
+    }
     if (launcher === 'pi') {
       await dialog.getByRole('combobox', {name: 'Default program'}).click();
       await page.getByRole('option', {name: 'Pi', exact: true}).click();
@@ -85,20 +98,20 @@ await session.run(async () => {
     await expect(dialog.getByRole('checkbox', {name: /Show conversation titles/iu})).toBeChecked();
     await dialog.getByRole('button', {name: 'Confirm', exact: true}).click();
     const group = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({has: page.getByText(groupName, {exact: true})});
-    await group.getByRole('button', {name: launcher === 'pi' ? /New .* conversation/iu : /New session in/iu}).click();
+    await group.getByRole('button', {name: launcher !== 'shell' ? /New .* conversation/iu : /New session in/iu}).click();
     const groupID = await group.getAttribute('data-terminal-group-header');
     const row = panel.locator(`[data-terminal-group-sessions="${groupID}"] button[data-terminal-session-id^="session-"]`);
     await expect(row).toHaveCount(1);
-    const id = await row.getAttribute('data-terminal-session-id');
-    const terminal = await activateSession(panel, id);
+    let id = await row.getAttribute('data-terminal-session-id');
+    let terminal = await activateSession(panel, id);
     const send = async text => {
       await terminal.locator('textarea[data-terminal-input-bridge="semantic"]').focus();
       await page.keyboard.type(text, {delay: 45});
       await new Promise(resolve => setTimeout(resolve, 250));
       await page.keyboard.press('Enter');
     };
-    const label = panel.locator(`[data-terminal-session-title="${id}"]`);
-    if (launcher === 'pi') {
+    let label = panel.locator(`[data-terminal-session-title="${id}"]`);
+    if (launcher !== 'shell') {
       await expect(label).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout: 20000});
     } else {
       await sendTerminalCommand(page, agent === 'opencode' ? 'opencode --standalone' : agent, terminal);
@@ -120,6 +133,65 @@ await session.run(async () => {
       await editor.getByRole('button', {name: 'Confirm', exact: true}).click();
       await expect(editor).toHaveCount(0);
     };
+    if (autoName) {
+      const profile = env.CLAUDE_CONFIG_DIR;
+      const transcripts = async () => {
+        const projects = path.join(profile, 'projects');
+        const dirs = await readdir(projects).catch(error => { if (error.code === 'ENOENT') return []; throw error; });
+        return (await Promise.all(dirs.map(async dir => (await readdir(path.join(projects, dir))).filter(file => file.endsWith('.jsonl')).map(file => path.join(projects, dir, file))))).flat();
+      };
+      const answered = async (file, count) => expect.poll(async () => (await readFile(file, 'utf8')).split('\n').slice(0, -1).filter(line => line && JSON.parse(line).type === 'assistant').length, {timeout: 20000}).toBeGreaterThanOrEqual(count);
+      await expect(label).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout: 20000});
+      await send('hi');
+      await expect.poll(transcripts).toHaveLength(1);
+      const [original] = await transcripts();
+      await answered(original, 1);
+      await send('Review the red ledger');
+      await expect.poll(() => readFile(path.join(project, 'naming-failed')).then(() => true, () => false), {timeout: 25000}).toBe(true);
+      await answered(original, 2);
+      await send('Review the copper counter');
+      await verifyTitle('Copper inventory variance');
+      await answered(original, 3);
+      await send('Continue please');
+      await answered(original, 4);
+      assert.deepEqual(await transcripts(), [original]);
+      const content = await readFile(original, 'utf8');
+      assert(!content.includes('Name the conversation described'));
+      assert(!content.includes('Copper inventory variance'));
+      report.checks.push({originalSession: path.basename(original), turns: 4, savedConversations: 1});
+      await page.reload();
+      await selectSurface(page, 'panel');
+      await activateSession(panel, id);
+      await verifyTitle('Copper inventory variance');
+      if (launcher === 'shell') {
+        await send('/exit');
+        await expect(panel.locator(`[data-terminal-session-row="${id}"] [data-terminal-agent-identity="claude"]`)).toHaveCount(0, {timeout: 15000});
+        await session.closeElectron(app);
+        app = undefined;
+        await stopTarget({executable: path.join(bundle, 'redeven'), root: stateRoot});
+        panel = await openPanel();
+        const restored = panel.locator(`[data-terminal-group-header="${groupID}"]`);
+        await restored.getByRole('button', {name: /New session in/iu}).click();
+        const fresh = panel.locator(`[data-terminal-group-sessions="${groupID}"] button[data-terminal-session-id^="session-"]:not([data-terminal-session-id="${id}"])`);
+        await expect(fresh).toHaveCount(1);
+        id = await fresh.getAttribute('data-terminal-session-id');
+        label = panel.locator(`[data-terminal-session-title="${id}"]`);
+        terminal = await activateSession(panel, id);
+        await sendTerminalCommand(page, `claude --resume ${path.basename(original, '.jsonl')}`, terminal);
+        await verifyTitle('Copper inventory variance');
+        await expect(label).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout: 20000});
+        await send('Continue after restart');
+        await answered(original, 5);
+        assert.deepEqual(await transcripts(), [original]);
+        await send('/rename Native resumed topic');
+        await verifyTitle(/^(?:✳ )?Native resumed topic$/u);
+        report.checks.push({coldRestartResume: path.basename(original), turns: 5, savedConversations: 1});
+      } else {
+        await editTitle('Pinned operator title');
+        await verifyTitle('Pinned operator title');
+      }
+      return;
+    }
     if (agent === 'opencode') {
       for (const title of ['Copper route A', 'Amber route B', 'home']) {
         await writeFile(path.join(project, 'route-request'), title);
@@ -204,6 +276,11 @@ await session.run(async () => {
     }
   } catch (error) {
     report.error = String(error);
+    if (autoName) {
+      const records = (await readdir(stateRoot, {recursive: true})).filter(name => name.includes('group-agents'));
+      report.namingFiles = records;
+      report.grants = await Promise.all(records.filter(name => name.endsWith('request.json') || name.endsWith('grant.json')).map(async name => JSON.parse(await readFile(path.join(stateRoot, name), 'utf8'))));
+    }
     if (page) await page.screenshot({path: `${prefix}-failure.png`}).catch(() => {});
     throw error;
   } finally {

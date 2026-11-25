@@ -6114,6 +6114,19 @@ export const redevenWireSchemas = {
                 }
               ]
             },
+            "claude_naming": {
+              "kind": "union",
+              "options": [
+                {
+                  "kind": "literal",
+                  "value": false
+                },
+                {
+                  "kind": "literal",
+                  "value": true
+                }
+              ]
+            },
             "id": {
               "kind": "string"
             },
@@ -6201,6 +6214,19 @@ export const redevenWireSchemas = {
             ]
           },
           "agent_preview": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "literal",
+                "value": false
+              },
+              {
+                "kind": "literal",
+                "value": true
+              }
+            ]
+          },
+          "claude_naming": {
             "kind": "union",
             "options": [
               {

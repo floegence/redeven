@@ -10,7 +10,7 @@ import (
 	termgo "github.com/floegence/floeterm/terminal-go"
 )
 
-func (m *Manager) createObservedShell(name, cwd string) (*termgo.Session, error) {
+func (m *Manager) createObservedShell(name, cwd string, naming ...bool) (*termgo.Session, error) {
 	if m.agentCacheDir == "" {
 		return m.term.CreateSession(name, cwd)
 	}
@@ -24,6 +24,9 @@ func (m *Manager) createObservedShell(name, cwd string) (*termgo.Session, error)
 		}
 		metadata.dir = dir
 		program.Env = openCodeEnv(dir)
+		if len(naming) == 1 && naming[0] {
+			installClaudeNaming(m.agentCacheDir, metadata, program)
+		}
 		extension := filepath.Join(dir, "pi.mjs")
 		if os.WriteFile(extension, piObserver, 0600) == nil {
 			program.Env = append(program.Env, "REDEVEN_PI_EXTENSION="+extension, "REDEVEN_PI_STATE_DIR="+dir, "REDEVEN_PI_STATE=", "REDEVEN_PI_LABELS=true", "REDEVEN_PI_PREVIEW=false")
@@ -49,6 +52,7 @@ func (m *Manager) createObservedShell(name, cwd string) (*termgo.Session, error)
 			defer os.RemoveAll(dir)
 		}
 		claudeDir := claudeConfigDir()
+		var namingState claudeNamingObservation
 		ticker := time.NewTicker(350 * time.Millisecond)
 		defer ticker.Stop()
 		for {
@@ -83,6 +87,9 @@ func (m *Manager) createObservedShell(name, cwd string) (*termgo.Session, error)
 				}
 				if session.ForegroundProcessGroup() != pid || session.ToSessionInfo().ExecutionContext.Revision != info.ExecutionContext.Revision {
 					continue
+				}
+				if app.Identity == "claude" && len(naming) == 1 && naming[0] && dir != "" {
+					m.observeClaudeNaming(id, dir, &namingState, &update)
 				}
 				if update == (agentUpdate{}) {
 					current := m.agentConversation(id)

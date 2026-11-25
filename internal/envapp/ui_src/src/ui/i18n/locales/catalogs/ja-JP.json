@@ -2329,6 +2329,7 @@
     "groupLauncher": "既定の起動プログラム",
     "agentLabels": "新しいセッションに会話のタイトルを表示",
     "agentPreview": "タイトルがない場合は最初のユーザーメッセージを表示",
+    "claudeNaming": "タイトルがない場合は Claude で生成する（利用枠を消費します）",
     "editSessionTitle": "セッションタイトルを編集",
     "sessionTitle": "セッションタイトル",
     "automaticTitle": "自動タイトル",

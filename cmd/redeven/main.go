@@ -26,6 +26,7 @@ import (
 	"github.com/floegence/redeven/internal/runtimepresentation"
 	"github.com/floegence/redeven/internal/runtimeservice"
 	"github.com/floegence/redeven/internal/settings"
+	"github.com/floegence/redeven/internal/terminal"
 	"github.com/floegence/redeven/internal/webbinding"
 )
 
@@ -46,6 +47,10 @@ type cli struct {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "terminal-claude-title-hook" {
+		terminal.RunClaudeTitleHook(os.Stdin)
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "run" && os.Getenv("REDEVEN_CLI_PATH") == "" {
 		if executable, err := os.Executable(); err == nil {
 			_ = os.Setenv("REDEVEN_CLI_PATH", executable)

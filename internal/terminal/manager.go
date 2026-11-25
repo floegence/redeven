@@ -989,7 +989,7 @@ func (m *Manager) createGroupTerminal(groupID, name, workingDir string, useGroup
 	if useGroupLauncher {
 		launcher = group.Launcher
 	}
-	sess, err := m.createTerminalSession(name, workingDir, launcher, group.AgentLabels, group.AgentPreview)
+	sess, err := m.createTerminalSession(name, workingDir, launcher, group.AgentLabels, group.AgentPreview, group.ClaudeNaming)
 	if err != nil {
 		return nil, err
 	}
@@ -1009,7 +1009,7 @@ func (m *Manager) createGroupTerminal(groupID, name, workingDir string, useGroup
 	return sess, nil
 }
 
-func (m *Manager) createTerminalSession(name string, workingDir string, launcher string, labels, preview bool) (*termgo.Session, error) {
+func (m *Manager) createTerminalSession(name string, workingDir string, launcher string, labels, preview, naming bool) (*termgo.Session, error) {
 	if m == nil {
 		return nil, &sessionrpc.Error{Code: 500, Message: "internal error"}
 	}
@@ -1046,11 +1046,11 @@ func (m *Manager) createTerminalSession(name string, workingDir string, launcher
 	}
 	var sess *termgo.Session
 	if launcher == "" && labels {
-		sess, err = m.createObservedShell(name, workingDirAbs)
+		sess, err = m.createObservedShell(name, workingDirAbs, naming)
 	} else if launcher == "" {
 		sess, err = m.term.CreateSession(name, workingDirAbs)
 	} else {
-		sess, err = m.createAgentTerminal(launcher, name, workingDirAbs, labels, preview)
+		sess, err = m.createAgentTerminal(launcher, name, workingDirAbs, labels, preview, naming)
 		if err != nil {
 			release()
 			return nil, err

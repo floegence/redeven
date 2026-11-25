@@ -1,0 +1,98 @@
+package terminal
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+func TestClaudeNamingGrantsOnlyObservedOptedInConversation(t *testing.T) {
+	home := t.TempDir()
+	profile := filepath.Join(home, "profile")
+	t.Setenv("CLAUDE_CONFIG_DIR", profile)
+	manager := NewManager("/bin/sh", home, filepath.Join(home, "shell-init"), nil)
+	defer manager.Cleanup()
+	_, group, err := manager.createGroup("Titles", home, "claude", true, false, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.sessionGroupIDs["term"] = group.ID
+	identity := uuid.NewString()
+	foreign := uuid.NewString()
+	dir := t.TempDir()
+	blank := ""
+	update := agentUpdate{Identity: identity, claudeProject: home, Title: &blank}
+	proposal := titleProposal{foreign, uuid.NewString(), time.Now().Unix()}
+	observe := func() { manager.observeClaudeNaming("term", dir, &claudeNamingObservation{}, &update) }
+	grant := func() bool {
+		var result titleGrant
+		return readAgentRecord(dir, "grant.json", &result) && result.Nonce == proposal.Nonce
+	}
+	if !writeNamingJSON(filepath.Join(dir, "request.json"), proposal) {
+		t.Fatal("write proposal")
+	}
+	observe()
+	if grant() {
+		t.Fatal("granted a different conversation")
+	}
+	proposal.SessionID = identity
+	writeNamingJSON(filepath.Join(dir, "request.json"), proposal)
+	observe()
+	if !grant() {
+		t.Fatal("missing verified grant")
+	}
+	no := false
+	_, _, err = manager.updateGroup(group.ID, nil, nil, nil, nil, nil, true, &no)
+	if err != nil {
+		t.Fatal(err)
+	}
+	observe()
+	if grant() {
+		t.Fatal("revoked group still granted")
+	}
+}
+
+func TestClaudeNamingReadsOnlyNativeTitleForExactSession(t *testing.T) {
+	profile := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", profile)
+	dir := filepath.Join(profile, "projects", "project")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.NewString()
+	path := filepath.Join(dir, id+".jsonl")
+	other := uuid.NewString()
+	body := `{"type":"ai-title","sessionId":"` + id + `","aiTitle":"Native topic"}` + "\n" + `{"type":"custom-title","sessionId":"` + other + `","customTitle":"Other"}` + "\n"
+	if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var sample transcriptTitleSample
+	if sample.read(path, id) != "Native topic" || sample.read(path, other) != "" {
+		t.Fatal("native title identity mismatch")
+	}
+	if err := os.WriteFile(path, append([]byte(body), bytes.Repeat([]byte{' '}, 40000)...), 0600); err != nil || sample.read(path, id) != "Native topic" {
+		t.Fatal("lost native title as the conversation grew")
+	}
+	outside := filepath.Join(t.TempDir(), id+".jsonl")
+	if err := os.Rename(path, outside); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, path); err != nil {
+		t.Fatal(err)
+	}
+	if sample.read(path, id) != "" {
+		t.Fatal("followed foreign transcript")
+	}
+}
+
+func TestClaudeNamingBoundsOutput(t *testing.T) {
+	var output boundedTitleOutput
+	if _, err := io.Copy(&output, bytes.NewReader(make([]byte, 66000))); err == nil || output.data.Len() > 65536 {
+		t.Fatal("unbounded output")
+	}
+}

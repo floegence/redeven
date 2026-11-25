@@ -3790,17 +3790,18 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setGroupEditorTarget(group);
   };
 
-  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean) => {
+  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean, claudeNaming: boolean) => {
     const target = groupEditorTarget();
     if (!target || !terminalCatalog || savingGroup()) return;
     setSavingGroup(true);
     const operation = target === 'create'
-      ? terminalCatalog.createGroup({ name, defaultWorkingDir, launcher, agentLabels, agentPreview })
+      ? terminalCatalog.createGroup({ name, defaultWorkingDir, launcher, agentLabels, agentPreview, claudeNaming })
       : terminalCatalog.updateGroup({
           groupId: target.id,
           ...(target.isDefault ? {} : { name }),
           ...(launcher !== (target.launcher || '') ? {launcher} : {}),
           ...(agentPreview !== Boolean(target.agentPreview) ? {agentPreview} : {}),
+          ...(claudeNaming !== Boolean(target.claudeNaming) ? {claudeNaming} : {}),
           ...(agentLabels !== Boolean(target.agentLabels) ? {agentLabels} : {}),
           defaultWorkingDir,
         });

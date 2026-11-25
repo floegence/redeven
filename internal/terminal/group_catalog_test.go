@@ -336,6 +336,39 @@ func TestOpenCodeMigratesV3GroupBindings(t *testing.T) {
 	}
 }
 
+func TestClaudeNamingRequiresExplicitGroupConsentAcrossReopen(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "groups.sqlite")
+	catalog, err := openPersistentGroupCatalog(path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, plain, err := catalog.create("Plain", home, "claude", true, false, true)
+	if err != nil || plain.ClaudeNaming {
+		t.Fatalf("default group opted in: %+v, %v", plain, err)
+	}
+	_, enrolled, err := catalog.create("Enrolled", home, "", true, false, true, true)
+	if err != nil || !enrolled.ClaudeNaming {
+		t.Fatalf("explicit consent not stored: %+v, %v", enrolled, err)
+	}
+	if err := catalog.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := openPersistentGroupCatalog(path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if got, ok := reopened.Group(enrolled.ID); !ok || !got.ClaudeNaming {
+		t.Fatal("lost consent on restart")
+	}
+	other := "pi"
+	_, updated, err := reopened.update(enrolled.ID, nil, nil, &other, nil, nil, true)
+	if err != nil || updated.ClaudeNaming {
+		t.Fatalf("consent followed another agent: %+v, %v", updated, err)
+	}
+}
+
 func TestAgentLabelsSurviveReopenAndLegacyGroupEdits(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "groups.sqlite")

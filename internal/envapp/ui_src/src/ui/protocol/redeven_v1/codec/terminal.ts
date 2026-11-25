@@ -269,7 +269,7 @@ function fromWireTerminalGroup(value: wire_terminal_group): TerminalGroup {
     || (isDefault && (name !== 'Default' || sortOrder !== 0))) {
     throw new Error('invalid terminal group');
   }
-  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.launcher ? { launcher: value.launcher } : {}), ...(value.agent_preview === true ? {agentPreview: true} : {}), ...(value.agent_labels === true ? {agentLabels: true} : {}) };
+  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.launcher ? { launcher: value.launcher } : {}), ...(value.claude_naming === true ? {claudeNaming: true} : {}), ...(value.agent_preview === true ? {agentPreview: true} : {}), ...(value.agent_labels === true ? {agentLabels: true} : {}) };
 }
 
 function terminalCatalogRevision(value: unknown): number {
@@ -301,7 +301,7 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
 }
 
 export function toWireTerminalGroupCreateRequest(req: TerminalGroupCreateRequest): wire_terminal_group_create_req {
-  return { scoped_names: true, name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.agentPreview ? {agent_preview: true} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
+  return { scoped_names: true, name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.claudeNaming ? {claude_naming: true} : {}), ...(req.agentPreview ? {agent_preview: true} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
 }
 
 export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest): wire_terminal_group_update_req {
@@ -312,6 +312,7 @@ export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest
     ...(req.defaultWorkingDir === undefined ? {} : { default_working_dir: req.defaultWorkingDir.trim() }),
     ...(req.launcher === undefined ? {} : { launcher: req.launcher }),
     ...(req.agentPreview === undefined ? {} : { agent_preview: req.agentPreview }),
+    ...(req.claudeNaming === undefined ? {} : { claude_naming: req.claudeNaming }),
     ...(req.agentLabels === undefined ? {} : { agent_labels: req.agentLabels }),
   };
 }

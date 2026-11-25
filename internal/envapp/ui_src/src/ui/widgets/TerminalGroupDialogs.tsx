@@ -39,7 +39,7 @@ export function TerminalGroupEditorDialog(props: {
   defaultWorkingDir: string;
   pickerProps?: PickerPanelProps;
   onCancel: () => void;
-  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean) => void;
+  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean, claudeNaming: boolean) => void;
 }) {
   const i18n = useI18n();
   const launcherId = createUniqueId();
@@ -48,6 +48,8 @@ export function TerminalGroupEditorDialog(props: {
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
   const [agentLabels, setAgentLabels] = createSignal(true);
   const [agentPreview, setAgentPreview] = createSignal(false);
+  const [claudeNaming, setClaudeNaming] = createSignal(false);
+  const supportsClaudeNaming = () => !launcher() || launcher() === 'claude';
   const nameHintId = createUniqueId();
   const scopedGroups = createMemo(() => (props.groups ?? []).filter(group => group.id !== props.group?.id && (group.isDefault || (group.launcher ?? '') === launcher())));
   const findConflict = (value: string) => {
@@ -81,6 +83,7 @@ export function TerminalGroupEditorDialog(props: {
     setWorkingDir(initialWorkingDir);
     setLauncher(props.group?.launcher ?? '');
     setAgentLabels(!props.group || props.group.agentLabels === true);
+    setClaudeNaming(props.group?.claudeNaming === true);
     setAgentPreview(props.group?.launcher === 'pi' && (!props.group.agentLabels || props.group.agentPreview === true));
     setExplicitName(props.group?.name ?? null);
     setPickerOpen(false);
@@ -88,13 +91,14 @@ export function TerminalGroupEditorDialog(props: {
   const chooseLauncher = (next: TerminalGroupLauncher) => {
     if (next === launcher()) return;
     setLauncher(next);
+    setClaudeNaming(false);
     if (next) setAgentLabels(true);
     setAgentPreview(next === 'pi');
   };
   const submit = () => {
     if (props.saving || !name().trim() || !workingDir().trim() || conflict()) return;
     const submittedName = name().trim();
-    props.onSubmit(submittedName, workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview());
+    props.onSubmit(submittedName, workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview(), supportsClaudeNaming() && agentLabels() && claudeNaming());
     if (props.saving) setExplicitName(submittedName);
   };
   return (
@@ -170,6 +174,11 @@ export function TerminalGroupEditorDialog(props: {
             <Show when={supportsTerminalGroupLabels(launcher())}>
               <div class="mt-2 grid min-w-0 gap-0.5" data-terminal-title-options>
                 <Checkbox class={optionRow} checked={agentLabels()} onChange={setAgentLabels} label={i18n.t('terminal.agentLabels')} />
+                <Show when={supportsClaudeNaming()}>
+                  <div class="ms-4 min-w-0 border-s border-border ps-2">
+                    <Checkbox class={optionRow} disabled={!agentLabels()} checked={agentLabels() && claudeNaming()} onChange={setClaudeNaming} label={i18n.t('terminal.claudeNaming')} />
+                  </div>
+                </Show>
                 <Show when={launcher() === 'pi'}>
                   <div class="ms-4 min-w-0 border-s border-border ps-2">
                     <Checkbox class={optionRow} disabled={!agentLabels()} checked={agentLabels() && agentPreview()} onChange={setAgentPreview} label={i18n.t('terminal.agentPreview')} />

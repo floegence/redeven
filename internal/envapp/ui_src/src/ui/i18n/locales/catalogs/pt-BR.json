@@ -2329,6 +2329,7 @@
     "groupLauncher": "Programa padrão",
     "agentLabels": "Mostrar o título da conversa nas novas sessões",
     "agentPreview": "Mostrar a primeira mensagem do usuário quando não houver título",
+    "claudeNaming": "Gerar títulos ausentes com o Claude (usa sua cota)",
     "editSessionTitle": "Editar título da sessão",
     "sessionTitle": "Título da sessão",
     "automaticTitle": "Título automático",

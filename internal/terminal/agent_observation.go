@@ -96,7 +96,7 @@ func (m *Manager) closeGroupAgent(id string) {
 	}
 }
 
-func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview bool) (*termgo.Session, error) {
+func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview bool, naming ...bool) (*termgo.Session, error) {
 	if !validGroupLauncher(agent) || agent == "" {
 		return nil, terminalGroupRPCError(errUnknownLauncher)
 	}
@@ -107,6 +107,9 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 	ctx, cancel := context.WithCancel(context.Background())
 	observed := &groupAgentSession{conversation: agentConversation{Agent: agent, Phase: "unknown", Revision: 1}, ctx: ctx, cancel: cancel, done: make(chan struct{})}
 	program, read, dir := prepareAgentProgram(executable, func(program *termgo.Program, metadata *groupAgentSession) agentReader {
+		if agent == "claude" && labels && len(naming) == 1 && naming[0] {
+			installClaudeNaming(m.agentCacheDir, metadata, program)
+		}
 		return configureAgentReader(agent, labels, preview, m.agentCacheDir, metadata, program)
 	})
 	observed.dir = dir
@@ -133,6 +136,7 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 		ticker := time.NewTicker(200 * time.Millisecond)
 		defer ticker.Stop()
 		var lastSignal time.Time
+		var namingState claudeNamingObservation
 		for {
 			select {
 			case <-ctx.Done():
@@ -152,6 +156,9 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 				}
 				if labels {
 					update.WindowTitle = &title
+				}
+				if observed.dir != "" && agent == "claude" {
+					m.observeClaudeNaming(id, observed.dir, &namingState, &update)
 				}
 				if update != (agentUpdate{}) {
 					m.applyAgentUpdate(id, observed, update)

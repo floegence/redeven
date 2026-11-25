@@ -65,7 +65,7 @@ func supportsGroupAgentLabels(launcher string) bool {
 	return validGroupLauncher(launcher)
 }
 
-func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool) (GroupCatalogSnapshot, Group, error) {
+func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool, naming ...bool) (GroupCatalogSnapshot, Group, error) {
 	if !validGroupLauncher(launcher) {
 		return GroupCatalogSnapshot{}, Group{}, errUnknownLauncher
 	}
@@ -77,7 +77,7 @@ func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher st
 		return GroupCatalogSnapshot{}, Group{}, terminalGroupWorkingDirError(err)
 	}
 	m.groupOperationMu.Lock()
-	snapshot, group, err := m.groupCatalog.create(name, resolved, launcher, labels, preview, scoped)
+	snapshot, group, err := m.groupCatalog.create(name, resolved, launcher, labels, preview, scoped, naming...)
 	m.groupOperationMu.Unlock()
 	if err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
@@ -90,14 +90,14 @@ func (m *Manager) UpdateGroup(groupID string, name *string, defaultWorkingDir *s
 	return m.updateGroup(groupID, name, defaultWorkingDir, nil, nil, nil, true)
 }
 
-func (m *Manager) updateGroup(groupID string, name *string, defaultWorkingDir *string, launcher *string, labels, preview *bool, scoped bool) (GroupCatalogSnapshot, Group, error) {
+func (m *Manager) updateGroup(groupID string, name *string, defaultWorkingDir *string, launcher *string, labels, preview *bool, scoped bool, naming ...*bool) (GroupCatalogSnapshot, Group, error) {
 	if launcher != nil && !validGroupLauncher(*launcher) {
 		return GroupCatalogSnapshot{}, Group{}, errUnknownLauncher
 	}
 	if m == nil || m.groupCatalog == nil {
 		return GroupCatalogSnapshot{}, Group{}, errors.New("terminal group catalog is unavailable")
 	}
-	if name == nil && defaultWorkingDir == nil && launcher == nil && labels == nil && preview == nil {
+	if name == nil && defaultWorkingDir == nil && launcher == nil && labels == nil && preview == nil && (len(naming) == 0 || naming[0] == nil) {
 		return GroupCatalogSnapshot{}, Group{}, errors.New("group update is empty")
 	}
 	var resolvedWorkingDir *string
@@ -109,7 +109,7 @@ func (m *Manager) updateGroup(groupID string, name *string, defaultWorkingDir *s
 		resolvedWorkingDir = &resolved
 	}
 	m.groupOperationMu.Lock()
-	snapshot, group, err := m.groupCatalog.update(strings.TrimSpace(groupID), name, resolvedWorkingDir, launcher, labels, preview, scoped)
+	snapshot, group, err := m.groupCatalog.update(strings.TrimSpace(groupID), name, resolvedWorkingDir, launcher, labels, preview, scoped, naming...)
 	m.groupOperationMu.Unlock()
 	if err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
@@ -300,7 +300,7 @@ func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.M
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
 		}
-		snapshot, group, err := m.createGroup(req.Name, req.DefaultWorkingDir, req.Launcher, req.AgentLabels, req.AgentPreview, req.ScopedNames)
+		snapshot, group, err := m.createGroup(req.Name, req.DefaultWorkingDir, req.Launcher, req.AgentLabels, req.AgentPreview, req.ScopedNames, req.ClaudeNaming)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
@@ -314,7 +314,7 @@ func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.M
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
 		}
-		snapshot, group, err := m.updateGroup(req.GroupID, req.Name, req.DefaultWorkingDir, req.Launcher, req.AgentLabels, req.AgentPreview, req.ScopedNames)
+		snapshot, group, err := m.updateGroup(req.GroupID, req.Name, req.DefaultWorkingDir, req.Launcher, req.AgentLabels, req.AgentPreview, req.ScopedNames, req.ClaudeNaming)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
@@ -397,6 +397,7 @@ type terminalGroupListResp struct {
 }
 
 type terminalGroupCreateReq struct {
+	ClaudeNaming      bool   `json:"claude_naming,omitempty"`
 	ScopedNames       bool   `json:"scoped_names,omitempty"`
 	AgentLabels       bool   `json:"agent_labels,omitempty"`
 	AgentPreview      bool   `json:"agent_preview,omitempty"`
@@ -406,6 +407,7 @@ type terminalGroupCreateReq struct {
 }
 
 type terminalGroupUpdateReq struct {
+	ClaudeNaming      *bool   `json:"claude_naming,omitempty"`
 	ScopedNames       bool    `json:"scoped_names,omitempty"`
 	AgentLabels       *bool   `json:"agent_labels,omitempty"`
 	AgentPreview      *bool   `json:"agent_preview,omitempty"`

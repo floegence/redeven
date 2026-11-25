@@ -2329,6 +2329,7 @@
     "groupLauncher": "預設啟動程式",
     "agentLabels": "在新的工作階段顯示對話標題",
     "agentPreview": "沒有標題時顯示第一則使用者訊息",
+    "claudeNaming": "缺少標題時使用 Claude 產生（使用你的額度）",
     "editSessionTitle": "編輯工作階段標題",
     "sessionTitle": "工作階段標題",
     "automaticTitle": "自動標題",

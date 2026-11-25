@@ -40,15 +40,27 @@ def main():
                 response = dict(id='resp_local', object='response', model=body.get('model'), status='in_progress', output=[])
                 frames = [('response.created', dict(response=response)), ('response.output_item.added', dict(output_index=0, item=message | dict(status='in_progress', content=[]))), ('response.output_text.delta', dict(output_index=0, content_index=0, item_id='msg_local', delta=text)), ('response.output_item.done', dict(output_index=0, item=message)), ('response.completed', dict(response=response | dict(status='completed', output=[message], usage=dict(input_tokens=2, output_tokens=2, total_tokens=4))))]
             elif self.path.split('?')[0].endswith('/messages'):
-                requests.append('claude-response')
+                naming = 'Name the conversation described' in json.dumps(body.get('system'))
+                requests.append('claude-naming' if naming else 'claude-response')
+                text = 'Reviewed'
+                if naming:
+                    assert not body.get('tools')
+                    if 'red ledger' in json.dumps(body['messages']):
+                        (project / 'naming-failed').touch()
+                        self.send_error(403)
+                        return
+                    if 'copper counter' not in json.dumps(body['messages']):
+                        self.send_error(400)
+                        return
+                    text = 'Copper inventory variance'
                 message = dict(id='msg_local', type='message', role='assistant', model=body.get('model'), content=[], stop_reason=None, usage=dict(input_tokens=2, output_tokens=0))
                 if not body.get('stream'):
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
                     self.end_headers()
-                    self.wfile.write(json.dumps(message | dict(content=[dict(type='text', text='Reviewed')], stop_reason='end_turn')).encode())
+                    self.wfile.write(json.dumps(message | dict(content=[dict(type='text', text=text)], stop_reason='end_turn')).encode())
                     return
-                frames = [('message_start', dict(message=message)), ('content_block_start', dict(index=0, content_block=dict(type='text', text=''))), ('content_block_delta', dict(index=0, delta=dict(type='text_delta', text='Reviewed'))), ('content_block_stop', dict(index=0)), ('message_delta', dict(delta=dict(stop_reason='end_turn'), usage=dict(output_tokens=2))), ('message_stop', {})]
+                frames = [('message_start', dict(message=message)), ('content_block_start', dict(index=0, content_block=dict(type='text', text=''))), ('content_block_delta', dict(index=0, delta=dict(type='text_delta', text=text))), ('content_block_stop', dict(index=0)), ('message_delta', dict(delta=dict(stop_reason='end_turn'), usage=dict(output_tokens=2))), ('message_stop', {})]
                 (project / 'claude-response').touch()
             else:
                 self.send_error(404)
@@ -66,6 +78,8 @@ def main():
     try:
         url = f'http://127.0.0.1:{port}'
         env.update(REDEVEN_TEST_TITLE_PROJECT=str(project), ANTHROPIC_BASE_URL=url, ANTHROPIC_API_KEY='sk-ant-local-test', CLAUDE_CODE_MAX_RETRIES='0', DISABLE_AUTOUPDATER='1', OPENCODE_DISABLE_AUTOUPDATE='1', OPENCODE_DISABLE_MODELS_FETCH='1')
+        if env.get('REDEVEN_TEST_CLAUDE_NAMING') == '1':
+            env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] = '1'
         write_json(home / '.codex/auth.json', {'OPENAI_API_KEY': 'sk-test-only'})
         (home / '.codex/config.toml').write_text(f'model="gpt-6-sol"\nmodel_provider="fixture"\n[model_providers.fixture]\nname="Fixture"\nbase_url="{url}/v1"\nwire_api="responses"\n[features]\ndaemon_auto_start=false\n[projects.{json.dumps(str(project))}]\ntrust_level="trusted"\n')
         write_json(home / '.claude/.claude.json', dict(hasCompletedOnboarding=True, theme='dark', customApiKeyResponses=dict(approved=[env['ANTHROPIC_API_KEY'][-20:]]), projects={str(project): dict(hasTrustDialogAccepted=True)}))
@@ -91,6 +105,8 @@ export default {id:'acceptance.route',setup(api){let last;const timer=setInterva
     if result.returncode == 0 and agent in ('codex', 'installed'):
         if not {'codex-title', 'codex-turn'}.issubset(requests):
             raise RuntimeError('Expected distinct Codex conversation and title requests')
+    if result.returncode == 0 and env.get('REDEVEN_TEST_CLAUDE_NAMING') == '1' and requests.count('claude-naming') != 2:
+        raise RuntimeError('Expected exactly one failed and one successful naming call')
     return result.returncode
 
 

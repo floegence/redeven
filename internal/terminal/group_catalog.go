@@ -31,6 +31,7 @@ type Group struct {
 	Launcher          string `json:"launcher,omitempty"`
 	AgentLabels       bool   `json:"agent_labels,omitempty"`
 	AgentPreview      bool   `json:"agent_preview,omitempty"`
+	ClaudeNaming      bool   `json:"claude_naming,omitempty"`
 	ID                string `json:"id"`
 	Name              string `json:"name"`
 	DefaultWorkingDir string `json:"default_working_dir"`
@@ -99,7 +100,7 @@ func (c *groupCatalog) load() error {
 	if err := tx.QueryRow(`SELECT revision FROM terminal_group_catalog WHERE singleton_id = 1`).Scan(&revision); err != nil {
 		return fmt.Errorf("read terminal group catalog revision: %w", err)
 	}
-	groups, err := readTerminalGroupsTx(tx)
+	groups, err := readTerminalGroupsTx(tx, terminalGroupCatalogCurrentSchemaVersion)
 	if err != nil {
 		return err
 	}
@@ -115,8 +116,12 @@ func (c *groupCatalog) load() error {
 	return nil
 }
 
-func readTerminalGroupsTx(tx *sql.Tx) (map[string]Group, error) {
-	rows, err := tx.Query(`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name FROM terminal_groups ORDER BY sort_order, lower(name), group_id`)
+func readTerminalGroupsTx(tx *sql.Tx, version int) (map[string]Group, error) {
+	namingColumn := "0"
+	if version >= 7 {
+		namingColumn = "claude_naming"
+	}
+	rows, err := tx.Query(`SELECT group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, ` + namingColumn + ` FROM terminal_groups ORDER BY sort_order, lower(name), group_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +129,7 @@ func readTerminalGroupsTx(tx *sql.Tx) (map[string]Group, error) {
 	groups := make(map[string]Group)
 	for rows.Next() {
 		var group Group
-		if err := rows.Scan(&group.ID, &group.Name, &group.DefaultWorkingDir, &group.SortOrder, &group.CreatedAtMs, &group.UpdatedAtMs, &group.Launcher, &group.AgentLabels, &group.AgentPreview, &group.legacyName); err != nil {
+		if err := rows.Scan(&group.ID, &group.Name, &group.DefaultWorkingDir, &group.SortOrder, &group.CreatedAtMs, &group.UpdatedAtMs, &group.Launcher, &group.AgentLabels, &group.AgentPreview, &group.legacyName, &group.ClaudeNaming); err != nil {
 			return nil, err
 		}
 		group.IsDefault = group.ID == DefaultTerminalGroupID
@@ -242,7 +247,7 @@ func (c *groupCatalog) assignNameLocked(group *Group, name string, scoped bool) 
 	return nil
 }
 
-func (c *groupCatalog) create(name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool) (GroupCatalogSnapshot, Group, error) {
+func (c *groupCatalog) create(name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool, naming ...bool) (GroupCatalogSnapshot, Group, error) {
 	if c == nil {
 		return GroupCatalogSnapshot{}, Group{}, errors.New("terminal group catalog is unavailable")
 	}
@@ -269,8 +274,9 @@ func (c *groupCatalog) create(name string, defaultWorkingDir string, launcher st
 	}
 	group.AgentLabels = labels && supportsGroupAgentLabels(launcher)
 	group.AgentPreview = preview && group.AgentLabels && launcher == "pi"
+	group.ClaudeNaming = len(naming) == 1 && naming[0] && group.AgentLabels && (launcher == "" || launcher == "claude")
 	if err := c.mutateLocked(func(tx *sql.Tx, revision uint64) error {
-		_, execErr := tx.Exec(`INSERT INTO terminal_groups(group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, group.ID, group.Name, group.DefaultWorkingDir, group.SortOrder, group.CreatedAtMs, group.UpdatedAtMs, group.Launcher, group.AgentLabels, group.AgentPreview, group.legacyName)
+		_, execErr := tx.Exec(`INSERT INTO terminal_groups(group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, claude_naming) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, group.ID, group.Name, group.DefaultWorkingDir, group.SortOrder, group.CreatedAtMs, group.UpdatedAtMs, group.Launcher, group.AgentLabels, group.AgentPreview, group.legacyName, group.ClaudeNaming)
 		return execErr
 	}); err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
@@ -283,7 +289,7 @@ func (c *groupCatalog) Update(groupID string, name *string, defaultWorkingDir *s
 	return c.update(groupID, name, defaultWorkingDir, nil, nil, nil, true)
 }
 
-func (c *groupCatalog) update(groupID string, name *string, defaultWorkingDir *string, launcher *string, labels, preview *bool, scoped bool) (GroupCatalogSnapshot, Group, error) {
+func (c *groupCatalog) update(groupID string, name *string, defaultWorkingDir *string, launcher *string, labels, preview *bool, scoped bool, naming ...*bool) (GroupCatalogSnapshot, Group, error) {
 	if c == nil {
 		return GroupCatalogSnapshot{}, Group{}, errors.New("terminal group catalog is unavailable")
 	}
@@ -321,11 +327,15 @@ func (c *groupCatalog) update(groupID string, name *string, defaultWorkingDir *s
 		group.AgentPreview = *preview
 	}
 	group.AgentPreview = group.AgentPreview && group.AgentLabels && group.Launcher == "pi"
+	if len(naming) == 1 && naming[0] != nil {
+		group.ClaudeNaming = *naming[0]
+	}
+	group.ClaudeNaming = group.ClaudeNaming && group.AgentLabels && (group.Launcher == "" || group.Launcher == "claude")
 	if !supportsGroupAgentLabels(group.Launcher) {
 		group.AgentLabels = false
 	}
 	if err := c.mutateLocked(func(tx *sql.Tx, revision uint64) error {
-		_, execErr := tx.Exec(`UPDATE terminal_groups SET name = ?, default_working_dir = ?, updated_at_unix_ms = ?, launcher = ?, agent_labels = ?, agent_preview = ?, legacy_name = ? WHERE group_id = ?`, group.Name, group.DefaultWorkingDir, group.UpdatedAtMs, group.Launcher, group.AgentLabels, group.AgentPreview, group.legacyName, group.ID)
+		_, execErr := tx.Exec(`UPDATE terminal_groups SET name = ?, default_working_dir = ?, updated_at_unix_ms = ?, launcher = ?, agent_labels = ?, agent_preview = ?, legacy_name = ?, claude_naming = ? WHERE group_id = ?`, group.Name, group.DefaultWorkingDir, group.UpdatedAtMs, group.Launcher, group.AgentLabels, group.AgentPreview, group.legacyName, group.ClaudeNaming, group.ID)
 		return execErr
 	}); err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err

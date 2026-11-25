@@ -68,7 +68,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(checks().map(check => check.checked)).toEqual([true, true]);
     checks()[1]!.click();
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('Work', '/work', 'pi', true, false);
+    expect(submit).toHaveBeenCalledWith('Work', '/work', 'pi', true, false, false);
     choose('Codex');
     expect(checks().map(check => check.checked)).toEqual([true]);
     dispose();
@@ -91,7 +91,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(trigger.textContent).toBe('Shell');
     expect(onSubmit).not.toHaveBeenCalled();
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '', false, false);
+    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '', false, false, false);
     dispose();
   });
   it.each([false, true])('labels the startup directory when editing=%s', (editing) => {
@@ -195,7 +195,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(name.value).toBe('app');
     expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('app', '/work/app', 'opencode', true, false);
+    expect(submit).toHaveBeenCalledWith('app', '/work/app', 'opencode', true, false, false);
     choose('Claude Code');
     expect(name.value).toBe('app');
     choose('Codex');
@@ -208,7 +208,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(name.value).toBe('other');
     choose('Codex');
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('other', '/work/other', 'codex', true, false);
+    expect(submit).toHaveBeenCalledWith('other', '/work/other', 'codex', true, false, false);
     name.value = 'My group';
     name.dispatchEvent(new InputEvent('input', { bubbles: true }));
     choose('Pi');

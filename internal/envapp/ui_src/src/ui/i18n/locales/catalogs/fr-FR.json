@@ -2329,6 +2329,7 @@
     "groupLauncher": "Programme par défaut",
     "agentLabels": "Afficher le titre de la conversation dans les nouvelles sessions",
     "agentPreview": "Afficher le premier message utilisateur en l’absence de titre",
+    "claudeNaming": "Générer les titres manquants avec Claude (utilise votre quota)",
     "editSessionTitle": "Modifier le titre de la session",
     "sessionTitle": "Titre de la session",
     "automaticTitle": "Titre automatique",

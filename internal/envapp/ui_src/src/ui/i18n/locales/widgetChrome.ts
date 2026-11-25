@@ -660,6 +660,7 @@ export const enUSWidgetChrome = defineDictionary({
     newAgentChat: 'New {agent} conversation',
     agentLabels: 'Show conversation titles in new sessions',
     agentPreview: 'Show the first user message when there is no title',
+    claudeNaming: 'Generate missing titles with Claude (uses your quota)',
     editSessionTitle: 'Edit session title',
     sessionTitle: 'Session title',
     automaticTitle: 'Automatic title',

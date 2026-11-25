@@ -179,6 +179,7 @@ export type wire_terminal_group = {
   launcher?: TerminalGroupLauncher;
   agent_labels?: boolean;
   agent_preview?: boolean;
+  claude_naming?: boolean;
   id: string;
   name: string;
   default_working_dir: string;
@@ -198,6 +199,7 @@ export type wire_terminal_group_create_req = {
   launcher?: TerminalGroupLauncher;
   agent_labels?: boolean;
   agent_preview?: boolean;
+  claude_naming?: boolean;
   name: string;
   default_working_dir: string;
 };
@@ -207,6 +209,7 @@ export type wire_terminal_group_update_req = {
   launcher?: TerminalGroupLauncher;
   agent_labels?: boolean;
   agent_preview?: boolean;
+  claude_naming?: boolean;
   group_id: string;
   name?: string;
   default_working_dir?: string;
