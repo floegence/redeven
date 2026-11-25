@@ -14,7 +14,7 @@ import (
 
 const (
 	terminalGroupCatalogSchemaKind           = "terminal_group_catalog"
-	terminalGroupCatalogCurrentSchemaVersion = 8
+	terminalGroupCatalogCurrentSchemaVersion = 9
 )
 
 func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
@@ -47,7 +47,10 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			if err := migrateClaudeNaming(tx); err != nil {
 				return err
 			}
-			return migrateGroupShells(tx)
+			if err := migrateGroupShells(tx); err != nil {
+				return err
+			}
+			return restrictClaudeNamingToClaudeGroups(tx)
 		},
 		Migrations: []sqliteutil.Migration{
 			{FromVersion: 0, ToVersion: 1, Apply: initialize},
@@ -58,6 +61,7 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			{FromVersion: 5, ToVersion: 6, Apply: migrateLauncherGroupNames},
 			{FromVersion: 6, ToVersion: 7, Apply: migrateClaudeNaming},
 			{FromVersion: 7, ToVersion: 8, Apply: migrateGroupShells},
+			{FromVersion: 8, ToVersion: 9, Apply: restrictClaudeNamingToClaudeGroups},
 		},
 		Verify: func(tx *sql.Tx) error {
 			return verifyTerminalGroupCatalogSchema(tx, terminalGroupCatalogCurrentSchemaVersion)
@@ -141,6 +145,17 @@ ALTER TABLE terminal_groups RENAME COLUMN new_launcher TO launcher;
 	return err
 }
 
+func restrictClaudeNamingToClaudeGroups(tx *sql.Tx) error {
+	if err := verifyTerminalGroupCatalogSchema(tx, 8); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`ALTER TABLE terminal_groups ADD COLUMN new_claude_naming INTEGER NOT NULL DEFAULT 0 CHECK (new_claude_naming IN (0,1) AND (new_claude_naming = 0 OR (agent_labels = 1 AND launcher = 'claude')));
+UPDATE terminal_groups SET new_claude_naming=1 WHERE launcher='claude' AND claude_naming=1;
+ALTER TABLE terminal_groups DROP COLUMN claude_naming;
+ALTER TABLE terminal_groups RENAME COLUMN new_claude_naming TO claude_naming;`)
+	return err
+}
+
 func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	tables, err := sqliteutil.ListUserTablesTx(tx)
 	if err != nil {
@@ -171,11 +186,14 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	if version >= 6 {
 		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "legacy_name")
 	}
-	if version >= 7 {
+	if version == 7 || version == 8 {
 		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "claude_naming")
 	}
 	if version >= 8 {
 		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "shell", "scoped_alias")
+	}
+	if version >= 9 {
+		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "claude_naming")
 	}
 	for tableName, expected := range expectedColumns {
 		columns, columnErr := sqliteutil.TableColumnNamesTx(tx, tableName)
@@ -252,7 +270,7 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 		scopedNames := make(map[[3]string]bool)
 		compatNames := make(map[[2]string]bool)
 		for _, group := range groups {
-			if group.ClaudeNaming && (!group.AgentLabels || (group.Launcher != "" && group.Launcher != "claude")) {
+			if group.ClaudeNaming && (!group.AgentLabels || (group.Launcher != "claude" && (version >= 9 || group.Launcher != ""))) {
 				return fmt.Errorf("invalid Claude naming setting for terminal group %q", group.ID)
 			}
 			legacy := group.clientName(false)

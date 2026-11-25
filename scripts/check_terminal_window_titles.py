@@ -117,8 +117,10 @@ export default {id:'acceptance.route',setup(api){let last;const timer=setInterva
     if result.returncode == 0 and agent in ('codex', 'installed'):
         if not {'codex-title', 'codex-turn'}.issubset(requests):
             raise RuntimeError('Expected distinct Codex conversation and title requests')
-    if result.returncode == 0 and env.get('REDEVEN_TEST_CLAUDE_NAMING') == '1' and requests.count('claude-naming') != 2:
-        raise RuntimeError('Expected exactly one failed and one successful naming call')
+    if result.returncode == 0 and env.get('REDEVEN_TEST_CLAUDE_NAMING') == '1':
+        expected = 2 if launcher == 'claude' else 0
+        if requests.count('claude-naming') != expected:
+            raise RuntimeError(f'Expected {expected} Claude naming calls in {launcher}, got {requests}')
     return result.returncode
 
 

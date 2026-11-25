@@ -311,7 +311,7 @@ func (c *groupCatalog) create(name string, defaultWorkingDir string, launcher st
 	}
 	group.AgentLabels = labels && supportsGroupAgentLabels(launcher)
 	group.AgentPreview = preview && group.AgentLabels && launcher == "pi"
-	group.ClaudeNaming = len(naming) == 1 && naming[0] && group.AgentLabels && (launcher == "" || launcher == "claude")
+	group.ClaudeNaming = len(naming) == 1 && naming[0] && group.AgentLabels && launcher == "claude"
 	if err := c.mutateLocked(func(tx *sql.Tx, revision uint64) error {
 		_, execErr := tx.Exec(`INSERT INTO terminal_groups(group_id, name, default_working_dir, sort_order, created_at_unix_ms, updated_at_unix_ms, launcher, agent_labels, agent_preview, legacy_name, claude_naming, shell, scoped_alias) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, group.ID, group.Name, group.DefaultWorkingDir, group.SortOrder, group.CreatedAtMs, group.UpdatedAtMs, group.Launcher, group.AgentLabels, group.AgentPreview, group.legacyName, group.ClaudeNaming, group.Shell, group.scopedAlias)
 		return execErr
@@ -367,7 +367,7 @@ func (c *groupCatalog) update(groupID string, name *string, defaultWorkingDir *s
 	if len(naming) == 1 && naming[0] != nil {
 		group.ClaudeNaming = *naming[0]
 	}
-	group.ClaudeNaming = group.ClaudeNaming && group.AgentLabels && (group.Launcher == "" || group.Launcher == "claude")
+	group.ClaudeNaming = group.ClaudeNaming && group.AgentLabels && group.Launcher == "claude"
 	if !supportsGroupAgentLabels(group.Launcher) {
 		group.AgentLabels = false
 	}

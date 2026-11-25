@@ -85,19 +85,18 @@ await session.run(async () => {
       await page.getByRole('option', {name: {pi: 'Pi', codex: 'Codex', opencode: 'OpenCode', claude: 'Claude Code'}[agent], exact: true}).click();
       if (agent === 'pi') await expect(dialog.getByRole('checkbox', {name: /first user message/iu})).toBeChecked();
     }
-    if (autoName) {
-      const opt = dialog.getByRole('checkbox', {name: /Generate missing titles with Claude/});
-      await expect(opt).not.toBeChecked();
-      if (launcher === 'shell') {
-        await dialog.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: /Generate missing titles with Claude/})}).click();
-        await expect(opt).toBeChecked();
-      }
-    }
+    const namingLabel = /Generate missing titles with Claude/;
+    const namingOption = dialog.getByRole('checkbox', {name: namingLabel});
+    if (launcher === 'claude') await expect(namingOption).toBeChecked();
+    else await expect(namingOption).toHaveCount(0);
     const groupName = `Fresh ${launcher}`;
     await dialog.getByRole('textbox').first().fill(groupName);
     await expect(dialog.getByRole('checkbox', {name: /Show conversation titles/iu})).toBeChecked();
     await dialog.getByRole('button', {name: 'Confirm', exact: true}).click();
     const group = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({has: page.getByText(groupName, {exact: true})});
+    const settings = group.getByRole('button', {name: namingLabel});
+    if (launcher === 'claude') await expect(settings).toHaveAttribute('data-terminal-claude-naming', 'on');
+    else await expect(settings).toHaveCount(0);
     await group.getByRole('button', {name: launcher !== 'shell' ? /New .* conversation/iu : /New session in/iu}).click();
     const groupID = await group.getAttribute('data-terminal-group-header');
     const row = panel.locator(`[data-terminal-group-sessions="${groupID}"] button[data-terminal-session-id^="session-"]`);
@@ -143,22 +142,10 @@ await session.run(async () => {
       };
       const answered = async (file, count) => expect.poll(async () => (await readFile(file, 'utf8')).split('\n').slice(0, -1).filter(line => line && JSON.parse(line).type === 'assistant').length, {timeout: liveNaming ? 60000 : 20000}).toBeGreaterThanOrEqual(count);
       await expect(label).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout: 20000});
-      await send(launcher === 'claude' ? 'Reply only with OK' : 'hi');
+      await send('hi');
       await expect.poll(transcripts).toHaveLength(1);
       const [original] = await transcripts();
       await answered(original, 1);
-      if (launcher === 'claude') {
-        const settings = group.getByRole('button', {name: /Generate missing titles with Claude/});
-        await expect(settings).toHaveAttribute('data-terminal-claude-naming', 'off');
-        await settings.click();
-        const edit = page.getByRole('dialog', {name: 'Edit group', exact: true});
-        const opt = edit.getByRole('checkbox', {name: /Generate missing titles with Claude/});
-        await expect(opt).not.toBeChecked();
-        await edit.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: /Generate missing titles with Claude/})}).click();
-        await edit.getByRole('button', {name: 'Confirm', exact: true}).click();
-        await expect(settings).toHaveAttribute('data-terminal-claude-naming', 'on');
-        report.checks.push({enrolledRunningSession: id, originalSession: path.basename(original)});
-      }
       if (liveNaming) {
         await send('长沙天气');
         await verifyTitle(/长沙/u);
@@ -173,11 +160,13 @@ await session.run(async () => {
         return;
       }
       await send('Review the red ledger');
-      await expect.poll(() => readFile(path.join(project, 'naming-failed')).then(() => true, () => false), {timeout: 25000}).toBe(true);
+      if (launcher === 'claude') await expect.poll(() => readFile(path.join(project, 'naming-failed')).then(() => true, () => false), {timeout: 25000}).toBe(true);
       await answered(original, 2);
       await send('Review the copper counter');
-      await verifyTitle('Copper inventory variance');
       await answered(original, 3);
+      const expected = launcher === 'shell' ? /^(?:✳ )?Native shell topic$/u : 'Copper inventory variance';
+      if (launcher === 'shell') await send('/rename Native shell topic');
+      await verifyTitle(expected);
       await send('Continue please');
       await answered(original, 4);
       assert.deepEqual(await transcripts(), [original]);
@@ -188,7 +177,7 @@ await session.run(async () => {
       await page.reload();
       await selectSurface(page, 'panel');
       await activateSession(panel, id);
-      await verifyTitle('Copper inventory variance');
+      await verifyTitle(expected);
       if (launcher === 'shell') {
         await send('/exit');
         await expect(panel.locator(`[data-terminal-session-row="${id}"] [data-terminal-agent-identity="claude"]`)).toHaveCount(0, {timeout: 15000});
@@ -204,7 +193,7 @@ await session.run(async () => {
         label = panel.locator(`[data-terminal-session-title="${id}"]`);
         terminal = await activateSession(panel, id);
         await sendTerminalCommand(page, `claude --resume ${path.basename(original, '.jsonl')}`, terminal);
-        await verifyTitle('Copper inventory variance');
+        await verifyTitle(expected);
         await expect(label).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout: 20000});
         await send('Continue after restart');
         await answered(original, 5);
@@ -218,6 +207,16 @@ await session.run(async () => {
       } else {
         await editTitle('Pinned operator title');
         await verifyTitle('Pinned operator title');
+        await settings.click();
+        const edit = page.getByRole('dialog', {name: 'Edit group', exact: true});
+        const opt = edit.getByRole('checkbox', {name: namingLabel});
+        await expect(opt).toBeChecked();
+        await edit.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: namingLabel})}).click();
+        await edit.getByRole('button', {name: 'Confirm', exact: true}).click();
+        await expect(settings).toHaveAttribute('data-terminal-claude-naming', 'off');
+        await settings.click();
+        await expect(opt).not.toBeChecked();
+        report.checks.push({defaultEnabled: true, savedOptOut: true});
       }
       return;
     }

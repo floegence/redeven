@@ -422,7 +422,7 @@ func TestClaudeNamingRequiresExplicitGroupConsentAcrossReopen(t *testing.T) {
 	if err != nil || plain.ClaudeNaming {
 		t.Fatalf("default group opted in: %+v, %v", plain, err)
 	}
-	_, enrolled, err := catalog.create("Enrolled", home, "", true, false, true, true)
+	_, enrolled, err := catalog.create("Enrolled", home, "claude", true, false, true, true)
 	if err != nil || !enrolled.ClaudeNaming {
 		t.Fatalf("explicit consent not stored: %+v, %v", enrolled, err)
 	}
@@ -437,10 +437,61 @@ func TestClaudeNamingRequiresExplicitGroupConsentAcrossReopen(t *testing.T) {
 	if got, ok := reopened.Group(enrolled.ID); !ok || !got.ClaudeNaming {
 		t.Fatal("lost consent on restart")
 	}
-	other := "pi"
-	_, updated, err := reopened.update(enrolled.ID, nil, nil, &other, nil, nil, true)
-	if err != nil || updated.ClaudeNaming {
-		t.Fatalf("consent followed another agent: %+v, %v", updated, err)
+	yes := true
+	for _, other := range []string{"", "shell:bash", "pi", "codex", "opencode"} {
+		_, created, err := reopened.create("Other", home, other, true, false, true, true)
+		if err != nil || created.ClaudeNaming {
+			t.Fatalf("%q group accepted Claude naming on create: %+v, %v", other, created, err)
+		}
+		_, updated, err := reopened.update(enrolled.ID, nil, nil, &other, nil, nil, true, &yes)
+		if err != nil || updated.ClaudeNaming {
+			t.Fatalf("%q group accepted Claude naming on update: %+v, %v", other, updated, err)
+		}
+	}
+}
+
+func TestClaudeNamingMigratesOnlyEligibleV8Groups(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "groups.sqlite")
+	spec := terminalGroupCatalogSchemaSpec(home)
+	spec.CurrentVersion = 8
+	spec.Migrations = spec.Migrations[:8]
+	spec.Initialize = func(tx *sql.Tx) error {
+		for _, step := range spec.Migrations {
+			if err := step.Apply(tx); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	spec.Verify = func(tx *sql.Tx) error { return verifyTerminalGroupCatalogSchema(tx, 8) }
+	legacy, err := sqliteutil.Open(path, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, row := range []struct {
+		id, launcher string
+		enabled      bool
+	}{{"shell", "", true}, {"on", "claude", true}, {"off", "claude", false}} {
+		if _, err := legacy.Exec(`INSERT INTO terminal_groups(group_id,name,default_working_dir,sort_order,created_at_unix_ms,updated_at_unix_ms,launcher,agent_labels,claude_naming) VALUES(?,?,?,?,10,20,?,1,?)`, row.id, row.id, home, index+1, row.launcher, row.enabled); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := openPersistentGroupCatalog(path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer catalog.Close()
+	for id, enabled := range map[string]bool{"shell": false, "on": true, "off": false} {
+		if group, ok := catalog.Group(id); !ok || group.ClaudeNaming != enabled || !group.AgentLabels || group.UpdatedAtMs != 20 {
+			t.Fatalf("migrated %s: %+v", id, group)
+		}
+	}
+	if _, err := catalog.db.Exec(`UPDATE terminal_groups SET claude_naming=1 WHERE group_id='shell'`); err == nil {
+		t.Fatal("database accepted naming for a non-Claude group")
 	}
 }
 

@@ -54,6 +54,29 @@ afterEach(() => {
 });
 
 describe('TerminalGroupEditorDialog', () => {
+  it('offers checked Claude naming only when choosing Claude Code', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const submit = vi.fn();
+    const dispose = render(() => <TerminalGroupEditorDialog open group={null} defaultWorkingDir="/work"
+      inventory={{default: 'zsh', choices: [{name: 'zsh', path: '/bin/zsh'}]}} onCancel={() => undefined} onSubmit={submit} />, host);
+    const naming = () => Array.from(host.querySelectorAll('label')).find(label => label.textContent?.includes('Generate missing titles with Claude'))?.querySelector('input');
+    const choose = (program: string) => {
+      host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
+      Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option => option.textContent === program)!.click();
+    };
+    expect(naming()).toBeUndefined();
+    for (const program of ['Zsh', 'Pi', 'Codex', 'OpenCode', 'Default shell (Zsh)']) {
+      choose('Claude Code');
+      expect(naming()?.checked).toBe(true);
+      choose(program);
+      expect(naming()).toBeUndefined();
+    }
+    choose('Claude Code');
+    naming()!.click();
+    Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
+    expect(submit).toHaveBeenCalledWith('work', '/work', 'claude', true, false, false, '');
+    dispose();
+  });
   it('enables both Pi defaults when choosing an agent from an opted-out group', () => {
     const host = document.body.appendChild(document.createElement('div'));
     const submit = vi.fn();

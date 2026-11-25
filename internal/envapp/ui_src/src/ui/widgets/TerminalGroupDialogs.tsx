@@ -61,7 +61,7 @@ export function TerminalGroupEditorDialog(props: {
   const [agentLabels, setAgentLabels] = createSignal(true);
   const [agentPreview, setAgentPreview] = createSignal(false);
   const [claudeNaming, setClaudeNaming] = createSignal(false);
-  const supportsClaudeNaming = () => !launcher() || launcher() === 'claude';
+  const supportsClaudeNaming = () => launcher() === 'claude';
   const nameHintId = createUniqueId();
   const scopedGroups = createMemo(() => (props.groups ?? []).filter(group => group.id !== props.group?.id && (group.isDefault || ((group.launcher ?? '') === launcher() && (group.shell ?? '') === shell()))));
   const findConflict = (value: string) => {
@@ -106,7 +106,7 @@ export function TerminalGroupEditorDialog(props: {
     const next = shell() ? '' : value as TerminalGroupLauncher;
     if (next === launcher()) return;
     setLauncher(next);
-    setClaudeNaming(false);
+    setClaudeNaming(next === 'claude');
     if (next) setAgentLabels(true);
     setAgentPreview(next === 'pi');
   };
