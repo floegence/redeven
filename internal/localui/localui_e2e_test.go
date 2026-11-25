@@ -302,7 +302,7 @@ func TestServer_E2E_PublicHTTPWithoutCertificatesUsesOnePort(t *testing.T) {
 		if err := json.Unmarshal(acquisition.ConnectArtifact, &artifact); err != nil {
 			t.Fatal(err)
 		}
-		if artifact.Profile != "flowersec-http-direct/1" || artifact.Endpoint != "ws://"+listener.Addr().String()+flowersec.WebSocketDirectPath {
+		if artifact.Profile != controlplane.HTTPDirectProfile || artifact.Endpoint != "ws://"+listener.Addr().String()+flowersec.WebSocketDirectPath {
 			t.Fatalf("public HTTP artifact did not use the application port: %+v", artifact)
 		}
 	}
@@ -399,10 +399,10 @@ func TestServer_E2E_DesktopBridgeMintsPrivateLoopbackArtifact(t *testing.T) {
 	}
 	nestedArtifact, err := base64.RawURLEncoding.DecodeString(wire.ArtifactB64U)
 	if err != nil {
-		t.Fatalf("decode nested Transport v3 artifact: %v", err)
+		t.Fatalf("decode nested Flowersec artifact: %v", err)
 	}
 	if _, err := flowersec.ParseArtifact(nestedArtifact); err != nil {
-		t.Fatalf("nested Transport v3 artifact is invalid: %v", err)
+		t.Fatalf("invalid nested Flowersec artifact: %v", err)
 	}
 }
 

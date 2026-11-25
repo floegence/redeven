@@ -67,10 +67,6 @@ const npmCoordinateLicenseOverrides = new Map([
   ['std-env@4.2.0', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
   ['tinyexec@1.3.1', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
   ['@xmldom/xmldom@0.9.12', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
-  ['@floegence/flowersec-node-native-darwin-arm64@5.2.2', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
-  ['@floegence/flowersec-node-native-darwin-x64@5.2.2', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
-  ['@floegence/flowersec-node-native-linux-arm64-gnu@5.2.2', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
-  ['@floegence/flowersec-node-native-linux-x64-gnu@5.2.2', { license: 'MIT', note: 'License verified from the exact registry package manifest.' }],
   ['@tailwindcss/oxide-android-arm64@4.3.1', { license: 'MIT', note: 'License audited from the exact registry package manifest.' }],
   ['@tailwindcss/oxide-darwin-arm64@4.3.1', { license: 'MIT', note: 'License audited from the exact registry package manifest.' }],
   ['@tailwindcss/oxide-darwin-x64@4.3.1', { license: 'MIT', note: 'License audited from the exact registry package manifest.' }],
@@ -1030,12 +1026,14 @@ function renderBrowserMediaNotices() {
     || crypto.createHash('sha256').update(licenses).digest('hex') !== 'b793fb71136d2505c518d3dcfb9b0cafb613698516b0c53e3ba312bba706f08b') {
     throw new Error('FloeBrowser bundled license contract changed; review the published SDK and native collector notices.');
   }
+  const distributedNotices = licenses.toString('utf8').replace(/\r\n/gu, '\n')
+    .split('\n\n').filter(paragraph => !paragraph.startsWith('The development-only Flowersec transport qualification ')).join('\n\n');
   return `## FloeBrowser Projection and Media Collector
 
-Redeven bundles the published \`@floegence/floebrowser@0.1.28\` SDK and its native element-media collector. The following original license texts cover its JavaScript runtime components and compiled Go dependencies, including Pion WebRTC, mediacommon, the Go runtime and platform-specific modules. They are reproduced from the SDK's verified \`dist/THIRD_PARTY_LICENSES.txt\`, which is also retained in the computer-helper resource bundle.
+Redeven bundles the published \`@floegence/floebrowser@0.1.28\` SDK and its native element-media collector. The following notices and license texts cover its distributed components. The complete verified \`dist/THIRD_PARTY_LICENSES.txt\`, including the upstream development-tool inventory, is retained in the computer-helper resource bundle.
 
 \`\`\`\`text
-${licenses.toString('utf8').replace(/\r\n/gu, '\n').split('\n').map(line => line.trimEnd()).join('\n').trim()}
+${distributedNotices.split('\n').map(line => line.trimEnd()).join('\n').trim()}
 \`\`\`\``;
 }
 

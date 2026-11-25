@@ -1414,7 +1414,7 @@ func (a *Agent) runDataSession(ctx context.Context, grant *session.ChannelInitGr
 	}()
 
 	if len(grant.ArtifactJSON) == 0 {
-		return errors.New("missing Transport v3 data artifact")
+		return errors.New("missing Flowersec data artifact")
 	}
 	artifact, err := flowersec.ParseArtifact(grant.ArtifactJSON)
 	if err != nil {

@@ -3,7 +3,7 @@ type: Protocol Contract
 title: RCPP v5 Cloud API
 tags: [protocol, cloud, openapi, desktop, runtime, access]
 lifecycle: contract
-reviewed_at: "2026-11-02"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ RCPP v5 separates Cloud authority from route. CloudRuntimeBinding binds Environm
 
 Cloud discovery and `/api/rcpp/v5` preserve native OAuth, Desktop authorization, environment access and authoritative ticket resolution.
 
-Runtime and Desktop use published Flowersec 5.11.1 only.
+Runtime and Desktop use the same published [Flowersec transport](../architecture/runtime-transport-dependencies.md). RCPP's API version is independent of the transport SDK version.
 
 # Boundaries
 

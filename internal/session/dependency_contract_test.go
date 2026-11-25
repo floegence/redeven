@@ -87,9 +87,25 @@ func TestFlowersecDependencyUsesPublishedRelease(t *testing.T) {
 	t.Parallel()
 
 	root := repoRootForTest(t)
-	goMod := readRepoFile(t, root, "go.mod")
-	goSum := readRepoFile(t, root, "go.sum")
 	notices := readRepoFile(t, root, "THIRD_PARTY_NOTICES.md")
+	for _, dir := range []string{".", "internal/envapp/ui_src/scripts/flowersec-smoke-peer"} {
+		t.Run(dir, func(t *testing.T) {
+			assertFlowersecGoRelease(t, root, dir)
+		})
+	}
+	assertOnlyCurrentFlowersecGoImports(t, root)
+	assertNoticeDependencies(t, notices, flowersecGoModule, map[string]string{
+		flowersecGoVersion: "https://pkg.go.dev/" + flowersecGoModule + "@" + flowersecGoVersion,
+	})
+	assertNoticeDependencies(t, notices, flowersecCorePackage, map[string]string{
+		flowersecCoreVersion: "https://www.npmjs.com/package/%40floegence%2Fflowersec-core/v/" + flowersecCoreVersion,
+	})
+}
+
+func assertFlowersecGoRelease(t *testing.T, root, dir string) {
+	t.Helper()
+	goMod := readRepoFile(t, root, dir, "go.mod")
+	goSum := readRepoFile(t, root, dir, "go.sum")
 
 	parsedMod, err := modfile.Parse("go.mod", []byte(goMod), nil)
 	if err != nil {
@@ -97,7 +113,10 @@ func TestFlowersecDependencyUsesPublishedRelease(t *testing.T) {
 	}
 	var requiredVersions []string
 	for _, requirement := range parsedMod.Require {
-		if requirement.Mod.Path == flowersecGoModule {
+		if flowersec, _ := classifyFlowersecGoImport(requirement.Mod.Path); flowersec {
+			if requirement.Mod.Path != flowersecGoModule {
+				t.Fatalf("go.mod requires unexpected Flowersec module %q", requirement.Mod.Path)
+			}
 			requiredVersions = append(requiredVersions, requirement.Mod.Version)
 		}
 	}
@@ -114,8 +133,14 @@ func TestFlowersecDependencyUsesPublishedRelease(t *testing.T) {
 	scanner := bufio.NewScanner(strings.NewReader(goSum))
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) < 2 || fields[0] != flowersecGoModule {
+		if len(fields) < 2 {
 			continue
+		}
+		if flowersec, _ := classifyFlowersecGoImport(fields[0]); !flowersec {
+			continue
+		}
+		if fields[0] != flowersecGoModule {
+			t.Fatalf("go.sum contains unexpected Flowersec module %q", fields[0])
 		}
 		if !wantSumVersions[fields[1]] {
 			t.Fatalf("go.sum contains unexpected Flowersec version %q", fields[1])
@@ -134,13 +159,6 @@ func TestFlowersecDependencyUsesPublishedRelease(t *testing.T) {
 		}
 	}
 	assertNoLocalGoModuleReference(t, "go.sum", goSum, flowersecGoModule, "flowersec")
-	assertOnlyCurrentFlowersecGoImports(t, root)
-	assertNoticeDependencies(t, notices, flowersecGoModule, map[string]string{
-		flowersecGoVersion: "https://pkg.go.dev/" + flowersecGoModule + "@" + flowersecGoVersion,
-	})
-	assertNoticeDependencies(t, notices, flowersecCorePackage, map[string]string{
-		flowersecCoreVersion: "https://www.npmjs.com/package/%40floegence%2Fflowersec-core/v/" + flowersecCoreVersion,
-	})
 }
 
 func TestFlowersecGoImportPolicyRejectsRetiredModulePaths(t *testing.T) {
@@ -155,12 +173,7 @@ func TestFlowersecGoImportPolicyRejectsRetiredModulePaths(t *testing.T) {
 		{name: "module root", path: flowersecGoModule, flowersec: true, current: true},
 		{name: "current subpackage", path: flowersecGoModule + "/controlplane", flowersec: true, current: true},
 		{name: "unversioned", path: "github.com/floegence/flowersec/flowersec-go", flowersec: true, current: false},
-		{name: "v1", path: "github.com/floegence/flowersec/flowersec-go/v1", flowersec: true, current: false},
-		{name: "v2", path: "github.com/floegence/flowersec/flowersec-go/" + "v2", flowersec: true, current: false},
-		{name: "v3", path: "github.com/floegence/flowersec/flowersec-go/" + "v3", flowersec: true, current: false},
-		{name: "v4", path: "github.com/floegence/flowersec/flowersec-go/" + "v4", flowersec: true, current: false},
-		{name: "v5", path: "github.com/floegence/flowersec/flowersec-go/" + "v5/controlplane", flowersec: true, current: false},
-		{name: "v6", path: "github.com/floegence/flowersec/flowersec-go/" + "v6", flowersec: true, current: false},
+		{name: "different major", path: path.Dir(flowersecGoModule) + "/v99/controlplane", flowersec: true, current: false},
 		{name: "nearby module", path: "github.com/floegence/flowersec-tools", flowersec: false, current: false},
 	}
 	for _, test := range tests {
@@ -667,8 +680,6 @@ func TestFlowerDocumentationMatchesPublishedFloretBoundaries(t *testing.T) {
 			"Published Floret v7.18.2",
 			"removes terminal forked Effect Attempt history only when source-thread ancestry and execution identity are verified",
 			"desktop-placement-http2-v1",
-			// Historical release review records keep the dependency versions reviewed at that time.
-			"published Flowersec Go v5.7.1 and Core v5.7.1 for Env App, Code App, and Desktop, and Floe Webapp v0.81.5",
 			"Floret ThreadService is the only lifecycle boundary",
 			"one workspace SSE",
 			"redeven-desktop-placement-h2/1",

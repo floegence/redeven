@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	localAuthorizationDBKind          = "redeven.localui.flowersec_authority"
+	localAuthorizationDBKind          = "redeven.localui.flowersec_v7_authority"
 	localAuthorizationDBVersion       = 1
 	localAuthorizationKeyVersion      = 1
 	localAuthorizationPageSize        = 4096
@@ -40,8 +40,7 @@ const (
 	localAuthorizationMaxLogicalBytes = 64 * 1024 * 1024
 	localAuthorizationCleanupBatch    = 512
 	localAuthorizationRetention       = time.Hour
-	localAuthorizationDatabaseFile    = "redeven-localui-authority.sqlite"
-	localAuthorizationKeyringFile     = "flowersec-authority.key"
+	localAuthorizationKeyringFile     = "authority.key"
 	localAuthorizationRecordsSchema   = `CREATE TABLE local_authorization_records (
   lookup_key TEXT PRIMARY KEY NOT NULL,
   record_ciphertext BLOB NOT NULL,
@@ -151,6 +150,10 @@ func (e *localSpendError) Error() string {
 		return "local artifact spend failed"
 	}
 	return e.Code
+}
+
+func localAuthorizationDatabasePath(stateRoot string) string {
+	return filepath.Join(stateRoot, "local-ui", "flowersec-v7", "authority.sqlite")
 }
 
 func openLocalAuthorizationStore(path string) (*localAuthorizationStore, error) {
@@ -1696,7 +1699,7 @@ func RotateLocalAuthorizationKey(stateRoot string) (LocalAuthorizationKeyRotatio
 	if stateRoot == "" || stateRoot == "." {
 		return LocalAuthorizationKeyRotationResult{}, errors.New("missing Local UI state root")
 	}
-	path := filepath.Join(stateRoot, localAuthorizationDatabaseFile)
+	path := localAuthorizationDatabasePath(stateRoot)
 	fresh, err := localAuthorizationDatabaseIsFresh(path)
 	if err != nil {
 		return LocalAuthorizationKeyRotationResult{}, err

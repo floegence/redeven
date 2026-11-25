@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func TestServer_ConnectArtifactStoresOnlyPluginCredentialHash(t *testing.T) {
 		t.Fatalf("artifact envelope is incomplete: %+v", envelope)
 	}
 	if _, err := flowersec.ParseArtifact(envelope.ConnectArtifact); err != nil {
-		t.Fatalf("connect artifact is not a Transport v3 artifact: %v", err)
+		t.Fatalf("parse Flowersec connect artifact: %v", err)
 	}
 	channelID := envelope.ChannelID
 	s.pendingMu.Lock()
@@ -1349,6 +1350,44 @@ func TestServer_Start_UsesActualDynamicPortForDisplayURLs(t *testing.T) {
 	urls := s.DisplayURLs()
 	if len(urls) != 1 || strings.Contains(urls[0], ":0/") {
 		t.Fatalf("DisplayURLs() = %#v, want actual bound port", urls)
+	}
+}
+
+func TestNewIsolatesFlowersecAuthority(t *testing.T) {
+	root := t.TempDir()
+	const sentinel = "not a current authorization store"
+	unscoped := []string{"redeven-localui-authority.sqlite", "flowersec-authority.key"}
+	for _, name := range unscoped {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(sentinel), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfgPath := writeTestConfig(t)
+	opts := Options{Protocol: "https", StateRoot: root, ConfigPath: cfgPath, AppServer: newTestAppServer(t, cfgPath), Agent: &agent.Agent{}}
+	server, err := New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issued, _, _ := issueTestAuthorization(t, server.authStore, "scoped")
+	if err := server.authStore.close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RotateLocalAuthorizationKey(root); err != nil {
+		t.Fatal(err)
+	}
+	server, err = New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.authStore.close()
+	var state string
+	if err := server.authStore.db.QueryRow(`SELECT state FROM local_authorization_records WHERE lookup_key = ?`, issued.LookupKey()).Scan(&state); err != nil || state != "revoked" {
+		t.Fatalf("reopened authorization state = %q, error = %v", state, err)
+	}
+	for _, name := range unscoped {
+		if data, err := os.ReadFile(filepath.Join(root, name)); err != nil || string(data) != sentinel {
+			t.Fatalf("unrelated state %s was modified", name)
+		}
 	}
 }
 

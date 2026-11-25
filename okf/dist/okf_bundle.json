@@ -684,7 +684,7 @@
               "dependencies",
               "terminal"
             ],
-            "summary": "Published Flowersec owns acquisition, framing, retries and connection replacement; Redeven maps exact product authorization onto one current Env App session. Published Flowersec owns Transportv3 connection/session/RPC/streams; Floeterm owns terminal lifecycle.",
+            "summary": "Flowersec owns acquisition, framing, retries, connection replacement, RPC and streams. Redeven maps product authorization onto one current Env App session; Floeterm owns the terminal lifecycle.",
             "section_count": 3
           },
           {
@@ -15087,7 +15087,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-06",
+        "reviewed_at": "2026-11-24",
         "tags": [
           "architecture",
           "dependencies",
@@ -15096,15 +15096,15 @@
         "title": "Runtime transport composition and Env App recovery",
         "type": "Runtime Contract"
       },
-      "body_length": 3851,
-      "summary": "Published Flowersec owns acquisition, framing, retries and connection replacement; Redeven maps exact product authorization onto one current Env App session. Published Flowersec owns Transportv3 connection/session/RPC/streams; Floeterm owns terminal lifecycle.",
+      "body_length": 4192,
+      "summary": "Flowersec owns acquisition, framing, retries, connection replacement, RPC and streams. Redeven maps product authorization onto one current Env App session; Floeterm owns the terminal lifecycle.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Runtime uses terminal-go v0.27.0 and Flowersec Go v7.2.0. Env App and Desktop use Flowersec TypeScript v7.2.0. Public sessions require Transport v5 on both peers and the issuing control plane; there is no wire negotiation. Each Env App shares one current protocol session; switching thread/Activity/Workbench/terminal/file cannot reconnect it. Register complete AI inventory in direct/remote profiles before session freeze; declared methods cannot become router404. Stop is one RPC lifecycle command,no fallback.\n\nPublished WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nEnv App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.\n\nRedeven coordinates its SSH bridge owner with the published acquisition source: wait for Desktop readiness before requesting local credentials and bound the product fetch/body to 15 seconds. Flowersec remains the only protocol retry authority. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Existing published `SessionError` codes supply terminal-disconnect classification without interpreting message text or changing upstream wire contracts.\n\nFlower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.",
-          "char_count": 2576
+          "body": "Runtime uses terminal-go v0.27.0 and Flowersec Go v7.2.0. Env App and Desktop use Flowersec TypeScript v7.2.0. Public sessions require Transport v5 on both peers and the issuing control plane; there is no wire negotiation. Each Env App shares one current protocol session; switching thread/Activity/Workbench/terminal/file cannot reconnect it. Register complete AI inventory in direct/remote profiles before session freeze; declared methods cannot become router404. Stop is one RPC lifecycle command,no fallback.\n\nDesktop and Runtime require compatibility epoch 74 for this transport. Local UI opens only `StateRoot/local-ui/flowersec-v7/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Within it, invalid retained records or a missing decryption key still prevent startup; a valid restart retires outstanding one-shot grants.\n\nPublished WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nEnv App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.\n\nRedeven coordinates its SSH bridge owner with the published acquisition source: wait for Desktop readiness before requesting local credentials and bound the product fetch/body to 15 seconds. Flowersec remains the only protocol retry authority. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Existing published `SessionError` codes supply terminal-disconnect classification without interpreting message text or changing upstream wire contracts.\n\nFlower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.",
+          "char_count": 2987
         },
         {
           "id": "boundaries",
@@ -15117,8 +15117,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "## Transport composition\n- `redeven:go.mod:10` - Source.\n- `redeven:internal/agent/agent.go:20` - Published Flowersec v5 controller, sessions, RPC and byte streams.\n\n## Env App recovery\n\n[Real encrypted-tunnel acceptance](../../internal/runtimeproxy/flower_session_browser_test.go): `REDEVEN_FLOWER_SESSION_ACCEPTANCE=1 go test ./internal/runtimeproxy -run '^TestFlowerSessionBoundBrowserE2E$' -count=1 -v -timeout=6m`. Published Go/browser tunnel, Floe parser and product binding keep one socket/command through 55 s header and 75 s response stalls and SSE silence. Verify cancellation/termination release and oversized body rejection.",
-          "char_count": 636
+          "body": "## Transport composition\n- `redeven:go.mod:10` - Source.\n- `redeven:internal/agent/agent.go:20` - Published Flowersec controller, sessions, RPC and byte streams.\n\n## Env App recovery\n\n[Real encrypted-tunnel acceptance](../../internal/runtimeproxy/flower_session_browser_test.go): `REDEVEN_FLOWER_SESSION_ACCEPTANCE=1 go test ./internal/runtimeproxy -run '^TestFlowerSessionBoundBrowserE2E$' -count=1 -v -timeout=6m`. Published Go/browser tunnel, Floe parser and product binding keep one socket/command through 55 s header and 75 s response stalls and SSE silence. Verify cancellation/termination release and oversized body rejection.",
+          "char_count": 633
         }
       ],
       "evidence": [
@@ -15129,13 +15129,13 @@
           "description": "Source."
         },
         {
-          "id": "redeven:internal/agent/agent.go:20:published flowersec v5 controller, sessions, rpc and byte streams.",
+          "id": "redeven:internal/agent/agent.go:20:published flowersec controller, sessions, rpc and byte streams.",
           "source": "redeven:internal/agent/agent.go",
           "line": 20,
-          "description": "Published Flowersec v5 controller, sessions, RPC and byte streams."
+          "description": "Published Flowersec controller, sessions, RPC and byte streams."
         }
       ],
-      "snippet": "Published Flowersec owns acquisition, framing, retries and connection replacement; Redeven maps exact product authorization onto one current Env App session. Published Flowersec owns Transportv3 connection/session/RPC/streams; Floeterm owns",
+      "snippet": "Flowersec owns acquisition, framing, retries, connection replacement, RPC and streams. Redeven maps product authorization onto one current Env App session; Floeterm owns the terminal lifecycle.",
       "links": [
         {
           "label": "Floret",
@@ -15173,6 +15173,12 @@
           "path": "operations/host-application-setup.md",
           "concept_id": "operations.host-application-setup",
           "title": "Prepare Linux hosts for native applications"
+        },
+        {
+          "label": "RCPP v5 Cloud API",
+          "path": "protocol/rcpp-v5-cloud-api.md",
+          "concept_id": "protocol.rcpp-v5-cloud-api",
+          "title": "RCPP v5 Cloud API"
         }
       ]
     },
@@ -17773,7 +17779,7 @@
         "title": "Independent Gateway qualification",
         "type": "Gateway Contract"
       },
-      "body_length": 2113,
+      "body_length": 2124,
       "summary": "Independent Gateway qualification uses production handlers, real authentication and host placements. Isolated tests cover admission, revocation, recovery and Cloud egress over the selected route. Retain failures and cleanup; product, installer and release evidence are distinct.",
       "sections": [
         {
@@ -17787,8 +17793,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "November 2–3, published Flowersec 5.11.1: four local/SSH/container placements passed pairing, revocation, trust migration, maintenance/reinstall and cleanup. Geometry initially failed; the repair passed 90 multilingual cases and Electron. Isolated credentials qualify setup, not the blocked development Keychain identity. Egress survived reverse loss but not attachment removal; Cloud/destination errors stayed distinct. Uncertain revoke survived refresh without replay; ten DNS reconnects drained SDK callbacks. Three browser engines exercised response loss and exact revoke.\n\nSources: localui gateway_member_browser/center_browser tests, check-gateway-management-ui/setup-electron, gateway-access-electron fixture, GatewayClientsPanel and gatewayegress tests. Git preserves original counts/failures.",
-          "char_count": 801
+          "body": "November 2–3 (before the current transport release): four local/SSH/container placements passed pairing, revocation, trust migration, maintenance/reinstall and cleanup. Geometry initially failed; the repair passed 90 multilingual cases and Electron. Isolated credentials qualify setup, not the blocked development Keychain identity. Egress survived reverse loss but not attachment removal; Cloud/destination errors stayed distinct. Uncertain revoke survived refresh without replay; ten DNS reconnects drained SDK callbacks. Three browser engines exercised response loss and exact revoke.\n\nSources: localui gateway_member_browser/center_browser tests, check-gateway-management-ui/setup-electron, gateway-access-electron fixture, GatewayClientsPanel and gatewayegress tests. Git preserves original counts/failures.",
+          "char_count": 812
         },
         {
           "id": "boundaries",
@@ -19341,7 +19347,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-02",
+        "reviewed_at": "2026-11-24",
         "tags": [
           "access",
           "cloud",
@@ -19353,15 +19359,15 @@
         "title": "RCPP v5 Cloud API",
         "type": "Protocol Contract"
       },
-      "body_length": 771,
+      "body_length": 895,
       "summary": "RCPP v5 separates Cloud authority from route. CloudRuntimeBinding binds Environment/Runtime/Namespace/principal/generation. One Runtime controller owns direct/Gateway enrollment, registration, heartbeat, reserve and recovery; Desktop never duplicates credential ownership.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Cloud discovery and `/api/rcpp/v5` preserve native OAuth, Desktop authorization, environment access and authoritative ticket resolution.\n\nRuntime and Desktop use published Flowersec 5.11.1 only.",
-          "char_count": 194
+          "body": "Cloud discovery and `/api/rcpp/v5` preserve native OAuth, Desktop authorization, environment access and authoritative ticket resolution.\n\nRuntime and Desktop use the same published [Flowersec transport](../architecture/runtime-transport-dependencies.md). RCPP's API version is independent of the transport SDK version.",
+          "char_count": 318
         },
         {
           "id": "boundaries",
@@ -19387,6 +19393,14 @@
         }
       ],
       "snippet": "RCPP v5 separates Cloud authority from route. CloudRuntimeBinding binds Environment/Runtime/Namespace/principal/generation. One Runtime controller owns direct/Gateway enrollment, registration, heartbeat, reserve and recovery; Desktop never ",
+      "links": [
+        {
+          "label": "Flowersec transport",
+          "path": "architecture/runtime-transport-dependencies.md",
+          "concept_id": "architecture.runtime-transport-dependencies",
+          "title": "Runtime transport composition and Env App recovery"
+        }
+      ],
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -25991,5 +26005,5 @@
       ]
     }
   ],
-  "source_sha256": "e509424b08756eaffeb476159ca58e3b15f1f2711a7c878c47923f41daab89fd"
+  "source_sha256": "ee826ea3bfb31d522625665d1e1d6ee7f863649366fefc419db9f2318afb273b"
 }

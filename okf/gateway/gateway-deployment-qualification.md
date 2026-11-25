@@ -17,7 +17,7 @@ Independent Gateway qualification uses production handlers, real authentication 
 
 # Evidence
 
-November 2–3, published Flowersec 5.11.1: four local/SSH/container placements passed pairing, revocation, trust migration, maintenance/reinstall and cleanup. Geometry initially failed; the repair passed 90 multilingual cases and Electron. Isolated credentials qualify setup, not the blocked development Keychain identity. Egress survived reverse loss but not attachment removal; Cloud/destination errors stayed distinct. Uncertain revoke survived refresh without replay; ten DNS reconnects drained SDK callbacks. Three browser engines exercised response loss and exact revoke.
+November 2–3 (before the current transport release): four local/SSH/container placements passed pairing, revocation, trust migration, maintenance/reinstall and cleanup. Geometry initially failed; the repair passed 90 multilingual cases and Electron. Isolated credentials qualify setup, not the blocked development Keychain identity. Egress survived reverse loss but not attachment removal; Cloud/destination errors stayed distinct. Uncertain revoke survived refresh without replay; ten DNS reconnects drained SDK callbacks. Three browser engines exercised response loss and exact revoke.
 
 Sources: localui gateway_member_browser/center_browser tests, check-gateway-management-ui/setup-electron, gateway-access-electron fixture, GatewayClientsPanel and gatewayegress tests. Git preserves original counts/failures.
 

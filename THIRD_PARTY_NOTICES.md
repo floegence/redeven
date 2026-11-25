@@ -5670,7 +5670,7 @@ Flower's headless Chromium browser is installed separately, only after user conf
 
 ## FloeBrowser Projection and Media Collector
 
-Redeven bundles the published `@floegence/floebrowser@0.1.28` SDK and its native element-media collector. The following original license texts cover its JavaScript runtime components and compiled Go dependencies, including Pion WebRTC, mediacommon, the Go runtime and platform-specific modules. They are reproduced from the SDK's verified `dist/THIRD_PARTY_LICENSES.txt`, which is also retained in the computer-helper resource bundle.
+Redeven bundles the published `@floegence/floebrowser@0.1.28` SDK and its native element-media collector. The following notices and license texts cover its distributed components. The complete verified `dist/THIRD_PARTY_LICENSES.txt`, including the upstream development-tool inventory, is retained in the computer-helper resource bundle.
 
 ````text
 # Third-party notices
@@ -5716,12 +5716,6 @@ Builds retain dependency legal comments and include original available license
 and notice files in `dist/THIRD_PARTY_LICENSES.txt`. Installed npm dependencies carry their
 license files where supplied by their maintainers. Development tooling is not
 included in the shipped browser bundle.
-
-The development-only Flowersec transport qualification uses the MIT-licensed
-`@floegence/flowersec-core` 5.2.3 and
-`github.com/floegence/flowersec/flowersec-go/v5` v5.2.2 from
-https://github.com/floegence/flowersec. They are not runtime dependencies or
-included in the FloeBrowser media helper.
 
 ## MIT license (rrweb and MIT components)
 

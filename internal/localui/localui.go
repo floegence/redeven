@@ -467,7 +467,7 @@ func New(opts Options) (*Server, error) {
 	if stateRoot == "" {
 		stateRoot = filepath.Dir(configPath)
 	}
-	authStore, err := openLocalAuthorizationStore(filepath.Join(stateRoot, localAuthorizationDatabaseFile))
+	authStore, err := openLocalAuthorizationStore(localAuthorizationDatabasePath(stateRoot))
 	if err != nil {
 		return nil, fmt.Errorf("open Local UI authorization store: %w", err)
 	}
@@ -520,7 +520,7 @@ func (s *Server) ensureAuthorizationStore() error {
 	if root == "" || root == "." {
 		return errors.New("missing Local UI state root")
 	}
-	store, err := openLocalAuthorizationStore(filepath.Join(root, localAuthorizationDatabaseFile))
+	store, err := openLocalAuthorizationStore(localAuthorizationDatabasePath(root))
 	if err != nil {
 		return fmt.Errorf("open Local UI authorization store: %w", err)
 	}

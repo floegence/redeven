@@ -28,7 +28,7 @@ function errorResponse(message: string, status: number, extras?: Record<string, 
   });
 }
 
-function validV3Artifact(): unknown {
+function validDirectArtifact(): unknown {
 	return JSON.parse('{"correlation":{"tags":[],"v":5},"path":{"candidates":[{"carrier":"websocket","id":"issuer-ws","tls":{"mode":"ca"},"url":"wss://issuer.example/flowersec/v5/direct","wire_profile":"flowersec-direct/5"}],"kind":"direct","listener_audience":"issuer-audience","rendezvous_group_id":"issuer-group","routing_token":"QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI"},"profile":"flowersec/5","scoped":[],"session":{"allowed_suites":[1,2],"channel_id":"issuer-shared","contract_hash_b64u":"xp-mfuQwg2CBB0q3Sg4qbB_dSJTPETdhU7V1TdSNf7s","default_suite":1,"e2ee_psk_b64u":"QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI","establish_timeout_seconds":30,"idle_timeout_seconds":60,"init_expire_at_unix_s":2000000000,"max_inbound_streams":32,"rekey_completion_timeout_seconds":30,"rekey_prepare_timeout_seconds":10,"selected_features":0},"v":5}');
 }
 
@@ -235,7 +235,7 @@ describe('controlplaneApi local access flow', () => {
         plugin_session_credential: 'plugin-generation-secret',
         channel_id: 'ch_local',
         v: 1,
-        connect_artifact: JSON.stringify(validV3Artifact()),
+        connect_artifact: JSON.stringify(validDirectArtifact()),
         critical_scope_projection_json: '{"scope":"proxy.runtime"}',
         spend_scope: {
           v: 1,

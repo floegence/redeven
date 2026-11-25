@@ -3,15 +3,17 @@ type: Runtime Contract
 title: Runtime transport composition and Env App recovery
 tags: [architecture, dependencies, terminal]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
-Published Flowersec owns acquisition, framing, retries and connection replacement; Redeven maps exact product authorization onto one current Env App session. Published Flowersec owns Transportv3 connection/session/RPC/streams; Floeterm owns terminal lifecycle.
+Flowersec owns acquisition, framing, retries, connection replacement, RPC and streams. Redeven maps product authorization onto one current Env App session; Floeterm owns the terminal lifecycle.
 
 # Contract
 
 Runtime uses terminal-go v0.27.0 and Flowersec Go v7.2.0. Env App and Desktop use Flowersec TypeScript v7.2.0. Public sessions require Transport v5 on both peers and the issuing control plane; there is no wire negotiation. Each Env App shares one current protocol session; switching thread/Activity/Workbench/terminal/file cannot reconnect it. Register complete AI inventory in direct/remote profiles before session freeze; declared methods cannot become router404. Stop is one RPC lifecycle command,no fallback.
+
+Desktop and Runtime require compatibility epoch 74 for this transport. Local UI opens only `StateRoot/local-ui/flowersec-v7/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Within it, invalid retained records or a missing decryption key still prevent startup; a valid restart retires outstanding one-shot grants.
 
 Published WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.
 
@@ -29,7 +31,7 @@ Upstream owns acquisition/retry/framing/replacement; product chooses profile and
 
 ## Transport composition
 - `redeven:go.mod:10` - Source.
-- `redeven:internal/agent/agent.go:20` - Published Flowersec v5 controller, sessions, RPC and byte streams.
+- `redeven:internal/agent/agent.go:20` - Published Flowersec controller, sessions, RPC and byte streams.
 
 ## Env App recovery
 
