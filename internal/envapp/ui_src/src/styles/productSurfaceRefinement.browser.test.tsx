@@ -94,7 +94,8 @@ it.each(['soft-neumorphic'] as const)('keeps published palettes and quiet produc
     expect.soft(resolveColor('var(--background)'), `${preset.name} published canvas`).toBe(resolveColor(preset.semanticTokens!['--background']!));
     expect.soft(getComputedStyle(host.firstElementChild!).backgroundColor, `${preset.name} product canvas`).toBe(resolveColor('var(--background)'));
     expect.soft(resolveColor('var(--redeven-stroke-control)'), `${preset.name} control boundary`).toBe(resolveColor('var(--input)'));
-    expect.soft(getComputedStyle(host.querySelector('[data-flower-bottom-mode="chat"]')!).borderTopColor, `${preset.name} chat boundary`).toBe(resolveColor(preset.features?.includes('high-contrast') ? 'var(--foreground)' : 'transparent'));
+    const chatEdge = preset.features?.includes('high-contrast') ? 'var(--foreground)' : mode === 'light' ? 'var(--floe-line)' : 'transparent';
+    expect.soft(getComputedStyle(host.querySelector('[data-flower-bottom-mode="chat"]')!).borderTopColor, `${preset.name} chat boundary`).toBe(resolveColor(chatEdge));
     expect.soft(getComputedStyle(host.querySelector('[data-flower-bottom-mode="input_request"]')!).borderTopColor, `${preset.name} input-request boundary`).toBe(resolveColor('var(--floe-field-edge)'));
     expect.soft(host.querySelector('input')).toBe(field);
     expect.soft(document.activeElement).toBe(field);

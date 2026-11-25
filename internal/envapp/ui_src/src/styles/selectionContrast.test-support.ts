@@ -22,7 +22,7 @@ export function selectionColors() {
     const a = luminance(first), b = luminance(second);
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   };
-  return { rgba, mix, background, contrast };
+  return { rgba, mix, background, luminance, contrast };
 }
 
 export function expectClearSelection(element: HTMLElement, context: string) {

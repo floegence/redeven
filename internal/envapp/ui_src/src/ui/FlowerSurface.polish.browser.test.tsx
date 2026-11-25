@@ -6,7 +6,7 @@ import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { expectSingleInputFocus, expectStableComposerFocus } from '../styles/inputFocus.test-support';
 import { selectionColors } from '../styles/selectionContrast.test-support';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
-import { adapter, renderSurfaceWithAdapterProps, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 const media = commands as unknown as { emulateMediaPreferences: (value: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none'; contrast?: 'more' | 'no-preference' }) => Promise<void> };
@@ -19,10 +19,10 @@ afterEach(async () => {
   await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none', contrast: 'no-preference' });
 });
 
-async function mount(width = 1200) {
+async function mount(width = 1200, surfaceAdapter = adapter()) {
   await page.viewport(width, 850);
   document.documentElement.dataset.floeSurfaceStyle = 'soft-neumorphic';
-  const host = renderSurfaceWithAdapterProps(adapter(), { layout: true });
+  const host = renderSurfaceWithAdapterProps(surfaceAdapter, { layout: true });
   host.style.cssText = 'height:800px;width:100%';
   await waitFor(() => Boolean(host.querySelector('.flower-composer textarea')));
   await frame(); await frame(); await frame();
@@ -103,14 +103,20 @@ it.each(['paper', 'porcelain-dark'])('keeps the composer quiet, stable and reada
   expectSingleInputFocus(editor);
 });
 
-it('distinguishes the writing surface, text and keyboard focus across all theme palettes and materials', async () => {
-  const host = await mount();
+it('distinguishes the editable writing surface on a running thread across all theme palettes and materials', async () => {
+  const running = thread({ status: 'running' });
+  const surfaceAdapter = { ...adapter(), listThreads: async () => [running], loadThread: async () => liveBootstrap(running) };
+  const host = await mount(1200, surfaceAdapter);
+  await waitFor(() => Boolean(host.querySelector(`[data-thread-id="${running.thread_id}"] button`)));
+  await userEvent.click(host.querySelector<HTMLButtonElement>(`[data-thread-id="${running.thread_id}"] button`)!);
+  await waitFor(() => Boolean(host.querySelector('[data-flower-primary-action="stop"]')));
   const composer = host.querySelector<HTMLElement>('.flower-composer')!;
   const editor = composer.querySelector('textarea')!;
+  expect(editor.matches(':read-write')).toBe(true);
   const header = host.querySelector<HTMLElement>('.flower-chat-header')!;
   const root = document.documentElement;
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
-  const { background, contrast, rgba, mix } = selectionColors();
+  const { background, contrast, luminance, rgba, mix } = selectionColors();
   for (const material of ['standard', 'soft-neumorphic']) {
     root.dataset.floeSurfaceStyle = material;
     for (const preset of builtInShellThemePresets) {
@@ -124,16 +130,28 @@ it('distinguishes the writing surface, text and keyboard focus across all theme 
       const style = getComputedStyle(composer);
       const outside = background(composer.parentElement);
       const face = background(editor);
+      const restingEdge = mix(rgba(style.borderTopColor), face);
       const highContrast = preset.features?.includes('high-contrast');
-      if (highContrast) expect.soft(contrast(mix(rgba(style.borderTopColor), face), outside), `${label}: accessible edge`).toBeGreaterThanOrEqual(3);
-      else {
+      if (preset.name === 'porcelain-light' && material === 'soft-neumorphic') {
+        await page.screenshot({ element: host.querySelector<HTMLElement>('.flower-chat-bottom-dock')!, path: '__screenshots__/flower-writing-light.png' });
+      }
+      if (highContrast) expect.soft(contrast(restingEdge, outside), `${label}: accessible edge`).toBeGreaterThanOrEqual(3);
+      else if (preset.mode === 'light') {
+        expect.soft(luminance(face), `${label}: writable face is not recessed`).toBeGreaterThanOrEqual(luminance(outside));
+        expect.soft(contrast(restingEdge, face), `${label}: distinguishable edge`).toBeGreaterThanOrEqual(1.12);
+        expect.soft(contrast(restingEdge, face), `${label}: quiet edge`).toBeLessThan(1.6);
+      } else {
         expect(style.borderTopColor, `${label}: no resting outline`).toBe('rgba(0, 0, 0, 0)');
         expect.soft(contrast(face, outside), `${label}: distinct writing surface`).toBeGreaterThanOrEqual(1.15);
       }
       for (const state of ['rest', 'hover']) {
         if (state === 'hover') await userEvent.hover(editor);
         const surface = background(editor);
-        if (state === 'hover') expect(surface, `${label}: hover cue`).not.toEqual(face);
+        if (state === 'hover' && preset.mode === 'light') {
+          expect.soft(surface, `${label}: hovering does not dim the paper`).toEqual(face);
+          const hoveredEdge = mix(rgba(style.borderTopColor), surface);
+          if (!highContrast) expect.soft(contrast(hoveredEdge, surface), `${label}: hover cue`).toBeGreaterThan(contrast(restingEdge, face));
+        } else if (state === 'hover') expect(surface, `${label}: hover cue`).not.toEqual(face);
         for (const ink of [getComputedStyle(editor), getComputedStyle(editor, '::placeholder')]) {
           const paint = rgba(ink.color);
           paint[3] *= Number(ink.opacity);
