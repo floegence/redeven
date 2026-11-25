@@ -1233,6 +1233,7 @@ export default mergeConfig(viteConfig, defineConfig({
           { page },
           preferences: {
             colorScheme?: null | 'light' | 'dark';
+            contrast?: null | 'more' | 'no-preference';
             forcedColors?: null | 'active' | 'none';
             reducedMotion?: null | 'reduce' | 'no-preference';
           },

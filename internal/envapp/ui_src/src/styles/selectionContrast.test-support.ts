@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 
 // Resolve layered product surfaces before measuring visible text and selection.
-function selectionColors() {
+export function selectionColors() {
   const canvas = document.createElement('canvas').getContext('2d')!;
   const rgba = (color: string): number[] => {
     canvas.clearRect(0, 0, 1, 1);

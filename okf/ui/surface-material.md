@@ -3,7 +3,7 @@ type: UI Contract
 title: Shared surface material
 tags: [ui, desktop, flower, themes, performance]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ Flower's five petals meet beneath the yellow center. Navigation follows host siz
 
 ## Composer and layers
 
-Use one stable Floe composer fill/edge regardless of internal focus. Plus attachment leads; permission is unframed text/mode icon with focus underline. Dedicated pages keep equal 8 px side/bottom insets, concentric Send and shared chat/approval/input frame; coarse targets at least 44 px. Companions keep radius/height/editor identity.
+The dedicated chat composer separates from the canvas by a theme-relative fill rather than a resting outline; hovering the editor deepens the fill. Keep a distinguishable edge for increased contrast and system colors. [Keyboard focus](input-focus-boundaries.md) never resizes the surface. Plus attachment leads; permission is unframed text/mode icon with focus underline. Dedicated pages keep equal 8 px side/bottom insets, concentric Send and shared chat/approval/input geometry; coarse targets at least 44 px. Companions keep their existing treatment and editor identity.
 
 Published popover/presence owns all composer layers; exits inert immediately and reversible. Preserve hover context content/scroll while hidden. Slash rows use wrapped localized descriptions; one `/compact` requests unfinished Goal continuation via pointer/keyboard.
 

@@ -3,18 +3,20 @@ import './flower-feature.css';
 import { afterEach, expect, it } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
-import { expectStableComposerFocus } from '../styles/inputFocus.test-support';
+import { expectSingleInputFocus, expectStableComposerFocus } from '../styles/inputFocus.test-support';
+import { selectionColors } from '../styles/selectionContrast.test-support';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { adapter, renderSurfaceWithAdapterProps, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-const media = commands as unknown as { emulateMediaPreferences: (value: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none' }) => Promise<void> };
+const media = commands as unknown as { emulateMediaPreferences: (value: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none'; contrast?: 'more' | 'no-preference' }) => Promise<void> };
 afterEach(async () => {
   document.documentElement.removeAttribute('data-floe-surface-style');
   document.documentElement.removeAttribute('data-floe-shell-theme');
+  document.documentElement.removeAttribute('data-floe-theme-features');
   document.documentElement.removeAttribute('style');
   document.documentElement.classList.remove('dark', 'light');
-  await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' });
+  await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none', contrast: 'no-preference' });
 });
 
 async function mount(width = 1200) {
@@ -98,8 +100,65 @@ it.each(['paper', 'porcelain-dark'])('keeps the composer quiet, stable and reada
   expect(composer.getBoundingClientRect().right).toBeLessThanOrEqual(390);
   await page.screenshot({ element: composer, path: '__screenshots__/flower-composer-polish-' + theme + '-390.png' });
   await media.emulateMediaPreferences({ forcedColors: 'active' });
-  expectStableComposerFocus(editor);
+  expectSingleInputFocus(editor);
 });
+
+it('distinguishes the writing surface, text and keyboard focus across all theme palettes and materials', async () => {
+  const host = await mount();
+  const composer = host.querySelector<HTMLElement>('.flower-composer')!;
+  const editor = composer.querySelector('textarea')!;
+  const header = host.querySelector<HTMLElement>('.flower-chat-header')!;
+  const root = document.documentElement;
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  const { background, contrast, rgba, mix } = selectionColors();
+  for (const material of ['standard', 'soft-neumorphic']) {
+    root.dataset.floeSurfaceStyle = material;
+    for (const preset of builtInShellThemePresets) {
+      root.dataset.floeShellTheme = preset.name;
+      root.dataset.floeThemeFeatures = (preset.features ?? []).join(' ');
+      root.classList.toggle('dark', preset.mode === 'dark');
+      root.classList.toggle('light', preset.mode === 'light');
+      const label = `${preset.name}/${material}`;
+      await userEvent.hover(header);
+      editor.blur();
+      const style = getComputedStyle(composer);
+      const outside = background(composer.parentElement);
+      const face = background(editor);
+      const highContrast = preset.features?.includes('high-contrast');
+      if (highContrast) expect.soft(contrast(mix(rgba(style.borderTopColor), face), outside), `${label}: accessible edge`).toBeGreaterThanOrEqual(3);
+      else {
+        expect(style.borderTopColor, `${label}: no resting outline`).toBe('rgba(0, 0, 0, 0)');
+        expect.soft(contrast(face, outside), `${label}: distinct writing surface`).toBeGreaterThanOrEqual(1.15);
+      }
+      for (const state of ['rest', 'hover']) {
+        if (state === 'hover') await userEvent.hover(editor);
+        const surface = background(editor);
+        if (state === 'hover') expect(surface, `${label}: hover cue`).not.toEqual(face);
+        for (const ink of [getComputedStyle(editor), getComputedStyle(editor, '::placeholder')]) {
+          const paint = rgba(ink.color);
+          paint[3] *= Number(ink.opacity);
+          expect.soft(contrast(mix(paint, surface), surface), `${label}/${state}: legible ${ink.color}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      await userEvent.click(editor);
+      const pointerEdge = mix(rgba(style.borderTopColor), background(editor));
+      if (highContrast) expect.soft(contrast(pointerEdge, outside), `${label}: pointer edge`).toBeGreaterThanOrEqual(3);
+      else expect.soft(contrast(pointerEdge, background(editor)), `${label}: subtle pointer edge`).toBeLessThan(2);
+      await userEvent.keyboard('{Tab}');
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+      expect(document.activeElement === editor, `${label}: Tab returns to the editor`).toBe(true);
+      const focusedFace = background(editor);
+      expect.soft(contrast(mix(rgba(style.borderTopColor), focusedFace), focusedFace), `${label}: keyboard focus`).toBeGreaterThanOrEqual(3);
+    }
+  }
+  await userEvent.fill(editor, 'Keep this draft');
+  editor.setSelectionRange(5, 9);
+  await media.emulateMediaPreferences({ contrast: 'more' });
+  const face = background(editor);
+  expect(contrast(mix(rgba(getComputedStyle(composer).borderTopColor), face), face)).toBeGreaterThanOrEqual(3);
+  expect(document.activeElement === editor).toBe(true);
+  expect([editor.value, editor.selectionStart, editor.selectionEnd]).toEqual(['Keep this draft', 5, 9]);
+}, 30_000);
 
 it('reverses a closing menu without remounting or losing its search', async () => {
   const host = await mount();

@@ -24397,7 +24397,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-24",
         "tags": [
           "accessibility",
           "desktop",
@@ -24408,15 +24408,15 @@
         "title": "Input focus boundaries",
         "type": "UI Contract"
       },
-      "body_length": 1945,
+      "body_length": 1876,
       "summary": "Published Floe owns focus presentation; Redeven supplies layout, semantic state and explicit compound-input boundaries. Buttons, links, checkboxes, and switches retain their distinct keyboard focus indicators; buttons inside an input boundary follow the upstream compound-control treatment.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## One visible boundary\nOrdinary inputs, textareas, and native selects consume Floe's default rule. Focus never changes border width, padding, or dimensions.\n\nFlower's lightweight permission trigger deliberately stays transparent and marks keyboard focus with a label underline instead of a filled capsule.\n\nFlower's transcript viewport retains keyboard focus for scrolling and its context menu, but paints no outer focus outline or shadow: the clipped scroll boundary must not turn Floe's generic focus ring into a horizontal line above the composer. This exemption belongs only to the transcript viewport; its interactive descendants retain their keyboard indicators.\n\n## Published ownership\nDesktop Welcome, Env App, and Flower consume the same released Floe dependency. Product selectors may define normal and hover appearance without duplicating Floe's focus rules. Flower's persistent chat composer maps the published `--floe-input-focus-color` token to its existing field edge, keeping focus handoffs and thread switches visually quiet, including forced colors. Approval and input-request fields retain their ordinary focus behavior. It does not copy CSS rules or load the full renderer stylesheet into that document.",
-          "char_count": 1224
+          "body": "## One visible boundary\nOrdinary inputs, textareas, and native selects consume Floe's default rule. Focus never changes border width, padding, or dimensions.\n\nFlower's lightweight permission trigger deliberately stays transparent and marks keyboard focus with a label underline instead of a filled capsule.\n\nFlower's transcript viewport retains keyboard focus for scrolling and its context menu, but paints no outer focus outline or shadow: the clipped scroll boundary must not turn Floe's generic focus ring into a horizontal line above the composer. This exemption belongs only to the transcript viewport; its interactive descendants retain their keyboard indicators.\n\n## Published ownership\nDesktop Welcome, Env App, and Flower consume the same released Floe dependency. Flower's dedicated chat composer uses the published compound-field boundary: typing after a click stays quiet, Tab navigation identifies the editor, and toolbar controls retain their own focus indicators. Programmatic handoffs do not pulse the frame. Forced colors use system ink and focus colors. Companion, embedded, approval, and input-request fields retain their own treatment.",
+          "char_count": 1155
         },
         {
           "id": "boundaries",
@@ -24451,6 +24451,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Shared surface material",
+          "path": "ui/surface-material.md",
+          "concept_id": "ui.surface-material",
+          "title": "Shared surface material"
         }
       ]
     },
@@ -25369,7 +25375,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-24",
         "tags": [
           "desktop",
           "flower",
@@ -25380,15 +25386,15 @@
         "title": "Shared surface material",
         "type": "UI Contract"
       },
-      "body_length": 3692,
+      "body_length": 3930,
       "summary": "Published Floe owns material and motion. Both first-party renderers set `theme.defaultSurfaceStyle: soft-neumorphic`; [published dependencies](../architecture/env-app-upstream-web-dependencies.md) own versions/registry requirements. Use released Button/Card/selection/progress/Dialog/FloatingWindow treatments; hover preserves selected fill/text.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Business content stays flat.\n\n## Checkbox states\nUnchecked faces remain hollow with a visible 1px control edge; checked/mixed faces use primary fill and a check/minus. Disabled faces retain the distinction. Published Floe owns this recipe and 24px/44px pointer targets. Single-line faces center within those targets; description controls retain first-line alignment. Model names and choices share the published small-control row scale and native labels with stable inputs; metadata and edit/reset actions remain independent. Acceptance checks state shape/contrast, repeated selection, focus/scroll continuity and saved intent.\n\n## Icons\nConsume Floe's icons subpath: 24-unit rounded rails,1.5-unit strokes,13% idle faces/filled selection. Desktop Activity Bar/mobile tabs pass actual active/expanded state; hover changes ink only. Monitoring uses rounded pulse/soft area, Switch Environment opposing arrows, Web Services globe. The Plugins icon fills for the selected [plugin destination](plugin-center-interaction.md) or an expanded launcher; environment switching is momentary.\n\nFlower's five petals meet beneath the yellow center. Navigation follows host size/state with outlined idle and filled selected petals/seams; geometry stays stable, brand/Workbench artwork unchanged. Detail masks reveal actual theme surface; forced colors use system ink. Verify live selection/disclosure/mobile editor retention and seam/icon contrast, not static SVG alone.\n\n## Composer and layers\n\nUse one stable Floe composer fill/edge regardless of internal focus. Plus attachment leads; permission is unframed text/mode icon with focus underline. Dedicated pages keep equal 8 px side/bottom insets, concentric Send and shared chat/approval/input frame; coarse targets at least 44 px. Companions keep radius/height/editor identity.\n\nPublished popover/presence owns all composer layers; exits inert immediately and reversible. Preserve hover context content/scroll while hidden. Slash rows use wrapped localized descriptions; one `/compact` requests unfinished Goal continuation via pointer/keyboard.\n\nModel/permission controls retain owner across toolbar/More. Floe clamps and chooses side before paint, flips travel/origin together and honors reduced motion. Eye/ShieldCheck/Unlock map to modes. Moving open controls preserves focus and anchor. Unavailable models stay visible but disabled; no replacement setup or lost draft/search. Hidden Activity retains transcript/toolbar allocation; restore rail width before layout, never size from hidden zero width.",
-          "char_count": 2542
+          "body": "Business content stays flat.\n\n## Checkbox states\nUnchecked faces remain hollow with a visible 1px control edge; checked/mixed faces use primary fill and a check/minus. Disabled faces retain the distinction. Published Floe owns this recipe and 24px/44px pointer targets. Single-line faces center within those targets; description controls retain first-line alignment. Model names and choices share the published small-control row scale and native labels with stable inputs; metadata and edit/reset actions remain independent. Acceptance checks state shape/contrast, repeated selection, focus/scroll continuity and saved intent.\n\n## Icons\nConsume Floe's icons subpath: 24-unit rounded rails,1.5-unit strokes,13% idle faces/filled selection. Desktop Activity Bar/mobile tabs pass actual active/expanded state; hover changes ink only. Monitoring uses rounded pulse/soft area, Switch Environment opposing arrows, Web Services globe. The Plugins icon fills for the selected [plugin destination](plugin-center-interaction.md) or an expanded launcher; environment switching is momentary.\n\nFlower's five petals meet beneath the yellow center. Navigation follows host size/state with outlined idle and filled selected petals/seams; geometry stays stable, brand/Workbench artwork unchanged. Detail masks reveal actual theme surface; forced colors use system ink. Verify live selection/disclosure/mobile editor retention and seam/icon contrast, not static SVG alone.\n\n## Composer and layers\n\nThe dedicated chat composer separates from the canvas by a theme-relative fill rather than a resting outline; hovering the editor deepens the fill. Keep a distinguishable edge for increased contrast and system colors. [Keyboard focus](input-focus-boundaries.md) never resizes the surface. Plus attachment leads; permission is unframed text/mode icon with focus underline. Dedicated pages keep equal 8 px side/bottom insets, concentric Send and shared chat/approval/input geometry; coarse targets at least 44 px. Companions keep their existing treatment and editor identity.\n\nPublished popover/presence owns all composer layers; exits inert immediately and reversible. Preserve hover context content/scroll while hidden. Slash rows use wrapped localized descriptions; one `/compact` requests unfinished Goal continuation via pointer/keyboard.\n\nModel/permission controls retain owner across toolbar/More. Floe clamps and chooses side before paint, flips travel/origin together and honors reduced motion. Eye/ShieldCheck/Unlock map to modes. Moving open controls preserves focus and anchor. Unavailable models stay visible but disabled; no replacement setup or lost draft/search. Hidden Activity retains transcript/toolbar allocation; restore rail width before layout, never size from hidden zero width.",
+          "char_count": 2780
         },
         {
           "id": "boundaries",
@@ -25429,6 +25435,12 @@
           "path": "architecture/env-app-upstream-web-dependencies.md",
           "concept_id": "architecture.env-app-upstream-web-dependencies",
           "title": "Env App upstream web dependencies"
+        },
+        {
+          "label": "Keyboard focus",
+          "path": "ui/input-focus-boundaries.md",
+          "concept_id": "ui.input-focus-boundaries",
+          "title": "Input focus boundaries"
         },
         {
           "label": "plugin destination",
@@ -26005,5 +26017,5 @@
       ]
     }
   ],
-  "source_sha256": "b60844ea71dfd0f33169fa284f21bcad543abace380644b7803534712ceb490c"
+  "source_sha256": "15b555f41446cefc5333a6ddc231f6aac33ffad30754688e8aa70bc7b7af70d7"
 }

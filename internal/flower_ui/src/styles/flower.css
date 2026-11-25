@@ -9634,6 +9634,46 @@ button.flower-chat-md-link {
   padding: 0.875rem 0.875rem 0.5rem;
 }
 
+.flower-surface[data-flower-presentation='full']:where(:not(.flower-surface-embedded, [data-flower-warmup='true']))
+  .flower-composer[data-flower-bottom-mode='chat']:where(:not([data-flower-attachment-drag='true'])) {
+  --flower-writing-edge: transparent;
+  --floe-input-focus-color: var(--flower-writing-edge);
+  border-color: var(--flower-writing-edge);
+  background: color-mix(in srgb, var(--foreground) 12%, var(--flower-chat-surface));
+  transition: none;
+
+  & textarea {
+    color: color-mix(in srgb, var(--foreground) 88%, contrast-color(var(--flower-chat-surface)));
+  }
+  & textarea::placeholder {
+    color: color-mix(in srgb, currentColor 40%, var(--muted-foreground));
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    &:has(textarea:hover) {
+      background: color-mix(in srgb, var(--foreground) 14%, var(--flower-chat-surface));
+    }
+    &:where(:has(textarea:hover:focus)) {
+      --flower-writing-edge: color-mix(in srgb, var(--foreground) 13%, transparent);
+    }
+  }
+
+  :root[data-floe-theme-features~='high-contrast'] & {
+    --flower-writing-edge: var(--foreground);
+  }
+  @media (prefers-contrast: more) {
+    & { --flower-writing-edge: var(--foreground); }
+  }
+  &[data-flower-tab-navigation]:has(textarea:focus-visible) {
+    --flower-writing-edge: var(--muted-foreground);
+  }
+  @media (forced-colors: active) {
+    & { border-color: ButtonText; }
+    &:focus-within { border-color: Highlight; }
+  }
+}
+
 .flower-surface[data-flower-presentation='full'] .flower-composer[data-flower-bottom-mode='chat'] .flower-composer-footer {
   align-items: center;
   margin-inline: calc(var(--flower-composer-control-inset) - 0.875rem);

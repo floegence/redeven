@@ -75,7 +75,10 @@ it.each(['soft-neumorphic'] as const)('keeps published palettes and quiet produc
     theme = useTheme();
     return <div class="redeven-surface-main" style={{ padding: '24px' }}>
       <Card><FlowerNavigationIcon /><Input aria-label="Workspace draft" value="Retained workspace" /></Card>
-      <div class="flower-surface"><div class="flower-composer" data-floe-input-surface="" data-floe-surface="inset"><textarea aria-label="Flower draft" /></div></div>
+      <div class="flower-surface" data-flower-presentation="full"><div class="flower-chat-shell">
+        <div class="flower-composer" data-flower-bottom-mode="chat" data-floe-input-surface="" data-floe-surface="inset"><textarea aria-label="Flower draft" /></div>
+        <div class="flower-composer" data-flower-bottom-mode="input_request" data-floe-input-surface="" data-floe-surface="inset"><textarea aria-label="Requested answer" /></div>
+      </div></div>
     </div>;
   }
   dispose = render(() => <FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', defaultSurfaceStyle: material, shellPresets: builtInShellThemePresets } }}><Content /></FloeProvider>, host);
@@ -91,7 +94,8 @@ it.each(['soft-neumorphic'] as const)('keeps published palettes and quiet produc
     expect.soft(resolveColor('var(--background)'), `${preset.name} published canvas`).toBe(resolveColor(preset.semanticTokens!['--background']!));
     expect.soft(getComputedStyle(host.firstElementChild!).backgroundColor, `${preset.name} product canvas`).toBe(resolveColor('var(--background)'));
     expect.soft(resolveColor('var(--redeven-stroke-control)'), `${preset.name} control boundary`).toBe(resolveColor('var(--input)'));
-    expect.soft(getComputedStyle(host.querySelector('.flower-composer')!).borderTopColor, `${preset.name} composer control boundary`).toBe(resolveColor('var(--input)'));
+    expect.soft(getComputedStyle(host.querySelector('[data-flower-bottom-mode="chat"]')!).borderTopColor, `${preset.name} chat boundary`).toBe(resolveColor(preset.features?.includes('high-contrast') ? 'var(--foreground)' : 'transparent'));
+    expect.soft(getComputedStyle(host.querySelector('[data-flower-bottom-mode="input_request"]')!).borderTopColor, `${preset.name} input-request boundary`).toBe(resolveColor('var(--floe-field-edge)'));
     expect.soft(host.querySelector('input')).toBe(field);
     expect.soft(document.activeElement).toBe(field);
     expect.soft([field.value, field.selectionStart, field.selectionEnd]).toEqual(['Retained workspace', 2, 8]);

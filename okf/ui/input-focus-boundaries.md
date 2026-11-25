@@ -3,7 +3,7 @@ type: UI Contract
 title: Input focus boundaries
 tags: [ui, desktop, flower, accessibility, focus]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ Flower's lightweight permission trigger deliberately stays transparent and marks
 Flower's transcript viewport retains keyboard focus for scrolling and its context menu, but paints no outer focus outline or shadow: the clipped scroll boundary must not turn Floe's generic focus ring into a horizontal line above the composer. This exemption belongs only to the transcript viewport; its interactive descendants retain their keyboard indicators.
 
 ## Published ownership
-Desktop Welcome, Env App, and Flower consume the same released Floe dependency. Product selectors may define normal and hover appearance without duplicating Floe's focus rules. Flower's persistent chat composer maps the published `--floe-input-focus-color` token to its existing field edge, keeping focus handoffs and thread switches visually quiet, including forced colors. Approval and input-request fields retain their ordinary focus behavior. It does not copy CSS rules or load the full renderer stylesheet into that document.
+Desktop Welcome, Env App, and Flower consume the same released Floe dependency. Flower's dedicated chat composer uses the published compound-field boundary: typing after a click stays quiet, Tab navigation identifies the editor, and toolbar controls retain their own focus indicators. Programmatic handoffs do not pulse the frame. Forced colors use system ink and focus colors. Companion, embedded, approval, and input-request fields retain their own treatment.
 
 # Boundaries
 

@@ -1282,6 +1282,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let attachmentPickerSessionKey = '';
   let surfaceDisposed = false;
   const [composerFocused, setComposerFocused] = createSignal(false);
+  const [composerTabNavigation, setComposerTabNavigation] = createSignal(false);
+  createEffect(() => {
+    if (presentation() !== 'full' || props.embeddedConversation) return;
+    const tab = (event: KeyboardEvent) => { if (event.key === 'Tab') setComposerTabNavigation(true); };
+    const pointer = () => setComposerTabNavigation(false);
+    document.addEventListener('keydown', tab, true);
+    document.addEventListener('pointerdown', pointer, true);
+    onCleanup(() => {
+      document.removeEventListener('keydown', tab, true);
+      document.removeEventListener('pointerdown', pointer, true);
+    });
+  });
   const [composerHistoryBrowsing, setComposerHistoryBrowsing] = createSignal(false);
   const [composerHistoryAnnouncement, setComposerHistoryAnnouncement] = createSignal('');
   let composerApprovalCardRef: HTMLElement | undefined;
@@ -15291,6 +15303,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 )}
                 aria-busy={composerReferenceMutationCount() > 0 ? 'true' : undefined}
                 data-flower-bottom-mode={bottomActionMode()}
+                data-flower-tab-navigation={composerTabNavigation() || undefined}
                 data-flower-companion-compact={companionCompactComposer() ? 'true' : undefined}
                 data-flower-attachment-drag={attachmentDragActive() ? 'true' : undefined}
                 data-flower-text-entry={(bottomActionMode() === 'chat' || (bottomActionMode() === 'input_request' && activeInputQuestionUsesTextEditor())) && !composerTextareaDisabled() ? 'true' : undefined}
