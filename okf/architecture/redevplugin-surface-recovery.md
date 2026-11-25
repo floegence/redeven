@@ -7,7 +7,7 @@ reviewed_at: "2026-11-17"
 ---
 # Summary
 
-Env App owns one authenticated plugin client, shared scope and installation observer. Panel closure or reconnect retains exact request identity and outcome. Refreshing a surface never repeats a business operation.
+Env App owns one authenticated plugin client, shared scope and installation observer. Panel closure or reconnect retains exact request identity and outcome. Refreshing a surface never repeats a business operation. Retry checks the current inventory before reopening the failed surface and leaves healthy sibling frames mounted.
 
 # Contract
 

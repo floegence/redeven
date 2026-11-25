@@ -145,6 +145,7 @@ Repository knowledge derived from current source, generated contracts and releas
 - [Workbench terminal interaction](ui/workbench-terminal-interaction.md)
 - [Terminal fonts across client devices](ui/terminal-fonts.md)
 - [Terminal session groups](ui/terminal-session-groups.md)
+- [Terminal session titles](ui/terminal-session-titles.md)
 - [Plugin package review](ui/plugin-package-review.md)
 - [File icon presentation](ui/file-icon-presentation.md)
 - [Files context menus](ui/files-context-menu.md)

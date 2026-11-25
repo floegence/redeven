@@ -9,13 +9,15 @@ reviewed_at: "2026-11-23"
 
 Published `agent.conversation` embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK, Source, permissions and resources; Floret owns history and execution. Saved and temporary sessions share authorization but have different retention.
 
+# Contract
+
+## Development bindings and reply identity
+
 Drafts use the same SDK with development resources. The host library in a draft contains only host conversations created within that binding, with stable IDs for create, list, reopen, read, send and manage. A user-selected ordinary conversation still needs the trusted picker. Installing a draft neither exposes preview conversations nor transfers authorization. Ordinary installed library access remains subject to installation grants.
 
 For either lifetime, `client.read` operation `conversation.reply` reads one original send by request ID within the supplied conversation. Only completed results carry ordered final assistant text. Failed replies may carry a scoped `failure_code` from the original execution, never raw provider diagnostics. Pages do not execute the model. Observations may contain previews; they are not evidence of a complete answer.
 
 Floret's canonical send lookup distinguishes a queued input, removal, redirection to another command and admission to its own turn. A removed input settles as cancelled. A redirected input has no independent answer; the reply is interrupted. Later work on the same thread cannot supply either result. The older receipt vocabulary projects interruption as failure.
-
-# Contract
 
 ## Public integration
 
