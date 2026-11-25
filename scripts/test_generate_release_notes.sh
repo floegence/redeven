@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 script_path="${repo_root}/scripts/generate_release_notes.sh"
-tmpdir="$(mktemp -d)"
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/redeven-release-notes.XXXXXX")"
 
 cleanup() {
   rm -rf "${tmpdir}"

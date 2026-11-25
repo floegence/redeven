@@ -21,7 +21,7 @@ fi
 
 node --test "$ROOT_DIR/scripts/check_staged_third_party_notices.test.mjs"
 
-tmpdir="$(mktemp -d)"
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/redeven-git-hooks.XXXXXX")"
 trap 'rm -rf "$tmpdir"' EXIT
 repo="$tmpdir/repo"
 gate_log="$tmpdir/gate.log"
