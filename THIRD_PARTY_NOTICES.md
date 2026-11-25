@@ -3856,6 +3856,43 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Bundled Shell Marks
+
+The program selector uses these unmodified theSVG marks under their [per-icon licenses](https://github.com/GLINCKER/thesvg/blob/8731f4b62fea303b022e4aa0125783aeb42c3ea5/src/data/icons.json). The theSVG MIT and CC0 texts are reproduced in this notice.
+
+| Brand asset | License | Pinned source | Bundled file | Modification |
+| --- | --- | --- | --- | --- |
+| Bash | MIT | [gnu-bash/mono](https://github.com/GLINCKER/thesvg/blob/8731f4b62fea303b022e4aa0125783aeb42c3ea5/public/icons/gnu-bash/mono.svg) | `internal/envapp/ui_src/src/ui/widgets/shell-icons/bash.svg` | No |
+| Zsh | CC0-1.0 | [zsh/mono](https://github.com/GLINCKER/thesvg/blob/8731f4b62fea303b022e4aa0125783aeb42c3ea5/public/icons/zsh/mono.svg) | `internal/envapp/ui_src/src/ui/widgets/shell-icons/zsh.svg` | No |
+| Nushell | CC0-1.0 | [nushell/mono](https://github.com/GLINCKER/thesvg/blob/8731f4b62fea303b022e4aa0125783aeb42c3ea5/public/icons/nushell/mono.svg) | `internal/envapp/ui_src/src/ui/widgets/shell-icons/nu.svg` | No |
+| PowerShell | MIT | [powershell/default](https://github.com/GLINCKER/thesvg/blob/8731f4b62fea303b022e4aa0125783aeb42c3ea5/public/icons/powershell/default.svg) | `internal/envapp/ui_src/src/ui/widgets/shell-icons/pwsh.svg` | No |
+
+### Official Bash Logo MIT License
+
+```text
+MIT License
+
+Copyright (c) 2016 ol' dirty bashnerds
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Sparkle 2.9.4
 
 Redeven Desktop includes Sparkle 2.9.4 for signed macOS in-app updates. Sparkle

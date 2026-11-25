@@ -491,6 +491,26 @@ function collectTerminalAgentIconAssets() {
   };
 }
 
+function renderTerminalShellIconNotices() {
+  const upstream = 'https://github.com/GLINCKER/thesvg/blob/8731f4b62fea303b022e4aa0125783aeb42c3ea5';
+  const root = 'internal/envapp/ui_src/src/ui/widgets/shell-icons';
+  const assets = [
+    ['Bash', 'bash.svg', 'gnu-bash/mono', 'MIT', 'edee96774ff71b672c429c28eb092ab13373677157c86abe7edb0dd699e07986'],
+    ['Zsh', 'zsh.svg', 'zsh/mono', 'CC0-1.0', 'c0c836eafe90c77964d8db37297332ac2c38e54c85fa873169e5f3ddb1ff2241'],
+    ['Nushell', 'nu.svg', 'nushell/mono', 'CC0-1.0', 'b5d43e8a91511ee735f753d3a3d217c3d4c59ec545259a9bf32cc38f231474b9'],
+    ['PowerShell', 'pwsh.svg', 'powershell/default', 'MIT', 'f72bc9843ff04005045b659f1ce960d03ddf7707fe02cb5d3dee373914a6d750'],
+  ];
+  if (JSON.stringify(fs.readdirSync(path.join(repoRoot, root)).sort()) !== JSON.stringify(assets.map(asset => asset[1]).sort())) {
+    throw new Error('Bundled shell icons must exactly match the reviewed assets');
+  }
+  const rows = assets.map(([label, file, slug, license, upstreamHash]) => {
+    verifyBundledIconIntegrity({filePath: path.join(repoRoot, root, file), bundledSha256: upstreamHash, upstreamSha256: upstreamHash, modified: false});
+    return {label, license, file: `\`${root}/${file}\``, source: `[${slug}](${upstream}/public/icons/${slug}.svg)`, modified: 'No'};
+  });
+  const bashLicense = readRegularFile(path.join(repoRoot, 'assets/licenses/official-bash-logo-MIT.txt'), 'utf8').trim();
+  return `The program selector uses these unmodified theSVG marks under their [per-icon licenses](${upstream}/src/data/icons.json). The theSVG MIT and CC0 texts are reproduced in this notice.\n\n${renderTerminalAgentIconTable(rows)}\n\n${renderTerminalAgentIconLicenses([{label: 'Official Bash Logo', license: 'MIT', text: bashLicense}])}`;
+}
+
 function collectContainerServiceIconAssets() {
   const manifest = readJSON(containerServiceIconManifestPath);
   if (manifest.schema_version !== 1) throw new Error('container service icon manifest schema_version must be 1');
@@ -1151,6 +1171,10 @@ The following icons are redistributed from pinned upstream revisions. Product na
 ${renderTerminalAgentIconTable(terminalAgentIcons.rows)}
 
 ${renderTerminalAgentIconLicenses(terminalAgentIcons.licenseNotices)}
+
+## Bundled Shell Marks
+
+${renderTerminalShellIconNotices()}
 
 ${renderSparkleNotices()}
 

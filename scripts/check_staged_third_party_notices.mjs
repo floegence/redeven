@@ -33,6 +33,7 @@ const assetRoots = [
   'assets/licenses/',
   'internal/envapp/ui_src/public/agent-cli-icons/',
   'internal/envapp/ui_src/public/container-service-icons/',
+  'internal/envapp/ui_src/src/ui/widgets/shell-icons/',
 ];
 const packageRoots = ['desktop', 'internal/envapp/ui_src', 'internal/codeapp/ui_src'];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });

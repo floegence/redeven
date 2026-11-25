@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
+import { access, constants, mkdir, mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -63,8 +63,32 @@ const create = async (program, name) => {
   await dialog().getByTestId('terminal-group-path-input').fill(project);
   await expect(dialog().getByRole('combobox')).toHaveText('Default shell (Zsh)');
   await dialog().getByRole('combobox').click();
-  for (const label of ['Default shell (Zsh)','Zsh','Bash','Pi','Codex','Claude Code','OpenCode']) await expect(page.getByRole('option',{name:label,exact:true})).toBeVisible();
-  await page.getByRole('option',{name:program,exact:true}).click();
+  const options = page.getByRole('listbox').getByRole('option');
+  assert.deepEqual((await options.allTextContents()).slice(0,5), ['Default shell (Zsh)','Pi','Codex','Claude Code','OpenCode']);
+  if (!report.shells) {
+    report.shells = [];
+    for (const option of (await options.all()).slice(5)) {
+      const executable = await option.locator('span[title]').getAttribute('title');
+      assert(path.isAbsolute(executable) && (await stat(executable)).isFile());
+      await access(executable, constants.X_OK);
+      await expect(option.locator('[data-terminal-shell-glyph]')).toHaveAttribute('data-terminal-shell-glyph', path.basename(executable));
+      report.shells.push(executable);
+    }
+    const mark = label => page.getByRole('option',{name:label,exact:true}).locator('[data-terminal-shell-glyph]').evaluate(el => el.innerHTML);
+    assert.equal(await mark('Default shell (Zsh)'), await mark('Zsh'));
+    assert.notEqual(await mark('Zsh'), await mark('Bash'));
+    for (const [mode, colorScheme, forcedColors] of [['dark','dark','none'], ['high-contrast','light','active'], ['light','light','none']]) {
+      await page.emulateMedia({colorScheme, forcedColors});
+      await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('dark'))).toBe(colorScheme === 'dark');
+      await page.screenshot({path:path.join(root, `new-group-${mode}.png`), animations:'disabled'});
+    }
+    report.checks.push('The flat picker lists default and all four agents first; each explicit mark points to an installed executable');
+  }
+  if (program === 'Pi') {
+    const trigger = dialog().getByRole('combobox');
+    await trigger.press('Home'); await trigger.press('ArrowDown'); await trigger.press('Enter');
+    await expect(trigger).toHaveText('Pi');
+  } else await page.getByRole('option',{name:program,exact:true}).click();
   if (name) await dialog().getByRole('textbox').first().fill(name);
   else await expect(dialog().getByRole('textbox').first()).toHaveValue('services');
   const before = await panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').count();
@@ -114,6 +138,7 @@ try {
   report.checks.push('Same-name default and explicit Zsh terminals report ZSH_VERSION and the selected directory', 'Changing Pi to Bash preserves the live Pi session ID and process PID; the next session reports BASH_VERSION');
   report.agent = {group:agent,session:existing.session,pid};
   await edit(agent); await dialog().getByRole('combobox').click();
+  await expect(dialog().locator('[data-terminal-shell-glyph="bash"]')).toBeVisible();
   await expect(page.getByRole('option',{name:'Bash',exact:true})).toBeVisible();
   await page.screenshot({path:path.join(root,'launcher.png'), animations:'disabled'});
   await page.keyboard.press('Escape'); await dialog().getByRole('button',{name:'Cancel'}).click();

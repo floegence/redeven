@@ -153,7 +153,7 @@ try {
       for (const [mode, colorScheme, forcedColors] of [['light', 'light', 'none'], ['dark', 'dark', 'none'], ['high-contrast', 'light', 'active']]) {
         await page.emulateMedia({ colorScheme, forcedColors });
         await expect.poll(() => page.locator('html').evaluate(root => root.classList.contains('dark'))).toBe(colorScheme === 'dark');
-        await checkInk(list.getByRole('option', { name: /^Default shell/u }).locator('svg').last(), `${mode}/selected/shell`);
+        await checkInk(list.getByRole('option', { name: /^Default shell/u }).locator('[data-terminal-shell-glyph]'), `${mode}/selected/shell`);
         for (const [value, label] of Object.entries(programNames)) {
           const glyph = list.getByRole('option', { name: label, exact: true }).locator(`[data-terminal-agent-glyph="${value}"]`);
           await expect(glyph).toBeVisible();
@@ -166,8 +166,7 @@ try {
       await expect(program).toBeFocused();
       await program.press('ArrowDown');
       await program.press('Home');
-      const options = await list.getByRole('option').allTextContents();
-      for (let index = 0; index < options.indexOf('Pi'); index++) await program.press('ArrowDown');
+      await program.press('ArrowDown');
       await program.press('Enter');
       mark('Light and dark program pickers show the tested icons. Escape retains the editor and arrow keys select Pi');
     } else {

@@ -1,5 +1,5 @@
 import { Button, Checkbox, DirectoryPicker, Select, type PickerPanelProps } from '@floegence/floe-webapp-core/ui';
-import { FolderOpen, Terminal } from '@floegence/floe-webapp-core/icons';
+import { FolderOpen } from '@floegence/floe-webapp-core/icons';
 import { Show, createEffect, createMemo, createSignal, createUniqueId } from 'solid-js';
 
 import type { TerminalGroup, TerminalGroupLauncher, TerminalShellInventory } from '../protocol/redeven_v1/sdk/terminal';
@@ -8,18 +8,20 @@ import { useI18n } from '../i18n';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { TerminalAgentGlyph } from './TerminalAgentGlyph';
+import { TerminalShellGlyph } from './TerminalShellGlyph';
 import { groupProgramName, shellDisplayName } from './terminalGroupNaming';
 import { terminalGroupNameMatcher } from '../protocol/redeven_v1/terminalGroupNames';
 
-const agentOptions = terminalGroupLaunchers.filter(Boolean).map(value => ({
+const agentOptions = terminalGroupLaunchers.filter(value => value !== '').map(value => ({
   value, label: groupProgramName(value),
 }));
 
 const optionRow = 'min-h-9 w-full min-w-0 rounded-md px-2 py-1.5 text-start hover:bg-accent/50 focus-within:bg-accent/50 pointer-coarse:min-h-11';
 
-function LauncherIcon(props: { value: TerminalGroupLauncher }) {
-  return <Show when={props.value || null} fallback={<Terminal class="size-4 shrink-0" aria-hidden="true" />}>
-    {agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}
+function LauncherIcon(props: { value: string; defaultShell?: string }) {
+  const agent = () => agentOptions.find(option => option.value === props.value)?.value;
+  return <Show when={agent()} fallback={<TerminalShellGlyph name={props.value.startsWith('shell:') ? props.value.slice(6) : props.defaultShell} />}>
+    {identity => <TerminalAgentGlyph identity={identity()} class="size-4" />}
   </Show>;
 }
 
@@ -48,6 +50,7 @@ export function TerminalGroupEditorDialog(props: {
   const [workingDir, setWorkingDir] = createSignal('');
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
   const [shell, setShell] = createSignal('');
+  const program = () => shell() ? `shell:${shell()}` : launcher();
   const launcherOptions = createMemo(() => {
     const inventory = props.inventory;
     const current = inventory?.default;
@@ -56,7 +59,7 @@ export function TerminalGroupEditorDialog(props: {
     if (saved && !choices.some(item => item.value === `shell:${saved}`)) {
       choices.push({value: `shell:${saved}`, label: inventory ? i18n.t('terminal.unavailableShell', {shell: shellDisplayName(saved)}) : shellDisplayName(saved), disabled: true});
     }
-    return [{value: '', label: current ? i18n.t('terminal.currentDefaultShell', {shell: shellDisplayName(current)}) : i18n.t('terminal.defaultShell')}, ...choices, ...agentOptions];
+    return [{value: '', label: current ? i18n.t('terminal.currentDefaultShell', {shell: shellDisplayName(current)}) : i18n.t('terminal.defaultShell')}, ...agentOptions, ...choices];
   });
   const [agentLabels, setAgentLabels] = createSignal(true);
   const [agentPreview, setAgentPreview] = createSignal(false);
@@ -178,12 +181,12 @@ export function TerminalGroupEditorDialog(props: {
             <label for={launcherId} class="block text-xs font-medium text-foreground">{i18n.t('terminal.groupLauncher')}</label>
             <div class="relative mt-1">
               <Select id={launcherId} ariaLabel={i18n.t('terminal.groupLauncher')} class="h-9 cursor-pointer ps-9"
-                value={shell() ? `shell:${shell()}` : launcher()} options={launcherOptions()} zIndex={ENV_APP_FLOATING_LAYER.productModal + 1}
+                value={program()} options={launcherOptions()} zIndex={ENV_APP_FLOATING_LAYER.productModal + 1}
                 onChange={chooseLauncher}
-                renderOption={option => <><LauncherIcon value={option.value.startsWith('shell:') ? '' : option.value as TerminalGroupLauncher} /><span title={props.inventory?.choices.find(item => `shell:${item.name}` === option.value)?.path}>{option.label}</span></>}
+                renderOption={option => <><LauncherIcon value={option.value} defaultShell={props.inventory?.default} /><span title={props.inventory?.choices.find(item => `shell:${item.name}` === option.value)?.path}>{option.label}</span></>}
               />
               <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-foreground">
-                <LauncherIcon value={launcher()} />
+                <LauncherIcon value={program()} defaultShell={props.inventory?.default} />
               </span>
             </div>
             <Show when={supportsTerminalGroupLabels(launcher())}>
