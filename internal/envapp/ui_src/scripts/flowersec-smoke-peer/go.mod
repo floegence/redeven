@@ -2,7 +2,7 @@ module github.com/floegence/redeven/flowersec-smoke-peer
 
 go 1.27.2
 
-require github.com/floegence/flowersec/flowersec-go/v7 v7.2.0
+require github.com/floegence/flowersec/flowersec-go/v7 v7.2.1
 
 require (
 	github.com/dunglas/httpsfv v1.1.1 // indirect
