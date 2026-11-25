@@ -1,8 +1,10 @@
 import type { Marked, Token, Tokens, TokensList } from 'marked';
 import type { MarkdownUpdate, MarkdownBlockChange } from '@floegence/floe-webapp-core/markdown';
 import { createStreamingTextReveal } from './streamingTextReveal';
+import { createTableDOM } from './tableDOM';
+import { retainPendingLink } from './retainPendingLink';
 
-type Region = { start: number; length: number; element: HTMLDivElement; code?: { append(text: string): void }; inline?: HTMLSpanElement[]; lengths?: number[]; offsets?: number[]; token: Token; live: boolean; specializedCode?: boolean; incremental?: boolean };
+type Region = { start: number; length: number; element: HTMLDivElement; table?: ReturnType<typeof createTableDOM>; code?: { append(text: string): void }; inline?: HTMLSpanElement[]; lengths?: number[]; offsets?: number[]; token: Token; live: boolean; specializedCode?: boolean; incremental?: boolean };
 export type MarkdownDecoration = { dispose(): void; finish?(): void; syncParagraph?(live: boolean): void; update?(token: Token, live: boolean): boolean };
 
 // Mutating one huge Text forces Chromium to reshape the complete line. Stable
@@ -127,6 +129,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
   const releaseInline = (node: HTMLElement) => { inlineCleanups.get(node)?.dispose(); inlineCleanups.delete(node); };
   const release = (id: number) => {
     const region = regions.get(id);
+    region?.table?.dispose();
     for (const node of region?.inline ?? []) releaseInline(node);
     cleanups.get(id)?.dispose(); cleanups.delete(id);
   };
@@ -135,6 +138,12 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
     const prior = regions.get(id);
     const previousText = animate && !redecorate ? prior ? reveal.read([prior.element]) : '' : undefined;
     if (prior) forget(prior.start, prior.length);
+    if (prior?.table && token.type === 'table') {
+      locate([token], start, token.raw);
+      prior.table.update(token as Tokens.Table);
+      Object.assign(prior, { start, length: token.raw.length, token, live });
+      return;
+    }
     if (prior && !redecorate && cleanups.get(id)?.update?.(token, live)) {
       locate([token], start, token.raw);
       Object.assign(prior, { start, length: token.raw.length, token, live });
@@ -145,8 +154,13 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
     element.className = 'flower-chat-md-committed-segment';
     element.dataset.segmentKey = String(id);
     locate([token], start, token.raw);
-    element.innerHTML = render(token);
+    if (token.type !== 'table') element.innerHTML = render(token);
     const region: Region = { start, length: token.raw.length, element, token, live, specializedCode: token.type === 'code' && !element.querySelector('pre.flower-chat-md-code-block > code') };
+    if (token.type === 'table') {
+      region.table = createTableDOM(element, render, (node, current) => decorate(node, current, live).dispose,
+        (node, previous) => { if (animate) reveal.reveal([node], previous ? reveal.read([previous]) : ''); });
+      region.table.update(token as Tokens.Table);
+    }
     if (token.type === 'paragraph') {
       const paragraph = element.firstElementChild;
       if (paragraph?.tagName === 'P') {
@@ -166,7 +180,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
       parent.insertBefore(element, after?.element ?? null);
     }
     regions.set(id, region);
-    cleanups.set(id, decorate(element, token, live));
+    cleanups.set(id, region.table ? { dispose() {} } : decorate(element, token, live));
     reveal.reveal([element], previousText);
   };
   return {
@@ -178,6 +192,19 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
     apply(update: MarkdownUpdate, streaming: boolean, reset = false) {
       animate = reveal.begin(streaming, reset);
       links = update.links;
+      if (update.tableTail) {
+        const patch = update.tableTail;
+        const region = regions.get(patch.id);
+        if (!region?.table || region.token.type !== 'table') throw new Error('Flower contract error: Markdown table update requires a table.');
+        const table = region.token as Tokens.Table;
+        forget(patch.start, region.start + region.length - patch.start);
+        table.rows.length = patch.from;
+        for (const row of patch.rows) table.rows.push(row);
+        table.raw += patch.delta;
+        region.length = table.raw.length;
+        locate(patch.rows.flatMap(row => row.flatMap(cell => cell.tokens)), patch.start, patch.raw);
+        region.table.update(table, patch.from, [...patch.rows]);
+      }
       const retained = new Set<number>();
       if (reset) {
         const key = (start: number, token: Token) => JSON.stringify([start, token]);
@@ -250,16 +277,23 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
             region.offsets?.splice(change.from, change.deleteCount, ...offsets);
             if (region.offsets && region.lengths) for (let i = change.from + change.tokens.length; i < region.offsets.length; i++) region.offsets[i] = region.offsets[i - 1] + region.lengths[i - 1];
             const added = inline(change.tokens);
-            const previousText = reveal.read(nodes.slice(change.from, change.from + change.deleteCount));
+            let keep = 0;
+            while (keep < added.length && keep < change.deleteCount) {
+              const current = nodes[change.from + keep];
+              if (!current.isEqualNode(added[keep]) && !retainPendingLink(current, added[keep])) break;
+              keep++;
+            }
+            if (keep === added.length && keep === change.deleteCount) continue;
+            const previousText = reveal.read(nodes.slice(change.from + keep, change.from + change.deleteCount));
             const anchor = nodes[change.from + change.deleteCount] ?? null;
             const parent = nodes[0]?.parentNode ?? region.element.firstElementChild;
             if (!parent) throw new Error('Flower contract error: Markdown inline parent is missing.');
-            for (const node of nodes.splice(change.from, change.deleteCount, ...added)) { releaseInline(node); node.remove(); }
-            for (let i = 0; i < added.length; i++) {
+            for (const node of nodes.splice(change.from + keep, change.deleteCount - keep, ...added.slice(keep))) { releaseInline(node); node.remove(); }
+            for (let i = keep; i < added.length; i++) {
               const node = added[i]; parent.insertBefore(node, anchor);
               inlineCleanups.set(node, decorate(node, change.tokens[i], streaming));
             }
-            reveal.reveal(added, previousText);
+            reveal.reveal(added.slice(keep), previousText);
             if (nodes.length === 1 || nodes.length - added.length + change.deleteCount === 1) cleanups.get(change.id)?.syncParagraph?.(streaming);
           }
         }

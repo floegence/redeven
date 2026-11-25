@@ -5634,11 +5634,16 @@ button.flower-chat-md-link {
   border-color: var(--theme-part-flower-quote-edge, currentColor);
 }
 
-.flower-chat-md-block table {
-  display: block;
-  width: max-content;
-  max-width: 100%;
+.flower-chat-md-table-scroll {
+  width: min(100%, calc(var(--flower-table-columns) * 18rem));
   overflow-x: auto;
+}
+
+.flower-chat-md-block table {
+  width: 100%;
+  min-width: calc(var(--flower-table-columns) * 7rem);
+  table-layout: fixed;
+  overflow-wrap: anywhere;
   border-collapse: collapse;
   font-size: 0.8125rem;
   line-height: 1.25rem;
@@ -13576,4 +13581,4 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 
 /* Table references keep their columns; document/media previews own a full row. */
 .flower-chat-md-table-previews { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin-block: 16px; }
-.flower-chat-md-table-previews > [data-floe-markdown-media] { display: block; width: 100%; min-width: 0; }
+.flower-chat-md-table-previews > div, .flower-chat-md-table-previews [data-floe-markdown-media] { display: block; width: 100%; min-width: 0; }

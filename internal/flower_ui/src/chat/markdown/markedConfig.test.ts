@@ -191,7 +191,7 @@ it('places unique table previews after the table while retaining safe source lin
   expect(table).not.toContain('data-floe-markdown-media');
   expect(table).not.toContain('javascript:');
   expect(html.match(/data-floe-markdown-media=/g)).toHaveLength(2);
-  expect(html).toContain('</table>\n<div class="flower-chat-md-table-previews">');
+  expect(html).toContain('</table>\n</div>\n<div class="flower-chat-md-table-previews">');
   // Collection is scoped to one table; subsequent block media remains inline.
   expect(parser.parse('[Report](./report.html)')).not.toContain('flower-chat-md-table-previews');
 });

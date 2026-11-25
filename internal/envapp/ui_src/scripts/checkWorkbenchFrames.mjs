@@ -10,12 +10,13 @@ import { frameBudget } from './workbenchFrameBudget.mjs';
 import { qualifyFlowerPan } from './fixtures/workbenchFlowerPan.mjs';
 
 const args = process.argv.slice(2);
-const flowerPan = ['--chromium-flower', '--webkit-flower'].includes(args[0]);
-const pressureEngine = { '--webkit-pressure': 'webkit', '--chromium-pressure': 'chromium', '--webkit-flower': 'webkit', '--chromium-flower': 'chromium' }[args[0]];
+const markdownPan = ['--chromium-flower-markdown', '--webkit-flower-markdown'].includes(args[0]);
+const flowerPan = markdownPan || ['--chromium-flower', '--webkit-flower'].includes(args[0]);
+const pressureEngine = { '--webkit-pressure': 'webkit', '--chromium-pressure': 'chromium', '--webkit-flower': 'webkit', '--chromium-flower': 'chromium', '--chromium-flower-markdown': 'chromium', '--webkit-flower-markdown': 'webkit' }[args[0]];
 const pressure = Boolean(pressureEngine);
 if (pressure) args.shift();
 const dir = await mkdtemp(path.join(os.tmpdir(), 'workbench-frames-'));
-const reportName = pressure ? `workbench-${pressureEngine}-${flowerPan ? 'flower' : 'pressure'}.json` : 'workbench-frames.json';
+const reportName = pressure ? `workbench-${pressureEngine}-${markdownPan ? 'flower-markdown' : flowerPan ? 'flower' : 'pressure'}.json` : 'workbench-frames.json';
 const output = args[0] ?? path.join(process.env.FLOEGENCE_TEST_REPORTS ?? process.cwd(), reportName);
 const report = { engine: pressureEngine ?? 'chromium', viewport: { width: 1920, height: 992 }, dpr: 2, samples: [] };
 let runtime;
@@ -149,7 +150,7 @@ async function qualify() {
   await context.addInitScript(() => localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity'));
   const open = () => openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
   if (flowerPan) {
-    await qualifyFlowerPan({ open, origin, fixtureHome, report, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan: panUnderPressure });
+    await qualifyFlowerPan({ open, origin, fixtureHome, report, markdownPan, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan: panUnderPressure });
     assert(report.samples.every(result => result.passed), 'Flower pan frame budget exceeded');
     return;
   }

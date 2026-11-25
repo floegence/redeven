@@ -51,5 +51,7 @@ The macOS browser pressure gates hold the pointer for 12 seconds across 23 overl
 
 The explicit Flower pressure check uses the same budgets on a two-widget Flower/Files canvas. `pnpm run test:workbench-flower-pan` (Chromium) or `pnpm run test:workbench-webkit-flower-pan` (WebKit) serves a local model with 145 initial Markdown paragraphs and one delta every 20 ms. It checks idle, running without new text, three 12-second streaming drags and completion during a held drag. It requires visible updates throughout streaming, uninterrupted pointer capture, exact rendered paragraphs and the original draft. Only the model service is simulated.
 
+From the Env App UI package, `node scripts/checkWorkbenchFrames.mjs --chromium-flower-markdown` (or `--webkit-flower-markdown`) adds a separate growing-table and split-link workload. It retains the seed, the timing and input budgets, the draft, and source-to-render checks for all paragraphs, cells and links. A successful streaming phase does not waive the idle or completion phase. Missing or invalid timestamps are not performance evidence.
+
 - `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.
 - `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.

@@ -116,7 +116,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
     const placeholder = markdownMediaPlaceholder(source);
     if (!tableMedia) return placeholder;
     tableMedia.set(`${source.kind}:${source.src}`, placeholder);
-    return renderLink(token);
+    return renderLink(token).replace('<a ', '<a data-flower-table-preview="" ');
   };
   return {
     table(token: Tokens.Table) {
@@ -125,7 +125,11 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
       tableMedia = previews;
       try {
         const table = Renderer.prototype.table.call(this, token);
-        return table + (previews.size ? `<div class="flower-chat-md-table-previews">${[...previews.values()].join('')}</div>` : '');
+        const columns = token.header.length;
+        const widths = token.header.map(cell => Math.min(16, Math.max(6, Array.from(cell.text).length)));
+        const weight = widths.reduce((total, value) => total + value, 0);
+        const group = '<colgroup>' + widths.map(value => `<col style="width:${(100 * value / weight).toFixed(2)}%">`).join('') + '</colgroup>';
+        return `<div class="flower-chat-md-table-scroll" style="--flower-table-columns:${columns}">${table.replace('<table>', '<table>' + group)}</div>\n` + (previews.size ? `<div class="flower-chat-md-table-previews">${[...previews.values()].join('')}</div>` : '');
       } finally { tableMedia = previous; }
     },
     tablecell(token: Tokens.TableCell) {
@@ -134,6 +138,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
       finally { standaloneCellLink = undefined; }
     },
     text(token: Tokens.Text | Tokens.Escape) {
+      if ('pendingMarkdownLink' in token && token.pendingMarkdownLink && 'tokens' in token && token.tokens) return `<a class="flower-chat-md-link" data-flower-pending-link="">${this.parser.parseInline(token.tokens)}</a>`;
       if ('tokens' in token && token.tokens) return this.parser.parseInline(token.tokens);
       // Raw HTML is displayed as text, including Marked's raw-block text tokens.
       // Preserve already encoded entities in normal text, matching Marked.

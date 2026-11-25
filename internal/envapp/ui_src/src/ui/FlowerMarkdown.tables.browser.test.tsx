@@ -54,9 +54,10 @@ it.each(['classic-light', 'classic-dark'])('renders open tables with horizontal 
   await page.screenshot({ element: root, path: `__screenshots__/flower-tables-mobile-${theme}.png` });
   root.style.width = '180px';
   await expect.poll(() => root.clientWidth).toBe(180);
-  expect(table.scrollWidth).toBeGreaterThan(table.clientWidth);
-  table.scrollLeft = table.scrollWidth;
-  expect(table.scrollLeft).toBeGreaterThan(0);
+  const scroll = table.parentElement!;
+  expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+  scroll.scrollLeft = scroll.scrollWidth;
+  expect(scroll.scrollLeft).toBeGreaterThan(0);
   expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
 });
 

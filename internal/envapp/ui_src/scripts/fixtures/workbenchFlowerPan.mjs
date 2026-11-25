@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
+import { createMarkdownParser } from '@floegence/floe-webapp-core/markdown';
 
 const seed = Array.from({ length: 145 }, (_, row) => `**Step ${row + 1}**: ` +
   Array.from({ length: 10 }, (_, column) => `sample \`${row * 10 + column}\``).join(' ') + ' verified.').join('\n\n');
 
-function streamingModel() {
+function streamingModel(markdownPan) {
   let flowing = false, count = 0, text = '', finish;
   const server = http.createServer(async (request, response) => {
     if (request.url === '/v1/models') { response.end(JSON.stringify({ data: [{ id: 'gpt-5-mini' }] })); return; }
@@ -26,11 +27,12 @@ function streamingModel() {
     event({ type: 'response.created', response: { id, model: 'gpt-5-mini' } });
     event({ type: 'response.output_item.added', output_index: 0, item });
     if (!main) { append('Canvas test'); complete('Canvas test'); return; }
-    text = seed; append(text);
+    text = seed + (markdownPan ? '\n\n| Action | Documentation |\n| --- | --- |\n' : ''); append(text);
     const timer = setInterval(() => {
       if (!flowing) return;
       const index = ++count;
-      const delta = index % 12 === 1 ? `\n\n**Pass ${index}**: ` : index % 12 === 0 ? 'verified.' : `sample \`${index}\` `;
+      const delta = markdownPan ? [`| **Pass ${index}** | `, '[Documentation](', 'https://example.org/', 'reference/'.repeat(8), `${index}`, ') |\n'][(index - 1) % 6]
+        : index % 12 === 1 ? `\n\n**Pass ${index}**: ` : index % 12 === 0 ? 'verified.' : `sample \`${index}\` `;
       text += delta; append(delta);
     }, 20);
     response.once('close', () => clearInterval(timer));
@@ -39,8 +41,8 @@ function streamingModel() {
   return { server, stream: () => { flowing = true; }, finish: () => finish(), count: () => count, text: () => text };
 }
 
-export async function qualifyFlowerPan({ open, origin, fixtureHome, report, measure, pan }) {
-  const provider = streamingModel();
+export async function qualifyFlowerPan({ open, origin, fixtureHome, report, measure, pan, markdownPan = false }) {
+  const provider = streamingModel(markdownPan);
   provider.server.listen(0, '127.0.0.1');
   await once(provider.server, 'listening');
   const api = async (route, method = 'GET', body) => {
@@ -119,7 +121,15 @@ export async function qualifyFlowerPan({ open, origin, fixtureHome, report, meas
     await drag('completion', true);
     const detail = await api(route);
     assert.equal(detail.current.last_outcome, 'completed');
-    assert.deepEqual((await content.locator('p').allTextContents()).map(line => line.trimEnd()), provider.text().trimEnd().split('\n\n').map(line => line.replaceAll('**', '').replaceAll('`', '').trimEnd()));
+    if (markdownPan) {
+      const html = createMarkdownParser({ breaks: false }).parse(provider.text());
+      const complete = await content.evaluate((node, expected) => {
+        const template = globalThis.document.createElement('template'); template.innerHTML = expected;
+        const values = root => Array.from(root.querySelectorAll('p, th, td, a'), item => [item.tagName, item.textContent, item.getAttribute('href')]);
+        return JSON.stringify(values(template.content)) === JSON.stringify(values(node));
+      }, html);
+      assert(complete, 'Final Markdown table, links or retained prose differs from the complete source');
+    } else assert.deepEqual((await content.locator('p').allTextContents()).map(line => line.trimEnd()), provider.text().trimEnd().split('\n\n').map(line => line.replaceAll('**', '').replaceAll('`', '').trimEnd()));
     assert.deepEqual(problems.page, []);
   } finally {
     provider.server.closeAllConnections();

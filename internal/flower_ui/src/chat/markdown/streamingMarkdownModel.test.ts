@@ -33,6 +33,18 @@ function canonicalHTML(element: HTMLElement) {
   return [...copy.children].map(node => node.innerHTML).join('');
 }
 describe('incremental Markdown DOM', () => {
+  it('validates identical source handoff once and parses cold final content only once', () => {
+    const markdown = createMarkdownParser();
+    const model = createMarkdownRenderModel(markdown, () => {}, { reset() {}, append() {} });
+    const source = createMessageTextSource(() => 0, () => {});
+    source.append('complete');
+    model.update(() => 'complete', true, source.source);
+    model.update(() => 'complete', false);
+    expect(model.diagnostics().fullParses).toBe(2);
+    const history = createMarkdownRenderModel(markdown, () => {}, { reset() {}, append() {} });
+    history.update(() => 'complete', false);
+    expect(history.diagnostics().fullParses).toBe(1);
+  });
   it('catches up a paused consumer after append log eviction without losing text or stable nodes', () => {
     const markdown = createMarkdownParser({ breaks: false });
     const log = createMessageTextSource(() => 0, () => {});
@@ -117,7 +129,10 @@ describe('incremental Markdown DOM', () => {
       const f = fixture(); let prefix = '';
       for (let at = 0; at < source.length; at += size) {
         const delta = source.slice(at, at + size); prefix += delta; f.append(delta);
-        expect(canonicalHTML(f.root), JSON.stringify({ prefix, size })).toBe(normalizeHTML(String(f.markdown.parse(prefix))));
+        if (source.startsWith('plain &amp;') && /^.*\[link\]\([^)]*(?:\(1\)?)?$/.test(prefix) && f.root.querySelector('[data-flower-pending-link]')) {
+          expect(f.root.querySelector('[data-flower-pending-link]')?.textContent).toBe('link');
+          expect(f.root.querySelector('a[href]')).toBeNull();
+        } else expect(canonicalHTML(f.root), JSON.stringify({ prefix, size })).toBe(normalizeHTML(String(f.markdown.parse(prefix))));
       }
       f.finish(); expect(canonicalHTML(f.root)).toBe(normalizeHTML(String(f.markdown.parse(source)))); f.dom.dispose();
     }
