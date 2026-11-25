@@ -551,7 +551,7 @@ export function createRedevenV1Rpc(helpers: RpcHelpers): RedevenV1Rpc {
       deleteGroup: async (req) => call(redevenV1TypeIds.terminal.groupDelete, toWireTerminalGroupDeleteRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupDeleteResponse, fromWireTerminalGroupDeleteResponse)),
       reorderGroup: async (req) => call(redevenV1TypeIds.terminal.groupReorder, toWireTerminalGroupReorderRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupListResponse, fromWireTerminalGroupListResponse)),
       moveSession: async (req) => call(redevenV1TypeIds.terminal.sessionMove, toWireTerminalSessionMoveRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalSessionMoveResponse, fromWireTerminalSessionMoveResponse)),
-      setSessionTitle: async req => call(redevenV1TypeIds.terminal.sessionSetTitle, {session_id: req.sessionId, title: req.title, conversation_revision: req.conversationRevision}, decodeWire(redevenWireSchemaNames.fromWireTerminalSessionTitleResponse, fromWireTerminalSessionTitleResponse)),
+      setSessionTitle: async req => call(redevenV1TypeIds.terminal.sessionSetTitle, {session_id: req.sessionId, title: req.title, ...(req.conversationRevision ? {conversation_revision: req.conversationRevision} : {})}, decodeWire(redevenWireSchemaNames.fromWireTerminalSessionTitleResponse, fromWireTerminalSessionTitleResponse)),
       onNameUpdate: (handler) =>
         helpers.onNotify(redevenV1TypeIds.terminal.nameUpdate, decodeWire(redevenWireSchemaNames.fromWireTerminalNameUpdateNotify, fromWireTerminalNameUpdateNotify), (ev) => {
           if (ev) handler(ev);
