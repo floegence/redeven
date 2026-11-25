@@ -28,7 +28,9 @@ test('keeps the supported terminal carriers explicit in the exact-main pre-push 
   assert.match(carrierSource, /--enable-gpu/u);
   assert.match(carrierSource, /installReDevPluginRuntimeFixture\(tempDir\)/u);
   assert.match(carrierSource, /'local-authority', 'device-ca', 'generate', '--state-root', stateRoot/u);
-  assert.match(carrierSource, /'--local-ui-protocol', 'https'/u);
+  assert.match(carrierSource, /function startRuntime\(tempDir, \{[^}]*\bprotocol = 'https'/u);
+  assert.match(carrierSource, /'--local-ui-protocol', protocol,/u);
+  assert.match(carrierSource, /runtime = await startRuntime\(tempDir\);/u);
   assert.match(carrierSource, /const localUIServerSPKIHash = await readTLSServerSPKIHash\(runtime\.startup\.local_ui_url, runtime\.authorityCertificatePath\)/u);
   assert.match(carrierSource, /--ignore-certificate-errors-spki-list=\$\{localUIServerSPKIHash\}/u);
   assert.doesNotMatch(carrierSource, /ignoreHTTPSErrors/u);
