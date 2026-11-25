@@ -26,11 +26,7 @@
 .automation-recipe-card:is([data-recipe=invoices],[data-recipe=pricing]) { --print: var(--success); }
 .automation-recipe-print { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 7px; color: var(--print); background-color: color-mix(in srgb,var(--print) 10%,var(--card)); }
 .automation-recipe-card:is(:hover,:focus-visible,[aria-pressed=true]) { border-color: color-mix(in srgb,var(--print) 55%,var(--border)); background: color-mix(in srgb,var(--print) 3%,var(--card)); }
-.automation-retained-prompts { margin-top: 16px; color: var(--muted-foreground); font-size: 12px; }
-.automation-retained-prompts summary { cursor: pointer; }
-.automation-retained-prompts button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px; text-align: start; }
-.automation-retained-prompts button span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.automation-retained-prompts button svg, .automation-recipe-caption > svg { flex: none; }
+.automation-recipe-caption > svg { flex: none; }
 .automation-recipe-caption { width: 100%; display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-top: 9px; }
 .automation-recipe-caption strong { font-weight: 550; font-size: 13px; overflow-wrap: anywhere; }
 .automation-recipe-caption > svg { color: var(--muted-foreground); opacity: .6; }

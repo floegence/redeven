@@ -37,19 +37,23 @@ it('repairs a restored implicit path without rewriting chosen paths or free pros
   expect(JSON.parse(localStorage.getItem('gallery:en-US:automation-prompts')!).drafts.research.text).toBe(text());
 });
 
-it('preserves a notebook written by the retired studio and returns to the free draft', async () => {
-  localStorage.setItem('gallery:en-US:automation-prompts',JSON.stringify({ selected:'single', drafts:{ single:{ text:'My edited historical prompt.' } } }));
+it('keeps previous template drafts out of the library without deleting them', async () => {
+  const notebookKey = 'gallery:en-US:automation-prompts';
+  const notebook = JSON.stringify({ selected: 'single', drafts: { single: { text: 'My edited historical prompt.' }, batch: { text: '' } } });
+  localStorage.setItem(notebookKey, notebook);
   const { text, setText } = mount();
+  const library = page.getByRole('region', { name: 'Template library' });
+  expect(library.getByText('Previous template drafts').query()).toBeNull();
+  expect(library.getByText('My edited historical prompt.').query()).toBeNull();
+  expect(library.getByText('My draft', { exact: true }).query()).toBeNull();
   await page.getByRole('button', { name:/^Morning research brief/ }).click();
   expect(text()).toContain('[Daily at 09:00');
   expect(text()).toContain('past 24 hours');
   setText('My custom research brief');
   await page.getByRole('button', { name:'Restore: Morning research brief' }).click(); expect(text()).toContain('source link');
   await page.getByRole('button', { name:'Undo: Morning research brief' }).click(); expect(text()).toBe('My custom research brief');
-  await page.getByText('Previous template drafts').click();
-  await page.getByRole('button', { name:'My edited historical prompt.' }).click();
-  expect(text()).toBe('My edited historical prompt.');
   await page.getByRole('button', { name:'My draft', exact:true }).click(); expect(text()).toBe('Free draft');
+  expect(localStorage.getItem(notebookKey)).toBe(notebook);
 });
 
 it('edits operational parameters and rejects late picker results after a template switch', async () => {

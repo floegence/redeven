@@ -20,8 +20,7 @@ export type GalleryHost = {
   selectFile?: (dir: string, accept: (path: string) => void) => void;
   selectDirectory?: (dir: string, accept: (path: string) => void, purpose: 'prompt') => void;
 };
-const oldIDs = ['single', 'batch', 'refine', 'compare', 'track', 'reconcile', 'triage', 'handoff'] as const;
-type DraftID = TemplateID | typeof oldIDs[number];
+type DraftID = TemplateID | 'single' | 'batch' | 'refine' | 'compare' | 'track' | 'reconcile' | 'triage' | 'handoff';
 const isScenario = (id?: DraftID): id is TemplateID => templateIDs.some(value => value === id);
 type Notebook = { drafts: Partial<Record<DraftID, PromptDraft>> };
 type Binding = { active?: DraftID; free: string; draft?: PromptDraft };
@@ -34,7 +33,6 @@ export function AutomationTemplateGallery(props: GalleryHost & {
   const notebookKey = `${props.storageKey}:${props.locale}:automation-prompts`, bindingKey = `${props.bindingKey}:template-selection`;
   const book = readUIStorageJSON<Notebook>(notebookKey, { drafts: {} });
   let binding = readUIStorageJSON<Binding>(bindingKey, { free: '' });
-  const retained = oldIDs.filter(id => typeof book.drafts[id]?.text === 'string');
   const [active, setActive] = createSignal<DraftID>();
   const [draft, setDraft] = createSignal<PromptDraft>();
   const [beforeReset, setBeforeReset] = createSignal<PromptDraft>();
@@ -90,12 +88,11 @@ export function AutomationTemplateGallery(props: GalleryHost & {
     if (editor) { editor.setSelectionRange(0, 0); editor.scrollTop = 0; }
     if (values) values.scrollLeft = 0;
   }
-  function pick(id?: DraftID) {
+  function pick(id?: TemplateID) {
     if (!props.enabled) return;
     const text = props.text;
-    const next = isScenario(id) ? instantiatePrompt(copy(), id) : id ? book.drafts[id] : { text: binding.free };
-    if (!next) return;
-    const undo = isScenario(id) && active() === id ? (text !== next.text ? draft() : beforeReset()) : undefined;
+    const next = id ? instantiatePrompt(copy(), id) : { text: binding.free };
+    const undo = id && active() === id ? (text !== next.text ? draft() : beforeReset()) : undefined;
     const applied = batch(() => {
       if (!props.replace?.(text, next.text, { preserveFocus: !!id })) return false;
       revision++; setMenu(undefined); setBeforeReset(undo);
@@ -162,9 +159,6 @@ export function AutomationTemplateGallery(props: GalleryHost & {
       <div class="automation-recipe-grid"><For each={templateIDs}>{id => <button class="automation-recipe-card" type="button" data-recipe={id} aria-pressed={active() === id} disabled={!props.enabled} onClick={() => pick(id)}>
         <AutomationTemplateArt id={id}/><span class="automation-recipe-caption"><strong>{copy().recipes[id][0]}</strong><Show when={active() === id} fallback={<ArrowUpRight size={14}/>}><Check size={14}/></Show></span><small>{copy().recipes[id][1]}</small>
       </button>}</For></div>
-      <Show when={retained.length}><details class="automation-retained-prompts"><summary>{copy().retained}</summary><For each={retained}>{id =>
-        <button type="button" aria-pressed={active() === id} disabled={!props.enabled} onClick={() => pick(id)}><NotebookPen size={14}/><span>{(active() === id ? draft()?.text : book.drafts[id]?.text) || copy().freeDraft}</span></button>
-      }</For></details></Show>
     </section>
     <Show when={menu()} keyed>{m => <SurfaceAnchoredLayer anchor={m.anchor ?? m.button} align="start" portalScope="viewport" onAnchorDisconnect={() => setMenu(undefined)} gap={5} style={{'z-index': ENV_APP_FLOATING_LAYER.productModal}}>
       <div ref={el => { controls = el; if (!m.keepFocus) queueMicrotask(() => el.querySelector('button')?.focus({preventScroll:true})); }} class="automation-slot-controls" role="group" aria-label={props.text.slice(m.slot.start+1,m.slot.end-1)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(undefined); m.button.focus({preventScroll:true}); } }}>

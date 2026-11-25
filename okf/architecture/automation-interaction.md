@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Automation canvas and run inspection
 tags: [automation, ui, canvas]
 lifecycle: contract
-reviewed_at: "2026-11-20"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Workflows and Runs share the Automations title row. Center the switcher where sp
 
 The library separates publication badges from unfinished execution; terminal results belong in history. Retain focus and menus during owner-scoped updates. Right-click, keyboard and overflow expose the same authorized edit/run/Flower/settings/history and confirmed deletion.
 
-Blank canvas places Flower above scenarios; guided creation asks one question at a time. Explicit selection inserts localized defaults without scrolling or stealing focus. Free drafts, attachments, refs and starters stay independent. Keep five editor lines and one horizontal parameter row. Only bracketed cadence/path/mode is editable; reject stale picks. Use placeholders until path selection. Open from text/chip or Alt+Down. Restore selected files; snapshot on publication. Dashed links are not dependencies and removal never deletes sources.
+Blank canvas places Flower above the current scenario cards; the template library does not list historical drafts. Selecting a card inserts localized defaults without scrolling or stealing focus; My draft returns to the current workflow's free text. Guided creation asks one question at a time. Free drafts, attachments, refs and starters stay independent. Keep five editor lines and one horizontal parameter row. Only bracketed cadence/path/mode is editable; reject stale picks. Use placeholders until path selection. Open from text/chip or Alt+Down. Restore selected files; snapshot on publication. Dashed links are not dependencies and removal never deletes sources.
 
 Persist starters on save, edited return, publication or Send; only Send submits. Retry the same create identity/payload; rebase in-flight edits on its receipt. JSON order and retired format-2 paths are not editable. MCP publication labels discovered tools but grants exact callable IDs. Authenticate reads; disconnect fences observations without unmount or replay. Distinguish loading, empty and failure.
 
