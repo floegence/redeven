@@ -512,6 +512,7 @@ export type FlowerCompactionRequestSnapshot = Readonly<{
   estimate_confidence: string;
   pressure: FlowerCompactionPressure;
   calibration_request_id?: string;
+  calibration_invalid_reason?: string;
 }>;
 
 export type FlowerCompactionCapacity = Readonly<{

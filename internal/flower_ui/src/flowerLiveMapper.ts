@@ -453,6 +453,7 @@ function mapCompactionRequestSnapshot(raw: unknown): FlowerCompactionRequestSnap
     source: requiredText('source'), estimate_method: requiredText('estimate_method'), estimate_confidence: record.estimate_confidence,
     pressure: mapCompactionPressure(record.pressure),
     ...(record.calibration_request_id !== undefined ? { calibration_request_id: record.calibration_request_id as string } : {}),
+    ...(record.calibration_invalid_reason !== undefined ? { calibration_invalid_reason: requiredText('calibration_invalid_reason') } : {}),
   };
 }
 

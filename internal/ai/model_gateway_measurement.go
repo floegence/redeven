@@ -152,6 +152,7 @@ func (p *openAIProvider) responseMeasurement(payload []byte, completed responses
 		return nil
 	}
 	attributed := false
+	reference := false
 	if !p.officialOpenAI {
 		if lease != nil || !p.confirmedResponsesInput(body["model"], completed, response) {
 			return nil
@@ -159,7 +160,11 @@ func (p *openAIProvider) responseMeasurement(payload []byte, completed responses
 		if p.providerType != "kimi_code" {
 			attributed = attributedResponsesInput(body, completed)
 			if !attributed {
-				return nil
+				var report map[string]json.RawMessage
+				if json.Unmarshal([]byte(completed.Usage.RawJSON()), &report) != nil || report["attribution"] != nil {
+					return nil
+				}
+				reference = true
 			}
 		}
 	}
@@ -172,21 +177,27 @@ func (p *openAIProvider) responseMeasurement(payload []byte, completed responses
 		return nil
 	}
 	for _, tool := range tools {
-		if tool.Type != "function" && tool.Type != "namespace" && !(attributed && tool.Type == "web_search") {
+		if tool.Type != "function" && tool.Type != "namespace" && !((attributed || reference) && tool.Type == "web_search") {
 			return nil
 		}
 	}
 	rendered := flprovider.RenderedRequest{Provider: p.providerType, Model: completed.Model, Format: flprovider.RequestFormatOpenAIResponses, Payload: payload}
 	if !included && hasEncryptedReasoning(payload) {
-		return nil
+		if !attributed && !reference {
+			return nil
+		}
+		reference = true
 	}
 	prefix, err := flprovider.RenderedMeasurementPrefix(rendered, identity, "input")
 	if err != nil {
 		return nil
 	}
 	evidence := &flprovider.RequestMeasurement{CompleteInput: true, OpaqueInput: included, Input: prefix, ResponseID: completed.ID}
-	// Only ChatGPT's validated native state replays these exact output items.
-	if !p.chatGPT || result.ProviderState == nil || result.ProviderState.Kind != chatGPTStateKind || !result.Usage.OutputTokensReported {
+	if reference {
+		evidence.CompleteInput, evidence.OpaqueInput = false, false
+		evidence.Input.Boundary = flprovider.ExecutionInputBoundary
+	}
+	if result.ProviderState == nil || !result.Usage.OutputTokensReported || len(completed.Output) == 0 || !(p.chatGPT && result.ProviderState.Kind == chatGPTStateKind || reference && result.ProviderState.Kind == responsesNativeStateKind) {
 		return evidence
 	}
 	var input []json.RawMessage
@@ -198,7 +209,7 @@ func (p *openAIProvider) responseMeasurement(payload []byte, completed responses
 	}
 	body["input"], _ = json.Marshal(input)
 	rendered.Payload, _ = json.Marshal(body)
-	if !included && hasEncryptedReasoning(rendered.Payload) {
+	if !reference && !included && hasEncryptedReasoning(rendered.Payload) {
 		return evidence
 	}
 	evidence.ResponseEnd, _ = flprovider.RenderedMeasurementPrefix(rendered, identity, "response_end")

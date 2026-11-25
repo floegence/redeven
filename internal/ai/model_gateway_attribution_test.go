@@ -32,7 +32,10 @@ func TestCompatibleResponsesInputAttribution(t *testing.T) {
 		{"unaccounted_instructions", strings.Replace(body, `"input":`, `"instructions":"policy","input":`, 1), strings.Replace(terminal, `"instructions":`, `"tools":`, 1), false},
 		{"unused_attributed_search", strings.Replace(body, `"input":`, `"tools":[{"type":"web_search"}],"input":`, 1), strings.Replace(terminal, `"instructions":`, `"tools":`, 1), true},
 		{"unaccounted_tool_surface", strings.Replace(body, `"input":`, `"tools":[{"type":"web_search"}],"input":`, 1), terminal, false},
-		{"missing_attribution", body, strings.Replace(terminal, `"attribution"`, `"other"`, 1), false},
+		{"missing_attribution", body, strings.Replace(terminal, `"attribution"`, `"other"`, 1), true},
+		{"reference_with_declared_search", strings.Replace(body, `"input":`, `"tools":[{"type":"web_search"}],"input":`, 1), strings.Replace(terminal, `"attribution"`, `"other"`, 1), true},
+		{"reference_with_opaque_history", strings.Replace(body, `"role":"user"`, `"type":"reasoning","encrypted_content":"opaque"`, 1), strings.Replace(terminal, `"attribution"`, `"other"`, 1), true},
+		{"reference_with_hosted_output", body, strings.NewReplacer(`"attribution"`, `"other"`, `"type":"message"`, `"type":"web_search_call"`).Replace(terminal), false},
 		{"partial", body, strings.Replace(terminal, `"input_tokens":90`, `"input_tokens":80`, 1), false},
 		{"missing_item", body, strings.Replace(terminal, `"msg_in":{"input_tokens":10,"output_tokens":0},`, "", 1), false},
 		{"wrong_input_id", strings.Replace(body, `"role":`, `"id":"msg_other","role":`, 1), terminal, false},
@@ -62,7 +65,8 @@ func TestCompatibleResponsesInputAttribution(t *testing.T) {
 			if (proof != nil) != tc.want {
 				t.Fatalf("evidence=%+v want %v", proof, tc.want)
 			}
-			if proof != nil && (!proof.CompleteInput || proof.OpaqueInput || proof.Input.ItemCount != 1 || proof.ResponseEnd.Fingerprint != "") {
+			reference := tc.name == "missing_attribution" || strings.HasPrefix(tc.name, "reference_with_")
+			if proof != nil && (proof.CompleteInput == reference || (proof.Input.Boundary == flprovider.ExecutionInputBoundary) != reference || proof.OpaqueInput || proof.Input.ItemCount != 1 || proof.ResponseEnd.Fingerprint != "") {
 				t.Fatal("unexpected input boundary")
 			}
 		})
@@ -70,6 +74,12 @@ func TestCompatibleResponsesInputAttribution(t *testing.T) {
 }
 
 func TestFlowerEstimatesOnlyAppendedResponsesInput(t *testing.T) {
+	for _, reference := range []bool{false, true} {
+		t.Run(fmt.Sprintf("execution_reference_%t", reference), func(t *testing.T) { checkFlowerAppendedResponsesInput(t, reference) })
+	}
+}
+
+func checkFlowerAppendedResponsesInput(t *testing.T, reference bool) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -100,6 +110,14 @@ func TestFlowerEstimatesOnlyAppendedResponsesInput(t *testing.T) {
 			fields["instructions"].(map[string]int)["input_tokens"] -= 10
 		}
 		reply := map[string]any{"type": "response.completed", "response": map[string]any{"id": fmt.Sprintf("resp_%d", number), "model": "fixture-sol", "status": "completed", "truncation": "disabled", "output": []any{map[string]any{"type": "message", "id": id, "status": "completed", "role": "assistant", "content": []any{map[string]any{"type": "output_text", "text": "ACK"}}}}, "usage": map[string]any{"input_tokens": reported, "output_tokens": 3, "total_tokens": reported + 3, "input_tokens_details": map[string]int{"cached_tokens": 800}, "attribution": map[string]any{"items": items, "request_fields": fields}}}}
+		if reference {
+			terminal := reply["response"].(map[string]any)
+			delete(terminal["usage"].(map[string]any), "attribution")
+			terminal["output"] = append([]any{map[string]any{"id": fmt.Sprintf("rs_%d", number), "type": "reasoning", "encrypted_content": "synthetic-opaque", "summary": []any{}}}, terminal["output"].([]any)...)
+			if number == 2 && len(body.Input) < 4 {
+				t.Errorf("second request did not replay the full history: %v", body.Input)
+			}
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		raw, _ := json.Marshal(reply)
 		fmt.Fprintf(w, "event: response.completed\ndata: %s\n\n", raw)
@@ -155,6 +173,13 @@ func TestFlowerEstimatesOnlyAppendedResponsesInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	pressure := projected.ContextPressure
+	sample, err := flowerContextSampleFromFloret(&projected)
+	if err != nil || !sample.Available || sample.Measured || sample.InputTokens != pressure.ProjectedInputTokens || (sample.Source == "provider_execution_reference") != reference {
+		t.Fatalf("projected context display=%+v err=%v", sample, err)
+	}
+	if reference && (pressure.Confidence != flconfig.EstimateApproximate || confirmed.ContextPressure.Confidence != flconfig.EstimateApproximate || confirmed.Usage.WindowInputTokens != 1200) {
+		t.Fatalf("lost execution reference: %+v %+v", pressure, confirmed.ContextPressure)
+	}
 	for _, op := range view.Compactions {
 		if op.Decision != nil && op.Decision.Before != nil {
 			t.Logf("trigger=%d invalid=%s", op.Decision.Pressure.ProjectedInputTokens, op.Decision.Before.CalibrationInvalidReason)

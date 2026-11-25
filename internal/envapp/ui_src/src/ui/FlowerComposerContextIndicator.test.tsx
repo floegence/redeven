@@ -93,6 +93,11 @@ describe('Flower context source breakdown', () => {
   expect(host.querySelector('.flower-context-total')?.textContent).toBe('—');
   expect(trigger.getAttribute('aria-valuenow')).toBeNull();
  });
+ it('shows pending execution-based input separately from the measured progress ring', () => {
+  const { host, trigger } = mount(() => ({ confirmed: sample, estimate: { ...sample, phase: 'projected_request', measured: false, input_tokens: 850, source: 'provider_execution_reference' } }));
+  expect(trigger.getAttribute('aria-valuenow')).toBe('80');
+  expect(host.querySelector('[title="Based on the previous server execution and estimated additions"]')?.textContent).toContain('≈ 850');
+ });
  it('keeps the displayed request authoritative when its distribution is missing', () => {
   const value = { confirmed: { ...sample }, estimate: fixture().confirmed };
   const { host } = mount(() => value);

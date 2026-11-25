@@ -843,6 +843,9 @@ export type FlowerSurfaceCopy = Readonly<{
       messageEstimate: (tokens: string) => string;
       threshold: (input: string, limit: string) => string;
       measuredHistory: string;
+      executionReference: string;
+      changedInput: string;
+      unmeasuredAddition: string;
       estimatedHistory: string;
       requestBytes: (actual: string, limit: string) => string;
       providerBytes: string;
@@ -1436,6 +1439,9 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       messageEstimate: (tokens) => 'Message text estimate: ≈ ' + tokens + ' tokens',
       threshold: (input, limit) => `Estimated input ≈ ${input} · Compression threshold ${limit} tokens`,
       measuredHistory: 'Prior measured input plus estimated additions',
+      executionReference: 'Based on the previous server execution and estimated additions',
+      changedInput: 'Full estimate: the previous input no longer matches',
+      unmeasuredAddition: 'Full estimate: new content cannot be measured separately',
       estimatedHistory: 'Full request estimate without a verified prior measurement',
       requestBytes: (actual, limit) => 'Request size ' + actual + ' MiB exceeds the ' + limit + ' MiB transport limit',
       compactingImages: 'Organizing image history…',

@@ -158,15 +158,16 @@ type FlowerThreadTokenUsage struct {
 // FlowerCompactionRequestSnapshot maps a frozen upstream candidate without
 // re-estimating or treating it as a confirmed provider measurement.
 type FlowerCompactionRequestSnapshot struct {
-	PayloadFingerprint   string                      `json:"payload_fingerprint"`
-	Provider             string                      `json:"provider"`
-	Model                string                      `json:"model"`
-	EstimatedInputTokens int64                       `json:"estimated_input_tokens"`
-	Source               string                      `json:"source"`
-	EstimateMethod       flconfig.EstimateMethod     `json:"estimate_method"`
-	EstimateConfidence   flconfig.EstimateConfidence `json:"estimate_confidence"`
-	Pressure             flconfig.ContextPressure    `json:"pressure"`
-	CalibrationRequestID string                      `json:"calibration_request_id,omitempty"`
+	PayloadFingerprint       string                      `json:"payload_fingerprint"`
+	Provider                 string                      `json:"provider"`
+	Model                    string                      `json:"model"`
+	EstimatedInputTokens     int64                       `json:"estimated_input_tokens"`
+	Source                   string                      `json:"source"`
+	EstimateMethod           flconfig.EstimateMethod     `json:"estimate_method"`
+	EstimateConfidence       flconfig.EstimateConfidence `json:"estimate_confidence"`
+	Pressure                 flconfig.ContextPressure    `json:"pressure"`
+	CalibrationRequestID     string                      `json:"calibration_request_id,omitempty"`
+	CalibrationInvalidReason string                      `json:"calibration_invalid_reason,omitempty"`
 }
 
 type FlowerCompactionCapacity struct {

@@ -289,14 +289,21 @@ func flowerContextSampleFromFloret(status *observation.ContextStatus) (FlowerCon
 	if err != nil {
 		return FlowerContextSample{}, err
 	}
+	available, tokens := accounting.Measured && accounting.Available, accounting.InputTokens
+	if phase == "projected_request" && pressure.Signal == "projected_request" && pressure.Source != "" {
+		available, tokens = true, pressure.ProjectedInputTokens
+		if pressure.Source == "usage_anchored_delta" && pressure.Confidence == "approximate" {
+			source = "provider_execution_reference"
+		}
+	}
 	return FlowerContextSample{
-		Available: accounting.Available && accounting.Measured, Measured: accounting.Measured, CharactersAvailable: accounting.CharactersAvailable, CharacterLimitation: accounting.CharacterLimitation,
+		Available: available, Measured: accounting.Measured, CharactersAvailable: accounting.CharactersAvailable, CharacterLimitation: accounting.CharacterLimitation,
 		RequestID: status.RequestID, AttemptID: status.AttemptID, AttemptEpoch: status.AttemptEpoch, PayloadFingerprint: status.PayloadFingerprint, Provider: status.Provider, Model: status.Model,
 		Characters:             accounting.Characters.Clone(),
 		RunID:                  runID,
 		StepIndex:              status.Step,
 		Phase:                  phase,
-		InputTokens:            accounting.InputTokens,
+		InputTokens:            tokens,
 		ContextWindowTokens:    pressure.ContextWindowTokens,
 		ThresholdTokens:        pressure.ThresholdTokens,
 		RequestSafeLimitTokens: pressure.RequestSafeLimit,
@@ -365,6 +372,7 @@ func flowerCompactionDecision(decision *observation.CompactionDecision) *FlowerC
 			EstimatedInputTokens: snapshot.Estimate.EstimatedInputTokens, Source: snapshot.Estimate.Source,
 			EstimateMethod: snapshot.Estimate.Method, EstimateConfidence: snapshot.Estimate.Confidence,
 			Pressure: snapshot.Pressure, CalibrationRequestID: snapshot.CalibrationRequestID,
+			CalibrationInvalidReason: snapshot.CalibrationInvalidReason,
 		}
 	}
 	var capacity *FlowerCompactionCapacity

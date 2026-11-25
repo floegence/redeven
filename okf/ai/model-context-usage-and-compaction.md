@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Context usage, measurement and compaction
 tags: [ai, models, context, compaction]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -29,6 +29,8 @@ Automatic token-pressure rows show the projected input and threshold from the fr
 Pressure uses qualified native prefix plus remaining frozen estimate, or full estimate without matching proof. Desktop prepares on credential owner, returning estimate/fingerprint; execution/refits/retries share frozen input. DeepSeek uses upstream credential-scoped expiring authorized image uploads across preparations. RPC claims native proof only if transferred and validated.
 
 Official DeepSeek binds stateless transparent input to the actual attempt through Floret. Compatible HTTP Responses may qualify transparent input when the selected endpoint confirms model, disabled truncation, consistent totals and complete item/field attribution. Declared search requires attributed tools and no executed search; hidden continuation, opaque input, missing coverage and aggregate-only reports are not proof. Cached input counts once; output is estimated only if replayed. The next frozen request must match the measured prefix.
+
+A comparable stateless Responses execution without item attribution may instead provide an approximate reference. The adapter excludes actual hosted execution and conflicting item reports; Floret matches the frozen input and, for opaque output, the committed native replay boundary. Flower shows this projection separately from the last measured input. Neither the progress ring nor historical compaction evidence is recomputed from the projection.
 
 Official Kimi Code `k3.1-pro` HTTP Responses may qualify the submitted input only: the completed response must confirm the requested model, disabled truncation and consistent native input/output totals. Cached input counts once. No hidden continuation, hosted execution, encrypted reasoning or response-end calibration. Floret checks the attempt, execution identity and unchanged prefix before projecting new text, tool exchanges and images. Other Kimi models remain unqualified. The opt-in `TestKimiCodeLiveContextCalibration` compares both estimates with actual service usage on synthetic input and exercises automatic compression in a reduced test window.
 

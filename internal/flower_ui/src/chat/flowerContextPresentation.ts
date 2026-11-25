@@ -224,8 +224,12 @@ export function compactionDividerDetail(compaction: FlowerContextCompaction, cop
   const lifecycle = compactionLifecycleDetail(compaction, copy);
   if (!threshold) return lifecycle;
   const pressure = compaction.decision!.pressure;
-  const source = pressure.pressure_source === 'usage_anchored_delta' ? copy.chat.compactionDivider.measuredHistory
-    : pressure.pressure_source === 'full_request_estimate' ? copy.chat.compactionDivider.estimatedHistory : '';
+  const reason = compaction.decision?.before?.calibration_invalid_reason;
+  const fallback = reason === 'unmeasured_opaque_suffix' ? copy.chat.compactionDivider.unmeasuredAddition
+    : ['protocol_prefix_changed', 'history_changed', 'execution_surface_changed', 'model_changed', 'lineage_changed', 'projection_changed', 'prompt_scope_changed'].includes(reason ?? '') ? copy.chat.compactionDivider.changedInput
+    : copy.chat.compactionDivider.estimatedHistory;
+  const source = pressure.pressure_source === 'usage_anchored_delta' ? (pressure.confidence === 'approximate' ? copy.chat.compactionDivider.executionReference : copy.chat.compactionDivider.measuredHistory)
+    : pressure.pressure_source === 'full_request_estimate' ? fallback : '';
   const window = formatContextTokenCount(pressure.context_window_tokens);
   return [threshold, window && `${copy.settings.dialog.contextWindow}: ${window}`, source, lifecycle].filter(Boolean).join(' · ');
 }

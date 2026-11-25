@@ -16,6 +16,10 @@ export function FlowerComposerContextIndicator(props: {
   const labels = () => props.copy.chat.contextIndicator;
   const view = createMemo(() => buildFlowerComposerContextIndicatorView(props.usage ?? {}, props.copy));
   const contextWindow = createMemo(() => buildFlowerContextWindow(props.usage ?? {}));
+  const projection = createMemo(() => {
+    const sample = props.usage?.estimate;
+    return sample?.phase === 'projected_request' && sample.available && !sample.measured && Number.isSafeInteger(sample.input_tokens) && sample.input_tokens! >= 0 ? sample : undefined;
+  });
   const composition = createMemo(() => buildFlowerContextComposition(props.usage ?? {}));
   const disclosures = new Map<string, HTMLElement>();
   const expanded = new Set<string>();
@@ -204,6 +208,11 @@ export function FlowerComposerContextIndicator(props: {
           <span data-category="input" style={{ width: (contextWindow()?.share ?? 0) + '%' }} />
         </div>
         <Show when={contextWindow()}><div class="flower-context-window-legend"><span>{labels().input}</span></div></Show>
+        <Show when={projection()}>{(sample) => <div class="flower-context-cache-stats">
+          <div title={sample().source === 'provider_execution_reference' ? props.copy.chat.compactionDivider.executionReference : sample().source === 'usage_anchored_delta' ? props.copy.chat.compactionDivider.measuredHistory : props.copy.chat.compactionDivider.estimatedHistory}>
+            <span>{labels().currentRequest}</span><span>≈ {labels().tokens(formatContextAmount(sample().input_tokens!))}</span>
+          </div>
+        </div>}</Show>
         <Show when={composition()}>
           <div class="flower-context-categories flower-context-composition" role="group" aria-label={labels().composition} title={labels().compositionHint}>
             <div class="flower-context-composition-heading"><span>{labels().composition}</span><span>{labels().characters(formatContextAmount(composition()!.total))}</span></div>

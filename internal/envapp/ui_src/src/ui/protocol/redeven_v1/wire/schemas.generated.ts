@@ -748,6 +748,9 @@ export const redevenWireSchemas = {
                         },
                         "calibration_request_id": {
                           "kind": "string"
+                        },
+                        "calibration_invalid_reason": {
+                          "kind": "string"
                         }
                       },
                       "required": [
@@ -857,6 +860,9 @@ export const redevenWireSchemas = {
                           "required": []
                         },
                         "calibration_request_id": {
+                          "kind": "string"
+                        },
+                        "calibration_invalid_reason": {
                           "kind": "string"
                         }
                       },
