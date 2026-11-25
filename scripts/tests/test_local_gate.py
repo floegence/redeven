@@ -67,6 +67,15 @@ class LocalGateTests(unittest.TestCase):
     def clear_trace(self):
         (self.root / "trace").write_text("")
 
+    def test_isolated_run_owns_its_state_and_lock(self):
+        directory = Path(self.temp.name) / "run" / "local-gate"
+        self.env["LOCAL_GATE_STATE_DIR"] = str(directory)
+        self.gate("--profile", "commit", "--mode", "staged")
+        self.assertEqual(self.trace(), ["A", "B"])
+        self.assertTrue((directory / "lock").is_file())
+        self.assertIn("commit", json.loads((directory / "state.json").read_text())["rounds"])
+        self.assertFalse((self.root / ".git/local-gate").exists())
+
     def start(self):
         return subprocess.Popen([sys.executable, "scripts/local_gate.py"], cwd=self.root, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -71,6 +71,7 @@ function runBuilder(fixture, { hostOS, hostArch, targetOS, targetArch, checkOnly
     env: {
       ...process.env,
       PATH: `${fixture.bin}:/usr/bin:/bin`,
+      TMPDIR: fixture.root,
       TEST_BUILD_LOG: fixture.log,
       TEST_GOHOSTOS: hostOS,
       TEST_GOHOSTARCH: hostArch,
@@ -81,6 +82,8 @@ function runBuilder(fixture, { hostOS, hostArch, targetOS, targetArch, checkOnly
 test("cross-compiles a static Linux runtime with the matching GNU toolchain", () => {
   const fixture = createFixture({ includeCompiler: true });
   try {
+    const probeLog = path.join(fixture.root, "probe-path");
+    writeExecutable(path.join(fixture.bin, "x86_64-linux-gnu-gcc"), '#!/bin/sh\nfor arg do output=$arg; done\nprintf "%s\\n" "$output" > "$TMPDIR/probe-path"\n');
     const result = runBuilder(fixture, {
       hostOS: "darwin",
       hostArch: "arm64",
@@ -89,6 +92,9 @@ test("cross-compiles a static Linux runtime with the matching GNU toolchain", ()
     });
 
     assert.equal(result.status, 0, result.stderr);
+    const probeDirectory = path.dirname(readFileSync(probeLog, "utf8").trim());
+    assert.equal(path.dirname(probeDirectory), fixture.root);
+    assert.equal(existsSync(probeDirectory), false);
     const log = readFileSync(fixture.log, "utf8");
     assert.match(log, /^GOWORK=off$/mu);
     assert.match(log, /^GOOS=linux$/mu);

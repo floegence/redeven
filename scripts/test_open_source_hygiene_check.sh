@@ -76,16 +76,18 @@ track_fixture_files() {
   git -C "$root" add README.md PUBLIC_ENDPOINTS.txt internal/agent/upgrade.go scripts/open_source_hygiene_check.sh .gitleaks.toml
 }
 
-allowed_repo="$(mktemp -d)"
-bad_path_repo="$(mktemp -d)"
-bad_domain_repo="$(mktemp -d)"
-bad_product_repo="$(mktemp -d)"
+fixture_root="$(mktemp -d "${TMPDIR:-/tmp}/redeven-hygiene.XXXXXX")"
+allowed_repo="$fixture_root/allowed"
+bad_path_repo="$fixture_root/bad-path"
+bad_domain_repo="$fixture_root/bad-domain"
+bad_product_repo="$fixture_root/bad-product"
 
 cleanup() {
-  rm -rf "$allowed_repo" "$bad_path_repo" "$bad_domain_repo" "$bad_product_repo"
+  rm -rf "$fixture_root"
 }
 
 trap cleanup EXIT
+mkdir "$allowed_repo" "$bad_path_repo" "$bad_domain_repo" "$bad_product_repo"
 
 create_fixture_repo "$allowed_repo"
 write_allowed_contract_files "$allowed_repo"

@@ -206,7 +206,7 @@ require_command go
 require_command node
 assert_package_target "$package_name" "$RUNTIME_TARGET"
 
-extract_root=$(mktemp -d)
+extract_root=$(mktemp -d "${TMPDIR:-/tmp}/redeven-desktop-package.XXXXXX")
 mounted=0
 cleanup() {
   if [[ "$mounted" -eq 1 ]]; then

@@ -347,7 +347,7 @@ def main():
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
     common = Path(git(root, "rev-parse", "--git-common-dir"))
     common = common if common.is_absolute() else root / common
-    directory = common.resolve() / "local-gate"
+    directory = Path(os.environ.get("LOCAL_GATE_STATE_DIR") or common.resolve() / "local-gate")
     state_path = directory / "state.json"
     def stop(_signal, _frame):
         raise Interrupted()

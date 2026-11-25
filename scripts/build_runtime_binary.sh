@@ -130,7 +130,7 @@ if [[ "$GOOS" == "linux" ]]; then
   fi
   command -v "${compiler_prefix}gcc" >/dev/null 2>&1 && command -v "${compiler_prefix}g++" >/dev/null 2>&1 ||
     die "GNU C and C++ compilers are required for $GOOS/$GOARCH"
-  probe_dir=$(mktemp -d)
+  probe_dir=$(mktemp -d "${TMPDIR:-/tmp}/redeven-static-probe.XXXXXX")
   trap 'rm -rf "$probe_dir"' EXIT
   if ! printf 'int main(void) { return 0; }\n' | "${compiler_prefix}gcc" -x c - -static -lstdc++ -lrt -lpthread -o "$probe_dir/static-probe"; then
     die "static GNU C/C++ libraries are required for $GOOS/$GOARCH; install the target libc and C++ development libraries"
