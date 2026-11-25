@@ -24,9 +24,7 @@ func (m *Manager) createObservedShell(name, cwd string, naming ...bool) (*termgo
 		}
 		metadata.dir = dir
 		program.Env = openCodeEnv(dir)
-		if len(naming) == 1 && naming[0] {
-			installClaudeNaming(m.agentCacheDir, metadata, program)
-		}
+		installClaudeNaming(m.agentCacheDir, metadata, program, len(naming) == 1 && naming[0])
 		extension := filepath.Join(dir, "pi.mjs")
 		if os.WriteFile(extension, piObserver, 0600) == nil {
 			program.Env = append(program.Env, "REDEVEN_PI_EXTENSION="+extension, "REDEVEN_PI_STATE_DIR="+dir, "REDEVEN_PI_STATE=", "REDEVEN_PI_LABELS=true", "REDEVEN_PI_PREVIEW=false")
@@ -88,7 +86,7 @@ func (m *Manager) createObservedShell(name, cwd string, naming ...bool) (*termgo
 				if session.ForegroundProcessGroup() != pid || session.ToSessionInfo().ExecutionContext.Revision != info.ExecutionContext.Revision {
 					continue
 				}
-				if app.Identity == "claude" && len(naming) == 1 && naming[0] && dir != "" {
+				if app.Identity == "claude" && dir != "" {
 					m.observeClaudeNaming(id, dir, &namingState, &update)
 				}
 				if update == (agentUpdate{}) {

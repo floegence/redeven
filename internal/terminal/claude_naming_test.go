@@ -25,6 +25,11 @@ func TestClaudeNamingGrantsOnlyObservedOptedInConversation(t *testing.T) {
 	identity := uuid.NewString()
 	foreign := uuid.NewString()
 	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "title-plugin"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	manager.agentSessions["term"] = &groupAgentSession{dir: dir}
+	defer delete(manager.agentSessions, "term")
 	blank := ""
 	update := agentUpdate{Identity: identity, claudeProject: home, Title: &blank}
 	proposal := titleProposal{foreign, uuid.NewString(), time.Now().Unix()}
@@ -54,6 +59,30 @@ func TestClaudeNamingGrantsOnlyObservedOptedInConversation(t *testing.T) {
 	observe()
 	if grant() {
 		t.Fatal("revoked group still granted")
+	}
+	yes := true
+	if _, _, err := manager.updateGroup(group.ID, nil, nil, nil, nil, nil, true, &yes); err != nil {
+		t.Fatal(err)
+	}
+	var enabled bool
+	if !readAgentRecord(filepath.Join(dir, "title-plugin"), "enabled", &enabled) || !enabled {
+		t.Fatal("running terminal missed explicit enrollment")
+	}
+	observe()
+	if grant() {
+		t.Fatal("replayed a request after re-enrollment")
+	}
+	proposal.Nonce = uuid.NewString()
+	writeNamingJSON(filepath.Join(dir, "request.json"), proposal)
+	observe()
+	if !grant() {
+		t.Fatal("running terminal did not receive a grant")
+	}
+	if _, _, err := manager.updateGroup(group.ID, nil, nil, nil, nil, nil, true, &no); err != nil || grant() {
+		t.Fatal("running terminal kept its grant after opt-out")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "title-plugin", "enabled")); !os.IsNotExist(err) {
+		t.Fatal("hook remained active after opt-out")
 	}
 }
 

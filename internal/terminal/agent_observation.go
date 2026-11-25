@@ -107,8 +107,8 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 	ctx, cancel := context.WithCancel(context.Background())
 	observed := &groupAgentSession{conversation: agentConversation{Agent: agent, Phase: "unknown", Revision: 1}, ctx: ctx, cancel: cancel, done: make(chan struct{})}
 	program, read, dir := prepareAgentProgram(executable, func(program *termgo.Program, metadata *groupAgentSession) agentReader {
-		if agent == "claude" && labels && len(naming) == 1 && naming[0] {
-			installClaudeNaming(m.agentCacheDir, metadata, program)
+		if agent == "claude" && labels {
+			installClaudeNaming(m.agentCacheDir, metadata, program, len(naming) == 1 && naming[0])
 		}
 		return configureAgentReader(agent, labels, preview, m.agentCacheDir, cwd, metadata, program)
 	})

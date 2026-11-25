@@ -3,7 +3,7 @@ import './terminal-workspace.css';
 import { Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import { ResizeHandle, Sidebar, SidebarContent, SidebarItemList, SidebarSection } from '@floegence/floe-webapp-core/layout';
 import { Button, Input, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
-import { ChevronRight, Link, MoreHorizontal, Plus, Refresh, Search, Terminal, X } from '@floegence/floe-webapp-core/icons';
+import { ChevronRight, Link, MoreHorizontal, Plus, Refresh, Search, Terminal, Wand, X } from '@floegence/floe-webapp-core/icons';
 
 import { FolderIcon, FolderOpenIcon } from '@floegence/floe-webapp-core/file-browser';
 
@@ -58,6 +58,7 @@ export type TerminalSessionNavigationItem = Readonly<{
 }>;
 
 export type TerminalSessionNavigationGroup = Readonly<{
+  claudeNaming?: boolean;
   qualifier?: string;
   launcher?: Exclude<import('../protocol/redeven_v1/sdk/terminal').TerminalGroupLauncher, ''>;
   id: string;
@@ -100,6 +101,7 @@ export type TerminalSessionNavigatorProps = Readonly<{
   onCloseDrawer: () => void;
   onDrawerPresenceChange?: (present: boolean) => void;
   onCreateSessionInGroup?: (groupId: string) => void;
+  onEditTitleSettings?: (groupId: string) => void;
   onCreateGroup?: () => void;
   onToggleGroup?: (groupId: string) => void;
   onRelocateSession?: (sessionId: string, groupId: string, beforeSessionId: string | null) => void;
@@ -1034,6 +1036,16 @@ ${navigationGroup().defaultWorkingDir}`}
                             <span class="min-w-0 truncate text-[var(--floe-type-control)] font-normal">{navigationGroup().name}</span>
                             <Show when={navigationGroup().qualifier}>{qualifier => <span class="shrink-0 text-[length:var(--floe-type-caption)] text-muted-foreground">{qualifier()}</span>}</Show>
                           </button>
+                          <Show when={navigationGroup().launcher === 'claude' && props.onEditTitleSettings && !navigationGroup().pending}>
+                            <button type="button" aria-haspopup="dialog" data-terminal-claude-naming={navigationGroup().claudeNaming ? 'on' : 'off'}
+                              aria-label={i18n.t('terminal.claudeNaming')} title={i18n.t('terminal.claudeNaming')}
+                              class="relative flex size-6 shrink-0 items-center justify-center rounded hover:bg-sidebar-accent focus-visible:ring-1 focus-visible:ring-sidebar-ring disabled:opacity-50"
+                              classList={{'text-primary': navigationGroup().claudeNaming, 'text-muted-foreground': !navigationGroup().claudeNaming}}
+                              disabled={!props.connected} onClick={() => props.onEditTitleSettings?.(navigationGroup().id)}>
+                              <Wand class="size-3.5" />
+                              <Show when={navigationGroup().claudeNaming}><span aria-hidden="true" class="absolute bottom-0.5 end-0.5 size-1 rounded-full bg-current" /></Show>
+                            </button>
+                          </Show>
                           <button
                             type="button"
                             class="terminal-group-action flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-sidebar-ring disabled:cursor-not-allowed"

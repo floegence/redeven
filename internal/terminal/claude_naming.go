@@ -24,7 +24,7 @@ import (
 
 const namingHookEnv = "REDEVEN_CLAUDE_TITLE_DIR"
 
-func installClaudeNaming(cache string, metadata *groupAgentSession, program *termgo.Program) {
+func installClaudeNaming(cache string, metadata *groupAgentSession, program *termgo.Program, enabled bool) {
 	if !filepath.IsAbs(cache) || runtime.GOOS == "windows" {
 		return
 	}
@@ -46,7 +46,7 @@ func installClaudeNaming(cache string, metadata *groupAgentSession, program *ter
 	if os.MkdirAll(filepath.Join(plugin, ".claude-plugin"), 0700) != nil || os.MkdirAll(filepath.Join(plugin, "hooks"), 0700) != nil {
 		return
 	}
-	command := "exec '" + strings.ReplaceAll(bin, "'", "'\\''") + "' terminal-claude-title-hook"
+	command := `test -f "$REDEVEN_CLAUDE_TITLE_DIR/title-plugin/enabled" || exit 0; exec '` + strings.ReplaceAll(bin, "'", "'\\''") + "' terminal-claude-title-hook"
 	handler := []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": command, "async": true, "timeout": 35}}}}
 	hooks := map[string]any{"hooks": map[string]any{"SessionStart": handler, "UserPromptSubmit": handler}}
 	if !writeNamingJSON(filepath.Join(plugin, ".claude-plugin", "plugin.json"), map[string]string{"name": "redeven-terminal-title", "description": "Optional terminal conversation titles"}) || !writeNamingJSON(filepath.Join(plugin, "hooks", "hooks.json"), hooks) {
@@ -57,6 +57,37 @@ func installClaudeNaming(cache string, metadata *groupAgentSession, program *ter
 		paths += string(os.PathListSeparator)
 	}
 	program.Env = append(program.Env, "CLAUDE_CODE_PLUGIN_DIRS="+paths+plugin, namingHookEnv+"="+dir)
+	if enabled {
+		setClaudeNamingEnabled(dir, true)
+	}
+}
+
+func setClaudeNamingEnabled(dir string, enabled bool) {
+	if dir == "" {
+		return
+	}
+	path := filepath.Join(dir, "title-plugin", "enabled")
+	if enabled {
+		writeNamingJSON(path, true)
+	} else {
+		_ = os.Remove(path)
+		_ = os.Remove(filepath.Join(dir, "request.json"))
+		_ = os.Remove(filepath.Join(dir, "grant.json"))
+	}
+}
+
+func (m *Manager) refreshClaudeNaming(groupID, sessionID string, enabled bool) {
+	m.mu.Lock()
+	var dirs []string
+	for id, observer := range m.agentSessions {
+		if m.sessionGroupIDs[id] == groupID && (sessionID == "" || sessionID == id) && observer.dir != "" {
+			dirs = append(dirs, observer.dir)
+		}
+	}
+	m.mu.Unlock()
+	for _, dir := range dirs {
+		setClaudeNamingEnabled(dir, enabled)
+	}
 }
 
 func writeNamingJSON(path string, value any) bool {
@@ -115,7 +146,11 @@ func (m *Manager) observeClaudeNaming(id, dir string, state *claudeNamingObserva
 		manual := m.sessionLifecycle[id].customTitle != ""
 		m.mu.Unlock()
 		group, ok := m.groupCatalog.Group(groupID)
-		if !ok || !group.ClaudeNaming || manual || *update.Title != "" {
+		if !ok || !group.ClaudeNaming {
+			state.title = ""
+			return
+		}
+		if manual || *update.Title != "" {
 			state.title = ""
 			_ = os.Remove(filepath.Join(dir, "grant.json"))
 			return

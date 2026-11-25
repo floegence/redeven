@@ -109,7 +109,11 @@ func (m *Manager) updateGroup(groupID string, name *string, defaultWorkingDir *s
 		resolvedWorkingDir = &resolved
 	}
 	m.groupOperationMu.Lock()
+	previous, _ := m.groupCatalog.Group(strings.TrimSpace(groupID))
 	snapshot, group, err := m.groupCatalog.update(strings.TrimSpace(groupID), name, resolvedWorkingDir, launcher, labels, preview, scoped, naming...)
+	if err == nil && previous.ClaudeNaming != group.ClaudeNaming {
+		m.refreshClaudeNaming(group.ID, "", group.ClaudeNaming)
+	}
 	m.groupOperationMu.Unlock()
 	if err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
@@ -172,6 +176,9 @@ func (m *Manager) MoveSessionToGroup(sessionID string, groupID string) (uint64, 
 	m.mu.Lock()
 	m.sessionGroupIDs[sessionID] = groupID
 	m.mu.Unlock()
+	if group, ok := m.groupCatalog.Group(groupID); ok {
+		m.refreshClaudeNaming(groupID, sessionID, group.ClaudeNaming)
+	}
 	m.broadcastGroupCatalogChanged("session_moved", groupID, sessionID, revision)
 	return revision, nil
 }

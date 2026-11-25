@@ -21,6 +21,8 @@ const agent = process.env.REDEVEN_TEST_TITLE_AGENT ?? 'pi';
 assert(['pi', 'codex', 'claude', 'opencode'].includes(agent));
 const launcher = process.env.REDEVEN_TEST_TITLE_LAUNCHER ?? 'shell';
 const autoName = agent === 'claude' && process.env.REDEVEN_TEST_CLAUDE_NAMING === '1';
+const liveNaming = autoName && process.env.REDEVEN_TEST_CLAUDE_LIVE_NAMING === '1';
+assert(!liveNaming || launcher === 'claude');
 assert(launcher === 'shell' || launcher === agent && (agent !== 'claude' || autoName));
 const prefix = path.join(evidence, `${launcher}-${agent}-title`);
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 180000, reportFile: `${prefix}-lifecycle.json` });
@@ -86,8 +88,10 @@ await session.run(async () => {
     if (autoName) {
       const opt = dialog.getByRole('checkbox', {name: /Generate missing titles with Claude/});
       await expect(opt).not.toBeChecked();
-      await dialog.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: /Generate missing titles with Claude/})}).click();
-      await expect(opt).toBeChecked();
+      if (launcher === 'shell') {
+        await dialog.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: /Generate missing titles with Claude/})}).click();
+        await expect(opt).toBeChecked();
+      }
     }
     const groupName = `Fresh ${launcher}`;
     await dialog.getByRole('textbox').first().fill(groupName);
@@ -102,7 +106,8 @@ await session.run(async () => {
     let terminal = await activateSession(panel, id);
     const send = async text => {
       await terminal.locator('textarea[data-terminal-input-bridge="semantic"]').focus();
-      await page.keyboard.type(text, {delay: 45});
+      if (/[^\x00-\x7f]/u.test(text)) await page.keyboard.insertText(text);
+      else await page.keyboard.type(text, {delay: 45});
       await new Promise(resolve => setTimeout(resolve, 250));
       await page.keyboard.press('Enter');
     };
@@ -136,12 +141,37 @@ await session.run(async () => {
         const dirs = await readdir(projects).catch(error => { if (error.code === 'ENOENT') return []; throw error; });
         return (await Promise.all(dirs.map(async dir => (await readdir(path.join(projects, dir))).filter(file => file.endsWith('.jsonl')).map(file => path.join(projects, dir, file))))).flat();
       };
-      const answered = async (file, count) => expect.poll(async () => (await readFile(file, 'utf8')).split('\n').slice(0, -1).filter(line => line && JSON.parse(line).type === 'assistant').length, {timeout: 20000}).toBeGreaterThanOrEqual(count);
+      const answered = async (file, count) => expect.poll(async () => (await readFile(file, 'utf8')).split('\n').slice(0, -1).filter(line => line && JSON.parse(line).type === 'assistant').length, {timeout: liveNaming ? 60000 : 20000}).toBeGreaterThanOrEqual(count);
       await expect(label).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout: 20000});
-      await send('hi');
+      await send(launcher === 'claude' ? 'Reply only with OK' : 'hi');
       await expect.poll(transcripts).toHaveLength(1);
       const [original] = await transcripts();
       await answered(original, 1);
+      if (launcher === 'claude') {
+        const settings = group.getByRole('button', {name: /Generate missing titles with Claude/});
+        await expect(settings).toHaveAttribute('data-terminal-claude-naming', 'off');
+        await settings.click();
+        const edit = page.getByRole('dialog', {name: 'Edit group', exact: true});
+        const opt = edit.getByRole('checkbox', {name: /Generate missing titles with Claude/});
+        await expect(opt).not.toBeChecked();
+        await edit.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: /Generate missing titles with Claude/})}).click();
+        await edit.getByRole('button', {name: 'Confirm', exact: true}).click();
+        await expect(settings).toHaveAttribute('data-terminal-claude-naming', 'on');
+        report.checks.push({enrolledRunningSession: id, originalSession: path.basename(original)});
+      }
+      if (liveNaming) {
+        await send('长沙天气');
+        await verifyTitle(/长沙/u);
+        const actual = await label.innerText();
+        const cached = path.join(stateRoot, 'local-environment/cache/terminal/group-agents/claude-titles');
+        const titles = (await readdir(cached)).filter(name => name.endsWith('.json'));
+        assert.equal(titles.length, 1);
+        assert.equal(JSON.parse(await readFile(path.join(cached, titles[0]), 'utf8')), actual);
+        await answered(original, 2);
+        assert.deepEqual(await transcripts(), [original]);
+        report.checks.push({provider: 'live', prompt: '长沙天气', generated: actual, savedConversations: 1});
+        return;
+      }
       await send('Review the red ledger');
       await expect.poll(() => readFile(path.join(project, 'naming-failed')).then(() => true, () => false), {timeout: 25000}).toBe(true);
       await answered(original, 2);

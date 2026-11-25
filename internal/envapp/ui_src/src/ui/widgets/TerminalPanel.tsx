@@ -3766,6 +3766,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         qualifier: groupQualifiers().get(group.id),
         defaultWorkingDir: group.defaultWorkingDir,
         launcher: group.launcher || undefined,
+        claudeNaming: group.claudeNaming,
         isDefault: group.isDefault,
         pending: group.pending,
         expanded: searchRevealsGroup || !collapsedGroupIds().has(group.id),
@@ -5089,6 +5090,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onCloseDrawer={dismissSessionDrawer}
         onDrawerPresenceChange={setSessionDrawerPresent}
         onCreateSessionInGroup={(groupId) => void createSessionInGroup(groupId)}
+        onEditTitleSettings={openGroupEditor}
         onCreateGroup={() => setGroupEditorTarget('create')}
         onToggleGroup={toggleNavigationGroup}
         onRelocateSession={relocateSession}
