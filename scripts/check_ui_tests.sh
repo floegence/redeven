@@ -54,16 +54,20 @@ check_codeapp_ui() {
   (
     cd "$CODE_UI_DIR"
     ui_pkg_ensure_dependencies "$CODE_UI_DIR"
-    npm test
+    npm run --silent build
+    if [[ ${1:-} != --workbench ]]; then
+      npm test
+    fi
   )
 }
 
 if [[ $# == 1 && $1 == --workbench ]]; then
+  check_codeapp_ui --workbench
   check_envapp_ui --workbench
   exit 0
 fi
 [[ $# == 0 ]] || ui_pkg_die "usage: check_ui_tests.sh [--workbench]"
 ui_pkg_log "Running complete local UI test gates..."
-check_envapp_ui
 check_codeapp_ui
+check_envapp_ui
 ui_pkg_log "Complete local UI test gates passed."
