@@ -16295,6 +16295,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Suspense fallback={<div class="flower-settings-skeleton flower-loading-rows" aria-hidden="true"><span /><span /><span /><span /></div>}>
           <div inert={!settingsReady() || surfaceReadOnly()} aria-busy={settingsLoading()}>
           <FlowerSettingsSurface
+            modelFile={props.adapter.modelFile ? async command => { const result = await props.adapter.modelFile!(command); if (command.action === 'apply') await refreshSettingsForRevision(true); return result; } : undefined}
             onDiscoverModels={props.adapter.discoverProviderModels}
             chatGPTAuth={props.adapter.chatGPTAuth ? accountAction : undefined}
             loadChatGPTAccounts={props.adapter.loadChatGPTAccounts}

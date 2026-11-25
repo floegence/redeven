@@ -1379,6 +1379,9 @@ func (s *Service) desktopModelSourceModel(ctx context.Context, modelID string) (
 	}
 	s.mu.Lock()
 	modelSource := s.desktopModelSource
+	if s.cfg.ConfiguredModelsOnly() {
+		modelSource = nil
+	}
 	s.mu.Unlock()
 	if modelSource == nil {
 		return DesktopModelSourceModel{}, false, nil
@@ -1891,6 +1894,9 @@ func (s *Service) resolvedDesktopModelSourceOverrideModel(ctx context.Context) (
 	}
 	s.mu.Lock()
 	modelSource := s.desktopModelSource
+	if s.cfg.ConfiguredModelsOnly() {
+		modelSource = nil
+	}
 	current := ""
 	if modelSource != nil {
 		current = modelSource.CurrentModelID()
@@ -1918,6 +1924,9 @@ func (s *Service) resolvedDesktopModelSourceDefaultModel(ctx context.Context) (s
 	}
 	s.mu.Lock()
 	modelSource := s.desktopModelSource
+	if s.cfg.ConfiguredModelsOnly() {
+		modelSource = nil
+	}
 	current := ""
 	if modelSource != nil {
 		current = modelSource.CurrentModelID()

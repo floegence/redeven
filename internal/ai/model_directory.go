@@ -70,7 +70,10 @@ func (s *Service) readModelDirectory(ctx context.Context, meta *session.Meta, _ 
 	}
 	resolved := s.modelCatalogs.resolve(local)
 	var snapshot *DesktopModelSourceModelSnapshot
-	if platformSessionAvailable(meta) {
+	if cfg.ConfiguredModelsOnly() {
+		desktop = nil
+	}
+	if !cfg.ConfiguredModelsOnly() && platformSessionAvailable(meta) {
 		platform, err := s.sessionModelConfig(ctx, meta, resolved)
 		if err != nil {
 			return nil, err
@@ -84,7 +87,10 @@ func (s *Service) readModelDirectory(ctx context.Context, meta *session.Meta, _ 
 	}
 
 	status := s.RuntimeStatusSnapshot()
-	status.PlatformAvailable = platformSessionAvailable(meta)
+	status.PlatformAvailable = !cfg.ConfiguredModelsOnly() && platformSessionAvailable(meta)
+	if cfg.ConfiguredModelsOnly() {
+		status.DesktopModelSource = nil
+	}
 	out, err := s.listModels(resolved, snapshot, status)
 	selected := s.sessionSelectedModel(meta, cfg)
 	if errors.Is(err, ErrNotConfigured) {
@@ -161,7 +167,7 @@ func (s *Service) projectModelDirectory(cfg *config.AIConfig, out *ModelsRespons
 					}
 				}
 			} else {
-				_, ready, keyErr = resolveModelProviderKey(p.Type, p.ID, s.resolveProviderKey)
+				_, ready, keyErr = resolveModelProviderKey(p, s.resolveProviderKey)
 			}
 			if keyErr != nil {
 				source.State, source.Reason = "unavailable", "credentials_unavailable"

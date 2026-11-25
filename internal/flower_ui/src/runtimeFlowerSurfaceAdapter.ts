@@ -180,6 +180,7 @@ export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
   saveDefaultPermission: (permissionType: FlowerPermissionType) => Promise<FlowerSettingsSnapshot>;
   saveComputerUseEnabled?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
   saveAutoUpdateModelCatalog?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
+  modelFile?: FlowerSurfaceAdapter['modelFile'];
   saveModelProfile: (draft: FlowerSettingsDraft) => Promise<FlowerSettingsSnapshot>;
   persistDefaultModel: (modelID: string) => Promise<FlowerSettingsSnapshot>;
   saveConversationPreferences?: FlowerSurfaceAdapter['saveConversationPreferences'];
@@ -525,6 +526,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     ...(options.saveComputerUseEnabled ? { saveComputerUseEnabled: options.saveComputerUseEnabled } : {}),
     ...(options.saveAutoUpdateModelCatalog ? { saveAutoUpdateModelCatalog: options.saveAutoUpdateModelCatalog } : {}),
     saveModelProfile: options.saveModelProfile,
+    modelFile: options.modelFile,
     listThreads: async (read = {}) => {
       const threads = new Map<string, FlowerThreadSnapshot>();
       const signals = [read.signal, options.signal].filter((signal): signal is AbortSignal => signal !== undefined);
@@ -855,7 +857,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
   const requiredMutations = new Set<keyof FlowerSurfaceAdapter>([
     'launchTurn', 'retryThread', 'stopThread', 'submitInput', 'submitApproval',
     'saveDefaultPermission', 'saveComputerUseEnabled', 'saveAutoUpdateModelCatalog',
-    'saveModelProfile', 'saveConversationPreferences', 'persistDefaultModel', 'chatGPTAuth',
+    'modelFile', 'saveModelProfile', 'saveConversationPreferences', 'persistDefaultModel', 'chatGPTAuth',
   ]);
   for (const key of Object.keys(adapter) as (keyof FlowerSurfaceAdapter)[]) {
     const operation = adapter[key];

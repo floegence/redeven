@@ -63,7 +63,18 @@ func (s *Service) GetConversationPreferences(ctx context.Context, meta *session.
 	if err != nil {
 		return ConversationPreferences{}, err
 	}
-	return conversationPreferencesView(stored)
+	return s.effectiveConversationPreferences(stored)
+}
+
+func (s *Service) effectiveConversationPreferences(stored threadstore.ConversationPreferences) (ConversationPreferences, error) {
+	view, err := conversationPreferencesView(stored)
+	s.mu.Lock()
+	cfg := s.cfg
+	s.mu.Unlock()
+	if err == nil && cfg.ConfiguredModelsOnly() && !s.modelCatalogs.resolve(cfg).IsAllowedModelID(view.ModelID) {
+		view.ModelID = cfg.CurrentModelID
+	}
+	return view, err
 }
 
 func (s *Service) validateConversationPreferenceModel(ctx context.Context, meta *session.Meta, modelID string) error {
@@ -110,7 +121,7 @@ func (s *Service) PatchConversationPreferences(ctx context.Context, meta *sessio
 	if err != nil {
 		return ConversationPreferences{}, err
 	}
-	return conversationPreferencesView(stored)
+	return s.effectiveConversationPreferences(stored)
 }
 
 // Both official and plugin surfaces validate the same model, reasoning and path contract.

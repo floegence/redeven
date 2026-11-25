@@ -9070,7 +9070,7 @@
         "title": "Model directory and selection",
         "type": "AI Configuration Contract"
       },
-      "body_length": 4095,
+      "body_length": 6286,
       "summary": "Runtime owns atomic metadata. Background refresh is disclosed, opt-in and excludes OpenRouter. Runtime uses `runtime/model-catalog` and resolves shipped defaults on read. Identity-only unreviewed models require configuration. OpenAI-compatible inventories use Floret's public `ParseOpenAIModelMetadata`.",
       "sections": [
         {
@@ -9084,8 +9084,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Desktop/Env consume Runtime's authorized inventory. Floret owns provider-neutral gateway metadata parsing. Redeven consumes its published release; no conversation schema or storage change is added.",
-          "char_count": 197
+          "body": "## Portable model profiles\n\nDistribute a version-1 JSON file, not Runtime config or a provider-bundle PUT.\nSee the [gateway example](../../examples/flower-model-profile.json). Use an\nendpoint reachable from the selected Runtime; loopback is local to that host.\nThe gateway key is entered separately in the provider editor. Local provider\nIDs bind credentials, model names bind thread references, and `wire_model_name`\nis the literal ID sent upstream. `models` is an explicit ordered list;\nreviewed providers can instead use `model_selection.selected_models` with\ntheir sparse overrides and custom definitions. Directory refresh does not\nexpand either selection. Publish real limits and capabilities, not guesses.\n\nIn Flower model settings choose Import JSON, review the endpoints, default and\nselected/removed models, then apply. Add preserves other providers and the\nexisting default; Replace limits this Runtime to the configured sources and\nretains the original local profile for Restore. Desktop and authorized Cloud\nsources are not copied or modified. Existing thread identities are unchanged.\nDisabling a provider or switching profiles does not transfer credentials.\nOn startup existing local model settings are marked as connected sources once.\n\n```\nredeven models schema\nredeven models validate --file flower-model-profile.json\nredeven models diff --mode replace --file flower-model-profile.json\nredeven models apply --mode replace --revision \u003creviewed-revision\u003e --file flower-model-profile.json\nredeven models export --provider team\nredeven models diff --mode restore\nredeven models apply --mode restore --revision \u003creviewed-revision\u003e\n```\n\n`--file -` reads stdin; omit `--provider` for the full active profile. Export\nwrites JSON on stdout. Target a specific running Runtime with `--state-root`.\nValidation and schema generation are offline. Diff has no network or write\neffect. Apply compares the revision at commit; a stale preview must be repeated.\nExport uses configuration fields only, never the secrets store, account IDs,\nsession leases, history or credentials in URL userinfo/query strings. Account\nprofiles require an existing authorized local registration on the target.\n\nDesktop/Env consume Runtime's authorized inventory. Floret owns provider-neutral gateway metadata parsing. Redeven consumes its published release; no conversation schema or storage change is added.",
+          "char_count": 2388
         },
         {
           "id": "evidence",
@@ -26017,5 +26017,5 @@
       ]
     }
   ],
-  "source_sha256": "15b555f41446cefc5333a6ddc231f6aac33ffad30754688e8aa70bc7b7af70d7"
+  "source_sha256": "8acc232c123a4d334ad90ef00fc3167d7ca95ab14e7032ec727210eb605b9ff8"
 }

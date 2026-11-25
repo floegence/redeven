@@ -1,6 +1,7 @@
 import { localizedDiagramLabels } from '../chat/markdown/diagramCopy';
 import { globalRulesCopy } from '../settings/globalRulesCopy';
 import { settingsReadCopy } from '../settings/settingsReadCopy';
+import { modelFileCopy } from '../settings/modelFileCopy';
 import { taskFilesEnUS, type TaskFilesCopy } from '../taskFilesCopy';
 import { kimiCodeCopy } from '../settings/kimiCodeCopy';
 import { localizedComputerCopy } from '../computerUseCopy';
@@ -1148,6 +1149,7 @@ function createLocalizedFlowerSettingsCopy(i18n: FlowerSurfaceTranslator): Flowe
     modelCatalogAutoUpdateTitle: t(i18n, k('modelCatalogAutoUpdateTitle')),
     globalRules: globalRulesCopy(i18n.locale),
     read: settingsReadCopy(i18n.locale),
+    files: modelFileCopy(i18n.locale),
     modelCatalogAutoUpdateDescription: t(i18n, k('modelCatalogAutoUpdateDescription')),
     modelCatalogAutoUpdateLabel: t(i18n, k('modelCatalogAutoUpdateLabel')),
     modelCatalogAutoUpdateDisclosure: t(i18n, k('modelCatalogAutoUpdateDisclosure')),

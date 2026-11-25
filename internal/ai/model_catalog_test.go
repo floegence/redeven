@@ -357,15 +357,20 @@ func TestModelProviderKeysSupportOptionalEndpointAuthentication(t *testing.T) {
 	for _, kind := range []string{"ollama", "google", "deepseek", "openai", "anthropic", "moonshot", "chatglm", "qwen", "openrouter", "xai", "groq", "openai_compatible"} {
 		t.Run(kind, func(t *testing.T) {
 			empty := func(string) (string, bool, error) { return "", false, nil }
-			if _, available, err := resolveModelProviderKey(kind, "provider", empty); err != nil || available != (kind == "ollama" || kind == "openai_compatible") {
+			provider := config.AIProvider{Type: kind, ID: "provider"}
+			if _, available, err := resolveModelProviderKey(provider, empty); err != nil || available != (kind == "ollama" || kind == "openai_compatible") {
 				t.Fatalf("empty key: %v, %v", available, err)
 			}
 			configured := func(string) (string, bool, error) { return " optional-key ", true, nil }
-			if key, available, err := resolveModelProviderKey(kind, "provider", configured); err != nil || !available || key != "optional-key" {
+			provider.RequireAPIKey = true
+			if _, available, err := resolveModelProviderKey(provider, empty); err != nil || available {
+				t.Fatal("required credential treated as optional")
+			}
+			if key, available, err := resolveModelProviderKey(provider, configured); err != nil || !available || key != "optional-key" {
 				t.Fatalf("configured key ignored: %q, %v, %v", key, available, err)
 			}
 			denied := errors.New("secret read denied")
-			if _, _, err := resolveModelProviderKey(kind, "provider", func(string) (string, bool, error) { return "", false, denied }); !errors.Is(err, denied) {
+			if _, _, err := resolveModelProviderKey(provider, func(string) (string, bool, error) { return "", false, denied }); !errors.Is(err, denied) {
 				t.Fatal("secret failure was ignored")
 			}
 		})

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "current_model_id": "team/fast",
+  "providers": [
+    {
+      "id": "team",
+      "name": "Team Gateway",
+      "type": "openai_compatible",
+      "require_api_key": true,
+      "base_url": "https://gateway.example/v1",
+      "models": [
+        {
+          "model_name": "fast",
+          "display_name": "Fast",
+          "wire_model_name": "team/fast-v2",
+          "context_window": 65536,
+          "max_output_tokens": 8192,
+          "input_modalities": ["text"],
+          "supports_tools": true
+        }
+      ]
+    }
+  ]
+}

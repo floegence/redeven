@@ -43,6 +43,44 @@ A selected platform whose catalog is unavailable shows the localized model-check
 
 # Boundaries
 
+## Portable model profiles
+
+Distribute a version-1 JSON file, not Runtime config or a provider-bundle PUT.
+See the [gateway example](../../examples/flower-model-profile.json). Use an
+endpoint reachable from the selected Runtime; loopback is local to that host.
+The gateway key is entered separately in the provider editor. Local provider
+IDs bind credentials, model names bind thread references, and `wire_model_name`
+is the literal ID sent upstream. `models` is an explicit ordered list;
+reviewed providers can instead use `model_selection.selected_models` with
+their sparse overrides and custom definitions. Directory refresh does not
+expand either selection. Publish real limits and capabilities, not guesses.
+
+In Flower model settings choose Import JSON, review the endpoints, default and
+selected/removed models, then apply. Add preserves other providers and the
+existing default; Replace limits this Runtime to the configured sources and
+retains the original local profile for Restore. Desktop and authorized Cloud
+sources are not copied or modified. Existing thread identities are unchanged.
+Disabling a provider or switching profiles does not transfer credentials.
+On startup existing local model settings are marked as connected sources once.
+
+```
+redeven models schema
+redeven models validate --file flower-model-profile.json
+redeven models diff --mode replace --file flower-model-profile.json
+redeven models apply --mode replace --revision <reviewed-revision> --file flower-model-profile.json
+redeven models export --provider team
+redeven models diff --mode restore
+redeven models apply --mode restore --revision <reviewed-revision>
+```
+
+`--file -` reads stdin; omit `--provider` for the full active profile. Export
+writes JSON on stdout. Target a specific running Runtime with `--state-root`.
+Validation and schema generation are offline. Diff has no network or write
+effect. Apply compares the revision at commit; a stale preview must be repeated.
+Export uses configuration fields only, never the secrets store, account IDs,
+session leases, history or credentials in URL userinfo/query strings. Account
+profiles require an existing authorized local registration on the target.
+
 Desktop/Env consume Runtime's authorized inventory. Floret owns provider-neutral gateway metadata parsing. Redeven consumes its published release; no conversation schema or storage change is added.
 
 # Evidence

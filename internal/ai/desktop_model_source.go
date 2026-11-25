@@ -2200,7 +2200,7 @@ func buildDesktopModelSourceModelSnapshot(cfg *config.AIConfig, secretStore *set
 		if !p.IsEnabled() || providerID == "" {
 			continue
 		}
-		keySet := config.AIProviderAPIKeyOptional(p.Type)
+		keySet := p.KeyOptional()
 		if secretStore != nil && !keySet {
 			var err error
 			if p.EffectiveAuthMethod() == config.AIAuthChatGPT {

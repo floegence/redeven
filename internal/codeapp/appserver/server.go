@@ -24,6 +24,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -246,6 +247,7 @@ func codeRuntimeSetupChunkIndexFromPath(rawPath string) (int64, bool) {
 }
 
 type Server struct {
+	modelWriteMu           sync.Mutex
 	automation             *automation.Store
 	automationSchedules    *automation.Schedules
 	hostAccessMu           sync.RWMutex
@@ -2166,7 +2168,11 @@ func (g *Server) toSettingsView(cfg *config.Config, aiSvc *ai.Service, access ..
 			CodeServerPortMax: cfg.CodeServerPortMax,
 		}
 		out.PermissionPolicy = cfg.PermissionPolicy
-		out.AI = cfg.AI
+		if cfg.AI != nil {
+			active := *cfg.AI
+			active.PreviousModels = nil
+			out.AI = &active
+		}
 		if aiSvc != nil {
 			out.AIRuntime = aiSvc.RuntimeStatusSnapshot()
 			// Settings carry the same local projection as the directory route.
@@ -4240,6 +4246,21 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		g.handleChatGPTAuth(w, r)
 		return
 
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/model-profile":
+		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		data, status, err := g.modelFileRequest(aiSvc, r.Body, localAuthCapabilities(meta).OpenAIChatGPT.Available)
+		if err != nil {
+			writeJSON(w, status, apiResp{OK: false, Error: err.Error()})
+			return
+		}
+		if status == http.StatusCreated {
+			g.appendAudit(meta, "ai_model_profile_apply", "success", nil, nil)
+		}
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: data})
+		return
 	case r.Method == http.MethodPut && r.URL.Path == "/_redeven_proxy/api/ai/provider_bundle":
 		meta, ok := g.requirePermission(w, r, requiredPermissionAdmin)
 		if !ok {
@@ -4276,6 +4297,8 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 
 		modelProfile := body.ModelProfile
+		g.modelWriteMu.Lock()
+		defer g.modelWriteMu.Unlock()
 		if err := modelProfile.Validate(); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: fmt.Sprintf("invalid ai model profile: %s", err.Error())})
 			return
@@ -4349,12 +4372,19 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			webSearchKeyPatches = append(webSearchKeyPatches, settings.WebSearchProviderAPIKeyPatch{ProviderID: id, APIKey: key})
 		}
 		var cleanupErr error
+		protectedProviders := slices.Clone(modelProfile.Providers)
+		if previous.AI != nil && previous.AI.PreviousModels != nil {
+			for _, p := range previous.AI.PreviousModels.Providers {
+				providerIDs[p.ID] = struct{}{}
+				protectedProviders = append(protectedProviders, p)
+			}
+		}
 		aiKeyPatches, cleanupErr = appendProviderSecretCleanupPatches(g.secrets, providerIDs, aiKeyPatches)
 		if cleanupErr != nil {
 			writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: cleanupErr.Error()})
 			return
 		}
-		webSearchKeyPatches, cleanupErr = appendWebSearchSecretCleanupPatches(g.secrets, modelProfile.Providers, webSearchKeyPatches)
+		webSearchKeyPatches, cleanupErr = appendWebSearchSecretCleanupPatches(g.secrets, protectedProviders, webSearchKeyPatches)
 		if cleanupErr != nil {
 			writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: cleanupErr.Error()})
 			return

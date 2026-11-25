@@ -194,6 +194,26 @@ func (s *runtimeControlServer) routes() http.Handler {
 	mux.HandleFunc("/v2/runtime/access", s.handleRuntimeAccess)
 	mux.HandleFunc("/v2/runtime/security", s.handleRuntimeSecurity)
 	mux.HandleFunc("/v2/runtime/web-bindings", s.handleWebBindings)
+	mux.HandleFunc("POST /v2/runtime/model-profile", func(w http.ResponseWriter, r *http.Request) {
+		owner, _ := r.Context().Value(ownerSocketControlKey{}).(*runtimeControlServer)
+		if owner != s {
+			writeRuntimeControlError(w, 403, "OWNER_REQUIRED", "Runtime owner required.")
+			return
+		}
+		if !s.require(w, r) {
+			return
+		}
+		if s.appServer == nil {
+			writeRuntimeControlError(w, 503, "UNAVAILABLE", "Model settings unavailable.")
+			return
+		}
+		data, status, err := s.appServer.OwnerModelFile(r.Context(), r.Body)
+		if err != nil {
+			writeRuntimeControlError(w, status, "MODEL_PROFILE_REJECTED", err.Error())
+			return
+		}
+		writeRuntimeControlJSON(w, 200, runtimeControlEnvelope{OK: true, Data: data})
+	})
 	return withLocalUISecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r == nil {
 			http.Error(w, "invalid request", http.StatusBadRequest)

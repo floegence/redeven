@@ -85,15 +85,15 @@ func (s *Service) initStructuredOutputProvider(resolved resolvedRunModel) (Model
 
 // Optional endpoint authentication still uses a configured key for discovery
 // and execution. Every execution route uses the same decision.
-func resolveModelProviderKey(providerType, providerID string, resolve func(string) (string, bool, error)) (string, bool, error) {
-	optional := config.AIProviderAPIKeyOptional(providerType)
+func resolveModelProviderKey(provider config.AIProvider, resolve func(string) (string, bool, error)) (string, bool, error) {
+	optional := provider.KeyOptional()
 	if resolve == nil {
 		if optional {
 			return "", true, nil
 		}
 		return "", false, errors.New("missing provider key resolver")
 	}
-	key, available, err := resolve(providerID)
+	key, available, err := resolve(provider.ID)
 	key = strings.TrimSpace(key)
 	return key, optional || (available && key != ""), err
 }
@@ -110,7 +110,7 @@ func resolveProviderCredential(ctx context.Context, p config.AIProvider, resolve
 		token, err := accountClient.AccessToken(ctx, p.AccountID)
 		return token, token != "" && err == nil, err
 	}
-	return resolveModelProviderKey(p.Type, p.ID, resolve)
+	return resolveModelProviderKey(p, resolve)
 }
 func configureChatGPTAdapter(adapter ModelGateway, p config.AIProvider, client *chatgpt.Client) {
 	if p.EffectiveAuthMethod() != config.AIAuthChatGPT {

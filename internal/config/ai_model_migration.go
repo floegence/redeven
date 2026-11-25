@@ -55,7 +55,16 @@ func loadConfigForStartup(path string, persistence configPersistence, discover .
 		return nil, err
 	}
 	selectionChanged := migrateAIModelSelection(next.AI, discover...)
-	if !selectionChanged && !legacySearch {
+	initializeSources := next.AI.ModelSources == "" && next.AI.HasModelProfile()
+	for _, provider := range next.AI.Providers {
+		if provider.ModelSelection != nil && provider.ModelSelection.SelectedModels == nil {
+			initializeSources = false
+		}
+	}
+	if initializeSources {
+		next.AI.ModelSources = SourcesConnected
+	}
+	if !selectionChanged && !legacySearch && !initializeSources {
 		return cfg, nil
 	}
 	if err = saveConfig(path, &next, persistence); err != nil {

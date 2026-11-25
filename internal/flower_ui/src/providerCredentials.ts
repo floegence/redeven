@@ -15,7 +15,7 @@ function hasCredential(patch: string | null | undefined, stored: boolean): boole
 }
 
 export function missingFlowerProviderCredential(
-  provider: Pick<FlowerProviderDraft, 'id' | 'enabled' | 'type' | 'base_url' | 'auth_method' | 'account_id' | 'chatgpt_account' | 'provider_api_key' | 'web_search_api_key'> & {
+  provider: Pick<FlowerProviderDraft, 'id' | 'enabled' | 'type' | 'require_api_key' | 'base_url' | 'auth_method' | 'account_id' | 'chatgpt_account' | 'provider_api_key' | 'web_search_api_key'> & {
     web_search?: { enabled: boolean; source: string };
   },
   storedKey: boolean,
@@ -30,7 +30,7 @@ export function missingFlowerProviderCredential(
     || (previous.account_id ?? '') !== (provider.account_id ?? '') || (previous.base_url?.trim() ?? '') !== (provider.base_url?.trim() ?? '');
   const hasPatch = (patch: string | null | undefined) => patch === null || Boolean(patch?.trim());
   if ((credentialConfigurationChanged || hasPatch(provider.provider_api_key))
-    && (provider.auth_method === 'chatgpt' ? !provider.account_id || provider.chatgpt_account?.state !== 'ready' : !flowerProviderCredentialsReady(provider.type, hasCredential(provider.provider_api_key, storedKey)))) return 'provider';
+    && (provider.auth_method === 'chatgpt' ? !provider.account_id || provider.chatgpt_account?.state !== 'ready' : !hasCredential(provider.provider_api_key, storedKey) && (provider.require_api_key || !flowerProviderAPIKeyOptional(provider.type)))) return 'provider';
   if (provider.web_search?.enabled && provider.web_search.source === 'brave'
     && (credentialConfigurationChanged || !previous?.web_search?.enabled || previous.web_search.source !== 'brave' || hasPatch(provider.web_search_api_key))
     && !hasCredential(provider.web_search_api_key, storedWebSearchKey)) return 'web_search';

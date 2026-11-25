@@ -33,6 +33,8 @@ export type AIProvider = Readonly<{
   type: AIProviderType;
   base_url?: string;
   responses_continuation?: boolean;
+  require_api_key?: boolean;
+  strict_tool_schema?: boolean;
   web_search?: AIProviderWebSearch;
   web_fetch?: import("../../../../../../flower_ui/src/contracts/flowerSurfaceContracts").FlowerProvider["web_fetch"];
   search_policy?: import('../../../../../../flower_ui/src/contracts/flowerSurfaceContracts').FlowerWebSearchPolicy;
@@ -175,6 +177,8 @@ export type AIProviderRow = {
   type: AIProviderType;
   base_url: string;
   responses_continuation?: boolean;
+  require_api_key?: boolean;
+  strict_tool_schema?: boolean;
   web_search?: AIProviderWebSearch;
   web_fetch?: import("../../../../../../flower_ui/src/contracts/flowerSurfaceContracts").FlowerProvider["web_fetch"];
   search_policy?: import('../../../../../../flower_ui/src/contracts/flowerSurfaceContracts').FlowerWebSearchPolicy;

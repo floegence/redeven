@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -196,6 +197,9 @@ func (s *Service) sessionSelectedModel(meta *session.Meta, cfg *config.AIConfig)
 		p.mu.Unlock()
 		return p.sessionSelectedModel(meta, cfg)
 	}
+	if cfg.ConfiguredModelsOnly() {
+		return cfg.CurrentModelID
+	}
 	if meta != nil {
 		s.mu.Lock()
 		selected := s.platformModelPreferences[platformPreferenceScope(meta)]
@@ -222,6 +226,9 @@ func (s *Service) sessionConfigForModel(ctx context.Context, meta *session.Meta,
 	if model == "" {
 		model = s.sessionSelectedModel(meta, cfg)
 	}
+	if cfg.ConfiguredModelsOnly() && (isDesktopModelSourceModelID(model) || strings.HasPrefix(model, "platform/")) {
+		return nil, fmt.Errorf("model not allowed: %s", model)
+	}
 	if model != "" && !strings.HasPrefix(model, "platform/") {
 		return localModelConfig(cfg)
 	}
@@ -247,7 +254,7 @@ func (s *Service) sessionModelConfig(ctx context.Context, meta *session.Meta, cf
 		return p.sessionModelConfig(ctx, meta, cfg)
 	}
 	next, err := localModelConfig(cfg)
-	if err != nil || !platformSessionAvailable(meta) {
+	if err != nil || next.ConfiguredModelsOnly() || !platformSessionAvailable(meta) {
 		return next, err
 	}
 	scope := platformCatalogScope(meta)

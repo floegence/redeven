@@ -52,7 +52,7 @@ func validateAIProviderBundleCredentials(profile config.AIModelProfile, previous
 			if !ok || !account.PlanEnabled() {
 				return fmt.Errorf("provider %q requires ChatGPT plan permission", id)
 			}
-		} else if checkProvider && !config.AIProviderAPIKeyOptional(provider.Type) {
+		} else if checkProvider && !provider.KeyOptional() {
 			configured, err := hasKey(id, keyUpdates, store.HasAIProviderAPIKey)
 			if err != nil {
 				return fmt.Errorf("read provider %q credential: %w", id, err)

@@ -75,6 +75,8 @@ export type FlowerModelSelection = Readonly<{
 }>;
 
 export type FlowerProvider = Readonly<{
+  require_api_key?: boolean;
+  strict_tool_schema?: boolean;
   enabled?: boolean;
   id: string;
   name?: string;
@@ -1805,6 +1807,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   saveDefaultPermission: (permissionType: FlowerPermissionType) => Promise<FlowerSettingsSnapshot>;
   saveComputerUseEnabled?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
   saveAutoUpdateModelCatalog?: (enabled: boolean) => Promise<FlowerSettingsSnapshot>;
+  modelFile?: (request: FlowerModelFileCommand) => Promise<FlowerModelFileResult>;
   saveModelProfile: (draft: FlowerSettingsDraft) => Promise<FlowerSettingsSnapshot>;
   listThreads: (options?: { signal?: AbortSignal; onPage?: (threads: readonly FlowerThreadSnapshot[]) => void }) => Promise<readonly FlowerThreadSnapshot[]>;
   loadThread: (threadID: string, signal: AbortSignal) => Promise<FlowerThreadView>;
@@ -1927,3 +1930,6 @@ export type FlowerStopThreadInput = Readonly<{
   expected_run_id: string;
   client_request_id: string;
 }>;
+export type FlowerModelFileCommand = Readonly<{ action: 'export' | 'diff' | 'apply'; provider?: string; mode?: 'add' | 'replace' | 'restore'; file?: unknown; revision?: string }>;
+export type FlowerModelPreview = Readonly<{ revision: string; changed: boolean; sources: string; default: string; selected: string[]; removed: string[]; providers: string[]; endpoints: string[] }>;
+export type FlowerModelFileResult = FlowerModelPreview | Readonly<{ version: number; providers: unknown[]; current_model_id: string }>;

@@ -385,6 +385,7 @@ function mapProvider(provider: NonNullable<AIConfig['providers']>[number]): Flow
     ...(provider.web_fetch ? { web_fetch: { ...provider.web_fetch } } : {}),
     model_selection: provider.model_selection,
     auth_method: provider.auth_method, account_id: provider.account_id,
+    require_api_key: provider.require_api_key, strict_tool_schema: provider.strict_tool_schema,
     models: (provider.models ?? []).map(mapProviderModel).filter((model) => model.model_name),
   };
 }
@@ -778,6 +779,12 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       options.signal?.throwIfAborted();
       if (options.onSettingsChanged) void Promise.resolve(options.onSettingsChanged()).catch(() => undefined);
       return snapshot;
+    },
+    modelFile: async command => {
+      const result = await settingsJSON<import('../../../../../flower_ui/src/contracts/flowerSurfaceContracts').FlowerModelFileResult>('/_redeven_proxy/api/ai/model-profile', { method: 'POST', body: JSON.stringify(command) });
+      options.signal?.throwIfAborted();
+      if (command.action === 'apply') { resource.invalidate(); await options.onSettingsChanged?.(); }
+      return result;
     },
     saveModelProfile: async (draft) => {
       const providerAPIKeyPatches: FlowerSecretPatch[] = draft.model_profile.providers.flatMap((provider): FlowerSecretPatch[] => {

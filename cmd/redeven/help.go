@@ -50,6 +50,7 @@ Commands:
   theme       Export, validate and prepare portable themes for import.
   search      Run web search using configured provider credentials.
   okf         Build or verify embedded OKF bundle assets.
+  models      Validate, export, preview or apply a Flower model profile.
   version     Print build information.
   help        Show detailed help and startup examples.
 
@@ -812,6 +813,8 @@ func lookupHelpText(args []string) (string, bool) {
 		return cloudHelp, true
 	case "web-binding":
 		return webBindingHelp, true
+	case "models":
+		return modelsHelp, true
 	case "gateway":
 		return gatewayMembershipHelp, true
 	case "bootstrap":

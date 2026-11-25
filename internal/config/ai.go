@@ -13,6 +13,8 @@ import (
 //   - Secrets (api keys) must never be stored in this config. Keys are managed via a separate local secrets file.
 //   - Field names are snake_case to match the rest of the runtime config surface.
 type AIConfig struct {
+	ModelSources   string          `json:"model_sources,omitempty"`
+	PreviousModels *AIModelProfile `json:"previous_models,omitempty"`
 	// Providers is the provider registry available to the runtime and UI.
 	//
 	// Notes:
@@ -81,6 +83,7 @@ type AIModelProfile struct {
 }
 
 type AIProvider struct {
+	RequireAPIKey bool `json:"require_api_key,omitempty"`
 	// Enabled defaults to true. Disabling preserves configuration and credentials.
 	Enabled *bool `json:"enabled,omitempty"`
 
@@ -358,6 +361,17 @@ func (c *AIConfig) Validate() error {
 	if c == nil {
 		return errors.New("nil config")
 	}
+	if c.ModelSources != "" && c.ModelSources != SourcesConnected && c.ModelSources != SourcesConfigured {
+		return errors.New("invalid model sources")
+	}
+	if c.PreviousModels != nil {
+		if !c.ConfiguredModelsOnly() || c.PreviousModels.Validate() != nil {
+			return errors.New("invalid retained model profile")
+		}
+		if err := CheckModelBindings(c.PreviousModels.Providers, c.Providers); err != nil {
+			return err
+		}
+	}
 
 	if strings.TrimSpace(c.PermissionType) != "" {
 		switch strings.ToLower(strings.TrimSpace(c.PermissionType)) {
@@ -553,6 +567,8 @@ func (p *AIModelProfile) Validate() error {
 func (p AIProvider) IsEnabled() bool {
 	return p.Enabled == nil || *p.Enabled
 }
+
+func (p AIProvider) KeyOptional() bool { return !p.RequireAPIKey && AIProviderAPIKeyOptional(p.Type) }
 
 func (c *AIConfig) ProviderModelByID(modelID string) (AIProvider, AIProviderModel, bool) {
 	if c == nil {

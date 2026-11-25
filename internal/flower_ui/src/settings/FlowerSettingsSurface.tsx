@@ -30,6 +30,7 @@ import {
 } from './providerCatalog';
 import { applyFlowerModelDiscovery, defaultFlowerProviderModels, resolveFlowerProviderModels } from './modelSelection';
 import { FlowerModelSettings } from './FlowerModelSettings';
+import { FlowerModelFiles } from './FlowerModelFiles';
 import { FlowerProviderDialog, type FlowerProviderDialogMode } from './FlowerProviderDialog';
 import { FlowerAutoSaveIndicator, FlowerSubSectionHeader } from './FlowerSettingsPrimitives';
 import type { FlowerProviderTypeLabels } from './providerTypeLabels';
@@ -101,6 +102,7 @@ function normalizeProviderForSave(provider: FlowerProviderDraft): FlowerProvider
   return {
     enabled: provider.enabled,
     auth_method: provider.auth_method, account_id: provider.account_id,
+    require_api_key: provider.require_api_key, strict_tool_schema: provider.strict_tool_schema,
     chatgpt_account: provider.chatgpt_account,
     model_selection: provider.model_selection,
     catalog_models: provider.catalog_models,
@@ -134,6 +136,7 @@ function normalizeProviderForSave(provider: FlowerProviderDraft): FlowerProvider
 }
 
 export type FlowerSettingsSurfaceProps = Readonly<{
+  modelFile?: import('../contracts/flowerSurfaceContracts').FlowerSurfaceAdapter['modelFile'];
   active?: boolean;
   chatGPTAuth?: import('../contracts/flowerSurfaceContracts').FlowerChatGPTAuth;
   loadChatGPTAccounts?: import('../contracts/flowerSurfaceContracts').FlowerSurfaceAdapter['loadChatGPTAccounts'];
@@ -611,11 +614,12 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
             <SaveFeedback />
           </header></Show>
 
+          <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} command={operation()} disabled={props.saving || props.active === false || dirty() || providerDialogOpen() || providerToggleSaving()} />}</Show>
           <FlowerModelSettings actions={props.dialog ? <SaveFeedback /> : undefined} copy={copy()} providers={providers()} currentModelID={currentModelID()}
             disabled={props.saving || providerToggleSaving()}
             providerReady={provider => provider.auth_method === 'chatgpt'
               ? props.snapshot?.chatgpt_accounts?.[provider.id]?.state === 'ready'
-              : (flowerProviderAPIKeyOptional(provider.type) || providerSecretConfigured(props.snapshot, provider.id)) && (!provider.web_search?.enabled || provider.web_search.source !== 'brave' || providerWebSearchSecretConfigured(props.snapshot, provider.id))}
+              : ((!provider.require_api_key && flowerProviderAPIKeyOptional(provider.type)) || providerSecretConfigured(props.snapshot, provider.id)) && (!provider.web_search?.enabled || provider.web_search.source !== 'brave' || providerWebSearchSecretConfigured(props.snapshot, provider.id))}
             onChooseModel={id => { setCurrentModelID(id); markDirty(); }} onChangeReasoning={updateCurrentModelReasoning}
             onAddProvider={openAddProviderDialog} onEditProvider={index => openEditProviderDialog(index)} onRemoveProvider={index => removeProvider(index)}
             onToggleProvider={toggleProvider} />

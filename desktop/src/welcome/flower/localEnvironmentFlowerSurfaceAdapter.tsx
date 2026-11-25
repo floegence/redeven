@@ -418,6 +418,7 @@ function mapProvider(provider: NonNullable<AIConfig['providers']>[number]): Flow
     ...(provider.web_fetch ? { web_fetch: { ...provider.web_fetch } } : {}),
     model_selection: provider.model_selection,
     auth_method: provider.auth_method, account_id: provider.account_id,
+    require_api_key: provider.require_api_key, strict_tool_schema: provider.strict_tool_schema,
     models: (provider.models ?? []).map(mapProviderModel).filter(model => model.model_name),
   };
 }
@@ -1036,6 +1037,12 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         if (!(options.browserTransferAvailable?.() ?? options.isAvailable?.() ?? true)) throw new DOMException('Browser transfer target is unavailable.', 'NotAllowedError');
         return transport.requestRuntimeFlower({ ...request, ...(options.runtimeEnvironmentID ? { environment_id: options.runtimeEnvironmentID } : {}), ...(options.expectedRuntimeStartedAt !== undefined ? { expected_runtime_started_at_unix_ms: options.expectedRuntimeStartedAt } : {}) });
       } }, method, path, body, undefined, options.runtimeEnvironmentID)) },
+    modelFile: async command => {
+      const result = await runtimeJSON<import('../../../../internal/flower_ui/src/contracts/flowerSurfaceContracts').FlowerModelFileResult>(bridge, 'POST', '/_redeven_proxy/api/ai/model-profile', command, undefined, options.runtimeEnvironmentID);
+      options.signal?.throwIfAborted();
+      if (command.action === 'apply') { resource.invalidate(); await options.onSettingsChanged?.(); }
+      return result;
+    },
     saveModelProfile: async (draft) => {
       const result = await runtimeJSON<{ settings: AgentSettingsResponse; account_sign_outs?: FlowerSettingsSnapshot['account_sign_outs'] }>(bridge, 'PUT', '/_redeven_proxy/api/ai/provider_bundle', mapFlowerSettingsDraftToRuntimeBundle(draft));
       resource.invalidate();

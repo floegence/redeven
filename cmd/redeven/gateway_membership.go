@@ -364,7 +364,11 @@ func ownerRuntimeRequest(ctx context.Context, socketPath, method, path string, b
 			Code string `json:"code"`
 		} `json:"error"`
 	}
-	if json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&envelope) != nil {
+	limit := int64(64 << 10)
+	if path == "/v2/runtime/model-profile" {
+		limit = 2 << 20
+	}
+	if json.NewDecoder(io.LimitReader(response.Body, limit)).Decode(&envelope) != nil {
 		return errors.New("invalid Runtime management response")
 	}
 	if response.StatusCode != http.StatusOK || !envelope.OK {
