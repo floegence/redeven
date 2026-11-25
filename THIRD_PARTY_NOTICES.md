@@ -2783,7 +2783,7 @@ SOFTWARE.
 | github.com/dustin/go-humanize | v1.1.0 | MIT | Runtime | https://pkg.go.dev/github.com/dustin/go-humanize@v1.1.0 | Detected from LICENSE. |
 | github.com/ebitengine/purego | v0.9.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/ebitengine/purego@v0.9.1 | Detected from LICENSE. |
 | github.com/floegence/floe-native-apps | v0.27.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floe-native-apps@v0.27.1 | Detected from LICENSE. |
-| github.com/floegence/floeterm/terminal-go | v0.28.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.28.0 | Floegence first-party dependency. |
+| github.com/floegence/floeterm/terminal-go | v0.28.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.28.1 | Floegence first-party dependency. |
 | github.com/floegence/floret/v7 | v7.121.4 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.121.4 | Detected from LICENSE. |
 | github.com/floegence/flowersec/flowersec-go/v7 | v7.2.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v7@v7.2.0 | Floegence first-party dependency. |
 | github.com/floegence/redeven-service-templates | v0.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redeven-service-templates@v0.8.2 | Floegence first-party versioned Managed Service template catalog. |
@@ -3059,7 +3059,7 @@ SOFTWARE.
 | @floegence/floe-webapp-core | 0.104.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-core/v/0.104.0 |  |
 | @floegence/floe-webapp-protocol | 0.104.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-protocol/v/0.104.0 |  |
 | @floegence/floebrowser | 0.1.28 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloebrowser/v/0.1.28 |  |
-| @floegence/floeterm-terminal-web | 0.25.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloeterm-terminal-web/v/0.25.0 | Built-in theme attribution and license texts are reproduced below from the verified 0.25.0 package. |
+| @floegence/floeterm-terminal-web | 0.28.1 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloeterm-terminal-web/v/0.28.1 | Built-in theme attribution and license texts are reproduced below from the verified 0.28.1 package. |
 | @floegence/flowersec-core | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-core/v/7.2.0 |  |
 | @floegence/flowersec-node-native-darwin-arm64 | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-arm64/v/7.2.0 |  |
 | @floegence/flowersec-node-native-darwin-x64 | 7.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-x64/v/7.2.0 |  |
@@ -3928,7 +3928,7 @@ SOFTWARE.
 
 ## Floeterm Built-in Theme Notices
 
-Redeven embeds the built-in terminal theme catalog from `@floegence/floeterm-terminal-web@0.25.0`. The following attribution and license texts are reproduced in Redeven's distributed root notice from the installed registry package. Notice generation verifies the upstream provenance, quality evidence, notice, and license artifacts against these fixed SHA-256 values before emitting this section:
+Redeven embeds the built-in terminal theme catalog from `@floegence/floeterm-terminal-web@0.28.1`. The following attribution and license texts are reproduced in Redeven's distributed root notice from the installed registry package. Notice generation verifies the upstream provenance, quality evidence, notice, and license artifacts against these fixed SHA-256 values before emitting this section:
 
 - `2b6b2d07297ace181564890b79e2c488e67f4747512b8adad08b4bd3ea8dfc06`
 - `e9fdd068550001f555f1bb52ca475b68bc56a12c00da25f9ec28fe03dbdb9005`

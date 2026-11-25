@@ -8,7 +8,7 @@ reviewed_at: "2026-11-24"
 ---
 # Summary
 
-Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.104.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.25.0 and Flowersec Core v7.2.0. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.
+Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.104.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.1 and Flowersec Core v7.2.0. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.
 
 # Contract
 

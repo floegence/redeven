@@ -158,8 +158,8 @@ github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeO
 github.com/felixge/httpsnoop v1.1.0/go.mod h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE=
 github.com/floegence/floe-native-apps v0.27.1 h1:b3gWsZor8h5Zc1m115FVqmXR19OGgXwus8Fn7XMXmyU=
 github.com/floegence/floe-native-apps v0.27.1/go.mod h1:uj1f8bbY9m4MgrK7OJ3JGt722oYRWYOpaEWqmtJnF4c=
-github.com/floegence/floeterm/terminal-go v0.28.0 h1:cEXb9Aj8691tunfujfqW8F6VW5Y/ckaNE89c5rWMPIs=
-github.com/floegence/floeterm/terminal-go v0.28.0/go.mod h1:p0zdeIZJuNCcT+lN4UOdexMx822HOdOr7IZs0iM0voE=
+github.com/floegence/floeterm/terminal-go v0.28.1 h1:vilrNjYb0G88mxjX6FJe3fG9saDR/S/yveit+bQ6AP0=
+github.com/floegence/floeterm/terminal-go v0.28.1/go.mod h1:p0zdeIZJuNCcT+lN4UOdexMx822HOdOr7IZs0iM0voE=
 github.com/floegence/floret/v7 v7.121.4 h1:c6WJeW8sUlGPHiNY7h601+B10DGhqHGwanAeIOEzOkU=
 github.com/floegence/floret/v7 v7.121.4/go.mod h1:OIzN/vfr791E3Idi53rnEwOLuH/5/NvMq4lKlFPJRmw=
 github.com/floegence/flowersec/flowersec-go/v7 v7.2.0 h1:xNmf8r2dpet+v9YOw+BbkhZ5776w7xdOcoEgwGJHnEo=
