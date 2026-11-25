@@ -3,7 +3,7 @@ import type { DesktopThemeSnapshot } from '../shared/desktopTheme';
 import { installedFeatures } from '../shared/appearanceFields';
 import { buildDesktopWindowChromeStyleText } from '../shared/windowChromeContract';
 import { resolveDesktopWindowChromeSnapshot } from '../shared/windowChromePlatform';
-import { WEB_SERVICE_BROWSER_TOOLBAR_HEIGHT, WEB_SERVICE_BROWSER_CHROME_HEIGHT } from '../shared/webServiceBrowserLayout';
+import { WEB_SERVICE_BROWSER_TOOLBAR_HEIGHT, WEB_SERVICE_BROWSER_CHROME_HEIGHT, WEB_SERVICE_CONSENT_HEIGHT } from '../shared/webServiceBrowserLayout';
 
 export type WebServiceBrowserCopy = Readonly<{
   locale: string;
@@ -20,6 +20,7 @@ export type WebServiceBrowserCopy = Readonly<{
   secureRouteLabel: string;
   loginLabel?: string;
   saveLoginLabel?: string;
+  consent?: { title: string; remember: string; notNow: string; alsoSave: string };
 }>;
 
 function htmlEscape(value: unknown): string {
@@ -84,6 +85,15 @@ export function buildWebServiceBrowserDocumentURL(
     .nav-button[hidden] { display: none; }
     #browser-login[data-offer="true"] { background: var(--primary-soft); color: var(--primary); }
     #browser-login[data-remembered="true"] { color: var(--primary); }
+    .login-consent:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-content: center; align-items: center; height: ${WEB_SERVICE_CONSENT_HEIGHT}px; padding: 8px clamp(12px, 2vw, 24px); border-block-end: 1px solid var(--divider); background: var(--address); font-size: 13px; }
+    .consent-title { font-weight: 600; }
+    .consent-option { grid-column: 1; display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .consent-option input { margin: 0; accent-color: var(--primary); }
+    .consent-actions { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 6px; }
+    .consent-actions button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--control-border); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+    .consent-actions button:last-child { background: var(--foreground); color: var(--chrome); }
+    .consent-actions button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    @media (prefers-reduced-motion: no-preference) { .login-consent:not([hidden]) > * { animation: consent-in 150ms ease-out; } @keyframes consent-in { from { opacity: 0; transform: translateY(-3px); } } }
     .address-wrap { min-width: 0; height: 38px; flex: 1 1 auto; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--address); }
     .address-input::placeholder { color: inherit; opacity: 1; }
     .route-mark { width: 16px; height: 16px; flex: 0 0 16px; color: var(--foreground); }
@@ -145,6 +155,11 @@ export function buildWebServiceBrowserDocumentURL(
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h5v5"/><path d="m10 14 10-10"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/></svg>
     </button>
   </form>
+  <section id="login-consent" class="login-consent" aria-labelledby="login-question" hidden>
+    <span id="login-question" class="consent-title" role="status">${htmlEscape(copy.consent?.title)}</span>
+    <label class="consent-option"><input id="login-save-credential" type="checkbox">${htmlEscape(copy.consent?.alsoSave)}</label>
+    <div class="consent-actions"><button type="button" id="login-not-now">${htmlEscape(copy.consent?.notNow)}</button><button type="button" id="login-remember">${htmlEscape(copy.consent?.remember)}</button></div>
+  </section>
   <div id="browser-status" class="status" role="status" aria-live="polite"></div>
   <div id="browser-progress" class="progress" aria-hidden="true"></div>
 </body>

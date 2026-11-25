@@ -48,6 +48,10 @@ describe('webServiceBrowserDocument', () => {
     expect(document).toContain('id="browser-reload"');
     expect(document).toContain('id="browser-open-external"');
     expect(document).toContain('id="browser-devtools"');
+    expect(document).toContain('id="login-consent"');
+    expect(document).toContain('id="login-remember"');
+    expect(document).toContain('id="login-not-now"');
+    expect(document).toContain('id="login-save-credential" type="checkbox"');
     expect(document).not.toContain('id="browser-ask-flower"');
     expect(document).toContain('aria-label="Developer tools (F12)"');
     expect(document).toContain('aria-pressed="false"');

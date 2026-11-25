@@ -66,7 +66,8 @@ import { prepareGatewayEnvironmentAccess, type GatewayEnvironmentAccess } from '
 import { createRemoteNativeCodeSpaceRoute } from './codespaceNativeRemote';
 import { NativeCodeSpaceProfiles, nativeCodeSpaceIdentity } from './codespaceNativeProfiles';
 import { rememberedApplicationCookie, rememberedServiceRequestAllowed, serviceLoginScope, ServiceLoginStore } from './serviceLoginProfile';
-import { openServiceLoginMenu } from './serviceLoginMenu';
+import { openServiceLoginMenu, saveServiceLogin, serviceLoginVaultAvailable } from './serviceLoginMenu';
+import { ServiceLoginAttempt } from './serviceLoginAttempt';
 import type { ServiceAccount } from '../shared/serviceLoginForm';
 import { installNativeCodeSpaceSession } from './codespaceNativeSession';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, powerMonitor, safeStorage, session, shell, webContents as electronWebContents, WebContentsView, type Session, type WebContents } from 'electron';
@@ -8570,6 +8571,7 @@ function webServiceBrowserDocumentURL(): string {
     secureRouteLabel: i18n.t('webServiceBrowser.secureRoute'),
     loginLabel: i18n.t('serviceLogin.title'),
     saveLoginLabel: i18n.t('serviceLogin.save'),
+    consent: { title: i18n.t('serviceLogin.question'), remember: i18n.t('serviceLogin.accept'), notNow: i18n.t('serviceLogin.notNow'), alsoSave: i18n.t('serviceLogin.alsoSave') },
   }, desktopThemeState().getSnapshot());
 }
 
@@ -8639,8 +8641,11 @@ function createWebServiceBrowserController(
   const remembered = partition.startsWith('persist:redeven-service-');
   const loginStore = new ServiceLoginStore(path.join(app.getPath('userData'), 'service-logins'));
   let offer: ServiceAccount | undefined;
+  let attempt: ServiceLoginAttempt | undefined;
+  let consent: { id: string; can_save: boolean } | undefined;
+  let applyingConsent = false;
   let offerTimeout: NodeJS.Timeout | undefined;
-  const dismissOffer = () => { clearTimeout(offerTimeout); offer = undefined; publishState(); };
+  const dismissOffer = () => { clearTimeout(offerTimeout); attempt = undefined; consent = undefined; offer = undefined; layoutContent(); publishState(); };
   const onApplicationClosed = (closedWindow: Readonly<{ webContentsID: number }>) => {
     clearTimeout(offerTimeout);
     offer = undefined;
@@ -8692,14 +8697,27 @@ function createWebServiceBrowserController(
     contentWebContents.on('dom-ready', () => {
       if (!sessionRecord.closing && new URL(contentWebContents.getURL()).origin === origin && !loginStore.read(loginScope).suppressOffers) contentWebContents.mainFrame.send('redeven:service-login-offers', origin);
     });
-    contentWebContents.ipc.on('redeven:service-login-submitted', (event, value) => {
+    contentWebContents.ipc.on('redeven:service-login-submitted', (event, value, destination) => {
       if (sessionRecord.closing || !event.senderFrame || event.senderFrame !== contentWebContents.mainFrame || new URL(event.senderFrame.url).origin !== origin || loginStore.read(loginScope).suppressOffers) return;
-      if (typeof value?.username !== 'string' || typeof value.password !== 'string' || value.username.length > 512 || value.password.length > 8192) return;
+      if (typeof value?.username !== 'string' || typeof value.password !== 'string' || value.username.length > 512 || value.password.length > 8192 || typeof destination !== 'string' || !URL.canParse(destination) || new URL(destination).origin !== origin) return;
       const username = value.username || (offer?.password === '' ? offer.username : '');
       offer = { username, password: value.password };
+      attempt = !remembered && value.password ? new ServiceLoginAttempt(origin, destination) : undefined;
+      consent = undefined;
+      layoutContent();
       clearTimeout(offerTimeout);
-      offerTimeout = setTimeout(dismissOffer, 60000);
+      offerTimeout = setTimeout(() => { offer = undefined; if (consent) consent = { ...consent, can_save: false }; else attempt = undefined; publishState(); }, 60000);
       publishState();
+    });
+    contentWebContents.ipc.on('redeven:service-login-landed', event => {
+      const submitted = attempt;
+      const frame = event.senderFrame;
+      if (!submitted || !frame || frame !== contentWebContents.mainFrame || new URL(frame.url).origin !== origin) return;
+      void webSession.cookies.get({ domain: new URL(origin).hostname }).then(cookies => {
+        if (sessionRecord.closing || contentWebContents.isDestroyed() || frame.isDestroyed() || frame !== contentWebContents.mainFrame || submitted !== attempt || !submitted.canRemember(cookies)) return;
+        consent = { id: submitted.id, can_save: !!offer?.password && serviceLoginVaultAvailable() };
+        layoutContent(); publishState();
+      }).catch(() => {});
     });
   }
   const contentViewIdentity = snapshotWebContentsIdentity(contentWebContents);
@@ -8725,7 +8743,7 @@ function createWebServiceBrowserController(
   const layoutContent = (): void => {
     if (win.isDestroyed() || contentView.webContents.isDestroyed()) return;
     const [width, height] = win.getContentSize();
-    contentView.setBounds(webServiceBrowserContentBounds(width, height, request.presentation));
+    contentView.setBounds(webServiceBrowserContentBounds(width, height, request.presentation, !!consent));
   };
   win.on('resize', layoutContent);
   layoutContent();
@@ -8747,6 +8765,7 @@ function createWebServiceBrowserController(
       devtools_open: !contents.isDestroyed() && contents.isDevToolsOpened(),
       ...(loginScope ? { login_available: true, login_remembered: remembered } : {}),
       ...(offer?.password ? { login_offer: true } : {}),
+      ...(consent ? { login_consent: consent } : {}),
       open_external_available: request.access_mode === 'unified_proxy' && failureReason !== 'reserved_path',
       ...(failureReason === 'reserved_path' ? {
         open_external_unavailable_reason: createDesktopI18n(desktopLanguageState().getSnapshot().resolved_locale).t('webServiceBrowser.reservedPathTitle'),
@@ -8819,41 +8838,68 @@ function createWebServiceBrowserController(
     void contentView.webContents.loadURL(unavailablePageURL);
   };
   const perform = async (action: DesktopWebServiceBrowserAction): Promise<DesktopWebServiceBrowserActionResponse> => {
-    if (action.action === 'service_login') {
+    if (action.action === 'service_login' || action.action === 'service_login_consent') {
       if (!loginScope || win.isDestroyed()) return { ok: false };
       const i18n = createDesktopI18n(desktopLanguageState().getSnapshot().resolved_locale);
       const current = () => !win.isDestroyed() && !sessionRecord.closing && sessionRecord.web_service_windows.get(request.forward_id) === windowRecord;
       const store = loginStore;
       try {
-        openServiceLoginMenu({ window: win, content: contentWebContents, origin: new URL(browserEntryURL).origin, scope: loginScope, store, remembered, temporary: temporaryLogin, isCurrent: current,
-          copy: { remember: i18n.t('serviceLogin.remember'), temporary: i18n.t('serviceLogin.temporary'), forget: i18n.t('serviceLogin.forget'), forgetAll: i18n.t('serviceLogin.forgetAll'), save: i18n.t('serviceLogin.save'), fill: i18n.t('serviceLogin.fill'), remove: i18n.t('serviceLogin.remove'), key: i18n.t('serviceLogin.key'), unavailable: i18n.t('serviceLogin.unavailable'), noForm: i18n.t('serviceLogin.noForm'), replace: i18n.t('serviceLogin.replace'), cancel: i18n.t('serviceLogin.cancel'), offers: i18n.t('serviceLogin.offers') },
-          takeOffer: () => { const value = offer?.password ? offer : undefined; dismissOffer(); return value; }, dismissOffer,
-          report: message => { errorMessage = message; publishState(); },
-          reopen: async mode => {
-            if (!current()) return;
-            const previous = store.read(loginScope).partition;
-            if (mode === 'remember') {
-              store.remember(loginScope);
-              if (!previous && !temporaryLogin) {
+        const copy = { remember: i18n.t('serviceLogin.remember'), temporary: i18n.t('serviceLogin.temporary'), forget: i18n.t('serviceLogin.forget'), forgetAll: i18n.t('serviceLogin.forgetAll'), save: i18n.t('serviceLogin.save'), fill: i18n.t('serviceLogin.fill'), remove: i18n.t('serviceLogin.remove'), key: i18n.t('serviceLogin.key'), unavailable: i18n.t('serviceLogin.unavailable'), noForm: i18n.t('serviceLogin.noForm'), replace: i18n.t('serviceLogin.replace'), cancel: i18n.t('serviceLogin.cancel'), offers: i18n.t('serviceLogin.offers') };
+        const reopen = async (mode: 'remember' | 'temporary' | 'forget' | 'forgetAll', submitted?: ServiceLoginAttempt) => {
+          const authorized = () => current() && (!submitted || (attempt === submitted && consent?.id === submitted.id));
+          if (!authorized()) return;
+          const previous = store.read(loginScope).partition;
+          if (mode === 'remember' && !previous) {
+            const partitionID = crypto.randomUUID();
+            const destination = session.fromPartition(`persist:redeven-service-${partitionID}`);
+            let committed = false;
+            try {
+              if (!temporaryLogin) {
                 const origin = new URL(browserEntryURL).origin;
-                const destination = session.fromPartition(`persist:redeven-service-${store.read(loginScope).partition}`);
-                for (const cookie of await webSession.cookies.get({ domain: new URL(origin).hostname })) {
-                  if (!current()) return;
+                const cookies = await webSession.cookies.get({ domain: new URL(origin).hostname });
+                if (submitted && !submitted.canRemember(cookies)) throw new Error('Service sign-in expired');
+                for (const cookie of cookies) {
+                  if (!authorized()) return;
                   const allowed = rememberedApplicationCookie(cookie, origin);
                   if (allowed) await destination.cookies.set(allowed);
                 }
+                await destination.cookies.flushStore();
               }
+              if (!authorized()) return;
+              store.remember(loginScope, partitionID);
+              committed = true;
+            } finally {
+              if (!committed) await destination.clearData();
             }
-            if (!current()) return;
-            if (mode === 'forget') store.forgetSession(loginScope);
-            if (mode === 'forgetAll') store.forget(loginScope);
-            win.destroy();
-            if ((mode === 'forget' || mode === 'forgetAll') && previous) await session.fromPartition(`persist:redeven-service-${previous}`).clearData();
-            if (!sessionRecord.closing && !sessionRecord.web_service_windows.has(request.forward_id)) {
-              const response = await openWebServiceWindowFromShell(sessionRecord, { ...request, temporary_login: mode === 'temporary' });
-              if (!response.ok) throw new Error('Service could not reopen');
-            }
-          },
+          }
+          if (!authorized()) return;
+          if (mode === 'forget') store.forgetSession(loginScope);
+          if (mode === 'forgetAll') store.forget(loginScope);
+          win.destroy();
+          if ((mode === 'forget' || mode === 'forgetAll') && previous) await session.fromPartition(`persist:redeven-service-${previous}`).clearData();
+          if (!sessionRecord.closing && !sessionRecord.web_service_windows.has(request.forward_id)) {
+            const response = await openWebServiceWindowFromShell(sessionRecord, { ...request, temporary_login: mode === 'temporary' });
+            if (!response.ok) throw new Error('Service could not reopen');
+          }
+        };
+        if (action.action === 'service_login_consent') {
+          const submitted = attempt;
+          if (applyingConsent || !current() || temporaryLogin || remembered || !consent || !submitted || consent.id !== action.id || (action.choice === 'remember_with_credential' && (!consent.can_save || !offer))) return { ok: false };
+          if (action.choice === 'dismiss') { dismissOffer(); return { ok: true }; }
+          const frame = contentWebContents.mainFrame;
+          const origin = new URL(browserEntryURL).origin;
+          const valid = () => current() && !frame.isDestroyed() && frame === contentWebContents.mainFrame && new URL(frame.url).origin === origin && attempt === submitted;
+          applyingConsent = true;
+          try {
+            if (!valid()) return { ok: false };
+            if (action.choice === 'remember_with_credential' && offer) await saveServiceLogin(win, loginScope, store, offer, valid, copy);
+            if (valid()) await reopen('remember', submitted);
+            return { ok: true };
+          } finally { applyingConsent = false; }
+        }
+        openServiceLoginMenu({ window: win, content: contentWebContents, origin: new URL(browserEntryURL).origin, scope: loginScope, store, remembered, temporary: temporaryLogin, isCurrent: current, copy, reopen,
+          takeOffer: () => { const value = offer?.password ? offer : undefined; dismissOffer(); return value; }, dismissOffer,
+          report: message => { errorMessage = message; publishState(); },
         });
         return { ok: true };
       } catch { return { ok: false, message: i18n.t('serviceLogin.unavailable') }; }
@@ -9019,6 +9065,7 @@ function createWebServiceBrowserController(
     });
   }
   contentView.webContents.on('did-start-loading', () => {
+    if (consent) dismissOffer();
     pendingExternalURL = '';
     errorMessage = '';
     if (!loadingUnavailablePage) {
@@ -9096,7 +9143,10 @@ function createWebServiceBrowserController(
   webSession.webRequest.onHeadersReceived((details, callback) => {
     const isTargetDocument = details.webContentsId !== undefined
       && electronWebContents.fromId(details.webContentsId) === contentView.webContents;
-    if (offer && isTargetDocument && details.resourceType === 'mainFrame' && details.statusCode >= 400) dismissOffer();
+    if (isTargetDocument && details.resourceType === 'mainFrame') {
+      if (details.statusCode >= 400 || new URL(details.url).origin !== new URL(browserEntryURL).origin) { if (offer || attempt) dismissOffer(); }
+      else if (attempt && !attempt.response(details)) dismissOffer();
+    }
     const bootstrapDocument = new URL(details.url).pathname.replace(/\/$/u, '') === '/_redeven_boot';
     const transportFailure = isMarkedWebServiceUpstreamUnavailable(details);
     const reservedPath = !applicationWindow && isMarkedWebServiceReservedPath(details);
@@ -20404,7 +20454,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!action) return { ok: false, message: 'Invalid Web Service browser action.' };
     const controller = webServiceBrowserByToolbarWebContentsID.get(event.sender.id);
     if (!controller) return { ok: false, message: DESKTOP_STALE_WINDOW_MESSAGE };
-    if (action.action === 'service_login' && (event.senderFrame !== event.sender.mainFrame || !event.sender.getURL().startsWith('data:text/html;charset=utf-8,'))) return { ok: false };
+    if ((action.action === 'service_login' || action.action === 'service_login_consent') && (event.senderFrame !== event.sender.mainFrame || !event.sender.getURL().startsWith('data:text/html;charset=utf-8,'))) return { ok: false };
     return await controller.perform(action);
   });
   ipcMain.handle(DESKTOP_SHELL_OPEN_DASHBOARD_CHANNEL, async (): Promise<DesktopShellOpenExternalURLResponse> => {

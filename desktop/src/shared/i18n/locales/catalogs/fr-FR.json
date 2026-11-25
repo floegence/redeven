@@ -1986,6 +1986,7 @@
     "retrying": "Reconnexion en cours…"
   },
   "serviceLogin": {
+    "question": "Rester connecté sur cet appareil ?", "accept": "Mémoriser", "notNow": "Pas maintenant", "alsoSave": "Enregistrer aussi les identifiants sur cet appareil",
     "forgetAll": "Effacer toutes les données de connexion à ce service",
     "offers": "Proposer d’enregistrer les identifiants",
     "title": "Connexion au service", "remember": "Mémoriser la session sur cet appareil", "temporary": "Rouvrir dans une fenêtre temporaire", "forget": "Effacer la session mémorisée", "save": "Enregistrer les identifiants de ce formulaire", "fill": "Remplir avec les identifiants enregistrés", "remove": "Supprimer des identifiants enregistrés…", "key": "Clé d’accès au service", "unavailable": "Le stockage sécurisé est indisponible. Vous pouvez toujours vous connecter manuellement.", "noForm": "Aucun champ de connexion compatible. Pour enregistrer vos identifiants, saisissez-les avant de valider le formulaire.", "replace": "Mettre à jour ces identifiants enregistrés ?", "cancel": "Annuler"

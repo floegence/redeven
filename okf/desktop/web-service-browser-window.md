@@ -47,6 +47,8 @@ Remembering site data and saving credentials are independent opt-ins. A remember
 
 Only trusted toolbar actions save or fill a credential. A same-origin main-frame form submission can offer a bounded, short-lived candidate; the toolbar receives eligibility, never values. Saving a replacement needs confirmation. Sandboxed isolated-world filling respects the current document, form destination and visible login fields; it never submits, imports deployment secrets, fills third-party frames, or completes a second factor. Credentials use OS-backed encryption under Desktop user data; a missing secure backend does not enable plaintext storage. Application logout and access revocation remain authoritative.
 
+On an ordinary first sign-in, Desktop offers **Remember** or **Not now** in its own toolbar, without a preliminary key-menu action. The offer requires a user-submitted login form, its same-origin POST and completed response chain, a live transferable cookie issued by that chain, and a landing document without a visible password field. Accepting carries the current session forward; saving the submitted credential additionally requires a separate, initially unchecked choice. Declining writes neither. A candidate expires after one minute without forcing a decision about site data. Temporary windows never offer either action. The key menu remains available for sites that do not expose this flow.
+
 The [application titlebar contract](host-application-titlebar.md) owns control layout, backend command routing and recovery presentation.
 
 Electron qualification checks that the compound address boundary has no visible

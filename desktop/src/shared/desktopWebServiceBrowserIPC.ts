@@ -4,6 +4,7 @@ export const DESKTOP_WEB_SERVICE_BROWSER_STATE_UPDATED_CHANNEL = 'redeven-deskto
 
 export type DesktopWebServiceBrowserAction =
   | Readonly<{ action: 'back' | 'forward' | 'reload' | 'stop' | 'toggle_devtools' | 'open_external' | 'service_login' }>
+  | Readonly<{ action: 'service_login_consent'; id: string; choice: 'dismiss' | 'remember' | 'remember_with_credential' }>
   | Readonly<{ action: 'navigate'; address: string }>;
 
 export type DesktopWebServiceBrowserState = Readonly<{
@@ -17,6 +18,7 @@ export type DesktopWebServiceBrowserState = Readonly<{
   login_available?: boolean;
   login_remembered?: boolean;
   login_offer?: boolean;
+  login_consent?: { id: string; can_save: boolean };
   open_external_unavailable_reason?: string;
   error_message?: string;
 }>;
@@ -34,6 +36,10 @@ export function normalizeDesktopWebServiceBrowserAction(value: unknown): Desktop
   if (!value || typeof value !== 'object') return null;
   const candidate = value as Record<string, unknown>;
   const action = compact(candidate.action);
+  if (action === 'service_login_consent') {
+    const { id, choice } = candidate;
+    return typeof id === 'string' && /^[\da-f-]{36}$/u.test(id) && (choice === 'dismiss' || choice === 'remember' || choice === 'remember_with_credential') ? { action, id, choice } : null;
+  }
   if (
     action === 'back'
     || action === 'forward'
@@ -55,6 +61,7 @@ export function normalizeDesktopWebServiceBrowserState(value: unknown): DesktopW
   const candidate = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const errorMessage = compact(candidate.error_message);
   const externalUnavailableReason = compact(candidate.open_external_unavailable_reason);
+  const consent = candidate.login_consent as Record<string, unknown> | undefined;
   return {
     address: compact(candidate.address),
     title: compact(candidate.title),
@@ -65,6 +72,7 @@ export function normalizeDesktopWebServiceBrowserState(value: unknown): DesktopW
     open_external_available: candidate.open_external_available !== false,
     ...(candidate.login_available === true ? { login_available: true, login_remembered: candidate.login_remembered === true } : {}),
     ...(candidate.login_offer === true ? { login_offer: true } : {}),
+    ...(candidate.login_available === true && typeof consent?.id === 'string' && /^[\da-f-]{36}$/u.test(consent.id) ? { login_consent: { id: consent.id, can_save: consent.can_save === true } } : {}),
     ...(externalUnavailableReason ? { open_external_unavailable_reason: externalUnavailableReason } : {}),
     ...(errorMessage ? { error_message: errorMessage } : {}),
   };

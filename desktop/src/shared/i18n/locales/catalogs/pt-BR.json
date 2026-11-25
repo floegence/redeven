@@ -1986,6 +1986,7 @@
     "retrying": "Reconectando…"
   },
   "serviceLogin": {
+    "question": "Manter a sessão iniciada?", "accept": "Lembrar", "notNow": "Agora não", "alsoSave": "Salvar também os dados de acesso neste dispositivo",
     "forgetAll": "Apagar todos os dados de acesso a este serviço",
     "offers": "Sugerir o salvamento de credenciais",
     "title": "Acesso ao serviço", "remember": "Manter a sessão neste dispositivo", "temporary": "Reabrir em uma janela temporária", "forget": "Limpar sessão salva", "save": "Salvar credenciais deste formulário", "fill": "Preencher com credenciais salvas", "remove": "Excluir credenciais salvas…", "key": "Chave de acesso ao serviço", "unavailable": "O armazenamento seguro está indisponível. Você ainda pode entrar manualmente.", "noForm": "Nenhum campo de login compatível. Para salvar as credenciais, preencha o formulário antes de enviá-lo.", "replace": "Atualizar estas credenciais salvas?", "cancel": "Cancelar"

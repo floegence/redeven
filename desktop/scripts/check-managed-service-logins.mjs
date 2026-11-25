@@ -31,7 +31,9 @@ await session.run(async () => {
     await welcome.getByRole('button', { name: /^(Open|Show) window$/ }).first().click();
     const confirm = welcome.getByRole('button', { name: 'Start and open', exact: true }).last();
     if (await confirm.isVisible()) await confirm.click();
-    try { envPage = await waitFor(() => app.context().pages().find(page => page.url().includes('/_redeven_proxy/env/')), 20000, 'Environment'); }
+    try { envPage = await waitFor(async () => {
+      for (const page of app.context().pages()) if (page.url().includes('/_redeven_proxy/env/') && await page.getByRole('tab', { name: 'Activity', exact: true }).isVisible().catch(() => false)) return page;
+    }, 30000, 'interactive Environment'); }
     catch (error) { console.error('Isolated launcher:', (await welcome.locator('body').innerText()).slice(-1600)); throw error; }
     await envPage.getByRole('tab', { name: 'Activity', exact: true }).click();
     await envPage.getByRole('button', { name: 'Web Services', exact: true }).click();
@@ -51,8 +53,9 @@ await session.run(async () => {
     if (!host) throw new Error('Missing trusted toolbar window');
     host.close();
   });
+  const trustedToolbar = () => waitFor(async () => { for (const page of app.context().pages()) if (page.url().startsWith('data:text/html') && await page.locator('#browser-login').isVisible()) return page; }, 12000, 'login toolbar');
   const choose = async label => {
-    const toolbar = await waitFor(async () => { for (const page of app.context().pages()) if (page.url().startsWith('data:text/html') && await page.locator('#browser-login').isVisible()) return page; }, 12000, 'login toolbar');
+    const toolbar = await trustedToolbar();
     await toolbar.locator('#browser-login svg').waitFor();
     await app.evaluate(({Menu}) => {
       const original = Menu.prototype.popup;
@@ -78,16 +81,33 @@ await session.run(async () => {
     await envPage.getByRole('tab', { name: 'Activity', exact: true }).click();
     await envPage.getByRole('button', { name: 'Web Services', exact: true }).click();
     let view = await open(); await view.locator('input[type=password]').waitFor();
-    await choose('Remember sign-in on this device');
+    const signIn = async () => {
+      await view.locator('input[type=password]').fill(instanceKey);
+      await view.getByRole('button', { name: 'Sign in' }).click();
+      await authenticated(view);
+    };
+    const prompt = async () => (await trustedToolbar()).getByRole('region', { name: 'Remember this sign-in?' });
+    await view.locator('input[type=password]').fill(randomUUID());
+    const [rejected] = await Promise.all([view.waitForResponse(response => response.request().isNavigationRequest() && response.request().method() === 'POST'), view.getByRole('button', { name: 'Sign in' }).click()]);
+    assert.ok(rejected.status() >= 400, 'Magpie must reject the incorrect key');
+    assert.equal(await (await prompt()).isVisible(), false);
+    console.log('PASS: rejected key does not offer to remember a session');
+    await close(); await waitFor(() => view.isClosed(), 10000, 'rejected sign-in closed'); view = await open();
+    await signIn();
+    const evidence = process.env.FLOEGENCE_TEST_REPORTS;
+    if (evidence) await (await prompt()).screenshot({path: path.join(evidence, 'service-sign-in-consent.png'), animations: 'disabled', timeout: 6000});
+    await (await prompt()).getByRole('button', {name: 'Not now'}).click({timeout: 6000});
+    await close(); await waitFor(() => view.isClosed(), 10000, 'declined session closed');
+    view = await open(); await signIn();
+    const consent = await prompt();
+    assert.equal(await consent.getByRole('checkbox').isChecked(), false);
+    await consent.getByRole('button', {name: 'Remember', exact: true}).click();
     await waitFor(() => view.isClosed(), 12000, 'partition switch');
-    view = await opened();
-    await view.locator('input[type=password]').fill(instanceKey);
-    assert.ok(await app.evaluate(({ safeStorage }) => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() === 'gnome_libsecret')), 'disposable OS keyring must be unlocked');
-    await choose('Save login from this form');
+    view = await opened(); await authenticated(view);
     const vault = path.join(directory, 'profile/service-logins');
-    await waitFor(async () => { for (const file of await readdir(vault)) { const data = await readFile(path.join(vault, file), 'utf8'); assert.ok(!data.includes(instanceKey)); if (JSON.parse(data).accounts.length) return true; } }, 5000, 'encrypted login saved');
-    await view.getByRole('button', { name: 'Sign in' }).click();
-    await view.locator('input[type=password]').waitFor({ state: 'detached' });
+    const records = async () => Promise.all((await readdir(vault)).map(async file => { const data = await readFile(path.join(vault, file), 'utf8'); assert.ok(!data.includes(instanceKey)); return JSON.parse(data); }));
+    assert.ok((await records()).every(record => !record.accounts.length));
+    console.log('PASS: direct sign-in offers a real choice, declining does not persist, remembering does not save the key');
     await close(); await waitFor(() => view.isClosed(), 10000, 'closed window');
     view = await open(); await view.waitForLoadState('domcontentloaded');
     await authenticated(view);
@@ -99,12 +119,20 @@ await session.run(async () => {
     console.log('PASS: the same service is still signed in after Desktop relaunch');
     await choose('Reopen in a temporary window');
     await waitFor(() => view.isClosed(), 12000, 'temporary switch'); view = await opened();
-    await view.locator('input[type=password]').waitFor();
+    await signIn(); assert.equal(await (await prompt()).isVisible(), false);
     await close(); await waitFor(() => view.isClosed(), 10000, 'closed temporary window');
     view = await open(); await view.waitForLoadState('domcontentloaded');
     await authenticated(view);
     await choose('Remember sign-in on this device');
     await waitFor(() => view.isClosed(), 12000, 'forgotten session'); view = await opened();
+    await signIn();
+    const secondConsent = await prompt();
+    await secondConsent.getByRole('checkbox').check();
+    await secondConsent.getByRole('button', {name: 'Remember', exact: true}).click();
+    await waitFor(() => view.isClosed(), 12000, 'explicit credential opt-in'); view = await opened(); await authenticated(view);
+    await waitFor(async () => (await records()).some(record => record.accounts.length === 1), 5000, 'encrypted credential saved');
+    await choose('Remember sign-in on this device');
+    await waitFor(() => view.isClosed(), 12000, 'second session cleared'); view = await opened();
     const field = view.locator('input[type=password]'); await field.waitFor();
     await choose('Fill saved login');
     await waitFor(async () => await field.inputValue() === instanceKey, 10000, 'explicit fill without submission');

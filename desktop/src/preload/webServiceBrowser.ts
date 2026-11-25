@@ -74,6 +74,8 @@ function bootstrap(): void {
   const developerTools = elementByID<HTMLButtonElement>('browser-devtools');
   const openExternal = elementByID<HTMLButtonElement>('browser-open-external');
   const login = elementByID<HTMLButtonElement>('browser-login');
+  const consent = elementByID('login-consent');
+  const credential = elementByID<HTMLInputElement>('login-save-credential');
   const status = elementByID<HTMLDivElement>('browser-status');
   const progress = elementByID<HTMLDivElement>('browser-progress');
   const reloadIcon = reload?.querySelector<SVGElement>('.reload-icon') ?? null;
@@ -85,6 +87,11 @@ function bootstrap(): void {
   const browserTitle = document.title;
 
   const render = (next: DesktopWebServiceBrowserState): void => {
+    if (consent && credential) {
+      consent.hidden = !next.login_consent;
+      credential.disabled = !next.login_consent?.can_save;
+      if (credential.disabled || state.login_consent?.id !== next.login_consent?.id) credential.checked = false;
+    }
     state = next;
     if (!editingAddress) address.value = next.address;
     back.disabled = !next.can_go_back;
@@ -157,6 +164,12 @@ function bootstrap(): void {
   developerTools.addEventListener('click', () => void perform({ action: 'toggle_devtools' }));
   openExternal.addEventListener('click', () => void perform({ action: 'open_external' }));
   login?.addEventListener('click', event => { if (event.isTrusted) void perform({ action: 'service_login' }); });
+  const decide = (dismiss: boolean) => (event: Event) => {
+    if (!event.isTrusted || !state.login_consent) return;
+    void perform({ action: 'service_login_consent', id: state.login_consent.id, choice: dismiss ? 'dismiss' : credential?.checked ? 'remember_with_credential' : 'remember' });
+  };
+  elementByID('login-not-now')?.addEventListener('click', decide(true));
+  elementByID('login-remember')?.addEventListener('click', decide(false));
 
   ipcRenderer.on(DESKTOP_WEB_SERVICE_BROWSER_STATE_UPDATED_CHANNEL, (_event, value) => {
     render(normalizeDesktopWebServiceBrowserState(value));

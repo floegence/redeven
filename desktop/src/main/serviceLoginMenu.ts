@@ -5,6 +5,28 @@ import { ServiceLoginStore } from './serviceLoginProfile';
 
 export type ServiceLoginCopy = { remember: string; temporary: string; forget: string; forgetAll: string; save: string; fill: string; remove: string; key: string; unavailable: string; noForm: string; replace: string; cancel: string; offers: string };
 
+export function serviceLoginVaultAvailable() {
+  return safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || ['gnome_libsecret', 'kwallet', 'kwallet5', 'kwallet6'].includes(safeStorage.getSelectedStorageBackend()));
+}
+
+function savedLogins(store: ServiceLoginStore, scope: string) {
+  const { accounts } = store.read(scope);
+  if (accounts.length && !serviceLoginVaultAvailable()) throw new Error('Service login storage unavailable');
+  return accounts.map(entry => {
+    const record = JSON.parse(safeStorage.decryptString(Buffer.from(entry.encrypted, 'base64')));
+    if (record.scope !== scope || typeof record.username !== 'string' || typeof record.password !== 'string') throw new Error('Invalid service login');
+    return { id: entry.id, username: record.username as string, password: record.password as string };
+  });
+}
+
+export async function saveServiceLogin(host: BrowserWindow, scope: string, store: ServiceLoginStore, value: ServiceAccount, current: () => boolean, copy: Pick<ServiceLoginCopy, 'replace' | 'cancel' | 'save'>) {
+  if (!serviceLoginVaultAvailable()) throw new Error('Service login storage unavailable');
+  const previous = savedLogins(store, scope).find(item => item.username === value.username);
+  if (previous?.password === value.password) return;
+  if (previous && (await dialog.showMessageBox(host, { type: 'question', message: copy.replace, buttons: [copy.cancel, copy.save], defaultId: 0, cancelId: 0 })).response !== 1) return;
+  if (current()) store.put(scope, previous?.id ?? randomUUID(), safeStorage.encryptString(JSON.stringify({ scope, username: value.username, password: value.password })));
+}
+
 export function openServiceLoginMenu(options: { window: BrowserWindow; content: WebContents; origin: string; scope: string; store: ServiceLoginStore; remembered: boolean; temporary: boolean; copy: ServiceLoginCopy; takeOffer: () => ServiceAccount | undefined; dismissOffer: () => void; isCurrent: () => boolean; reopen: (mode: 'remember' | 'temporary' | 'forget' | 'forgetAll') => Promise<void>; report: (message: string) => void }) {
   const { window: host, content, origin, scope, store, copy } = options;
   const guarded = (task: () => Promise<void>) => () => {
@@ -32,32 +54,16 @@ export function openServiceLoginMenu(options: { window: BrowserWindow; content: 
       document.send('redeven:service-login-form', id, origin, account);
     });
   };
-  const requireVault = () => {
-    if (!safeStorage.isEncryptionAvailable() || (process.platform === 'linux' && !['gnome_libsecret', 'kwallet', 'kwallet5', 'kwallet6'].includes(safeStorage.getSelectedStorageBackend()))) throw new Error('Service login storage unavailable');
-  };
-  const saved = () => {
-    if (!profile.accounts.length) return [];
-    requireVault();
-    return profile.accounts.map(entry => {
-      const record = JSON.parse(safeStorage.decryptString(Buffer.from(entry.encrypted, 'base64')));
-      if (record.scope !== scope || typeof record.username !== 'string' || typeof record.password !== 'string') throw new Error('Invalid service login');
-      return { id: entry.id, username: record.username as string, password: record.password as string };
-    });
-  };
   commands.push({ type: 'separator' }, { label: copy.save, enabled: current(), click: guarded(async () => {
-    requireVault();
     const value = options.takeOffer() ?? await form() as ServiceAccount | null;
     if (!current()) return;
     if (!value || typeof value.password !== 'string' || !value.password) { options.report(copy.noForm); return; }
-    const previous = saved().find(item => item.username === value.username);
-    if (previous && (await dialog.showMessageBox(host, { type: 'question', message: copy.replace, buttons: [copy.cancel, copy.save], defaultId: 0, cancelId: 0 })).response !== 1) return;
-    if (!current()) return;
-    store.put(scope, previous?.id ?? randomUUID(), safeStorage.encryptString(JSON.stringify({ scope, username: value.username, password: value.password })));
+    await saveServiceLogin(host, scope, store, value, current, copy);
   }) });
   commands.push({ label: copy.offers, type: 'checkbox', checked: !profile.suppressOffers, click: guarded(async () => { store.suppressOffers(scope, !profile.suppressOffers); options.dismissOffer(); }) });
   if (profile.accounts.length) {
     const choose = (remove: boolean) => guarded(async () => {
-      const entries = saved();
+      const entries = savedLogins(store, scope);
       const items = entries.map(entry => ({ label: (entry.username || copy.key).replaceAll('&', '&&'), click: guarded(async () => {
         if (remove) { store.remove(scope, entry.id); return; }
         if (!current() || !await form({ username: entry.username, password: entry.password })) options.report(copy.noForm);

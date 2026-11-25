@@ -1986,6 +1986,7 @@
     "retrying": "Volviendo a conectar…"
   },
   "serviceLogin": {
+    "question": "¿Mantener la sesión iniciada?", "accept": "Recordar", "notNow": "Ahora no", "alsoSave": "Guardar también los datos de acceso en este dispositivo",
     "forgetAll": "Olvidar todos los datos de acceso a este servicio",
     "offers": "Ofrecer guardar credenciales",
     "title": "Acceso al servicio", "remember": "Recordar la sesión en este dispositivo", "temporary": "Volver a abrir en una ventana temporal", "forget": "Borrar la sesión guardada", "save": "Guardar las credenciales de este formulario", "fill": "Rellenar con las credenciales guardadas", "remove": "Eliminar credenciales guardadas…", "key": "Clave de acceso al servicio", "unavailable": "El almacenamiento seguro no está disponible. Puedes iniciar sesión manualmente.", "noForm": "No hay un campo de acceso compatible. Para guardar las credenciales, introdúcelas antes de enviar el formulario.", "replace": "¿Actualizar estas credenciales guardadas?", "cancel": "Cancelar"

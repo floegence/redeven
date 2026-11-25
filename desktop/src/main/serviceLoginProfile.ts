@@ -57,7 +57,7 @@ export class ServiceLoginStore {
     } finally { rmSync(temp, { force: true }); }
   }
 
-  remember(scope: string) { this.update(scope, profile => { profile.partition ??= randomUUID(); }); }
+  remember(scope: string, partition = randomUUID()) { this.update(scope, profile => { profile.partition ??= partition; }); }
   suppressOffers(scope: string, suppress: boolean) { this.update(scope, profile => { profile.suppressOffers = suppress; }); }
   forgetSession(scope: string) { this.update(scope, profile => { delete profile.partition; }); }
   forget(scope: string) { rmSync(this.file(scope), { force: true }); }

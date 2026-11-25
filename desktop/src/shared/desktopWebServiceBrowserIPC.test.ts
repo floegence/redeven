@@ -7,6 +7,16 @@ import {
 } from './desktopWebServiceBrowserIPC';
 
 describe('desktopWebServiceBrowserIPC', () => {
+  it('accepts only an explicit decision for a specific offer and never projects credential values', () => {
+    const id = '91b1c777-c83a-4bf0-8fcc-420565d12018';
+    const action = { action: 'service_login_consent', id, choice: 'remember' };
+    expect(normalizeDesktopWebServiceBrowserAction(action)).toEqual(action);
+    expect(normalizeDesktopWebServiceBrowserAction({ ...action, id: '' })).toBeNull();
+    expect(normalizeDesktopWebServiceBrowserAction({ ...action, choice: 'yes' })).toBeNull();
+    const state = { login_consent: { id, can_save: false, password: 'fixture' } };
+    expect(normalizeDesktopWebServiceBrowserState(state).login_consent).toBeUndefined();
+    expect(normalizeDesktopWebServiceBrowserState({ ...state, login_available: true }).login_consent).toEqual({ id, can_save: false });
+  });
   it('normalizes navigation and toolbar actions', () => {
     expect(normalizeDesktopWebServiceBrowserAction({ action: 'navigate', address: '  /docs?q=1  ' })).toEqual({
       action: 'navigate',
