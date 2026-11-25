@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "release_review": {
-    "release_version": "unreleased",
-    "previous_release": "v0.13.13",
-    "reviewed_at": "2026-11-24",
-    "review_id": "flowersec-v7-authority",
-    "summary": "Desktop and Runtime require Flowersec v7. Local UI stores one-shot authorizations and keys in a dedicated namespace.",
+    "release_version": "v0.13.13",
+    "previous_release": "v0.13.12",
+    "reviewed_at": "2026-11-25",
+    "review_id": "v0.13.13-runtime-epoch-74",
+    "summary": "Desktop and Runtime advance from epoch 34 to 74 and require Flowersec v7. Local UI stores one-shot authorizations and keys in a dedicated namespace.",
     "same_window_rationale": "Epoch 74 requires matching Desktop and Runtime transport implementations. Runtime Service retains its existing management protocol for updates.",
     "checked_surfaces": [
       "Epoch 74: Desktop and Runtime use Flowersec v7 without wire negotiation. Public HTTPS, explicit HTTP and private loopback use the published SDK profiles. Local UI startup and key rotation open only the v7 authorization store.",
