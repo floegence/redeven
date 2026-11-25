@@ -2400,6 +2400,8 @@
     "deleteGroupConfirm": "Удалить группу и закрыть сеансы",
     "deleteGroupDescription": "Удалить группу «{group}» и закрыть все сеансы ({count}) в этой среде? Сеансы будут закрыты в Activity и во всех терминалах Workbench.",
     "groupName": "Название группы",
+    "groupNameReserved": "Имя Default зарезервировано для системной группы.",
+    "groupNameInUse": "Группа «{name}» уже использует {program} в каталоге {path}.",
     "groupDefaultPath": "Начальный каталог",
     "browseGroupPath": "Выбрать путь",
     "selectGroupPath": "Выбрать путь группы",

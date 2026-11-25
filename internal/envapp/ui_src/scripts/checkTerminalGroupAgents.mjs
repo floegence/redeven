@@ -134,7 +134,7 @@ try {
   await start();
   let panel = await selectSurface(page, 'panel');
   const programNames = { pi: 'Pi', codex: 'Codex', claude: 'Claude Code' };
-  const groupNames = { pi: 'Pi', codex: 'Codex', claude: 'Claude Code' };
+  const agentHeader = agent => panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({ has: page.locator(`[data-terminal-group-drag-handle] [data-terminal-agent-glyph="${agent}"]`) });
   const checkGroupIcon = async (header, agent) => {
     const toggle = header.locator('[data-terminal-group-drag-handle]');
     await expect(toggle.locator(`[data-terminal-agent-glyph="${agent}"] + span`)).toBeVisible();
@@ -184,9 +184,9 @@ try {
     const chosen = dialog.locator(`[data-terminal-agent-glyph="${agent}"]:visible`);
     await expect(chosen).toHaveCount(1);
     await checkInk(chosen, `field/${agent}`);
-    await expect(dialog.getByRole('textbox').first()).toHaveValue(groupNames[agent]);
+    await expect(dialog.getByRole('textbox').first()).toHaveValue(path.basename(project));
     await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
-    const header = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({ has: page.getByText(groupNames[agent], { exact: true }) });
+    const header = agentHeader(agent);
     await expect(header.getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
     await checkGroupIcon(header, agent);
     return header;
@@ -271,11 +271,12 @@ try {
   await stop();
   await start(cert);
   panel = await selectSurface(page, 'panel');
-  for (const name of Object.values(groupNames)) {
-    await expect(panel.locator('[data-terminal-group-header]').filter({ has: page.getByText(name, { exact: true }) }).getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
+  for (const agent of Object.keys(programNames)) {
+    await expect(agentHeader(agent).getByText(path.basename(project), {exact: true})).toBeVisible();
+    await expect(agentHeader(agent).getByRole('button', { name: /New .* conversation/iu })).toBeEnabled();
   }
   mark('A cold restart restores all three bindings');
-  const restoredPi = panel.locator('[data-terminal-group-header]').filter({ has: page.getByText(groupNames.pi, { exact: true }) });
+  const restoredPi = agentHeader('pi');
   await restoredPi.getByRole('button', { name: /Group actions|Actions for/iu }).click();
   await page.getByRole('menuitem', { name: 'Edit group' }).click();
   const piEditor = page.getByRole('dialog', { name: 'Edit group' });
@@ -336,7 +337,7 @@ try {
   await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(root, 'group-icons-paper.png'), animations: 'disabled' });
   await paperSurface.evaluate(style => style.remove());
-  const header = panel.locator('[data-terminal-group-header]').filter({ hasText: groupNames.codex });
+  const header = agentHeader('codex');
   await checkGroupIcon(header, 'codex');
   await header.getByRole('button', { name: /Group actions|Actions for/iu }).click();
   await page.getByRole('menuitem', { name: 'Edit group' }).click();

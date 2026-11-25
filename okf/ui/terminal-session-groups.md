@@ -41,7 +41,9 @@ Search groups/paths/session presentation, temporarily reveal folded matches; vie
 
 Search/refresh replaces Quick switch. Desktop rows32px, larger mobile targets. The editor's Floe select shows the program icon in the field and beside each choice. After the disclosure, a group shows one leading icon: the bound agent's mark, or an open/closed folder for Shell. Rounded fill-selected session tiles, no rail. No view/group count badges; paths tooltip, secondary actions menu. Close visible hover/focus/touch; desktop24px actions/compact gap/indent, empty activity no title width. Reveal without title shift.
 
-The editor suggests the program name for an agent group (for example `Pi`) or the directory basename for a shell group. Only a name collision adds a number (`Pi 2`). A typed name or existing name never follows directory or program changes. Different launchers can share a directory without sharing membership.
+The editor suggests the startup directory basename for every launcher. Only a conflict within that launcher (or the reserved `Default`) adds a number. Typed and saved names never follow directory or program changes. An explicit conflict blocks saving and identifies the existing group. Same-name groups show their programs in the sidebar, vacancy and move menus, and delete confirmation. Membership always uses group IDs, never names or paths.
+
+Catalog v6 scopes case-insensitive names to the default launcher, including Shell. Migration preserves names, IDs, order, settings and revision. List, create, update and reorder requests opt in with `scoped_names:true`; absent that flag the unchanged response shape uses stable globally distinct names. Legacy clients may edit settings without writing their compatibility name back as the actual name. Reordering, changing another group or reopening the store does not reassign these names.
 
 Group disclosure and its chevron move together and can reverse mid-transition. Folding immediately removes children from keyboard and pointer interaction. Reduced motion switches states without animation. Each terminal pane reserves only 6px before the first column; the terminal grid measures the remaining width.
 

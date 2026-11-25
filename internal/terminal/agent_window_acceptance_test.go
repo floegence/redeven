@@ -18,7 +18,7 @@ func TestInstalledClaudeSavedTitle(t *testing.T) {
 	}
 	manager := NewManager("/bin/bash", project, filepath.Join(t.TempDir(), "shell-init"), nil)
 	defer manager.Cleanup()
-	_, group, err := manager.createGroup("Claude", project, "claude", true, false)
+	_, group, err := manager.createGroup("Claude", project, "claude", true, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}

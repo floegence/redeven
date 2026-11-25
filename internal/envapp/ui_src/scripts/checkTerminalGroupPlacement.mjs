@@ -92,10 +92,11 @@ try {
       await page.getByRole('option', {name: program, exact: true}).click();
       if (identity === 'opencode') await expect(editor.getByRole('checkbox')).toBeChecked();
     }
-    const name = identity ? program : path.basename(project);
+    const name = path.basename(project);
     await expect(editor.getByRole('textbox').first()).toHaveValue(name);
     await editor.getByRole('button', {name: 'Confirm'}).click();
-    const header = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({has: page.getByText(name, {exact: true})});
+    const matches = panel.locator('[data-terminal-group-header][data-terminal-group-draggable="true"]').filter({has: page.getByText(name, {exact: true})});
+    const header = identity ? matches.filter({has: page.locator(`[data-terminal-agent-glyph="${identity}"]`)}) : matches;
     await expect(header.getByRole('button', {name: /^New /u})).toBeEnabled();
     const group = await header.getAttribute('data-terminal-group-header');
     names.set(group, name);

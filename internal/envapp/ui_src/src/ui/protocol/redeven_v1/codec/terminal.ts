@@ -3,6 +3,7 @@ import {
   normalizeTerminalForegroundCommandDisplayName,
   normalizeTerminalWorkStateInfo,
 } from '@floegence/floeterm-terminal-web/sessions';
+import { terminalGroupNameKeys } from '../terminalGroupNames';
 import type {
   wire_terminal_execution_context_info,
   wire_terminal_execution_context_update_notify,
@@ -283,13 +284,15 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
   const groups = Array.isArray(resp?.groups) ? resp.groups.map(fromWireTerminalGroup) : [];
   const ids = new Set<string>();
   const names = new Set<string>();
+  const keys = terminalGroupNameKeys(groups.map(group => group.name));
   for (const group of groups) {
-    const foldedName = group.name.toLocaleLowerCase();
-    if (ids.has(group.id) || names.has(foldedName)) {
+    const foldedName = keys.get(group.name)!;
+    const key = `${group.launcher ?? ''}:${foldedName}`;
+    if (ids.has(group.id) || names.has(key) || (!group.isDefault && foldedName === 'default')) {
       throw new Error('terminal group catalog contains duplicates');
     }
     ids.add(group.id);
-    names.add(foldedName);
+    names.add(key);
   }
   if (groups.filter((group) => group.id === 'default' && group.isDefault).length !== 1) {
     throw new Error('terminal group catalog is missing Default');
@@ -298,11 +301,12 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
 }
 
 export function toWireTerminalGroupCreateRequest(req: TerminalGroupCreateRequest): wire_terminal_group_create_req {
-  return { name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.agentPreview ? {agent_preview: true} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
+  return { scoped_names: true, name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.agentPreview ? {agent_preview: true} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
 }
 
 export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest): wire_terminal_group_update_req {
   return {
+    scoped_names: true,
     group_id: req.groupId.trim(),
     ...(req.name === undefined ? {} : { name: req.name.trim() }),
     ...(req.defaultWorkingDir === undefined ? {} : { default_working_dir: req.defaultWorkingDir.trim() }),
@@ -333,6 +337,7 @@ export function toWireTerminalGroupReorderRequest(req: TerminalGroupReorderReque
   const groupId = String(req.groupId ?? '').trim();
   const beforeGroupId = String(req.beforeGroupId ?? '').trim();
   return {
+    scoped_names: true,
     group_id: groupId,
     ...(beforeGroupId ? { before_group_id: beforeGroupId } : {}),
   };

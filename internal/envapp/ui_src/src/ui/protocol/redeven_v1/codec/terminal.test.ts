@@ -488,6 +488,14 @@ describe('terminal codec', () => {
   });
 
   it('strictly decodes the terminal group catalog and revisioned moves', () => {
+    const fixture = {id: 'default', name: 'Default', default_working_dir: '/work', sort_order: 0, created_at_ms: 1, updated_at_ms: 1, is_default: true};
+    const first = {...fixture, id: 'one', name: 'Σ', launcher: 'pi' as const, sort_order: 1, is_default: false};
+    const second = {...first, id: 'two', name: 'ς', launcher: 'opencode' as const, sort_order: 2};
+    const decode = (groups: Parameters<typeof fromWireTerminalGroupListResponse>[0]['groups']) => fromWireTerminalGroupListResponse({revision: 4, groups});
+    expect(decode([fixture, first, second]).groups.map(group => group.name)).toEqual(['Default', 'Σ', 'ς']);
+    expect(() => decode([fixture, first, {...second, launcher: 'pi'}])).toThrow('duplicates');
+    expect(() => decode([fixture, first, {...second, id: first.id}])).toThrow('duplicates');
+    expect(() => decode([fixture, {...second, name: 'DEFAULT'}])).toThrow('duplicates');
     expect(fromWireTerminalGroupListResponse({
       revision: 4,
       groups: [{
@@ -526,9 +534,9 @@ describe('terminal codec', () => {
     expect(toWireTerminalSessionMoveRequest({ sessionId: ' session-1 ', groupId: ' group-2 ' }))
       .toEqual({ session_id: 'session-1', group_id: 'group-2' });
     expect(toWireTerminalGroupReorderRequest({ groupId: ' group-2 ', beforeGroupId: ' group-1 ' }))
-      .toEqual({ group_id: 'group-2', before_group_id: 'group-1' });
+      .toEqual({ scoped_names: true, group_id: 'group-2', before_group_id: 'group-1' });
     expect(toWireTerminalGroupReorderRequest({ groupId: ' group-2 ', beforeGroupId: null }))
-      .toEqual({ group_id: 'group-2' });
+      .toEqual({ scoped_names: true, group_id: 'group-2' });
     expect(fromWireTerminalGroupCatalogChangedNotify({
       reason: 'reordered', group_id: 'group-2', revision: 5,
     })).toEqual({ reason: 'reordered', groupId: 'group-2', revision: 5 });

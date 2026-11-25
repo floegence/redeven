@@ -2320,6 +2320,8 @@
     "deleteGroupConfirm": "グループを削除してセッションを閉じる",
     "deleteGroupDescription": "「{group}」を削除し、この環境内の {count} 件のセッションをすべて閉じますか？セッションは Activity とすべての Workbench ターミナルで閉じられます。",
     "groupName": "グループ名",
+    "groupNameReserved": "Default は既定のグループ用に予約されています。",
+    "groupNameInUse": "「{name}」という名前の {program} グループが既にあります。起動ディレクトリ: {path}",
     "groupDefaultPath": "開始ディレクトリ",
     "browseGroupPath": "パスを選択",
     "selectGroupPath": "グループのパスを選択",

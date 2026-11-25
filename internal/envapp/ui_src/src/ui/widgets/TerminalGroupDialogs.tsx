@@ -8,10 +8,11 @@ import { useI18n } from '../i18n';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { TerminalAgentGlyph } from './TerminalAgentGlyph';
-import { TERMINAL_AGENT_CLI_PRESENTATIONS } from './terminalAgentSessionPresentation';
+import { groupProgramName } from './terminalGroupNaming';
+import { terminalGroupNameMatcher } from '../protocol/redeven_v1/terminalGroupNames';
 
 const launcherOptions = terminalGroupLaunchers.map(value => ({
-  value, label: value === '' ? 'Shell' : value === 'pi' ? 'Pi' : TERMINAL_AGENT_CLI_PRESENTATIONS[value].label,
+  value, label: groupProgramName(value),
 }));
 
 const optionRow = 'min-h-9 w-full min-w-0 rounded-md px-2 py-1.5 text-start hover:bg-accent/50 focus-within:bg-accent/50 pointer-coarse:min-h-11';
@@ -33,7 +34,8 @@ export function defaultTerminalGroupNameFromPath(path: string): string {
 export function TerminalGroupEditorDialog(props: {
   open: boolean;
   group: TerminalGroup | null;
-  existingNames?: readonly string[];
+  groups?: readonly TerminalGroup[];
+  saving?: boolean;
   defaultWorkingDir: string;
   pickerProps?: PickerPanelProps;
   onCancel: () => void;
@@ -46,18 +48,32 @@ export function TerminalGroupEditorDialog(props: {
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
   const [agentLabels, setAgentLabels] = createSignal(true);
   const [agentPreview, setAgentPreview] = createSignal(false);
+  const nameHintId = createUniqueId();
+  const scopedGroups = createMemo(() => (props.groups ?? []).filter(group => group.id !== props.group?.id && (group.isDefault || (group.launcher ?? '') === launcher())));
+  const findConflict = (value: string) => {
+    const matches = terminalGroupNameMatcher(value);
+    return scopedGroups().find(group => matches(group.name));
+  };
+  const unavailable = (value: string) => (!props.group?.isDefault && value.toLowerCase() === 'default') || Boolean(findConflict(value));
+  const directoryName = () => Array.from(defaultTerminalGroupNameFromPath(workingDir())).slice(0, 64).join('');
   const name = createMemo(() => {
     const explicit = explicitName();
     if (explicit !== null) return explicit;
-    const program = launcherOptions.find(option => option.value === launcher());
-    const base = Array.from(program?.value ? program.label : defaultTerminalGroupNameFromPath(workingDir()));
-    const used = new Set(props.existingNames?.map(value => value.toLowerCase()));
+    const base = Array.from(directoryName());
     const candidate = (suffix: string) => base.slice(0, 64 - suffix.length).join('') + suffix;
     let index = 1;
     let result = candidate('');
-    while (used.has(result.toLowerCase())) result = candidate(` ${++index}`);
+    while (unavailable(result)) result = candidate(` ${++index}`);
     return result;
   });
+  const conflict = () => !props.saving && unavailable(name().trim());
+  const nameHint = () => {
+    if (props.saving) return '';
+    const other = findConflict(explicitName() === null ? directoryName() : name().trim());
+    if (conflict() && name().trim().toLowerCase() === 'default') return i18n.t('terminal.groupNameReserved');
+    if (!other || (!conflict() && other.defaultWorkingDir === workingDir().trim())) return '';
+    return i18n.t('terminal.groupNameInUse', { name: other.name, program: groupProgramName(other.launcher), path: other.defaultWorkingDir });
+  };
   const [pickerOpen, setPickerOpen] = createSignal(false);
   createEffect(() => {
     if (!props.open) return;
@@ -76,29 +92,33 @@ export function TerminalGroupEditorDialog(props: {
     setAgentPreview(next === 'pi');
   };
   const submit = () => {
-    if (!name().trim() || !workingDir().trim()) return;
-    props.onSubmit(name().trim(), workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview());
+    if (props.saving || !name().trim() || !workingDir().trim() || conflict()) return;
+    const submittedName = name().trim();
+    props.onSubmit(submittedName, workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview());
+    if (props.saving) setExplicitName(submittedName);
   };
   return (
     <>
       <Dialog
         open={props.open && !pickerOpen()}
         escapeKeyPhase="bubble"
-        onOpenChange={(open) => { if (!open && !pickerOpen()) props.onCancel(); }}
+        onOpenChange={(open) => { if (!open && !pickerOpen() && !props.saving) props.onCancel(); }}
         title={props.group ? i18n.t('terminal.editGroup') : i18n.t('terminal.newGroup')}
         footer={(
           <div class="flex justify-end gap-2">
-            <Button class="cursor-pointer" size="sm" variant="outline" onClick={props.onCancel}>{i18n.t('common.actions.cancel')}</Button>
-            <Button class="cursor-pointer disabled:cursor-not-allowed" size="sm" disabled={!name().trim() || !workingDir().trim()} onClick={submit}>{i18n.t('common.actions.confirm')}</Button>
+            <Button class="cursor-pointer" size="sm" variant="outline" disabled={props.saving} onClick={props.onCancel}>{i18n.t('common.actions.cancel')}</Button>
+            <Button class="cursor-pointer disabled:cursor-not-allowed" size="sm" disabled={props.saving || !name().trim() || !workingDir().trim() || conflict()} onClick={submit}>{i18n.t('common.actions.confirm')}</Button>
           </div>
         )}
       >
-        <div class="space-y-3">
+        <fieldset disabled={props.saving} aria-busy={props.saving} class="min-w-0 space-y-3">
           <label class="block text-xs font-medium text-foreground">
             {i18n.t('terminal.groupName')}
             <input data-floe-control="input"
               class="mt-1 h-9 w-full rounded-md border border-border bg-background px-3 text-[length:var(--floe-type-control)] outline-none disabled:opacity-60"
               value={name()}
+              aria-invalid={conflict() || undefined}
+              aria-describedby={nameHint() ? nameHintId : undefined}
               maxlength={64}
               disabled={props.group?.isDefault}
               onInput={(event) => setExplicitName(event.currentTarget.value)}
@@ -106,6 +126,7 @@ export function TerminalGroupEditorDialog(props: {
               autofocus={!props.group?.isDefault}
             />
           </label>
+          <Show when={nameHint()}>{hint => <p id={nameHintId} aria-live="polite" class="break-words text-xs text-muted-foreground">{hint()}</p>}</Show>
           <label class="block text-xs font-medium text-foreground">
             {i18n.t('terminal.groupDefaultPath')}
             <span class="mt-1 flex items-stretch gap-1.5">
@@ -157,7 +178,7 @@ export function TerminalGroupEditorDialog(props: {
               </div>
             </Show>
           </div>
-        </div>
+        </fieldset>
       </Dialog>
       <DirectoryPicker
         open={props.open && pickerOpen()}
@@ -176,6 +197,7 @@ export function TerminalGroupEditorDialog(props: {
 export function TerminalGroupDeleteDialog(props: {
   open: boolean;
   group: TerminalGroup | null;
+  displayName?: string;
   sessionCount: number;
   onCancel: () => void;
   onConfirm: () => void;
@@ -192,7 +214,7 @@ export function TerminalGroupDeleteDialog(props: {
       onConfirm={props.onConfirm}
     >
       <p class="text-[length:var(--floe-type-body)] leading-5">{i18n.t('terminal.deleteGroupDescription', {
-        group: props.group?.name ?? '',
+        group: props.displayName ?? props.group?.name ?? '',
         count: props.sessionCount,
       })}</p>
     </ConfirmDialog>

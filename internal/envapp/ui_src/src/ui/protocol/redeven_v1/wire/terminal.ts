@@ -194,6 +194,7 @@ export type wire_terminal_group_list_resp = {
 };
 
 export type wire_terminal_group_create_req = {
+  scoped_names?: boolean;
   launcher?: TerminalGroupLauncher;
   agent_labels?: boolean;
   agent_preview?: boolean;
@@ -202,6 +203,7 @@ export type wire_terminal_group_create_req = {
 };
 
 export type wire_terminal_group_update_req = {
+  scoped_names?: boolean;
   launcher?: TerminalGroupLauncher;
   agent_labels?: boolean;
   agent_preview?: boolean;
@@ -217,7 +219,7 @@ export type wire_terminal_group_mutation_resp = {
 
 export type wire_terminal_group_delete_req = { group_id: string };
 export type wire_terminal_group_delete_resp = { revision: number; failed_session_ids: string[] };
-export type wire_terminal_group_reorder_req = { group_id: string; before_group_id?: string };
+export type wire_terminal_group_reorder_req = { group_id: string; before_group_id?: string; scoped_names?: boolean };
 export type wire_terminal_session_move_req = { session_id: string; group_id: string };
 export type wire_terminal_session_move_resp = { revision: number; session_id: string; group_id: string };
 

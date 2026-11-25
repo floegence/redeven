@@ -58,6 +58,7 @@ export type TerminalSessionNavigationItem = Readonly<{
 }>;
 
 export type TerminalSessionNavigationGroup = Readonly<{
+  qualifier?: string;
   launcher?: Exclude<import('../protocol/redeven_v1/sdk/terminal').TerminalGroupLauncher, ''>;
   id: string;
   name: string;
@@ -1021,7 +1022,7 @@ export function TerminalSessionNavigator(props: TerminalSessionNavigatorProps) {
                             data-testid={`terminal-group-toggle-${navigationGroup().id}`}
                             data-terminal-group-drag-handle={navigationGroup().id}
                             aria-expanded={navigationGroup().expanded}
-                            aria-label={navigationGroup().expanded ? i18n.t('terminal.collapseGroup') : i18n.t('terminal.expandGroup')}
+                            aria-label={`${navigationGroup().expanded ? i18n.t('terminal.collapseGroup') : i18n.t('terminal.expandGroup')}: ${[navigationGroup().name, navigationGroup().qualifier].filter(Boolean).join(' · ')}`}
                             title={draggedSessionId() || draggedGroupId() ? undefined : `${navigationGroup().name}
 ${navigationGroup().defaultWorkingDir}`}
                             onClick={() => props.onToggleGroup?.(navigationGroup().id)}
@@ -1031,6 +1032,7 @@ ${navigationGroup().defaultWorkingDir}`}
                               <Show when={navigationGroup().expanded} fallback={<FolderIcon size={16} />}><FolderOpenIcon size={16} /></Show>
                             }>{agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}</Show>
                             <span class="min-w-0 truncate text-[var(--floe-type-control)] font-normal">{navigationGroup().name}</span>
+                            <Show when={navigationGroup().qualifier}>{qualifier => <span class="shrink-0 text-[length:var(--floe-type-caption)] text-muted-foreground">{qualifier()}</span>}</Show>
                           </button>
                           <button
                             type="button"
@@ -1046,7 +1048,7 @@ ${navigationGroup().defaultWorkingDir}`}
                             <button
                               type="button"
                               class="terminal-group-action flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-sidebar-ring"
-                              aria-label={i18n.t('terminal.groupActions', { group: navigationGroup().name })}
+                              aria-label={i18n.t('terminal.groupActions', { group: [navigationGroup().name, navigationGroup().qualifier].filter(Boolean).join(' · ') })}
                               aria-haspopup="menu"
                               data-testid={`terminal-group-actions-${navigationGroup().id}`}
                               onClick={(event) => props.onOpenGroupContextMenu?.(event, navigationGroup().id)}

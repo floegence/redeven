@@ -48,7 +48,7 @@ func (m *Manager) GroupCatalogSnapshot() GroupCatalogSnapshot {
 }
 
 func (m *Manager) CreateGroup(name string, defaultWorkingDir string) (GroupCatalogSnapshot, Group, error) {
-	return m.createGroup(name, defaultWorkingDir, "", false, false)
+	return m.createGroup(name, defaultWorkingDir, "", false, false, true)
 }
 
 var errUnknownLauncher = errors.New("unsupported terminal group launcher")
@@ -65,7 +65,7 @@ func supportsGroupAgentLabels(launcher string) bool {
 	return validGroupLauncher(launcher)
 }
 
-func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher string, labels, preview bool) (GroupCatalogSnapshot, Group, error) {
+func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher string, labels, preview, scoped bool) (GroupCatalogSnapshot, Group, error) {
 	if !validGroupLauncher(launcher) {
 		return GroupCatalogSnapshot{}, Group{}, errUnknownLauncher
 	}
@@ -77,7 +77,7 @@ func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher st
 		return GroupCatalogSnapshot{}, Group{}, terminalGroupWorkingDirError(err)
 	}
 	m.groupOperationMu.Lock()
-	snapshot, group, err := m.groupCatalog.create(name, resolved, launcher, labels, preview)
+	snapshot, group, err := m.groupCatalog.create(name, resolved, launcher, labels, preview, scoped)
 	m.groupOperationMu.Unlock()
 	if err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
@@ -87,10 +87,10 @@ func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher st
 }
 
 func (m *Manager) UpdateGroup(groupID string, name *string, defaultWorkingDir *string) (GroupCatalogSnapshot, Group, error) {
-	return m.updateGroup(groupID, name, defaultWorkingDir, nil, nil, nil)
+	return m.updateGroup(groupID, name, defaultWorkingDir, nil, nil, nil, true)
 }
 
-func (m *Manager) updateGroup(groupID string, name *string, defaultWorkingDir *string, launcher *string, labels, preview *bool) (GroupCatalogSnapshot, Group, error) {
+func (m *Manager) updateGroup(groupID string, name *string, defaultWorkingDir *string, launcher *string, labels, preview *bool, scoped bool) (GroupCatalogSnapshot, Group, error) {
 	if launcher != nil && !validGroupLauncher(*launcher) {
 		return GroupCatalogSnapshot{}, Group{}, errUnknownLauncher
 	}
@@ -109,7 +109,7 @@ func (m *Manager) updateGroup(groupID string, name *string, defaultWorkingDir *s
 		resolvedWorkingDir = &resolved
 	}
 	m.groupOperationMu.Lock()
-	snapshot, group, err := m.groupCatalog.update(strings.TrimSpace(groupID), name, resolvedWorkingDir, launcher, labels, preview)
+	snapshot, group, err := m.groupCatalog.update(strings.TrimSpace(groupID), name, resolvedWorkingDir, launcher, labels, preview, scoped)
 	m.groupOperationMu.Unlock()
 	if err != nil {
 		return GroupCatalogSnapshot{}, Group{}, err
@@ -286,12 +286,12 @@ func (m *Manager) broadcastGroupCatalogChanged(reason string, groupID string, se
 }
 
 func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.Meta, gate *accessgate.Gate) {
-	accessgate.RegisterTyped[terminalGroupListReq, terminalGroupListResp](r, TypeID_TERMINAL_GROUP_LIST, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, _ *terminalGroupListReq) (*terminalGroupListResp, error) {
+	accessgate.RegisterTyped[terminalGroupListReq, terminalGroupListResp](r, TypeID_TERMINAL_GROUP_LIST, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupListReq) (*terminalGroupListResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
 			return nil, err
 		}
 		snapshot := m.GroupCatalogSnapshot()
-		return &terminalGroupListResp{Revision: snapshot.Revision, Groups: snapshot.Groups}, nil
+		return terminalGroupListForClient(snapshot, req != nil && req.ScopedNames), nil
 	})
 	accessgate.RegisterTyped[terminalGroupCreateReq, terminalGroupMutationResp](r, TypeID_TERMINAL_GROUP_CREATE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupCreateReq) (*terminalGroupMutationResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
@@ -300,10 +300,11 @@ func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.M
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
 		}
-		snapshot, group, err := m.createGroup(req.Name, req.DefaultWorkingDir, req.Launcher, req.AgentLabels, req.AgentPreview)
+		snapshot, group, err := m.createGroup(req.Name, req.DefaultWorkingDir, req.Launcher, req.AgentLabels, req.AgentPreview, req.ScopedNames)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
+		group.Name = group.clientName(req.ScopedNames)
 		return &terminalGroupMutationResp{Revision: snapshot.Revision, Group: &group}, nil
 	})
 	accessgate.RegisterTyped[terminalGroupUpdateReq, terminalGroupMutationResp](r, TypeID_TERMINAL_GROUP_UPDATE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupUpdateReq) (*terminalGroupMutationResp, error) {
@@ -313,10 +314,11 @@ func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.M
 		if req == nil {
 			return nil, &sessionrpc.Error{Code: 400, Message: "invalid payload"}
 		}
-		snapshot, group, err := m.updateGroup(req.GroupID, req.Name, req.DefaultWorkingDir, req.Launcher, req.AgentLabels, req.AgentPreview)
+		snapshot, group, err := m.updateGroup(req.GroupID, req.Name, req.DefaultWorkingDir, req.Launcher, req.AgentLabels, req.AgentPreview, req.ScopedNames)
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
+		group.Name = group.clientName(req.ScopedNames)
 		return &terminalGroupMutationResp{Revision: snapshot.Revision, Group: &group}, nil
 	})
 	accessgate.RegisterTyped[terminalGroupDeleteReq, terminalGroupDeleteResp](r, TypeID_TERMINAL_GROUP_DELETE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupDeleteReq) (*terminalGroupDeleteResp, error) {
@@ -356,7 +358,7 @@ func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.M
 		if err != nil {
 			return nil, terminalGroupRPCError(err)
 		}
-		return &terminalGroupListResp{Revision: snapshot.Revision, Groups: snapshot.Groups}, nil
+		return terminalGroupListForClient(snapshot, req.ScopedNames), nil
 	})
 }
 
@@ -378,7 +380,16 @@ func terminalGroupRPCError(err error) error {
 	}
 }
 
-type terminalGroupListReq struct{}
+type terminalGroupListReq struct {
+	ScopedNames bool `json:"scoped_names,omitempty"`
+}
+
+func terminalGroupListForClient(snapshot GroupCatalogSnapshot, scoped bool) *terminalGroupListResp {
+	for index := range snapshot.Groups {
+		snapshot.Groups[index].Name = snapshot.Groups[index].clientName(scoped)
+	}
+	return &terminalGroupListResp{Revision: snapshot.Revision, Groups: snapshot.Groups}
+}
 
 type terminalGroupListResp struct {
 	Revision uint64  `json:"revision"`
@@ -386,6 +397,7 @@ type terminalGroupListResp struct {
 }
 
 type terminalGroupCreateReq struct {
+	ScopedNames       bool   `json:"scoped_names,omitempty"`
 	AgentLabels       bool   `json:"agent_labels,omitempty"`
 	AgentPreview      bool   `json:"agent_preview,omitempty"`
 	Launcher          string `json:"launcher,omitempty"`
@@ -394,6 +406,7 @@ type terminalGroupCreateReq struct {
 }
 
 type terminalGroupUpdateReq struct {
+	ScopedNames       bool    `json:"scoped_names,omitempty"`
 	AgentLabels       *bool   `json:"agent_labels,omitempty"`
 	AgentPreview      *bool   `json:"agent_preview,omitempty"`
 	Launcher          *string `json:"launcher,omitempty"`
@@ -428,6 +441,7 @@ type terminalSessionMoveResp struct {
 }
 
 type terminalGroupReorderReq struct {
+	ScopedNames   bool   `json:"scoped_names,omitempty"`
 	GroupID       string `json:"group_id"`
 	BeforeGroupID string `json:"before_group_id,omitempty"`
 }

@@ -11,8 +11,145 @@ import (
 	"time"
 
 	"github.com/floegence/redeven/internal/persistence/sqliteutil"
+	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/sessionrpc"
 	_ "modernc.org/sqlite"
 )
+
+func TestTerminalGroupNamingRPCCompatibility(t *testing.T) {
+	home := t.TempDir()
+	manager := NewManager("/bin/sh", home, home, nil)
+	router := sessionrpc.NewRouter()
+	registerTerminalGroupRPCs(manager, router, &session.Meta{CanWrite: true, CanExecute: true}, nil)
+	call := func(method uint32, request, response any) {
+		t.Helper()
+		if err := router.Call(t.Context(), method, request, response); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var mutation terminalGroupMutationResp
+	for _, launcher := range []string{"pi", "opencode"} {
+		call(TypeID_TERMINAL_GROUP_CREATE, map[string]any{"scoped_names": true, "launcher": launcher, "name": "project", "default_working_dir": home}, &mutation)
+		if mutation.Group.Name != "project" {
+			t.Fatal(mutation)
+		}
+	}
+	var legacy, scoped terminalGroupListResp
+	call(TypeID_TERMINAL_GROUP_LIST, map[string]any{}, &legacy)
+	call(TypeID_TERMINAL_GROUP_LIST, map[string]any{"scoped_names": true}, &scoped)
+	if len(legacy.Groups) != 3 || len(scoped.Groups) != 3 {
+		t.Fatal(legacy, scoped)
+	}
+	if legacy.Groups[1].Name != "project" || legacy.Groups[2].Name != "project 2" || scoped.Groups[2].Name != "project" || legacy.Groups[2].ID != scoped.Groups[2].ID {
+		t.Fatal(legacy, scoped)
+	}
+	call(TypeID_TERMINAL_GROUP_UPDATE, map[string]any{"group_id": legacy.Groups[2].ID, "name": "project 2", "default_working_dir": home}, &mutation)
+	if mutation.Group.Name != "project 2" {
+		t.Fatal(mutation)
+	}
+	call(TypeID_TERMINAL_GROUP_REORDER, map[string]any{"group_id": legacy.Groups[2].ID, "before_group_id": legacy.Groups[1].ID}, &legacy)
+	if legacy.Groups[1].Name != "project 2" {
+		t.Fatal(legacy)
+	}
+	call(TypeID_TERMINAL_GROUP_LIST, map[string]any{"scoped_names": true}, &scoped)
+	if scoped.Groups[1].Name != "project" || scoped.Groups[1].ID != mutation.Group.ID {
+		t.Fatal(scoped)
+	}
+}
+
+func TestGroupNamesMigrateV5WithoutRenamingExistingGroups(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "groups.sqlite")
+	spec := terminalGroupCatalogSchemaSpec(dir)
+	spec.CurrentVersion = 5
+	spec.Migrations = spec.Migrations[:5]
+	spec.Initialize = func(tx *sql.Tx) error {
+		for _, migration := range spec.Migrations {
+			if err := migration.Apply(tx); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	spec.Verify = func(tx *sql.Tx) error { return verifyTerminalGroupCatalogSchema(tx, 5) }
+	database, err := sqliteutil.Open(path, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, name := range []string{"\u0130", "i\u0307", "i\u0307 2"} {
+		if _, err := database.Exec(`INSERT INTO terminal_groups(group_id,name,default_working_dir,sort_order,created_at_unix_ms,updated_at_unix_ms,launcher,agent_labels,agent_preview) VALUES(?,?,?,?,10,20,'pi',1,1)`, fmt.Sprint(index), name, dir, index+1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := database.Exec(`UPDATE terminal_group_catalog SET revision=12`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Close(); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := openPersistentGroupCatalog(path, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer catalog.Close()
+	snapshot := catalog.Snapshot()
+	group := snapshot.Groups[2]
+	if snapshot.Revision != 12 || group.ID != "1" || group.Name != "i\u0307" || group.clientName(false) != "i\u0307 3" || group.SortOrder != 2 || !group.AgentPreview || !group.AgentLabels || group.Launcher != "pi" || group.CreatedAtMs != 10 || group.UpdatedAtMs != 20 {
+		t.Fatal(snapshot)
+	}
+}
+
+func TestGroupNamesScopedToLauncher(t *testing.T) {
+	home := t.TempDir()
+	catalog, err := openPersistentGroupCatalog(filepath.Join(home, "groups.sqlite"), home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer catalog.Close()
+	_, first, err := catalog.create("Project", home, "pi", true, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, second, err := catalog.create("project", home, "opencode", true, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ID == first.ID || second.Name != "project" {
+		t.Fatal(second)
+	}
+	if _, _, err = catalog.update(second.ID, nil, nil, &first.Launcher, nil, nil, true); !errors.Is(err, ErrTerminalGroupNameConflict) {
+		t.Fatal(err)
+	}
+	if _, _, err = catalog.create("DEFAULT", home, "claude", true, false, true); !errors.Is(err, ErrTerminalGroupNameConflict) {
+		t.Fatal(err)
+	}
+	if catalog.Snapshot().Revision != before.Revision {
+		t.Fatal("conflicts changed revision")
+	}
+	legacy := terminalGroupListForClient(catalog.Snapshot(), false).Groups
+	if legacy[1].Name != "Project" || legacy[2].Name != "project 2" || legacy[2].ID != second.ID {
+		t.Fatal(legacy)
+	}
+	if _, _, err = catalog.create("Project", home, "codex", true, false, false); !errors.Is(err, ErrTerminalGroupNameConflict) {
+		t.Fatal(err)
+	}
+	_, edited, err := catalog.update(second.ID, &legacy[2].Name, &home, nil, nil, nil, false)
+	second.UpdatedAtMs = edited.UpdatedAtMs
+	if err != nil || edited != second {
+		t.Fatal(edited, err)
+	}
+	if err := catalog.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := openPersistentGroupCatalog(filepath.Join(home, "groups.sqlite"), home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if actual, ok := reopened.Group(second.ID); !ok || actual != edited || actual.clientName(false) != "project 2" {
+		t.Fatal(actual)
+	}
+}
 
 func TestPersistentGroupCatalogCreatesAndRetainsDefault(t *testing.T) {
 	home := t.TempDir()
@@ -92,10 +229,10 @@ func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
 	manager := newQuietTestManager(t, home)
 	defer manager.Cleanup()
 	manager.agentCacheDir = t.TempDir()
-	if _, _, err := manager.createGroup("Invalid", dir, "pi --help", false, false); !errors.Is(err, errUnknownLauncher) {
+	if _, _, err := manager.createGroup("Invalid", dir, "pi --help", false, false, true); !errors.Is(err, errUnknownLauncher) {
 		t.Fatal(err)
 	}
-	_, group, err := manager.createGroup("Chats", dir, "pi", false, false)
+	_, group, err := manager.createGroup("Chats", dir, "pi", false, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +277,7 @@ func TestOpenCodeGroupLaunch(t *testing.T) {
 	dir := t.TempDir()
 	manager := newQuietTestManager(t, dir)
 	t.Cleanup(manager.Cleanup)
-	_, group, err := manager.createGroup("OpenCode", dir, "opencode", true, false)
+	_, group, err := manager.createGroup("OpenCode", dir, "opencode", true, false, true)
 	if err != nil || !group.AgentLabels || len(manager.term.ListSessions()) != 0 {
 		t.Fatalf("create group: %+v, %v", group, err)
 	}
@@ -193,7 +330,7 @@ func TestOpenCodeMigratesV3GroupBindings(t *testing.T) {
 		t.Fatalf("migrated group: %+v at revision %d", group, catalog.Snapshot().Revision)
 	}
 	launcher := "opencode"
-	snapshot, group, err := catalog.update(want.ID, nil, nil, &launcher, nil, nil)
+	snapshot, group, err := catalog.update(want.ID, nil, nil, &launcher, nil, nil, true)
 	if err != nil || group.ID != want.ID || group.Launcher != launcher || !group.AgentLabels || snapshot.Revision != 9 {
 		t.Fatalf("switch to OpenCode: %+v, %v", group, err)
 	}
@@ -206,7 +343,7 @@ func TestAgentLabelsSurviveReopenAndLegacyGroupEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, group, err := catalog.create("Agent", home, "pi", true, true)
+	_, group, err := catalog.create("Agent", home, "pi", true, true, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +361,7 @@ func TestAgentLabelsSurviveReopenAndLegacyGroupEdits(t *testing.T) {
 		t.Fatalf("legacy update: %+v, %v", group, err)
 	}
 	shell := ""
-	_, group, err = catalog.update(group.ID, nil, nil, &shell, nil, nil)
+	_, group, err = catalog.update(group.ID, nil, nil, &shell, nil, nil, true)
 	if err != nil || !group.AgentLabels || group.AgentPreview {
 		t.Fatalf("shell update: %+v, %v", group, err)
 	}

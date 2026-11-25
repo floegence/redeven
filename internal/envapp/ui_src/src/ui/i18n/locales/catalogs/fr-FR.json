@@ -2320,6 +2320,8 @@
     "deleteGroupConfirm": "Supprimer le groupe et fermer les sessions",
     "deleteGroupDescription": "Supprimer « {group} » et fermer ses {count} sessions dans cet environnement ? Les sessions seront fermées dans Activity et dans tous les terminaux Workbench.",
     "groupName": "Nom du groupe",
+    "groupNameReserved": "Default est réservé au groupe système.",
+    "groupNameInUse": "Un groupe « {name} » utilise déjà {program} dans {path}.",
     "groupDefaultPath": "Répertoire de démarrage",
     "browseGroupPath": "Choisir un chemin",
     "selectGroupPath": "Sélectionner le chemin du groupe",

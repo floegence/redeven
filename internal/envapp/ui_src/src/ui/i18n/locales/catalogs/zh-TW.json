@@ -2320,6 +2320,8 @@
     "deleteGroupConfirm": "刪除群組並關閉工作階段",
     "deleteGroupDescription": "確定要刪除「{group}」並關閉此環境中的全部 {count} 個工作階段嗎？這些工作階段會同時從 Activity 與所有 Workbench 終端關閉。",
     "groupName": "群組名稱",
+    "groupNameReserved": "Default 是系統群組的保留名稱。",
+    "groupNameInUse": "已有名為「{name}」的 {program} 群組，啟動目錄為 {path}。",
     "groupDefaultPath": "啟動目錄",
     "browseGroupPath": "選擇路徑",
     "selectGroupPath": "選擇群組路徑",

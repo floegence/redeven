@@ -2320,6 +2320,8 @@
     "deleteGroupConfirm": "删除分组并关闭会话",
     "deleteGroupDescription": "确定删除“{group}”并关闭此环境中的全部 {count} 个会话吗？这些会话会同时从 Activity 和所有 Workbench 终端中关闭。",
     "groupName": "分组名称",
+    "groupNameReserved": "Default 是系统分组的保留名称。",
+    "groupNameInUse": "已有名为“{name}”的 {program} 分组，启动目录为 {path}。",
     "groupDefaultPath": "启动目录",
     "browseGroupPath": "选择路径",
     "selectGroupPath": "选择分组路径",

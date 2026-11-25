@@ -545,7 +545,7 @@ export function createRedevenV1Rpc(helpers: RpcHelpers): RedevenV1Rpc {
       putView: async req => call(redevenV1TypeIds.terminal.viewPut, toWireTerminalViewPutRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
       deleteView: async req => call(redevenV1TypeIds.terminal.viewDelete, toWireTerminalViewDeleteRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
       onViewsChanged: handler => helpers.onNotify(redevenV1TypeIds.terminal.viewsChanged, decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot), handler),
-      listGroups: async () => call(redevenV1TypeIds.terminal.groupList, {}, decodeWire(redevenWireSchemaNames.fromWireTerminalGroupListResponse, fromWireTerminalGroupListResponse)),
+      listGroups: async () => call(redevenV1TypeIds.terminal.groupList, { scoped_names: true }, decodeWire(redevenWireSchemaNames.fromWireTerminalGroupListResponse, fromWireTerminalGroupListResponse)),
       createGroup: async (req) => call(redevenV1TypeIds.terminal.groupCreate, toWireTerminalGroupCreateRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupMutationResponse, fromWireTerminalGroupMutationResponse)),
       updateGroup: async (req) => call(redevenV1TypeIds.terminal.groupUpdate, toWireTerminalGroupUpdateRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupMutationResponse, fromWireTerminalGroupMutationResponse)),
       deleteGroup: async (req) => call(redevenV1TypeIds.terminal.groupDelete, toWireTerminalGroupDeleteRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupDeleteResponse, fromWireTerminalGroupDeleteResponse)),

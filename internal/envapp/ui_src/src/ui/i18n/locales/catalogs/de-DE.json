@@ -2320,6 +2320,8 @@
     "deleteGroupConfirm": "Gruppe löschen und Sitzungen schließen",
     "deleteGroupDescription": "„{group}“ löschen und alle {count} Sitzungen in dieser Umgebung schließen? Die Sitzungen werden in Activity und in allen Workbench-Terminals geschlossen.",
     "groupName": "Gruppenname",
+    "groupNameReserved": "Default ist für die integrierte Gruppe reserviert.",
+    "groupNameInUse": "Die Gruppe „{name}“ verwendet bereits {program} in {path}.",
     "groupDefaultPath": "Startverzeichnis",
     "browseGroupPath": "Pfad auswählen",
     "selectGroupPath": "Gruppenpfad auswählen",

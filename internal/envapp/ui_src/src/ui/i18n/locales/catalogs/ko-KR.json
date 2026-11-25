@@ -2320,6 +2320,8 @@
     "deleteGroupConfirm": "그룹을 삭제하고 세션 닫기",
     "deleteGroupDescription": "‘{group}’을 삭제하고 이 환경의 세션 {count}개를 모두 닫을까요? 세션은 Activity와 모든 Workbench 터미널에서 닫힙니다.",
     "groupName": "그룹 이름",
+    "groupNameReserved": "Default는 기본 그룹 전용 이름입니다.",
+    "groupNameInUse": "{path}에 ‘{name}’ 이름을 사용하는 {program} 그룹이 이미 있습니다.",
     "groupDefaultPath": "시작 디렉터리",
     "browseGroupPath": "경로 선택",
     "selectGroupPath": "그룹 경로 선택",

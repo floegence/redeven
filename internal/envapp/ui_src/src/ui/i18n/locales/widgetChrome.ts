@@ -653,6 +653,8 @@ export const enUSWidgetChrome = defineDictionary({
     deleteGroupConfirm: 'Delete group and close sessions',
     deleteGroupDescription: 'Delete “{group}” and close all {count} sessions in this Environment? The sessions will close in Activity and every Workbench terminal.',
     groupName: 'Group name',
+    groupNameReserved: 'Default is reserved for the built-in group.',
+    groupNameInUse: '“{name}” is already used by {program} in {path}.',
     groupDefaultPath: 'Startup directory',
     groupLauncher: 'Default program',
     newAgentChat: 'New {agent} conversation',

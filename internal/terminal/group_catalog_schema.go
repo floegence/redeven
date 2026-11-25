@@ -14,7 +14,7 @@ import (
 
 const (
 	terminalGroupCatalogSchemaKind           = "terminal_group_catalog"
-	terminalGroupCatalogCurrentSchemaVersion = 5
+	terminalGroupCatalogCurrentSchemaVersion = 6
 )
 
 func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
@@ -38,7 +38,10 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			if err := migrateOpenCodeLauncher(tx); err != nil {
 				return err
 			}
-			return migrateAgentPreview(tx)
+			if err := migrateAgentPreview(tx); err != nil {
+				return err
+			}
+			return migrateLauncherGroupNames(tx)
 		},
 		Migrations: []sqliteutil.Migration{
 			{FromVersion: 0, ToVersion: 1, Apply: initialize},
@@ -46,8 +49,11 @@ func terminalGroupCatalogSchemaSpec(home string) sqliteutil.Spec {
 			{FromVersion: 2, ToVersion: 3, Apply: migrateAgentLabels},
 			{FromVersion: 3, ToVersion: 4, Apply: migrateOpenCodeLauncher},
 			{FromVersion: 4, ToVersion: 5, Apply: migrateAgentPreview},
+			{FromVersion: 5, ToVersion: 6, Apply: migrateLauncherGroupNames},
 		},
-		Verify: func(tx *sql.Tx) error { return verifyTerminalGroupCatalogSchema(tx, 5) },
+		Verify: func(tx *sql.Tx) error {
+			return verifyTerminalGroupCatalogSchema(tx, terminalGroupCatalogCurrentSchemaVersion)
+		},
 	}
 }
 
@@ -134,6 +140,9 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 			return fmt.Errorf("invalid terminal group preview permission")
 		}
 	}
+	if version >= 6 {
+		expectedColumns["terminal_groups"] = append(expectedColumns["terminal_groups"], "legacy_name")
+	}
 	for tableName, expected := range expectedColumns {
 		columns, columnErr := sqliteutil.TableColumnNamesTx(tx, tableName)
 		if columnErr != nil {
@@ -147,7 +156,11 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	if err != nil {
 		return err
 	}
-	if !slices.Equal(indexes, []string{"terminal_groups_name_nocase_idx", "terminal_groups_sort_order_idx"}) {
+	expectedIndexes := []string{"terminal_groups_name_nocase_idx", "terminal_groups_sort_order_idx"}
+	if version >= 6 {
+		expectedIndexes = []string{"terminal_groups_launcher_name_idx", "terminal_groups_legacy_name_idx", "terminal_groups_sort_order_idx"}
+	}
+	if !slices.Equal(indexes, expectedIndexes) {
 		return fmt.Errorf("terminal group catalog index mismatch: got %v", indexes)
 	}
 	var catalogRows int
@@ -192,6 +205,66 @@ func verifyTerminalGroupCatalogSchema(tx *sql.Tx, version int) error {
 	}
 	if groupCount < 1 || defaultCount != 1 {
 		return fmt.Errorf("terminal group catalog requires exactly one Default group")
+	}
+	if version >= 6 {
+		groups, err := readTerminalGroupsTx(tx)
+		if err != nil {
+			return err
+		}
+		legacyNames := make(map[string]bool)
+		scopedNames := make(map[[2]string]bool)
+		for _, group := range groups {
+			legacy := group.clientName(false)
+			legacyKey := legacyGroupNameKey(legacy)
+			scopedKey := [2]string{group.Launcher, groupNameKey(group.Name)}
+			if validated, err := validateTerminalGroupName(legacy); err != nil || validated != legacy || legacyNames[legacyKey] || scopedNames[scopedKey] || (!group.IsDefault && (strings.EqualFold(group.Name, "Default") || strings.EqualFold(legacy, "Default"))) || (group.IsDefault && group.legacyName != "") {
+				return fmt.Errorf("invalid terminal group names for %q", group.ID)
+			}
+			legacyNames[legacyKey] = true
+			scopedNames[scopedKey] = true
+		}
+	}
+	return nil
+}
+
+func migrateLauncherGroupNames(tx *sql.Tx) error {
+	if err := verifyTerminalGroupCatalogSchema(tx, 5); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`ALTER TABLE terminal_groups ADD COLUMN legacy_name TEXT NOT NULL DEFAULT '';
+DROP INDEX terminal_groups_name_nocase_idx;
+CREATE UNIQUE INDEX terminal_groups_launcher_name_idx ON terminal_groups(lower(name), CASE WHEN lower(name)='default' THEN '' ELSE launcher END);
+CREATE UNIQUE INDEX terminal_groups_legacy_name_idx ON terminal_groups(lower(coalesce(nullif(legacy_name,''),name)));`)
+	if err != nil {
+		return err
+	}
+	rows, err := tx.Query(`SELECT group_id, name FROM terminal_groups ORDER BY sort_order`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	used := make(map[string]bool)
+	var collisions []Group
+	for rows.Next() {
+		var group Group
+		if err := rows.Scan(&group.ID, &group.Name); err != nil {
+			return err
+		}
+		key := legacyGroupNameKey(group.Name)
+		if used[key] {
+			collisions = append(collisions, group)
+		}
+		used[key] = true
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, group := range collisions {
+		alias := availableLegacyName(group.Name, used)
+		if _, err := tx.Exec(`UPDATE terminal_groups SET legacy_name=? WHERE group_id=?`, alias, group.ID); err != nil {
+			return err
+		}
+		used[legacyGroupNameKey(alias)] = true
 	}
 	return nil
 }

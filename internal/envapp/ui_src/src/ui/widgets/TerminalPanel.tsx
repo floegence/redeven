@@ -154,6 +154,7 @@ import {
   type TerminalSessionTransitionIndicator,
 } from './TerminalSessionNavigator';
 import { TerminalGroupDeleteDialog, TerminalGroupEditorDialog } from './TerminalGroupDialogs';
+import { groupNameQualifiers, groupProgramName } from './terminalGroupNaming';
 import { InputDialog } from './InputDialog';
 import { TerminalSearchOverlay } from './TerminalSearchOverlay';
 import { useEnvFilesystemPicker } from '../services/filesystemPicker';
@@ -1012,6 +1013,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   const [groupEditorTarget, setGroupEditorTarget] = createSignal<TerminalGroup | 'create' | null>(null);
+  const [savingGroup, setSavingGroup] = createSignal(false);
   const [titleEditor, setTitleEditor] = createSignal<{id: string; value: string; conversationRevision?: number; client: ReturnType<typeof protocol.session>} | null>(null);
   const [savingTitle, setSavingTitle] = createSignal(false);
   const [groupDeleteTarget, setGroupDeleteTarget] = createSignal<TerminalGroup | null>(null);
@@ -3712,8 +3714,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return sameSessionIdList(previous, next) ? previous : next;
   });
   const terminalGroups = createMemo<readonly TerminalGroup[]>(() => terminalCatalog?.groups() ?? []);
+  const groupQualifiers = createMemo(() => groupNameQualifiers(terminalGroups()));
+  const displayGroupName = (group: TerminalGroup) => groupQualifiers().has(group.id) ? `${group.name} · ${groupQualifiers().get(group.id)}` : group.name;
   const vacancyGroupItems = createMemo<DropdownItem[]>(() => terminalGroups().filter(group => !group.pending).map(group => ({
-    id: group.id, label: group.name,
+    id: group.id, label: displayGroupName(group),
     icon: () => group.launcher ? <TerminalAgentGlyph identity={group.launcher} class="size-3.5" /> : <Folder class="size-3.5" />,
   })));
   createEffect(() => {
@@ -3751,7 +3755,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     }
     return terminalGroups().flatMap((group) => {
       const allItemIds = allItemIdsByGroup.get(group.id) ?? [];
-      const groupMatches = Boolean(query) && [group.name, group.defaultWorkingDir]
+      const groupMatches = Boolean(query) && [displayGroupName(group), groupProgramName(group.launcher), group.defaultWorkingDir]
         .some((value) => value.toLocaleLowerCase().includes(query));
       const itemIds = groupMatches ? allItemIds : allItemIds.filter((id) => visibleItemIds.has(id));
       if (query && !groupMatches && itemIds.length === 0) return [];
@@ -3759,6 +3763,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       return [{
         id: group.id,
         name: group.name,
+        qualifier: groupQualifiers().get(group.id),
         defaultWorkingDir: group.defaultWorkingDir,
         launcher: group.launcher || undefined,
         isDefault: group.isDefault,
@@ -3787,8 +3792,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean) => {
     const target = groupEditorTarget();
-    if (!target || !terminalCatalog) return;
-    setGroupEditorTarget(null);
+    if (!target || !terminalCatalog || savingGroup()) return;
+    setSavingGroup(true);
     const operation = target === 'create'
       ? terminalCatalog.createGroup({ name, defaultWorkingDir, launcher, agentLabels, agentPreview })
       : terminalCatalog.updateGroup({
@@ -3799,12 +3804,12 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           ...(agentLabels !== Boolean(target.agentLabels) ? {agentLabels} : {}),
           defaultWorkingDir,
         });
-    void operation.catch((cause) => {
+    void operation.then(() => setGroupEditorTarget(null)).catch((cause) => {
       notify.error(
         target === 'create' ? i18n.t('terminal.newGroup') : i18n.t('terminal.editGroup'),
         cause instanceof Error ? cause.message : String(cause),
       );
-    });
+    }).finally(() => setSavingGroup(false));
   };
 
   const confirmDeleteGroup = () => {
@@ -4660,7 +4665,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         },
         {
           id: 'sidebar-move', kind: 'submenu' as const, label: i18n.t('terminal.moveToGroup'), icon: Folder,
-          children: moveTargets.map(group => ({ id: group.id, label: group.name, icon: Folder, onSelect: () => {
+          children: moveTargets.map(group => ({ id: group.id, label: displayGroupName(group), icon: Folder, onSelect: () => {
             setTerminalSidebarMenu(null);
             moveSessionToGroup(item.id, group.id);
           } })),
@@ -5647,7 +5652,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
             <TerminalGroupEditorDialog
               open={groupEditorTarget() !== null}
               group={groupEditorTarget() === 'create' ? null : groupEditorTarget() as TerminalGroup | null}
-              existingNames={terminalGroups().map(group => group.name)}
+              groups={terminalGroups()}
+              saving={savingGroup()}
               defaultWorkingDir={agentHomePathAbs() || '/'}
               pickerProps={groupPathPicker}
               onCancel={() => {
@@ -5658,6 +5664,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
             <TerminalGroupDeleteDialog
               open={groupDeleteTarget() !== null}
               group={groupDeleteTarget()}
+              displayName={groupDeleteTarget() ? displayGroupName(groupDeleteTarget()!) : undefined}
               sessionCount={(terminalCatalog?.sessions() ?? sessions()).filter((session) => session.groupId === groupDeleteTarget()?.id).length}
               onCancel={() => setGroupDeleteTarget(null)}
               onConfirm={confirmDeleteGroup}
