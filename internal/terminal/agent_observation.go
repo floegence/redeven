@@ -110,7 +110,7 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 		if agent == "claude" && labels && len(naming) == 1 && naming[0] {
 			installClaudeNaming(m.agentCacheDir, metadata, program)
 		}
-		return configureAgentReader(agent, labels, preview, m.agentCacheDir, metadata, program)
+		return configureAgentReader(agent, labels, preview, m.agentCacheDir, cwd, metadata, program)
 	})
 	observed.dir = dir
 	session, err := m.term.CreateProgramSession(name, cwd, program)
@@ -198,8 +198,12 @@ func prepareAgentProgram(executable string, configure func(*termgo.Program, *gro
 	}
 }
 
-func configureAgentReader(agent string, labels, preview bool, cache string, observed *groupAgentSession, program *termgo.Program) agentReader {
+func configureAgentReader(agent string, labels, preview bool, cache, cwd string, observed *groupAgentSession, program *termgo.Program) agentReader {
 	switch agent {
+	case "codex":
+		if labels && filepath.Base(program.Executable) == "codex" && codexUsesDefaultTitle(cwd) {
+			program.Args = []string{"-c", `tui.terminal_title=["thread-name"]`}
+		}
 	case "claude":
 		dir := claudeConfigDir()
 		if dir == "" {
@@ -247,6 +251,9 @@ func configureAgentReader(agent string, labels, preview bool, cache string, obse
 		program.Env = openCodeEnv(dir)
 		if len(program.Env) == 0 {
 			return nil
+		}
+		if content, ok := openCodeGroupPlugin(dir); ok {
+			program.Env = append(program.Env, "OPENCODE_CLI_CONFIG_CONTENT="+content)
 		}
 		return func(pid int) agentUpdate { return openCodeUpdate(dir, pid, 0) }
 	}

@@ -174,7 +174,7 @@ func TestUnrecognizedLauncherReceivesNoMetadataArguments(t *testing.T) {
 		for _, labels := range []bool{false, true} {
 			program := termgo.Program{Executable: "/bin/sh"}
 			observed := &groupAgentSession{}
-			if read := configureAgentReader(agent, labels, false, t.TempDir(), observed, &program); read != nil || len(program.Args) > 0 || len(program.Env) > 0 {
+			if read := configureAgentReader(agent, labels, false, t.TempDir(), t.TempDir(), observed, &program); read != nil || len(program.Args) > 0 || len(program.Env) > 0 {
 				t.Fatalf("%s labels=%t: %+v", agent, labels, program)
 			}
 		}

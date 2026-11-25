@@ -21,7 +21,7 @@ const agent = process.env.REDEVEN_TEST_TITLE_AGENT ?? 'pi';
 assert(['pi', 'codex', 'claude', 'opencode'].includes(agent));
 const launcher = process.env.REDEVEN_TEST_TITLE_LAUNCHER ?? 'shell';
 const autoName = agent === 'claude' && process.env.REDEVEN_TEST_CLAUDE_NAMING === '1';
-assert(launcher === 'shell' || launcher === 'pi' && agent === 'pi' || launcher === 'claude' && autoName);
+assert(launcher === 'shell' || launcher === agent && (agent !== 'claude' || autoName));
 const prefix = path.join(evidence, `${launcher}-${agent}-title`);
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 180000, reportFile: `${prefix}-lifecycle.json` });
 await session.run(async () => {
@@ -78,20 +78,16 @@ await session.run(async () => {
     await panel.getByTestId('terminal-sidebar-add-group').click();
     const dialog = page.getByRole('dialog', {name: 'New group', exact: true});
     await dialog.getByTestId('terminal-group-path-input').fill(project);
-    if (launcher === 'claude') {
+    if (launcher !== 'shell') {
       await dialog.getByRole('combobox', {name: 'Default program'}).click();
-      await page.getByRole('option', {name: /Claude/u}).click();
+      await page.getByRole('option', {name: {pi: 'Pi', codex: 'Codex', opencode: 'OpenCode', claude: 'Claude Code'}[agent], exact: true}).click();
+      if (agent === 'pi') await expect(dialog.getByRole('checkbox', {name: /first user message/iu})).toBeChecked();
     }
     if (autoName) {
       const opt = dialog.getByRole('checkbox', {name: /Generate missing titles with Claude/});
       await expect(opt).not.toBeChecked();
       await dialog.locator('label[data-floe-checkbox-target]').filter({has: page.getByRole('checkbox', {name: /Generate missing titles with Claude/})}).click();
       await expect(opt).toBeChecked();
-    }
-    if (launcher === 'pi') {
-      await dialog.getByRole('combobox', {name: 'Default program'}).click();
-      await page.getByRole('option', {name: 'Pi', exact: true}).click();
-      await expect(dialog.getByRole('checkbox', {name: /first user message/iu})).toBeChecked();
     }
     const groupName = `Fresh ${launcher}`;
     await dialog.getByRole('textbox').first().fill(groupName);
@@ -111,9 +107,9 @@ await session.run(async () => {
       await page.keyboard.press('Enter');
     };
     let label = panel.locator(`[data-terminal-session-title="${id}"]`);
-    if (launcher !== 'shell') {
+    if (launcher === 'pi' || launcher === 'claude') {
       await expect(label).toHaveAttribute('data-terminal-conversation-phase', 'idle', {timeout: 20000});
-    } else {
+    } else if (launcher === 'shell') {
       await sendTerminalCommand(page, agent === 'opencode' ? 'opencode --standalone' : agent, terminal);
       await expect(panel.locator(`[data-terminal-session-row="${id}"] [data-terminal-agent-identity="${agent}"]`)).toBeVisible({timeout: 20000});
     }
@@ -121,7 +117,7 @@ await session.run(async () => {
       if (exact) await expect(label).toHaveText(expected, {timeout: 20000});
       else await expect(label).toContainText(expected, {timeout: 20000});
       const actual = await label.innerText();
-      await expect(panel.locator(`[data-floe-split-header="${id}"]`)).toContainText(actual);
+      await expect(panel.locator(`[data-floe-split-header="${id}"]`).getByText(actual, {exact: true})).toBeVisible();
       report.checks.push({row: actual, pane: actual});
       await page.screenshot({path: `${prefix}-${report.checks.length}.png`});
     };
@@ -196,16 +192,17 @@ await session.run(async () => {
       return;
     }
     if (agent === 'opencode') {
-      for (const title of ['Copper route A', 'Amber route B', 'home']) {
+      for (const title of ['Copper route A', 'Amber | route B', 'home']) {
         await writeFile(path.join(project, 'route-request'), title);
-        await verifyTitle(title === 'home' ? 'OpenCode' : title, title === 'home');
+        await verifyTitle(title === 'home' ? 'OpenCode' : title, launcher !== 'shell' || title === 'home');
       }
+      if (launcher !== 'shell') assert.equal(await readFile(path.join(project, 'user-plugin-active'), 'utf8'), 'enabled');
       return;
     }
     if (agent !== 'pi') {
       await new Promise(resolve => setTimeout(resolve, 2000));
       await send('Review the copper counter');
-      if (agent === 'codex') await verifyTitle('Copper fixture title', false);
+      if (agent === 'codex') await verifyTitle('Copper fixture title', launcher !== 'shell');
       else {
         await expect.poll(() => readFile(path.join(project, 'claude-response')).then(() => true, () => false), {timeout: 20000}).toBe(true);
         await send('/rename Amber verified title');

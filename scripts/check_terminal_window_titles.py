@@ -2,6 +2,8 @@
 
 import json
 import os
+import shlex
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import socket
@@ -84,6 +86,16 @@ def main():
         (home / '.codex/config.toml').write_text(f'model="gpt-6-sol"\nmodel_provider="fixture"\n[model_providers.fixture]\nname="Fixture"\nbase_url="{url}/v1"\nwire_api="responses"\n[features]\ndaemon_auto_start=false\n[projects.{json.dumps(str(project))}]\ntrust_level="trusted"\n')
         write_json(home / '.claude/.claude.json', dict(hasCompletedOnboarding=True, theme='dark', customApiKeyResponses=dict(approved=[env['ANTHROPIC_API_KEY'][-20:]]), projects={str(project): dict(hasTrustDialogAccepted=True)}))
         driver = project / '.opencode/plugins/title-acceptance'
+        if os.environ.get('REDEVEN_TEST_TITLE_LAUNCHER') == 'opencode':
+            private_cli = home / 'bin/opencode'
+            private_cli.parent.mkdir()
+            private_cli.write_text('#!/bin/sh\nexec ' + shlex.quote(shutil.which('opencode')) + ' --standalone "$@"\n')
+            private_cli.chmod(0o700)
+            env['PATH'] = str(private_cli.parent) + os.pathsep + env['PATH']
+            plugin = home / 'user-plugin'
+            write_json(plugin / 'package.json', dict(name='user-plugin', version='1.0.0', type='module', exports={'./tui': './tui.js'}))
+            (plugin / 'tui.js').write_text("import {writeFileSync} from 'node:fs'; export default {id:'acceptance.user',setup(ctx){writeFileSync(process.env.REDEVEN_TEST_TITLE_PROJECT+'/user-plugin-active',ctx.options.marker)}}")
+            write_json(home / 'config/opencode/cli.json', dict(plugins=[dict(package=str(plugin), options=dict(marker='enabled'))]))
         write_json(driver / 'package.json', dict(name='title-acceptance', version='1.0.0', type='module', exports={'./tui': './tui.js'}))
         (driver / 'tui.js').write_text('''import {readFile} from 'node:fs/promises';
 export default {id:'acceptance.route',setup(api){let last;const timer=setInterval(async()=>{try{

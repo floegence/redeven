@@ -55,6 +55,54 @@ func TestInstalledClaudeSavedTitle(t *testing.T) {
 	t.Logf("Verified saved Claude session %s and subsequent PTY interaction", identity)
 }
 
+func TestInstalledGroupAgentTitle(t *testing.T) {
+	project, agent := os.Getenv("REDEVEN_TEST_TITLE_PROJECT"), os.Getenv("REDEVEN_TEST_TITLE_LAUNCHER")
+	if project == "" || agent != "opencode" && agent != "codex" {
+		t.Skip("requires a bound agent with task-owned CLI settings and loopback model")
+	}
+	manager := NewManager("/bin/bash", project, filepath.Join(t.TempDir(), "shell-init"), nil)
+	defer manager.Cleanup()
+	_, group, err := manager.createGroup(agent, project, agent, true, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := manager.createGroupTerminal(group.ID, agent, project, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.DeleteSession(session.ID)
+	if err := manager.term.ActivateSession(session.ID, 110, 32); err != nil {
+		t.Fatal(err)
+	}
+	match := func(title, window string) {
+		t.Helper()
+		awaitPi(t, agent+" title: "+window, func() bool {
+			value := manager.agentConversation(session.ID)
+			return value != nil && value.Title == title && value.WindowTitle == window
+		})
+		t.Logf("%s native=%q window=%q", agent, title, window)
+	}
+	if agent == "codex" {
+		time.Sleep(2 * time.Second)
+		sendPi(t, session, "Review the copper counter")
+		match("", "Copper fixture title")
+		return
+	}
+	for _, title := range []string{"Copper route A", "Amber | route B", "home"} {
+		if err := os.WriteFile(filepath.Join(project, "route-request"), []byte(title), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if title == "home" {
+			match("", "OpenCode")
+		} else {
+			match(title, "OC | "+title)
+		}
+	}
+	if marker, err := os.ReadFile(filepath.Join(project, "user-plugin-active")); err != nil || string(marker) != "enabled" {
+		t.Fatal("existing CLI plugin did not receive its original option", err)
+	}
+}
+
 func TestInstalledAgentWindowTitles(t *testing.T) {
 	project := os.Getenv("REDEVEN_TEST_TITLE_PROJECT")
 	if project == "" {
