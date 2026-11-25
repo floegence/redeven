@@ -366,7 +366,7 @@ func TestUpdatePlanRequiresUserToSelectAnotherApplicationRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.SchemaVersion != updatePlanSchemaVersion || plan.TargetRelease.Version != "2.0.0" || plan.RequiresStopped || slicesContain(plan.RiskIDs, releaseRiskNonDefault) {
+	if plan.SchemaVersion != updatePlanSchemaVersion || plan.TargetRelease.Version != "2.0.0" || plan.RequiresStopped || slicesContain(plan.RiskIDs, "non_default_release") {
 		t.Fatalf("recommended update plan = %+v", plan)
 	}
 	if !slicesContain(plan.RiskIDs, releaseRiskNPMScripts) {
@@ -389,7 +389,10 @@ func TestUpdatePlanAllowsDeprecatedDowngradeWithAdvisoryRisksButRequiresStoppedS
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, risk := range []string{releaseRiskNonDefault, releaseRiskDeprecated, releaseRiskDowngrade, releaseRiskNPMScripts} {
+	if slicesContain(plan.RiskIDs, "non_default_release") {
+		t.Fatal("template defaults are not an update risk")
+	}
+	for _, risk := range []string{releaseRiskDeprecated, releaseRiskDowngrade, releaseRiskNPMScripts} {
 		if !slicesContain(plan.RiskIDs, risk) {
 			t.Fatalf("risk hint %q missing from %v", risk, plan.RiskIDs)
 		}

@@ -13,7 +13,6 @@ const (
 	updatePlanTTL           = 15 * time.Minute
 
 	releaseRiskNonRecommended = "non_recommended_release"
-	releaseRiskNonDefault     = "non_default_release"
 	releaseRiskDeprecated     = "deprecated_release"
 	releaseRiskUnknownOrder   = "version_order_unknown"
 	releaseRiskTagMoved       = "tag_digest_moved"
@@ -161,12 +160,8 @@ func materializeReleaseSpec(base TemplateSpec, identity ReleaseIdentity) (Templa
 func updatePlanRiskHints(template Template, selected *cachedReleaseCandidate, current *ReleaseIdentity, target ReleaseIdentity, releaseChanged bool, relation string) []string {
 	required := []string{}
 	if releaseChanged {
-		if template.RecommendedRelease == nil || !sameReleaseSelection(*template.RecommendedRelease, target) {
-			if template.Source == "builtin" {
-				required = append(required, releaseRiskNonRecommended)
-			} else {
-				required = append(required, releaseRiskNonDefault)
-			}
+		if template.Source == "builtin" && template.RecommendedRelease != nil && !sameReleaseSelection(*template.RecommendedRelease, target) {
+			required = append(required, releaseRiskNonRecommended)
 		}
 		if selected != nil {
 			if selected.Candidate.Channel == "preview" {

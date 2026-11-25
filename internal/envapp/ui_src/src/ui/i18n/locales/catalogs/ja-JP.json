@@ -4379,7 +4379,6 @@
       "version": "バージョン",
       "versions": "バージョン",
       "recommendedVersion": "Redeven 推奨バージョン",
-      "defaultVersion": "テンプレートの既定バージョン",
       "latestStableRelease": "配布元の最新安定版",
       "latestPreviewRelease": "配布元の最新プレビュー版",
       "chooseVersion": "バージョンを選択",
@@ -4400,7 +4399,6 @@
       "releaseLookupProgress": "指定されたタグを確認しています…",
       "releaseLookupLimit": "他のタグを照会するには一覧を更新してください。",
       "releasePartial": "{count} 件のタグを表示しています。他のタグは正確な名前で照会できます。",
-      "releaseRecommendationUnchecked": "テンプレートの取得元を確認できなかったため、保存済みの推奨バージョンを表示しています。",
       "releaseVerificationQueued": "表示中の {count} 件を確認する準備をしています…",
       "releaseVerificationProgress": "表示中の {count} 件を確認しています…",
       "releaseSelectedVerificationQueued": "選択したバージョン {version} は確認待ちです…",
@@ -4474,7 +4472,6 @@
       "releaseRisk": {
         "npm_lifecycle_scripts": "npm ライフサイクルスクリプトは現在の環境ユーザー権限で実行され、そのユーザーが読み書きできるデータへアクセスする可能性があります。",
         "non_recommended_release": "このバージョンは Redeven 推奨ではありません。",
-        "non_default_release": "このバージョンはカスタムテンプレートの既定バージョンではありません。",
         "preview_release": "これはプレビュー版であり、不安定または互換性のない変更を含む可能性があります。",
         "deprecated_release": "配布元でこのバージョンは非推奨とされています。",
         "downgrade": "起動に失敗した場合は Redeven が以前の実行環境を復元できますが、アプリケーションデータは自動でダウングレードされません。",

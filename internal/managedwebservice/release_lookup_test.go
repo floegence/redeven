@@ -190,7 +190,7 @@ func TestPublicOCIReleaseDiscovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.TargetRelease.Digest != result.LookupCandidate.Digest || plan.CurrentRelease.Tag != installed.Tag || slices.Contains(plan.RiskIDs, releaseRiskNonDefault) {
+	if plan.TargetRelease.Digest != result.LookupCandidate.Digest || plan.CurrentRelease.Tag != installed.Tag || slices.Contains(plan.RiskIDs, "non_default_release") {
 		t.Fatalf("unexpected plan: %+v", plan)
 	}
 	after, err := m.registry.GetManagedService(ctx, service.ServiceID)

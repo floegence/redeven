@@ -53,6 +53,7 @@ describe('Managed service version drawer', () => {
   let refreshedCandidates: ReturnType<typeof candidate>[] | null;
   let staleOpenCatalog: boolean;
   let partialCatalog: boolean;
+  let recommendationUnchecked: boolean;
   let refreshResponseGate: Promise<void> | null;
   let refreshStarted: boolean;
   let notices: typeof notice[];
@@ -76,6 +77,7 @@ describe('Managed service version drawer', () => {
     refreshedCandidates = null;
     staleOpenCatalog = false;
     partialCatalog = false;
+    recommendationUnchecked = false;
     refreshResponseGate = null;
     refreshStarted = false;
     notices = [];
@@ -99,12 +101,12 @@ describe('Managed service version drawer', () => {
           refreshedCandidates = null;
         }
         if (request.action === 'lookup' && request.tag !== '2.0.0') throw new LocalApiError({ status: 404, code: 'RELEASE_NOT_FOUND', message: 'missing' });
-        return { schema_version: 2, current_release: currentRelease, recommended_release: currentRelease, candidates: [...candidates], lookup_candidate: request.action === 'lookup' ? candidate(request.tag) : undefined, catalog_status: partialCatalog ? 'partial' : 'complete', has_more: false, loaded_count: partialCatalog ? 10000 : candidates.length, check_status: request.action === 'open' && staleOpenCatalog ? 'stale' : 'fresh', checked_at_unix_ms: Date.now() };
+        return { ...service.release_status, recommendation_unchecked: recommendationUnchecked, candidates: [...candidates], lookup_candidate: request.action === 'lookup' ? candidate(request.tag) : undefined, catalog_status: partialCatalog ? 'partial' : 'complete', has_more: false, loaded_count: partialCatalog ? 10000 : candidates.length, check_status: request.action === 'open' && staleOpenCatalog ? 'stale' : 'fresh', checked_at_unix_ms: Date.now() };
       }
       if (url.endsWith('/update-plans')) {
         if (pendingPlan) return new Promise((_resolve, reject) => options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
         const selected = [...candidates, candidate('2.0.0')].find((item) => item.candidate_id === JSON.parse(String(options?.body)).target_candidate_id)!;
-        return { schema_version: 4, update_plan_id: `plan-${selected.candidate_id}`, current_release: currentRelease, target_release: { ...currentRelease, tag: selected.tag, digest: selected.digest }, notices, accepted_notice_revisions: accepted, risk_ids: [...(selected.channel === 'preview' ? ['non_recommended_release', 'preview_release'] : []), ...(selected.relation === 'older' ? ['downgrade'] : [])], requires_stopped: ['older', 'unknown'].includes(selected.relation), expires_at_unix_ms: Date.now() + 60_000 };
+        return { schema_version: 4, update_plan_id: `plan-${selected.candidate_id}`, current_release: service.release_status.current_release, target_release: { ...currentRelease, tag: selected.tag, digest: selected.digest }, notices, accepted_notice_revisions: accepted, risk_ids: [...(service.template_source === 'git' ? ['non_default_release'] : []), ...(selected.channel === 'preview' ? ['non_recommended_release', 'preview_release'] : []), ...(selected.relation === 'older' ? ['downgrade'] : [])], requires_stopped: ['older', 'unknown'].includes(selected.relation), expires_at_unix_ms: Date.now() + 60_000 };
       }
       if (url.endsWith('/operations')) {
         const request = JSON.parse(String(options?.body));
@@ -153,7 +155,7 @@ describe('Managed service version drawer', () => {
     dispose = render(() => <FloeConfigProvider config={{ theme: { shellPresets: builtInShellThemePresets }, storage: { enabled: false } }}><ThemeProvider><Surface /></ThemeProvider></FloeConfigProvider>, host);
     await expect.poll(() => document.querySelector('[data-testid="managed-service-version"]')).toBeTruthy();
     await userEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="managed-service-version"]')!);
-    await expect.poll(() => document.querySelector('[data-release-id="1.2.0"]')).toBeTruthy();
+    await expect.poll(() => document.querySelector('[data-release-id]')).toBeTruthy();
     const drawer = document.querySelector<HTMLElement>('.managed-service-version-drawer')!;
     await expect.poll(() => drawer.dataset.floatingPresence).toBe('open');
     await Promise.all(drawer.getAnimations().map(animation => animation.finished));
@@ -214,6 +216,39 @@ describe('Managed service version drawer', () => {
     await expect.poll(() => submit().textContent).toContain('2.0.0');
     expect(operations).toHaveLength(0);
     assertGeometry();
+  });
+
+  it.each([false, true])('shows the installed version without advertising an older template pin (unchecked=%s)', async (unchecked) => {
+    recommendationUnchecked = unchecked;
+    partialCatalog = true;
+    service.template_source = 'git';
+    service.release_status.current_release = { ...currentRelease, tag: '0.1.4777' };
+    service.release_status.recommended_release = { ...currentRelease, tag: '0.1.4759' };
+    candidates = [candidate('0.1.4777', 'same', { is_current: true }), candidate('0.1.4759', 'older', { is_recommended: true, recommendation_status: 'available' })];
+    await mount(390, true, 'zh-CN');
+    const drawer = document.querySelector<HTMLElement>('.managed-service-version-drawer')!;
+    expect(drawer.querySelector('[data-release-id="0.1.4777"]')?.textContent).toContain('当前');
+    expect(drawer.textContent).not.toMatch(/模板默认版本|未能核实模板来源|已保存的推荐版本|有可用更新/u);
+    expect(drawer.querySelector('[data-release-id="0.1.4759"]')?.textContent).toContain('稳定版');
+    expect(drawer.querySelector('[aria-checked="true"][data-release-id]')).toBeNull();
+    await select('0.1.4759');
+    const risks = drawer.querySelector('[data-testid="managed-release-risk-hints"]');
+    expect(risks?.textContent).toContain('应用数据不会自动逆向迁移');
+    expect(risks?.textContent).not.toMatch(/默认版本|non_default_release/u);
+    expect(operations).toHaveLength(0);
+  });
+
+  it.each([false, true])('only suggests a verified newer stable update when the template check succeeds (unchecked=%s)', async (unchecked) => {
+    partialCatalog = true;
+    recommendationUnchecked = unchecked;
+    service.template_source = 'git';
+    service.release_status.recommended_release = { ...currentRelease, tag: '1.2.0' };
+    candidates[0] = candidate('1.2.0', 'newer', { is_recommended: true, recommendation_status: 'available' });
+    await mount();
+    const row = document.querySelector('[data-release-id="1.2.0"]')!;
+    expect(row.textContent).toContain(unchecked ? 'Stable' : 'Update available');
+    expect(row.getAttribute('aria-checked')).toBe('false');
+    expect(operations).toHaveLength(0);
   });
 
   for (const dark of [false, true]) for (const width of [1440, 390]) it(`keeps a clear single-screen update at ${width}px in ${dark ? 'dark' : 'light'} mode`, async () => {

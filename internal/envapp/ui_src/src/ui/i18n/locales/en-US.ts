@@ -4659,7 +4659,6 @@ export const enUS = defineDictionary({
       version: 'Version',
       versions: 'Versions',
       recommendedVersion: 'Redeven recommended version',
-      defaultVersion: 'Template default version',
       latestStableRelease: 'Latest stable from source',
       latestPreviewRelease: 'Latest preview from source',
       chooseVersion: 'Choose version',
@@ -4680,7 +4679,6 @@ export const enUS = defineDictionary({
 	  releaseLookupProgress: 'Checking the exact tag…',
 	  releaseLookupLimit: 'Refresh the list to look up more tags.',
 	  releasePartial: 'Showing {count} tags. Other tags are available by exact lookup.',
-	  releaseRecommendationUnchecked: 'The template source could not be checked. Showing the saved recommendation.',
 	  releaseVerificationQueued: 'Preparing checks for {count} visible versions…',
 	  releaseVerificationProgress: 'Checking {count} visible versions…',
 	  releaseSelectedVerificationQueued: 'Selected version {version} is queued for checking…',
@@ -4754,7 +4752,6 @@ export const enUS = defineDictionary({
       releaseRisk: {
         npm_lifecycle_scripts: 'npm lifecycle scripts run with the current Environment user permissions and may access data that user can read or write.',
 		non_recommended_release: 'This is not the version recommended by Redeven.',
-		non_default_release: 'This is not the default version configured by this custom template.',
         preview_release: 'This is a preview release and may be unstable or introduce incompatible changes.',
 		deprecated_release: 'The source marks this version as deprecated.',
         downgrade: 'Redeven can restore the previous runtime if startup fails, but application data is not migrated backward.',

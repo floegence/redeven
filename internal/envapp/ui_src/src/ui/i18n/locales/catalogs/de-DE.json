@@ -4379,7 +4379,6 @@
       "version": "Version",
       "versions": "Versionen",
       "recommendedVersion": "Von Redeven empfohlene Version",
-      "defaultVersion": "Standardversion der Vorlage",
       "latestStableRelease": "Neueste stabile Quellversion",
       "latestPreviewRelease": "Neueste Vorschauversion der Quelle",
       "chooseVersion": "Version auswählen",
@@ -4400,7 +4399,6 @@
       "releaseLookupProgress": "Der genaue Tag wird geprüft…",
       "releaseLookupLimit": "Aktualisieren Sie die Liste, um weitere Tags abzurufen.",
       "releasePartial": "{count} Tags angezeigt. Weitere Tags lassen sich über ihren genauen Namen abrufen.",
-      "releaseRecommendationUnchecked": "Die Vorlagenquelle konnte nicht geprüft werden. Die gespeicherte Empfehlung wird angezeigt.",
       "releaseVerificationQueued": "Prüfungen für {count} sichtbare Versionen werden vorbereitet…",
       "releaseVerificationProgress": "{count} sichtbare Versionen werden geprüft…",
       "releaseSelectedVerificationQueued": "Die ausgewählte Version {version} wartet auf die Prüfung…",
@@ -4474,7 +4472,6 @@
       "releaseRisk": {
         "npm_lifecycle_scripts": "npm-Lifecycle-Skripte werden mit den Rechten des aktuellen Umgebungsbenutzers ausgeführt und können auf dessen lesbare oder beschreibbare Daten zugreifen.",
         "non_recommended_release": "Diese Version wird nicht von Redeven empfohlen.",
-        "non_default_release": "Diese Version entspricht nicht der Standardversion der benutzerdefinierten Vorlage.",
         "preview_release": "Dies ist eine Vorschauversion und kann instabil sein oder inkompatible Änderungen enthalten.",
         "deprecated_release": "Die Quelle kennzeichnet diese Version als veraltet.",
         "downgrade": "Redeven kann bei einem Startfehler die vorige Laufzeitumgebung wiederherstellen, Anwendungsdaten werden aber nicht automatisch rückwärts migriert.",

@@ -4379,7 +4379,6 @@
       "version": "版本",
       "versions": "版本",
       "recommendedVersion": "Redeven 推荐版本",
-      "defaultVersion": "模板默认版本",
       "latestStableRelease": "来源最新稳定版",
       "latestPreviewRelease": "来源最新预览版",
       "chooseVersion": "选择版本",
@@ -4400,7 +4399,6 @@
       "releaseLookupProgress": "正在核验完整标签…",
       "releaseLookupLimit": "请刷新列表后再查询其他标签。",
       "releasePartial": "仅列出 {count} 个标签，其他版本可按完整标签查询。",
-      "releaseRecommendationUnchecked": "未能核实模板来源，当前显示已保存的推荐版本。",
       "releaseVerificationQueued": "正在准备检查 {count} 个可见版本…",
       "releaseVerificationProgress": "正在检查 {count} 个可见版本…",
       "releaseSelectedVerificationQueued": "所选版本 {version} 正在等待检查…",
@@ -4474,7 +4472,6 @@
       "releaseRisk": {
         "npm_lifecycle_scripts": "npm 生命周期脚本会以当前环境用户权限运行，并可能访问该用户可读写的数据。",
         "non_recommended_release": "此版本不是 Redeven 推荐版本。",
-        "non_default_release": "此版本不是自定义模板配置的默认版本。",
         "preview_release": "这是预览版本，可能不稳定或发生不兼容变更。",
         "deprecated_release": "来源已将此版本标记为弃用。",
         "downgrade": "启动失败时 Redeven 可以恢复旧运行时，但应用数据不会自动逆向迁移。",

@@ -4379,7 +4379,6 @@
       "version": "Versión",
       "versions": "Versiones",
       "recommendedVersion": "Versión recomendada por Redeven",
-      "defaultVersion": "Versión predeterminada de la plantilla",
       "latestStableRelease": "Última versión estable del origen",
       "latestPreviewRelease": "Última versión preliminar del origen",
       "chooseVersion": "Elegir versión",
@@ -4400,7 +4399,6 @@
       "releaseLookupProgress": "Verificando la etiqueta exacta…",
       "releaseLookupLimit": "Actualiza la lista para consultar más etiquetas.",
       "releasePartial": "Se muestran {count} etiquetas. Puedes consultar las demás por su nombre exacto.",
-      "releaseRecommendationUnchecked": "No se pudo verificar el origen de la plantilla. Se muestra la recomendación guardada.",
       "releaseVerificationQueued": "Preparando la comprobación de {count} versiones visibles…",
       "releaseVerificationProgress": "Comprobando {count} versiones visibles…",
       "releaseSelectedVerificationQueued": "La versión seleccionada {version} está en cola para comprobarse…",
@@ -4474,7 +4472,6 @@
       "releaseRisk": {
         "npm_lifecycle_scripts": "Los scripts de ciclo de vida de npm se ejecutan con los permisos del usuario actual del entorno y pueden acceder a los datos que ese usuario pueda leer o modificar.",
         "non_recommended_release": "Esta no es la versión recomendada por Redeven.",
-        "non_default_release": "Esta no es la versión predeterminada de la plantilla personalizada.",
         "preview_release": "Esta es una versión preliminar y puede ser inestable o contener cambios incompatibles.",
         "deprecated_release": "El origen marca esta versión como obsoleta.",
         "downgrade": "Redeven puede restaurar el entorno de ejecución anterior si falla el inicio, pero los datos de la aplicación no se migran automáticamente hacia atrás.",

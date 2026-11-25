@@ -1434,7 +1434,7 @@ function releaseRiskHintIDs(candidate: ManagedReleaseCandidate | undefined, defa
 	if (!candidate) return [];
 	return [
 		...(candidate.source_kind === 'npm' ? ['npm_lifecycle_scripts'] : []),
-		...(!candidate.is_recommended ? [defaultKind === 'template' ? 'non_default_release' : 'non_recommended_release'] : []),
+		...(!candidate.is_recommended && defaultKind === 'redeven' ? ['non_recommended_release'] : []),
 		...(candidate.channel === 'preview' ? ['preview_release'] : []),
 		...(candidate.deprecated ? ['deprecated_release'] : []),
 		...(candidate.relation === 'older' ? ['downgrade'] : []),
@@ -1563,6 +1563,19 @@ export function ManagedReleaseCandidates(props: Readonly<{
 		}
 	});
 	const statusBusy = createMemo(() => requestPhase() !== 'idle' && !props.error);
+	const versionLabel = (candidate: ManagedReleaseCandidate): EnvAppTranslationKey | undefined => {
+		if (candidate.is_current) return 'webServices.managed.releaseBadge.current';
+		if (candidate.verification_status === 'pending') return;
+		const verified = candidate.verification_status === 'verified' && candidate.selectable;
+		const recommendation = verified && candidate.is_recommended && candidate.recommendation_status === 'available';
+		if (props.compact) {
+			if (props.result?.check_status === 'fresh' && !props.result.recommendation_unchecked && recommendation && candidate.relation === 'newer' && candidate.channel === 'stable') return 'webServices.managed.updateAvailable';
+		} else if (recommendation && props.defaultKind !== 'template') return 'webServices.managed.releaseBadge.recommended';
+		const latest = verified && props.result?.catalog_status === 'complete' && (!props.compact || (props.result.check_status === 'fresh' && candidate.relation === 'newer'));
+		if (latest && candidate.is_latest_stable) return 'webServices.managed.releaseBadge.latestStable';
+		if (latest && candidate.is_latest_preview) return 'webServices.managed.releaseBadge.latestPreview';
+		return `webServices.managed.releaseChannel.${candidate.channel}`;
+	};
 	const scanViewport = () => {
 		viewportFrame = undefined;
 		if (!scrollViewport || scrollViewport.clientHeight <= 0 || props.loading) return;
@@ -1602,7 +1615,6 @@ export function ManagedReleaseCandidates(props: Readonly<{
         </details>
       )}</Show>
 			<Show when={props.result?.last_error_code}>{(code) => <div class="shrink-0 rounded-lg border border-warning/30 bg-warning/[0.06] p-3 text-xs text-warning"><div>{releaseSourceErrorLabel(code(), i18n)}</div><div class="mt-1 text-[10px] text-muted-foreground">{i18n.t('webServices.managed.releaseCheckStale')}</div></div>}</Show>
-			<Show when={props.result?.recommendation_unchecked}><div role="status" class="shrink-0 text-xs text-muted-foreground">{i18n.t('webServices.managed.releaseRecommendationUnchecked')}</div></Show>
 			<div class="managed-release-browser-toolbar flex shrink-0 flex-wrap gap-2">
 				<div class="min-w-48 flex-1"><Input leftIcon={<Search class="size-4" aria-hidden="true" />} value={props.query} onInput={(event) => props.onQueryChange(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.isComposing && canLookup()) { event.preventDefault(); lookup(); } }} placeholder={i18n.t('webServices.managed.releaseSearch')} aria-label={i18n.t('webServices.managed.releaseSearch')} class="w-full" /></div>
         <SegmentedControl
@@ -1655,12 +1667,8 @@ export function ManagedReleaseCandidates(props: Readonly<{
                 <Show when={isSelected()}><Check class="managed-release-selection-mark" aria-hidden="true" /></Show>
                 <div class="managed-release-verification">
                   <Show when={candidate.verification_status === 'pending'}><span>{i18n.t('webServices.managed.releaseVerification.' + (isChecking() ? 'active' : isQueued() ? 'queued' : 'pending') as EnvAppTranslationKey)}</span></Show>
-                  <Show when={candidate.is_current}><span class="text-success">{i18n.t('webServices.managed.releaseBadge.current')}</span></Show>
-                  <Show when={candidate.is_recommended && candidate.recommendation_status === 'available'}><span>{i18n.t(props.defaultKind === 'template' ? 'webServices.managed.defaultVersion' : 'webServices.managed.releaseBadge.recommended')}</span></Show>
-                  <Show when={candidate.is_latest_stable && !candidate.is_recommended}><span>{i18n.t('webServices.managed.releaseBadge.latestStable')}</span></Show>
-                  <Show when={candidate.is_latest_preview}><span>{i18n.t('webServices.managed.releaseBadge.latestPreview')}</span></Show>
-                  <Show when={!candidate.is_latest_preview && !candidate.is_latest_stable && !candidate.is_current && !candidate.is_recommended && candidate.verification_status !== 'pending'}><span>{i18n.t('webServices.managed.releaseChannel.' + candidate.channel as EnvAppTranslationKey)}</span></Show>
-                  <Show when={candidate.recommendation_status === 'unavailable'}><span class="text-warning">{i18n.t('webServices.managed.releaseBadge.recommendedUnavailable')}</span></Show>
+                  <Show when={versionLabel(candidate)}>{label => <span classList={{ 'text-success': candidate.is_current }}>{i18n.t(label())}</span>}</Show>
+                  <Show when={!props.compact && candidate.recommendation_status === 'unavailable'}><span class="text-warning">{i18n.t('webServices.managed.releaseBadge.recommendedUnavailable')}</span></Show>
                   <Show when={candidate.deprecated}><span class="text-warning">{i18n.t('webServices.managed.deprecated')}</span></Show>
                 </div>
                 <Show when={candidate.tag_moved || candidate.verification_status === 'unavailable' || candidate.reason_code}>
@@ -1860,14 +1868,15 @@ export function ManagedServiceRow(props: { service: ManagedService; selected?: b
             <span>{presentation().deploymentLabel}</span>
             <Tooltip placement="top" content={<div class="max-w-72 space-y-1 text-left text-xs">
               <div>{i18n.t('webServices.managed.currentRelease')}: {props.service.release_status.current_release ? releaseIdentityLabel(props.service.release_status.current_release) : '—'}</div>
-              <Show when={props.service.release_status.recommended_release}>{(release) => <div>{i18n.t(props.service.template_source === 'builtin' ? 'webServices.managed.recommendedVersion' : 'webServices.managed.defaultVersion')}: {releaseIdentityLabel(release())}</div>}</Show>
               <Show when={props.service.release_status.checked_at_unix_ms}><div>{i18n.t('webServices.managed.releaseCheckedAt')}: {i18n.formatDateTime(props.service.release_status.checked_at_unix_ms!, { dateStyle: 'medium', timeStyle: 'short' })}<Show when={props.service.release_status.check_status === 'stale' || props.service.release_status.check_status === 'error'}> · {i18n.t('webServices.managed.releaseCheckStale')}</Show></div></Show>
             </div>}>
               <button type="button" class="web-service-version" onClick={props.onVersions} disabled={busy() || !props.canManage || !props.onVersions}
                 aria-label={`${props.service.name}: ${i18n.t('webServices.managed.versions')}`} data-testid="managed-service-version">
                 {props.service.release_status.current_release ? releaseIdentityLabel(props.service.release_status.current_release) : '—'}
-                <Show when={props.service.release_status.latest_stable_relation === 'newer'}><span class="web-service-update-label">{i18n.t('webServices.managed.updateAvailable')}<Show when={props.service.release_status.latest_stable_release}>{(release) => <> · {release().version || release().tag}</>}</Show></span></Show>
-                <Show when={props.service.release_status.latest_stable_relation !== 'newer' && props.service.release_status.latest_preview_relation === 'newer'}><span class="web-service-preview">{i18n.t('webServices.managed.releaseChannel.preview')}</span></Show>
+                <Show when={props.service.release_status.check_status === 'fresh'}>
+                  <Show when={props.service.release_status.latest_stable_relation === 'newer'}><span class="web-service-update-label">{i18n.t('webServices.managed.updateAvailable')}<Show when={props.service.release_status.latest_stable_release}>{(release) => <> · {release().version || release().tag}</>}</Show></span></Show>
+                  <Show when={props.service.release_status.latest_stable_relation !== 'newer' && props.service.release_status.latest_preview_relation === 'newer'}><span class="web-service-preview">{i18n.t('webServices.managed.releaseChannel.preview')}</span></Show>
+                </Show>
               </button>
             </Tooltip>
             <span class="web-service-workspace" title={props.service.workspace_path} data-testid="managed-service-workspace"><FolderOpen class="h-3 w-3 shrink-0" aria-hidden="true" /><span>{workspaceBasename(props.service.workspace_path)}</span></span>
@@ -3089,6 +3098,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
   });
   const updatePreparation = createManagedServiceUpdatePreparation(updateSelection);
   const managedUpdatePlan = updatePreparation.plan;
+  const updateRiskIDs = createMemo(() => (managedUpdatePlan()?.risk_ids ?? []).filter(id => id !== 'non_default_release'));
   const managedUpdatePlanLoading = updatePreparation.loading;
   const updateNotices = createMemo(() => (managedUpdatePlan()?.notices ?? []).filter((notice) => managedUpdatePlan()?.accepted_notice_revisions?.[notice.id] !== notice.revision));
   const updateNoticeChecks = createMemo(() => Object.fromEntries(updateNotices().map((notice) => [notice.id, updateNoticeAcceptances()[notice.id] === notice.revision])));
@@ -4658,7 +4668,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
           footer={<div class="w-full space-y-3" data-testid="managed-release-footer">
             <Show when={releasePickerTarget()?.kind === 'service'}>
               <div class="space-y-2" aria-live="polite">
-                <Show when={selectedReleaseCandidate()} fallback={<p class="text-xs text-muted-foreground">{i18n.t('webServices.managed.chooseUpdateVersion')}</p>}>
+                <Show when={selectedReleaseCandidate()}>
                   <p class="text-xs leading-5 text-muted-foreground" data-testid="managed-release-impact">{selectedReleaseCandidate()?.is_current || selectedReleaseCandidate()?.relation === 'same'
                     ? i18n.t('webServices.managed.updateNotRequired')
                     : managedUpdatePlanRequiresStopped() ? i18n.t('webServices.managed.stopBeforeSwitch')
@@ -4693,7 +4703,7 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                 onLoadMore={() => { const result = releaseCandidates(); if (!releaseCandidatesLoading() && result?.has_more && result.cursor_id) void loadReleaseCandidates(releasePickerTarget(), 'continue', { cursorID: result.cursor_id }); }}
                 showRiskHints={releasePickerTarget()?.kind === 'template'} defaultKind={selectedReleaseDefaultKind()}
                 compact={releasePickerTarget()?.kind === 'service'} disabled={managedReleaseSubmitting() || releaseOperationActive()}
-                renderSelectedContent={managedUpdatePlan() ? () => <Show when={releasePickerTarget()?.kind === 'service' && managedUpdatePlan()}>{(plan) => <section class="space-y-4" data-testid="managed-update-plan">
+                renderSelectedContent={managedUpdatePlan() ? () => <Show when={releasePickerTarget()?.kind === 'service' && managedUpdatePlan()}><section class="space-y-4" data-testid="managed-update-plan">
                   <dl class="managed-release-plan-facts">
                     <div><dt>{i18n.t('webServices.managed.deployment')}</dt><dd>{releasePickerService() ? managedDeploymentLabel(releasePickerService()!.deployment, i18n) : '—'}</dd></div>
                     <div><dt>{i18n.t('webServices.management.workspace')}</dt><dd>{i18n.t('webServices.management.retained')}</dd></div>
@@ -4701,12 +4711,12 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                   </dl>
                   <p class="managed-release-plan-impact">{managedUpdatePlanRequiresStopped() ? i18n.t('webServices.managed.stopBeforeSwitch') : releaseServiceStopped() ? i18n.t('webServices.managed.updateKeepsStopped') : i18n.t('webServices.managed.updateInterruptsService')}</p>
                   <Show when={updateNotices().length > 0}><ManagedTemplateNotices presentation="inline" notices={localizedManagedNotices(updateNotices(), releasePickerService()?.localizations, i18n.locale(), releasePickerService()?.default_locale)} accepted={updateNoticeChecks()} disabled={managedReleaseSubmitting()} onAcceptedChange={(id, accepted) => setUpdateNoticeAcceptances((current) => ({ ...current, [id]: accepted ? updateNotices().find((notice) => notice.id === id)!.revision : 0 }))} /></Show>
-                  <Show when={(plan().risk_ids?.length ?? 0) > 0}><div class={cn(updateNotices().length > 0 && 'border-t border-border/60 pt-3')}><ManagedReleaseRiskHints quiet riskIDs={plan().risk_ids ?? []} /></div></Show>
+                  <Show when={updateRiskIDs().length > 0}><div class={cn(updateNotices().length > 0 && 'border-t border-border/60 pt-3')}><ManagedReleaseRiskHints quiet riskIDs={updateRiskIDs()} /></div></Show>
                   <details class="managed-release-details text-xs"><summary class="cursor-pointer text-muted-foreground">{i18n.t('webServices.managed.releaseDetails')}</summary><dl class="mt-3 grid gap-2 text-xs">
                     <div><dt class="text-muted-foreground">{i18n.t('webServices.management.workspace')}</dt><dd class="mt-1 break-all font-mono">{releasePickerService()?.workspace_path}</dd></div>
 
                   </dl></details>
-                </section>}</Show> : undefined}
+                </section></Show> : undefined}
               />
             </div>
           </div>

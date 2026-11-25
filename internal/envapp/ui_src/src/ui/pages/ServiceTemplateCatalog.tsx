@@ -670,7 +670,7 @@ export function ServiceTemplateDetailsPane(props: {
           <DetailSection title={i18n.t('webServices.managed.deploymentInformation')}>
             <DetailField label={i18n.t('webServices.managed.deployment')} value={props.template.deploymentLabel} />
             <DetailField
-              label={i18n.t(props.template.source === 'builtin' ? 'webServices.managed.recommendedVersion' : 'webServices.managed.defaultVersion')}
+              label={i18n.t(props.template.source === 'builtin' ? 'webServices.managed.recommendedVersion' : 'webServices.managed.version')}
               value={props.template.defaultReleaseLabel ? `v${props.template.defaultReleaseLabel}` : i18n.t('webServices.managed.customVersion')}
               mono
             />
@@ -698,7 +698,7 @@ export function ServiceTemplateDetailsPane(props: {
         </>)}>
           <dl class="service-template-host-overview service-template-detail-grid" data-testid="host-template-overview">
             <DetailField
-              label={i18n.t(props.template.source === 'builtin' ? 'webServices.managed.recommendedVersion' : 'webServices.managed.defaultVersion')}
+              label={i18n.t(props.template.source === 'builtin' ? 'webServices.managed.recommendedVersion' : 'webServices.managed.version')}
               value={props.template.defaultReleaseLabel ? `v${props.template.defaultReleaseLabel}` : i18n.t('webServices.managed.customVersion')}
               mono
             />
@@ -734,7 +734,7 @@ export function ServiceTemplateDetailsPane(props: {
           <DetailSection title={i18n.t('webServices.managed.deploymentInformation')}>
             <DetailField label={i18n.t('webServices.managed.deployment')} value={props.template.deploymentLabel} />
             <DetailField label={i18n.t('webServices.managed.details.templateRevision')} value={props.template.revision} />
-            <Show when={props.template.defaultReleaseLabel}><DetailField label={i18n.t('webServices.managed.defaultVersion')} value={props.template.defaultReleaseLabel} mono wide /></Show>
+            <Show when={props.template.defaultReleaseLabel}><DetailField label={i18n.t('webServices.managed.version')} value={props.template.defaultReleaseLabel} mono wide /></Show>
             <Show when={props.template.supportedPlatforms?.length}><DetailField label={i18n.t('webServices.market.platforms')} value={props.template.supportedPlatforms?.join(', ')} wide /></Show>
           </DetailSection>
           <p class="service-template-review-note text-xs leading-5 text-muted-foreground">{i18n.t('webServices.market.reviewBeforeDeploy')}</p>

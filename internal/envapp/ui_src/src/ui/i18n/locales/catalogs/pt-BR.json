@@ -4379,7 +4379,6 @@
       "version": "Versão",
       "versions": "Versões",
       "recommendedVersion": "Versão recomendada pelo Redeven",
-      "defaultVersion": "Versão padrão do modelo",
       "latestStableRelease": "Versão estável mais recente da origem",
       "latestPreviewRelease": "Prévia mais recente da origem",
       "chooseVersion": "Escolher versão",
@@ -4400,7 +4399,6 @@
       "releaseLookupProgress": "Verificando a tag exata…",
       "releaseLookupLimit": "Atualize a lista para consultar mais tags.",
       "releasePartial": "Exibindo {count} tags. As demais podem ser consultadas pelo nome exato.",
-      "releaseRecommendationUnchecked": "Não foi possível verificar a origem do modelo. A recomendação salva está sendo exibida.",
       "releaseVerificationQueued": "Preparando a verificação de {count} versões visíveis…",
       "releaseVerificationProgress": "Verificando {count} versões visíveis…",
       "releaseSelectedVerificationQueued": "A versão selecionada {version} está na fila para verificação…",
@@ -4474,7 +4472,6 @@
       "releaseRisk": {
         "npm_lifecycle_scripts": "Os scripts de ciclo de vida do npm são executados com as permissões do usuário atual do ambiente e podem acessar dados que esse usuário possa ler ou alterar.",
         "non_recommended_release": "Esta não é a versão recomendada pelo Redeven.",
-        "non_default_release": "Esta não é a versão padrão do modelo personalizado.",
         "preview_release": "Esta é uma versão de prévia e pode ser instável ou conter alterações incompatíveis.",
         "deprecated_release": "A origem marca esta versão como obsoleta.",
         "downgrade": "O Redeven pode restaurar o ambiente de execução anterior se a inicialização falhar, mas os dados do aplicativo não são migrados automaticamente para trás.",
