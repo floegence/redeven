@@ -86,7 +86,7 @@ func (file ModelFile) Validate() error {
 	profile := AIModelProfile{Providers: []AIProvider{}, CurrentModelID: file.CurrentModelID}
 	for _, p := range file.Providers {
 		provider := p.local()
-		if strings.TrimSpace(p.ID) != p.ID || p.ID == "platform" || p.ID == "desktop" || p.Type == "redeven_platform" {
+		if strings.TrimSpace(p.ID) != p.ID || p.ID == "platform" || p.ID == "desktop" || strings.HasPrefix(p.ID, "desktop:") || p.Type != strings.ToLower(strings.TrimSpace(p.Type)) || p.Type == "redeven_platform" {
 			return errors.New("invalid or reserved provider identity")
 		}
 		if p.BaseURL != "" && !publicModelURL(p.BaseURL) {
@@ -125,7 +125,7 @@ func DecodeModelFile(raw []byte) (ModelFile, error) {
 	if err != nil {
 		return file, err
 	}
-	if json.Unmarshal(raw, &data) != nil || schema.Validate(data) != nil {
+	if !unambiguousModelJSON(json.NewDecoder(bytes.NewReader(raw)), 0) || json.Unmarshal(raw, &data) != nil || schema.Validate(data) != nil {
 		return file, errors.New("document does not match the model profile schema")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -134,6 +134,36 @@ func DecodeModelFile(raw []byte) (ModelFile, error) {
 		return ModelFile{}, errors.New("invalid model file or unsupported field")
 	}
 	return file, file.Validate()
+}
+
+func unambiguousModelJSON(dec *json.Decoder, depth int) bool {
+	if depth > 32 {
+		return false
+	}
+	token, err := dec.Token()
+	if err != nil {
+		return false
+	}
+	delim, nested := token.(json.Delim)
+	if !nested {
+		return true
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		if delim == '{' {
+			key, err := dec.Token()
+			name, ok := key.(string)
+			if err != nil || !ok || seen[name] {
+				return false
+			}
+			seen[name] = true
+		}
+		if !unambiguousModelJSON(dec, depth+1) {
+			return false
+		}
+	}
+	_, err = dec.Token()
+	return err == nil
 }
 
 func (c *AIConfig) ExportModels(id string) (ModelFile, error) {
@@ -156,14 +186,22 @@ func (c *AIConfig) ExportModels(id string) (ModelFile, error) {
 }
 
 func CheckModelBindings(known, next []AIProvider) error {
+	seen := make(map[string]string, len(known))
+	for _, provider := range known {
+		seen[strings.TrimSpace(provider.ID)] = provider.ConnectionFingerprint()
+	}
 	for _, provider := range next {
-		for _, original := range known {
-			if provider.ID == original.ID && (provider.Type != original.Type || provider.BaseURL != original.BaseURL || provider.EffectiveAuthMethod() != original.EffectiveAuthMethod() || provider.AccountID != original.AccountID) {
-				return fmt.Errorf("provider %s has a different connection; use a new provider ID", provider.ID)
-			}
+		if binding, exists := seen[strings.TrimSpace(provider.ID)]; exists && binding != provider.ConnectionFingerprint() {
+			return fmt.Errorf("provider %s has a different connection; use a new provider ID", provider.ID)
 		}
 	}
 	return nil
+}
+
+func (p AIProvider) ConnectionFingerprint() string {
+	raw, _ := json.Marshal([]string{strings.ToLower(strings.TrimSpace(p.Type)), strings.TrimSpace(p.BaseURL), p.EffectiveAuthMethod(), p.AccountID})
+	digest := sha256.Sum256(raw)
+	return hex.EncodeToString(digest[:])
 }
 
 type ModelChange struct {
@@ -188,7 +226,7 @@ func modelRevision(c *AIConfig) string {
 	if c == nil {
 		c = &AIConfig{}
 	}
-	raw, _ := json.Marshal([]any{c.ModelProfile(), c.ModelSources, c.PreviousModels})
+	raw, _ := json.Marshal([]any{c.ModelProfile(), c.ModelSources, c.PreviousModels, c.RetiredModelBindings})
 	digest := sha256.Sum256(raw)
 	return hex.EncodeToString(digest[:])
 }

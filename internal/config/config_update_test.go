@@ -12,7 +12,7 @@ import (
 )
 
 func savedChatGPTConfig() *AIConfig {
-	return &AIConfig{CurrentModelID: "openai/gpt-6.1-sol", Providers: []AIProvider{{
+	return &AIConfig{ModelSources: SourcesConnected, CurrentModelID: "openai/gpt-6.1-sol", Providers: []AIProvider{{
 		ID: "openai", Type: "openai", AuthMethod: AIAuthChatGPT, AccountID: "saved-account",
 		ModelSelection: &AIModelSelection{SelectedModels: []string{"gpt-6.1-sol"}},
 	}}}
@@ -25,7 +25,7 @@ func TestSaveConnectionPreservesCurrentSettingsAndAccountRemoval(t *testing.T) {
 	}{
 		{"signed_in", savedChatGPTConfig()},
 		{"removed", nil},
-		{"api_key", &AIConfig{Providers: []AIProvider{{ID: "openai", Type: "openai", AuthMethod: AIAuthAPIKey, ModelSelection: &AIModelSelection{SelectedModels: []string{}}}}}},
+		{"api_key", &AIConfig{ModelSources: SourcesConnected, Providers: []AIProvider{{ID: "openai", Type: "openai", AuthMethod: AIAuthAPIKey, ModelSelection: &AIModelSelection{SelectedModels: []string{}}}}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.json")

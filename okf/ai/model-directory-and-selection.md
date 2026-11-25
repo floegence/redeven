@@ -41,8 +41,6 @@ A selected platform whose catalog is unavailable shows the localized model-check
 
 `LoadForStartup` freezes supported legacy selections before service start; no discovery wait or current-profile migration.
 
-# Boundaries
-
 ## Portable model profiles
 
 Distribute a version-1 JSON file, not Runtime config or a provider-bundle PUT.
@@ -54,6 +52,8 @@ is the literal ID sent upstream. `models` is an explicit ordered list;
 reviewed providers can instead use `model_selection.selected_models` with
 their sparse overrides and custom definitions. Directory refresh does not
 expand either selection. Publish real limits and capabilities, not guesses.
+Dynamic inventory and account entitlements are not transferable; publish
+explicit serving facts for a third-party endpoint that must work before refresh.
 
 In Flower model settings choose Import JSON, review the endpoints, default and
 selected/removed models, then apply. Add preserves other providers and the
@@ -62,6 +62,12 @@ retains the original local profile for Restore. Desktop and authorized Cloud
 sources are not copied or modified. Existing thread identities are unchanged.
 Disabling a provider or switching profiles does not transfer credentials.
 On startup existing local model settings are marked as connected sources once.
+Publish the JSON alongside `redeven://flower/models/import` to open the Desktop
+model settings. The link carries no file, URL, credentials or authority; the
+recipient chooses the file and reviews it. Export all or select one provider.
+When switching away from a provider with a locally stored key, Runtime retains
+only its connection fingerprint in addition to the secret in its existing store.
+The same connection can be reimported; a different endpoint cannot claim the slot.
 
 ```
 redeven models schema
@@ -80,6 +86,8 @@ effect. Apply compares the revision at commit; a stale preview must be repeated.
 Export uses configuration fields only, never the secrets store, account IDs,
 session leases, history or credentials in URL userinfo/query strings. Account
 profiles require an existing authorized local registration on the target.
+
+# Boundaries
 
 Desktop/Env consume Runtime's authorized inventory. Floret owns provider-neutral gateway metadata parsing. Redeven consumes its published release; no conversation schema or storage change is added.
 

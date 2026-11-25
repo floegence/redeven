@@ -155,6 +155,8 @@ export function providerSupportsCustomModelNames(providerType: AIProviderType): 
 export function cloneAIProviderRow(row: AIProvider & Partial<Omit<AIProviderRow, 'models'>>): AIProviderRow {
   return {
     enabled: row.enabled,
+    require_api_key: row.require_api_key,
+    strict_tool_schema: row.strict_tool_schema,
     auth_method: row.auth_method,
     account_id: row.account_id,
     chatgpt_account: row.chatgpt_account,

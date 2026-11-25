@@ -46,6 +46,12 @@ func TestPortableModelsReplaceRestoreAndMigrate(t *testing.T) {
 		t.Fatal("preview mutated original or lost default")
 	}
 	change.Revision = result.Revision
+	for _, changed := range []ModelChange{{Mode: "add", File: change.File}, {Mode: "replace", File: json.RawMessage(strings.ReplaceAll(exampleModels, "65536", "32768"))}, {Mode: "replace", File: change.File, Target: "other-runtime"}} {
+		changed.Revision = result.Revision
+		if _, _, err := changed.Plan(cfg.AI); !errors.Is(err, ErrModelRevision) {
+			t.Fatal("preview authorized another operation, document or target")
+		}
+	}
 	if _, _, err := change.Plan(&next); !errors.Is(err, ErrModelRevision) {
 		t.Fatal("accepted stale preview")
 	}
@@ -77,6 +83,11 @@ func TestPortableModelsReplaceRestoreAndMigrate(t *testing.T) {
 }
 
 func TestPortableModelsSecretsStayLocal(t *testing.T) {
+	for _, bad := range []string{strings.Replace(exampleModels, `"id":"gateway"`, `"id":"ignored","id":"gateway"`, 1), strings.ReplaceAll(exampleModels, "gateway", "desktop:model_reserved"), strings.Replace(exampleModels, "openai_compatible", " REDEVEN_PLATFORM ", 1)} {
+		if _, err := DecodeModelFile([]byte(bad)); err == nil {
+			t.Fatal("ambiguous or reserved identity accepted")
+		}
+	}
 	for _, bad := range []string{strings.Replace(exampleModels, `"models":`, `"api_key":"secret","models":`, 1), strings.Replace(exampleModels, "gateway.example", "user:secret@gateway.example", 1), strings.Replace(exampleModels, "/v1\"", "/v1?token=secret\"", 1), strings.Replace(exampleModels, `"models":`, `"web_search":{"enabled":false,"source":"native","Authorization":"secret"},"models":`, 1), strings.Replace(exampleModels, `"version":1`, `"version":2`, 1), exampleModels + "{}"} {
 		if _, err := DecodeModelFile([]byte(bad)); err == nil || strings.Contains(err.Error(), "secret") {
 			t.Fatal("accepted or echoed an unsafe document")

@@ -5,6 +5,19 @@ import { FlowerModelFiles } from '../../../../flower_ui/src/settings/FlowerModel
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import type { FlowerModelFileCommand } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
+it('exports only the chosen provider without applying a profile', async () => {
+  const command = vi.fn(async (_input: FlowerModelFileCommand) => ({ version: 1, providers: [], current_model_id: '' }));
+  const host = document.createElement('div'); document.body.append(host);
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const stop = render(() => <FlowerModelFiles copy={DEFAULT_FLOWER_SURFACE_COPY.settings} command={command} providers={[{ id: 'team', name: 'Team Gateway' }]} />, host);
+  try {
+    await userEvent.selectOptions(page.getByRole('combobox', { name: DEFAULT_FLOWER_SURFACE_COPY.settings.providersTitle }), 'team');
+    await userEvent.click(page.getByRole('button', { name: DEFAULT_FLOWER_SURFACE_COPY.settings.files.download }));
+    await expect.poll(() => download.mock.calls.length).toBe(1);
+    expect(command.mock.calls).toEqual([[{ action: 'export', provider: 'team' }]]);
+  } finally { stop(); host.remove(); download.mockRestore(); }
+});
+
 it('reviews local files without applying, cancels and commits only the reviewed revision', async () => {
   const command = vi.fn(async (_input: FlowerModelFileCommand) => ({ revision: 'confirmed', changed: true, sources: 'configured', default: 'gateway/fast', providers: ['gateway'], selected: ['gateway/fast'], removed: ['old/slow'], endpoints: ['gateway: https://gateway.example/v1'] }));
   const host = document.createElement('div'); document.body.append(host);
@@ -22,7 +35,7 @@ it('reviews local files without applying, cancels and commits only the reviewed 
     await open(); await userEvent.selectOptions(page.getByRole('combobox'), 'replace');
     await expect.poll(() => command.mock.calls.at(-1)?.[0].mode).toBe('replace');
     await userEvent.click(page.getByRole('button', { name: 'Apply changes' }));
-    expect(command.mock.calls.at(-1)?.[0]).toEqual({ action: 'apply', mode: 'replace', file: { version: 1 }, revision: 'confirmed' });
+    expect(command.mock.calls.at(-1)?.[0]).toEqual({ action: 'apply', mode: 'replace', file_text: '{"version":1}', revision: 'confirmed' });
     await expect.element(page.getByRole('status')).toHaveTextContent('Configuration applied.');
   } finally { stop(); host.remove(); }
 });

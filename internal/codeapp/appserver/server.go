@@ -2171,6 +2171,7 @@ func (g *Server) toSettingsView(cfg *config.Config, aiSvc *ai.Service, access ..
 		if cfg.AI != nil {
 			active := *cfg.AI
 			active.PreviousModels = nil
+			active.RetiredModelBindings = nil
 			out.AI = &active
 		}
 		if aiSvc != nil {
@@ -4373,6 +4374,12 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		var cleanupErr error
 		protectedProviders := slices.Clone(modelProfile.Providers)
+		if previous.AI != nil {
+			for id := range previous.AI.RetiredModelBindings {
+				providerIDs[id] = struct{}{}
+				protectedProviders = append(protectedProviders, config.AIProvider{ID: id})
+			}
+		}
 		if previous.AI != nil && previous.AI.PreviousModels != nil {
 			for _, p := range previous.AI.PreviousModels.Providers {
 				providerIDs[p.ID] = struct{}{}

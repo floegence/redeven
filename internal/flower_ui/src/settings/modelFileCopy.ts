@@ -12,7 +12,8 @@ const labels = {
 } as const;
 
 export function modelFileCopy(locale: string) {
+  const all = { 'en-US': 'All providers', 'zh-CN': '全部模型提供商', 'zh-TW': '所有模型供應商', 'de-DE': 'Alle Anbieter', 'es-ES': 'Todos los proveedores', 'fr-FR': 'Tous les fournisseurs', 'ja-JP': 'すべてのプロバイダー', 'ko-KR': '모든 제공업체', 'pt-BR': 'Todos os provedores', 'ru-RU': 'Все поставщики' } as const;
   const cancelLabels = { 'en-US': 'Cancel', 'zh-CN': '取消', 'zh-TW': '取消', 'de-DE': 'Abbrechen', 'es-ES': 'Cancelar', 'fr-FR': 'Annuler', 'ja-JP': 'キャンセル', 'ko-KR': '취소', 'pt-BR': 'Cancelar', 'ru-RU': 'Отмена' } as const;
   const [title, load, download, add, replace, restore, apply, removed, invalid, applied] = labels[locale as keyof typeof labels] ?? labels['en-US'];
-  return { title, load, download, add, replace, restore, apply, removed, invalid, applied, cancel: cancelLabels[locale as keyof typeof labels] ?? cancelLabels['en-US'] };
+  return { title, load, download, add, replace, restore, apply, removed, invalid, applied, all: all[locale as keyof typeof labels] ?? all['en-US'], cancel: cancelLabels[locale as keyof typeof labels] ?? cancelLabels['en-US'] };
 }

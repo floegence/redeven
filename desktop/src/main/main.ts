@@ -19329,6 +19329,7 @@ async function shutdownDesktopWindowsAndSessions(): Promise<void> {
 }
 
 type DesktopDeepLinkRequest =
+  | Readonly<{ kind: 'open_flower_model_import' }>
   | Readonly<{
       kind: 'connect_control_plane';
       cloud_origin: string;
@@ -19358,6 +19359,10 @@ function parseDesktopDeepLink(rawURL: string): DesktopDeepLinkRequest | null {
     const parsed = new URL(String(rawURL ?? '').trim());
     if (parsed.protocol !== `${DESKTOP_PROTOCOL_SCHEME}:`) {
       return null;
+    }
+
+    if (parsed.href === `${DESKTOP_PROTOCOL_SCHEME}://flower/models/import`) {
+      return { kind: 'open_flower_model_import' };
     }
 
     if (parsed.hostname === 'control-plane' && parsed.pathname === '/connect') {
@@ -19574,6 +19579,11 @@ async function handleDesktopDeepLink(rawURL: string): Promise<void> {
   }
 
   try {
+    if (request.kind === 'open_flower_model_import') {
+      await openUtilityWindow('launcher', { surface: 'flower', issue: null, focusFlowerSettings: true, stealAppFocus: true });
+      return;
+    }
+
     if (request.kind === 'connect_control_plane') {
       await connectControlPlaneFromDeepLink(request);
       return;

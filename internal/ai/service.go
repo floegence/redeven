@@ -1027,6 +1027,9 @@ func (s *Service) SetModelProfile(profile *config.AIModelProfile, persist func(n
 	} else {
 		next.Providers = append([]config.AIProvider(nil), profile.Providers...)
 		next.CurrentModelID = strings.TrimSpace(profile.CurrentModelID)
+		if next.ModelSources == "" {
+			next.ModelSources = config.SourcesConnected
+		}
 	}
 	if err := next.Validate(); err != nil {
 		s.mu.Unlock()

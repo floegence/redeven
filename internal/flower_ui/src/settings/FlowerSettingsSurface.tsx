@@ -614,7 +614,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
             <SaveFeedback />
           </header></Show>
 
-          <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} command={operation()} disabled={props.saving || props.active === false || dirty() || providerDialogOpen() || providerToggleSaving()} />}</Show>
+          <Show when={props.modelFile}>{operation => <FlowerModelFiles copy={copy()} providers={providers()} command={operation()} disabled={props.saving || props.active === false || dirty() || providerDialogOpen() || providerToggleSaving()} />}</Show>
           <FlowerModelSettings actions={props.dialog ? <SaveFeedback /> : undefined} copy={copy()} providers={providers()} currentModelID={currentModelID()}
             disabled={props.saving || providerToggleSaving()}
             providerReady={provider => provider.auth_method === 'chatgpt'

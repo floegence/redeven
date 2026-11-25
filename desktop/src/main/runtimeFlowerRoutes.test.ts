@@ -4,6 +4,13 @@ import { isRuntimeFlowerReadinessPath, runtimeFlowerMethodAllowed, runtimeFlower
 
 const base = '/_redeven_proxy/api/ai/computer';
 
+it('routes model profile transfers only to the exact POST endpoint', () => {
+  const path = '/_redeven_proxy/api/ai/model-profile';
+  expect(runtimeFlowerPath(path)).toBe(path);
+  for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const) expect(runtimeFlowerMethodAllowed(path, method)).toBe(method === 'POST');
+  for (const suffix of ['?environment=other', '/apply']) expect(() => runtimeFlowerPath(path + suffix)).toThrow();
+});
+
 it.each(['history', 'history-item', 'history-body', 'history-release', 'turn-error'])('allows only exact POST %s reads', suffix => {
   const path = `/_redeven_proxy/api/ai/threads/thread-1/${suffix}`;
   expect(runtimeFlowerPath(path)).toBe(path);

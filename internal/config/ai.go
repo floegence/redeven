@@ -13,8 +13,9 @@ import (
 //   - Secrets (api keys) must never be stored in this config. Keys are managed via a separate local secrets file.
 //   - Field names are snake_case to match the rest of the runtime config surface.
 type AIConfig struct {
-	ModelSources   string          `json:"model_sources,omitempty"`
-	PreviousModels *AIModelProfile `json:"previous_models,omitempty"`
+	ModelSources         string            `json:"model_sources,omitempty"`
+	PreviousModels       *AIModelProfile   `json:"previous_models,omitempty"`
+	RetiredModelBindings map[string]string `json:"retired_model_bindings,omitempty"`
 	// Providers is the provider registry available to the runtime and UI.
 	//
 	// Notes:
@@ -363,6 +364,11 @@ func (c *AIConfig) Validate() error {
 	}
 	if c.ModelSources != "" && c.ModelSources != SourcesConnected && c.ModelSources != SourcesConfigured {
 		return errors.New("invalid model sources")
+	}
+	for _, provider := range c.Providers {
+		if binding, exists := c.RetiredModelBindings[strings.TrimSpace(provider.ID)]; exists && binding != provider.ConnectionFingerprint() {
+			return errors.New("provider ID is bound to a different connection; choose a new ID")
+		}
 	}
 	if c.PreviousModels != nil {
 		if !c.ConfiguredModelsOnly() || c.PreviousModels.Validate() != nil {

@@ -81,6 +81,9 @@ func TestPortableModelAdminExportApplyRestore(t *testing.T) {
 	cmd.Revision = preview.Revision
 	run(200)
 	run(409)
+	if err := srv.secrets.SetAIProviderAPIKey("team", secret); err != nil {
+		t.Fatal(err)
+	}
 	cmd = modelFileCommand{Action: "diff", ModelChange: config.ModelChange{Mode: "restore"}}
 	result := run(200)
 	cmd.Revision = result.Revision
@@ -93,5 +96,22 @@ func TestPortableModelAdminExportApplyRestore(t *testing.T) {
 	key, found, err := srv.secrets.GetAIProviderAPIKey(original.ID)
 	if err != nil || !found || key != secret {
 		t.Fatal("lost original credential")
+	}
+	if _, ok := reopened.AI.RetiredModelBindings["team"]; !ok {
+		t.Fatal("lost credential binding after restore")
+	}
+	if exported := call(`{"action":"export"}`, 200); bytes.Contains(exported, []byte("retired_model_bindings")) || bytes.Contains(exported, []byte("gateway.example")) {
+		t.Fatal("exposed retired binding in export")
+	}
+	cmd = modelFileCommand{Action: "diff", ModelChange: config.ModelChange{Mode: "replace", File: bytes.ReplaceAll(example, []byte("gateway.example"), []byte("different.example"))}}
+	run(400)
+	text := string(example)
+	cmd.File, cmd.FileText = nil, &text
+	cmd.Revision = run(200).Revision
+	cmd.Action = "apply"
+	run(200)
+	key, found, err = srv.secrets.GetAIProviderAPIKey("team")
+	if err != nil || !found || key != secret {
+		t.Fatal("original connection could not reuse its locally bound credential")
 	}
 }

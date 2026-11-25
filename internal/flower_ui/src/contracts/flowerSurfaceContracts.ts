@@ -1930,6 +1930,6 @@ export type FlowerStopThreadInput = Readonly<{
   expected_run_id: string;
   client_request_id: string;
 }>;
-export type FlowerModelFileCommand = Readonly<{ action: 'export' | 'diff' | 'apply'; provider?: string; mode?: 'add' | 'replace' | 'restore'; file?: unknown; revision?: string }>;
+export type FlowerModelFileCommand = Readonly<{ action: 'export' | 'diff' | 'apply'; provider?: string; mode?: 'add' | 'replace' | 'restore'; file_text?: string; revision?: string }>;
 export type FlowerModelPreview = Readonly<{ revision: string; changed: boolean; sources: string; default: string; selected: string[]; removed: string[]; providers: string[]; endpoints: string[] }>;
 export type FlowerModelFileResult = FlowerModelPreview | Readonly<{ version: number; providers: unknown[]; current_model_id: string }>;

@@ -54,7 +54,7 @@ func loadConfigForStartup(path string, persistence configPersistence, discover .
 	if err = json.Unmarshal(raw, &next); err != nil {
 		return nil, err
 	}
-	selectionChanged := migrateAIModelSelection(next.AI, discover...)
+	selectionChanged := next.AI.ModelSources == "" && migrateAIModelSelection(next.AI, discover...)
 	initializeSources := next.AI.ModelSources == "" && next.AI.HasModelProfile()
 	for _, provider := range next.AI.Providers {
 		if provider.ModelSelection != nil && provider.ModelSelection.SelectedModels == nil {

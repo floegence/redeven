@@ -116,3 +116,27 @@ func TestWebBindingConsentRequiresOwnerSocket(t *testing.T) {
 		t.Fatal("foreign Runtime accepted")
 	}
 }
+
+func TestPortableModelProfileRequiresOwnerSocket(t *testing.T) {
+	s := newTestServer(t, accessgate.New(accessgate.Options{}))
+	s.a = newRuntimeHealthTestAgent(t, s.configPath, s.accessGate)
+	control, err := newRuntimeControlServer(s.a, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		handler http.Handler
+		origin  string
+		want    int
+	}{{control.routes(), "", 403}, {control.ownerSocketHandler(), "https://example.com", 403}, {control.ownerSocketHandler(), "", 503}} {
+		req := httptest.NewRequest("POST", "http://127.0.0.1:1/v2/runtime/model-profile", strings.NewReader(`{"action":"export"}`))
+		req.Header.Set("Origin", test.origin)
+		req.Header.Set("Authorization", "Bearer "+control.token)
+		req.Header.Set("X-Redeven-Runtime-Control-Protocol", runtimeControlProtocolVersion)
+		rec := httptest.NewRecorder()
+		test.handler.ServeHTTP(rec, req)
+		if rec.Code != test.want {
+			t.Fatalf("model profile authority: got %d, want %d", rec.Code, test.want)
+		}
+	}
+}
