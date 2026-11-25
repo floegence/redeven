@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const expectedVersion = '0.28.1';
+const expectedVersion = '0.28.2';
 const packageName = '@floegence/floeterm-terminal-web';
 const goModule = 'github.com/floegence/floeterm/terminal-go';
 
@@ -45,11 +45,11 @@ export function validateFloetermDependencies(root = repoRoot) {
   const pnpmLock = read(root, 'internal/envapp/ui_src/pnpm-lock.yaml');
   assert(pnpmLock.includes(`specifier: ${expectedVersion}`), 'pnpm importer Floeterm specifier is stale');
   assert(pnpmLock.includes(`'${packageName}@${expectedVersion}':`), 'pnpm Floeterm snapshot is missing');
-  const integrity = 'sha512-ZO5yjjF5Wv3k1mpyrNWJ3n57X6wZIxGhs1XqZCopJBdpUDwxrzYH6BMV4RXnUo5bA4MmJrrsvqHmxO1WGsJSsw==';
+  const integrity = 'sha512-ljD9aLxRgi3PIjRA5zyXTXeKUKNuav153jVnUxrgqhk0dNJvLQcT1uW2KSLdS0wWyrIkaXbt30vXWGSugvjBuA==';
   assert(pnpmLock.includes(integrity) && lockEntry.integrity === integrity, 'Floeterm lock integrity is not the published artifact');
 
   const goSum = read(root, 'go.sum');
-  assert(goSum.includes(`${goModule} v${expectedVersion} h1:vilrNjYb0G88mxjX6FJe3fG9saDR/S/yveit+bQ6AP0=`), 'go.sum is missing the published terminal-go checksum');
+  assert(goSum.includes(`${goModule} v${expectedVersion} h1:xxe5h8RanPDVulASyOi9jf4Hqtu8VESHqXCVXj0x05g=`), 'go.sum is missing the published terminal-go checksum');
   assert(goSum.includes(`${goModule} v${expectedVersion}/go.mod h1:p0zdeIZJuNCcT+lN4UOdexMx822HOdOr7IZs0iM0voE=`), 'go.sum is missing the published terminal-go go.mod checksum');
 
   const floetermSumVersions = goSum
