@@ -1,6 +1,7 @@
 package gatewaymembership
 
 import (
+	"maps"
 	"net"
 	"net/http"
 	"regexp"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
 
@@ -60,18 +62,49 @@ func normalizeNetworkSettings(settings gp.GatewayNetworkSettings) (gp.GatewayNet
 		}
 		normalized.AllowedHosts = append(normalized.AllowedHosts, canonical)
 	}
+	normalized.ForwardedOrigins = retainedForwarding(settings.ForwardedOrigins, normalized.ListenAddresses, normalized.Endpoints)
+	if len(normalized.ForwardedOrigins) != len(settings.ForwardedOrigins) {
+		return settings, ErrState
+	}
 	return normalized, nil
+}
+
+func retainedForwarding(current map[string]string, bindings []string, endpoints []gp.GatewayEndpoint) map[string]string {
+	var retained map[string]string
+	for _, endpoint := range endpoints {
+		binding, ok := current[endpoint.Address]
+		if ok && slices.Contains(bindings, binding) {
+			if retained == nil {
+				retained = make(map[string]string)
+			}
+			retained[endpoint.Address] = binding
+		}
+	}
+	return retained
+}
+
+func (s *Store) directIngressAliases(binding string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var aliases []string
+	for origin, configured := range s.state.Endpoint.ForwardedOrigins {
+		if configured == binding {
+			aliases = append(aliases, "wss://"+strings.TrimPrefix(origin, "https://")+flowersec.WebSocketDirectPath)
+		}
+	}
+	return aliases
 }
 
 func (s *Store) NetworkSettings() gp.GatewayNetworkSettings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return gp.GatewayNetworkSettings{ListenAddresses: append([]string{}, s.state.Endpoint.ListenAddresses...), AllowedHosts: append([]string{}, s.state.Endpoint.AllowedHosts...), Endpoints: append([]gp.GatewayEndpoint{}, s.state.AdvertisedEndpoints...)}
+	return gp.GatewayNetworkSettings{ListenAddresses: append([]string{}, s.state.Endpoint.ListenAddresses...), AllowedHosts: append([]string{}, s.state.Endpoint.AllowedHosts...), Endpoints: append([]gp.GatewayEndpoint{}, s.state.AdvertisedEndpoints...), ForwardedOrigins: maps.Clone(s.state.Endpoint.ForwardedOrigins)}
 }
 
 // UpdateNetworkSettings atomically saves bindings for the next start, request
 // Host admission and confirmed share endpoints without replacing member identity.
 func (s *Store) UpdateNetworkSettings(settings gp.GatewayNetworkSettings) error {
+	inheritForwarding := settings.ForwardedOrigins == nil
 	settings, err := normalizeNetworkSettings(settings)
 	if err != nil {
 		return err
@@ -79,8 +112,12 @@ func (s *Store) UpdateNetworkSettings(settings gp.GatewayNetworkSettings) error 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.clone()
+	if inheritForwarding {
+		settings.ForwardedOrigins = retainedForwarding(next.Endpoint.ForwardedOrigins, settings.ListenAddresses, settings.Endpoints)
+	}
+	forwardingChanged := !maps.Equal(settings.ForwardedOrigins, next.Endpoint.ForwardedOrigins)
 	endpointsChanged := !endpointsEqual(settings.Endpoints, next.AdvertisedEndpoints)
-	if !endpointsChanged && slices.Equal(settings.ListenAddresses, next.Endpoint.ListenAddresses) && slices.Equal(settings.AllowedHosts, next.Endpoint.AllowedHosts) {
+	if !endpointsChanged && !forwardingChanged && slices.Equal(settings.ListenAddresses, next.Endpoint.ListenAddresses) && slices.Equal(settings.AllowedHosts, next.Endpoint.AllowedHosts) {
 		return nil
 	}
 	if endpointsChanged && len(settings.Endpoints) > 0 {
@@ -93,8 +130,9 @@ func (s *Store) UpdateNetworkSettings(settings gp.GatewayNetworkSettings) error 
 	next.Endpoint.ListenAddresses = settings.ListenAddresses
 	next.Endpoint.ListenAddress = settings.ListenAddresses[0]
 	next.Endpoint.AllowedHosts = settings.AllowedHosts
+	next.Endpoint.ForwardedOrigins = settings.ForwardedOrigins
 	next.AdvertisedEndpoints = settings.Endpoints
-	if endpointsChanged {
+	if endpointsChanged || forwardingChanged {
 		next.Admissions = map[string]Admission{}
 	}
 	return s.commit(next)

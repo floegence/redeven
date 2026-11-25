@@ -4096,6 +4096,8 @@
   "gatewayNetwork": {
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "本机监听",
+    "forwardTo": "{address} 的转发目标",
+    "noForwarding": "仅直连",
     "listenHelp": "设置 Gateway 在本机绑定的 IP 地址和端口。多个地址用逗号分隔。",
     "listenAddress": "绑定地址",
     "nextStart": "重启后生效",

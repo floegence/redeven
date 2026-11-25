@@ -4104,6 +4104,8 @@
   "gatewayNetwork": {
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "Écoute locale",
+    "forwardTo": "Rediriger {address} vers",
+    "noForwarding": "Connexion directe uniquement",
     "listenHelp": "Définissez les adresses IP et les ports locaux auxquels Gateway se lie. Séparez plusieurs entrées par des virgules.",
     "listenAddress": "Adresses d’écoute",
     "nextStart": "Après redémarrage",

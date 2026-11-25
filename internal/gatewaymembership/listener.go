@@ -72,8 +72,13 @@ func originAllowed(store *Store, request *http.Request) bool {
 }
 
 func (l *Listener) Server(tlsConfig *tls.Config, egress http.Handler, clients ...http.Handler) (*flowersec.WebSocketHTTPServer, error) {
+	return l.ServerForBinding("", tlsConfig, egress, clients...)
+}
+
+func (l *Listener) ServerForBinding(binding string, tlsConfig *tls.Config, egress http.Handler, clients ...http.Handler) (*flowersec.WebSocketHTTPServer, error) {
 	return flowersec.NewWebSocketHTTPServer(flowersec.WebSocketHTTPServerOptions{
-		Handler: l.acceptor.Handler(), AuthorizeWebSocketRequest: l.store.AllowsHost, ApplicationHandler: l.applicationHandler(egress, clients...),
+		DirectIngressAliases: func() []string { return l.store.directIngressAliases(binding) },
+		Handler:              l.acceptor.Handler(), AuthorizeWebSocketRequest: l.store.AllowsHost, ApplicationHandler: l.applicationHandler(egress, clients...),
 		TLSConfig: tlsConfig, ReadHeaderTimeout: 10 * time.Second,
 	})
 }

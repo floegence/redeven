@@ -569,6 +569,7 @@ export function gatewayRecordToSourceWithCatalog(
     active_listener_addresses?: readonly string[];
     listener_restart_required?: boolean;
     allowed_hosts?: readonly string[];
+    forwarded_origins?: DesktopGatewaySource['forwarded_origins'];
     endpoint_last_used_at?: DesktopGatewaySource['endpoint_last_used_at'];
     permissions?: DesktopGatewaySource['permissions'];
     policy?: DesktopGatewaySource['policy'];
@@ -598,6 +599,7 @@ export function gatewayRecordToSourceWithCatalog(
     active_listener_addresses: catalog.active_listener_addresses,
     listener_restart_required: catalog.listener_restart_required,
     allowed_hosts: catalog.allowed_hosts,
+    forwarded_origins: catalog.forwarded_origins,
     endpoint_last_used_at: catalog.endpoint_last_used_at,
     endpoints: catalog.endpoints,
     environments: [...(catalog.environments ?? [])],

@@ -60,6 +60,7 @@ func (s *Store) Readdress(origin, listen string) error {
 		}
 	}
 	next := s.clone()
+	endpoint.ForwardedOrigins = retainedForwarding(endpoint.ForwardedOrigins, endpoint.ListenAddresses, advertised)
 	next.Endpoint = endpoint
 	next.AdvertisedEndpoints = advertised
 	// Outstanding access tickets contain the old audience; they cannot authorize

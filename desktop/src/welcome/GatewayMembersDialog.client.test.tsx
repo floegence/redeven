@@ -71,6 +71,24 @@ describe('Gateway member management', () => {
     button(i18n.t('gatewayNetwork.save')).click(); await settle();
     expect(perform).toHaveBeenCalledWith(expect.objectContaining({ kind: 'update_gateway_network_settings', settings: expect.objectContaining({ listen_addresses: ['127.0.0.1:7444'] }) }));
   });
+  it('revokes port forwarding without deleting the public endpoint', async () => {
+    const perform = vi.fn().mockResolvedValue({ ok: true, outcome: 'gateway_endpoints_updated' });
+    const address = gateway.endpoints![0]!.address;
+    const binding = '127.0.0.1:7444';
+    mount(perform, undefined, { ...gateway, listener_addresses: [binding], forwarded_origins: { [address]: binding } }, 'connection');
+    await settle();
+    document.querySelector<HTMLDetailsElement>('[data-gateway-network-advanced]')!.open = true;
+    const trigger = document.querySelector<HTMLElement>('[data-gateway-network-advanced] [data-floe-dropdown-trigger]')!;
+    expect(trigger.getAttribute('aria-label')).toBe(i18n.t('gatewayNetwork.forwardTo', {address}));
+    expect(trigger.textContent).toContain(binding);
+    trigger.click(); await settle();
+    const menu = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    const direct = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.trim() === i18n.t('gatewayNetwork.noForwarding'))!;
+    direct.click(); await settle();
+    button(i18n.t('gatewayNetwork.save')).click(); await settle();
+    expect(perform).toHaveBeenCalledExactlyOnceWith({kind:'update_gateway_network_settings',connection_id:gateway.connection_id,
+      settings:{listen_addresses:[binding],allowed_hosts:[],endpoints:gateway.endpoints,forwarded_origins:{}}});
+  });
   it.each([
     ['ATTACHMENT_DENIED', 'gatewayMembers.memberDenied'],
     ['ATTACHMENT_CAPACITY', 'gatewayMembers.memberCapacity'],

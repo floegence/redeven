@@ -4102,6 +4102,8 @@
   "gatewayNetwork": {
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "Lokaler Listener",
+    "forwardTo": "{address} weiterleiten an",
+    "noForwarding": "Nur direkte Verbindung",
     "listenHelp": "Legen Sie die lokalen IP-Adressen und Ports fest, an die Gateway gebunden wird. Trennen Sie mehrere Einträge durch Kommas.",
     "listenAddress": "Bind-Adressen",
     "nextStart": "Nach Neustart wirksam",

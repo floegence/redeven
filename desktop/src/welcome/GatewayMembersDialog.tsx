@@ -59,6 +59,7 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
   const [endpointDraft, setEndpointDraft] = createSignal<GatewayEndpoint[]>([]);
   const [listenDraft, setListenDraft] = createSignal('');
   const [hostsDraft, setHostsDraft] = createSignal('');
+  const [forwardingDraft, setForwardingDraft] = createSignal<Readonly<Record<string,string>>>({});
   const [savedNetwork, setSavedNetwork] = createSignal('');
   const [networkFieldError, setNetworkFieldError] = createSignal<'listen' | 'hosts'>();
   let listenInput: HTMLInputElement | undefined, hostsInput: HTMLInputElement | undefined, networkAdvanced: HTMLDetailsElement | undefined;
@@ -78,7 +79,8 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     setSavedEndpoints(props.gateway?.endpoints ?? []);
     const listen = props.gateway?.listener_addresses?.length ? props.gateway.listener_addresses : [props.gateway?.listener_address || ':7443'];
     setListenDraft(listen.join(', ')); setHostsDraft((props.gateway?.allowed_hosts ?? []).join(', '));
-    setSavedNetwork(JSON.stringify({listen:listen.join(', '), hosts:(props.gateway?.allowed_hosts ?? []).join(', '), endpoints:props.gateway?.endpoints ?? []}));
+    setForwardingDraft(props.gateway?.forwarded_origins ?? {});
+    setSavedNetwork(networkSnapshot());
     setNetworkFieldError(undefined); setNetworkSaved(false); setRestartRequired(props.gateway?.listener_restart_required === true);
   });
   onCleanup(() => { generation++; if (removalTimer !== undefined) window.clearTimeout(removalTimer); });
@@ -179,7 +181,13 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     if (result) { setDraftPolicy(undefined); setSavingPolicy(false); }
   }
   const entries = (value: string) => value.split(/[,\n]/u).map(item => item.trim()).filter(Boolean);
-  const networkDirty = () => JSON.stringify({listen:listenDraft(),hosts:hostsDraft(),endpoints:normalizedEndpoints()}) !== savedNetwork();
+  const forwardingBindings = () => entries(listenDraft()).map(gatewayListenAddress).filter((value): value is string => value !== null);
+  const forwarding = () => Object.fromEntries(normalizedEndpoints().flatMap(({address}) => {
+    const binding = forwardingDraft()[address];
+    return binding && forwardingBindings().includes(binding) ? [[address,binding]] : [];
+  }));
+  function networkSnapshot() { return JSON.stringify({listen:listenDraft(),hosts:hostsDraft(),endpoints:normalizedEndpoints(),forwarding:forwarding()}); }
+  const networkDirty = () => networkSnapshot() !== savedNetwork();
   createEffect(on(() => props.gateway, source => untrack(() => {
     if (!source || source.connection_id !== gatewayID || busy() || networkDirty()) return;
     const endpoints = source.endpoints ?? [];
@@ -187,7 +195,8 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     const listen = source.listener_addresses?.length ? source.listener_addresses : [source.listener_address || ':7443'];
     setSavedEndpoints(endpoints); setEndpointDraft([...endpoints]);
     setListenDraft(listen.join(', ')); setHostsDraft((source.allowed_hosts ?? []).join(', '));
-    setSavedNetwork(JSON.stringify({listen:listenDraft(),hosts:hostsDraft(),endpoints}));
+    setForwardingDraft(source.forwarded_origins ?? {});
+    setSavedNetwork(networkSnapshot());
   })));
   function invalidNetworkField(field: 'listen' | 'hosts') {
     setNetworkFieldError(field); setError(props.i18n.t(field === 'listen' ? 'gatewayNetwork.invalidListen' : 'gatewayNetwork.invalidHosts'));
@@ -205,12 +214,16 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
     setNetworkFieldError(undefined);
     const endpoints = normalizedEndpoints();
     const changedBinding = listen.join(', ') !== (props.gateway.listener_addresses?.join(', ') || props.gateway.listener_address || ':7443');
-    const result = await perform({ kind: 'update_gateway_network_settings', connection_id: props.gateway.connection_id, settings:{listen_addresses:listen as string[],allowed_hosts:hosts as string[],endpoints} });
+    const mappings = forwarding();
+    const requested = {listen_addresses:listen as string[],allowed_hosts:hosts as string[],endpoints,
+      ...(Object.keys(mappings).length || Object.keys(props.gateway.forwarded_origins ?? {}).length ? {forwarded_origins:mappings} : {})};
+    const result = await perform({ kind: 'update_gateway_network_settings', connection_id: props.gateway.connection_id, settings:requested });
     if (result) {
-      const settings = result.gateway_network_settings?.settings ?? {listen_addresses:listen as string[],allowed_hosts:hosts as string[],endpoints};
+      const settings = result.gateway_network_settings?.settings ?? requested;
       setSavedEndpoints(settings.endpoints); setEndpointDraft([...settings.endpoints]); setInvitation(undefined);
       setListenDraft(settings.listen_addresses.join(', ')); setHostsDraft(settings.allowed_hosts.join(', '));
-      setSavedNetwork(JSON.stringify({listen:listenDraft(),hosts:hostsDraft(),endpoints:settings.endpoints}));
+      setForwardingDraft(settings.forwarded_origins ?? {});
+      setSavedNetwork(networkSnapshot());
       setRestartRequired(result.gateway_network_settings?.restart_required ?? changedBinding); setNetworkSaved(true);
     }
   }
@@ -264,6 +277,12 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
       <details ref={networkAdvanced} data-gateway-network-advanced class="redeven-gateway-disclosure redeven-gateway-network-advanced group">
         <summary class="redeven-gateway-network-summary"><span class="redeven-gateway-item-name"><Shield aria-hidden="true" />{props.i18n.t('gatewayNetwork.advanced')}</span><span class="redeven-gateway-network-summary-status">{props.i18n.t(entries(hostsDraft()).length ? 'gatewayNetwork.restrictedHosts' : 'gatewayNetwork.allHosts',{count:entries(hostsDraft()).length})}</span><ChevronDown aria-hidden="true" /></summary>
         <div class="redeven-gateway-network-advanced__content">
+          <KeyedFor each={normalizedEndpoints().filter(endpoint => gatewayConnectionOrigin(endpoint.address))} by={endpoint => endpoint.endpoint_id}>{endpoint =>
+            <GatewayPicker label={props.i18n.t('gatewayNetwork.forwardTo', {address:endpoint().address})} placeholder=""
+              disabled={props.available === false || busy() || !props.gateway?.permissions?.manage_network}
+              value={forwarding()[endpoint().address] ?? 'direct'} options={[{value:'direct',label:props.i18n.t('gatewayNetwork.noForwarding')},...forwardingBindings().map(binding => ({value:binding,label:binding}))]}
+              onChange={value => { setForwardingDraft(current => ({...current,[endpoint().address]:value === 'direct' ? '' : value})); setNetworkSaved(false); }} />
+          }</KeyedFor>
           <div class="redeven-gateway-setting-label"><label for="gateway-allowed-hosts">{props.i18n.t('gatewayNetwork.allowedHosts')}</label><DesktopTooltip content={props.i18n.t('gatewayNetwork.hostsHelp')}><button type="button" class="redeven-gateway-help-trigger" aria-label={props.i18n.t('gatewayNetwork.hostsHelp')}><HelpIcon aria-hidden="true" /></button></DesktopTooltip></div>
           <Input ref={hostsInput} aria-invalid={networkFieldError() === 'hosts' || undefined} id="gateway-allowed-hosts" class="redeven-gateway-network-input" value={hostsDraft()} placeholder={props.i18n.t('gatewayNetwork.allowedHostsPlaceholder')} size="sm" spellcheck={false} disabled={props.available === false || busy() || !props.gateway?.permissions?.manage_network} onInput={event => { setHostsDraft(event.currentTarget.value); setNetworkSaved(false); setNetworkFieldError(undefined); setError(''); }} />
         </div>

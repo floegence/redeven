@@ -32,6 +32,7 @@ func TestNetworkSettingsSaveKeepsLiveListenerAndAppliesOnRestart(t *testing.T) {
 	defer admin.Close()
 	settings := server.members.NetworkSettings()
 	settings.ListenAddresses = []string{"[::1]:0"}
+	settings.ForwardedOrigins = map[string]string{settings.Endpoints[0].Address: settings.ListenAddresses[0]}
 	settings.AllowedHosts = []string{"gateway.internal"}
 	raw, _ := json.Marshal(gp.NetworkSettingsRequest{ProtocolVersion: gp.Version, Settings: settings})
 	request := httptest.NewRequest("POST", "http://127.0.0.1/gateway/v6/network-settings", bytes.NewReader(raw))

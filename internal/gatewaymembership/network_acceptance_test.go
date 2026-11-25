@@ -98,7 +98,8 @@ func TestRuntimeNetworkEndpointAcceptance(t *testing.T) {
 	}
 	lanEndpoint := gp.GatewayEndpoint{EndpointID: "lan", Address: lanAddress, Scope: gp.GatewayEndpointLAN, Priority: 0}
 	publicEndpoint := gp.GatewayEndpoint{EndpointID: "public", Address: publicAddress, Scope: gp.GatewayEndpointPublic, Priority: 1}
-	if err := store.UpdateEndpoints([]gp.GatewayEndpoint{publicEndpoint, lanEndpoint}); err != nil {
+	settings := gp.GatewayNetworkSettings{ListenAddresses: []string{lan.Addr().String(), private.Addr().String()}, Endpoints: []gp.GatewayEndpoint{publicEndpoint, lanEndpoint}, ForwardedOrigins: map[string]string{publicAddress: private.Addr().String(), lanAddress: lan.Addr().String()}}
+	if err := store.UpdateNetworkSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	connections := NewConnections(gatewayflow.New(0, 0))
@@ -112,11 +113,11 @@ func TestRuntimeNetworkEndpointAcceptance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lanServer, err := endpoint.Server(trust, nil)
+	lanServer, err := endpoint.ServerForBinding(lan.Addr().String(), trust, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	privateServer, err := endpoint.Server(trust, nil)
+	privateServer, err := endpoint.ServerForBinding(private.Addr().String(), trust, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,6 +192,14 @@ func TestRuntimeNetworkEndpointAcceptance(t *testing.T) {
 	}
 	if _, err := store.MemberOffer(mustClientLeaf(t, current()), publicEndpoint); !errors.Is(err, errGatewayUnavailable) {
 		t.Fatalf("deleted endpoint was accepted: %v", err)
+	}
+	if len(store.directIngressAliases(private.Addr().String())) != 0 {
+		t.Fatal("an inventory edit retained the removed alias or authorized the replacement")
+	}
+	settings.Endpoints = []gp.GatewayEndpoint{newEndpoint}
+	settings.ForwardedOrigins = map[string]string{newAddress: private.Addr().String()}
+	if err := store.UpdateNetworkSettings(settings); err != nil {
+		t.Fatal(err)
 	}
 	closePublic()
 	waitGatewayCondition(t, ctx, func() bool { return runtime.Snapshot().State != flowersec.ConnectionConnected })

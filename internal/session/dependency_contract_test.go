@@ -23,12 +23,12 @@ import (
 
 const (
 	flowersecGoModule    = "github.com/floegence/flowersec/flowersec-go/v7"
-	flowersecGoVersion   = "v7.2.1"
+	flowersecGoVersion   = "v7.3.0"
 	flowersecCorePackage = "@floegence/flowersec-core"
 	flowersecCoreVersion = "7.2.1"
 	floeWebappVersion    = "0.105.2"
 	floeEnvCoreVersion   = floeWebappVersion
-	floretVersion        = "v7.121.5"
+	floretVersion        = "v7.122.1"
 )
 
 var flowersecNPMPackages = []string{

@@ -34,9 +34,10 @@ type GatewayPermissions struct {
 }
 
 type GatewayNetworkSettings struct {
-	ListenAddresses []string          `json:"listen_addresses"`
-	AllowedHosts    []string          `json:"allowed_hosts"`
-	Endpoints       []GatewayEndpoint `json:"endpoints"`
+	ForwardedOrigins map[string]string `json:"forwarded_origins,omitempty"`
+	ListenAddresses  []string          `json:"listen_addresses"`
+	AllowedHosts     []string          `json:"allowed_hosts"`
+	Endpoints        []GatewayEndpoint `json:"endpoints"`
 }
 type NetworkSettingsRequest struct {
 	ProtocolVersion string                 `json:"protocol_version"`
@@ -49,6 +50,7 @@ type NetworkSettingsResponse struct {
 }
 
 type GatewayMetadata struct {
+	ForwardedOrigins            map[string]string  `json:"forwarded_origins,omitempty"`
 	GatewayID                   string             `json:"gateway_id"`
 	DisplayName                 string             `json:"display_name"`
 	GatewayPublicKeyFingerprint string             `json:"gateway_public_key_fingerprint"`

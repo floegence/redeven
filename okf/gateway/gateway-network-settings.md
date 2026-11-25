@@ -16,6 +16,8 @@ Verified host admin atomically saves share endpoints/listeners/Host restrictions
 
 Saving never restarts the service.
 
+For TCP port forwarding with end-to-end TLS, map each forwarded HTTPS origin to its local listener binding. A new Gateway with a single explicit public URL and one binding registers that pair. Network settings can add, move or revoke mappings without restarting an unchanged listener. The share-address inventory cannot grant forwarding: removing an address drops its mapping. Membership invitations carry public addresses, not listener topology. TLS, original HTTP authority and one-time session authorization still apply.
+
 A runtime-selected ephemeral port is reported as an active address rather than replacing the configured `:0` binding.
 
 When the service cannot start, verified host maintenance can pass explicit bind addresses through a confirmed reinstall. The IPC and host owner validate one to sixteen unique bindings before mutation; the lifecycle fingerprint includes the bindings. No address is chosen after an error. Rebuild confirmation reviews bindings separately from the destructive reset. Ordinary reinstall can correct an occupied port while preserving configuration and the existing recovery archive. Listener-only host changes preserve TLS authority and do not require or publish share endpoints; fresh configuration accepts multiple bindings.

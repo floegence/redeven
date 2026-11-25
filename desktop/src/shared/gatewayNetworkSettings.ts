@@ -57,5 +57,10 @@ export function normalizeGatewayNetworkSettings(value: unknown): GatewayNetworkS
     endpoints.push({endpoint_id:item.endpoint_id,address:item.address,scope:item.scope as GatewayEndpoint['scope'],priority:Number(item.priority)});
   }
   if (new Set(endpoints.map(item => item.endpoint_id)).size !== endpoints.length || new Set(endpoints.map(item => item.address)).size !== endpoints.length) return null;
-  return {listen_addresses:listen as string[],allowed_hosts:hosts as string[],endpoints};
+  const settings = {listen_addresses:listen,allowed_hosts:hosts as string[],endpoints};
+  if (candidate.forwarded_origins === undefined) return settings;
+  if (!candidate.forwarded_origins || typeof candidate.forwarded_origins !== 'object' || Array.isArray(candidate.forwarded_origins)) return null;
+  const forwarding = Object.entries(candidate.forwarded_origins);
+  if (!forwarding.every(([origin,binding]) => endpoints.some(endpoint => endpoint.address === origin) && typeof binding === 'string' && listen.includes(binding))) return null;
+  return {...settings, forwarded_origins:Object.fromEntries(forwarding) as Record<string,string>};
 }

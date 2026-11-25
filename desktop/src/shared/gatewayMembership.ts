@@ -87,6 +87,7 @@ export type GatewayAuthorizedClient = Readonly<{
 }>;
 
 export type GatewayNetworkSettings = Readonly<{
+ forwarded_origins?: Readonly<Record<string,string>>;
  listen_addresses: readonly string[];
  allowed_hosts: readonly string[];
  endpoints: readonly GatewayEndpoint[];

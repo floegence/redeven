@@ -63,6 +63,34 @@ func TestAllowedHostsMatchRequestAuthorityWithoutTrustingForwardedHeaders(t *tes
 	}
 }
 
+func TestForwardedOriginsRequireExactConfiguredBinding(t *testing.T) {
+	store, identity := membershipStore(t)
+	settings := store.NetworkSettings()
+	origin := settings.Endpoints[0].Address
+	settings.ListenAddresses = []string{"127.0.0.1:8001", "127.0.0.1:8002"}
+	settings.ForwardedOrigins = map[string]string{origin: settings.ListenAddresses[0]}
+	if err := store.UpdateNetworkSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := NewStore(store.path, identity, "", "", store.hooks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reopened.directIngressAliases(settings.ListenAddresses[0])) != 1 || len(reopened.directIngressAliases(settings.ListenAddresses[1])) != 0 {
+		t.Fatal("forwarding does not match its saved listener")
+	}
+	for _, invalid := range []map[string]string{{"https://other.example": settings.ListenAddresses[0]}, {origin: "127.0.0.1:8443"}} {
+		settings.ForwardedOrigins = invalid
+		if err := reopened.UpdateNetworkSettings(settings); err == nil {
+			t.Fatal("accepted an unconfigured origin or binding")
+		}
+	}
+	settings.ForwardedOrigins = map[string]string{}
+	if err := reopened.UpdateNetworkSettings(settings); err != nil || len(reopened.directIngressAliases(settings.ListenAddresses[0])) != 0 {
+		t.Fatal("failed to revoke forwarding while retaining the endpoint", err)
+	}
+}
+
 func TestNetworkSettingsRejectInvalidAndFailedWritesAtomically(t *testing.T) {
 	s, _ := membershipStore(t)
 	before, _ := os.ReadFile(s.path)
@@ -98,6 +126,7 @@ func TestCurrentNetworkSettingsPreserveHostnameBindingsAndRejectDrift(t *testing
 	old.SchemaVersion = 6
 	old.Endpoint.ListenAddress = "localhost:7443"
 	old.Endpoint.ListenAddresses = []string{"localhost:7443"}
+	old.Endpoint.ForwardedOrigins = nil
 	old.Endpoint.AllowedHosts = []string{}
 	if err := gatewaystate.Write(s.path, old); err != nil {
 		t.Fatal(err)

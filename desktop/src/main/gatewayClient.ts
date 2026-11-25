@@ -31,6 +31,7 @@ export type GatewayCatalogResponse = Readonly<{
     active_listener_addresses?: readonly string[];
     listener_restart_required?: boolean;
     allowed_hosts?: readonly string[];
+    forwarded_origins?: Readonly<Record<string,string>>;
     endpoint_last_used_at?: Readonly<Record<string, number>>;
     endpoints: readonly GatewayEndpoint[]; tls_root_pem: string; permissions: GatewayPermissions;
   }>;
@@ -139,6 +140,7 @@ export function normalizeGatewayCatalogResponse(value: unknown): GatewayCatalogR
       active_listener_addresses: Array.isArray(gateway.active_listener_addresses) ? gateway.active_listener_addresses.map(value => text(value)) : [],
       listener_restart_required: gateway.listener_restart_required === true,
       allowed_hosts: Array.isArray(gateway.allowed_hosts) ? gateway.allowed_hosts.map(value => text(value)) : [],
+      forwarded_origins: gateway.forwarded_origins === undefined ? undefined : Object.fromEntries(Object.entries(object(gateway.forwarded_origins)).map(([origin,binding]) => [gatewayShareOrigin(origin),text(binding)])),
       endpoint_last_used_at: Object.fromEntries(Object.entries(object(gateway.endpoint_last_used_at ?? {})).map(([key, value]) => [id(key), integer(value, 0)])),
       tls_root_pem: text(gateway.tls_root_pem, 16_384), permissions: permissions(gateway.permissions),
     }, attachments, policy: policy(item.policy), revision: integer(item.revision, 1),

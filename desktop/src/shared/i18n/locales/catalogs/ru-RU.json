@@ -4151,6 +4151,8 @@
   "gatewayNetwork": {
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "Локальный слушатель",
+    "forwardTo": "Перенаправить {address} на",
+    "noForwarding": "Только прямое подключение",
     "listenHelp": "Укажите локальные IP-адреса и порты, к которым привязывается Gateway. Разделяйте несколько записей запятыми.",
     "listenAddress": "Адреса привязки",
     "nextStart": "После перезапуска",

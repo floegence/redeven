@@ -9,6 +9,7 @@ func TestListenerRecoveryWithoutPublishedEndpoints(t *testing.T) {
 	store, identity := membershipStore(t)
 	settings := store.NetworkSettings()
 	settings.Endpoints = nil
+	settings.ForwardedOrigins = nil
 	if err := store.UpdateNetworkSettings(settings); err != nil {
 		t.Fatal(err)
 	}

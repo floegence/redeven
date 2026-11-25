@@ -290,8 +290,8 @@ func (s *Server) Start(ctx context.Context) (*http.Server, []net.Listener, error
 	}), ReadHeaderTimeout: 10 * time.Second}
 	ctx, cancel := context.WithCancel(ctx)
 	starters := []func(){}
-	for _, member := range listeners[1:] {
-		memberServer, err := s.memberListener.Server(tlsConfig.Clone(), s.egress, s.PublicHandler())
+	for index, member := range listeners[1:] {
+		memberServer, err := s.memberListener.ServerForBinding(bindings[index], tlsConfig.Clone(), s.egress, s.PublicHandler())
 		if err != nil {
 			cancel()
 			shutdown()
@@ -462,6 +462,9 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	metadata.ActiveListenerAddresses = append([]string{}, s.listenerAddresses...)
 	metadata.ListenerRestartRequired = metadata.ListenerRunning && !slices.Equal(s.activeBindings, endpoint.ListenAddresses)
 	metadata.AllowedHosts = append([]string{}, endpoint.AllowedHosts...)
+	if client.Permissions.ManageNetwork {
+		metadata.ForwardedOrigins = endpoint.ForwardedOrigins
+	}
 	s.listenerMu.Unlock()
 	metadata.EndpointLastUsedAt = s.members.EndpointUsage()
 	metadata.Endpoints, metadata.TLSRootPEM, metadata.Permissions = s.members.Endpoints(), endpoint.RootPEM, client.Permissions

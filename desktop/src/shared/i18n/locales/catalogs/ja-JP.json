@@ -4096,6 +4096,8 @@
   "gatewayNetwork": {
     "addressPlaceholder": "https://gateway.example.com:7443",
     "listenTitle": "ローカルリスナー",
+    "forwardTo": "{address} の転送先",
+    "noForwarding": "直接接続のみ",
     "listenHelp": "Gateway がローカルでバインドする IP アドレスとポートを指定します。複数の場合はカンマで区切ります。",
     "listenAddress": "バインドアドレス",
     "nextStart": "再起動後に適用",

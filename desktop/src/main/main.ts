@@ -5955,6 +5955,7 @@ async function syncGatewayRecord(
         active_listener_addresses: catalog.gateway.active_listener_addresses,
         listener_restart_required: catalog.gateway.listener_restart_required,
         allowed_hosts: catalog.gateway.allowed_hosts,
+        forwarded_origins: catalog.gateway.forwarded_origins,
         endpoint_last_used_at: catalog.gateway.endpoint_last_used_at,
         endpoints: catalog.gateway.endpoints, hook_status: catalog.hook_status,
         environments: catalogEnvironments,

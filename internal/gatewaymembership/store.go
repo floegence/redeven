@@ -37,15 +37,16 @@ type GatewayIdentity struct {
 }
 
 type Endpoint struct {
-	URL                string   `json:"url"`
-	ListenAddress      string   `json:"listen_address"`
-	ListenAddresses    []string `json:"listen_addresses,omitempty"`
-	AllowedHosts       []string `json:"allowed_hosts"`
-	CertificateOrigins []string `json:"certificate_origins,omitempty"`
-	RootPEM            string   `json:"root_pem"`
-	RootKeyPEM         string   `json:"root_key_pem"`
-	CertificatePEM     string   `json:"certificate_pem"`
-	PrivateKeyPEM      string   `json:"private_key_pem"`
+	ForwardedOrigins   map[string]string `json:"forwarded_origins,omitempty"`
+	URL                string            `json:"url"`
+	ListenAddress      string            `json:"listen_address"`
+	ListenAddresses    []string          `json:"listen_addresses,omitempty"`
+	AllowedHosts       []string          `json:"allowed_hosts"`
+	CertificateOrigins []string          `json:"certificate_origins,omitempty"`
+	RootPEM            string            `json:"root_pem"`
+	RootKeyPEM         string            `json:"root_key_pem"`
+	CertificatePEM     string            `json:"certificate_pem"`
+	PrivateKeyPEM      string            `json:"private_key_pem"`
 }
 
 func (Endpoint) String() string   { return "Gateway.MemberEndpoint" }
@@ -149,6 +150,9 @@ func NewStore(path string, identity GatewayIdentity, endpointURL, listen string,
 		s.state = memberState{SchemaVersion: 6, GatewayID: identity.ID, Revision: 1, Endpoint: endpoint, Policy: gp.GatewayPolicy{Revision: 1, Destinations: []string{}}, Members: map[string]MemberRecord{}, Invitations: map[string]invitationRecord{}, Admissions: map[string]Admission{}}
 		if confirmedURL != "" {
 			s.state.AdvertisedEndpoints = []gp.GatewayEndpoint{{EndpointID: "endpoint_primary", Address: endpoint.URL, Scope: gp.GatewayEndpointLAN, Priority: 0}}
+			if len(endpoint.ListenAddresses) == 1 {
+				s.state.Endpoint.ForwardedOrigins = map[string]string{endpoint.URL: endpoint.ListenAddress}
+			}
 		}
 		if err := gatewaystate.Write(path, s.state); err != nil {
 			return nil, err
@@ -162,7 +166,7 @@ func NewStore(path string, identity GatewayIdentity, endpointURL, listen string,
 	if len(s.state.Endpoint.ListenAddresses) == 0 {
 		return nil, ErrState
 	}
-	if _, err := normalizeNetworkSettings(gp.GatewayNetworkSettings{ListenAddresses: s.state.Endpoint.ListenAddresses, AllowedHosts: s.state.Endpoint.AllowedHosts, Endpoints: s.state.AdvertisedEndpoints}); err != nil {
+	if _, err := normalizeNetworkSettings(gp.GatewayNetworkSettings{ListenAddresses: s.state.Endpoint.ListenAddresses, AllowedHosts: s.state.Endpoint.AllowedHosts, Endpoints: s.state.AdvertisedEndpoints, ForwardedOrigins: s.state.Endpoint.ForwardedOrigins}); err != nil {
 		return nil, ErrState
 	}
 	for _, address := range s.state.Endpoint.ListenAddresses {
@@ -278,7 +282,13 @@ func (s *Store) DurableSnapshot() ([]MemberRecord, gp.GatewayPolicy, int64, erro
 	return s.recordsLocked(), policy, s.state.Revision, nil
 }
 
-func (s *Store) Endpoint() Endpoint { s.mu.Lock(); defer s.mu.Unlock(); return s.state.Endpoint }
+func (s *Store) Endpoint() Endpoint {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	endpoint := s.state.Endpoint
+	endpoint.ForwardedOrigins = maps.Clone(endpoint.ForwardedOrigins)
+	return endpoint
+}
 
 func (s *Store) Endpoints() []gp.GatewayEndpoint {
 	s.mu.Lock()
@@ -309,6 +319,7 @@ func (s *Store) UpdateEndpoints(endpoints []gp.GatewayEndpoint) error {
 		}
 		next := s.clone()
 		next.AdvertisedEndpoints = nil
+		next.Endpoint.ForwardedOrigins = nil
 		next.Admissions = map[string]Admission{}
 		return s.commit(next)
 	}
@@ -334,6 +345,7 @@ func (s *Store) UpdateEndpoints(endpoints []gp.GatewayEndpoint) error {
 	}
 	next := s.clone()
 	next.Endpoint = updated
+	next.Endpoint.ForwardedOrigins = retainedForwarding(updated.ForwardedOrigins, updated.ListenAddresses, endpoints)
 	next.AdvertisedEndpoints = append([]gp.GatewayEndpoint(nil), endpoints...)
 	next.Admissions = map[string]Admission{}
 	return s.commit(next)
