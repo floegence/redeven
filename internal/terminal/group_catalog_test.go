@@ -57,6 +57,78 @@ func TestTerminalGroupNamingRPCCompatibility(t *testing.T) {
 	}
 }
 
+func TestTerminalGroupShellChoiceCompatibility(t *testing.T) {
+	dir := t.TempDir()
+	manager := NewManager("/bin/sh", dir, dir, nil)
+	if err := manager.EnablePersistentGroups(filepath.Join(dir, "groups.sqlite")); err != nil {
+		t.Fatal(err)
+	}
+	router := sessionrpc.NewRouter()
+	registerTerminalGroupRPCs(manager, router, &session.Meta{CanWrite: true, CanExecute: true}, nil)
+	call := func(method uint32, req, resp any) {
+		t.Helper()
+		if err := router.Call(t.Context(), method, req, resp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var mutation terminalGroupMutationResp
+	for _, shell := range []string{"", "sh"} {
+		call(TypeID_TERMINAL_GROUP_CREATE, map[string]any{"scoped_names": true, "shell_choices": true, "shell": shell, "name": "project", "default_working_dir": dir}, &mutation)
+	}
+	id := mutation.Group.ID
+	var legacy terminalGroupListResp
+	call(TypeID_TERMINAL_GROUP_LIST, map[string]any{"scoped_names": true}, &legacy)
+	if legacy.Groups[1].Name == legacy.Groups[2].Name {
+		t.Fatal("ambiguous old catalog")
+	}
+	call(TypeID_TERMINAL_GROUP_UPDATE, map[string]any{"scoped_names": true, "group_id": id, "name": legacy.Groups[2].Name, "launcher": "", "default_working_dir": dir}, &mutation)
+	if err := manager.groupCatalog.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.EnablePersistentGroups(filepath.Join(dir, "groups.sqlite")); err != nil {
+		t.Fatal(err)
+	}
+	defer manager.groupCatalog.Close()
+	var snapshot map[string]any
+	call(TypeID_TERMINAL_GROUP_LIST, map[string]any{"scoped_names": true, "shell_choices": true}, &snapshot)
+	group := snapshot["groups"].([]any)[2].(map[string]any)
+	if group["shell"] != "sh" || group["id"] != id || group["name"] != "project" || snapshot["shell_inventory"] == nil {
+		t.Fatal(snapshot)
+	}
+}
+
+func TestMissingGroupShellDoesNotSubstituteOrPreventDirectoryEdits(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "task-shell")
+	if err := os.Symlink("/bin/sh", path); err != nil {
+		t.Fatal(err)
+	}
+	manager := NewManager(path, home, filepath.Join(home, "integration"), nil)
+	t.Cleanup(manager.Cleanup)
+	_, group, err := manager.createGroup("project", home, "shell:task-shell", false, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.createGroupTerminal(group.ID, "", "", true); err == nil || len(manager.term.ListSessions()) != 0 {
+		t.Fatal("missing shell created or substituted a session", err)
+	}
+	if _, edited, err := manager.UpdateGroup(group.ID, nil, &home); err != nil || edited.Shell != "task-shell" {
+		t.Fatal(edited, err)
+	}
+	if _, err := manager.createGroupTerminal(group.ID, "ordinary", "", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := groupChoice("pi", "bash", true); err == nil {
+		t.Fatal("accepted an agent-specific shell")
+	}
+	if _, err := groupChoice("", "/bin/sh", true); err == nil {
+		t.Fatal("accepted a client-provided executable path")
+	}
+}
+
 func TestGroupNamesMigrateV5WithoutRenamingExistingGroups(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "groups.sqlite")
@@ -126,7 +198,10 @@ func TestGroupNamesScopedToLauncher(t *testing.T) {
 	if catalog.Snapshot().Revision != before.Revision {
 		t.Fatal("conflicts changed revision")
 	}
-	legacy := terminalGroupListForClient(catalog.Snapshot(), false).Groups
+	legacy := catalog.Snapshot().Groups
+	for index := range legacy {
+		legacy[index] = legacy[index].forClient(false, false)
+	}
 	if legacy[1].Name != "Project" || legacy[2].Name != "project 2" || legacy[2].ID != second.ID {
 		t.Fatal(legacy)
 	}

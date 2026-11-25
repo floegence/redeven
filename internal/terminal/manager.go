@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -61,6 +62,7 @@ func terminalSemanticHistoryRPCPayloadSize(chunk termgo.SemanticHistoryChunk) (i
 }
 
 type Manager struct {
+	shellResolver fixedShellResolver
 	agentCacheDir string
 	agentSessions map[string]*groupAgentSession
 	agentHomeAbs  string
@@ -192,12 +194,21 @@ type fixedShellResolver struct {
 func (r fixedShellResolver) ResolveShell(logger termgo.Logger) string {
 	shell := strings.TrimSpace(r.shell)
 	if shell != "" {
-		if _, err := os.Stat(shell); err == nil {
-			return shell
+		if path, err := exec.LookPath(shell); err == nil && filepath.IsAbs(path) {
+			return path
 		}
 		logger.Warn("configured shell missing; falling back", "shell", shell)
 	}
-	return termgo.DefaultShellResolver{}.ResolveShell(logger)
+	candidate := termgo.DefaultShellResolver{}.ResolveShell(logger)
+	if path, err := exec.LookPath(candidate); err == nil && filepath.IsAbs(path) {
+		return path
+	}
+	for _, fallback := range []string{"/bin/bash", "/bin/zsh", "/bin/sh"} {
+		if path, err := exec.LookPath(fallback); err == nil {
+			return path
+		}
+	}
+	return candidate
 }
 
 func (r fixedShellResolver) ResolveShellContext(ctx context.Context, logger termgo.Logger) (string, error) {
@@ -245,6 +256,7 @@ func NewManagerWithScope(shell string, scope *filesystemscope.Registry, shellIni
 	}
 
 	m := &Manager{
+		shellResolver:                 fixedShellResolver{shell: shell},
 		agentCacheDir:                 filepath.Join(filepath.Dir(shellInitBaseDir), "group-agents"),
 		agentSessions:                 make(map[string]*groupAgentSession),
 		agentHomeAbs:                  scope.HomePathAbs(),
@@ -985,11 +997,18 @@ func (m *Manager) createGroupTerminal(groupID, name, workingDir string, useGroup
 	if workingDir == "" || useGroupLauncher {
 		workingDir = group.DefaultWorkingDir
 	}
-	launcher := ""
+	launcher, shell := "", ""
 	if useGroupLauncher {
 		launcher = group.Launcher
+		if group.Shell != "" {
+			path, err := m.resolveGroupShell(group.Shell)
+			if err != nil {
+				return nil, &sessionrpc.Error{Code: 409, Message: err.Error()}
+			}
+			shell = path
+		}
 	}
-	sess, err := m.createTerminalSession(name, workingDir, launcher, group.AgentLabels, group.AgentPreview, group.ClaudeNaming)
+	sess, err := m.createTerminalSession(name, workingDir, launcher, shell, group.AgentLabels, group.AgentPreview, group.ClaudeNaming)
 	if err != nil {
 		return nil, err
 	}
@@ -1009,7 +1028,7 @@ func (m *Manager) createGroupTerminal(groupID, name, workingDir string, useGroup
 	return sess, nil
 }
 
-func (m *Manager) createTerminalSession(name string, workingDir string, launcher string, labels, preview, naming bool) (*termgo.Session, error) {
+func (m *Manager) createTerminalSession(name string, workingDir string, launcher, shell string, labels, preview, naming bool) (*termgo.Session, error) {
 	if m == nil {
 		return nil, &sessionrpc.Error{Code: 500, Message: "internal error"}
 	}
@@ -1046,9 +1065,9 @@ func (m *Manager) createTerminalSession(name string, workingDir string, launcher
 	}
 	var sess *termgo.Session
 	if launcher == "" && labels {
-		sess, err = m.createObservedShell(name, workingDirAbs, naming)
+		sess, err = m.createObservedShell(name, workingDirAbs, shell, naming)
 	} else if launcher == "" {
-		sess, err = m.term.CreateSession(name, workingDirAbs)
+		sess, err = m.term.CreateShellSession(name, workingDirAbs, shell, nil)
 	} else {
 		sess, err = m.createAgentTerminal(launcher, name, workingDirAbs, labels, preview, naming)
 		if err != nil {

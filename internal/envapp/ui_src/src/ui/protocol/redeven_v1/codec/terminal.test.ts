@@ -534,9 +534,9 @@ describe('terminal codec', () => {
     expect(toWireTerminalSessionMoveRequest({ sessionId: ' session-1 ', groupId: ' group-2 ' }))
       .toEqual({ session_id: 'session-1', group_id: 'group-2' });
     expect(toWireTerminalGroupReorderRequest({ groupId: ' group-2 ', beforeGroupId: ' group-1 ' }))
-      .toEqual({ scoped_names: true, group_id: 'group-2', before_group_id: 'group-1' });
+      .toEqual({ scoped_names: true, shell_choices: true, group_id: 'group-2', before_group_id: 'group-1' });
     expect(toWireTerminalGroupReorderRequest({ groupId: ' group-2 ', beforeGroupId: null }))
-      .toEqual({ scoped_names: true, group_id: 'group-2' });
+      .toEqual({ scoped_names: true, shell_choices: true, group_id: 'group-2' });
     expect(fromWireTerminalGroupCatalogChangedNotify({
       reason: 'reordered', group_id: 'group-2', revision: 5,
     })).toEqual({ reason: 'reordered', groupId: 'group-2', revision: 5 });

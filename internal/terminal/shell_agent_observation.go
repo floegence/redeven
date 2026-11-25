@@ -10,9 +10,9 @@ import (
 	termgo "github.com/floegence/floeterm/terminal-go"
 )
 
-func (m *Manager) createObservedShell(name, cwd string, naming ...bool) (*termgo.Session, error) {
+func (m *Manager) createObservedShell(name, cwd, shell string, naming bool) (*termgo.Session, error) {
 	if m.agentCacheDir == "" {
-		return m.term.CreateSession(name, cwd)
+		return m.term.CreateShellSession(name, cwd, shell, nil)
 	}
 	program, _, dir := prepareAgentProgram("", func(program *termgo.Program, metadata *groupAgentSession) agentReader {
 		if os.MkdirAll(m.agentCacheDir, 0700) != nil {
@@ -24,14 +24,14 @@ func (m *Manager) createObservedShell(name, cwd string, naming ...bool) (*termgo
 		}
 		metadata.dir = dir
 		program.Env = openCodeEnv(dir)
-		installClaudeNaming(m.agentCacheDir, metadata, program, len(naming) == 1 && naming[0])
+		installClaudeNaming(m.agentCacheDir, metadata, program, naming)
 		extension := filepath.Join(dir, "pi.mjs")
 		if os.WriteFile(extension, piObserver, 0600) == nil {
 			program.Env = append(program.Env, "REDEVEN_PI_EXTENSION="+extension, "REDEVEN_PI_STATE_DIR="+dir, "REDEVEN_PI_STATE=", "REDEVEN_PI_LABELS=true", "REDEVEN_PI_PREVIEW=false")
 		}
 		return nil
 	})
-	session, err := m.term.CreateShellSessionWithEnv(name, cwd, program.Env)
+	session, err := m.term.CreateShellSession(name, cwd, shell, program.Env)
 	if err != nil {
 		if dir != "" {
 			_ = os.RemoveAll(dir)

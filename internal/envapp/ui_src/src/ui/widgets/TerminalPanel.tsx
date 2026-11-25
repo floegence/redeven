@@ -1013,6 +1013,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   const [groupEditorTarget, setGroupEditorTarget] = createSignal<TerminalGroup | 'create' | null>(null);
+  createEffect(() => {
+    if (groupEditorTarget()) untrack(() => void terminalCatalog?.refreshGroups().catch(() => undefined));
+  });
   const [savingGroup, setSavingGroup] = createSignal(false);
   const [titleEditor, setTitleEditor] = createSignal<{id: string; value: string; conversationRevision?: number; client: ReturnType<typeof protocol.session>} | null>(null);
   const [savingTitle, setSavingTitle] = createSignal(false);
@@ -3755,7 +3758,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     }
     return terminalGroups().flatMap((group) => {
       const allItemIds = allItemIdsByGroup.get(group.id) ?? [];
-      const groupMatches = Boolean(query) && [displayGroupName(group), groupProgramName(group.launcher), group.defaultWorkingDir]
+      const groupMatches = Boolean(query) && [displayGroupName(group), groupProgramName(group.launcher, group.shell), group.defaultWorkingDir]
         .some((value) => value.toLocaleLowerCase().includes(query));
       const itemIds = groupMatches ? allItemIds : allItemIds.filter((id) => visibleItemIds.has(id));
       if (query && !groupMatches && itemIds.length === 0) return [];
@@ -3791,16 +3794,16 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setGroupEditorTarget(group);
   };
 
-  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean, claudeNaming: boolean) => {
+  const submitGroupEditor = (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean, claudeNaming: boolean, shell: string) => {
     const target = groupEditorTarget();
     if (!target || !terminalCatalog || savingGroup()) return;
     setSavingGroup(true);
     const operation = target === 'create'
-      ? terminalCatalog.createGroup({ name, defaultWorkingDir, launcher, agentLabels, agentPreview, claudeNaming })
+      ? terminalCatalog.createGroup({ name, defaultWorkingDir, launcher, shell, agentLabels, agentPreview, claudeNaming })
       : terminalCatalog.updateGroup({
           groupId: target.id,
           ...(target.isDefault ? {} : { name }),
-          ...(launcher !== (target.launcher || '') ? {launcher} : {}),
+          ...(launcher !== (target.launcher || '') || shell !== (target.shell || '') ? {launcher, shell} : {}),
           ...(agentPreview !== Boolean(target.agentPreview) ? {agentPreview} : {}),
           ...(claudeNaming !== Boolean(target.claudeNaming) ? {claudeNaming} : {}),
           ...(agentLabels !== Boolean(target.agentLabels) ? {agentLabels} : {}),
@@ -4571,7 +4574,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       const group = terminalGroups().find((candidate) => candidate.id === menu.groupId);
       if (!group) return [];
       return [
-        ...(group.launcher ? [{id: 'group-open-shell', kind: 'action' as const, label: i18n.t('terminal.openGroupShell'), icon: Plus, onSelect: () => { setTerminalSidebarMenu(null); void beginCreateSession(undefined, group.defaultWorkingDir, group.id); }}] : []),
+        ...(group.launcher || group.shell ? [{id: 'group-open-shell', kind: 'action' as const, label: i18n.t('terminal.openGroupShell'), icon: Plus, onSelect: () => { setTerminalSidebarMenu(null); void beginCreateSession(undefined, group.defaultWorkingDir, group.id); }}] : []),
         {
           id: 'group-copy-path',
           kind: 'action',
@@ -5656,6 +5659,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
               open={groupEditorTarget() !== null}
               group={groupEditorTarget() === 'create' ? null : groupEditorTarget() as TerminalGroup | null}
               groups={terminalGroups()}
+              inventory={terminalCatalog?.shellInventory?.()}
               saving={savingGroup()}
               defaultWorkingDir={agentHomePathAbs() || '/'}
               pickerProps={groupPathPicker}

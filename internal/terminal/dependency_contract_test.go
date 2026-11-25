@@ -27,8 +27,8 @@ func TestFloetermDependencyUsesPublishedContextAndWorkRelease(t *testing.T) {
 			versions = append(versions, requirement.Mod.Version)
 		}
 	}
-	if len(versions) != 1 || versions[0] != "v0.27.0" {
-		t.Fatalf("go.mod Floeterm terminal-go requirements = %v, want only v0.27.0", versions)
+	if len(versions) != 1 || versions[0] != "v0.28.0" {
+		t.Fatalf("go.mod Floeterm terminal-go requirements = %v, want only v0.28.0", versions)
 	}
 	for _, replacement := range parsed.Replace {
 		if replacement.Old.Path == modulePath || replacement.New.Path == modulePath {
@@ -47,9 +47,9 @@ func TestFloetermDependencyUsesPublishedContextAndWorkRelease(t *testing.T) {
 		t.Fatalf("read go.sum: %v", err)
 	}
 	goSum := string(goSumBytes)
-	const moduleSum = "github.com/floegence/floeterm/terminal-go v0.27.0 h1:IB+jYrAEDF1fNcRfQF2CPWwfU+QISEVZNOU+jAQDXEw="
-	const goModSum = "github.com/floegence/floeterm/terminal-go v0.27.0/go.mod h1:p0zdeIZJuNCcT+lN4UOdexMx822HOdOr7IZs0iM0voE="
+	const moduleSum = "github.com/floegence/floeterm/terminal-go v0.28.0 h1:cEXb9Aj8691tunfujfqW8F6VW5Y/ckaNE89c5rWMPIs="
+	const goModSum = "github.com/floegence/floeterm/terminal-go v0.28.0/go.mod h1:p0zdeIZJuNCcT+lN4UOdexMx822HOdOr7IZs0iM0voE="
 	if !strings.Contains(goSum, moduleSum) || !strings.Contains(goSum, goModSum) {
-		t.Fatal("go.sum must contain the reviewed published terminal-go v0.27.0 checksums")
+		t.Fatal("go.sum must contain the reviewed published terminal-go v0.28.0 checksums")
 	}
 }

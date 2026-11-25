@@ -13,6 +13,7 @@ import type {
   TerminalGroupCreateRequest,
   TerminalGroupDeleteResponse,
   TerminalGroupUpdateRequest,
+  TerminalShellInventory,
   TerminalSessionInfo,
 } from '../protocol/redeven_v1/sdk/terminal';
 import { useProtocol } from '@floegence/floe-webapp-protocol';
@@ -36,6 +37,7 @@ export type TerminalSessionCatalogValue = Readonly<{
   viewCatalog: TerminalViewCatalog;
   sessions: Accessor<readonly TerminalSessionInfo[]>;
   groups: Accessor<readonly TerminalGroup[]>;
+  shellInventory?: Accessor<TerminalShellInventory | undefined>;
   groupRevision: Accessor<number>;
   hydrated: Accessor<boolean>;
   loading: Accessor<boolean>;
@@ -123,6 +125,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
   });
   const [sessions, setSessions] = createSignal<readonly TerminalSessionInfo[]>([]);
   const [groups, setGroups] = createSignal<readonly TerminalGroup[]>([]);
+  const [shellInventory, setShellInventory] = createSignal<TerminalShellInventory>();
   const [groupRevision, setGroupRevision] = createSignal(0);
   const [hydrated, setHydrated] = createSignal(false);
   const [loading, setLoading] = createSignal(false);
@@ -735,6 +738,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       sessionGroupCatalogRevisionById.clear();
       applySnapshot([]);
       setGroups([]);
+      setShellInventory(undefined);
       groupSnapshotRevision = 0;
       setGroupRevision(0);
       setHydrated(false);
@@ -763,6 +767,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
         || requestSequence !== groupRefreshRequestSequence
         || client !== protocol.session?.()) return;
       applyGroupSnapshot(snapshot.groups, snapshot.revision);
+      setShellInventory(snapshot.shellInventory);
     })();
     groupRefreshPromise = request;
     try {
@@ -1100,6 +1105,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
       name: request.name.trim(),
       defaultWorkingDir: request.defaultWorkingDir.trim(),
       launcher: request.launcher,
+      shell: request.shell,
       agentLabels: request.agentLabels,
       agentPreview: request.agentPreview,
       claudeNaming: request.claudeNaming,
@@ -1433,6 +1439,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
     viewCatalog,
     sessions,
     groups,
+    shellInventory,
     groupRevision,
     hydrated,
     loading,

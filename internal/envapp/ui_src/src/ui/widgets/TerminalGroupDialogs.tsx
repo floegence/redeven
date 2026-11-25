@@ -2,16 +2,16 @@ import { Button, Checkbox, DirectoryPicker, Select, type PickerPanelProps } from
 import { FolderOpen, Terminal } from '@floegence/floe-webapp-core/icons';
 import { Show, createEffect, createMemo, createSignal, createUniqueId } from 'solid-js';
 
-import type { TerminalGroup, TerminalGroupLauncher } from '../protocol/redeven_v1/sdk/terminal';
+import type { TerminalGroup, TerminalGroupLauncher, TerminalShellInventory } from '../protocol/redeven_v1/sdk/terminal';
 import { supportsTerminalGroupLabels, terminalGroupLaunchers } from '../protocol/redeven_v1/terminalGroupLaunchers';
 import { useI18n } from '../i18n';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { TerminalAgentGlyph } from './TerminalAgentGlyph';
-import { groupProgramName } from './terminalGroupNaming';
+import { groupProgramName, shellDisplayName } from './terminalGroupNaming';
 import { terminalGroupNameMatcher } from '../protocol/redeven_v1/terminalGroupNames';
 
-const launcherOptions = terminalGroupLaunchers.map(value => ({
+const agentOptions = terminalGroupLaunchers.filter(Boolean).map(value => ({
   value, label: groupProgramName(value),
 }));
 
@@ -35,23 +35,35 @@ export function TerminalGroupEditorDialog(props: {
   open: boolean;
   group: TerminalGroup | null;
   groups?: readonly TerminalGroup[];
+  inventory?: TerminalShellInventory;
   saving?: boolean;
   defaultWorkingDir: string;
   pickerProps?: PickerPanelProps;
   onCancel: () => void;
-  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean, claudeNaming: boolean) => void;
+  onSubmit: (name: string, defaultWorkingDir: string, launcher: TerminalGroupLauncher, agentLabels: boolean, agentPreview: boolean, claudeNaming: boolean, shell: string) => void;
 }) {
   const i18n = useI18n();
   const launcherId = createUniqueId();
   const [explicitName, setExplicitName] = createSignal<string | null>(null);
   const [workingDir, setWorkingDir] = createSignal('');
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
+  const [shell, setShell] = createSignal('');
+  const launcherOptions = createMemo(() => {
+    const inventory = props.inventory;
+    const current = inventory?.default;
+    const choices = (inventory?.choices ?? []).map(item => ({value: `shell:${item.name}`, label: shellDisplayName(item.name), disabled: false}));
+    const saved = props.group?.shell;
+    if (saved && !choices.some(item => item.value === `shell:${saved}`)) {
+      choices.push({value: `shell:${saved}`, label: inventory ? i18n.t('terminal.unavailableShell', {shell: shellDisplayName(saved)}) : shellDisplayName(saved), disabled: true});
+    }
+    return [{value: '', label: current ? i18n.t('terminal.currentDefaultShell', {shell: shellDisplayName(current)}) : i18n.t('terminal.defaultShell')}, ...choices, ...agentOptions];
+  });
   const [agentLabels, setAgentLabels] = createSignal(true);
   const [agentPreview, setAgentPreview] = createSignal(false);
   const [claudeNaming, setClaudeNaming] = createSignal(false);
   const supportsClaudeNaming = () => !launcher() || launcher() === 'claude';
   const nameHintId = createUniqueId();
-  const scopedGroups = createMemo(() => (props.groups ?? []).filter(group => group.id !== props.group?.id && (group.isDefault || (group.launcher ?? '') === launcher())));
+  const scopedGroups = createMemo(() => (props.groups ?? []).filter(group => group.id !== props.group?.id && (group.isDefault || ((group.launcher ?? '') === launcher() && (group.shell ?? '') === shell()))));
   const findConflict = (value: string) => {
     const matches = terminalGroupNameMatcher(value);
     return scopedGroups().find(group => matches(group.name));
@@ -74,7 +86,7 @@ export function TerminalGroupEditorDialog(props: {
     const other = findConflict(explicitName() === null ? directoryName() : name().trim());
     if (conflict() && name().trim().toLowerCase() === 'default') return i18n.t('terminal.groupNameReserved');
     if (!other || (!conflict() && other.defaultWorkingDir === workingDir().trim())) return '';
-    return i18n.t('terminal.groupNameInUse', { name: other.name, program: groupProgramName(other.launcher), path: other.defaultWorkingDir });
+    return i18n.t('terminal.groupNameInUse', { name: other.name, program: groupProgramName(other.launcher, other.shell), path: other.defaultWorkingDir });
   };
   const [pickerOpen, setPickerOpen] = createSignal(false);
   createEffect(() => {
@@ -82,13 +94,16 @@ export function TerminalGroupEditorDialog(props: {
     const initialWorkingDir = props.group?.defaultWorkingDir ?? props.defaultWorkingDir;
     setWorkingDir(initialWorkingDir);
     setLauncher(props.group?.launcher ?? '');
+    setShell(props.group?.shell ?? '');
     setAgentLabels(!props.group || props.group.agentLabels === true);
     setClaudeNaming(props.group?.claudeNaming === true);
     setAgentPreview(props.group?.launcher === 'pi' && (!props.group.agentLabels || props.group.agentPreview === true));
     setExplicitName(props.group?.name ?? null);
     setPickerOpen(false);
   });
-  const chooseLauncher = (next: TerminalGroupLauncher) => {
+  const chooseLauncher = (value: string) => {
+    setShell(value.startsWith('shell:') ? value.slice(6) : '');
+    const next = shell() ? '' : value as TerminalGroupLauncher;
     if (next === launcher()) return;
     setLauncher(next);
     setClaudeNaming(false);
@@ -98,7 +113,7 @@ export function TerminalGroupEditorDialog(props: {
   const submit = () => {
     if (props.saving || !name().trim() || !workingDir().trim() || conflict()) return;
     const submittedName = name().trim();
-    props.onSubmit(submittedName, workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview(), supportsClaudeNaming() && agentLabels() && claudeNaming());
+    props.onSubmit(submittedName, workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview(), supportsClaudeNaming() && agentLabels() && claudeNaming(), shell());
     if (props.saving) setExplicitName(submittedName);
   };
   return (
@@ -163,9 +178,9 @@ export function TerminalGroupEditorDialog(props: {
             <label for={launcherId} class="block text-xs font-medium text-foreground">{i18n.t('terminal.groupLauncher')}</label>
             <div class="relative mt-1">
               <Select id={launcherId} ariaLabel={i18n.t('terminal.groupLauncher')} class="h-9 cursor-pointer ps-9"
-                value={launcher()} options={launcherOptions} zIndex={ENV_APP_FLOATING_LAYER.productModal + 1}
-                onChange={value => chooseLauncher(value as TerminalGroupLauncher)}
-                renderOption={option => <><LauncherIcon value={option.value as TerminalGroupLauncher} /><span>{option.label}</span></>}
+                value={shell() ? `shell:${shell()}` : launcher()} options={launcherOptions()} zIndex={ENV_APP_FLOATING_LAYER.productModal + 1}
+                onChange={chooseLauncher}
+                renderOption={option => <><LauncherIcon value={option.value.startsWith('shell:') ? '' : option.value as TerminalGroupLauncher} /><span title={props.inventory?.choices.find(item => `shell:${item.name}` === option.value)?.path}>{option.label}</span></>}
               />
               <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-foreground">
                 <LauncherIcon value={launcher()} />

@@ -269,7 +269,8 @@ function fromWireTerminalGroup(value: wire_terminal_group): TerminalGroup {
     || (isDefault && (name !== 'Default' || sortOrder !== 0))) {
     throw new Error('invalid terminal group');
   }
-  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.launcher ? { launcher: value.launcher } : {}), ...(value.claude_naming === true ? {claudeNaming: true} : {}), ...(value.agent_preview === true ? {agentPreview: true} : {}), ...(value.agent_labels === true ? {agentLabels: true} : {}) };
+  if (value.shell && value.launcher) throw new Error('ambiguous terminal group launcher');
+  return { id, name, defaultWorkingDir, sortOrder, createdAtMs, updatedAtMs, isDefault, ...(value.shell ? {shell: value.shell} : {}), ...(value.launcher ? { launcher: value.launcher } : {}), ...(value.claude_naming === true ? {claudeNaming: true} : {}), ...(value.agent_preview === true ? {agentPreview: true} : {}), ...(value.agent_labels === true ? {agentLabels: true} : {}) };
 }
 
 function terminalCatalogRevision(value: unknown): number {
@@ -287,7 +288,7 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
   const keys = terminalGroupNameKeys(groups.map(group => group.name));
   for (const group of groups) {
     const foldedName = keys.get(group.name)!;
-    const key = `${group.launcher ?? ''}:${foldedName}`;
+    const key = JSON.stringify([group.launcher ?? '', group.shell ?? '', foldedName]);
     if (ids.has(group.id) || names.has(key) || (!group.isDefault && foldedName === 'default')) {
       throw new Error('terminal group catalog contains duplicates');
     }
@@ -297,17 +298,19 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
   if (groups.filter((group) => group.id === 'default' && group.isDefault).length !== 1) {
     throw new Error('terminal group catalog is missing Default');
   }
-  return { revision: terminalCatalogRevision(resp?.revision), groups };
+  return { revision: terminalCatalogRevision(resp?.revision), groups, ...(resp.shell_inventory ? {shellInventory: resp.shell_inventory} : {}) };
 }
 
 export function toWireTerminalGroupCreateRequest(req: TerminalGroupCreateRequest): wire_terminal_group_create_req {
-  return { scoped_names: true, name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.claudeNaming ? {claude_naming: true} : {}), ...(req.agentPreview ? {agent_preview: true} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
+  return { scoped_names: true, shell_choices: true, name: req.name.trim(), default_working_dir: req.defaultWorkingDir.trim(), ...(req.shell ? {shell: req.shell} : {}), ...(req.launcher ? {launcher: req.launcher} : {}), ...(req.claudeNaming ? {claude_naming: true} : {}), ...(req.agentPreview ? {agent_preview: true} : {}), ...(req.agentLabels ? {agent_labels: true} : {}) };
 }
 
 export function toWireTerminalGroupUpdateRequest(req: TerminalGroupUpdateRequest): wire_terminal_group_update_req {
   return {
     scoped_names: true,
     group_id: req.groupId.trim(),
+    shell_choices: true,
+    ...(req.shell === undefined ? {} : { shell: req.shell }),
     ...(req.name === undefined ? {} : { name: req.name.trim() }),
     ...(req.defaultWorkingDir === undefined ? {} : { default_working_dir: req.defaultWorkingDir.trim() }),
     ...(req.launcher === undefined ? {} : { launcher: req.launcher }),
@@ -340,6 +343,7 @@ export function toWireTerminalGroupReorderRequest(req: TerminalGroupReorderReque
   return {
     scoped_names: true,
     group_id: groupId,
+    shell_choices: true,
     ...(beforeGroupId ? { before_group_id: beforeGroupId } : {}),
   };
 }

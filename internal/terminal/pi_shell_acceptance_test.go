@@ -50,7 +50,7 @@ func TestPiFreshNativeTitleAcceptance(t *testing.T) {
 			if launcher == "pi" {
 				session, err = manager.createAgentTerminal("pi", "Pi", project, true, false)
 			} else {
-				session, err = manager.createObservedShell("Shell", project)
+				session, err = manager.createObservedShell("Shell", project, "", false)
 			}
 			if err != nil {
 				t.Fatal(err)

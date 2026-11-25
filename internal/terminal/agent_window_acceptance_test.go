@@ -111,7 +111,7 @@ func TestInstalledAgentWindowTitles(t *testing.T) {
 	for _, agent := range []string{"codex", "claude", "opencode"} {
 		t.Run(agent, func(t *testing.T) {
 			manager := NewManager("/bin/bash", project, filepath.Join(t.TempDir(), "shell-init"), nil)
-			session, err := manager.createObservedShell("Shell", project)
+			session, err := manager.createObservedShell("Shell", project, "", false)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -6055,6 +6055,36 @@ export const redevenWireSchemas = {
   "wire_terminal_group_list_resp": {
     "kind": "object",
     "properties": {
+      "shell_inventory": {
+        "kind": "object",
+        "properties": {
+          "default": {
+            "kind": "string"
+          },
+          "choices": {
+            "kind": "array",
+            "item": {
+              "kind": "object",
+              "properties": {
+                "name": {
+                  "kind": "string"
+                },
+                "path": {
+                  "kind": "string"
+                }
+              },
+              "required": [
+                "name",
+                "path"
+              ]
+            }
+          }
+        },
+        "required": [
+          "choices",
+          "default"
+        ]
+      },
       "revision": {
         "kind": "number"
       },
@@ -6063,6 +6093,9 @@ export const redevenWireSchemas = {
         "item": {
           "kind": "object",
           "properties": {
+            "shell": {
+              "kind": "string"
+            },
             "launcher": {
               "kind": "union",
               "options": [
@@ -6175,6 +6208,9 @@ export const redevenWireSchemas = {
       "group": {
         "kind": "object",
         "properties": {
+          "shell": {
+            "kind": "string"
+          },
           "launcher": {
             "kind": "union",
             "options": [

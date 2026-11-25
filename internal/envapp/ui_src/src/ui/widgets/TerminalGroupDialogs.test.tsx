@@ -68,7 +68,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(checks().map(check => check.checked)).toEqual([true, true]);
     checks()[1]!.click();
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('Work', '/work', 'pi', true, false, false);
+    expect(submit).toHaveBeenCalledWith('Work', '/work', 'pi', true, false, false, '');
     choose('Codex');
     expect(checks().map(check => check.checked)).toEqual([true]);
     dispose();
@@ -79,19 +79,36 @@ describe('TerminalGroupEditorDialog', () => {
     document.body.appendChild(host);
     const dispose = render(() => <TerminalGroupEditorDialog open
       group={{ id: 'g', name: 'API', defaultWorkingDir: '/work', launcher: 'claude', isDefault: false, sortOrder: 1, createdAtMs: 1, updatedAtMs: 1 }}
+      inventory={{default: 'zsh', choices: [{name: 'zsh', path: '/bin/zsh'}]}}
       defaultWorkingDir="/" onCancel={() => undefined} onSubmit={onSubmit} />, host);
     const trigger = host.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
     expect(trigger.textContent).toBe('Claude Code');
     trigger.click();
     const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
-    expect(options.map(option => option.textContent)).toEqual(['Shell', 'Pi', 'Codex', 'Claude Code', 'OpenCode']);
-    expect(options.slice(1).map(option => option.querySelector('[data-terminal-agent-glyph]')?.getAttribute('data-terminal-agent-glyph'))).toEqual(['pi', 'codex', 'claude', 'opencode']);
-    expect(options[3]?.getAttribute('aria-selected')).toBe('true');
+    expect(options.map(option => option.textContent)).toEqual(['Default shell (Zsh)', 'Zsh', 'Pi', 'Codex', 'Claude Code', 'OpenCode']);
+    expect(options.slice(2).map(option => option.querySelector('[data-terminal-agent-glyph]')?.getAttribute('data-terminal-agent-glyph'))).toEqual(['pi', 'codex', 'claude', 'opencode']);
+    expect(options[4]?.getAttribute('aria-selected')).toBe('true');
     options[0]!.click();
-    expect(trigger.textContent).toBe('Shell');
+    expect(trigger.textContent).toBe('Default shell (Zsh)');
     expect(onSubmit).not.toHaveBeenCalled();
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '', false, false, false);
+    expect(onSubmit).toHaveBeenCalledWith('API', '/work', '', false, false, false, '');
+    trigger.click();
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => option.textContent === 'Zsh')!.click();
+    Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
+    expect(onSubmit).toHaveBeenLastCalledWith('API', '/work', '', false, false, false, 'zsh');
+    dispose();
+  });
+  it('keeps a missing shell selected when changing the directory', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const submit = vi.fn();
+    const dispose = render(() => <TerminalGroupEditorDialog open group={{id:'g', name:'Work', shell:'fish', defaultWorkingDir:'/work', isDefault:false, sortOrder:1, createdAtMs:1, updatedAtMs:1}} inventory={{default:'sh', choices:[]}} defaultWorkingDir="/" onCancel={() => undefined} onSubmit={submit} />, host);
+    expect(host.querySelector('[role="combobox"]')?.textContent).toBe('Fish (unavailable)');
+    const path = host.querySelector<HTMLInputElement>('[data-testid="terminal-group-path-input"]')!;
+    path.value = '/other';
+    path.dispatchEvent(new InputEvent('input', {bubbles:true}));
+    Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
+    expect(submit).toHaveBeenCalledWith('Work', '/other', '', false, false, false, 'fish');
     dispose();
   });
   it.each([false, true])('labels the startup directory when editing=%s', (editing) => {
@@ -195,7 +212,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(name.value).toBe('app');
     expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('app', '/work/app', 'opencode', true, false, false);
+    expect(submit).toHaveBeenCalledWith('app', '/work/app', 'opencode', true, false, false, '');
     choose('Claude Code');
     expect(name.value).toBe('app');
     choose('Codex');
@@ -204,11 +221,11 @@ describe('TerminalGroupEditorDialog', () => {
     path.value = '/work/other';
     path.dispatchEvent(new InputEvent('input', { bubbles: true }));
     expect(name.value).toBe('other');
-    choose('Shell');
+    choose('Default shell');
     expect(name.value).toBe('other');
     choose('Codex');
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
-    expect(submit).toHaveBeenCalledWith('other', '/work/other', 'codex', true, false, false);
+    expect(submit).toHaveBeenCalledWith('other', '/work/other', 'codex', true, false, false, '');
     name.value = 'My group';
     name.dispatchEvent(new InputEvent('input', { bubbles: true }));
     choose('Pi');

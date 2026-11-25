@@ -113,13 +113,17 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 		return configureAgentReader(agent, labels, preview, m.agentCacheDir, cwd, metadata, program)
 	})
 	observed.dir = dir
-	session, err := m.term.CreateProgramSession(name, cwd, program)
+	program, err = termgo.ProgramThroughShell(m.defaultShell(), program)
+	var session *termgo.Session
+	if err == nil {
+		session, err = m.term.CreateProgramSession(name, cwd, program)
+	}
 	if err != nil {
 		cancel()
 		if observed.dir != "" {
 			_ = os.RemoveAll(observed.dir)
 		}
-		return nil, &sessionrpc.Error{Code: 500, Message: "failed to create Agent terminal"}
+		return nil, &sessionrpc.Error{Code: 500, Message: "failed to create Agent terminal: " + err.Error()}
 	}
 	id := session.GetID()
 	m.mu.Lock()
