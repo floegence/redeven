@@ -157,7 +157,7 @@ func (m *Manager) InspectTemplateSource(ctx context.Context, owner string, req T
 			return nil, err
 		}
 	}
-	if old != nil && (old.TemplateID != source.TemplateID || old.RepositoryID != source.RepositoryID || !strings.EqualFold(old.Repository, source.Repository) || old.Ref != source.Ref || old.Path != source.Path || old.DocumentFamilyID != source.DocumentFamilyID || old.Deployment != source.Deployment) {
+	if old != nil && !sameTemplateSource(*old, source) {
 		return nil, serviceError("TEMPLATE_SOURCE_IDENTITY_CONFLICT", "The source must preserve its repository, ref, directory, template identity, service family, and deployment type.", 409, false, nil)
 	}
 	current, err := m.sourceTemplate(ctx, source, parsed)
@@ -220,6 +220,67 @@ func sourceRecord(snapshot templatecontract.Snapshot, parsed *templatecontract.T
 	doc := parsed.Document
 	localized := parsed.Localized(doc.DefaultLocale)
 	return pfregistry.ManagedTemplateSource{TemplateID: sourceIdentity(snapshot.Source.RepositoryID, doc.TemplateID), Repository: snapshot.Source.Repository, RepositoryID: snapshot.Source.RepositoryID, Ref: snapshot.Source.Ref, Path: snapshot.Source.Path, CommitSHA: snapshot.Source.CommitSHA, SHA256: snapshot.SHA256, DocumentTemplateID: doc.TemplateID, DocumentFamilyID: doc.ServiceFamilyID, Deployment: string(parsed.Spec.Kind), Revision: doc.Revision, Name: localized.Name, Description: localized.Description, DefaultLocale: doc.DefaultLocale}
+}
+
+func sameTemplateSource(old, next pfregistry.ManagedTemplateSource) bool {
+	return old.TemplateID == next.TemplateID && old.RepositoryID == next.RepositoryID && strings.EqualFold(old.Repository, next.Repository) && old.Ref == next.Ref && old.Path == next.Path && old.DocumentFamilyID == next.DocumentFamilyID && old.Deployment == next.Deployment
+}
+
+func compatibleRecommendationSource(bound Template, library *Template, current *ReleaseIdentity) bool {
+	if bound.GitSource == nil || bound.Deployment != DeploymentContainer {
+		return true
+	}
+	return library.GitSource != nil && sameTemplateSource(*bound.GitSource, *library.GitSource) &&
+		library.GitSource.Revision >= bound.GitSource.Revision && library.RecommendedRelease != nil && current.Source == library.RecommendedRelease.Source
+}
+
+func (m *Manager) withSourceRecommendation(ctx context.Context, browse releaseBrowseContext) releaseBrowseContext {
+	source := browse.GitSource
+	if source == nil {
+		return browse
+	}
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	client := templatecontract.GitHubClient{Client: m.templateSourceClient}
+	browse.RecommendationUnchecked = true
+	resolved, err := client.Resolve(ctx, templatecontract.GitSource{Repository: source.Repository, Ref: source.Ref, Path: source.Path}, "")
+	if err != nil || resolved.RepositoryID != source.RepositoryID {
+		return browse
+	}
+	if resolved.CommitSHA == source.CommitSHA {
+		browse.RecommendationUnchecked = false
+		return browse
+	}
+	snapshot, err := client.CaptureResolved(ctx, resolved, "")
+	if err != nil {
+		return browse
+	}
+	return sourceSnapshotRecommendation(browse, snapshot)
+}
+
+func sourceSnapshotRecommendation(browse releaseBrowseContext, snapshot templatecontract.Snapshot) releaseBrowseContext {
+	source := browse.GitSource
+	if snapshot.Validate() != nil {
+		return browse
+	}
+	parsed, err := templatecontract.Read(snapshot.Files)
+	if err != nil {
+		return browse
+	}
+	next := sourceRecord(snapshot, parsed)
+	if !sameTemplateSource(*source, next) || next.Revision < source.Revision || (next.Revision == source.Revision && next.SHA256 != source.SHA256) {
+		return browse
+	}
+	spec, err := parsed.ForPlatform("linux-" + runtime.GOARCH)
+	if err != nil {
+		return browse
+	}
+	identity := recommendedReleaseForTemplate(Template{Spec: &spec, Source: "git"})
+	if identity == nil || identity.Kind != "oci" || identity.Tag == "" || identity.Digest == "" || identity.Source != releaseImageRepository(browse.Spec.Container.Image) {
+		return browse
+	}
+	browse.Recommended, browse.RecommendationUnchecked = identity, false
+	return browse
 }
 
 func (m *Manager) sourceTemplate(ctx context.Context, source pfregistry.ManagedTemplateSource, parsed *templatecontract.Template) (*Template, error) {

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -26,6 +27,23 @@ import (
 func testNPMIntegrity(seed string) string {
 	digest := sha512.Sum512([]byte(seed))
 	return "sha512-" + base64.StdEncoding.EncodeToString(digest[:])
+}
+
+func TestCatalogLimitDoesNotClaimCompleteness(t *testing.T) {
+	items := make([]cachedReleaseCandidate, maxReleaseCatalogCandidates+1)
+	for index := range items {
+		items[index].Candidate = ReleaseCandidate{SourceKind: "oci", Tag: strconv.Itoa(index)}
+	}
+	for _, tc := range []struct {
+		count      int
+		next, want string
+	}{{maxReleaseCatalogCandidates, "", "complete"}, {maxReleaseCatalogCandidates, "next", "partial"}, {len(items), "", "partial"}} {
+		manager := &Manager{}
+		result, err := manager.replaceReleaseView(context.Background(), releaseBrowseContext{Scope: "test", Spec: TemplateSpec{Kind: DeploymentContainer}}, items[:tc.count], "complete", tc.next)
+		if err != nil || result.CatalogStatus != tc.want || result.LoadedCount != maxReleaseCatalogCandidates || result.HasMore {
+			t.Fatalf("count=%d next=%q: status=%s loaded=%d hasMore=%t err=%v", tc.count, tc.next, result.CatalogStatus, result.LoadedCount, result.HasMore, err)
+		}
+	}
 }
 
 func TestFetchNPMReleasesReturnsAllExactVersionsInSemverOrder(t *testing.T) {

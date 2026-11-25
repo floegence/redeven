@@ -72,6 +72,9 @@ func (m *Manager) CreateUpdatePlan(ctx context.Context, serviceID string, reques
 	}
 
 	relation := releaseRelation(current, targetIdentity)
+	if view, ok := m.releaseView("service:" + service.ServiceID); ok {
+		targetTemplate.RecommendedRelease = view.RecommendedRelease
+	}
 	riskHints := updatePlanRiskHints(targetTemplate, selected, current, targetIdentity, true, relation)
 	requiresStopped := relation == "older" || relation == "unknown"
 	id, err := randomID("upl")

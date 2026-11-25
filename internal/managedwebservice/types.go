@@ -257,24 +257,27 @@ type ReleaseCandidateRequest struct {
 	Parameters   map[string]string `json:"parameters,omitempty"`
 	CursorID     string            `json:"cursor_id,omitempty"`
 	CandidateIDs []string          `json:"candidate_ids,omitempty"`
+	Tag          string            `json:"tag,omitempty"`
 }
 
 type ReleaseCandidateResult struct {
-	SchemaVersion        int                `json:"schema_version"`
-	CurrentRelease       *ReleaseIdentity   `json:"current_release,omitempty"`
-	RecommendedRelease   *ReleaseIdentity   `json:"recommended_release,omitempty"`
-	LatestStableRelease  *ReleaseCandidate  `json:"latest_stable_release,omitempty"`
-	LatestPreviewRelease *ReleaseCandidate  `json:"latest_preview_release,omitempty"`
-	Candidates           []ReleaseCandidate `json:"candidates"`
-	CatalogStatus        string             `json:"catalog_status"`
-	HasMore              bool               `json:"has_more"`
-	CursorID             string             `json:"cursor_id,omitempty"`
-	LoadedCount          int                `json:"loaded_count"`
-	CheckStatus          string             `json:"check_status"`
-	CheckedAtUnixMs      int64              `json:"checked_at_unix_ms"`
-	NextCheckAtUnixMs    int64              `json:"next_check_at_unix_ms,omitempty"`
-	LastErrorCode        string             `json:"last_error_code,omitempty"`
-	LastErrorMessage     string             `json:"-"`
+	SchemaVersion           int                `json:"schema_version"`
+	CurrentRelease          *ReleaseIdentity   `json:"current_release,omitempty"`
+	RecommendedRelease      *ReleaseIdentity   `json:"recommended_release,omitempty"`
+	RecommendationUnchecked bool               `json:"recommendation_unchecked,omitempty"`
+	LookupCandidate         *ReleaseCandidate  `json:"lookup_candidate,omitempty"`
+	LatestStableRelease     *ReleaseCandidate  `json:"latest_stable_release,omitempty"`
+	LatestPreviewRelease    *ReleaseCandidate  `json:"latest_preview_release,omitempty"`
+	Candidates              []ReleaseCandidate `json:"candidates"`
+	CatalogStatus           string             `json:"catalog_status"`
+	HasMore                 bool               `json:"has_more"`
+	CursorID                string             `json:"cursor_id,omitempty"`
+	LoadedCount             int                `json:"loaded_count"`
+	CheckStatus             string             `json:"check_status"`
+	CheckedAtUnixMs         int64              `json:"checked_at_unix_ms"`
+	NextCheckAtUnixMs       int64              `json:"next_check_at_unix_ms,omitempty"`
+	LastErrorCode           string             `json:"last_error_code,omitempty"`
+	LastErrorMessage        string             `json:"-"`
 }
 
 type ReleaseStatus struct {

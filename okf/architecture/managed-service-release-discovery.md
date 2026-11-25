@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Managed service release discovery and version selection
 tags: [architecture, web-services, releases, npm, oci, updates]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-24"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Registries provide release candidates; Manager validates immutable identity, com
 - Host npm compatibility snapshots are scoped to the managed Node version. Install directories also bind the official platform archive digest, so a new installation cannot reuse an old runtime or overwrite a rollback target. A Redeven upgrade alone does not replace existing installations or running processes.
 - When updating the managed Node pin, review the supported LTS line and [upstream security releases](https://nodejs.org/en/blog/vulnerability), verify the signed checksum list with the [Node release keys](https://github.com/nodejs/release-keys), and check every supported archive's actual size and SHA-256. This pin is independent of the build toolchain.
 - Single-container OCI discovers its repository; Compose has no single release identity. Consume cursors only after successful pages. After a failed recommendation check, disable install until verified selection or closing the template flow.
+- For installed Git-sourced containers, fresh discovery checks the accepted tracking ref anonymously via the published template SDK. Only the same repository identity, ref, path, template, family and deployment may recommend a newer revision's tag and platform digest in the installed image repository. An unavailable or conflicting source leaves the saved recommendation labeled as unchecked. Verification, lookup and pagination reuse that view; no template file, permission, configuration or instance binding is replaced.
+- OCI pagination does not imply chronological order. Include installed and recommended tags from the first page; label a truncated 10,000-entry catalog as partial and never declare its newest visible tag the latest release. Exact tag lookup validates a single manifest in the same registry without modifying pagination or claiming completeness; candidates follow the ordinary scoped, expiring review and digest recheck.
 - `managed_service_update_v2` is the sole old/target/phase journal; failure restores verified prior release/binding. [Version interaction](#version-interaction) owns selection, notices, stop guidance and handoff.
 
 ## Install release validation
@@ -23,6 +25,7 @@ Admission reads a verified, unexpired candidate locally and persists its exact i
 
 ## Version interaction
 - Installed version opens the drawer; never auto-select the first result. Keep service/current-version header, restored candidates during refresh and one scrolling viewport. Notices stay below the list without shifting prior rows; footer links to outstanding confirmation.
+- Typing filters locally. For an unlisted OCI tag, Enter or the lookup action explicitly checks the registry. Missing tags and registry failures are distinct; neither changes the selected release or submits an update.
 - Downgrades/unknown ordering follow Manager stopped-state requirements. [Operation progress](managed-service-operation-progress.md) owns completion/failure/cleanup without drawer polling or another lifecycle.
 - Browser qualification visually reviews light/dark wide/narrow screenshots with notices, stop guidance, preparation/rejection and long translations; screenshots supplement assertions.
 

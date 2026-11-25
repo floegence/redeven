@@ -31,13 +31,14 @@ const (
 )
 
 type cachedReleaseCandidate struct {
-	Scope      string
-	TemplateID string
-	Notices    []TemplateNotice
-	Candidate  ReleaseCandidate
-	Identity   ReleaseIdentity
-	Spec       TemplateSpec
-	ExpiresAt  time.Time
+	Scope       string
+	TemplateID  string
+	Notices     []TemplateNotice
+	Candidate   ReleaseCandidate
+	Identity    ReleaseIdentity
+	Spec        TemplateSpec
+	ExpiresAt   time.Time
+	ExactLookup bool
 }
 
 type cachedReleaseCursor struct {
@@ -51,6 +52,7 @@ type releaseCheckSummary struct {
 	SchemaVersion        int                `json:"schema_version"`
 	SourceFingerprint    string             `json:"source_fingerprint,omitempty"`
 	CatalogStatus        string             `json:"catalog_status"`
+	CompleteAtLimit      bool               `json:"complete_at_limit,omitempty"`
 	Candidates           []ReleaseCandidate `json:"candidates"`
 	LatestStableRelease  *ReleaseIdentity   `json:"latest_stable_release,omitempty"`
 	LatestPreviewRelease *ReleaseIdentity   `json:"latest_preview_release,omitempty"`
@@ -100,13 +102,15 @@ func (m *Manager) ServiceReleaseCandidates(ctx context.Context, serviceID string
 	if err != nil {
 		return nil, serviceError("RELEASE_IDENTITY_INVALID", "The managed Web Service release identity is invalid.", 409, false, err)
 	}
-	var recommended *ReleaseIdentity
-	if template, templateErr := m.Template(ctx, service.TemplateID); templateErr == nil {
+	source := resolved.Template.GitSource
+	recommended := resolved.Template.RecommendedRelease
+	if template, templateErr := m.template(ctx, service.TemplateID, false); templateErr == nil && compatibleRecommendationSource(resolved.Template, template, current) {
 		recommended = template.RecommendedRelease
+		source = template.GitSource
 	}
 	return m.browseReleaseCandidates(ctx, releaseBrowseContext{
 		Scope: "service:" + service.ServiceID, ServiceID: service.ServiceID, TemplateID: service.TemplateID,
-		Spec: spec, Parameters: parameters, Current: current, TemplateSource: resolved.Template.Source, Recommended: recommended,
+		Spec: spec, Parameters: parameters, Current: current, TemplateSource: resolved.Template.Source, Recommended: recommended, GitSource: source,
 	}, request)
 }
 
@@ -118,6 +122,7 @@ func (m *Manager) persistReleaseCheck(ctx context.Context, serviceID, sourceFing
 		snapshots = append(snapshots, candidate)
 	}
 	summary := releaseCheckSummary{SchemaVersion: 2, SourceFingerprint: sourceFingerprint, CatalogStatus: result.CatalogStatus, Candidates: snapshots}
+	summary.CompleteAtLimit = result.CatalogStatus == "complete" && result.LoadedCount == maxReleaseCatalogCandidates
 	if result.LatestStableRelease != nil {
 		value := releaseIdentityFromCandidate(*result.LatestStableRelease)
 		summary.LatestStableRelease = &value
@@ -150,6 +155,10 @@ func decodeReleaseCheckSummary(record *pfregistry.ManagedReleaseCheck) (releaseC
 	}
 	if summary.Candidates == nil {
 		summary.Candidates = []ReleaseCandidate{}
+	}
+	if summary.CatalogStatus == "complete" && !summary.CompleteAtLimit && len(summary.Candidates) >= maxReleaseCatalogCandidates && summary.Candidates[0].SourceKind == "oci" {
+		summary.CatalogStatus = "partial"
+		summary.LatestStableRelease, summary.LatestPreviewRelease = nil, nil
 	}
 	return summary, nil
 }

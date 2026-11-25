@@ -228,7 +228,9 @@ type ManagedReleaseCandidateResult = Readonly<{
 	latest_stable_release?: ManagedReleaseCandidate;
 	latest_preview_release?: ManagedReleaseCandidate;
 	candidates: ReadonlyArray<ManagedReleaseCandidate>;
-	catalog_status: 'loading' | 'complete' | 'stale' | 'error';
+	catalog_status: 'loading' | 'complete' | 'partial' | 'stale' | 'error';
+	recommendation_unchecked?: boolean;
+	lookup_candidate?: ManagedReleaseCandidate;
 	has_more: boolean;
 	cursor_id?: string;
 	loaded_count: number;
@@ -1426,7 +1428,7 @@ export function ManagedTemplateNotices(props: {
 
 type ManagedReleaseDefaultKind = 'redeven' | 'template';
 
-type ManagedReleaseRequestPhase = 'idle' | 'initial' | 'refresh' | 'load_more' | 'verification_queued' | 'verification';
+type ManagedReleaseRequestPhase = 'idle' | 'initial' | 'refresh' | 'load_more' | 'lookup' | 'verification_queued' | 'verification';
 
 function releaseRiskHintIDs(candidate: ManagedReleaseCandidate | undefined, defaultKind: ManagedReleaseDefaultKind = 'redeven'): string[] {
 	if (!candidate) return [];
@@ -1476,6 +1478,8 @@ function releaseReasonLabel(candidate: ManagedReleaseCandidate, i18n: WebService
 
 function releaseSourceErrorLabel(error: unknown, i18n: WebServicesI18n): string {
 	const code = typeof error === 'string' ? error : error instanceof LocalApiError ? error.code : '';
+	if (code === 'RELEASE_NOT_FOUND') return i18n.t('webServices.managed.releaseReason.RELEASE_NOT_FOUND');
+	if (code === 'RELEASE_LOOKUP_LIMIT') return i18n.t('webServices.managed.releaseLookupLimit');
 	const known = new Set([
 		'RELEASE_SOURCE_AUTH_UNAVAILABLE',
 		'RELEASE_SOURCE_AUTH_REQUIRED',
@@ -1510,6 +1514,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
 	onVerify?: (candidateID: string) => void;
 	onVisible?: (candidateIDs: string[]) => void;
 	onLoadMore?: () => void;
+	onLookup?: (tag: string) => void;
 	checkingVerificationIDs?: ReadonlyArray<string>;
 	queuedVerificationIDs?: ReadonlyArray<string>;
 	renderSelectedContent?: () => JSX.Element;
@@ -1528,6 +1533,8 @@ export function ManagedReleaseCandidates(props: Readonly<{
 		return !query || `${candidate.version ?? ''} ${candidate.tag ?? ''} ${candidate.source} ${candidate.registry ?? ''}`.toLowerCase().includes(query);
 	}));
 	const selected = createMemo(() => props.result?.candidates.find((candidate) => candidate.candidate_id === props.selectedID));
+	const canLookup = () => Boolean(props.onLookup && /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/u.test(props.query.trim()) && !props.result?.candidates.some(candidate => candidate.tag === props.query.trim()));
+	const lookup = () => { if (canLookup() && !props.loading && !props.disabled) props.onLookup?.(props.query.trim()); };
   const selectedVisible = createMemo(() => candidates().some((candidate) => candidate.candidate_id === props.selectedID));
 	const checkingVerificationIDs = createMemo(() => new Set(props.checkingVerificationIDs ?? []));
 	const queuedVerificationIDs = createMemo(() => new Set(props.queuedVerificationIDs ?? []));
@@ -1540,6 +1547,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
 		switch (requestPhase()) {
 			case 'initial': return i18n.t('webServices.managed.releaseLoadingInitial', { count: loadedCount });
 			case 'refresh': return i18n.t('webServices.managed.releaseRefreshing');
+			case 'lookup': return i18n.t('webServices.managed.releaseLookupProgress');
 			case 'load_more': return i18n.t('webServices.managed.releaseLoadingMore', { count: loadedCount });
 			case 'verification_queued': return selectedCandidate?.verification_status === 'pending' && queuedVerificationIDs().has(selectedCandidate.candidate_id)
 				? i18n.t('webServices.managed.releaseSelectedVerificationQueued', { version: selectedLabel })
@@ -1548,6 +1556,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
 				? i18n.t('webServices.managed.releaseSelectedVerificationProgress', { version: selectedLabel })
 				: i18n.t('webServices.managed.releaseVerificationProgress', { count: props.verificationCount ?? 0 });
 			default:
+				if (props.result?.catalog_status === 'partial') return i18n.t('webServices.managed.releasePartial', { count: loadedCount });
 				if (props.result?.has_more) return i18n.t('webServices.managed.releaseLoadMoreHint', { count: loadedCount });
 				if (props.result) return i18n.t('webServices.managed.releaseLoadedSummary', { count: loadedCount });
 				return '';
@@ -1567,7 +1576,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
 			.map((candidate) => candidate.dataset.releaseId ?? '')
 			.filter(Boolean);
 		if (visible.length > 0) props.onVisible?.(visible);
-		if (props.result?.has_more && scrollViewport.scrollHeight-scrollViewport.scrollTop-scrollViewport.clientHeight <= 192) {
+		if (!props.query.trim() && props.result?.has_more && scrollViewport.scrollHeight-scrollViewport.scrollTop-scrollViewport.clientHeight <= 192) {
 			props.onLoadMore?.();
 		}
 	};
@@ -1578,6 +1587,7 @@ export function ManagedReleaseCandidates(props: Readonly<{
 	createEffect(() => {
 		const result = props.result;
 		const loading = props.loading;
+		candidates();
 		if (result || !loading) scheduleViewportScan();
 	});
 	onCleanup(() => {
@@ -1592,8 +1602,9 @@ export function ManagedReleaseCandidates(props: Readonly<{
         </details>
       )}</Show>
 			<Show when={props.result?.last_error_code}>{(code) => <div class="shrink-0 rounded-lg border border-warning/30 bg-warning/[0.06] p-3 text-xs text-warning"><div>{releaseSourceErrorLabel(code(), i18n)}</div><div class="mt-1 text-[10px] text-muted-foreground">{i18n.t('webServices.managed.releaseCheckStale')}</div></div>}</Show>
+			<Show when={props.result?.recommendation_unchecked}><div role="status" class="shrink-0 text-xs text-muted-foreground">{i18n.t('webServices.managed.releaseRecommendationUnchecked')}</div></Show>
 			<div class="managed-release-browser-toolbar flex shrink-0 flex-wrap gap-2">
-				<div class="min-w-48 flex-1"><Input leftIcon={<Search class="size-4" aria-hidden="true" />} value={props.query} onInput={(event) => props.onQueryChange(event.currentTarget.value)} placeholder={i18n.t('webServices.managed.releaseSearch')} aria-label={i18n.t('webServices.managed.releaseSearch')} class="w-full" /></div>
+				<div class="min-w-48 flex-1"><Input leftIcon={<Search class="size-4" aria-hidden="true" />} value={props.query} onInput={(event) => props.onQueryChange(event.currentTarget.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.isComposing && canLookup()) { event.preventDefault(); lookup(); } }} placeholder={i18n.t('webServices.managed.releaseSearch')} aria-label={i18n.t('webServices.managed.releaseSearch')} class="w-full" /></div>
         <SegmentedControl
           value={props.filter}
           onChange={(value) => props.onFilterChange(value as 'all' | 'stable' | 'preview')}
@@ -1603,7 +1614,8 @@ export function ManagedReleaseCandidates(props: Readonly<{
 			</div>
       <div class="managed-release-workspace" data-split="true">
       <div class="managed-release-list-pane">
-      <h3 class="managed-release-list-heading">{i18n.t('webServices.managed.releaseListLabel')}<span class="tabular-nums">{i18n.formatNumber(candidates().length)}</span></h3>
+      <div class="flex min-h-7 items-center justify-between gap-1"><h3 class="managed-release-list-heading flex-1 gap-2">{i18n.t('webServices.managed.releaseListLabel')}<span class="tabular-nums">{i18n.formatNumber(candidates().length)}</span></h3>
+        <Show when={canLookup()}><Button type="button" size="xs" variant="ghost" disabled={props.loading || props.disabled} onClick={lookup}><Search class="size-3" aria-hidden="true" />{i18n.t('webServices.managed.releaseLookup')}</Button></Show></div>
 			<div class="flex min-h-0 flex-1 flex-col gap-2">
 				<Show when={props.result} fallback={<div class={cn('flex min-h-0 flex-1 items-center justify-center rounded-lg border p-3 text-[length:var(--floe-type-body)]', props.error ? 'border-destructive/30 bg-destructive/[0.06] text-destructive' : 'text-muted-foreground')}>{props.error || i18n.t('common.status.loading')}</div>}>
 					<div
@@ -2489,6 +2501,8 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 	const [releaseCandidatesError, setReleaseCandidatesError] = createSignal('');
 	const [templateRecommendationUnavailable, setTemplateRecommendationUnavailable] = createSignal(false);
 	const [releaseQuery, setReleaseQuery] = createSignal('');
+	const [releaseLookupError, setReleaseLookupError] = createSignal('');
+	let exactReleaseRows: ManagedReleaseCandidate[] = [];
 	const [releaseFilter, setReleaseFilter] = createSignal<'all' | 'stable' | 'preview'>('all');
 	const [selectedReleaseID, setSelectedReleaseID] = createSignal('');
 	const [releaseSecretParameters, setReleaseSecretParameters] = createSignal<Record<string, string>>({});
@@ -3135,6 +3149,8 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 		setManagedUpdatePlanError('');
 		setUpdateNoticeAcceptances({});
 		setReleaseQuery('');
+		setReleaseLookupError('');
+		exactReleaseRows = [];
 		setReleaseFilter('all');
 	};
 	const beginReleasePickerRequest = (target: ManagedReleasePickerTarget) => {
@@ -3189,18 +3205,19 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 
 	const loadReleaseCandidates = async (
 		target = releasePickerTarget(),
-		action: 'open' | 'refresh' | 'continue' | 'verify' = 'open',
-		options: Readonly<{ cursorID?: string; candidateIDs?: string[] }> = {},
+		action: 'open' | 'refresh' | 'continue' | 'verify' | 'lookup' = 'open',
+		options: Readonly<{ cursorID?: string; candidateIDs?: string[]; tag?: string }> = {},
 	) => {
 		if (!target) return;
 		const request = beginReleasePickerRequest(target);
 		let refreshAfterOpen = false;
 		let requestFailed = false;
-		const requestPhase = action === 'open' ? 'initial' : action === 'refresh' ? 'refresh' : action === 'continue' ? 'load_more' : 'verification';
+		const requestPhase = action === 'open' ? 'initial' : action === 'refresh' ? 'refresh' : action === 'continue' ? 'load_more' : action === 'lookup' ? 'lookup' : 'verification';
 		startReleaseRequestFeedback(requestPhase);
 		if (action !== 'verify') setReleaseVerificationActiveIDs([]);
 		setReleaseCandidatesLoading(true);
 		setReleaseCandidatesError('');
+		if (action === 'open' || action === 'refresh' || action === 'lookup') setReleaseLookupError('');
 		try {
 			const endpoint = target.kind === 'template'
 				? `/_redeven_proxy/api/managed-web-service-templates/${encodeURIComponent(target.id)}/release-candidates`
@@ -3214,17 +3231,23 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 					parameters: target.kind === 'template' ? releaseSecretParameters() : undefined,
 					cursor_id: options.cursorID,
 					candidate_ids: options.candidateIDs,
+					tag: options.tag,
 				}),
 			});
-			if (!request.isCurrent()) return;
+			if (!request.isCurrent() || (action === 'lookup' && options.tag !== releaseQuery().trim())) return;
 			const previousSelectionID = selectedReleaseID();
 			const previousSelection = releaseCandidates()?.candidates.find((candidate) => candidate.candidate_id === previousSelectionID);
+			if (action === 'open' || (action === 'refresh' && result.check_status === 'fresh')) exactReleaseRows = [];
+			if (result.lookup_candidate) exactReleaseRows = [result.lookup_candidate, ...exactReleaseRows.filter(row => row.candidate_id === previousSelectionID && row.tag !== result.lookup_candidate?.tag)];
+			const extras = exactReleaseRows.filter(row => !result.candidates.some(candidate => candidate.tag === row.tag && candidate.verification_status === 'verified'));
+			const rows = extras.length ? [...extras, ...result.candidates.filter(candidate => !extras.some(row => row.tag === candidate.tag))] : result.candidates;
 			const refreshedSelection = previousSelection
-				? result.candidates.find((candidate) => candidate.candidate_id === previousSelectionID)
-					?? result.candidates.find((candidate) => managedReleaseCandidateIdentity(candidate) === managedReleaseCandidateIdentity(previousSelection))
+				? rows.find((candidate) => candidate.candidate_id === previousSelectionID)
+					?? rows.find((candidate) => managedReleaseCandidateIdentity(candidate) === managedReleaseCandidateIdentity(previousSelection))
 				: undefined;
 			batch(() => {
-				setReleaseCandidates(result);
+				setReleaseCandidates({ ...result, candidates: rows });
+				if (result.lookup_candidate && releaseFilter() !== 'all' && result.lookup_candidate.channel !== releaseFilter()) setReleaseFilter('all');
 				if (previousSelection) setSelectedReleaseID(refreshedSelection?.candidate_id ?? '');
 			});
 			if (target.kind === 'template') {
@@ -3245,7 +3268,8 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
 			}
 			if (request.isCurrent() && !isAbortError(error)) {
 				requestFailed = true;
-				setReleaseCandidatesError(releaseSourceErrorLabel(error, i18n));
+				if (action !== 'lookup') setReleaseCandidatesError(releaseSourceErrorLabel(error, i18n));
+				else if (options.tag === releaseQuery().trim()) setReleaseLookupError(releaseSourceErrorLabel(error, i18n));
 			}
 		} finally {
 			if (request.isCurrent()) {
@@ -4661,8 +4685,9 @@ export function EnvPortForwardsPage(props: { registerPageContext?: FlowerPageCon
                 result={releaseCandidates()} loading={releaseCandidatesLoading()} requestPhase={releaseRequestPhase()}
                 queuedVerificationCount={releaseVerificationQueuedIDs().length} verificationCount={releaseVerificationActiveIDs().length}
                 queuedVerificationIDs={releaseVerificationQueuedIDs()} checkingVerificationIDs={releaseVerificationActiveIDs()}
-                error={releaseCandidatesError()} query={releaseQuery()} filter={releaseFilter()} selectedID={selectedReleaseID()}
-                onQueryChange={setReleaseQuery} onFilterChange={setReleaseFilter}
+                error={releaseLookupError() || releaseCandidatesError()} query={releaseQuery()} filter={releaseFilter()} selectedID={selectedReleaseID()}
+                onQueryChange={(value) => { setReleaseQuery(value); setReleaseLookupError(''); }} onFilterChange={setReleaseFilter}
+                onLookup={releaseCandidates() && (releasePickerTarget()?.service?.deployment === 'container' || templateByID(releasePickerTarget()?.id ?? '')?.deployment === 'container') ? (tag) => void loadReleaseCandidates(releasePickerTarget(), 'lookup', { tag }) : undefined}
                 onSelect={(candidateID) => { setSelectedReleaseID(candidateID); setManagedUpdatePlanError(''); }}
                 onVerify={prioritizeReleaseVerification} onVisible={scheduleVisibleReleaseVerification}
                 onLoadMore={() => { const result = releaseCandidates(); if (!releaseCandidatesLoading() && result?.has_more && result.cursor_id) void loadReleaseCandidates(releasePickerTarget(), 'continue', { cursorID: result.cursor_id }); }}

@@ -429,6 +429,7 @@ func (m *Manager) listServices(ctx context.Context, serviceID string, resources 
 			view.ReleaseStatus.RecommendedRelease = currentTemplate.RecommendedRelease
 		}
 		if releaseView, ok := m.releaseView("service:" + service.ServiceID); ok {
+			view.ReleaseStatus.RecommendedRelease = releaseView.RecommendedRelease
 			view.ReleaseStatus.CheckStatus = releaseView.CheckStatus
 			view.ReleaseStatus.CheckedAtUnixMs = releaseView.CheckedAtUnixMs
 			view.ReleaseStatus.NextCheckAtUnixMs = releaseView.NextCheckAtUnixMs

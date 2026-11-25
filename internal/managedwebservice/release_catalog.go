@@ -6,22 +6,26 @@ import (
 	"encoding/hex"
 	"errors"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/floegence/redeven/internal/containerengine"
+	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
 )
 
 type releaseBrowseContext struct {
-	Scope          string
-	ServiceID      string
-	TemplateID     string
-	Spec           TemplateSpec
-	Parameters     map[string]string
-	Current        *ReleaseIdentity
-	Recommended    *ReleaseIdentity
-	TemplateSource string
+	Scope                   string
+	ServiceID               string
+	TemplateID              string
+	Spec                    TemplateSpec
+	Parameters              map[string]string
+	Current                 *ReleaseIdentity
+	Recommended             *ReleaseIdentity
+	TemplateSource          string
+	GitSource               *pfregistry.ManagedTemplateSource
+	RecommendationUnchecked bool
 }
 
 func (m *Manager) browseReleaseCandidates(ctx context.Context, browse releaseBrowseContext, request ReleaseCandidateRequest) (*ReleaseCandidateResult, error) {
@@ -29,11 +33,11 @@ func (m *Manager) browseReleaseCandidates(ctx context.Context, browse releaseBro
 	if action == "" {
 		action = "open"
 	}
-	if action != "open" && action != "refresh" && action != "continue" && action != "verify" {
+	if action != "open" && action != "refresh" && action != "continue" && action != "verify" && action != "lookup" {
 		return nil, serviceError("RELEASE_BROWSE_ACTION_INVALID", "The release browsing action is invalid.", 400, false, nil)
 	}
 	if browse.Spec.Kind == DeploymentHost && browse.Spec.Host != nil && browse.Spec.Host.NPM != nil {
-		if action == "continue" || action == "verify" {
+		if action != "open" && action != "refresh" {
 			return nil, serviceError("RELEASE_BROWSE_ACTION_INVALID", "This release source does not use progressive browsing.", 400, false, nil)
 		}
 		if action == "open" {
@@ -62,6 +66,11 @@ func (m *Manager) browseReleaseCandidates(ctx context.Context, browse releaseBro
 	if browse.Spec.Kind != DeploymentContainer || browse.Spec.Container == nil {
 		return nil, serviceError("RELEASE_DISCOVERY_UNSUPPORTED", "Release discovery supports npm Host and single-container templates.", 409, false, nil)
 	}
+	if action != "open" && action != "refresh" {
+		if view, ok := m.releaseView(browse.Scope); ok {
+			browse.Recommended = view.RecommendedRelease
+		}
+	}
 	switch action {
 	case "open":
 		if result, ok := m.activeReleaseBrowseView(browse.Scope); ok {
@@ -70,22 +79,80 @@ func (m *Manager) browseReleaseCandidates(ctx context.Context, browse releaseBro
 		if result, ok := m.restoreReleaseView(ctx, browse); ok {
 			return result, nil
 		}
-		return m.listOCIReleasePage(ctx, browse, "", true)
+		return m.listOCIReleasePage(ctx, m.withSourceRecommendation(ctx, browse), "", true)
 	case "refresh":
-		return m.listOCIReleasePage(withReleaseSourceRefresh(ctx), browse, "", true)
+		return m.listOCIReleasePage(withReleaseSourceRefresh(ctx), m.withSourceRecommendation(ctx, browse), "", true)
+	case "lookup":
+		return m.lookupOCIReleaseTag(ctx, browse, strings.TrimSpace(request.Tag))
 	case "continue":
 		cursor, err := m.releaseCursor(browse, request.CursorID)
 		if err != nil {
 			return nil, err
 		}
 		result, err := m.listOCIReleasePage(ctx, browse, cursor, false)
-		if err == nil && result.CatalogStatus != "stale" && result.CatalogStatus != "error" {
+		if err == nil && result.CheckStatus == "fresh" {
 			m.discardReleaseCursor(request.CursorID)
 		}
 		return result, err
 	default:
 		return m.verifyOCIReleaseCandidates(ctx, browse, request.CandidateIDs)
 	}
+}
+
+func (m *Manager) lookupOCIReleaseTag(ctx context.Context, browse releaseBrowseContext, tag string) (*ReleaseCandidateResult, error) {
+	if !containerengine.ValidOCIReleaseTag(tag) {
+		return nil, serviceError("RELEASE_TAG_INVALID", "Enter an exact image tag.", 400, false, nil)
+	}
+	items, err := m.verifyOCIReleaseTags(withReleaseSourceRefresh(ctx), browse.Spec, []string{tag})
+	if err != nil {
+		return nil, err
+	}
+	if len(items) != 1 || items[0].Tag != tag {
+		return nil, mapOCIReleaseSourceError(containerengine.ErrImageRegistryResponseInvalid, nil)
+	}
+	if items[0].ReasonCode == "RELEASE_NOT_FOUND" {
+		return nil, serviceError("RELEASE_NOT_FOUND", "The registry did not find this exact tag.", 404, false, nil)
+	}
+	item := verifiedOCIReleaseCandidate(browse, pendingOCIReleaseCandidate(browse, tag), items[0])
+	id, err := randomID("rel")
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	m.releaseMu.Lock()
+	defer m.releaseMu.Unlock()
+	view, ok := m.releaseViews[browse.Scope]
+	if !ok {
+		return nil, serviceError("RELEASE_CANDIDATE_EXPIRED", "Refresh the version list before selecting this release.", 409, true, nil)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	count := 0
+	for key, cached := range m.releaseItems {
+		if !cached.ExactLookup || cached.Scope != browse.Scope {
+			continue
+		}
+		if now.After(cached.ExpiresAt) {
+			delete(m.releaseItems, key)
+			continue
+		}
+		if sameReleaseIdentity(item.Identity, cached.Identity) && cached.Candidate.VerificationStatus == item.Candidate.VerificationStatus {
+			id = key
+			break
+		}
+		count++
+	}
+	if _, exists := m.releaseItems[id]; !exists && count >= maxReleaseVerificationBatch {
+		return nil, serviceError("RELEASE_LOOKUP_LIMIT", "Refresh the version list before looking up another tag.", 429, true, nil)
+	}
+	item.Candidate.CandidateID, item.ExpiresAt, item.ExactLookup = id, now.Add(releaseCandidateTTL), true
+	if m.releaseItems == nil {
+		m.releaseItems = map[string]cachedReleaseCandidate{}
+	}
+	m.releaseItems[id] = item
+	view.LookupCandidate = &item.Candidate
+	return &view, nil
 }
 
 func (m *Manager) activeReleaseBrowseView(scope string) (ReleaseCandidateResult, bool) {
@@ -189,8 +256,8 @@ func (m *Manager) verifyOCIReleaseCandidates(ctx context.Context, browse release
 		if !ok {
 			continue
 		}
-		if item.ReasonCode == "RELEASE_NOT_FOUND" && browse.Recommended != nil && cached.Candidate.Tag == browse.Recommended.Tag && cached.Candidate.Source == browse.Recommended.Source && cached.Candidate.Digest != "" {
-			if fixed, fixedErr := m.verifyOCIReleaseDigests(ctx, browse.Spec, []string{cached.Candidate.Digest}); fixedErr == nil && len(fixed) == 1 && fixed[0].Compatible && fixed[0].PlatformDigest == cached.Candidate.Digest {
+		if item.ReasonCode == "RELEASE_NOT_FOUND" && releaseCandidateMatchesRecommendation(cached.Candidate, browse.Recommended) && browse.Recommended.Digest != "" {
+			if fixed, fixedErr := m.verifyOCIReleaseDigests(ctx, browse.Spec, []string{browse.Recommended.Digest}); fixedErr == nil && len(fixed) == 1 && fixed[0].Compatible && fixed[0].PlatformDigest == browse.Recommended.Digest {
 				fixed[0].Tag = item.Tag
 				fixed[0].DigestVerified = true
 				fixed[0].ReasonCode = "RECOMMENDED_TAG_UNAVAILABLE_DIGEST_VERIFIED"
@@ -439,6 +506,11 @@ func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseCo
 			SchemaVersion: releaseCandidateSchemaVersion, CurrentRelease: browse.Current, RecommendedRelease: browse.Recommended,
 			Candidates: []ReleaseCandidate{}, CheckStatus: "fresh", CheckedAtUnixMs: now.UnixMilli(), NextCheckAtUnixMs: now.Add(releaseCheckInterval).UnixMilli(),
 		}
+		result.RecommendationUnchecked = browse.RecommendationUnchecked
+	}
+	result.Candidates = slices.Clone(result.Candidates)
+	if result.Candidates == nil {
+		result.Candidates = []ReleaseCandidate{}
 	}
 	existingTags := map[string]struct{}{}
 	for _, candidate := range result.Candidates {
@@ -448,6 +520,13 @@ func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseCo
 		key := item.Candidate.SourceKind + "\x00" + item.Candidate.Version + "\x00" + item.Candidate.Tag
 		if _, exists := existingTags[key]; exists {
 			continue
+		}
+		if len(result.Candidates) >= maxReleaseCatalogCandidates {
+			if browse.Spec.Kind == DeploymentContainer {
+				catalogStatus = "partial"
+			}
+			next = ""
+			break
 		}
 		id, err := randomID("rel")
 		if err != nil {
@@ -473,10 +552,9 @@ func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseCo
 		m.releaseItems[id] = item
 		result.Candidates = append(result.Candidates, item.Candidate)
 		existingTags[key] = struct{}{}
-		if len(result.Candidates) >= maxReleaseCatalogCandidates {
-			catalogStatus, next = "complete", ""
-			break
-		}
+	}
+	if len(result.Candidates) >= maxReleaseCatalogCandidates && next != "" {
+		catalogStatus, next = "partial", ""
 	}
 	result.CatalogStatus = catalogStatus
 	result.CheckStatus = "fresh"
@@ -504,12 +582,13 @@ func (m *Manager) replaceReleaseView(ctx context.Context, browse releaseBrowseCo
 func (m *Manager) updateReleaseCandidate(updated cachedReleaseCandidate) {
 	m.releaseMu.Lock()
 	defer m.releaseMu.Unlock()
-	updated.ExpiresAt = time.Now().Add(releaseCandidateTTL)
-	m.releaseItems[updated.Candidate.CandidateID] = updated
 	view, ok := m.releaseViews[updated.Scope]
-	if !ok {
+	if _, exists := m.releaseItems[updated.Candidate.CandidateID]; !ok || !exists {
 		return
 	}
+	updated.ExpiresAt = time.Now().Add(releaseCandidateTTL)
+	m.releaseItems[updated.Candidate.CandidateID] = updated
+	view.Candidates = slices.Clone(view.Candidates)
 	for index := range view.Candidates {
 		if view.Candidates[index].CandidateID == updated.Candidate.CandidateID {
 			view.Candidates[index] = updated.Candidate
@@ -695,7 +774,10 @@ func (m *Manager) releaseBrowseFailure(ctx context.Context, browse releaseBrowse
 	result, hasPrevious := m.releaseViews[browse.Scope]
 	hasSuccessfulPrevious := hasPrevious && result.CatalogStatus != "error"
 	if hasSuccessfulPrevious {
-		result.CheckStatus, result.CatalogStatus = "stale", "stale"
+		result.CheckStatus = "stale"
+		if result.CatalogStatus != "partial" {
+			result.CatalogStatus = "stale"
+		}
 		result.LastErrorCode, result.LastErrorMessage = code, message
 		result.NextCheckAtUnixMs = now.Add(releaseCheckInterval).UnixMilli()
 		m.releaseViews[browse.Scope] = result
@@ -743,8 +825,8 @@ func (m *Manager) restoreReleaseView(ctx context.Context, browse releaseBrowseCo
 	items := make([]cachedReleaseCandidate, 0, len(summary.Candidates))
 	for _, snapshot := range summary.Candidates {
 		snapshot.CandidateID = ""
+		snapshot.IsRecommended, snapshot.RecommendationStatus = false, ""
 		if releaseCandidateMatchesRecommendation(snapshot, browse.Recommended) {
-			snapshot.IsRecommended = false
 			if snapshot.VerificationStatus == "unavailable" || !snapshot.Selectable {
 				snapshot.RecommendationStatus = "unavailable"
 			} else {
@@ -766,7 +848,11 @@ func (m *Manager) restoreReleaseView(ctx context.Context, browse releaseBrowseCo
 	restoreBrowse := browse
 	restoreBrowse.ServiceID = ""
 	restoreBrowse.Recommended = nil
-	result, err := m.replaceReleaseView(ctx, restoreBrowse, items, "stale", "", true)
+	status := "stale"
+	if summary.CatalogStatus == "partial" {
+		status = "partial"
+	}
+	result, err := m.replaceReleaseView(ctx, restoreBrowse, items, status, "", true)
 	if err != nil {
 		return nil, false
 	}

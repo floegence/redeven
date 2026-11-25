@@ -52,6 +52,7 @@ describe('Managed service version drawer', () => {
   let candidates: ReturnType<typeof candidate>[];
   let refreshedCandidates: ReturnType<typeof candidate>[] | null;
   let staleOpenCatalog: boolean;
+  let partialCatalog: boolean;
   let refreshResponseGate: Promise<void> | null;
   let refreshStarted: boolean;
   let notices: typeof notice[];
@@ -74,6 +75,7 @@ describe('Managed service version drawer', () => {
     candidates = [candidate('1.2.0', 'newer', { is_recommended: true, recommendation_status: 'available', is_latest_stable: true }), candidate('1.1.0'), candidate('1.0.0', 'same', { is_current: true }), ...Array.from({ length: 18 }, (_, index) => candidate(`0.${18 - index}.0`, 'older'))];
     refreshedCandidates = null;
     staleOpenCatalog = false;
+    partialCatalog = false;
     refreshResponseGate = null;
     refreshStarted = false;
     notices = [];
@@ -96,11 +98,12 @@ describe('Managed service version drawer', () => {
           candidates = refreshedCandidates;
           refreshedCandidates = null;
         }
-        return { schema_version: 2, current_release: currentRelease, recommended_release: currentRelease, candidates: [...candidates], catalog_status: 'complete', has_more: false, loaded_count: candidates.length, check_status: request.action === 'open' && staleOpenCatalog ? 'stale' : 'fresh', checked_at_unix_ms: Date.now() };
+        if (request.action === 'lookup' && request.tag !== '2.0.0') throw new LocalApiError({ status: 404, code: 'RELEASE_NOT_FOUND', message: 'missing' });
+        return { schema_version: 2, current_release: currentRelease, recommended_release: currentRelease, candidates: [...candidates], lookup_candidate: request.action === 'lookup' ? candidate(request.tag) : undefined, catalog_status: partialCatalog ? 'partial' : 'complete', has_more: false, loaded_count: partialCatalog ? 10000 : candidates.length, check_status: request.action === 'open' && staleOpenCatalog ? 'stale' : 'fresh', checked_at_unix_ms: Date.now() };
       }
       if (url.endsWith('/update-plans')) {
         if (pendingPlan) return new Promise((_resolve, reject) => options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
-        const selected = candidates.find((item) => item.candidate_id === JSON.parse(String(options?.body)).target_candidate_id)!;
+        const selected = [...candidates, candidate('2.0.0')].find((item) => item.candidate_id === JSON.parse(String(options?.body)).target_candidate_id)!;
         return { schema_version: 4, update_plan_id: `plan-${selected.candidate_id}`, current_release: currentRelease, target_release: { ...currentRelease, tag: selected.tag, digest: selected.digest }, notices, accepted_notice_revisions: accepted, risk_ids: [...(selected.channel === 'preview' ? ['non_recommended_release', 'preview_release'] : []), ...(selected.relation === 'older' ? ['downgrade'] : [])], requires_stopped: ['older', 'unknown'].includes(selected.relation), expires_at_unix_ms: Date.now() + 60_000 };
       }
       if (url.endsWith('/operations')) {
@@ -189,6 +192,29 @@ describe('Managed service version drawer', () => {
     if (directory) await page.screenshot({ path: `${directory}/${name}.png` });
     else expect((await page.screenshot({ save: false })).length).toBeGreaterThan(1000);
   }
+
+  it('looks up an exact tag outside a partial catalog without changing the selected release', async () => {
+    partialCatalog = true;
+    await mount(390);
+    await expect.element(page.getByText(/other tags are available by exact lookup/i)).toBeVisible();
+    await select('1.2.0');
+    const search = page.getByRole('textbox').last();
+    const lookups = () => api.fetch.mock.calls.filter(([, options]) => options?.body && JSON.parse(options.body).action === 'lookup');
+    await search.fill('missing');
+    expect(lookups()).toHaveLength(0);
+    await page.getByRole('button', {name:'Look up tag'}).click();
+    await expect.element(page.getByText('This version is no longer available from the registry.')).toBeVisible();
+    await search.fill('2.0.0');
+    await userEvent.keyboard('{Enter}');
+    const found = page.getByRole('radio', {name:/2\.0\.0/});
+    await expect.element(found).toHaveAttribute('aria-checked', 'false');
+    expect(submit().textContent).toContain('1.2.0');
+    expect(lookups()).toHaveLength(2);
+    await found.click();
+    await expect.poll(() => submit().textContent).toContain('2.0.0');
+    expect(operations).toHaveLength(0);
+    assertGeometry();
+  });
 
   for (const dark of [false, true]) for (const width of [1440, 390]) it(`keeps a clear single-screen update at ${width}px in ${dark ? 'dark' : 'light'} mode`, async () => {
     await mount(width, dark);

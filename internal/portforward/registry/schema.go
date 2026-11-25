@@ -493,6 +493,7 @@ type registryReleaseCheckV2 struct {
 	SchemaVersion        int                          `json:"schema_version"`
 	SourceFingerprint    string                       `json:"source_fingerprint,omitempty"`
 	CatalogStatus        string                       `json:"catalog_status"`
+	CompleteAtLimit      bool                         `json:"complete_at_limit,omitempty"`
 	Candidates           []registryReleaseCandidateV2 `json:"candidates"`
 	LatestStableRelease  *registryReleaseIdentityV1   `json:"latest_stable_release,omitempty"`
 	LatestPreviewRelease *registryReleaseIdentityV1   `json:"latest_preview_release,omitempty"`
@@ -537,7 +538,7 @@ func verifyReleaseCheckSchemaV2(tx *sql.Tx) error {
 		if err := decodeStrictRegistryJSON(raw, &document); err != nil || document.SchemaVersion != 2 || document.Candidates == nil {
 			return fmt.Errorf("release check %s schema v2 is invalid", serviceID)
 		}
-		if document.CatalogStatus != "loading" && document.CatalogStatus != "complete" && document.CatalogStatus != "stale" && document.CatalogStatus != "error" {
+		if document.CatalogStatus != "loading" && document.CatalogStatus != "complete" && document.CatalogStatus != "partial" && document.CatalogStatus != "stale" && document.CatalogStatus != "error" {
 			return fmt.Errorf("release check %s catalog status is invalid", serviceID)
 		}
 		for _, candidate := range document.Candidates {

@@ -351,7 +351,7 @@ func uniqueRegistryTags(values []string) []string {
 	result := make([]string, 0, min(len(values), 20))
 	for _, value := range values {
 		value = strings.TrimSpace(value)
-		if !registryTagPattern.MatchString(value) {
+		if !ValidOCIReleaseTag(value) {
 			continue
 		}
 		if _, ok := seen[value]; ok {
@@ -365,6 +365,8 @@ func uniqueRegistryTags(values []string) []string {
 	}
 	return result
 }
+
+func ValidOCIReleaseTag(value string) bool { return registryTagPattern.MatchString(value) }
 
 func uniqueRegistryDigests(values []string) []string {
 	seen := map[string]struct{}{}
