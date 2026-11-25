@@ -186,6 +186,9 @@ await session.run(async () => {
         await send('/rename Native resumed topic');
         await verifyTitle(/^(?:✳ )?Native resumed topic$/u);
         report.checks.push({coldRestartResume: path.basename(original), turns: 5, savedConversations: 1});
+        await send('/exit');
+        await expect(panel.locator(`[data-terminal-session-row="${id}"] [data-terminal-agent-identity="claude"]`)).toHaveCount(0, {timeout: 15000});
+        await expect(label).not.toContainText('Native resumed topic');
       } else {
         await editTitle('Pinned operator title');
         await verifyTitle('Pinned operator title');
