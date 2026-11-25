@@ -101,6 +101,7 @@ it('paints feedback, retains drafts and completes the accepted preference after 
 });
 
 it.each([
+  ['light', 'porcelain-light', 'rgb(255, 255, 255)', 'rgb(41, 41, 39)'],
   ['light', 'cloud-white', 'rgb(255, 255, 255)', 'rgb(48, 52, 59)'],
   ['dark', 'soft-black', 'rgb(9, 9, 11)', 'rgb(198, 197, 193)'],
 ] as const)('applies the published %s preset %s without replacing the draft', async (mode, name, background, foreground) => {
@@ -128,6 +129,10 @@ it.each([
   await expect.poll(() => document.documentElement.dataset.floeShellTheme).toBe(name);
   expect(target.getAttribute('aria-checked')).toBe('true');
   const reading = getComputedStyle(host.querySelector<HTMLElement>('[data-reading-surface]')!);
+  if (name === 'porcelain-light') {
+    await expect.poll(() => getComputedStyle(target).borderTopColor).toBe('rgb(38, 132, 255)');
+    expect(getComputedStyle(target.querySelector('.floe-theme-picker__preview-sidebar')!).backgroundColor).toBe('rgb(252, 251, 250)');
+  }
   expect(reading.backgroundColor).toBe(background);
   expect(reading.color).toBe(foreground);
   expect(host.querySelector('textarea')).toBe(draft);

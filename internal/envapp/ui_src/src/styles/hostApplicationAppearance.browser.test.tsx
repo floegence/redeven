@@ -12,6 +12,7 @@ import viewportJS from '../../../../codeapp/appserver/host_application_viewer/vi
 import catalogJS from '../../../../codeapp/appserver/host_application_viewer/catalog.generated.js?raw';
 import appearanceJS from '../../../../codeapp/appserver/host_application_viewer/appearance.js?raw';
 import connectionJS from '../../../../codeapp/appserver/host_application_viewer/connection.js?raw';
+import pictureJS from '../../../../codeapp/appserver/host_application_viewer/picture.js?raw';
 import toolbarJS from '../../../../codeapp/appserver/host_application_viewer/toolbar.js?raw';
 import inputJS from '../../../../codeapp/appserver/host_application_viewer/remote-input.generated.js?raw';
 import pointerJS from '../../../../codeapp/appserver/host_application_viewer/remote-pointer.generated.js?raw';
@@ -41,7 +42,7 @@ async function viewer(theme: string, locale = 'zh-CN', width = 420) {
   const copy = {...catalog.locales[locale], locale, shellTheme:theme, quitTitle:catalog.locales[locale].quitTitle.replaceAll('{name}', 'Text Editor')};
   const fixture = `
     window.fetchCount=0;window.socketCount=0;window.sent=[];
-    window.fetch=async()=>{window.fetchCount++;return {ok:true,json:async()=>({state:'running',password:'fixture'})}};
+    window.fetch=async url=>{if(url.endsWith('/picture'))return {ok:true,json:async()=>({ok:true,data:{mode:'auto',max_dimension:0,frame_rate:0}})};window.fetchCount++;return {ok:true,json:async()=>({state:'running',password:'fixture'})}};
     window.createImageBitmap=async()=>Object.assign(document.createElement('canvas'),{close(){}});
     window.WebSocket=class {
       static OPEN=1;readyState=1;
@@ -58,7 +59,7 @@ async function viewer(theme: string, locale = 'zh-CN', width = 420) {
     .replace('<script src="{{.TransportScript}}"></script>', () => `<script>${fixture};window.RedevenWindowTransport={create:()=>({fetch:window.fetch,WebSocket:window.WebSocket,dispose(){}})};</script>`)
     .replaceAll('{{.Nonce}}', 'fixture').replace('{{.Style}}', appearanceCSS + '\n' + inputCSS + '\n' + pointerCSS + '\n' + viewerCSS)
     .replace('{{.Config}}', JSON.stringify({base:window.location.origin+'/fixture',backend:'macos',copy}))
-    .replace('{{.Script}}', () => [inputJS, pointerJS, viewportJS, catalogJS, appearanceJS, connectionJS, toolbarJS, canvasJS, viewerJS].join('\n'));
+    .replace('{{.Script}}', () => [catalogJS, viewportJS, inputJS, pointerJS, appearanceJS, connectionJS, pictureJS, toolbarJS, canvasJS, viewerJS].join('\n'));
   document.body.append(frame);
   await expect.poll(() => frame.contentDocument?.body.dataset.state).toBe('active');
   const doc = frame.contentDocument!, view = frame.contentWindow!;
@@ -71,7 +72,7 @@ async function viewer(theme: string, locale = 'zh-CN', width = 420) {
 it.each(builtInShellThemePresets)('matches Env App colors and floating material in $name', async preset => {
   const {doc,view,toggle} = await viewer(preset.name);
   const reference = document.createElement('iframe');
-  reference.srcdoc = `<html class="${preset.mode}" data-floe-shell-theme="${preset.name}" data-floe-surface-style="soft-neumorphic"><style>${floeCSS}</style><body><div id="reference" data-floe-surface="floating" style="background:var(--background);color:var(--muted-foreground);border:1px solid var(--border)"></div><div id="primary" style="background:var(--primary);color:var(--primary-foreground)"></div></body></html>`;
+  reference.srcdoc = `<html class="${preset.mode}" data-floe-shell-theme="${preset.name}" data-floe-surface-style="soft-neumorphic"><style>${floeCSS}</style><body><div id="reference" data-floe-surface="floating" style="background:var(--background);color:var(--muted-foreground);border:1px solid var(--border)"></div><div id="active" style="background:var(--accent);color:var(--foreground)"></div></body></html>`;
   document.body.append(reference);
   await new Promise(resolve => reference.onload = resolve);
   const canonical = reference.contentWindow!.getComputedStyle(reference.contentDocument!.querySelector('#reference')!);
@@ -79,21 +80,16 @@ it.each(builtInShellThemePresets)('matches Env App colors and floating material 
   // The opened button uses the theme's active state; the close button stays neutral.
   expect(view.getComputedStyle(doc.querySelector('.mac-app-close')!).color).toBe(canonical.color);
   expect(normalizedShadow(view.getComputedStyle(doc.querySelector('.mac-app-popover')!).boxShadow)).toBe(normalizedShadow(canonical.boxShadow));
-  const selected = doc.querySelector('[data-picture-mode="auto"]')!;
-  const primary = reference.contentWindow!.getComputedStyle(reference.contentDocument!.querySelector('#primary')!);
-  expect(view.getComputedStyle(selected).backgroundColor).toBe(primary.backgroundColor);
-  expect(view.getComputedStyle(selected).color).toBe(primary.color);
+  const active = reference.contentWindow!.getComputedStyle(reference.contentDocument!.querySelector('#active')!);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(view.getComputedStyle(toggle).backgroundColor).toBe(active.backgroundColor);
+  expect(view.getComputedStyle(toggle).color).toBe(active.color);
   expect(doc.documentElement.classList.contains(preset.mode!)).toBe(true);
   const popover = doc.querySelector<HTMLElement>('.mac-app-popover')!;
   expect(popover.scrollWidth).toBeLessThanOrEqual(popover.clientWidth);
   expectSingleLineButtonLabels(popover);
   expect(popover.getBoundingClientRect().right).toBeLessThanOrEqual(412);
-  const select = doc.querySelector<HTMLSelectElement>('.mac-app-picture select')!;
-  doc.querySelector<HTMLDetailsElement>('.mac-app-picture details')!.open = true;
-  select.focus();
-  const inputStyle = view.getComputedStyle(select);
-  expect(inputStyle.boxShadow).toBe('none');
-  expect(inputStyle.outlineStyle).toBe('none');
+  expect(popover.querySelector('[data-picture-settings]')).not.toBeNull();
   toggle.focus();
   doc.documentElement.dataset.floeShellTheme = preset.mode === 'light' ? catalog.defaults.dark : catalog.defaults.light;
   await expect.poll(() => doc.documentElement.classList.contains(preset.mode!)).toBe(false);
@@ -104,8 +100,8 @@ it.each(builtInShellThemePresets)('matches Env App colors and floating material 
 
 it.each(Object.keys(catalog.locales))('updates visible copy and accessibility in %s without reconnecting', async locale => {
   const {doc,view,toggle} = await viewer(catalog.defaults.light, 'en-US', 360);
-  const preset = doc.querySelector<HTMLButtonElement>('[data-picture-mode="clarity"]')!;
-  preset.click(); toggle.focus();
+  const settings = doc.querySelector<HTMLButtonElement>('[data-picture-settings]')!;
+  toggle.focus();
   const runtime = view as unknown as {fetchCount:number;socketCount:number;sent:unknown[]};
   const sent = runtime.sent.length;
   doc.documentElement.lang = locale;
@@ -121,16 +117,14 @@ it.each(Object.keys(catalog.locales))('updates visible copy and accessibility in
     }
   }
   expect(doc.activeElement).toBe(toggle);
-  expect(doc.querySelector('[data-picture-mode="clarity"]')).toBe(preset);
-  expect(preset.getAttribute('aria-pressed')).toBe('true');
+  expect(doc.querySelector('[data-picture-settings]')).toBe(settings);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(runtime.fetchCount).toBe(1); expect(runtime.socketCount).toBe(1); expect(runtime.sent.length).toBe(sent);
-  const advanced = doc.querySelector<HTMLDetailsElement>('.mac-app-picture details')!;
-  advanced.open = true;
   const popover = doc.querySelector<HTMLElement>('.mac-app-popover')!;
   expect(popover.scrollWidth).toBeLessThanOrEqual(popover.clientWidth);
   expectSingleLineButtonLabels(popover);
   for (const button of popover.querySelectorAll('button')) expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
-  toggle.click(); doc.querySelector<HTMLButtonElement>('.mac-app-quit')!.click();
+  doc.querySelector<HTMLButtonElement>('.mac-app-menu-toggle')!.click(); doc.querySelector<HTMLButtonElement>('.mac-app-quit')!.click();
   expect(doc.querySelector('.mac-app-quit-confirmation strong')!.textContent).toBe(catalog.locales[locale].quitTitle.replaceAll('{name}', 'Text Editor'));
   expect(popover.scrollWidth).toBeLessThanOrEqual(popover.clientWidth);
   expectSingleLineButtonLabels(popover);
@@ -139,9 +133,10 @@ it.each(Object.keys(catalog.locales))('updates visible copy and accessibility in
 
 it('retains selected picture and keyboard focus cues in forced colors', async () => {
   await media.emulateMediaPreferences({forcedColors:'active'});
-  const {doc,view} = await viewer(catalog.defaults.dark);
-  const selected = doc.querySelector<HTMLButtonElement>('[data-picture-mode="auto"]')!;
-  selected.focus();
-  expect(view.getComputedStyle(selected).backgroundColor).not.toBe(view.getComputedStyle(selected).color);
-  expect(view.getComputedStyle(selected).outlineStyle).not.toBe('none');
+  const {doc,view,toggle} = await viewer(catalog.defaults.dark);
+  toggle.focus();
+  expect(doc.activeElement).toBe(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(view.getComputedStyle(toggle).backgroundColor).not.toBe(view.getComputedStyle(toggle).color);
+  expect(view.getComputedStyle(toggle).outlineStyle).not.toBe('none');
 });

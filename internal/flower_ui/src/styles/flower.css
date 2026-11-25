@@ -5609,9 +5609,10 @@ button.flower-chat-md-link {
 }
 
 .flower-message-bubble-assistant .flower-chat-md-blockquote {
-  color: inherit;
+  color: var(--floe-quote-ink, inherit);
+  background-color: var(--floe-quote-fill, transparent);
   border-left-width: 2px;
-  border-color: var(--theme-part-flower-quote-edge, color-mix(in srgb, var(--foreground) 13%, var(--flower-chat-surface, var(--background))));
+  border-color: var(--theme-part-flower-quote-edge, var(--floe-quote-edge, color-mix(in srgb, var(--foreground) 13%, var(--flower-chat-surface, var(--background)))));
 }
 
 :root[data-floe-theme-features~='high-contrast'] .flower-message-bubble-assistant {

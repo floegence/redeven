@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower citations
 tags: [ai, flower, markdown, citations]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -20,7 +20,7 @@ Published Floe Markdown parsing owns GFM syntax with CJK-aware emphasis boundari
 ## Inline-code references
 Inline Markdown code consumes the published Floe `--inline-code-foreground` and `--inline-code-background` pair directly, without desaturating assistant references. Prose and table references use `0.96em` and medium weight so compact identifiers remain readable beside CJK text. Linked references retain navigation affordances.
 
-Porcelain Light uses deep burgundy ink on a pale rose inset. Normal and selected code text clear 7:1; the fill stays restrained while separating from the canvas by 1.14–1.2:1. The latter is a product design budget, not a control-boundary accessibility threshold. Acceptance includes dense mixed-language tables, both materials, desktop/narrow widths, native selection and theme-switch continuity.
+Porcelain Light uses graphite ink on a pale neutral inset. Normal and selected code text clear 7:1; the fill separates from the white reading canvas by 1.12–1.2:1. This is a design budget, not a control-boundary accessibility threshold. Assistant block quotes use the published neutral ink, inset and thin rule; a custom Flower quote edge still takes precedence. Acceptance covers dense mixed-language tables, both materials, desktop/narrow widths, native selection and theme-switch continuity.
 
 Fenced code, copy behavior and canonical content remain independent.
 

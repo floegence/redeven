@@ -212,10 +212,10 @@
 .file-markdown-body blockquote.fm-blockquote {
   margin: 1em 0;
   padding: 12px 16px;
-  border-left: 3px solid var(--highlight-block-tip-accent);
-  background: var(--fm-quote-bg);
+  border-left: 3px solid var(--floe-quote-edge, var(--highlight-block-tip-accent));
+  background: var(--floe-quote-fill, var(--fm-quote-bg));
   border-radius: 0 6px 6px 0;
-  color: var(--fm-quote-ink);
+  color: var(--floe-quote-ink, var(--fm-quote-ink));
   font-style: italic;
 }
 

@@ -152,6 +152,9 @@
 .flower-island-spine .flower-island-trigger:hover { background: transparent; }
 .flower-island-chat {
   position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden;
+  --floe-quote-ink: initial;
+  --floe-quote-fill: initial;
+  --floe-quote-edge: initial;
   --floe-field-placeholder: var(--muted-foreground);
   --floe-progress-text-base: var(--muted-foreground);
   --floe-progress-text-peak: var(--foreground);

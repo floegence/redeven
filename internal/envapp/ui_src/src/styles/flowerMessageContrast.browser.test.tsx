@@ -234,7 +234,7 @@ it.each(['standard', 'soft-neumorphic'])('keeps sent messages and selected text 
   }
 });
 
-it.each(['standard', 'soft-neumorphic'])('renders published chromatic references with quiet fills and %s material', async (material) => {
+it.each(['standard', 'soft-neumorphic'])('renders published reference ink with quiet fills and %s material', async (material) => {
   const host = mount();
   const { rgb, contrast } = colors();
   const assistant = host.querySelector<HTMLElement>('.flower-message-bubble-assistant')!;
@@ -269,8 +269,12 @@ it.each(['standard', 'soft-neumorphic'])('renders published chromatic references
           const sector = maximum === red ? (green - blue) / delta
             : maximum === green ? (blue - red) / delta + 2 : (red - green) / delta + 4;
           const hue = (sector * 60 + 360) % 360;
-          expect(saturation, label + ': chromatic emphasis').toBeGreaterThanOrEqual(preset.name === 'porcelain-light' ? 0.25 : 0.55);
-          expect(hue < 245 || hue > 330, label + ': avoid purple accents').toBe(true);
+          if (preset.name === 'porcelain-light') {
+            expect(saturation, label + ': graphite ink').toBeLessThan(0.06);
+          } else {
+            expect(saturation, label + ': chromatic emphasis').toBeGreaterThanOrEqual(0.55);
+            expect(hue < 245 || hue > 330, label + ': avoid purple accents').toBe(true);
+          }
           expect(contrast(rgb(style.backgroundColor), rgb(getComputedStyle(document.documentElement).getPropertyValue('--background'))), label + ': quiet fill').toBeLessThan(1.2);
           const probe = document.createElement('span');
           probe.style.color = 'var(--inline-code-foreground)';
@@ -318,7 +322,7 @@ it.each(['standard', 'soft-neumorphic'])('keeps compact Porcelain references leg
   const content = '### 复核结论\n\n确认 `example.com` 与 **Cloudflare** 配置一致。打开 [`域名指南`](https://example.com/guide)。\n\n| 检查项 | 结果 |\n| --- | --- |\n| 数据完整性 | 171 条告警全部取回，状态均为 `active`、未忽略 |\n| 配置真实性 | `account.example` HSTS off，与告警吻合；`example.com` Always HTTPS 已开启 |\n| 副作用 | 借用的标签页已从 `file://` 恢复到 Cloudflare 安全中心 |\n\n检查 `' + longPath + '` 后继续。';
   dispose = render(() => <div class="flower-chat-shell" style={{ width: 'min(760px, 100%)', padding: '24px' }}>
     <div class="flower-message-bubble flower-message-bubble-assistant flower-message-bubble-plain">
-      <FlowerMarkdownBlock content={content} copyCodeLabel="Copy code" codeCopiedLabel="Copied" />
+      <FlowerMarkdownBlock content={content + '\n\n> Keep local keys out of version control.'} copyCodeLabel="Copy code" codeCopiedLabel="Copied" />
     </div>
     <div class="flower-message-bubble flower-message-bubble-framed flower-message-bubble-user">
       <FlowerMarkdownBlock content={'请检查 `example.com` 和 [`域名指南`](https://example.com/guide)。'} copyCodeLabel="Copy code" codeCopiedLabel="Copied" />
@@ -329,6 +333,12 @@ it.each(['standard', 'soft-neumorphic'])('keeps compact Porcelain references leg
     await page.viewport(width, 900);
     applyTheme(preset, material);
     document.documentElement.removeAttribute('style');
+    const quote = host.querySelector<HTMLElement>('blockquote')!;
+    const quoteStyle = getComputedStyle(quote);
+    expect(quoteStyle.color).toBe('rgb(81, 80, 77)');
+    expect(quoteStyle.backgroundColor).toBe('rgb(249, 249, 248)');
+    expect(quoteStyle.borderLeftColor).toBe('rgb(206, 205, 201)');
+    expect(parseFloat(quoteStyle.paddingLeft)).toBeGreaterThan(0);
     const nodes = [...host.querySelectorAll<HTMLElement>('.flower-chat-md-inline-code')];
     expect(nodes.length).toBe(9);
     for (const node of nodes) {
@@ -340,7 +350,7 @@ it.each(['standard', 'soft-neumorphic'])('keeps compact Porcelain references leg
       if (!node.closest('a')) expect.soft(rgb(style.color), label + ': published ink').toEqual(rgb(preset.semanticTokens!['--inline-code-foreground']!));
       if (node.closest('.flower-message-bubble-assistant')) {
         const distinction = contrast(rgb(style.backgroundColor), background(node.parentElement));
-        expect.soft(distinction, label + ': distinguishable fill').toBeGreaterThanOrEqual(1.14);
+        expect.soft(distinction, label + ': distinguishable fill').toBeGreaterThanOrEqual(1.12);
         expect.soft(distinction, label + ': restrained fill').toBeLessThan(1.2);
       }
       const range = document.createRange(); range.selectNodeContents(node);

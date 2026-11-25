@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Desktop shell theme state
 tags: [desktop, themes, ui, electron]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ Desktop main uses the private local bridge (the registered default WSL host proc
 
 An unmodified client starts with the legacy Runtime shell record if present. Otherwise Desktop can seed an empty record from its legacy device settings, with revision zero. Neither step overwrites the original. When both contain custom themes, Runtime wins; to recover an old device-only document, extract its `document` from `renderer_storage["desktop:shell-theme-selection"]` (JSON string) in a copy of `desktop-ui-state.json`, then explicitly import the `.floe-theme.json` file. Never merge remote libraries automatically.
 
-Floe CSS and Monaco share resolved roles. [Surface material](../ui/surface-material.md) stays separate. Theme popovers need one localized heading and accessible mode group, no subtitle/caption or resolved-system row. Inline settings keep the mode label. Porcelain Light preserves text/placeholder/syntax contrast of at least 4.5:1 and essential controls 3:1, including focus and editing continuity.
+Floe CSS and Monaco share resolved roles. [Surface material](../ui/surface-material.md) stays separate. Theme popovers need one localized heading and accessible mode group, no subtitle/caption or resolved-system row. Inline settings keep the mode label. Porcelain Light pairs white content with warm off-white navigation; blue marks focus and the selected preset without recoloring the primary action. Text/placeholder/syntax contrast remains at least 4.5:1 and essential controls 3:1, preserving focus and editing continuity.
 
 Portable v2 documents include mode, semantic colors/references, editor rules, shadows, terminal overrides and features. Export independent bytes with no installation/base identity; import new ID, edit same ID. Atomically validate/upgrade v1 without inheriting preset-ID effects; failure preserves originals. Built-ins seed text role references; custom colors remain independent. Explicit terminal theme overrides shell terminal role; system forced colors win.
 

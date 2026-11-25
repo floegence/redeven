@@ -84,6 +84,13 @@ it.each(['standard', 'soft-neumorphic'])('distinguishes document roles accessibl
   body.querySelectorAll<HTMLElement>('a.fm-link').forEach(link => { link.style.transition = 'none'; });
   for (const preset of builtInShellThemePresets) {
     applyTheme(preset.name, material);
+    if (preset.name === 'porcelain-light') {
+      const quote = getComputedStyle(body.querySelector('.fm-blockquote')!);
+      expect(quote.color).toBe('rgb(81, 80, 77)');
+      expect(quote.backgroundColor).toBe('rgb(249, 249, 248)');
+      expect(quote.borderLeftColor).toBe('rgb(206, 205, 201)');
+      expect(getComputedStyle(body.querySelector('.fm-alert-warning')!).borderLeftColor).not.toBe(quote.borderLeftColor);
+    }
     const background = getComputedStyle(body).backgroundColor;
     const bodyColor = getComputedStyle(body).color;
     for (const selector of ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p strong', 'p em', 'a.fm-link', '.fm-frontmatter-value']) {
@@ -93,7 +100,13 @@ it.each(['standard', 'soft-neumorphic'])('distinguishes document roles accessibl
     for (const selector of ['h2', 'code.fm-inline-code']) {
       const color = getComputedStyle(body.querySelector(selector)!).color;
       const channels = rgb(color);
-      expect.soft(Math.max(...channels) - Math.min(...channels), preset.name + ': ' + selector + ' chroma').toBeGreaterThan(20);
+      const chroma = Math.max(...channels) - Math.min(...channels);
+      if (preset.name === 'porcelain-light' && selector === 'code.fm-inline-code') {
+        expect.soft(chroma, 'Porcelain references use graphite ink').toBeLessThanOrEqual(5);
+        expect.soft(contrast(color, getComputedStyle(body.querySelector(selector)!).backgroundColor)).toBeGreaterThanOrEqual(7);
+      } else {
+        expect.soft(chroma, preset.name + ': ' + selector + ' chroma').toBeGreaterThan(20);
+      }
       expect.soft(distance(color, bodyColor), preset.name + ': ' + selector + ' distinction').toBeGreaterThan(25);
     }
     for (const selector of ['code.fm-inline-code', 'blockquote.fm-blockquote', 'table th', '.fm-frontmatter-key', '.fm-frontmatter-tag', '.fm-alert']) {
