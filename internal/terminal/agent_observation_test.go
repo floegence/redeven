@@ -139,6 +139,16 @@ func TestClaudeObservationRejectsStaleAndUnboundRecords(t *testing.T) {
 	if got := claudeUpdate(dir, 123, 101, true); got != (agentUpdate{}) {
 		t.Fatal(got)
 	}
+	for _, domain := range []string{localClaudePIDDomain(), "linux:foreign:pid:[123]"} {
+		body := strings.Replace(record, strconv.Quote(runtime.GOOS), strconv.Quote(domain), 1)
+		body = strings.Replace(body, `"pid":`, fmt.Sprintf(`"cwd":%q,"pid":`, dir), 1)
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got := claudeUpdate(dir, 123, 99, true); (got.claudeProject == dir) != (domain != "" && domain == localClaudePIDDomain()) {
+			t.Fatalf("wrong rename eligibility for PID domain %q", domain)
+		}
+	}
 	for _, source := range []string{"auto", "derived", "collision"} {
 		if err := os.WriteFile(path, []byte(strings.Replace(record, `"user"`, strconv.Quote(source), 1)), 0600); err != nil {
 			t.Fatal(err)

@@ -38,7 +38,7 @@ func (m *Manager) createObservedShell(name, cwd string) (*termgo.Session, error)
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	observed := &groupAgentSession{dir: dir, cancel: cancel, done: make(chan struct{})}
+	observed := &groupAgentSession{dir: dir, ctx: ctx, cancel: cancel, done: make(chan struct{})}
 	id := session.GetID()
 	m.mu.Lock()
 	m.agentSessions[id] = observed

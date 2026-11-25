@@ -1012,7 +1012,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   const [groupEditorTarget, setGroupEditorTarget] = createSignal<TerminalGroup | 'create' | null>(null);
-  const [titleEditor, setTitleEditor] = createSignal<{id: string; value: string; client: ReturnType<typeof protocol.session>} | null>(null);
+  const [titleEditor, setTitleEditor] = createSignal<{id: string; value: string; conversationRevision?: number; client: ReturnType<typeof protocol.session>} | null>(null);
   const [savingTitle, setSavingTitle] = createSignal(false);
   const [groupDeleteTarget, setGroupDeleteTarget] = createSignal<TerminalGroup | null>(null);
 
@@ -3686,7 +3686,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     if (!target || savingTitle() || !connected() || target.client !== protocol.session()) return;
     setSavingTitle(true);
     try {
-      await rpc.terminal.setSessionTitle({sessionId: target.id, title: title.trim()});
+      await rpc.terminal.setSessionTitle({sessionId: target.id, title: title.trim(), conversationRevision: target.conversationRevision});
       if (target !== titleEditor()) return;
       setTitleEditor(null);
       await (terminalCatalog?.refresh() ?? fallbackSessionsCoordinator?.refresh());
@@ -4649,7 +4649,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onSelect: () => {
           const session = sessions().find(candidate => candidate.id === item.id);
           setTerminalSidebarMenu(null);
-          if (session) setTitleEditor({id: session.id, value: session.customTitle ?? '', client: protocol.session()});
+          if (session) setTitleEditor({id: session.id, value: session.customTitle ?? '', conversationRevision: session.conversation?.revision, client: protocol.session()});
         },
       },
       ...detachMenuItems(item.id, () => setTerminalSidebarMenu(null)),

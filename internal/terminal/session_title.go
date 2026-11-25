@@ -13,8 +13,9 @@ import (
 )
 
 type sessionTitleRequest struct {
-	SessionID string  `json:"session_id"`
-	Title     *string `json:"title"`
+	SessionID            string  `json:"session_id"`
+	Title                *string `json:"title"`
+	ConversationRevision uint64  `json:"conversation_revision,omitempty"`
 }
 
 type sessionTitleResponse struct {
@@ -27,7 +28,9 @@ func (m *Manager) setSessionTitle(req *sessionTitleRequest) (*sessionTitleRespon
 	}
 	id := strings.TrimSpace(req.SessionID)
 	title := strings.TrimSpace(*req.Title)
-	if utf8.RuneCountInString(title) > 120 || strings.ContainsFunc(title, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp, unicode.Bidi_Control) }) {
+	if utf8.RuneCountInString(title) > 120 || strings.ContainsFunc(title, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp, unicode.Bidi_Control)
+	}) {
 		return nil, &sessionrpc.Error{Code: 400, Message: "title must be a single line of at most 120 characters"}
 	}
 	m.mu.Lock()
@@ -39,6 +42,12 @@ func (m *Manager) setSessionTitle(req *sessionTitleRequest) (*sessionTitleRespon
 	changed := record.customTitle != title
 	record.customTitle = title
 	m.sessionLifecycle[id] = record
+	if observed := m.agentSessions[id]; observed != nil {
+		observed.pendingRename = nil
+		if title != "" && observed.conversation.Agent == "claude" && observed.identity != "" && req.ConversationRevision != 0 && req.ConversationRevision == observed.conversation.Revision {
+			observed.pendingRename = &claudeTitleEdit{identity: observed.identity, contextRevision: observed.conversation.ContextRevision, title: title, expires: time.Now().Add(5 * time.Second)}
+		}
+	}
 	m.mu.Unlock()
 	if changed {
 		m.broadcastSessionsChanged(terminalSessionsChangedPayload{Reason: "renamed", SessionID: id, TimestampMs: time.Now().UnixMilli()})

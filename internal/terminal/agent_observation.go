@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -28,6 +29,18 @@ var openCodeObserver []byte
 
 var piSessionID = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$`)
 
+var localClaudePIDDomain = sync.OnceValue(func() string {
+	if runtime.GOOS != "linux" {
+		return runtime.GOOS
+	}
+	machine, err := os.ReadFile("/etc/machine-id")
+	namespace, nsErr := os.Readlink("/proc/self/ns/pid")
+	if err != nil || nsErr != nil || strings.TrimSpace(string(machine)) == "" || namespace == "" {
+		return ""
+	}
+	return "linux:" + strings.TrimSpace(string(machine)) + ":" + namespace
+})
+
 type agentConversation struct {
 	Agent           string `json:"agent"`
 	Title           string `json:"title"`
@@ -41,11 +54,15 @@ type agentConversation struct {
 type groupAgentSession struct {
 	conversation  agentConversation
 	identity, dir string
+	ctx           context.Context
+	pendingRename *claudeTitleEdit
+	renameRunning bool
 	cancel        context.CancelFunc
 	done          chan struct{}
 }
 
 type agentUpdate struct {
+	claudeProject   string
 	Agent           string `json:"-"`
 	ContextRevision uint64 `json:"-"`
 	Identity        string
@@ -88,7 +105,7 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 		return nil, &sessionrpc.Error{Code: 404, Message: agent + " CLI not found on the Environment PATH"}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	observed := &groupAgentSession{conversation: agentConversation{Agent: agent, Phase: "unknown", Revision: 1}, cancel: cancel, done: make(chan struct{})}
+	observed := &groupAgentSession{conversation: agentConversation{Agent: agent, Phase: "unknown", Revision: 1}, ctx: ctx, cancel: cancel, done: make(chan struct{})}
 	program, read, dir := prepareAgentProgram(executable, func(program *termgo.Program, metadata *groupAgentSession) agentReader {
 		return configureAgentReader(agent, labels, preview, m.agentCacheDir, metadata, program)
 	})
@@ -340,14 +357,17 @@ func packageDeclaresAgent(executable, packageName, command string) bool {
 
 func claudeUpdate(dir string, pid int, started int64, labels bool) agentUpdate {
 	var record struct {
-		PID                                                  int
-		StartedAt                                            int64
-		PidDomain, Kind, SessionID, NameSource, Name, Status string
+		PID                                                       int
+		StartedAt                                                 int64
+		PidDomain, Kind, SessionID, NameSource, Name, Status, Cwd string
 	}
-	if !readAgentRecord(filepath.Join(dir, "sessions"), strconv.Itoa(pid)+".json", &record) || record.PID != pid || record.PidDomain != runtime.GOOS || record.Kind != "interactive" || record.StartedAt < started || !validAgentID(record.SessionID) {
+	if !readAgentRecord(filepath.Join(dir, "sessions"), strconv.Itoa(pid)+".json", &record) || record.PID != pid || record.PidDomain == "" || (record.PidDomain != runtime.GOOS && record.PidDomain != localClaudePIDDomain()) || record.Kind != "interactive" || record.StartedAt < started || !validAgentID(record.SessionID) {
 		return agentUpdate{}
 	}
 	update := agentUpdate{Identity: record.SessionID, Phase: "unknown"}
+	if record.PidDomain == localClaudePIDDomain() && filepath.IsAbs(record.Cwd) {
+		update.claudeProject = record.Cwd
+	}
 	switch record.Status {
 	case "idle":
 		update.Phase = "idle"
@@ -389,7 +409,8 @@ func (m *Manager) applyAgentUpdate(id string, session *groupAgentSession, update
 		next = agentConversation{Agent: update.Agent, ContextRevision: update.ContextRevision, Revision: previous.Revision, Phase: "unknown"}
 		session.identity = ""
 	}
-	if update.Identity != "" && update.Identity != session.identity {
+	identityChanged := update.Identity != "" && update.Identity != session.identity
+	if identityChanged {
 		session.identity = update.Identity
 		next.Title = ""
 		next.Preview = ""
@@ -408,7 +429,8 @@ func (m *Manager) applyAgentUpdate(id string, session *groupAgentSession, update
 	case "unknown", "idle", "working", "waiting_user":
 		next.Phase = update.Phase
 	}
-	if next == previous {
+	m.dispatchClaudeTitleLocked(session, next, update)
+	if next == previous && !identityChanged {
 		m.mu.Unlock()
 		return
 	}

@@ -112,6 +112,14 @@ await session.run(async () => {
       report.checks.push({row: actual, pane: actual});
       await page.screenshot({path: `${prefix}-${report.checks.length}.png`});
     };
+    const editTitle = async title => {
+      await row.click({button: 'right'});
+      await page.getByRole('menuitem', {name: 'Edit session title', exact: true}).click();
+      const editor = page.getByRole('dialog', {name: 'Edit session title', exact: true});
+      await editor.getByRole('textbox', {name: 'Session title'}).fill(title);
+      await editor.getByRole('button', {name: 'Confirm', exact: true}).click();
+      await expect(editor).toHaveCount(0);
+    };
     if (agent === 'opencode') {
       for (const title of ['Copper route A', 'Amber route B', 'home']) {
         await writeFile(path.join(project, 'route-request'), title);
@@ -127,8 +135,26 @@ await session.run(async () => {
         await expect.poll(() => readFile(path.join(project, 'claude-response')).then(() => true, () => false), {timeout: 20000}).toBe(true);
         await send('/rename Amber verified title');
         await verifyTitle(/^(?:✳ )?Amber verified title$/u);
+        let verifySaved;
+        if (process.env.REDEVEN_CLAUDE_SDK_PYTHON) {
+          const python = process.env.REDEVEN_CLAUDE_SDK_PYTHON;
+          const listTitles = () => JSON.parse(execFileSync(python, ['-IB', '-c', 'import json,sys; from claude_agent_sdk import list_sessions; print(json.dumps({s.session_id:s.custom_title for s in list_sessions(directory=sys.argv[1])}))', project], {env, encoding: 'utf8', timeout: 5000}));
+          const ids = Object.keys(listTitles());
+          assert.equal(ids.length, 1);
+          verifySaved = () => assert.equal(listTitles()[ids[0]], 'Budget from Redeven');
+          await editTitle('Budget from Redeven');
+          await verifyTitle('Budget from Redeven');
+          await expect.poll(() => listTitles()[ids[0]]).toBe('Budget from Redeven');
+          await editTitle('');
+          assert.equal(listTitles()[ids[0]], 'Budget from Redeven');
+          report.checks.push('Claude SDK independently read the same saved conversation after the sidebar rename');
+        }
         await send('/exit');
         await expect(panel.locator(`[data-terminal-session-row="${id}"] [data-terminal-agent-identity="claude"]`)).toHaveCount(0, {timeout: 15000});
+        if (verifySaved) {
+          verifySaved();
+          report.checks.push('Saved name survived Claude exit and return to the shell');
+        }
       }
       return;
     }
@@ -141,14 +167,6 @@ await session.run(async () => {
       return body.split('\n').slice(0, -1).map(line => JSON.parse(line));
     };
     await expect.poll(async () => (await records()).some(entry => entry.type === 'message' && entry.message?.role === 'assistant' && entry.message.stopReason === 'stop')).toBe(true);
-    const editTitle = async title => {
-      await row.click({button: 'right'});
-      await page.getByRole('menuitem', {name: 'Edit session title', exact: true}).click();
-      const editor = page.getByRole('dialog', {name: 'Edit session title', exact: true});
-      await editor.getByRole('textbox', {name: 'Session title'}).fill(title);
-      await editor.getByRole('button', {name: 'Confirm', exact: true}).click();
-      await expect(editor).toHaveCount(0);
-    };
     if (launcher === 'pi') {
       await verifyTitle('Review the copper counter');
       await editTitle('Budget follow-up');

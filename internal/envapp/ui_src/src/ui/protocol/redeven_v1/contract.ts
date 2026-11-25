@@ -265,7 +265,7 @@ export type RedevenV1Rpc = {
     deleteGroup: (req: TerminalGroupDeleteRequest) => Promise<TerminalGroupDeleteResponse>;
     reorderGroup: (req: TerminalGroupReorderRequest) => Promise<TerminalGroupCatalogSnapshot>;
     moveSession: (req: TerminalSessionMoveRequest) => Promise<TerminalSessionMoveResponse>;
-    setSessionTitle: (req: {sessionId: string; title: string}) => Promise<string>;
+    setSessionTitle: (req: {sessionId: string; title: string; conversationRevision?: number}) => Promise<string>;
     onNameUpdate: (handler: (event: TerminalNameUpdateEvent) => void) => () => void;
     onForegroundCommandUpdate: (handler: (event: TerminalForegroundCommandUpdateEvent) => void) => () => void;
     onOutputActivityUpdate: (handler: (event: TerminalOutputActivityUpdateEvent) => void) => () => void;
@@ -551,7 +551,7 @@ export function createRedevenV1Rpc(helpers: RpcHelpers): RedevenV1Rpc {
       deleteGroup: async (req) => call(redevenV1TypeIds.terminal.groupDelete, toWireTerminalGroupDeleteRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupDeleteResponse, fromWireTerminalGroupDeleteResponse)),
       reorderGroup: async (req) => call(redevenV1TypeIds.terminal.groupReorder, toWireTerminalGroupReorderRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalGroupListResponse, fromWireTerminalGroupListResponse)),
       moveSession: async (req) => call(redevenV1TypeIds.terminal.sessionMove, toWireTerminalSessionMoveRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalSessionMoveResponse, fromWireTerminalSessionMoveResponse)),
-      setSessionTitle: async req => call(redevenV1TypeIds.terminal.sessionSetTitle, {session_id: req.sessionId, title: req.title}, decodeWire(redevenWireSchemaNames.fromWireTerminalSessionTitleResponse, fromWireTerminalSessionTitleResponse)),
+      setSessionTitle: async req => call(redevenV1TypeIds.terminal.sessionSetTitle, {session_id: req.sessionId, title: req.title, conversation_revision: req.conversationRevision}, decodeWire(redevenWireSchemaNames.fromWireTerminalSessionTitleResponse, fromWireTerminalSessionTitleResponse)),
       onNameUpdate: (handler) =>
         helpers.onNotify(redevenV1TypeIds.terminal.nameUpdate, decodeWire(redevenWireSchemaNames.fromWireTerminalNameUpdateNotify, fromWireTerminalNameUpdateNotify), (ev) => {
           if (ev) handler(ev);
