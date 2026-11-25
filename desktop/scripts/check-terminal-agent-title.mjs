@@ -152,10 +152,9 @@ await session.run(async () => {
       };
       if (launcher === 'claude') {
         const opening = async (prompt, expected) => {
-          await expect.poll(async () => (await cachedName().catch(() => null))?.kind, {timeout: 30000}).toBe('opening');
-          await verifyTitle(expected);
-          const actual = await label.innerText();
-          assert.equal((await cachedName()).title, actual);
+          await expect.poll(async () => cachedName().catch(() => null), {timeout: 30000}).toEqual({kind: 'opening', title: typeof expected === 'string' ? expected : expect.stringMatching(expected)});
+          const actual = (await cachedName()).title;
+          await verifyTitle(actual);
           report.checks.push({prompt, generated: actual, kind: 'opening'});
         };
         await opening('hi', liveNaming ? /[a-z]/iu : 'Opening greeting');
