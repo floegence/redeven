@@ -101,7 +101,7 @@ func TestE2E_AutomationRealProviderDesignEditRestart(t *testing.T) {
 	defer cancel()
 	send := func(id, text string, mutate bool) {
 		t.Helper()
-		tools := []string{"skill_use", "automation_read_schema", "automation_read_definition", "thread_read", "tool_output_search"}
+		tools := []string{"skill_use", "automation_read_schema", "automation_read_definition", "content_read", "tool_output_search"}
 		if mutate {
 			tools = append(tools, "automation_edit_definition")
 		}

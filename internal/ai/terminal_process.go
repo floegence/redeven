@@ -16,6 +16,7 @@ import (
 
 	"github.com/creack/pty"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/processenv"
@@ -54,7 +55,7 @@ type terminalProcessManager struct {
 }
 
 type terminalProcessStartRequest struct {
-	ReadOverview  func(context.Context) (string, bool, error)
+	ReadOverview  func(context.Context, int) (string, *threadquery.ContentRange, error)
 	CaptureOutput func(string) (flruntime.ToolOutputRetention, error)
 	ReadOutput    func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
 	OutputRef     string
@@ -87,6 +88,7 @@ type terminalProcessOutputChunk struct {
 }
 
 type terminalProcessSnapshot struct {
+	Read                *threadquery.ContentRange      `json:"read,omitempty"`
 	OutputPreview       string                         `json:"output_preview,omitempty"`
 	PreviewOmitted      bool                           `json:"preview_omitted,omitempty"`
 	OutputRef           string                         `json:"output_ref,omitempty"`
@@ -124,7 +126,7 @@ type terminalProcessSnapshot struct {
 }
 
 type terminalProcess struct {
-	readOverview         func(context.Context) (string, bool, error)
+	readOverview         func(context.Context, int) (string, *threadquery.ContentRange, error)
 	captureOutput        func(string) (flruntime.ToolOutputRetention, error)
 	readOutput           func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
 	outputRef            string
@@ -607,7 +609,8 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 	}
 	p.mu.Unlock()
 	if p.readOverview != nil && readErr == nil && snapshot.HasMore {
-		snapshot.OutputPreview, snapshot.PreviewOmitted, readErr = p.readOverview(ctx)
+		snapshot.OutputPreview, snapshot.Read, readErr = p.readOverview(ctx, modelToolPreviewBytes)
+		snapshot.PreviewOmitted = snapshot.Read != nil
 		if readErr != nil {
 			snapshot.OutputPreview, snapshot.PreviewOmitted = "", false
 			if !confirmedExit || ctx.Err() != nil {
@@ -1166,6 +1169,9 @@ func terminalProcessResultPayload(snapshot terminalProcessSnapshot) map[string]a
 	}
 	if snapshot.PreviewOmitted {
 		out["output_preview"], out["preview_omitted"] = snapshot.OutputPreview, true
+		if snapshot.Read != nil {
+			out["read"] = snapshot.Read
+		}
 	}
 	if snapshot.outputUTF8Repaired || snapshot.InvalidUTF8Replaced {
 		out["invalid_utf8_replaced"] = true

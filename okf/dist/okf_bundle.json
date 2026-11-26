@@ -3132,7 +3132,7 @@
               "queries",
               "tools"
             ],
-            "summary": "Flower exposes read-only conversation and source tools: `thread_query`,\n`thread_read`, and single-source `tool_output_search`. The tool contract\nis intentionally smaller than Floret's published general query API.\n`threads.aggregate` is not registered or dispatched.",
+            "summary": "Flower exposes read-only conversation and source tools: `thread_query`,\n`content_read`, and single-source `tool_output_search`. The tool contract\nis intentionally smaller than Floret's published general query API.\n`threads.aggregate` is not registered or dispatched.",
             "section_count": 3
           },
           {
@@ -8537,7 +8537,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-16",
+        "reviewed_at": "2026-11-25",
         "tags": [
           "authorization",
           "floret",
@@ -8548,32 +8548,32 @@
         "title": "Flower canonical thread queries",
         "type": "Integration Contract"
       },
-      "body_length": 4242,
-      "summary": "Flower exposes read-only conversation and source tools: `thread_query`,\n`thread_read`, and single-source `tool_output_search`. The tool contract\nis intentionally smaller than Floret's published general query API.\n`threads.aggregate` is not registered or dispatched.",
+      "body_length": 4581,
+      "summary": "Flower exposes read-only conversation and source tools: `thread_query`,\n`content_read`, and single-source `tool_output_search`. The tool contract\nis intentionally smaller than Floret's published general query API.\n`threads.aggregate` is not registered or dispatched.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Find, browse, read\n\n- `thread_query` defaults to `object: threads`, listing recently updated\n  conversations first. Optional `title` is one literal, case-insensitive title\n  fragment. Optional `thread_id` selects one exact conversation.\n- To browse `messages` or `tool_calls`, provide one `thread_id`. Records are\n  chronological; there are no model-controlled sort keys or detailed filters.\n- `limit` defaults to 50, with a maximum of 200. Continue with `next_cursor` and\n  unchanged input. Pass a record's `ref` to `thread_read` for complete content,\n  following its cursor until no continuation remains.\n- Nested `filter`, message-body matching, argument/result matching, keywords,\n  phrases, time/role/tool/status predicates, grouping and aggregation are not\n  accepted by the tool schema or handler. Unsupported inputs fail explicitly.\n- Reasoning, secrets and private provider state remain excluded. Tool arguments\n  and confirmed results are available only through authorized content reads.",
-          "char_count": 1000
+          "body": "## Find, browse, read\n\n- `thread_query` defaults to `object: threads`, listing recently updated\n  conversations first. Optional `title` is one literal, case-insensitive title\n  fragment. Optional `thread_id` selects one exact conversation.\n- To browse `messages` or `tool_calls`, provide one `thread_id`. Records are\n  chronological; there are no model-controlled sort keys or detailed filters.\n- `limit` defaults to 50, with a maximum of 200. Continue with `next_cursor` and\n  unchanged input. Message and tool-call fields provide a `read` object.\n- Nested `filter`, message-body matching, argument/result matching, keywords,\n  phrases, time/role/tool/status predicates, grouping and aggregation are not\n  accepted by the tool schema or handler. Unsupported inputs fail explicitly.\n- Reasoning, secrets and private provider state remain excluded. Tool arguments\n  and confirmed results are available only through authorized content reads.",
+          "char_count": 939
         },
         {
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "## Retained tool sources\n\n`thread_read` also accepts canonical `output:v1:` references. Read by `offset`\nor returned `output-offset:` cursor, never both; default 8,000/max 65,536 UTF-8\nbytes. Pages are contiguous, never skipping an overview's omitted middle.\n`tool_output_search` accepts one reference and a case-sensitive literal of\n1–256 UTF-8 bytes, default 20/max 32 matches, at most 1 MiB scanned per call.\nContinue from its returned offset; it is not a global conversation index. Both\nreconstruct readable scope, including canvas/automation restrictions, and\nrequire exact reference thread membership on every call. References grant no\nauthority; source completeness, preview omission and execution stay separate.\nAll three tools dispatch through the same explicit thread-query membership check;\nthe `thread_` name prefix does not identify the complete tool family.\n\n## Authorization owner\n\nAuthenticated session authority supplies read permission, user, endpoint and\nnamespace identity. Redeven reconstructs the readable scope for every page and\nread. Tool parameters and returned references never grant authority. Changed\nscope invalidates frozen cursors; a new query starts under current permission.\nThe adapter uses published Floret public APIs and never reads Floret SQL or\nreconstructs canonical records.\n\n## Historical results and presentation\n\nSaved query/read results remain previewable after restart and after their\noriginal refs expire. The historical aggregate result renderer remains solely\nfor immutable already-saved tool exchanges; it cannot dispatch aggregation.\nPrivate query contents are not added to Activity snapshots. The intent label\nand explicitly opened, bounded result preview remain the presentation boundary.\n\n## Storage and execution\n\nThe canonical owner stores source locators and metadata. Flower requires no\nfull-text index and schedules no startup or background indexing. Metadata-only\nbrowsing requests one thread's ordered records; canonical full content is read\nonly as needed. Floret's retired optional indexing declarations are not a\nproduct capability. The engine's published query API may retain compatibility\nfilters without exposing those filters to Flower's model tools.",
-          "char_count": 2219
+          "body": "## Retained tool sources\n\n`content_read` takes exactly `source`, `start_byte` (inclusive), `end_byte`\n(exclusive). Use the supplied `read` only if the preview is insufficient. A\npage returns continuous `text` (at most 8,000 UTF-8 bytes) and `next_read`,\neither the complete next request or null. No issued-handle table, cursor cache\nor query snapshot is needed to resume. Each boundary must be a rune boundary.\nHead/tail previews supply the retained gap; each search hit supplies a small\ncontext range. End of range is independent of source completeness and execution.\n`tool_output_search` accepts one reference and a case-sensitive literal of\n1–256 UTF-8 bytes, default 20/max 32 matches, at most 1 MiB scanned per call.\nContinue from its returned offset; it is not a global conversation index. Both\nreconstruct readable scope, including canvas/automation restrictions, and\nrequire exact reference thread membership on every call. References grant no\nauthority; source completeness, preview omission and execution stay separate.\nAll three tools dispatch through the same explicit thread-query membership check;\nthe `thread_` name prefix does not identify the complete tool family.\n\n## Authorization owner\n\nAuthenticated session authority supplies read permission, user, endpoint and\nnamespace identity. Redeven reconstructs the readable scope for every page and\nread. Tool parameters and returned references never grant authority. Changed\nscope invalidates frozen cursors; a new query starts under current permission.\nThe adapter uses published Floret public APIs and never reads Floret SQL or\nreconstructs canonical records.\n\n## Historical results and presentation\n\nSaved query/read results remain previewable after restart and after their\noriginal refs expire. The historical aggregate result renderer remains solely\nfor immutable already-saved tool exchanges; it cannot dispatch aggregation.\nPrivate query contents are not added to Activity snapshots. The intent label\nand explicitly opened, bounded result preview remain the presentation boundary.\n\n## Storage and execution\n\nThe canonical owner stores source locators and metadata. Flower requires no\nfull-text index and schedules no startup or background indexing. Metadata-only\nbrowsing requests one thread's ordered records; canonical full content is read\nonly as needed. Floret's retired optional indexing declarations are not a\nproduct capability. The engine's published query API may retain compatibility\nfilters without exposing those filters to Flower's model tools.",
+          "char_count": 2529
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- [Tool contract and adapter](../../internal/ai/thread_query_tools.go).\n- [Retained readers](../../internal/ai/tool_output_read.go) and\n  [public-runtime acceptance](../../internal/ai/tool_output_retention_integration_test.go).\n- [Provider-boundary acceptance](../../internal/ai/tool_evidence_integration_test.go)\n  executes an advertised `tool_output_search`, reads its matched byte range with\n  `thread_read`, and verifies the previously omitted UTF-8 source at the model.\n- [Browsing validation](../../internal/ai/thread_query_tools_test.go) and\n  [scope/cursor tests](../../internal/ai/thread_reference_query_test.go).\n  [dependency boundary gate](../../scripts/check_floret_dependency_boundary.sh).",
-          "char_count": 703
+          "body": "- [Tool contract and adapter](../../internal/ai/thread_query_tools.go).\n- [Retained readers](../../internal/ai/tool_output_read.go) and\n  [public-runtime acceptance](../../internal/ai/tool_output_retention_integration_test.go).\n- [Provider-boundary acceptance](../../internal/ai/tool_evidence_integration_test.go)\n  executes an advertised `tool_output_search`, reads its matched byte range with\n  `content_read`, and verifies the previously omitted UTF-8 source at the model.\n- [Opt-in live model acceptance](../../internal/ai/content_read_qualification_test.go).\n- [Browsing validation](../../internal/ai/thread_query_tools_test.go) and\n  [scope/cursor tests](../../internal/ai/thread_reference_query_test.go).\n  [dependency boundary gate](../../scripts/check_floret_dependency_boundary.sh).",
+          "char_count": 792
         }
       ],
-      "snippet": "Flower exposes read-only conversation and source tools: `thread_query`, `thread_read`, and single-source `tool_output_search`. The tool contract is intentionally smaller than Floret's published general query API. `threads.aggregate` is not ",
+      "snippet": "Flower exposes read-only conversation and source tools: `thread_query`, `content_read`, and single-source `tool_output_search`. The tool contract is intentionally smaller than Floret's published general query API. `threads.aggregate` is not",
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -26135,5 +26135,5 @@
       ]
     }
   ],
-  "source_sha256": "1cc7cd7a8d55efb86131083d5a2315af269c898593ddc3804a883ad532083dcd"
+  "source_sha256": "8cd8124a4bd912584584b29a39735989ab6a1eac1ca6f2c79a75faa841a8bd02"
 }

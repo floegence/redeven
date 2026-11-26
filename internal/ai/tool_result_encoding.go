@@ -148,7 +148,9 @@ func encodeModelToolResult(result ToolResult) (encodedModelToolResult, error) {
 					high = mid - 1
 				}
 			}
-			preview["data"] = map[string]any{"preview": toolHeadTailPreview(string(fullBytes), low)}
+			projection := fltools.BuildOutputProjection(fltools.Result{Text: string(fullBytes)}, fltools.OutputPolicy{VisibleMaxBytes: low, Strategy: fltools.OutputHeadTail, PreserveFullSet: true})
+			preview["data"] = map[string]any{"preview": projection.VisibleText}
+			full.Omitted = projection.Omitted
 		}
 		preview["truncated"] = true
 		prepared.Truncated = true
@@ -237,6 +239,9 @@ func toolHeadTailPreview(text string, maxBytes int) string {
 }
 
 func ownsModelOutputBoundary(name string) bool {
+	if name == "content_read" {
+		return true
+	}
 	if isComputerUseTool(name) || completeReportTool(name) || strings.HasPrefix(name, "terminal_") {
 		return true
 	}

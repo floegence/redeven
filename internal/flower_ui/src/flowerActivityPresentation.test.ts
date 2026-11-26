@@ -2004,6 +2004,10 @@ describe('Goal activity presentation', () => {
 
 
 describe('thread tool intent titles', () => {
+  it('keeps saved source addresses out of read titles', () => {
+    const result = presentFlowerActivityItem(item({ tool_name: 'content_read', renderer: 'structured', label: 'field:v1:private' }));
+    expect(result.title).toEqual({ kind: 'plain', text: 'Content Read' });
+  });
   it.each([['thread_query', 'Thread Query'], ['thread_read', 'Thread Read']])('shows the %s invocation description', (tool_name, prefix) => {
     const result = presentFlowerActivityItem(item({ tool_name, renderer: 'structured', label: 'Find recent release discussions' }));
     expect(result.title).toEqual({ kind: 'plain', text: `${prefix}: Find recent release discussions` });

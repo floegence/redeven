@@ -312,6 +312,13 @@ func threadToolPreview(result flruntime.ThreadToolResult) (FlowerToolPreview, er
 				preview.Rows = append(preview.Rows, fltools.StructuredActivityRow{Title: title, Content: strconv.Itoa(group.Count), Format: "text"})
 			}
 		}
+	case "content_read":
+		var page threadquery.ContentPage
+		if err := json.Unmarshal(envelope.Data, &page); err != nil {
+			return preview, ErrFlowerToolPreviewNotFound
+		}
+		preview.HasMore = page.NextRead != nil
+		preview.Rows = append(preview.Rows, row("body", page.Text))
 	case "thread_read":
 		var page threadquery.ReadPage
 		if err := json.Unmarshal(envelope.Data, &page); err != nil {

@@ -57,7 +57,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 					writeEncodingIntegrationCall(w, name, lastCall, string(raw))
 				}
 				if n == 1 {
-					for _, name := range []string{"terminal_exec", "terminal_read", "tool_output_search", "thread_read"} {
+					for _, name := range []string{"terminal_exec", "terminal_read", "tool_output_search", "content_read"} {
 						if !slices.Contains(extractOpenAIToolNames(body), name) {
 							t.Errorf("tool is not advertised: %s", name)
 						}
@@ -120,9 +120,9 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 						return
 					}
 					match := matches[0].(map[string]any)
-					call("thread_read", map[string]any{"ref": outputRef, "offset": match["offset"], "max_bytes": len(needle)})
+					call("content_read", match["read"].(map[string]any))
 				case 4:
-					if data["text"] != needle || data["has_more"] != true {
+					if !strings.Contains(anyToString(data["text"]),needle) || data["next_read"] != nil {
 						t.Errorf("source read differs from matched evidence: %#v", data)
 					}
 					verified.Store(true)
@@ -146,7 +146,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "evidence", Input: RunInput{Text: "Read the requested evidence."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read", "tool_output_search", "thread_read"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 4096}})
+			_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "evidence", Input: RunInput{Text: "Read the requested evidence."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read", "tool_output_search", "content_read"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 4096}})
 			if err != nil {
 				t.Fatal(err)
 			}

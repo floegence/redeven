@@ -19,6 +19,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/floret/v7/threadquery"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/config"
 )
@@ -171,10 +172,29 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	if cacheBytes > terminalProcessTailCapBytes || peak > initial.HeapAlloc+256<<20 {
 		t.Fatalf("unbounded capture memory: cache=%d peak=%d baseline=%d", cacheBytes, peak, initial.HeapAlloc)
 	}
-	overview, omitted, e := proc.readOverview(ctx)
-	if e != nil || !omitted || len(overview) > modelToolPreviewBytes || !strings.Contains(overview, start) || !strings.Contains(overview, end) || !strings.Contains(overview, "middle omitted") {
+	overview, omitted, e := proc.readOverview(ctx, modelToolPreviewBytes)
+	if e != nil || omitted == nil || len(overview) > modelToolPreviewBytes || !strings.Contains(overview, start) || !strings.Contains(overview, end) || !strings.Contains(overview, "middle omitted") {
 		t.Fatalf("overview mismatch: bytes=%d omitted=%v error=%v", len(overview), omitted, e)
 	}
+	checkGap := func(text string, gap *threadquery.ContentRange) {
+		t.Helper()
+		head, tail, ok := strings.Cut(text, "\n[... middle omitted ...]\n")
+		if !ok || gap.Source != last.OutputRef || gap.StartByte != int64(len(head)) || gap.EndByte != int64(size-len(tail)) || !strings.HasPrefix(head, start) || !strings.HasSuffix(tail, end) {
+			t.Fatal("preview and saved source range disagree")
+		}
+	}
+	checkGap(overview, omitted)
+	works, e := svc.threadRuntime.(flruntime.ThreadHostWorkService).ListHostWork(ctx, identity.ThreadID(thread.ThreadID))
+	if e != nil || len(works) != 1 {
+		t.Fatal("completion receipt unavailable", e)
+	}
+	_, body, ok := strings.Cut(works[0].Notice, " Output overview:\n")
+	text, rawArgs, hasArgs := strings.Cut(body, "\ncontent_read: ")
+	var gap threadquery.ContentRange
+	if !ok || !hasArgs || len(works[0].Notice) > 2048 || json.Unmarshal([]byte(rawArgs), &gap) != nil {
+		t.Fatal("missing bounded completion overview or read arguments")
+	}
+	checkGap(text, &gap)
 	preview, e := svc.ReadFlowerToolPreview(ctx, meta, FlowerToolPreviewRequest{ThreadID: thread.ThreadID, TurnID: work.TurnID.String(), RunID: work.RunID.String(), ToolCallID: work.ToolCallID, RetainedOutput: true, Offset: int64(size / 2)})
 	if e != nil || preview.Output == nil || !strings.HasPrefix(preview.Output.Text, middle) || preview.Output.SHA256 != wantHash {
 		t.Fatalf("UI source mismatch: %+v %v", preview, e)
@@ -183,12 +203,12 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	matches := search.(flruntime.ToolOutputSearchResult)
+	matches := search.(outputMatches)
 	if len(matches.Matches) != 1 || matches.Matches[0].Offset != int64(size/2) {
 		t.Fatalf("middle search: %+v", matches)
 	}
 	for _, offset := range []int64{0, int64(size / 2), int64(size - len(end))} {
-		value, e := svc.execThreadQueryTool(ctx, meta, "thread_read", map[string]any{"ref": last.OutputRef, "offset": offset, "max_bytes": 64})
+		value, e := svc.execThreadQueryTool(ctx, meta, "content_read", map[string]any{"source": last.OutputRef, "start_byte": offset, "end_byte": min(int64(size), offset+64)})
 		if e != nil {
 			t.Fatal(e)
 		}

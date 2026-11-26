@@ -3,12 +3,12 @@ type: Integration Contract
 title: Flower canonical thread queries
 tags: [flower, floret, tools, authorization, queries]
 lifecycle: contract
-reviewed_at: "2026-11-16"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
 Flower exposes read-only conversation and source tools: `thread_query`,
-`thread_read`, and single-source `tool_output_search`. The tool contract
+`content_read`, and single-source `tool_output_search`. The tool contract
 is intentionally smaller than Floret's published general query API.
 `threads.aggregate` is not registered or dispatched.
 
@@ -22,8 +22,7 @@ is intentionally smaller than Floret's published general query API.
 - To browse `messages` or `tool_calls`, provide one `thread_id`. Records are
   chronological; there are no model-controlled sort keys or detailed filters.
 - `limit` defaults to 50, with a maximum of 200. Continue with `next_cursor` and
-  unchanged input. Pass a record's `ref` to `thread_read` for complete content,
-  following its cursor until no continuation remains.
+  unchanged input. Message and tool-call fields provide a `read` object.
 - Nested `filter`, message-body matching, argument/result matching, keywords,
   phrases, time/role/tool/status predicates, grouping and aggregation are not
   accepted by the tool schema or handler. Unsupported inputs fail explicitly.
@@ -34,9 +33,13 @@ is intentionally smaller than Floret's published general query API.
 
 ## Retained tool sources
 
-`thread_read` also accepts canonical `output:v1:` references. Read by `offset`
-or returned `output-offset:` cursor, never both; default 8,000/max 65,536 UTF-8
-bytes. Pages are contiguous, never skipping an overview's omitted middle.
+`content_read` takes exactly `source`, `start_byte` (inclusive), `end_byte`
+(exclusive). Use the supplied `read` only if the preview is insufficient. A
+page returns continuous `text` (at most 8,000 UTF-8 bytes) and `next_read`,
+either the complete next request or null. No issued-handle table, cursor cache
+or query snapshot is needed to resume. Each boundary must be a rune boundary.
+Head/tail previews supply the retained gap; each search hit supplies a small
+context range. End of range is independent of source completeness and execution.
 `tool_output_search` accepts one reference and a case-sensitive literal of
 1–256 UTF-8 bytes, default 20/max 32 matches, at most 1 MiB scanned per call.
 Continue from its returned offset; it is not a global conversation index. Both
@@ -79,7 +82,8 @@ filters without exposing those filters to Flower's model tools.
   [public-runtime acceptance](../../internal/ai/tool_output_retention_integration_test.go).
 - [Provider-boundary acceptance](../../internal/ai/tool_evidence_integration_test.go)
   executes an advertised `tool_output_search`, reads its matched byte range with
-  `thread_read`, and verifies the previously omitted UTF-8 source at the model.
+  `content_read`, and verifies the previously omitted UTF-8 source at the model.
+- [Opt-in live model acceptance](../../internal/ai/content_read_qualification_test.go).
 - [Browsing validation](../../internal/ai/thread_query_tools_test.go) and
   [scope/cursor tests](../../internal/ai/thread_reference_query_test.go).
   [dependency boundary gate](../../scripts/check_floret_dependency_boundary.sh).

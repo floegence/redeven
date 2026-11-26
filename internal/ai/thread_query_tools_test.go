@@ -35,7 +35,7 @@ func (r *threadQueryRecordingRuntime) Aggregate(context.Context, threadquery.Sco
 
 func TestThreadBrowseSchemasExcludeAdvancedQueries(t *testing.T) {
 	defs := builtInThreadQueryToolDefinitions()
-	if len(defs) != 3 || defs[0].Name != "thread_query" || defs[1].Name != "thread_read" || defs[2].Name != "tool_output_search" || isThreadQueryTool("threads.aggregate") {
+	if len(defs) != 3 || defs[0].Name != "thread_query" || defs[1].Name != "content_read" || defs[2].Name != "tool_output_search" || isThreadQueryTool("threads.aggregate") {
 		t.Fatalf("unexpected tools: %+v", defs)
 	}
 	var schema map[string]any
@@ -70,8 +70,8 @@ func TestThreadBrowseMapsOnlyNecessaryInputs(t *testing.T) {
 	}{
 		{map[string]any{}, threadquery.QueryInput{Object: threadquery.Threads, Sort: threadquery.Sort{Key: "updated", Descending: true}}},
 		{map[string]any{"title": "发布", "limit": 7, "cursor": "page"}, threadquery.QueryInput{Object: threadquery.Threads, Filter: threadquery.Filter{Title: threadquery.TextMatch{Contains: "发布"}}, Sort: threadquery.Sort{Key: "updated", Descending: true}, Limit: 7, Cursor: "page"}},
-		{map[string]any{"object": "messages", "thread_id": "thread"}, threadquery.QueryInput{Object: threadquery.Messages, Filter: threadquery.Filter{ThreadIDs: []identity.ThreadID{"thread"}}, Sort: threadquery.Sort{Key: "order"}}},
-		{map[string]any{"object": "tool_calls", "thread_id": "thread"}, threadquery.QueryInput{Object: threadquery.ToolCalls, Filter: threadquery.Filter{ThreadIDs: []identity.ThreadID{"thread"}}, Sort: threadquery.Sort{Key: "time"}}},
+		{map[string]any{"object": "messages", "thread_id": "thread"}, threadquery.QueryInput{Object: threadquery.Messages, IncludeContent: true, Filter: threadquery.Filter{ThreadIDs: []identity.ThreadID{"thread"}}, Sort: threadquery.Sort{Key: "order"}}},
+		{map[string]any{"object": "tool_calls", "thread_id": "thread"}, threadquery.QueryInput{Object: threadquery.ToolCalls, IncludeContent: true, Filter: threadquery.Filter{ThreadIDs: []identity.ThreadID{"thread"}}, Sort: threadquery.Sort{Key: "time"}}},
 	} {
 		before, _ := json.Marshal(tc.args)
 		if _, err := svc.execThreadQueryTool(t.Context(), meta, "thread_query", tc.args); err != nil {
@@ -264,8 +264,19 @@ func TestThreadQueryDescriptionSchemas(t *testing.T) {
 			t.Fatal(err)
 		}
 		args := map[string]any{"object": "threads"}
-		if def.Name == "thread_read" {
-			args = map[string]any{"ref": "opaque"}
+		if def.Name == "content_read" {
+			args = map[string]any{"source": "output:v1:example", "start_byte": 0, "end_byte": 12}
+			if err := validator.Validate(args); err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range []string{"description", "offset", "cursor", "ref", "max_bytes"} {
+				args[key] = "unexpected"
+				if validator.Validate(args) == nil {
+					t.Fatalf("accepted %s", key)
+				}
+				delete(args, key)
+			}
+			continue
 		} else if def.Name == "tool_output_search" {
 			args = map[string]any{"ref": "output:v1:fixture", "literal": "needle"}
 		}

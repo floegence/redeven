@@ -437,6 +437,13 @@ func toolResultPayload(result ToolResult, project bool) (map[string]any, error) 
 	if !project {
 		return modelPayload, nil
 	}
+	if result.ToolName == "thread_query" {
+		data, _ := modelPayload["data"].(map[string]any)
+		for _, item := range toAnySlice(data["records"]) {
+			row, _ := item.(map[string]any)
+			delete(row, "ref") // Historical snapshot refs are not content_read sources.
+		}
+	}
 	if completeReportTool(result.ToolName) {
 		if data, ok := modelPayload["data"].(map[string]any); ok {
 			compactSubagentModelData(data)

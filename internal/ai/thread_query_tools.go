@@ -28,18 +28,20 @@ type threadBrowseInput struct {
 func builtInThreadQueryToolDefinitions() []ToolDef {
 	str := map[string]any{"type": "string"}
 	add := func(name, description string, properties map[string]any, required []string) ToolDef {
-		properties["description"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 160, "description": "User-facing intent in the user's language; omit IDs and private excerpts."}
+		if name != "content_read" {
+			properties["description"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 160, "description": "User-facing intent in the user's language; omit IDs and private excerpts."}
+		}
 		schema := map[string]any{"type": "object", "properties": properties, "additionalProperties": false, "required": required}
 		return ToolDef{Name: name, Description: description, InputSchema: toolSchemaRaw(schema), Visibility: ToolVisibilitySharedReadonly, Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal}, Source: "builtin", Namespace: "builtin.threads", Priority: 100}
 	}
 	return []ToolDef{
-		add("thread_query", "Find a readable conversation, then browse its content. Omit object or use threads to list conversations, most recently updated first; title optionally matches a literal part of the title. For messages or tool_calls, supply one thread_id: records are listed chronologically. Default limit 50. Follow next_cursor with unchanged input. Pass a returned ref to thread_read for complete content. Excludes reasoning and secrets.", map[string]any{
+		add("thread_query", "Find a readable conversation, then browse its messages or tool calls by thread_id. Default: threads, most recently updated first. Follow next_cursor with unchanged input. To read a field, pass its read object unchanged to content_read. Excludes reasoning and secrets.", map[string]any{
 			"object":    map[string]any{"type": "string", "enum": []string{"threads", "messages", "tool_calls"}, "default": "threads"},
 			"thread_id": map[string]any{"type": "string", "minLength": 1, "description": "One conversation to browse. Required for messages or tool_calls."},
 			"title":     map[string]any{"type": "string", "description": "Optional literal, case-insensitive title fragment; only for threads."},
 			"limit":     map[string]any{"type": "integer", "minimum": 1, "maximum": 200}, "cursor": str,
 		}, []string{}),
-		add("thread_read", "Read a thread_query ref or retained output:v1: ref in bounded UTF-8 chunks. Follow next_cursor with the same ref. Output refs additionally support offset and max_bytes (default 8000, maximum 65536). A ref never grants access; output completeness is independent from execution status.", map[string]any{"ref": str, "cursor": str, "offset": map[string]any{"type": "integer", "minimum": 0}, "max_bytes": map[string]any{"type": "integer", "minimum": 4, "maximum": 65536}}, []string{"ref"}),
+		add("content_read", "Read one page of saved text. Use the read object supplied by a preview, query or search match. Skip when the preview is sufficient. For more, pass next_read unchanged.", map[string]any{"source": map[string]any{"type": "string", "minLength": 1, "maxLength": 32768, "description": "Saved text source from read or next_read."}, "start_byte": map[string]any{"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Inclusive UTF-8 byte position."}, "end_byte": map[string]any{"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Exclusive UTF-8 byte position, not a length."}}, []string{"source", "start_byte", "end_byte"}),
 		add("tool_output_search", "Find a case-sensitive UTF-8 literal within one retained output:v1: source. No regex or cross-thread index. Each call scans at most 1 MiB; continue at next_offset with the same ref and literal.", map[string]any{"ref": str, "literal": map[string]any{"type": "string", "minLength": 1, "maxLength": 256}, "offset": map[string]any{"type": "integer", "minimum": 0}, "max_matches": map[string]any{"type": "integer", "minimum": 1, "maximum": 32}}, []string{"ref", "literal"}),
 	}
 }
@@ -116,7 +118,7 @@ func (s *Service) execThreadQueryTool(ctx context.Context, meta *session.Meta, n
 	reader, queryAvailable := s.threadRuntime.(flruntime.ThreadQueryReader)
 	decode := func(out any) error {
 		queryArgs := args
-		if isThreadQueryTool(name) {
+		if isThreadQueryTool(name) && name != "content_read" {
 			queryArgs = cloneAnyMap(args)
 			delete(queryArgs, "description")
 		}
@@ -152,6 +154,7 @@ func (s *Service) execThreadQueryTool(ctx context.Context, meta *session.Meta, n
 			input.Filter.Title = threadquery.TextMatch{Contains: browse.Title}
 			input.Sort = threadquery.Sort{Key: "updated", Descending: true}
 		case threadquery.Messages, threadquery.ToolCalls:
+			input.IncludeContent = true
 			if strings.TrimSpace(browse.ThreadID.String()) == "" || browse.Title != "" {
 				return nil, threadQueryArgumentsError{cause: threadquery.ErrInvalidQuery, message: "messages and tool_calls require one thread_id; title is only supported when listing threads"}
 			}
@@ -163,6 +166,23 @@ func (s *Service) execThreadQueryTool(ctx context.Context, meta *session.Meta, n
 			return nil, threadQueryArgumentsError{cause: threadquery.ErrInvalidQuery, message: "object must be threads, messages, or tool_calls"}
 		}
 		page, err := reader.Query(ctx, scope, input)
+		return page, threadQueryToolError(err)
+	case "content_read":
+		var in threadquery.ContentRange
+		if err := decode(&in); err != nil {
+			return nil, err
+		}
+		if args["start_byte"] == nil || args["end_byte"] == nil || in.Source == "" || len(in.Source) > 32768 || in.StartByte < 0 || in.EndByte < in.StartByte || in.EndByte > 1<<53-1 {
+			return nil, threadQueryArgumentsError{cause: threadquery.ErrInvalidQuery}
+		}
+		if strings.HasPrefix(in.Source, "output:v1:") {
+			return s.readOutputRange(ctx, scope, in)
+		}
+		r, ok := s.threadRuntime.(flruntime.ThreadQueryContentReader)
+		if !ok {
+			return nil, errors.New("saved content reader unavailable")
+		}
+		page, err := r.ReadQueryContent(ctx, scope, in)
 		return page, threadQueryToolError(err)
 	case "thread_read":
 		if strings.HasPrefix(anyToString(args["ref"]), "output:v1:") {
@@ -238,7 +258,7 @@ func (threadQueryIndexNotReadyFailure) ThreadQueryIndexNotReady() bool { return 
 
 func isThreadQueryTool(name string) bool {
 	switch name {
-	case "thread_query", "thread_read", "tool_output_search":
+	case "thread_query", "content_read", "thread_read", "tool_output_search":
 		return true
 	}
 	return false

@@ -97,7 +97,7 @@ func TestE2E_TessivenRealProviderCreateEditRestart(t *testing.T) {
 	defer cancel()
 	send := func(id, text string, mutate bool) *FlowerThreadDetail {
 		t.Helper()
-		allowed := []string{"thread_read", "tool_output_search", "skill_use", "tessiven_read_schema", "tessiven_read_canvas", "tessiven_list_versions", "tessiven_validate_canvas", "tessiven_search_canvas"}
+		allowed := []string{"content_read", "tool_output_search", "skill_use", "tessiven_read_schema", "tessiven_read_canvas", "tessiven_list_versions", "tessiven_validate_canvas", "tessiven_search_canvas"}
 		if mutate {
 			allowed = append(allowed, "tessiven_save_canvas", "tessiven_edit_canvas")
 		}

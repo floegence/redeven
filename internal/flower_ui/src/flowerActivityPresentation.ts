@@ -1518,6 +1518,7 @@ function structuredTitle(item: FlowerActivityItem, words: FlowerToolActivityCopy
   const action = TOOL_ACTIONS[tool];
   const target = item.target_refs?.find(ref => ref.kind === 'computer_target' || ref.kind === 'computer_control' || ref.kind === 'computer_frame');
   const label = trimString(item.label);
+  if (tool === 'content_read') return { kind: 'plain', text: 'Content Read' };
   if (tool === 'thread_query' || tool === 'thread_read') {
     const prefix = tool === 'thread_query' ? 'Thread Query' : 'Thread Read';
     const intent = label && label !== tool && !isApprovalLifecycleText(label) ? label : '';

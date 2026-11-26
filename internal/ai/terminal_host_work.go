@@ -12,6 +12,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/logsafe"
 )
@@ -56,23 +57,40 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 	req.ReadOutput = func(ctx context.Context, after, maxBytes int64) (flruntime.HostWorkOutputChunkPage, error) {
 		return output.ReadHostWorkOutputChunks(ctx, flruntime.HostWorkOutputChunksInput{ThreadID: identity.ThreadID(req.ThreadID), WorkID: req.ProcessID, AfterSeq: after, MaxBytes: int(maxBytes)})
 	}
-	req.ReadOverview = func(ctx context.Context) (string, bool, error) {
+	req.ReadOverview = func(ctx context.Context, maxBytes int) (string, *threadquery.ContentRange, error) {
 		first, err := req.ReadOutput(ctx, 0, terminalProcessModelReadBytes)
 		if err != nil {
-			return "", false, err
+			return "", nil, err
 		}
 		page := applyTerminalOutputPage(terminalProcessSnapshot{}, first)
 		if !first.HasMore {
-			return page.Output, false, nil
+			v := fltools.BuildOutputProjection(fltools.Result{Text: page.Output}, fltools.OutputPolicy{VisibleMaxBytes: maxBytes, Strategy: fltools.OutputHeadTail, PreserveFullSet: true})
+			if v.Omitted == nil {
+				return page.Output, nil, nil
+			}
+			return v.VisibleText, &threadquery.ContentRange{Source: req.OutputRef, StartByte: int64(v.Omitted.StartByte), EndByte: int64(v.Omitted.EndByte)}, nil
 		}
 		tail, err := req.ReadOutput(ctx, max(first.LastSeq, first.LatestSeq-3), terminalProcessUIReadBytes)
 		if err != nil {
-			return "", false, err
+			return "", nil, err
 		}
-		last := applyTerminalOutputPage(terminalProcessSnapshot{}, tail)
-		text := page.Output + last.Output
-		policy := fltools.OutputPolicy{VisibleMaxBytes: modelToolPreviewBytes, Strategy: fltools.OutputHeadTail, PreserveFullSet: true, TruncationNotice: "[... middle omitted; read continuous output from after_seq=0 ...]"}
-		return fltools.BuildOutputProjection(fltools.Result{Text: text}, policy).VisibleText, true, nil
+		const marker = "\n[... middle omitted ...]\n"
+		budget := (maxBytes - len(marker)) / 2
+		head := fltools.BuildOutputProjection(fltools.Result{Text: page.Output}, fltools.OutputPolicy{VisibleMaxBytes: budget, Strategy: fltools.OutputHead, PreserveFullSet: true}).VisibleText
+		var suffix strings.Builder
+		var lastSeq int64
+		for _, chunk := range tail.Chunks {
+			if chunk.Seq > first.LatestSeq {
+				break
+			}
+			suffix.WriteString(chunk.Text)
+			lastSeq = chunk.Seq
+		}
+		if lastSeq != first.LatestSeq {
+			return "", nil, errors.New("retained output overview incomplete")
+		}
+		last := fltools.BuildOutputProjection(fltools.Result{Text: suffix.String()}, fltools.OutputPolicy{VisibleMaxBytes: budget, Strategy: fltools.OutputTail, PreserveFullSet: true}).VisibleText
+		return head + marker + last, &threadquery.ContentRange{Source: req.OutputRef, StartByte: int64(len(head)), EndByte: first.RetainedBytes - int64(len(last))}, nil
 	}
 	req.Complete = func(p *terminalProcess) error {
 		// Initial PTY input can still report failure after the process exits.
@@ -100,9 +118,21 @@ func (r *run) bindTerminalWork(ctx context.Context, req *terminalProcessStartReq
 		notice := terminalCompletionNotice(snapshot)
 		persist, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if text, omitted, err := req.ReadOverview(persist); err == nil && omitted {
-			label := " Output overview (not a pagination cursor):\n"
-			notice += label + toolHeadTailPreview(text, 2048-len(notice)-len(label))
+		if snapshot.HasMore || snapshot.Truncated || len(snapshot.Output) > 1100 {
+			const label = " Output overview:\n"
+			const hint = "\ncontent_read: "
+			// Reserve enough room for the complete args, including both byte positions.
+			reserve, _ := json.Marshal(threadquery.ContentRange{Source: req.OutputRef, StartByte: 1<<53 - 1, EndByte: 1<<53 - 1})
+			budget := 2048 - len(notice) - len(label) - len(hint) - len(reserve)
+			if budget > 64 {
+				if text, read, err := req.ReadOverview(persist, budget); err == nil {
+					notice += label + text
+					if read != nil {
+						args, _ := json.Marshal(read)
+						notice += hint + string(args)
+					}
+				}
+			}
 		}
 		facts, _ := json.Marshal(factsSnapshot)
 		// Settlement updates the original tool; it does not authorize a new turn.

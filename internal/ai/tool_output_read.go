@@ -61,7 +61,11 @@ func (s *Service) readRetainedToolOutput(ctx context.Context, scope threadquery.
 		if in.Literal == "" || len(in.Literal) > 256 || !utf8.ValidString(in.Literal) {
 			return nil, threadQueryArgumentsError{cause: errors.New("literal requires 1 to 256 UTF-8 bytes")}
 		}
-		return output.SearchToolOutput(ctx, flruntime.ToolOutputSearchInput{ToolOutputReadInput: read, Literal: in.Literal, MaxMatches: in.MaxMatches})
+		result, err := output.SearchToolOutput(ctx, flruntime.ToolOutputSearchInput{ToolOutputReadInput: read, Literal: in.Literal, MaxMatches: in.MaxMatches})
+		if err != nil {
+			return nil, err
+		}
+		return describeMatches(ctx, output, read, result)
 	}
 	if in.Literal != "" || in.MaxMatches != 0 {
 		return nil, threadQueryArgumentsError{cause: errors.New("search arguments require tool_output_search")}

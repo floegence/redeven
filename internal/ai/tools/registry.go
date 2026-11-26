@@ -109,6 +109,7 @@ var builtinDefinitions = map[string]Definition{
 	"automation_submit_result":   {Name: "automation_submit_result", Mutating: true, RequiresApproval: true, Presentation: withPresentationOptions(presentation(ToolPresentationMutation, "approval", "structured", "automation", "args", "result"), operation("automation_submit_result"))},
 	"thread_query":               {Name: "thread_query", Presentation: withPresentationOptions(presentation(ToolPresentationResearch, "readonly", "structured", "research"), operation("thread_query"))},
 	"thread_read":                {Name: "thread_read", Presentation: withPresentationOptions(presentation(ToolPresentationResearch, "readonly", "structured", "research"), operation("thread_read"))},
+	"content_read":               {Name: "content_read", Presentation: withPresentationOptions(presentation(ToolPresentationResearch, "readonly", "structured", "research"), operation("content_read"))},
 	"tool_output_search":         {Name: "tool_output_search", Presentation: withPresentationOptions(presentation(ToolPresentationResearch, "readonly", "structured", "research"), operation("tool_output_search"))},
 	// Historical presentation only; this tool is no longer registered for execution.
 	"threads.aggregate":         {Name: "threads.aggregate", Presentation: withPresentationOptions(presentation(ToolPresentationResearch, "readonly", "structured", "research"), operation("threads.aggregate"))},

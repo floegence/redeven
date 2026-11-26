@@ -18,6 +18,7 @@ import (
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/storage"
+	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 )
@@ -122,17 +123,46 @@ func TestRetainedOutputAuthorizedPagesSearchRestartAndFork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	matches := value.(flruntime.ToolOutputSearchResult)
+	matches := value.(outputMatches)
 	if len(matches.Matches) != 1 {
 		t.Fatalf("matches=%+v", matches)
 	}
 	offset := matches.Matches[0].Offset
-	middle, err := svc.execThreadQueryTool(t.Context(), meta, "thread_read", map[string]any{"ref": saved.OutputRef, "offset": offset, "max_bytes": 64})
+	read := matches.Matches[0].Read
+	middle, err := svc.execThreadQueryTool(t.Context(), meta, "content_read", map[string]any{"source": read.Source, "start_byte": read.StartByte, "end_byte": read.EndByte})
 	raw, _ := json.Marshal(middle)
 	if err != nil || !strings.Contains(string(raw), "MIDDLE-NEEDLE") {
 		t.Fatalf("middle=%s %v", raw, err)
 	}
 	request.Offset = 0
+	value, err = svc.execThreadQueryTool(t.Context(), meta, "thread_query", map[string]any{"object": "messages", "thread_id": thread.ThreadID.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body threadquery.ContentRange
+	for _, row := range value.(threadquery.Page).Records {
+		if row.Role == "user" && row.Content != nil {
+			for _, f := range *row.Content {
+				if f.Field == "body" {
+					body = f.Read
+				}
+			}
+		}
+	}
+	if body.Source == "" {
+		t.Fatal("missing user message read arguments")
+	}
+	args := func(r threadquery.ContentRange) map[string]any {
+		return map[string]any{"source": r.Source, "start_byte": r.StartByte, "end_byte": r.EndByte}
+	}
+	model, err := modelToolResultPayload(ToolResult{ToolName: "thread_query", Status: "success", Data: value})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, _ := json.Marshal(model)
+	if strings.Contains(string(wire), `"ref":`) || !strings.Contains(string(wire), body.Source) {
+		t.Fatal("query wire lost field source or leaked legacy ref")
+	}
 	for _, mutate := range []func(){func() { meta.CanRead = false }, func() { meta.CanRead = true; meta.NamespacePublicID = "foreign" }} {
 		mutate()
 		if _, err := svc.ReadFlowerToolPreview(t.Context(), meta, request); !errors.Is(err, ErrFlowerToolPreviewNotFound) {
@@ -141,6 +171,11 @@ func TestRetainedOutputAuthorizedPagesSearchRestartAndFork(t *testing.T) {
 		if _, err := svc.execThreadQueryTool(t.Context(), meta, "thread_read", map[string]any{"ref": saved.OutputRef}); err == nil {
 			t.Fatal("output ref granted access")
 		}
+		for _, r := range []threadquery.ContentRange{body, read} {
+			if _, err := svc.execThreadQueryTool(t.Context(), meta, "content_read", args(r)); err == nil {
+				t.Fatal("saved source granted access")
+			}
+		}
 	}
 	meta = testSendTurnMeta()
 	if err := host.Shutdown(t.Context()); err != nil {
@@ -148,6 +183,51 @@ func TestRetainedOutputAuthorizedPagesSearchRestartAndFork(t *testing.T) {
 	}
 	host, service = open()
 	svc.threadRuntime = service
+	for _, test := range []struct {
+		r    threadquery.ContentRange
+		text string
+	}{{body, "Get the output"}, {read, want[read.StartByte:read.EndByte]}} {
+		v, e := svc.execThreadQueryTool(t.Context(), meta, "content_read", args(test.r))
+		if e != nil {
+			t.Fatal(e)
+		}
+		if p := v.(threadquery.ContentPage); p.Text != test.text || p.NextRead != nil {
+			t.Fatal("restart changed content")
+		}
+	}
+	firstRune := int64(strings.Index(want, "世"))
+	for _, interval := range [][2]int64{{firstRune + 1, firstRune + 1}, {firstRune, firstRune + 1}, {0, int64(len(want)) + 1}, {-1, 0}, {2, 1}} {
+		if _, e := svc.execThreadQueryTool(t.Context(), meta, "content_read", args(threadquery.ContentRange{Source: read.Source, StartByte: interval[0], EndByte: interval[1]})); e == nil {
+			t.Fatalf("accepted invalid interval %v", interval)
+		}
+	}
+	for _, interval := range [][2]int64{{firstRune, firstRune}, {firstRune, firstRune + 3}, {0, int64(len(want))}} {
+		r := threadquery.ContentRange{Source: read.Source, StartByte: interval[0], EndByte: interval[1]}
+		for {
+			v, e := svc.execThreadQueryTool(t.Context(), meta, "content_read", args(r))
+			if e != nil {
+				t.Fatal(e)
+			}
+			p := v.(threadquery.ContentPage)
+			next := r.StartByte + int64(len(p.Text))
+			if next > r.EndByte || len(p.Text) > 8000 || p.Text != want[r.StartByte:next] {
+				t.Fatal("noncontiguous content page")
+			}
+			if next == r.EndByte {
+				if p.NextRead != nil {
+					t.Fatal("unexpected continuation")
+				}
+				break
+			}
+			if next == r.StartByte {
+				t.Fatal("empty continuation")
+			}
+			r.StartByte = next
+			if p.NextRead == nil || *p.NextRead != r {
+				t.Fatal("incorrect continuation")
+			}
+		}
+	}
 	page, err := svc.ReadFlowerToolPreview(t.Context(), meta, request)
 	if err != nil || page.Output == nil || page.Output.SHA256 != hex.EncodeToString(sum[:]) {
 		t.Fatalf("restart lost source: %+v %v", page, err)

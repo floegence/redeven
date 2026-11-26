@@ -12774,7 +12774,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       untrack(() => loadHistoryItem(tid, id, controller.signal, viewportScope));
       onCleanup(() => controller.abort());
     });
-    const threadPreviewTool = () => item().status === 'success' && ['thread_query', 'thread_read', 'threads.aggregate'].includes(historicalToolName(item().tool_name ?? '')) && Boolean(props.adapter.loadToolPreview);
+    const threadPreviewTool = () => item().status === 'success' && ['thread_query', 'content_read', 'thread_read', 'threads.aggregate'].includes(historicalToolName(item().tool_name ?? '')) && Boolean(props.adapter.loadToolPreview);
     const savedOutputRequest = createMemo(() => {
       if (!props.adapter.loadToolPreview || !['success', 'error', 'unknown', 'canceled'].includes(item().status) || !item().tool_name) return undefined;
       const request = { thread_id: trimString(timeline().thread_id), turn_id: trimString(timeline().turn_id), run_id: trimString(timeline().run_id), tool_call_id: trimString(item().tool_id) };
