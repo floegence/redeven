@@ -519,6 +519,12 @@
               },
               "type": "array"
             },
+            "forwarded_origins": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
             "gateway_id": {
               "type": "string"
             },
