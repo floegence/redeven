@@ -832,7 +832,6 @@ export type FlowerSurfaceCopy = Readonly<{
       compacting: string;
       compacted: string;
       compactedRange: (before: string, after: string) => string;
-      inputRangeDetail: string;
       failed: string;
       cancelled: string;
       noop: string;
@@ -841,11 +840,6 @@ export type FlowerSurfaceCopy = Readonly<{
       cancelledDetail: string;
       failedDetail: string;
       threshold: (input: string, limit: string) => string;
-      measuredHistory: string;
-      executionReference: string;
-      changedInput: string;
-      unmeasuredAddition: string;
-      estimatedHistory: string;
       requestBytes: (actual: string, limit: string) => string;
       providerBytes: string;
       compactingImages: string;
@@ -1427,7 +1421,6 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       compacting: 'Compacting context',
       compacted: 'Context compacted',
       compactedRange: (before, after) => `Context compacted: ${before} -> ${after}`,
-      inputRangeDetail: 'Both counts are estimated request input tokens.',
       failed: 'Context compaction failed',
       cancelled: 'Context compaction cancelled',
       noop: 'Context does not need compression',
@@ -1436,11 +1429,6 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       cancelledDetail: 'Compression stopped.',
       failedDetail: 'No summary was generated.',
       threshold: (input, limit) => `Estimated input ≈ ${input} · Compression threshold ${limit} tokens`,
-      measuredHistory: 'Prior measured input plus estimated additions',
-      executionReference: 'Based on the previous server execution and estimated additions',
-      changedInput: 'Full estimate: the previous input no longer matches',
-      unmeasuredAddition: 'Full estimate: new content cannot be measured separately',
-      estimatedHistory: 'Full request estimate without a verified prior measurement',
       requestBytes: (actual, limit) => 'Request size ' + actual + ' MiB exceeds the ' + limit + ' MiB transport limit',
       compactingImages: 'Organizing image history…',
       imageCount: (actual, limit) => actual + ' images exceed the ' + limit + '-image request limit',

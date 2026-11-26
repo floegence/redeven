@@ -232,15 +232,8 @@ export function compactionDividerDetail(compaction: FlowerContextCompaction, cop
   const threshold = compactionThresholdLabel(compaction, copy);
   const lifecycle = compactionLifecycleDetail(compaction, copy);
   if (!threshold) return lifecycle;
-  const pressure = compaction.decision!.pressure;
-  const reason = compaction.decision?.before?.calibration_invalid_reason;
-  const fallback = reason === 'unmeasured_opaque_suffix' ? copy.chat.compactionDivider.unmeasuredAddition
-    : ['protocol_prefix_changed', 'history_changed', 'execution_surface_changed', 'model_changed', 'lineage_changed', 'projection_changed', 'prompt_scope_changed'].includes(reason ?? '') ? copy.chat.compactionDivider.changedInput
-    : copy.chat.compactionDivider.estimatedHistory;
-  const source = pressure.pressure_source === 'usage_anchored_delta' ? (pressure.confidence === 'approximate' ? copy.chat.compactionDivider.executionReference : copy.chat.compactionDivider.measuredHistory)
-    : pressure.pressure_source === 'full_request_estimate' ? fallback : '';
-  const window = formatContextTokenCount(pressure.context_window_tokens);
-  return [threshold, window && `${copy.settings.dialog.contextWindow}: ${window}`, source, lifecycle].filter(Boolean).join(' · ');
+  const window = formatContextTokenCount(compaction.decision?.pressure.context_window_tokens);
+  return [threshold, window && `${copy.settings.dialog.contextWindow}: ${window}`, lifecycle].filter(Boolean).join(' · ');
 }
 
 function compactionLifecycleDetail(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
@@ -260,7 +253,7 @@ function compactionLifecycleDetail(compaction: FlowerContextCompaction, copy: Fl
       : capacity?.source === 'host_policy'
     ? labels.requestBytes(((capacity.actual_bytes ?? 0) / 1048576).toFixed(2), ((capacity.limit_bytes ?? 0) / 1048576).toFixed(2))
     : capacity?.source === 'provider' ? labels.providerBytes : '';
-  if (compaction.status === 'compacted') return [cause, compactedInputRange(compaction) && labels.inputRangeDetail].filter(Boolean).join(' · ');
+  if (compaction.status === 'compacted') return cause;
   const error = trimString(compaction.error);
   if (error) return [cause, error].filter(Boolean).join(' · ');
   switch (compaction.status) {

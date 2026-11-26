@@ -52,7 +52,7 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
   expect(labelRange.getClientRects()).toHaveLength(1);
   expect(labelRange.getBoundingClientRect().width).toBeLessThanOrEqual(trigger.clientWidth);
   expect(trigger.scrollWidth).toBeLessThanOrEqual(trigger.clientWidth);
-  expect(tooltip.textContent).toBe([threshold, `${copy.settings.dialog.contextWindow}: 322.7k`, copy.chat.compactionDivider.executionReference, copy.chat.compactionDivider.inputRangeDetail].join(' · '));
+  expect(tooltip.textContent).toBe(`${threshold} · ${copy.settings.dialog.contextWindow}: 322.7k`);
   expect(tooltip.scrollWidth).toBeLessThanOrEqual(tooltip.clientWidth);
   const bounds = tooltip.getBoundingClientRect();
   expect(bounds.left).toBeGreaterThanOrEqual(0);

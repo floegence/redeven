@@ -245,7 +245,7 @@ it('shows only the input projection that actually triggered automatic compaction
     decision: { pressure: { compaction_needed: true, pressure_source: 'usage_anchored_delta', confidence: 'approximate',
       projected_input_tokens: 291778, threshold_tokens: 290430, context_window_tokens: 322700 } },
   }), copy);
-  expect(detail).toBe([copy.chat.compactionDivider.threshold('291.8k', '290.4k'), `${copy.settings.dialog.contextWindow}: 322.7k`, copy.chat.compactionDivider.executionReference].join(' · '));
+  expect(detail).toBe(`${copy.chat.compactionDivider.threshold('291.8k', '290.4k')} · ${copy.settings.dialog.contextWindow}: 322.7k`);
 });
 
 it('does not substitute a candidate estimate or message count for missing trigger evidence', () => {
@@ -262,7 +262,7 @@ it('pairs only the frozen request projections on successful installation', () =>
     after: { ...candidate, payload_fingerprint: 'replacement', estimated_input_tokens: 33000, pressure: { projected_input_tokens: 31138 } } };
   const event = compaction({ decision, tokens_before: 316799, tokens_after_estimate: 18470 });
   expect(compactionDividerLabel(event, copy)).toBe('Context compacted: 291.8k -> 31.1k');
-  expect(compactionDividerDetail(event, copy)).toBe(copy.chat.compactionDivider.inputRangeDetail);
+  expect(compactionDividerDetail(event, copy)).toBe('');
   for (const partial of [{ ...decision, after: undefined }, { ...decision, pressure: {} }]) {
     expect(compactionDividerLabel({ ...event, decision: partial }, copy)).toBe('Context compacted');
   }
@@ -276,10 +276,7 @@ it('explains automatic token pressure from the frozen decision only', () => {
   const pressure = { compaction_needed: true, projected_input_tokens: 230534, threshold_tokens: 224132, context_window_tokens: 249036, pressure_source: 'full_request_estimate' };
   const operation = compaction({ status: 'compacting', trigger: 'pre_request', reason: 'threshold', tokens_before: 107303, decision: { pressure } });
   const detail = compactionDividerDetail(operation, copy);
-  expect(detail).toContain(copy.chat.compactionDivider.threshold('230.5k', '224.1k'));
-  expect(detail).toContain(copy.chat.compactionDivider.estimatedHistory);
-  expect(detail).toContain('249k');
-  expect(detail).not.toContain('107.3k');
+  expect(detail).toBe(`${copy.chat.compactionDivider.threshold('230.5k', '224.1k')} · ${copy.settings.dialog.contextWindow}: 249k · ${copy.chat.compactionDivider.compactingDetail}`);
   for (const alternate of [{ ...operation, decision: undefined }, { ...operation, reason: 'manual' }, { ...operation, decision: { pressure: { ...pressure, threshold_tokens: undefined } } }]) {
     expect(compactionDividerDetail(alternate, copy)).not.toContain('224.1k');
   }
