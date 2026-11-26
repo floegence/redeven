@@ -17,6 +17,8 @@ Floret owns canonical Goal, model tool, reflection and completion; Redeven autho
 ## Goal ownership and execution
 User and model updates enter Floret's shared journal writer with request identity and expected version. An existing unfinished Goal remains authoritative across continuation and context restoration.
 
+A model set/delete fact replaces only the clean, applied tool item named by `source_tool_call_id` in the same thread, turn and run. Pair within loaded history in either order, including mixed tool batches and field summaries. Keep user edits, unbound history, conflicts, review evidence and uncertain or failed calls; never change canonical history or fetch a body to pair rows.
+
 ## Interaction and recovery
 Selecting or entering /goal opens an in-composer command chip.
 The chip shares the editor's typography and first line box. Entering, typing a

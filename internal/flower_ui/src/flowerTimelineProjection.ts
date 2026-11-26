@@ -3,6 +3,7 @@ import { untrack } from 'solid-js';
 import { readPresentationValue } from './presentationIdentity';
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
 import type {
+  FlowerActivityItem,
   FlowerActivityTimelineBlock,
   FlowerChatMessage,
   FlowerCitationSource,
@@ -433,41 +434,55 @@ const queueProjections = new WeakMap<FlowerQueuedTurn, Readonly<{ threadID: stri
 
 const emptyParentEvents: readonly FlowerParentEvent[] = [];
 
-// A canonical Goal fact replaces its one successful invocation in the visible
-// timeline. Ambiguous batches retain every tool row, including conflicts and
-// reviews that never produced a committed completion. Source messages stay intact.
+// Join only loaded facts, before tool grouping. Neither arrival order nor
+// a review of the same version identifies the invocation that changed a Goal.
 function coalesceGoalActivity(entries: readonly FlowerTimelineEntry[]): readonly FlowerTimelineEntry[] {
-  const pending = new Map<string, FlowerTimelineEntry[]>();
-  const replaced = new Set<string>();
+  const receipts = new Map<string, { operation: string; ambiguous: boolean; item?: FlowerActivityItem }>();
+  const identity = (message: FlowerChatMessage, call: string) => JSON.stringify([message.thread_id, message.turn_id, message.run_id, call]);
   for (const entry of entries) {
     if (entry.type !== 'message') continue;
     const message = readPresentationValue(entry.message);
-    if (!message.turn_id || !message.run_id || message.canonical_ordinal === undefined) continue;
-    if (message.goal) {
-      const execution = JSON.stringify([message.turn_id, message.run_id]);
-      const candidates = pending.get(execution) ?? [];
-      pending.delete(execution);
-      if (message.goal.actor !== 'model' || candidates.length !== 1) continue;
-      const candidate = candidates[0];
-      if (candidate.type !== 'message' || readPresentationValue(candidate.message).canonical_ordinal! >= message.canonical_ordinal) continue;
-      const block = candidate.blocks[0];
-      if (block.type !== 'activity') continue;
-      const item = readPresentationValue(block.block).items[0];
-      if (item.status === 'success' && !item.needs_attention && !item.requires_approval
-        && !item.approval_state && !item.attention_reasons?.length
-        && !item.payload?.error && !item.chips?.some(chip => chip.kind === 'effect_outcome' && chip.value === 'uncertain')
-        && (item.severity === 'normal' || item.severity === 'quiet')) replaced.add(candidate.key);
-      continue;
-    }
-    if (entry.blocks.length !== 1) continue;
-    const block = entry.blocks[0];
-    if (block.type !== 'activity' || readPresentationValue(block.block).items.length !== 1 || historicalToolName(readPresentationValue(block.block).items[0].tool_name ?? '') !== 'goal_manage') continue;
-    const execution = JSON.stringify([message.turn_id, message.run_id]);
-    const candidates = pending.get(execution) ?? [];
-    candidates.push(entry);
-    pending.set(execution, candidates);
+    const goal = message.goal;
+    if (!message.thread_id || !message.turn_id || !message.run_id || goal?.actor !== 'model' || goal.goal.actor !== 'model'
+      || (goal.operation !== 'set' && goal.operation !== 'delete') || typeof goal.source_tool_call_id !== 'string' || !goal.source_tool_call_id.trim()) continue;
+    const key = identity(message, goal.source_tool_call_id);
+    receipts.set(key, { operation: goal.operation, ambiguous: receipts.has(key) });
   }
-  return replaced.size ? entries.filter(entry => !replaced.has(entry.key)) : entries;
+  if (!receipts.size) return entries;
+  const matches = new Set<FlowerActivityItem>();
+  for (const entry of entries) {
+    if (entry.type !== 'message') continue;
+    const message = readPresentationValue(entry.message);
+    for (const block of entry.blocks) {
+      if (block.type !== 'activity') continue;
+      for (const item of readPresentationValue(block.block).items) {
+        if (!item.tool_id || historicalToolName(item.tool_name ?? '') !== 'goal_manage') continue;
+        const receipt = receipts.get(identity(message, item.tool_id));
+        if (!receipt || receipt.ambiguous) continue;
+        if (receipt.item) { matches.delete(receipt.item); receipt.ambiguous = true; continue; }
+        receipt.item = item;
+        const goal = item.payload?.goal ?? item.field_summary?.values?.['/payload/goal'];
+        if (goal && typeof goal === 'object' && 'operation' in goal && goal.operation === receipt.operation && 'applied' in goal && goal.applied === true
+          && item.status === 'success' && !item.needs_attention && !item.requires_approval && !item.approval_state && !item.attention_reasons?.length
+          && !item.payload?.error && !item.field_summary?.has_error && !item.field_summary?.uncertain_effect
+          && !item.chips?.some(chip => chip.kind === 'effect_outcome' && chip.value === 'uncertain')
+          && (item.severity === 'normal' || item.severity === 'quiet')) matches.add(item);
+      }
+    }
+  }
+  if (!matches.size) return entries;
+  return entries.flatMap((entry): readonly FlowerTimelineEntry[] => {
+    if (entry.type !== 'message' || !entry.blocks.some(block => block.type === 'activity' && readPresentationValue(block.block).items.some(item => matches.has(item)))) return [entry];
+    const blocks = entry.blocks.flatMap((block): readonly FlowerRenderableMessageBlock[] => {
+      if (block.type !== 'activity') return [block];
+      const source = readPresentationValue(block.block);
+      const items = source.items.filter(item => !matches.has(item));
+      if (items.length === source.items.length) return [block];
+      return items.length ? [{ ...block, block: { ...source, items, summary: { ...source.summary, total_items: items.length, counts: activityCounts(items) } } }] : [];
+    });
+    const message = readPresentationValue(entry.message);
+    return blocks.length || message.goal || message.references?.length || entry.message.active_cursor === true ? [{ ...entry, blocks }] : [];
+  });
 }
 
 type TimelinePrefix = {

@@ -965,7 +965,7 @@ export type FlowerLiveStreamConnectInput = Readonly<{
 }>;
 
 export type FlowerGoal = Readonly<{ version: number; text?: string; status: 'absent' | 'active' | 'completed'; actor: 'user' | 'model' | ''; reviewing?: boolean }>;
-export type FlowerGoalChange = Readonly<{ goal: FlowerGoal; operation: 'set' | 'delete' | 'completed'; actor: 'user' | 'model'; reason?: string; at: string }>;
+export type FlowerGoalChange = Readonly<{ goal: FlowerGoal; operation: 'set' | 'delete' | 'completed'; actor: 'user' | 'model'; source_tool_call_id?: string; reason?: string; at: string }>;
 export type FlowerGoalInput = Readonly<{
   storage_generation: string; client_request_id: string; thread_id?: string;
   operation: 'set' | 'submit' | 'delete'; expected_version: number; text?: string;

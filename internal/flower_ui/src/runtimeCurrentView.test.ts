@@ -1112,9 +1112,9 @@ it('renders Goal facts before the first Turn and preserves their control identit
 
 describe('Goal activity presentation', () => {
   const goal = { version: 1, text: 'Verify the result', status: 'active' as const, actor: 'model' as const };
-  const change = { goal, operation: 'set' as const, actor: 'model' as const, at: '2026-10-18T00:00:00Z' };
+  const change = { goal, operation: 'set' as const, actor: 'model' as const, source_tool_call_id: 'call-a', at: '2026-10-18T00:00:00Z' };
   const call = { id: 'goal-tool', ordinal: 1, canonical_ordinal: 1, turn_id: 'turn-a', run_id: 'run-a', kind: 'tool' as const,
-    activity: { item_id: 'goal-call', tool_id: 'call-a', tool_name: 'goal', kind: 'tool', status: 'success', severity: 'normal' } };
+    activity: { item_id: 'goal-call', tool_id: 'call-a', tool_name: 'goal', kind: 'tool', status: 'success', severity: 'normal', presentation: { renderer: 'structured' as const, payload: { goal: { operation: 'set', applied: true, version: 0 } } } } };
   const fact = { id: 'goal-fact', ordinal: 2, canonical_ordinal: 2, turn_id: 'turn-a', run_id: 'run-a', kind: 'goal' as const, goal: change };
   const project = (items: FlowerRuntimeCurrentView['items']) => {
     const snapshot = applyFlowerRuntimeCurrentView(summary(), { thread_id: 'thread-a', view_version: 1, activity: 'idle', items });
@@ -1126,19 +1126,30 @@ describe('Goal activity presentation', () => {
     expect(snapshot.messages).toHaveLength(2);
     expect(entries.map(entry => entry.key)).toEqual(['message:goal-fact']);
     const completed = { ...fact, goal: { ...change, operation: 'completed' as const, goal: { ...goal, status: 'completed' as const } } };
-    expect(project([call, completed]).entries.map(entry => entry.key)).toEqual(['message:goal-fact']);
+    expect(project([call, completed]).entries).toHaveLength(2);
+  });
+
+  it('keeps seven parallel calls and their failure when a goal receipt precedes its tool result', () => {
+    const receipt = { ...fact, canonical_ordinal: 1, goal: { ...change, source_tool_call_id: 'call-a' } };
+    const terminals = Array.from({ length: 7 }, (_, i) => ({ ...call, id: `term-${i}`, ordinal: i + 2, canonical_ordinal: i + 2,
+      activity: { ...call.activity, item_id: `term-${i}`, tool_id: `term-${i}`, tool_name: 'terminal_exec', status: i === 3 ? 'error' : 'success' } }));
+    const result = { ...call, ordinal: 9, canonical_ordinal: 9, activity: { ...call.activity, presentation: { renderer: 'structured', payload: { goal: { operation: 'set', applied: true } } } } };
+    const { entries, snapshot } = project([receipt, ...terminals, result]);
+    expect(snapshot.messages).toHaveLength(9);
+    expect(entries.map(entry => entry.type === 'message' && entry.message.id)).toEqual(['goal-fact', ...terminals.map(item => item.id)]);
+    expect(entries.flatMap(entry => entry.type === 'message' ? entry.blocks.flatMap(block => block.type === 'activity' ? block.block.items.filter(item => item.status === 'error').map(item => item.tool_id) : []) : [])).toEqual(['term-3']);
   });
 
   it.each(['running', 'waiting', 'error', 'declined', 'canceled'])('preserves %s Goal activity beside a fact', status => {
     expect(project([{ ...call, activity: { ...call.activity, status } }, fact]).entries).toHaveLength(2);
   });
 
-  it('never treats a user edit, another run, missing position, or an earlier fact as a tool receipt', () => {
+  it('does not borrow user, unbound, or other execution facts', () => {
     for (const unmatched of [
       { ...fact, goal: { ...change, actor: 'user' as const } },
       { ...fact, run_id: 'other-run' },
       { ...fact, turn_id: 'other-turn' },
-      { ...fact, canonical_ordinal: undefined },
+      { ...fact, goal: { ...change, source_tool_call_id: undefined } },
     ]) {
       expect(project([call, unmatched]).entries).toHaveLength(2);
     }
@@ -1149,17 +1160,60 @@ describe('Goal activity presentation', () => {
     expect(project([{ ...call, activity: { ...call.activity, presentation: { renderer: 'structured', payload: { error: { message: 'Unconfirmed result' } } } } }, fact]).entries).toHaveLength(2);
   });
 
-  it('retains ambiguous concurrent invocations so a successful conflict is never hidden', () => {
-    const latest = { ...call, id: 'latest-call', canonical_ordinal: 2, activity: { ...call.activity, tool_id: 'latest' } };
+  it('retains a concurrent conflict and folds only the applied call', () => {
+    const latest = { ...call, id: 'latest-call', canonical_ordinal: 2, activity: { ...call.activity, tool_id: 'latest', presentation: { renderer: 'structured' as const, payload: { goal: { operation: 'set', applied: false } } } } };
     const { entries } = project([call, latest, { ...fact, canonical_ordinal: 3 }]);
-    expect(entries).toHaveLength(3);
+    expect(entries.map(entry => entry.type === 'message' && entry.message.id)).toEqual(['latest-call', 'goal-fact']);
+    expect(project([latest, { ...fact, goal: { ...change, source_tool_call_id: 'latest' } }]).entries).toHaveLength(2);
   });
 
-  it('coalesces set and committed completion separately while retaining unmatched reviews', () => {
+  it('retains independent review evidence beside committed completion', () => {
     const review = { ...call, id: 'review-call', canonical_ordinal: 3, activity: { ...call.activity, tool_id: 'review' } };
     const completed = { ...fact, id: 'completed', canonical_ordinal: 4, goal: { ...change, operation: 'completed' as const, goal: { ...goal, status: 'completed' as const } } };
     expect(project([call, fact, review]).entries).toHaveLength(2);
-    expect(project([call, fact, review, completed]).entries.map(entry => entry.key)).toEqual(['message:goal-fact', 'message:completed']);
+    expect(project([call, fact, review, completed]).entries.map(entry => entry.type === 'message' && entry.message.id)).toEqual(['goal-fact', 'review-call', 'completed']);
+  });
+
+  it('keeps equal Goal text from distinct calls and refuses an ambiguous receipt', () => {
+    const second = { ...fact, id: 'second', canonical_ordinal: 3, goal: { ...change, goal: { ...goal, version: 2 }, source_tool_call_id: 'call-b' } };
+    const callB = { ...call, id: 'tool-b', canonical_ordinal: 4, activity: { ...call.activity, tool_id: 'call-b' } };
+    expect(project([call, fact, second, callB]).entries.map(row => row.key)).toEqual(['message:goal-fact', 'message:second']);
+    expect(project([call, fact, { ...second, goal: change }]).entries).toHaveLength(3);
+  });
+
+  it('folds only the exact applied item inside a mixed historical activity block', () => {
+    const { snapshot } = project([fact, call]);
+    const message = snapshot.messages.find(value => value.id === call.id)!;
+    const block = message.blocks![0];
+    if (block.type !== 'activity-timeline') throw new Error('Expected tool result');
+    const failed = { ...block.items[0], tool_id: 'terminal', item_id: 'terminal', tool_name: 'terminal_exec', status: 'error' as const };
+    const mixed = { ...block, items: [block.items[0], failed] };
+    const messages = snapshot.messages.map(value => value === message ? { ...value, blocks: [mixed] } : value);
+    const rows = buildFlowerTimelineEntries({ ...snapshot, messages });
+    const visible = rows.flatMap(row => row.type === 'message' ? row.blocks.flatMap(part => part.type === 'activity' ? [part.block] : []) : []);
+    expect(visible).toHaveLength(1);
+    expect(visible[0].summary).toMatchObject({ total_items: 1, counts: { error: 1 } });
+    expect(visible[0].items).toEqual([failed]);
+    expect(mixed.items).toHaveLength(2);
+  });
+
+  it('uses bounded delete summaries and preserves error or unknown effects', () => {
+    const deleted = { ...fact, goal: { ...change, operation: 'delete' as const, goal: { ...goal, text: '', status: 'absent' as const } } };
+    const compact = { fields: [{ path: '/payload/goal', kind: 'object' as const, count: 3 }], values: { '/payload/goal': { operation: 'delete', version: 1, applied: true } } };
+    const tool = { ...call, activity: { ...call.activity, presentation: undefined }, activity_summary: compact };
+    expect(project([tool, deleted]).entries).toHaveLength(1);
+    for (const diag of [{ uncertain_effect: true }, { has_error: true }]) {
+      expect(project([{ ...tool, activity_summary: { ...compact, ...diag } }, deleted]).entries).toHaveLength(2);
+    }
+  });
+
+  it('keeps message references after removing the last redundant activity', () => {
+    const { snapshot } = project([call, fact]);
+    const references = [{ kind: 'file' as const, reference_id: 'file', label: 'Report' }];
+    const messages = snapshot.messages.map(message => message.id === call.id ? { ...message, references } : message);
+    const rows = buildFlowerTimelineEntries({ ...snapshot, messages });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ type: 'message', blocks: [], message: { references } });
   });
 });
 

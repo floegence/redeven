@@ -477,8 +477,8 @@ it.each([['en-US', 1100, 'light'], ['zh-CN', 390, 'light'], ['en-US', 1100, 'dar
   const goal: FlowerGoal = { version: 1, text, status: 'completed', actor: 'model' };
   const snapshot = thread({ goal });
   const current: FlowerRuntimeCurrentView = { ...liveBootstrap(snapshot, 20).current, goal, items: [
-    { id: 'goal-tool', ordinal: 1, canonical_ordinal: 1, kind: 'tool', turn_id: 'goal-turn', run_id: 'goal-run', activity: { item_id: 'goal-call', tool_id: 'goal-call', tool_name: 'goal', kind: 'tool', status: 'success', severity: 'normal' } },
-    { id: 'goal-set', ordinal: 2, canonical_ordinal: 2, kind: 'goal', turn_id: 'goal-turn', run_id: 'goal-run', goal: { goal: { ...goal, status: 'active' }, operation: 'set', actor: 'model', at: '2026-10-18T00:00:00Z' } },
+    { id: 'goal-set', ordinal: 1, canonical_ordinal: 1, kind: 'goal', turn_id: 'goal-turn', run_id: 'goal-run', goal: { goal: { ...goal, status: 'active' }, operation: 'set', actor: 'model', source_tool_call_id: 'goal-call', at: '2026-10-18T00:00:00Z' } },
+    { id: 'goal-tool', ordinal: 2, canonical_ordinal: 2, kind: 'tool', turn_id: 'goal-turn', run_id: 'goal-run', activity: { item_id: 'goal-call', tool_id: 'goal-call', tool_name: 'goal', kind: 'tool', status: 'success', severity: 'normal', presentation: { renderer: 'structured', payload: { goal: { operation: 'set', applied: true, version: 0 } } } } },
     { id: 'goal-user-set', ordinal: 3, canonical_ordinal: 3, kind: 'goal', goal: { goal: { ...goal, status: 'active', actor: 'user' }, operation: 'set', actor: 'user', at: '2026-10-18T00:00:30Z' } },
     { id: 'goal-done', ordinal: 4, canonical_ordinal: 4, kind: 'goal', goal: { goal, operation: 'completed', actor: 'model', at: '2026-10-18T00:01:00Z' } },
     { id: 'goal-alignment-prose', ordinal: 5, canonical_ordinal: 5, turn_id: 'goal-turn', run_id: 'goal-run', kind: 'assistant', text: 'Goal history shares this transcript edge.' },
