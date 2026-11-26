@@ -43,7 +43,7 @@ Lazy loading cannot weaken permissions, restoration, input or recovery. Only she
 
 # Evidence
 
-Changes to Env App, its embedded UI surfaces, the Node toolchain or the gate itself trigger `scripts/check_ui_tests.sh --workbench` in the local main pre-push profile. Ordinary GitHub CI checks the gate registration. Browser measurements run locally against the production build.
+Changes to Env App, its embedded UI surfaces, the Node toolchain or the gate itself trigger `scripts/check_ui_tests.sh --workbench` in the local main pre-push profile. The UI gate installs Desktop dependencies before building Env App so shared imports resolve on a clean checkout. Ordinary GitHub CI checks the gate registration. Browser measurements run locally against the production build.
 
 The full local UI gate includes `pnpm run test:workbench-frames` from the Env App UI package against a production build. Its isolated 19-widget workspace includes nine Files windows, four Markdown previews and an offscreen monitor at 40% zoom. Three rounds qualify camera movement, Activity/Workbench returns and Flower/Terminal switches with a retained draft. For dragging and Activity destinations, every rolling second must contain at least 50 animation frames, including the 1.25 seconds after each interaction. The moving camera must also change at least 50 times per rolling second. The frame interval budget is 20 ms at p95 and 50 ms maximum with 0.1 ms timestamp tolerance. An Activity destination must reveal usable content within 200 ms of trusted input. Switching the entire workspace between Activity and Workbench has a 500 ms readiness budget in this fixture. Reports include browser version, fixture size and frame timestamps.
 

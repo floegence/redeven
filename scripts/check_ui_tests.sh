@@ -29,6 +29,7 @@ run_terminal_performance() {
 
 check_envapp_ui() {
   [ -d "$ENV_UI_DIR" ] || ui_pkg_die "Env App UI directory is missing: $ENV_UI_DIR"
+  ui_pkg_ensure_dependencies "$ROOT_DIR/desktop"
   (
     cd "$ENV_UI_DIR"
     ui_pkg_ensure_dependencies "$ENV_UI_DIR"

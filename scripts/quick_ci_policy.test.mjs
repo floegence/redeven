@@ -155,6 +155,14 @@ test("ordinary GitHub CI is one bounded source-only job", () => {
   }
 });
 
+test("the UI gate prepares Desktop imports before building the Env App", () => {
+  const check = uiGate.slice(uiGate.indexOf("check_envapp_ui()"), uiGate.indexOf("check_codeapp_ui()"));
+  const desktop = check.indexOf('ui_pkg_ensure_dependencies "$ROOT_DIR/desktop"');
+  assert.ok(desktop >= 0);
+  assert.ok(check.indexOf('ui_pkg_ensure_dependencies "$ENV_UI_DIR"') > desktop);
+  assert.ok(check.indexOf("ui_pkg_run_pnpm run build") > desktop);
+});
+
 test("Workbench pressure qualification is local push-only", () => {
   const manifest = JSON.parse(readFileSync(new URL("./local_gate_groups.json", import.meta.url), "utf8"));
   assert.ok(manifest.profiles.full.includes("integration-workbench"));
