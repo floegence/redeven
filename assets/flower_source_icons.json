@@ -1177,7 +1177,7 @@
       "sha256": "6f0fa917b83cf37f49bec402d06f38d937a344a819ea58b354fc7224f5169815",
       "upstream_sha256": "6f0fa917b83cf37f49bec402d06f38d937a344a819ea58b354fc7224f5169815",
       "modified": false,
-      "monochrome": false
+      "monochrome": true
     },
     {
       "identity": "google-cloud",
@@ -1783,7 +1783,7 @@
       "sha256": "d666d07efc294db49dc2c794d689dbae17878b7049aaa49f9c0339a81f525ab9",
       "upstream_sha256": "d666d07efc294db49dc2c794d689dbae17878b7049aaa49f9c0339a81f525ab9",
       "modified": false,
-      "monochrome": false
+      "monochrome": true
     },
     {
       "identity": "netlify",
@@ -2716,7 +2716,7 @@
       "sha256": "5ce40657105dc138823732bc446fe8e0bee666e9348fe80b7ef1b03bd873b953",
       "upstream_sha256": "5ce40657105dc138823732bc446fe8e0bee666e9348fe80b7ef1b03bd873b953",
       "modified": false,
-      "monochrome": false
+      "monochrome": true
     },
     {
       "identity": "terraform",

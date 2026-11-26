@@ -45,7 +45,17 @@ describe('Flower canonical citations in Chromium', () => {
     expect(request).not.toHaveBeenCalled();
     await page.viewport(1000, 1000);
     root.style.width = '900px';
-    await page.screenshot({ element: root, path: '__screenshots__/flower-website-brands.png' });
+    for (const theme of ['classic-light', 'classic-dark']) {
+      document.documentElement.classList.toggle('dark', theme === 'classic-dark');
+      document.documentElement.dataset.floeShellTheme = theme;
+      for (const host of ['go.dev', 'mysql.com', 'tensorflow.org']) {
+        const link = root.querySelector(`a[href="https://${host}/docs"]`)!;
+        const mark = getComputedStyle(link, '::before');
+        expect(mark.maskImage, host).not.toBe('none');
+        expect(mark.backgroundColor, host).toBe(getComputedStyle(link).color);
+      }
+      await page.screenshot({ element: root, path: `__screenshots__/flower-website-brands-${theme}.png` });
+    }
   });
 
   it('uses the Coder mark and the file browser artwork for local references, including line numbers', async () => {
