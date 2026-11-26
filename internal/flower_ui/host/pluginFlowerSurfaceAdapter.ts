@@ -199,7 +199,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
         input: { text: '', attachments: [] },
         options: { ...(input.reasoning_selection ? { reasoning_selection: serializeFlowerReasoningSelection(input.reasoning_selection) } : {}) },
       });
-      if (response.kind !== 'accepted' || response.consumed_waiting_prompt_id !== input.prompt_id || response.current?.thread_id !== input.thread_id || !(response.current.view_version > 0)) throw new Error('Flower input response returned an invalid current view.');
+      if (response.kind !== 'accepted' || response.consumed_waiting_prompt_id !== input.prompt_id) throw new Error('Flower input response did not confirm prompt consumption.');
       return { thread_id: input.thread_id, consumed_prompt_id: input.prompt_id, current: response.current };
     },
   });

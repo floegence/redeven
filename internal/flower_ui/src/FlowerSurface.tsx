@@ -1205,6 +1205,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [approvalQueueAnnouncement, setApprovalQueueAnnouncement] = createSignal('');
   const [approvalErrors, setApprovalErrors] = createSignal<Readonly<Record<string, string>>>({});
   const decisionSubmissionIDs = new Set<string>();
+  const [acceptedInputPrompts, setAcceptedInputPrompts] = createSignal<ReadonlyMap<string, string>>(new Map());
   const [decisionSubmissionRevision, setDecisionSubmissionRevision] = createSignal(0);
   const [copiedMessageAction, setCopiedMessageAction] = createSignal('');
   const [copiedApprovalAction, setCopiedApprovalAction] = createSignal('');
@@ -1850,7 +1851,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   );
   const selectedInputRequest = createMemo(() => {
     const thread = selectedThread();
-    return visibleInputRequest(thread);
+    const request = visibleInputRequest(thread);
+    return thread && request && acceptedInputPrompts().get(thread.thread_id) === request.prompt_id ? null : request;
+  });
+  const awaitingAcceptedInputView = () => acceptedInputPrompts().has(selectedThreadID());
+  createEffect(() => {
+    const views = threadCache().views;
+    setAcceptedInputPrompts(prior => {
+      const settled = [...prior].filter(([id, prompt]) => views.get(id)?.thread.input_request?.prompt_id !== prompt);
+      if (!settled.length) return prior;
+      const next = new Map(prior);
+      for (const [id] of settled) next.delete(id);
+      return next;
+    });
   });
   const selectedThreadStopPending = createMemo(() => (
     stoppingThreadIDs().has(trimString(selectedThreadID())) || flowerThreadIsStopping(selectedThread())
@@ -10876,6 +10889,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const composerPrimaryActionIcon = createMemo(() => composerPrimaryActionKind() === 'resume' ? Play : composerPrimaryActionIsStop() ? FlowerStopIcon : composerPrimaryActionIsCommand() ? Clock : ArrowUp);
   const composerPrimaryActionLabel = createMemo(() => resumingThreads().has(selectedThreadID()) ? copy().chat.resumingTask : composerPrimaryActionKind() === 'resume' ? copy().chat.resumeTask : composerPrimaryActionIsStop() ? selectedThreadStopLabel() : composerSendPreparing() ? copy().chat.preparingSend : selectedComposerPendingSend() ? copy().chat.pendingSending : composerPrimaryActionIsCommand() ? (goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext) : copy().chat.send);
   const composerPrimaryActionDisabled = createMemo(() => {
+    if (awaitingAcceptedInputView() && !composerPrimaryActionIsStop()) return true;
     if (resumingThreads().has(selectedThreadID())) return true;
     if (goalCommand()) return !settingsReady() || !goalCommand()!.text.trim() || goalPending() || !props.adapter.manageGoal || props.adapter.canMutate === false || selectedThreadReadOnly();
     if (composerTakingBackQueuedTurn()) return true;
@@ -11001,6 +11015,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       && selectionSequence === threadLoadSequence && !pendingThreadSelection()
       && threadID === selectedThreadID() && selectedInputRequest()?.prompt_id === request.prompt_id;
     let accessSaved = !grant;
+    let dispatched = false;
     try {
       if (computer) {
         setComputerResponseSubmitting(true); setComputerResponseError('');
@@ -11021,6 +11036,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
         setComputerResponseCommitting(true);
       }
+      dispatched = true;
       const receipt: FlowerSubmitInputReceipt = await props.adapter.submitInput({
         thread_id: thread.thread_id,
         prompt_id: request.prompt_id,
@@ -11029,19 +11045,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (
         trimString(receipt.thread_id) !== threadID
         || trimString(receipt.consumed_prompt_id) !== trimString(request.prompt_id)
-        || trimString(receipt.current.thread_id) !== threadID
       ) {
-        throw new Error('Flower input response returned an invalid current view.');
+        throw new Error('Flower input response did not confirm prompt consumption.');
       }
       if (requestEpoch !== liveTransport.connectionEpoch()) return;
-      applyRuntimeCurrent(receipt.current);
+      if (threadCache().views.get(threadID)?.thread.input_request?.prompt_id === request.prompt_id) {
+        setAcceptedInputPrompts(prior => new Map(prior).set(threadID, request.prompt_id));
+      }
+      if (receipt.current?.thread_id === threadID && Number.isSafeInteger(receipt.current.view_version) && receipt.current.view_version > 0) {
+        applyRuntimeCurrent(receipt.current);
+      } else if (selectedThreadDetailMatches(threadID) && acceptedInputPrompts().has(threadID)) {
+        setThreadLoadError(copy().chat.syncStatusFailed);
+        await requestThreadDetail(threadID, 'user_action', true);
+      }
       if (selectedThreadDetailMatches(threadID)) {
         scheduleBottomActionFocus(focusHandoff);
       }
     } catch (error) {
       if (requestEpoch !== liveTransport.connectionEpoch()) return;
-      if (Number((error as { status?: number })?.status) === 409) {
-        void requestThreadDetail(threadID, 'user_action', true);
+      // A lost response is not a rejected answer. Keep the submission lock
+      // while reconciling with the owner; this path must never replay the POST.
+      if (dispatched && selectedThreadDetailMatches(threadID) && selectedInputRequest()?.prompt_id === request.prompt_id) {
+        const refreshed = await requestThreadDetail(threadID, 'user_action', true);
+        if (!refreshed && stillTargeted() && !threadLoadError()) setThreadLoadError(copy().chat.syncStatusFailed);
       }
       if (selectedThreadDetailMatches(threadID) && selectedInputRequest()?.prompt_id === request.prompt_id) {
         if (computer) {
@@ -14339,7 +14365,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     <Show when={props.adapter.connectLiveStream || unconfirmedStops().size > 0}>
       <FlowerSyncNotice state={liveSyncState()} stopUnconfirmed={unconfirmedStops().size > 0}
         explainFailure={Boolean(selectedThreadID()) && !selectedThreadHasContent()}
-        confirmed={!selectedThreadID() || !threadLoadError() && !selectedThreadDetailPending()
+        confirmed={!selectedThreadID() || !threadLoadError() && !awaitingAcceptedInputView() && !selectedThreadDetailPending()
           && Boolean(threadCache().views.get(selectedThreadID())?.version) && !selectedThreadSummaryNeedsDetail()}
         message={workspaceSyncMessage()} copy={copy().chat} onResync={resyncWorkspace} />
     </Show>
@@ -14350,7 +14376,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       {(message) => (
         <div class="flower-thread-sync-error flower-chat-notice">
           {errorNotice(
-            threadCache().views.get(selectedThreadID())?.version ? copy().chat.syncStatusFailed : copy().chat.threadLoadErrorTitle,
+            acceptedInputPrompts().has(selectedThreadID()) ? copy().chat.inputAcceptedSyncFailed
+              : threadCache().views.get(selectedThreadID())?.version ? copy().chat.syncStatusFailed : copy().chat.threadLoadErrorTitle,
             message(),
             <Button
               size="sm"

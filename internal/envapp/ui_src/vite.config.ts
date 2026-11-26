@@ -99,6 +99,7 @@ export default defineConfig({
     },
   },
   server: {
+    ...(process.env.VITEST ? { fs: { allow: [import.meta.dirname, path.resolve(import.meta.dirname, '../../flower_ui/src/assets')] } } : {}),
     host: true,
     port: 8096,
     strictPort: true,

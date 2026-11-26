@@ -1047,11 +1047,8 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       if (
         trim(response.kind) !== 'accepted'
         || trim(response.consumed_waiting_prompt_id) !== promptID
-        || !response.current
-        || trim(response.current.thread_id) !== tid
-        || Number(response.current.view_version) <= 0
       ) {
-        throw new Error('Flower input response returned an invalid current view.');
+        throw new Error('Flower input response did not confirm prompt consumption.');
       }
       return {
         thread_id: tid,

@@ -752,6 +752,7 @@
       "syncStatusConnecting": "Conectando às atualizações em tempo real…",
       "syncStatusReconnecting": "Reconectando às atualizações em tempo real…",
       "syncStatusFailed": "Sincronização interrompida · Status não confirmado",
+      "inputAcceptedSyncFailed": "Resposta recebida. Não foi possível atualizar a conversa.",
       "stopUnconfirmed": "O estado da parada não foi confirmado. Sincronize novamente antes de tentar de novo.",
       "syncTimeout": "A sincronização excedeu o limite de 15 segundos. Tente novamente.",
       "composerErrorTitle": "O Flower não pôde enviar.",

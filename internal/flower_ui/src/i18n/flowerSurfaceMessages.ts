@@ -383,6 +383,7 @@ export const flowerSurfaceEnUS = {
     syncStatusConnecting: "Connecting live updates…",
     syncStatusReconnecting: "Reconnecting live updates…",
     syncStatusFailed: "Sync interrupted · Status unconfirmed",
+    inputAcceptedSyncFailed: 'Answer received. Conversation refresh failed.',
     stopUnconfirmed: 'Stop status is unconfirmed. Resync before trying again.',
     syncTimeout: "Synchronization timed out after 15 seconds. Try again.",
     composerErrorTitle: 'Flower could not send.',

@@ -5703,6 +5703,7 @@
       "syncStatusConnecting": "リアルタイム更新に接続中…",
       "syncStatusReconnecting": "リアルタイム更新に再接続中…",
       "syncStatusFailed": "同期が中断しました · 状態未確認",
+      "inputAcceptedSyncFailed": "回答を受け取りました。会話を更新できませんでした。",
       "stopUnconfirmed": "停止状態を確認できません。再試行する前に再同期してください。",
       "syncTimeout": "同期が15秒でタイムアウトしました。再試行してください。",
       "composerErrorTitle": "Flower は送信できませんでした。",

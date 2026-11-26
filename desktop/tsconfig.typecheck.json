@@ -3,6 +3,7 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "types": ["node", "vitest/globals", "vite/client"],
     "lib": [
       "ES2022",
       "DOM",

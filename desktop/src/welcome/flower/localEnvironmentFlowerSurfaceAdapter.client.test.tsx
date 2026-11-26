@@ -1320,7 +1320,7 @@ describe('Local Environment Flower surface adapter', () => {
       thread_id: 'thread-1',
       prompt_id: 'prompt-1',
       answers: { target: { choice_id: 'staging' } },
-    })).rejects.toThrow('Flower input response returned an invalid current view.');
+    })).rejects.toThrow('Flower input response did not confirm prompt consumption.');
 
     expect(calls.map((call) => call.path)).toEqual([
       '/_redeven_proxy/api/ai/threads/thread-1/input_response',

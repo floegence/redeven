@@ -378,7 +378,26 @@ func publicFloretInteraction(interaction flruntime.ThreadInteraction) flruntime.
 	}
 	resolution := *interaction.Resolution
 	if resolution.Redacted {
+		// Legacy mixed forms retain the ordinary answers. Never forward the
+		// entire map for a redacted receipt, even for a malformed source.
 		resolution.Input = nil
+		if interaction.Input != nil {
+			seen := make(map[string]bool, len(interaction.Input.Questions))
+			for _, question := range interaction.Input.Questions {
+				id := strings.TrimSpace(question.ID)
+				if id == "" || seen[id] {
+					delete(resolution.Input, id)
+					continue
+				}
+				seen[id] = true
+				if answer, ok := interaction.Resolution.Input[id]; ok && !question.Secret {
+					if resolution.Input == nil {
+						resolution.Input = make(map[string]string)
+					}
+					resolution.Input[id] = answer
+				}
+			}
+		}
 	} else if resolution.Input != nil {
 		resolution.Input = maps.Clone(resolution.Input)
 	}

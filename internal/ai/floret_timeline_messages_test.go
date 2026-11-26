@@ -276,6 +276,22 @@ func TestTypedThreadItemKeepsSecretQuestionAndRedactsAnswer(t *testing.T) {
 	}
 }
 
+func TestPublicMixedInputPreservesOnlyDeclaredPublicAnswers(t *testing.T) {
+	value := flruntime.ThreadInteraction{Kind: flruntime.ThreadInteractionInput, Resolved: true,
+		Input: &flruntime.InputPresentation{Questions: []flruntime.InputQuestion{
+			{ID: "instance", Prompt: "Which instance?"}, {ID: "token", Prompt: "Old secret?", Secret: true},
+			{ID: "duplicate"}, {ID: "duplicate", Secret: true},
+		}}, Resolution: &flruntime.InteractionResolution{Accepted: true, Redacted: true,
+			Input: map[string]string{"instance": "desktop", "token": "private-fixture", "unknown": "unexpected", "duplicate": "ambiguous"}}}
+	wire := projectFlowerInteraction(value, nil)
+	if got := wire.Resolution.Input; len(got) != 1 || got["instance"] != "desktop" {
+		t.Fatalf("incorrect public answer set: count=%d", len(got))
+	}
+	if len(value.Resolution.Input) != 4 {
+		t.Fatal("canonical source mutated")
+	}
+}
+
 func TestTypedThreadItemRejectsInvalidAcceptedInputResponse(t *testing.T) {
 	t.Parallel()
 	base := flruntime.ThreadInteraction{

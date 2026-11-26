@@ -244,12 +244,12 @@ func assertCanonicalAskUserWireGuidance(t *testing.T, raw any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, retired := range []string{"reason_code", "required_from_user", "choices_exhaustive", `"kind"`} {
+	for _, retired := range []string{"reason_code", "required_from_user", "choices_exhaustive", `"kind"`, `"is_secret"`} {
 		if bytes.Contains(encoded, []byte(retired)) {
 			t.Errorf("provider wire still advertises retired field %s", retired)
 		}
 	}
-	for _, preserved := range []string{`"is_secret"`, `"choice_id"`, `"write_label"`, `"write_placeholder"`} {
+	for _, preserved := range []string{`"choice_id"`, `"write_label"`, `"write_placeholder"`} {
 		if !bytes.Contains(encoded, []byte(preserved)) {
 			t.Errorf("provider wire lost preserved field %s", preserved)
 		}

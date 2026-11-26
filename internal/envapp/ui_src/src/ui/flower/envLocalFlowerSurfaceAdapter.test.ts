@@ -2116,7 +2116,7 @@ describe('Env local Flower surface adapter', () => {
 			thread_id: 'thread_waiting',
 			prompt_id: 'prompt_1',
 			answers: { next: { choice_id: 'continue' } },
-		})).rejects.toThrow('Flower input response returned an invalid current view.');
+		})).rejects.toThrow('Flower input response did not confirm prompt consumption.');
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(submitRequestUserInputResponse).not.toHaveBeenCalled();

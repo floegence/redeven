@@ -5703,6 +5703,7 @@
       "syncStatusConnecting": "Conectando las actualizaciones en tiempo real…",
       "syncStatusReconnecting": "Reconectando las actualizaciones en tiempo real…",
       "syncStatusFailed": "Sincronización interrumpida · Estado sin confirmar",
+      "inputAcceptedSyncFailed": "Respuesta recibida. No se pudo actualizar la conversación.",
       "stopUnconfirmed": "El estado de detención no está confirmado. Vuelve a sincronizar antes de intentarlo de nuevo.",
       "syncTimeout": "La sincronización agotó el tiempo de espera de 15 segundos. Inténtalo de nuevo.",
       "composerErrorTitle": "Flower no pudo enviar el mensaje.",

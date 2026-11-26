@@ -31,8 +31,9 @@ async function setup(options: { request?: FlowerInputRequest; canMutate?: boolea
   const response = deferred<FlowerSubmitInputReceipt>();
   const submitInput = vi.fn(() => response.promise);
   const drafts = createFlowerComposerDraftCoordinator();
+  const loadThread = vi.fn(async (id: string) => liveBootstrap(id === waiting.thread_id ? waiting : other));
   const runtime = renderSurfaceWithDraftCoordinator({ ...adapter(true),
-    listThreads: vi.fn(async () => [waiting, other]), loadThread: vi.fn(async (id) => liveBootstrap(id === waiting.thread_id ? waiting : other)), submitInput,
+    listThreads: vi.fn(async () => [waiting, other]), loadThread, submitInput,
     canMutate: options.canMutate ?? true,
     connectLiveStream: stream.connect,
   }, drafts);
@@ -47,7 +48,7 @@ async function setup(options: { request?: FlowerInputRequest; canMutate?: boolea
   const type = (text: string) => { input().value = text; input().dispatchEvent(new Event('input', { bubbles: true })); };
   const submit = () => (runtime.querySelector('.flower-composer-continue') as HTMLButtonElement).click();
   const emit = (current: ReturnType<typeof runtimeCurrentView>) => stream.push({ schema_version: 3, kind: 'thread.batch', thread_id: waiting.thread_id, current });
-  return { waiting, other, request, drafts, response, submitInput, runtime, select, type, submit, input, emit, stream };
+  return { waiting, other, request, drafts, response, submitInput, loadThread, runtime, select, type, submit, input, emit, stream };
 }
 
 it('guards repeated submission and keeps edits made while a failed request is pending', async () => {
@@ -84,6 +85,20 @@ it('updates a background reply label from the workspace stream and agrees with t
   s.emit(runtimeCurrentView({ ...s.waiting, status: 'success', input_request: undefined }, 4));
   await waitFor(() => row.getAttribute('data-flower-thread-status') === 'success');
   expect(row.querySelector('.flower-thread-card-action-badge')).toBeNull();
+});
+
+it('reconciles a lost response by reading the next prompt without replaying the answer', async () => {
+  const s = await setup();
+  const next = { ...s.waiting, input_request: { ...s.request, prompt_id: 'next-question', questions: [
+    { ...s.request.questions[0], id: 'followup', question: 'Which follow-up?' },
+  ] } };
+  const resumed = liveBootstrap(next);
+  s.loadThread.mockResolvedValueOnce({ ...resumed, current: runtimeCurrentView(next, 3) });
+  s.type('fixture'); s.submit();
+  s.response.reject(new Error('Response lost'));
+  await waitFor(() => s.runtime.textContent.includes('Which follow-up?'));
+  expect(s.input().value).toBe('');
+  expect(s.submitInput).toHaveBeenCalledTimes(1);
 });
 
 it.each(['success', 'failure'] as const)('preserves the next question and ordinary draft after a late %s', async (outcome) => {
@@ -188,5 +203,19 @@ it('disables the old decision when a malformed current view enters recovery', as
   expect(s.runtime.querySelector('.flower-thread-sync-error')).toBeNull();
   expect(s.input().value).toBe('draft remains available for recovery');
   s.submit();
+  expect(s.submitInput).toHaveBeenCalledTimes(1);
+});
+
+it('retires the consumed prompt even when its attached view cannot render', async () => {
+  const s = await setup();
+  s.type('fixture answer'); s.submit();
+  const current = runtimeCurrentView(s.waiting, 2);
+  s.response.resolve({ thread_id: s.waiting.thread_id, consumed_prompt_id: s.request.prompt_id,
+    current: { ...current, interactions: [...current.interactions!, { ...current.interactions![0], id: 'ambiguous' }] } });
+  await waitFor(() => s.runtime.textContent.includes('Answer received. Conversation refresh failed.'));
+  expect(s.runtime.querySelector('.flower-composer-continue')).toBeNull();
+  const next = { ...s.waiting, input_request: { ...s.request, prompt_id: 'actual-next' } };
+  s.emit(runtimeCurrentView(next, 3));
+  await waitFor(() => !!s.runtime.querySelector('.flower-composer-continue'));
   expect(s.submitInput).toHaveBeenCalledTimes(1);
 });

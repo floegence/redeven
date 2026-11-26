@@ -754,6 +754,7 @@
       "syncStatusConnecting": "正在连接实时更新…",
       "syncStatusReconnecting": "正在重新连接实时更新…",
       "syncStatusFailed": "同步中断 · 状态待确认",
+      "inputAcceptedSyncFailed": "回答已接收，对话刷新失败。",
       "stopUnconfirmed": "停止状态尚未确认。请先重新同步，再决定是否重试。",
       "syncTimeout": "同步在 15 秒后超时，请重试。",
       "composerErrorTitle": "Flower 发送失败。",

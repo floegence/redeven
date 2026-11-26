@@ -744,11 +744,11 @@ export type FlowerSubmitInputRequest = Readonly<{
   reasoning_selection?: FlowerReasoningSelection;
 }>;
 
-/** Authoritative thread view returned after a waiting prompt is consumed. */
+/** Consumption is authoritative even when the attached view is unavailable. */
 export type FlowerSubmitInputReceipt = Readonly<{
   thread_id: string;
   consumed_prompt_id: string;
-  current: FlowerRuntimeCurrentView;
+  current?: FlowerRuntimeCurrentView;
 }>;
 
 export type FlowerThreadActivitySnapshot = Readonly<{
