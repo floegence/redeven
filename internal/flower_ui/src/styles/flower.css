@@ -1321,6 +1321,9 @@
   color: color-mix(in srgb, var(--primary) 68%, var(--flower-thread-rail-foreground) 32%);
 }
 
+.flower-new-chat-actions { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; gap: 0.125rem; }
+.flower-draft-menu-summary { max-width: min(24rem, 70vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
 .flower-new-chat-button:hover,
 .flower-new-chat-button:focus-visible {
   background: color-mix(in srgb, var(--foreground) 4%, var(--card));

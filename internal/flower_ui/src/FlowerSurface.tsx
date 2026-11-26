@@ -283,6 +283,9 @@ import { flowerThreadActivityRevision } from './flowerThreadListRefresh';
 import { FlowerReasoningControl } from './ReasoningControl';
 import {
   type FlowerComposerDraftCoordinator,
+  hasOrdinaryFlowerDraft,
+  isOrdinaryFlowerDraft,
+  ordinaryFlowerDrafts,
   flowerComposerDraftAttachments,
   type FlowerComposerDraftReference,
   type FlowerComposerDraftSession,
@@ -802,10 +805,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const presentation = () => props.presentation ?? 'full';
   const [embeddedDraftKeys, setEmbeddedDraftKeys] = createSignal<Record<string, string>>({});
   const [islandNewDraft, setIslandNewDraft] = createSignal(false);
+  const [ordinaryDraftKey, setOrdinaryDraftKey] = createSignal(ordinaryFlowerDrafts(props.draftCoordinator)[0]?.scope_id ?? PENDING_NEW_THREAD_ID);
   const pendingDraftKey = () => props.embeddedConversation
     ? embeddedDraftKeys()[props.embeddedConversation.scope] ?? `${PENDING_NEW_THREAD_ID}:${props.embeddedConversation.scope}`
-    : islandNewDraft() ? `${PENDING_NEW_THREAD_ID}:header-island` : PENDING_NEW_THREAD_ID;
+    : islandNewDraft() ? `${PENDING_NEW_THREAD_ID}:header-island` : ordinaryDraftKey();
   const isPendingDraftKey = (key: string) => key === PENDING_NEW_THREAD_ID || key.startsWith(`${PENDING_NEW_THREAD_ID}:`);
+  const isSpecializedDraftKey = (key: string) => isPendingDraftKey(key) && !isOrdinaryFlowerDraft(key);
   const embeddedThreads = new Map<string, string>();
   const mobileInteraction = useMobileLayout();
   const [surfaceElement, setSurfaceElement] = createSignal<HTMLElement>();
@@ -1281,6 +1286,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let attachmentPickerButtonRef: HTMLButtonElement | undefined;
   let attachmentReselectTarget: Readonly<{ sessionKey: string; localID: string }> | null = null;
   let attachmentPickerSessionKey = '';
+  let attachmentPickerLifetime: number | undefined;
   let surfaceDisposed = false;
   const [composerFocused, setComposerFocused] = createSignal(false);
   const [composerHistoryBrowsing, setComposerHistoryBrowsing] = createSignal(false);
@@ -2013,7 +2019,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 	const draftSessions = new Map<string, FlowerComposerDraftSession>();
 	const draftSessionSnapshots = new Map<string, () => FlowerComposerDraftSnapshot>();
 	const draftSessionUnsubscribers = new Map<string, () => void>();
-	const hydratedDraftSessionRevisions = new Map<string, number>();
+  const [hydratedDraftSessionRevisions, setHydratedDraftSessionRevision] = createStore<Record<string, number>>({});
 	const draftSessionFor = (rawSessionKey: string): FlowerComposerDraftSession => {
 		const sessionKey = trimString(rawSessionKey) || pendingDraftKey();
 		const existing = draftSessions.get(sessionKey);
@@ -2606,7 +2612,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (JSON.stringify(currentHydratedAttachments) !== JSON.stringify(hydratedAttachments)) {
       attachmentController.hydrateDraft(hydratedAttachments);
     }
-    hydratedDraftSessionRevisions.set(sessionKey, sharedSnapshot.revision);
+    setHydratedDraftSessionRevision(sessionKey, sharedSnapshot.revision);
   });
 
   // Freeze inherited defaults once editing starts; hydration/projection is not
@@ -2635,7 +2641,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const attachments = currentAttachmentSnapshot().items;
     const inspection = inspectFlowerText(draft.chatDraft);
     const shared = reactiveDraftSnapshotFor(sessionKey);
-    if (hydratedDraftSessionRevisions.get(sessionKey) !== shared.revision) return;
+    // A just-mounted peer does not yet own authoritative defaults or thread
+    // settings. Publishing its temporary empty projection can undo hydration.
+    if (!settingsReady() || (selectedThreadID() && selectedThreadDetailPending())) return;
+    if (hydratedDraftSessionRevisions[sessionKey] !== shared.revision) return;
     if (draftSubmissionActive(shared.value)) return;
     const mode = inspection && inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT
         ? 'over_limit_editing' as const
@@ -4125,13 +4134,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     let nextCache = initialCache;
     let selectionTransferred = false;
     const admittedHandoffs = reconciliation.admitted.flatMap((entry) => {
-      if (!entry.desktopRepair && entry.threadId.startsWith(`${PENDING_NEW_THREAD_ID}:`)) embeddedThreads.set(entry.threadId, threadID);
+      if (!entry.desktopRepair && isSpecializedDraftKey(entry.threadId)) embeddedThreads.set(entry.threadId, threadID);
       const handoff = pendingAdmissionHandoffs.get(entry.requestId);
       if (!handoff) {
         if (entry.presentation === 'composer') consumeSubmittedComposerDraft(entry, threadID);
         return [];
       }
-      if (handoff.sessionKey.startsWith(`${PENDING_NEW_THREAD_ID}:`)) embeddedThreads.set(handoff.sessionKey, threadID);
+      if (isSpecializedDraftKey(handoff.sessionKey)) embeddedThreads.set(handoff.sessionKey, threadID);
       const transferDraftScope = Boolean(
         !selectionTransferred
         && isPendingDraftKey(handoff.sessionKey)
@@ -5945,7 +5954,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         new Error('Flower send returned a different thread identity.'),
       );
     }
-    if (!entry.desktopRepair && entry.threadId.startsWith(`${PENDING_NEW_THREAD_ID}:`)) embeddedThreads.set(entry.threadId, threadID);
+    if (!entry.desktopRepair && isSpecializedDraftKey(entry.threadId)) embeddedThreads.set(entry.threadId, threadID);
     const handoff = pendingAdmissionHandoffs.get(requestID);
     const openRepair = entry.desktopRepair && entry.threadId === (selectedThreadID() || pendingDraftKey()) && !pendingThreadSelection();
     const transferDraftScope = Boolean(
@@ -7090,11 +7099,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       setLongTextPreparing(false);
     };
     cancelActiveLongTextSubmission = cancelLongTextSubmission;
-    const settleAcceptedComposerDraft = (canonicalThreadID: string, transferDraftScope: boolean) => {
+    const settleAcceptedComposerDraft = (canonicalThreadID: string) => {
       const canonicalSessionKey = trimString(canonicalThreadID);
       scopeBinding.threadID = canonicalSessionKey;
-      const moveDraft = transferDraftScope || launchSessionKey.startsWith(`${PENDING_NEW_THREAD_ID}:`);
-      if (moveDraft && !scopeBinding.transferred && isPendingDraftKey(launchSessionKey) && canonicalSessionKey && canonicalSessionKey !== launchSessionKey) {
+      // A peer can already be editing the canonical thread when this response
+      // arrives. Keep both drafts in that case; do not overwrite its controller.
+      const destinationOccupied = canonicalSessionKey && hasOrdinaryFlowerDraft(draftCoordinator.read(canonicalSessionKey).value);
+      if (!scopeBinding.transferred && !destinationOccupied && isPendingDraftKey(launchSessionKey) && canonicalSessionKey && canonicalSessionKey !== launchSessionKey) {
         scopeBinding.transferred = true;
         if (launchChatTurnInFlight.has(launchSessionKey)) {
           launchChatTurnInFlight.add(canonicalSessionKey);
@@ -7625,7 +7636,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
 	// A new chat must not inherit a slash command or transient input state
 	// from the previously selected thread.
-    updateComposerSessionDraft(pendingDraftKey(), (draft) => ({
+    if (!isOrdinaryFlowerDraft(pendingDraftKey())) updateComposerSessionDraft(pendingDraftKey(), (draft) => ({
 		...draft,
     modelIDOverride: undefined,
     reasoningOverride: undefined,
@@ -7637,15 +7648,41 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 		inputDrafts: {},
 		activeInputQuestionID: '',
 	}));
-    draftSessionFor(pendingDraftKey()).mutate(value => ({ ...value, page_context_captured: false, inherited_defaults: undefined }));
+    if (!isOrdinaryFlowerDraft(pendingDraftKey())) draftSessionFor(pendingDraftKey()).mutate(value => ({ ...value, page_context_captured: false, inherited_defaults: undefined }));
 		setThreadLoadError('');
     requestComposerFocus();
     void resolveHandlerDecision();
     returnToChat();
   };
 
+  const draftDirectory = (value: FlowerComposerDraftValue) => normalizeAbsolutePath(value.working_dir_override ?? value.inherited_defaults?.working_dir ?? value.working_dir ?? '');
+  const draftBusy = (key: string) => launchChatTurnInFlight.has(key) || goalPreparingScopes().includes(key)
+    || transportOutbox().forThread(key).some(entry => entry.delivery !== 'accepted');
+  const openOrdinaryDraft = (key: string, path?: string) => batch(() => {
+    setOrdinaryDraftKey(key);
+    resetCompose();
+    if (path !== undefined) updateComposerSessionDraft(key, draft => ({ ...draft, workingDirDraft: path }));
+    if (!hasOrdinaryFlowerDraft(draftCoordinator.read(key).value)) capturePageContext(key, 'refresh');
+  });
+  const freshOrdinaryKey = () => `${PENDING_NEW_THREAD_ID}:ordinary:${createFlowerClientRequestID()}`;
+  const navigateOrdinaryDraft = (path?: string) => {
+    const current = ordinaryDraftKey();
+    const value = draftCoordinator.read(current).value;
+    if (path === undefined && !selectedThreadID() && draftBusy(current) && !hasOrdinaryFlowerDraft(value)) {
+      openOrdinaryDraft(freshOrdinaryKey(), path); return;
+    }
+    if (!selectedThreadID() && !pendingThreadSelection() && (path === undefined || path === displayedWorkingDirectory())
+      && (hasOrdinaryFlowerDraft(value) || (!draftBusy(current) && presentation() === 'full'))) {
+      setThreadNavigationOpen(false); returnToChat(); requestComposerFocus(); return;
+    }
+    const match = ordinaryFlowerDrafts(draftCoordinator).find(item => path === undefined || path === draftDirectory(item.value));
+    if (match) { openOrdinaryDraft(match.scope_id); return; }
+    const key = !hasOrdinaryFlowerDraft(value) && !draftBusy(current) ? current : freshOrdinaryKey();
+    openOrdinaryDraft(key, path);
+  };
   const startCompose = () => {
     if (props.islandOverlay) setIslandNewDraft(true);
+    if (isOrdinaryFlowerDraft(pendingDraftKey())) { navigateOrdinaryDraft(); return; }
     resetCompose();
     capturePageContext(currentComposerSessionKey(), 'refresh');
   };
@@ -7663,8 +7700,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     onCleanup(() => register?.(undefined));
   });
   const startComposeInDirectory = (path: string) => {
+    if (!props.islandOverlay && isOrdinaryFlowerDraft(pendingDraftKey())) { navigateOrdinaryDraft(normalizeAbsolutePath(path)); return; }
     startCompose();
     updateComposerSessionDraft(pendingDraftKey(), draft => ({ ...draft, workingDirDraft: path }));
+  };
+
+  const [draftMenu, setDraftMenu] = createSignal<HTMLButtonElement>();
+  const [discardCandidate, setDiscardCandidate] = createSignal<FlowerComposerDraftSnapshot>();
+  const draftSummary = (value: FlowerComposerDraftValue) => value.text.trim().split(/\r?\n/, 1)[0]?.slice(0, 100)
+    || value.attachments[0]?.name || value.references.find(ref => ref.kind !== 'page_context')?.label || value.goal_command?.text || copy().chat.newChat;
+  const confirmDiscardDraft = () => {
+    const target = discardCandidate();
+    setDiscardCandidate(undefined);
+    if (!target || draftBusy(target.scope_id)) return;
+    const latest = draftCoordinator.read(target.scope_id);
+    if (latest.value.ordinary_edit_order !== target.value.ordinary_edit_order) { setDiscardCandidate(latest); return; }
+    batch(() => {
+      const controller = attachmentControllerFor(target.scope_id);
+      for (const item of controller.snapshot().items) controller.remove(item.local_id);
+      releaseAttachmentStagingScope(target.scope_id);
+      draftSessionFor(target.scope_id).clear();
+      if (currentComposerSessionKey() === target.scope_id) openOrdinaryDraft(freshOrdinaryKey(), draftDirectory(target.value));
+    });
   };
 
   const retireThreadLocally = (threadID: string) => {
@@ -8652,7 +8709,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (!fromCommand && operation === 'set' && session.snapshot().value.goal_edit === frozen.value.goal_edit) session.mutate(value => ({ ...value, goal_edit: undefined }));
         if (isPendingDraftKey(sessionKey)) {
           draftCoordinator.moveScope(sessionKey, canonicalThreadID);
-          if (sessionKey.startsWith(PENDING_NEW_THREAD_ID + ':')) embeddedThreads.set(sessionKey, canonicalThreadID);
+          if (isSpecializedDraftKey(sessionKey)) embeddedThreads.set(sessionKey, canonicalThreadID);
         }
       } });
       setTransportOutbox(outbox => outbox.put({ operation: 'goal', goalInput,
@@ -10038,6 +10095,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const reselectAttachment = (localID: string) => {
     attachmentPickerSessionKey = currentComposerSessionKey();
+    attachmentPickerLifetime = draftCoordinator.read(attachmentPickerSessionKey).lifetime;
     attachmentReselectTarget = { sessionKey: attachmentPickerSessionKey, localID };
     attachmentPickerRef?.click();
   };
@@ -13173,6 +13231,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       >
         <FlowerMarkdownBlock diagramLabels={copy().chat.diagram}
           content={block().content}
+          userLineBreaks={message().role === 'user'}
           textSource={message().text_source}
           footer={assistantCopyLayout() ? <AnswerFooter /> : undefined}
           sources={message().role === 'assistant' ? block().sources : undefined}
@@ -13826,6 +13885,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             >
               <FlowerMarkdownBlock diagramLabels={copy().chat.diagram}
                 content={content().content}
+                userLineBreaks
                 streaming={false}
                 copyCodeLabel={copy().chat.copyCode}
                 codeCopiedLabel={copy().chat.codeCopied}
@@ -15589,9 +15649,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     const files = Array.from(event.currentTarget.files ?? []);
                     event.currentTarget.value = '';
                     const pickerSessionKey = attachmentPickerSessionKey || currentComposerSessionKey();
+                    const stale = attachmentPickerSessionKey && attachmentPickerLifetime !== draftCoordinator.read(pickerSessionKey).lifetime;
                     attachmentPickerSessionKey = '';
                     const target = attachmentReselectTarget;
                     attachmentReselectTarget = null;
+                    if (stale || retiredThreadIDs.has(pickerSessionKey)) return;
                     if (pickerSessionKey && currentComposerSessionKey() === pickerSessionKey) {
                       scheduleComposerSelection(
                         composerRef instanceof HTMLTextAreaElement ? composerRef.selectionStart : 0,
@@ -15600,7 +15662,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       );
                     }
                     if (target) {
-                      if (files[0] && currentComposerSessionKey() === target.sessionKey) {
+                      if (files[0] && pickerSessionKey === target.sessionKey) {
                         queueComposerAttachmentIntent(target.sessionKey, {
                           kind: 'reselect',
                           localID: target.localID,
@@ -15716,6 +15778,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         disabled={!composerCanAddAttachments()}
                         onClick={() => {
                           attachmentPickerSessionKey = currentComposerSessionKey();
+                          attachmentPickerLifetime = draftCoordinator.read(attachmentPickerSessionKey).lifetime;
                           attachmentReselectTarget = null;
                           attachmentPickerRef?.click();
                         }}
@@ -16251,6 +16314,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <ChevronDown class="h-4 w-4" />
           </button>
           {props.sidebarLeadingAction}
+          <div class="flower-new-chat-actions">
           <button
             type="button"
             class="flower-new-chat-button"
@@ -16262,6 +16326,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <Plus class="h-4 w-4 shrink-0" />
             <span class="flower-new-chat-label">{copy().chat.newChat}</span>
           </button>
+          <Show when={!props.embeddedConversation && !props.islandOverlay}>
+            <button type="button" class="flower-header-icon-button" aria-haspopup="menu" aria-expanded={Boolean(draftMenu())}
+              aria-label={copy().chat.unsentDrafts} title={copy().chat.unsentDrafts} disabled={surfaceWarmupActive()}
+              onClick={event => setDraftMenu(event.currentTarget)}><ChevronDown class="h-4 w-4" /></button>
+          </Show>
+          </div>
           <Show when={props.adapter.extensions}>
             <button type="button" class="flower-sidebar-extensions-button" aria-current={sidePanel() === 'extensions' ? 'page' : undefined}
               onClick={() => { if (settingsHost) { settingsHost.open({ section: 'extensions' }); return; } setExtensionsOpened(true); setSidePanel('extensions'); setThreadNavigationOpen(false); }}>
@@ -16484,6 +16554,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </DialogPlacementProvider>
       </Show>
       </Show>
+      <Show when={draftMenu()}>{anchor => <FlowerContextMenu x={anchor().getBoundingClientRect().left} y={anchor().getBoundingClientRect().bottom}
+        label={copy().chat.unsentDrafts} resolveRestore={anchor} onClose={restore => { const node = anchor(); setDraftMenu(undefined); if (restore !== false) node.focus(); }}>
+        <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => { setDraftMenu(undefined); openOrdinaryDraft(freshOrdinaryKey()); }}>
+          <Plus class="h-4 w-4" />{copy().chat.blankDraft}</button>
+        <For each={ordinaryFlowerDrafts(draftCoordinator)}>{item => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
+          setDraftMenu(undefined); if (hasOrdinaryFlowerDraft(draftCoordinator.read(item.scope_id).value)) openOrdinaryDraft(item.scope_id);
+        }}><span class="flower-draft-menu-summary">{draftDirectory(item.value) || copy().chat.scratchWorkspace}: {draftSummary(item.value)}</span></button>}</For>
+        <Show when={!selectedThreadID() && hasOrdinaryFlowerDraft(reactiveDraftSnapshotFor(currentComposerSessionKey()).value)}>
+          <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={draftBusy(currentComposerSessionKey())} onClick={() => {
+            setDraftMenu(undefined); setDiscardCandidate(draftCoordinator.read(currentComposerSessionKey()));
+          }}>{copy().chat.goalDiscardDraft}</button>
+        </Show>
+      </FlowerContextMenu>}</Show>
+      <ConfirmDialog open={Boolean(discardCandidate())} onOpenChange={open => { if (!open) setDiscardCandidate(undefined); }}
+        variant="destructive" title={copy().chat.goalDiscardDraft} confirmText={copy().chat.goalDiscardDraft} onConfirm={confirmDiscardDraft}>
+        <Show when={discardCandidate()}>{target => <p>{draftSummary(target().value)}</p>}</Show>
+      </ConfirmDialog>
       <Show when={transcriptMenu()}>
         {(menu) => (
           <FlowerContextMenu

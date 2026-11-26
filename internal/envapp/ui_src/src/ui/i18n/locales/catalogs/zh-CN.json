@@ -6023,6 +6023,8 @@
       "goalUnsaved": "未保存",
       "goalUpdated": "当前目标已更新",
       "goalMissing": "当前没有目标。",
+      "unsentDrafts": "未发送草稿",
+      "blankDraft": "另起空白草稿",
       "goalDiscardDraft": "丢弃草稿",
       "goalContinueEditing": "继续编辑",
       "goalViewCurrent": "查看当前目标",

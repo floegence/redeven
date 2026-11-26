@@ -18,6 +18,7 @@ const argument = name => args.includes(name) ? args[args.indexOf(name) + 1] : un
 const bundleArgument = argument('--desktop-bundle');
 const binary = argument('--binary') ?? (bundleArgument ? path.join(bundleArgument, 'redeven') : undefined);
 const output = argument('--output');
+const qualifyDrafts = args.includes('--compose-drafts');
 if (!binary || !output) throw new Error('Required: --binary <built runtime> or --desktop-bundle <built Desktop bundle>, and --output <evidence directory>');
 const root = path.resolve(import.meta.dirname, '../..');
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 240000 });
@@ -31,6 +32,7 @@ await session.run(async () => {
   let providerError;
   let proofPath;
   let expectedModelImage;
+  let expectedDraft;
   let providerSequence = 0;
   const toolCalls = new Set();
   const strings = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
@@ -51,6 +53,13 @@ await session.run(async () => {
       };
       if (!input.tools?.length) { reply('Ask Flower acceptance'); return; }
       const texts = strings(input.input);
+      if (qualifyDrafts) {
+        assert.ok(expectedDraft && texts.some(text => text.includes(expectedDraft.prompt)), 'Exact multiline draft reaches the provider');
+        const images = texts.filter(text => text.startsWith('data:image/'));
+        assert.deepEqual(images.map(text => hash(Buffer.from(text.split(',')[1], 'base64'))), expectedDraft.images);
+        providerRequests.push({ prompt: expectedDraft.prompt, images: expectedDraft.images });
+        reply(expectedDraft.answer); return;
+      }
       const marker = [...expected.keys()].reverse().find(key => texts.some(text => text.includes(key)));
       assert.ok(marker, 'The actual user prompt reaches the provider');
       const facts = expected.get(marker);
@@ -200,6 +209,66 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     await page.addInitScript(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
     if (!bundle) await page.goto(startup.local_ui_url);
     await page.getByRole('tab', { name: 'Activity', exact: true }).click();
+    if (qualifyDrafts) {
+      await page.locator('[data-floe-shell-slot="activity-bar"] [data-floe-rail-icon="flower"]').locator('xpath=ancestor::button[1]').click();
+      const product = page.locator('#redeven-activity-flower-product');
+      const editor = product.locator('.flower-composer textarea');
+      const fresh = () => product.locator('.flower-new-chat-button').click();
+      const menu = () => product.getByRole('button', { name: 'Unsent drafts', exact: true }).click();
+      const select = async id => {
+        await product.locator(`[data-thread-id="${id}"] button`).first().click();
+        await product.locator(`[data-flower-selected-thread-id="${id}"]`).waitFor();
+      };
+      const send = async (prompt, images) => {
+        const answer = 'Verified draft ' + providerRequests.length;
+        expectedDraft = { prompt, images, answer };
+        assert.equal(await editor.inputValue(), prompt);
+        await product.locator('.flower-composer-submit').click();
+        await product.getByText(answer, { exact: true }).waitFor({ timeout: 30000 });
+        return product.locator('[data-flower-selected-thread-id]').getAttribute('data-flower-selected-thread-id');
+      };
+      const threads = [];
+      for (let i = 0; i < 2; i++) {
+        await fresh(); const seed = `Existing conversation ${i}`;
+        await editor.fill(seed); threads.push(await send(seed, []));
+      }
+      const drafts = [];
+      for (let i = 0; i < 4; i++) {
+        if (i < 2) await select(threads[i]);
+        else if (i === 2) await fresh();
+        else { await menu(); await page.getByRole('menuitem', { name: 'Start a blank draft' }).click(); }
+        const prompt = `Draft image ${i}\nSecond line ${i}`;
+        const png = new PNG({ width: 24, height: 24 });
+        for (let pixel = 0; pixel < png.data.length; pixel += 4) png.data.set([i * 70, 180, 40, 255], pixel);
+        const buffer = PNG.sync.write(png);
+        const file = path.join(directory, `original-${i}.png`); await writeFile(file, buffer);
+        const model = JSON.parse(execFileSync('go', ['run', './scripts/fixtures/ask_flower_model_image', file], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }));
+        await editor.fill(prompt);
+        const chooser = page.waitForEvent('filechooser');
+        await product.locator('.flower-composer-attachment-button').click();
+        await (await chooser).setFiles({ name: 'same.png', mimeType: 'image/png', buffer });
+        await product.locator('[data-attachment-status="staged_ready"]').waitFor();
+        drafts.push({ prompt, model });
+      }
+      assert.equal(providerRequests.length, 2, 'All four images stage before sending any draft');
+      for (const i of [0, 3, 1, 2]) {
+        const { prompt, model } = drafts[i];
+        if (i < 2) await select(threads[i]); else await fresh();
+        await product.locator('[data-attachment-status="staged_ready"]').waitFor();
+        const id = await send(prompt, [model.sha256]);
+        if (i < 2) assert.equal(id, threads[i]);
+        assert.ok(id);
+        const detail = await api(`/_redeven_proxy/api/ai/threads/${id}`);
+        assert.ok(strings(detail.current.items).includes(prompt));
+        const body = product.locator('[data-flower-message-role="user"]').filter({ hasText: prompt.split('\n')[0] });
+        assert.ok((await body.innerText()).includes(prompt));
+        await body.locator('.flower-message-images img').waitFor();
+        report.sends.push({ id, prompt, modelImage: model.sha256 });
+      }
+      assert.equal(new Set(report.sends.map(send => send.id)).size, 4);
+      await page.screenshot({ path: path.join(output, 'admitted-draft.png') });
+      report.passed = true; return;
+    }
     assert.equal(await page.getByRole('button', { name: 'Ask Flower', exact: true }).count(), 0, 'No extra Ask Flower header icon');
     report.extraHeaderAction = false;
     await page.getByRole('button', { name: 'File Browser', exact: true }).filter({ visible: true }).last().click();

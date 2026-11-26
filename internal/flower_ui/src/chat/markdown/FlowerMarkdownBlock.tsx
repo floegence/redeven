@@ -28,6 +28,7 @@ import { markdownMediaEnUS } from './mediaCopy';
 
 export interface FlowerMarkdownBlockProps {
   content: string;
+  userLineBreaks?: boolean;
   diagramLabels?: DiagramLabels;
   textSource?: FlowerMessageTextSource;
   footer?: JSX.Element;
@@ -55,7 +56,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   onCleanup(fileIcons.dispose);
   const marked = createMarkdownParser({
     gfm: true,
-    breaks: false,
+    breaks: props.userLineBreaks === true,
     pedantic: false,
   });
   marked.use({ renderer: createFlowerMarkdownRenderer({

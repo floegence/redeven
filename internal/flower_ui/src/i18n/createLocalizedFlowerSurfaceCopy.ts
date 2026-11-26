@@ -857,6 +857,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       resizeConversationsLabel: t(i18n, k('chat.resizeConversationsLabel')),
       entryLabel: t(i18n, k('chat.entryLabel')),
       newChat: t(i18n, k('chat.newChat')),
+      unsentDrafts: t(i18n, k('chat.unsentDrafts')),
+      blankDraft: t(i18n, k('chat.blankDraft')),
       scratchWorkspace: t(i18n, k('chat.scratchWorkspace')),
       useScratchWorkspace: t(i18n, k('chat.useScratchWorkspace')),
       workingDirPickerHomeLabel: t(i18n, k('chat.workingDirPickerHomeLabel')),

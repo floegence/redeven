@@ -1,9 +1,14 @@
 package ai
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -101,5 +106,74 @@ func TestExistingThreadClaimsStagedAttachmentBeforeAdmission(t *testing.T) {
 				t.Fatalf("changed attachment replay: %v", err)
 			}
 		})
+	}
+}
+
+func TestFourIndependentImageDraftsBeforeFirstSend(t *testing.T) {
+	svc := newRealtimeTestService(t, time.Millisecond)
+	meta := testSendTurnMeta()
+	owner, err := NewUploadOwner(meta.EndpointID, meta.UserPublicID, meta.ChannelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "snapshot.png"
+	var drafts [4]struct {
+		request      SendUserTurnRequest
+		body         []byte
+		attachmentID string
+	}
+	for i := range drafts {
+		id := fmt.Sprintf("independent-image-%d", i)
+		target := id
+		req := SendUserTurnRequest{Input: RunInput{Text: fmt.Sprintf("Image %d\nSecond line", i)}}
+		if i < 2 {
+			th, err := svc.CreateThread(t.Context(), meta, id, "", "", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.ClientRequestID, req.ThreadID, target = id, th.ThreadID, th.ThreadID
+		} else {
+			req.Create = &CreateThreadRequest{ClientRequestID: id, Title: id, WorkingDir: new(t.TempDir())}
+		}
+		scope, err := svc.CreateUploadStagingScope(t.Context(), owner, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+		img.Set(0, 0, color.RGBA{R: uint8(40 * i), A: 255})
+		var body bytes.Buffer
+		if err := png.Encode(&body, img); err != nil {
+			t.Fatal(err)
+		}
+		upload, err := svc.SaveUpload(t.Context(), SaveUploadRequest{Owner: owner, StagingScopeID: scope.StagingScopeID, StagingCapability: scope.Capability, Reader: bytes.NewReader(body.Bytes()), DisplayName: name, UploadRequestID: id, ExpectedContentSHA256: fmt.Sprintf("%x", sha256.Sum256(body.Bytes())), ExpectedSizeBytes: int64(body.Len()), DisplayNameSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(name)))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.StagingScopeID, req.StagingCapability = scope.StagingScopeID, scope.Capability
+		req.Input.Attachments = []RunAttachmentIn{{AttachmentID: upload.AttachmentID}}
+		drafts[i].request, drafts[i].body, drafts[i].attachmentID = req, body.Bytes(), upload.AttachmentID
+	}
+	for _, i := range []int{2, 0, 3, 1} {
+		d := drafts[i]
+		sent, err := svc.SendUserTurn(t.Context(), meta, d.request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		view, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(sent.ThreadID))
+		if err != nil || len(view.Items) == 0 || view.Items[0].Text != d.request.Input.Text || len(view.Items[0].Attachments) != 1 {
+			t.Fatalf("wrong history for draft %d: %v", i, err)
+		}
+		file, err := svc.OpenCanonicalLiveAttachmentForTurn(t.Context(), owner, sent.ThreadID, sent.TurnID, d.attachmentID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := os.ReadFile(file.FilePath)
+		if err != nil || !bytes.Equal(result, d.body) {
+			t.Fatalf("wrong image for draft %d: %v", i, err)
+		}
+		foreign := drafts[(i+1)%len(drafts)].attachmentID
+		if _, err := svc.OpenCanonicalLiveAttachmentForTurn(t.Context(), owner, sent.ThreadID, sent.TurnID, foreign); err == nil {
+			t.Fatalf("foreign image in draft %d", i)
+		}
 	}
 }

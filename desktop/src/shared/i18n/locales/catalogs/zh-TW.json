@@ -1099,6 +1099,8 @@
       "goalUnsaved": "尚未儲存",
       "goalUpdated": "目前目標已更新",
       "goalMissing": "目前沒有目標。",
+      "unsentDrafts": "未傳送的草稿",
+      "blankDraft": "新增空白草稿",
       "goalDiscardDraft": "捨棄草稿",
       "goalContinueEditing": "繼續編輯",
       "goalViewCurrent": "查看目前目標",

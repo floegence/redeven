@@ -10,6 +10,7 @@ import type {
 } from '../contracts/flowerSurfaceContracts';
 import type { FlowerAttachmentController, FlowerAttachmentItem } from '../attachments/createFlowerAttachmentController';
 import { withFlowerRequestDeadline } from '../requestDeadline';
+import { sameFlowerReasoningSelection } from '../reasoning';
 
 export function flowerComposerDraftAttachments(
   items: readonly FlowerAttachmentItem[],
@@ -60,6 +61,7 @@ export type FlowerComposerDraftReference = Readonly<{
 }> | (FlowerPageContextSnapshot & Readonly<{ local_id: string; kind: 'page_context' }>) | Readonly<{ local_id: string; kind: 'thread'; label: string; thread: ThreadReferenceSnapshot }> | Readonly<{ local_id: string; kind: 'snapshot'; label: string; snapshot: ReferenceSnapshot }>;
 
 export type FlowerComposerDraftValue = Readonly<{
+  ordinary_edit_order?: number;
   text: string;
   goal_edit?: Readonly<{ text: string; version: number; error?: string }>;
   /** Goal command input is independent from the preserved ordinary draft. */
@@ -100,6 +102,7 @@ export type FlowerComposerDraftValue = Readonly<{
 
 export type FlowerComposerDraftSnapshot = Readonly<{
   scope_id: string;
+  lifetime?: number;
   revision: number;
   /** Tracks text changes independently from references, settings, and uploads. */
   text_revision: number;
@@ -191,6 +194,7 @@ export function createFlowerComposerDraftCoordinator(
 ): FlowerComposerDraftCoordinator {
   const states = new Map<string, ScopeHandle>();
   const now = options.now ?? Date.now;
+  let editOrder = 0;
   let disposed = false;
 
   const assertActive = () => {
@@ -246,6 +250,18 @@ export function createFlowerComposerDraftCoordinator(
     return null;
   };
   const replace = (cell: DraftCell, value: FlowerComposerDraftValue): FlowerComposerDraftSnapshot => {
+    const previous = cell.snapshot.value;
+    if (isOrdinaryFlowerDraft(cell.snapshot.scope_id)) {
+      editOrder = Math.max(editOrder, value.ordinary_edit_order ?? 0);
+      if (value.ordinary_edit_order === previous.ordinary_edit_order && (
+        previous.text !== value.text || previous.working_dir_override !== value.working_dir_override
+        || previous.goal_command?.text !== value.goal_command?.text
+        || previous.model_id_override !== value.model_id_override || previous.permission_type_override !== value.permission_type_override
+        || !sameFlowerReasoningSelection(previous.reasoning_selection, value.reasoning_selection)
+        || previous.attachments.length !== value.attachments.length || previous.attachments.some((item, i) => item.local_id !== value.attachments[i]?.local_id)
+        || previous.references !== value.references && previous.references.filter(manualReference).map(item => item.local_id).join(',') !== value.references.filter(manualReference).map(item => item.local_id).join(',')
+      )) value = { ...value, ordinary_edit_order: ++editOrder };
+    }
     cell.snapshot = {
       ...cell.snapshot,
       revision: cell.snapshot.revision + 1,
@@ -279,6 +295,7 @@ export function createFlowerComposerDraftCoordinator(
       },
       clear: () => {
         assertActive();
+        handle.cell.snapshot = { ...handle.cell.snapshot, lifetime: (handle.cell.snapshot.lifetime ?? 0) + 1 };
         return { kind: 'committed', snapshot: replace(handle.cell, emptyDraft()) };
       },
     };
@@ -295,6 +312,7 @@ export function createFlowerComposerDraftCoordinator(
     // revisions and previously prepared submissions belong to the old session.
     return { scope_id: scopeID, files, value: {
       text: value.text, goal_edit: value.goal_edit, goal_command: value.goal_command, mode: 'ordinary',
+      ordinary_edit_order: value.ordinary_edit_order,
       omit_embedded_context: value.omit_embedded_context,
       references: value.references.map(reference => ({ ...reference })),
       page_context_captured: value.page_context_captured,
@@ -435,6 +453,7 @@ export function createFlowerComposerDraftCoordinator(
       target.cell.snapshot = {
         ...sourceSnapshot,
         scope_id: toScopeID,
+        lifetime: (target.cell.snapshot.lifetime ?? 0) + 1,
         revision: Math.max(sourceSnapshot.revision, target.cell.snapshot.revision) + 1,
         updated_at_unix_ms: now(),
       };
@@ -445,6 +464,7 @@ export function createFlowerComposerDraftCoordinator(
       from.restartFiles = undefined;
       from.cell.snapshot = {
         scope_id: fromScopeID,
+        lifetime: (sourceSnapshot.lifetime ?? 0) + 1,
         revision: sourceSnapshot.revision + 1,
         text_revision: sourceSnapshot.text_revision + (sourceSnapshot.value.text ? 1 : 0),
         value: emptyDraft(),
@@ -476,3 +496,10 @@ export function createFlowerComposerDraftCoordinator(
     },
   };
 }
+
+const manualReference = (item: FlowerComposerDraftReference) => item.kind !== 'page_context';
+export const isOrdinaryFlowerDraft = (scope: string) => scope === '__new_thread__' || scope.startsWith('__new_thread__:ordinary:');
+export const hasOrdinaryFlowerDraft = (value: FlowerComposerDraftValue) => Boolean(value.text || value.goal_command || value.attachments.length || value.references.some(manualReference));
+export const ordinaryFlowerDrafts = (coordinator: FlowerComposerDraftCoordinator) => coordinator.scopes()
+  .filter(isOrdinaryFlowerDraft).map(scope => coordinator.read(scope)).filter(item => hasOrdinaryFlowerDraft(item.value))
+  .sort((a, b) => (b.value.ordinary_edit_order ?? 0) - (a.value.ordinary_edit_order ?? 0));

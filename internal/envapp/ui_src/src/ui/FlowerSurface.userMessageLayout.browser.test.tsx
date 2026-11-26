@@ -11,6 +11,7 @@ const messages = [
   '有什么比较好的browser use任务适合测试Agent的browser use水平，请你分析和查找这样的任务',
   'Review the browser interaction and report the findings. '.repeat(12),
   `https://example.test/${'unbroken-path-'.repeat(40)}`,
+  '第一行\n第二行',
 ];
 
 it.each([1440, 900, 375])('aligns reopened user messages and caps their width once at %ipx', async width => {
@@ -31,6 +32,10 @@ it.each([1440, 900, 375])('aligns reopened user messages and caps their width on
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
   const rows = [...runtime.querySelectorAll<HTMLElement>('.flower-message-row-user')];
+  const paragraph = rows.at(-1)!.querySelector('p')!;
+  expect(paragraph.innerText).toBe(messages.at(-1));
+  const lineY = (node: Node) => { const range = new Range(); range.selectNodeContents(node); return range.getBoundingClientRect().top; };
+  expect(lineY(paragraph.lastChild!)).toBeGreaterThan(lineY(paragraph.firstChild!));
   const geometry = rows.map(row => {
     const bubble = row.querySelector<HTMLElement>('.flower-message-bubble-user')!;
     const wrapper = row.querySelector<HTMLElement>('.flower-history-message')!;

@@ -83,11 +83,11 @@ it('paints the submitted message before storage preparation or HTTP completes', 
   const generation = deferred<string>();
   const s = await setup({ idle: true, generation: generation.promise });
   s.type('Preparing input'); const started = performance.now(); s.submit(); s.submit();
-  await waitFor(() => s.runtime.querySelector('[data-flower-primary-action="send"]')?.getAttribute('aria-busy') === 'true');
+  await waitFor(() => Boolean(s.runtime.querySelector('[data-flower-pending-message]')));
   expect(performance.now() - started).toBeLessThan(100);
   expect(s.editor().value).toBe('');
   expect(s.runtime.querySelector('.flower-chat-transcript')?.textContent).toContain('Preparing input');
-  expect(s.runtime.querySelector('[data-flower-primary-action="send"]')?.getAttribute('aria-label')).toContain('Sending');
+  expect(s.runtime.querySelector('[data-flower-pending-message]')?.textContent).toContain('Sending');
   expect(s.launch).not.toHaveBeenCalled();
   generation.resolve('b'.repeat(32));
   await waitFor(() => s.launch.mock.calls.length === 1);
@@ -122,7 +122,7 @@ it('preserves text edited away and back to the submitted value during preparatio
   const generation = deferred<string>();
   const s = await setup({ idle: true, generation: generation.promise });
   s.type('Original A'); s.submit();
-  await waitFor(() => s.runtime.querySelector('[data-flower-primary-action="send"]')?.getAttribute('aria-busy') === 'true');
+  await waitFor(() => Boolean(s.runtime.querySelector('[data-flower-pending-message]')));
   s.type('Edited B'); s.type('Original A');
   generation.resolve('d'.repeat(32));
   await waitFor(() => s.launch.mock.calls.length === 1);
@@ -277,7 +277,7 @@ it('keeps references selected during preparation and restores the frozen referen
   const newer = { ...submitted, local_id: 'new-selection' };
   s.drafts.open(s.initial.thread_id).mutate(value => ({ ...value, references: [submitted] }));
   s.type('Inspect the chart'); s.submit();
-  await waitFor(() => s.runtime.querySelector('[data-flower-primary-action="send"]')?.getAttribute('aria-busy') === 'true');
+  await waitFor(() => Boolean(s.runtime.querySelector('[data-flower-pending-message]')));
   s.drafts.open(s.initial.thread_id).mutate(value => ({ ...value, references: [newer] }));
   generation.resolve('c'.repeat(32));
   await waitFor(() => s.launch.mock.calls.length === 1);

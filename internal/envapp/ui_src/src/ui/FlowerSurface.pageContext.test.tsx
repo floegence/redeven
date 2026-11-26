@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSignal } from 'solid-js';
-import { adapter, launchReceipt, renderSurfaceWithAdapterProps, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, launchReceipt, renderSurfaceWithAdapterProps, settingsSnapshot, waitFor } from './FlowerSurface.navigation.testHarness';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 
 beforeEach(() => {
@@ -12,6 +12,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const monitorContext = { label: 'Monitor', title: 'Monitor page', content: '{"page_id":"monitor","sort":"cpu"}' };
+const workingSettings = async () => ({ ...settingsSnapshot(), conversation_preferences: { revision: 1, working_dir: '/workspace', reasoning_by_model: {} } });
 const edit = (textarea: HTMLTextAreaElement, value: string) => {
   textarea.value = value;
   textarea.setSelectionRange(value.length, value.length);
@@ -207,6 +208,7 @@ describe('Flower new conversation page context', () => {
     });
     const runtime = renderSurfaceWithAdapterProps({
       ...adapter(true), listThreads: vi.fn(async () => []), launchTurn,
+      loadSettings: workingSettings,
       getWorkingDirectoryPathContext: vi.fn(async () => ({ agentHomePathAbs: '/workspace', homePathAbs: '/workspace',
         defaultRootId: 'root', roots: [{ id: 'root', label: 'Workspace', pathAbs: '/workspace', kind: 'workspace', permissions: { read: true, write: true } }] })),
       listWorkingDirectoryEntries: vi.fn(async () => [{ name: 'main.ts', path: '/workspace/main.ts', isDirectory: false }]),
@@ -343,6 +345,7 @@ describe('Flower new conversation page context', () => {
     const launchTurn = vi.fn().mockRejectedValue(new Error('network unavailable'));
     const runtime = renderSurfaceWithAdapterProps({
       ...adapter(true), listThreads: vi.fn(async () => []), launchTurn,
+      loadSettings: workingSettings,
       getWorkingDirectoryPathContext: vi.fn(async () => ({ agentHomePathAbs: '/workspace', homePathAbs: '/workspace',
         defaultRootId: 'root', roots: [{ id: 'root', label: 'Workspace', pathAbs: '/workspace', kind: 'workspace', permissions: { read: true, write: true } }] })),
       listWorkingDirectoryEntries: vi.fn(async () => [{ name: 'main.ts', path: '/workspace/main.ts', isDirectory: false }]),
