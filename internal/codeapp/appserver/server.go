@@ -2596,6 +2596,8 @@ var fsFileFallbackContentTypes = map[string]string{
 	".webm": "video/webm",
 }
 
+const htmlFilePreviewMaxBytes = 2 << 20
+
 // handleFSServeFile serves a project file identified by the "path" query parameter.
 // Security: uses filesystem_scope so local preview cannot bypass configured roots.
 func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
@@ -2643,7 +2645,11 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not a file", http.StatusConflict)
 		return
 	}
-	if preview && (st.Size() > 64<<20 || (htmlPreview && st.Size() > 1_000_000)) {
+	if htmlPreview && st.Size() > htmlFilePreviewMaxBytes {
+		writeJSON(w, http.StatusRequestEntityTooLarge, apiResp{ErrorCode: "html_preview_too_large", Error: "HTML preview exceeds 2 MiB"})
+		return
+	}
+	if preview && st.Size() > 64<<20 {
 		http.Error(w, "preview is too large", http.StatusRequestEntityTooLarge)
 		return
 	}
@@ -2673,6 +2679,11 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
+	if htmlPreview {
+		// Do not serve bytes appended after the size check.
+		http.ServeContent(w, r, filepath.Base(resolvedPath), st.ModTime(), io.NewSectionReader(f, 0, st.Size()))
+		return
+	}
 	http.ServeContent(w, r, filepath.Base(resolvedPath), st.ModTime(), f)
 }
 

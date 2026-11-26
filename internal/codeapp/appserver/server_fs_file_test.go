@@ -557,12 +557,21 @@ func TestFSFileChatHTMLPreviewIsInertAndBounded(t *testing.T) {
 	if ordinary.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("ordinary HTML response = %d", ordinary.Code)
 	}
-	if err := os.WriteFile(file, bytes.Repeat([]byte("x"), 1_000_001), 0600); err != nil {
-		t.Fatal(err)
-	}
-	oversized := performFSAPIRequest(srv, http.MethodGet, fsFileResourcePath(file)+"&preview=1", origin, "")
-	if oversized.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("oversized preview = %d", oversized.Code)
+	for _, size := range []int{1_209_145, 2_097_152, 2_097_153} {
+		if err := os.WriteFile(file, bytes.Repeat([]byte("x"), size), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got := performFSAPIRequest(srv, http.MethodGet, fsFileResourcePath(file)+"&preview=1", origin, "")
+		if size <= 2_097_152 {
+			if got.Code != http.StatusOK || got.Body.Len() != size {
+				t.Fatalf("%d-byte document: status=%d length=%d", size, got.Code, got.Body.Len())
+			}
+		} else {
+			var result apiResp
+			if got.Code != http.StatusRequestEntityTooLarge || json.Unmarshal(got.Body.Bytes(), &result) != nil || result.ErrorCode != "html_preview_too_large" {
+				t.Fatalf("oversized preview: status=%d body=%s", got.Code, got.Body)
+			}
+		}
 	}
 	denied, deniedOrigin := newFSFileTestServer(t, home, session.Meta{}, nil)
 	if got := performFSAPIRequest(denied, http.MethodGet, fsFileResourcePath(file)+"&preview=1", deniedOrigin, ""); got.Code != http.StatusForbidden {
