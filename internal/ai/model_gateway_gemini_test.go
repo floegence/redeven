@@ -13,6 +13,19 @@ import (
 )
 
 func TestGeminiStreamPreservesToolSignaturesAndImageInput(t *testing.T) {
+	for _, tc := range []struct {
+		model string
+		level config.AIReasoningLevel
+	}{
+		{"gemini-3.8-flash", config.AIReasoningLevelHigh},
+		{"gemini-4-neon", config.AIReasoningLevelXHigh},
+		{"gemini-4-hydrogen", config.AIReasoningLevelXHigh},
+	} {
+		t.Run(tc.model, func(t *testing.T) { testGeminiToolContinuation(t, tc.model, tc.level) })
+	}
+}
+
+func testGeminiToolContinuation(t *testing.T, model string, level config.AIReasoningLevel) {
 	image := testModelImageURI(t)
 	requests := make(chan map[string]any, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -28,7 +41,7 @@ func TestGeminiStreamPreservesToolSignaturesAndImageInput(t *testing.T) {
 		messages := body["messages"].([]any)
 		w.Header().Set("Content-Type", "text/event-stream")
 		send := func(delta map[string]any, finish any) {
-			writeOpenAISSEJSON(w, w.(http.Flusher), map[string]any{"id": "gemini-response", "object": "chat.completion.chunk", "model": "gemini-3.8-flash", "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
+			writeOpenAISSEJSON(w, w.(http.Flusher), map[string]any{"id": "gemini-response", "object": "chat.completion.chunk", "model": model, "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
 		}
 		if len(messages) == 1 {
 			send(map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "call_1", "type": "function", "function": map[string]any{"name": "lookup", "arguments": "{\"city\":\"Paris\"}"}}}}, nil)
@@ -43,7 +56,7 @@ func TestGeminiStreamPreservesToolSignaturesAndImageInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := ModelGatewayRequest{Model: "gemini-3.8-flash", Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "Describe the weather"}, {Type: "image", FileURI: image, MimeType: "image/png"}}}}, Tools: []ToolDef{{Name: "lookup", InputSchema: json.RawMessage(`{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}`)}}, ProviderControls: ProviderControls{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelHigh}, ReasoningCapability: config.AIReasoningCapabilityForModel("google", "gemini-3.8-flash")}}
+	req := ModelGatewayRequest{Model: model, Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "Describe the weather"}, {Type: "image", FileURI: image, MimeType: "image/png"}}}}, Tools: []ToolDef{{Name: "lookup", InputSchema: json.RawMessage(`{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}`)}}, ProviderControls: ProviderControls{ReasoningSelection: config.AIReasoningSelection{Level: level}, ReasoningCapability: config.AIReasoningCapabilityForModel("google", model)}}
 	var arguments strings.Builder
 	first, err := gateway.StreamTurn(context.Background(), req, func(event StreamEvent) {
 		if event.Type == StreamEventToolCallDelta {
@@ -61,7 +74,7 @@ func TestGeminiStreamPreservesToolSignaturesAndImageInput(t *testing.T) {
 	}
 	body := <-requests
 	raw, _ := json.Marshal(body)
-	if body["reasoning_effort"] != "high" || !strings.Contains(string(raw), image) {
+	if body["model"] != model || body["reasoning_effort"] != string(level) || !strings.Contains(string(raw), image) {
 		t.Fatalf("missing effort or image: %s", raw)
 	}
 	req.PreviousState = first.ProviderState

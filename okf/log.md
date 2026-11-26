@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-25: Reviewed Gemini 4 Neon/Hydrogen and GPT-6.2 Astra/Sol, their tool transports, and selection preservation.
+
 - 2026-11-19: Documented upstream cold thread recovery and bounded settlement publication in Flower.
 
 - 2026-11-19: Condensed overlapping contracts and evidence after the corpus crossed its hard cap. Current behavior stays in the indexed concepts; Git retains previous detail.

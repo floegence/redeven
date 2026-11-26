@@ -1,11 +1,16 @@
 {
   "checked_at": "2026-11-10",
+  "provider_checked_at": {"google": "2026-11-25", "openai": "2026-11-25"},
   "exclude_pattern": "realtime|(?:^|-)live(?:-|$)|deep-research|computer-use|safeguard|character",
   "exclude": {
     "openai": [
       "gpt-5.3-codex-spark",
       "gpt-daybreak-blue-latest",
-      "gpt-daybreak-red-latest"
+      "gpt-daybreak-red-latest",
+      "gpt-6-astra-healthcare",
+      "gpt-6.1-sol-healthcare",
+      "gpt-6.2-astra-healthcare",
+      "gpt-6.2-sol-healthcare"
     ],
     "google": [],
     "xai": [
@@ -26,6 +31,8 @@
       "https://developers.openai.com/api/docs/models/gpt-6-luna",
       "https://developers.openai.com/api/docs/models/gpt-6-sol",
       "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
       "https://developers.openai.com/api/docs/guides/latest-model"
     ],
     "anthropic": [
@@ -37,7 +44,9 @@
       "https://ai.google.dev/gemini-api/docs/openai",
       "https://ai.google.dev/gemini-api/docs/thinking",
       "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-      "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+      "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+      "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+      "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
     ],
     "moonshot": [
       "https://platform.kimi.com/docs/models",
@@ -77,6 +86,8 @@
     ]
   },
   "models": {
+    "google/gemini-4-neon": {"reasoning": {"default_level": "high"}},
+    "google/gemini-4-hydrogen": {"reasoning": {"default_level": "high"}},
     "moonshot/kimi-k3": {
       "reasoning": {
         "disable_supported": false,
@@ -361,6 +372,21 @@
     }
   },
   "web_search": [
+    {
+      "provider": "openai",
+      "models": ["gpt-6.2-astra", "gpt-6.2-sol"],
+      "status": "supported",
+      "mode": "openai_responses_builtin",
+      "source_urls": ["https://developers.openai.com/api/docs/models/gpt-6.2-astra", "https://developers.openai.com/api/docs/models/gpt-6.2-sol"],
+      "source_checked_at": "2026-11-25"
+    },
+    {
+      "provider": "google",
+      "models": ["gemini-4-neon", "gemini-4-hydrogen"],
+      "status": "not_integrated",
+      "source_urls": ["https://ai.google.dev/gemini-api/docs/openai"],
+      "source_checked_at": "2026-11-25"
+    },
     {
       "provider": "anthropic",
       "models": [

@@ -60,7 +60,7 @@ func testPlatformHostedSearch(t *testing.T, incremental bool) {
 		t.Fatal(err)
 	}
 	gateway.(*platformGatewayProvider).protocol = "openai-responses"
-	capability := config.AIReasoningCapabilityForModel("openai", "gpt-5-mini")
+	capability := config.AIReasoningCapabilityForModel("openai", "gpt-6.2-sol")
 	adapter := newFloretProviderAdapter(gateway, platformGatewayProviderType, "test-model", ProviderControls{ReasoningCapability: capability}, TurnBudgets{MaxOutputToken: 2048}, config.AIWebSearchOpenAI)
 	stream, err := adapter.Stream(t.Context(), flprovider.Request{ThreadID: "thread", RunID: "run", TurnID: "turn", PromptScopeID: "scope", LogicalRequestID: "logical", AttemptID: "attempt", AttemptEpoch: 1, Reasoning: config.AIReasoningSelection{Level: config.AIReasoningLevelLow}, Messages: []flprovider.Message{{Role: flprovider.RoleUser, Text: "Find reference"}}, HostedTools: []flprovider.HostedToolDefinition{{Name: "web_search", Type: "web_search"}}})
 	if err != nil {

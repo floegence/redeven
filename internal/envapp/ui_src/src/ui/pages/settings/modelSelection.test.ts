@@ -8,6 +8,24 @@ import { applyModelOverride } from '../../../../../../flower_ui/src/providerMode
 const model = (name: string): FlowerProviderModel => ({ model_name: name, context_window: 32000, input_modalities: ['text'] });
 
 describe('reviewed defaults across every provider', () => {
+  for (const [type, names] of [
+    ['google', ['gemini-4-neon', 'gemini-4-hydrogen']],
+    ['openai', ['gpt-6.2-astra', 'gpt-6.2-sol']],
+  ] as const) {
+    it(`offers the new ${type} models without changing the saved selection`, () => {
+      const defaults = backendModelsForProviderType(type);
+      const draft: FlowerProviderDraft = { id: type, type, models: [], model_defaults: defaults, model_selection: { selected_models: [] } };
+      const choices = flowerProviderModelChoices(draft);
+      for (const name of names) {
+        const matches = filterFlowerModels(choices, name);
+        expect(matches.map(entry => entry.model_name)).toEqual([name]);
+        const saved = serializeFlowerProvider(setFlowerModelsEnabled(draft, matches, true));
+        expect(saved.model_selection?.selected_models).toEqual([name]);
+        expect(resolveFlowerProviderModels({ ...saved, model_defaults: defaults }).map(entry => entry.model_name)).toEqual([name]);
+      }
+      expect(draft.model_selection?.selected_models).toEqual([]);
+    });
+  }
   it('retains received metadata for a missing selection and leaves unknown limits unset', () => {
     const received = { model_name: 'server-only-model', context_window: 543210, max_output_tokens: 12345, input_modalities: ['text', 'image'] };
     const provider: FlowerProviderDraft = { id: 'account', type: 'openai', auth_method: 'chatgpt', model_defaults: [], models: [received], model_selection: { selected_models: [received.model_name, 'unknown-model'] } };

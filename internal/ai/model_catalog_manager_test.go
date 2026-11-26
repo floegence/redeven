@@ -193,10 +193,11 @@ func syncConfiguredCatalogForTest(t *testing.T, svc *Service, p config.AIProvide
 }
 
 func TestCatalogWriteFailureRetainsSelectionAndRecovery(t *testing.T) {
-	p := config.AIProvider{ID: "p", Type: "openai", ModelSelection: &config.AIModelSelection{SelectedModels: []string{"gpt-5-mini"}}}
-	cfg := &config.AIConfig{Providers: []config.AIProvider{p}, CurrentModelID: "p/gpt-5-mini"}
+	const modelName = "gpt-6.2-sol"
+	p := config.AIProvider{ID: "p", Type: "openai", ModelSelection: &config.AIModelSelection{SelectedModels: []string{modelName}}}
+	cfg := &config.AIConfig{Providers: []config.AIProvider{p}, CurrentModelID: "p/" + modelName}
 	root := t.TempDir()
-	inventory := []ModelCatalogModel{{AIProviderModel: config.AIProviderModel{ModelName: "gpt-5-mini", ContextWindow: 8192, MaxOutputTokens: 1024}}}
+	inventory := []ModelCatalogModel{{AIProviderModel: config.AIProviderModel{ModelName: modelName, ContextWindow: 8192, MaxOutputTokens: 1024}}}
 	changes := 0
 	m := newModelCatalogManager(root, nil, func(context.Context, ModelCatalogRequest) (ModelCatalogResponse, error) {
 		return ModelCatalogResponse{Models: inventory}, nil
@@ -223,14 +224,14 @@ func TestCatalogWriteFailureRetainsSelectionAndRecovery(t *testing.T) {
 	}
 	m.root = root
 	syncCatalog(false)
-	if m.resolve(cfg).IsAllowedModelID(cfg.CurrentModelID) || cfg.CurrentModelID != "p/gpt-5-mini" {
+	if m.resolve(cfg).IsAllowedModelID(cfg.CurrentModelID) || cfg.CurrentModelID != "p/"+modelName {
 		t.Fatal("removed selection changed")
 	}
-	inventory = []ModelCatalogModel{{AIProviderModel: config.AIProviderModel{ModelName: "gpt-5-mini", ContextWindow: 16384, MaxOutputTokens: 2048}}, {AIProviderModel: config.AIProviderModel{ModelName: "new-model", ContextWindow: 8192}}}
+	inventory = []ModelCatalogModel{{AIProviderModel: config.AIProviderModel{ModelName: modelName, ContextWindow: 16384, MaxOutputTokens: 2048}}, {AIProviderModel: config.AIProviderModel{ModelName: "new-model", ContextWindow: 8192}}}
 	syncCatalog(false)
 	resolved := m.resolve(cfg)
 	_, model, ok := resolved.ProviderModelByID(cfg.CurrentModelID)
-	reviewed, _ := config.AIModelCatalogEntry(p.Type, "gpt-5-mini")
+	reviewed, _ := config.AIModelCatalogEntry(p.Type, modelName)
 	if !ok || model.ContextWindow != reviewed.ContextWindow || resolved.IsAllowedModelID("p/new-model") {
 		t.Fatal("reappearance or new-model selection violated intent")
 	}

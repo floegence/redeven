@@ -79,11 +79,16 @@ func TestModelDirectoryBaselineDoesNotContactDynamicProvider(t *testing.T) {
 			for _, expected := range []struct {
 				provider, model string
 				context, output int
+				checkedAt       string
 			}{
-				{"openai", "gpt-6.1-terra", 1050000, 128000},
-				{"anthropic", "claude-fable-5-2", 1000000, 128000},
-				{"google", "gemini-4-argon", 1048576, 32768},
-				{"google", "gemini-4-carbon", 1048576, 32768},
+				{"openai", "gpt-6.1-terra", 1050000, 128000, "2026-11-25"},
+				{"openai", "gpt-6.2-sol", 1050000, 128000, "2026-11-25"},
+				{"openai", "gpt-6.2-astra", 1050000, 128000, "2026-11-25"},
+				{"anthropic", "claude-fable-5-2", 1000000, 128000, "2026-11-10"},
+				{"google", "gemini-4-argon", 1048576, 32768, "2026-11-25"},
+				{"google", "gemini-4-carbon", 1048576, 32768, "2026-11-25"},
+				{"google", "gemini-4-neon", 1048576, 65536, "2026-11-25"},
+				{"google", "gemini-4-hydrogen", 1048576, 65536, "2026-11-25"},
 			} {
 				found := false
 				for _, model := range response.Data.Directory.Defaults[expected.provider] {
@@ -91,7 +96,7 @@ func TestModelDirectoryBaselineDoesNotContactDynamicProvider(t *testing.T) {
 						continue
 					}
 					found = true
-					if int(model.ContextWindow) != expected.context || int(model.MaxOutputTokens) != expected.output || model.ReasoningCapability.SourceCheckedAt != "2026-11-10" {
+					if int(model.ContextWindow) != expected.context || int(model.MaxOutputTokens) != expected.output || model.ReasoningCapability.SourceCheckedAt != expected.checkedAt {
 						t.Errorf("wrong user-visible model facts: %+v", model)
 					}
 				}

@@ -269,12 +269,12 @@ func TestApplyChatReasoningGeminiBudget(t *testing.T) {
 	t.Parallel()
 
 	params := openai.ChatCompletionNewParams{
-		Model:    oshared.ChatModel("gemini-2.5-pro"),
+		Model:    oshared.ChatModel("gemini-2.5-flash-lite"),
 		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hello")},
 	}
 	if err := applyChatReasoning(&params, ProviderControls{
 		ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelDefault, BudgetTokens: 1024},
-		ReasoningCapability: config.AIReasoningCapabilityForModel("google", "gemini-2.5-pro"),
+		ReasoningCapability: config.AIReasoningCapabilityForModel("google", "gemini-2.5-flash-lite"),
 	}); err != nil {
 		t.Fatalf("applyChatReasoning: %v", err)
 	}
@@ -288,12 +288,12 @@ func TestApplyChatReasoningGeminiOffUsesBudgetZero(t *testing.T) {
 	t.Parallel()
 
 	params := openai.ChatCompletionNewParams{
-		Model:    oshared.ChatModel("gemini-2.5-flash"),
+		Model:    oshared.ChatModel("gemini-2.5-flash-lite"),
 		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hello")},
 	}
 	if err := applyChatReasoning(&params, ProviderControls{
 		ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelOff},
-		ReasoningCapability: config.AIReasoningCapabilityForModel("google", "gemini-2.5-flash"),
+		ReasoningCapability: config.AIReasoningCapabilityForModel("google", "gemini-2.5-flash-lite"),
 	}); err != nil {
 		t.Fatalf("applyChatReasoning: %v", err)
 	}

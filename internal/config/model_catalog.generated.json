@@ -1,5 +1,15 @@
 {
   "checked_at": "2026-11-10",
+  "provider_sources": {
+    "google": {
+      "sha256": "0e9a324d88b32ad6e14075997b9f1a0f71e367be0bebfb25b8404701ca03bd1f",
+      "source": "https://models.dev/api.json"
+    },
+    "openai": {
+      "sha256": "0e9a324d88b32ad6e14075997b9f1a0f71e367be0bebfb25b8404701ca03bd1f",
+      "source": "https://models.dev/api.json"
+    }
+  },
   "providers": {
     "anthropic": [
       {
@@ -1233,6 +1243,78 @@
     "google": [
       {
         "context_window": 1048576,
+        "display_name": "Gemini 4 Neon",
+        "input_modalities": [
+          "text",
+          "image"
+        ],
+        "max_output_tokens": 65536,
+        "model_name": "gemini-4-neon",
+        "reasoning_capability": {
+          "default_level": "high",
+          "fixture": "openai_chat_reasoning_effort",
+          "kind": "effort",
+          "response_reasoning_fields": [
+            "reasoning_content"
+          ],
+          "source_checked_at": "2026-11-25",
+          "source_urls": [
+            "https://ai.google.dev/gemini-api/docs/openai",
+            "https://ai.google.dev/gemini-api/docs/thinking",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
+          ],
+          "supported_levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "wire_shape": "openai_chat_reasoning_effort"
+        },
+        "release_date": "2026-11-18",
+        "status": ""
+      },
+      {
+        "context_window": 1048576,
+        "display_name": "Gemini 4 Hydrogen",
+        "input_modalities": [
+          "text",
+          "image"
+        ],
+        "max_output_tokens": 65536,
+        "model_name": "gemini-4-hydrogen",
+        "reasoning_capability": {
+          "default_level": "high",
+          "fixture": "openai_chat_reasoning_effort",
+          "kind": "effort",
+          "response_reasoning_fields": [
+            "reasoning_content"
+          ],
+          "source_checked_at": "2026-11-25",
+          "source_urls": [
+            "https://ai.google.dev/gemini-api/docs/openai",
+            "https://ai.google.dev/gemini-api/docs/thinking",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
+          ],
+          "supported_levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "wire_shape": "openai_chat_reasoning_effort"
+        },
+        "release_date": "2026-11-12",
+        "status": ""
+      },
+      {
+        "context_window": 1048576,
         "display_name": "Gemini 4 Carbon",
         "input_modalities": [
           "text",
@@ -1246,12 +1328,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "low",
@@ -1278,12 +1362,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "low",
@@ -1293,38 +1379,6 @@
           "wire_shape": "openai_chat_reasoning_effort"
         },
         "release_date": "2026-10-13",
-        "status": ""
-      },
-      {
-        "context_window": 1048576,
-        "display_name": "Gemini 3.8 Flash",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 65536,
-        "model_name": "gemini-3.8-flash",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "response_reasoning_fields": [
-            "reasoning_content"
-          ],
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://ai.google.dev/gemini-api/docs/openai",
-            "https://ai.google.dev/gemini-api/docs/thinking",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
-          ],
-          "supported_levels": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_chat_reasoning_effort"
-        },
-        "release_date": "2026-09-02",
         "status": ""
       },
       {
@@ -1342,12 +1396,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "low",
@@ -1356,30 +1412,32 @@
           ],
           "wire_shape": "openai_chat_reasoning_effort"
         },
-        "release_date": "2026-08-13",
+        "release_date": "2026-09-02",
         "status": ""
       },
       {
         "context_window": 1048576,
-        "display_name": "Gemini 3.7 Flash",
+        "display_name": "Gemini 3.8 Flash",
         "input_modalities": [
           "text",
           "image"
         ],
         "max_output_tokens": 65536,
-        "model_name": "gemini-3.7-flash",
+        "model_name": "gemini-3.8-flash",
         "reasoning_capability": {
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "low",
@@ -1388,7 +1446,7 @@
           ],
           "wire_shape": "openai_chat_reasoning_effort"
         },
-        "release_date": "2026-08-13",
+        "release_date": "2026-09-02",
         "status": ""
       },
       {
@@ -1406,12 +1464,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "minimal",
@@ -1439,12 +1499,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "minimal",
@@ -1472,12 +1534,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "minimal",
@@ -1488,72 +1552,6 @@
           "wire_shape": "openai_chat_reasoning_effort"
         },
         "release_date": "2026-07-21",
-        "status": ""
-      },
-      {
-        "context_window": 1048576,
-        "display_name": "Gemini 3.5 Flash",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 65536,
-        "model_name": "gemini-3.5-flash",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "response_reasoning_fields": [
-            "reasoning_content"
-          ],
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://ai.google.dev/gemini-api/docs/openai",
-            "https://ai.google.dev/gemini-api/docs/thinking",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
-          ],
-          "supported_levels": [
-            "minimal",
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_chat_reasoning_effort"
-        },
-        "release_date": "2026-05-19",
-        "status": ""
-      },
-      {
-        "context_window": 1048576,
-        "display_name": "Gemini 3.1 Flash Lite",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 65536,
-        "model_name": "gemini-3.1-flash-lite",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "response_reasoning_fields": [
-            "reasoning_content"
-          ],
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://ai.google.dev/gemini-api/docs/openai",
-            "https://ai.google.dev/gemini-api/docs/thinking",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
-          ],
-          "supported_levels": [
-            "minimal",
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_chat_reasoning_effort"
-        },
-        "release_date": "2026-05-07",
         "status": ""
       },
       {
@@ -1571,12 +1569,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "low",
@@ -1603,12 +1603,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "low",
@@ -1635,12 +1637,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "low",
@@ -1667,12 +1671,14 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "supported_levels": [
             "minimal",
@@ -1684,36 +1690,6 @@
         },
         "release_date": "2025-12-17",
         "status": "beta"
-      },
-      {
-        "context_window": 1048576,
-        "display_name": "Gemini 2.5 Pro",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 65536,
-        "model_name": "gemini-2.5-pro",
-        "reasoning_capability": {
-          "budget_shape": "gemini_thinking_budget",
-          "fixture": "gemini_openai_thinking_budget",
-          "kind": "budget",
-          "max_budget_tokens": 32768,
-          "min_budget_tokens": 128,
-          "response_reasoning_fields": [
-            "reasoning_content"
-          ],
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://ai.google.dev/gemini-api/docs/openai",
-            "https://ai.google.dev/gemini-api/docs/thinking",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
-          ],
-          "wire_shape": "gemini_openai_thinking_budget"
-        },
-        "release_date": "2025-06-17",
-        "status": ""
       },
       {
         "context_window": 1048576,
@@ -1734,47 +1710,18 @@
           "response_reasoning_fields": [
             "reasoning_content"
           ],
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://ai.google.dev/gemini-api/docs/openai",
             "https://ai.google.dev/gemini-api/docs/thinking",
             "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
+            "https://ai.google.dev/gemini-api/docs/models/gemini-4-neon"
           ],
           "wire_shape": "gemini_openai_thinking_budget"
         },
-        "release_date": "2025-06-17",
-        "status": ""
-      },
-      {
-        "context_window": 1048576,
-        "display_name": "Gemini 2.5 Flash",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 65536,
-        "model_name": "gemini-2.5-flash",
-        "reasoning_capability": {
-          "budget_shape": "gemini_thinking_budget",
-          "disable_supported": true,
-          "fixture": "gemini_openai_thinking_budget",
-          "kind": "toggle_budget",
-          "max_budget_tokens": 24576,
-          "min_budget_tokens": 0,
-          "response_reasoning_fields": [
-            "reasoning_content"
-          ],
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://ai.google.dev/gemini-api/docs/openai",
-            "https://ai.google.dev/gemini-api/docs/thinking",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
-            "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon"
-          ],
-          "wire_shape": "gemini_openai_thinking_budget"
-        },
-        "release_date": "2025-06-17",
+        "release_date": "2025-07-22",
         "status": ""
       }
     ],
@@ -2289,6 +2236,78 @@
     "openai": [
       {
         "context_window": 1050000,
+        "display_name": "GPT-6.2 Sol",
+        "input_modalities": [
+          "text",
+          "image"
+        ],
+        "max_output_tokens": 128000,
+        "model_name": "gpt-6.2-sol",
+        "reasoning_capability": {
+          "fixture": "openai_chat_reasoning_effort",
+          "kind": "effort",
+          "source_checked_at": "2026-11-25",
+          "source_urls": [
+            "https://developers.openai.com/api/docs/models",
+            "https://developers.openai.com/api/docs/guides/reasoning",
+            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+            "https://developers.openai.com/api/docs/models/gpt-6-luna",
+            "https://developers.openai.com/api/docs/models/gpt-6-sol",
+            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+            "https://developers.openai.com/api/docs/guides/latest-model"
+          ],
+          "supported_levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "wire_shape": "openai_responses_reasoning_effort"
+        },
+        "release_date": "2026-11-17",
+        "status": ""
+      },
+      {
+        "context_window": 1050000,
+        "display_name": "GPT-6.2 Astra",
+        "input_modalities": [
+          "text",
+          "image"
+        ],
+        "max_output_tokens": 128000,
+        "model_name": "gpt-6.2-astra",
+        "reasoning_capability": {
+          "fixture": "openai_chat_reasoning_effort",
+          "kind": "effort",
+          "source_checked_at": "2026-11-25",
+          "source_urls": [
+            "https://developers.openai.com/api/docs/models",
+            "https://developers.openai.com/api/docs/guides/reasoning",
+            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+            "https://developers.openai.com/api/docs/models/gpt-6-luna",
+            "https://developers.openai.com/api/docs/models/gpt-6-sol",
+            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+            "https://developers.openai.com/api/docs/guides/latest-model"
+          ],
+          "supported_levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "wire_shape": "openai_responses_reasoning_effort"
+        },
+        "release_date": "2026-11-17",
+        "status": ""
+      },
+      {
+        "context_window": 1050000,
         "display_name": "GPT-6.1 Terra",
         "input_modalities": [
           "text",
@@ -2301,7 +2320,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2309,6 +2328,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2337,7 +2358,7 @@
           "default_level": "medium",
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2345,6 +2366,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2373,7 +2396,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2381,6 +2404,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2410,7 +2435,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2418,6 +2443,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2445,7 +2472,7 @@
         "reasoning_capability": {
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2453,6 +2480,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2480,7 +2509,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2488,6 +2517,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2516,7 +2547,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2524,6 +2555,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2552,7 +2585,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2560,6 +2593,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2588,7 +2623,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2596,6 +2631,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2623,7 +2660,7 @@
         "reasoning_capability": {
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2631,6 +2668,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2656,7 +2695,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2664,6 +2703,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2680,41 +2721,6 @@
       },
       {
         "context_window": 400000,
-        "display_name": "GPT-5.4 nano",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 128000,
-        "model_name": "gpt-5.4-nano",
-        "reasoning_capability": {
-          "disable_supported": true,
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "off",
-            "low",
-            "medium",
-            "high",
-            "xhigh"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2026-03-17",
-        "status": ""
-      },
-      {
-        "context_window": 400000,
         "display_name": "GPT-5.4 mini",
         "input_modalities": [
           "text",
@@ -2726,7 +2732,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2734,6 +2740,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2760,7 +2768,7 @@
         "reasoning_capability": {
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2768,6 +2776,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2793,7 +2803,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2801,6 +2811,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2817,41 +2829,6 @@
       },
       {
         "context_window": 400000,
-        "display_name": "GPT-5.3 Codex",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 128000,
-        "model_name": "gpt-5.3-codex",
-        "reasoning_capability": {
-          "disable_supported": true,
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "off",
-            "low",
-            "medium",
-            "high",
-            "xhigh"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2026-02-05",
-        "status": ""
-      },
-      {
-        "context_window": 400000,
         "display_name": "GPT-5.2 Pro",
         "input_modalities": [
           "text",
@@ -2862,7 +2839,7 @@
         "reasoning_capability": {
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2870,6 +2847,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2895,7 +2874,7 @@
           "disable_supported": true,
           "fixture": "openai_chat_reasoning_effort",
           "kind": "effort",
-          "source_checked_at": "2026-11-10",
+          "source_checked_at": "2026-11-25",
           "source_urls": [
             "https://developers.openai.com/api/docs/models",
             "https://developers.openai.com/api/docs/guides/reasoning",
@@ -2903,6 +2882,8 @@
             "https://developers.openai.com/api/docs/models/gpt-6-luna",
             "https://developers.openai.com/api/docs/models/gpt-6-sol",
             "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
             "https://developers.openai.com/api/docs/guides/latest-model"
           ],
           "supported_levels": [
@@ -2915,305 +2896,6 @@
           "wire_shape": "openai_responses_reasoning_effort"
         },
         "release_date": "2025-12-11",
-        "status": ""
-      },
-      {
-        "context_window": 400000,
-        "display_name": "GPT-5.1",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 128000,
-        "model_name": "gpt-5.1",
-        "reasoning_capability": {
-          "disable_supported": true,
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "off",
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2025-11-13",
-        "status": ""
-      },
-      {
-        "context_window": 400000,
-        "display_name": "GPT-5 Pro",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 272000,
-        "model_name": "gpt-5-pro",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "high"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2025-10-06",
-        "status": ""
-      },
-      {
-        "context_window": 400000,
-        "display_name": "GPT-5 Nano",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 128000,
-        "model_name": "gpt-5-nano",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "minimal",
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2025-08-07",
-        "status": ""
-      },
-      {
-        "context_window": 400000,
-        "display_name": "GPT-5 Mini",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 128000,
-        "model_name": "gpt-5-mini",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "minimal",
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2025-08-07",
-        "status": ""
-      },
-      {
-        "context_window": 400000,
-        "display_name": "GPT-5",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 128000,
-        "model_name": "gpt-5",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "minimal",
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2025-08-07",
-        "status": ""
-      },
-      {
-        "context_window": 200000,
-        "display_name": "o3-pro",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 100000,
-        "model_name": "o3-pro",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2025-06-10",
-        "status": ""
-      },
-      {
-        "context_window": 200000,
-        "display_name": "o3",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 100000,
-        "model_name": "o3",
-        "reasoning_capability": {
-          "fixture": "openai_chat_reasoning_effort",
-          "kind": "effort",
-          "source_checked_at": "2026-11-10",
-          "source_urls": [
-            "https://developers.openai.com/api/docs/models",
-            "https://developers.openai.com/api/docs/guides/reasoning",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6-luna",
-            "https://developers.openai.com/api/docs/models/gpt-6-sol",
-            "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
-            "https://developers.openai.com/api/docs/guides/latest-model"
-          ],
-          "supported_levels": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "wire_shape": "openai_responses_reasoning_effort"
-        },
-        "release_date": "2025-04-16",
-        "status": ""
-      },
-      {
-        "context_window": 1047576,
-        "display_name": "GPT-4.1 mini",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 32768,
-        "model_name": "gpt-4.1-mini",
-        "release_date": "2025-04-14",
-        "status": ""
-      },
-      {
-        "context_window": 1047576,
-        "display_name": "GPT-4.1",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 32768,
-        "model_name": "gpt-4.1",
-        "release_date": "2025-04-14",
-        "status": ""
-      },
-      {
-        "context_window": 128000,
-        "display_name": "GPT-4o (2024-11-20)",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 16384,
-        "model_name": "gpt-4o-2024-11-20",
-        "release_date": "2024-11-20",
-        "status": ""
-      },
-      {
-        "context_window": 128000,
-        "display_name": "GPT-4o (2024-08-06)",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 16384,
-        "model_name": "gpt-4o-2024-08-06",
-        "release_date": "2024-08-06",
-        "status": ""
-      },
-      {
-        "context_window": 128000,
-        "display_name": "GPT-4o mini",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 16384,
-        "model_name": "gpt-4o-mini",
-        "release_date": "2024-07-18",
-        "status": ""
-      },
-      {
-        "context_window": 128000,
-        "display_name": "GPT-4o",
-        "input_modalities": [
-          "text",
-          "image"
-        ],
-        "max_output_tokens": 16384,
-        "model_name": "gpt-4o",
-        "release_date": "2024-05-13",
         "status": ""
       }
     ],
@@ -4508,6 +4190,20 @@
       ],
       "status": "not_integrated"
     },
+    "google/gemini-4-hydrogen": {
+      "source_checked_at": "2026-11-25",
+      "source_urls": [
+        "https://ai.google.dev/gemini-api/docs/openai"
+      ],
+      "status": "not_integrated"
+    },
+    "google/gemini-4-neon": {
+      "source_checked_at": "2026-11-25",
+      "source_urls": [
+        "https://ai.google.dev/gemini-api/docs/openai"
+      ],
+      "status": "not_integrated"
+    },
     "google/gemini-flash-latest": {
       "source_checked_at": "2026-10-12",
       "source_urls": [
@@ -5006,6 +4702,24 @@
         "https://developers.openai.com/api/docs/models/gpt-6-sol",
         "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
         "https://developers.openai.com/api/docs/guides/latest-model"
+      ],
+      "status": "supported"
+    },
+    "openai/gpt-6.2-astra": {
+      "mode": "openai_responses_builtin",
+      "source_checked_at": "2026-11-25",
+      "source_urls": [
+        "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+        "https://developers.openai.com/api/docs/models/gpt-6.2-sol"
+      ],
+      "status": "supported"
+    },
+    "openai/gpt-6.2-sol": {
+      "mode": "openai_responses_builtin",
+      "source_checked_at": "2026-11-25",
+      "source_urls": [
+        "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+        "https://developers.openai.com/api/docs/models/gpt-6.2-sol"
       ],
       "status": "supported"
     },

@@ -36,8 +36,8 @@ func TestModelDirectoryPublishesBackendDefaultsWithoutConfiguredProviders(t *tes
 		}
 		count += len(got)
 	}
-	if count != 128 || len(directory.Models) != 0 || len(directory.Sources) != 0 {
-		t.Fatalf("defaults must describe 128 models without configuring a source: %d, %+v", count, directory)
+	if count != 112 || len(directory.Models) != 0 || len(directory.Sources) != 0 {
+		t.Fatalf("defaults must describe 112 models without configuring a source: %d, %+v", count, directory)
 	}
 }
 

@@ -118,6 +118,8 @@ func TestNovemberRetiredPresetsRemainReadableAcrossStartup(t *testing.T) {
 		{"qwen", "qwen3.6-max-preview"},
 		{"qwen", "qwen3-coder-plus"},
 		{"anthropic", "claude-sonnet-4-5"},
+		{"openai", "gpt-5.3-codex"},
+		{"google", "gemini-3.7-flash"},
 	} {
 		t.Run(tc.provider+"/"+tc.model, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.json")
@@ -204,7 +206,7 @@ func TestModelMigrationPreservesSmallerContextWithInheritedOutputLimit(t *testin
 
 func TestChatGPTModelOverridesRemainBoundToReviewedAccountInventory(t *testing.T) {
 	first, _ := AIModelCatalogEntry("openai", "gpt-6.1-sol")
-	second, _ := AIModelCatalogEntry("openai", "gpt-4.1")
+	second, _ := AIModelCatalogEntry("openai", "gpt-5.4-mini")
 	for _, wire := range []string{"unavailable", second.ModelName} {
 		t.Run(wire, func(t *testing.T) {
 			selection := &AIModelSelection{SelectedModels: []string{first.ModelName}, ModelOverrides: []AIProviderModel{{ModelName: first.ModelName, WireModelName: wire, MaxOutputTokens: 1234}}}
@@ -214,7 +216,7 @@ func TestChatGPTModelOverridesRemainBoundToReviewedAccountInventory(t *testing.T
 				if len(models) != 0 {
 					t.Fatalf("wire override bypassed account inventory: %+v", models)
 				}
-			} else if len(models) != 1 || models[0].ModelName != first.ModelName || models[0].EffectiveWireModelName() != second.ModelName || models[0].ContextWindow != second.ContextWindow || !models[0].ReasoningCapability.IsZero() || len(models[0].InputModalities) != len(second.InputModalities) || models[0].MaxOutputTokens != 1234 {
+			} else if len(models) != 1 || models[0].ModelName != first.ModelName || models[0].EffectiveWireModelName() != second.ModelName || models[0].ContextWindow != second.ContextWindow || !sameStringSlice(models[0].ReasoningCapability.SupportedLevels, second.ReasoningCapability.SupportedLevels) || len(models[0].InputModalities) != len(second.InputModalities) || models[0].MaxOutputTokens != 1234 {
 				t.Fatalf("override lost identity, target capabilities, or user parameters: %+v", models)
 			}
 			if selection.SelectedModels[0] != first.ModelName || selection.ModelOverrides[0].WireModelName != wire {

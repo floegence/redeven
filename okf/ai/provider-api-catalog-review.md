@@ -3,16 +3,18 @@ type: Provider Compatibility Review
 title: Provider API and catalog review
 tags: [ai, models, providers, compatibility]
 lifecycle: active_evidence
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
-Runtime/Web/Desktop/iOS share an authenticated reviewed catalog. The November 10 models.dev snapshot and official corrections require released adapters plus qualified limits/replay/tools/images/reasoning. Refresh preserves selections and conversation identities; audio/video/embeddings and restricted products remain outside this catalog.
+Runtime/Web/Desktop/iOS share an authenticated reviewed catalog. The November 25 Google/OpenAI refresh uses the November 10 base for other providers. Refresh preserves selections and conversation identities; audio/video/embeddings and specialized products remain outside this catalog.
 
 # Contract
 
 | Reviewed provider/model | Route and constraints |
 | --- | --- |
+| GPT-6.2 Astra/Sol | Responses for function tools and native web search; 1050000 context/128000 output, low/medium/high/xhigh/max, no Off. Account inventories still govern subscription access. |
+| Gemini 4 Neon/Hydrogen | Gemini OpenAI-compatible Chat, signed tool continuation, text/image input, 1048576 shared context/65536 foreground output. Low/medium/high/xhigh, default high, no Off. No long decode or native grounding. |
 | OpenAI GPT-6 Astra,6.1 Sol/Terra,6 Sol/Luna | Responses; Astra/Sol6.1/Terra tools require it. Terra/Sol6/Luna allow none,Sol6.1/Astra do not. Context1050000/output128000. |
 | Anthropic Fable5.2,Opus/Sonnet/Haiku5.5 | /v1/messages,2023-06-01,SDK origin without/v1. Fable5.2 uses always-on adaptive effort low/medium/high/xhigh/max, default high;1M/128K. |
 | Gemini4 Carbon/Argon,3.8Flash | /v1beta/openai/chat/completions, low/medium/high, opaque thought signatures. Gemini4 shared context1048576/output32768 is the conservative foreground ceiling; long decode is unqualified. |
@@ -31,6 +33,13 @@ Runtime/Web/Desktop/iOS share an authenticated reviewed catalog. The November 10
 upstream.json retains baseline/provider hashes. [ChatGPT admission](chatgpt-account-lifecycle.md#local-admission) intersects account inventory with reviewed capabilities.
 
 ## November catalog refresh
+
+The November 25 scoped refresh uses Floret v7.123.0 and the same raw models.dev
+SHA-256 `0e9a324d88b32ad6e14075997b9f1a0f71e367be0bebfb25b8404701ca03bd1f`.
+Four general-purpose models enter the settings inventory; 20 deprecated presets
+leave it. Their IDs remain readable during migration, not selectable defaults.
+See [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking) and the
+[GPT-6.2 tool protocol](https://developers.openai.com/api/docs/guides/latest-model).
 
 Floret v7.114.0 owns the upstream review and GLM toggle correction. Redeven pins
 the published module with Go 1.27.4 and consumes the same raw source SHA-256:
