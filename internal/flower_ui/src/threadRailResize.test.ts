@@ -89,7 +89,7 @@ describe('sidebar resize gesture', () => {
 
   it('clamps both limits, reverses correctly and skips unchanged writes', () => {
     const h = harness(); h.pointer('pointerdown', 272);
-    h.pointer('pointermove', 900); h.flush(); expect(h.width()).toBe(380);
+    h.pointer('pointermove', 900); h.flush(); expect(h.width()).toBe(512);
     h.pointer('pointermove', 800); h.flush(); expect(h.setWidth).toHaveBeenCalledOnce();
     h.pointer('pointermove', 250); h.flush(); expect(h.width()).toBe(250);
     h.pointer('pointerup', -200); expect(h.width()).toBe(220);
@@ -113,7 +113,7 @@ describe('sidebar resize gesture', () => {
 });
 
 describe('sidebar width preference', () => {
-  it.each([[null, 272], ['', 272], ['  ', 272], ['invalid', 272], ['Infinity', 272], ['310', 310], ['12', 220], ['900', 380]])('loads %s as %i', (stored, expected) => {
+  it.each([[null, 272], ['', 272], ['  ', 272], ['invalid', 272], ['Infinity', 272], ['310', 310], ['12', 220], ['900', 512]])('loads %s as %i', (stored, expected) => {
     if (stored !== null) window.localStorage.setItem(key, String(stored));
     expect(loadThreadRailWidth()).toBe(expected);
   });

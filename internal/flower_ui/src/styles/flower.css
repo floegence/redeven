@@ -8643,6 +8643,13 @@ button.flower-chat-md-link {
   mask-image: linear-gradient(to right, #000 calc(100cqi - var(--title-fade)), transparent 100cqi);
 }
 
+.flower-thread-full-title {
+  max-width: min(26rem, 82vw); padding: 6px 10px; overflow-wrap: anywhere;
+  border: 1px solid var(--floe-line); border-radius: var(--floe-radius-sm);
+  background: var(--popover); color: var(--popover-foreground); box-shadow: var(--floe-elevation-float);
+  font-size: var(--floe-type-caption); pointer-events: none;
+}
+
 /* Status and actions share one bounded slot; neither hover nor long copy adds a row. */
 .flower-thread-card-trailing {
   display: grid;

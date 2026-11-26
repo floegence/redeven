@@ -38,6 +38,19 @@ it('coalesces dragging, avoids inherited width updates and saves the final point
   expect(root.classList.contains('flower-component-shell-resizing')).toBe(false);
 });
 
+it('reserves content width without overwriting the wide preference', async () => {
+  await page.viewport(1280, 850);
+  localStorage.setItem(key, '512');
+  const host = renderSurfaceWithAdapterProps(adapter(), { layout: true });
+  const rail = () => host.querySelector<HTMLElement>('.flower-component-thread-rail');
+  for (const [width, expected] of [[1200, 512], [900, 420], [700, 220], [1200, 512]]) {
+    host.style.cssText = `height:800px;width:${width}px`;
+    await waitFor(() => rail()?.getBoundingClientRect().width === expected);
+    expect(host.querySelector('[role="separator"][aria-valuenow]')?.getAttribute('aria-valuemax')).toBe(String(Math.min(512, width - 480)));
+    expect(localStorage.getItem(key)).toBe('512');
+  }
+});
+
 it('retains saved width across keyboard resizing and overlay layout transitions', async () => {
   await page.viewport(1280, 850);
   localStorage.setItem(key, '320');
@@ -86,17 +99,21 @@ it('ends a drag cleanly when the available width switches to overlay', async () 
   localStorage.setItem(key, '272');
   const host = renderSurfaceWithAdapterProps(adapter(), { layout: true });
   host.style.cssText = 'height:800px;width:800px';
-  await waitFor(() => Boolean(host.querySelector('.flower-component-rail-resizer')));
+  await waitFor(() => host.querySelector('.flower-component-rail-resizer')?.getAttribute('aria-valuemax') === '320');
   const handle = host.querySelector<HTMLButtonElement>('.flower-component-rail-resizer')!;
   vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {});
   handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, isPrimary: true, button: 0, clientX: 272 }));
   window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 7, clientX: 350 }));
+  await waitFor(() => handle.getAttribute('aria-valuenow') === '320');
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, clientX: 350 }));
+  handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, isPrimary: true, button: 0, clientX: 320 }));
+  host.style.width = '650px';
   await waitFor(() => host.querySelector<HTMLElement>('.flower-surface')?.dataset.flowerSidebarPresentation === 'overlay');
   expect(document.querySelector('.flower-thread-rail-drag-shield')).toBeNull();
-  expect(localStorage.getItem(key)).toBe('350');
+  expect(localStorage.getItem(key)).toBe('320');
   window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 7, clientX: 380 }));
   await frame();
-  expect(handle.getAttribute('aria-valuenow')).toBe('350');
+  expect(handle.getAttribute('aria-valuenow')).toBe('220');
 });
 
 it.each(['embedded', 'inactive'] as const)('settles a drag when the surface becomes %s', async mode => {
@@ -123,8 +140,9 @@ it.each(['embedded', 'inactive'] as const)('settles a drag when the surface beco
   await frame();
   expect(document.querySelector('.flower-thread-rail-drag-shield')).toBeNull();
   expect(localStorage.getItem(key)).toBe('315');
-  if (mode === 'embedded') expect(root.style.gridTemplateColumns).toBe('');
+  if (mode === 'embedded') expect(root.querySelector('.flower-component-thread-rail')).toBeNull();
   window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 7, clientX: 380 }));
   await frame();
-  expect(handle.getAttribute('aria-valuenow')).toBe('315');
+  setChanged(false);
+  await waitFor(() => root.querySelector('.flower-component-rail-resizer')?.getAttribute('aria-valuenow') === '315');
 });

@@ -15,7 +15,7 @@ import { FlowerTaskFiles } from './FlowerTaskFiles';
 import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
 import { createActivityFieldReader } from './activityFieldReader';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
-import { createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX } from './threadRailResize';
+import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
 import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_CONCURRENCY, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
 import { createFlowerThreadBaseline } from './threadBaseline';
 import { loadFlowerThreadList } from './threadListLoad';
@@ -75,7 +75,7 @@ import { WebSearchActivity } from './WebSearchActivity';
 import type { Accessor, Component, JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { For, Match, Show, Suspense, Switch, batch, createComputed, createEffect, createMemo, createResource, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
-import { cn, useMobileLayout, createAdaptiveSidebar, createRetainedContent } from '@floegence/floe-webapp-core';
+import { cn, useMobileLayout, useResizeObserver, createRetainedContent } from '@floegence/floe-webapp-core';
 import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
 import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Play, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
 import { createInputHistoryController, MarkdownMedia, type InputHistoryEntry, type MarkdownMediaProps } from '@floegence/floe-webapp-core/chat';
@@ -809,15 +809,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const embeddedThreads = new Map<string, string>();
   const mobileInteraction = useMobileLayout();
   const [surfaceElement, setSurfaceElement] = createSignal<HTMLElement>();
-  const [threadRailWidth, setThreadRailWidth] = createSignal(loadThreadRailWidth());
-  const sidebarPresentation = createAdaptiveSidebar({
-    container: surfaceElement,
-    sidebarWidth: threadRailWidth,
-    minContentWidth: () => 480,
-  });
+  const [preferredRailWidth, setThreadRailWidth] = createSignal(loadThreadRailWidth());
+  const surfaceSize = useResizeObserver(surfaceElement, { preserveWhenHidden: true });
+  const availableRailWidth = createMemo(() => (surfaceSize()?.width ?? (THREAD_RAIL_WIDTH_MAX + THREAD_CONTENT_MIN)) - THREAD_CONTENT_MIN);
+  const maxRailWidth = createMemo(() => clampThreadRailWidth(availableRailWidth()));
+  const threadRailWidth = createMemo(() => Math.min(preferredRailWidth(), maxRailWidth()));
   const historyNavigation = () => props.historyNavigation !== false && !props.embeddedConversation;
   const mobileNavigation = () => historyNavigation() && presentation() === 'full' && mobileInteraction();
-  const navigationOverlay = () => historyNavigation() && presentation() === 'full' && (mobileInteraction() || sidebarPresentation() === 'overlay');
+  const navigationOverlay = () => historyNavigation() && presentation() === 'full' && (mobileInteraction() || availableRailWidth() < THREAD_RAIL_WIDTH_MIN);
   const [desktopThreadsOpen, setDesktopThreadsOpen] = createSignal(false);
   const [localMobileThreadsOpen, setLocalMobileThreadsOpen] = createSignal(false);
   const mobileThreadsOpen = () => props.mobileThreadsOpen ?? localMobileThreadsOpen();
@@ -7741,7 +7740,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
 
   const threadRailResize = createThreadRailResize({
-    width: threadRailWidth, setWidth: setThreadRailWidth, save: saveThreadRailWidth,
+    width: threadRailWidth, maxWidth: maxRailWidth, setWidth: setThreadRailWidth, save: saveThreadRailWidth,
   });
   createEffect(() => {
     if (navigationOverlay() || presentation() !== 'full' || props.embeddedConversation || !surfaceEngaged()) threadRailResize.stop();
@@ -16429,7 +16428,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       data-flower-side-panel={sidePanel()}
       style={{
         'grid-template-columns': !historyNavigation() ? 'minmax(0, 1fr)' : presentation() === 'full' && !navigationOverlay() ? `${threadRailWidth()}px 0 minmax(0, 1fr)` : undefined,
-        '--flower-thread-drawer-width': navigationOverlay() && !mobileNavigation() ? `${threadRailWidth()}px` : undefined,
+        '--flower-thread-drawer-width': navigationOverlay() && !mobileNavigation() ? `${Math.min(preferredRailWidth(), 380)}px` : undefined,
       }}
     >
       {modelMenu()}
@@ -16624,7 +16623,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         aria-label={copy().chat.resizeConversationsLabel}
         aria-orientation="vertical"
         aria-valuemin={THREAD_RAIL_WIDTH_MIN}
-        aria-valuemax={THREAD_RAIL_WIDTH_MAX}
+        aria-valuemax={maxRailWidth()}
         aria-valuenow={threadRailWidth()}
         title={copy().chat.resizeConversationsLabel}
         onPointerDown={threadRailResize.start}

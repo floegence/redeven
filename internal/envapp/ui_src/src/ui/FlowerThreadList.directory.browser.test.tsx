@@ -49,6 +49,69 @@ function item(id: string, path: string, index: number, pinned = false): FlowerTh
     created_at_ms: 1000 - index, updated_at_ms: 1000 - index, preview: '', status: 'idle', source_label: '', target_labels: [],
     read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } } };
 }
+
+it.each(['en-US', 'zh-CN'] as const)('keeps compact model titles readable across desktop rail widths in %s', async locale => {
+  // Captured from synthetic Chinese, English and mixed-language Sol requests.
+  const titles = ['搜索栏筛选下拉与可移除标签原型', 'JianDisk空间占用与最大目录排行', 'Magpie 源码：Gemini 接入配置分析',
+    'SQLite vs Postgres: Local Event Storage', 'Investigate Draft Attachment Loss', '搜索标签键盘删除与焦点恢复',
+    '排查重连后工具消息重复显示', 'Diagnose Duplicate SMTP Retry Receipts', '东京出发京都周末赏枫规划',
+    'Kyoto–Osaka Commute Route Comparison', '判断阳台薄荷浇水过多或不足', 'Compare Indoor Volleyball Autofocus'];
+  const i18n = createTestI18nHelpers(locale);
+  const localized = createLocalizedFlowerSurfaceCopy({locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params)}).threadList;
+  const {host, setItems} = mount(undefined, undefined, undefined, localized, false, []);
+  for (const width of [220, 272, 380, 512]) {
+    host.style.width = `${width}px`;
+    let fit = 0;
+    const visiblePrefixes = new Set<string>();
+    for (const [i, title] of titles.entries()) {
+      const stamp = locale === 'zh-CN' ? Date.now() : 1000 - i;
+      setItems([{...item('sample', '/', i, true), created_at_ms: stamp, updated_at_ms: stamp, title}]); await frame();
+      const slot = host.querySelector<HTMLElement>('.flower-thread-card-title')!;
+      const text = slot.querySelector<HTMLElement>('.flower-thread-card-title-text')!;
+      expect(text.textContent).toBe(title);
+      expect(slot.clientWidth).toBeGreaterThan(70);
+      if (text.getBoundingClientRect().width <= slot.getBoundingClientRect().width + 0.5) fit++;
+      // Ignore the fade when testing whether two truncated names are distinguishable.
+      const end = slot.getBoundingClientRect().right - 1.25 * parseFloat(getComputedStyle(text).fontSize);
+      const range = document.createRange();
+      range.setStart(text.firstChild!, 0);
+      let visible = '';
+      for (let j = 1; j <= title.length; j++) {
+        range.setEnd(text.firstChild!, j);
+        if (range.getBoundingClientRect().right > end) break;
+        visible = title.slice(0, j);
+      }
+      expect(visible.trim().length).toBeGreaterThan(2);
+      visiblePrefixes.add(visible);
+    }
+    console.info(`Sol title fit (${locale}) at ${width}px: ${fit}/${titles.length}`);
+    expect(visiblePrefixes.size).toBe(titles.length);
+    if (width === 512) expect(fit / titles.length).toBeGreaterThanOrEqual(0.95);
+  }
+});
+
+it('reveals only overflowing titles for pointer and keyboard without changing row geometry', async () => {
+  const title = 'Search filters and removable labels interaction prototype';
+  const {host} = mount(undefined, undefined, undefined, copy, false, [{...item('single', '/', 1, true), title}]);
+  host.style.width = '220px';
+  const button = host.querySelector<HTMLButtonElement>('.flower-thread-card-select-button')!;
+  const tip = () => document.querySelector('.flower-thread-full-title');
+  const before = button.getBoundingClientRect().width;
+  await userEvent.hover(button);
+  await expect.poll(() => tip()?.textContent).toBe(title);
+  expect(button.getBoundingClientRect().width).toBe(before);
+  await userEvent.unhover(button);
+  await expect.poll(() => tip()).toBeNull();
+  await userEvent.keyboard('{Tab}'); button.focus();
+  await expect.poll(() => tip()?.textContent).toBe(title);
+  await userEvent.keyboard('{Escape}');
+  expect(tip()).toBeNull();
+  await userEvent.hover(button);
+  await expect.poll(() => tip()?.textContent).toBe(title);
+  host.style.width = '512px';
+  await expect.poll(() => tip()).toBeNull();
+  expect(button.getAttribute('aria-label')).toContain(title);
+});
 function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'getItem' | 'setItem'>, theme?: string, localizedCopy: FlowerThreadListCopy = copy, recent = false, initialRows?: readonly FlowerThreadListItem[], loadHistoryPage?: FlowerSurfaceAdapter['loadHistoryPage']) {
   const host = document.createElement('div');
   host.className = 'flower-component-shell flower-surface';

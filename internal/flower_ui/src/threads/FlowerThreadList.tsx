@@ -1,11 +1,11 @@
 import { createFlowerContextTarget } from '../FlowerContextSource';
-import { Button, Card, Dialog, DialogPlacementProvider, Dropdown, StableText, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
+import { Button, Card, Dialog, DialogPlacementProvider, Dropdown, StableText, Input, SegmentedControl, SurfaceAnchoredLayer } from '@floegence/floe-webapp-core/ui';
 import { ListFilter } from 'lucide-solid';
 import { flowerThreadIsStopping } from '../flowerSurfaceModel';
 import type { Component, JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
-import { cn } from '@floegence/floe-webapp-core';
+import { cn, useResizeObserver } from '@floegence/floe-webapp-core';
 import { ArrowUp, ArrowDown, Clock, Copy, Folder, FolderOpen, GitBranch, Grid, MessageSquare, MoreHorizontal, Pencil, Plus, Refresh, Search, ShieldCheck, Trash, X, XCircle } from '@floegence/floe-webapp-core/icons';
 
 import { FlowerPinIcon } from '../icons/FlowerPinIcon';
@@ -87,6 +87,16 @@ export type FlowerThreadCardProps = Readonly<{
 export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
   const copy = () => props.copy ?? DEFAULT_FLOWER_SURFACE_COPY.threadList;
   const title = () => props.item.title.trim();
+  let titleSlot: HTMLSpanElement | undefined;
+  const [hoveredTitle, hoverTitle] = createSignal(false);
+  const [focusedTitle, focusTitle] = createSignal(false);
+  const closeTitle = () => { hoverTitle(false); focusTitle(false); };
+  const activeTitle = () => hoveredTitle() || focusedTitle() ? titleSlot : undefined;
+  const titleSize = useResizeObserver(activeTitle);
+  const showFullTitle = createMemo(() => {
+    const size = titleSize(), slot = activeTitle();
+    return title() && size && slot && slot.firstElementChild && slot.firstElementChild.getBoundingClientRect().width > slot.getBoundingClientRect().width + 0.5;
+  });
   const indicator = createMemo(() => flowerThreadIndicator(props.item, copy()));
   const itemCanRename = createMemo(() => canRenameThreadItem(props.item));
   const itemCanPin = createMemo(() => canPinThreadItem(props.item));
@@ -133,6 +143,11 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
         class="flower-thread-card-select-button cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-inset"
         aria-label={ariaLabel()}
         aria-current={props.active ? 'true' : undefined}
+        onPointerEnter={event => hoverTitle(event.pointerType === 'mouse')}
+        onPointerLeave={() => hoverTitle(false)}
+        onFocus={event => focusTitle(event.currentTarget.matches(':focus-visible'))}
+        onBlur={() => focusTitle(false)}
+        onPointerDown={closeTitle}
         onClick={props.onSelect}
         onDblClick={(event) => {
           event.preventDefault();
@@ -140,6 +155,7 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
           props.onRename?.(props.item);
         }}
         onKeyDown={(event) => {
+          if (event.key === 'Escape') closeTitle();
           if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
             props.onKeyboardMenu?.(event, props.item);
           }
@@ -152,9 +168,10 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
           <div class="flower-thread-status-dot h-1.5 w-1.5 rounded-full" />
         </div>
         <span
+          ref={titleSlot}
           class="flower-thread-list-title flower-thread-card-title"
           draggable={titleDraggable()}
-          title={titleDraggable() ? copy().dragPinned : undefined}
+          title={titleDraggable() && !showFullTitle() ? copy().dragPinned : undefined}
           onDragStart={(event) => props.onDragStart?.(event, props.item)}
           onDragEnd={() => props.onDragEnd?.()}
         >
@@ -162,6 +179,11 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
           <Show when={props.directoryLabel}><small class="flower-thread-filter-directory">{props.directoryLabel}</small></Show>
         </span>
       </button>
+      <Show when={showFullTitle()}>
+        <SurfaceAnchoredLayer anchor={titleSlot} placement="right" gap={8} class="pointer-events-none" onAnchorDisconnect={closeTitle}>
+          <div role="tooltip" class="flower-thread-full-title">{title()}</div>
+        </SurfaceAnchoredLayer>
+      </Show>
       <Show when={progressLabel()}>
         <span class="sr-only" role="status">{progressLabel()}</span>
       </Show>

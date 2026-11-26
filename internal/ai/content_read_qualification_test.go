@@ -20,10 +20,8 @@ import (
 	"github.com/floegence/redeven/internal/settings"
 )
 
-func TestLiveContentRead(t *testing.T) {
-	if os.Getenv("REDEVEN_CONTENT_READ_LIVE") != "1" {
-		t.Skip("requires configured mag/GPT-6.2 Sol")
-	}
+func loadSolQualificationProfile(t *testing.T) (config.AIProvider, config.AIProviderModel, string) {
+	t.Helper()
 	root := os.Getenv("REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT")
 	isolated := t.TempDir()
 	for _, file := range []string{"config.json", "secrets.json"} {
@@ -73,6 +71,14 @@ func TestLiveContentRead(t *testing.T) {
 	if model.ModelName == "" {
 		t.Fatal("configured Sol model not found")
 	}
+	return p, model, key
+}
+
+func TestLiveContentRead(t *testing.T) {
+	if os.Getenv("REDEVEN_CONTENT_READ_LIVE") != "1" {
+		t.Skip("requires configured mag/GPT-6.2 Sol")
+	}
+	p, model, key := loadSolQualificationProfile(t)
 	p.ModelSelection = nil
 	p.Models = []config.AIProviderModel{model}
 	id := p.ID + "/" + model.ModelName

@@ -10,7 +10,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/floegence/floe-native-apps v0.27.1
 	github.com/floegence/floeterm/terminal-go v0.28.2
-	github.com/floegence/floret/v7 v7.126.0
+	github.com/floegence/floret/v7 v7.129.1
 	github.com/floegence/flowersec/flowersec-go/v7 v7.3.0
 	github.com/floegence/redeven-service-templates v0.8.2
 	github.com/floegence/redevplugin/v3 v3.44.0
@@ -25,6 +25,7 @@ require (
 	github.com/openai/openai-go/v3 v3.76.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/pquerna/otp v1.5.0
+	github.com/rivo/uniseg v0.4.7
 	github.com/santhosh-tekuri/jsonschema/v5 v5.3.1
 	github.com/segmentio/asm v1.2.1
 	github.com/segmentio/encoding v0.5.4

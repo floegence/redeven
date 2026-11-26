@@ -1,10 +1,11 @@
 export const THREAD_RAIL_WIDTH_STORAGE_KEY = 'redeven.flower.threadRailWidth';
 export const THREAD_RAIL_WIDTH_DEFAULT = 272;
 export const THREAD_RAIL_WIDTH_MIN = 220;
-export const THREAD_RAIL_WIDTH_MAX = 380;
+export const THREAD_RAIL_WIDTH_MAX = 512;
+export const THREAD_CONTENT_MIN = 480;
 
-export function clampThreadRailWidth(width: number): number {
-  return Math.min(THREAD_RAIL_WIDTH_MAX, Math.max(THREAD_RAIL_WIDTH_MIN, Math.round(width)));
+export function clampThreadRailWidth(width: number, max = THREAD_RAIL_WIDTH_MAX): number {
+  return Math.max(THREAD_RAIL_WIDTH_MIN, Math.min(max, Math.round(width)));
 }
 
 export function loadThreadRailWidth(): number {
@@ -24,6 +25,7 @@ export function saveThreadRailWidth(width: number): void {
 /** One transient gesture owns capture, the latest sample and its pending frame. */
 export function createThreadRailResize(options: Readonly<{
   width: () => number;
+  maxWidth?: () => number;
   setWidth: (width: number) => void;
   save: (width: number) => void;
 }>) {
@@ -38,6 +40,8 @@ export function createThreadRailResize(options: Readonly<{
     const startX = event.clientX;
     const startWidth = options.width();
     let latestX = startX;
+    let appliedX = startX;
+    let appliedWidth = startWidth;
     let frame: number | undefined;
     try { handle.setPointerCapture(pointerID); } catch { return; }
     event.preventDefault();
@@ -51,7 +55,10 @@ export function createThreadRailResize(options: Readonly<{
     const flush = () => {
       if (frame !== undefined) window.cancelAnimationFrame(frame);
       frame = undefined;
-      const width = clampThreadRailWidth(startWidth + latestX - startX);
+      if (latestX === appliedX) return;
+      appliedX = latestX;
+      const width = clampThreadRailWidth(startWidth + latestX - startX, options.maxWidth?.());
+      appliedWidth = width;
       if (width !== options.width()) options.setWidth(width);
     };
     const preventSelection = (selection: Event) => selection.preventDefault();
@@ -77,7 +84,7 @@ export function createThreadRailResize(options: Readonly<{
       delete handle.dataset.resizing;
       if (handle.hasPointerCapture(pointerID)) handle.releasePointerCapture(pointerID);
       flush();
-      if (options.width() !== startWidth) options.save(options.width());
+      if (appliedWidth !== startWidth) options.save(appliedWidth);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
@@ -88,7 +95,7 @@ export function createThreadRailResize(options: Readonly<{
   };
   const nudge = (delta: number) => {
     stop();
-    const width = clampThreadRailWidth(options.width() + delta);
+    const width = clampThreadRailWidth(options.width() + delta, options.maxWidth?.());
     if (width === options.width()) return;
     options.setWidth(width);
     options.save(width);

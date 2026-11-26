@@ -2957,7 +2957,7 @@ SOFTWARE.
 | github.com/ebitengine/purego | v0.9.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/ebitengine/purego@v0.9.1 | Detected from LICENSE. |
 | github.com/floegence/floe-native-apps | v0.27.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floe-native-apps@v0.27.1 | Detected from LICENSE. |
 | github.com/floegence/floeterm/terminal-go | v0.28.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.28.2 | Floegence first-party dependency. |
-| github.com/floegence/floret/v7 | v7.126.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.126.0 | Detected from LICENSE. |
+| github.com/floegence/floret/v7 | v7.129.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.129.1 | Detected from LICENSE. |
 | github.com/floegence/flowersec/flowersec-go/v7 | v7.3.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v7@v7.3.0 | Floegence first-party dependency. |
 | github.com/floegence/redeven-service-templates | v0.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redeven-service-templates@v0.8.2 | Floegence first-party versioned Managed Service template catalog. |
 | github.com/floegence/redevplugin/v3 | v3.44.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redevplugin/v3@v3.44.0 | Floegence first-party dependency. |
@@ -3032,6 +3032,7 @@ SOFTWARE.
 | github.com/quic-go/quic-go | v0.64.1 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/quic-go@v0.64.1 | Detected from LICENSE. |
 | github.com/quic-go/webtransport-go | v0.13.0 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/webtransport-go@v0.13.0 | Detected from LICENSE. |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-style | Runtime | https://pkg.go.dev/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec | Detected from LICENSE. |
+| github.com/rivo/uniseg | v0.4.7 | MIT | Runtime | https://pkg.go.dev/github.com/rivo/uniseg@v0.4.7 | Detected from LICENSE.txt. |
 | github.com/santhosh-tekuri/jsonschema/v5 | v5.3.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/santhosh-tekuri/jsonschema/v5@v5.3.1 | Detected from LICENSE. |
 | github.com/sassoftware/relic/v8 | v8.2.0 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/sassoftware/relic/v8@v8.2.0 | Detected from LICENSE. |
 | github.com/secure-systems-lab/go-securesystemslib | v0.11.1 | MIT | Runtime | https://pkg.go.dev/github.com/secure-systems-lab/go-securesystemslib@v0.11.1 | Detected from LICENSE. |

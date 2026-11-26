@@ -12,7 +12,9 @@ Shared Desktop/Env rows are ThreadID-owned, pins endpoint-owned and details cano
 # Contract
 
 ## Resizing
-One220–380CSSpx desktop preference updates grid at most once/frame; overlay/mobile/companion/embedded sizes remain separate. Primary-pointer gesture settles on release/cancel/capture loss/blur/layout/unmount, cleans resources and saves once; keyboard saves immediately. Storage failure cannot break input or reparse Markdown/history.
+Desktop prefers 272 CSS px (220–512). Inline width reserves 480 px of the local content box; below 700 px use a drawer. Temporary narrowing never overwrites the preference. Desktop drawers retain their 380 px cap; mobile, companion and embedded layouts stay independent. Primary-pointer resizing updates at most once per frame and saves once on settlement; keyboard saves immediately. Storage failure cannot break input or reparse history.
+
+Only an overflowing hovered or keyboard-focused title reveals its full canonical text. Fitting rows keep their normal appearance and no additional tab stop is introduced. Generated names come from Floret; historical, fallback and manual names are not rewritten.
 
 ## Conversation header
 The full-page desktop header uses a 32px row, 12px title and 28px action targets; touch retains 44px targets. Selecting the title edits the existing ThreadID during loading or execution. The pencil appears on hover or keyboard focus and remains visible on touch. Header and sidebar share save/cache ownership.
