@@ -1212,6 +1212,42 @@ describe('Flower bottom decision surface', () => {
     await waitFor(() => !stop());
   });
 
+  it.each(['before-ack', 'after-loss'])('requires a fresh click for a replacement child (%s)', async order => {
+    clearFlowerSurfaceNotifications();
+    const old = { thread_id: 'leaf', turn_id: 'first', run_id: 'old' };
+    const next = { ...old, turn_id: 'second', run_id: 'replacement' };
+    const first = { thread_id: 'idle-root', request_key: 'first', targets: [old] };
+    const second = { ...first, request_key: 'second', targets: [next] };
+    const root = thread({ thread_id: first.thread_id, status: 'idle', stop_scope: { snapshot: first } });
+    const replace = deferred<void>(), delivered = deferred<void>(), lose = deferred<void>();
+    const stopThread = vi.fn(async (_id: string, input: FlowerStopThreadInput) => {
+      if (input.subtree?.request_key === first.request_key) { await lose.promise; throw new Error('lost acknowledgment'); }
+      return { ok: true, status: 'ended' as const, result: { admitted: [], suppressed: [], already_ended: [next] } };
+    });
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [root], loadThread: async () => liveBootstrap(root, 1), stopThread,
+      connectLiveStream: async function* ({ signal }) {
+        yield { schema_version: 3, kind: 'ready' as const, baseline_complete: true, summaries: [root] };
+        const end = new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+        await Promise.race([replace.promise, end]);
+        if (!signal.aborted) yield { schema_version: 3, kind: 'thread.batch' as const, thread_id: root.thread_id, stop_scope: { snapshot: second } };
+        delivered.resolve(); await end;
+      },
+    });
+    const select = () => runtime.querySelector<HTMLButtonElement>('[data-thread-id="idle-root"] button');
+    await waitFor(() => Boolean(select())); select()!.click();
+    const stop = () => runtime.querySelector<HTMLButtonElement>('[data-flower-primary-action="stop"]');
+    await waitFor(() => Boolean(stop() && !stop()!.disabled)); stop()!.click();
+    await waitFor(() => stopThread.mock.calls.length === 1);
+    if (order === 'after-loss') { lose.resolve(); await waitFor(() => flowerSurfaceNotifications().length === 1); }
+    replace.resolve(); await delivered.promise; await flush();
+    if (order === 'before-ack') { lose.resolve(); await flush(); expect(flowerSurfaceNotifications()).toEqual([]); }
+    expect(stopThread).toHaveBeenCalledTimes(1);
+    await waitFor(() => Boolean(stop() && !stop()!.disabled)); stop()!.click();
+    await waitFor(() => stopThread.mock.calls.length === 2);
+    expect(stopThread.mock.calls.map(call => call[1].subtree)).toEqual([first, second]);
+    expect(stopThread.mock.calls[1][1].client_request_id).not.toBe(stopThread.mock.calls[0][1].client_request_id);
+  });
+
   it('does not steal focus when the user leaves the approval surface during submission', async () => {
     const action = approval('approval-external-focus');
     const approvalThread = thread({

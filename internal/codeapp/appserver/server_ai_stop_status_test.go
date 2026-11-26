@@ -3,18 +3,45 @@ package appserver
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/floegence/redeven/internal/session"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai"
+	"github.com/floegence/redeven/internal/auditlog"
 	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redeven/internal/session"
 )
+
+func TestAIStopPartialReceiptSurvivesHTTPAndAudit(t *testing.T) {
+	audit, err := auditlog.New(auditlog.Options{StateDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{audit: audit}
+	r := httptest.NewRecorder()
+	result := flruntime.StopSubtreeResult{Admitted: []flruntime.ThreadExecutionTarget{{ThreadID: "leaf", TurnID: "turn", RunID: "run"}}}
+	server.writeAIStopReceipt(r, &session.Meta{ChannelID: "channel", EndpointID: "env"}, "root", ai.StopThreadResponse{Status: "partial", Result: &result}, nil)
+	var receipt struct {
+		OK   bool                  `json:"ok"`
+		Data ai.StopThreadResponse `json:"data"`
+	}
+	if err := json.Unmarshal(r.Body.Bytes(), &receipt); err != nil {
+		t.Fatal(err)
+	}
+	if r.Code != http.StatusOK || !receipt.OK || receipt.Data.OK || receipt.Data.Status != "partial" || !reflect.DeepEqual(receipt.Data.Result, &result) {
+		t.Fatalf("partial receipt: HTTP %d %s", r.Code, r.Body.String())
+	}
+	entries, err := audit.List(2)
+	if err != nil || len(entries) != 1 || entries[0].Action != "ai_thread_cancel" || entries[0].Status != "partial" || entries[0].ChannelID != "channel" || entries[0].EnvPublicID != "env" || !reflect.DeepEqual(entries[0].Detail, map[string]any{"thread_id": "root", "status": "partial"}) {
+		t.Fatalf("audit: %+v %v", entries, err)
+	}
+}
 
 func TestAIThreadActionHTTPStatusMapsStopOutcome(t *testing.T) {
 	t.Parallel()

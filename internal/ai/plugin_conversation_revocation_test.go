@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -18,15 +19,20 @@ import (
 )
 
 func TestPluginFlowerRevocationCancelsInFlightProvider(t *testing.T) {
-	testPluginFlowerProviderCancellation(t, false)
+	testPluginFlowerProviderCancellation(t, "revoke")
 }
 
 func TestPluginFlowerExpiryCancelsInFlightProviderWithoutAnotherAction(t *testing.T) {
-	testPluginFlowerProviderCancellation(t, true)
+	testPluginFlowerProviderCancellation(t, "expire")
 }
 
-func testPluginFlowerProviderCancellation(t *testing.T, expiry bool) {
+func TestBoundPluginStopCancelsOnlyAfterAuthorizedCommand(t *testing.T) {
+	testPluginFlowerProviderCancellation(t, "stop")
+}
+
+func testPluginFlowerProviderCancellation(t *testing.T, mode string) {
 	t.Helper()
+	expiry := mode == "expire"
 	started, cancelled := make(chan struct{}, 1), make(chan struct{}, 1)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
@@ -103,7 +109,52 @@ func testPluginFlowerProviderCancellation(t *testing.T, expiry bool) {
 		t.Fatal("valid execution was cancelled")
 	default:
 	}
-	if !expiry {
+	if mode == "stop" {
+		scoped, _, err := svc.pluginConversationContext(ctx, meta, owner, b.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scope, err := svc.flowerStopScope(scoped, meta, identity.ThreadID(c.ThreadID))
+		if err != nil || scope == nil || scope.Snapshot == nil || len(scope.Snapshot.Targets) != 1 {
+			t.Fatalf("plugin scope: %+v %v", scope, err)
+		}
+		snap := scope.Snapshot
+		click := StopThreadRequest{Subtree: snap, ClientRequestID: "stop-click"}
+		if ordinary, err := svc.flowerStopScope(ctx, meta, snap.ThreadID); err != nil || ordinary.Snapshot != nil {
+			t.Fatalf("ordinary projection leaked %v %v", ordinary, err)
+		}
+		if _, err := svc.StopThread(ctx, meta, c.ThreadID, click); !errors.Is(err, pluginflower.ErrUnavailable) {
+			t.Fatalf("ordinary stop: %v", err)
+		}
+		raw, err := json.Marshal(pluginThreadInput[StopThreadRequest]{ThreadID: c.ThreadID, Input: click})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := source
+		cmd.InvocationID = "stop"
+		cmd.TargetMethod = "agent.conversation.client.execute"
+		invoke := func() (json.RawMessage, error) {
+			return svc.PluginFlowerClient(ctx, meta, owner, b.ID, cmd, PluginFlowerClientProtocol, "execute", "turn.stop", raw)
+		}
+		host.revoked.Store(true)
+		if out, err := invoke(); err == nil || len(out) != 0 {
+			t.Fatalf("revoked command: %s %v", out, err)
+		}
+		host.revoked.Store(false)
+		select {
+		case <-cancelled:
+			t.Fatal("denied stop cancelled the provider")
+		default:
+		}
+		out, err := invoke()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var receipt StopThreadResponse
+		if err := json.Unmarshal(out, &receipt); err != nil || !receipt.OK || receipt.Status != "stopping" || receipt.Result == nil || len(receipt.Result.Admitted) != 1 || receipt.Result.Admitted[0] != snap.Targets[0] {
+			t.Fatalf("plugin receipt: %s %v", out, err)
+		}
+	} else if !expiry {
 		host.revoked.Store(true)
 		if err := svc.RevalidatePluginFlowerExecutions(ctx, owner.Installation); err != nil {
 			t.Fatal(err)

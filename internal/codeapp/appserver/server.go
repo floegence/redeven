@@ -1709,6 +1709,22 @@ func writeAIUserTurnError(w http.ResponseWriter, err error) {
 	writeJSON(w, aiThreadActionHTTPStatus(err), response)
 }
 
+// A delivered receipt can contain a confirmed prefix without confirming the
+// whole Stop. Preserve that distinction in both the HTTP body and the audit.
+func (g *Server) writeAIStopReceipt(w http.ResponseWriter, meta *session.Meta, threadID string, resp ai.StopThreadResponse, err error) {
+	if err != nil {
+		g.appendAudit(meta, "ai_thread_cancel", "failure", map[string]any{"thread_id": threadID}, err)
+		writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
+		return
+	}
+	outcome := "success"
+	if !resp.OK {
+		outcome = "partial"
+	}
+	g.appendAudit(meta, "ai_thread_cancel", outcome, map[string]any{"thread_id": threadID, "status": resp.Status}, nil)
+	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
+}
+
 func aiThreadActionHTTPStatus(err error) int {
 	switch {
 	case err == nil:
@@ -6089,17 +6105,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			resp, err := aiSvc.StopThread(r.Context(), meta, threadID, body)
-			if err != nil {
-				g.appendAudit(meta, "ai_thread_cancel", "failure", map[string]any{"thread_id": threadID}, err)
-				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
-				return
-			}
-			auditOutcome := "success"
-			if !resp.OK {
-				auditOutcome = "partial"
-			}
-			g.appendAudit(meta, "ai_thread_cancel", auditOutcome, map[string]any{"thread_id": threadID, "status": resp.Status}, nil)
-			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
+			g.writeAIStopReceipt(w, meta, threadID, resp, err)
 			return
 
 		case action == "" && r.Method == http.MethodDelete:

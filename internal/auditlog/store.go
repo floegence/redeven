@@ -25,7 +25,7 @@ type Entry struct {
 	// Action is a short, stable identifier (e.g. "session_opened", "codespace_start").
 	Action string `json:"action"`
 
-	// Status is "success" or "failure".
+	// An action may report a partial outcome when only a prefix is confirmed.
 	Status string `json:"status"`
 
 	// Error is a human-readable error summary (best-effort, non-secret).

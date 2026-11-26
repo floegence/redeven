@@ -1345,6 +1345,21 @@ describe('Local Environment Flower surface adapter', () => {
     expect(calls[0].body).toEqual(target);
   });
 
+  it('keeps the frozen subtree and validates a partial runtime receipt', async () => {
+    const leaf = { thread_id: 'leaf', turn_id: 'turn', run_id: 'run' };
+    const sibling = { ...leaf, thread_id: 'sibling' };
+    const input = { subtree: { thread_id: 'root', request_key: 'tree', targets: [leaf, sibling] }, client_request_id: 'click' };
+    const calls: RuntimeFlowerRequest[] = [];
+    const bridge = bridgeFor(request => {
+      calls.push(request);
+      return calls.length === 1 ? { ok: false, status: 'partial', result: { admitted: [leaf], suppressed: null, already_ended: null } } : { ok: true };
+    });
+    const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge);
+    await expect(adapter.stopThread('root', input)).resolves.toEqual({ ok: false, status: 'partial', result: { admitted: [leaf], suppressed: [], already_ended: [] } });
+    await expect(adapter.stopThread('root', input)).rejects.toThrow('invalid subtree Stop evidence');
+    expect(calls.map(({ method, path, body }) => ({ method, path, body }))).toEqual(Array(2).fill({ method: 'POST', path: '/_redeven_proxy/api/ai/threads/root/cancel', body: input }));
+  });
+
   it('retries the canonical provider continuation and loads canonical detail', async () => {
     const calls: RuntimeFlowerRequest[] = [];
     const bridge = bridgeFor((request) => {
