@@ -30,8 +30,8 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
   dispose = render(() => <FlowerContextCompactionDivider copy={copy} decoration={{
     decoration_id: 'context-compaction:one', kind: 'context_compaction', ordinal: 0,
     anchor: { target_kind: 'message', message_id: 'message-1', edge: 'after' },
-    compaction: { operation_id: 'one', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', reason: 'threshold', trigger: 'pre_request', tokens_before: 159143, tokens_after_estimate: 17462, updated_at_ms: 1,
-      decision: { pressure: { compaction_needed: true, projected_input_tokens: 480000, threshold_tokens: 472500, context_window_tokens: 525000, request_safe_limit_tokens: 500000, pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' },
+    compaction: { operation_id: 'one', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', reason: 'threshold', trigger: 'pre_request', tokens_before: 316799, tokens_after_estimate: 18470, updated_at_ms: 1,
+      decision: { pressure: { compaction_needed: true, projected_input_tokens: 291778, threshold_tokens: 290430, context_window_tokens: 322700, confidence: 'approximate', pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' },
         before: { payload_fingerprint: 'trigger', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {}, calibration_request_id: 'qualified-request' },
         after: { payload_fingerprint: 'replacement', provider: 'test', model: 'model', estimated_input_tokens: 37594, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {} } },
     },
@@ -40,11 +40,10 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
   await userEvent.hover(trigger);
   const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
   await expect.poll(() => getComputedStyle(tooltip).opacity).toBe('1');
-  expect(trigger.textContent).toContain(copy.chat.compactionDivider.threshold('480k', '472.5k'));
+  const threshold = copy.chat.compactionDivider.threshold('291.8k', '290.4k');
+  expect(trigger.textContent).toBe(`${copy.chat.compactionDivider.compacted} · ${threshold}`);
   expect(trigger.scrollWidth).toBeLessThanOrEqual(trigger.clientWidth);
-  expect(tooltip.textContent).toContain(copy.chat.compactionDivider.tokenChange('159.1k', '17.5k'));
-  expect(tooltip.textContent).toContain(copy.chat.compactionDivider.measuredHistory);
-  expect(tooltip.textContent).toContain('525k');
+  expect(tooltip.textContent).toBe([threshold, `${copy.settings.dialog.contextWindow}: 322.7k`, copy.chat.compactionDivider.executionReference].join(' · '));
   expect(tooltip.scrollWidth).toBeLessThanOrEqual(tooltip.clientWidth);
   const bounds = tooltip.getBoundingClientRect();
   expect(bounds.left).toBeGreaterThanOrEqual(0);
@@ -79,10 +78,8 @@ it('uses the local floating layer inside a transformed Workbench and stays dismi
         <FlowerContextCompactionDivider copy={DEFAULT_FLOWER_SURFACE_COPY} decoration={{
           decoration_id: 'context-compaction:projected', kind: 'context_compaction', ordinal: 0,
           anchor: { target_kind: 'message', message_id: 'message-1', edge: 'after' },
-          compaction: { operation_id: 'projected', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', tokens_before: 159143, tokens_after_estimate: 17462, updated_at_ms: 1,
-            decision: { pressure: { projected_input_tokens: 480000, threshold_tokens: 472500, request_safe_limit_tokens: 500000, pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' },
-              before: { payload_fingerprint: 'trigger', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {}, calibration_request_id: 'qualified-request' },
-              after: { payload_fingerprint: 'replacement', provider: 'test', model: 'model', estimated_input_tokens: 37594, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {} } },
+          compaction: { operation_id: 'projected', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', reason: 'threshold', trigger: 'pre_request', updated_at_ms: 1,
+            decision: { pressure: { compaction_needed: true, projected_input_tokens: 480000, threshold_tokens: 472500 } },
           },
         }} />
         <button type="button">After compaction</button>
@@ -97,7 +94,7 @@ it('uses the local floating layer inside a transformed Workbench and stays dismi
   const surface = host.querySelector<HTMLElement>('[data-testid="surface-host"]')!;
   expect(tooltip.closest('[data-floe-surface-portal-layer="true"]')).toBe(trigger.closest('[data-floe-surface-portal-layer="true"]'));
   expect(getComputedStyle(tooltip.closest('[data-floe-surface-floating-layer]')!).position).toBe('absolute');
-  expect(tooltip.textContent).toBe('Message text estimate: ≈ 159.1k → 17.5k tokens');
+  expect(tooltip.textContent).toBe(DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider.threshold('480k', '472.5k'));
   expect(tooltip.scrollHeight).toBeLessThanOrEqual(tooltip.clientHeight);
   expect(tooltip.style.position).toBe('');
   expect(tooltip.style.left).toBe('');
@@ -217,11 +214,10 @@ it('updates a concise open detail through running, cancelled, failed and success
   }} />, host);
   const trigger = host.querySelector<HTMLElement>('.flower-compaction-divider-pill')!;
   trigger.focus();
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Preparing summary · Message text estimate: ≈ 128.4k tokens');
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Preparing summary');
   for (const [status, detail] of [
     ['cancelled', 'Compression stopped.'],
     ['failed', 'No summary was generated.'],
-    ['compacted', 'Message text estimate: ≈ 128.4k → 24.6k tokens'],
   ] as const) {
     setCompaction(value => ({ ...value, status, phase: 'complete', tokens_after_estimate: 24600 }));
     const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
@@ -229,6 +225,10 @@ it('updates a concise open detail through running, cancelled, failed and success
     await expect.poll(() => tooltip.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top - 4);
     expect(tooltip.getBoundingClientRect().height).toBeLessThan(52);
   }
+  setCompaction(value => ({ ...value, status: 'compacted', tokens_after_estimate: 24600 }));
+  await expectTooltipDismissed();
+  expect(trigger.textContent).toBe('Context compacted');
+  expect(trigger.hasAttribute('aria-describedby')).toBe(false);
 });
 
 it.each(['en-US', 'zh-CN', 'de-DE'] as const)('explains byte capacity without clipping on a narrow screen in %s', async locale => {

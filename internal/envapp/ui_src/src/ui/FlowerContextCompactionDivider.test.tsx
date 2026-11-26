@@ -8,16 +8,22 @@ import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); dispose = undefined; document.body.replaceChildren(); });
 
-it('shows only a concise message estimate and dismisses by keyboard, outside pointer and focus', () => {
+const threshold = {
+  trigger: 'pre_request', reason: 'threshold',
+  decision: { pressure: { compaction_needed: true, projected_input_tokens: 291778, threshold_tokens: 290430 } },
+};
+const thresholdLabel = DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider.threshold('291.8k', '290.4k');
+
+it('shows the trigger projection and dismisses by keyboard, outside pointer and focus', () => {
   const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => <FlowerContextCompactionDivider copy={DEFAULT_FLOWER_SURFACE_COPY} decoration={{
     decoration_id: 'context-compaction:one', kind: 'context_compaction', ordinal: 0,
     anchor: { target_kind: 'message', message_id: 'message-1', edge: 'after' },
-    compaction: { operation_id: 'one', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', tokens_before: 159143, tokens_after_estimate: 17462, updated_at_ms: 1 },
+    compaction: { ...threshold, operation_id: 'one', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', tokens_before: 316799, tokens_after_estimate: 18470, updated_at_ms: 1 },
   }} />, host);
   const trigger = host.querySelector<HTMLElement>('[role="button"]')!;
   trigger.focus();
-  expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')?.textContent).toBe('Message text estimate: ≈ 159.1k → 17.5k tokens');
+  expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')?.textContent).toBe(thresholdLabel);
   trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')).toBeNull();
   expect(document.activeElement).toBe(trigger);
@@ -38,7 +44,7 @@ it('closes the floating detail when hidden and can reopen after disclosure', () 
   dispose = render(() => <FlowerContextCompactionDivider visible={visible()} copy={DEFAULT_FLOWER_SURFACE_COPY} decoration={{
     decoration_id: 'context-compaction:visible', kind: 'context_compaction', ordinal: 0,
     anchor: { target_kind: 'message', message_id: 'message-1', edge: 'after' },
-    compaction: { operation_id: 'visible', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', tokens_before: 159143, tokens_after_estimate: 17462, updated_at_ms: 1 },
+    compaction: { ...threshold, operation_id: 'visible', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', updated_at_ms: 1 },
   }} />, host);
   const trigger = host.querySelector<HTMLElement>('[role="button"]')!;
   trigger.focus();
@@ -53,7 +59,7 @@ it('closes the floating detail when hidden and can reopen after disclosure', () 
   expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')).not.toBeNull();
 });
 
-it('explains unavailable historical estimates without inventing token totals', () => {
+it('leaves historical success without trigger evidence as a noninteractive label', () => {
   const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => <FlowerContextCompactionDivider copy={DEFAULT_FLOWER_SURFACE_COPY} decoration={{
     decoration_id: 'context-compaction:historical', kind: 'context_compaction', ordinal: 0,
@@ -62,10 +68,10 @@ it('explains unavailable historical estimates without inventing token totals', (
   }} />, host);
   const trigger = host.querySelector<HTMLElement>('.flower-compaction-divider-pill')!;
   expect(trigger.textContent).toBe('Context compacted');
-  expect(trigger.getAttribute('role')).toBe('button');
-  expect(trigger.tabIndex).toBe(0);
+  expect(trigger.hasAttribute('role')).toBe(false);
+  expect(trigger.tabIndex).toBe(-1);
   trigger.click();
-  expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')?.textContent).toBe('Token counts unavailable.');
+  expect(document.querySelector('[role="tooltip"]')).toBeNull();
 });
 
 it('keeps failure details and an independent icon retry with a focus tooltip', async () => {
@@ -131,21 +137,21 @@ it('keeps keyboard focus on the status when an accepted retry removes its action
   expect(document.activeElement).toBe(host.querySelector('.flower-compaction-divider-pill'));
 });
 
-it('updates an open tooltip when canonical estimates become unavailable and return', () => {
+it('keeps an open trigger explanation stable as message estimates change', () => {
   const host = document.createElement('div'); document.body.append(host);
   const [tokens, setTokens] = createSignal<number | undefined>(20000);
   dispose = render(() => <FlowerContextCompactionDivider copy={DEFAULT_FLOWER_SURFACE_COPY} decoration={{
     decoration_id: 'context-compaction:updated', kind: 'context_compaction', ordinal: 0,
     anchor: { target_kind: 'message', message_id: 'message-1', edge: 'after' },
-    compaction: { operation_id: 'updated', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', tokens_before: 150000, tokens_after_estimate: tokens(), updated_at_ms: 1 },
+    compaction: { ...threshold, operation_id: 'updated', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', tokens_before: 150000, tokens_after_estimate: tokens(), updated_at_ms: 1 },
   }} />, host);
   const trigger = host.querySelector<HTMLElement>('[role="button"]')!;
   trigger.focus();
   expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')).not.toBeNull();
   setTokens(undefined);
-  expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')?.textContent).toBe('Token counts unavailable.');
+  expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')?.textContent).toBe(thresholdLabel);
   expect(trigger.hasAttribute('aria-describedby')).toBe(true);
   expect(trigger.tabIndex).toBe(0);
   setTokens(21000);
-  expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')?.textContent).toBe('Message text estimate: ≈ 150k → 21k tokens');
+  expect(document.querySelector('[role="tooltip"]:not([aria-hidden="true"])')?.textContent).toBe(thresholdLabel);
 });

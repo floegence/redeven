@@ -374,7 +374,8 @@ describe('completed turn process disclosure', () => {
       anchor: { target_kind: 'message' as const, message_id: 'progress', edge: 'after' as const },
       compaction: { operation_id: id, turn_id: turnID, canonical_ordinal: ordinal, phase: 'complete' as const,
         status: 'compacted' as const, tokens_before: 150000, tokens_after_estimate: 20000, updated_at_ms: 1,
-        decision: { pressure: {}, after: { payload_fingerprint: 'validated', provider: 'test', model: 'model', estimated_input_tokens: 37594, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {} } } },
+        trigger: turnID === 'manual' ? 'manual' : 'pre_request', reason: turnID === 'manual' ? 'manual' : 'threshold',
+        decision: turnID === 'manual' ? undefined : { pressure: { compaction_needed: true, projected_input_tokens: 291778, threshold_tokens: 290430 } } },
     });
     const decorations = [decoration('first', 'turn', 7), decoration('second', 'turn', 8), decoration('third', 'turn', 9), decoration('manual', 'manual', 10)];
     const terminal = current(true, { turns: [turn(), turn({ turn_id: 'manual', run_id: 'manual-run', kind: 'context_compaction', intermediate_item_ids: [], final_item_ids: [] })] });
@@ -391,7 +392,8 @@ describe('completed turn process disclosure', () => {
     trigger.focus();
     const tooltip = () => document.getElementById(trigger.getAttribute('aria-describedby') ?? '');
     await waitFor(() => tooltip()?.getAttribute('role') === 'tooltip');
-    expect(tooltip()?.textContent).toBe('Message text estimate: ≈ 150k → 20k tokens');
+    expect(tooltip()?.textContent).toBe('Estimated input ≈ 291.8k · Compression threshold 290.4k tokens');
+    expect(divider('manual').querySelector('[role="button"]')).toBeNull();
     summary(root)!.click();
     await waitFor(() => collapsed('third'));
     expect(tooltip()).toBeNull();

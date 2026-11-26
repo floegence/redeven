@@ -838,9 +838,6 @@ export type FlowerSurfaceCopy = Readonly<{
       compactingDetail: string;
       cancelledDetail: string;
       failedDetail: string;
-      unavailableDetail: string;
-      tokenChange: (before: string, after: string) => string;
-      messageEstimate: (tokens: string) => string;
       threshold: (input: string, limit: string) => string;
       measuredHistory: string;
       executionReference: string;
@@ -1434,9 +1431,6 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       compactingDetail: 'Preparing summary',
       cancelledDetail: 'Compression stopped.',
       failedDetail: 'No summary was generated.',
-      unavailableDetail: 'Token counts unavailable.',
-      tokenChange: (before, after) => 'Message text estimate: ≈ ' + before + ' → ' + after + ' tokens',
-      messageEstimate: (tokens) => 'Message text estimate: ≈ ' + tokens + ' tokens',
       threshold: (input, limit) => `Estimated input ≈ ${input} · Compression threshold ${limit} tokens`,
       measuredHistory: 'Prior measured input plus estimated additions',
       executionReference: 'Based on the previous server execution and estimated additions',

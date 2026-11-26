@@ -153,22 +153,22 @@ describe('flower context presentation', () => {
     expect(compactionDividerLabel(compaction({ status: 'checkpoint' }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('Context checkpoint');
   });
 
-  it('prefers token deltas for compaction details and falls back to errors or reasons', () => {
+  it('shows errors and noop reasons without using message counts as a fallback', () => {
     expect(compactionDividerDetail(compaction({
       tokens_before: 60_000,
       tokens_after_estimate: 488,
       error: 'ignored',
-    }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('Message text estimate: ≈ 60k → 488 tokens');
+    }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('');
     expect(compactionDividerDetail(compaction({
       tokens_before: undefined,
       tokens_after_estimate: undefined,
-      error: 'summary failed',
+      status: 'failed', error: 'summary failed',
       reason: 'threshold',
     }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('summary failed');
     expect(compactionDividerDetail(compaction({
       reason: 'threshold',
       trigger: 'pre_request',
-    }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('Token counts unavailable.');
+    }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('');
     expect(compactionDividerDetail(compaction({
       status: 'noop',
       reason: 'context_too_small',
@@ -238,11 +238,21 @@ describe('request source attribution', () => {
   });
 });
 
-it('keeps canonical decision diagnostics out of the concise message estimate', () => {
+it('shows only the input projection that actually triggered automatic compaction', () => {
+  const copy = DEFAULT_FLOWER_SURFACE_COPY;
+  const detail = compactionDividerDetail(compaction({
+    reason: 'threshold', trigger: 'pre_request', tokens_before: 316799, tokens_after_estimate: 18470,
+    decision: { pressure: { compaction_needed: true, pressure_source: 'usage_anchored_delta', confidence: 'approximate',
+      projected_input_tokens: 291778, threshold_tokens: 290430, context_window_tokens: 322700 } },
+  }), copy);
+  expect(detail).toBe([copy.chat.compactionDivider.threshold('291.8k', '290.4k'), `${copy.settings.dialog.contextWindow}: 322.7k`, copy.chat.compactionDivider.executionReference].join(' · '));
+});
+
+it('does not substitute a candidate estimate or message count for missing trigger evidence', () => {
   const candidate = { payload_fingerprint: 'frozen', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture_v5', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {} };
   const decision = { pressure: { projected_input_tokens: 480000, threshold_tokens: 472500, request_safe_limit_tokens: 500000, pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' }, before: candidate, after: { ...candidate, estimated_input_tokens: 37594 } };
-  expect(compactionDividerDetail(compaction({ tokens_before: 159143, tokens_after_estimate: 17462, decision }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('Message text estimate: ≈ 159.1k → 17.5k tokens');
-  expect(compactionDividerDetail(compaction({ decision }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('Token counts unavailable.');
+  expect(compactionDividerDetail(compaction({ tokens_before: 159143, tokens_after_estimate: 17462, decision }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('');
+  expect(compactionDividerDetail(compaction({ decision }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('');
 });
 
 it('explains automatic token pressure from the frozen decision only', () => {
@@ -253,7 +263,7 @@ it('explains automatic token pressure from the frozen decision only', () => {
   expect(detail).toContain(copy.chat.compactionDivider.threshold('230.5k', '224.1k'));
   expect(detail).toContain(copy.chat.compactionDivider.estimatedHistory);
   expect(detail).toContain('249k');
-  expect(detail).toContain(copy.chat.compactionDivider.messageEstimate('107.3k'));
+  expect(detail).not.toContain('107.3k');
   for (const alternate of [{ ...operation, decision: undefined }, { ...operation, reason: 'manual' }, { ...operation, decision: { pressure: { ...pressure, threshold_tokens: undefined } } }]) {
     expect(compactionDividerDetail(alternate, copy)).not.toContain('224.1k');
   }
@@ -261,11 +271,11 @@ it('explains automatic token pressure from the frozen decision only', () => {
 
 it('keeps every lifecycle detail short without claiming unsuccessful token savings', () => {
   const copy = DEFAULT_FLOWER_SURFACE_COPY;
-  expect(compactionDividerDetail(compaction({ status: 'compacting', tokens_before: 128400 }), copy)).toBe('Preparing summary · Message text estimate: ≈ 128.4k tokens');
+  expect(compactionDividerDetail(compaction({ status: 'compacting', tokens_before: 128400 }), copy)).toBe('Preparing summary');
   expect(compactionDividerDetail(compaction({ status: 'compacting' }), copy)).toBe('Preparing summary');
   expect(compactionDividerDetail(compaction({ status: 'cancelled', tokens_before: 128400, tokens_after_estimate: 24600 }), copy)).toBe('Compression stopped.');
   expect(compactionDividerDetail(compaction({ status: 'failed' }), copy)).toBe('No summary was generated.');
-  expect(compactionDividerDetail(compaction({ tokens_before: 128400, tokens_after_estimate: 24600 }), copy)).toBe('Message text estimate: ≈ 128.4k → 24.6k tokens');
+  expect(compactionDividerDetail(compaction({ tokens_before: 128400, tokens_after_estimate: 24600 }), copy)).toBe('');
   const error = 'tool history message 2 has unmatched result "call_00_Qt94NlrrbYFkmB4OBGuS4234"';
   expect(compactionDividerDetail(compaction({ status: 'failed', error }), copy)).toBe(error);
 });
@@ -279,13 +289,13 @@ describe('independent request byte capacity', () => {
     } }), DEFAULT_FLOWER_SURFACE_COPY);
     expect(detail).toContain('33.11 MiB');
     expect(detail).toContain('32.00 MiB');
-    expect(detail).toContain('Message text estimate');
+    expect(detail).not.toContain('169.2k');
     expect(detail).not.toContain('100%');
   });
-  it('does not fabricate server byte counts and labels historical message estimates', () => {
+  it('does not fabricate server byte counts or fall back to historical message estimates', () => {
     const detail = compactionDividerDetail(compaction({ decision: { pressure: {}, capacity: { kind: 'request_bytes', stage: 'response', source: 'provider' } } }), DEFAULT_FLOWER_SURFACE_COPY);
     expect(detail).toContain('HTTP 413'); expect(detail).not.toContain('MiB');
-    expect(compactionDividerDetail(compaction({ tokens_before: 100, tokens_after_estimate: 50 }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('Message text estimate: ≈ 100 → 50 tokens');
+    expect(compactionDividerDetail(compaction({ tokens_before: 100, tokens_after_estimate: 50 }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('');
   });
 });
 
