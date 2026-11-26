@@ -22,8 +22,11 @@ if [[ "$(node --version)" != "v$EXPECTED_NODE" ]]; then
   echo "Use Node.js $EXPECTED_NODE from .node-version." >&2
   exit 2
 fi
-corepack pnpm --dir "$ROOT_DIR/desktop" exec tsc -p tsconfig.center.json --noEmit
-corepack pnpm --dir "$ROOT_DIR/desktop" exec vite build --config vite.center.config.mjs
+(
+  cd "$ROOT_DIR/desktop"
+  corepack pnpm exec tsc -p tsconfig.center.json --noEmit
+  corepack pnpm exec vite build --config vite.center.config.mjs
+)
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR=$(cd -- "$OUTPUT_DIR" && pwd)
 GOWORK=off CGO_ENABLED=0 go -C "$ROOT_DIR" build -trimpath \

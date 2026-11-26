@@ -279,9 +279,10 @@ jobs:
         with:
           node-version-file: .node-version
       - name: Install Center UI dependencies
+        working-directory: desktop
         run: |
           corepack enable
-          corepack pnpm --dir desktop install --frozen-lockfile
+          corepack pnpm install --frozen-lockfile
       - name: Build independent Center
         env:
           GOOS: linux

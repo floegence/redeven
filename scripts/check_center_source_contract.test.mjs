@@ -51,3 +51,14 @@ test('routine Center checks remain bounded while explicit browser qualification 
   assert.match(gate, /check_center\.sh"? --contracts-only/);
   assert.doesNotMatch(gate, /check_center\.sh --browser/);
 });
+
+test('Center checks, packaging and release resolve pnpm from its owning package', () => {
+  for (const name of ['scripts/check_center.sh', 'scripts/build_center.sh']) {
+    const script = read(name);
+    assert.match(script, /cd (?:desktop|"\$ROOT_DIR\/desktop")\n\s+corepack pnpm exec tsc/u);
+    assert.doesNotMatch(script, /corepack pnpm --dir/u);
+  }
+  const install = read('.github/workflows/release.yml').split('- name: Install Center UI dependencies')[1]?.split('\n      - name:')[0];
+  assert.match(install, /working-directory: desktop/u);
+  assert.match(install, /corepack pnpm install --frozen-lockfile/u);
+});

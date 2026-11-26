@@ -6,12 +6,14 @@ cd "$ROOT_DIR"
 node --test scripts/check_center_source_contract.test.mjs scripts/qualification_protocol.test.mjs
 GOWORK=off go run ./cmd/center-contracts --check
 GOWORK=off go test ./cmd/redeven-center ./internal/environmentcenter ./internal/webbinding ./internal/webconnector ./internal/accessgate -count=1
-corepack pnpm --dir desktop exec tsc -p tsconfig.center.json --noEmit
-corepack pnpm --dir desktop exec vitest run tests/envCenterContract.test.ts tests/centerCatalog.test.ts
-if [[ "${1:-}" == "--contracts-only" ]]; then
-  exit 0
-fi
-corepack pnpm --dir desktop exec vite build --config vite.center.config.mjs
+(
+  cd desktop
+  corepack pnpm exec tsc -p tsconfig.center.json --noEmit
+  corepack pnpm exec vitest run tests/envCenterContract.test.ts tests/centerCatalog.test.ts
+  if [[ "${1:-}" != "--contracts-only" ]]; then
+    corepack pnpm exec vite build --config vite.center.config.mjs
+  fi
+)
 if [[ "${1:-}" == "--browser" ]]; then
   # Use the same native terminal engine as the shipped Runtime.
   for browser in chromium firefox webkit; do
