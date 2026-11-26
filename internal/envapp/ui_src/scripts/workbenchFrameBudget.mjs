@@ -21,3 +21,35 @@ export function frameBudget(times, start = times[0], end = times.at(-1)) {
   const maxMs = gaps.at(-1);
   return { minimumFps, p95Ms, maxMs, passed: minimumFps >= 50 && p95Ms <= 20.1 && maxMs <= 50.1 };
 }
+
+export function recordWorkbenchSample(report, {name, visit, actionMs, pressure}, trace) {
+  const {times, motion, moves, pointerDown, pointerUp, traveled, interruptions} = trace;
+  try {
+    const result = { name, visit, actionMs, ...frameBudget(times), times };
+    if (name === 'pan') {
+      result.camera = frameBudget(motion);
+      result.passed &&= result.camera.minimumFps >= 50;
+      if (pressure) {
+        assert(traveled, 'camera did not follow the held drag');
+        result.heldMs = pointerUp - pointerDown;
+        const moving = motion.filter(stamp => stamp > pointerDown && stamp < pointerUp);
+        result.firstMoveMs = moves[0] - pointerDown;
+        result.firstMotionMs = moving[0] - pointerDown;
+        result.finalMotionToReleaseMs = pointerUp - moving.at(-1);
+        result.trustedMoves = moves.length;
+        result.heldCamera = frameBudget(moving, pointerDown, pointerUp);
+        result.heldTrace = { pointerDown, pointerUp, motion: moving, moves, interruptions };
+        result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
+      }
+    } else if (name === 'Activity' || name === 'Workbench') {
+      result.passed = actionMs <= (pressure ? 2500 : 500);
+    } else {
+      result.passed &&= actionMs <= 200;
+    }
+    report.samples.push(result);
+    return result;
+  } catch (error) {
+    report.incompleteSample = {name, visit, actionMs, pressure, trace};
+    throw error;
+  }
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { frameBudget } from './workbenchFrameBudget.mjs';
+import { frameBudget, recordWorkbenchSample } from './workbenchFrameBudget.mjs';
 
 test('every complete rolling second meets 50 FPS, including the tail', () => {
   const stamps = Array.from({length: 201}, (_, index) => index * 20);
@@ -17,4 +17,22 @@ test('held input includes leading and trailing stalls without counting either bo
   assert.equal(frameBudget(motion, 0, 3100).minimumFps, 0);
   assert.equal(frameBudget(motion, 0, 3100).maxMs, 1100);
   assert.equal(frameBudget(motion, 1000, 2100).minimumFps, 57);
+});
+
+test('short camera coverage preserves the original failure and its input trace', () => {
+  const times = Array.from({length: 630}, (_, index) => index * 20);
+  const trace = {times, pointerDown: 10, pointerUp: 12010, traveled: true, moves: [20, 100, 700, 12000], motion: [40, 720], interruptions: []};
+  const report = {samples: []};
+  assert.throws(() => recordWorkbenchSample(report, {name: 'pan', actionMs: 12000, pressure: true}, trace), /need at least one second of frames/);
+  assert.deepEqual(report.samples, []);
+  assert.deepEqual(JSON.parse(JSON.stringify(report.incompleteSample)), {name: 'pan', actionMs: 12000, pressure: true, trace});
+});
+
+test('a scored frame-budget failure remains a completed sample', () => {
+  const times = [0, 100, 1000, 1200];
+  const report = {samples: []};
+  const result = recordWorkbenchSample(report, {name: 'FlowerList', visit: 'first', actionMs: 30, pressure: true}, {times});
+  assert.deepEqual(result, {name: 'FlowerList', visit: 'first', actionMs: 30, ...frameBudget(times), times});
+  assert.equal(result.passed, false);
+  assert.deepEqual(report, {samples: [result]});
 });

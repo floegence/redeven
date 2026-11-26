@@ -6,7 +6,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, webkit } from 'playwright';
 import { openEnvPage, readTLSServerSPKIHash, startRuntime, stopRuntime } from './checkSemanticTerminalCarrier.mjs';
-import { frameBudget } from './workbenchFrameBudget.mjs';
+import { recordWorkbenchSample } from './workbenchFrameBudget.mjs';
 import { qualifyFlowerPan } from './fixtures/workbenchFlowerPan.mjs';
 
 const args = process.argv.slice(2);
@@ -89,33 +89,12 @@ async function sample(page, name, action, landmark, visit) {
   const actionMs = await page.evaluate(() => Math.round((globalThis.qualificationTrace.ready ?? performance.now()) - globalThis.qualificationTrace.pointerDown));
   assert(Number.isFinite(actionMs), 'missing trusted pointer input');
   await page.waitForTimeout(1250);
-  const {times, motion, moves, pointerDown, pointerUp, traveled, interruptions} = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
+  const trace = await page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(() => {
     const trace = globalThis.qualificationTrace;
     delete globalThis.qualificationTrace;
     resolve(trace);
   })));
-  const result = { name, visit, actionMs, ...frameBudget(times), times };
-  if (name === 'pan') {
-    result.camera = frameBudget(motion);
-    result.passed &&= result.camera.minimumFps >= 50;
-    if (pressure) {
-      assert(traveled, 'camera did not follow the held drag');
-      result.heldMs = pointerUp - pointerDown;
-      const moving = motion.filter(stamp => stamp > pointerDown && stamp < pointerUp);
-      result.firstMoveMs = moves[0] - pointerDown;
-      result.firstMotionMs = moving[0] - pointerDown;
-      result.finalMotionToReleaseMs = pointerUp - moving.at(-1);
-      result.trustedMoves = moves.length;
-      result.heldCamera = frameBudget(moving, pointerDown, pointerUp);
-      result.heldTrace = { pointerDown, pointerUp, motion: moving, moves, interruptions };
-      result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
-    }
-  } else if (name === 'Activity' || name === 'Workbench') {
-    result.passed = actionMs <= (pressure ? 2500 : 500);
-  } else {
-    result.passed &&= actionMs <= 200;
-  }
-  report.samples.push(result);
+  const result = recordWorkbenchSample(report, {name, visit, actionMs, pressure}, trace);
   console.log(name, result.minimumFps, result.p95Ms.toFixed(1), result.maxMs.toFixed(1), actionMs);
 }
 
