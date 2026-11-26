@@ -331,6 +331,7 @@ const (
 )
 
 type localUIRoute struct {
+	entry                  *session.LocalEntryLease
 	privateWindowTransport bool
 	kind                   localUIRouteKind
 	codeSpaceID            string
@@ -347,6 +348,10 @@ const LocalUIPortForwardBrowserSessionCookieName = "__redeven_web_service_browse
 
 func WithLocalUIEnvRoute(r *http.Request) *http.Request {
 	return withLocalUIRoute(r, localUIRoute{kind: localUIRouteEnv})
+}
+
+func WithLiveLocalUIEnvRoute(r *http.Request, current func() bool) *http.Request {
+	return withLocalUIRoute(r, localUIRoute{kind: localUIRouteEnv, entry: &session.LocalEntryLease{Current: current}})
 }
 
 func WithLocalUIPluginRoute(r *http.Request, channelID string) *http.Request {
@@ -2451,6 +2456,7 @@ func localSessionMetaForRoute(route localUIRoute, cap config.PermissionSet) *ses
 
 	return &session.Meta{
 		ChannelID:         LocalUIChannelID,
+		LocalEntry:        route.entry,
 		EndpointID:        localEnvPublicID,
 		FloeApp:           floeApp,
 		CodeSpaceID:       codeSpaceID,

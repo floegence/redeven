@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Flower Agent Plugins
 tags: [ai, flower, plugins, skills, mcp, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -35,6 +35,8 @@ SecretsStore schema5 stores immutable write-only refs,never listed/audited value
 Explicit GitHub auto-check preference defaults enabled,<=once/6h,availability only. Apply repeats preparation/review; checks never download/apply/enable/execute.
 
 ## Projection/authority
+Chat/CLI `prepare` stages an explicit source, `status` reads its owner-bound receipt and `commit` binds the digest and selected component keys. `list` exposes configured catalog IDs; `catalog_fetch` may contact only the selected configured source. `plugin_set_enabled` uses installation revision without replacing the package. No agent-facing credential or trust-source mutation. [Extension entry points](../ui/flower-extensions.md) owns carrier/admission rules.
+
 Use existing Skills/MCP managers,not copies. Skills bind plugin name/install UUID/name; MCP install/digest/component/revision/credential/schema. Reject namespaced standalone writes. Readers inspect; authenticated admins manage; stdio additionally write+execute.
 
 Every skill read/MCP call resolves authority and leases resource. Digest mismatch rejects; update/uninstall cannot retire leased install,disable blocks new dispatch immediately. Recheck MCP config after connect/before dispatch. Floret owns in-flight/unknown-effect semantics,no replay. Explicit checks discover tools without bypassing conversation permissions.

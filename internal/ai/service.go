@@ -55,22 +55,23 @@ const (
 )
 
 type Options struct {
-	Automation             *automation.Store
-	AutomationAuthorize    func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
-	ChatGPT                *chatgpt.Client
-	PlatformHTTPTransport  func() (http.RoundTripper, error)
-	PluginCreation         *plugincreation.Service
-	PluginFlower           *pluginflower.Store
-	PluginFlowerHost       PluginFlowerHost
-	Tessiven               *tessiven.Service
-	TessivenResources      *tessiven.ResourceBackend
-	Logger                 *slog.Logger
-	StateDir               string
-	ModelCatalogDir        string
-	BuildVersion           string
-	DeferExecution         bool
-	skipStorageMaintenance bool
-	temporaryParent        *Service
+	ResolveExtensionSession func(string) (*session.Meta, bool)
+	Automation              *automation.Store
+	AutomationAuthorize     func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	ChatGPT                 *chatgpt.Client
+	PlatformHTTPTransport   func() (http.RoundTripper, error)
+	PluginCreation          *plugincreation.Service
+	PluginFlower            *pluginflower.Store
+	PluginFlowerHost        PluginFlowerHost
+	Tessiven                *tessiven.Service
+	TessivenResources       *tessiven.ResourceBackend
+	Logger                  *slog.Logger
+	StateDir                string
+	ModelCatalogDir         string
+	BuildVersion            string
+	DeferExecution          bool
+	skipStorageMaintenance  bool
+	temporaryParent         *Service
 
 	AgentHomeDir                  string
 	Shell                         string
@@ -120,52 +121,53 @@ type Options struct {
 }
 
 type Service struct {
-	sidebarPages           map[string]sidebarPageSnapshot
-	computerSettingsMu     sync.Mutex
-	computerOperations     map[chan struct{}]context.CancelFunc
-	globalRulesMu          sync.Mutex
-	automation             *automation.Store
-	automationAuthorize    func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
-	openAIConnections      *openAIResponsesPool
-	deepSeekImageFiles     *deepSeekImageFileOwners
-	chatGPT                *chatgpt.Client
-	accountMu              sync.Mutex
-	accountTasks           map[string]accountTaskWatch
-	accountUnsubscribe     func()
-	platformHTTPTransport  func() (http.RoundTripper, error)
-	pluginCreation         *plugincreation.Service
-	pluginFlower           *pluginflower.Store
-	temporaryParent        *Service
-	temporaryMu            sync.Mutex
-	temporaryWindows       map[temporaryWindowKey]*temporaryWindow
-	pluginFlowerHost       PluginFlowerHost
-	pluginSelections       map[selectionReviewKey]preparedSelection // guarded by mu
-	pluginExecutionWatches map[string]*pluginExecutionWatch         // guarded by mu
-	pluginApprovalsMu      sync.Mutex
-	pluginApprovals        map[pluginApprovalKey]*pluginApprovalEvidence
-	pluginApprovalReviews  map[string]*pluginApprovalReview
-	pluginUploadsMu        sync.Mutex
-	pluginUploads          map[string]*pluginUploadTransport
-	pluginUploadsClosed    bool
-	tessiven               *tessiven.Service
-	tessivenResources      *tessiven.ResourceBackend
-	buildVersion           string
-	serviceClosing         bool // guarded by mu; fences background worker admission
-	storageGeneration      string
-	log                    *slog.Logger
-	activationMu           sync.Mutex
-	activated              bool
-	serviceClosed          bool
-	closeOnce              sync.Once
-	closeResult            error
-	serviceWorkers         sync.WaitGroup
-	activateFloret         func(context.Context) error
-	suspendFloret          func(context.Context) error
-	floretThreadReadiness  func(context.Context, identity.ThreadID) (flruntime.ThreadReadiness, error)
-	prepareFloretThread    func(context.Context, identity.ThreadID) error
-	prepareFloretRestore   func(context.Context) (flruntime.RestorePreparation, error)
-	readState              *threadreadstate.Store
-	skipStorageMaintenance bool
+	sidebarPages            map[string]sidebarPageSnapshot
+	computerSettingsMu      sync.Mutex
+	computerOperations      map[chan struct{}]context.CancelFunc
+	globalRulesMu           sync.Mutex
+	automation              *automation.Store
+	automationAuthorize     func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	resolveExtensionSession func(string) (*session.Meta, bool)
+	openAIConnections       *openAIResponsesPool
+	deepSeekImageFiles      *deepSeekImageFileOwners
+	chatGPT                 *chatgpt.Client
+	accountMu               sync.Mutex
+	accountTasks            map[string]accountTaskWatch
+	accountUnsubscribe      func()
+	platformHTTPTransport   func() (http.RoundTripper, error)
+	pluginCreation          *plugincreation.Service
+	pluginFlower            *pluginflower.Store
+	temporaryParent         *Service
+	temporaryMu             sync.Mutex
+	temporaryWindows        map[temporaryWindowKey]*temporaryWindow
+	pluginFlowerHost        PluginFlowerHost
+	pluginSelections        map[selectionReviewKey]preparedSelection // guarded by mu
+	pluginExecutionWatches  map[string]*pluginExecutionWatch         // guarded by mu
+	pluginApprovalsMu       sync.Mutex
+	pluginApprovals         map[pluginApprovalKey]*pluginApprovalEvidence
+	pluginApprovalReviews   map[string]*pluginApprovalReview
+	pluginUploadsMu         sync.Mutex
+	pluginUploads           map[string]*pluginUploadTransport
+	pluginUploadsClosed     bool
+	tessiven                *tessiven.Service
+	tessivenResources       *tessiven.ResourceBackend
+	buildVersion            string
+	serviceClosing          bool // guarded by mu; fences background worker admission
+	storageGeneration       string
+	log                     *slog.Logger
+	activationMu            sync.Mutex
+	activated               bool
+	serviceClosed           bool
+	closeOnce               sync.Once
+	closeResult             error
+	serviceWorkers          sync.WaitGroup
+	activateFloret          func(context.Context) error
+	suspendFloret           func(context.Context) error
+	floretThreadReadiness   func(context.Context, identity.ThreadID) (flruntime.ThreadReadiness, error)
+	prepareFloretThread     func(context.Context, identity.ThreadID) error
+	prepareFloretRestore    func(context.Context) (flruntime.RestorePreparation, error)
+	readState               *threadreadstate.Store
+	skipStorageMaintenance  bool
 
 	taskFiles                     taskFileManager
 	stateDir                      string
@@ -512,13 +514,14 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	lifecycleCtx, lifecycleCancel := context.WithCancel(context.Background())
 	svc := &Service{
 		automation: opts.Automation, automationAuthorize: opts.AutomationAuthorize,
-		platformHTTPTransport: opts.PlatformHTTPTransport,
-		buildVersion:          strings.TrimSpace(opts.BuildVersion),
-		pluginCreation:        opts.PluginCreation,
-		pluginFlower:          opts.PluginFlower,
-		temporaryParent:       opts.temporaryParent,
-		pluginFlowerHost:      opts.PluginFlowerHost,
-		tessiven:              opts.Tessiven, tessivenResources: opts.TessivenResources,
+		resolveExtensionSession: opts.ResolveExtensionSession,
+		platformHTTPTransport:   opts.PlatformHTTPTransport,
+		buildVersion:            strings.TrimSpace(opts.BuildVersion),
+		pluginCreation:          opts.PluginCreation,
+		pluginFlower:            opts.PluginFlower,
+		temporaryParent:         opts.temporaryParent,
+		pluginFlowerHost:        opts.PluginFlowerHost,
+		tessiven:                opts.Tessiven, tessivenResources: opts.TessivenResources,
 		activateFloret:                  floretBootstrap.activate,
 		suspendFloret:                   floretBootstrap.suspend,
 		floretThreadReadiness:           floretBootstrap.threadReadiness,

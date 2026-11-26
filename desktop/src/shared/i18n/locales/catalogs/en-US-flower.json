@@ -270,6 +270,8 @@
       "findFiles": "Find files",
       "skill": "Load skill",
       "knowledgeIndex": "Browse knowledge",
+      "extensionQuery": "Inspect extensions",
+      "extensionChange": "Manage extensions",
       "knowledgeSearch": "Search knowledge",
       "knowledgeOpen": "Read knowledge",
       "called": "Run tool",

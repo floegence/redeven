@@ -312,10 +312,12 @@ func (m *skillManager) Create(scope string, name string, description string, bod
 
 	skillDir := filepath.Join(skillRoot, name)
 	skillFile := filepath.Join(skillDir, "SKILL.md")
-	if _, err := os.Stat(skillFile); err == nil {
-		return SkillCatalog{}, fmt.Errorf("skill already exists: %s", name)
+	if err := os.MkdirAll(skillRoot, 0o755); err != nil {
+		return SkillCatalog{}, err
 	}
-	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+	if err := os.Mkdir(skillDir, 0o755); os.IsExist(err) {
+		return SkillCatalog{}, fmt.Errorf("skill already exists: %s", name)
+	} else if err != nil {
 		return SkillCatalog{}, err
 	}
 
@@ -323,8 +325,23 @@ func (m *skillManager) Create(scope string, name string, description string, bod
 	if body == "" {
 		body = fmt.Sprintf("# %s\n\nAdd instructions for this skill.", name)
 	}
-	content := fmt.Sprintf("---\nname: %s\ndescription: %s\n---\n\n%s\n", name, description, body)
-	if err := os.WriteFile(skillFile, []byte(content), 0o600); err != nil {
+	quoted, _ := json.Marshal(description)
+	content := fmt.Sprintf("---\nname: %s\ndescription: %s\n---\n\n%s\n", name, quoted, body)
+	root, err := os.OpenRoot(skillDir)
+	if err != nil {
+		return SkillCatalog{}, err
+	}
+	defer root.Close()
+	f, err := root.OpenFile("SKILL.md", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return SkillCatalog{}, err
+	}
+	_, err = f.WriteString(content)
+	ce := f.Close()
+	if err == nil {
+		err = ce
+	}
+	if err != nil {
 		return SkillCatalog{}, err
 	}
 	now := time.Now().UnixMilli()

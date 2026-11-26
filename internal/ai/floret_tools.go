@@ -90,6 +90,9 @@ func buildFloretTools(r *run, activeTools []ToolDef, webBindings ...map[string]w
 			toolDef,
 			decode,
 			func(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
+				if isExtensionTool(inv.Name) {
+					return r.extensionResources(context.Background(), inv.Name, inv.Args)
+				}
 				if isComputerUseTool(inv.Name) {
 					return floretComputerResources(r, inv)
 				}
@@ -592,6 +595,8 @@ func floretPermissionMode(decision ApprovalDecisionKind) fltools.PermissionMode 
 
 func floretToolResourceKinds(toolName string) []string {
 	switch strings.TrimSpace(toolName) {
+	case "extension_query", "extension_change":
+		return []string{"environment", "extension_request"}
 	case "terminal_exec":
 		return []string{"command"}
 	case "image_read", "file_read", "file_read_many", "file_search", "path_find", "file_write", "file_present", "file_apply_patch":
@@ -616,7 +621,7 @@ func floretToolOpenWorld(def ToolDef) bool {
 		return true
 	}
 	switch strings.TrimSpace(def.Name) {
-	case "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "skill_use":
+	case "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "skill_use", "extension_change":
 		return true
 	default:
 		return false
@@ -826,6 +831,8 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork}
 	case "plugin_author_build":
 		return []fltools.Effect{fltools.EffectShell, fltools.EffectWrite}
+	case "extension_change":
+		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
 	case "automation_edit_definition", "automation_save_definition", "automation_contribute", "automation_submit_result", "plugin_author_initialize", "plugin_author_capture", "plugin_author_rename", "tessiven_save_canvas", "tessiven_edit_canvas":
 		return []fltools.Effect{fltools.EffectWrite}
 	case "web_search_pages":

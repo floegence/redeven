@@ -74,11 +74,17 @@ func TestGate_LocalSessionLifecycle(t *testing.T) {
 	if !gate.IsLocalSessionValid(result.SessionToken) {
 		t.Fatalf("local session should be valid")
 	}
+	if !gate.LocalEntryCurrent(result.AccessSessionID, "") || gate.LocalEntryCurrent(result.AccessSessionID, "different") {
+		t.Fatal("entry scope mismatch")
+	}
 	if expiresAt, ok := gate.LocalSessionExpiresAt(result.SessionToken); !ok || expiresAt.UnixMilli() != result.SessionExpiresAtUnix {
 		t.Fatalf("LocalSessionExpiresAt() = (%v, %v), want unix ms %d", expiresAt, ok, result.SessionExpiresAtUnix)
 	}
 
 	gate.RevokeLocalSession(result.SessionToken)
+	if gate.LocalEntryCurrent(result.AccessSessionID, "") {
+		t.Fatal("revoked entry still current")
+	}
 	if gate.IsLocalSessionValid(result.SessionToken) {
 		t.Fatalf("local session should be revoked")
 	}

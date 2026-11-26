@@ -551,10 +551,11 @@ func New(opts Options) (*Agent, error) {
 			}
 			return lease.Release, nil
 		},
-		Audit:          auditStore,
-		Diagnostics:    a.diag,
-		Terminal:       a.term,
-		LocalUIEnabled: a.localUIEnabled,
+		Audit:                    auditStore,
+		Diagnostics:              a.diag,
+		Terminal:                 a.term,
+		LocalUIEnabled:           a.localUIEnabled,
+		ExtensionChannelUnlocked: a.accessGate.IsChannelUnlocked,
 		ResolveSessionMeta: func(channelID string) (*session.Meta, bool) {
 			if a == nil {
 				return nil, false

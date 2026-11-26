@@ -5466,6 +5466,8 @@
         "findFiles": "ファイルを検索",
         "skill": "スキルを読み込み",
         "knowledgeIndex": "ナレッジを閲覧",
+        "extensionQuery": "拡張機能を確認",
+        "extensionChange": "拡張機能を管理",
         "knowledgeSearch": "ナレッジを検索",
         "knowledgeOpen": "ナレッジを読み取り",
         "canvasSchema": "キャンバスのスキーマ",

@@ -5466,6 +5466,8 @@
         "findFiles": "파일 찾기",
         "skill": "스킬 불러오기",
         "knowledgeIndex": "지식 탐색",
+        "extensionQuery": "확장 기능 확인",
+        "extensionChange": "확장 기능 관리",
         "knowledgeSearch": "지식 검색",
         "knowledgeOpen": "지식 읽기",
         "canvasSchema": "캔버스 스키마",

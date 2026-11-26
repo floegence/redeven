@@ -712,6 +712,7 @@ func builtInToolDefinitions() []ToolDef {
 		},
 	}
 	defs = append(defs, builtInTessivenToolDefinitions()...)
+	defs = append(defs, extensionToolDefinitions()...)
 	defs = append(defs, builtInPluginAuthorToolDefinitions()...)
 	defs = append(defs, builtInAutomationToolDefinitions()...)
 	defs = append(defs, builtInThreadQueryToolDefinitions()...)
@@ -771,6 +772,12 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 		computerEnabled = r.host.computerUseEnabled()
 	}
 	for _, def := range builtInToolDefinitions() {
+		if isExtensionTool(def.Name) {
+			meta, ok := r.extensionPrincipal()
+			if !ok || work != nil || def.Name == "extension_change" && !meta.CanAdmin {
+				continue
+			}
+		}
 		if !flowerWorkToolAllowed(work, def.Name) {
 			continue
 		}

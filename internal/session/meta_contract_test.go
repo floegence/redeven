@@ -12,6 +12,7 @@ func TestMetaJSONContract(t *testing.T) {
 	expected := map[string]string{
 		"DesktopSource":                "-",
 		"LocalHostAccess":              "-",
+		"LocalEntry":                   "-",
 		"ChannelID":                    "channel_id",
 		"EndpointID":                   "endpoint_id",
 		"FloeApp":                      "floe_app",

@@ -1292,7 +1292,27 @@ func (s *Server) handleEnvAppProxy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	request := appserver.WithLocalUIEnvRoute(r)
+	// Revalidate this entry for asynchronous operations without retaining the request or cookies.
+	id, expires, admitted := s.resolveLocalAccessSession(r)
+	entryScope, native, lease := webEntryScope(r), nativeRuntimeRequest(r), webEntry(r)
+	protected, trusted := s.accessEnabled(), isTrustedLocalUIBridge(r)
+	request := appserver.WithLiveLocalUIEnvRoute(r, func() bool {
+		if !admitted || protected != s.accessEnabled() || (!expires.IsZero() && !time.Now().Before(expires)) {
+			return false
+		}
+		if native != nil {
+			native.mu.Lock()
+			alive := !native.closed && time.Now().Before(native.expires)
+			native.mu.Unlock()
+			if !alive {
+				return false
+			}
+		}
+		if lease != nil && s.webBindings.WithCurrent(lease.Binding, func() error { return nil }) != nil {
+			return false
+		}
+		return !protected || (trusted && id == "trusted-desktop") || s.accessGate.LocalEntryCurrent(id, entryScope)
+	})
 	if isTrustedLocalUIBridge(r) {
 		request = appserver.WithPrivateWindowTransport(request)
 	}

@@ -88,6 +88,7 @@ type Options struct {
 	// code-server reconnection grace and local app-server routing.
 	LocalUIEnabled           bool
 	ResolveSessionMeta       func(channelID string) (*session.Meta, bool)
+	ExtensionChannelUnlocked func(channelID string) bool
 	ResolvePluginSessionMeta func(channelID string) (*session.Meta, bool)
 	AcquirePluginSession     func(channelID string) (*session.Meta, func(), bool)
 	EndPluginSession         func(channelID string)
@@ -380,6 +381,18 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	}
 
 	aiReady := newAIReadinessController(ctx, ai.Options{
+		ResolveExtensionSession: func(channel string) (*session.Meta, bool) {
+			if channel == appserver.LocalUIChannelID {
+				if !opts.LocalUIEnabled || ctx.Err() != nil {
+					return nil, false
+				}
+				return appserver.LocalEnvSessionMeta(opts.ConfigPath), true
+			}
+			if opts.ResolveSessionMeta == nil || opts.ExtensionChannelUnlocked == nil || !opts.ExtensionChannelUnlocked(channel) {
+				return nil, false
+			}
+			return opts.ResolveSessionMeta(channel)
+		},
 		ChatGPT:               chatGPT,
 		PlatformHTTPTransport: opts.PlatformHTTPTransport,
 		PluginCreation:        pluginCreation,

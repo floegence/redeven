@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/floegence/floret/v7/identity"
@@ -81,6 +82,20 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 	}
 	var current flruntime.ThreadView
 	if len(interactionIDs) > 0 {
+		if approved {
+			view, e := typed.View(ctx, identity.ThreadID(threadID))
+			if e != nil {
+				return SubmitFlowerApprovalResponse{}, e
+			}
+			for _, i := range view.Interactions {
+				if !i.Resolved && i.Approval != nil && i.Approval.ToolName == "extension_change" && slices.Contains(interactionIDs, i.ID) {
+					a, e := s.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, threadID, i.TurnID.String())
+					if e != nil || a == nil || !meta.CanAdmin || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.UserPublicID != meta.UserPublicID || a.ChannelID != meta.ChannelID {
+						return SubmitFlowerApprovalResponse{}, errors.New("extension_approval_authority_required")
+					}
+				}
+			}
+		}
 		requestID, requestErr := newProductRequestID("approval_")
 		if requestErr != nil {
 			return SubmitFlowerApprovalResponse{}, requestErr

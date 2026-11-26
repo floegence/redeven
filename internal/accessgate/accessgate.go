@@ -461,6 +461,22 @@ func (g *Gate) ResolveLocalSessionForScope(token, scope string) (string, time.Ti
 	return st.accessSessionID, st.expiresAt, true
 }
 
+// LocalEntryCurrent checks an admitted lineage without retaining its bearer cookie.
+func (g *Gate) LocalEntryCurrent(id, scope string) bool {
+	if id == "" || g == nil || !g.enabled.Load() {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	now := time.Now()
+	for _, st := range g.localSessions {
+		if st.accessSessionID == id && st.scope == scope && now.Before(st.expiresAt) {
+			return true
+		}
+	}
+	return false
+}
+
 func (g *Gate) TakeLocalSession(token string) (string, bool) {
 	if g == nil || !g.enabled.Load() {
 		return "", false

@@ -327,6 +327,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         findFiles: t(i18n, k('chat.toolActivity.findFiles')),
         skill: t(i18n, k('chat.toolActivity.skill')),
         knowledgeIndex: t(i18n, k('chat.toolActivity.knowledgeIndex')),
+        extensionQuery: t(i18n, k('chat.toolActivity.extensionQuery')),
+        extensionChange: t(i18n, k('chat.toolActivity.extensionChange')),
         knowledgeSearch: t(i18n, k('chat.toolActivity.knowledgeSearch')),
         knowledgeOpen: t(i18n, k('chat.toolActivity.knowledgeOpen')),
         canvasSchema: t(i18n, k('chat.toolActivity.canvasSchema')),

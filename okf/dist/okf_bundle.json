@@ -7430,7 +7430,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-03",
+        "reviewed_at": "2026-11-26",
         "tags": [
           "ai",
           "flower",
@@ -7442,15 +7442,15 @@
         "title": "Flower Agent Plugins",
         "type": "Runtime Contract"
       },
-      "body_length": 4402,
+      "body_length": 4866,
       "summary": "Flower loads environment-scoped Agent Plugins1.0.0 Skills/MCP, separate from native .redevplugin SDK/packages/market. Root plugin.json uses https://agent-plugins.org/schemas/1.0.0/plugin.schema.json, validated locally; diagnose unknown top-level fields,ignore foreign namespaces.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Format/ownership\nRedeven owns distribution/admission/state/credentials/UI; Floret dispatch/approval/effects/history/recovery; official MCP Go SDK wire/sessions. No copied dependencies or second lifecycle.\n\nImmediate skills/\u003cname\u003e/SKILL.md children define Skills; mcp.json uses canonical matching schema. Isolate invalid entries; malformed MCP disables component type. stdio/Streamable HTTP supported; legacy SSE diagnosed/skipped. No hooks/commands/postinstall/private format interpretation.\n\nstdio executable token or ./ package path,never shell expression. Expand PLUGIN_ROOT snapshot/PLUGIN_DATA persistent path once in args/env/cwd; keep cwd contained,no ambient secrets. HTTP headers literal,generated auth/protocol wins,no redirects.\n\n## Distribution\nAdmins select readable local dirs,public GitHub repo/ref/path or explicit HTTPS catalogs. Freeze refs to commit receipts before bounded download; local dirs snapshot. Product catalog schema flower.agent_plugin_catalog.v1 has id/plugins{id,source{type:github,repository,ref,path}},outside Agent Plugins standard.\n\nCatalog only recommends GitHub; no local install/enable/credentials/execution/default market/address/auto-search. [Catalogs](flower-plugin-catalogs.md) owns opt-in metadata. ASCII HTTPS/valid ports only; reject private DNS targets,unsafe redirects,archive links/duplicates,Windows drive/stream paths. Count entries before extraction,max32 separators,pinned os.Root writes. Materialize contained local symlinks,reject escapes. Limits4096 entries,16MiB/file,128MiB package/archive,1MiB manifest/catalog.\n\n## Review/state/recovery\nPrepare\u003c=four workers/two minutes each,no commands. Review source/components/entrypoints/changes before commit. New installs disabled; new update components explicit. MCP config change clears matching credentials; every update clears discovery.\n\n\u003cstateDir\u003e/ai/agent-plugins/:registry.sqlite kind flower_agent_plugins/schema1,read-only preflight/atomic revision-CAS; packages/\u003csha256\u003e snapshot; staging/\u003coperation UUID\u003e; data/\u003cinstallation UUID\u003e retained. Digest binds paths/bits/bytes. Future/unknown/drifted stores fail untouched. One registry owns install/component/discovery.\n\nScope by namespace/endpoint/user; request ID+reviewed digest binds commit,changed-selection replay fails. Ready expires30min but resumes across disconnect; restart fails interrupted prep. Shutdown drains/cancels; cleanup only unreferenced packages/stages,never retained data. Conversation backup/restore omits extensions/config/data/credentials and creates no second manager.\n\nSecretsStore schema5 stores immutable write-only refs,never listed/audited values. Replace/clear invalidates discovery; empty object clears,omission preserves. Uninstall retains data unless explicit permanent delete validates UUID/pinned root; reject escaping replacement. Snapshot stat/read/link uses rooted handles.\n\nExplicit GitHub auto-check preference defaults enabled,\u003c=once/6h,availability only. Apply repeats preparation/review; checks never download/apply/enable/execute.\n\n## Projection/authority\nUse existing Skills/MCP managers,not copies. Skills bind plugin name/install UUID/name; MCP install/digest/component/revision/credential/schema. Reject namespaced standalone writes. Readers inspect; authenticated admins manage; stdio additionally write+execute.\n\nEvery skill read/MCP call resolves authority and leases resource. Digest mismatch rejects; update/uninstall cannot retire leased install,disable blocks new dispatch immediately. Recheck MCP config after connect/before dispatch. Floret owns in-flight/unknown-effect semantics,no replay. Explicit checks discover tools without bypassing conversation permissions.",
-          "char_count": 3687
+          "body": "## Format/ownership\nRedeven owns distribution/admission/state/credentials/UI; Floret dispatch/approval/effects/history/recovery; official MCP Go SDK wire/sessions. No copied dependencies or second lifecycle.\n\nImmediate skills/\u003cname\u003e/SKILL.md children define Skills; mcp.json uses canonical matching schema. Isolate invalid entries; malformed MCP disables component type. stdio/Streamable HTTP supported; legacy SSE diagnosed/skipped. No hooks/commands/postinstall/private format interpretation.\n\nstdio executable token or ./ package path,never shell expression. Expand PLUGIN_ROOT snapshot/PLUGIN_DATA persistent path once in args/env/cwd; keep cwd contained,no ambient secrets. HTTP headers literal,generated auth/protocol wins,no redirects.\n\n## Distribution\nAdmins select readable local dirs,public GitHub repo/ref/path or explicit HTTPS catalogs. Freeze refs to commit receipts before bounded download; local dirs snapshot. Product catalog schema flower.agent_plugin_catalog.v1 has id/plugins{id,source{type:github,repository,ref,path}},outside Agent Plugins standard.\n\nCatalog only recommends GitHub; no local install/enable/credentials/execution/default market/address/auto-search. [Catalogs](flower-plugin-catalogs.md) owns opt-in metadata. ASCII HTTPS/valid ports only; reject private DNS targets,unsafe redirects,archive links/duplicates,Windows drive/stream paths. Count entries before extraction,max32 separators,pinned os.Root writes. Materialize contained local symlinks,reject escapes. Limits4096 entries,16MiB/file,128MiB package/archive,1MiB manifest/catalog.\n\n## Review/state/recovery\nPrepare\u003c=four workers/two minutes each,no commands. Review source/components/entrypoints/changes before commit. New installs disabled; new update components explicit. MCP config change clears matching credentials; every update clears discovery.\n\n\u003cstateDir\u003e/ai/agent-plugins/:registry.sqlite kind flower_agent_plugins/schema1,read-only preflight/atomic revision-CAS; packages/\u003csha256\u003e snapshot; staging/\u003coperation UUID\u003e; data/\u003cinstallation UUID\u003e retained. Digest binds paths/bits/bytes. Future/unknown/drifted stores fail untouched. One registry owns install/component/discovery.\n\nScope by namespace/endpoint/user; request ID+reviewed digest binds commit,changed-selection replay fails. Ready expires30min but resumes across disconnect; restart fails interrupted prep. Shutdown drains/cancels; cleanup only unreferenced packages/stages,never retained data. Conversation backup/restore omits extensions/config/data/credentials and creates no second manager.\n\nSecretsStore schema5 stores immutable write-only refs,never listed/audited values. Replace/clear invalidates discovery; empty object clears,omission preserves. Uninstall retains data unless explicit permanent delete validates UUID/pinned root; reject escaping replacement. Snapshot stat/read/link uses rooted handles.\n\nExplicit GitHub auto-check preference defaults enabled,\u003c=once/6h,availability only. Apply repeats preparation/review; checks never download/apply/enable/execute.\n\n## Projection/authority\nChat/CLI `prepare` stages an explicit source, `status` reads its owner-bound receipt and `commit` binds the digest and selected component keys. `list` exposes configured catalog IDs; `catalog_fetch` may contact only the selected configured source. `plugin_set_enabled` uses installation revision without replacing the package. No agent-facing credential or trust-source mutation. [Extension entry points](../ui/flower-extensions.md) owns carrier/admission rules.\n\nUse existing Skills/MCP managers,not copies. Skills bind plugin name/install UUID/name; MCP install/digest/component/revision/credential/schema. Reject namespaced standalone writes. Readers inspect; authenticated admins manage; stdio additionally write+execute.\n\nEvery skill read/MCP call resolves authority and leases resource. Digest mismatch rejects; update/uninstall cannot retire leased install,disable blocks new dispatch immediately. Recheck MCP config after connect/before dispatch. Floret owns in-flight/unknown-effect semantics,no replay. Explicit checks discover tools without bypassing conversation permissions.",
+          "char_count": 4151
         },
         {
           "id": "boundaries",
@@ -7474,6 +7474,12 @@
           "path": "ai/flower-plugin-catalogs.md",
           "concept_id": "ai.flower-plugin-catalogs",
           "title": "Flower plugin catalog integration"
+        },
+        {
+          "label": "Extension entry points",
+          "path": "ui/flower-extensions.md",
+          "concept_id": "ui.flower-extensions",
+          "title": "Flower extensions"
         }
       ],
       "backlinks": [
@@ -8794,7 +8800,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-17",
+        "reviewed_at": "2026-11-26",
         "tags": [
           "ai",
           "flower",
@@ -8804,15 +8810,15 @@
         "title": "Flower MCP runtime",
         "type": "Runtime Contract"
       },
-      "body_length": 4084,
+      "body_length": 4511,
       "summary": "Official Go SDK sessions carry stdio/Streamable HTTP MCP. Floret owns invocation, approval, effects, history and recovery. [Agent Plugins](flower-agent-plugins.md) and [native plugin conversations](flower-plugin-conversations.md) project scoped connections through the same manager; neither creates another tool runtime.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Configuration and identity\n\n`\u003cstateDir\u003e/ai/mcp.json` schema 5 keeps nonsecret config and monotonic catalog/server revisions. Schema 1/2 credentials migrate to SecretsStore before references publish. Failed/unsupported input leaves config unchanged. Limits: 32 servers, 128 tools each, 32 KiB/schema, 4 MiB config. Package/native projections are read-only here.\n\nCreate random `mcp_` ID independent of address/name; duplicates conflict. Edit exact ID/revision, never create on miss. Default names prefer initialize title/name then host/executable, bounded to 120 UTF-8 bytes without control/split characters. Check never renames. Disabled has no server I/O; Save may prepare workspace, not publish identity after failure. Save/Check inspect icons, unchanged disabled edits keep them, changed connection clears discovery; rejected icon uses generated identity.\n\n## Working directory\n\nOrdinary stdio uses one resolver for Save/Check/invocation/content. Default `\u003cStateDir\u003e/ai/mcp/servers/\u003cMCPID\u003e/work`; explicit absolute path freezes canonical target and reauthorizes each launch, never retargets through replacement alias. Managed real ancestors and `.mcp-owner` must match. Save or one-time migration prepares; Check/execute/restart cannot repair missing ready workspace. Deletion/disconnect retain files.\n\nMigrate schema 1–4 once, preparing a private workspace for ordinary stdio without one before publishing. Preserve explicit paths/credentials/revisions/enablement/discovery, no inference or moves. Missing current workspace invalid. Package uses manifest cwd, native upstream, HTTP none. Settings shows managed/explicit and actual path, localizes recovery and retains selection on toggles. Placement is not confinement.\n\n## Credentials and content\n\nPublic field names/status only. Immutable secret refs hold manual headers/env or OAuth. Trusted local-browser flow uses PKCE, exact state, loopback, bounded attempts and CAS refresh; no remote onboarding. Replacement/clear invalidates discovery. No secret model/plugin/log/audit exposure.\n\nAuthenticated SDK Tools/Resources/templates/Prompts bind exact connection/revision and reviewed schema, URI/params or prompt. Content inserts into original draft once, without Send. Server claims do not imply progress, notifications, subscriptions, elicitation or sampling support.\n\n## Execution\n\nEnabled discovered tools join dynamic surface before filters. Bind config/schema, not names; checked status proves neither reachability nor authority. Treat as mutating regardless of annotations; canonical proof required and scoped direct plugin additionally needs reviewed `full_access`. Dependencies use exact ID/slot. Native resources have separate upstream grants/revoke, minimal env and host credential resolution.\n\nRetain validated images/blobs before text limits with ordered dimensions/locators; text/JSON/links never download. Limits: 10 MiB/32 MP per image, 64 images/32 MiB result, 48 MiB SSE, 16 MiB stdio. See [media policy](computer-use-media.md). Retention failure records confirmed completion/unavailable output, keeps admitted attachments after cancellation and never replays.",
-          "char_count": 3136
+          "body": "## Configuration and identity\n\nThe [extension operation](../ui/flower-extensions.md) `mcp_save` writes nonsecret standalone connection fields; edits require ID and revision and cannot redirect saved credentials. Disable to save without probing. Enabling or `mcp_check` contacts the server and may launch stdio only with current write+execute. A saved entry, successful discovery, model visibility and a successful tool invocation are separate observations.\n\n`\u003cstateDir\u003e/ai/mcp.json` schema 5 keeps nonsecret config and monotonic catalog/server revisions. Schema 1/2 credentials migrate to SecretsStore before references publish. Failed/unsupported input leaves config unchanged. Limits: 32 servers, 128 tools each, 32 KiB/schema, 4 MiB config. Package/native projections are read-only here.\n\nCreate random `mcp_` ID independent of address/name; duplicates conflict. Edit exact ID/revision, never create on miss. Default names prefer initialize title/name then host/executable, bounded to 120 UTF-8 bytes without control/split characters. Check never renames. Disabled has no server I/O; Save may prepare workspace, not publish identity after failure. Save/Check inspect icons, unchanged disabled edits keep them, changed connection clears discovery; rejected icon uses generated identity.\n\n## Working directory\n\nOrdinary stdio uses one resolver for Save/Check/invocation/content. Default `\u003cStateDir\u003e/ai/mcp/servers/\u003cMCPID\u003e/work`; explicit absolute path freezes canonical target and reauthorizes each launch, never retargets through replacement alias. Managed real ancestors and `.mcp-owner` must match. Save or one-time migration prepares; Check/execute/restart cannot repair missing ready workspace. Deletion/disconnect retain files.\n\nMigrate schema 1–4 once, preparing a private workspace for ordinary stdio without one before publishing. Preserve explicit paths/credentials/revisions/enablement/discovery, no inference or moves. Missing current workspace invalid. Package uses manifest cwd, native upstream, HTTP none. Settings shows managed/explicit and actual path, localizes recovery and retains selection on toggles. Placement is not confinement.\n\n## Credentials and content\n\nPublic field names/status only. Immutable secret refs hold manual headers/env or OAuth. Trusted local-browser flow uses PKCE, exact state, loopback, bounded attempts and CAS refresh; no remote onboarding. Replacement/clear invalidates discovery. No secret model/plugin/log/audit exposure.\n\nAuthenticated SDK Tools/Resources/templates/Prompts bind exact connection/revision and reviewed schema, URI/params or prompt. Content inserts into original draft once, without Send. Server claims do not imply progress, notifications, subscriptions, elicitation or sampling support.\n\n## Execution\n\nEnabled discovered tools join dynamic surface before filters. Bind config/schema, not names; checked status proves neither reachability nor authority. Treat as mutating regardless of annotations; canonical proof required and scoped direct plugin additionally needs reviewed `full_access`. Dependencies use exact ID/slot. Native resources have separate upstream grants/revoke, minimal env and host credential resolution.\n\nRetain validated images/blobs before text limits with ordered dimensions/locators; text/JSON/links never download. Limits: 10 MiB/32 MP per image, 64 images/32 MiB result, 48 MiB SSE, 16 MiB stdio. See [media policy](computer-use-media.md). Retention failure records confirmed completion/unavailable output, keeps admitted attachments after cancellation and never replays.",
+          "char_count": 3563
         },
         {
           "id": "boundaries",
@@ -8848,6 +8854,12 @@
           "path": "ai/flower-plugin-conversations.md",
           "concept_id": "ai.flower-plugin-conversations",
           "title": "Flower conversations embedded in user plugins"
+        },
+        {
+          "label": "extension operation",
+          "path": "ui/flower-extensions.md",
+          "concept_id": "ui.flower-extensions",
+          "title": "Flower extensions"
         }
       ],
       "backlinks": [
@@ -22306,7 +22318,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-08",
+        "reviewed_at": "2026-11-26",
         "tags": [
           "flower",
           "mcp",
@@ -22317,15 +22329,15 @@
         "title": "Flower extensions",
         "type": "UI Contract"
       },
-      "body_length": 3817,
+      "body_length": 5463,
       "summary": "Shared Flower retains Skills/MCP/Plugins management through typed authenticated carrier adapters. MCP edits HTTP endpoints or local executable/one-argument-per-line. Never prefill secrets: omission preserves, explicit empty object clears. Retain search/enabled filter/tools/checks/confirmed removal.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Navigation\nOne title/return header and separate icon tab bar serve Skills/MCP/Plugins. Persistent selected underline and Arrow/Home/End support keyboard use. Panels start with compact filter/actions, not repeated titles. Keep check timestamps in details. Decorative32px row icons preserve names/heights; no untrusted SVG/icon-only actions. [MCP icons](../ai/mcp-runtime.md#presentation-icons) owns discovery/storage.\n\n## Skills and MCP\nUsable connections load source/catalog metadata. Serialize reads/mutations against stale refresh; read-only browsing never installs bundled files.\n\nDefault form shows connection type and endpoint or executable/arguments. Advanced holds optional name/ID with Automatic; existing IDs are read-only/selectable. Runtime allocates names/IDs, never client slugs. Add server creates; Save edits. Remote needs no introductory prose; enabled local saves explain execution once. Failure keeps drafts; reopening resets disclosure.\n\n## Agent Plugins\nWithout sources show installed management directly: no Installed/Discover, official placeholders or discovery requests. With sources show distinct high-contrast view control and responsive cards. Keep separate searches/selected source; entering Discover loads it, switching/leaving fences late replies. Primary/local tabs differ visually. Omit raw environment IDs/repeated headings/introductory copy.\n\nEmpty Skills/MCP/Plugins use a concise factual title/direct action, without marketing, paragraphs or dashed frames. Installed search needs entries; configured discovery search remains during loading. Misses offer Clear filters. Cards open one detail dialog prioritizing description/enable/components; disclose hashes/configuration. Gallery avoids duplicate management. Keep execution/destruction consequences at the decision. Light/dark/narrow layouts remain readable without horizontal overflow.\n\nPreparation/review/commit stay separate. Closing pending preview fences late polls while operation remains resumable. Failed requests keep input. Select components/enable explicitly; preparation executes nothing. Credentials use named password fields/replace/explicit clear, never returned secrets. Uninstall confirms separately, retaining data by default.\n\nOwned Skills/MCP navigate repeatedly to plugin management rather than standalone mutations. Plugin changes invalidate mounted catalogs without resetting tabs/filters; late replies cannot reopen dismissed dialogs. Reader/admin/process permissions stay independent.\n\nManage sources is separate: admin-only mutations, retained failed input, Runtime-managed sources cannot be removed. Last removal returns installed view. Failure offers Retry, distinct from successful empty/search-miss. Metadata is inert, never approval. Cards enter existing preparation/review; package manifest owns preview. No official catalog. [Catalogs](../ai/flower-plugin-catalogs.md) owns activation/schema; [plugins](../ai/flower-agent-plugins.md) owns format/storage/update/permission.",
-          "char_count": 2994
+          "body": "## Navigation\nInteractive Env App root chats can request the same installed state through `extension_query` and `extension_change`; each change needs a Floret call approval, even in full access. The current channel must still grant management. Children, specialized work, embedded plugin conversations and restored identities without fresh entry authority do not get this surface. Check the next model request before claiming a new skill or tool is visible. Settings retains credentials, OAuth and destructive removal.\n\n`redeven flower ext query|change --origin ORIGIN --target ENDPOINT` reads one JSON action on stdin and uses the authenticated global Env App route. An optional private `--session-file` binds a cookie to the exact origin; HTTPS except explicit loopback, no redirects, discovery, target fallback or write replay. Wrong target is rejected before manager dispatch. A versioned `flower.extensions.v1` receipt identifies target and action; no confirmed response means observe before retrying. This is not a native `.redevplugin` installer.\n\nOne title/return header and separate icon tab bar serve Skills/MCP/Plugins. Persistent selected underline and Arrow/Home/End support keyboard use. Panels start with compact filter/actions, not repeated titles. Keep check timestamps in details. Decorative32px row icons preserve names/heights; no untrusted SVG/icon-only actions. [MCP icons](../ai/mcp-runtime.md#presentation-icons) owns discovery/storage.\n\n## Skills and MCP\nChat/CLI creates in the Environment's managed user root, not shared `~/.agents`. A manual Skill body edit requires its current whole-file digest. Imported, system and plugin-owned Skills are not edited in place. Pinned public GitHub import resolves one exact directory and commit via the bounded distribution snapshot reader; no Git fallback, ambient credential or overwrite. For CLI `--target` on Local UI use the stable Local Environment public ID, not the shared `env_local` routing alias.\n\nUsable connections load source/catalog metadata. Serialize reads/mutations against stale refresh; read-only browsing never installs bundled files.\n\nDefault form shows connection type and endpoint or executable/arguments. Advanced holds optional name/ID with Automatic; existing IDs are read-only/selectable. Runtime allocates names/IDs, never client slugs. Add server creates; Save edits. Remote needs no introductory prose; enabled local saves explain execution once. Failure keeps drafts; reopening resets disclosure.\n\n## Agent Plugins\nWithout sources show installed management directly: no Installed/Discover, official placeholders or discovery requests. With sources show distinct high-contrast view control and responsive cards. Keep separate searches/selected source; entering Discover loads it, switching/leaving fences late replies. Primary/local tabs differ visually. Omit raw environment IDs/repeated headings/introductory copy.\n\nEmpty Skills/MCP/Plugins use a concise factual title/direct action, without marketing, paragraphs or dashed frames. Installed search needs entries; configured discovery search remains during loading. Misses offer Clear filters. Cards open one detail dialog prioritizing description/enable/components; disclose hashes/configuration. Gallery avoids duplicate management. Keep execution/destruction consequences at the decision. Light/dark/narrow layouts remain readable without horizontal overflow.\n\nPreparation/review/commit stay separate. Closing pending preview fences late polls while operation remains resumable. Failed requests keep input. Select components/enable explicitly; preparation executes nothing. Credentials use named password fields/replace/explicit clear, never returned secrets. Uninstall confirms separately, retaining data by default.\n\nOwned Skills/MCP navigate repeatedly to plugin management rather than standalone mutations. Plugin changes invalidate mounted catalogs without resetting tabs/filters; late replies cannot reopen dismissed dialogs. Reader/admin/process permissions stay independent.\n\nManage sources is separate: admin-only mutations, retained failed input, Runtime-managed sources cannot be removed. Last removal returns installed view. Failure offers Retry, distinct from successful empty/search-miss. Metadata is inert, never approval. Cards enter existing preparation/review; package manifest owns preview. No official catalog. [Catalogs](../ai/flower-plugin-catalogs.md) owns activation/schema; [plugins](../ai/flower-agent-plugins.md) owns format/storage/update/permission.",
+          "char_count": 4529
         },
         {
           "id": "boundaries",
@@ -22338,8 +22350,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `internal/flower_ui/src/FlowerSurface.tsx`\n- `internal/flower_ui/src/extensions/FlowerExtensionsSurface.tsx`",
-          "char_count": 110
+          "body": "- `internal/ai/extension_operations.go`, `internal/ai/extension_runtime_test.go`, `cmd/redeven/flower_ext.go`\n\n- `internal/flower_ui/src/FlowerSurface.tsx`\n- `internal/flower_ui/src/extensions/FlowerExtensionsSurface.tsx`",
+          "char_count": 221
         }
       ],
       "snippet": "Shared Flower retains Skills/MCP/Plugins management through typed authenticated carrier adapters. MCP edits HTTP endpoints or local executable/one-argument-per-line. Never prefill secrets: omission preserves, explicit empty object clears. R",
@@ -22371,10 +22383,22 @@
       ],
       "backlinks": [
         {
+          "label": "Flower Agent Plugins",
+          "path": "ai/flower-agent-plugins.md",
+          "concept_id": "ai.flower-agent-plugins",
+          "title": "Flower Agent Plugins"
+        },
+        {
           "label": "Flower plugin catalog integration",
           "path": "ai/flower-plugin-catalogs.md",
           "concept_id": "ai.flower-plugin-catalogs",
           "title": "Flower plugin catalog integration"
+        },
+        {
+          "label": "Flower MCP runtime",
+          "path": "ai/mcp-runtime.md",
+          "concept_id": "ai.mcp-runtime",
+          "title": "Flower MCP runtime"
         },
         {
           "label": "Redeven OKF Bundle",
@@ -26147,5 +26171,5 @@
       ]
     }
   ],
-  "source_sha256": "d692f9392e344af3c2380cb50e238bdb51175157e62fa2e2cc77a46481a2f6e4"
+  "source_sha256": "6accf7c529d66c3b988c99fef02caaae219dc1df1d7d219d16285c088795fe81"
 }

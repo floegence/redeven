@@ -534,6 +534,8 @@
         "findFiles": "Buscar arquivos",
         "skill": "Carregar habilidade",
         "knowledgeIndex": "Explorar conhecimentos",
+        "extensionQuery": "Consultar extensões",
+        "extensionChange": "Gerenciar extensões",
         "knowledgeSearch": "Pesquisar conhecimentos",
         "knowledgeOpen": "Ler conhecimentos",
         "called": "Executar ferramenta",

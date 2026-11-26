@@ -1495,6 +1495,7 @@ const TOOL_ACTIONS: Readonly<Record<string, keyof FlowerToolActivityCopy>> = {
   'browser_navigate': 'navigate', 'browser_go_back': 'back', 'browser_reload': 'reload',
   'image_read': 'viewImage',
   file_search: 'searchFiles', path_find: 'findFiles', file_read_many: 'readFiles', skill_use: 'skill',
+  extension_query: 'extensionQuery', extension_change: 'extensionChange',
   'okf_get_index': 'knowledgeIndex', 'okf_search': 'knowledgeSearch', 'okf_open': 'knowledgeOpen',
   source_list: 'sources', user_ask: 'question', todo_write: 'todos', web_fetch: 'fetch',
 };

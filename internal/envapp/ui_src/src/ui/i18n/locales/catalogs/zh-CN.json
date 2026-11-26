@@ -5466,6 +5466,8 @@
         "findFiles": "查找文件",
         "skill": "加载技能",
         "knowledgeIndex": "浏览知识",
+        "extensionQuery": "查看扩展",
+        "extensionChange": "管理扩展",
         "knowledgeSearch": "搜索知识",
         "knowledgeOpen": "读取知识",
         "canvasSchema": "画布规范",

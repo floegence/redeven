@@ -51,6 +51,7 @@ Commands:
   search      Run web search using configured provider credentials.
   okf         Build or verify embedded OKF bundle assets.
   models      Validate, export, preview or apply a Flower model profile.
+  flower ext  Query or manage Flower extensions in an explicit environment.
   version     Print build information.
   help        Show detailed help and startup examples.
 
@@ -815,6 +816,8 @@ func lookupHelpText(args []string) (string, bool) {
 		return webBindingHelp, true
 	case "models":
 		return modelsHelp, true
+	case "flower", "flower ext":
+		return flowerExtHelp, true
 	case "gateway":
 		return gatewayMembershipHelp, true
 	case "bootstrap":

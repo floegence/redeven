@@ -29,7 +29,8 @@ func (g *Server) handleExtensionAPI(w http.ResponseWriter, r *http.Request) bool
 		workflow, path = id, rest
 	}
 	area, _, _ := strings.Cut(path, "/")
-	if area != "skills" && area != "agent-plugins" && area != "mcp" && !(workflow != "" && path == "tools" && r.Method == http.MethodGet) {
+	operation := workflow == "" && (path == "extensions/query" || path == "extensions/change") && r.Method == http.MethodPost
+	if !operation && area != "skills" && area != "agent-plugins" && area != "mcp" && !(workflow != "" && path == "tools" && r.Method == http.MethodGet) {
 		if workflow == "" {
 			return false
 		}
@@ -37,7 +38,7 @@ func (g *Server) handleExtensionAPI(w http.ResponseWriter, r *http.Request) bool
 		return true
 	}
 	perm := requiredPermissionAdmin
-	if r.Method == http.MethodGet && path != "agent-plugins/operation" || r.Method == http.MethodPost && path == "skills/reload" {
+	if (operation && path == "extensions/query") || (r.Method == http.MethodGet && path != "agent-plugins/operation") || (r.Method == http.MethodPost && path == "skills/reload") {
 		perm = requiredPermissionRead
 	}
 	meta, ok := g.requirePermission(w, r, perm)
@@ -58,6 +59,10 @@ func (g *Server) handleExtensionAPI(w http.ResponseWriter, r *http.Request) bool
 	}
 	r = r.Clone(ctx)
 	w.Header().Set("Cache-Control", "no-store")
+	if operation {
+		g.handleExtensionOperation(w, r, svc, meta, strings.TrimPrefix(path, "extensions/"))
+		return true
+	}
 	if workflow != "" {
 		if g.automation == nil {
 			writeAutomation(w, nil, automation.ErrNotFound)

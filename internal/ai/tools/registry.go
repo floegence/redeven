@@ -458,6 +458,12 @@ var builtinDefinitions = map[string]Definition{
 			resultPayloadFields("reason_code", "required_from_user", "evidence_refs", "questions", "question"),
 		),
 	},
+	"extension_query": {
+		Name: "extension_query", Presentation: withPresentationOptions(presentation(ToolPresentationContext, "readonly", "structured", "context", "args", "result"), operation("extension_query"), labelFields("action"), callPayloadFields("action", "kind", "operation_id", "name"), resultPayloadFields("action", "target", "status", "digest")),
+	},
+	"extension_change": {
+		Name: "extension_change", Mutating: true, RequiresApproval: true, Presentation: withPresentationOptions(presentation(ToolPresentationContext, "mutation", "structured", "context", "args", "result"), operation("extension_change"), labelFields("action"), callPayloadFields("action", "directory", "repository", "path", "ref", "id", "revision", "operation_id", "digest", "components", "enabled", "name", "transport", "url", "command", "args"), resultPayloadFields("action", "target", "status", "digest")),
+	},
 	"skill_use": {
 		Name:             "skill_use",
 		Mutating:         false,

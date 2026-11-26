@@ -172,7 +172,7 @@ func filterToolsByNames(tools []ToolDef, allowedNames []string) []ToolDef {
 
 func permissionDecisionForTool(permissionType FlowerPermissionType, def ToolDef) ApprovalDecisionKind {
 	decision := permissionDecisionForToolPolicy(permissionType, def)
-	if decision == ApprovalDecisionAllow && def.Source == "plugin" && def.RequiresApproval {
+	if decision == ApprovalDecisionAllow && (def.Source == "plugin" || def.Name == "extension_change") && def.RequiresApproval {
 		return ApprovalDecisionAsk
 	}
 	return decision

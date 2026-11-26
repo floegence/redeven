@@ -19,6 +19,12 @@ function item(overrides: Partial<FlowerActivityItem>): FlowerActivityItem {
   };
 }
 
+describe('extension operation activity', () => {
+  it.each([['extension_query', 'Inspect extensions'], ['extension_change', 'Manage extensions']])('labels %s at the structured boundary', (name, title) => {
+    expect(presentFlowerActivityItem(item({ tool_name: name, renderer: 'structured' })).title).toEqual({ kind: 'plain', text: title });
+  });
+});
+
 describe('batch file read details', () => {
   it.each(['file_read_many', 'read_files'])('presents %s as files and observed ranges without archived code', toolName => {
     const source = item({ tool_name: toolName, renderer: 'structured', payload: { rows_provided: true,

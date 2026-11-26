@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower extensions
 tags: [ui, flower, skills, mcp, plugins]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -12,9 +12,15 @@ Shared Flower retains Skills/MCP/Plugins management through typed authenticated 
 # Contract
 
 ## Navigation
+Interactive Env App root chats can request the same installed state through `extension_query` and `extension_change`; each change needs a Floret call approval, even in full access. The current channel must still grant management. Children, specialized work, embedded plugin conversations and restored identities without fresh entry authority do not get this surface. Check the next model request before claiming a new skill or tool is visible. Settings retains credentials, OAuth and destructive removal.
+
+`redeven flower ext query|change --origin ORIGIN --target ENDPOINT` reads one JSON action on stdin and uses the authenticated global Env App route. An optional private `--session-file` binds a cookie to the exact origin; HTTPS except explicit loopback, no redirects, discovery, target fallback or write replay. Wrong target is rejected before manager dispatch. A versioned `flower.extensions.v1` receipt identifies target and action; no confirmed response means observe before retrying. This is not a native `.redevplugin` installer.
+
 One title/return header and separate icon tab bar serve Skills/MCP/Plugins. Persistent selected underline and Arrow/Home/End support keyboard use. Panels start with compact filter/actions, not repeated titles. Keep check timestamps in details. Decorative32px row icons preserve names/heights; no untrusted SVG/icon-only actions. [MCP icons](../ai/mcp-runtime.md#presentation-icons) owns discovery/storage.
 
 ## Skills and MCP
+Chat/CLI creates in the Environment's managed user root, not shared `~/.agents`. A manual Skill body edit requires its current whole-file digest. Imported, system and plugin-owned Skills are not edited in place. Pinned public GitHub import resolves one exact directory and commit via the bounded distribution snapshot reader; no Git fallback, ambient credential or overwrite. For CLI `--target` on Local UI use the stable Local Environment public ID, not the shared `env_local` routing alias.
+
 Usable connections load source/catalog metadata. Serialize reads/mutations against stale refresh; read-only browsing never installs bundled files.
 
 Default form shows connection type and endpoint or executable/arguments. Advanced holds optional name/ID with Automatic; existing IDs are read-only/selectable. Runtime allocates names/IDs, never client slugs. Add server creates; Save edits. Remote needs no introductory prose; enabled local saves explain execution once. Failure keeps drafts; reopening resets disclosure.
@@ -37,6 +43,8 @@ Nested Skills/MCP/Plugin editors and confirmations follow host presence and the 
 Visibility grants no mutation. [MCP runtime](../ai/mcp-runtime.md) owns persistence, protocol, dependency matching and execution authority.
 
 # Evidence
+
+- `internal/ai/extension_operations.go`, `internal/ai/extension_runtime_test.go`, `cmd/redeven/flower_ext.go`
 
 - `internal/flower_ui/src/FlowerSurface.tsx`
 - `internal/flower_ui/src/extensions/FlowerExtensionsSurface.tsx`

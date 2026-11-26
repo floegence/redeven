@@ -541,6 +541,8 @@
         "findFiles": "Найти файлы",
         "skill": "Загрузить навык",
         "knowledgeIndex": "Обзор знаний",
+        "extensionQuery": "Просмотр расширений",
+        "extensionChange": "Управление расширениями",
         "knowledgeSearch": "Поиск знаний",
         "knowledgeOpen": "Прочитать знания",
         "called": "Выполнить инструмент",

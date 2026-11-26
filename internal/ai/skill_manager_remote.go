@@ -497,6 +497,10 @@ func (m *skillManager) ImportFromGitHub(req SkillGitHubImportRequest) (SkillGitH
 		return SkillGitHubImportResult{}, err
 	}
 
+	return m.installResolvedSkillsLocked(resolved, extracted, installMode, commit, input.overwrite)
+}
+
+func (m *skillManager) installResolvedSkillsLocked(resolved []SkillGitHubResolvedSkill, extracted map[string]string, installMode, commit string, overwrite bool) (SkillGitHubImportResult, error) {
 	imports := make([]SkillGitHubImportItem, 0, len(resolved))
 	for i := range resolved {
 		item := resolved[i]
@@ -504,7 +508,7 @@ func (m *skillManager) ImportFromGitHub(req SkillGitHubImportRequest) (SkillGitH
 		if strings.TrimSpace(srcDir) == "" {
 			return SkillGitHubImportResult{}, newSkillError(ErrCodeAISkillsInternal, http.StatusInternalServerError, "internal source mapping missing", nil)
 		}
-		if err := m.installOneSkillLocked(srcDir, item.TargetDir, input.overwrite); err != nil {
+		if err := m.installOneSkillLocked(srcDir, item.TargetDir, overwrite); err != nil {
 			return SkillGitHubImportResult{}, err
 		}
 		sourceID := buildGitHubSourceID(item.Repo, item.Ref, item.RepoPath)
@@ -524,7 +528,7 @@ func (m *skillManager) ImportFromGitHub(req SkillGitHubImportRequest) (SkillGitH
 		}
 		imports = append(imports, SkillGitHubImportItem{
 			Name:            item.Name,
-			Scope:           input.scope,
+			Scope:           item.Scope,
 			SkillPath:       skillPath,
 			SourceType:      SkillSourceTypeGitHub,
 			SourceID:        sourceID,

@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Flower MCP runtime
 tags: [ai, flower, mcp, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Official Go SDK sessions carry stdio/Streamable HTTP MCP. Floret owns invocation
 # Contract
 
 ## Configuration and identity
+
+The [extension operation](../ui/flower-extensions.md) `mcp_save` writes nonsecret standalone connection fields; edits require ID and revision and cannot redirect saved credentials. Disable to save without probing. Enabling or `mcp_check` contacts the server and may launch stdio only with current write+execute. A saved entry, successful discovery, model visibility and a successful tool invocation are separate observations.
 
 `<stateDir>/ai/mcp.json` schema 5 keeps nonsecret config and monotonic catalog/server revisions. Schema 1/2 credentials migrate to SecretsStore before references publish. Failed/unsupported input leaves config unchanged. Limits: 32 servers, 128 tools each, 32 KiB/schema, 4 MiB config. Package/native projections are read-only here.
 

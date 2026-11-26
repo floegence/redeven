@@ -2,6 +2,9 @@ package session
 
 import "encoding/json"
 
+// LocalEntryLease is process-local and has no wire or durable representation.
+type LocalEntryLease struct{ Current func() bool }
+
 // Meta is the authoritative session metadata delivered by the Redeven control plane over the direct control channel.
 //
 // Agents must NOT trust any permissions or app identifiers claimed by the browser on the data plane.
@@ -10,12 +13,13 @@ type Meta struct {
 	// It is never accepted from a session DTO or persisted as execution authority.
 	DesktopSource string `json:"-"`
 	// LocalHostAccess is set only by the authenticated native host boundary.
-	LocalHostAccess string `json:"-"`
-	ChannelID       string `json:"channel_id"`
-	EndpointID      string `json:"endpoint_id"`
-	FloeApp         string `json:"floe_app"`
-	CodeSpaceID     string `json:"code_space_id,omitempty"`
-	SessionKind     string `json:"session_kind,omitempty"`
+	LocalHostAccess string           `json:"-"`
+	LocalEntry      *LocalEntryLease `json:"-"`
+	ChannelID       string           `json:"channel_id"`
+	EndpointID      string           `json:"endpoint_id"`
+	FloeApp         string           `json:"floe_app"`
+	CodeSpaceID     string           `json:"code_space_id,omitempty"`
+	SessionKind     string           `json:"session_kind,omitempty"`
 	// AppOrigin is the control-plane-confirmed browser-visible origin of the app
 	// window served over this session. Isolated runtimes front the same agent
 	// upstream from a minted app-* host that the agent cannot derive locally, so

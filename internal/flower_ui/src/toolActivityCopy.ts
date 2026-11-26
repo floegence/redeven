@@ -113,6 +113,8 @@ export const toolActivityEnUS = {
   "findFiles": "Find files",
   "skill": "Load skill",
   "knowledgeIndex": "Browse knowledge",
+  "extensionQuery": "Inspect extensions",
+  "extensionChange": "Manage extensions",
   "knowledgeSearch": "Search knowledge",
   "knowledgeOpen": "Read knowledge",
   "canvasSchema": "Canvas schema",

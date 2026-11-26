@@ -16,6 +16,8 @@ import (
 // exact root-thread runtime. It intentionally contains no Service, Floret
 // bootstrap, lifecycle coordinator, or capability binder.
 type runHostCapabilities struct {
+	extensionCall            func(context.Context, *session.Meta, string, map[string]any) (map[string]any, error)
+	resolveExtensionSession  func(string) (*session.Meta, bool)
 	computerUseEnabled       func() bool
 	beginComputerOperation   func(context.Context) (context.Context, func(), error)
 	automation               *automation.Store
@@ -55,6 +57,10 @@ func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (r
 	}
 	host.requestThreadSummary = func() {
 		s.requestCanonicalThreadSummary(endpointID, threadID)
+	}
+	if s.temporaryParent == nil {
+		host.extensionCall = s.ExtensionOperation
+		host.resolveExtensionSession = s.resolveExtensionSession
 	}
 	host.resolveRunModel = s.resolveRunModel
 	host.openLiveAttachment = func(ctx context.Context, owner UploadOwner, attachmentID string) (openedCanonicalAttachment, error) {

@@ -1538,6 +1538,12 @@ func (r *run) handleToolCall(ctx context.Context, toolID string, toolName string
 	}
 
 	if toolErrRaw != nil {
+		if toolName == "extension_change" && errors.Is(toolErrRaw, errExtensionUnconfirmed) {
+			outcome.effectUncertain = true
+			outcome.executionFacts.completed = false
+			setToolError(&aitools.ToolError{Code: aitools.ErrorCodeUnknown, Message: "Extension change unconfirmed; query the original target before retrying.", Retryable: false}, nil)
+			return outcome, nil
+		}
 		var cancellationFailure *subagentCancellationError
 		if errors.As(toolErrRaw, &cancellationFailure) {
 			outcome.effectUncertain = true
@@ -1891,10 +1897,14 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		return r.callMCPWithImages(ctx, toolName, args)
 	}
 	if isThreadQueryTool(toolName) {
+		// Thread query permissions are independent of extension management.
 		if r.host.queryThreads == nil {
 			return nil, errors.New("thread query is unavailable")
 		}
 		return r.host.queryThreads(ctx, meta, toolName, args)
+	}
+	if isExtensionTool(toolName) {
+		return r.execExtension(ctx, toolName, args)
 	}
 	if strings.HasPrefix(toolName, "automation_") {
 		return r.execAutomationTool(ctx, meta, toolName, args)
