@@ -51,7 +51,8 @@ it.each([434, 758])('keeps the mixed-script reading sample compact at %ipx', asy
 it.each([1600, 390])('aligns the conversation and composer within the available width at %ipx', async width => {
   await page.viewport(width, 900);
   const selected = thread({ messages: [{ id: 'answer', turn_id: 'turn', role: 'assistant',
-    content: INTERFACE_DENSITY_MARKDOWN, status: 'complete', created_at_ms: 1 }] });
+    content: `${INTERFACE_DENSITY_MARKDOWN}\n\n| Operation | Impact |\n|---|---|\n| Reconnect | Refresh the conversation list before loading history. |`,
+    status: 'complete', created_at_ms: 1 }] });
   const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected) },
     { focusThreadRequest: { request_id: 'column-width', thread_id: selected.thread_id } });
   runtime.style.cssText = 'width:100%;height:800px';
@@ -62,7 +63,7 @@ it.each([1600, 390])('aligns the conversation and composer within the available 
   const available = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const stack = runtime.querySelector('.flower-transcript-stack')!.getBoundingClientRect();
   expect(stack.width).toBeCloseTo(Math.min(available, 896), 0);
-  for (const selector of ['.flower-message-bubble-assistant .flower-chat-md-block', '.flower-composer']) {
+  for (const selector of ['.flower-message-bubble-assistant .flower-chat-md-block', '.flower-chat-md-block table', '.flower-composer']) {
     const bounds = runtime.querySelector(selector)!.getBoundingClientRect();
     expect(bounds.left).toBeCloseTo(stack.left, 0);
     expect(bounds.right).toBeCloseTo(stack.right, 0);

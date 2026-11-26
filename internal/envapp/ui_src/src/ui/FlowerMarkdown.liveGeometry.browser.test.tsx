@@ -26,6 +26,8 @@ it.each([180, 390, 760])('keeps the link label, table and selected row stable at
     const offset = header.getBoundingClientRect().width;
     const scroll = table.parentElement!; scroll.scrollLeft = 24;
     const left = scroll.scrollLeft;
+    expect(left).toBe(width === 180 ? 24 : 0);
+    expect(root.scrollWidth).toBe(root.clientWidth);
     const selection = document.getSelection()!, range = document.createRange();
     range.selectNodeContents(row.cells[0].querySelector('strong')!); selection.removeAllRanges(); selection.addRange(range);
     for (const delta of ['A long explanation ', '[Documentation](https://example.org/', 'guide)', ' |\n', '\nDone.']) {

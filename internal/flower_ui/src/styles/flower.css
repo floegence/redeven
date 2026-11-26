@@ -5662,7 +5662,7 @@ button.flower-chat-md-link {
 }
 
 .flower-chat-md-table-scroll {
-  width: min(100%, calc(var(--flower-table-columns) * 18rem));
+  width: 100%;
   overflow-x: auto;
 }
 
