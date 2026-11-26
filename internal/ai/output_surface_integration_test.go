@@ -16,7 +16,7 @@ import (
 )
 
 func TestFlowerProviderSurfacePreservesOutputCapabilitiesWithoutDeliveryWorkflow(t *testing.T) {
-	root := t.TempDir()
+	root := canonicalTempDir(t)
 	work := filepath.Join(root, "workspace")
 	if err := os.Mkdir(work, 0700); err != nil {
 		t.Fatal(err)

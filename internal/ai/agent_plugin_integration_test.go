@@ -3,6 +3,7 @@ package ai
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -36,7 +37,7 @@ func pluginFixture(t *testing.T, manager *agentplugins.Manager, servers map[stri
 	write("skills/review/SKILL.md", []byte("---\nname: review\ndescription: Review changes\n---\nReview the current changes.\n"))
 	b, _ = json.Marshal(map[string]any{"$schema": agentplugins.MCPSchema, "mcpServers": servers})
 	write("mcp.json", b)
-	op, e := manager.Prepare(t.Context(), "owner", agentplugins.PrepareRequest{RequestID: root, Source: agentplugins.Source{Type: "local", Directory: root}})
+	op, e := manager.Prepare(t.Context(), "owner", agentplugins.PrepareRequest{RequestID: rand.Text(), Source: agentplugins.Source{Type: "local", Directory: root}})
 	if e != nil || op.Status != "ready" {
 		t.Fatal(op, e)
 	}

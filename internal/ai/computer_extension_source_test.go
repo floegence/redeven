@@ -16,16 +16,15 @@ import (
 	"github.com/floegence/redeven/internal/browserbridge"
 )
 
-func extensionCarrierTestListener(t *testing.T) (string, net.Listener) {
+func extensionTestListener(t *testing.T, name string) (string, net.Listener) {
 	t.Helper()
-	// Keep the Unix socket path short enough for Darwin, independent of the
-	// generated test directory and the test name.
-	directory, err := os.MkdirTemp("", "browser-pipe-")
+	t.Chdir(os.TempDir())
+	directory, err := os.MkdirTemp(".", "browser-pipe-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(directory) })
-	listener, err := net.Listen("unix", filepath.Join(directory, "host.sock"))
+	listener, err := net.Listen("unix", filepath.Join(directory, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +33,7 @@ func extensionCarrierTestListener(t *testing.T) (string, net.Listener) {
 }
 
 func TestExtensionCarrierCancellationInterruptsPendingHandshake(t *testing.T) {
-	directory, listener := extensionCarrierTestListener(t)
+	directory, listener := extensionTestListener(t, "host.sock")
 	entered, disconnected := make(chan struct{}), make(chan struct{})
 	go func() {
 		conn, err := listener.Accept()
@@ -95,7 +94,7 @@ func TestExtensionCarrierCancellationInterruptsPendingHandshake(t *testing.T) {
 }
 
 func TestExtensionCarrierOutlivesAdmissionContext(t *testing.T) {
-	directory, listener := extensionCarrierTestListener(t)
+	directory, listener := extensionTestListener(t, "host.sock")
 	received := make(chan json.RawMessage, 1)
 	go func() {
 		conn, err := listener.Accept()

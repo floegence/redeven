@@ -47,18 +47,18 @@ func (h *computerExtensionHub) register(installation browserbridge.Installation,
 	registration := h.registrations[installation.ID]
 	fresh := registration == nil || registration.listener == nil
 	if fresh {
-		parent := "/tmp"
+		parent := os.TempDir()
 		if installation.PrivateRoot != "" {
 			parent = installation.PrivateRoot
 		}
 		if err := os.MkdirAll(parent, 0700); err != nil {
 			return err
 		}
-		directory, err := os.MkdirTemp(parent, "rv-native-")
+		directory, err := os.MkdirTemp(parent, "rv-")
 		if err != nil {
 			return err
 		}
-		listener, err := net.Listen("unix", filepath.Join(directory, "bridge"))
+		listener, err := net.Listen("unix", filepath.Join(directory, "s"))
 		if err != nil {
 			os.RemoveAll(directory)
 			return err
@@ -84,7 +84,7 @@ func (h *computerExtensionHub) register(installation browserbridge.Installation,
 	}
 	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'" }
 	wrapper := filepath.Join(registration.directory, "native-host")
-	script := "#!/bin/sh\nexec " + quote(executable) + " browser-bridge " + quote(filepath.Join(registration.directory, "bridge")) + " \"$@\"\n"
+	script := "#!/bin/sh\nexec " + quote(executable) + " browser-bridge " + quote(registration.listener.Addr().String()) + " \"$@\"\n"
 	if err = os.WriteFile(wrapper, []byte(script), 0700); err != nil {
 		return err
 	}

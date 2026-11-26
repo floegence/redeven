@@ -32,7 +32,7 @@ func runPromptWorkspaceGit(t *testing.T, dir string, args ...string) string {
 
 func initPromptWorkspaceRepo(t *testing.T) string {
 	t.Helper()
-	repo := t.TempDir()
+	repo := canonicalTempDir(t)
 	runPromptWorkspaceGit(t, repo, "init")
 	runPromptWorkspaceGit(t, repo, "config", "user.name", "Tester")
 	runPromptWorkspaceGit(t, repo, "config", "user.email", "tester@example.com")

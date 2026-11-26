@@ -15,8 +15,17 @@ import (
 	"github.com/floegence/redeven/internal/tessiven"
 )
 
+func canonicalTempDir(t *testing.T) string {
+	t.Helper()
+	directory, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return directory
+}
+
 func TestThreadWorkspaceSelectedDirectoryAndPrivateScratch(t *testing.T) {
-	project := t.TempDir()
+	project := canonicalTempDir(t)
 	svc := newWorkingDirTestService(t, project)
 	meta := workingDirTestMeta()
 	first, err := svc.CreateThread(t.Context(), meta, "first", "", "", project)
@@ -226,7 +235,7 @@ func TestThreadWorkspaceCanvasChildForkAndCleanup(t *testing.T) {
 }
 
 func TestThreadWorkspaceUsesOneDirectoryForRetainedAndNewCommands(t *testing.T) {
-	project := t.TempDir()
+	project := canonicalTempDir(t)
 	svc := newWorkingDirTestService(t, project)
 	meta := workingDirTestMeta()
 	current, err := svc.threadRuntime.Create(t.Context(), flruntime.CreateThreadInput{RequestKey: "historical-command"})

@@ -219,7 +219,7 @@ func TestFlowerProviderContextIgnoresChildInventoryChanges(t *testing.T) {
 
 func TestFlowerProviderContextRefreshesThreadScopeAfterFork(t *testing.T) {
 	root := t.TempDir()
-	state := t.TempDir()
+	state := canonicalTempDir(t)
 	children := &delegationContextThreadService{}
 	now := func() time.Time { return time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC) }
 	gateway := delegationContextGateway(delegationContextDone(), delegationContextDone(), delegationContextDone())

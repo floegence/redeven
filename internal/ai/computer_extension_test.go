@@ -9,8 +9,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -22,14 +20,7 @@ import (
 
 func extensionFixture(t *testing.T, owners ...*ComputerUseRuntime) (*computerExtensionHub, *computerExtensionClient, net.Conn) {
 	t.Helper()
-	directory, err := os.MkdirTemp("", "flower-extension-test-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	listener, err := net.Listen("unix", filepath.Join(directory, "bridge"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	directory, listener := extensionTestListener(t, "bridge")
 	registration := &computerExtensionRegistration{installationID: "fixture", listener: listener, directory: directory}
 	hub := &computerExtensionHub{registrations: map[string]*computerExtensionRegistration{"fixture": registration}, profiles: make(map[string]*computerExtensionClient)}
 	if len(owners) > 0 {
@@ -432,16 +423,8 @@ func TestExtensionAutonomousConversationsCreateIndependentBackgroundTabs(t *test
 		_ = json.NewDecoder(r.Body).Decode(&request)
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": request.ID, "result": map[string]any{"result": map[string]any{"selected": true}, "safety": map[string]any{"level": "routine", "safe_to_capture": false, "safe_to_send_to_model": false}}})
 	})
-	directory, err := os.MkdirTemp("/tmp", "extension-source-test-")
-	if err != nil {
-		t.Fatal(err)
-	}
+	directory, listener := extensionTestListener(t, "host.sock")
 	sourceHost.directory = directory
-	listener, err := net.Listen("unix", filepath.Join(directory, "host.sock"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
 	go func() {
 		for {
 			conn, err := listener.Accept()
