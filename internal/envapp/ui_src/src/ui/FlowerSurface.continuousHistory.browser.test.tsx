@@ -62,7 +62,7 @@ function pageBounds(items: FlowerRuntimeCurrentItem[], selected: FlowerRuntimeCu
     has_before: selected.length > 0 && selected[0].id !== items[0].id,
     has_after: selected.length > 0 && selected.at(-1)!.id !== items.at(-1)!.id };
 }
-async function mountContinuous(count = 330, _varied = false, collapsed = false, sealed = false) {
+async function mountContinuous(count = 330, _varied = false, collapsed = false, sealed = false, precedingParagraph?: number) {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: 'continuous-history', title: 'Continuous reading', messages: [] });
   const items: FlowerRuntimeCurrentItem[] = Array.from({ length: count }, (_, index) => ({
@@ -111,7 +111,8 @@ async function mountContinuous(count = 330, _varied = false, collapsed = false, 
   root.style.height = '780px';
   if (collapsed) {
     const style = document.createElement('style');
-    style.textContent = '[data-flower-row-message-id]:not([data-flower-row-message-id="entry-' + (count - 1) + '"]) { display: none !important; }';
+    const readable = [count - 1, ...(precedingParagraph === undefined ? [] : [precedingParagraph])];
+    style.textContent = '[data-flower-row-message-id]' + readable.map(index => `:not([data-flower-row-message-id="entry-${index}"])`).join('') + ' { display: none !important; }';
     root.append(style);
   }
   await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="entry-' + (count - 1) + '"]')));
@@ -235,6 +236,27 @@ describe('continuous history navigation', () => {
     await waitFor(() => Boolean(viewport.querySelector('[data-flower-message-id="entry-150"]')));
     expect(Math.abs(paragraph.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
     expect(root.querySelector('.flower-history-navigation[role="alert"]')).toBeNull();
+  });
+  it('announces one blocked wheel gesture across successive slow window installations', async () => {
+    const { viewport, history, root, scroll } = await mountContinuous(400, false, true, false, 150);
+    const backend = history.getMockImplementation()!;
+    history.mockImplementation(async (id, request) => {
+      if (request.item_ids) await new Promise(resolve => setTimeout(resolve, 450));
+      return backend(id, request);
+    });
+    const notices = new Set<Element>();
+    const observer = new MutationObserver(() => { const current = loadingNotice(viewport); if (current) notices.add(current); });
+    observer.observe(root, { childList: true, subtree: true });
+    scroll(0, -80);
+    const wheel = setInterval(() => viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -80, bubbles: true })), 80);
+    try {
+      await waitFor(() => (viewport.querySelector('[data-flower-message-id="entry-150"]')?.getBoundingClientRect().height ?? 0) > 0, 4000).catch(() => {
+        throw new Error(JSON.stringify({ top: viewport.scrollTop, height: viewport.scrollHeight, alert: root.querySelector('[role="alert"]')?.textContent,
+          pages: history.mock.calls.map(([, input]) => input.anchor_id ?? input.item_ids?.[0]), notices: notices.size }));
+      });
+      expect(history.mock.calls.filter(([, input]) => input.item_ids).length).toBeGreaterThanOrEqual(3);
+      expect(notices.size).toBe(1);
+    } finally { clearInterval(wheel); observer.disconnect(); }
   });
   it.each(['fill', 'reported', 'phone', 'switch', 'full', 'complete', 'unavailable'])('opens with stable readable context in the first response (%s)', async mode => {
     await page.viewport(mode === 'phone' ? 390 : 1536, mode === 'phone' ? 844 : 1000);

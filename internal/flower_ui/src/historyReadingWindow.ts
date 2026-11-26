@@ -148,6 +148,7 @@ export function measureHistoryReadingHeights(viewport: HTMLElement | undefined, 
     const row = rows[index], id = row.dataset.flowerRowMessageId!;
     if (!removed.has(id)) continue;
     const box = row.getBoundingClientRect();
+    if (!box.height) continue;
     const nextRow = rows[index + 1];
     const gap = row.nextElementSibling?.matches('[data-flower-history-gap]') ? row.nextElementSibling : undefined;
     const end = (gap ?? nextRow)?.getBoundingClientRect().top ?? box.bottom;
@@ -189,12 +190,14 @@ export function historyReadingGaps(previous: readonly Member[], next: readonly M
   return result;
 }
 
-export function historyGapRequest(viewport: HTMLElement, direction: 'before' | 'after' | undefined): FlowerHistoryRequest | undefined {
+export function historyGapRequest(viewport: HTMLElement, direction: 'before' | 'after' | undefined, window?: FlowerHistoryWindow): FlowerHistoryRequest | undefined {
   const bounds = viewport.getBoundingClientRect();
   const markers = [...viewport.querySelectorAll<HTMLElement>('[data-flower-history-gap]')];
   const candidates = markers.flatMap(node => {
     const rect = node.getBoundingClientRect();
     if ((!rect.height && !rect.width) || rect.bottom < bounds.top - HISTORY_EDGE_MARGIN_PX || rect.top > bounds.bottom + HISTORY_EDGE_MARGIN_PX) return [];
+    if (!rect.height && (direction === 'before' && window?.has_before && viewport.scrollTop <= 2
+      || direction === 'after' && window?.has_after && viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2)) return [];
     const overlap = Math.min(rect.bottom, bounds.bottom) - Math.max(rect.top, bounds.top);
     const exposed = overlap >= (bounds.bottom - bounds.top) / 2 || (!rect.height && direction && overlap === 0);
     const ahead = direction === 'before' ? rect.top <= bounds.top : direction === 'after' ? rect.bottom >= bounds.bottom : true;

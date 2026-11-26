@@ -4682,11 +4682,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   // Each request remains bounded; disclosure, new intent, and failed reads stop it.
   const foldedHistoryDemandPending = (viewport: HTMLElement, before: FlowerHistoryWindow, after: FlowerHistoryWindow | undefined,
     direction: 'before' | 'after' | 'around' | undefined, readable: ReadonlySet<string>, skippedFolded: boolean) => {
-    if (!after || direction !== 'before' && direction !== 'after') return false;
+    if (!skippedFolded || !after || direction !== 'before' && direction !== 'after') return false;
     const advanced = direction === 'before' ? after.has_before && after.first_item_id !== before.first_item_id
       : after.has_after && after.last_item_id !== before.last_item_id;
     if (!advanced) return false;
-    const margin = skippedFolded ? HISTORY_EDGE_MARGIN_PX : 2;
+    const margin = HISTORY_EDGE_MARGIN_PX;
     if ((direction === 'before' ? viewport.scrollTop : viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight) >= margin) return false;
     const bounds = viewport.getBoundingClientRect();
     return ![...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id]')].some(node => {
@@ -4762,7 +4762,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!historyReadingPending || !tid || !window || !viewport || !props.adapter.loadHistory || selectedThreadTailPreparing()) { mainHistoryLoading.finish(); return; }
     // Consume one coalesced demand; a folded-only page does not satisfy it.
     historyReadingPending = false;
-    const gap = explicitHistoryRead ? undefined : historyGapRequest(viewport, historyScrollDirection);
+    const gap = explicitHistoryRead ? undefined : historyGapRequest(viewport, historyScrollDirection, window);
     const input = explicitHistoryRead ?? gap ?? historyReadingRequest(window,
       { top: viewport.scrollTop, height: viewport.scrollHeight, viewport: viewport.clientHeight },
       transcriptScroll.followingLatest(), historyScrollDirection, historyReadingInput, mainReadAhead.margin(viewport.clientHeight, performance.now()));
@@ -6849,7 +6849,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (active?.requestStatus === 'history') return;
     if (!subagentReadingPending || !active || !window || !viewport || !props.adapter.loadHistory || active.requestStatus !== 'idle' || subagentTailPreparing()) { childHistoryLoading.finish(); return; }
     subagentReadingPending = false;
-    const gap = subagentExplicitHistoryRead ? undefined : historyGapRequest(viewport, subagentHistoryDirection);
+    const gap = subagentExplicitHistoryRead ? undefined : historyGapRequest(viewport, subagentHistoryDirection, window);
     const input = subagentExplicitHistoryRead ?? gap ?? historyReadingRequest(window,
       { top: viewport.scrollTop, height: viewport.scrollHeight, viewport: viewport.clientHeight },
       subagentDetailScroll.followingLatest(), subagentHistoryDirection, subagentReadingInput, childReadAhead.margin(viewport.clientHeight, performance.now()));

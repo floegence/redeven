@@ -49,3 +49,11 @@ it('does not measure removed outer pages that cannot create an interior gap', ()
   expect(measureHistoryReadingHeights(viewport, members, members.slice(100, 1100)).size).toBe(0);
   expect(query).not.toHaveBeenCalled();
 });
+
+it('does not charge the next visible row position to a removed folded row', () => {
+  const viewport = fixture(), row = viewport.querySelector<HTMLElement>('[data-flower-row-message-id="600"]')!;
+  row.getBoundingClientRect = () => ({ top: 0, bottom: 0, height: 0 } as DOMRect);
+  const next = members.filter(item => item.id !== '600');
+  const heights = measureHistoryReadingHeights(viewport, members, next);
+  expect(historyReadingGaps(members, next, [], heights)).toEqual([{ beforeID: '599', afterID: '601', first: 600, last: 601, height: 0 }]);
+});
