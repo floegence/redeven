@@ -189,6 +189,53 @@ async function mountChild(count = 330, _varied = false, sealed = false) {
 }
 
 describe('continuous history navigation', () => {
+  it.each(['before', 'after'] as const)('keeps sparse history boundaries reachable without inserting empty reading space (%s)', async direction => {
+    await page.viewport(1280, 900);
+    const seed = thread({ thread_id: 'sparse-reader', messages: [] });
+    const items: FlowerRuntimeCurrentItem[] = Array.from({ length: 35 }, (_, index) => ({ id: `sparse-${index}`, ordinal: index + 1,
+      kind: 'assistant', text: `Paragraph ${index}`, turn_id: 'work', run_id: 'run', canonical_ordinal: index + 1 }));
+    const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
+      const selected = request.anchor_id || request.item_ids ? selectPage(items, request) : items.filter((_, index) => !(index % 2));
+      const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, items: selected,
+        window: { ...pageBounds(items, selected), leaf_id: 'sparse-leaf' } };
+      return { thread: applyFlowerRuntimeCurrentView(seed, current), current };
+    });
+    const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history,
+      async *connectLiveStream({ signal }) {
+        yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'sparse-reader', summaries: [seed] };
+        await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+      } }, { focusThreadRequest: { request_id: 'sparse', thread_id: seed.thread_id } });
+    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="sparse-34"]')));
+    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    const gaps = [...viewport.querySelectorAll<HTMLElement>('[data-flower-history-gap]')];
+    expect(gaps).toHaveLength(17);
+    expect(gaps.reduce((height, gap) => height + gap.getBoundingClientRect().height, 0)).toBe(0);
+    const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+    if (direction === 'after') viewport.scrollTop = 0;
+    const expected = direction === 'before' ? 1 : 33;
+    for (let attempt = 0; attempt < 40 && !viewport.querySelector(`[data-flower-message-id="sparse-${expected}"]`); attempt++) {
+      await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: direction === 'before' ? -180 : 180, preserveScroll: true });
+      await new Promise(resolve => setTimeout(resolve, 35));
+    }
+    expect(viewport.querySelector(`[data-flower-message-id="sparse-${expected}"]`)?.textContent).toContain(`Paragraph ${expected}`);
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+  });
+  it('stops a nonadvancing page at the reading edge and retries in place', async () => {
+    const { root, viewport, scroll, history } = await mountContinuous(330, false, false, true);
+    history.mockResolvedValueOnce(await history.mock.results.at(-1)!.value);
+    scroll(0, -150);
+    await waitFor(() => Boolean(root.querySelector('.flower-history-navigation[role="alert"] button')));
+    const calls = history.mock.calls.length;
+    for (let count = 0; count < 4; count++) scroll(0, -150);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    expect(history.mock.calls.length).toBe(calls);
+    const paragraph = viewport.querySelector('[data-flower-message-id="entry-180"]')!;
+    const top = paragraph.getBoundingClientRect().top;
+    root.querySelector<HTMLButtonElement>('.flower-history-navigation[role="alert"] button')!.click();
+    await waitFor(() => Boolean(viewport.querySelector('[data-flower-message-id="entry-150"]')));
+    expect(Math.abs(paragraph.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
+    expect(root.querySelector('.flower-history-navigation[role="alert"]')).toBeNull();
+  });
   it.each(['fill', 'reported', 'phone', 'switch', 'full', 'complete', 'unavailable'])('opens with stable readable context in the first response (%s)', async mode => {
     await page.viewport(mode === 'phone' ? 390 : 1536, mode === 'phone' ? 844 : 1000);
     const seed = thread({ thread_id: 'opening-context', messages: [] });
@@ -1110,6 +1157,7 @@ describe('continuous history navigation', () => {
         outcome: 'failed' as const, elapsed_ms: 60000, waiting_ms: 0, work_duration_ms: 60000, final_item_ids: [], final_boundary_complete: false };
     });
     const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
+      if (count === 5 && request.anchor_id) await new Promise(resolve => setTimeout(resolve, 450));
       const selected = request.anchor_id || request.item_ids ? selectPage(items, request) : items.slice(-50);
       const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', last_outcome: 'failed', view_version: 1,
         items: selected, turns, window: { ...pageBounds(items, selected, request), leaf_id: 'folded-leaf' } };
@@ -1126,8 +1174,16 @@ describe('continuous history navigation', () => {
     const viewport = root.querySelector<HTMLDivElement>('.flower-chat-transcript')!;
     expect(viewport.scrollHeight).toBe(viewport.clientHeight);
     expect(history).toHaveBeenCalledOnce();
+    const notices = new Set<Element>();
+    const observer = new MutationObserver(() => {
+      const visible = loadingNotice(viewport);
+      if (visible) notices.add(visible);
+    });
+    observer.observe(root, { subtree: true, childList: true });
     viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
-    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="original-request"]')), 2500);
+    try { await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="original-request"]')), 4500); }
+    finally { observer.disconnect(); }
+    if (count === 5) expect(notices.size).toBe(1);
     expect(root.querySelector('[data-flower-message-id="original-request"]')?.getBoundingClientRect().height).toBeGreaterThan(0);
     expect([...root.querySelectorAll('.flower-turn-summary-button')].every(button => button.getAttribute('aria-expanded') === 'false')).toBe(true);
     expect(root.querySelector('.flower-history-navigation[role="alert"]')).toBeNull();

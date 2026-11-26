@@ -325,7 +325,7 @@ import { threadNeedsFileActivityTargets } from './fileActivityTargets';
 import { mapFlowerActivityItem, mapFlowerGoal } from './flowerLiveMapper';
 import { createFlowerScrollTailController, type FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerHistoryRequest } from './contracts/flowerSurfaceContracts';
-import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation, historyReadingKey, historyReadingRequest, historyReadingSelection, historyReadingGaps, measureHistoryGapAnchor, measureHistoryReadingHeights, historyGapRequest, historyReadingItemBytes, type HistoryReadingGap } from './historyReadingWindow';
+import { assertAdjacentHistoryPage, createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation, historyReadingKey, historyReadingRequest, historyReadingSelection, historyReadingGaps, measureHistoryGapAnchor, measureHistoryReadingHeights, historyGapRequest, historyReadingItemBytes, type HistoryReadingGap } from './historyReadingWindow';
 import { recoverHistoryRequest, recoverableHistoryRead } from './historyReadRecovery';
 import { createReadingObservationRecovery } from './readingObservationRecovery';
 import { basenameFromAbsolutePath, normalizeAbsolutePath } from './filePicker/path';
@@ -1095,7 +1095,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [historyBusy, setHistoryBusy] = createSignal(false);
   const [mainPreview, setMainPreview] = createSignal<AbortController>();
   const [childPreview, setChildPreview] = createSignal<AbortController>();
-  const mainHistoryLoading = createHistoryLoadingScope(historyBusy, () => mainPreview() ? { viewport: transcriptScroll.viewport(), after: historyScrollDirection === 'after' } : undefined);
+  const mainHistoryLoading = createHistoryLoadingScope(historyBusy);
   const [historyError, setHistoryError] = createSignal('');
   const [historyBodyRevision, setHistoryBodyRevision] = createSignal(0);
   const activityReads = createActivityReadQueue();
@@ -1234,7 +1234,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const active = activeSubagentDetail();
     return Boolean(active && active.requestStatus !== 'idle');
   };
-  const childHistoryLoading = createHistoryLoadingScope(() => activeSubagentDetail()?.requestStatus === 'history', () => childPreview() ? { viewport: subagentDetailScroll.viewport(), after: subagentHistoryDirection === 'after' } : undefined);
+  const childHistoryLoading = createHistoryLoadingScope(() => activeSubagentDetail()?.requestStatus === 'history');
   const subagentDetailError = () => {
     const active = activeSubagentDetail();
     return active?.error || (active?.requestStatus === 'idle' && !threadCache().views.has(active.childThreadID) ? copy().chat.threadSyncFailed : '');
@@ -4210,7 +4210,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return <Show when={gap()}>{value => <div data-flower-history-gap
       data-flower-history-gap-before={value().beforeID} data-flower-history-gap-after={value().afterID}
       data-flower-history-gap-first={value().first} data-flower-history-gap-last={value().last}
-      style={{ height: Math.max(44, value().height) + 'px', 'flex-shrink': '0' }}>
+      style={{ height: value().height + 'px', 'flex-shrink': '0' }}>
 
     </div>}</Show>;
   };
@@ -4661,11 +4661,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const requestHistoryReading = (direction: 'before' | 'after', pixels?: number) => {
     mainReadAhead.move(direction, pixels, performance.now());
     const viewport = transcriptScroll.viewport();
-    if (direction !== historyScrollDirection) mainPreview()?.abort();
-    if (direction === 'after' && !selectedThread()?.history_window?.has_after && viewport && viewport.scrollHeight <= viewport.clientHeight) { historyReadingPending = false; return; }
+    if (direction !== historyScrollDirection) { mainPreview()?.abort(); historyEdgeKey = ''; mainHistoryLoading.finish(); }
+    if (direction === 'after' && !selectedThread()?.history_window?.has_after && viewport && viewport.scrollHeight <= viewport.clientHeight && !historyGapRequest(viewport, direction)) { historyReadingPending = false; return; }
     historyScrollDirection = direction;
     historyReadingPending = true;
-    historyEdgeKey = '';
     if (direction === 'before' && selectedThread()?.history_window?.has_before) transcriptScroll.stopFollowing();
     scheduleHistoryReading();
   };
@@ -4678,9 +4677,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return rect.bottom > bounds.top && rect.top < bounds.bottom && rect.height > 0;
     });
   };
-  const readableHistoryItems = (viewport: HTMLElement) => new Set(
-    [...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id]')]
-      .filter(node => node.getBoundingClientRect().height > 0).map(node => node.dataset.flowerMessageId!));
   // One reading gesture may cross several closed turns. Keep servicing that
   // demand while canonical bounds advance without revealing readable content.
   // Each request remains bounded; disclosure, new intent, and failed reads stop it.
@@ -4689,9 +4685,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!after || direction !== 'before' && direction !== 'after') return false;
     const advanced = direction === 'before' ? after.has_before && after.first_item_id !== before.first_item_id
       : after.has_after && after.last_item_id !== before.last_item_id;
-    if (!advanced || [...readableHistoryItems(viewport)].some(id => !readable.has(id))) return false;
+    if (!advanced) return false;
     const margin = skippedFolded ? HISTORY_EDGE_MARGIN_PX : 2;
-    return direction === 'before' ? viewport.scrollTop < margin : viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < margin;
+    if ((direction === 'before' ? viewport.scrollTop : viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight) >= margin) return false;
+    const bounds = viewport.getBoundingClientRect();
+    return ![...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id]')].some(node => {
+      if (readable.has(node.dataset.flowerMessageId!)) return false;
+      const rect = node.getBoundingClientRect();
+      return rect.height > 0 && (direction === 'before' ? rect.top < bounds.bottom : rect.bottom > bounds.top);
+    });
   };
   const protectedHistoryItems = (scroll: FlowerScrollTailController, readable?: Set<string>) => {
     const viewport = scroll.viewport();
@@ -4756,26 +4758,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const tid = selectedThreadID();
     const window = selectedThread()?.history_window;
     const viewport = transcriptScroll.viewport();
-    if (!historyReadingPending || !tid || !window || !viewport || !props.adapter.loadHistory || historyBusy() || selectedThreadTailPreparing()) return;
+    if (historyBusy()) return;
+    if (!historyReadingPending || !tid || !window || !viewport || !props.adapter.loadHistory || selectedThreadTailPreparing()) { mainHistoryLoading.finish(); return; }
     // Consume one coalesced demand; a folded-only page does not satisfy it.
     historyReadingPending = false;
-    const input = explicitHistoryRead ?? historyGapRequest(viewport, historyScrollDirection) ?? historyReadingRequest(window,
+    const gap = explicitHistoryRead ? undefined : historyGapRequest(viewport, historyScrollDirection);
+    const input = explicitHistoryRead ?? gap ?? historyReadingRequest(window,
       { top: viewport.scrollTop, height: viewport.scrollHeight, viewport: viewport.clientHeight },
       transcriptScroll.followingLatest(), historyScrollDirection, historyReadingInput, mainReadAhead.margin(viewport.clientHeight, performance.now()));
     explicitHistoryRead = undefined;
-    if (!input) return;
+    if (!input) { mainHistoryLoading.finish(); return; }
     const readable = new Set<string>();
     const protectedIDs = protectedHistoryItems(transcriptScroll, readable);
     const key = historyReadingKey(tid, window, input, protectedIDs);
-    if (historyEdgeKey === key) return;
+    if (historyEdgeKey === key) { mainHistoryLoading.finish(); return; }
     historyEdgeKey = key;
     historyEdgeRecoverable = false;
     const signal = navigationReadController.signal;
     const epoch = liveTransport.connectionEpoch();
     let release: (() => void) | undefined;
+    mainHistoryLoading.read(viewport, gap ? 'gap' : historyScrollDirection ?? 'before');
     setHistoryBusy(true); setHistoryError('');
     try {
-      let interest = foldedReading(tid, viewport, input, protectedIDs);
+      let interest = gap ? input : foldedReading(tid, viewport, input, protectedIDs);
       const quiet = hasReadingTail(window, historyReadingInput);
       if (input.anchor_id && (quiet || !interest.skip_folded)) {
         // Prefetch never fences the current observer or queues its live deltas.
@@ -4792,6 +4797,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (!page || controller.signal.aborted) return;
         signal.throwIfAborted();
         if (tid !== selectedThreadID() || epoch !== liveTransport.connectionEpoch()) return;
+        assertAdjacentHistoryPage(preview, anchor, page.current);
         mainReadAhead.received(performance.now() - started);
         if (quiet && retainReadingPage(tid, anchor, page.current, page.current.window, page.thread, transcriptScroll)) {
           if (readable && historyEdgeKey === key && foldedHistoryDemandPending(viewport, window, selectedThread()?.history_window, input.direction, readable, Boolean(interest.skip_folded))) historyReadingPending = true;
@@ -4799,7 +4805,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
         if (!interest.skip_folded) {
           const ids = readingSelection(tid, page.current.items ?? [], input.direction === 'before' ? 'before' : 'after', transcriptScroll);
-          if (!ids) return;
+          if (!ids) throw new Error('History selection did not advance.');
           interest = { item_ids: ids };
         }
       }
@@ -5043,6 +5049,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     historyReadingPending = false;
     explicitHistoryRead = undefined;
     historyScrollDirection = undefined;
+    mainHistoryLoading.finish();
     setHistoryBusy(false);
     setHistoryError('');
     beginThreadDetailDisplayCycle(threadID);
@@ -6819,11 +6826,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const requestSubagentHistoryReading = (direction: 'before' | 'after', pixels?: number) => {
     childReadAhead.move(direction, pixels, performance.now());
     const viewport = subagentDetailScroll.viewport();
-    if (direction !== subagentHistoryDirection) childPreview()?.abort();
-    if (direction === 'after' && !subagentDetailThread()?.history_window?.has_after && viewport && viewport.scrollHeight <= viewport.clientHeight) { subagentReadingPending = false; return; }
+    if (direction !== subagentHistoryDirection) { childPreview()?.abort(); subagentHistoryEdgeKey = ''; childHistoryLoading.finish(); }
+    if (direction === 'after' && !subagentDetailThread()?.history_window?.has_after && viewport && viewport.scrollHeight <= viewport.clientHeight && !historyGapRequest(viewport, direction)) { subagentReadingPending = false; return; }
     subagentHistoryDirection = direction;
     subagentReadingPending = true;
-    subagentHistoryEdgeKey = '';
     if (direction === 'before' && subagentDetailThread()?.history_window?.has_before) subagentDetailScroll.stopFollowing();
     scheduleSubagentHistoryReading();
   };
@@ -6840,20 +6846,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const active = untrack(activeSubagentDetail);
     const window = subagentDetailThread()?.history_window;
     const viewport = subagentDetailScroll.viewport();
-    if (!subagentReadingPending || !active || !window || !viewport || !props.adapter.loadHistory || active.requestStatus !== 'idle' || subagentTailPreparing()) return;
+    if (active?.requestStatus === 'history') return;
+    if (!subagentReadingPending || !active || !window || !viewport || !props.adapter.loadHistory || active.requestStatus !== 'idle' || subagentTailPreparing()) { childHistoryLoading.finish(); return; }
     subagentReadingPending = false;
-    const input = subagentExplicitHistoryRead ?? historyGapRequest(viewport, subagentHistoryDirection) ?? historyReadingRequest(window,
+    const gap = subagentExplicitHistoryRead ? undefined : historyGapRequest(viewport, subagentHistoryDirection);
+    const input = subagentExplicitHistoryRead ?? gap ?? historyReadingRequest(window,
       { top: viewport.scrollTop, height: viewport.scrollHeight, viewport: viewport.clientHeight },
       subagentDetailScroll.followingLatest(), subagentHistoryDirection, subagentReadingInput, childReadAhead.margin(viewport.clientHeight, performance.now()));
     subagentExplicitHistoryRead = undefined;
-    if (!input) return;
+    if (!input) { childHistoryLoading.finish(); return; }
     const readable = new Set<string>();
     const protectedIDs = protectedHistoryItems(subagentDetailScroll, readable);
     const key = historyReadingKey(active.childThreadID, window, input, protectedIDs);
-    if (key === subagentHistoryEdgeKey) return;
+    if (key === subagentHistoryEdgeKey) { childHistoryLoading.finish(); return; }
     subagentHistoryEdgeKey = key;
     subagentEdgeRecoverable = false;
-    let interest = foldedReading(active.childThreadID, viewport, input, protectedIDs);
+    childHistoryLoading.read(viewport, gap ? 'gap' : subagentHistoryDirection ?? 'before');
+    let interest = gap ? input : foldedReading(active.childThreadID, viewport, input, protectedIDs);
     const quiet = hasReadingTail(window, subagentReadingInput);
     if (input.anchor_id && (quiet || !interest.skip_folded)) {
       subagentDetailReadController?.abort();
@@ -6872,6 +6881,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         signal.throwIfAborted();
         if (untrack(activeSubagentDetail)?.generation !== active.generation || epoch !== liveTransport.connectionEpoch()) return;
         if (page.current.thread_id !== active.childThreadID || page.summary.parent_thread_id !== active.parentThreadID) throw new Error('Subagent page identity differs.');
+        assertAdjacentHistoryPage(preview, anchor, page.current);
         childReadAhead.received(performance.now() - started);
         if (quiet && retainReadingPage(active.childThreadID, anchor, page.current, page.window ?? page.current.window, page, subagentDetailScroll)) {
           if (readable && subagentHistoryEdgeKey === key && foldedHistoryDemandPending(viewport, window, subagentDetailThread()?.history_window, input.direction, readable, Boolean(interest.skip_folded))) subagentReadingPending = true;
@@ -6880,7 +6890,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
         if (!interest.skip_folded) {
           const ids = readingSelection(active.childThreadID, page.current.items ?? [], input.direction === 'before' ? 'before' : 'after', subagentDetailScroll);
-          if (!ids) return;
+          if (!ids) throw new Error('History selection did not advance.');
           interest = { item_ids: ids };
         }
       } catch (error) {
@@ -6892,11 +6902,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       } finally {
         if (childPreview() === controller) setChildPreview(undefined);
         setActiveSubagentDetail(current => current?.generation === active.generation ? { ...current, requestStatus: 'idle' } : current);
-        if (subagentReadingPending) scheduleSubagentHistoryReading();
+        scheduleSubagentHistoryReading();
       }
     }
     const accepted = await refreshActiveSubagentDetail(false, interest, true);
-    if (!accepted || activeSubagentID() !== active.childThreadID) return;
+    if (!accepted || activeSubagentID() !== active.childThreadID) { scheduleSubagentHistoryReading(); return; }
     requestTranscriptAnimationFrame(() => {
       if (subagentHistoryEdgeKey === key && activeSubagentID() === active.childThreadID
         && readable && foldedHistoryDemandPending(viewport, window, subagentDetailThread()?.history_window, input.direction, readable, Boolean(interest.skip_folded))) subagentReadingPending = true;
@@ -6963,6 +6973,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     childObservationRecovery.reset();
     subagentReadingInput = {};
     subagentHistoryEdgeKey = ''; subagentReadingPending = false; subagentExplicitHistoryRead = undefined; subagentHistoryDirection = undefined;
+    childHistoryLoading.finish();
     setSubagentInputCommands({});
     resetSubagentDetailScroll(true);
     setActiveSubagentDetail({
@@ -7853,6 +7864,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const scrollTranscriptToBottom = (options: Readonly<{ smooth?: boolean }> = {}) => transcriptScroll.scrollToBottom(options);
   const returnToLatest = (child = false) => {
+    (child ? childHistoryLoading : mainHistoryLoading).finish();
     (child ? childGroupCompletion : mainGroupCompletion).reset();
     const scroll = child ? subagentDetailScroll : transcriptScroll;
     const thread = child ? subagentDetailThread() : selectedThread();
@@ -14183,6 +14195,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     && subagentDetailScroll.showLatest()
   ));
   const retrySubagentDetailLoad = () => {
+    if (subagentHistoryEdgeKey && subagentDetailThread() && subagentDetailError()) {
+      subagentHistoryEdgeKey = ''; subagentReadingPending = true; scheduleSubagentHistoryReading(); return;
+    }
     void refreshActiveSubagentDetail(true);
   };
   const bindSubagentDetailViewport = (node: HTMLDivElement) => {

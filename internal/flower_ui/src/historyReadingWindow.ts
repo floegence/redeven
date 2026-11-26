@@ -1,4 +1,4 @@
-import type { FlowerHistoryRequest, FlowerHistoryWindow, FlowerRuntimeCurrentItem } from './contracts/flowerSurfaceContracts';
+import type { FlowerHistoryRequest, FlowerHistoryWindow, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView } from './contracts/flowerSurfaceContracts';
 
 export const HISTORY_READING_ITEMS = 150;
 // Leave space for window metadata and source growth below the canonical 512 KiB cap.
@@ -65,7 +65,13 @@ export function historyReadingRequest(window: FlowerHistoryWindow | undefined, g
 // A settled read can yield the same bounded edges (start/end or no progress).
 // Only new intent or accepted bounds should schedule another request.
 export function historyReadingKey(threadID: string, window: FlowerHistoryWindow, request: FlowerHistoryRequest, protectedIDs: readonly string[] = []) {
-  return JSON.stringify([threadID, window.first_item_id, window.last_item_id, window.has_before, window.has_after, request.anchor_id, request.anchor_offset, request.direction, [...new Set(protectedIDs)].sort()]);
+  return JSON.stringify([threadID, window.leaf_id, window.first_item_id, window.last_item_id, window.has_before, window.has_after, request.anchor_id, request.anchor_offset, request.direction, request.limit, [...new Set(protectedIDs)].sort()]);
+}
+
+export function assertAdjacentHistoryPage(request: FlowerHistoryRequest, anchor: FlowerRuntimeCurrentItem | undefined, page: FlowerRuntimeCurrentView) {
+  if (!anchor || request.skip_folded || request.direction !== 'before' && request.direction !== 'after') return;
+  const before = request.direction === 'before';
+  if (!page.items?.some(item => before ? item.ordinal < anchor.ordinal : item.ordinal > anchor.ordinal)) throw new Error('History page did not advance.');
 }
 
 
@@ -185,21 +191,23 @@ export function historyReadingGaps(previous: readonly Member[], next: readonly M
 
 export function historyGapRequest(viewport: HTMLElement, direction: 'before' | 'after' | undefined): FlowerHistoryRequest | undefined {
   const bounds = viewport.getBoundingClientRect();
-  const gaps = [...viewport.querySelectorAll<HTMLElement>('[data-flower-history-gap]')].filter(node => {
+  const markers = [...viewport.querySelectorAll<HTMLElement>('[data-flower-history-gap]')];
+  const candidates = markers.flatMap(node => {
     const rect = node.getBoundingClientRect();
-    if (rect.height <= 0 || rect.bottom <= bounds.top - HISTORY_EDGE_MARGIN_PX || rect.top >= bounds.bottom + HISTORY_EDGE_MARGIN_PX) return false;
-    // Only the leading reading edge owns prefetch. A short/collapsed transcript
-    // may expose several protected islands at once; filling gaps behind that
-    // edge would evict its opposite page and immediately request it again.
-    return direction === 'before' ? rect.top <= bounds.top
-      : direction === 'after' ? rect.bottom >= bounds.bottom : true;
+    if ((!rect.height && !rect.width) || rect.bottom < bounds.top - HISTORY_EDGE_MARGIN_PX || rect.top > bounds.bottom + HISTORY_EDGE_MARGIN_PX) return [];
+    const overlap = Math.min(rect.bottom, bounds.bottom) - Math.max(rect.top, bounds.top);
+    const exposed = overlap >= (bounds.bottom - bounds.top) / 2 || (!rect.height && direction && overlap === 0);
+    const ahead = direction === 'before' ? rect.top <= bounds.top : direction === 'after' ? rect.bottom >= bounds.bottom : true;
+    return ahead || exposed ? [{ node, rect, exposed }] : [];
   });
-  const gap = direction === 'before' ? gaps.at(-1) : gaps[0];
-  if (!gap) return;
+  const exposed = candidates.filter(candidate => candidate.exposed);
+  const chosen = exposed.length ? (direction === 'before' ? exposed[0] : exposed.at(-1))
+    : direction === 'before' ? candidates.at(-1) : candidates[0];
+  if (!chosen) return;
+  const { node: gap, rect } = chosen;
   const before = gap.dataset.flowerHistoryGapBefore;
   const after = gap.dataset.flowerHistoryGapAfter;
   if (!before || !after) return;
-  const rect = gap.getBoundingClientRect();
   const first = Number(gap.dataset.flowerHistoryGapFirst), last = Number(gap.dataset.flowerHistoryGapLast);
   if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || last <= first) return;
   const limit = Math.min(HISTORY_PAGE_ITEMS, last - first);
@@ -209,7 +217,7 @@ export function historyGapRequest(viewport: HTMLElement, direction: 'before' | '
   }
   // Read from the edge facing the viewport. The last scroll direction must
   // never turn a nearby gap into a read at its distant opposite end.
-  const edge = rect.top < bounds.top ? 'before' : 'after';
+  const edge = !rect.height && chosen.exposed && direction ? direction : rect.top < bounds.top ? 'before' : 'after';
   // Do not read past a small missing interval into another retained island.
   // Overshooting would evict the opposite page and alternate between gaps.
   return { anchor_id: edge === 'before' ? after : before, direction: edge, limit };

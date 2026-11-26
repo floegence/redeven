@@ -1,30 +1,33 @@
 import { createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import { FlowerThreadWave } from './FlowerThreadWave';
 
-export function createHistoryLoadingScope(readingPage: () => boolean, preview: () => { viewport?: HTMLElement | null; after: boolean } | undefined) {
+export function createHistoryLoadingScope(readingPage: () => boolean) {
   const [count, setCount] = createSignal(0);
   const [visible, setVisible] = createSignal(false);
+  type Edge = { viewport: HTMLElement; direction: 'before' | 'after' | 'gap' };
+  const [edge, setEdge] = createSignal<Edge>();
   createEffect(() => {
-    const background = count() === 0 && readingPage() ? preview() : undefined;
-    setVisible(false);
-    if (!count() && !readingPage()) return;
-    let timer: ReturnType<typeof setTimeout>;
+    const background = count() ? undefined : edge();
+    if (!background && !count() && !readingPage()) { setVisible(false); return; }
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const evaluate = () => {
-      clearTimeout(timer);
       if (background) {
-        const { viewport, after } = background;
-        if (!viewport || (after ? viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop : viewport.scrollTop) > 2) {
+        const { viewport, direction } = background;
+        if (direction !== 'gap' && (direction === 'after' ? viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop : viewport.scrollTop) > 2) {
+          clearTimeout(timer); timer = undefined;
           setVisible(false);
           return;
         }
       }
-      timer = setTimeout(() => setVisible(true), background ? 350 : 150);
+      timer ??= setTimeout(() => setVisible(true), background ? 350 : 150);
     };
     evaluate();
     background?.viewport?.addEventListener('scroll', evaluate, { passive: true });
     onCleanup(() => { clearTimeout(timer); background?.viewport?.removeEventListener('scroll', evaluate); });
   });
-  return { visible, retain: () => {
+  return { visible, read: (viewport: HTMLElement, direction: Edge['direction']) => setEdge(previous =>
+    previous?.viewport === viewport && previous.direction === direction ? previous : { viewport, direction }),
+  finish: () => setEdge(undefined), retain: () => {
     setCount(value => value + 1);
     onCleanup(() => setCount(value => value - 1));
   } };

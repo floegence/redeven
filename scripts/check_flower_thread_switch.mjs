@@ -8,6 +8,7 @@ import path from 'node:path';
 import { createDesktopTestSession } from './desktop_test_session.mjs';
 import { collectThreadSwitch } from './flower_thread_switch_collector.mjs';
 import { evaluateThreadSwitch, switchBudget } from './flower_thread_switch_contract.mjs';
+import { historyGapCoverage } from './flower_history_qualification_contract.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const argument = name => process.argv.find(value => value.startsWith('--' + name + '='))?.slice(name.length + 3);
 const external = argument('fixture');
@@ -77,13 +78,17 @@ await session.run(async () => {
    });
    page.on('requestfinished', request => { if (requests.includes(request)) transfers.push(request.sizes()); });
    await viewport.evaluate(element => {
-     const audit = window.readingAudit = { active: true, frames: 0, blank: 0, loading: 0, ids: new Set() };
+     const audit = window.readingAudit = { active: true, frames: 0, blank: 0, loading: 0, ids: new Set(), geometry: [] };
      document.addEventListener('click', event => {
        if (event.isTrusted && event.target.closest('[data-flower-scroll-to-latest]')) audit.returnAt = performance.timeOrigin + event.timeStamp;
      }, { capture: true, once: true });
      const sample = () => {
        if (!audit.active) return;
        const bounds = element.getBoundingClientRect();
+       audit.geometry.push({ at: performance.now(), height: bounds.height, gaps: Array.from(element.querySelectorAll('[data-flower-history-gap]'), node => {
+         const rect = node.getBoundingClientRect();
+         return [rect.top - bounds.top, rect.bottom - bounds.top];
+       }) });
        const rows = [...element.querySelectorAll('[data-flower-message-id]')].filter(row => {
          const box = row.getBoundingClientRect();
          return box.height > 0 && box.top < bounds.bottom && box.bottom > bounds.top && row.checkVisibility({ visibilityProperty: true });
@@ -103,12 +108,13 @@ await session.run(async () => {
    await page.waitForFunction(() => { const viewport = document.querySelector('.flower-chat-transcript'); return viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2; });
    await page.waitForTimeout(300);
    report.fling = await page.evaluate(() => { const audit = window.readingAudit; audit.active = false; return { frames: audit.frames, blankFrames: audit.blank, loadingFrames: audit.loading, distinct: audit.ids.size, returnAt: audit.returnAt }; });
+   report.fling.gapCoverage = historyGapCoverage(await page.evaluate(() => window.readingAudit.geometry));
    const sizes = await Promise.all(transfers);
    Object.assign(report.fling, { reads: requests.length, returnReads: requests.filter(request => request.timing().startTime >= report.fling.returnAt).length,
      completedReads: sizes.length, requestBodyBytes: sizes.reduce((sum, value) => sum + value.requestBodySize, 0), responseBodyBytes: sizes.reduce((sum, value) => sum + value.responseBodySize, 0) });
  }
  await writeFile(output, JSON.stringify(report, null, 2));
- if (report.fling) assert.ok(Number.isFinite(report.fling.returnAt) && report.fling.completedReads > 0 && report.fling.reads > 0 && !report.fling.blankFrames && !report.fling.loadingFrames && !report.fling.returnReads, JSON.stringify(report.fling));
+ if (report.fling) assert.ok(Number.isFinite(report.fling.returnAt) && report.fling.completedReads > 0 && report.fling.reads > 0 && !report.fling.blankFrames && !report.fling.loadingFrames && !report.fling.returnReads && report.fling.gapCoverage.longestMs < 150, JSON.stringify(report.fling));
  console.log(JSON.stringify({ evidence: output, ...report.acceptance }));
  assert.equal(report.acceptance.passed, true, report.acceptance.failures.join(', '));
 });

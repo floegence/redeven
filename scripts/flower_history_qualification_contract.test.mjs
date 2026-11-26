@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertHistoryTraversal } from './flower_history_qualification_contract.mjs';
+import { assertHistoryTraversal, historyGapCoverage } from './flower_history_qualification_contract.mjs';
+
+test('detects a partial screen of contiguous history gaps without counting natural whitespace', () => {
+  const gaps = Array.from({ length: 16 }, (_, index) => [77 + index * 44, 121 + index * 44]);
+  const frame = { height: 757, gaps };
+  assert.deepEqual(historyGapCoverage([0, 120, 180].map(at => ({ ...frame, at }))), { peak: 680 / 757, longestMs: 180 });
+  assert.deepEqual(historyGapCoverage([{ ...frame, at: 0 }, { height: 757, gaps: [], at: 110 }, { ...frame, at: 180 }]), { peak: 680 / 757, longestMs: 0 });
+});
 
 const traversal = () => Array.from({ length: 20 }, (_, index) => ({
   ordinal: index < 10 ? 1 : 5, visibleOrdinals: index < 10 ? [1, 2, 3, 4] : [5, 6, 7, 8],
