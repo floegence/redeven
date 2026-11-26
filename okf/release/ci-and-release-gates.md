@@ -3,7 +3,7 @@ type: Release Contract
 title: CI and release gates
 tags: [release, ci, quality, okf]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -31,6 +31,8 @@ Local exact-main pre-push qualifies [historical upgrade and single-thread isolat
 Read/hash/use manifests/logs/source/pins/keys/credentials through one no-follow descriptor with inode checks. Computer proxy allows fixed Responses POST only; terminal TLS exceptions require isolated CA. Bounded one-line diagnostics/synthetic data/quoted SSH grant no authority. Secret scan skips dependency caches, not native/product build files.
 
 ## Release
+Compatibility review and release notes (including Sparkle) compare full Git history against the same previous release. For the missing v0.13.12 ref, the [published run](https://github.com/floegence/redeven/actions/runs/36660970629) identifies the original commit. Its reviewed tree, version and current-history ancestor are pinned in `scripts/release_baselines.json`; an existing tag must match its published identity. Use the reachable ancestor for changes and compare links. Never recreate old tags or generate GitHub notes against an inferred range.
+
 Center shares tag but installs separately: native Linux amd64/arm64 static binaries, exact identity/UI/licenses/templates/same-commit digest receipts. Missing/mismatch blocks collector; checksums/readback include both. [Deployment](../operations/web-center-deployment.md) owns operation; tags/CI prove no soak/device acceptance.
 
 [Plugin artifacts](redevplugin-release-gates.md)/[integration](plugin-integration-gates.md) own gates. Pin Cosign; Desktop Corepack/frozen Env deps stage Playwright/QuickJS without browser download. Bash3.2/Linux traps retain staging/original failure.

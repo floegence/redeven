@@ -70,6 +70,59 @@ maintenance_notes_path="${tmpdir}/release-notes-v0.1.2.md"
 assert_contains "$maintenance_notes_path" "## Release Highlights"
 assert_contains "$maintenance_notes_path" "- Maintenance: bump brace-expansion."
 
+(
+  cd "$tmpdir"
+  mkdir -p scripts internal/runtimeservice
+  contract=internal/runtimeservice/compatibility_contract.json
+  printf '%s\n' '{"release_review":{"release_version":"v0.1.3"}}' > "$contract"
+  git add "$contract"
+  git commit -qm 'chore: record compatibility review'
+  history=$(git rev-parse HEAD)
+  tree=$(git rev-parse 'HEAD^{tree}')
+  published=$(git commit-tree "$tree" -m 'published release')
+  printf '{"v0.1.3":{"published_commit":"%s","tree":"%s","history_commit":"%s"}}\n' "$published" "$tree" "$history" > scripts/release_baselines.json
+  git add scripts/release_baselines.json
+  git commit -qm 'fix(release): preserve the reviewed release range'
+  resolver="$repo_root/scripts/release_baseline.cjs"
+  for published_ref in absent present; do
+    if [[ $published_ref == present ]]; then git tag -a v0.1.3 "$published" -m 'released'; fi
+    [[ $(node "$resolver" v0.1.4) == "v0.1.3 $history" ]]
+    GITHUB_REPOSITORY=test/redeven sh "$script_path" v0.1.4 notes.md
+    assert_contains notes.md "compare/$history...v0.1.4"
+    assert_contains notes.md 'preserve the reviewed release range'
+    if grep -q 'record compatibility review' notes.md; then exit 1; fi
+  done
+  reject() {
+    if node "$resolver" "$1" > result.log 2>&1; then echo "accepted invalid baseline: $2" >&2; exit 1; fi
+    assert_contains result.log "$2"
+  }
+  git tag -f v0.1.3 HEAD
+  reject v0.1.4 'published tag identity changed'
+  git tag -d v0.1.3
+  sed "s/$tree/$history/" < scripts/release_baselines.json > changed.json
+  mv changed.json scripts/release_baselines.json
+  reject v0.1.4 'history tree differs'
+  git restore scripts/release_baselines.json
+  sed "s/$history/$published/" < scripts/release_baselines.json > changed.json
+  mv changed.json scripts/release_baselines.json
+  reject v0.1.4 'merge-base --is-ancestor'
+  git restore scripts/release_baselines.json
+  sed 's/v0.1.3/v0.1.4/' < scripts/release_baselines.json > changed.json
+  mv changed.json scripts/release_baselines.json
+  reject v0.1.5 'history contract does not identify v0.1.4'
+  git restore scripts/release_baselines.json
+  git tag v0.1.4-rc.2 HEAD
+  git tag v0.1.4-rc.10 HEAD
+  [[ $(node "$resolver" v0.1.4) == 'v0.1.4-rc.10 v0.1.4-rc.10' ]]
+  git tag v0.1.4 HEAD
+  [[ $(node "$resolver" v0.1.5) == 'v0.1.4 v0.1.4' ]]
+  git tag v9.0.0 HEAD
+  reject v0.1.5 'a newer release already exists'
+  git clone -q --depth=1 "file://$tmpdir" shallow
+  cd shallow
+  reject v9.0.1 'requires full history'
+)
+
 invalid_output="${tmpdir}/invalid.out"
 invalid_error="${tmpdir}/invalid.err"
 

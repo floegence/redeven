@@ -70,14 +70,6 @@ function gitOutput(args) {
   }
 }
 
-function previousReleaseTag(currentRelease) {
-  const tags = gitOutput(['tag', '-l', 'v*', '--sort=-version:refname'])
-    .split(/\r?\n/u)
-    .map((tag) => tag.trim())
-    .filter(Boolean);
-  return tags.find((tag) => tag !== currentRelease) ?? '';
-}
-
 function readPreviousContract(previousTag) {
   if (!previousTag) {
     return null;
@@ -159,13 +151,15 @@ if (expectedRelease) {
   if (releaseVersion !== expectedRelease) {
     fail(`release_review.release_version must be ${expectedRelease} for this tag; got ${releaseVersion}`);
   }
-  const previousTag = previousReleaseTag(expectedRelease);
+  const { resolveBaseline } = require(path.join(rootDir, 'scripts/release_baseline.cjs'));
+  const { tag: previousTag, ref: previousRef } = resolveBaseline(rootDir, expectedRelease, 'HEAD');
+  if (!previousTag && trim(review.previous_release)) fail(`missing previous release ${review.previous_release}`);
   if (previousTag) {
     const previousRelease = requireReleaseTag(review.previous_release, 'release_review.previous_release');
     if (previousRelease !== previousTag) {
       fail(`release_review.previous_release must point at previous tag ${previousTag}; got ${previousRelease}`);
     }
-    const previousContract = readPreviousContract(previousTag);
+    const previousContract = readPreviousContract(previousRef);
     if (previousContract) {
       const sameCompatibilityWindow = [
         'runtime_protocol_version',
