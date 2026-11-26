@@ -86,7 +86,7 @@ func TestConnectorProxyPreservesTransportFailuresWithoutTrustingRuntimeHeaders(t
 }
 
 func TestConnectorPreservesLeaseFailureClassification(t *testing.T) {
-	root, err := os.MkdirTemp("/tmp", "rdv-worker-error-")
+	root, err := os.MkdirTemp("", "rdv-worker-error-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestConnectionCodeExposesOnlyBoundedMachineCodes(t *testing.T) {
 }
 
 func TestConnectorChecksActualPeerBeforeAcceptingSecrets(t *testing.T) {
-	root, err := os.MkdirTemp("/tmp", "rdv-worker-peer-")
+	root, err := os.MkdirTemp("", "rdv-worker-peer-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestConnectorCanceledOwnerCannotRecreateLease(t *testing.T) {
 }
 
 func TestConnectorClientVerifiesServerUIDBeforeSendingRouteSecrets(t *testing.T) {
-	root, err := os.MkdirTemp("/tmp", "rdv-worker-spoof-")
+	root, err := os.MkdirTemp("", "rdv-worker-spoof-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestConnectorClientVerifiesServerUIDBeforeSendingRouteSecrets(t *testing.T)
 }
 
 func TestConnectorSocketRefusesExistingFileAndActiveOwner(t *testing.T) {
-	root, err := os.MkdirTemp("/tmp", "rdv-worker-lock-")
+	root, err := os.MkdirTemp("", "rdv-worker-lock-")
 	if err != nil {
 		t.Fatal(err)
 	}

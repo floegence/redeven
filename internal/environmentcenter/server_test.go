@@ -127,7 +127,7 @@ func TestGatewayPairingRejectsUnapprovedDestinationBeforeNetwork(t *testing.T) {
 	}
 }
 func TestOwnerSocketRequiresActualUnixPeer(t *testing.T) {
-	dir, err := os.MkdirTemp("/tmp", "redeven-center-owner-")
+	dir, err := os.MkdirTemp("", "redeven-center-owner-")
 	if err != nil {
 		t.Fatal(err)
 	}

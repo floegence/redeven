@@ -11,7 +11,7 @@ import (
 )
 
 func TestConnectorPeerRejectsWrappedUID(t *testing.T) {
-	directory, err := os.MkdirTemp("/tmp", "center-peer-")
+	directory, err := os.MkdirTemp("", "center-peer-")
 	if err != nil {
 		t.Fatal(err)
 	}
