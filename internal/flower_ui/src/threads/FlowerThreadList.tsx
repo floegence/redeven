@@ -1,5 +1,6 @@
 import { createFlowerContextTarget } from '../FlowerContextSource';
-import { Button, Card, Dialog, DialogPlacementProvider, StableText, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
+import { Button, Card, Dialog, DialogPlacementProvider, Dropdown, StableText, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
+import { ListFilter } from 'lucide-solid';
 import { flowerThreadIsStopping } from '../flowerSurfaceModel';
 import type { Component, JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -349,7 +350,8 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
   const [preferences, setPreferences] = createSignal(loadFlowerDirectoryPreferences(props.preferenceScope ?? 'default', props.preferenceStorage));
   const [collapsed, setCollapsed] = createSignal<ReadonlySet<string>>(new Set());
   const [limits, setLimits] = createSignal<ReadonlyMap<string, number>>(new Map());
-  type StatusFilter = 'pending' | 'running' | 'unread';
+  const statusKeys = ['pending', 'running', 'unread'] as const;
+  type StatusFilter = typeof statusKeys[number];
   const [statusFilter, setStatusFilter] = createSignal<StatusFilter>();
   let listScroll = 0;
   const statusLabel = (status: StatusFilter) => status === 'pending' ? copy().needsAttention : status === 'running' ? copy().statuses.running : copy().unread;
@@ -363,9 +365,10 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     }
     return rows;
   });
-  const chooseFilter = (status: StatusFilter) => {
+  const chooseFilter = (status?: StatusFilter) => {
+    if (statusFilter() === status) return;
     if (!statusFilter()) listScroll = scrollRef?.scrollTop ?? 0;
-    setStatusFilter(current => current === status ? undefined : status);
+    setStatusFilter(status);
     if (scrollRef) scrollRef.scrollTop = statusFilter() ? 0 : listScroll;
   };
   const [workspaceLimits, setWorkspaceLimits] = createSignal<ReadonlyMap<string, number>>(new Map());
@@ -883,30 +886,41 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
             <Refresh class={cn('h-3.5 w-3.5', (props.refreshing || props.warmup || props.loading) && 'animate-spin')} />
           </button>
         </div>
-        <div class="relative">
-          <Input
+        <div class="flower-thread-search floe-field" data-floe-input-surface data-floe-control="compound-input" data-floe-surface="inset">
+          <input
             ref={searchInput}
-            class={cn('flower-thread-search-input pointer-coarse:min-h-11', props.query.length > 0 && 'pe-9 pointer-coarse:pe-12')}
+            class="flower-thread-search-input"
             value={props.query}
             aria-label={copy().searchPlaceholder}
-            placeholder={copy().searchPlaceholder}
+            placeholder={statusFilter() ? copy().filteredSearchPlaceholder : copy().searchPlaceholder}
             disabled={searchDisabled()}
             onInput={(event) => props.onQueryChange(event.currentTarget.value)}
           />
           <Show when={props.query.length > 0}>
-            <Button variant="ghost" size="icon" icon={X} class="absolute inset-y-0 end-px my-auto h-6 w-7 pointer-coarse:size-11"
+            <Button variant="ghost" size="icon" icon={X} class="h-6 w-7 shrink-0 pointer-coarse:size-11"
               aria-label={copy().clearSearch} title={copy().clearSearch} disabled={searchDisabled()}
               onClick={() => { props.onQueryChange(''); searchInput?.focus({ preventScroll: true }); }} />
           </Show>
+          <Show when={(props.items.length || statusFilter()) && props.visible !== false}>
+            <div class="flower-status-slot" data-active={!!statusFilter()}>
+              <Dropdown align="end" class="min-w-0" triggerClass="flower-status-trigger" value={statusFilter()}
+                disabled={props.statusReady === false || searchDisabled()}
+                triggerAriaLabel={statusFilter() ? `${copy().filterConversations}: ${statusLabel(statusFilter()!)}` : copy().filterConversations}
+                items={() => statusKeys.map(id => ({ id, label: `${statusLabel(id)} · ${statusRows()[id].length}`, disabled: props.statusReady === false }))}
+                onSelect={id => chooseFilter(statusKeys.find(key => key === id))}
+                trigger={<Show when={statusFilter()} fallback={<span title={copy().filterConversations}><ListFilter class="h-4 w-4" aria-hidden="true" /></span>}>
+                  {status => <span class="flower-status-label" title={statusLabel(status())}>
+                    <Show when={status() === 'pending'} fallback={statusLabel(status())}>
+                      <span class="flower-status-full">{copy().needsAttention}</span><span class="flower-status-short">{copy().attentionShort}</span>
+                    </Show>
+                  </span>}
+                </Show>} />
+              <Show when={statusFilter()}>{status => <button type="button" class="flower-status-remove"
+                aria-label={copy().removeStatusFilter(statusLabel(status()))} title={copy().removeStatusFilter(statusLabel(status()))}
+                onClick={() => { chooseFilter(); searchInput?.focus({ preventScroll: true }); }}><X class="h-3 w-3" /></button>}</Show>
+            </div>
+          </Show>
         </div>
-        <Show when={props.items.length || statusFilter()}>
-          <div class="flower-thread-filters" role="group" aria-label={copy().title} aria-busy={props.statusReady === false}>
-            <For each={['pending', 'running', 'unread'] as const}>{status => <button type="button" aria-pressed={statusFilter() === status}
-              disabled={props.statusReady === false} title={statusLabel(status)} aria-label={props.statusReady === false ? statusLabel(status) : `${statusLabel(status)} · ${statusRows()[status].length}`} onClick={() => chooseFilter(status)}>
-              <span class="flower-filter-icon" aria-hidden="true">{status === 'pending' ? <ShieldCheck /> : status === 'running' ? <Clock /> : <MessageSquare />}</span>
-              <span class="flower-filter-label">{statusLabel(status)}</span><span>{props.statusReady === false ? '…' : statusRows()[status].length}</span></button>}</For>
-          </div>
-        </Show>
       </div>
       <span class="sr-only" aria-live="polite">{reorderAnnouncement()}</span>
       <div

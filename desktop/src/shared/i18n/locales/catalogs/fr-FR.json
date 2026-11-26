@@ -1236,6 +1236,10 @@
       "movePinnedUp": "Monter",
       "movePinnedDown": "Descendre",
       "clearSearch": "Effacer la recherche",
+      "filteredSearchPlaceholder": "Rechercher…",
+      "filterConversations": "Filtrer les conversations",
+      "removeStatusFilter": "Retirer le filtre : {status}",
+      "attentionShort": "À traiter",
       "pinUpdateFailed": "Impossible de mettre à jour les conversations épinglées.",
       "pinRefreshFailed": "Les conversations épinglées ont été enregistrées, mais la liste n’a pas pu être actualisée. Actualisez-la pour voir le nouvel ordre.",
       "referenceThread": "Référencer"

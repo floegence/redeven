@@ -124,6 +124,10 @@ export type FlowerThreadListCopy = Readonly<{
   movePinnedUp: string;
   movePinnedDown: string;
   clearSearch: string;
+  filteredSearchPlaceholder: string;
+  filterConversations: string;
+  removeStatusFilter: (status: string) => string;
+  attentionShort: string;
   pinUpdateFailed: string;
   pinRefreshFailed: string;
   pin: string;
@@ -1587,6 +1591,10 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     movePinnedUp: "Move up",
     movePinnedDown: "Move down",
     clearSearch: "Clear search",
+    filteredSearchPlaceholder: 'Search…',
+    filterConversations: 'Filter conversations',
+    removeStatusFilter: status => `Remove filter: ${status}`,
+    attentionShort: 'Attention',
     pinUpdateFailed: "Could not update pinned conversations.",
     pinRefreshFailed: "Pinned conversations were saved, but the list could not refresh. Refresh to see the latest order.",
     pin: 'Pin',

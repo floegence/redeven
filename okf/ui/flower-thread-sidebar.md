@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-25"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -32,7 +32,7 @@ First-frame complete menus use compact published tokens/44px touch targets. One 
 Localized labels sit beside title within bounded progress width; updates require no selection.
 
 ## Pin ordering
-Search uses the standard text inset. A nonempty field has one inline clear button, independent of pins. Clearing restores input focus and removes only the text filter; pin reordering remains disabled while searching.
+Search stays one line with a trailing status menu. Selecting needs attention, running or unread replaces the icon with one removable badge. Reopen its label to switch; its close button restores the icon and input focus without changing the query. Counts use the existing exclusive status groups. Narrow rails shorten the attention label without changing its accessible name. A nonempty query has a separate clear button that restores input focus and preserves status; pin reordering remains disabled while searching.
 
 Stable .flower-thread-rows owns actual/skeleton inline size; movable cards are not size containers. Keyboard/search/overlay order matches. Both views have one globally ranked pin region spanning directories; never duplicate pins. Heading identifies pins without permanent decorative pin. Leading slot remains for work/unread; hover/focus/touch exposes pin. Retain row/focus, expand required batches; failure reverses only its own presentation and reconciles via stream/one command read.
 

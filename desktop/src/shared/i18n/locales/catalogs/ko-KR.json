@@ -1236,6 +1236,10 @@
       "movePinnedUp": "위로 이동",
       "movePinnedDown": "아래로 이동",
       "clearSearch": "검색 지우기",
+      "filteredSearchPlaceholder": "검색…",
+      "filterConversations": "대화 필터링",
+      "removeStatusFilter": "필터 해제: {status}",
+      "attentionShort": "응답 필요",
       "pinUpdateFailed": "고정된 대화를 업데이트하지 못했습니다.",
       "pinRefreshFailed": "고정된 대화는 저장되었지만 목록을 새로 고치지 못했습니다. 새로 고침하여 최신 순서를 확인하세요.",
       "referenceThread": "참조"

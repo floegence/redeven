@@ -438,13 +438,13 @@ describe('Flower pinned conversation interaction', () => {
     expect(button.elements()).toHaveLength(0);
     await userEvent.fill(input, 'no matching conversation');
     expect(ui.order()).toEqual([]);
-    const field = input.getBoundingClientRect();
+    const field = input.closest('.flower-thread-search')!.getBoundingClientRect();
     const clear = button.element().getBoundingClientRect();
     expect(clear.right).toBeLessThanOrEqual(field.right);
     expect(clear.left).toBeGreaterThan(field.left + field.width / 2);
     expect(clear.top).toBeGreaterThanOrEqual(field.top);
     expect(clear.bottom).toBeLessThanOrEqual(field.bottom);
-    expect(parseFloat(getComputedStyle(input).paddingInlineEnd)).toBeGreaterThanOrEqual(field.right - clear.left);
+    expect(input.getBoundingClientRect().right).toBeLessThanOrEqual(clear.left);
     await userEvent.tab();
     expect(document.activeElement).toBe(button.element());
     await userEvent.keyboard('{Enter}');

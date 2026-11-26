@@ -1236,6 +1236,10 @@
       "movePinnedUp": "上移",
       "movePinnedDown": "下移",
       "clearSearch": "清除搜尋",
+      "filteredSearchPlaceholder": "搜尋…",
+      "filterConversations": "篩選對話",
+      "removeStatusFilter": "移除篩選條件：{status}",
+      "attentionShort": "待處理",
       "pinUpdateFailed": "無法更新置頂對話。",
       "pinRefreshFailed": "置頂對話已儲存，但清單重新整理失敗。請重新整理以查看最新順序。",
       "referenceThread": "引用"

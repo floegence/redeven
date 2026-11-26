@@ -75,6 +75,65 @@ function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'g
 }
 
 describe('Flower directory navigation', () => {
+  async function selectStatus(label: string, count: number) {
+    await userEvent.click(page.getByRole('button', { name: /^Filter conversations/ }));
+    await userEvent.click(page.getByRole('menuitem', { name: `${label} · ${count}`, exact: true }));
+  }
+
+  it.each([false, true])('keeps a single removable status in the search field (touch: %s)', async touch => {
+    await media.emulateTouchInput(touch);
+    const ui = mount(undefined, undefined, 'porcelain-dark');
+    ui.host.style.width = '220px';
+    ui.setItems([{ ...item('alpha-one', '/project', 1), status: 'running' },
+      { ...item('alpha-two', '/project', 2), status: 'waiting_approval' }]);
+    const field = ui.host.querySelector<HTMLElement>('.flower-thread-search')!;
+    const input = field.querySelector('input')!;
+    const slot = field.querySelector<HTMLElement>('.flower-status-slot')!;
+    const initial = field.getBoundingClientRect(), end = slot.getBoundingClientRect().right;
+    await userEvent.fill(input, 'alpha');
+    await selectStatus(copy.statuses.running, 1);
+    await selectStatus(copy.needsAttention, 1);
+    expect(ui.host.querySelectorAll('[data-flower-thread-card]')).toHaveLength(1);
+    expect(ui.host.querySelector('[data-thread-id="alpha-two"]')).not.toBeNull();
+    expect(input.value).toBe('alpha');
+    expect(slot.querySelector('.flower-status-trigger svg')).toBeNull();
+    expect(slot.querySelectorAll('.flower-status-remove')).toHaveLength(1);
+    expect(slot.getBoundingClientRect().right).toBeCloseTo(end);
+    expect(field.getBoundingClientRect().height).toBe(initial.height);
+    const clear = page.getByRole('button', { name: copy.clearSearch, exact: true });
+    const remove = page.getByRole('button', { name: copy.removeStatusFilter(copy.needsAttention), exact: true });
+    const controls = [input, clear.element(), slot.querySelector('.flower-status-trigger')!, remove.element()].map(el => el.getBoundingClientRect());
+    expect(controls[0].width).toBeGreaterThan(30);
+    controls.forEach((rect, index) => {
+      expect(rect.top).toBeGreaterThanOrEqual(initial.top);
+      expect(rect.bottom).toBeLessThanOrEqual(initial.bottom);
+      if (index) expect(rect.left).toBeGreaterThanOrEqual(controls[index - 1].right);
+      if (touch && index) expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
+    });
+    const toolbar = ui.host.querySelector<HTMLElement>('.flower-thread-list-toolbar')!;
+    await page.screenshot({ element: toolbar, path: `__screenshots__/flower-status-220-${touch ? 'touch' : 'mouse'}.png` });
+    ui.host.style.width = '380px';
+    await frame();
+    expect(field.getBoundingClientRect().height).toBe(initial.height);
+    expect(getComputedStyle(slot.querySelector('.flower-status-short')!).display).toBe('none');
+    await page.screenshot({ element: toolbar, path: `__screenshots__/flower-status-380-${touch ? 'touch' : 'mouse'}.png` });
+    await userEvent.click(clear);
+    expect(input.value).toBe('');
+    expect(remove.elements()).toHaveLength(1);
+    await userEvent.fill(input, 'alpha');
+    await userEvent.click(remove);
+    expect(input.value).toBe('alpha');
+    expect(document.activeElement).toBe(input);
+    expect(ui.host.querySelectorAll('[data-flower-thread-card]')).toHaveLength(2);
+    const trigger = page.getByRole('button', { name: copy.filterConversations, exact: true });
+    expect(trigger.element().querySelector('svg')).not.toBeNull();
+    (trigger.element() as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect.element(page.getByRole('menuitem', { name: `${copy.needsAttention} · 1` })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(trigger).toHaveFocus();
+  });
+
   it('keeps familiar conversations in place and reveals work from beyond the visible batch', async () => {
     const ui = mount(undefined, undefined, undefined, copy, true);
     const now = Date.now();
@@ -92,11 +151,11 @@ describe('Flower directory navigation', () => {
     await userEvent.click(page.getByRole('radio', { name: copy.viewByDirectory }));
     expect(visible().slice(0, 6)).toEqual(['work-7', 'work-0', 'work-1', 'work-2', 'work-3', 'work-5']);
     ui.setItems(previous => previous.map(row => row.thread_id === 'work-6' ? { ...row, status: 'running' } : row));
-    await userEvent.click(page.getByRole('button', { name: `${copy.statuses.running} · 1`, exact: true }));
+    await selectStatus(copy.statuses.running, 1);
     expect(visible()).toEqual(['work-6']);
     expect(ui.host.querySelector('.flower-thread-filter-directory')?.textContent).toBe('project');
     ui.setItems(previous => previous.map(row => row.thread_id === 'work-6' ? { ...row, status: 'waiting_approval' } : row));
-    await userEvent.click(page.getByRole('button', { name: `${copy.needsAttention} · 1`, exact: true }));
+    await selectStatus(copy.needsAttention, 1);
     expect(visible()).toEqual(['work-6']);
     expect(ui.onSelect).not.toHaveBeenCalled();
     const rows = ui.items();
@@ -114,9 +173,9 @@ describe('Flower directory navigation', () => {
     }));
     const ui = mount(undefined, undefined, undefined, copy, true, rows, load);
     expect(load).not.toHaveBeenCalled();
-    await userEvent.click(page.getByRole('button', { name: `${copy.needsAttention} · 3`, exact: true }));
+    await selectStatus(copy.needsAttention, 3);
     await expect.poll(() => [...ui.host.querySelectorAll<HTMLElement>('[data-flower-thread-card]')].map(row => row.dataset.threadId)).toEqual(['older', 'recent', 'unknown']);
-    await userEvent.click(page.getByRole('button', { name: `${copy.statuses.running} · 1`, exact: true }));
+    await selectStatus(copy.statuses.running, 1);
     await expect.poll(() => ui.host.querySelector('.flower-thread-card-time')?.textContent).toBe(copy.minutes(15));
     expect(load.mock.calls.at(-1)?.[1]).toEqual({ direction: 'before', anchor_id: '', limit: 1, preview_bytes: 128 });
     expect(ui.onSelect).not.toHaveBeenCalled();
