@@ -9682,7 +9682,8 @@ button.flower-chat-md-link {
   --floe-input-focus-color: var(--flower-writing-edge);
   border-color: var(--flower-writing-edge);
   background: var(--flower-writing-fill);
-  transition: none;
+
+  &:not(.flower-message-editor) { transition: none; }
 
   & textarea {
     color: color-mix(in srgb, var(--foreground) 88%, contrast-color(var(--flower-chat-surface)));
