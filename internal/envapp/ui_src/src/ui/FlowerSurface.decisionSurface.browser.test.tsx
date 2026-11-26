@@ -1170,16 +1170,20 @@ describe('Flower bottom decision surface', () => {
     expect(stopThread.mock.calls[1][1].client_request_id).not.toBe(stopThread.mock.calls[0][1].client_request_id);
   });
 
-  it('stops an idle root with a running grandchild and retries the frozen click without reading history', async () => {
+  it.each(['lost', 'partial'])('retries an idle-root Stop after a %s acknowledgment without reading history', async (first) => {
     clearFlowerSurfaceNotifications();
     const leaf = { thread_id: 'leaf', turn_id: 'leaf-turn', run_id: 'leaf-run' };
-    const snapshot = { thread_id: 'idle-root', request_key: 'frozen-tree', targets: [leaf] };
+    const sibling = { thread_id: 'sibling', turn_id: 'sibling-turn', run_id: 'sibling-run' };
+    const snapshot = { thread_id: 'idle-root', request_key: 'frozen-tree', targets: [leaf, sibling] };
     const root = thread({ thread_id: snapshot.thread_id, status: 'success', stop_scope: { snapshot } });
     const settled = deferred<void>();
     let calls = 0;
     const stopThread = vi.fn(async (_id: string, _target: FlowerStopThreadInput) => {
-      if (++calls === 1) throw new Error('lost acknowledgement');
-      return { ok: true, status: 'stopping' as const, result: { admitted: [leaf], suppressed: [], already_ended: [] } };
+      if (++calls === 1) {
+        if (first === 'lost') throw new Error('lost acknowledgement');
+        return { ok: false, status: 'partial' as const, result: { admitted: [leaf], suppressed: [], already_ended: [] } };
+      }
+      return { ok: true, status: 'stopping' as const, result: { admitted: [sibling], suppressed: [], already_ended: [leaf] } };
     });
     const loadThread = vi.fn(async () => liveBootstrap(root, 21));
     const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [root], loadThread, stopThread,
@@ -1198,6 +1202,7 @@ describe('Flower bottom decision surface', () => {
     const reads = loadThread.mock.calls.length;
     stop()!.click();
     await waitFor(() => calls === 1 && Boolean(stop() && !stop()!.disabled));
+    if (first === 'partial') expect(flowerSurfaceNotifications()).toEqual([{ tone: 'error', message: 'Stop was only partially confirmed. Resync before trying again.' }]);
     stop()!.click();
     await waitFor(() => calls === 2 && Boolean(stop()?.disabled));
     expect(stopThread.mock.calls[0]).toEqual(['idle-root', { subtree: snapshot, client_request_id: expect.any(String) }]);

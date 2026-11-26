@@ -125,6 +125,30 @@ func TestAIStopHTTPPreservesExactTargetAndRequestIdentity(t *testing.T) {
 	if code := request(partial); code != http.StatusBadRequest {
 		t.Fatalf("partial target HTTP status=%d", code)
 	}
+	scope := detail.Thread.StopScope
+	if scope == nil || scope.Snapshot == nil || len(scope.Snapshot.Targets) != 1 {
+		t.Fatalf("missing active subtree: %+v", scope)
+	}
+	target := scope.Snapshot.Targets[0]
+	if target.ThreadID.String() != thread.ThreadID || target.TurnID.String() != next.TurnID || target.RunID.String() != next.RunID {
+		t.Fatalf("wrong execution in HTTP stop scope: %+v", target)
+	}
+	body, err := json.Marshal(ai.StopThreadRequest{Subtree: scope.Snapshot, ClientRequestID: "http-subtree"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := performServerRequest(server, http.MethodPost, path, origin, string(body))
+	var receipt struct {
+		OK   bool                  `json:"ok"`
+		Data ai.StopThreadResponse `json:"data"`
+	}
+	if err := json.Unmarshal(reply.Body.Bytes(), &receipt); err != nil {
+		t.Fatal(err)
+	}
+	r := receipt.Data.Result
+	if reply.Code != http.StatusOK || !receipt.OK || !receipt.Data.OK || receipt.Data.Status != "stopping" || r == nil || len(r.Admitted) != 1 || r.Admitted[0] != target || len(r.Suppressed)+len(r.AlreadyEnded) != 0 {
+		t.Fatalf("unexpected subtree admission: HTTP %d %s", reply.Code, reply.Body.String())
+	}
 }
 
 func TestAIUserTurnErrorKeepsThreadWorkspaceRecoveryCode(t *testing.T) {
