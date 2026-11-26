@@ -11,15 +11,11 @@ Redeven prepares target C compilation and archiving alongside Rust before buildi
 
 # Contract
 
-The preparer selects builder/target, prepares Rust, downloads missing Zig over HTTPS with checksum and bounded retries, then probes C compilation/archiving, Rust linking and executable validity before packaging. Native Darwin uses Apple tools; native Linux uses its compiler/static libraries.
+Prepare Rust and target C/archiver before building exact published crate; native Darwin uses Apple tools, Linux native compiler/static libraries. Fetch pinned Zig over HTTPS with bounded retries/checksum, then probe C compile/archive, Rust link and executable validity. On macOS cross-build Linux x86_64/aarch64 musl with private cc-rs CC/AR wrappers. Strip only cc-rs's injected Rust triple; set Zig target/PIC and disable implicit UB instrumentation. Rust LLD links static PIE. Reject wrong ELF architecture, interpreter or dynamic deps. No ambient GCC/Zig fallback.
 
-macOS maps Linux amd64/arm64 to x86_64/aarch64 musl. Target-specific cc-rs CC/AR settings use private wrappers; the CC wrapper removes only the exact Rust triple injected by cc-rs, supplies Zig's target, PIC and disables Zig's implicit undefined-behavior instrumentation. Rust LLD remains responsible for static PIE; existing ELF architecture, interpreter and dynamic dependency rejection stay authoritative. No ambient target GCC or installed PATH Zig is assumed.
+Desktop preflights before copying source/building UI or Go; staging calls same owner. Bind development Cargo proof to crate digest, compilers, Zig archive/binary, target flags, wrappers and validation inputs. Package-cache v2 binds host/target, inputs, release manifest and source; old entries rebuild. `REDEVEN_REDEVPLUGIN_TOOLCHAIN_CACHE` is absolute; `REDEVEN_TOOLCHAIN_OFFLINE=1` requires complete cache. Rust-only offline remains available.
 
-Desktop preflights before copying source or building UI/Go. Staging independently invokes the same owner. Development Cargo identity binds exact published crate digest, compiler versions, Zig archive/binary, target flags, wrapper and validation inputs. Desktop package-cache v2 binds host, target, input inventory, release manifest and source identity; older disposable entries rebuild. `REDEVEN_REDEVPLUGIN_TOOLCHAIN_CACHE` selects an absolute tool cache; `REDEVEN_TOOLCHAIN_OFFLINE=1` requires cached tools. Rust's narrower offline setting remains available.
-
-Startup/package pruning recognizes only release-source cache namespaces. It never traverses sibling toolchain, Cargo, source-package, plugin-manifest or unknown caches. Only toolchain preparation cleans its own download, extraction and probe directories after completion/cancellation; concurrent requests cannot unlink active inputs.
-
-Localize distinct tool/cache, acquisition, compile and validation errors; retain raw diagnostics. Compiler errors never retry over network. Cancel/timeout stops the owned group, escalates after two seconds, waits for close and cleans state. Replace only after complete package preparation; uploads use the bounded transfer budget. Require checksums, signed release consumption, SBOM, provenance and product signing.
+Prune only release-source package namespaces; tool preparation alone cleans its downloads/extraction/probes. Never unlink active inputs or traverse Cargo/tool/source/manifest/unknown caches. Separate tool, acquisition, compile and validation errors. No network retry on compiler failure. Cancel/timeout stops owned group, escalates after 2s, waits and cleans. Fully prepare before replacement; uploads use transfer budget. Require checksums, signed release, SBOM, provenance and product signing.
 
 # Boundaries
 

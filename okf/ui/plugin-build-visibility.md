@@ -11,12 +11,12 @@ Live build-phase visibility remains a proposal. Existing successful-artifact aut
 
 # Contract
 
-Proposed UI shows actual phase/elapsed time and bounded Checks logs,never estimated percentage/new console/header/focus. Keep iframe/input through later builds and exact close/comment authority. Distinguish failure/cancel/approval/disconnection,reconcile same attempt without replay; preserve responsive12–13px/44px/focus/reduced motion and hidden-view reconciliation.
+Proposed: show reported phase, elapsed time and bounded Checks output in the existing canvas. Preserve iframe/input and close/comment review. Distinguish failure, cancel, approval and disconnect; reconcile the exact attempt without replay. No estimated percentage or focus-stealing console.
 
 # Boundaries
 
-Upstream owns authenticated attempt/workspace,monotonic revision,times,actual/skipped phases,outcome/artifact,bounded queues/truncation/persistence/restart interruption. Start with snapshots,add cursors only for measured need; gaps reread and stale events cannot roll back. Preserve process/package/cancel authority and credential protection. Publish coordinated APIs/clients/tests/proof,no copied pipeline/migration/new ABI. Product consumes facts in all locales,history pins exact artifact,Follow latest resumes. Guidance requests useful milestones without per-edit builds or latency promises.
+Upstream must publish authenticated workspace/attempt snapshots with monotonic revisions, actual/skipped phases, outcome/artifact, bounded queues and restart interruption. Add cursors only for measured need; gaps reread, stale events never roll back. Retain process/package/cancel authority and credential isolation. Product localizes those facts and pins exact history; neither decoration nor milestones guarantee latency.
 
 # Evidence
 
-3.24.1 persisted running then completed stages,not streaming phases. November9 published3.25.1 qualified actual model comment/artifact replacement/history/reload,not interaction before turn completion. author.go/PluginCreationWorkspace/embedded skill and upstream workspace/pipeline own current behavior. Delivery:current guidance;upstream progress/backpressure/authority/restart release;product slow/failure/reconnect;real model interactive milestone/comment/Apply/install with separate cold/warm timings. Git retains design-only bolt/Dyad/Fragments/Sandpack comparisons,never copying authority.
+3.24.1 stored running then settled stages. November 9 on 3.25.1 qualified real-model comment, replacement, history and reload, not interaction before turn completion. `author.go`, PluginCreationWorkspace, embedded skill and upstream pipeline own current behavior. Qualification still needs upstream backpressure/restart, product slow/failure/reconnect and interactive model milestone/comment/Apply/install with cold/warm timing.

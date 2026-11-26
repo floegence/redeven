@@ -22,16 +22,14 @@ Actions identify Local/Runtime target/URL/Gateway-member storage. Main serialize
 Retired SSH-catalog migration matches destination/port/normalized root, transfers credentials/settings, retains target names and removes duplicate built-in Local projections without remote mutation. Remove decoder/journal only when catalog minimum excludes it. Launcher declares active_progress_surface(open/runtime_lifecycle/reinstall/gateway); Main/renderer consume it without another timeline.
 
 ## Card presentation
-One opaque themed plane/quiet contour, restrained connected-success tint and fine-pointer hover using reversible Floe color timing; no gradient swaps/shadows/moving controls. Reduced motion settles, touch cannot latch. Open window launches, Show window focuses, preserving authority/readiness/lifecycle. Localized Environment/environment window/Redeven replace internal Env App copy.
 
-Single-line controls/whole wrapping long progress; four creation entries form equal2×2grid. Copy log/Close share outline/width/height without locale overflow. Center primary excluding menu, with no idle icon reservation; busy loader/shimmer blocks duplicates, restores centered text and preserves geometry.
+Open launches a window; Show focuses an existing one. Neither changes admission. Use one stable plane, reversible hover, localized wrapping progress and touch/reduced-motion states. Busy blocks duplicates without shifting primary action; keep log/close reachable in long locales.
 
-Header owns batch refresh until all settle; each card owns its probe independently. Observations never make actions pending; batch/card completion cannot clear each other's ownership. Runtime/Cloud/paired Gateway tabs use badge slot; Cloud failure cannot disable Runtime. [Navigation](desktop-welcome-navigation.md) retains layout across snapshots.
+Header batch refresh ends when all probes settle; each card owns its own probe. Observation never implies a pending action, and neither completion clears the other. Runtime/Cloud/paired Gateway status share badge placement but independent readiness. [Navigation](desktop-welcome-navigation.md) owns retained layout.
 
 ## Platform presentation
-Retain last facts through disconnect/restart; unknown OS changes neither admission nor geometry/focus. Trusted runtime_platform/runtime_linux_distribution come from startup/attach/health/management/hello. Only exact distribution ID selects bundled original-color mark, never ID_LIKE/names/Desktop/WSL/image inference. Unknown Linux=Tux, unknown platform=device.
 
-Main persists runtime_platform_facts by stable environment identity in existing UI state; renderer cannot write or treat memory as health/access. Nonshrinking1rem slot contains .875rem untinted mark and truncated single-line name. Localize accessibility, not brand.
+Use only trusted startup/attach/health/management/hello `runtime_platform` and `runtime_linux_distribution`. Match bundled mark by exact distribution ID, never ID_LIKE, name, WSL or image. Unknown Linux uses Tux, other unknowns device mark. Main persists last facts by stable Environment identity; renderer cannot write them or infer health/access. Keep the same icon slot/accessible localized name across disconnect and restart.
 
 # Boundaries
 

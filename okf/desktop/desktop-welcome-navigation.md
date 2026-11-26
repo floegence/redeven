@@ -16,20 +16,13 @@ Header/logo/sidebar/context actions select locally. Health/progress cannot overr
 Gateway management is an in-shell detail page; All Gateways restores search/filter/scroll/focus. Global navigation retains its context; [Gateway interactions](../gateway/gateway-desktop-interactions.md) owns enrollment/recovery.
 
 ## Popup and dropdown ownership
-Reopening reverses the same panel with drafts/selection. Transform only the inner surface; measure untransformed layout. Resolved collision direction/anchor owns origin; reduced motion uses immediate Floe presence.
+Measure untransformed layout; transform only the inner surface from its resolved anchor and collision direction. Reduced motion settles immediately. Do not use open-only Show blocks: reversal needs the existing panel, selection and draft. An observation cannot reopen a dismissed panel or release a newer session.
 
-- DesktopAnchoredOverlaySurface owns Environment split actions. DesktopActionPopover uses it for Runtime/Gateway progress/recovery, Cloud account/connections, SSH loading and directory help; DesktopPopover/DesktopTooltip use shared shorter tooltip presence.
-- EndpointsPopover retains QR as internal disclosure; DesktopThemePicker shares surface ownership. DesktopAnchoredListbox owns language/container/official Cloud provider/SSH destination options.
-- Published Dropdown owns saved Gateway/address pickers and object/connection actions. Select owns member/leave/Cloud-route/bootstrap and native form/listbox semantics.
-- Flower adapters retain model/permission/reasoning/thread/child/Goal/composer/context presence. Published Select/Dropdown own settings/extensions/browser connections/tool capabilities/Kimi/frame rate; rate input stays outside dragging.
-- File encoding/sheets use Select; find/info/cell panels retain shared presence. Compaction tooltip remains selectable. FlowerContextMenu retains presentation through exit.
-- Published palette/feedback/dialog/drawer/directory components retain focus/presence. Contextual Ask Flower uses content-sized PromptCard for placement/input/focus/motion.
+DesktopAnchoredOverlaySurface owns split actions and their DesktopActionPopover; tooltips use shorter shared presence. EndpointsPopover keeps QR inside the panel. Use DesktopAnchoredListbox for options, published Dropdown for actions and saved pickers, and Select for native form/listbox semantics. Flower and file adapters retain disclosure and focus through exit. Context menus stay present, compaction tooltips selectable, and rate input outside the drag target.
 
-Action popovers use observeDialogHeight: one outer material/height owner, inner content clip without fill/border/shadow. Top placement anchors bottom/trigger gap without text scaling. Observe beneath the height owner to avoid feedback; close freezes painted height, reduced motion commits natural size.
+With observeDialogHeight, measure content below the outer height/material owner. Clip inside, keep the trigger gap fixed for top placement and never scale text. Freeze painted height on close; use natural size for reduced motion. Split actions retain button/anchor through recovery; StableText and published colors transition localized labels and inverse ink/fill without remounting controls.
 
-Environment split actions retain primary button/anchor through admission/progress/recovery/completion. StableText covers localized transient labels; published slow color tokens ease inverse ink/fill together. Tooltip changes never remount controls or change authority.
-
-Do not wrap these components in open-only Show blocks. Observations cannot reopen dismissed surfaces or release a newer session. Existing owners retain selection/confirmation. PromptCard receives product content/admission and Desktop's model directory/attachment transport; Floe owns appearance/input/file/model/motion. Request-local model selection never changes global defaults; uncertain retry retains captured model/staged files.
+Contextual Ask Flower uses Floe's content-sized PromptCard for placement, input, focus and motion. Desktop supplies admission, content, model directory and attachment transport. A request-local model cannot change defaults; an uncertain retry keeps its captured model and staged files.
 
 # Boundaries
 

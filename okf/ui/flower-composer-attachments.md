@@ -11,21 +11,15 @@ One Flower controller owns attachment select/paste/drop/retry/remove/preview/sen
 
 # Contract
 
-Every editable conversation can select attachments once its transport and capability are ready; read-only and unavailable states keep the same visible, disabled entry. Drafts and staged files remain scoped to their conversation.
+Enable attachment selection when editable transport and capability are ready; otherwise keep the same disabled Plus. Scope drafts/staging per conversation. Convert text above 50,000 Unicode code points only after successful staging. Retain selected local bytes while loading. Invalid Unicode, drift, quota or pre-capture failure preserves input. Once captured, outbox owns exact recovery; never overwrite newer edits, invent an attachment-only prompt or send on restore.
 
-Text above 50,000 Unicode code points converts only after successful staging.
-
-Selection during capability loading retains queued local bytes. Invalid Unicode, drift, quota, upload/restore or pre-capture failure preserves the editor. Once captured, the transport outbox owns submission and explicit recovery; later failures never overwrite newer composer edits. Attachment-only sends never synthesize prompts; restoration never sends automatically.
-
-All file types remain selectable and sendable regardless of model modalities or tool support. Upload limits and transport readiness remain authoritative; presentation routes never mark staged files incompatible. Model changes, revision changes and capability refreshes preserve staged readiness without uploading again. The model menu does not pre-judge attachment support or poll each model for attachment compatibility. Desktop IPC and Env App preview loaders accept canonical opaque bytes; preview availability does not decide whether a file can be sent. Models receive native content when supported or an honest attachment manifest and choose how to process it.
+All file types may be staged regardless of model or preview support. Enforce upload limits/transport readiness; model changes do not restage. Do not poll models or reject staged files by modality. Present canonical opaque bytes in both carriers; provide native content when supported, otherwise an honest manifest.
 
 ## Connection-local editing
+
 Ordinary New resumes the last edited unsent draft; directory New resumes a matching draft. Changing the editor directory retargets the same draft without moving attachments. The draft menu opens a separate blank draft, lists coexisting drafts, or confirms discard. Draft identity, upload authority, submission identity and navigation selection are independent. User Markdown shows authored line breaks in queued and canonical messages; assistant Markdown keeps normal paragraph flow.
-Env App uses one Shell-owned coordinator across Activity/Workbench; Desktop uses one per connection, never a module singleton. Admission uncertainty retains request identity for reconciliation/retry.
 
-Each mounted surface binds its available transport to the conversation's shared attachment controller. Detaching a view must not interrupt another editable view. Losing the last writable binding pauses uploads and retains local bytes; a new writable binding resumes them unless the Runtime is explicitly suspended. The attachment tile distinguishes preparation, capacity wait, pause, transfer and failure. Renderer diagnostics identify state transitions without file contents, names or staging credentials.
-
-Click, Enter and queue shortcuts require the complete draft attachment set. A missing or unready attachment blocks outbox capture without consuming text or files. When all files are staged, only an explicit submission sends the text and all selected IDs together. Removing an unwanted file remains an explicit edit.
+One Shell coordinator spans Activity/Workbench; Desktop scopes by connection. A surface binds its transport to the conversation controller. Detach leaves other writable bindings intact; losing the last pauses uploads with bytes retained until writable again unless Runtime suspended. Distinguish preparation, capacity wait, pause, transfer and failure; diagnostics omit names/content/credentials. Click, Enter and queue require complete ready set; failure consumes nothing. Only explicit submission sends text and all selected IDs. Unknown admission keeps request identity.
 
 ## Queued content
 Execution leaves select/paste/drop/reference controls usable. Users may add/remove/send resources; staged copies survive queue removal and canonical bytes remain immutable.

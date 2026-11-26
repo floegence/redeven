@@ -19,9 +19,9 @@ One cancellation-aware canvas gate orders activation with send/retry/Goal/compac
 
 ## Runtime operations
 
-List/inspect/manage use GET /_redeven_proxy/api/tessiven/runtimes and POST .../inspect|actions. List reports source availability/exact paths; inspect reads status/public diagnostics/original operation; manage supports connect/start/stop/restart/update. Resource tools retain version/instance/identity. operation_id is queried with inspect action=operation; missing ID never permits retry. Path refs grant nothing; generation/revoke stops input.
+Use `GET /_redeven_proxy/api/tessiven/runtimes` for availability/paths; `POST .../inspect|actions` for exact status, public diagnostics, original operation or authorized connect/start/stop/restart/update. Resource tools retain version/instance/identity. Query `operation_id` with `inspect action=operation`; missing ID is not permission to retry. A ref grants nothing; generation change/revoke stops input.
 
-Desktop source registration requires owner-authenticated private control; services/CodeSpace/frames/foreign origins/workers cannot declare native sources. Ambiguity fails. Connect only reuses saved config/leases,no claimed permissions/arbitrary URL/other runtime/lifecycle action. Removal/replacement retires transport without local fallback. Process actions use saved direct placement and [Desktop lifecycle](../desktop/desktop-runtime-process-lifecycle.md#process-lifecycle); model cannot select release/download. Unknown connection is inspected in original owner,not retried.
+Only authenticated Desktop private control registers native sources, never services/CodeSpace/frames/workers. Reject ambiguity. Connect reuses saved config/leases, not arbitrary URLs, other Runtimes or lifecycle actions. Replacement retires transport without local fallback. Use saved direct placement and [Desktop lifecycle](../desktop/desktop-runtime-process-lifecycle.md#process-lifecycle); model cannot select release/download. Inspect uncertain connection with original owner.
 
 ## Flower document tools
 
@@ -29,7 +29,7 @@ Canonical schema/list/read/validate/save-complete-version/inspect/exact executio
 
 ## Exact resources and partial inventory
 
-inspect/logs/operation accept direct binding without canvas/library. Manual port_forward is address only,not management; names/inventory cannot infer backing service. Canvas queries retain immutable resolution; managed bindings use exact-ID Inspect,not inventory. Credential-free service projection includes description/deployment/template/workspace/port/release,never settings/session URLs/secrets. List returns complete/scoped issues with independent confirmed results; unavailable manager/endpoint/container is not empty,not-installed engine needs no read. Cancellation/errors stay explicit; no target substitution/canvas discovery. Final provider descriptions retain these distinctions.
+Inspect/log/operation may use direct binding without canvas/library; manual port forward is address only. Never infer managed service from name/inventory. Canvas resolution is immutable; inspect managed resource by exact ID. Project non-secret description/deployment/template/workspace/port/release, not settings/session URLs. Partial list retains confirmed results and scoped issues. Unavailable is not empty; not-installed engine needs no read. No target substitution or implicit canvas discovery.
 
 # Boundaries
 

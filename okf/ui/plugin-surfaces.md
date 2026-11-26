@@ -15,11 +15,7 @@ Redeven owns plugin navigation, pins and geometry; published ReDevPlugin owns sl
 
 ### Discovery and pinning
 
-[Center interaction](plugin-center-interaction.md#management-and-navigation) owns entry, remembered destinations and overlays. Search intersects categories with NFKC/locale-folded names, canonical keywords and locale aliases. Tiles launch once; ContextMenu/right-click/Shift+F10 offers info/current-mode pins with focus restored on dismissal. Pinning retains Launcher. Center cards/details/menus offer Activity pins with 44px targets; windows show identity/window controls only.
-
-Ready connected administrators see Add and Creation history in both modes/mobile. Add routes creation, unfiltered market or package review; History opens its list. Honor creation's leave guard; dismissal retains Launcher/search/focus. Keep menus in owner floating band with 44px mobile targets. Clear tooltips on Add/open/close and suppress mobile auto-focus tooltip. Consume entry requests once, without review replay on refresh.
-
-Environment-scoped Activity/Workbench pins synchronize accessibility but grant no launch/enable authority. Activity unpin awaits exact retirement; failure retains pin/error. Workbench unpin only removes shortcut. Other lifetimes stay independent.
+[Center interaction](plugin-center-interaction.md#management-and-navigation) owns entry/overlays. Search intersects categories with NFKC/locale-folded names, keywords and aliases. Activate tiles once; right-click/Shift+F10 exposes info and current-mode pinning with focus return. Ready connected admins get Add and creation history; respect departure guard, consume entry request once. Environment-scoped pins synchronize shortcuts, not rights. Activity unpin waits for exact retirement; failure retains pin. Workbench unpin removes shortcut only.
 
 ### Recovery, installation and policy
 
@@ -27,15 +23,13 @@ Session-ready calls idempotent Host recoverEnabled, without timer. Use action_st
 
 ### Activity pages/windows
 
-Center/creation windows bind exact page/project owners, retaining page position and project drafts/preview across mode changes. Leaving hides them; release mobile isolation before restoring origin focus. Recheck queued identity without reversing navigation, closing Settings or substituting projects. Reuse only exact owner targets; eviction closes only that creation window. Pinned pages, windows and widgets keep separate slots/drafts; no iframe reparenting.
+Center/Studio windows bind page/project owners. Hide on departure without destroying drafts/preview; restore mobile focus after releasing isolation. Reuse exact target only; eviction closes only that creation window. Pins, windows and widgets have independent slots/documents. Never reverse later navigation, close Settings or substitute projects.
 
-Without a page owner, Workbench opens exact canvas widget; Activity follows target's current pin from its first launch. Sidebar and Launcher share the pinned page path, never redirect to an older window. That ordinary window stays mounted/hidden while its pinned page is selected and reappears elsewhere. Unpinned targets open windows above current page without resetting remembered built-in page. Only latest pending navigation may select; queued opens cannot reverse later selection, leave-return or mode change. Pins cannot alter Center/creation/widget ownership.
+Without a page owner, Workbench opens exact canvas widget. Activity follows *current* pin, even on first launch: sidebar and launcher use the pinned page, not a prior window. Keep that ordinary window hidden while pinned page is selected. An unpinned target opens over the current page. Only latest pending intent can select; mode change or leave/return retires queued navigation.
 
-Allocate slots on first visible placement only; hiding after open retains slot, drafts, selection and work. Send changed context through opening and reveal. Windows use `openSurfaceInSlot`; failure replaces iframe with local recovery, timeout offers Retry. Restart restores shortcuts/built-in page. Equal metadata preserves containers; instance/surface/management revision/runtime generation retires leases.
+Allocate on first visible placement. Hiding retains slot, draft, selection and work; send changed context through open/reveal. `openSurfaceInSlot` failures show local recovery, timeout offers Retry. Equal metadata retains inner document, not just container. Instance/surface/management revision/runtime generation retires leases.
 
-Cold open shows one themed accessible wait. ReDevPlugin owns reveal after parser completion, application commitment and latest-context acknowledgement. Opted-in `surface.presentation.v1` packages restore data/drafts or show stable error before `present()`; later app work is outside that promise. Since 3.31.1, initial readiness resolves pending styles and finite running CSS motion including pseudo-elements. Exact frame/context acknowledgement ends that initialization phase without altering subsequent, paused, infinite or script motion. Immutable SDK and SDK-free packages need no rewrite. Keep the upstream 10-second deadline/cancel; no host timers, DOM polling, animation-frame dependency or post-reveal replay.
-
-Stable component functions and published Floe retained views preserve sibling/document identity through metadata/order. Assert inner document/draft as well as container; no reparenting or second keep-alive stack.
+ReDevPlugin owns first reveal after parse, app commitment and latest-context ACK. `surface.presentation.v1` restores drafts or presents stable error before `present()`. Since 3.31.1 initial readiness resolves pending styles and finite running CSS motion including pseudo-elements; do not interrupt subsequent, paused, infinite or scripted motion. Keep upstream 10s deadline/cancel; no local timer, DOM polling, rAF dependency, iframe reparenting or post-reveal replay.
 
 ### Workbench and teardown
 

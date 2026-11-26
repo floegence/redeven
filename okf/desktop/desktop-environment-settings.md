@@ -17,9 +17,7 @@ Each opening owns connection baseline/draft and lazy access baseline/draft. Heal
 
 ## Presentation
 
-Welcome shares Env's compact continuous settings, theme/language and adjacent model feedback. No left rail/empty heading. Backdrop/Escape/X use current session. Embed canonical editor in [global host](../ui/runtime-settings.md#host-and-destinations); standalone caps 50 rem × 44.375 rem. Tabs/loading/disclosure never recenter. One Current connection card with aligned wrapping selectable facts.
-
-Browser/sign-in/certificate rows share published outline controls, not QR/recovery-code geometry. Removal draft isn't committed; never show passwords. Separate footer actions/feedback. Floe owns focus/Escape and forced colors. SSH destination fills column, loading/failure uses trailing inset without moving or intercepting input. Inventory uses divided full-row SettingsList with platform/chevron. Align field edges/heights, intrinsic switches and lifetime-gated auth select. Narrow stacks without remount. Access steps use flexible connectors, omitted when stacked; tab underline 200 ms and retained exit.
+Embed the canonical editor in the [global host](../ui/runtime-settings.md#host-and-destinations); standalone caps at 50rem × 44.375rem. Tabs/loading/disclosures retain origin and drafts. Show current connection facts together, selectable and wrapping; distinguish pending password removal from saved state and never show passwords. Keep QR/recovery geometry independent of actions. Floe owns focus, Escape and forced colors. Loading, narrow stacking and disclosure must not remount, recenter or intercept inputs. Welcome shares compact theme/language and model feedback.
 
 ## Connection facts
 

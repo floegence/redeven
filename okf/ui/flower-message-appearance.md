@@ -18,16 +18,12 @@ Assistant/user text uses `0.875rem` and unitless `1.75` line height. Composer co
 Body/headings retain the chat foreground. Presentation does not rewrite Markdown or infer metadata from authored bold text, dates, identifiers or citations. [Citations](flower-citations.md) own destinations/copy.
 
 ## Filled messages and content
-Sent text/answered-question receipts mix 4% theme foreground into the published `floe-well-on-plane` fill for clearer separation from the content canvas, with `floe-radius-group` corners and 16px horizontal padding. Reading ink derives from the theme foreground with stronger light/dark luminance; ordinary text, full questions and answers share that ink and the transcript reading scale. Across published presets and both materials, body ink clears 7:1 and is no weaker than assistant ink on the same capsule surface. Only status/redacted metadata is secondary. Queued input retains its separate paint and spacing.
 
-Spacing and thin neutral separators distinguish multiple responses. Short receipts fit their content without a minimum-width panel.
-
-Text, placeholders and actions share the right edge; the full-row history wrapper makes the 78% desktop bubble limit relative to the transcript. Short text fits intrinsically; narrow views retain the full-column limit. Error/code insets use readable foreground and selection roles over their own backgrounds.
+Sent text and answered receipts use `floe-well-on-plane` with 4% foreground mix, group corners and 16px horizontal padding. Body ink ≥7:1 and at least as strong as assistant ink on the same surface. Only status/redaction is secondary. Separate responses with quiet dividers. Align text/placeholders/actions at right. Fit short text intrinsically; cap at 78% of full transcript on desktop, full column on narrow. Code/error insets and queued input retain independent readable selection roles.
 
 ## Queued input beside the composer
-The shared Flower component owns queue presentation in both hosts, using published Floe theme roles. A queue is a borderless, shadowless list of 32px single-line rows with a quiet neutral fill, 2px between rows and 4px above the composer. Long labels retain their complete text through truncation and the native tooltip. The list scrolls at the smaller of 10rem or 30% of viewport height. Host styles must not duplicate the retired queue-panel layout.
 
-Drag, edit, send-now, delete and attachment/reference previews retain their existing authority and behavior. Action hit areas remain at least 24px, reserve their width and reveal on hover or keyboard focus; touch controls remain visible. Focus, pending feedback and stream updates must not move neighboring controls.
+Shared Flower renders a neutral borderless list: 32px rows, 2px gaps, 4px composer inset, scroll at min(10rem, 30vh). Truncate visually with full tooltip. Drag/edit/send-now/delete and previews retain existing authority. Reserve ≥24px actions, reveal on hover/focus, visible on touch; pending/stream updates never shift neighbors.
 
 ## User media and resources
 Order is image thumbnails, wrapping resource cards, text bubble, then timestamp/copy. Resource/image-only messages omit empty bubbles. Canonical previews use exact thread/turn/reference identity; queued actions retain their separate authority/click guard.

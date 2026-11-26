@@ -11,7 +11,7 @@ ComputerUseRuntime owns connection, authorization and control for managed Chromi
 
 # Contract
 
-This is neither a model tool nor another opening path.
+Browser settings and observation do not introduce another model tool or opening path.
 
 ## Managed profiles
 Both carriers use /_redeven_proxy/api/browser/installation. Default profiles lazily create their first page; later selected-page loss fails explicitly.
@@ -29,13 +29,12 @@ One maintenance worker probes once/minute; release requires ten minutes with zer
 Shutdown cancels maintenance and closes owned groups with bounded graceful→terminate→kill independent of helper. Keep failed cleanup receipts and report failure on shutdown/disable/recovery. Profile lock lasts for owner lifetime; atomic receipts bind PID/birth, executable, profile and owner PID/birth. Explicit Start may reclaim verified obsolete owners only. Never kill by name; spawn-before-receipt and uncatchable kill without restart remain limits. Receipts prove cleanup identity only. Helper launch is fixture-only.
 
 ## Input and observation
-Clicks check visible/enabled/stable geometry and actual hit, including parent overlays. Text needs its fixed point inside the exact source quad and hit on the containing element, including Shadow DOM/frames; no alternate point or parent action. Preparation isn't input completion: blocked clicks report `action_executed:false` and request fresh observation after viewport change. Waits sample rendered CSS; titles prove no account identity.
 
-Same-document capture may settle read-only for <=1s within budget; check before/after capture. Persistent motion returns capture/viewport_unstable without pixels. Cancellation/document change/privacy latch wins; never replay input. Frame inventory owns document identity: child navigation/removal revokes its subtree; root replacement/cancel/handback revokes all. Image/snapshot revisions stay page-wide; ref reads recheck document after DOM/AX.
+Check visible, enabled, stable geometry and actual hit including ancestor/embedding overlays. Fixed text point must lie in exact source quad and hit containing element across frames/Shadow DOM. No substitute point/control. Blocked input reports `action_executed:false`; preparation that changed viewport needs fresh observation. Waits sample rendered CSS; titles prove no identity.
 
-Locator keys require focusable elements; AX roots use ui.key('PageDown'). Exact DOM.focus/document rejection yields ELEMENT_NOT_ACTIONABLE, focus/not_focusable, no key/connection retirement. Generic faults/lost focus/unknown acknowledgements or release stay uncertain without replay; retain safe stage/reason/fresh-read demand, warning and completed prefix.
+Fence same-document capture before and after; allow ≤1s read-only settle within budget, else `capture/viewport_unstable` without pixels. Cancel, document change and privacy latch win. Frame replacement revokes subtree, root replacement/cancel/handback all refs. Image/snapshot revisions are page-wide; recheck ref document after DOM/AX reads.
 
-Hit tests convert viewport CSS into owning CDP document coordinates, including scrolled frames, and check every cross-process embedding overlay. Unavailable protocol yields TARGET_OBSERVATION_UNAVAILABLE/observation_stage:hit_test, never invented coverage. Capture includes non-overlay scrollbars and an immutable actual-dimension transform with before/after checks. Scoped scroll verifies its control-center hit target.
+Locator keys need focusable element; AX roots use `ui.key('PageDown')`. Confirmed focus rejection is `ELEMENT_NOT_ACTIONABLE`, `focus/not_focusable`, with no key dispatch or connection retirement. Unknown focus/ACK/release stays uncertain. Preserve safe stage/reason, completed prefix and observation demand. Convert scrolled viewport coordinates into owning CDP document and check each OOPIF embedding. If hit-test protocol unavailable report `TARGET_OBSERVATION_UNAVAILABLE` at `hit_test`, never guessed coverage. Capture includes non-overlay scrollbars and immutable actual-size transform. Verify scoped scroll center hit.
 
 ## Downloads
 Capture browser.downloadCursor() before input; sequential waitForDownload({after:cursor}) or exact known ID follows. Bounded page-local memory excludes old files; multiple arrivals are ambiguous. No replay/latest-file inference/durable ledger. Published SourceDownload alone writes identity; raw CDP cannot duplicate it. Same names remain distinct; AMBIGUOUS_DOWNLOAD includes bounded exact candidates.

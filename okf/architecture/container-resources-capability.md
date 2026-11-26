@@ -18,13 +18,9 @@ Native resource services own endpoint-bound execution, admission and reconciliat
 
 ## Console
 
-Persist only view/key per `redeven.containers` instance. Existing actions bind exact source despite duplicate names; creation uses sole compatible engine or asks Docker/Podman. One refresh/Operations header; Workbench no duplicate title. [Operations](containers-operation-observation.md#operation-ownership) owns progress/errors.
+Persist only per-instance view/key in `redeven.containers`. Bind existing actions by source, not name; create uses sole compatible engine or asks Docker/Podman. [Operations](containers-operation-observation.md#operation-ownership) owns outcomes. Compose accepts 1–8 ordered absolute YAML paths, optional absolute env file and ≤16 profiles, not directory-only. One `ContainerRunDraft` serializer feeds preflight/hash/admission. Retain draft through review without persisting env/paths.
 
-Compose accepts 1–8 ordered absolute YAML paths, optional absolute env file and up to 16 profiles as arrays; no retired directory-only route. `ContainerRunDraft`/serializer feeds preflight/hash/admission. Never persist env/host paths in UI state; retain draft through review until success or explicit close.
-
-Sort desktop tables, reduce narrow columns, use mobile cards/full-screen detail. Show engine diagnosis instead of stale inventory. Separate actions/search and counted filters, distinct columns control; compact touch toolbar. Managed rows link Web Service, empty filters can clear. Floe owns menus/dialog/focus. Match skeleton geometry; animate only direct feedback/new details, respecting reduced motion.
-
-Key details by endpoint resource, not result object. Same-owner refresh retains confirmed detail, log input/focus/scroll and subscriptions, then rereads once. Transient failure offers Retry; auth/owner change clears. Enter/Space on row focuses Back, nested actions own keys; return restores source and scroll. Clear search restores focus. Keep log toolbar at content height and viewer fills remaining space, even empty.
+Show diagnosis instead of stale inventory. Managed rows link Web Services. Adapt table to mobile cards/detail, retaining search, selection and accessible Back. Key detail by endpoint/resource. Same-owner refresh retains confirmed detail, log focus/scroll and subscriptions, then rereads once. Offer local Retry on transient failure; changed auth/owner clears. Nested actions own keys; return restores row focus/scroll.
 
 ## Volume observations
 References include stopped containers; sizes report occupied bytes, never capacity. Failed size reads retain inventory with unavailable metrics. Same-owner refresh retains confirmed size values and sort order while the next measurement is pending, with busy cells; completed measurements replace them, and owner changes clear them.
@@ -37,11 +33,7 @@ Volume inventory and detail return `referenced_containers`, `used_by`, and `refe
 
 # Boundaries
 
-`containerengine` owns execution/redaction; `containerresource` owns admission, locks, cancellation, events and reconciliation; Web Services owns its resources. ReDevPlugin has no Containers adapter/package/client/UI role. Host administrators own engine installation and OS access.
-
-Floe owns reusable pickers/controls/icons. Redeven owns filesystem adaptation, product state/copy/placement/navigation; `containerresource` alone owns mutation/reconciliation.
-
-Volume usage is an observation, not a capacity, quota, free-space, billing, or cleanup contract. Redeven does not infer safety from an unavailable size or an incomplete reference scan, and it does not bypass the authoritative mutation preflight when deleting a volume.
+`containerengine` executes/redacts; `containerresource` admits, locks, cancels and reconciles; Web Services owns managed resources. No ReDevPlugin Containers adapter. Admins own engine installation/OS access. Floe supplies controls; Redeven adapts filesystem, product state and navigation. Volume bytes are not quota, capacity or deletion authority. Incomplete references or missing size never bypass mutation preflight.
 
 # Evidence
 

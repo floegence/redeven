@@ -12,44 +12,22 @@ ComputerUseRuntime normalizes browser, macOS AX and Linux AT-SPI facts into boun
 # Contract
 
 ## Snapshot and node identity
-Observations include `semantic_schema_version: 2`, `document_id`, `roots`, `nodes`, `truncated`, optional `focus_ref`, `total` and `execution_mode`.
 
-References still require document revision and fresh DOM/AX identity validation.
+Schema v2 returns `document_id`, `roots`, `nodes`, `truncated` and optional focus, total and execution mode. Validate current document revision and DOM/AX identity. Within the returned tree parent/child edges agree; `child_refs` names returned nodes only. `children_truncated` means omitted, not empty/virtualized. Use `root_ref` for bounded subtrees. A failed native child read is not an empty list.
 
-`children_truncated` marks omitted descendants, including byte pruning, not emptiness or virtualization. Use `root_ref` for row/table subtrees and check truncation before claiming completeness. Single-node reads share adapter bounds; `child_refs` links only returned nodes. Native child-list failure stops observation, never becomes an empty array.
+Name, description and string value each allow 2,000 Unicode code points. Set each field's truncation flag only when shortened, independently of omitted-node flags; preserve in compact, detailed, query (name) and single-node reads. Use canonical role and retain platform role. Select on full names; bind refs to complete-name SHA-256, cursors to every match across pages. Malformed/failed identity observation preserves token and sanitized method/code, blocks input and needs explicit fresh validation. Only confirmed change invalidates.
 
-Name, description and string value have a 2,000 Unicode code-point budget.
-name_truncated, description_truncated and value_truncated are true only when
-the adapter omitted part of that field; snapshot truncated continues to describe
-omitted nodes. Runtime validates these flags and preserves them in compact,
-detailed and single-node output; model-facing selection, snapshot and node use canonical role while preserving platform_role. A detailed read does not remove field limits.
-Browser query items also carry name_truncated when needed.
-
-Selectors use full names on every adapter. References compare full-name SHA-256, never displayed prefixes; changed names cannot rebind tokens. Collection cursors digest every match, including other pages. Keep one table/cursor owner. Failed/malformed DOM/AX identity reads preserve token and sanitized method/code, reject input before dispatch and require explicit fresh validation. Only confirmed changes invalidate tokens.
-
-Both directions of every parent/child edge must agree. An observation describes the bounded returned tree, not an exhaustive view of every application node.
-
-Browser `document_id` is page-wide; source nodes/query items expose actual `frame_id` and `frame_document_id`, once at the root for tables. Unrelated iframe replacement may advance the page revision without changing main-frame refs. Existing frame/document records validate refs. Text trees inherit frame IDs unless `frame_document_absent` clears document inheritance.
+Browser `document_id` covers page; expose actual frame and frame-document IDs on nodes/query items (once at table root). Child navigation can advance page revision without replacing main-frame refs. Text trees inherit frame IDs unless `frame_document_absent` clears document inheritance.
 
 ## Roles, states and relationships
-One Runtime alias inventory owns normalization and canonical selector expansion.
-Standard landmarks including navigation, main, banner, contentinfo and
-complementary, plus supported structural/live-region roles, round-trip through
-this inventory. Unknown `other` remains reference-only, never a wildcard. Invalid
-canonical selectors return safe field/expected/recovery diagnostics before dispatch.
-Browser references are opaque bounded hashes of controller, document revision,
-frame, native node identity, role and complete-name digest. The existing reference table remains their sole
-owner; no second alias registry exists. At most 2,000 records remain in access order; successful resolution and returned source refs refresh retention. Retired document records stay bounded in that same table so known replacement still rejects as stale. A missing record means reference_not_retained, not proof that a node changed. It never triggers automatic resolution or replay.
 
-Browser nodes report actions_scope:declared_only instead of guessing click/fill
-support from roles or focusability. The listed actions are not an input allowlist;
-target capabilities expose generic inputs and dispatch validates current
-actionability. Native source-declared actions retain their platform meaning.
+One Runtime alias inventory normalizes/expands standard landmarks, structural and live-region roles. `other` is reference-only. Reject invalid canonical selectors predispatch with safe field/expected/recovery. Browser ref hashes bind controller, revision, frame, native identity, role and full-name digest. Bound the sole access-ordered table to 2,000, refreshing successful resolution/returned source refs. Retired documents may still prove stale; missing means `reference_not_retained`, never inferred change, automatic resolution or replay.
 
-An ignored or truncated target has no invented reference; a platform-computed name or safe description may still be available.
+Browser `actions_scope:declared_only` does not infer abilities from role/focusability or replace live actionability checks. Native actions retain platform meaning. Omitted/ignored targets get no invented ref; safe name/description may remain.
 
 ## Reading order
-Browser snapshot/query enumeration and Runtime normalization preserve preorder depth-first source AX child order through ignored ancestors within each authorized frame; this is not a visual or cross-frame interleaving order. They preserve root/sibling order, including guest/full/model output. Parents precede children, preserving valid bounded prefixes and omission flags. Structure never joins independently filtered fields into invented records; use source relationships and explicit object keys.
+
+Preserve source AX preorder through ignored ancestors within each authorized frame, including root/sibling order and omission flags. Parents precede children. This is not visual or cross-frame order. Use actual relationships/object keys, never zip independently filtered fields into records.
 
 # Boundaries
 

@@ -11,11 +11,11 @@ Both carriers project one readiness owner and typed Stop/Retry, retaining drafts
 
 # Contract
 
-- Before admission, hide welcome suggestions, composer and stale reconnect banners. Initial retries retain loading; terminal failure stops the indicator and offers localized Retry/access/version/capacity guidance. Readiness HTTP begins only after the secure session connects; disconnect/relock cancels its owner. Connected slow readiness requests retain loading until response or explicit owner cancellation. Access revocation is consumed from protocol snapshots, so unrelated unlock UI changes cannot reapply an old failure. No raw diagnostics/error card or extra UI timer/controller.
-- A collapsed Activity companion presents runtime preparation/failure and initial conversation loading/failure as one bounded status button, including the 24-pixel Terminal footer. Pointer or keyboard activation opens details without retrying or stopping work. Expanded details retain close, progress and explicit recovery actions. Readiness never auto-expands the companion; compact presentation derives from the existing shell phase and readiness owner.
-- After admission, refresh/reconnect preserves selection, transcript, drafts and navigation with existing notices. [Message continuity](../ui/flower-live-timeline.md) also retains prose during growth/completion; body locators cannot restart loading.
-- Historical preparation leaves the operational generation mounted. Thread-local loading/failure retains New chat/navigation; only oldest snapshot stores may wait for their identity scan before new-thread admission.
-- Unconfirmed/failed/revoked permissions block mutations until renewed. Show completed/total counts only for known totals.
+Before admission hide stale content, composer and suggestions. Start readiness HTTP only after secure connection. Slow connected reads stay loading until response or owner cancellation; disconnect/relock cancels. Use current protocol permission snapshot, not unlock UI, for revocation. Terminal failure stops loading and offers the typed localized action; no extra timer or controller.
+
+Collapsed companion shows preparation/failure or initial list/detail loading in one status control. On desktop the [header island](../ui/flower-activity-companion.md#desktop-header-island) remains in the titlebar even in Terminal. Click/keyboard opens details, never automatic retry, Stop or expansion. Keep close and explicit recovery accessible.
+
+After admission retain transcript, drafts, navigation and selection on refresh/reconnect. [Message continuity](../ui/flower-live-timeline.md) owns live growth; body locators never restart initial loading. Historical preparation preserves operational generation; thread-local failure leaves New chat/navigation available. Only oldest snapshot stores may wait for identity scan before admission. Unconfirmed, failed or revoked permissions block writes; show progress totals only when known.
 
 # Boundaries
 

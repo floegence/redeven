@@ -12,15 +12,11 @@ Versioned official documentation and installed app 26.908.40834/extension 1.26.9
 
 # Contract
 
-Keep authorized commands/integrations first, then semantic operations batched inside the existing bounded QuickJS namespace.
-
-Tab lifecycle and popup target authorization remain under Flower's existing Runtime contract rather than importing another product's session leases, tab marks or persistence model.
+Prefer authorized APIs/CLI to UI, then batch semantic operations in bounded QuickJS. Flower Runtime owns tab lifetime and popup authorization, not another product's leases or persistence model.
 
 # Boundaries
 
-Do not reload existing tabs or rewrite page CSP merely to claim stronger popup isolation.
-
-Ordinary human keyboard/mouse activity does not implicitly revoke Agent control; explicit Stop, takeover, site grants and unknown-effect boundaries remain.
+No forced tab reload or CSP rewrite to claim isolation. Human input alone does not revoke control; honor explicit Stop, takeover, site grants and unknown effects.
 
 # Evidence
 

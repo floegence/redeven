@@ -13,9 +13,9 @@ Development bundles bind source/dependencies/tools/target/settings and intact ou
 
 ## Source and tooling
 
-`scripts/dev_desktop.sh` freezes HEAD/tracked/nonignored inputs and verifies outputs, rejecting drift. Authored OKF/builders/embeds are inputs; generated OKF/ignored assets are outputs. `--rebuild` forces; `REDEVEN_AGENT_FORCE_INSTALL=1` installs three JS packages once. Manifests/locks and `redevplugin_build_toolchain.json` pin tools. Identify tools before cache lookup and name invalid config. Resolve physical aliases and disallow sibling/external links. Node CLI uses main-module identity.
+`scripts/dev_desktop.sh` freezes HEAD and tracked/nonignored inputs, including authored OKF/builders/embeds. Generated OKF/assets are verified outputs. Identify tools before cache lookup; honor manifests, locks and `redevplugin_build_toolchain.json`. Resolve physical aliases; reject sibling/external links. Node CLI uses main-module identity. `--rebuild` forces; `REDEVEN_AGENT_FORCE_INSTALL=1` installs three JS packages once.
 
-Infer macOS static HTTP(S) proxy only without explicit variables (including empty/lowercase) or opt-out. Keep NO_PROXY/loopback and explicit PAC/SOCKS policy; remove only inferred values before launch. Preserve TLS/credentials/checksums. Official Node retries transient transport/408/429/500/502/503/504 at 1/2s, not permanent/cert failures. Retain CONNECT/origin/URL/byte diagnostics, resume owned partials only, verify checksums and remove corrupt bytes. Cargo restages locked public crates/proof, offline only with complete cache; no fallback.
+Infer macOS static HTTP(S) proxy only absent explicit variables (even empty/lowercase) and opt-out. Preserve NO_PROXY/loopback and explicit PAC/SOCKS; strip only inferred values before launch. Keep TLS and checksums. Retry official Node transient transport/408/429/500/502/503/504 at 1/2s, never certificate/permanent failures. Diagnose CONNECT/origin/URL/bytes; resume owned partials and discard corrupt bytes. Cargo uses locked public crates and proof; offline requires complete cache.
 
 ## Bundle
 
@@ -23,13 +23,11 @@ Ship Runtime/plugin runtime/standalone Computer Node/released SDK/UI; Chromium i
 
 ## Build and lifecycle
 
-For native development, Go waits for verified renderer assets and fresh knowledge, not for no-emit TypeScript. Hold the checkout lock through compilation and type checking. Only reuse a successful incremental type database with its matching digest. Publish only after all workers succeed and inputs still match; cancel descendants on failure. Release builds keep their serial checks and notice verification.
+Hold checkout lock through compile/typecheck. Go waits for verified renderer assets and fresh OKF, not no-emit TS. Reuse type DB only with matching successful digest. Publish after all workers succeed and inputs still match; cancel descendants on failure. Release checks/notices remain serial.
 
-The full receipt binds the commit and dirty inputs. Exclude Go scratch location, not compiler settings. Report changed input groups without logging values. Desktop and embedded renderers may independently reuse byte-verified outputs across backend-only Go changes; shared frontend sources, dependencies, build configuration or damaged output invalidate reuse. Forced builds bypass both. Across published plugin versions, Cargo may reuse compatible dependency objects; each exact pinned crate is still installed into a fresh root and verified with its own proof.
+Receipt binds commit, dirty inputs and compiler settings, excluding Go scratch location. Report groups, not values. Backend-only changes may reuse independent byte-verified Desktop/Env renderer output; shared source, config, dependencies, damage or forced build invalidate it. Reuse compatible Cargo objects, but install each pinned crate in fresh verified root.
 
-Reuse compatible intact Gateway,never auto-upgrade drift;repair owned missing/corrupt packages,explicit Update selects. Dirty bytes/key generations,missing key session cache/archive owner validation. Startup/cleanup read schema5 connection_id/supported gateway_id,never trust_profile/changed-record/ledger paths;unsupported unchanged.
-
-Dev gzip1/Brotli4/release-max are keyed profiles; exclude other worktree/native caches. Record prep/verify/build timing. Acceptance requires retained Gateway/exact Runtime/cleanup,not empty-profile speed. Resolver stdout path/stderr diagnostics;propagate failure/recheck executable. Signals stop owned services only.
+Retain intact compatible Gateway; repair owned corrupt/missing packages, select upgrades explicitly. Validate owner/key/session/archive; use schema-5 `connection_id`/supported `gateway_id`, never ledger paths or `trust_profile`. Unsupported state stays unchanged. Key development compression (gzip1/Brotli4) separately from release; exclude other checkout/native caches. Record prep/verify/build time with retained Gateway, exact Runtime and cleanup. Resolver emits path on stdout, diagnostics on stderr; recheck executable. Signals stop owned services only.
 
 ## macOS identity
 
@@ -41,9 +39,7 @@ Checkout-stable profile,source-bound bundle. Newer stores require compatible rea
 
 # Boundaries
 
-Prune only selected-profile generated packages,never active builders/grants/unrelated processes.
-
-Do not inspect processes when the newest three and selected bundle cover all verified packages. Otherwise, a failed arguments/environment inventory prevents all deletion. A macOS test sandbox can deny execution of the setuid `ps`; this is not a volume permission to relax. The native suite verifies preservation on actual denial. For positive acceptance, run `bash scripts/qualify_dev_bundle_inventory.sh` with Docker storage on the authorized test volume and the pinned `node:<.node-version>-bookworm` image already available. Its private Linux PID namespace tests live argument and environment references, then reclamation after exit, without access to host processes or profiles.
+Prune selected-profile generated verified packages only. Keep newest three, selected/reused/live and active builders. If no candidates remain, skip process inventory. Otherwise any argv/env inventory failure prevents deletion; do not relax macOS sandbox for denied `ps`. `scripts/qualify_dev_bundle_inventory.sh` checks live references then reclamation in a private Linux PID namespace using authorized Docker volume and cached pinned `node:<.node-version>-bookworm`, without host processes/profiles.
 
 # Evidence
 

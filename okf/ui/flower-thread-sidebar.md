@@ -12,14 +12,12 @@ Shared Desktop/Env rows are ThreadID-owned, pins endpoint-owned and details cano
 # Contract
 
 ## Resizing
-Desktop prefers 272 CSS px (220–512). Inline width reserves 480 px of the local content box; below 700 px use a drawer. Temporary narrowing never overwrites the preference. Desktop drawers retain their 380 px cap; mobile, companion and embedded layouts stay independent. Primary-pointer resizing updates at most once per frame and saves once on settlement; keyboard saves immediately. Storage failure cannot break input or reparse history.
 
-Only an overflowing hovered or keyboard-focused title reveals its full canonical text. Fitting rows keep their normal appearance and no additional tab stop is introduced. Generated names come from Floret; historical, fallback and manual names are not rewritten.
+Desktop prefers 272 CSS px (220–512), reserving 480px for content; below 700px use drawer capped at 380px. Temporary clamping never overwrites preference. Mobile/embedded/companion independent. Coalesce pointer resize to one frame and save on settle; keyboard saves immediately. Storage failure cannot disrupt input or reparse history. Only overflowing hovered/focused titles reveal full text; never rewrite canonical or manual names.
 
 ## Conversation header
-The full-page desktop header uses a 32px row, 12px title and 28px action targets; touch retains 44px targets. Selecting the title edits the existing ThreadID during loading or execution. The pencil appears on hover or keyboard focus and remains visible on touch. Header and sidebar share save/cache ownership.
 
-Conversation files and [subagents](flower-subagent-detail.md) open directly, including when the child list is empty. More contains only available connection management and settings actions for the selected conversation. The computer viewer or assistance entry remains direct. A new conversation keeps its settings shortcut; companion and embedded hosts retain their own action layout.
+Desktop header 32px, title 12px, actions 28px (44px touch). Title edits existing ThreadID during loading/execution using sidebar's save/cache owner. Keep pencil focus/touch accessible. Files, [subagents](flower-subagent-detail.md) (even empty) and computer assistance open directly; More only available connection/settings actions. Companion/embedded own layouts.
 
 ## Selection and detail reads
 [Selection](flower-thread-selection.md) owns commitment/bounded reads/cancellation; sidebar reserves feedback, ThreadCache owns committed detail.
@@ -34,25 +32,18 @@ First-frame complete menus use compact published tokens/44px touch targets. One 
 Localized labels sit beside title within bounded progress width; updates require no selection.
 
 ## Pin ordering
-Search stays one line with a trailing status menu. Selecting needs attention, running or unread replaces the icon with one removable badge. Reopen its label to switch; its close button restores the icon and input focus without changing the query. Counts use the existing exclusive status groups. Narrow rails shorten the attention label without changing its accessible name. A nonempty query has a separate clear button that restores input focus and preserves status; pin reordering remains disabled while searching.
 
-Stable .flower-thread-rows owns actual/skeleton inline size; movable cards are not size containers. Keyboard/search/overlay order matches. Both views have one globally ranked pin region spanning directories; never duplicate pins. Heading identifies pins without permanent decorative pin. Leading slot remains for work/unread; hover/focus/touch exposes pin. Retain row/focus, expand required batches; failure reverses only its own presentation and reconciles via stream/one command read.
+Single-line search has independent query clear and removable exclusive attention/running/unread filter. Return focus to input, preserve other filter; shorten narrow label, not accessible name. Search disables pin reorder. One global ranked pin region across directories in both views. Keep work/unread slot and row/focus, expose pin on hover/focus/touch. Size actual/skeleton rows via `.flower-thread-rows`, not moving cards. Expand needed batches; failure reverts only its presentation and reconciles via stream or one command read.
 
 ## Directory view
 
-Confirmed sends, queued input, explicit retry/resume and interaction decisions advance one product navigation timestamp. Repeated receipts retain the original time. Existing rows use their creation time until a confirmed interaction is recorded. Calendar groups use local midnight. The six most recent unpinned conversations in today's group and in each directory keep their relative positions while they remain in that group’s first six. A new member enters at the front. Search filters this same order. The host preference scope remembers only these front-row IDs across restarts.
+Confirmed sends, queued input, explicit retry/resume and decisions advance one navigation timestamp; repeated receipt keeps original, existing rows default to creation. Group by local midnight. Keep relative order of surviving first six unpinned in today/each directory; new members enter first. Remember only front-row IDs in host preference scope; search filters same order.
 
-The sidebar can filter its authorized inventory by required action, running work or unread results across directories and pins. A filter shows the workspace on each matching row. Reading a filter leaves the existing read-confirmation contract in charge. Product list pages freeze scoped root identities for five minutes and recheck access on every read. The live baseline and a fresh page use the same interaction ordering.
+Filters span authorized directories/pins; show matching workspace without changing read acknowledgement. Freeze scoped root IDs for five minutes and recheck access on each page. Live baseline and fresh page share interaction order. Action/running filters read bounded canonical pages per active run, ≤3 concurrent; elapsed uses matching turn start, verified pending decisions oldest first. Missing time never hides status. Close cancels reads.
 
-Opening the running or action filter requests a bounded canonical item page per matching active run with at most three concurrent reads. Running rows show elapsed time from the matching turn start. Decisions with a verified pending timestamp appear oldest first. Missing timing leaves the status visible. Closing the filter cancels outstanding reads.
+At local width ≤18rem (22.5 coarse), mode selector uses accessible icons; elsewhere labels. Directory uses full path, six initial/six more, reset on collapse. Pin-only directory permits New without changing default. Single summary pass includes unloaded collapsed work, no per-header polls/history. Floe disclosure takes 280ms; departing rows immediately inert/hidden. Retain identity on reversal; respect reduced motion and user scroll.
 
-One header owns time/directory, workspace and refresh. At local width <=18 rem (22.5 coarse), published SegmentedControl shows centered icons in both modes; wider restores labels. Keep accessible names/tooltips/focus and 44 px targets. Unpinned rows group by full-path search, fixed folder slot reflects `aria-expanded`; pin-only directories still support New without changing personal defaults. Six initial/six more, reset on collapse. One summary pass reports collapsed unpinned work including unloaded rows, no per-header scans/polls/history.
-
-Floe height/opacity disclosure 280 ms (support minified ms/s) keeps following groups below. Departing rows become inert/hidden immediately, then unmount; reversal retains geometry/identity. Reorder independent. Search/removal instant; mode change opacity-only, no remount; respect reduced motion.
-
-Host storage migrates renderer values only if absent. Drag title without extra grip/focus stop; show folder/count and group insertion line. One rAF drives geometry/edge-scroll; release saves once, cancel/Escape/blur/teardown/outside release cleans up. Drag settles motion. Alt+Up/Down and touch long press reorder, swipe scrolls, search disables reorder.
-
-Workspace uses Floe Dialog/Card, fixed search and sole result scroll; independent desktop columns, narrow one column with 44 px controls. Search includes pins; directory owns unpinned loading/New. One retained row owner preserves focus/activity. Selection clears blocking filter and opens only needed group/batch before scrolling; unpin expands destination first. On mobile wait for reopened drawer. Background changes never scroll.
+Migrate renderer preference only when host value absent. Drag title or use Alt+Up/Down/touch long press to reorder; swipe scrolls, search disables reorder. Frame-coalesce hit/edge-scroll, save once on release; cancel/Escape/blur/outside/teardown release ownership. Workspace picker searches pins; directory owns unpinned paging/New. Selection clears blocking filter, opens only required group/batch before scroll. Unpin expands destination first; mobile waits for reopened drawer. Background updates never scroll.
 
 ## Stable presentation and convergence
 Key rows by ThreadID/labels separately. Publish each summary batch once under revision/title rules; retain focus/menus/waves.

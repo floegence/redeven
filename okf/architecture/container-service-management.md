@@ -23,17 +23,14 @@ Read-gated GET /_redeven_proxy/api/container-resources/services returns modes/so
 Optional `diagnostic` separates observed discovery/management/health faults from `guidance_code` ownership advice. It contains only phase, typed code and observation time; never stderr, paths, endpoints or credentials. Permission, missing CLI, timeout, unreachable and unknown are distinct. Only a health probe can report stopped; management failure cannot establish running state. Successful refresh removes the previous diagnostic.
 
 ## Interaction
-One preflight confirmation names service/localized risk/impact/action,no retyped name/second review. Client binds name,server identity/authority/request+plan hashes. Cancel creates no operation;duplicates locked. Hide hashes/raw prose;history resolves names/localized errors.
 
-Settings warns. Header aligns square outlined Back/title independently of description;touch>=44px. Refresh retains cards,animates indicator only,errors inline. Known Desktop/unknown health retains disabled Start/guidance until revalidated. Active divider replaces controls with elapsed/cancel/secondary history;no invented percent/auto-open history. Failure offers recovery;SSE/poll completion reloads service/Runtime.
+One preflight names service/action/risk/impact; bind client name and server identity, authority, request/plan hashes. Cancel creates no operation; lock duplicates. Show localized guidance, not hashes. Refresh retains cards and separate diagnostic/management guidance. Unknown health disables Start. While active show elapsed/cancel/history; never infer percent or open history automatically. SSE/poll settlement reloads service/Runtime.
 
-Current health leads;active work retains locks/feedback. Terminal start/restart failure on running card and stop failure on stopped card clear live feedback;unknown/config failures retain recovery. Completed/canceled remains history. Current running cannot rewrite failed restart. History separates original result/error/duration from current state;no empty error or historical live timer.
+Current health drives controls, history retains original result/error/duration. A running card can clear live feedback after failed start/restart, a stopped card after failed stop; neither rewrites failure. Unknown/config faults keep recovery. Completed/canceled remain history without live timer.
 
 ### Ask Flower
 
-Show actionable localized diagnostic before management guidance. Permission/unreachable/error or no available Start exposes one accessible Flower action in existing row, without replacing active operations. Read and ready resource suffice; Refresh removes it on verified recovery. [Launcher](../ui/flower-activity-companion.md#shared-input-card) opens anchored in Activity/Workbench with one removable reference and empty editor, no generated question or wizard.
-
-`container_services` accepts only `text_snapshot`: exact Environment/service, observed state/version/rootless/remote/capabilities/config source IDs, diagnostic/summary/guidance/time. Missing remains unknown; no secrets/raw config. Current target and server admission govern effects, not snapshot facts. Send uses existing canonical reference/context; additive product response/UI needs no Runtime protocol, Desktop request or schema change.
+With ready resource and Read, offer one [Ask Flower](../ui/flower-activity-companion.md#shared-input-card) action for actionable diagnostic/no Start, never replacing active operations. Open anchored with empty editor and removable `container_services` `text_snapshot`. Capture exact Environment/service, observed state/version, rootless/remote, capabilities/config-source IDs, diagnostic/summary/guidance/time. No raw config/secrets or inferred missing facts. Verified refresh clears recovered fault. Snapshot grants nothing; current target and server admission govern Send/effects.
 
 # Boundaries
 

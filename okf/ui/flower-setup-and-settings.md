@@ -12,9 +12,8 @@ Shared setup/settings serve both Flower carriers. The unconfigured surface is on
 # Contract
 
 ## First-time setup
-Welcome setup requires no selected thread, configured provider or usable model, and absent/`not_configured`/`empty` Desktop source. Desktop `local_host` opens the current surface's settings, never another Welcome window or a remote destination. Artwork has no glow or continuous animation.
 
-Local setup has one text action; remote Desktop setup keeps distinct Desktop and environment text actions with concise localized labels. No model-sync control or starter-task previews appear before configuration. Existing settings updates restore the retained composer and draft when a model becomes usable; configured-model recovery remains in its existing settings/menu owner.
+Show welcome only without selected thread, configured provider or usable model and with Desktop source absent/`not_configured`/`empty`. Local opens settings in *this* surface; remote Desktop offers distinct Desktop and Environment actions. No sync control/starters before configuration. When a model becomes usable, restore retained draft/composer. Configured-model failures belong in settings/menu recovery.
 
 ## Starter tasks
 Four editable drafts cover current-folder understanding, connected computer, installed applications and folder organization. Names/dates alone never justify deletion. The [companion](flower-activity-companion.md#companion) omits the grid.
@@ -29,9 +28,10 @@ Settings edit the environment profile even with a Desktop model source. Flat sec
 Product settings commands enter the global [Settings host](runtime-settings.md#host-and-destinations), preserving Flower chat, composer, thread and extension owners. Standalone Flower retains its bounded fallback modal. Covered transcripts never acknowledge reads through modal exit. One canonical FlowerSettingsPanel/FlowerSettingsSurface owns provider/default edits; host adapters cannot duplicate its account or secret controller.
 
 ## Saving and ownership
-Global rules are a personal Markdown document shared by Desktop and Env App for the same authenticated namespace, environment and user. The editor reads without writing, saves explicitly (including Control/Command-S), and clears by saving an empty document. Each owner has one private `AGENTS.md` under `StateDir/flower-rules`; neither model profiles nor the preferences database mirror its text. The limit is 16 KiB of UTF-8. Content revisions prevent conflicting editor saves; loading a newer version keeps the local draft for comparison. Rules take effect with the next submitted message. See [rule delivery](../ai/flower-prompt-and-rule-sources.md).
 
-Independent adapter operations save permission, model profile and default model. Permission uses a serialized 700 ms coalescing controller, fences older responses and restores the last confirmed value on failure. Computer-use failures restore the confirmed switch and expose errors.
+Personal Markdown rules bind namespace, Environment and user across both hosts. Store one private `AGENTS.md` per owner under `StateDir/flower-rules`, never mirror to profiles/preferences. Max 16 KiB UTF-8. Read without writing; explicitly save (Ctrl/Cmd+S), empty clears. Revision conflict retains local draft for comparison. Apply on next submitted message; see [rule delivery](../ai/flower-prompt-and-rule-sources.md).
+
+Save permissions, model profile and default independently. Coalesce permission changes for 700ms, serialize writes and fence stale responses. Failure restores confirmed value; computer switch also reports error.
 
 # Boundaries
 

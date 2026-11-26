@@ -8,16 +8,19 @@ reviewed_at: "2026-11-03"
 ---
 # Summary
 
-Provider evidence qualifies named builds/platforms only. Preserve original failures separately from corrected assertions and later runs. Configured deepseek-flash/Flash1017 is a local alias,not proof of remote weights. Canonical receipts and independent effects establish execution; account bytes stay private and full run records remain in Git history.
+These observations qualify specific models, builds and platforms, not general Computer Use reliability. Keep original failures distinct from corrected assertions and later runs. The configured deepseek-flash/Flash1017 alias does not identify remote weights; only canonical receipts and independent effects establish execution.
 
 # Contract
 
-Follow [qualification](computer-use-qualification.md),never infer arbitrary-app/native reliability from browser success.
+Use the current [qualification contract](computer-use-qualification.md). Account bytes stay private; Git retains the run history. Never extrapolate browser results to arbitrary native applications.
 
 # Evidence
 
-November2 source2627dbced:34/40 retained four model deviations,Wikipedia timeout,missed image assertion;public5/6,corrected6/6 separate. Floret7.100.1:22/24 stale navigation/omitted wait;later seven missing-install lanes passed,but original removal races proved no ordinary rejection;final23/24 retained undefined variable. October29:23/24 preserved six fault prefixes/stopped input,wrong content_wait remained despite later image passes. October26:60/60 included model/required errors,one click/image/no save replay;51/60 and59/60 remain adverse predecessors.
+- Nov 2, `2627dbced`: 34/40. Four model deviations, Wikipedia timeout and missed image assertion. Public 5/6 and corrected 6/6 are separate results.
+- Floret 7.100.1: 22/24 (stale navigation, omitted wait). Seven later missing-install cases passed; original removal races did not prove ordinary rejection. Final 23/24 retained an undefined variable.
+- Oct 29: 23/24 preserved six fault prefixes and stopped input. Later image passes did not correct the original `content_wait` error.
+- Oct 26: 60/60 included expected model/required errors and one click/image without save replay. Earlier 51/60 and 59/60 remain adverse results.
 
 # Boundaries
 
-Carrier/contract tests cover reference sets/frames/partial effects,not Linux/multimonitor/combined Desktop+NativeMessaging+Service. Emulated scale is not zoom,debugger detach not focus loss,no paired-performance claim. Product/private/connected runners are checkDesktopComputerStage,checkDesktopPrivateComputer,checkDesktopSystemBrowser; [history](computer-use-qualification-evidence.md) retains other limits.
+Carrier tests cover refs, frames and partial effects, not Linux, multimonitor or combined Desktop/Native Messaging/Service. Emulated scale is not zoom; debugger detach is not focus loss. No paired performance claim. Product/private/connected runners: `checkDesktopComputerStage`, `checkDesktopPrivateComputer`, `checkDesktopSystemBrowser`. See [qualification history](computer-use-qualification-evidence.md).

@@ -13,11 +13,9 @@ Redeven owns preview actions,drafts and immediate cancellation; Floe owns tabs/t
 
 ## Window actions
 
-Published titleContent/WindowTabs/headerActions provide one title or scrollable closeable tabs. Tabs are neither drag nor maximize targets; blank header/grip/separators remain. Keep portal input, nonselectable labels, visible focus/full-name tooltip. Alt+Shift+Left/Right sorts, Escape cancels; Arrow/Home/End/Delete stay local. Preserve DOM, iframe and selection through sorting; commit on release, cancel restores, reduced motion skips settle. Header keeps Ask Flower/More/window controls; More owns Find/Copy path/Edit/Save/Discard/Download, no path row.
+Use published titleContent/WindowTabs/headerActions. Tabs are closeable and sortable, not drag/maximize grips. Keep focus/full-name tooltip; Alt+Shift+Left/Right sorts, Escape cancels; Arrow/Home/End/Delete remain tab-local. Preserve document/iframe/selection through sorting. Header owns Ask/More/window controls; More owns file actions.
 
-Normalize filesystem path to one controller; reopen selects without reread. Floe RetainedPanel keeps layout, drafts and scroll while inactive hidden/inert/ARIA-hidden, with paused media. Loading/error/Retry per tab. Closing inactive leaves selection, active selects neighbor, last closes. Whole-window close reviews all unsaved drafts; cancel preserves and pending save blocks discard. Attachments key source identity with independent loading/cancel/URL; inspectors/widgets/file-back retain separate owners.
-
-Body starts below header except sync notices; keys cannot reach canvas/shell. FilePreviewActions owns feedback and availability. [Downloads](../ai/flower-task-files.md#downloads-and-panel) retain source/draft mapping. PDF.js edits use Unicode/NeedAppearances without replacement-font embedding. Live links resolve current objects, snapshots keep bytes, failures offer Retry/Open parent.
+Normalize path to one controller; reopen selects without reading again. RetainedPanel keeps inactive documents/drafts/scroll hidden, inert and ARIA-hidden, media paused. Loading/error/Retry are tab-local. Close active to neighbor, last to window close; closing inactive preserves selection. Review every unsaved draft on whole-window close; pending save blocks discard. Attachment identities and inspector/widget/back owners are separate. [Downloads](../ai/flower-task-files.md#downloads-and-panel) retain source/draft mapping. PDF.js edits use Unicode/NeedAppearances, no replacement font. Live links resolve current objects; snapshots keep original bytes.
 
 ## Ask Flower context
 
@@ -25,9 +23,9 @@ One active-file reader covers frame/titlebar/portals. Freeze identity/selection 
 
 ## Separate preview
 
-More opens saved active filesystem file natively or in browser; busy/loading disables, dirty asks to save first. No autosave/discard or attachment filesystem action. Original remains. Child has read-only render, Ask, Find, Copy, Download, Retry; no shell shortcuts. Ask preserves iframe/input across failure/cancel and admits one companion in invoking renderer with normal context/cwd and explicit screenshots only. Local model/runtime/directory actions stay scoped. Downloads retain local state; lazy panels retain exit mounts.
+More opens the saved active file separately, preserving original. Busy/loading disables; dirty requires explicit save, never auto-discard. Attachments have no filesystem action. Child renders read-only with local Ask/Find/Copy/Download/Retry. Preserve iframe/input on canceled or failed Ask; only explicit screenshots and one companion in invoking renderer. No shell shortcuts.
 
-Authorized HTML links open another native preview or navigate browser history, not hidden tabs. `window=file-preview&path` uses normal access/recovery/controller/sandbox with no URL credentials; ambiguous identity reads nothing. Browser opens in gesture with bootstrap and opener cleared; blocked open fails without replay. Native IPC validates bounded absolute path and trusted main-frame live Env session, deriving its URL/partition. Share theme/language/bounds; dedupe session+path by focus. Close retires and reopen starts fresh. No browser fallback on native failure; session shutdown owns children.
+Authorized HTML links open a native preview or browser history entry. `window=file-preview&path` uses normal auth/sandbox, no URL credentials; ambiguous identity reads nothing. Browser opens on gesture with opener cleared; blocked opens do not replay. Native IPC validates bounded absolute path and trusted live main frame; derive URL/partition. Dedupe session+path by focus. Close retires child, session shutdown closes children. Never fall back to browser on native failure.
 
 ## Preview retirement
 

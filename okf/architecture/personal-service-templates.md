@@ -7,19 +7,19 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-Personal service templates combine an independently editable product definition with verified immutable upstream files. They preserve source provenance without mutating the source library or existing instances. Copies retain verified source provenance while keeping their own identity and editable definition. Copies receive independent identities and workspaces, exclude application data and secrets, and retain verified source files across library changes.
+Copy a service template to customize its definition without changing the source library or any installed service. Each copy has independent template and family IDs and a new workspace, but keeps the verified original files and their provenance. It inherits neither application data nor secrets.
 
 # Contract
 
-Redeven owns personal definitions and their immutable base references; published upstream readers, formats and runtime policies remain authoritative. No new GitHub repository or format fork is required. Official/community detail actions expose **Create my template**. A remote selection passes through the same owner-scoped pinned source review, then naming, creation, and immediate editing in My templates. Accepted Git sources and personal templates support the same copy action. Cancellation releases the preview; environment changes fence the response without sending cleanup to another environment. Copies have independent template/family IDs and workspaces; they never copy instances, secrets or application data.
+**Create my template** takes official/community sources through owner-scoped pinned review, naming and edit in My templates. Accepted Git and personal sources can also be copied. Cancel releases the preview; fence Environment changes without cleaning a different target. Allocate independent template/family IDs; no secrets or application data transfer.
 
-Registry migration v7-to-v8 adds a foreign-keyed personal-template base reference. Definition, retained source version, reference and request receipt commit atomically. Replay reads the receipt even after the review expires. Original files, executable modes, notices/translations, icons, access defaults and runtime-file identity survive source-library update/deletion, copying a copy and restart. User names/descriptions override original display translations. The custom spec remains editable while immutable auxiliary source files are verified on every load; external tampering fails closed. Garbage collection protects personal references until their final owner is deleted.
+v7→v8 adds a foreign-keyed personal base. Commit definition, retained source version, reference and request receipt atomically; exact replay reads the receipt even after review expiry. Preserve originals, modes, notices/locales, icons, access defaults and runtime-file identity through restart, library changes and recursive copies. User display overrides translations. Verify immutable auxiliary bytes on every load; GC only after final reference is gone.
 
-Interactive-desktop copies retain the exact audited runtime definition and capability. Only name/description are editable in their template editor, with a visible explanation and disabled runtime fields; instance settings remain the existing customization path. Edited images/scripts cannot inherit the reserved capability. Other Host, Container and Compose copies preserve undisplayed spec fields during form edits, including startup rules, multi-argument entrypoints and resource identities. Plain script Host templates do not require npm fields.
+Interactive-desktop copies retain the exact audited runtime definition; only name/description are editable. Instance settings remain separate; edited images/scripts cannot inherit privilege. Other editors preserve undisplayed fields (startup rules, multi-argument entrypoints, resource identities). Plain script Hosts need no npm fields.
 
 # Boundaries
 
-Personal definitions remain independent of source libraries and existing instances. Copying preserves verified immutable files and provenance, never instance secrets or application data; published upstream formats and runtime policies remain authoritative. Redeven owns personal definitions, source references and copy interactions. Published upstream formats and readers own template interpretation and runtime capability validation. Copies never confer new privileged capabilities or duplicate instances, secrets or application data.
+Redeven owns personal definitions and references. Published readers and runtime policy determine what a verified source can execute; copying grants no new capability.
 
 # Evidence
 

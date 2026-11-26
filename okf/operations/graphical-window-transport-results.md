@@ -11,16 +11,14 @@ Published graphical transport passes direct, encrypted tunnel, authority and Lin
 
 # Contract
 
-Runtime 5b4e303718adcb5e1b7e244dd306ab8043d2ad9d/GOWORK=off uses published dependencies; user excluded product push/full gate. Chromium validates public HTTPS/HTTP and numeric loopback; 4,194,321-byte payload matches,>32 MiB closes before upstream. Upstream covers Xpra 20/21 classes; no retained physical Xpra launch here.
-
-Isolated server Runtime/state/LAN forward qualifies Linux. Bounded blocking reply delivery waits for consumer and exits on shutdown, with no queue enlargement; retain original failure. Launcher uses actual connection/hostname, collapses optional settings, omits single-display selection and separates checking/connecting. Locked Mac refusal passes; active capture/Electron fullscreen, first-time capture and prior-build evidence cannot qualify this build.
+Runtime `5b4e303718adcb5e1b7e244dd306ab8043d2ad9d` used published dependencies with `GOWORK=off`. Chromium verified public HTTP(S), numeric loopback and exact 4,194,321-byte transfer; >32 MiB closed before upstream. Upstream covered Xpra 20/21 classes, not physical Xpra launch here. Isolated Linux Runtime/LAN forward qualified bounded blocking reply delivery and shutdown after the original failure; queue size did not grow. See [launcher](../architecture/remote-desktop-launcher.md) for current presentation.
 
 # Boundaries
 
 ## macOS Boundary And Outstanding Work
 The Apple Silicon helper reports authorized screen and input access but a locked host.
 
-Prior desktop acceptance results are not substituted for this transport build.
+First-time capture, unlocked active capture and Electron fullscreen remain unqualified on this build. The product push/full gate was outside this run; prior Desktop results do not substitute for it.
 
 # Evidence
 

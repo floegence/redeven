@@ -12,20 +12,12 @@ Flower separates Desktop/environment sources, unavailable models and first setup
 # Contract
 
 ## Mechanism
-The composer always keeps its model label visible without an availability spinner or busy status.
 
-After a first-send receipt and before thread settings arrive, the composer displays the accepted request's frozen choices read-only. They do not authorize actions or initialize other threads. Confirmed settings take precedence. Sending, running and settling keep unchanged toolbar labels and overflow placement stationary; real setting or viewport changes can reflow them.
-
-The composer and contextual launcher exclude disabled providers before grouping, searching and folding aliases. Enabled providers keep their catalog order and their unavailable models retain diagnostic labels. The composer scrolls within its existing viewport and freezes the closing menu until unmount. Ordinary selection restores focus to the visible model entry or More button after saving and dismissal.
-
-Runtime status distinguishes no Desktop provider (`not_configured`), configured but unavailable keys or catalog (`missing_keys` or `empty`), and actual connection or protocol errors.
+Keep model label visible without spinner. After first-send receipt, show frozen choices read-only until confirmed thread settings arrive. Never authorize from them or initialize another thread. Keep labels and overflow stable through execution; real viewport/setting changes may reflow. Exclude disabled providers before grouping/search/alias folding. Preserve enabled order and unavailable diagnostics, freeze closing menu through unmount and restore focus to visible trigger/More. Distinguish `not_configured`, `missing_keys`, `empty` and actual transport/protocol failure.
 
 ## Model identity and recovery
-Thread snapshots, list items, and patches carry `model_id` and `reasoning_selection` as thread defaults. The last is a disabled, ungrouped display of a thread's missing model; Flower never silently replaces it.
 
-When the current thread model belongs to a disabled provider, its existing toolbar button keeps the model label, a compact disabled status and the picker affordance. The menu explains the reason above its management footer. Sending a draft opens the picker. Selecting a replacement repairs only this thread and returns focus to its draft after confirmation unless the user has moved focus. Re-enabling the original provider restores its availability from the directory. Historical use alone does not affect the composer.
-
-See [reasoning selection ownership](../ai/model-reasoning-runtime.md#selection-controls) for loading, draft, and submission rules.
+Thread snapshots/list/patches carry `model_id` and `reasoning_selection`. Display missing model disabled and ungrouped, never replace silently. Disabled current provider keeps toolbar label, status and picker; Send opens explanation and choices. Confirmed replacement repairs only that thread and refocuses draft unless user moved focus. Re-enable restores from directory. Historical use is not a default. [Reasoning selection](../ai/model-reasoning-runtime.md#selection-controls) owns draft/loading/submission.
 
 ## Web search presentation
 Model choices display the shared search badge from the server's readonly `web_search` projection. A provider brand or frontend model name never enables search. See [model directory ownership](../ai/model-directory-and-selection.md).

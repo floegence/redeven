@@ -13,11 +13,9 @@ One global Settings dialog retains work surfaces and exact resource drafts. Env 
 
 ## Host and destinations
 
-Place the dialog beside retained work/Flower portals; hide it from input/accessibility through exit. Owners originate within placement context; DOM moves do not transfer it. Contextual registration carries header metadata and retires on host consumption. Desktop max 1060×760 with narrow support. Every entry, category and dismissal retains plugin route/search/scroll/composer/preview. Flower observes shell controls without interception; actual departure owns creation close/save review.
+Place global dialog beside retained work/Flower portals. Preserve plugin route, search, scroll, draft and preview; only actual departure triggers close/save. Owners originate in placement context, not DOM moves. Fixed header carries breadcrumb/mobile picker, close and scoped refresh. Category/reselect returns root; resource ancestry and picker retain exact identity. Hide retires actions, resize keeps drafts. Search and Retry only read. Welcome shares focus/Escape and retires popups with triggers.
 
-One fixed header owns breadcrumbs/mobile selector/close/refresh; resource refresh stays scoped and the exact picker is the final path segment. No detached toolbar, duplicate title or leading Env Back. Category/reselect returns root; terminal/browser ancestry stays within resource. Hide retires actions/path; resize retains drafts. Search filters categories without saving or starting; Retry only reads. Keep authoring distinct from installed config. Welcome shares focus/Escape/slots and retires mobile popups with their triggers.
-
-Env and Desktop share the AI configuration group and [Browser and desktop settings](../ai/computer-use-environment-settings.md). Env places Plugin configuration under Plugins; Center alone owns install/update/remove. Wide and narrow navigation preserve category order. Contextual gears share owners; Welcome setup remains separate and language works before access. settings/settings_resource restore exact identity or explicit unavailable, never substitute. Inventory needs no work surface; closed sessions cannot revive from stale links. Nested modal presentation is separate from drafts/work.
+Env/Desktop share AI configuration and [Browser and desktop settings](../ai/computer-use-environment-settings.md). Installed configuration belongs under Plugins, install/update/remove only in Center; authoring and Welcome setup are distinct. Restore `settings/settings_resource` to exact target or unavailable, never substitute or revive closed sessions. Language works before access.
 
 ## Authority and durable owners
 
@@ -27,15 +25,11 @@ Author preview binds workspace/preview without installed grant/resume/replacemen
 
 ## Controls and stable interaction
 
-Floe Dialog closes without save/discard/underlying activation; Escape bubbles from help and closes only the top layer. Keep Flower expanded with shared 32 px controls, 12 px text and native labels. Category alone scrolls. Resolve slots once; reuse shared Tabs, locale and motion. ThemePicker owns UI; host fences unadmitted writes and reconciles admitted ones. Keep feedback beside Models.
+Floe owns dialog focus, responsive slots and nested Escape. Dismiss without saving or activating underlying work. Resolve category slots once and scroll only the category. ThemePicker renders; host fences unadmitted writes and reconciles admitted ones. Keep model feedback local.
 
-Permissions keep identity/removal above complete checkboxes, surviving nodes/focus and dirty edits through ceilings/resize and captured ACKs. Preserve order; append sorted additions. Disclose consequences at decisions and technical details on demand. Invalid JSON stays editable and blocks preflight.
+Permissions preserve ordered checkbox identity, dirty drafts and focus across ceilings, resize and ACK; append sorted additions. Invalid JSON remains editable and blocks preflight. Confirm named Host feature Off; show success only when observed. Retire intent on hide/access change. Sharing, Wayland unattended and forget stay owner-gated. Collapse hides portals/retires restart intent; expansion grants nothing. Preserve state in forced colors.
 
-Host rows show exact state/action/removal. Confirm named feature Off; update only on success. Hide/access change retires intent. Feature owners gate sharing, Wayland unattended and forget. Floe disclosure owns collapse/presence/focus; hide portals and retire restart intent on collapse. Expansion grants nothing. Granted state survives forced colors; distinguish sources with violet window/blue monitor.
-
-Use owner icons and one header picker/refresh. Disambiguate names by workspace/instance, allowing narrow wrap. Omit unsupported actions; bind save/discard to dirty source and retain revision/tab on refresh without replay. Exact preview metadata is read-only. Config requires coherent instance/version/fingerprint/revision; failed read isn't absent. Keep service title, showing save/review/apply only when dirty.
-
-Lifecycle editor uses definite responsive height and live admitted read-only state, including textarea and stale callbacks. Picture writes serialize complete records preserving other fields; equal writes don't restart feedback. Failure pauses with Retry; scope loss retires pending writes and reopen never replays. Keep safe areas. SettingsSelect adds lifetime/admission only; publish shared mechanics upstream. Leave retires preflight even on immediate return, not admitted work.
+Bind edits to selected workspace/instance/version/fingerprint/revision. Distinguish failed read from absence, disambiguate same names, omit unsupported controls. Refresh retains dirty revision/tab; preview metadata is read-only. Lifecycle editors and stale callbacks honor admitted read-only state. Serialize full picture records preserving unrelated fields; equal writes don't retrigger feedback. Pause failed writes for Retry, retire on scope loss without replay. Leaving retires preflight, not admitted work.
 
 ## Browser Editor and configuration
 

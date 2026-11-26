@@ -12,17 +12,13 @@ Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible toke
 # Contract
 
 ## Stable content boundary
-Flower decorates only regions changed by the published incremental parser.
 
-Finalization only finishes unfinished decoration: it never releases an already settled code block, recreates its copy icons, resubmits Worker work or replaces a protected selection.
+Decorate only incremental-parser changes. Finalization finishes unfinished decoration without releasing settled blocks, recreating copy icons, resubmitting Worker work or replacing selected text. HTML preview fences retain media semantics. Qualify with published, frozen host dependencies; fixture timing is not an unlimited-input guarantee.
 
-HTML preview fences retain the existing media contract.
-
-Use frozen, published dependencies in both hosts.
-
-Timing is evidence for the bounded fixture, not a guarantee for unlimited input.
-
-```bash bash scripts/check_desktop_electron_test_runtime.sh desktop node scripts/check_flower_code_highlighting.mjs --output=/tmp/flower-code-highlighting ```
+```bash
+bash scripts/check_desktop_electron_test_runtime.sh desktop
+node scripts/check_flower_code_highlighting.mjs --output=/tmp/flower-code-highlighting
+```
 
 # Boundaries
 

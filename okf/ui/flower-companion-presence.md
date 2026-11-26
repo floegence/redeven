@@ -13,9 +13,12 @@ Collapsed Flower projects canonical work and local editor intent. One retained t
 
 ## Presence
 ### Desktop island
-Compact counts and filters project the existing list's status, queued work and personal read visibility, not transcript text. The recent ledger retains at most twelve thread notifications in memory and resets with access or identity. Historical rows establish a baseline; only changes into input/approval or from active work into a terminal status produce feedback. A notice may expand briefly while collapsed, never steals focus and never interrupts chat. Hover and filters do not select a thread, start a timer loop, mark it read or request detail. Only an explicit conversation action engages the existing Flower surface. The rules for the compact editor below apply to independent file previews.
+
+Project compact status and personal read visibility from existing list, not transcript text. Retain ≤12 notifications in memory, clearing on identity/access change. Baseline is silent. Only transitions to pending input/approval or active→terminal produce notices; never steal focus or interrupt chat. Hover/filter neither selects/reads detail nor acknowledges content. Only explicit action engages Flower. Compact editor rules below apply to independent file previews.
+
 ### Status and live output
-Canonical preview priority is running, queued, attention, unread failure, unread cancellation, unread completion, unavailable, idle. Collapsed preview entries show a title, additional-task count and localized status badge. The Flower/chevron button opens conversation selection. Omit the selected title only when the summary targets that exact thread or there is no selection. Actionable failure detail may replace the summary title. Title, detail and state come from structured presence, not parsed sentences; full copy remains accessible on truncation. Expanded/full Flower retain current-run progress without raw thinking. Reduced motion removes animation; forced colors retain state text and focus boundaries.
+
+Priority: running, queued, attention, unread failure, unread cancellation, unread completion, unavailable, idle. Show structured title, additional count and localized badge; actionable failure may supply title. Keep full accessible text; omit redundant title only for same exact thread or no selection. Chevron opens selection. Expanded view retains current-run progress without raw thinking. Reduced motion/forced colors preserve state/focus.
 
 ### Completion acknowledgement
 Only a matching successful run observed running while collapsed may temporarily replace an idle editor with completion feedback. Exclude history, queued-only work, failures, cancellation, attention, expired/mismatched runs and completion with other running/queued work. Feedback is ephemeral.
@@ -40,7 +43,8 @@ The ordinary editor moves between compact/detail presentations. Decisions retain
 Toolbar left stays empty; permission/model/reasoning remain in More during loading/errors. Recovery/guidance sit above the editor. Short input leaves no blank space beneath the toolbar; multiline growth moves it without replacing the editor. Dedicated pages retain complete starter suggestions.
 
 ### Motion and surface treatment
-One shell grows upward/outward in width and height, preserving bottom edge, border, background and clipping. Close dissolves detail before compact layout; reversal follows current phase. Exit keeps fixed coordinates and Activity height, without origin flashes. Published forced-color and focus indicators remain. Composer disclosures follow [shared surface material](surface-material.md): portaled nested menus retain More ownership, Escape returns focus one level at a time, and exits stop accepting input immediately. Collapsed content uses only its compact composer inset; transcript/activity gutters apply to expanded content and cannot push the entry icon away from the left edge.
+
+Grow upward/outward from stable bottom edge. Retain clipping, border, geometry and editor through reversible exit; no origin flashes. Use [shared material](surface-material.md) and published forced colors/focus. Nested portals retain More owner, Escape returns one level, exit becomes inert immediately. Transcript gutters apply only to expanded content, never shift the compact entry.
 
 # Boundaries
 

@@ -7,22 +7,23 @@ reviewed_at: "2026-11-20"
 ---
 # Summary
 
-Initial loads occupy final geometry. Refresh retains successful same-resource content, including empty results, with stable item DOM/focus/expansion/scroll. Pagination feedback stays at the end. Resource identity fences late responses, while actionable failures preserve usable drafts and controls. Resource identity fences stale responses, so late work cannot replace the content or interaction state of a newer selection.
+Initial loads reserve the destination's geometry. Refresh keeps the last successful result, including an empty one, and preserves focus, scroll and expansion. Pagination reports progress at the end of the list. A reply for an old resource cannot replace a newer selection or consume its draft.
 
 # Contract
 
 ## Page continuity
-Retain initial presentation until authoritative data or actionable error; inventory loading is separate from mutation/attachment/maintenance/plugin execution. Use existing action indicators, accessible out-of-flow status or geometry-neutral overlays. Pending/stale/failed/recovered states add no rows or width changes; an empty reserved status lane is not a workaround.
 
-Use structural placeholders and bounded responsive bodies with reachable header/close/footer, published Floe components and no arbitrary delay/height animation. Runtime/resource/source identity scopes retention; replacement/access loss fences late replies. Preserve same-resource drafts, but submit only with current readiness/permission. Unknown Runtime is pending, not missing. Library initialization cannot erase a selected canvas card before arrival. Failed preview shows the requested path/retry, never previous-file content.
+Keep a structural placeholder until authoritative data or actionable error. Separate inventory from mutation/attachment progress; neither feedback nor failure adds a row, gutter or delay. Preserve same-resource drafts but require current permission/readiness to submit. Unknown Runtime is pending. Failed previews show the requested path/retry, never stale file content.
 
-Host Apps/Services/Containers/Codespaces use shared frames and [resource snapshots](env-resource-cache.md). Files keeps workspace chrome until first directory response. Terminal/Monitoring retain content after initial catalog/sample/error; metrics are not inventory. Settings/Flower/Tessiven/Plugin Center/plugins share module status with feature-owned readiness. ENV_PAGE_PRESENTATIONS exhaustively maps Activity/Workbench BuiltinActivityPage loading/reload; [filesystem navigation](filesystem-picker-navigation.md) retains security.
+`ENV_PAGE_PRESENTATIONS` maps Activity/Workbench built-ins to frames; features own initial readiness. Use [resource snapshots](env-resource-cache.md), not metrics as inventory. Retain Files chrome until directory response, selected canvas through library arrival and terminal/monitor content after first response. [Filesystem navigation](filesystem-picker-navigation.md) owns picker security.
 
 ## Connection continuity
-Admitted same-resource workspaces stay mounted and locally usable through recoverable transport loss, including drafts/panes/plugin drawers. A compact status button announces changes without taking focus. Opening its non-modal Floe popover reveals the environment, recovery state and available actions; raw diagnostics and copy sit behind a separate disclosure. Only active recovery signals pulse, respecting reduced motion. Current session/permission still gates remote commands; unavailable HTTP never queues a later mutation. Initial loading, revoked access and terminal recovery failures remain blocking. No completion-overlay delay.
+
+Recoverable transport loss retains admitted workspaces and local drafts. One nonmodal status control announces changes and offers current recovery actions, with diagnostics behind disclosure. Pulse only active recovery, respecting reduced motion. Never queue remote mutations offline. Initial load, revoked access and terminal recovery failure remain blocking.
 
 ## Asynchronous layout
-Published Button owns spinner/icon; StableText includes every localized transient/result label. Preparation body scrolls independently of fixed actions. Unknown images use bounded 16:9 contain regions; diagrams/errors scroll in reserved viewports. Template refresh retains label/icon slot, uses warning/spinner, and exposes failure details out of flow plus live description; Retry is the same button. Empty catalogs stay empty during refresh. Reserve scrollbar gutters, not status lanes.
+
+Use published Button/StableText sized for localized outcomes. Fix actions outside scrollable preparation. Bound unknown images to 16:9 contain and diagrams/errors to reserved viewports. Warn/retry in the original refresh control; announce details out of flow without replacing successful empty lists.
 
 ## Reload geometry
 Install independent Floe reload-placeholder in HTML head before modules/styles. It stores no HTML/content/images/inputs/URLs/permissions and invents no resource count. Shared page registry and [Activity restoration](activity-navigation-restoration.md) own eligibility/selection; fresh data may change final layout.

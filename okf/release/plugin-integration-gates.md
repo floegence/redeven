@@ -11,32 +11,17 @@ Qualify published ReDevPlugin against Redeven authority, placement and runtime l
 
 # Contract
 
-`scripts/check_plugin_integration.sh` checks owner/session, origin/CSRF/effect policy, observability, exact source/package inspection, runtime target/hash/lease, AppServer/Local UI routes, permissions/FIFO confirmation, Activity/Workbench placement and close reconciliation. Lost install replies query the same durable request; execution status is distinct from mutation outcome. No duplicate parser or unknown-write replay. Mock containers cannot qualify real runtime behavior.
+`scripts/check_plugin_integration.sh` verifies authenticated Host, routes/origins/CSRF, inspection/leases, confirmation and placement under the published runtime. Bind lost install replies to original durable request and distinguish mutation outcome from execution status. Mocks cannot establish native readiness.
 
-`desktop/scripts/check-plugin-storage-recovery.mjs` requires a verified Desktop bundle and published owner APIs. In isolated state qualify unavailable admission, stopped-runtime opaque relocation, exact identities, sandbox WASM execution, inspected update, restart execution and reachable author history. Record bundle/process cleanup. Actual user-profile recovery additionally requires inspecting dependency links/conflicts and verifying its supported transaction.
+`desktop/scripts/check-plugin-storage-recovery.mjs` exercises verified bundle with isolated state: unavailable admission, stopped opaque relocation, exact identity, sandbox WASM, inspected update/restart and reachable author history. Record cleanup. Actual user-profile recovery needs its own verified dependency/conflict review.
 
 ## First presentation qualification
 
-`desktop/scripts/check-plugin-first-presentation.mjs` uses a verified bundle,
-public Weather/Mind Map packages and isolated state. It holds a module response
-or one original initialization bridge message, then forwards unchanged to the
-real Host/Worker over session HTTP. It changes theme during opening, samples frames,
-and checks retained DOM/input across modes and fresh identity after close.
-Reports bind package hashes and bundle identity; supervised cleanup is required.
-The driver retires its held restoration request when forwarding it once; cleanup
-must not evaluate the old frame after close/reopen. Release waits are bounded.
+`desktop/scripts/check-plugin-first-presentation.mjs` holds one original module response or bridge initialization message then forwards it unchanged once to real Host/Worker. Use verified bundle, isolated state and public Weather/Mind Map packages. Change theme mid-open; verify retained DOM/input across modes and fresh document after close. Retire held request on forwarding; no evaluating stale frame on cleanup.
 
-Optional reviewed package fixtures use `REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES`
-with explicit package name and content/control/module selectors. The driver records
-computed background/text colors, content opacity/transform and finite CSS motion
-at `app_ready`, then compares 24 consecutive frames. Light/dark normal and held-module
-cases cover latest-theme delivery and retained search input across modes. These
-are visual correctness assertions, not opening-latency or runtime-performance gates.
-An HTML dark class and stable geometry alone do not certify stable pixels.
+`REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES` supplies reviewed selectors/package. At `app_ready` compare actual colors, opacity, transform and finite motion over 24 frames (light/dark, normal/delayed module). A dark class/stable geometry proves no pixel stability. Bind hashes/bundle, bound waits and supervise cleanup. This measures presentation, not latency. Author-restart separately checks draft/composer/terminal and visible diagnostics; hidden editor is not proof of loss. Explicit lanes outside pre-push.
 
-Author-restart verifies composer/draft and terminal continuity; retain visible readiness diagnostics/stderr on failure. Hidden composers do not prove lost data. These lanes are explicit, outside pre-push.
-
-[Plugin Flower](../ai/flower-plugin-conversations.md) requires installed SDK/official chat, real model/native approval, isolation, MCP and uncertainty tests. Shared Flower changes also require full long-thread qualification. Integration checks cannot substitute for native/model/performance evidence.
+[Plugin Flower](../ai/flower-plugin-conversations.md) requires installed SDK/official chat, real model/native approval, isolation, MCP and uncertainty tests. Shared Flower changes still require full long-thread qualification; these checks cannot replace it.
 
 # Boundaries
 

@@ -13,7 +13,7 @@ Connection-local chips retain ordered references until explicit Send; page chang
 
 ## Reference drafts
 
-Both composers search from the actual working directory. With private scratch, candidates come only from that conversation's bounded working-file listing. A new draft searches its selected directory or nothing; no Home fallback. @ discovery needs whitespace and a collapsed caret; matches and chip wrapping/scroll are bounded. Root errors offer Retry; inaccessible children skip within limits. Focus changes color only. Embedded directory entry uses published picker/host listing/favorites; confirmation dedupes without changing text/cwd/preferences or sending. Draft/scope/engagement/editability fence late picks; file_path mapper authorizes. Queue refs bind Thread/Queue/Reference and reauthorize; outbox context lasts only until confirmation/cleanup, then authorized canonical reads.
+Search actual cwd only. Private scratch uses bounded working-file list; a new draft without selected directory searches nothing. `@` requires whitespace and collapsed caret. Bound matches/chip layout; retry root errors, skip inaccessible children within limits. Picker/favorites add deduped refs without changing text/cwd/preferences or sending. Fence late picks by draft, scope, engagement and editability. `file_path` mapper authorizes; queued refs bind Thread/Queue/Reference and reauthorize. After outbox cleanup use authorized canonical reads.
 
 ## Origin page
 
@@ -21,9 +21,9 @@ Capture exact visible authorized text (terminal current screen),never hidden res
 
 ## Global Ask Flower
 
-Floe resolves nearest declared context/keyboard owner, never borrows active page on failure. Nav exposes itself, blank shell region, visible rows/details their facts and parent; portals retain owner. Exclude hidden buffers/stale selection and keep specialized routes. Palette/Mod+Shift+J uses valid or empty source, no header icon. Repeat focuses; retarget keeps text/model/manual files, replaces auto refs and cancels capture. Pending/unknown Send locks target; new editable target gets new key. Open creates nothing.
+Floe resolves nearest declared source/keyboard owner including portals, never a fallback page. Capture only visible facts. Palette/Mod+Shift+J accepts valid or empty source; open creates nothing. Repeat focuses. Retarget supersedes automatic refs/capture but retains text, model and manual files. Pending/unknown Send locks target; new editable target gets new key.
 
-`FlowerContextSource` shares bounded preview/send text and frozen binding. Resource change fences screenshots; geometry alone does not. Retry retains command/staging; answers never auto-capture. Desktop children send credential-free title/URL, not shell IPC; external apps excluded and opaque embeds expose host facts only. Automation/Tessiven local/portal Ask remains scoped; workflow replaces one removable snapshot, canvas retains version/object. Wait for pending selection/submission; normal admission clears refs, opening never saves/sends.
+`FlowerContextSource` binds bounded preview/send text. Resource change, not geometry, fences screenshot. Retry retains command/staging; answers never auto-capture. Desktop child exposes credential-free title/URL, not shell IPC; external apps excluded, opaque embeds expose host facts only. Automation uses one removable workflow snapshot; Tessiven retains version/object. Wait for pending selection/submission; only admission clears refs.
 
 ### Web Service identity
 
@@ -39,9 +39,7 @@ Frozen text stays selectable/scrollable with truncation/error. Image URLs releas
 
 ## Context actions
 
-One privacy mapper emits ordered refs/UserInput.Context; malformed/forged/unknown/projection failure preserves draft and rejects. Builders validate before serialization,omit unsupported/undefined fields including detail/root_label; strict-parser tests use real builders. assistant.ask.flower carries target/source/presentation/items. Runtime admits file_path/terminal_selection/process_snapshot/bounded Git/environment text_snapshot,never reconstructs product copies; routing independently authorizes Environment. Only missing thread/ref is absent,other faults unavailable.
-
-Authoring guidance belongs in authenticated model context,not repeated references. Source conversation only first new-thread Send then clears. Canvas comments own [frozen annotation](../ai/flower-plugin-generation.md#visual-revision),repair may text-only; neither inherits ordinary composer. Active work queues through durable guarded outbox.
+One privacy mapper validates ordered refs/`UserInput.Context` before serialization. Reject malformed/forged/unknown refs without consuming draft; omit undefined/unsupported fields. `assistant.ask.flower` carries target/source/presentation/items. Runtime admits file path, terminal selection, process and bounded Git/Environment snapshots; independently authorize route. Only confirmed missing thread/ref means absent. Author guidance belongs in authenticated context. Use source conversation on first accepted new-thread Send only. Comments use [frozen annotation](../ai/flower-plugin-generation.md#visual-revision); repair may be text-only, independent of ordinary composer. Active work queues via durable outbox.
 
 ## Context-menu discovery
 
