@@ -816,6 +816,8 @@
       "compactionDividerRetry": "Tentar compactar novamente",
       "compactionDividerRetrying": "Tentando compactar novamente…",
       "compactionDividerCompacted": "Contexto comprimido",
+      "compactionDividerCompactedRange": "Contexto comprimido: {before} -> {after}",
+      "compactionDividerInputRangeDetail": "Ambos os valores são estimativas dos tokens de entrada da solicitação.",
       "compactionDividerFailed": "Falha na compressão de contexto",
       "compactionDividerCancelled": "Compressão de contexto cancelada",
       "compactionDividerNoop": "O contexto não precisa de compressão",

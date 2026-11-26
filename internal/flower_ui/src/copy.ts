@@ -831,6 +831,8 @@ export type FlowerSurfaceCopy = Readonly<{
       retrying: string;
       compacting: string;
       compacted: string;
+      compactedRange: (before: string, after: string) => string;
+      inputRangeDetail: string;
       failed: string;
       cancelled: string;
       noop: string;
@@ -1424,6 +1426,8 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       retrying: 'Retrying compression…',
       compacting: 'Compacting context',
       compacted: 'Context compacted',
+      compactedRange: (before, after) => `Context compacted: ${before} -> ${after}`,
+      inputRangeDetail: 'Both counts are estimated request input tokens.',
       failed: 'Context compaction failed',
       cancelled: 'Context compaction cancelled',
       noop: 'Context does not need compression',

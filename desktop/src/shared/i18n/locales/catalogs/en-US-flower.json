@@ -553,6 +553,8 @@
     "compactionDividerRetry": "Retry compression",
     "compactionDividerRetrying": "Retrying compression…",
     "compactionDividerCompacted": "Context compressed",
+    "compactionDividerCompactedRange": "Context compressed: {before} -> {after}",
+    "compactionDividerInputRangeDetail": "Both counts are estimated request input tokens.",
     "compactionDividerFailed": "Context compression failed",
     "compactionDividerCancelled": "Context compression cancelled",
     "compactionDividerNoop": "Context does not need compression",

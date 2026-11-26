@@ -491,6 +491,8 @@ export const flowerSurfaceEnUS = {
     compactionDividerRetrying: 'Retrying compression…',
     compactionDividerCompacting: 'Context compression in progress...',
     compactionDividerCompacted: 'Context compressed',
+    compactionDividerCompactedRange: 'Context compressed: {before} -> {after}',
+    compactionDividerInputRangeDetail: 'Both counts are estimated request input tokens.',
     compactionDividerFailed: 'Context compression failed',
     compactionDividerCancelled: 'Context compression cancelled',
     compactionDividerNoop: 'Context does not need compression',

@@ -827,6 +827,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         retrying: t(i18n, k('chat.compactionDividerRetrying')),
         compacting: t(i18n, k('chat.compactionDividerCompacting')),
         compacted: t(i18n, k('chat.compactionDividerCompacted')),
+        compactedRange: (before, after) => t(i18n, k('chat.compactionDividerCompactedRange'), { before, after }),
+        inputRangeDetail: t(i18n, k('chat.compactionDividerInputRangeDetail')),
         failed: t(i18n, k('chat.compactionDividerFailed')),
         cancelled: t(i18n, k('chat.compactionDividerCancelled')),
         noop: t(i18n, k('chat.compactionDividerNoop')),

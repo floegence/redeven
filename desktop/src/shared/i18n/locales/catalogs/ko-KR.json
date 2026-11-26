@@ -816,6 +816,8 @@
       "compactionDividerRetry": "압축 다시 시도",
       "compactionDividerRetrying": "압축 다시 시도 중…",
       "compactionDividerCompacted": "컨텍스트 압축됨",
+      "compactionDividerCompactedRange": "컨텍스트 압축됨: {before} -> {after}",
+      "compactionDividerInputRangeDetail": "두 값 모두 요청의 예상 입력 토큰 수입니다.",
       "compactionDividerFailed": "컨텍스트 압축 실패",
       "compactionDividerCancelled": "컨텍스트 압축 취소됨",
       "compactionDividerNoop": "컨텍스트 압축이 필요하지 않음",

@@ -5867,6 +5867,8 @@
       "compactionDividerRetrying": "Повторное сжатие…",
       "compactionDividerCompacting": "Сжатие контекста...",
       "compactionDividerCompacted": "Контекст сжат",
+      "compactionDividerCompactedRange": "Контекст сжат: {before} -> {after}",
+      "compactionDividerInputRangeDetail": "Оба числа — оценки количества входных токенов запроса.",
       "compactionDividerFailed": "Не удалось сжать контекст",
       "compactionDividerCancelled": "Сжатие контекста отменено",
       "compactionDividerNoop": "Сжатие контекста не требуется",

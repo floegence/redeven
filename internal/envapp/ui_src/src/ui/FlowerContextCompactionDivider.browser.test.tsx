@@ -33,17 +33,26 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
     compaction: { operation_id: 'one', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', reason: 'threshold', trigger: 'pre_request', tokens_before: 316799, tokens_after_estimate: 18470, updated_at_ms: 1,
       decision: { pressure: { compaction_needed: true, projected_input_tokens: 291778, threshold_tokens: 290430, context_window_tokens: 322700, confidence: 'approximate', pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' },
         before: { payload_fingerprint: 'trigger', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {}, calibration_request_id: 'qualified-request' },
-        after: { payload_fingerprint: 'replacement', provider: 'test', model: 'model', estimated_input_tokens: 37594, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {} } },
+        after: { payload_fingerprint: 'replacement', provider: 'test', model: 'model', estimated_input_tokens: 31138, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'approximate', pressure: { projected_input_tokens: 31138 } } },
     },
   }} />, host);
   const trigger = host.querySelector<HTMLElement>('.flower-compaction-divider-pill')!;
+  if (locale === 'zh-CN') {
+    expect(trigger.textContent).toBe('上下文已压缩: 291.8k -> 31.1k');
+    await page.screenshot({ element: host, path: '__screenshots__/flower-compaction-input-range.png' });
+  }
   await userEvent.hover(trigger);
   const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]')!;
   await expect.poll(() => getComputedStyle(tooltip).opacity).toBe('1');
   const threshold = copy.chat.compactionDivider.threshold('291.8k', '290.4k');
-  expect(trigger.textContent).toBe(`${copy.chat.compactionDivider.compacted} · ${threshold}`);
+  expect(trigger.textContent).toContain('291.8k -> 31.1k');
+  expect(trigger.textContent).not.toContain('290.4k');
+  const labelRange = document.createRange();
+  labelRange.selectNodeContents(trigger.querySelector('.flower-compaction-divider-label')!);
+  expect(labelRange.getClientRects()).toHaveLength(1);
+  expect(labelRange.getBoundingClientRect().width).toBeLessThanOrEqual(trigger.clientWidth);
   expect(trigger.scrollWidth).toBeLessThanOrEqual(trigger.clientWidth);
-  expect(tooltip.textContent).toBe([threshold, `${copy.settings.dialog.contextWindow}: 322.7k`, copy.chat.compactionDivider.executionReference].join(' · '));
+  expect(tooltip.textContent).toBe([threshold, `${copy.settings.dialog.contextWindow}: 322.7k`, copy.chat.compactionDivider.executionReference, copy.chat.compactionDivider.inputRangeDetail].join(' · '));
   expect(tooltip.scrollWidth).toBeLessThanOrEqual(tooltip.clientWidth);
   const bounds = tooltip.getBoundingClientRect();
   expect(bounds.left).toBeGreaterThanOrEqual(0);

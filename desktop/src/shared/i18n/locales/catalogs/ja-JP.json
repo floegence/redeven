@@ -816,6 +816,8 @@
       "compactionDividerRetry": "圧縮を再試行",
       "compactionDividerRetrying": "圧縮を再試行中…",
       "compactionDividerCompacted": "コンテキストを圧縮しました",
+      "compactionDividerCompactedRange": "コンテキストを圧縮しました: {before} -> {after}",
+      "compactionDividerInputRangeDetail": "どちらもリクエストの入力トークン数の推定値です。",
       "compactionDividerFailed": "コンテキスト圧縮に失敗",
       "compactionDividerCancelled": "コンテキスト圧縮をキャンセルしました",
       "compactionDividerNoop": "コンテキスト圧縮は不要です",

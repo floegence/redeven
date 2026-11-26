@@ -816,6 +816,8 @@
       "compactionDividerRetry": "重試壓縮",
       "compactionDividerRetrying": "正在重試壓縮…",
       "compactionDividerCompacted": "上下文已壓縮",
+      "compactionDividerCompactedRange": "上下文已壓縮: {before} -> {after}",
+      "compactionDividerInputRangeDetail": "前後兩個數值皆為請求輸入 token 的估計值。",
       "compactionDividerFailed": "上下文壓縮失敗",
       "compactionDividerCancelled": "上下文壓縮已取消",
       "compactionDividerNoop": "上下文無需壓縮",

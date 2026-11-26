@@ -255,6 +255,22 @@ it('does not substitute a candidate estimate or message count for missing trigge
   expect(compactionDividerDetail(compaction({ decision }), DEFAULT_FLOWER_SURFACE_COPY)).toBe('');
 });
 
+it('pairs only the frozen request projections on successful installation', () => {
+  const copy = DEFAULT_FLOWER_SURFACE_COPY;
+  const candidate = { payload_fingerprint: 'frozen', provider: 'test', model: 'model', estimated_input_tokens: 365293, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'approximate', pressure: {} };
+  const decision = { pressure: { projected_input_tokens: 291778 }, before: candidate,
+    after: { ...candidate, payload_fingerprint: 'replacement', estimated_input_tokens: 33000, pressure: { projected_input_tokens: 31138 } } };
+  const event = compaction({ decision, tokens_before: 316799, tokens_after_estimate: 18470 });
+  expect(compactionDividerLabel(event, copy)).toBe('Context compacted: 291.8k -> 31.1k');
+  expect(compactionDividerDetail(event, copy)).toBe(copy.chat.compactionDivider.inputRangeDetail);
+  for (const partial of [{ ...decision, after: undefined }, { ...decision, pressure: {} }]) {
+    expect(compactionDividerLabel({ ...event, decision: partial }, copy)).toBe('Context compacted');
+  }
+  for (const status of ['compacting', 'failed', 'cancelled', 'noop'] as const) {
+    expect(compactionDividerLabel({ ...event, status }, copy)).not.toContain('->');
+  }
+});
+
 it('explains automatic token pressure from the frozen decision only', () => {
   const copy = DEFAULT_FLOWER_SURFACE_COPY;
   const pressure = { compaction_needed: true, projected_input_tokens: 230534, threshold_tokens: 224132, context_window_tokens: 249036, pressure_source: 'full_request_estimate' };

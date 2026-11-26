@@ -5764,6 +5764,8 @@
       "compactionDividerRetrying": "Komprimierung wird wiederholt…",
       "compactionDividerCompacting": "Kontext wird komprimiert...",
       "compactionDividerCompacted": "Kontext komprimiert",
+      "compactionDividerCompactedRange": "Kontext komprimiert: {before} -> {after}",
+      "compactionDividerInputRangeDetail": "Beide Werte sind Schätzungen der Eingabetokens pro Anfrage.",
       "compactionDividerFailed": "Kontextkomprimierung fehlgeschlagen",
       "compactionDividerCancelled": "Kontextkomprimierung abgebrochen",
       "compactionDividerNoop": "Kontext muss nicht komprimiert werden",

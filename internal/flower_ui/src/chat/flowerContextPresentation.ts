@@ -190,6 +190,13 @@ export function buildFlowerComposerContextIndicatorView(
   };
 }
 
+function compactedInputRange(compaction: FlowerContextCompaction) {
+  if (compaction.status !== 'compacted') return undefined;
+  const before = formatContextTokenCount(compaction.decision?.pressure.projected_input_tokens);
+  const after = formatContextTokenCount(compaction.decision?.after?.pressure.projected_input_tokens);
+  return before && after ? { before, after } : undefined;
+}
+
 export function compactionDividerLabel(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
   const labels = copy.chat.compactionDivider ?? DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider;
   const fallback = DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider;
@@ -197,8 +204,10 @@ export function compactionDividerLabel(compaction: FlowerContextCompaction, copy
     case 'compacting':
       if (compaction.reason === 'image_count' || compaction.reason === 'image_bytes') return labels.compactingImages;
       return trimString(labels.compacting) || fallback.compacting;
-    case 'compacted':
-      return trimString(labels.compacted) || fallback.compacted;
+    case 'compacted': {
+      const range = compactedInputRange(compaction);
+      return range ? labels.compactedRange(range.before, range.after) : trimString(labels.compacted) || fallback.compacted;
+    }
     case 'failed':
       return trimString(labels.failed) || fallback.failed;
     case 'cancelled':
@@ -210,7 +219,7 @@ export function compactionDividerLabel(compaction: FlowerContextCompaction, copy
   }
 }
 
-export function compactionThresholdLabel(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
+function compactionThresholdLabel(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
   const pressure = compaction.decision?.pressure;
   if (compaction.reason !== 'threshold' || compaction.trigger !== 'pre_request' || compaction.decision?.capacity || !pressure?.compaction_needed) return '';
   const input = pressure.projected_input_tokens;
@@ -251,7 +260,7 @@ function compactionLifecycleDetail(compaction: FlowerContextCompaction, copy: Fl
       : capacity?.source === 'host_policy'
     ? labels.requestBytes(((capacity.actual_bytes ?? 0) / 1048576).toFixed(2), ((capacity.limit_bytes ?? 0) / 1048576).toFixed(2))
     : capacity?.source === 'provider' ? labels.providerBytes : '';
-  if (compaction.status === 'compacted') return cause;
+  if (compaction.status === 'compacted') return [cause, compactedInputRange(compaction) && labels.inputRangeDetail].filter(Boolean).join(' · ');
   const error = trimString(compaction.error);
   if (error) return [cause, error].filter(Boolean).join(' · ');
   switch (compaction.status) {
