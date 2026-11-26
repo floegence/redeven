@@ -34,7 +34,7 @@ func TestImageReadReachesNativeProviderAndSurvivesRestartForkAndFileDeletion(t *
 		{"deepseek", "deepseek-v4-flash-vision-exp", FlowerPermissionReadonly},
 		{"deepseek", "deepseek-v4-flash-vision-exp", FlowerPermissionApprovalRequired},
 		{"deepseek", "deepseek-v4-flash-vision-exp", FlowerPermissionFullAccess},
-		{"openai", "gpt-5-mini", FlowerPermissionReadonly},
+		{"openai", "gpt-6.2-sol", FlowerPermissionReadonly},
 	} {
 		permission := tc.permission
 		t.Run(tc.provider+"/"+string(permission), func(t *testing.T) {
@@ -147,7 +147,10 @@ func TestImageReadReachesNativeProviderAndSurvivesRestartForkAndFileDeletion(t *
 				t.Fatal(err)
 			}
 			nativeImage := base64.StdEncoding.EncodeToString(preparedBytes)
-			vision, _ := config.AIModelCatalogEntry(tc.provider, tc.model)
+			vision, ok := config.AIModelCatalogEntry(tc.provider, tc.model)
+			if !ok {
+				t.Fatalf("missing reviewed model %s/%s", tc.provider, tc.model)
+			}
 			textModel := config.AIProviderModel{ModelName: "text-only", ContextWindow: 128000, MaxOutputTokens: 4096, InputModalities: []string{"text"}}
 			options := Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: state, AgentHomeDir: state, Shell: "/bin/sh", Config: &config.AIConfig{CurrentModelID: tc.provider + "/" + vision.ModelName, Providers: []config.AIProvider{{ID: tc.provider, Type: tc.provider, BaseURL: provider.URL, Models: []config.AIProviderModel{vision, textModel}}}}, ResolveProviderAPIKey: func(string) (string, bool, error) { return "test", true, nil }, ProviderRequestTimeoutPolicy: flruntime.ProviderRequestTimeoutPolicy{MaxAttemptDuration: 60 * time.Second, FirstOutputTimeout: 60 * time.Second, IdleTimeout: 60 * time.Second}}
 			svc, err := NewService(options)

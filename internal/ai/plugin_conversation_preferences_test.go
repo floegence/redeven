@@ -60,7 +60,11 @@ func TestPluginConversationDefaultsPersistWithoutCrossingOwnership(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := newSendTurnTestServiceWithActivation(t, true, func(o *Options) { o.PluginFlower = store; o.AgentHomeDir = home })
+	const modelName = "gpt-6.2-sol"
+	svc := newSendTurnTestServiceWithActivation(t, true, func(o *Options) {
+		o.PluginFlower, o.AgentHomeDir = store, home
+		o.Config.Providers[0].Models = append(o.Config.Providers[0].Models, config.AIProviderModel{ModelName: modelName})
+	})
 	defer svc.Close()
 	svc.SetPluginFlowerHost(&pluginFlowerTestHost{})
 	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "plugin"}
@@ -86,7 +90,7 @@ func TestPluginConversationDefaultsPersistWithoutCrossingOwnership(t *testing.T)
 		return out, err
 	}
 	revision := int64(0)
-	model := "openai/gpt-5-mini"
+	model := "openai/" + modelName
 	patch := ConversationPreferencePatch{ExpectedRevision: &revision, ModelID: &model, WorkingDir: &chosen, Reasoning: &ConversationReasoningPreference{ModelID: model, Selection: config.AIReasoningSelection{Level: config.AIReasoningLevelDefault}}}
 	saved, err := call(patch)
 	if err != nil {

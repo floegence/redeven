@@ -21,6 +21,7 @@ import (
 )
 
 func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
+	const taskModel = "gpt-6.2-sol"
 	var calls atomic.Int32
 	var output string
 	png := imageReadFixture(t, "png")
@@ -40,7 +41,7 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 				Reasoning struct{ Effort string }
 				Input     json.RawMessage
 			}
-			if e := json.NewDecoder(req.Body).Decode(&request); e != nil || request.Model != "gpt-5-mini" || request.Reasoning.Effort != "low" || !strings.Contains(string(request.Input), "chart.png") || !strings.Contains(string(request.Input), "Linked context file") {
+			if e := json.NewDecoder(req.Body).Decode(&request); e != nil || request.Model != taskModel || request.Reasoning.Effort != "low" || !strings.Contains(string(request.Input), "chart.png") || !strings.Contains(string(request.Input), "Linked context file") {
 				t.Errorf("incorrect node admission: model=%s reasoning=%s contains attachment=%t error=%v", request.Model, request.Reasoning.Effort, strings.Contains(string(request.Input), "chart.png"), e)
 			}
 			location := regexp.MustCompile(`/[^"\\\s]+/inputs/reference_[a-zA-Z0-9_-]+`).FindString(string(request.Input))
@@ -76,8 +77,12 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 	}))
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
-	opts.Config.Providers[0].Models[0], _ = config.AIModelCatalogEntry("openai", "gpt-5-mini")
-	opts.Config.Providers[0].Models = append(opts.Config.Providers[0].Models, config.AIProviderModel{ModelName: "gpt-5"})
+	model, ok := config.AIModelCatalogEntry("openai", taskModel)
+	if !ok {
+		t.Fatalf("missing reviewed model %s", taskModel)
+	}
+	opts.Config.CurrentModelID = "openai/" + taskModel
+	opts.Config.Providers[0].Models = []config.AIProviderModel{model, {ModelName: "gpt-6.2-astra"}}
 	// The managed Environment is deliberately outside the authorized project/Home.
 	store, err := automation.Open(filepath.Join(opts.StateDir, "apps", "automation", "workflows.sqlite"))
 	if err != nil {
@@ -96,9 +101,7 @@ func TestAutomationManagedOutputsCanonicalDeliveryAndRelocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	d := automation.Definition{Format: 2, Title: "Report", Goal: "Create a report", Model: "openai/gpt-5-mini", WorkingDirectory: opts.AgentHomeDir, MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "work", Kind: "task", Title: "Work", Instruction: "Write and present a report."}}}
-	d.Model, d.ReasoningLevel = "openai/gpt-5", "high"
-	d.Nodes[0].Model, d.Nodes[0].ReasoningLevel = "openai/gpt-5-mini", "low"
+	d := automation.Definition{Format: 2, Title: "Report", Goal: "Create a report", Model: "openai/gpt-6.2-astra", ReasoningLevel: "high", WorkingDirectory: opts.AgentHomeDir, MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "work", Kind: "task", Title: "Work", Instruction: "Write and present a report.", Model: "openai/" + taskModel, ReasoningLevel: "low"}}}
 	chart := filepath.Join(opts.AgentHomeDir, "chart.png")
 	if e := os.WriteFile(chart, png, 0600); e != nil {
 		t.Fatal(e)
