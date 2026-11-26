@@ -1079,6 +1079,8 @@ function createLocalizedFlowerSubagentsCopy(i18n: FlowerSurfaceTranslator): Flow
         started: t(i18n, k('activity.titles.started')),
         createFailed: t(i18n, k('activity.titles.createFailed')),
         waiting: (count) => t(i18n, k('activity.titles.waiting'), { count }),
+        waitingNamed: (name) => t(i18n, k('activity.titles.waitingNamed'), { name }),
+        waitingSingle: t(i18n, k('activity.titles.waitingSingle')),
         completed: (count) => t(i18n, k('activity.titles.completed'), { count }),
         waitTimedOut: (completed, count) => t(i18n, k('activity.titles.waitTimedOut'), { completed, count }),
       },

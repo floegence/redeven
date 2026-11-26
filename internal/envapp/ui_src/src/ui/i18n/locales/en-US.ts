@@ -2866,6 +2866,8 @@ export const enUS = defineDictionary({
           started: 'Created subagent',
           createFailed: 'Failed to create subagent',
           waiting: 'Waiting for {count} subagents',
+          waitingNamed: 'Waiting for {name}',
+          waitingSingle: 'Waiting for a subagent',
           completed: '{count} subagents completed',
           waitTimedOut: 'Wait timed out · {completed}/{count} completed',
         },

@@ -1193,6 +1193,8 @@
           "started": "Subagente criado",
           "createFailed": "Falha ao criar subagente",
           "waiting": "Aguardando {count} subagentes",
+          "waitingNamed": "Aguardando {name}",
+          "waitingSingle": "Aguardando um subagente",
           "completed": "{count} subagentes concluídos",
           "waitTimedOut": "Tempo de espera esgotado · {completed}/{count} concluídos"
         },
@@ -6243,6 +6245,8 @@
           "started": "Subagente criado",
           "createFailed": "Falha ao criar subagente",
           "waiting": "Aguardando {count} subagentes",
+          "waitingNamed": "Aguardando {name}",
+          "waitingSingle": "Aguardando um subagente",
           "completed": "{count} subagentes concluídos",
           "waitTimedOut": "Tempo de espera esgotado · {completed}/{count} concluídos"
         },

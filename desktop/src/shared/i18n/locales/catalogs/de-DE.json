@@ -1334,6 +1334,8 @@
           "started": "Sub-Agent erstellt",
           "createFailed": "Sub-Agent konnte nicht erstellt werden",
           "waiting": "Warte auf {count} Sub-Agenten",
+          "waitingNamed": "Warten auf {name}",
+          "waitingSingle": "Warten auf einen Subagenten",
           "completed": "{count} Sub-Agenten abgeschlossen",
           "waitTimedOut": "Wartezeit abgelaufen · {completed}/{count} abgeschlossen"
         },

@@ -1193,6 +1193,8 @@
           "started": "Sous-agent créé",
           "createFailed": "Échec de la création du sous-agent",
           "waiting": "Attente de {count} sous-agents",
+          "waitingNamed": "En attente de {name}",
+          "waitingSingle": "En attente d’un sous-agent",
           "completed": "{count} sous-agents terminés",
           "waitTimedOut": "Délai d’attente dépassé · {completed}/{count} terminés"
         },
@@ -6243,6 +6245,8 @@
           "started": "Sous-agent créé",
           "createFailed": "Échec de la création du sous-agent",
           "waiting": "Attente de {count} sous-agents",
+          "waitingNamed": "En attente de {name}",
+          "waitingSingle": "En attente d’un sous-agent",
           "completed": "{count} sous-agents terminés",
           "waitTimedOut": "Délai d’attente dépassé · {completed}/{count} terminés"
         },

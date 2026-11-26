@@ -909,6 +909,21 @@ describe('presentFlowerActivityItem', () => {
     expect(failed.label).toBe(failedTitle);
   });
 
+  it('names only the selected wait target, with or without inline target records', () => {
+    const child = subagentSummary();
+    const label = (id: string, targets?: readonly Record<string, unknown>[], count = 1) => presentFlowerActivityItem(item({
+      tool_name: 'subagent_manage', renderer: 'subagent_operation', status: 'running',
+      target_refs: [{ kind: 'subagent', resource_ref: id, label: 'Never display the routing label' }],
+      payload: { action: 'wait', requested_count: count, targets },
+    }), { subagentSummaries: [child] }).label;
+    expect(label(child.thread_id)).toBe('Waiting for Review API boundary');
+    expect(label('other')).toBe('Waiting for a subagent');
+    expect(label(child.thread_id, [{ thread_id: 'other', task_name: 'other' }])).toBe('Waiting for a subagent');
+    expect(label('other', [{ thread_id: 'other', task_name: 'Selected reviewer' }])).toBe('Waiting for Selected reviewer');
+    expect(label(child.thread_id, undefined, 2)).toBe('Waiting for 2 subagents');
+    expect(label(child.thread_id, [{ thread_id: child.thread_id, status: 'waiting_input' }])).not.toContain('Waiting for Review');
+  });
+
   it('retains name-only targets for capsules without duplicating the name in creation titles', () => {
     const present = (status: 'running' | 'success' | 'error') => presentFlowerActivityItem(item({
       tool_name: 'subagent_manage',

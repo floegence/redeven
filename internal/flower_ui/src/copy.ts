@@ -409,6 +409,8 @@ export type FlowerSubagentsCopy = Readonly<{
       started: string;
       createFailed: string;
       waiting: (count: string) => string;
+      waitingNamed: (name: string) => string;
+      waitingSingle: string;
       completed: (count: string) => string;
       waitTimedOut: (completed: string, count: string) => string;
     }>;
@@ -1743,6 +1745,8 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
         started: 'Created subagent',
         createFailed: 'Failed to create subagent',
         waiting: (count) => `Waiting for ${count} subagents`,
+        waitingNamed: (name) => `Waiting for ${name}`,
+        waitingSingle: 'Waiting for a subagent',
         completed: (count) => `${count} subagents completed`,
         waitTimedOut: (completed, count) => `Wait timed out · ${completed}/${count} completed`,
       },

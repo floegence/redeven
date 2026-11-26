@@ -72,6 +72,13 @@ func TestFloretSubagentAwaitActivityKeepsSelectedChildren(t *testing.T) {
 	if call == nil || call.Renderer != fltools.ActivityRendererSubAgentOperation {
 		t.Fatalf("start=%+v", call)
 	}
+	if len(call.TargetRefs) != 0 {
+		t.Fatalf("multi-target heading should carry only the count: %+v", call.TargetRefs)
+	}
+	single := toolStartActivityPresentation("subagent_manage", map[string]any{"action": "await", "ids": []any{"thread-t3"}})
+	if single == nil || !reflect.DeepEqual(single.TargetRefs, []fltools.ActivityTargetRef{{Kind: "subagent", Label: "thread-t3", ResourceRef: "thread-t3"}}) {
+		t.Fatalf("single wait heading lost its target: %+v", single)
+	}
 	started, ok := call.Payload.(fltools.SubAgentOperationActivityPayload)
 	if !ok || started.Action != fltools.SubAgentOperationWait || started.RequestedCount != 2 || len(started.Targets) != 2 || started.Targets[1].ThreadID != "thread-t3" || started.TimedOut {
 		t.Fatalf("start payload=%+v", started)

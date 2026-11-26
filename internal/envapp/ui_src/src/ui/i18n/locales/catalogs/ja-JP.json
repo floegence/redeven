@@ -1193,6 +1193,8 @@
           "started": "サブエージェントを作成しました",
           "createFailed": "サブエージェントの作成に失敗しました",
           "waiting": "{count} 個のサブエージェントを待機中",
+          "waitingNamed": "{name} の完了を待機中",
+          "waitingSingle": "サブエージェントを待機中",
           "completed": "{count} 個のサブエージェントが完了しました",
           "waitTimedOut": "待機がタイムアウトしました · {completed}/{count} 完了"
         },
@@ -6243,6 +6245,8 @@
           "started": "サブエージェントを作成しました",
           "createFailed": "サブエージェントの作成に失敗しました",
           "waiting": "{count} 個のサブエージェントを待機中",
+          "waitingNamed": "{name} の完了を待機中",
+          "waitingSingle": "サブエージェントを待機中",
           "completed": "{count} 個のサブエージェントが完了しました",
           "waitTimedOut": "待機がタイムアウトしました · {completed}/{count} 完了"
         },

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import type { FlowerActivityItem, FlowerLiveStreamConnectInput, FlowerRuntimeCurrentView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { adapter, deferred, renderSurfaceWithAdapter, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const now = 1_700_000_100_000;
 const parentID = 'thread-operation-timing';
@@ -53,6 +53,32 @@ function current(version: number, settled = false): FlowerRuntimeCurrentView {
 afterEach(() => vi.useRealTimers());
 
 describe('Flower management operation execution timing', () => {
+  it('names the selected child on the folded wait button without opening child detail', async () => {
+    const child = subagentSummary({ ...target, parent_thread_id: parentID });
+    const children = [subagentSummary({ ...child, thread_id: 'other', task_name: 'Other reviewer' }), child];
+    const base = current(1);
+    const view = { ...base, items: [base.items![0]!, {
+      id: 'selected-wait', turn_id: 'parent-turn', run_id: 'parent-run', ordinal: 2, kind: 'tool' as const,
+      activity: { item_id: 'selected-wait', tool_id: 'selected-wait', tool_name: 'subagent_manage', kind: 'tool',
+        status: 'running', severity: 'quiet', needs_attention: false, requires_approval: false,
+        presentation: { label: 'wait', renderer: 'subagent_operation', target_refs: [{ kind: 'subagent', label: target.thread_id, resource_ref: target.thread_id }],
+          payload: { action: 'wait', requested_count: 1, targets: [{ thread_id: target.thread_id }] } } },
+    }] } satisfies FlowerRuntimeCurrentView;
+    const summary = thread({ thread_id: parentID, status: 'running', active_run_id: 'parent-run', messages: [], subagents: children });
+    const loadSubagentDetail = vi.fn(async () => { throw new Error('Unexpected child detail demand'); });
+    const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [summary], loadSubagentDetail,
+      loadThread: async () => ({ thread: { ...applyFlowerRuntimeCurrentView(summary, view), subagents: children }, current: view }),
+    }, { focusThreadRequest: { request_id: 'focus-selected-wait', thread_id: parentID } });
+    const toggle = () => runtime.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle');
+    await expect.poll(() => toggle()?.innerText).toContain('Waiting for Research');
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle()?.innerText).not.toContain('Other reviewer');
+    expect(toggle()?.innerText).not.toContain(target.thread_id);
+    toggle()!.click();
+    await expect.poll(() => runtime.querySelector('[data-flower-activity-item-id="selected-wait"] .flower-activity-inline-title')?.textContent).toBe('Waiting for Research');
+    expect(loadSubagentDetail).not.toHaveBeenCalled();
+  });
+
   it('freezes each completed operation across clock ticks, child reruns, terminal refresh and reload', async () => {
     await page.viewport(1100, 1000);
     vi.useFakeTimers({ toFake: ['Date'] });

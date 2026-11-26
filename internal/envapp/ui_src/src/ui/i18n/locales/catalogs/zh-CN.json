@@ -1193,6 +1193,8 @@
           "started": "已创建 Subagent",
           "createFailed": "创建 Subagent 失败",
           "waiting": "正在等待 {count} 个 Subagent",
+          "waitingNamed": "正在等待“{name}”",
+          "waitingSingle": "正在等待一个子代理",
           "completed": "{count} 个 Subagent 已完成",
           "waitTimedOut": "等待超时 · 已完成 {completed}/{count}"
         },
@@ -6243,6 +6245,8 @@
           "started": "已创建 Subagent",
           "createFailed": "创建 Subagent 失败",
           "waiting": "正在等待 {count} 个 Subagent",
+          "waitingNamed": "正在等待“{name}”",
+          "waitingSingle": "正在等待一个子代理",
           "completed": "{count} 个 Subagent 已完成",
           "waitTimedOut": "等待超时 · 已完成 {completed}/{count}"
         },

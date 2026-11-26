@@ -1024,6 +1024,13 @@ func floretActivityForToolCall(toolName string, args map[string]any) *fltools.Ac
 		Renderer: renderer,
 		Payload:  activityPayloadForRenderer(renderer, payload),
 	}
+	// A folded wait can resolve one selected child against the parent's visible
+	// summaries without fetching the field-backed target list. Not authority.
+	if op, ok := activity.Payload.(fltools.SubAgentOperationActivityPayload); ok && op.Action == fltools.SubAgentOperationWait && op.RequestedCount == 1 && len(op.Targets) == 1 {
+		if id, err := identity.ParseThreadID(string(op.Targets[0].ThreadID)); err == nil {
+			activity.TargetRefs = []fltools.ActivityTargetRef{{Kind: "subagent", ResourceRef: string(id), Label: string(id)}}
+		}
+	}
 	if structured, ok := activity.Payload.(fltools.StructuredActivityPayload); ok {
 		structured.Inputs = structuredToolInputs(toolName, args, spec)
 		if toolName == "automation_read_definition" && args["view"] == "changes" {

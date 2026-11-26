@@ -1359,6 +1359,8 @@
           "started": "Субагент создан",
           "createFailed": "Не удалось создать субагента",
           "waiting": "Ожидание субагентов: {count}",
+          "waitingNamed": "Ожидание: {name}",
+          "waitingSingle": "Ожидание субагента",
           "completed": "Субагенты завершены: {count}",
           "waitTimedOut": "Время ожидания истекло · завершено {completed}/{count}"
         },

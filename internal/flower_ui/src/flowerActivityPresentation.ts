@@ -886,6 +886,14 @@ function subagentActionTitle(
   if (normalizedAction === 'wait') {
     if (requestedCount === 0) return timedOut ? activityCopy.titles.timedOut : activityCopy.actions.wait;
     if (timedOut) return activityCopy.titles.waitTimedOut(String(completedCount), countText);
+    if (isActive && requestedCount === 1) {
+      const record = subagentActionItems(item, payload)[0];
+      const refs = item.target_refs?.filter(ref => ref.kind === 'subagent');
+      const id = record ? subagentThreadID(record) : refs?.length === 1 ? trimString(refs[0]?.resource_ref) : '';
+      const summary = id ? copy?.subagentSummaries?.find(child => trimString(child.thread_id) === id) : undefined;
+      const name = (record && subagentNameFromRecord(record)) || (summary && subagentNameFromRecord(subagentTaskRecord(summary)));
+      return name ? activityCopy.titles.waitingNamed(name) : activityCopy.titles.waitingSingle;
+    }
     if (isActive) return activityCopy.titles.waiting(countText);
     if (requestedCount > 0 && completedCount === requestedCount && missingCount === 0) {
       return activityCopy.titles.completed(countText);

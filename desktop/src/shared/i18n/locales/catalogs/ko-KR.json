@@ -1334,6 +1334,8 @@
           "started": "하위 에이전트 생성됨",
           "createFailed": "하위 에이전트 생성 실패",
           "waiting": "하위 에이전트 {count}개 대기 중",
+          "waitingNamed": "{name} 대기 중",
+          "waitingSingle": "하위 에이전트 대기 중",
           "completed": "하위 에이전트 {count}개 완료",
           "waitTimedOut": "대기 시간 초과 · {completed}/{count} 완료"
         },
