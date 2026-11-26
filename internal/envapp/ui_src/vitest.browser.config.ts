@@ -129,6 +129,11 @@ export default mergeConfig(viteConfig, defineConfig({
         ? { port: configuredBrowserPort }
         : undefined,
       commands: {
+        recordFoldedThreadMetrics: async ({ page }, sample: 'growth' | 'switch', metrics: Record<string, unknown>) => {
+          const directory = process.env.FLOEGENCE_TEST_REPORTS;
+          if (directory && (sample === 'growth' || sample === 'switch')) await writeFile(path.join(directory, `flower-folded-${sample}.json`),
+            JSON.stringify({ browser: page.context().browser()?.version(), ...metrics }, null, 2));
+        },
         captureReleaseDrawer: async ({ page }, name: string) => {
           const directory = process.env.FLOEGENCE_TEST_ARTIFACTS;
           if (!directory || !/^[a-z0-9-]+$/iu.test(name)) throw new Error('An isolated artifact directory and a screenshot name are required');

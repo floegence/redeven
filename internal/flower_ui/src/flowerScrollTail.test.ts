@@ -76,6 +76,20 @@ function createController() {
 }
 
 describe('Flower scroll tail controller', () => {
+  it('releases folded controls without measuring ancestors after navigation clears the anchor', () => {
+    const { controller } = createController();
+    const style = vi.fn(() => ({ overflowY: 'auto' }));
+    const viewport = { contains: () => true };
+    const parent = { parentElement: viewport, clientHeight: 100, scrollHeight: 200 };
+    vi.stubGlobal('window', { getComputedStyle: style });
+    try {
+      controller.bind(viewport as unknown as HTMLDivElement);
+      controller.startFollowing();
+      for (let index = 0; index < 250; index++) controller.releaseDisclosure({ parentElement: parent } as unknown as HTMLElement);
+      expect(style).not.toHaveBeenCalled();
+    } finally { controller.dispose(); vi.unstubAllGlobals(); }
+  });
+
   it('does not force layout while binding a newly mounted viewport', () => {
     const { controller, raf } = createController();
     const metrics = createViewport();

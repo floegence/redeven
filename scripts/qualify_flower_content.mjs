@@ -40,6 +40,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   const { JSDOM } = require('jsdom');
   const markdown = createMarkdownParser({ gfm: true, breaks: false, pedantic: false });
   const rendered = [];
+  const positions = new Map(visible.items.map((item, index) => [item.id, index]));
   for (const item of visible.items.filter(item => item.kind === 'assistant' || item.kind === 'thinking')) {
     // A turn can contain several independently folded process groups. Open
     // the control for this row rather than repeatedly opening the first one.
@@ -49,8 +50,21 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
     // lazy body hydration before opening the thinking/message content.
     const navigation = locate(bodySelector ? '.flower-subagent-detail-window .flower-history-navigation' : '.flower-transcript-stack .flower-history-navigation');
     const latest = navigation.getByRole('button', { name: 'Back to latest', exact: true });
-    if (!await wrapper.count() && await latest.count()) { await latest.click(); await page.waitForTimeout(100); }
-    for (let moves = 0; !await wrapper.count() && moves < 100; moves++) {
+    const revealLoadedItem = async () => {
+      if (await wrapper.count()) return true;
+      const buttons = locate(turnSelector + ' .flower-tool-sequence-toggle[aria-expanded="false"]');
+      const groups = await buttons.evaluateAll(nodes => nodes.map(node => [node.dataset.flowerFirstMessage, node.dataset.flowerLastMessage, node.getAttribute('aria-controls')]));
+      const index = positions.get(item.id);
+      const owner = groups.find(([first, last]) => positions.get(first) <= index && index <= positions.get(last));
+      if (!owner) return false;
+      const button = locate(turnSelector + ' .flower-tool-sequence-toggle[aria-controls=' + JSON.stringify(owner[2]) + ']');
+      await revealSection(button);
+      await button.click();
+      await settleDisclosures();
+      return (await wrapper.count()) > 0;
+    };
+    if (!await revealLoadedItem() && await latest.count()) { await latest.click(); await page.waitForTimeout(100); }
+    for (let moves = 0; !await revealLoadedItem() && moves < 100; moves++) {
       const older = navigation.getByRole('button', { name: 'Earlier messages', exact: true });
       if (!await older.count()) break;
       await older.click();
@@ -88,7 +102,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       throw error;
     }
     const sequenceIDs = await row.evaluate(node => [...node.querySelectorAll('.flower-tool-sequence-viewport[hidden]'), node.closest('.flower-tool-sequence-viewport[hidden]')]
-      .filter(Boolean).map(viewport => viewport.id));
+      .filter(Boolean).map(viewport => viewport.closest('.flower-tool-sequence-body[id]')?.id).filter(Boolean));
     for (const sequenceID of sequenceIDs) {
       const sequence = locate(bodySelector + '.flower-tool-sequence-toggle[aria-controls~=' + JSON.stringify(sequenceID) + ']').first();
       if (await sequence.count() && await sequence.getAttribute('aria-expanded') === 'false') await sequence.click();

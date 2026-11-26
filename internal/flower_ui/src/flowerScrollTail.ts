@@ -681,7 +681,7 @@ export function createFlowerScrollTailController(
     scheduleLayout();
   };
   const disclosure: DisclosureOwner = { activateDisclosure, finishDisclosure,
-    releaseDisclosure: title => { if (anchor?.title === outerReadingTarget(title)) clearAnchor(); } };
+    releaseDisclosure: title => { if (anchor && anchor.title === outerReadingTarget(title)) clearAnchor(); } };
   const handleDisclosure = (title: HTMLElement, action: keyof DisclosureOwner) => {
     if (!node?.contains(title)) return;
     // Each nested viewport holds its own row; its parent holds the viewport,

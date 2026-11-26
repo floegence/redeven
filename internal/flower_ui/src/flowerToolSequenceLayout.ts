@@ -140,11 +140,12 @@ export function createFlowerToolSequenceLayout(projection: Accessor<FlowerToolSe
   createEffect(() => {
     projection();
     revision();
-    if (!scheduled) { scheduled = true; queueMicrotask(place); }
+    if (!scheduled) { scheduled = true; queueMicrotask(() => { if (scheduled) place(); }); }
   });
   onCleanup(() => { disposed = true; elements.clear(); owners.clear(); reading.clear(); registrations.clear(); placed = undefined; });
   return {
     captureReading,
+    flushPlacement: () => { if (scheduled) place(); },
     prepareDestination: () => {
       if (scheduled) destinationWaiting = true;
       return !scheduled;

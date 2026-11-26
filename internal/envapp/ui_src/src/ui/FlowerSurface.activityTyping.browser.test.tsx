@@ -586,7 +586,7 @@ it('keeps newly received hidden rows static when their sequence is reopened', as
   const group = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
   expect(group.getAttribute('aria-expanded')).toBe('false');
   push([tool('history'), tool('fresh'), tool('hidden', 'success')]);
-  await waitFor(() => group.getAttribute('aria-controls')?.split(' ').length === 3);
+  await waitFor(() => group.dataset.flowerLoadedMembers === '3');
   expect(title(root, 'hidden')).toBeUndefined();
   group.click();
   await waitFor(() => Boolean(title(root, 'hidden')));

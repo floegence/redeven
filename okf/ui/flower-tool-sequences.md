@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ Draft reads and edit receipt lookups have distinct localized activity titles. Co
 
 Sequences start collapsed. The button presents current tools or live thinking, with their icons and recorded timing, on one line in canonical order. Between activities, the trailing group of the confirmed running turn shows its most recently finished tool without running emphasis. Recorded end time selects the tool; timeline order breaks ties or selects among untimed calls. With complete history, the folded button shows the tool count and adds the failure count only when at least one call failed. Partial history keeps the neutral group name. Neither presentation adds a group outcome badge. Expansion shows the full breakdown and individual results. A standalone active tool has no disclosure. Receiving prose does not wait for a sequence transition.
 
-Explicit expansion reveals every member inline in the transcript; individual details retain their own disclosures. Runtime/thread/tool keys preserve choices across updates and navigation. Unseen inactive rows mount on first inspection; later folds retain hidden, inert details. Visible thinking uses its displayed body locator in the shared two-slot priority queue.
+Explicit expansion reveals every member in canonical order inside one accessible controlled region. Uninspected, inactive interior members need neither message rows nor empty tool wrappers. Preserve boundaries, previews, turn controls, reading anchors and in-flight title motion. Opening places members before scroll correction; later folds retain inspected details and their offsets, hidden and inert. Runtime/thread/tool keys preserve disclosure choices across navigation. Visible thinking uses its displayed body locator in the shared two-slot priority queue.
 
 ## Progressive completion
 

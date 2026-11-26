@@ -336,6 +336,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       const restoreSummary = viewportTop !== undefined && button.getBoundingClientRect().top < viewportTop;
       props.scroll.activateDisclosure(button);
       props.choices.toggle(key, 'automatic');
+      sequenceLayout.flushPlacement();
       props.scroll.finishDisclosure(button);
       if (restoreSummary) props.scroll.restoreReadingAnchor(button, viewportTop);
     },
@@ -352,6 +353,26 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       const member = sequences().members.get(key);
       return !member || member.active || sequenceContext.expanded(member.group);
     },
+  });
+  let inspected = new Set<string>();
+  const omittedRows = createMemo<ReadonlySet<string>>((previous = new Set()) => {
+    const projection = sequences(), turns = processes().rows;
+    const retained = new Set<string>();
+    for (const group of projection.groups.values()) {
+      const open = props.choices.manuallyExpanded(sequenceIdentity(group.key));
+      if (open || inspected.size) for (const key of group.entryKeys) if (open || inspected.has(key)) retained.add(key);
+    }
+    const omitted = new Set<string>();
+    const revealing = titleReveal.revealingEntries();
+    for (const key of projection.deferredRows) {
+      const turn = turns.get(key);
+      if (retained.has(key) || turn?.summaryKey === key || turn?.terminalKey === key || revealing.has(key)) continue;
+      const node = nodes.get(key);
+      if (node && (node.querySelector('.flower-thinking-disclosure') || untrack(() => inspectionProtected(turn?.turnID ?? '', [key])))) retained.add(key);
+      else omitted.add(key);
+    }
+    inspected = retained;
+    return previous.size === omitted.size && [...omitted].every(key => previous.has(key)) ? previous : omitted;
   });
   const row = (key: string, entry: Accessor<FlowerTimelineEntry>) => {
     const state = subscribeProcess(key);
@@ -429,7 +450,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       animate={liveArrival} reducedMotion={props.reducedMotion}
       status={props.thread?.current_execution?.turn_id === state()?.turnID ? props.thread?.status : undefined}
       sample={props.thread?.turn_clock} toggleable={summary()} expanded={turnExpanded()}
-      controls={state()!.summary!.processKeys.map(contentID).join(' ')} onToggle={toggle} /></Show>;
+      controls={state()!.summary!.processKeys.filter(key => !omittedRows().has(key)).map(contentID).join(' ')} onToggle={toggle} /></Show>;
     const EndedLabel = () => <>
       <span class="flower-turn-ended-icon" aria-hidden="true">
         <Dynamic component={state()?.outcome === 'cancelled' ? CircleStop : state()?.outcome === 'interrupted' ? AlertCircle : AlertTriangle} size={16} />
@@ -470,7 +491,10 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     <For each={sectionKeys()}>{sectionKey => {
       const section = subscribeSection(sectionKey);
       const subscribeEntry = createFlowerEntrySubscriptions(() => section()!);
-      const keys = createMemo(() => section()!.map(entry => entry.key));
+      const keys = createMemo(() => {
+        const omitted = omittedRows();
+        return section()!.map(entry => entry.key).filter(key => !omitted.has(key));
+      });
       return <HistorySection sectionKey={sectionKey} entries={section()!} scroll={props.scroll}><For each={keys()}>{key => {
         const subscribed = subscribeEntry(key);
         const entry = () => subscribed()!;

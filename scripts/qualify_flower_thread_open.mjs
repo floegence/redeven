@@ -244,7 +244,7 @@ try {
           const owner = await row.evaluate(node => {
             const ancestors = [];
             for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-              if (parent.matches('.flower-turn-row-viewport,.flower-tool-sequence-viewport')) ancestors.unshift(parent.id);
+              if (parent.matches('.flower-turn-row-viewport,.flower-tool-sequence-body[id]')) ancestors.unshift(parent.id);
             }
             const controls = [...document.querySelectorAll('.flower-turn-summary-button,.flower-tool-sequence-toggle')];
             return ancestors.find(id => controls.some(control => control.getAttribute('aria-controls')?.split(/\s+/u).includes(id)

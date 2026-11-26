@@ -20,6 +20,7 @@ const project = (groups: FlowerToolSequence[]): FlowerToolSequenceProjection => 
     { group: value, first: index === 0, last: index === value.nodeKeys.length - 1, active: false }] as const))),
   continuingEntries: new Set(),
   groupedEntries: new Set(),
+  deferredRows: new Set(),
   standaloneActiveTools: new Set(),
 });
 const fixture = (groups: FlowerToolSequence[]) => {

@@ -60,6 +60,7 @@ export type FlowerToolSequenceProjection = Readonly<{
   members: ReadonlyMap<string, FlowerToolSequenceMember>;
   continuingEntries: ReadonlySet<string>;
   groupedEntries: ReadonlySet<string>;
+  deferredRows: ReadonlySet<string>;
   standaloneActiveTools: ReadonlySet<string>;
 }>;
 
@@ -283,6 +284,7 @@ export function projectFlowerToolSequences(
   const members = new Map(prefix?.value.members);
   const continuingEntries = new Set(prefix?.value.continuingEntries);
   const groupedEntries = new Set(prefix?.value.groupedEntries);
+  const deferredRows = new Set(prefix?.value.deferredRows);
   const rememberBoundary = () => {
     const rows = [...prefix?.rows ?? []];
     for (let index = start; index < boundary; index++) {
@@ -290,7 +292,7 @@ export function projectFlowerToolSequences(
       rows.push({ entry, message, ordinal: message.canonical_ordinal, tokens: tokensFor(entry) });
     }
     prefix = { threadID, turns, hasBefore: coverage.hasBefore, rows, value: {
-      groups: new Map(groups), members: new Map(members), continuingEntries: new Set(continuingEntries), groupedEntries: new Set(groupedEntries), standaloneActiveTools: boundaryStandalone!,
+      groups: new Map(groups), members: new Map(members), continuingEntries: new Set(continuingEntries), groupedEntries: new Set(groupedEntries), deferredRows: new Set(deferredRows), standaloneActiveTools: boundaryStandalone!,
     } };
   };
   const publish = (group: FlowerToolSequence, nodes: readonly SequenceNode[], settled: boolean) => {
@@ -303,6 +305,14 @@ export function projectFlowerToolSequences(
       members.set(node.key, priorMember?.group === group && priorMember.active === active ? priorMember
         : { group, first: nodeIndex === 0, last: nodeIndex === nodes.length - 1, active });
     });
+    // Strict interior message rows are wholly inside this run. Keep both ends
+    // (mixed prose, controls and bottom spacing), page boundaries and previews.
+    const first = group.entryKeys[0], last = group.entryKeys.at(-1);
+    const previews = new Set(nodes.filter(node => !settled && node.active || node.key === group.recentToolKey).map(node => node.entryKey));
+    for (const node of nodes) {
+      if (node.entryKey !== first && node.entryKey !== last && node.kind !== 'subagent_event' && !previews.has(node.entryKey)
+        && !breakBefore.has(node.entryKey)) deferredRows.add(node.entryKey);
+    }
   };
   runs.forEach(({ nodes, countsComplete, missingBefore, missingAfter, gap }, index) => {
     if (index === boundaryRuns) rememberBoundary();
@@ -382,7 +392,8 @@ export function projectFlowerToolSequences(
     && [...members].every(([key, member]) => previous.members.get(key) === member)
     && standaloneActiveTools.size === previous.standaloneActiveTools.size && [...standaloneActiveTools].every(key => previous.standaloneActiveTools.has(key))
     && continuingEntries.size === previous.continuingEntries.size
-    && [...continuingEntries].every(key => previous.continuingEntries.has(key)) ? previous : { groups, members, continuingEntries, groupedEntries, standaloneActiveTools };
+    && [...continuingEntries].every(key => previous.continuingEntries.has(key)) && deferredRows.size === previous.deferredRows.size
+    && [...deferredRows].every(key => previous.deferredRows.has(key)) ? previous : { groups, members, continuingEntries, groupedEntries, deferredRows, standaloneActiveTools };
   if (prefix) sequencePrefixes.set(value, prefix);
   else sequencePrefixes.delete(value);
   return value;

@@ -14,6 +14,7 @@ import { flowerActivityIdentity } from '../../../../flower_ui/src/flowerActivity
 import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void>; emulateMediaPreferences: (input: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none' }) => Promise<void> };
+const evidence = commands as unknown as { recordFoldedThreadMetrics: (sample: 'growth' | 'switch', metrics: Record<string, unknown>) => Promise<void> };
 const item = (id: string, kind: FlowerRuntimeCurrentItem['kind'], text = id): FlowerRuntimeCurrentItem => ({ id, kind, text, turn_id: 'turn', run_id: 'run', ordinal: 0 });
 const emptyLiveText = (id: string): FlowerRuntimeCurrentItem => ({ ...item(id, 'assistant', ''), live: true });
 const tool = (id: string, status: 'success' | 'running' | 'error' = 'success', toolName = 'terminal_exec', renderer = 'terminal'): FlowerRuntimeCurrentItem => ({ ...item(id, 'tool'), activity: {
@@ -38,16 +39,18 @@ const preview = (id: string): FlowerToolCallPreview => ({
   attempt_id: 'attempt', attempt_epoch: 0, call_id: id, name: 'file_apply_patch', arguments_complete: false,
   preview: { display_name: `${id}.ts`, additions: 2 },
 });
-async function mount(items: FlowerRuntimeCurrentItem[], previews: readonly FlowerToolCallPreview[] = [], parentEvents: readonly FlowerParentEvent[] = [], partial = false, copy?: FlowerSurfaceCopy, surfaceProps?: Pick<FlowerSurfaceProps, 'presentation'>) {
+async function mount(items: FlowerRuntimeCurrentItem[], previews: readonly FlowerToolCallPreview[] = [], parentEvents: readonly FlowerParentEvent[] = [], partial = false, copy?: FlowerSurfaceCopy, surfaceProps?: Pick<FlowerSurfaceProps, 'presentation'>, peerItems?: FlowerRuntimeCurrentItem[]) {
   await page.viewport(1280, 900);
   const window = partial ? { first_item_id: items[0].id, last_item_id: items.at(-1)!.id, has_before: true, has_after: false } : undefined;
   let latest = { ...current(items, 1, parentEvents), ...(window ? { window } : {}), ...(previews.length ? { tool_call_previews: previews } : {}) };
   const seed = applyFlowerRuntimeCurrentView(thread({ thread_id: 'sequences', title: 'Tool sequences', messages: [] }), latest);
-  const peer = thread({ thread_id: 'peer', title: 'Another conversation' });
+  const peerSeed = thread({ thread_id: 'peer', title: 'Another conversation' });
+  const peerCurrent = peerItems && { ...current(peerItems), thread_id: 'peer' };
+  const peer = peerCurrent ? applyFlowerRuntimeCurrentView(peerSeed, peerCurrent) : peerSeed;
   const values: FlowerLiveStreamEnvelope[] = [{ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [seed, peer] }];
   let wake: (() => void) | undefined;
   const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: vi.fn(async () => [applyFlowerRuntimeCurrentView(seed, latest), peer]),
-    loadThread: vi.fn(async id => id === peer.thread_id ? liveBootstrap(peer) : { thread: applyFlowerRuntimeCurrentView(seed, latest), current: latest }),
+    loadThread: vi.fn(async id => id === peer.thread_id ? peerCurrent ? { thread: peer, current: peerCurrent } : liveBootstrap(peer) : { thread: applyFlowerRuntimeCurrentView(seed, latest), current: latest }),
     async *connectLiveStream({ signal }) {
       const abort = () => wake?.(); signal.addEventListener('abort', abort, { once: true });
       try { while (!signal.aborted) { const value = values.shift(); if (value) yield value; else await new Promise<void>(resolve => { wake = resolve; }); } }
@@ -583,8 +586,10 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(root.querySelector('[data-flower-activity-item-id="deferred-0"]')).toBeNull();
     expect(root.querySelector('[data-flower-activity-item-id="deferred-299"]')).toBeNull();
     expect(root.querySelectorAll('[data-flower-activity-item-id]')).toHaveLength(1);
+    expect(root.querySelectorAll('.flower-turn-row').length).toBeLessThan(10);
+    expect(root.querySelectorAll('.flower-tool-sequence-node').length).toBeLessThan(5);
     push([...history, tool('deferred-300'), ...tail]);
-    await waitFor(() => header.getAttribute('aria-controls')?.split(' ').length === 301);
+    await waitFor(() => header.textContent === '301 tool calls');
     expect(row(root, 'deferred-300')).toBeNull();
     header.click();
     await waitFor(() => group(root, 'deferred-0').dataset.state === 'open');
@@ -599,6 +604,67 @@ describe('consecutive tools in the shared Flower surface', () => {
     await waitFor(() => group(root, 'deferred-0').dataset.state === 'open');
     expect(row(root, 'deferred-299')).toBe(inspected);
   });
+
+  it('keeps folded DOM and height bounded as uninspected live calls accumulate', async () => {
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    const calls = Array.from({ length: 1000 }, (_, index) => tool(`growing-${index}`));
+    const { root, push } = await mount(calls.slice(0, 10));
+    const header = toggle(root, calls[0].id);
+    const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    const before = { nodes: transcript.querySelectorAll('*').length, height: transcript.scrollHeight };
+    for (const count of [11, 12, 13, 14, 20, 50, 100, 500, 1000]) {
+      push(calls.slice(0, count));
+      await waitFor(() => header.textContent?.includes(`Execute growing-${count - 1}`) === true);
+      expect(header.dataset.flowerLoadedMembers).toBe(String(count));
+      expect(transcript.querySelectorAll('.flower-turn-row').length).toBeLessThan(5);
+      expect(transcript.querySelectorAll('*').length).toBeLessThanOrEqual(before.nodes + 2);
+      expect(Math.abs(transcript.scrollHeight - before.height)).toBeLessThanOrEqual(1);
+    }
+    await evidence.recordFoldedThreadMetrics('growth', { nodesAt10: before.nodes, nodesAt1000: transcript.querySelectorAll('*').length,
+      rowsAt1000: transcript.querySelectorAll('.flower-turn-row').length, heightAt10: before.height, heightAt1000: transcript.scrollHeight });
+  });
+
+  it('switches between running folded histories with the correct visible tail and enabled composer', async () => {
+    const history = (id: string, count: number) => [...Array.from({ length: count }, (_, index) => tool(`${id}-${index}`)),
+      item(`${id}-text`, 'assistant', `${id} visible reply`), tool(`${id}-active`, 'running')];
+    const { root } = await mount(history('sequences', 1000), [], [], false, undefined, undefined, history('peer', 300));
+    const timings: Record<string, number[]> = { sequences: [], peer: [] };
+    for (let index = 0; index < 42; index++) {
+      const id = index % 2 ? 'sequences' : 'peer';
+      const button = root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] .flower-thread-card-select-button`)!;
+      let start = 0, trusted = false;
+      button.addEventListener('click', event => { start = event.timeStamp; trusted = event.isTrusted; }, { once: true, capture: true });
+      let frames = 0, elapsed = 0;
+      const stable = new Promise<void>((resolve, reject) => {
+        const deadline = performance.now() + 5000;
+        const sample = () => {
+          const main = root.querySelector<HTMLElement>('[data-flower-selected-thread-id]');
+          const editor = main?.querySelector<HTMLTextAreaElement>('.flower-composer textarea');
+          const viewport = main?.querySelector('.flower-chat-transcript')?.getBoundingClientRect();
+          const reply = main?.querySelector(`[data-flower-message-id="${id}-text"]`);
+          const bounds = reply?.getBoundingClientRect();
+          const ready = start && main?.dataset.flowerSelectedThreadId === id && main.dataset.flowerSelectedThreadStatus === 'running'
+            && main.dataset.flowerSelectedThreadLoading === 'false' && !main.dataset.flowerPendingThreadId && !main.querySelector('[data-flower-tail-preparing="true"]')
+            && editor && !editor.disabled && editor.clientHeight && viewport && bounds && bounds.height && bounds.top < viewport.bottom && bounds.bottom > viewport.top
+            && reply?.textContent?.includes(`${id} visible reply`) && row(root, `${id}-active`);
+          frames = ready ? frames + 1 : 0;
+          if (frames === 3) { elapsed = performance.now() - start; resolve(); }
+          else if (performance.now() >= deadline) reject(new Error(`No stable running destination: ${id}`));
+          else requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      });
+      await Promise.all([stable, userEvent.click(button)]);
+      expect(trusted).toBe(true);
+      if (index >= 2) timings[id].push(elapsed);
+    }
+    await evidence.recordFoldedThreadMetrics('switch', { samplesMs: timings });
+    for (const samples of Object.values(timings)) {
+      const sorted = [...samples].sort((left, right) => left - right);
+      const p95 = sorted[Math.ceil(samples.length * 0.95) - 1];
+      expect(p95).toBeLessThan(250);
+    }
+  }, 30000);
 
   it.each([
     ['success', false, 1280], ['running', false, 1280],
@@ -917,8 +983,9 @@ describe('consecutive tools in the shared Flower surface', () => {
     const firstToggle = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
     expect(firstToggle.textContent).toBe('2 tool calls');
     expect(firstToggle.textContent).not.toMatch(/thinking segment/i);
-    expect(collapsed(root, 'a')).toBe(true);
-    expect(collapsed(root, 'b')).toBe(true);
+    expect(row(root, 'a')).toBeNull();
+    expect(row(root, 'b')).toBeNull();
+    expect(document.getElementById(firstToggle.getAttribute('aria-controls')!)).toBe(firstToggle.closest('.flower-tool-sequence-node')!.querySelector('.flower-tool-sequence-body'));
     expect(collapsed(root, 'failure')).toBe(true);
     expect(toggle(root, 'failure').textContent).toContain('Execute d');
     expect(row(root, 'd').closest('[inert]')).not.toBeNull();
@@ -1139,8 +1206,8 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(getComputedStyle(button).outlineStyle).toBe('solid');
     expect(getComputedStyle(button.closest('.flower-tool-sequence-node')!.querySelector('.flower-tool-sequence-body')!).animationName).toBe('none');
     const controlled = button.getAttribute('aria-controls')!.split(' ');
-    expect(controlled).toHaveLength(2);
-    expect(controlled.every(id => document.getElementById(id)?.hasAttribute('inert'))).toBe(false);
+    expect(controlled).toHaveLength(1);
+    expect(document.getElementById(controlled[0])).toContainElement(row(root, 'b'));
     await userEvent.keyboard(' ');
     expect(collapsed(root, 'a')).toBe(true);
   });
@@ -1161,7 +1228,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     toggle(root, 'a').focus();
     toggle(root, 'a').click();
     push([...initial, tool('c')]);
-    await waitFor(() => toggle(root, 'a').getAttribute('aria-controls')?.split(' ').length === 3);
+    await waitFor(() => toggle(root, 'a').dataset.flowerLoadedMembers === '3');
     expect(collapsed(root, 'a')).toBe(true);
     expect(collapsed(root, 'c')).toBe(true);
     expect(document.activeElement).toBe(toggle(root, 'a'));
