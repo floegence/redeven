@@ -80,7 +80,8 @@ for (const surface of ['desktop', 'env'] as const) for (const width of [1280, 39
     expect(confirm).not.toHaveBeenCalled();
     const tools = page.getByRole('combobox', { name: copy.catalog.tools, exact: true });
     await expect.poll(() => document.activeElement === tools.element()).toBe(true);
-    await userEvent.selectOptions(tools, 'supported');
+    await userEvent.click(tools);
+    await userEvent.click(page.getByRole('option', { name: copy.catalog.reasoningEnabled, exact: true }));
     await userEvent.click(save);
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm.mock.calls[0][0].models).toEqual([expect.objectContaining({ model_name: 'compatible-15', context_window: 32768, max_output_tokens: 4096, supports_tools: true })]);
@@ -108,7 +109,8 @@ it('finds hidden incomplete models and requires every selected model before conf
     expect(editor.closest('.flower-provider-model-row')!.textContent).toContain(name);
     await userEvent.fill(page.getByRole('spinbutton', { name: copy.contextWindow, exact: true }), '32768');
     await userEvent.fill(page.getByRole('spinbutton', { name: copy.maxOutput, exact: true }), '4096');
-    await userEvent.selectOptions(page.getByRole('combobox', { name: copy.catalog.tools, exact: true }), name === 'compatible-14' ? 'unsupported' : 'supported');
+    await userEvent.click(page.getByRole('combobox', { name: copy.catalog.tools, exact: true }));
+    await userEvent.click(page.getByRole('option', { name: name === 'compatible-14' ? copy.catalog.toolsUnsupported : copy.catalog.reasoningEnabled, exact: true }));
     expect(confirm).not.toHaveBeenCalled();
     await userEvent.click(page.getByRole('button', { name: copy.saveProvider, exact: true }));
   }

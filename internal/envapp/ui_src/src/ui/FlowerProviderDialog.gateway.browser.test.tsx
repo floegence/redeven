@@ -116,6 +116,27 @@ for (const surface of ['desktop', 'env'] as const) for (const width of [1280, 39
     await expect.element(selected).toBeChecked();
     await userEvent.click(page.getByRole('button', { name: copy.catalog.edit, exact: true }));
     const context = page.getByRole('spinbutton', { name: copy.contextWindow, exact: true });
+    const editor = document.querySelector<HTMLElement>('[data-flower-model-editor]')!;
+    expect(Array.from(editor.querySelectorAll('section > h4'), heading => heading.textContent)).toEqual([
+      copy.catalog.editor.identity, copy.catalog.editor.limits, copy.catalog.editor.capabilities,
+    ]);
+    const box = (label: string) => page.getByRole('textbox', { name: label, exact: true }).element().getBoundingClientRect();
+    const nameBox = box(copy.modelName), wireBox = box(copy.providerModelID);
+    if (width === 390) expect(wireBox.top).toBeGreaterThanOrEqual(nameBox.bottom);
+    else expect(wireBox.top).toBe(nameBox.top);
+    const ratio = page.getByRole('spinbutton', { name: copy.catalog.editor.ratio });
+    const budget = editor.querySelector('output')!;
+    await userEvent.fill(ratio, '35');
+    expect(budget.textContent).toBe('Usable input: 322,700 tokens');
+    const output = page.getByRole('spinbutton', { name: copy.maxOutput, exact: true });
+    await userEvent.fill(output, '64000');
+    expect(budget.textContent).toBe('Usable input: 322,700 tokens');
+    if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: editor, path: `__screenshots__/flower-inline-editor-${surface}-${width}.png` });
+    await userEvent.fill(ratio, '50');
+    expect(budget.textContent).toBe('Usable input: 461,000 tokens');
+    await userEvent.fill(ratio, '');
+    expect(budget.textContent).toBe('Usable input: 875,900 tokens');
+    expect(confirm).toHaveBeenCalledTimes(1);
     await userEvent.fill(context, '102400000');
     await expect.element(page.getByText(/Endpoint reports/)).toBeVisible();
     expect(document.querySelector('[data-flower-input-budget]')?.textContent).toContain('Usable input:');

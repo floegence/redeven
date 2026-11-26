@@ -23168,7 +23168,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-08",
+        "reviewed_at": "2026-11-26",
         "tags": [
           "ai",
           "authentication",
@@ -23178,15 +23178,15 @@
         "title": "Flower provider setup and account selection",
         "type": "UI Contract"
       },
-      "body_length": 3469,
+      "body_length": 3759,
       "summary": "Provider dialogs keep explicit access methods, keys, accounts and model selection independent. Use short names and access labels. Explain keys, quotas and saved methods in the access tooltip; model limits in the model tooltip. Icon links open official guidance.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Provider configuration\n### Connection setup\nOpenAI offers API keys or verified local ChatGPT accounts. Registration and model selection stay independent; endpoints stay flat and permissions unchanged.\n\nFor a positive model context window below 50,000 tokens, the editor shows a warning icon inside the input. Hover, keyboard focus, or tap reveals the advisory without moving other fields. The warning does not change validation or prevent saving.\n\n### Kimi\nOne Kimi choice offers API or Kimi Code. Drafts isolate keys, endpoints and models; close clears them. Switching rejects stale discovery. Saved methods stay fixed; add another connection to change service. Cards label methods; IDs, aliases, selections and history stay unchanged.\n\nCode keeps regional endpoints and reviewed IDs; billing never falls back.\n\n### Search and secrets\nProvider and model search switches must both be on; preferences remain editable when provider search is off. Backend policies own availability. See [failure recovery](flower-failure-recovery.md). Stored keys use fixed dot placeholders. Null removes a key; omitted/blank patches preserve it. Catalog refresh never selects new models.\n\n### DeepSeek Fetch\nOmitted Fetch configuration uses direct GET fetching. DeepSeek Fetch is opt-in\ninside the DeepSeek provider dialog. Explicit existing DeepSeek selections are\npreserved; this does not disable the separate search capability. HTML Preview\nis described as an available rendering capability without recommending its use.\n\n## ChatGPT selection\nVerified signed-in accounts differ from saved connections. Sign-out retains a compact summary; explicit removal forgets only a signed-out local registration. Host owns protected persistence/admission.\n\n### Account selection and recovery\nThe shared dialog offers ChatGPT account and API key methods. Selecting an entry never starts OAuth or saves a provider.\n\nAccount persistence, renewal and cancellation belong to the [account lifecycle](../ai/chatgpt-account-lifecycle.md#account-lifecycle); local admission belongs to the [authentication contract](../ai/chatgpt-account-lifecycle.md#local-admission).\n\n### Connection feedback and continuity\nThe connection panel groups account identity, state guidance, and actions. Background reads of known accounts never remount a loading picker. All stages use the shared Desktop and Env styles and explicit localized copy.",
-          "char_count": 2393
+          "body": "## Provider configuration\n### Connection setup\nOpenAI offers API keys or verified local ChatGPT accounts. Registration and model selection stay independent; endpoints stay flat and permissions unchanged.\n\nFor a positive model context window below 50,000 tokens, the editor shows a warning icon inside the input. Hover, keyboard focus, or tap reveals the advisory without moving other fields. The warning does not change validation or prevent saving.\n\nThe expanded model row groups identity, context/output, and capabilities at the available editor width. Usable input follows the context window and effective percentage (95% when unset), independently of maximum output. Edits remain in the provider draft until the existing provider save.\n\n### Kimi\nOne Kimi choice offers API or Kimi Code. Drafts isolate keys, endpoints and models; close clears them. Switching rejects stale discovery. Saved methods stay fixed; add another connection to change service. Cards label methods; IDs, aliases, selections and history stay unchanged.\n\nCode keeps regional endpoints and reviewed IDs; billing never falls back.\n\n### Search and secrets\nProvider and model search switches must both be on; preferences remain editable when provider search is off. Backend policies own availability. See [failure recovery](flower-failure-recovery.md). Stored keys use fixed dot placeholders. Null removes a key; omitted/blank patches preserve it. Catalog refresh never selects new models.\n\n### DeepSeek Fetch\nOmitted Fetch configuration uses direct GET fetching. DeepSeek Fetch is opt-in\ninside the DeepSeek provider dialog. Explicit existing DeepSeek selections are\npreserved; this does not disable the separate search capability. HTML Preview\nis described as an available rendering capability without recommending its use.\n\n## ChatGPT selection\nVerified signed-in accounts differ from saved connections. Sign-out retains a compact summary; explicit removal forgets only a signed-out local registration. Host owns protected persistence/admission.\n\n### Account selection and recovery\nThe shared dialog offers ChatGPT account and API key methods. Selecting an entry never starts OAuth or saves a provider.\n\nAccount persistence, renewal and cancellation belong to the [account lifecycle](../ai/chatgpt-account-lifecycle.md#account-lifecycle); local admission belongs to the [authentication contract](../ai/chatgpt-account-lifecycle.md#local-admission).\n\n### Connection feedback and continuity\nThe connection panel groups account identity, state guidance, and actions. Background reads of known accounts never remount a loading picker. All stages use the shared Desktop and Env styles and explicit localized copy.",
+          "char_count": 2683
         },
         {
           "id": "boundaries",
@@ -26135,5 +26135,5 @@
       ]
     }
   ],
-  "source_sha256": "dda934f3d3c2b719b94e3d0bc347f590f1fc93753a032dacdb5ca008f90642d4"
+  "source_sha256": "82e28a99e139f4c7d1079cdc9ddec52b2eb8d652a7589da9e9eaada49740b6c6"
 }

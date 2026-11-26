@@ -1,5 +1,6 @@
 import { searchSettingsCopy, type SearchSettingsCopy } from './searchSettingsCopy';
 export type ModelCatalogCopy = SearchSettingsCopy & Readonly<{
+  editor: ModelEditorCopy;
   inputUnknown: string; contextOverrideWarning: string; lowContextWarning: string; usableInput: string;
   configure: string; configurationHint: string; toolsUnknown: string; toolsUnsupported: string;
   configuredWithoutSelection: string; needsConfiguration: string; tools: string; reasoning: string; reasoningDisabled: string; reasoningEnabled: string;
@@ -12,6 +13,20 @@ export type ModelCatalogCopy = SearchSettingsCopy & Readonly<{
   feedbackClose: string;
   unavailable: string; edit: string; reset: string; optionalKey: string;
 }>;
+
+type ModelEditorCopy = Readonly<{ identity: string; limits: string; capabilities: string; ratio: string; tokenUnit: string }>;
+const editor: Record<string, ModelEditorCopy> = {
+  'en-US': { identity: 'Model identity', limits: 'Context and output', capabilities: 'Model capabilities', ratio: 'Effective context ratio', tokenUnit: 'tokens' },
+  'zh-CN': { identity: '模型标识', limits: '上下文与输出', capabilities: '模型能力', ratio: '有效上下文比例', tokenUnit: 'tokens' },
+  'zh-TW': { identity: '模型識別', limits: '上下文與輸出', capabilities: '模型能力', ratio: '有效上下文比例', tokenUnit: 'tokens' },
+  'ja-JP': { identity: 'モデルの識別情報', limits: 'コンテキストと出力', capabilities: 'モデルの機能', ratio: '有効コンテキストの割合', tokenUnit: 'トークン' },
+  'ko-KR': { identity: '모델 식별 정보', limits: '컨텍스트 및 출력', capabilities: '모델 기능', ratio: '유효 컨텍스트 비율', tokenUnit: '토큰' },
+  'de-DE': { identity: 'Modellkennung', limits: 'Kontext und Ausgabe', capabilities: 'Modellfunktionen', ratio: 'Nutzbarer Kontextanteil', tokenUnit: 'Tokens' },
+  'fr-FR': { identity: 'Identifiants du modèle', limits: 'Contexte et sortie', capabilities: 'Capacités du modèle', ratio: 'Part du contexte utilisable', tokenUnit: 'jetons' },
+  'es-ES': { identity: 'Identificación del modelo', limits: 'Contexto y salida', capabilities: 'Capacidades del modelo', ratio: 'Proporción de contexto utilizable', tokenUnit: 'tokens' },
+  'pt-BR': { identity: 'Identificação do modelo', limits: 'Contexto e saída', capabilities: 'Recursos do modelo', ratio: 'Proporção de contexto utilizável', tokenUnit: 'tokens' },
+  'ru-RU': { identity: 'Идентификаторы модели', limits: 'Контекст и вывод', capabilities: 'Возможности модели', ratio: 'Доля доступного контекста', tokenUnit: 'токены' },
+};
 
 const messages: Record<string, readonly string[]> = {
   'en-US': ['Search models', '{count} selected', 'Select all', 'Clear selection', 'Sync model list', 'Syncing models…', 'No matching models', 'Preview', 'Experimental', 'The current model is unavailable. Choose another model.', 'Edit model', 'Reset to defaults', "API key optional", "Web search", "Web search not supported", "Web search not integrated", "Search API key required", "Search capability pending", "Web search available for some models", "Close feedback", "Only selected models appear in chat. New models stay unselected.", "Unavailable", "Aliases", "Manage models", "Show all selected models", "Review and save your model selection to finish the upgrade.", "Needs capability configuration", "Tool calls", "Reasoning capability", "Disabled", "Supported", "Configured · no model selected", "Configure capabilities", "This endpoint did not provide all model capabilities. Enter the context window, maximum output and tool support before saving.", "Choose tool support", "Not supported", "Input capability unknown", "Endpoint reports {count} tokens. This override exceeds its declared window.", "Usable input: {count} tokens"],
@@ -49,5 +64,5 @@ const noEnabledProviders: Record<string, string> = {
 
 export function modelCatalogCopy(locale: string): ModelCatalogCopy {
   const [search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, configuredWithoutSelection, configure, configurationHint, toolsUnknown, toolsUnsupported, inputUnknown, contextOverrideWarning, usableInput] = messages[locale] ?? messages['en-US'];
-  return { ...searchSettingsCopy(locale), lowContextWarning: lowContextWarning[locale] ?? lowContextWarning['en-US'], noEnabledProviders: noEnabledProviders[locale] ?? noEnabledProviders['en-US'], inputUnknown, contextOverrideWarning, usableInput, configure, configurationHint, toolsUnknown, toolsUnsupported, configuredWithoutSelection, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose };
+  return { ...searchSettingsCopy(locale), editor: editor[locale] ?? editor['en-US'], lowContextWarning: lowContextWarning[locale] ?? lowContextWarning['en-US'], noEnabledProviders: noEnabledProviders[locale] ?? noEnabledProviders['en-US'], inputUnknown, contextOverrideWarning, usableInput, configure, configurationHint, toolsUnknown, toolsUnsupported, configuredWithoutSelection, needsConfiguration, tools, reasoning, reasoningDisabled, reasoningEnabled, selectionHint, unavailableModel, aliases, manage, showAll, selectionReview, search, selected, selectAll, clearAll, refresh, loading, empty, preview, experimental, unavailable, edit, reset, optionalKey, searchAvailable, searchUnsupported, searchNotIntegrated, searchNeedsKey, searchPending, searchPartial, feedbackClose };
 }

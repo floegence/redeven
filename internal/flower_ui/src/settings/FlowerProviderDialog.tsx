@@ -35,6 +35,18 @@ import {
 
 export type FlowerProviderDialogMode = 'create' | 'edit';
 
+function ModelEditorSection(props: { title: string; children: JSX.Element; layout: string }) {
+  const id = createUniqueId();
+  return <section aria-labelledby={id} class="grid min-w-0 items-start gap-2 py-3.5 not-first:border-t not-first:border-border/60 @[710px]/editor:grid-cols-[6.5rem_minmax(0,1fr)] @[710px]/editor:gap-4 @[710px]/editor:py-4">
+    <h4 id={id} class="text-[13px] font-semibold">{props.title}</h4>
+    <div class={cn('min-w-0', props.layout)}>{props.children}</div>
+  </section>;
+}
+
+function ModelUnit(props: { children: string }) {
+  return <span aria-hidden="true" class="font-mono text-[11px] text-muted-foreground">{props.children}</span>;
+}
+
 function LowContextHint(props: { id: string; text: string; focusInput: () => void }) {
   const [visible, setVisible] = createSignal(false);
   let trigger: HTMLButtonElement | undefined;
@@ -1001,6 +1013,7 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                           const selectionDisabled = createMemo(() => Boolean(preset().unavailable && !enabled()));
                           const activeModel = () => store.draft!.models.find((m) => cleanModelName(m.model_name) === modelName());
                           const model = () => activeModel() ?? preset();
+                          const effectivePercent = () => model().effective_context_window_percent || 95;
                           const lowContextWindow = () => {
                             const tokens = model().context_window ?? 0;
                             return tokens > 0 && tokens < 50_000;
@@ -1070,21 +1083,23 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                                 </div>
                               </div>
                               <Show when={enabled() && editOpen()}>
-                                <div data-flower-model-editor class="border-t border-border/60 px-3 py-3">
-                                  <Show when={flowerModelNeedsConfiguration(model())}><p role="status" class="mb-3 flower-body-copy text-muted-foreground">{copy().catalog.configurationHint}</p></Show>
-                                  <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
-                                    <div class="md:col-span-2">
-                                      <FlowerFieldLabel>{copy().modelName}</FlowerFieldLabel>
-                                      <Input disabled={store.draft?.type === 'kimi_code'} value={model().model_name} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { model_name: event.currentTarget.value }); }} placeholder="model-name" size="sm" class="w-full font-mono" />
-                                    </div>
-                                    <div class="md:col-span-2">
-                                      <FlowerFieldLabel>{copy().providerModelID}</FlowerFieldLabel>
-                                      <Input disabled={chatGPTSelected() || store.draft?.type === 'ollama' || store.draft?.type === 'kimi_code'} value={model().wire_model_name ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { wire_model_name: event.currentTarget.value || undefined }); }} placeholder={modelName()} size="sm" class="w-full font-mono" />
+                                <div data-flower-model-editor class="@container/editor border-t border-border/60 px-3">
+                                  <Show when={flowerModelNeedsConfiguration(model())}><p role="status" class="pt-3 flower-body-copy text-muted-foreground">{copy().catalog.configurationHint}</p></Show>
+                                  <ModelEditorSection title={copy().catalog.editor.identity} layout="grid gap-3 @[500px]/editor:grid-cols-2">
+                                    <div>
+                                      <FlowerFieldLabel for={`${selectionID}-name`}>{copy().modelName}</FlowerFieldLabel>
+                                      <Input id={`${selectionID}-name`} disabled={store.draft?.type === 'kimi_code'} value={model().model_name} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { model_name: event.currentTarget.value }); }} placeholder="model-name" size="sm" class="w-full font-mono" />
                                     </div>
                                     <div>
-                                      <FlowerFieldLabel hint={flowerModelNeedsConfiguration(model()) ? copy().required : undefined}>{copy().contextWindow}</FlowerFieldLabel>
+                                      <FlowerFieldLabel for={`${selectionID}-wire`}>{copy().providerModelID}</FlowerFieldLabel>
+                                      <Input id={`${selectionID}-wire`} disabled={chatGPTSelected() || store.draft?.type === 'ollama' || store.draft?.type === 'kimi_code'} value={model().wire_model_name ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { wire_model_name: event.currentTarget.value || undefined }); }} placeholder={modelName()} size="sm" class="w-full font-mono" />
+                                    </div>
+                                  </ModelEditorSection>
+                                  <ModelEditorSection title={copy().catalog.editor.limits} layout="grid grid-cols-2 gap-x-3 gap-y-2 @[500px]/editor:grid-cols-3">
+                                    <div>
+                                      <FlowerFieldLabel for={`${selectionID}-context`} hint={flowerModelNeedsConfiguration(model()) ? copy().required : undefined}>{copy().contextWindow}</FlowerFieldLabel>
                                       <div class="relative">
-                                        <Input type="number" ref={contextInput} aria-label={copy().contextWindow} aria-describedby={lowContextWindow() ? contextHintID : undefined} aria-invalid={flowerModelNeedsConfiguration(model()) && !((model().context_window ?? 0) > 0)} min="1" value={model().context_window ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { context_window: Number(event.currentTarget.value) || undefined }); }} placeholder="—" size="sm" class="w-full font-mono" style={{ 'padding-inline-start': lowContextWindow() ? '2.25rem' : undefined }} />
+                                        <Input id={`${selectionID}-context`} type="number" ref={contextInput} aria-label={copy().contextWindow} aria-describedby={lowContextWindow() ? contextHintID : undefined} aria-invalid={flowerModelNeedsConfiguration(model()) && !((model().context_window ?? 0) > 0)} min="1" value={model().context_window ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { context_window: Number(event.currentTarget.value) || undefined }); }} placeholder="—" size="sm" class="w-full pe-14 font-mono" rightIcon={<ModelUnit>{copy().catalog.editor.tokenUnit}</ModelUnit>} style={{ 'padding-inline-start': lowContextWindow() ? '2.25rem' : undefined }} />
                                         <Show when={lowContextWindow()}>
                                           <LowContextHint id={contextHintID} text={copy().catalog.lowContextWarning} focusInput={() => contextInput?.focus()} />
                                         </Show>
@@ -1094,31 +1109,34 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                                       </Show>
                                     </div>
                                     <div>
-                                      <FlowerFieldLabel hint={flowerModelNeedsConfiguration(model()) ? copy().required : undefined}>{copy().maxOutput}</FlowerFieldLabel>
-                                      <Input type="number" aria-label={copy().maxOutput} aria-invalid={flowerModelNeedsConfiguration(model()) && !((model().max_output_tokens ?? 0) > 0)} min="1" value={model().max_output_tokens ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { max_output_tokens: Number(event.currentTarget.value) || undefined }); }} placeholder="—" size="sm" class="w-full font-mono" />
+                                      <FlowerFieldLabel for={`${selectionID}-output`} hint={flowerModelNeedsConfiguration(model()) ? copy().required : undefined}>{copy().maxOutput}</FlowerFieldLabel>
+                                      <Input id={`${selectionID}-output`} type="number" aria-label={copy().maxOutput} aria-invalid={flowerModelNeedsConfiguration(model()) && !((model().max_output_tokens ?? 0) > 0)} min="1" value={model().max_output_tokens ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { max_output_tokens: Number(event.currentTarget.value) || undefined }); }} placeholder="—" size="sm" class="w-full pe-14 font-mono" rightIcon={<ModelUnit>{copy().catalog.editor.tokenUnit}</ModelUnit>} />
                                     </div>
-                                    <div>
-                                      <FlowerFieldLabel>{copy().effectiveContextPercent}</FlowerFieldLabel>
-                                      <Input type="number" value={model().effective_context_window_percent ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { effective_context_window_percent: Number(event.currentTarget.value) || undefined }); }} placeholder="—" size="sm" class="w-full font-mono" />
-                                      <Show when={model().context_window}>
-                                        <p class="mt-1 text-xs text-muted-foreground" data-flower-input-budget>{copy().catalog.usableInput.replace('{count}', formatFlowerTokenCount(Math.max(1, Math.floor((model().context_window ?? 0) * (model().effective_context_window_percent || 95) / 100))))}</p>
-                                      </Show>
+                                    <div class="col-span-full grid grid-cols-[auto_6rem] items-baseline justify-start gap-x-3 @[500px]/editor:col-span-1 @[500px]/editor:block">
+                                      <FlowerFieldLabel for={`${selectionID}-ratio`}>{copy().catalog.editor.ratio}</FlowerFieldLabel>
+                                      <Input id={`${selectionID}-ratio`} type="number" value={model().effective_context_window_percent ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { effective_context_window_percent: Number(event.currentTarget.value) || undefined }); }} placeholder="—" size="sm" class="w-full font-mono" rightIcon={<ModelUnit>%</ModelUnit>} />
                                     </div>
+                                    <Show when={model().context_window}>{tokens => <div class="col-span-full flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded bg-muted/60 px-2.5 py-1 text-xs" data-flower-input-budget>
+                                      <output for={`${selectionID}-context ${selectionID}-ratio`} class="font-medium tabular-nums">{copy().catalog.usableInput.replace('{count}', formatFlowerTokenCount(Math.max(1, Math.floor(tokens() * effectivePercent() / 100))))}</output>
+                                      <span aria-hidden="true" class="font-mono text-[11px] text-muted-foreground">{formatFlowerTokenCount(tokens())} × {effectivePercent()}%</span>
+                                    </div>}</Show>
+                                  </ModelEditorSection>
+                                  <ModelEditorSection title={copy().catalog.editor.capabilities} layout="grid gap-3">
                                     <Show when={preset().status === 'needs_configuration' || model().status === 'needs_configuration' || model().supports_tools !== undefined || model().reasoning_capability?.fixture === 'manual_provider_capability'}>
                                       <ManualModelCapabilities model={model()} type={store.draft!.type} baseURL={store.draft!.base_url || defaultBaseURLForFlowerProviderType(store.draft!.type)} copy={copy().catalog} onChange={patch => { if (modelIndex() >= 0) updateModel(modelIndex(), patch); }} />
                                     </Show>
-                                    <div class="md:col-span-4" data-flower-model-search>
-                                      <FieldInfo label={copy().webSearch} text={copy().catalog.searchModelHint + ' ' + recommended(model().web_search?.recommended_enabled ?? searchPolicy()?.default_model_enabled ?? false)}>
-                                        <Checkbox label={copy().webSearch} size="sm" disabled={!searchPolicy()?.editable}
-                                          checked={model().web_search_enabled ?? model().web_search?.recommended_enabled ?? searchPolicy()?.default_model_enabled ?? false}
-                                          onChange={web_search_enabled => { if (modelIndex() >= 0) updateModel(modelIndex(), { web_search_enabled }); }} />
-                                      </FieldInfo>
-                                      <Show when={!searchPolicy()?.editable} fallback={<Show when={!providerSearch()?.enabled}><p class="flower-body-copy text-muted-foreground">{copy().catalog.searchProviderOff}</p></Show>}><p class="flower-body-copy text-muted-foreground">{copy().catalog.searchNotIntegrated}</p></Show>
-                                    </div>
-                                    <div class="md:col-span-3">
+                                    <div class="flex flex-wrap items-start gap-x-6 gap-y-2">
+                                      <div data-flower-model-search>
+                                        <FieldInfo label={copy().webSearch} text={copy().catalog.searchModelHint + ' ' + recommended(model().web_search?.recommended_enabled ?? searchPolicy()?.default_model_enabled ?? false)}>
+                                          <Checkbox label={copy().webSearch} size="sm" disabled={!searchPolicy()?.editable}
+                                            checked={model().web_search_enabled ?? model().web_search?.recommended_enabled ?? searchPolicy()?.default_model_enabled ?? false}
+                                            onChange={web_search_enabled => { if (modelIndex() >= 0) updateModel(modelIndex(), { web_search_enabled }); }} />
+                                        </FieldInfo>
+                                        <Show when={!searchPolicy()?.editable} fallback={<Show when={!providerSearch()?.enabled}><p class="flower-body-copy text-muted-foreground">{copy().catalog.searchProviderOff}</p></Show>}><p class="flower-body-copy text-muted-foreground">{copy().catalog.searchNotIntegrated}</p></Show>
+                                      </div>
                                       <Checkbox checked={flowerModelSupportsImage(model().input_modalities)} onChange={(enabled) => { if (modelIndex() >= 0) updateModel(modelIndex(), { input_modalities: enabled ? ['text', 'image'] : ['text'] }); }} label={copy().imageInput} size="sm" />
                                     </div>
-                                  </div>
+                                  </ModelEditorSection>
                                 </div>
                               </Show>
                             </div>

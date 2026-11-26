@@ -39,8 +39,8 @@ export const FlowerSubSectionHeader: Component<{
   </div>;
 };
 
-export const FlowerFieldLabel: Component<{ children: JSX.Element; hint?: string }> = (props) => (
-  <label class="mb-1.5 flex min-w-0 items-center justify-between gap-2">
+export const FlowerFieldLabel: Component<{ children: JSX.Element; hint?: string; for?: string }> = (props) => (
+  <label for={props.for} class="mb-1.5 flex min-w-0 items-center justify-between gap-2">
     <span class="text-xs font-medium text-muted-foreground">{props.children}</span>
     <Show when={props.hint}>
       <span class="truncate text-[11px] text-muted-foreground/70">{props.hint}</span>

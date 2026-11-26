@@ -29,7 +29,7 @@ export function ManualModelCapabilities(props: Readonly<{
   model: FlowerProviderModel; type: FlowerProviderType; baseURL: string; copy: ModelCatalogCopy;
   disabled?: boolean; onChange: (patch: Partial<FlowerProviderModel>) => void;
 }>) {
-  return <div class="space-y-3 md:col-span-3">
+  return <div class="grid grid-cols-2 items-end gap-3">
     <label class="block space-y-1">
       <span class="text-xs font-medium">{props.copy.tools}</span>
       <Select class="h-8" ariaLabel={props.copy.tools}

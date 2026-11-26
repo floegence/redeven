@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower provider setup and account selection
 tags: [ai, flower, settings, authentication]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Provider dialogs keep explicit access methods, keys, accounts and model selectio
 OpenAI offers API keys or verified local ChatGPT accounts. Registration and model selection stay independent; endpoints stay flat and permissions unchanged.
 
 For a positive model context window below 50,000 tokens, the editor shows a warning icon inside the input. Hover, keyboard focus, or tap reveals the advisory without moving other fields. The warning does not change validation or prevent saving.
+
+The expanded model row groups identity, context/output, and capabilities at the available editor width. Usable input follows the context window and effective percentage (95% when unset), independently of maximum output. Edits remain in the provider draft until the existing provider save.
 
 ### Kimi
 One Kimi choice offers API or Kimi Code. Drafts isolate keys, endpoints and models; close clears them. Switching rejects stale discovery. Saved methods stay fixed; add another connection to change service. Cards label methods; IDs, aliases, selections and history stay unchanged.
