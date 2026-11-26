@@ -121,6 +121,10 @@ func TestFlowerSubagentForkAndIndependentRootCannotControlSourceChildren(t *test
 			if err != nil || waited["reason"] != "missing" || waited["found_count"] != 0 {
 				t.Fatalf("foreign wait=%#v err=%v", waited, err)
 			}
+			awaited, err := adapter.manage(t.Context(), "await-foreign", map[string]any{"action": subagentActionAwait, "ids": []any{f.child.String()}})
+			if err != nil || awaited["reason"] != "missing" || awaited["found_count"] != 0 {
+				t.Fatalf("foreign await=%#v err=%v", awaited, err)
+			}
 			closed, err := adapter.closeAll(t.Context(), "foreign-close-all", nil)
 			if err != nil || closed["closed_count"] != 0 {
 				t.Fatalf("foreign close_all=%#v err=%v", closed, err)

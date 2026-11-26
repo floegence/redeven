@@ -9,6 +9,8 @@ reviewed_at: "2026-11-01"
 
 Floret owns canonical child reports/events and admission; UI owns pages/bodies/disclosure only. Reading wakes neither task. Every full read rechecks recipient authority and canonical fixed-range paging. The parent transcript merges messages, anchored decorations and events by published canonical_ordinal on the queried Path; received time is display-only.
 
+A parent awaiting selected child results has one in-flight wait Activity with the selected targets. Other child receipts may appear while it remains open; neither an ordinary receipt nor elapsed wall time starts a parent turn.
+
 # Contract
 
 Published Floret v7.61.0 supplies optional parent_turn_id from canonical receipt order.

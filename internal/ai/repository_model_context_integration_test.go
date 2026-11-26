@@ -96,7 +96,7 @@ func TestModelContextGitChangesStayInToolHistory(t *testing.T) {
 		"git add README.md && printf 'untracked\n' > scratch.txt",
 		"git checkout -b context-changed && git branch --set-upstream-to=context-upstream && git -c user.name=Tester -c user.email=tester@example.com commit -m 'record staged edit'",
 		"git branch --unset-upstream && git add second.txt && git reset HEAD -- second.txt",
-		"git status --short --branch && git diff -- second.txt",
+		"git --no-pager -c color.ui=false status --short --branch && git --no-pager -c color.ui=false diff -- second.txt",
 	}
 	var mu sync.Mutex
 	var requests []map[string]any

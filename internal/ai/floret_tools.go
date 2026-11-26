@@ -725,7 +725,7 @@ func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.Reso
 				for _, id := range collectInspectTargets(args) {
 					out = append(out, fltools.ResourceRef{Kind: "subagent_thread", Value: id})
 				}
-			} else if action == subagentActionWait {
+			} else if action == subagentActionWait || action == subagentActionAwait {
 				for _, id := range normalizeSubagentThreadIDs(args["ids"]) {
 					out = append(out, fltools.ResourceRef{Kind: "subagent_thread", Value: id})
 				}
@@ -2002,6 +2002,9 @@ func activityPayloadForRenderer(renderer fltools.ActivityRenderer, payload map[s
 
 func subAgentOperationActivityPayload(payload map[string]any, status string, activityError *fltools.ActivityError) fltools.SubAgentOperationActivityPayload {
 	action := fltools.SubAgentOperationAction(strings.TrimSpace(anyToString(payload["action"])))
+	if action == subagentActionAwait {
+		action = fltools.SubAgentOperationWait
+	}
 	requestedIDs := subAgentOperationRequestedIDs(payload)
 	targets := subAgentOperationTargets(payload, requestedIDs)
 	requestedCount := readIntField(payload, "requested_count")

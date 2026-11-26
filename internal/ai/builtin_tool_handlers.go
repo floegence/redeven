@@ -440,7 +440,7 @@ func subagentsToolInputSchema() map[string]any {
 		"properties": map[string]any{
 			"action": map[string]any{
 				"type": "string",
-				"enum": []string{"spawn", "send_input", "wait", "list", "status", "inspect", "close", "close_all"},
+				"enum": []string{"spawn", "send_input", "await", "wait", "list", "status", "inspect", "close", "close_all"},
 			},
 			"task_name": map[string]any{
 				"type":        "string",
@@ -457,9 +457,10 @@ func subagentsToolInputSchema() map[string]any {
 			"ids": map[string]any{
 				"type":        "array",
 				"items":       map[string]any{"type": "string"},
-				"description": "Nonempty child references required for wait; optional for status/inspect. For status/inspect, target and ids form a deduplicated union, target first. No other action accepts ids.",
+				"description": "Nonempty child references required for await and wait; optional for status/inspect. For status/inspect, target and ids form a deduplicated union, target first. No other action accepts ids.",
 			},
 			"timeout_ms":   map[string]any{"type": "integer", "minimum": 10000, "maximum": 1200000, "description": "Optional for wait only; defaults to 300000 ms."},
+			"until":        map[string]any{"type": "string", "enum": []string{"all", "any"}, "description": "Optional for await only. Defaults to all; any returns when at least one selected execution settles."},
 			"target":       map[string]any{"type": "string", "description": "Required for send_input and close; optional for status/inspect, combined with ids. No other action accepts target. Use a direct child reference returned by subagent_manage."},
 			"scope":        map[string]any{"type": "string", "enum": []string{"current_thread"}, "description": "Optional for close_all only; defaults to current_thread. All unfinished direct children of this parent thread, including earlier turns; no target, ids or list filters."},
 			"running_only": map[string]any{"type": "boolean", "description": "Optional for list only; true excludes terminal children. Defaults to false."},
@@ -730,7 +731,7 @@ func builtInToolDefinitions() []ToolDef {
 		},
 		{
 			Name:         "subagent_manage",
-			Description:  "Manage direct child threads; inherited history does not transfer ownership. spawn requires task_name, task_description and message (task instructions and execution authorization). context_mode: mission_only (default) or full_history. send_input requires target and message: steers an active child or starts a new turn when idle, including after completion. close requires target; close_all cancels all unfinished direct children of the current parent thread, including earlier turns. Neither deletes threads or history; later send_input can continue them. accepted/accepted_count confirms cancellation admission; stopped/stopped_count (also closed/closed_count) confirms settled execution, not rollback of child effects. Already-terminal children are not counted. status/inspect require target or ids (deduplicated union, target first); wait requires ids. Fields apply only to their documented actions; omit all others. status returns metadata. wait returns on child events; wait/inspect include available complete reports in handoffs[].content and failures in items[].failure.",
+			Description:  "Manage direct child threads; inherited history does not transfer ownership. spawn requires task_name, task_description and message (task instructions and execution authorization). context_mode: mission_only (default) or full_history. send_input requires target and message: steers an active child or starts a new turn when idle, including after completion. close requires target; close_all cancels all unfinished direct children of the current parent thread, including earlier turns. Neither deletes threads or history; later send_input can continue them. accepted/accepted_count confirms cancellation admission; stopped/stopped_count (also closed/closed_count) confirms settled execution, not rollback of child effects. Already-terminal children are not counted. status/inspect require target or ids (deduplicated union, target first); await and wait require ids. Fields apply only to their documented actions; omit all others. status returns metadata. Do independent work first. When only child results remain, await the remaining ids once (until: all by default, or any). Do not poll or end the answer while waiting. Use bounded wait for a real timed decision; it also returns on child events. await/wait/inspect include available complete reports in handoffs[].content and failures in items[].failure.",
 			InputSchema:  toSchema(subagentsToolInputSchema()),
 			Mutating:     false,
 			Visibility:   ToolVisibilityDelegationControl,

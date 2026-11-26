@@ -1587,7 +1587,7 @@ func (r *run) handleToolCall(ctx context.Context, toolID string, toolName string
 		if errors.Is(toolErrRaw, context.Canceled) {
 			// A returned local read only observed bytes; canceling it has no
 			// uncertain process effect. Command execution still requires exit proof.
-			outcome.cancellationConfirmed = toolName == "terminal_read" && !r.shouldRouteTargetTool(toolName)
+			outcome.cancellationConfirmed = toolName == "terminal_read" && !r.shouldRouteTargetTool(toolName) || errors.Is(toolErrRaw, errSubagentWaitStopped)
 			setToolError(&aitools.ToolError{Code: aitools.ErrorCodeCanceled, Message: "Canceled", Retryable: false}, partial)
 			return outcome, nil
 		}

@@ -160,6 +160,7 @@ func validateSubagentsArgsByAction(action string, args map[string]any) error {
 		subagentActionSpawn:     {"task_name", "task_description", "message", "context_mode", "title", "objective"},
 		subagentActionSendInput: {"target", "message"},
 		subagentActionWait:      {"ids", "timeout_ms"},
+		subagentActionAwait:     {"ids", "until"},
 		subagentActionList:      {"running_only", "limit"},
 		subagentActionStatus:    {"target", "ids"},
 		subagentActionInspect:   {"target", "ids"},
@@ -203,6 +204,14 @@ func validateSubagentsArgsByAction(action string, args map[string]any) error {
 		}
 		if strings.TrimSpace(anyToString(args["message"])) == "" {
 			return invalidSubagentArguments("invalid_arguments.subagents.spawn_requires_message", "spawn requires message", nil)
+		}
+		return nil
+	case subagentActionAwait:
+		if len(normalizeSubagentThreadIDs(args["ids"])) == 0 {
+			return invalidSubagentArguments("invalid_arguments.subagents.await_requires_ids", "await requires ids", nil)
+		}
+		if until := args["until"]; until != nil && until != "any" && until != "all" {
+			return invalidSubagentArguments("invalid_arguments.subagents.await_until", "until must be any or all", nil)
 		}
 		return nil
 	case subagentActionWait:

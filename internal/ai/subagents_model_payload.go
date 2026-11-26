@@ -41,7 +41,7 @@ func compactSubagentModelData(data map[string]any) {
 					delete(item, key)
 				}
 			}
-			if data["action"] == subagentActionSpawn || data["action"] == subagentActionWait {
+			if data["action"] == subagentActionSpawn || data["action"] == subagentActionWait || data["action"] == subagentActionAwait {
 				delete(item, "task_description")
 			}
 			id, _ := item["thread_id"].(string)

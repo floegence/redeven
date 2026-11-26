@@ -21,6 +21,7 @@ it('keeps a real loop failure visible after a declined tool and exposes only saf
     expect(card.textContent).not.toContain('private raw error');
     expect(card.querySelector('pre')?.textContent).toBe(detail);
     card.querySelector<HTMLButtonElement>('.flower-failure-label')!.click();
+    expect(card.querySelector<HTMLElement>('.flower-error-details')?.hidden).toBe(false);
     card.querySelector<HTMLButtonElement>('.flower-error-details button')!.click();
     await waitFor(() => writeText.mock.calls.length === 1);
     expect(writeText).toHaveBeenCalledWith(detail);

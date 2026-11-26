@@ -102,7 +102,7 @@ func TestToolContractClarityAtProviderBoundary(t *testing.T) {
 					t.Errorf("subagent_manage gained provider-dependent root %s", keyword)
 				}
 			}
-			for field, phrase := range map[string]string{"task_name": "Required for spawn", "task_description": "Required for spawn", "message": "4000 UTF-8 bytes", "target": "Required for send_input and close", "ids": "required for wait", "scope": "Optional for close_all only", "limit": "Optional for list only", "running_only": "Optional for list only", "timeout_ms": "Optional for wait only"} {
+			for field, phrase := range map[string]string{"task_name": "Required for spawn", "task_description": "Required for spawn", "message": "4000 UTF-8 bytes", "target": "Required for send_input and close", "ids": "required for await and wait", "scope": "Optional for close_all only", "limit": "Optional for list only", "running_only": "Optional for list only", "timeout_ms": "Optional for wait only", "until": "Optional for await only"} {
 				property := subagentsSchema["properties"].(map[string]any)[field].(map[string]any)
 				if !strings.Contains(fmt.Sprint(property["description"]), phrase) {
 					t.Errorf("subagent_manage.%s omits %q", field, phrase)

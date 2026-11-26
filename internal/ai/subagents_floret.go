@@ -30,6 +30,7 @@ const (
 
 	subagentActionSpawn     = "spawn"
 	subagentActionWait      = "wait"
+	subagentActionAwait     = "await"
 	subagentActionList      = "list"
 	subagentActionStatus    = string(fltools.SubAgentOperationStatus)
 	subagentActionInspect   = "inspect"
@@ -64,6 +65,7 @@ type subagentSnapshot struct {
 	Status             string
 	Failure            *flruntime.ThreadTurnFailure
 	LatestTurnID       string
+	LatestRunID        string
 	LastMessagePreview string
 	WaitingPrompt      string
 	Attention          flruntime.AttentionSummary
@@ -118,7 +120,7 @@ func (runtime *floretSubagentRuntime) manage(ctx context.Context, toolCallID str
 	switch action {
 	case subagentActionSpawn:
 		return runtime.spawn(ctx, toolCallID, args)
-	case subagentActionWait:
+	case subagentActionWait, subagentActionAwait:
 		return runtime.wait(ctx, args)
 	case subagentActionList:
 		return runtime.list(ctx, args)
@@ -564,6 +566,10 @@ func (runtime *floretSubagentRuntime) closeAll(ctx context.Context, toolCallID s
 	return out, cancelErr
 }
 
+// Only the synchronous observation owner can confirm that a stopped waiter
+// has returned. This says nothing about effects of any selected child.
+var errSubagentWaitStopped = fmt.Errorf("subagent observation stopped: %w", context.Canceled)
+
 func (runtime *floretSubagentRuntime) wait(ctx context.Context, args map[string]any) (map[string]any, error) {
 	_, parent, threads, err := runtime.boundaries()
 	if err != nil {
@@ -580,9 +586,22 @@ func (runtime *floretSubagentRuntime) wait(ctx context.Context, args map[string]
 		return nil, errors.New("subagent thread waiting is unavailable")
 	}
 	parentID := identity.ThreadID(parent.threadID)
-	result, err := waiter.WaitThreads(ctxOrBackground(ctx), flruntime.WaitThreadsInput{
+	in := flruntime.WaitThreadsInput{
 		Scope: flruntime.ThreadScope{ParentID: &parentID}, ThreadIDs: ids, Timeout: time.Duration(effective) * time.Millisecond, PendingParentEvents: true,
-	})
+	}
+	action := subagentActionWait
+	if strings.EqualFold(strings.TrimSpace(anyToString(args["action"])), subagentActionAwait) {
+		action = subagentActionAwait
+		in.Timeout, in.PendingParentEvents = 0, false
+		in.Until = flruntime.ThreadWaitAll
+		if args["until"] != nil {
+			in.Until = flruntime.ThreadWaitUntil(anyToString(args["until"]))
+		}
+	}
+	result, err := waiter.WaitThreads(ctxOrBackground(ctx), in)
+	if errors.Is(err, context.Canceled) {
+		return nil, errSubagentWaitStopped
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -603,18 +622,29 @@ func (runtime *floretSubagentRuntime) wait(ctx context.Context, args map[string]
 	}
 	items := boundedSubagentStatusItems(snapshots)
 	handoffs, err := completedSubagentHandoffs(ctxOrBackground(ctx), threads, snapshots)
+	if errors.Is(err, context.Canceled) {
+		return nil, errSubagentWaitStopped
+	}
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]any{
-		"status": "ok", "action": subagentActionWait, "ids": targets, "target_ids": targets,
-		"requested_timeout_ms": requested, "effective_timeout_ms": effective,
-		"timeout_ms": effective, "timeout_source": source, "timed_out": timedOut,
+		"status": "ok", "action": action, "ids": targets, "target_ids": targets,
 		"items": items, "handoffs": handoffs, "reason": reason, "events": eventPage,
 		"selected_ids": selectedIDs, "missing_ids": result.MissingThreadIDs,
 		"counts": subagentModelStatusCounts(items), "agent_count": len(items),
-		"requested_count": len(items) + len(result.MissingThreadIDs),
+		"requested_count": len(items) + len(result.MissingThreadIDs) + len(result.UnavailableThreadIDs),
 		"found_count":     len(items), "missing_count": len(result.MissingThreadIDs),
+	}
+	if action == subagentActionAwait {
+		out["until"] = string(in.Until)
+		delete(out, "events")
+		if len(result.UnavailableThreadIDs) != 0 {
+			out["unavailable_ids"] = result.UnavailableThreadIDs
+		}
+	} else {
+		out["requested_timeout_ms"], out["effective_timeout_ms"] = requested, effective
+		out["timeout_ms"], out["timeout_source"], out["timed_out"] = effective, source, timedOut
 	}
 	return out, nil
 }
@@ -755,6 +785,9 @@ func completedSubagentHandoffs(ctx context.Context, threads flruntime.ThreadServ
 		if view.ThreadID != threadID {
 			return nil, fmt.Errorf("completed SubAgent handoff identity mismatch: got %q, want %q", view.ThreadID, threadID)
 		}
+		if snapshot.LatestTurnID == "" || snapshot.LatestRunID == "" || view.TurnID.String() != snapshot.LatestTurnID || view.RunID.String() != snapshot.LatestRunID {
+			return nil, fmt.Errorf("completed SubAgent %q no longer matches selected execution %q/%q", threadID, snapshot.LatestTurnID, snapshot.LatestRunID)
+		}
 		if view.Activity != flruntime.ThreadActivityIdle || view.LastOutcome == nil || *view.LastOutcome != flruntime.TurnOutcomeCompleted {
 			return nil, fmt.Errorf("completed SubAgent %q no longer has a completed current turn", threadID)
 		}
@@ -772,12 +805,12 @@ func completedSubagentHandoffs(ctx context.Context, threads flruntime.ThreadServ
 }
 
 func finalSubagentAssistantItem(view flruntime.ThreadView) (flruntime.ThreadItem, bool) {
-	if view.TurnID == "" {
+	if view.TurnID == "" || view.RunID == "" {
 		return flruntime.ThreadItem{}, false
 	}
 	for index := len(view.Items) - 1; index >= 0; index-- {
 		item := view.Items[index]
-		if item.Kind != flruntime.ThreadItemAssistant || item.Live || item.TurnID != view.TurnID || item.RunID == "" || strings.TrimSpace(item.Text) == "" {
+		if item.Kind != flruntime.ThreadItemAssistant || item.Live || item.TurnID != view.TurnID || item.RunID != view.RunID || strings.TrimSpace(item.Text) == "" {
 			continue
 		}
 		return item, true
@@ -812,7 +845,7 @@ func subagentSnapshotFromSummary(summary flruntime.ThreadSummary) subagentSnapsh
 	view := flruntime.ThreadView{
 		ThreadID: summary.ID, Activity: summary.Activity, Attention: summary.Attention,
 		LastOutcome: summary.LastOutcome, Failure: summary.Failure,
-		TurnID: summary.TurnID, Queue: make([]flruntime.QueuedInput, summary.QueueCount),
+		TurnID: summary.TurnID, RunID: summary.RunID, Queue: make([]flruntime.QueuedInput, summary.QueueCount),
 	}
 	snapshot := subagentSnapshotFromThread(summary, view)
 	snapshot.LastMessagePreview = strings.TrimSpace(summary.LastItemPreview)
@@ -871,7 +904,7 @@ func subagentSnapshotFromThread(summary flruntime.ThreadSummary, view flruntime.
 		HostProfileRef: summary.HostProfileRef,
 		ContextMode:    normalizeSubagentContextMode(summary.ForkMode),
 		Attention:      view.Attention,
-		Status:         status, Failure: view.Failure, LatestTurnID: view.TurnID.String(), LastMessagePreview: truncateRunes(lastMessage, 160), WaitingPrompt: waitingPrompt,
+		Status:         status, Failure: view.Failure, LatestTurnID: view.TurnID.String(), LatestRunID: view.RunID.String(), LastMessagePreview: truncateRunes(lastMessage, 160), WaitingPrompt: waitingPrompt,
 		QueuedInputs: len(view.Queue), CreatedAtMS: timeUnixMS(summary.CreatedAt), UpdatedAtMS: timeUnixMS(summary.UpdatedAt),
 		Closed: closed, CanSendInput: !closed, CanInterrupt: view.Activity == flruntime.ThreadActivityActive,
 		CanClose: !closed,

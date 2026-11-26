@@ -66,6 +66,29 @@ func TestFloretSubagentResultActivityPreservesEveryTargetAndOutcome(t *testing.T
 	}
 }
 
+func TestFloretSubagentAwaitActivityKeepsSelectedChildren(t *testing.T) {
+	args := map[string]any{"action": "await", "until": "all", "ids": []any{"thread-orca", "thread-t3"}}
+	call := toolStartActivityPresentation("subagent_manage", args)
+	if call == nil || call.Renderer != fltools.ActivityRendererSubAgentOperation {
+		t.Fatalf("start=%+v", call)
+	}
+	started, ok := call.Payload.(fltools.SubAgentOperationActivityPayload)
+	if !ok || started.Action != fltools.SubAgentOperationWait || started.RequestedCount != 2 || len(started.Targets) != 2 || started.Targets[1].ThreadID != "thread-t3" || started.TimedOut {
+		t.Fatalf("start payload=%+v", started)
+	}
+	result, err := floretActivityForToolResult(nil, ToolResult{ToolID: "await-children", ToolName: "subagent_manage", Status: toolResultStatusSuccess, activityInput: args, Data: map[string]any{
+		"action": "await", "ids": args["ids"], "requested_count": 2, "completed_count": 2,
+		"items": []any{map[string]any{"thread_id": "thread-t3", "task_name": "T3", "status": "completed"}, map[string]any{"thread_id": "thread-orca", "task_name": "Orca", "status": "completed"}},
+	}})
+	if err != nil || result == nil {
+		t.Fatalf("result=%+v %v", result, err)
+	}
+	finished, ok := result.Payload.(fltools.SubAgentOperationActivityPayload)
+	if !ok || finished.Action != fltools.SubAgentOperationWait || len(finished.Targets) != 2 || finished.Targets[0].TaskName != "Orca" || finished.Targets[1].TaskName != "T3" || finished.TimedOut {
+		t.Fatalf("result payload=%+v", finished)
+	}
+}
+
 func TestFloretSubagentFailureActivityPreservesCallActionAndTargets(t *testing.T) {
 	t.Parallel()
 

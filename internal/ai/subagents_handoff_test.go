@@ -245,6 +245,10 @@ func TestFloretSubagentInspectKeepsActiveAndMissingTargetsStatusOnly(t *testing.
 func TestFloretSubagentCompletedHandoffFailsClosed(t *testing.T) {
 	now := time.Now()
 	summary := completedSubagentTestSummary("thread-complete", "Complete", "preview", now)
+	replacement := summary
+	replacement.RunID = "replacement-run"
+	wrongItem := completedSubagentTestView(summary, "replacement body")
+	wrongItem.Items[1].RunID = replacement.RunID
 
 	tests := []struct {
 		name    string
@@ -252,6 +256,8 @@ func TestFloretSubagentCompletedHandoffFailsClosed(t *testing.T) {
 		viewErr error
 	}{
 		{name: "view read", viewErr: errors.New("view unavailable")},
+		{name: "reassigned execution", view: completedSubagentTestView(replacement, "replacement body")},
+		{name: "assistant from different run", view: wrongItem},
 		{name: "identity mismatch", view: completedSubagentTestView(completedSubagentTestSummary("thread-other", "Other", "preview", now), "report")},
 		{name: "missing final assistant", view: flruntime.ThreadView{ThreadID: summary.ID, TurnID: summary.TurnID, RunID: summary.RunID, Activity: flruntime.ThreadActivityIdle, LastOutcome: summary.LastOutcome}},
 	}

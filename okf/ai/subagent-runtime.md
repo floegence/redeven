@@ -3,16 +3,18 @@ type: AI Tool Contract
 title: Flower child runtime and parent event boundary
 tags: [ai, floret, subagent_manage, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
-Floret owns canonical child threads, reports and parent events. Its flat provider schema requires spawn(task_name,task_description,message), send_input(target,message), close(target) and wait(ids); status/inspect deduplicate target then ids. Admission and settled child outcomes remain distinct. Redeven projects those facts without introducing another child lifecycle or replay authority.
+Floret owns canonical child threads, reports and parent events. Flower exposes spawn(task_name,task_description,message), send_input(target,message), close(target), await(ids) and wait(ids); status/inspect deduplicate target then ids. Admission and settled child outcomes remain distinct. Redeven projects those facts without introducing another child lifecycle or replay authority.
 
 # Contract
 
 ## Child runtime
-subagent_manage supports spawn, send_input, wait, list, status, inspect, close and close_all. Reject non-null fields from other actions, including empty filters, before resources/authorization; strict-provider null means omission. The same pure action decoder owns bounded model correction in published Floret v7.107.9. Rejected calls are not actionable Activity; valid values stay unchanged. Child scope, stale targets, storage and permission checks remain execution checks, never correction or replay authority.
+subagent_manage supports spawn, send_input, await, wait, list, status, inspect, close and close_all. Reject non-null fields from other actions, including empty filters, before resources/authorization; strict-provider null means omission. The same pure action decoder owns bounded model correction. Rejected calls are not actionable Activity; valid values stay unchanged. Child scope, stale targets, storage and permission checks remain execution checks, never correction or replay authority.
+
+Use `await` for remaining dependencies: `until` defaults to `all`; `any` returns the ready batch. Floret v7.128.0 freezes child executions on the first scoped read. No observation timer or idle-parent wake; attention, failure, replacement, deletion and steering can return early. Handoff reads match the selected thread, turn and run, including the final assistant item. Activity uses the existing localized wait renderer and selected targets. `wait` retains bounded observation for timed decisions. User Stop targets owned descendants, not the await selection.
 
 send_input steers active work or starts an idle turn, including after completion/cancellation. close cancels one child; close_all covers unfinished direct children across parent turns under current_thread (default). Reject current_run and list/target filters. Neither deletes history nor includes descendants.
 
