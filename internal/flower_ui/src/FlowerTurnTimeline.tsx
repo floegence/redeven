@@ -316,6 +316,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const subscribeContinuation = createFlowerMembershipSubscriptions(() => sequences().continuingEntries);
   const subscribeGroupedEntry = createFlowerMembershipSubscriptions(() => sequences().groupedEntries);
   const [previewSlots, setPreviewSlot] = createStore<Record<string, HTMLSpanElement | undefined>>({});
+  const demandedGroups = new Map<string, FlowerToolSequence>();
   const sequenceContext = {
     previewSlot: (key: string) => previewSlots[key],
     bindPreview: (key: string, slot: HTMLSpanElement) => {
@@ -323,7 +324,13 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       onCleanup(() => { if (previewSlots[key] === slot) setPreviewSlot(key, undefined); });
     },
     standaloneActive: createFlowerMembershipSubscriptions(() => sequences().standaloneActiveTools),
-    demand: (group: FlowerToolSequence, expanded: boolean) => props.onSequenceDemand?.(group, expanded),
+    demand: (group: FlowerToolSequence, expanded: boolean) => {
+      // Prepending can register the new header before the old header releases.
+      if (expanded) demandedGroups.set(group.key, group);
+      else if (demandedGroups.get(group.key) === group) demandedGroups.delete(group.key);
+      else return;
+      props.onSequenceDemand?.(group, expanded);
+    },
     ...sequenceLayout,
     subscribeProcess,
     subscribe: createFlowerSequenceSubscriptions(sequences),
