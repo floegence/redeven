@@ -342,6 +342,9 @@ func clearFlowerHistoryInterestLocked(s *Service, subscriber *flowerLiveSubscrib
 		}
 		interest.pending = nil
 	}
+	if !child {
+		delete(subscriber.workspaceFacts, identity.ThreadID(interest.threadID))
+	}
 	interest.threadID = ""
 	if interest.cancel != nil {
 		interest.cancel()

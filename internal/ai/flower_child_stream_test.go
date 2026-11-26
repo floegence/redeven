@@ -82,7 +82,7 @@ func TestFlowerChildStreamsOnlyDeliverChangedWorkspaceStatus(t *testing.T) {
 			t.Fatalf("lost boundary at %d", update.ViewVersion)
 		}
 	}
-	if len(late.childFacts) != 0 {
+	if len(late.workspaceFacts) != 0 {
 		t.Fatal("retained settled child")
 	}
 }
@@ -96,4 +96,54 @@ func BenchmarkFlowerWorkspaceChildGrowth(b *testing.B) {
 		update.Facts.RunProgress.Request.EstimatedOutputTokens++
 		service.broadcastFlowerRuntimeUpdate("endpoint", "parent", update)
 	}
+}
+
+func TestFlowerObservedRootDeliversChangedWorkspaceStatus(t *testing.T) {
+	service, reader := childStreamFixture()
+	background := childStreamSubscriber()
+	service.flowerLiveSubscribers[2] = background
+	service.flowerLiveSubscribersByEndpoint["endpoint"]++
+	root := childStreamUpdate(0, 1)
+	reader.history = flowerHistoryInterest{threadID: root.ThreadID.String(), subscription: &flruntime.ThreadUpdateSubscription{}, revision: 1}
+	drain := func(subscriber *flowerLiveSubscriber) int {
+		count := len(subscriber.queue)
+		for _, batch := range subscriber.queue {
+			releaseFlowerLiveBatchLocked(service, subscriber, batch)
+		}
+		subscriber.queue = nil
+		return count
+	}
+	check := func(version uint64, expected int) {
+		t.Helper()
+		root.BaseVersion, root.ViewVersion = version-1, version
+		root.Facts.RunProgress.Request.EstimatedOutputTokens = int64(version)
+		service.broadcastFlowerRuntimeUpdate("endpoint", "", root)
+		if got := drain(reader); got != expected {
+			t.Fatalf("observed root version %d: got %d workspace notifications, want %d", version, got, expected)
+		}
+		if got := drain(background); got != 1 {
+			t.Fatalf("background root version %d: got %d workspace notifications, want one", version, got)
+		}
+	}
+	check(1, 1)
+	check(2, 0)
+	root.Facts.Attention.ApprovalCount++
+	check(3, 1)
+	root.Facts.RunProgress.Request.AttemptEpoch++
+	check(4, 1)
+	firstOutput := time.Unix(2, 0).UTC()
+	root.Facts.RunProgress.Request.FirstOutputAt = &firstOutput
+	check(5, 1)
+	check(6, 0)
+	reader.history.pending = &flowerHistoryPending{revision: 2}
+	check(7, 1)
+	reader.history.pending = nil
+	reader.history.revision = 2
+	check(8, 1)
+	check(9, 0)
+	clearFlowerHistoryInterestLocked(service, reader, &reader.history, false)
+	check(10, 1)
+	reader.history = flowerHistoryInterest{threadID: root.ThreadID.String(), subscription: &flruntime.ThreadUpdateSubscription{}, revision: 3}
+	check(11, 1)
+	check(12, 0)
 }
