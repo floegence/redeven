@@ -412,6 +412,127 @@ export const redevenWireSchemas = {
     "properties": {
       "ok": {
         "kind": "boolean"
+      },
+      "status": {
+        "kind": "union",
+        "options": [
+          {
+            "kind": "literal",
+            "value": "stopping"
+          },
+          {
+            "kind": "literal",
+            "value": "suppressed"
+          },
+          {
+            "kind": "literal",
+            "value": "ended"
+          },
+          {
+            "kind": "literal",
+            "value": "partial"
+          }
+        ]
+      },
+      "result": {
+        "kind": "object",
+        "properties": {
+          "admitted": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "null"
+              },
+              {
+                "kind": "array",
+                "item": {
+                  "kind": "object",
+                  "properties": {
+                    "thread_id": {
+                      "kind": "string"
+                    },
+                    "turn_id": {
+                      "kind": "string"
+                    },
+                    "run_id": {
+                      "kind": "string"
+                    }
+                  },
+                  "required": [
+                    "run_id",
+                    "thread_id",
+                    "turn_id"
+                  ]
+                }
+              }
+            ]
+          },
+          "already_ended": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "null"
+              },
+              {
+                "kind": "array",
+                "item": {
+                  "kind": "object",
+                  "properties": {
+                    "thread_id": {
+                      "kind": "string"
+                    },
+                    "turn_id": {
+                      "kind": "string"
+                    },
+                    "run_id": {
+                      "kind": "string"
+                    }
+                  },
+                  "required": [
+                    "run_id",
+                    "thread_id",
+                    "turn_id"
+                  ]
+                }
+              }
+            ]
+          },
+          "suppressed": {
+            "kind": "union",
+            "options": [
+              {
+                "kind": "null"
+              },
+              {
+                "kind": "array",
+                "item": {
+                  "kind": "object",
+                  "properties": {
+                    "thread_id": {
+                      "kind": "string"
+                    },
+                    "turn_id": {
+                      "kind": "string"
+                    },
+                    "run_id": {
+                      "kind": "string"
+                    }
+                  },
+                  "required": [
+                    "run_id",
+                    "thread_id",
+                    "turn_id"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "admitted",
+          "already_ended",
+          "suppressed"
+        ]
       }
     },
     "required": [

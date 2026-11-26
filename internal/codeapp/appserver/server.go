@@ -6094,7 +6094,11 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
 				return
 			}
-			g.appendAudit(meta, "ai_thread_cancel", "success", map[string]any{"thread_id": threadID}, nil)
+			auditOutcome := "success"
+			if !resp.OK {
+				auditOutcome = "partial"
+			}
+			g.appendAudit(meta, "ai_thread_cancel", auditOutcome, map[string]any{"thread_id": threadID, "status": resp.Status}, nil)
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
 			return
 

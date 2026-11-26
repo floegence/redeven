@@ -1,4 +1,4 @@
-import { toWireAIStopThreadRequest } from './ai';
+import { fromWireAIStopThreadResponse, toWireAIStopThreadRequest } from './ai';
 import { describe, expect, it } from 'vitest';
 import {
   fromWireAIEventNotify,
@@ -193,3 +193,11 @@ describe('Redeven v1 AI codec', () => {
   expect(toWireAIStopThreadRequest({ threadId: ' thread ', expectedTurnId: 'turn', expectedRunId: 'run', clientRequestId: 'stop-action' }))
     .toEqual({ thread_id: 'thread', expected_turn_id: 'turn', expected_run_id: 'run', client_request_id: 'stop-action' });
  });
+it('preserves frozen descendant identities and partial evidence on the Stop RPC', () => {
+  const target = { threadId: 'leaf', turnId: 'turn', runId: 'run' };
+  const wire = { thread_id: 'leaf', turn_id: 'turn', run_id: 'run' };
+  expect(toWireAIStopThreadRequest({ threadId: 'root', clientRequestId: 'click', subtree: { threadId: 'root', requestKey: 'key', targets: [target] } }).subtree)
+    .toEqual({ thread_id: 'root', request_key: 'key', targets: [wire] });
+  expect(fromWireAIStopThreadResponse({ ok: false, status: 'partial', result: { admitted: [wire], suppressed: null, already_ended: null } }))
+    .toEqual({ ok: false, status: 'partial', result: { admitted: [target], suppressed: [], alreadyEnded: [] } });
+});

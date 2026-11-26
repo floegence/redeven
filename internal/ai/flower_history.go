@@ -253,7 +253,7 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return nil, err
 	}
-	thread, err := s.threadViewFromRecord(ctx, settings, current, window.Summary)
+	thread, err := s.threadViewFromRecord(ctx, meta, settings, current, window.Summary)
 	if err != nil {
 		return nil, err
 	}

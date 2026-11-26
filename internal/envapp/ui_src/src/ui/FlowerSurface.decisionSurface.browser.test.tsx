@@ -1170,6 +1170,43 @@ describe('Flower bottom decision surface', () => {
     expect(stopThread.mock.calls[1][1].client_request_id).not.toBe(stopThread.mock.calls[0][1].client_request_id);
   });
 
+  it('stops an idle root with a running grandchild and retries the frozen click without reading history', async () => {
+    clearFlowerSurfaceNotifications();
+    const leaf = { thread_id: 'leaf', turn_id: 'leaf-turn', run_id: 'leaf-run' };
+    const snapshot = { thread_id: 'idle-root', request_key: 'frozen-tree', targets: [leaf] };
+    const root = thread({ thread_id: snapshot.thread_id, status: 'success', stop_scope: { snapshot } });
+    const settled = deferred<void>();
+    let calls = 0;
+    const stopThread = vi.fn(async (_id: string, _target: FlowerStopThreadInput) => {
+      if (++calls === 1) throw new Error('lost acknowledgement');
+      return { ok: true, status: 'stopping' as const, result: { admitted: [leaf], suppressed: [], already_ended: [] } };
+    });
+    const loadThread = vi.fn(async () => liveBootstrap(root, 21));
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [root], loadThread, stopThread,
+      connectLiveStream: async function* ({ signal }) {
+        yield { schema_version: 3, kind: 'ready' as const, baseline_complete: true, summaries: [root] };
+        const end = new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+        await Promise.race([settled.promise, end]);
+        if (!signal.aborted) yield { schema_version: 3, kind: 'thread.batch' as const, thread_id: root.thread_id, stop_scope: {} };
+        await end;
+      },
+    });
+    const select = () => runtime.querySelector<HTMLButtonElement>('[data-thread-id="idle-root"] button');
+    await waitFor(() => Boolean(select())); select()!.click();
+    const stop = () => runtime.querySelector<HTMLButtonElement>('[data-flower-primary-action="stop"]');
+    await waitFor(() => Boolean(stop() && !stop()!.disabled));
+    const reads = loadThread.mock.calls.length;
+    stop()!.click();
+    await waitFor(() => calls === 1 && Boolean(stop() && !stop()!.disabled));
+    stop()!.click();
+    await waitFor(() => calls === 2 && Boolean(stop()?.disabled));
+    expect(stopThread.mock.calls[0]).toEqual(['idle-root', { subtree: snapshot, client_request_id: expect.any(String) }]);
+    expect(stopThread.mock.calls[1]).toEqual(stopThread.mock.calls[0]);
+    expect(loadThread).toHaveBeenCalledTimes(reads);
+    settled.resolve();
+    await waitFor(() => !stop());
+  });
+
   it('does not steal focus when the user leaves the approval surface during submission', async () => {
     const action = approval('approval-external-focus');
     const approvalThread = thread({

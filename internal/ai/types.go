@@ -199,6 +199,7 @@ type ThreadView struct {
 	LastMessageAtUnixMs  int64                         `json:"last_message_at_unix_ms"`
 	LastMessagePreview   string                        `json:"last_message_preview"`
 	Subagents            []FlowerSubagentSummary       `json:"subagents,omitempty"`
+	StopScope            *FlowerStopScope              `json:"stop_scope,omitempty"`
 	ModelContext         *flruntime.ThreadModelContext `json:"model_context,omitempty"`
 	ContextUsage         *FlowerContextUsage           `json:"context_usage,omitempty"`
 	ContextCompactions   []FlowerContextCompaction     `json:"context_compactions,omitempty"`
@@ -328,13 +329,16 @@ type ReorderQueueRequest struct {
 // StopThreadRequest binds a user stop action to the displayed execution.
 // Empty fields preserve the existing unbound API for internal callers.
 type StopThreadRequest struct {
-	ExpectedTurnID  string `json:"expected_turn_id,omitempty"`
-	ExpectedRunID   string `json:"expected_run_id,omitempty"`
-	ClientRequestID string `json:"client_request_id,omitempty"`
+	Subtree         *flruntime.StopSubtreeInput `json:"subtree,omitempty"`
+	ExpectedTurnID  string                      `json:"expected_turn_id,omitempty"`
+	ExpectedRunID   string                      `json:"expected_run_id,omitempty"`
+	ClientRequestID string                      `json:"client_request_id,omitempty"`
 }
 
 type StopThreadResponse struct {
-	OK bool `json:"ok"`
+	Result *flruntime.StopSubtreeResult `json:"result,omitempty"`
+	Status string                       `json:"status,omitempty"`
+	OK     bool                         `json:"ok"`
 }
 
 type RetryThreadContinuationResponse struct {

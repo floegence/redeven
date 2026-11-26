@@ -38,6 +38,7 @@ import { flowerDraftReferenceIdentity, flowerDraftReferenceContextItem, flowerDr
 import type { ThreadReferenceSnapshot } from './contextActionWire';
 import { withFlowerModelDirectory } from './modelDirectory';
 import { FlowerReadDeadlineError, FlowerRequestDeadlineError, withFlowerRequestDeadline, withFlowerReadDeadline } from './requestDeadline';
+import { frozenStopStillApplies } from './flowerStopScope';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import { flowerMenuModels } from './modelMenu';
 import { flowerComposerModelCatalog, type ComposerModelOption } from './composerModelOption';
@@ -1890,6 +1891,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const cache = threadCache();
     for (const threadID of stoppingThreadIDs()) {
       const thread = cache.views.get(threadID)?.thread ?? cache.summaries.get(threadID);
+      if (stopThreadTargets.get(threadID)?.subtree) continue;
       // Acceptance can arrive before its live observation. Keep request
       // feedback until the canonical view confirms Stop or a terminal race.
       if (thread && (thread.cancellation || !flowerThreadHasActiveTurnEvidence(thread))) {
@@ -1907,11 +1909,30 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || flowerThreadHasActiveTurnEvidence(selectedThreadSummary())
       || stoppingThreadIDs().has(threadID);
   });
-  const selectedThreadCanStop = createMemo(() => (
+  const selectedRootCanStop = createMemo(() => (
     !selectedThreadReadOnly()
     && Boolean(trimString(selectedThreadID()))
     && selectedThreadHasActiveTurnEvidence()
   ));
+  const selectedThreadCanStop = createMemo(() => {
+    const scope = selectedThread()?.stop_scope;
+    return scope === undefined ? selectedRootCanStop() : !selectedThreadReadOnly() && (Boolean(scope.snapshot) || selectedThreadStopPending());
+  });
+
+  // Quiescence of the selected root alone says nothing about a child. A
+  // scoped observation can retire the frozen click but never retarget it.
+  createEffect(() => {
+    const cache = threadCache();
+    for (const id of new Set([...stoppingThreadIDs(), ...unconfirmedStops()])) {
+      const frozen = stopThreadTargets.get(id)?.subtree;
+      const scope = cache.views.get(id)?.thread.stop_scope;
+      if (!frozen || !scope) continue;
+      if (frozenStopStillApplies(frozen, scope)) continue;
+      stopThreadTargets.delete(id);
+      updateThreadIDMembership(setStoppingThreadIDs, id, false);
+      updateThreadIDMembership(setUnconfirmedStops, id, false);
+    }
+  });
   createEffect(() => {
     const handoff = pendingStopFocusHandoff();
     if (!handoff) return;
@@ -2170,7 +2191,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const added = draft.references.filter(ref => !retained.has(ref.local_id)).map(flowerDraftReferenceContextItem);
       const command: FlowerMessageEditInput = { client_request_id: createFlowerClientRequestID(),
         storage_generation: edit.target.storage_generation, item_id: edit.target.item_id, expected_input_fingerprint: edit.target.input_fingerprint,
-        prompt: draft.text, stop_active: selectedThreadCanStop(), restore_revision_key: edit.restoreKey,
+        prompt: draft.text, stop_active: selectedRootCanStop(), restore_revision_key: edit.restoreKey,
         retained_reference_ids: draft.references.flatMap(ref => retained.has(ref.local_id) ? [retained.get(ref.local_id)!] : []),
         retained_attachment_ids: snapshot.items.flatMap(item => item.admitted ? [item.admitted.attachment_id] : []),
         attachment_ids: snapshot.items.flatMap(item => item.staged ? [item.staged.attachment_id] : []),
@@ -4316,7 +4337,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       thread: retained,
     };
     const detailConverged = !needsThreadDetail(threadID, nextCache);
-    if (runtimeState === 'accepted' && (retained.cancellation || !flowerThreadHasActiveTurnEvidence(retained))) {
+    if (runtimeState === 'accepted' && !stopThreadTargets.get(threadID)?.subtree && (retained.cancellation || !flowerThreadHasActiveTurnEvidence(retained))) {
       updateThreadIDMembership(setUnconfirmedStops, threadID, false);
       stopThreadTargets.delete(threadID);
     }
@@ -6300,7 +6321,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (received.accepted && received.observation) {
           const retained = received.cache.views.get(update.thread_id)?.thread;
           if (retained) reconcileInputDraft(update.thread_id, retained.input_request);
-          if (retained?.cancellation || retained && !flowerThreadHasActiveTurnEvidence(retained)) {
+          if (!stopThreadTargets.get(update.thread_id)?.subtree && (retained?.cancellation || retained && !flowerThreadHasActiveTurnEvidence(retained))) {
             updateThreadIDMembership(setUnconfirmedStops, update.thread_id, false);
             stopThreadTargets.delete(update.thread_id);
           }
@@ -6386,13 +6407,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
       return;
     }
-    if (envelope.kind === 'thread.batch' && envelope.subagents !== undefined) {
+    if (envelope.kind === 'thread.batch' && (envelope.subagents !== undefined || envelope.stop_scope !== undefined)) {
       const parentThreadID = trimString(envelope.thread_id);
       if (parentThreadID && !retiredThreadIDs.has(parentThreadID)) {
         const subagents = envelope.subagents;
         setThreadCache((cache) => cache.updateDetailAdjuncts(parentThreadID, (thread) => ({
           ...thread,
-          subagents,
+          ...(subagents !== undefined ? { subagents } : {}),
+          ...(envelope.stop_scope !== undefined ? { stop_scope: envelope.stop_scope } : {}),
         })));
       }
     }
@@ -7458,10 +7480,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const existing = stopThreadRequests.get(stoppingThreadID);
     if (existing) return existing;
     if (stoppingThreadIDs().has(stoppingThreadID)) return Promise.resolve();
-    if (flowerThreadIsStopping(threadCache().views.get(stoppingThreadID)?.thread ?? threadCache().summaries.get(stoppingThreadID))) return Promise.resolve();
     const clicked = threadCache().views.get(stoppingThreadID)?.thread ?? threadCache().summaries.get(stoppingThreadID);
+    if (!clicked?.stop_scope && flowerThreadIsStopping(clicked)) return Promise.resolve();
     const clickedRunID = clicked?.active_run_id ?? clicked?.current_execution?.run_id;
     let target = stopThreadTargets.get(stoppingThreadID);
+    if (!target && clicked?.stop_scope) {
+      if (!clicked.stop_scope.snapshot) return Promise.resolve();
+      target = { subtree: clicked.stop_scope.snapshot, client_request_id: createFlowerClientRequestID() };
+      stopThreadTargets.set(stoppingThreadID, target);
+    }
     if (!target && clicked?.current_execution?.turn_id && clicked.current_execution.run_id) {
       target = { expected_turn_id: clicked.current_execution.turn_id, expected_run_id: clicked.current_execution.run_id,
         client_request_id: createFlowerClientRequestID() };
@@ -7470,7 +7497,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     updateThreadIDMembership(setStoppingThreadIDs, stoppingThreadID, true);
     const request = (async () => {
       const requestEpoch = liveTransport.connectionEpoch();
+      let awaitingTreeObservation = false;
       try {
+        if (target?.subtree) {
+          const frozen = target;
+          const receipt = await withFlowerRequestDeadline(() => props.adapter.stopThread(stoppingThreadID, frozen), copy().chat.stopUnconfirmed);
+          if (surfaceDisposed || stopThreadTargets.get(stoppingThreadID) !== frozen) return;
+          if (receipt?.status === 'partial') {
+            updateThreadIDMembership(setUnconfirmedStops, stoppingThreadID, true);
+            notifyThreadActionError(copy().chat.stopPartial);
+            return;
+          }
+          if (!receipt?.ok || requestEpoch !== liveTransport.connectionEpoch()) throw new Error('Subtree Stop was not fully acknowledged.');
+          updateThreadIDMembership(setUnconfirmedStops, stoppingThreadID, false);
+          awaitingTreeObservation = receipt.status === 'stopping';
+          if (!awaitingTreeObservation) stopThreadTargets.delete(stoppingThreadID);
+          return;
+        }
         if (unconfirmedStops().has(stoppingThreadID) || !target) {
           const current = await requestThreadDetail(stoppingThreadID, 'user_action', true, true);
           if (!current || surfaceDisposed || requestEpoch !== liveTransport.connectionEpoch()) return;
@@ -7511,13 +7554,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         console.error('Flower stop request failed.', { threadID: stoppingThreadID, error });
         updateThreadIDMembership(setStoppingThreadIDs, stoppingThreadID, false);
         const current = threadCache().views.get(stoppingThreadID)?.thread;
-        if (!surfaceDisposed && requestEpoch === liveTransport.connectionEpoch()
-          && !current?.cancellation && (!current || flowerThreadHasActiveTurnEvidence(current))) {
+        if (!surfaceDisposed && (target?.subtree ? stopThreadTargets.get(stoppingThreadID) === target : requestEpoch === liveTransport.connectionEpoch()
+          && !current?.cancellation && (!current || flowerThreadHasActiveTurnEvidence(current)))) {
           updateThreadIDMembership(setUnconfirmedStops, stoppingThreadID, true);
           notifyThreadActionError(copy().chat.stopUnconfirmed);
         }
       } finally {
-        updateThreadIDMembership(setStoppingThreadIDs, stoppingThreadID, false);
+        if (!awaitingTreeObservation) updateThreadIDMembership(setStoppingThreadIDs, stoppingThreadID, false);
         stopThreadRequests.delete(stoppingThreadID);
       }
     })();
@@ -13845,7 +13888,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               return <FlowerMessageEditor session={draftSessionFor(edit.sessionKey)} controller={attachmentControllerFor(edit.sessionKey)}
                 itemID={edit.target.item_id} state={currentMessageEdit()?.state ?? 'submitting'} error={currentMessageEdit()?.error}
                 copy={copy()} adapter={props.adapter} workingDirectory={composerReferenceRoot()} listWorkingFiles={listComposerWorkingFiles} reducedMotion={reducedMotionPreferred()}
-                capability={currentAttachmentSnapshot().capability} readOnly={selectedThreadReadOnly() || !settingsReady() || Boolean(pendingThreadSelection())} canStop={selectedThreadCanStop()}
+                capability={currentAttachmentSnapshot().capability} readOnly={selectedThreadReadOnly() || !settingsReady() || Boolean(pendingThreadSelection())} canStop={selectedRootCanStop()}
                 inputRef={input => { messageEditInput = input; }} onFocus={() => setReferenceEditSessionKey(edit.sessionKey)} onCancel={() => closeMessageEdit()} onSubmit={() => void submitMessageEdit()}
                 ensureStaging={() => ensureAttachmentStagingScope(edit.sessionKey)}
                 onAttachFiles={(files, source, localID) => queueComposerAttachmentIntent(edit.sessionKey,

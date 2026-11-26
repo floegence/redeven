@@ -65,9 +65,7 @@ type aiStopThreadReq struct {
 	ThreadID string `json:"thread_id"`
 }
 
-type aiStopThreadResp struct {
-	OK bool `json:"ok"`
-}
+type aiStopThreadResp = StopThreadResponse
 
 type aiListMessagesReq struct {
 	ThreadID    string `json:"thread_id"`
@@ -213,7 +211,7 @@ func RegisterRPCServiceProviderWithAccessGate(r *sessionrpc.Router, meta *sessio
 		if err != nil {
 			return nil, toAIRPCError(err)
 		}
-		return &aiStopThreadResp{OK: out.OK}, nil
+		return &out, nil
 	})
 
 	accessgate.RegisterTyped[aiListMessagesReq, aiListMessagesResp](r, TypeID_AI_MESSAGES_LIST, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *aiListMessagesReq) (*aiListMessagesResp, error) {

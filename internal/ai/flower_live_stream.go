@@ -99,6 +99,7 @@ type FlowerLiveStreamEnvelope struct {
 	Current                *flruntime.ThreadView         `json:"current,omitempty"`
 	SubagentCurrent        *flruntime.ThreadView         `json:"subagent_current,omitempty"`
 	Subagents              *[]FlowerSubagentSummary      `json:"subagents,omitempty"`
+	StopScope              *FlowerStopScope              `json:"stop_scope,omitempty"`
 	ModelContext           *flruntime.ThreadModelContext `json:"model_context,omitempty"`
 	ContextUsage           *FlowerContextUsage           `json:"context_usage,omitempty"`
 	ContextCompactions     []FlowerContextCompaction     `json:"context_compactions,omitempty"`
@@ -285,6 +286,7 @@ type flowerLiveCurrentEncodingDiagnostics struct {
 }
 
 type flowerLiveSubscriber struct {
+	canStop            bool
 	workspaceFacts     map[identity.ThreadID]flowerWorkspaceStreamStatus
 	reader             *FlowerLiveStreamSubscription
 	parkedEvents       *temporaryEventCursor // guarded by Service.mu
@@ -403,6 +405,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	s.flowerLiveSubscriberSeq++
 	observerContext, observerCancel := context.WithCancel(ctxOrBackground(ctx))
 	subscriber := &flowerLiveSubscriber{
+		canStop:    requireRWX(meta) == nil,
 		observerID: rand.Text(), observerContext: observerContext, observerCancel: observerCancel,
 		id: s.flowerLiveSubscriberSeq, endpointID: endpointID, userPublicID: userPublicID, namespacePublicID: meta.NamespacePublicID,
 		media: make(chan *flowerLiveEncodedBatch, 1), wake: make(chan struct{}, 1),
@@ -738,6 +741,9 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 			batch.mailbox = "computer:" + status.ThreadID + ":" + status.InteractionID + ":" + status.TargetID
 		}
 	case FlowerLiveStreamThreadBatch:
+		if envelope.StopScope != nil {
+			batch.mailbox = "stop_scope:" + envelope.ThreadID
+		}
 		if envelope.Subagents != nil {
 			batch.mailbox = "subagents:" + envelope.ThreadID
 		}

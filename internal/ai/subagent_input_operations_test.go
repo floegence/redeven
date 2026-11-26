@@ -35,13 +35,17 @@ func TestSubagentGuidanceInterruptsProviderWithoutReplacingTask(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusOK)
 		flusher.Flush()
+		raw, _ := json.Marshal(request["input"])
+		if strings.Contains(string(raw), "Keep the delegating parent active") {
+			<-r.Context().Done()
+			return
+		}
 		if calls.Add(1) == 1 {
 			close(started)
 			<-r.Context().Done()
 			close(cancelled)
 			return
 		}
-		raw, _ := json.Marshal(request["input"])
 		inputs <- string(raw)
 		<-r.Context().Done()
 	}))
@@ -53,7 +57,15 @@ func TestSubagentGuidanceInterruptsProviderWithoutReplacingTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	childRuntime := newServiceFloretSubagentRuntime(svc, &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: parent.ThreadID, turnID: "parent-turn", currentModelID: "openai/gpt-5-mini", permissionType: FlowerPermissionReadonly})
+	launch, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "parent", Input: RunInput{Text: "Keep the delegating parent active"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: parent.ThreadID, currentModelID: "openai/gpt-5-mini", permissionType: FlowerPermissionReadonly}
+	if err := r.observeFloretCanonicalIdentity(launch.RunID, parent.ThreadID, launch.TurnID); err != nil {
+		t.Fatal(err)
+	}
+	childRuntime := newServiceFloretSubagentRuntime(svc, r)
 	spawned, err := childRuntime.spawn(t.Context(), "spawn-guide", map[string]any{"task_name": "Review", "task_description": "Review sources", "message": "Start reviewing"})
 	if err != nil {
 		t.Fatal(err)

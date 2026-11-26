@@ -1,5 +1,6 @@
 import type { FlowerTaskFiles, FlowerTaskMaterials, FlowerTaskMaterial } from "./contracts/flowerSurfaceContracts";
 import { flowerTurnAdmissionError } from './flowerTurnAdmission';
+import { mapFlowerStopReceipt, mapFlowerStopScope } from './flowerStopScope';
 import { isComputerSafetyAssistanceKind } from './computerAssistance';
 import type { FlowerModelCatalogDiscovery } from './contracts/flowerSurfaceContracts';
 import type {
@@ -471,6 +472,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
     ...(subagentCurrent ? { subagent_current: subagentCurrent } : {}),
     ...(subagentUpdate ? { subagent_update: subagentUpdate } : {}),
     ...(subagents !== undefined ? { subagents } : {}),
+    ...(value.stop_scope !== undefined ? { stop_scope: mapFlowerStopScope(value.stop_scope, trim(value.thread_id)) } : {}),
     ...(value.model_context !== undefined ? { model_context: modelContext ?? null } : {}),
     ...(value.context_usage !== undefined ? { context_usage: contextUsage } : {}),
     ...(contextCompactions ? { context_compactions: contextCompactions } : {}),
@@ -786,7 +788,8 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     stopThread: async (threadID, input) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(missingThreadIDMessage(options));
-      await options.stopThread(tid, input);
+      const response = await options.stopThread(tid, input);
+      if (input.subtree) return mapFlowerStopReceipt(response, input.subtree);
     },
     submitInput: options.submitInput,
     submitApproval: async (input: FlowerSubmitApprovalRequest) => {

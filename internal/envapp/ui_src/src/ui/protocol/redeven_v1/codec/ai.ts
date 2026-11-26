@@ -220,6 +220,8 @@ export function fromWireAISubmitRequestUserInputResponseResponse(resp: wire_ai_s
 
 export function toWireAIStopThreadRequest(req: AIStopThreadRequest): wire_ai_stop_thread_req {
   return {
+    ...(req.subtree ? { subtree: { thread_id: req.subtree.threadId, request_key: req.subtree.requestKey,
+      targets: req.subtree.targets.map(t => ({ thread_id: t.threadId, turn_id: t.turnId, run_id: t.runId })) } } : {}),
     thread_id: String(req.threadId ?? '').trim(),
     expected_turn_id: req.expectedTurnId,
     expected_run_id: req.expectedRunId,
@@ -228,7 +230,11 @@ export function toWireAIStopThreadRequest(req: AIStopThreadRequest): wire_ai_sto
 }
 
 export function fromWireAIStopThreadResponse(resp: wire_ai_stop_thread_resp): AIStopThreadResponse {
+  const targets = (list: NonNullable<wire_ai_stop_thread_resp['result']>['admitted']) =>
+    (list ?? []).map(t => ({ threadId: t.thread_id, turnId: t.turn_id, runId: t.run_id }));
   return {
+    ...(resp.status ? { status: resp.status } : {}),
+    ...(resp.result ? { result: { admitted: targets(resp.result.admitted), suppressed: targets(resp.result.suppressed), alreadyEnded: targets(resp.result.already_ended) } } : {}),
     ok: Boolean(resp?.ok ?? false),
   };
 }

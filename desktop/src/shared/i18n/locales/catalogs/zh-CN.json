@@ -763,6 +763,7 @@
       "syncStatusFailed": "同步中断 · 状态待确认",
       "inputAcceptedSyncFailed": "回答已接收，对话刷新失败。",
       "stopUnconfirmed": "停止状态尚未确认。请先重新同步，再决定是否重试。",
+      "stopPartial": "仅部分停止请求已确认。请重新同步后再试。",
       "syncTimeout": "同步在 15 秒后超时，请重试。",
       "composerErrorTitle": "Flower 发送失败。",
       "thinkingLabel": "思考过程",

@@ -773,6 +773,7 @@ export type FlowerSurfaceCopy = Readonly<{
     syncStatusFailed: string;
     inputAcceptedSyncFailed: string;
     stopUnconfirmed: string;
+    stopPartial: string;
     syncTimeout: string;
     composerErrorTitle: string;
     turnProcess: FlowerTurnProcessCopy;
@@ -1326,6 +1327,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     syncStatusFailed: "Sync interrupted · Status unconfirmed",
     inputAcceptedSyncFailed: 'Answer received. Conversation refresh failed.',
     stopUnconfirmed: "Stop status is unconfirmed. Resync before trying again.",
+    stopPartial: 'Stop was only partially confirmed. Resync before trying again.',
     syncTimeout: "Synchronization timed out after 15 seconds. Try again.",
     composerErrorTitle: 'Flower could not send.',
     turnProcess: {

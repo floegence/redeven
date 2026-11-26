@@ -5712,6 +5712,7 @@
       "syncStatusFailed": "동기화 중단 · 상태 확인 필요",
       "inputAcceptedSyncFailed": "답변을 받았습니다. 대화를 새로 고치지 못했습니다.",
       "stopUnconfirmed": "중지 상태를 확인할 수 없습니다. 다시 시도하기 전에 다시 동기화하세요.",
+      "stopPartial": "일부 중지 요청만 확인되었습니다. 다시 시도하기 전에 동기화하세요.",
       "syncTimeout": "15초 후 동기화 시간이 초과되었습니다. 다시 시도하세요.",
       "composerErrorTitle": "Flower가 전송하지 못했습니다.",
       "thinkingLabel": "사고 과정",

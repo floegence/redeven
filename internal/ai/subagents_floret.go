@@ -207,7 +207,7 @@ func (runtime *floretSubagentRuntime) spawn(ctx context.Context, toolCallID stri
 		if err != nil {
 			return nil, err
 		}
-		result, err = service.sendFloretSubagentInput(ctx, threads, child.ThreadID, message, sendKey, request)
+		result, err = service.sendFloretSubagentInput(ctx, threads, child.ThreadID, message, sendKey, request, subagentParentExecution(parent))
 		if err != nil {
 			return nil, err
 		}
@@ -266,7 +266,12 @@ func (service *Service) childEffectRequest(ctx context.Context, parent *run, chi
 	}}, nil
 }
 
-func (service *Service) sendFloretSubagentInput(ctx context.Context, threads flruntime.ThreadService, threadID identity.ThreadID, text, requestKey string, request floretEffectRequest) (flruntime.ThreadView, error) {
+func subagentParentExecution(parent *run) *flruntime.ThreadExecutionTarget {
+	runID, threadID, turnID := parent.floretCanonicalIdentity()
+	return &flruntime.ThreadExecutionTarget{ThreadID: identity.ThreadID(threadID), TurnID: identity.TurnID(turnID), RunID: identity.RunID(runID)}
+}
+
+func (service *Service) sendFloretSubagentInput(ctx context.Context, threads flruntime.ThreadService, threadID identity.ThreadID, text, requestKey string, request floretEffectRequest, source *flruntime.ThreadExecutionTarget) (flruntime.ThreadView, error) {
 	if service == nil || threads == nil || service.floretEffects == nil {
 		return flruntime.ThreadView{}, errors.New("subagent input runtime is unavailable")
 	}
@@ -280,7 +285,8 @@ func (service *Service) sendFloretSubagentInput(ctx context.Context, threads flr
 	}
 	service.floretEffects.put(threadID, requestKey, request)
 	result, err := threads.Send(ctxOrBackground(ctx), flruntime.SendInput{
-		ThreadID: threadID, Input: flruntime.UserInput{Text: text}, RequestKey: flruntime.RequestKey(requestKey),
+		ParentExecution: source,
+		ThreadID:        threadID, Input: flruntime.UserInput{Text: text}, RequestKey: flruntime.RequestKey(requestKey),
 	})
 	if err != nil {
 		service.floretEffects.drop(threadID, requestKey)
@@ -433,7 +439,8 @@ func (runtime *floretSubagentRuntime) sendInput(ctx context.Context, toolCallID 
 		return nil, err
 	}
 	result, err := controller.Steer(ctxOrBackground(ctx), flruntime.SteerInput{
-		ThreadID: summary.ID, Input: flruntime.UserInput{Text: message}, RequestKey: flruntime.RequestKey(requestKey),
+		ParentExecution: subagentParentExecution(parent),
+		ThreadID:        summary.ID, Input: flruntime.UserInput{Text: message}, RequestKey: flruntime.RequestKey(requestKey),
 	})
 	if err != nil {
 		return nil, err

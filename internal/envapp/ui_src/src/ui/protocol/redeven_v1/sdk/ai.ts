@@ -106,7 +106,10 @@ export type AISubmitRequestUserInputResponseResponse = {
   consumedWaitingPromptId?: string;
 };
 
+export type AIStopTarget = { threadId: string; turnId: string; runId: string };
+
 export type AIStopThreadRequest = {
+  subtree?: { threadId: string; requestKey: string; targets: AIStopTarget[] };
   expectedTurnId?: string;
   expectedRunId?: string;
   clientRequestId?: string;
@@ -115,6 +118,8 @@ export type AIStopThreadRequest = {
 
 export type AIStopThreadResponse = {
   ok: boolean;
+  status?: 'stopping' | 'suppressed' | 'ended' | 'partial';
+  result?: { admitted: AIStopTarget[]; alreadyEnded: AIStopTarget[]; suppressed: AIStopTarget[] };
 };
 
 export type AITimelineMessageItem = {

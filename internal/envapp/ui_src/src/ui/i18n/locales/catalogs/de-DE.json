@@ -5712,6 +5712,7 @@
       "syncStatusFailed": "Synchronisierung unterbrochen · Status unbestätigt",
       "inputAcceptedSyncFailed": "Antwort erhalten. Die Unterhaltung konnte nicht aktualisiert werden.",
       "stopUnconfirmed": "Der Stoppstatus ist unbestätigt. Synchronisiere erneut, bevor du es noch einmal versuchst.",
+      "stopPartial": "Der Stopp wurde nur teilweise bestätigt. Synchronisiere erneut, bevor du es noch einmal versuchst.",
       "syncTimeout": "Die Synchronisierung hat nach 15 Sekunden das Zeitlimit erreicht. Versuchen Sie es erneut.",
       "composerErrorTitle": "Flower konnte nicht senden.",
       "thinkingLabel": "Gedankengang",

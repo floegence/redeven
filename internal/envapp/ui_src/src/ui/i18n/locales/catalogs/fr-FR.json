@@ -5712,6 +5712,7 @@
       "syncStatusFailed": "Synchronisation interrompue · État non confirmé",
       "inputAcceptedSyncFailed": "Réponse reçue. Impossible d’actualiser la conversation.",
       "stopUnconfirmed": "L’arrêt n’est pas confirmé. Resynchronisez avant de réessayer.",
+      "stopPartial": "L’arrêt n’a été confirmé qu’en partie. Resynchronisez avant de réessayer.",
       "syncTimeout": "La synchronisation a expiré après 15 secondes. Réessayez.",
       "composerErrorTitle": "Flower n’a pas pu envoyer.",
       "thinkingLabel": "Raisonnement",

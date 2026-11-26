@@ -866,6 +866,7 @@ export type FlowerThreadSnapshot = Readonly<{
   context_usage?: FlowerContextUsage | null;
   context_compactions?: readonly FlowerContextCompaction[];
   timeline_decorations?: readonly FlowerTimelineDecoration[];
+  stop_scope?: FlowerStopScope;
   subagents?: readonly FlowerSubagentSummary[];
   approval_actions?: readonly FlowerApprovalAction[];
   input_request?: FlowerInputRequest | null;
@@ -1240,6 +1241,7 @@ export type FlowerLiveStreamEnvelope = Readonly<{
   subagent_update?: FlowerRuntimeUpdate;
   /** Full replacement of the parent thread's canonical Subagent inventory. */
   subagents?: readonly FlowerSubagentSummary[];
+  stop_scope?: FlowerStopScope;
   model_context?: FlowerModelContext | null;
   context_usage?: FlowerContextUsage | null;
   context_compactions?: readonly FlowerContextCompaction[];
@@ -1882,7 +1884,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   retryThread: (threadID: string) => Promise<void>;
   confirmTurnFinish?: (threadID: string, input: { turn_id: string; run_id: string }) => Promise<void>;
   resumeThread?: (threadID: string, input: { turn_id: string; run_id: string; expected_settings_revision: number }) => Promise<void>;
-  stopThread: (threadID: string, input: FlowerStopThreadInput) => Promise<void>;
+  stopThread: (threadID: string, input: FlowerStopThreadInput) => Promise<FlowerStopReceipt | void>;
   submitInput: (input: FlowerSubmitInputRequest) => Promise<FlowerSubmitInputReceipt>;
   submitApproval: (input: FlowerSubmitApprovalRequest) => Promise<FlowerApprovalCommandResult>;
   loadTaskMaterials?: (threadID: string, cursor?: string, signal?: AbortSignal) => Promise<FlowerTaskMaterials>;
@@ -1926,10 +1928,16 @@ export type FlowerTaskMaterial = Readonly<{ id: string; locator: string; name: s
 export type FlowerTaskMaterials = Readonly<{ items: readonly FlowerTaskMaterial[]; next_cursor?: string }>;
 
 /** One stop action, frozen at click time and reused after an unconfirmed response. */
-export type FlowerStopThreadInput = Readonly<{
-  expected_turn_id: string;
-  expected_run_id: string;
-  client_request_id: string;
+export type FlowerStopTarget = Readonly<{ thread_id: string; turn_id: string; run_id: string }>;
+export type FlowerStopSnapshot = Readonly<{ thread_id: string; request_key: string; targets: readonly FlowerStopTarget[] }>;
+export type FlowerStopScope = Readonly<{ snapshot?: FlowerStopSnapshot }>;
+export type FlowerStopThreadInput = Readonly<{client_request_id: string}> & (
+  | Readonly<{subtree: FlowerStopSnapshot; expected_turn_id?: never; expected_run_id?: never}>
+  | Readonly<{subtree?: never; expected_turn_id: string; expected_run_id: string}>);
+export type FlowerStopReceipt = Readonly<{
+  status: 'stopping' | 'ended' | 'suppressed' | 'partial';
+  ok: boolean;
+  result: Readonly<{admitted: readonly FlowerStopTarget[]; already_ended: readonly FlowerStopTarget[]; suppressed: readonly FlowerStopTarget[]}>;
 }>;
 export type FlowerModelFileCommand = Readonly<{ action: 'export' | 'diff' | 'apply'; provider?: string; mode?: 'add' | 'replace' | 'restore'; file_text?: string; revision?: string }>;
 export type FlowerModelPreview = Readonly<{ revision: string; changed: boolean; sources: string; default: string; selected: string[]; removed: string[]; providers: string[]; endpoints: string[] }>;

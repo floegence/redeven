@@ -383,6 +383,7 @@ func (s *parentEventSubscribeBarrier) WaitThreads(ctx context.Context, input flr
 }
 
 func TestFlowerParentEventProductEffectAndPassiveNaturalRequest(t *testing.T) {
+	var rootCalls atomic.Int32
 	var childCalls atomic.Int32
 	releaseReport := make(chan struct{})
 	var releaseOnce sync.Once
@@ -421,6 +422,14 @@ func TestFlowerParentEventProductEffectAndPassiveNaturalRequest(t *testing.T) {
 			writeDeepSeekIntegrationTextResponse(w, flusher, "child-final", "Full final handoff")
 			return
 		}
+		switch rootCalls.Add(1) {
+		case 1:
+			writeDeepSeekIntegrationToolCall(w, flusher, "spawn", "spawn-report", "subagent_manage", `{"action":"spawn","task_name":"Research","task_description":"Verify sources","message":"Investigate"}`)
+			return
+		case 2:
+			writeDeepSeekIntegrationTextResponse(w, flusher, "delegated", "Delegated research")
+			return
+		}
 		raw, _ := json.Marshal(request["input"])
 		parentRequests <- string(raw)
 		writeDeepSeekIntegrationTextResponse(w, flusher, "parent-final", "Reviewed references")
@@ -434,12 +443,17 @@ func TestFlowerParentEventProductEffectAndPassiveNaturalRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter := newServiceFloretSubagentRuntime(svc, &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: parent.ThreadID, turnID: "parent-turn", currentModelID: "openai/gpt-5-mini", permissionType: FlowerPermissionReadonly})
-	spawned, err := adapter.spawn(t.Context(), "spawn-report", map[string]any{"task_name": "Research", "task_description": "Verify sources", "message": "Investigate"})
+	_, err = svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "delegate", Input: RunInput{Text: "Delegate the research"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	childID := identity.ThreadID(spawned["thread_id"].(string))
+	parentID := identity.ThreadID(parent.ThreadID)
+	waitForFloretThreadIdle(t, svc.threadRuntime, parentID)
+	children, err := svc.threadRuntime.List(t.Context(), flruntime.ThreadScope{ParentID: &parentID})
+	if err != nil || len(children) != 1 || children[0].Activity != flruntime.ThreadActivityActive {
+		t.Fatalf("model delegation children=%+v err=%v", children, err)
+	}
+	childID := children[0].ID
 	waited := make(chan map[string]any, 1)
 	waitErrors := make(chan error, 1)
 	go func() {

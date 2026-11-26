@@ -1,4 +1,5 @@
 import type { FlowerThreadSummary } from './contracts/flowerSurfaceContracts';
+import { mapFlowerStopScope } from './flowerStopScope';
 import { FLOWER_CONTEXT_CATEGORIES, type FlowerContextCharacterBreakdown } from './contracts/flowerSurfaceContracts';
 import { mapFlowerProviderRequestProgress, mapFlowerProviderTransportProgress } from './providerRequestProgress';
 import { mapFlowerCitationSources } from './chat/markdown/flowerCitations';
@@ -1498,6 +1499,7 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
     ...(contextCompactions ? { context_compactions: contextCompactions } : {}),
     ...(timelineDecorations ? { timeline_decorations: timelineDecorations } : {}),
     ...(subagents !== undefined ? { subagents } : {}),
+    ...(record.stop_scope !== undefined ? { stop_scope: mapFlowerStopScope(record.stop_scope, threadID) } : {}),
     ...(errorMessage ? { error: { message: errorMessage, ...(trim(record.run_error_detail) ? { detail: trim(record.run_error_detail) } : {}), ...(errorCode ? { code: errorCode } : {}) } } : {}),
   };
   return thread;

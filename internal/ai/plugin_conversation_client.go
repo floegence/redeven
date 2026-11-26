@@ -303,7 +303,7 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		return out, err
 	}),
 	"turn.stop": pluginThreadOperation("execute", func(s *Service, ctx context.Context, m *session.Meta, id string, in StopThreadRequest) (StopThreadResponse, error) {
-		if !validClientRequestID(in.ClientRequestID) || in.ExpectedTurnID == "" || in.ExpectedRunID == "" {
+		if !validClientRequestID(in.ClientRequestID) || (in.Subtree == nil && (in.ExpectedTurnID == "" || in.ExpectedRunID == "")) {
 			return StopThreadResponse{}, pluginflower.ErrInvalid
 		}
 		scope, _ := pluginScope(ctx)

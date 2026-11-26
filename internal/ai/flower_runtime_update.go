@@ -10,6 +10,7 @@ import (
 	"github.com/floegence/floret/v7/observation"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/logsafe"
+	"github.com/floegence/redeven/internal/session"
 )
 
 // The actor owns cadence and mutations. This pump routes facts and changes;
@@ -297,8 +298,8 @@ func (s *Service) handleFlowerRuntimeUpdate(update flruntime.ThreadUpdate) {
 		return
 	}
 	s.broadcastFlowerRuntimeUpdate(endpointID, parentID, update)
-	if parentID != "" {
-		boundary := flowerSubagentFactsBoundary(update.TurnID.String(), update.Facts)
+	if s.flowerLiveSubscriberCount(endpointID) != 0 {
+		boundary := update.RunID.String() + "\x1f" + flowerSubagentFactsBoundary(update.TurnID.String(), update.Facts)
 		s.mu.Lock()
 		if s.flowerSubagentBoundaryByThread == nil {
 			s.flowerSubagentBoundaryByThread = make(map[string]string)
@@ -307,7 +308,7 @@ func (s *Service) handleFlowerRuntimeUpdate(update flruntime.ThreadUpdate) {
 		s.flowerSubagentBoundaryByThread[threadID] = boundary
 		s.mu.Unlock()
 		if changed {
-			s.scheduleFlowerSubagentsPatch(endpointID, parentID)
+			s.scheduleFlowerSubagentsPatch(endpointID, threadID)
 		}
 	}
 }
@@ -414,7 +415,7 @@ func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, upda
 	}
 }
 
-// One worker owns child inventory reads. Only dirty parent identities are retained;
+// One worker owns inventory reads. Only dirty thread identities are retained;
 // repeated boundaries coalesce without spawning goroutines or retaining views.
 func (s *Service) scheduleFlowerSubagentsPatch(endpointID, parentID string) {
 	s.mu.Lock()
@@ -462,8 +463,55 @@ func (s *Service) runFlowerSubagentRefreshes() {
 				continue
 			}
 			ctx, cancel := context.WithTimeout(s.lifecycleCtx, s.persistTimeout())
-			s.publishFlowerSubagentsPatch(ctx, endpointID, parentID)
+			s.refreshFlowerTreeBoundary(ctx, endpointID, parentID)
 			cancel()
 		}
+	}
+}
+
+// The direct parent receives its child list. Only readers with an active
+// interest in an ancestor receive its independently authorized Stop scope.
+func (s *Service) refreshFlowerTreeBoundary(ctx context.Context, endpoint, changed string) {
+	seen := map[string]bool{}
+	for id := changed; id != "" && !seen[id]; {
+		seen[id] = true
+		owner, parent, err := s.resolveFlowerRuntimeRoute(ctx, id)
+		if err != nil || owner != endpoint {
+			return
+		}
+		if id == changed && parent != "" {
+			s.publishFlowerSubagentsPatch(ctx, endpoint, parent)
+		}
+		s.publishFlowerStopScope(ctx, endpoint, id)
+		id = parent
+	}
+}
+
+func (s *Service) publishFlowerStopScope(ctx context.Context, endpoint, id string) {
+	s.mu.Lock()
+	var readers []*flowerLiveSubscriber
+	for _, r := range s.flowerLiveSubscribers {
+		if !r.closed && r.canStop && r.endpointID == endpoint && r.history.threadID == id {
+			readers = append(readers, r)
+		}
+	}
+	s.mu.Unlock()
+	for _, r := range readers {
+		readCtx := ctx
+		if scope, ok := pluginScope(r.observerContext); ok {
+			readCtx = context.WithValue(ctx, pluginConversationScopeKey{}, scope)
+		}
+		meta := session.Meta{UserPublicID: r.userPublicID, EndpointID: endpoint, NamespacePublicID: r.namespacePublicID, CanRead: true, CanWrite: true, CanExecute: true}
+		scope, err := s.flowerStopScope(readCtx, &meta, identity.ThreadID(id))
+		if err != nil {
+			s.handleCanonicalThreadSummaryFailure(endpoint, id, err)
+			return
+		}
+		batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, ThreadID: id, StopScope: scope})
+		s.mu.Lock()
+		if !r.closed && r.history.threadID == id {
+			enqueueFlowerLiveSubscriberLocked(s, r, batch)
+		}
+		s.mu.Unlock()
 	}
 }

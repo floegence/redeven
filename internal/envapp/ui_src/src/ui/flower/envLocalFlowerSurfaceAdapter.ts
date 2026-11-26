@@ -1008,7 +1008,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     stopThread: async (threadID, input) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(adapterCopy(options).missingThreadID);
-      await fetchFlowerJSON<{ ok: boolean }>(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(tid)}/cancel`, {
+      return fetchFlowerJSON<unknown>(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(tid)}/cancel`, {
         method: 'POST',
         body: JSON.stringify(input),
       });

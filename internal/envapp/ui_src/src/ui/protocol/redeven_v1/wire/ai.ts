@@ -124,7 +124,10 @@ export type wire_ai_event_notify = {
   queued_turn_count?: number;
 };
 
+type wire_ai_stop_target = { thread_id: string; turn_id: string; run_id: string };
+
 export type wire_ai_stop_thread_req = {
+  subtree?: { thread_id: string; request_key: string; targets: wire_ai_stop_target[] };
   expected_turn_id?: string;
   expected_run_id?: string;
   client_request_id?: string;
@@ -133,6 +136,8 @@ export type wire_ai_stop_thread_req = {
 
 export type wire_ai_stop_thread_resp = {
   ok: boolean;
+  status?: 'stopping' | 'suppressed' | 'ended' | 'partial';
+  result?: { admitted: wire_ai_stop_target[] | null; already_ended: wire_ai_stop_target[] | null; suppressed: wire_ai_stop_target[] | null };
 };
 
 export type wire_ai_list_messages_req = {

@@ -54,7 +54,7 @@ func threadPermissionType(th *threadstore.ThreadSettings) (FlowerPermissionType,
 	return permissionType, nil
 }
 
-func (s *Service) threadViewFromRecord(ctx context.Context, th *threadstore.ThreadSettings, current flruntime.ThreadView, summary *flruntime.ThreadSummary) (ThreadView, error) {
+func (s *Service) threadViewFromRecord(ctx context.Context, meta *session.Meta, th *threadstore.ThreadSettings, current flruntime.ThreadView, summary *flruntime.ThreadSummary) (ThreadView, error) {
 	view, err := s.threadViewFromRuntimeCurrent(ctx, th, current, summary)
 	if err != nil {
 		return ThreadView{}, err
@@ -65,7 +65,8 @@ func (s *Service) threadViewFromRecord(ctx context.Context, th *threadstore.Thre
 		return ThreadView{}, err
 	}
 	view.Subagents = children
-	return view, nil
+	view.StopScope, err = s.flowerStopScope(ctx, meta, current.ThreadID)
+	return view, err
 }
 
 func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.ThreadSettings) (ThreadView, error) {
@@ -483,13 +484,14 @@ func (s *Service) GetThread(ctx context.Context, meta *session.Meta, threadID st
 			return nil, err
 		}
 		view.QueuedTurns = []QueuedTurnView{}
-		return &view, nil
+		view.StopScope, err = s.flowerStopScope(ctx, meta, summary.ID)
+		return &view, err
 	}
 	current, err := typed.View(ctxOrBackground(ctx), identity.ThreadID(threadID))
 	if err != nil {
 		return nil, fmt.Errorf("read canonical Floret thread %s: %w", threadID, err)
 	}
-	view, err := s.threadViewFromRecord(ctx, th, current, &summary)
+	view, err := s.threadViewFromRecord(ctx, meta, th, current, &summary)
 	if err != nil {
 		return nil, err
 	}
@@ -573,7 +575,7 @@ func (s *Service) GetFlowerThreadDetail(ctx context.Context, meta *session.Meta,
 	if err != nil {
 		return nil, err
 	}
-	thread, err := s.threadViewFromRecord(ctx, settings, current, &summary)
+	thread, err := s.threadViewFromRecord(ctx, meta, settings, current, &summary)
 	if err != nil {
 		return nil, err
 	}

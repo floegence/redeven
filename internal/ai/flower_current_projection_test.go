@@ -169,8 +169,15 @@ func mustProjectRuntimeThread(t *testing.T, settings threadstore.ThreadSettings,
 
 func TestStopThreadResponseIsAcknowledgementOnly(t *testing.T) {
 	typeOfResponse := reflect.TypeOf(StopThreadResponse{})
-	if typeOfResponse.NumField() != 1 || typeOfResponse.Field(0).Name != "OK" || typeOfResponse.Field(0).Tag.Get("json") != "ok" {
-		t.Fatalf("stop response fields=%#v, want acknowledgement-only OK field", typeOfResponse)
+	want := map[string]string{"OK": "ok", "Status": "status,omitempty", "Result": "result,omitempty"}
+	if typeOfResponse.NumField() != len(want) {
+		t.Fatalf("unexpected Stop receipt fields: %v", typeOfResponse)
+	}
+	for name, tag := range want {
+		field, ok := typeOfResponse.FieldByName(name)
+		if !ok || field.Tag.Get("json") != tag {
+			t.Fatalf("unexpected Stop receipt field: %s", name)
+		}
 	}
 	encoded, err := json.Marshal(StopThreadResponse{OK: true})
 	if err != nil {
