@@ -40,9 +40,7 @@ describe('Flower markdown readability', () => {
 
     expect(css).toContain('.flower-message-block-stack-assistant');
     expect(css).toContain('gap: 0.75rem');
-    expect(css).toContain('.flower-message-bubble-assistant .flower-chat-md-block');
-    expect(cssRule(css, '.flower-chat-shell')).toContain('--flower-chat-text-column-width: 43.75rem');
-    expect(css).toContain('max-width: min(100%, var(--flower-chat-text-column-width, 43.75rem))');
+    expect(cssRule(css, '.flower-message-bubble-assistant .flower-chat-md-block')).toContain('max-width: min(100%, var(--flower-chat-text-column-width))');
     expect(cssRule(css, '.flower-message-bubble-assistant')).not.toContain('--flower-message-font-size:');
     expect(cssRule(css, '.flower-message-bubble-assistant')).not.toContain('--flower-message-line-height:');
     expect(cssRule(css, '.flower-message-bubble')).toContain('--flower-message-font-size: 0.875rem');

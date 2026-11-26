@@ -41,11 +41,34 @@ it.each([434, 758])('keeps the mixed-script reading sample compact at %ipx', asy
   expect.soft(geometry.font).toContain('Inter Variable');
   expect.soft(getComputedStyle(content.querySelector('h2')!).fontSize).toBe('17.5px');
   expect.soft(getComputedStyle(content.querySelector('h2')!).lineHeight).toBe('25.375px');
-  expect.soft(getComputedStyle(content.querySelector('code')!).fontSize).toBe('12.74px');
+  expect.soft(getComputedStyle(content.querySelector('code')!).fontSize).toBe('13.44px');
   // Recorded on e2f916f52 with the preserved 14px reading scale and 700px measure.
   const baselineHeight = width === 434 ? 638.5 : 540.5;
-  expect.soft(geometry.width).toBe(Math.min(width, 700));
+  expect.soft(geometry.width).toBe(width);
   expect.soft(geometry.height).toBeLessThanOrEqual(baselineHeight + 1);
+});
+
+it.each([1600, 390])('aligns the conversation and composer within the available width at %ipx', async width => {
+  await page.viewport(width, 900);
+  const selected = thread({ messages: [{ id: 'answer', turn_id: 'turn', role: 'assistant',
+    content: INTERFACE_DENSITY_MARKDOWN, status: 'complete', created_at_ms: 1 }] });
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected) },
+    { focusThreadRequest: { request_id: 'column-width', thread_id: selected.thread_id } });
+  runtime.style.cssText = 'width:100%;height:800px';
+  await waitFor(() => Boolean(runtime.querySelector('.flower-message-bubble-assistant .flower-chat-md-block p')));
+  const viewport = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  await waitFor(() => getComputedStyle(viewport).getPropertyValue('--flower-transcript-gutter').trim() === `${viewport.offsetWidth - viewport.clientWidth}px`);
+  const style = getComputedStyle(viewport);
+  const available = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const stack = runtime.querySelector('.flower-transcript-stack')!.getBoundingClientRect();
+  expect(stack.width).toBeCloseTo(Math.min(available, 896), 0);
+  for (const selector of ['.flower-message-bubble-assistant .flower-chat-md-block', '.flower-composer']) {
+    const bounds = runtime.querySelector(selector)!.getBoundingClientRect();
+    expect(bounds.left).toBeCloseTo(stack.left, 0);
+    expect(bounds.right).toBeCloseTo(stack.right, 0);
+  }
+  expect(viewport.scrollWidth).toBe(viewport.clientWidth);
+  await page.screenshot({ element: runtime, path: `__screenshots__/conversation-width-${width}.png` });
 });
 
 it('fits eighteen ordinary rows and preserves a readable attention title without hover shifts', async () => {
@@ -76,7 +99,7 @@ it('fits eighteen ordinary rows and preserves a readable attention title without
   expect.soft(Math.abs(title.getBoundingClientRect().width - before)).toBeLessThanOrEqual(1);
 });
 
-it('keeps the existing 14px composer at 85px and the quiet header at 32px', async () => {
+it('keeps the existing 14px composer at 89px and the quiet header at 32px', async () => {
   await page.viewport(1280, 900);
   const selected = thread({ messages: [] });
   const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [selected], loadThread: async () => liveBootstrap(selected) },
@@ -87,7 +110,7 @@ it('keeps the existing 14px composer at 85px and the quiet header at 32px', asyn
   expect.soft(getComputedStyle(runtime.querySelector('.flower-chat-header-title')!).fontSize).toBe('12px');
   expect.soft(getComputedStyle(runtime.querySelector('.flower-composer textarea')!).fontSize).toBe('14px');
   expect.soft(runtime.querySelector('.flower-chat-header')!.getBoundingClientRect().height).toBe(32);
-  expect.soft(runtime.querySelector('.flower-composer')!.getBoundingClientRect().height).toBe(85);
+  expect.soft(runtime.querySelector('.flower-composer')!.getBoundingClientRect().height).toBe(89);
   expect(runtime.querySelector('.flower-composer textarea')?.getAttribute('aria-label')).toBeTruthy();
   // This semantic change preserves the existing timestamp colors. Track the
   // pre-existing contrast finding in the product accessibility audit.

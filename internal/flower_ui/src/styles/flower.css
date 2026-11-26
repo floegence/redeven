@@ -592,10 +592,6 @@
   background: var(--redeven-surface-main, var(--background));
 }
 
-.flower-surface-embedded {
-  --flower-chat-text-column-width: 43.75rem;
-}
-
 .flower-surface-embedded .flower-chat-bottom-dock-track { width: 100%; max-width: var(--flower-chat-text-column-width); }
 
 .flower-surface-embedded,
@@ -1394,7 +1390,6 @@
   --flower-layer-subagent-dropdown: 120;
   --flower-layer-subagent-window: 160;
   --flower-chat-dock-track-max-width: 112rem;
-  --flower-chat-text-column-width: 43.75rem;
   --flower-chat-user-bubble-width: 44rem;
   display: flex;
   min-width: 0;
@@ -5435,6 +5430,7 @@ button.flower-composer-context-source:focus-visible,
 }
 
 :root {
+  --flower-chat-text-column-width: 56rem;
   --flower-content-link: var(--color-blue-700);
   --flower-content-link-hover: color-mix(in srgb, var(--flower-content-link) 85%, var(--foreground) 15%);
 }
@@ -5454,7 +5450,7 @@ button.flower-composer-context-source:focus-visible,
 }
 
 .flower-message-bubble-assistant .flower-chat-md-block {
-  max-width: min(100%, var(--flower-chat-text-column-width, 43.75rem));
+  max-width: min(100%, var(--flower-chat-text-column-width));
 }
 
 .flower-chat-md-block .chat-html-canvas {
