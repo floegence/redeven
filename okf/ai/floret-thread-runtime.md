@@ -16,7 +16,8 @@ Floret v7 ThreadService alone owns active/canonical lifecycle. Canonical records
 Canonical records deduplicate; drafts and execution tokens stay transient.
 
 Optional ThreadGoalController and WithAgentGoals provide [canonical Goals](flower-goals.md).
-Canonical records deduplicate; drafts and execution tokens stay transient.
+
+Floret verifies both released v12 retained-output projections before continuing a historical conversation. Only a verified change in the rendering of read ranges resets native model state; unrelated prefix drift still fails before dispatch. Redeven never rewrites past tool results or replays effects to repair a prefix.
 
 Published Floret v7.109.1 permits validated late host-work settlement from an earlier turn between the current turn's canonical entries. Settlement retains its original execution identity; ordinary foreign entries, missing same-turn members and invalid ancestry still fail closed. Memory, SQLite and runtime restart regressions cover overlap. No schema migration or product-side journal repair is required; historical failure outcomes remain unchanged.
 
