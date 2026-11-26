@@ -32,6 +32,8 @@ First-frame complete menus use compact published tokens/44px touch targets. One 
 Localized labels sit beside title within bounded progress width; updates require no selection.
 
 ## Pin ordering
+Search uses the standard text inset. A nonempty field has one inline clear button, independent of pins. Clearing restores input focus and removes only the text filter; pin reordering remains disabled while searching.
+
 Stable .flower-thread-rows owns actual/skeleton inline size; movable cards are not size containers. Keyboard/search/overlay order matches. Both views have one globally ranked pin region spanning directories; never duplicate pins. Heading identifies pins without permanent decorative pin. Leading slot remains for work/unread; hover/focus/touch exposes pin. Retain row/focus, expand required batches; failure reverses only its own presentation and reconciles via stream/one command read.
 
 ## Directory view

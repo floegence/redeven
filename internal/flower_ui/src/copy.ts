@@ -123,7 +123,7 @@ export type FlowerThreadListCopy = Readonly<{
   dragPinned: string;
   movePinnedUp: string;
   movePinnedDown: string;
-  clearSearchToReorder: string;
+  clearSearch: string;
   pinUpdateFailed: string;
   pinRefreshFailed: string;
   pin: string;
@@ -1584,7 +1584,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     dragPinned: "Drag to reorder pinned conversation",
     movePinnedUp: "Move up",
     movePinnedDown: "Move down",
-    clearSearchToReorder: "Clear search to reorder pinned conversations",
+    clearSearch: "Clear search",
     pinUpdateFailed: "Could not update pinned conversations.",
     pinRefreshFailed: "Pinned conversations were saved, but the list could not refresh. Refresh to see the latest order.",
     pin: 'Pin',

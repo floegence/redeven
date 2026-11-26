@@ -422,11 +422,40 @@ describe('Flower pinned conversation interaction', () => {
     ui.setQuery('first');
     await frame();
     expect(ui.row('first').querySelector<HTMLElement>('.flower-thread-list-title')?.draggable).toBe(false);
-    const clear = ui.host.querySelector<HTMLButtonElement>('.flower-thread-clear-sort-search')!;
-    expect(clear.textContent).toBe(copy.clearSearchToReorder);
-    clear.click();
+    expect(ui.host.querySelector('.flower-thread-clear-sort-search')).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: 'Clear search', exact: true }));
     await frame();
     expect(ui.order()).toHaveLength(3);
+    expect(ui.row('first').querySelector<HTMLElement>('.flower-thread-list-title')?.draggable).toBe(true);
+  });
+
+  it('clears a sidebar search inline without pins and returns focus to the input', async () => {
+    const ui = mount([item('first', 0), item('second', 0)]);
+    ui.host.style.width = '220px';
+    const input = ui.host.querySelector<HTMLInputElement>('.flower-thread-search-input')!;
+    const button = page.getByRole('button', { name: 'Clear search', exact: true });
+    expect(Number.parseFloat(getComputedStyle(input).paddingInlineStart)).toBeLessThanOrEqual(12);
+    expect(button.elements()).toHaveLength(0);
+    await userEvent.fill(input, 'no matching conversation');
+    expect(ui.order()).toEqual([]);
+    const field = input.getBoundingClientRect();
+    const clear = button.element().getBoundingClientRect();
+    expect(clear.right).toBeLessThanOrEqual(field.right);
+    expect(clear.left).toBeGreaterThan(field.left + field.width / 2);
+    expect(clear.top).toBeGreaterThanOrEqual(field.top);
+    expect(clear.bottom).toBeLessThanOrEqual(field.bottom);
+    expect(parseFloat(getComputedStyle(input).paddingInlineEnd)).toBeGreaterThanOrEqual(field.right - clear.left);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button.element());
+    await userEvent.keyboard('{Enter}');
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(ui.order()).toHaveLength(2);
+    expect(button.elements()).toHaveLength(0);
+    await userEvent.fill(input, ' ');
+    await userEvent.click(button);
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
   });
 });
 

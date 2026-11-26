@@ -6118,7 +6118,7 @@
       "dragPinned": "拖动以调整置顶对话顺序",
       "movePinnedUp": "上移",
       "movePinnedDown": "下移",
-      "clearSearchToReorder": "清空搜索以调整置顶顺序",
+      "clearSearch": "清空搜索",
       "pinUpdateFailed": "无法更新置顶对话。",
       "pinRefreshFailed": "置顶对话已保存，但列表刷新失败。请刷新以查看最新顺序。",
       "pin": "置顶",

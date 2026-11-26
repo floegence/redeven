@@ -1230,7 +1230,7 @@
       "dragPinned": "拖曳以調整置頂對話順序",
       "movePinnedUp": "上移",
       "movePinnedDown": "下移",
-      "clearSearchToReorder": "清除搜尋以調整置頂順序",
+      "clearSearch": "清除搜尋",
       "pinUpdateFailed": "無法更新置頂對話。",
       "pinRefreshFailed": "置頂對話已儲存，但清單重新整理失敗。請重新整理以查看最新順序。",
       "referenceThread": "引用"

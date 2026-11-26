@@ -1230,7 +1230,7 @@
       "dragPinned": "Arrastrar para reordenar la conversación fijada",
       "movePinnedUp": "Subir",
       "movePinnedDown": "Bajar",
-      "clearSearchToReorder": "Borrar la búsqueda para reordenar las conversaciones fijadas",
+      "clearSearch": "Borrar la búsqueda",
       "pinUpdateFailed": "No se pudieron actualizar las conversaciones fijadas.",
       "pinRefreshFailed": "Las conversaciones fijadas se guardaron, pero no se pudo actualizar la lista. Actualízala para ver el orden más reciente.",
       "referenceThread": "Referenciar"

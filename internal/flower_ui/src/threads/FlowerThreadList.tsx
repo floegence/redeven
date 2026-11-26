@@ -1,11 +1,11 @@
 import { createFlowerContextTarget } from '../FlowerContextSource';
-import { Card, Dialog, DialogPlacementProvider, StableText, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
+import { Button, Card, Dialog, DialogPlacementProvider, StableText, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
 import { flowerThreadIsStopping } from '../flowerSurfaceModel';
 import type { Component, JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { ArrowUp, ArrowDown, Clock, Copy, Folder, FolderOpen, GitBranch, Grid, MessageSquare, MoreHorizontal, Pencil, Plus, Refresh, Search, ShieldCheck, Trash, XCircle } from '@floegence/floe-webapp-core/icons';
+import { ArrowUp, ArrowDown, Clock, Copy, Folder, FolderOpen, GitBranch, Grid, MessageSquare, MoreHorizontal, Pencil, Plus, Refresh, Search, ShieldCheck, Trash, X, XCircle } from '@floegence/floe-webapp-core/icons';
 
 import { FlowerPinIcon } from '../icons/FlowerPinIcon';
 import { animateFlowerThreadRowsChange, flowerThreadMotionDuration, FlowerThreadRows } from './FlowerThreadRows';
@@ -343,6 +343,7 @@ export type FlowerThreadListProps = Readonly<{
 
 export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
   let listRef: HTMLDivElement | undefined;
+  let searchInput: HTMLInputElement | undefined;
   let scrollRef: HTMLDivElement | undefined;
   const copy = () => props.copy ?? DEFAULT_FLOWER_SURFACE_COPY.threadList;
   const [preferences, setPreferences] = createSignal(loadFlowerDirectoryPreferences(props.preferenceScope ?? 'default', props.preferenceStorage));
@@ -882,16 +883,22 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
             <Refresh class={cn('h-3.5 w-3.5', (props.refreshing || props.warmup || props.loading) && 'animate-spin')} />
           </button>
         </div>
-        <label class="relative block">
-          <Search class="flower-thread-list-description pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+        <div class="relative">
           <Input
-            class="flower-thread-search-input pl-9"
+            ref={searchInput}
+            class={cn('flower-thread-search-input pointer-coarse:min-h-11', props.query.length > 0 && 'pe-9 pointer-coarse:pe-12')}
             value={props.query}
+            aria-label={copy().searchPlaceholder}
             placeholder={copy().searchPlaceholder}
             disabled={searchDisabled()}
             onInput={(event) => props.onQueryChange(event.currentTarget.value)}
           />
-        </label>
+          <Show when={props.query.length > 0}>
+            <Button variant="ghost" size="icon" icon={X} class="absolute inset-y-0 end-px my-auto h-6 w-7 pointer-coarse:size-11"
+              aria-label={copy().clearSearch} title={copy().clearSearch} disabled={searchDisabled()}
+              onClick={() => { props.onQueryChange(''); searchInput?.focus({ preventScroll: true }); }} />
+          </Show>
+        </div>
         <Show when={props.items.length || statusFilter()}>
           <div class="flower-thread-filters" role="group" aria-label={copy().title} aria-busy={props.statusReady === false}>
             <For each={['pending', 'running', 'unread'] as const}>{status => <button type="button" aria-pressed={statusFilter() === status}
@@ -902,9 +909,6 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
         </Show>
       </div>
       <span class="sr-only" aria-live="polite">{reorderAnnouncement()}</span>
-      <Show when={props.query.trim() && pinnedIDs().length > 1 && props.onMovePinned}>
-        <button type="button" class="flower-thread-clear-sort-search" onClick={() => props.onQueryChange('')}>{copy().clearSearchToReorder}</button>
-      </Show>
       <div
         ref={scrollRef}
         class="flower-scroll flex-1"

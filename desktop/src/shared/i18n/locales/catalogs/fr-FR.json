@@ -1230,7 +1230,7 @@
       "dragPinned": "Faire glisser pour réorganiser la conversation épinglée",
       "movePinnedUp": "Monter",
       "movePinnedDown": "Descendre",
-      "clearSearchToReorder": "Effacer la recherche pour réorganiser les conversations épinglées",
+      "clearSearch": "Effacer la recherche",
       "pinUpdateFailed": "Impossible de mettre à jour les conversations épinglées.",
       "pinRefreshFailed": "Les conversations épinglées ont été enregistrées, mais la liste n’a pas pu être actualisée. Actualisez-la pour voir le nouvel ordre.",
       "referenceThread": "Référencer"

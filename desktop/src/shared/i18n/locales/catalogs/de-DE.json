@@ -1230,7 +1230,7 @@
       "dragPinned": "Ziehen, um angeheftete Unterhaltung zu verschieben",
       "movePinnedUp": "Nach oben",
       "movePinnedDown": "Nach unten",
-      "clearSearchToReorder": "Suche leeren, um angeheftete Unterhaltungen zu sortieren",
+      "clearSearch": "Suche leeren",
       "pinUpdateFailed": "Angeheftete Unterhaltungen konnten nicht aktualisiert werden.",
       "pinRefreshFailed": "Angeheftete Unterhaltungen wurden gespeichert, aber die Liste konnte nicht aktualisiert werden. Aktualisieren Sie die Liste, um die aktuelle Reihenfolge zu sehen.",
       "referenceThread": "Referenzieren"

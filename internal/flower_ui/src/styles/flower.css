@@ -8729,14 +8729,6 @@ button.flower-chat-md-link {
 }
 .flower-thread-card[data-flower-thread-drop='before']::after { top: -3px; }
 .flower-thread-card[data-flower-thread-drop='after']::after { bottom: -3px; }
-.flower-thread-clear-sort-search {
-  cursor: pointer;
-  text-align: left;
-  font-size: 0.75rem;
-  color: var(--flower-thread-rail-foreground);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 @media (forced-colors: active) {
   .flower-thread-card-active { background: Highlight; color: HighlightText; }
   .flower-thread-card-active .flower-thread-list-title { color: HighlightText; }

@@ -901,7 +901,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       dragPinned: t(i18n, k('threadList.dragPinned')),
       movePinnedUp: t(i18n, k('threadList.movePinnedUp')),
       movePinnedDown: t(i18n, k('threadList.movePinnedDown')),
-      clearSearchToReorder: t(i18n, k('threadList.clearSearchToReorder')),
+      clearSearch: t(i18n, k('threadList.clearSearch')),
       pinUpdateFailed: t(i18n, k('threadList.pinUpdateFailed')),
       pinRefreshFailed: t(i18n, k('threadList.pinRefreshFailed')),
       pin: t(i18n, k('threadList.pin')),
