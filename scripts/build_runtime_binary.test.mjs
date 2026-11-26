@@ -49,7 +49,7 @@ fi
   return { root, bin, log, output };
 }
 
-function runBuilder(fixture, { hostOS, hostArch, targetOS, targetArch, checkOnly = false }) {
+function runBuilder(fixture, { hostOS, hostArch, targetOS, targetArch, checkOnly = false, compilers = {} }) {
   const args = [
     "--goos", targetOS,
     "--goarch", targetArch,
@@ -65,11 +65,15 @@ function runBuilder(fixture, { hostOS, hostArch, targetOS, targetArch, checkOnly
       "--build-time", "2026-08-16T00:00:00Z",
     );
   }
+  const env = { ...process.env };
+  delete env.CC;
+  delete env.CXX;
   return spawnSync(builder, args, {
     cwd: repositoryRoot,
     encoding: "utf8",
     env: {
-      ...process.env,
+      ...env,
+      ...compilers,
       PATH: `${fixture.bin}:/usr/bin:/bin`,
       TMPDIR: fixture.root,
       TEST_BUILD_LOG: fixture.log,
@@ -109,27 +113,33 @@ test("cross-compiles a static Linux runtime with the matching GNU toolchain", ()
   }
 });
 
-test("keeps native Darwin builds free of Linux linker flags", () => {
-  const fixture = createFixture({ includeCompiler: false });
-  try {
-    const result = runBuilder(fixture, {
-      hostOS: "darwin",
-      hostArch: "amd64",
-      targetOS: "darwin",
-      targetArch: "amd64",
-    });
+for (const [label, compilers] of [
+  ["default compilers", {}],
+  ["caller-selected compilers", { CC: "native-clang", CXX: "native-clang++" }],
+]) {
+  test(`keeps native Darwin builds free of Linux linker flags with ${label}`, () => {
+    const fixture = createFixture({ includeCompiler: false });
+    try {
+      const result = runBuilder(fixture, {
+        hostOS: "darwin",
+        hostArch: "amd64",
+        targetOS: "darwin",
+        targetArch: "amd64",
+        compilers,
+      });
 
-    assert.equal(result.status, 0, result.stderr);
-    const log = readFileSync(fixture.log, "utf8");
-    assert.match(log, /^CGO_ENABLED=1$/mu);
-    assert.match(log, /^CC=$/mu);
-    assert.match(log, /^CXX=$/mu);
-    assert.match(log, /^ARG=floeterm_native$/mu);
-    assert.doesNotMatch(log, /-static|netgo|osusergo/u);
-  } finally {
-    rmSync(fixture.root, { recursive: true, force: true });
-  }
-});
+      assert.equal(result.status, 0, result.stderr);
+      const log = readFileSync(fixture.log, "utf8");
+      assert.match(log, /^CGO_ENABLED=1$/mu);
+      assert.ok(log.split("\n").includes(`CC=${compilers.CC ?? ""}`));
+      assert.ok(log.split("\n").includes(`CXX=${compilers.CXX ?? ""}`));
+      assert.match(log, /^ARG=floeterm_native$/mu);
+      assert.doesNotMatch(log, /-static|netgo|osusergo/u);
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+}
 
 for (const target of [
   { hostOS: "linux", hostArch: "amd64", targetOS: "linux", targetArch: "amd64", compiler: "x86_64-linux-gnu-gcc" },
