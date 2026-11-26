@@ -20,7 +20,7 @@ import (
 
 func extensionFixture(t *testing.T, owners ...*ComputerUseRuntime) (*computerExtensionHub, *computerExtensionClient, net.Conn) {
 	t.Helper()
-	directory, listener := extensionTestListener(t, "bridge")
+	directory, listener := extensionTestListener(t)
 	registration := &computerExtensionRegistration{installationID: "fixture", listener: listener, directory: directory}
 	hub := &computerExtensionHub{registrations: map[string]*computerExtensionRegistration{"fixture": registration}, profiles: make(map[string]*computerExtensionClient)}
 	if len(owners) > 0 {
@@ -423,7 +423,7 @@ func TestExtensionAutonomousConversationsCreateIndependentBackgroundTabs(t *test
 		_ = json.NewDecoder(r.Body).Decode(&request)
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": request.ID, "result": map[string]any{"result": map[string]any{"selected": true}, "safety": map[string]any{"level": "routine", "safe_to_capture": false, "safe_to_send_to_model": false}}})
 	})
-	directory, listener := extensionTestListener(t, "host.sock")
+	directory, listener := extensionTestListener(t)
 	sourceHost.directory = directory
 	go func() {
 		for {

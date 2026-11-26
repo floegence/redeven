@@ -112,6 +112,8 @@ type browserSourceHost struct {
 	handlers  browserHostHandlers
 }
 
+const browserHostSocketName = "s"
+
 func startBrowserSourceHost(ctx context.Context, node, helper string, handlers browserHostHandlers) (*browserSourceHost, error) {
 	if !filepath.IsAbs(node) || !filepath.IsAbs(helper) {
 		return nil, errors.New("browser host paths must be absolute")
@@ -120,7 +122,7 @@ func startBrowserSourceHost(ctx context.Context, node, helper string, handlers b
 	if err != nil {
 		return nil, err
 	}
-	socket := filepath.Join(directory, "host.sock")
+	socket := filepath.Join(directory, browserHostSocketName)
 	lifetime, cancel := context.WithCancel(context.Background())
 	host := &browserSourceHost{ctx: lifetime, cancel: cancel, directory: directory, done: make(chan struct{}), handlers: handlers}
 	host.client = &http.Client{Transport: &http.Transport{

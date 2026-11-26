@@ -181,7 +181,7 @@ func TestExtensionSetupRepairsRegistrationAndAssetsAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	registration := host.extension.registrations[installationID]
-	if installations[0].PrivateRoot == "" && filepath.Dir(registration.directory) != os.TempDir() {
+	if installations[0].PrivateRoot == "" && filepath.Dir(registration.directory) != filepath.Clean(os.TempDir()) {
 		t.Fatalf("native bridge directory %q is outside temporary root %q", registration.directory, os.TempDir())
 	}
 	manifest := registration.manifestPath

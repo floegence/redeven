@@ -9,9 +9,9 @@ import readline from 'node:readline';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-test('the shared browser helper negotiates private IPC, scopes views and closes cleanly with its Runtime parent', { timeout: 15000 }, async t => {
+test('the browser helper serves private source commands and closes with its Runtime parent', { timeout: 15000 }, async t => {
   const directory = await mkdtemp(path.join(tmpdir(), 'rdb-'));
-  const socketPath = path.join(directory, 'host.sock');
+  const socketPath = path.join(directory, 's');
   const child = spawn(process.execPath, [fileURLToPath(new URL('./redevenBrowserHost.mjs', import.meta.url)), socketPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const exited = once(child, 'exit');
   let errors = '';
@@ -24,8 +24,11 @@ test('the shared browser helper negotiates private IPC, scopes views and closes 
     await rm(directory, { recursive: true, force: true });
   });
   const output = readline.createInterface({ input: child.stdout });
-  const [line] = await once(output, 'line', { signal: t.signal });
-  assert.deepEqual(JSON.parse(line), { type: 'ready', protocol_version: 1, browser_protocol_version: 26, media_wire_version: 1 });
+  const [line] = await Promise.race([
+    once(output, 'line', { signal: t.signal }),
+    exited.then(([code]) => { throw new Error(`helper exited before ready (${code}): ${errors}`); }),
+  ]);
+  assert.deepEqual(JSON.parse(line), { type: 'ready', protocol_version: 1 });
   assert.equal((await stat(socketPath)).mode & 0o777, 0o600);
   assert.equal((await stat(directory)).mode & 0o777, 0o700);
   const open = (route, body, method = 'POST') => new Promise((resolve, reject) => {
@@ -39,19 +42,19 @@ test('the shared browser helper negotiates private IPC, scopes views and closes 
     for await (const chunk of response) body += chunk;
     return JSON.parse(body);
   };
-  assert.deepEqual(await call('source.tool', { target: 'ungranted', request: {} }), { id: 'request', error: 'BROWSER_SOURCE_UNAVAILABLE' });
+  assert.deepEqual(await call('source.inventory', { endpoint: 'extension:test', tabs: [] }), { id: 'request', result: [] });
+  assert.deepEqual(await call('source.tool', { target: 'ungranted', request: { id: 'tool' } }), {
+    id: 'request', result: { id: 'tool', target_id: 'ungranted', error: 'TARGET_CONNECTION_REQUIRED', result: { action_executed: false } },
+  });
   assert.deepEqual(await call('invented.operation'), { id: 'request', error: 'BROWSER_COMMAND_INVALID' });
-  const observation = await open('/observe', { id: 'view', targets: [], editable: true });
-  assert.equal(observation.statusCode, 200);
-  let messages = '';
-  observation.on('data', data => { messages += data; });
-  assert.deepEqual(await call('view.acquire', { view: 'view', target: 'ungranted', token: 'fake' }), { id: 'request', result: false });
-  assert.match(messages, /"type":"tabs"/u);
-  const media = await open('/media?view=view', undefined, 'GET');
-  assert.equal(media.statusCode, 200);
-  media.resume();
-  assert.deepEqual(await call('view.close', { view: 'view' }), { id: 'request' });
-  assert.deepEqual(await call('view.acquire', { view: 'view', target: 'ungranted', token: 'stale' }), { id: 'request', error: 'BROWSER_VIEW_UNAVAILABLE' });
+  assert.deepEqual(await call('view.acquire', { view: 'view', target: 'ungranted' }), { id: 'request', error: 'BROWSER_COMMAND_INVALID' });
+  for (const [route, method] of [['/observe', 'POST'], ['/media?view=view', 'GET']]) {
+    const response = await open(route, undefined, method);
+    assert.equal(response.statusCode, 400);
+    let body = '';
+    for await (const chunk of response) body += chunk;
+    assert.deepEqual(JSON.parse(body), { error: 'BROWSER_ROUTE_INVALID' });
+  }
   child.stdin.end();
   const [code, signal] = await exited;
   assert.equal(code, 0, errors);

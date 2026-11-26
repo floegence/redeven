@@ -36,7 +36,7 @@ type extensionSourcePipe struct {
 }
 
 func (host *browserSourceHost) attachExtension(ctx context.Context, client *computerExtensionClient, target, tab, binding string) (_ *extensionSourcePipe, resultErr error) {
-	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(host.directory, "host.sock"))
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", filepath.Join(host.directory, browserHostSocketName))
 	if err != nil {
 		return nil, err
 	}

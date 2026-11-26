@@ -16,15 +16,14 @@ import (
 	"github.com/floegence/redeven/internal/browserbridge"
 )
 
-func extensionTestListener(t *testing.T, name string) (string, net.Listener) {
+func extensionTestListener(t *testing.T) (string, net.Listener) {
 	t.Helper()
-	t.Chdir(os.TempDir())
-	directory, err := os.MkdirTemp(".", "browser-pipe-")
+	directory, err := os.MkdirTemp("", "rv-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(directory) })
-	listener, err := net.Listen("unix", filepath.Join(directory, name))
+	listener, err := net.Listen("unix", filepath.Join(directory, browserHostSocketName))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +32,7 @@ func extensionTestListener(t *testing.T, name string) (string, net.Listener) {
 }
 
 func TestExtensionCarrierCancellationInterruptsPendingHandshake(t *testing.T) {
-	directory, listener := extensionTestListener(t, "host.sock")
+	directory, listener := extensionTestListener(t)
 	entered, disconnected := make(chan struct{}), make(chan struct{})
 	go func() {
 		conn, err := listener.Accept()
@@ -94,7 +93,7 @@ func TestExtensionCarrierCancellationInterruptsPendingHandshake(t *testing.T) {
 }
 
 func TestExtensionCarrierOutlivesAdmissionContext(t *testing.T) {
-	directory, listener := extensionTestListener(t, "host.sock")
+	directory, listener := extensionTestListener(t)
 	received := make(chan json.RawMessage, 1)
 	go func() {
 		conn, err := listener.Accept()
