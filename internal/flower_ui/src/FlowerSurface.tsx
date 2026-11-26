@@ -10248,19 +10248,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || unconfirmedStops().has(thread.thread_id) || selectedThreadStopPending() || selectedThreadCanStop()
       || selectedInputRequest() || selectedComposerApprovalDisplayAction() || threadRecoveryBlocked(thread, true)
       || currentComposerSessionDraft().chatDraft.length || composerHasAttachments() || composerHasReferences()) return;
-    return { threadID: thread.thread_id, turn_id: execution.turn_id, run_id: execution.run_id };
+    return { threadID: thread.thread_id, turn_id: execution.turn_id, run_id: execution.run_id, expected_settings_revision: threadSettingsRevision(selectedThreadSettings() ?? undefined) };
   };
   type ResumeTarget = NonNullable<ReturnType<typeof resumeTarget>>;
   const [resumingThreads, setResumingThreads] = createSignal<ReadonlySet<string>>(new Set());
+  const resumeSelectionReady = () => settingsReady() && readyForChat() && !pendingReasoningThreadIDs().has(selectedThreadID());
   const resumeConversation = async (target: ResumeTarget | undefined) => {
     const current = resumeTarget();
     if (!target || !current || current.threadID !== target.threadID || current.turn_id !== target.turn_id || current.run_id !== target.run_id
+      || current.expected_settings_revision !== target.expected_settings_revision || !resumeSelectionReady()
       || resumingThreads().has(target.threadID) || !props.adapter.resumeThread) return;
-    const { threadID, turn_id, run_id } = target;
+    const { threadID, ...input } = target;
     const signal = navigationReadController.signal;
     setResumingThreads(previous => new Set(previous).add(threadID));
     try {
-      await withFlowerRequestDeadline(() => props.adapter.resumeThread!(threadID, { turn_id, run_id }), copy().chat.syncTimeout, signal);
+      await withFlowerRequestDeadline(() => props.adapter.resumeThread!(threadID, input), copy().chat.syncTimeout, signal);
     } catch (error) {
       if (!signal.aborted && selectedThreadID() === threadID) notifyThreadActionError(getErrorMessage(error));
     } finally {
@@ -10896,7 +10898,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return !readyForChat();
     }
     if (composerHasSubmissionBlockingAttachments()) return true;
-    if (composerPrimaryActionKind() === 'resume') return !readyForChat();
+    if (composerPrimaryActionKind() === 'resume') return !resumeSelectionReady();
     if (composerTextOverLimit() && !currentAttachmentSnapshot().capability?.supports_long_text) return true;
     if (selectedThreadCanStop() && !composerTextOverLimit() && !composerHasAttachments() && !composerHasReferences()) return false;
     const hasSendableText = composerTextOverLimit() ? composerChatDraftHasRawText() : Boolean(composerChatDraftText());

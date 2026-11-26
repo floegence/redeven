@@ -2,11 +2,14 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -17,8 +20,9 @@ func (s *Service) RetryThreadContinuation(ctx context.Context, meta *session.Met
 }
 
 type ResumeThreadRequest struct {
-	TurnID identity.TurnID `json:"turn_id"`
-	RunID  identity.RunID  `json:"run_id"`
+	TurnID                   identity.TurnID `json:"turn_id"`
+	RunID                    identity.RunID  `json:"run_id"`
+	ExpectedSettingsRevision *int64          `json:"expected_settings_revision,omitempty"`
 }
 
 func (s *Service) ResumeThread(ctx context.Context, meta *session.Meta, threadID string, target ResumeThreadRequest) (RetryThreadContinuationResponse, error) {
@@ -95,9 +99,6 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 	if err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
-	// Retry is a new explicit admission by the current authenticated caller.
-	// Preserve the original model/options, but never restore a disconnected channel
-	// as the retry's transport identity or change the source turn's evidence.
 	if authority == nil || authority.EndpointID != meta.EndpointID || authority.UserPublicID != meta.UserPublicID || authority.NamespacePublicID != meta.NamespacePublicID {
 		return RetryThreadContinuationResponse{}, ErrThreadContinuationRetryUnavailable
 	}
@@ -112,10 +113,15 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		if !ok {
 			return RetryThreadContinuationResponse{}, flruntime.ErrUnsupportedStoreCapability
 		}
-		if err := s.persistExecutionAuthorityRecord(ctx, authority, requestID, ""); err != nil {
+		unlock, err := s.lockThreadSettings(ctx, endpointID, threadID)
+		if err != nil {
 			return RetryThreadContinuationResponse{}, err
 		}
-		_, err := resumer.Resume(ctx, target)
+		defer unlock()
+		if err := s.prepareResumeAuthority(ctx, meta, db, typed, target, resume.ExpectedSettingsRevision, currentAuthority); err != nil {
+			return RetryThreadContinuationResponse{}, err
+		}
+		_, err = resumer.Resume(ctx, target)
 		if err == nil {
 			s.recordSidebarInteraction(ctx, endpointID, threadID, requestID, 0)
 		}
@@ -138,4 +144,49 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		return RetryThreadContinuationResponse{}, err
 	}
 	return RetryThreadContinuationResponse{OK: true}, nil
+}
+
+func (s *Service) prepareResumeAuthority(ctx context.Context, meta *session.Meta, db *threadstore.Store, runtime flruntime.ThreadService, target flruntime.ResumeThreadInput, expectedRevision *int64, authority threadstore.ExecutionAuthority) error {
+	existing, err := db.GetExecutionAuthority(ctx, authority.RequestKey)
+	if err != nil || existing != nil && existing.TurnID != "" {
+		return err
+	}
+	summary, err := threadSummaryFromRuntime(ctx, runtime, target.ThreadID)
+	if err != nil {
+		return err
+	}
+	if summary.TurnID != target.ExpectedTurnID || summary.RunID != target.ExpectedRunID {
+		if existing != nil {
+			return nil
+		}
+		return flruntime.ErrRequestConflict
+	}
+	facts := flruntime.ThreadRuntimeFacts{Activity: summary.Activity, Attention: summary.Attention, TurnKind: summary.TurnKind, LastOutcome: summary.LastOutcome, Failure: summary.Failure, QueueCount: summary.QueueCount, Cancellation: summary.Cancellation}
+	if !facts.CanResume(target.ThreadID, summary.TurnID, summary.RunID) {
+		return flruntime.ErrRequestConflict
+	}
+	settings, err := db.GetThreadSettings(ctx, authority.EndpointID, authority.ThreadID)
+	if err != nil {
+		return err
+	}
+	if settings == nil || expectedRevision != nil && *expectedRevision != settings.SettingsUpdatedAtUnixMs {
+		return ErrRunChanged
+	}
+	frozen := frozenExecutionConfig{Options: RunOptions{PermissionType: authority.PermissionType, NoUserInteraction: settings.ParentThreadID != ""}}
+	if authority.ExecutionConfigJSON != "" {
+		if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen); err != nil {
+			return err
+		}
+	}
+	frozen.Model = settings.ModelID
+	frozen.Options.ReasoningSelection, err = s.freezeThreadReasoning(ctx, meta, settings, frozen.Model, config.AIReasoningSelection{})
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(frozen)
+	if err != nil {
+		return err
+	}
+	authority.ExecutionConfigJSON = string(raw)
+	return db.PutExecutionAuthority(ctx, authority)
 }

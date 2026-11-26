@@ -153,9 +153,10 @@ func openRealtimeTestService(t *testing.T, stateDir string, baseURL string) *Ser
 	return openRealtimeTestServiceWithActivation(t, stateDir, baseURL, false)
 }
 
-func openRealtimeTestServiceWithActivation(t *testing.T, stateDir string, baseURL string, deferred bool) *Service {
+func openRealtimeTestServiceWithActivation(t *testing.T, stateDir string, baseURL string, deferred bool, extraModels ...config.AIProviderModel) *Service {
 	t.Helper()
 	cfg := &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Type: "openai", BaseURL: strings.TrimSuffix(baseURL, "/") + "/v1", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}}
+	cfg.Providers[0].Models = append(cfg.Providers[0].Models, extraModels...)
 	svc, err := NewService(Options{
 		DeferExecution: deferred,
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: stateDir, AgentHomeDir: t.TempDir(), Shell: "bash", Config: cfg,

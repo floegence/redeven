@@ -1725,7 +1725,7 @@ func (s *Service) buildThreadEffectAgent(ctx context.Context, effect *threadEffe
 		ctx = context.Background()
 	}
 	r := effect.builder
-	if r.pluginFlower != nil && r.pluginFlower.authority.Selection != nil {
+	if effect.turnKind == flruntime.TurnKindResume || r.pluginFlower != nil && r.pluginFlower.authority.Selection != nil {
 		// Admission already froze both options; a queued turn must not adopt
 		// another model's reasoning defaults when it eventually starts.
 		effect.threadModelID = effect.req.Model

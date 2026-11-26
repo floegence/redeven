@@ -413,26 +413,34 @@ func (s *Service) freezeSendSelection(ctx context.Context, meta *session.Meta, r
 	if a.Selection.Model != "" {
 		model = a.Selection.Model
 	}
-	capability, modelDefault, ok, err := s.threadReasoningDefaults(ctx, meta, model)
+	reasoning, err := s.freezeThreadReasoning(ctx, meta, settings, model, req.Options.ReasoningSelection)
 	if err != nil {
 		return "", err
 	}
+	req.Options.ReasoningSelection = reasoning
+	return model, nil
+}
+
+func (s *Service) freezeThreadReasoning(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings, model string, requested config.AIReasoningSelection) (config.AIReasoningSelection, error) {
+	capability, modelDefault, ok, err := s.threadReasoningDefaults(ctx, meta, model)
+	if err != nil {
+		return config.AIReasoningSelection{}, err
+	}
 	if !ok {
-		return "", errors.New("selected model is unavailable")
+		return config.AIReasoningSelection{}, errors.New("selected model is unavailable")
 	}
 	var threadDefault config.AIReasoningSelection
 	if model == settings.ModelID {
 		threadDefault, err = parseStoredReasoningSelection(settings.ReasoningSelectionJSON)
 		if err != nil {
-			return "", err
+			return config.AIReasoningSelection{}, err
 		}
 	}
-	reasoning, err := resolveEffectiveReasoning(capability, req.Options.ReasoningSelection, threadDefault, modelDefault)
+	reasoning, err := resolveEffectiveReasoning(capability, requested, threadDefault, modelDefault)
 	if err != nil {
-		return "", reasoningSelectionError(model, err)
+		return config.AIReasoningSelection{}, reasoningSelectionError(model, err)
 	}
-	req.Options.ReasoningSelection = reasoning.Effective
-	return model, nil
+	return reasoning.Effective, nil
 }
 
 // Receipt identity comes from this request's canonical marker, never the active

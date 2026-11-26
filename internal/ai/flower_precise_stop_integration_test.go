@@ -13,15 +13,16 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/config"
 )
 
 func TestFlowerPreciseStopPreservesStreamingContextAndRejectsRollover(t *testing.T) {
-	for _, resume := range []bool{false, true} {
-		t.Run(map[bool]string{false: "explicit_message", true: "resume"}[resume], func(t *testing.T) { testFlowerPreciseStop(t, resume) })
-	}
+	t.Run("explicit_message", func(t *testing.T) { testFlowerPreciseStop(t, false, false) })
+	t.Run("resume", func(t *testing.T) { testFlowerPreciseStop(t, true, false) })
+	t.Run("resume_switched_model", func(t *testing.T) { testFlowerPreciseStop(t, true, true) })
 }
 
-func testFlowerPreciseStop(t *testing.T, resume bool) {
+func testFlowerPreciseStop(t *testing.T, resume, switchModel bool) {
 	var calls atomic.Int32
 	requests := make(chan map[string]any, 8)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +59,9 @@ func testFlowerPreciseStop(t *testing.T, resume bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	<-requests
+	if model := (<-requests)["model"]; model != "gpt-5-mini" {
+		t.Fatalf("first provider model=%v", model)
+	}
 	waitPreciseStopView(t, svc, thread.ThreadID, func(view flruntime.ThreadView) bool {
 		for _, item := range view.Items {
 			if strings.Contains(item.Text, "STOP_PREFIX") {
@@ -78,9 +81,29 @@ func testFlowerPreciseStop(t *testing.T, resume bool) {
 	if err := svc.Close(); err != nil {
 		t.Fatal(err)
 	}
-	svc = openRealtimeTestService(t, state, server.URL)
+	svc = openRealtimeTestServiceWithActivation(t, state, server.URL, false, config.AIProviderModel{ModelName: "gpt-5.2"})
+	if switchModel {
+		if err := svc.SetThreadModel(t.Context(), meta, thread.ThreadID, "openai/gpt-5.2"); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.SetThreadReasoningSelection(t.Context(), meta, thread.ThreadID, config.AIReasoningSelection{Level: "high"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if resume {
 		target := ResumeThreadRequest{TurnID: identity.TurnID(first.TurnID), RunID: identity.RunID(first.RunID)}
+		if switchModel {
+			settings, err := svc.threadsDB.GetThreadSettings(t.Context(), meta.EndpointID, thread.ThreadID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stale := settings.SettingsUpdatedAtUnixMs - 1
+			target.ExpectedSettingsRevision = &stale
+			if _, err := svc.ResumeThread(t.Context(), meta, thread.ThreadID, target); !errors.Is(err, ErrRunChanged) {
+				t.Fatalf("resume with stale settings: %v", err)
+			}
+			target.ExpectedSettingsRevision = &settings.SettingsUpdatedAtUnixMs
+		}
 		if _, err := svc.ResumeThread(t.Context(), meta, thread.ThreadID, ResumeThreadRequest{TurnID: target.TurnID, RunID: "stale"}); !errors.Is(err, flruntime.ErrRequestConflict) {
 			t.Fatalf("stale resume: %v", err)
 		}
@@ -107,6 +130,12 @@ func testFlowerPreciseStop(t *testing.T, resume bool) {
 	encoded, err := json.Marshal(nextRequest["input"])
 	if err != nil {
 		t.Fatal(err)
+	}
+	if switchModel {
+		reasoning, _ := nextRequest["reasoning"].(map[string]any)
+		if nextRequest["model"] != "gpt-5.2" || reasoning["effort"] != "high" || nextRequest["previous_response_id"] != nil {
+			t.Fatalf("continuation model=%v reasoning=%v previous_response_id=%v", nextRequest["model"], reasoning, nextRequest["previous_response_id"])
+		}
 	}
 	if !strings.Contains(string(encoded), "STOP_PREFIX") || !strings.Contains(string(encoded), "turn_interruption") || !strings.Contains(string(encoded), first.RunID) {
 		t.Fatalf("next provider input lost interrupted history: %s", encoded)
