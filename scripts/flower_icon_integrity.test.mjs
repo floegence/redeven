@@ -10,7 +10,7 @@ import { sha256 } from './terminal_agent_icon_integrity.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 test('verifies unchanged provider and website assets against the pinned upstream hashes', () => {
   assert.equal(collectFlowerProviderIconAssets(root).rows.length, 11);
-  assert.equal(collectFlowerSourceIconAssets(root).rows.length, 28);
+  assert.equal(collectFlowerSourceIconAssets(root).rows.length, 200);
   assert.equal(collectFlowerComputerIconAssets(root).rows.length, 5);
 });
 

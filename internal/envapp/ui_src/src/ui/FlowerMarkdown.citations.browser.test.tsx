@@ -3,6 +3,7 @@ import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
+import brandCatalog from '../../../../../assets/flower_source_icons.json';
 import '../index.css';
 import { FlowerMarkdownBlock } from '../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
 import { createFlowerSourceIconResolver, type FlowerSourceIcon } from '../../../../flower_ui/src/chat/markdown/flowerSourceIcons';
@@ -23,6 +24,30 @@ const prefix = '你好😀 ';
 const source = { title: 'Official source', url: 'https://example.com/docs', start_index: 4, end_index: 4 + [...marker].length };
 
 describe('Flower canonical citations in Chromium', () => {
+  it('renders and decodes every bundled website mark locally in Markdown', async () => {
+    const request = vi.fn();
+    const links = brandCatalog.assets.map(({ label, domains }) => `[${label}](https://${domains[0]}/docs)`);
+    root = document.createElement('div'); root.className = 'flower-message-bubble flower-message-bubble-assistant'; document.body.append(root);
+    dispose = render(() => <FlowerMarkdownBlock content={links.join(' · ')} resolveSourceIcon={request} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    const anchors = Array.from(root.querySelectorAll('a[data-flower-link-icon]'));
+    expect(anchors).toHaveLength(200);
+    await Promise.all(anchors.map(async (anchor, index) => {
+      const { label, domains, monochrome } = brandCatalog.assets[index];
+      expect(anchor.textContent).toBe(label);
+      expect(anchor.getAttribute('href')).toBe(`https://${domains[0]}/docs`);
+      const style = getComputedStyle(anchor, '::before');
+      const url = /^url\("(.*)"\)$/.exec(monochrome ? style.maskImage : style.backgroundImage)?.[1];
+      expect(url, label).toBeTruthy();
+      expect(new URL(url!).origin).toBe(location.origin);
+      const image = new Image(); image.src = url!; await image.decode();
+      expect(image.naturalWidth, label).toBeGreaterThan(0);
+    }));
+    expect(request).not.toHaveBeenCalled();
+    await page.viewport(1000, 1000);
+    root.style.width = '900px';
+    await page.screenshot({ element: root, path: '__screenshots__/flower-website-brands.png' });
+  });
+
   it('uses the Coder mark and the file browser artwork for local references, including line numbers', async () => {
     const article = 'https://coder.com/docs/code-server/install/#docker';
     const runner = '/project/internal/codeapp/codeserver/runner.go:295';

@@ -23,6 +23,7 @@ function collectFlowerIconAssets(repoRoot, kind, count) {
     const license = licenses[asset.license];
     if (!license || asset.license_file !== license.file || asset.modified !== false
       || !/^[a-z][a-z0-9-]*[.]svg$/u.test(asset.file) || seen.has(asset.file)
+      || (kind === 'source' && asset.file !== asset.identity + '.svg')
       || !/^public[/]icons[/][a-z0-9-]+[/][a-z0-9-]+[.]svg$/u.test(asset.source_path)
       || typeof asset.label !== 'string' || typeof asset.monochrome !== 'boolean'
       || (kind === 'source' && (!Array.isArray(asset.domains) || !asset.domains.length))) {
@@ -46,7 +47,7 @@ function collectFlowerIconAssets(repoRoot, kind, count) {
 }
 
 export function collectFlowerSourceIconAssets(repoRoot) {
-  return collectFlowerIconAssets(repoRoot, 'source', 28);
+  return collectFlowerIconAssets(repoRoot, 'source', 200);
 }
 
 export function collectFlowerProviderIconAssets(repoRoot) {

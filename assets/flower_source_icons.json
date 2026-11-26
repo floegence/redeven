@@ -100,7 +100,9 @@
     {
       "identity": "coder",
       "label": "Coder",
-      "domains": ["coder.com"],
+      "domains": [
+        "coder.com"
+      ],
       "file": "coder.svg",
       "source_path": "public/icons/coder/mono.svg",
       "license": "CC0-1.0",
@@ -430,6 +432,2611 @@
       "license_file": "assets/licenses/CC0-1.0.txt",
       "sha256": "b765d3899f1d4ffa4b9be5fb6f4ef41b3d9c5e6905f174c29e92b43409483d24",
       "upstream_sha256": "b765d3899f1d4ffa4b9be5fb6f4ef41b3d9c5e6905f174c29e92b43409483d24",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "adobe",
+      "label": "Adobe",
+      "domains": [
+        "adobe.com"
+      ],
+      "file": "adobe.svg",
+      "source_path": "public/icons/adobe/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "b99b41710adc839b62ac81e85ab769fd1433526b4270b11f6bf96a8f93184542",
+      "upstream_sha256": "b99b41710adc839b62ac81e85ab769fd1433526b4270b11f6bf96a8f93184542",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "alibaba",
+      "label": "Alibaba",
+      "domains": [
+        "alibaba.com"
+      ],
+      "file": "alibaba.svg",
+      "source_path": "public/icons/alibaba/color.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "1cd1e7be5108d1e847508dc9e40591fb6eb29aac20bbf7f4c56c6f082359b323",
+      "upstream_sha256": "1cd1e7be5108d1e847508dc9e40591fb6eb29aac20bbf7f4c56c6f082359b323",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "alibaba-cloud",
+      "label": "Alibaba Cloud",
+      "domains": [
+        "alibabacloud.com",
+        "aliyun.com"
+      ],
+      "file": "alibaba-cloud.svg",
+      "source_path": "public/icons/alibaba-cloud/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "cb21fc53f968aa327c69a21965684e3d82f87a183683611d20743ff233e3930d",
+      "upstream_sha256": "cb21fc53f968aa327c69a21965684e3d82f87a183683611d20743ff233e3930d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "alipay",
+      "label": "Alipay",
+      "domains": [
+        "alipay.com"
+      ],
+      "file": "alipay.svg",
+      "source_path": "public/icons/alipay/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "132c6ea12c4eff484434a25aaf3676cab1bba444ee0d60da2da353b906e48f46",
+      "upstream_sha256": "132c6ea12c4eff484434a25aaf3676cab1bba444ee0d60da2da353b906e48f46",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "alpine-linux",
+      "label": "Alpine Linux",
+      "domains": [
+        "alpinelinux.org"
+      ],
+      "file": "alpine-linux.svg",
+      "source_path": "public/icons/alpine-linux/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "bad184f006a759abe6c02f71caa0f7b157b22c48a9469ec6e931c087beb74dac",
+      "upstream_sha256": "bad184f006a759abe6c02f71caa0f7b157b22c48a9469ec6e931c087beb74dac",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "ansible",
+      "label": "Ansible",
+      "domains": [
+        "ansible.com"
+      ],
+      "file": "ansible.svg",
+      "source_path": "public/icons/ansible/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "4ae33a1aa52698c026a98411b0f18cfc981a18981cbc51715d9bed4eb8123f64",
+      "upstream_sha256": "4ae33a1aa52698c026a98411b0f18cfc981a18981cbc51715d9bed4eb8123f64",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "arch-linux",
+      "label": "Arch Linux",
+      "domains": [
+        "archlinux.org"
+      ],
+      "file": "arch-linux.svg",
+      "source_path": "public/icons/arch-linux/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "1d45fa365b8308aa408565a649e6646232d43e4ccbc02b106021b8b2dcd65a4d",
+      "upstream_sha256": "1d45fa365b8308aa408565a649e6646232d43e4ccbc02b106021b8b2dcd65a4d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "asana",
+      "label": "Asana",
+      "domains": [
+        "asana.com"
+      ],
+      "file": "asana.svg",
+      "source_path": "public/icons/asana/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "f1a2bf6a5b20d6f369657f56a9abe3231e4201a4c7238b1b72be846c646368cc",
+      "upstream_sha256": "f1a2bf6a5b20d6f369657f56a9abe3231e4201a4c7238b1b72be846c646368cc",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "astro",
+      "label": "Astro",
+      "domains": [
+        "astro.build"
+      ],
+      "file": "astro.svg",
+      "source_path": "public/icons/astro/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d5f28ecf126a025acd3692c3ec4e35d66674a3574da02fb91534a84f3cac4632",
+      "upstream_sha256": "d5f28ecf126a025acd3692c3ec4e35d66674a3574da02fb91534a84f3cac4632",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "atlassian",
+      "label": "Atlassian",
+      "domains": [
+        "atlassian.com"
+      ],
+      "file": "atlassian.svg",
+      "source_path": "public/icons/atlassian/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5360084587bad58c225a3e988fc51adc8470df5240e6abc54836da8276a0203d",
+      "upstream_sha256": "5360084587bad58c225a3e988fc51adc8470df5240e6abc54836da8276a0203d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "bitbucket",
+      "label": "Bitbucket",
+      "domains": [
+        "bitbucket.org"
+      ],
+      "file": "bitbucket.svg",
+      "source_path": "public/icons/bitbucket/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "cbefef6f884299fdded5aedcde3c6fa3164702a24ecdfe11549374b03eaaddb0",
+      "upstream_sha256": "cbefef6f884299fdded5aedcde3c6fa3164702a24ecdfe11549374b03eaaddb0",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "bitwarden",
+      "label": "Bitwarden",
+      "domains": [
+        "bitwarden.com"
+      ],
+      "file": "bitwarden.svg",
+      "source_path": "public/icons/bitwarden/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d697f12d6722e586ab64a5f24d593914b232e0e51e5e5ff3a51010105a22fd26",
+      "upstream_sha256": "d697f12d6722e586ab64a5f24d593914b232e0e51e5e5ff3a51010105a22fd26",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "bluesky",
+      "label": "Bluesky",
+      "domains": [
+        "bsky.app",
+        "bsky.social"
+      ],
+      "file": "bluesky.svg",
+      "source_path": "public/icons/bluesky/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "3725a15b74fc14d493ab680ccd87ebf1025e7f02c486b7cc75db644427d856ab",
+      "upstream_sha256": "3725a15b74fc14d493ab680ccd87ebf1025e7f02c486b7cc75db644427d856ab",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "bootstrap",
+      "label": "Bootstrap",
+      "domains": [
+        "getbootstrap.com"
+      ],
+      "file": "bootstrap.svg",
+      "source_path": "public/icons/bootstrap/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "fbb3756346b6a6316b7c32a6a683056f916a3ba4f7d6758cbe489f8982a2bbd6",
+      "upstream_sha256": "fbb3756346b6a6316b7c32a6a683056f916a3ba4f7d6758cbe489f8982a2bbd6",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "bun",
+      "label": "Bun",
+      "domains": [
+        "bun.com",
+        "bun.sh"
+      ],
+      "file": "bun.svg",
+      "source_path": "public/icons/bun/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "f356fc1ec5659e73e9b1e881ef2785a4fc4e0e3d82b446e6484f55303546dc6d",
+      "upstream_sha256": "f356fc1ec5659e73e9b1e881ef2785a4fc4e0e3d82b446e6484f55303546dc6d",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "bytedance",
+      "label": "ByteDance",
+      "domains": [
+        "bytedance.com"
+      ],
+      "file": "bytedance.svg",
+      "source_path": "public/icons/bytedance/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "09e1b96b8565257e80903215cc01d8ce201a4c570fe8e0094ca8af096a5bb2ad",
+      "upstream_sha256": "09e1b96b8565257e80903215cc01d8ce201a4c570fe8e0094ca8af096a5bb2ad",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "canva",
+      "label": "Canva",
+      "domains": [
+        "canva.com"
+      ],
+      "file": "canva.svg",
+      "source_path": "public/icons/canva/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "242bb82ed2be97ce4213a3197bbeee558c49d268552372a85b5b9b40bf73b049",
+      "upstream_sha256": "242bb82ed2be97ce4213a3197bbeee558c49d268552372a85b5b9b40bf73b049",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "cilium",
+      "label": "Cilium",
+      "domains": [
+        "cilium.io"
+      ],
+      "file": "cilium.svg",
+      "source_path": "public/icons/cilium/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "8577958b282dcffa5b134d8e546c11046a6fb319df26277c44cf2d2c7dd43cdf",
+      "upstream_sha256": "8577958b282dcffa5b134d8e546c11046a6fb319df26277c44cf2d2c7dd43cdf",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "clickhouse",
+      "label": "ClickHouse",
+      "domains": [
+        "clickhouse.com"
+      ],
+      "file": "clickhouse.svg",
+      "source_path": "public/icons/clickhouse/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "56b721320616172170bb817a949dd88f71a52254b07caeec6589d0ff9d363cb5",
+      "upstream_sha256": "56b721320616172170bb817a949dd88f71a52254b07caeec6589d0ff9d363cb5",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "codeberg",
+      "label": "Codeberg",
+      "domains": [
+        "codeberg.org"
+      ],
+      "file": "codeberg.svg",
+      "source_path": "public/icons/codeberg/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5d117d762feb3d3c51b97e8cf3feb99e51a8a24b4a1b5a22c139f3195738a677",
+      "upstream_sha256": "5d117d762feb3d3c51b97e8cf3feb99e51a8a24b4a1b5a22c139f3195738a677",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "creative-commons",
+      "label": "Creative Commons",
+      "domains": [
+        "creativecommons.org"
+      ],
+      "file": "creative-commons.svg",
+      "source_path": "public/icons/creative-commons/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "b50ef98ba199e69058cf9d361fb0ea14f763deafbd28aaf2f1696a3e60915c70",
+      "upstream_sha256": "b50ef98ba199e69058cf9d361fb0ea14f763deafbd28aaf2f1696a3e60915c70",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "csdn",
+      "label": "CSDN",
+      "domains": [
+        "csdn.net"
+      ],
+      "file": "csdn.svg",
+      "source_path": "public/icons/csdn/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "66cdcdeef70563c70cff95b0ea9a8b370f998762d8223af6ff20656606b42f5d",
+      "upstream_sha256": "66cdcdeef70563c70cff95b0ea9a8b370f998762d8223af6ff20656606b42f5d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "cursor",
+      "label": "Cursor",
+      "domains": [
+        "cursor.com"
+      ],
+      "file": "cursor.svg",
+      "source_path": "public/icons/cursor/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "71572a9be192cc069ec22b48d785e61d754eeed7edb7d082d615f6d5620f70ec",
+      "upstream_sha256": "71572a9be192cc069ec22b48d785e61d754eeed7edb7d082d615f6d5620f70ec",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "dart",
+      "label": "Dart",
+      "domains": [
+        "dart.dev"
+      ],
+      "file": "dart.svg",
+      "source_path": "public/icons/dart/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "8423e862bf0e51da0959ad1d3de4a0c5d777898e6d22d83796eb946e090857c8",
+      "upstream_sha256": "8423e862bf0e51da0959ad1d3de4a0c5d777898e6d22d83796eb946e090857c8",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "databricks",
+      "label": "Databricks",
+      "domains": [
+        "databricks.com"
+      ],
+      "file": "databricks.svg",
+      "source_path": "public/icons/databricks/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "cdb01580e2098562d976473baead2a72c56e1b052dd86070e091e6a7e2b10a49",
+      "upstream_sha256": "cdb01580e2098562d976473baead2a72c56e1b052dd86070e091e6a7e2b10a49",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "deepseek",
+      "label": "DeepSeek",
+      "domains": [
+        "deepseek.com"
+      ],
+      "file": "deepseek.svg",
+      "source_path": "public/icons/deepseek/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "360336e87a3336f60b7d2432ecdea2982537806886e20b170163fd5d3dda825b",
+      "upstream_sha256": "360336e87a3336f60b7d2432ecdea2982537806886e20b170163fd5d3dda825b",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "deno",
+      "label": "Deno",
+      "domains": [
+        "deno.com",
+        "deno.land"
+      ],
+      "file": "deno.svg",
+      "source_path": "public/icons/deno/mono.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "cc9065552101a5e8662ff0d380ab81dc9135de13930a6a2c536b5577931adef7",
+      "upstream_sha256": "cc9065552101a5e8662ff0d380ab81dc9135de13930a6a2c536b5577931adef7",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "devdotto",
+      "label": "dev.to",
+      "domains": [
+        "dev.to"
+      ],
+      "file": "devdotto.svg",
+      "source_path": "public/icons/devdotto/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "c50c14c6dfcb6109d09421c92370c363fb61163abf7e348eb45656d36f6dc1ec",
+      "upstream_sha256": "c50c14c6dfcb6109d09421c92370c363fb61163abf7e348eb45656d36f6dc1ec",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "digitalocean",
+      "label": "DigitalOcean",
+      "domains": [
+        "digitalocean.com"
+      ],
+      "file": "digitalocean.svg",
+      "source_path": "public/icons/digitalocean/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "a381454d22f05a4e7034c3e869c99bcac9a6f915ccc00577ed131b604baed489",
+      "upstream_sha256": "a381454d22f05a4e7034c3e869c99bcac9a6f915ccc00577ed131b604baed489",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "django",
+      "label": "Django",
+      "domains": [
+        "djangoproject.com"
+      ],
+      "file": "django.svg",
+      "source_path": "public/icons/django/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "2dd3c936adb3683b01c3d35fe389da97813ed9782b9d01a924212d2e21ce8816",
+      "upstream_sha256": "2dd3c936adb3683b01c3d35fe389da97813ed9782b9d01a924212d2e21ce8816",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "docker",
+      "label": "Docker",
+      "domains": [
+        "docker.com",
+        "docker.io"
+      ],
+      "file": "docker.svg",
+      "source_path": "public/icons/docker/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "29e91bf0593f02cf32efc849f2e9707dfddd4684b4d72b2a2b6a89da9626c60d",
+      "upstream_sha256": "29e91bf0593f02cf32efc849f2e9707dfddd4684b4d72b2a2b6a89da9626c60d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "docusaurus",
+      "label": "Docusaurus",
+      "domains": [
+        "docusaurus.io"
+      ],
+      "file": "docusaurus.svg",
+      "source_path": "public/icons/docusaurus/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "01a352b09caafc7b87186c845b5ee819d747ff5f0ee12f92ec0911db19cac6bf",
+      "upstream_sha256": "01a352b09caafc7b87186c845b5ee819d747ff5f0ee12f92ec0911db19cac6bf",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "drizzle",
+      "label": "Drizzle",
+      "domains": [
+        "orm.drizzle.team"
+      ],
+      "file": "drizzle.svg",
+      "source_path": "public/icons/drizzle/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "8d1989d70a03b2b54bb048252a6fc8ec5f42602b2789397afb5c24508d343bc4",
+      "upstream_sha256": "8d1989d70a03b2b54bb048252a6fc8ec5f42602b2789397afb5c24508d343bc4",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "dropbox",
+      "label": "Dropbox",
+      "domains": [
+        "dropbox.com"
+      ],
+      "file": "dropbox.svg",
+      "source_path": "public/icons/dropbox/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "ef6eeed72f74fcd89674afd62dcf451eaf48c360da516679b08c1e99a8ea0819",
+      "upstream_sha256": "ef6eeed72f74fcd89674afd62dcf451eaf48c360da516679b08c1e99a8ea0819",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "elasticsearch",
+      "label": "Elasticsearch",
+      "domains": [
+        "elastic.co"
+      ],
+      "file": "elasticsearch.svg",
+      "source_path": "public/icons/elasticsearch/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "698802b0b724880c41eb3fa8715f29891debf93a85d8fb71e39f230a6a37f727",
+      "upstream_sha256": "698802b0b724880c41eb3fa8715f29891debf93a85d8fb71e39f230a6a37f727",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "electron",
+      "label": "Electron",
+      "domains": [
+        "electronjs.org"
+      ],
+      "file": "electron.svg",
+      "source_path": "public/icons/electron/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "fc2327856d69c432d7702827dc55304068f640b53e559c86faf3ed8358176c84",
+      "upstream_sha256": "fc2327856d69c432d7702827dc55304068f640b53e559c86faf3ed8358176c84",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "elixir",
+      "label": "Elixir",
+      "domains": [
+        "elixir-lang.org"
+      ],
+      "file": "elixir.svg",
+      "source_path": "public/icons/elixir/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "1b7fcc6b1f915f40385f0b1c424414e21e5206ade33f3cacc9155b8e5c39da15",
+      "upstream_sha256": "1b7fcc6b1f915f40385f0b1c424414e21e5206ade33f3cacc9155b8e5c39da15",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "eslint",
+      "label": "ESLint",
+      "domains": [
+        "eslint.org"
+      ],
+      "file": "eslint.svg",
+      "source_path": "public/icons/eslint/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "dc243a14ed48a7f9507d8bef52bd49c88c9df9b204d6737006458626490399b7",
+      "upstream_sha256": "dc243a14ed48a7f9507d8bef52bd49c88c9df9b204d6737006458626490399b7",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "express",
+      "label": "Express",
+      "domains": [
+        "expressjs.com"
+      ],
+      "file": "express.svg",
+      "source_path": "public/icons/express/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "eb1d75ebfd1a8e75c888fe8d8e94214dd4a5380e847cc88eea552526af1e5edd",
+      "upstream_sha256": "eb1d75ebfd1a8e75c888fe8d8e94214dd4a5380e847cc88eea552526af1e5edd",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "facebook",
+      "label": "Facebook",
+      "domains": [
+        "facebook.com",
+        "fb.com"
+      ],
+      "file": "facebook.svg",
+      "source_path": "public/icons/facebook/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "003fc3e7814ddcd270e030014f120f4cb8bef38be40022ebca913cafb7617a76",
+      "upstream_sha256": "003fc3e7814ddcd270e030014f120f4cb8bef38be40022ebca913cafb7617a76",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "fastapi",
+      "label": "FastAPI",
+      "domains": [
+        "fastapi.tiangolo.com"
+      ],
+      "file": "fastapi.svg",
+      "source_path": "public/icons/fastapi/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "f8c2f8fdb66a407792269909ca1be804cdd5823584fb304e4be97d431ae0cfcb",
+      "upstream_sha256": "f8c2f8fdb66a407792269909ca1be804cdd5823584fb304e4be97d431ae0cfcb",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "firebase",
+      "label": "Firebase",
+      "domains": [
+        "firebase.google.com"
+      ],
+      "file": "firebase.svg",
+      "source_path": "public/icons/firebase/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d7237deed92953b176ebf4d2010b121efecaa381fc3469cd879d2f99d8b18d8b",
+      "upstream_sha256": "d7237deed92953b176ebf4d2010b121efecaa381fc3469cd879d2f99d8b18d8b",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "firefox",
+      "label": "Firefox",
+      "domains": [
+        "firefox.com"
+      ],
+      "file": "firefox.svg",
+      "source_path": "public/icons/firefox/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "9521fdb4b835f114aa94510c398d56e3aa362e8e49ba2361a509f4e95ba69c70",
+      "upstream_sha256": "9521fdb4b835f114aa94510c398d56e3aa362e8e49ba2361a509f4e95ba69c70",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "flask",
+      "label": "Flask",
+      "domains": [
+        "flask.palletsprojects.com"
+      ],
+      "file": "flask.svg",
+      "source_path": "public/icons/flask/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "645c60732f945289a00d0640d8d682b7160a44b21b527633cab72175e919aeab",
+      "upstream_sha256": "645c60732f945289a00d0640d8d682b7160a44b21b527633cab72175e919aeab",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "flutter",
+      "label": "Flutter",
+      "domains": [
+        "flutter.dev"
+      ],
+      "file": "flutter.svg",
+      "source_path": "public/icons/flutter/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "ae67e4eec7eed6a6580f7e63c71d17ba4125ffd85a8e9f30fe74b7a6e48916a7",
+      "upstream_sha256": "ae67e4eec7eed6a6580f7e63c71d17ba4125ffd85a8e9f30fe74b7a6e48916a7",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "gitea",
+      "label": "Gitea",
+      "domains": [
+        "gitea.com",
+        "gitea.io"
+      ],
+      "file": "gitea.svg",
+      "source_path": "public/icons/gitea/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "72e13379b6f0ddfb083558f6c7d0212c311860949f07d7295269bc186f8bf5d8",
+      "upstream_sha256": "72e13379b6f0ddfb083558f6c7d0212c311860949f07d7295269bc186f8bf5d8",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "gitee",
+      "label": "Gitee",
+      "domains": [
+        "gitee.com"
+      ],
+      "file": "gitee.svg",
+      "source_path": "public/icons/gitee/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5f27fd8be96594ff68f5e6b04570fff800f7a62cab31df2e2ea4aa51ec9e9c01",
+      "upstream_sha256": "5f27fd8be96594ff68f5e6b04570fff800f7a62cab31df2e2ea4aa51ec9e9c01",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "gmail",
+      "label": "Gmail",
+      "domains": [
+        "gmail.com",
+        "mail.google.com"
+      ],
+      "file": "gmail.svg",
+      "source_path": "public/icons/gmail/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "6e0a1db3ce3893a809c3293bf0780902cad270ed443bb118cfcbc40647e272ab",
+      "upstream_sha256": "6e0a1db3ce3893a809c3293bf0780902cad270ed443bb118cfcbc40647e272ab",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "go",
+      "label": "Go",
+      "domains": [
+        "go.dev",
+        "golang.org"
+      ],
+      "file": "go.svg",
+      "source_path": "public/icons/go/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "6f0fa917b83cf37f49bec402d06f38d937a344a819ea58b354fc7224f5169815",
+      "upstream_sha256": "6f0fa917b83cf37f49bec402d06f38d937a344a819ea58b354fc7224f5169815",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "google-cloud",
+      "label": "Google Cloud",
+      "domains": [
+        "cloud.google.com"
+      ],
+      "file": "google-cloud.svg",
+      "source_path": "public/icons/google-cloud/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "e314a1d65f5035bdcebb84ed740ed0341cc5ba15ecf22fa2c1b10d39fbe18880",
+      "upstream_sha256": "e314a1d65f5035bdcebb84ed740ed0341cc5ba15ecf22fa2c1b10d39fbe18880",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "google-drive",
+      "label": "Google Drive",
+      "domains": [
+        "drive.google.com"
+      ],
+      "file": "google-drive.svg",
+      "source_path": "public/icons/google-drive/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "2a0272583e3ea138ba5b809d9fa7d099b7b31e18221d5550c4e6f0d8866d4f84",
+      "upstream_sha256": "2a0272583e3ea138ba5b809d9fa7d099b7b31e18221d5550c4e6f0d8866d4f84",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "google-maps",
+      "label": "Google Maps",
+      "domains": [
+        "maps.google.com"
+      ],
+      "file": "google-maps.svg",
+      "source_path": "public/icons/google-maps/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "ff5a594e18afd5146a5eace127edbbd7796ac1886542dc72423722a42bfc699d",
+      "upstream_sha256": "ff5a594e18afd5146a5eace127edbbd7796ac1886542dc72423722a42bfc699d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "google-scholar",
+      "label": "Google Scholar",
+      "domains": [
+        "scholar.google.com"
+      ],
+      "file": "google-scholar.svg",
+      "source_path": "public/icons/google-scholar/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "c2d19add3a16a66808052b62c9895bf73580fed50b3684be79d8bba8e078119a",
+      "upstream_sha256": "c2d19add3a16a66808052b62c9895bf73580fed50b3684be79d8bba8e078119a",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "grafana",
+      "label": "Grafana",
+      "domains": [
+        "grafana.com"
+      ],
+      "file": "grafana.svg",
+      "source_path": "public/icons/grafana/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "0b7f85edd76a69eee78c7781a037d982c6168cb2c2238d13683c7f7ddfd07b0f",
+      "upstream_sha256": "0b7f85edd76a69eee78c7781a037d982c6168cb2c2238d13683c7f7ddfd07b0f",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "hashicorp",
+      "label": "HashiCorp",
+      "domains": [
+        "hashicorp.com"
+      ],
+      "file": "hashicorp.svg",
+      "source_path": "public/icons/hashicorp/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "e3b6859835041e0a106e02bd60894c230eb4a97a49219f5bf6a649dd3acdab59",
+      "upstream_sha256": "e3b6859835041e0a106e02bd60894c230eb4a97a49219f5bf6a649dd3acdab59",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "helm",
+      "label": "Helm",
+      "domains": [
+        "helm.sh"
+      ],
+      "file": "helm.svg",
+      "source_path": "public/icons/helm/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d20ba770d3767e58b86891829aca215aed8a7b98135fbcef3148aff8ffbeb761",
+      "upstream_sha256": "d20ba770d3767e58b86891829aca215aed8a7b98135fbcef3148aff8ffbeb761",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "heroku",
+      "label": "Heroku",
+      "domains": [
+        "heroku.com"
+      ],
+      "file": "heroku.svg",
+      "source_path": "public/icons/heroku/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "eed8d3cb106c7d1047cbf85d974011911c46aed78616dc748133fe6b7740ee33",
+      "upstream_sha256": "eed8d3cb106c7d1047cbf85d974011911c46aed78616dc748133fe6b7740ee33",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "hetzner",
+      "label": "Hetzner",
+      "domains": [
+        "hetzner.com"
+      ],
+      "file": "hetzner.svg",
+      "source_path": "public/icons/hetzner/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d3a7dc7e55d0e9008587f1407af6c6fa197bb2b207b841a05a881d523a4c3dfb",
+      "upstream_sha256": "d3a7dc7e55d0e9008587f1407af6c6fa197bb2b207b841a05a881d523a4c3dfb",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "homebrew",
+      "label": "Homebrew",
+      "domains": [
+        "brew.sh"
+      ],
+      "file": "homebrew.svg",
+      "source_path": "public/icons/homebrew/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "81baf508e9a37de65d31ccbcf7510e074951decda884bd0a9dd56933df635f64",
+      "upstream_sha256": "81baf508e9a37de65d31ccbcf7510e074951decda884bd0a9dd56933df635f64",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "huawei",
+      "label": "Huawei",
+      "domains": [
+        "huawei.com"
+      ],
+      "file": "huawei.svg",
+      "source_path": "public/icons/huawei/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "c5b0b049b2022d5b2391e34b7871d2580f97ad67dcae053499da49ff58ac27ac",
+      "upstream_sha256": "c5b0b049b2022d5b2391e34b7871d2580f97ad67dcae053499da49ff58ac27ac",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "huaweicloud",
+      "label": "Huawei Cloud",
+      "domains": [
+        "huaweicloud.com"
+      ],
+      "file": "huaweicloud.svg",
+      "source_path": "public/icons/huaweicloud/color.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "34a3cb5b30002c32a80865896bfc5a6347883014c7e67c0fdced751a0194e441",
+      "upstream_sha256": "34a3cb5b30002c32a80865896bfc5a6347883014c7e67c0fdced751a0194e441",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "hugging-face",
+      "label": "Hugging Face",
+      "domains": [
+        "huggingface.co",
+        "hf.co"
+      ],
+      "file": "hugging-face.svg",
+      "source_path": "public/icons/hugging-face/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "b5d3cd5fd73e72a38784cc834f153aa1c985b4071f32154ba506862fce18a0ee",
+      "upstream_sha256": "b5d3cd5fd73e72a38784cc834f153aa1c985b4071f32154ba506862fce18a0ee",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "insomnia",
+      "label": "Insomnia",
+      "domains": [
+        "insomnia.rest"
+      ],
+      "file": "insomnia.svg",
+      "source_path": "public/icons/insomnia/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "db768eed9d3d0afdef8ebd48902b9faa6cff3a5f88e44fb9ad85322547a2c2a7",
+      "upstream_sha256": "db768eed9d3d0afdef8ebd48902b9faa6cff3a5f88e44fb9ad85322547a2c2a7",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "instagram",
+      "label": "Instagram",
+      "domains": [
+        "instagram.com"
+      ],
+      "file": "instagram.svg",
+      "source_path": "public/icons/instagram/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "821d3a84a192e97a1744a140afd871e8a81d8f7b81fdc33cbf54e74f09ee6143",
+      "upstream_sha256": "821d3a84a192e97a1744a140afd871e8a81d8f7b81fdc33cbf54e74f09ee6143",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "internet-archive",
+      "label": "Internet Archive",
+      "domains": [
+        "archive.org"
+      ],
+      "file": "internet-archive.svg",
+      "source_path": "public/icons/internet-archive/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "e1b16271f8c1ab54e56c2181038f5639a1286b3c04bf63c2974cbd84f1b26706",
+      "upstream_sha256": "e1b16271f8c1ab54e56c2181038f5639a1286b3c04bf63c2974cbd84f1b26706",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "java",
+      "label": "Java",
+      "domains": [
+        "java.com"
+      ],
+      "file": "java.svg",
+      "source_path": "public/icons/java/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "4b27a8d7bd73b87ed0a80428cc18025a52bd9366208d4ebc0c7834e5afc7ce9e",
+      "upstream_sha256": "4b27a8d7bd73b87ed0a80428cc18025a52bd9366208d4ebc0c7834e5afc7ce9e",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "jest",
+      "label": "Jest",
+      "domains": [
+        "jestjs.io"
+      ],
+      "file": "jest.svg",
+      "source_path": "public/icons/jest/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "37da0dc1c42afa532381103d04acad3c65b798f58ad19ddc515f018783e46ed1",
+      "upstream_sha256": "37da0dc1c42afa532381103d04acad3c65b798f58ad19ddc515f018783e46ed1",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "jetbrains",
+      "label": "JetBrains",
+      "domains": [
+        "jetbrains.com"
+      ],
+      "file": "jetbrains.svg",
+      "source_path": "public/icons/jetbrains/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "7086a4a78912dc77e73a951cc1b047b049701406574b9d8eedf3b17d307621fb",
+      "upstream_sha256": "7086a4a78912dc77e73a951cc1b047b049701406574b9d8eedf3b17d307621fb",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "jira",
+      "label": "Jira",
+      "domains": [
+        "jira.atlassian.com",
+        "jira.com"
+      ],
+      "file": "jira.svg",
+      "source_path": "public/icons/jira/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "f831a691d67e7a187a358ea91f98e5d51ef93345d905651258d0fbd1f4d5f363",
+      "upstream_sha256": "f831a691d67e7a187a358ea91f98e5d51ef93345d905651258d0fbd1f4d5f363",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "juejin",
+      "label": "Juejin",
+      "domains": [
+        "juejin.cn"
+      ],
+      "file": "juejin.svg",
+      "source_path": "public/icons/juejin/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "7fd4a30bfbc97f7266e942c6cd6fa76f1fe662bf90c930e9ce635172b52c6118",
+      "upstream_sha256": "7fd4a30bfbc97f7266e942c6cd6fa76f1fe662bf90c930e9ce635172b52c6118",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "jupyter",
+      "label": "Jupyter",
+      "domains": [
+        "jupyter.org"
+      ],
+      "file": "jupyter.svg",
+      "source_path": "public/icons/jupyter/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "3f183c120635601352bccf48f06a5bc621eff1dd55ce6effe19d9f69951bce85",
+      "upstream_sha256": "3f183c120635601352bccf48f06a5bc621eff1dd55ce6effe19d9f69951bce85",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "k3s",
+      "label": "K3s",
+      "domains": [
+        "k3s.io"
+      ],
+      "file": "k3s.svg",
+      "source_path": "public/icons/k3s/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "66efa6ec3d579a5e0158b2570391f7a8bd4a62f256bbc99e5caf85d6a058ab1e",
+      "upstream_sha256": "66efa6ec3d579a5e0158b2570391f7a8bd4a62f256bbc99e5caf85d6a058ab1e",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "kaggle",
+      "label": "Kaggle",
+      "domains": [
+        "kaggle.com"
+      ],
+      "file": "kaggle.svg",
+      "source_path": "public/icons/kaggle/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "21649ce1fb59ff25ebfef416d9c46f654e1b9b1f273e2fdfdd7e2f4498fb58f5",
+      "upstream_sha256": "21649ce1fb59ff25ebfef416d9c46f654e1b9b1f273e2fdfdd7e2f4498fb58f5",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "keras",
+      "label": "Keras",
+      "domains": [
+        "keras.io"
+      ],
+      "file": "keras.svg",
+      "source_path": "public/icons/keras/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5d128226db00d423506b56816041dc7bbfa5f2e276151e4c832f58a316ba8d94",
+      "upstream_sha256": "5d128226db00d423506b56816041dc7bbfa5f2e276151e4c832f58a316ba8d94",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "kotlin",
+      "label": "Kotlin",
+      "domains": [
+        "kotlinlang.org"
+      ],
+      "file": "kotlin.svg",
+      "source_path": "public/icons/kotlin/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "2b3f6cea6f052140ab7b6d67c771b45d5eaa1ea3963785229f2bc55998ac7084",
+      "upstream_sha256": "2b3f6cea6f052140ab7b6d67c771b45d5eaa1ea3963785229f2bc55998ac7084",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "kubernetes",
+      "label": "Kubernetes",
+      "domains": [
+        "kubernetes.io",
+        "k8s.io"
+      ],
+      "file": "kubernetes.svg",
+      "source_path": "public/icons/kubernetes/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "6daec9288a3c914035040dbc19a277e59917ec3a9ddae47d97822d2b37949800",
+      "upstream_sha256": "6daec9288a3c914035040dbc19a277e59917ec3a9ddae47d97822d2b37949800",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "langchain",
+      "label": "LangChain",
+      "domains": [
+        "langchain.com"
+      ],
+      "file": "langchain.svg",
+      "source_path": "public/icons/langchain/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5bd9cb4b56dfb55a71eb90d53c52151be5de8f1820d5e3358556e8a568f30294",
+      "upstream_sha256": "5bd9cb4b56dfb55a71eb90d53c52151be5de8f1820d5e3358556e8a568f30294",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "laravel",
+      "label": "Laravel",
+      "domains": [
+        "laravel.com"
+      ],
+      "file": "laravel.svg",
+      "source_path": "public/icons/laravel/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "41b8d143dbaa0606712ef9163aa7cfd56865e670331f1bdcb0ec77cc350f00e0",
+      "upstream_sha256": "41b8d143dbaa0606712ef9163aa7cfd56865e670331f1bdcb0ec77cc350f00e0",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "linear",
+      "label": "Linear",
+      "domains": [
+        "linear.app"
+      ],
+      "file": "linear.svg",
+      "source_path": "public/icons/linear/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "e669549bf9917d616f3ae10ace5ba9af6e84966ec12cadd13459489cded34ccf",
+      "upstream_sha256": "e669549bf9917d616f3ae10ace5ba9af6e84966ec12cadd13459489cded34ccf",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "linkedin",
+      "label": "LinkedIn",
+      "domains": [
+        "linkedin.com"
+      ],
+      "file": "linkedin.svg",
+      "source_path": "public/icons/linkedin/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "ac8c9e0426de08e1f0ae7ca0d4f7551c89a011071c6dfe2ff926fa6b7dfd0942",
+      "upstream_sha256": "ac8c9e0426de08e1f0ae7ca0d4f7551c89a011071c6dfe2ff926fa6b7dfd0942",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "linux",
+      "label": "Linux",
+      "domains": [
+        "linux.org",
+        "kernel.org"
+      ],
+      "file": "linux.svg",
+      "source_path": "public/icons/linux/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "ee7e85d245e8cac3de69ad0e5ad131ccf5cead034f407fcdec410fcf24710185",
+      "upstream_sha256": "ee7e85d245e8cac3de69ad0e5ad131ccf5cead034f407fcdec410fcf24710185",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "linux-foundation",
+      "label": "Linux Foundation",
+      "domains": [
+        "linuxfoundation.org"
+      ],
+      "file": "linux-foundation.svg",
+      "source_path": "public/icons/linux-foundation/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "42488c0a4764bc92fd4ed9766f851f88481f73e3b745544b4c8c4f14db252a32",
+      "upstream_sha256": "42488c0a4764bc92fd4ed9766f851f88481f73e3b745544b4c8c4f14db252a32",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "lua",
+      "label": "Lua",
+      "domains": [
+        "lua.org"
+      ],
+      "file": "lua.svg",
+      "source_path": "public/icons/lua/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "a63736dc372c7644b83b8e33b35f88f296bb4272fe55d5e38b28efe33871695c",
+      "upstream_sha256": "a63736dc372c7644b83b8e33b35f88f296bb4272fe55d5e38b28efe33871695c",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "mastodon",
+      "label": "Mastodon",
+      "domains": [
+        "joinmastodon.org",
+        "mastodon.social"
+      ],
+      "file": "mastodon.svg",
+      "source_path": "public/icons/mastodon/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d4e4fe356db1471c671d6260670e4d4d35ca38523d0c076d29d643442bd80302",
+      "upstream_sha256": "d4e4fe356db1471c671d6260670e4d4d35ca38523d0c076d29d643442bd80302",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "mdn-web-docs",
+      "label": "MDN Web Docs",
+      "domains": [
+        "developer.mozilla.org"
+      ],
+      "file": "mdn-web-docs.svg",
+      "source_path": "public/icons/mdn-web-docs/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "76815945fb831b28faebd3b936473d768c83ce186e0b6e38e1b2c79ccf330d90",
+      "upstream_sha256": "76815945fb831b28faebd3b936473d768c83ce186e0b6e38e1b2c79ccf330d90",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "microsoft-azure",
+      "label": "Microsoft Azure",
+      "domains": [
+        "azure.microsoft.com",
+        "azure.com"
+      ],
+      "file": "microsoft-azure.svg",
+      "source_path": "public/icons/microsoft-azure/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "942a851dff182edca939226bbac4d2de98c36806db466ef008699cfce22478c1",
+      "upstream_sha256": "942a851dff182edca939226bbac4d2de98c36806db466ef008699cfce22478c1",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "mistral-ai",
+      "label": "Mistral AI",
+      "domains": [
+        "mistral.ai"
+      ],
+      "file": "mistral-ai.svg",
+      "source_path": "public/icons/mistral-ai/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "792480de7c64c395ad438cfe0dd668cf7577961a8e653512ea6a45591a2f488e",
+      "upstream_sha256": "792480de7c64c395ad438cfe0dd668cf7577961a8e653512ea6a45591a2f488e",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "mongodb",
+      "label": "MongoDB",
+      "domains": [
+        "mongodb.com"
+      ],
+      "file": "mongodb.svg",
+      "source_path": "public/icons/mongodb/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "43c4f5a1261601683e1403e9f4a5497b6fe0ee17448b5b12dfb289e7b637b770",
+      "upstream_sha256": "43c4f5a1261601683e1403e9f4a5497b6fe0ee17448b5b12dfb289e7b637b770",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "mysql",
+      "label": "MySQL",
+      "domains": [
+        "mysql.com"
+      ],
+      "file": "mysql.svg",
+      "source_path": "public/icons/mysql/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d666d07efc294db49dc2c794d689dbae17878b7049aaa49f9c0339a81f525ab9",
+      "upstream_sha256": "d666d07efc294db49dc2c794d689dbae17878b7049aaa49f9c0339a81f525ab9",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "netlify",
+      "label": "Netlify",
+      "domains": [
+        "netlify.com"
+      ],
+      "file": "netlify.svg",
+      "source_path": "public/icons/netlify/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "49c48ca9efc5f9419acc5c8546e99a81cc33dff8eb9eb55c7122d21f820376ac",
+      "upstream_sha256": "49c48ca9efc5f9419acc5c8546e99a81cc33dff8eb9eb55c7122d21f820376ac",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "nextdotjs",
+      "label": "Next.js",
+      "domains": [
+        "nextjs.org"
+      ],
+      "file": "nextdotjs.svg",
+      "source_path": "public/icons/nextdotjs/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "593e14da3ddb65be4c8fa6a178f2f48a01a8bd39ea384f679cd7182b520da502",
+      "upstream_sha256": "593e14da3ddb65be4c8fa6a178f2f48a01a8bd39ea384f679cd7182b520da502",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "nginx",
+      "label": "NGINX",
+      "domains": [
+        "nginx.org"
+      ],
+      "file": "nginx.svg",
+      "source_path": "public/icons/nginx/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "14a1150aa841144836d376cef531fa18d487ba118f526a023d77a8fceea7c775",
+      "upstream_sha256": "14a1150aa841144836d376cef531fa18d487ba118f526a023d77a8fceea7c775",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "nodedotjs",
+      "label": "Node.js",
+      "domains": [
+        "nodejs.org"
+      ],
+      "file": "nodedotjs.svg",
+      "source_path": "public/icons/nodedotjs/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "6cd865951598a8a16dd3d588bd93c9d96b3b415a7162d6a1cf63089a2769ed0f",
+      "upstream_sha256": "6cd865951598a8a16dd3d588bd93c9d96b3b415a7162d6a1cf63089a2769ed0f",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "numpy",
+      "label": "NumPy",
+      "domains": [
+        "numpy.org"
+      ],
+      "file": "numpy.svg",
+      "source_path": "public/icons/numpy/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "1c2fcdec4b291799c3bae475e6aaff2fa694df88c5ae7181e3b62c72d51e9610",
+      "upstream_sha256": "1c2fcdec4b291799c3bae475e6aaff2fa694df88c5ae7181e3b62c72d51e9610",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "nuxt",
+      "label": "Nuxt",
+      "domains": [
+        "nuxt.com"
+      ],
+      "file": "nuxt.svg",
+      "source_path": "public/icons/nuxt/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "9323b7013d0e1da4762b76a87ff137a99ff240f9564623283205aaf84bec27bb",
+      "upstream_sha256": "9323b7013d0e1da4762b76a87ff137a99ff240f9564623283205aaf84bec27bb",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "obsidian",
+      "label": "Obsidian",
+      "domains": [
+        "obsidian.md"
+      ],
+      "file": "obsidian.svg",
+      "source_path": "public/icons/obsidian/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "410068dcd81b6bf0bd003668eeef348ca6e09418b70b41a82da96c81a37bbf5e",
+      "upstream_sha256": "410068dcd81b6bf0bd003668eeef348ca6e09418b70b41a82da96c81a37bbf5e",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "ollama",
+      "label": "Ollama",
+      "domains": [
+        "ollama.com"
+      ],
+      "file": "ollama.svg",
+      "source_path": "public/icons/ollama/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "9c62bf0159ee96c8b58c86a732f33b002b4b3bb165ec86e8ecca51ad6a82dab6",
+      "upstream_sha256": "9c62bf0159ee96c8b58c86a732f33b002b4b3bb165ec86e8ecca51ad6a82dab6",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "openrouter",
+      "label": "OpenRouter",
+      "domains": [
+        "openrouter.ai"
+      ],
+      "file": "openrouter.svg",
+      "source_path": "public/icons/openrouter/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d05021526e72fddf3426eabc066924aca83da0cd66a699a3de3bac58ed2fe0a2",
+      "upstream_sha256": "d05021526e72fddf3426eabc066924aca83da0cd66a699a3de3bac58ed2fe0a2",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "openwrt",
+      "label": "OpenWrt",
+      "domains": [
+        "openwrt.org"
+      ],
+      "file": "openwrt.svg",
+      "source_path": "public/icons/openwrt/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "4f530ba15b8fec4bc281412778a573dd0464026db5217ad000b766f27226f5c5",
+      "upstream_sha256": "4f530ba15b8fec4bc281412778a573dd0464026db5217ad000b766f27226f5c5",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "pandas",
+      "label": "pandas",
+      "domains": [
+        "pandas.pydata.org"
+      ],
+      "file": "pandas.svg",
+      "source_path": "public/icons/pandas/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "7ff6ac657802511b4f2134ff37ff4c4fb8fca6bf3a9ffee1fb19e9469525913f",
+      "upstream_sha256": "7ff6ac657802511b4f2134ff37ff4c4fb8fca6bf3a9ffee1fb19e9469525913f",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "paypal",
+      "label": "PayPal",
+      "domains": [
+        "paypal.com"
+      ],
+      "file": "paypal.svg",
+      "source_path": "public/icons/paypal/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "44fba228002b3161fd2f6741f378c917fae4a245b2b2154e26694858295cf4b2",
+      "upstream_sha256": "44fba228002b3161fd2f6741f378c917fae4a245b2b2154e26694858295cf4b2",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "perplexity",
+      "label": "Perplexity",
+      "domains": [
+        "perplexity.ai"
+      ],
+      "file": "perplexity.svg",
+      "source_path": "public/icons/perplexity/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "407ad1254700503eb124ef5650cc267d83c79dc6dea9e9332fbdc92bb2bdf262",
+      "upstream_sha256": "407ad1254700503eb124ef5650cc267d83c79dc6dea9e9332fbdc92bb2bdf262",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "playwright",
+      "label": "Playwright",
+      "domains": [
+        "playwright.dev"
+      ],
+      "file": "playwright.svg",
+      "source_path": "public/icons/playwright/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "12d4dc0107deb4e8b9ab5f6e2b0d30034a887bd90ae2e34f342e74a25dd9f0d4",
+      "upstream_sha256": "12d4dc0107deb4e8b9ab5f6e2b0d30034a887bd90ae2e34f342e74a25dd9f0d4",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "pnpm",
+      "label": "pnpm",
+      "domains": [
+        "pnpm.io"
+      ],
+      "file": "pnpm.svg",
+      "source_path": "public/icons/pnpm/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "bde4fb8d2d95cc126c221113edc85fb393e24bf2085b12e1a376a669f3b8cd93",
+      "upstream_sha256": "bde4fb8d2d95cc126c221113edc85fb393e24bf2085b12e1a376a669f3b8cd93",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "podman",
+      "label": "Podman",
+      "domains": [
+        "podman.io"
+      ],
+      "file": "podman.svg",
+      "source_path": "public/icons/podman/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "7d5dbd8c3d7ac8bf5afd8f128d38f2d3778597e47cbb6d5eb2cca735f00669ee",
+      "upstream_sha256": "7d5dbd8c3d7ac8bf5afd8f128d38f2d3778597e47cbb6d5eb2cca735f00669ee",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "postgresql",
+      "label": "PostgreSQL",
+      "domains": [
+        "postgresql.org"
+      ],
+      "file": "postgresql.svg",
+      "source_path": "public/icons/postgresql/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "dc6bb4376a5cf235b19a8871f3219c2b98d97e4469309c8bbecb86ff1811f506",
+      "upstream_sha256": "dc6bb4376a5cf235b19a8871f3219c2b98d97e4469309c8bbecb86ff1811f506",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "postman",
+      "label": "Postman",
+      "domains": [
+        "postman.com"
+      ],
+      "file": "postman.svg",
+      "source_path": "public/icons/postman/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5fc6ed981f9c44d5b17816c375b89eb62a31ec6a546e61d796d39bca464a5e54",
+      "upstream_sha256": "5fc6ed981f9c44d5b17816c375b89eb62a31ec6a546e61d796d39bca464a5e54",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "prettier",
+      "label": "Prettier",
+      "domains": [
+        "prettier.io"
+      ],
+      "file": "prettier.svg",
+      "source_path": "public/icons/prettier/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "7b9a378c012bdddcb4ae7b671a5e68ebaaeeaba800bc1fec5995b019282093ba",
+      "upstream_sha256": "7b9a378c012bdddcb4ae7b671a5e68ebaaeeaba800bc1fec5995b019282093ba",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "prisma",
+      "label": "Prisma",
+      "domains": [
+        "prisma.io"
+      ],
+      "file": "prisma.svg",
+      "source_path": "public/icons/prisma/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5715775538af3789425a7d0a9231473429f065ec9f1bf8bec589e906af65d7be",
+      "upstream_sha256": "5715775538af3789425a7d0a9231473429f065ec9f1bf8bec589e906af65d7be",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "product-hunt",
+      "label": "Product Hunt",
+      "domains": [
+        "producthunt.com"
+      ],
+      "file": "product-hunt.svg",
+      "source_path": "public/icons/product-hunt/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d474d57d8ba0ab5661386b458c576d703566dfbfa0a122a8dad4c4e18d544b46",
+      "upstream_sha256": "d474d57d8ba0ab5661386b458c576d703566dfbfa0a122a8dad4c4e18d544b46",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "prometheus",
+      "label": "Prometheus",
+      "domains": [
+        "prometheus.io"
+      ],
+      "file": "prometheus.svg",
+      "source_path": "public/icons/prometheus/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "aae7efa90a77c233d051d1d5a8b1ed9e78f39d357364be8c2f1d9383a476d027",
+      "upstream_sha256": "aae7efa90a77c233d051d1d5a8b1ed9e78f39d357364be8c2f1d9383a476d027",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "proxmox",
+      "label": "Proxmox",
+      "domains": [
+        "proxmox.com"
+      ],
+      "file": "proxmox.svg",
+      "source_path": "public/icons/proxmox/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "6cac1715d1b2509dfd1506a9e63254d67792f0c1fd944cb0914396c64b9846c7",
+      "upstream_sha256": "6cac1715d1b2509dfd1506a9e63254d67792f0c1fd944cb0914396c64b9846c7",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "pypi",
+      "label": "PyPI",
+      "domains": [
+        "pypi.org"
+      ],
+      "file": "pypi.svg",
+      "source_path": "public/icons/pypi/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "c88c92a1a64a362c0c051bdd9809ab8db6847c10fbec3f7699e5a43c2431e857",
+      "upstream_sha256": "c88c92a1a64a362c0c051bdd9809ab8db6847c10fbec3f7699e5a43c2431e857",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "python",
+      "label": "Python",
+      "domains": [
+        "python.org"
+      ],
+      "file": "python.svg",
+      "source_path": "public/icons/python/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "e4d80b4ca9418d1ebb4ff880eb7cbe6896d60d61d9f44ead6723db29a4ed962e",
+      "upstream_sha256": "e4d80b4ca9418d1ebb4ff880eb7cbe6896d60d61d9f44ead6723db29a4ed962e",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "pytorch",
+      "label": "PyTorch",
+      "domains": [
+        "pytorch.org"
+      ],
+      "file": "pytorch.svg",
+      "source_path": "public/icons/pytorch/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "aaa16ace4553ae5eece75d9e2e0b4cb7fce1f340424631db5f9cd08fe6fa6ed2",
+      "upstream_sha256": "aaa16ace4553ae5eece75d9e2e0b4cb7fce1f340424631db5f9cd08fe6fa6ed2",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "qwen",
+      "label": "Qwen",
+      "domains": [
+        "qwen.ai"
+      ],
+      "file": "qwen.svg",
+      "source_path": "public/icons/qwen/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "1729febe65990585b1ba96c223143f108f709f722c1d354238fd470630b51f54",
+      "upstream_sha256": "1729febe65990585b1ba96c223143f108f709f722c1d354238fd470630b51f54",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "railway",
+      "label": "Railway",
+      "domains": [
+        "railway.com",
+        "railway.app"
+      ],
+      "file": "railway.svg",
+      "source_path": "public/icons/railway/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "1e386a6d03360dd84cd858bc69b3ac9452afc212846a197f7a890898439a7f1d",
+      "upstream_sha256": "1e386a6d03360dd84cd858bc69b3ac9452afc212846a197f7a890898439a7f1d",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "react",
+      "label": "React",
+      "domains": [
+        "react.dev",
+        "reactjs.org"
+      ],
+      "file": "react.svg",
+      "source_path": "public/icons/react/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "7e773e15e632c065987493b83b6ef5afc74a0a004b02843578f70c703b840404",
+      "upstream_sha256": "7e773e15e632c065987493b83b6ef5afc74a0a004b02843578f70c703b840404",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "read-the-docs",
+      "label": "Read the Docs",
+      "domains": [
+        "readthedocs.org"
+      ],
+      "file": "read-the-docs.svg",
+      "source_path": "public/icons/read-the-docs/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "ba0dccebd06f40e1a54a12969faf7cbaab573398a4fc23121fa0e14bbd49aa9e",
+      "upstream_sha256": "ba0dccebd06f40e1a54a12969faf7cbaab573398a4fc23121fa0e14bbd49aa9e",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "red-hat",
+      "label": "Red Hat",
+      "domains": [
+        "redhat.com"
+      ],
+      "file": "red-hat.svg",
+      "source_path": "public/icons/red-hat/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "266454a3b820e757097cc1997e85e7af4c4236ad0881fa2c5f32306847a39232",
+      "upstream_sha256": "266454a3b820e757097cc1997e85e7af4c4236ad0881fa2c5f32306847a39232",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "redis",
+      "label": "Redis",
+      "domains": [
+        "redis.io"
+      ],
+      "file": "redis.svg",
+      "source_path": "public/icons/redis/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "0588a304be52b7a96f531268ea68624d504d4c93175e41d2feba7bce9ae22fbb",
+      "upstream_sha256": "0588a304be52b7a96f531268ea68624d504d4c93175e41d2feba7bce9ae22fbb",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "render",
+      "label": "Render",
+      "domains": [
+        "render.com"
+      ],
+      "file": "render.svg",
+      "source_path": "public/icons/render/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "bd1597c44b4417a0f22f4ae6df79f935b4afd850f7a6a6717090b6f46f28e6d6",
+      "upstream_sha256": "bd1597c44b4417a0f22f4ae6df79f935b4afd850f7a6a6717090b6f46f28e6d6",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "rollupdotjs",
+      "label": "rollup.js",
+      "domains": [
+        "rollupjs.org"
+      ],
+      "file": "rollupdotjs.svg",
+      "source_path": "public/icons/rollupdotjs/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5e05432e5cd1333aeaf657f17352fc4c5d3c8d2d46d09ef2d69590927ef3e66a",
+      "upstream_sha256": "5e05432e5cd1333aeaf657f17352fc4c5d3c8d2d46d09ef2d69590927ef3e66a",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "ruby-on-rails",
+      "label": "Ruby on Rails",
+      "domains": [
+        "rubyonrails.org"
+      ],
+      "file": "ruby-on-rails.svg",
+      "source_path": "public/icons/ruby-on-rails/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "6f46c1905e53f511dd3c297005e86e2a4f4d9b84f18a538001e087267237e4db",
+      "upstream_sha256": "6f46c1905e53f511dd3c297005e86e2a4f4d9b84f18a538001e087267237e4db",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "rubygems",
+      "label": "RubyGems",
+      "domains": [
+        "rubygems.org"
+      ],
+      "file": "rubygems.svg",
+      "source_path": "public/icons/rubygems/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "dde9aad08a6392a7ffce34c8d2e6495a5aff207b52fdf8c2b776749d50816271",
+      "upstream_sha256": "dde9aad08a6392a7ffce34c8d2e6495a5aff207b52fdf8c2b776749d50816271",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "scala",
+      "label": "Scala",
+      "domains": [
+        "scala-lang.org"
+      ],
+      "file": "scala.svg",
+      "source_path": "public/icons/scala/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "73bb3fb80797f95214e330e47bb46a7a3cc6308fb8b85ad953b9488903c94628",
+      "upstream_sha256": "73bb3fb80797f95214e330e47bb46a7a3cc6308fb8b85ad953b9488903c94628",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "scikit-learn",
+      "label": "scikit-learn",
+      "domains": [
+        "scikit-learn.org"
+      ],
+      "file": "scikit-learn.svg",
+      "source_path": "public/icons/scikit-learn/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "422acd1156f9cf98d6f31dd5d743aa02f452a3f0e092309bdda36d468575fc53",
+      "upstream_sha256": "422acd1156f9cf98d6f31dd5d743aa02f452a3f0e092309bdda36d468575fc53",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "sentry",
+      "label": "Sentry",
+      "domains": [
+        "sentry.io"
+      ],
+      "file": "sentry.svg",
+      "source_path": "public/icons/sentry/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "1469719716614dcb8f95c3bba9d158b97724a3236e38630ffc9e85aebc7123d9",
+      "upstream_sha256": "1469719716614dcb8f95c3bba9d158b97724a3236e38630ffc9e85aebc7123d9",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "shopify",
+      "label": "Shopify",
+      "domains": [
+        "shopify.com"
+      ],
+      "file": "shopify.svg",
+      "source_path": "public/icons/shopify/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "86e19afda708cead229b714d25de147ef0b920cfea807c5b2933b30d17a234db",
+      "upstream_sha256": "86e19afda708cead229b714d25de147ef0b920cfea807c5b2933b30d17a234db",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "signal",
+      "label": "Signal",
+      "domains": [
+        "signal.org"
+      ],
+      "file": "signal.svg",
+      "source_path": "public/icons/signal/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "72bf5e1052f7aa9605fd34139b6b6b0f5b8aeecbcec7d368375505a3be441f98",
+      "upstream_sha256": "72bf5e1052f7aa9605fd34139b6b6b0f5b8aeecbcec7d368375505a3be441f98",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "sina-weibo",
+      "label": "Sina Weibo",
+      "domains": [
+        "weibo.com"
+      ],
+      "file": "sina-weibo.svg",
+      "source_path": "public/icons/sina-weibo/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "9cc890072b41eeb91ef989a4fbe36a9c25643ca82b0c89c3f867ad95560f1832",
+      "upstream_sha256": "9cc890072b41eeb91ef989a4fbe36a9c25643ca82b0c89c3f867ad95560f1832",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "slack",
+      "label": "Slack",
+      "domains": [
+        "slack.com"
+      ],
+      "file": "slack.svg",
+      "source_path": "public/icons/slack/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "29734796b3a85f9d0e03150d53142fab0b7f994ae80c7e3e1efd0bef52c12f5d",
+      "upstream_sha256": "29734796b3a85f9d0e03150d53142fab0b7f994ae80c7e3e1efd0bef52c12f5d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "sourceforge",
+      "label": "SourceForge",
+      "domains": [
+        "sourceforge.net"
+      ],
+      "file": "sourceforge.svg",
+      "source_path": "public/icons/sourceforge/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "3498d405d1a40a36c29d3517b2b9340723674ea2859e8ab512298c156f2e1f1a",
+      "upstream_sha256": "3498d405d1a40a36c29d3517b2b9340723674ea2859e8ab512298c156f2e1f1a",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "spotify",
+      "label": "Spotify",
+      "domains": [
+        "spotify.com"
+      ],
+      "file": "spotify.svg",
+      "source_path": "public/icons/spotify/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d3f7f94d90089fd318a2649807d5d57cf353affcf9d4cd2c5d373062822cf507",
+      "upstream_sha256": "d3f7f94d90089fd318a2649807d5d57cf353affcf9d4cd2c5d373062822cf507",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "spring",
+      "label": "Spring",
+      "domains": [
+        "spring.io"
+      ],
+      "file": "spring.svg",
+      "source_path": "public/icons/spring/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "c63a5d0029b815f240f2d48e1552ac94b125485c3bb9e064b61cba8a2c1c9100",
+      "upstream_sha256": "c63a5d0029b815f240f2d48e1552ac94b125485c3bb9e064b61cba8a2c1c9100",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "sqlite",
+      "label": "SQLite",
+      "domains": [
+        "sqlite.org"
+      ],
+      "file": "sqlite.svg",
+      "source_path": "public/icons/sqlite/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "f58b28cbded13fccd343cb5b0505e7c2d430bd84215c52eca8f52b4522f69ce0",
+      "upstream_sha256": "f58b28cbded13fccd343cb5b0505e7c2d430bd84215c52eca8f52b4522f69ce0",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "stack-exchange",
+      "label": "Stack Exchange",
+      "domains": [
+        "stackexchange.com"
+      ],
+      "file": "stack-exchange.svg",
+      "source_path": "public/icons/stack-exchange/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5f9d60fb659bce5aed46244811d4fffee022517143f3c93a75657ea88df1a475",
+      "upstream_sha256": "5f9d60fb659bce5aed46244811d4fffee022517143f3c93a75657ea88df1a475",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "storybook",
+      "label": "Storybook",
+      "domains": [
+        "storybook.js.org"
+      ],
+      "file": "storybook.svg",
+      "source_path": "public/icons/storybook/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "de5d709c20339ecf7d9ab4c73ae570f6d2680f8dbfe4d17f5db22b834ed5babf",
+      "upstream_sha256": "de5d709c20339ecf7d9ab4c73ae570f6d2680f8dbfe4d17f5db22b834ed5babf",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "stripe",
+      "label": "Stripe",
+      "domains": [
+        "stripe.com"
+      ],
+      "file": "stripe.svg",
+      "source_path": "public/icons/stripe/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "3f9d6ae682ba362fa30328a0cdd35e196bdd06cca051d58e13dd1f97c3ca1777",
+      "upstream_sha256": "3f9d6ae682ba362fa30328a0cdd35e196bdd06cca051d58e13dd1f97c3ca1777",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "substack",
+      "label": "Substack",
+      "domains": [
+        "substack.com"
+      ],
+      "file": "substack.svg",
+      "source_path": "public/icons/substack/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "b758908a43fb2de75d8fdd940dc46389a3bfce38233c944ee2bd8b9af3f0908d",
+      "upstream_sha256": "b758908a43fb2de75d8fdd940dc46389a3bfce38233c944ee2bd8b9af3f0908d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "supabase",
+      "label": "Supabase",
+      "domains": [
+        "supabase.com"
+      ],
+      "file": "supabase.svg",
+      "source_path": "public/icons/supabase/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "1f9387ffd2d8bea4b535f13f12c34b4b4c2df7ee0e5eefe1f532bbda0a3ce969",
+      "upstream_sha256": "1f9387ffd2d8bea4b535f13f12c34b4b4c2df7ee0e5eefe1f532bbda0a3ce969",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "svelte",
+      "label": "Svelte",
+      "domains": [
+        "svelte.dev"
+      ],
+      "file": "svelte.svg",
+      "source_path": "public/icons/svelte/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "9864a6c1b0d9c2f4f453b3c0c049c61b7f81e9b3dae8207d033e05472ef45682",
+      "upstream_sha256": "9864a6c1b0d9c2f4f453b3c0c049c61b7f81e9b3dae8207d033e05472ef45682",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "swagger",
+      "label": "Swagger",
+      "domains": [
+        "swagger.io"
+      ],
+      "file": "swagger.svg",
+      "source_path": "public/icons/swagger/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "bc47850429e1c88e740e03a1e24c34df1b867f088a5f698a0f0e3c981469c955",
+      "upstream_sha256": "bc47850429e1c88e740e03a1e24c34df1b867f088a5f698a0f0e3c981469c955",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "swift",
+      "label": "Swift",
+      "domains": [
+        "swift.org"
+      ],
+      "file": "swift.svg",
+      "source_path": "public/icons/swift/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "22c315da13ba77ca3bbe83dc3b1fd54211ae619151c91427d39616bf0e61879d",
+      "upstream_sha256": "22c315da13ba77ca3bbe83dc3b1fd54211ae619151c91427d39616bf0e61879d",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "tailscale",
+      "label": "Tailscale",
+      "domains": [
+        "tailscale.com"
+      ],
+      "file": "tailscale.svg",
+      "source_path": "public/icons/tailscale/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "80ecdde08c2a4cddaa64447fcbfafab81326864671cd33b7fc3d40c4c8661dfc",
+      "upstream_sha256": "80ecdde08c2a4cddaa64447fcbfafab81326864671cd33b7fc3d40c4c8661dfc",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "tailwind-css",
+      "label": "Tailwind CSS",
+      "domains": [
+        "tailwindcss.com"
+      ],
+      "file": "tailwind-css.svg",
+      "source_path": "public/icons/tailwind-css/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "ad607cfe6ce1d86f700264bea3ded08e4b3d7d50370e3f11260297ca41087098",
+      "upstream_sha256": "ad607cfe6ce1d86f700264bea3ded08e4b3d7d50370e3f11260297ca41087098",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "taobao",
+      "label": "Taobao",
+      "domains": [
+        "taobao.com"
+      ],
+      "file": "taobao.svg",
+      "source_path": "public/icons/taobao/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "c5febb2248d528fd5d052a3ce6e29deca061a8b9104351c32ef53c973e004602",
+      "upstream_sha256": "c5febb2248d528fd5d052a3ce6e29deca061a8b9104351c32ef53c973e004602",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "telegram",
+      "label": "Telegram",
+      "domains": [
+        "telegram.org",
+        "t.me"
+      ],
+      "file": "telegram.svg",
+      "source_path": "public/icons/telegram/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "05f6898c0c087f84c8bcf65e93721bde65abe34093045d4e9ecddbb8dc9f6a18",
+      "upstream_sha256": "05f6898c0c087f84c8bcf65e93721bde65abe34093045d4e9ecddbb8dc9f6a18",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "tencent",
+      "label": "Tencent",
+      "domains": [
+        "tencent.com"
+      ],
+      "file": "tencent.svg",
+      "source_path": "public/icons/tencent/color.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "d8a6bd33ecfb403641e3c9881fbeb9901cd8796c991a7a3be8c1a277dcced4a7",
+      "upstream_sha256": "d8a6bd33ecfb403641e3c9881fbeb9901cd8796c991a7a3be8c1a277dcced4a7",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "tencentcloud",
+      "label": "Tencent Cloud",
+      "domains": [
+        "cloud.tencent.com"
+      ],
+      "file": "tencentcloud.svg",
+      "source_path": "public/icons/tencentcloud/color.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "ebcf15b5ad2f3f8188ecf729764ac373fae6b408b132ca354f8edb99014a0f23",
+      "upstream_sha256": "ebcf15b5ad2f3f8188ecf729764ac373fae6b408b132ca354f8edb99014a0f23",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "tensorflow",
+      "label": "TensorFlow",
+      "domains": [
+        "tensorflow.org"
+      ],
+      "file": "tensorflow.svg",
+      "source_path": "public/icons/tensorflow/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5ce40657105dc138823732bc446fe8e0bee666e9348fe80b7ef1b03bd873b953",
+      "upstream_sha256": "5ce40657105dc138823732bc446fe8e0bee666e9348fe80b7ef1b03bd873b953",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "terraform",
+      "label": "Terraform",
+      "domains": [
+        "terraform.io"
+      ],
+      "file": "terraform.svg",
+      "source_path": "public/icons/terraform/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "cf3bb4f507c867cb161aea01bee525da057fe0fd727d7f6168e344c05f1209b2",
+      "upstream_sha256": "cf3bb4f507c867cb161aea01bee525da057fe0fd727d7f6168e344c05f1209b2",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "threads",
+      "label": "Threads",
+      "domains": [
+        "threads.com",
+        "threads.net"
+      ],
+      "file": "threads.svg",
+      "source_path": "public/icons/threads/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "8d4e0be28b72e417b02ae2e8f1d1ca4e3ab4adc025e6a1e2451b6d979f16d47a",
+      "upstream_sha256": "8d4e0be28b72e417b02ae2e8f1d1ca4e3ab4adc025e6a1e2451b6d979f16d47a",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "tiktok",
+      "label": "TikTok",
+      "domains": [
+        "tiktok.com"
+      ],
+      "file": "tiktok.svg",
+      "source_path": "public/icons/tiktok/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "6f54ac8d325faacea8935bdc44cbed60206a6b408641799e5fea1cba7c1a0af7",
+      "upstream_sha256": "6f54ac8d325faacea8935bdc44cbed60206a6b408641799e5fea1cba7c1a0af7",
+      "modified": false,
+      "monochrome": true
+    },
+    {
+      "identity": "trello",
+      "label": "Trello",
+      "domains": [
+        "trello.com"
+      ],
+      "file": "trello.svg",
+      "source_path": "public/icons/trello/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "d3708a515bdc47ce7d65c26e79f95b57545bb3bf16cbeae65bb471e6a326da0b",
+      "upstream_sha256": "d3708a515bdc47ce7d65c26e79f95b57545bb3bf16cbeae65bb471e6a326da0b",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "twitch",
+      "label": "Twitch",
+      "domains": [
+        "twitch.tv"
+      ],
+      "file": "twitch.svg",
+      "source_path": "public/icons/twitch/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "eec8e2ac87a922022ef88825abf3da3e5395fc7be3c1a480da87fbaad574863c",
+      "upstream_sha256": "eec8e2ac87a922022ef88825abf3da3e5395fc7be3c1a480da87fbaad574863c",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "typescript",
+      "label": "TypeScript",
+      "domains": [
+        "typescriptlang.org"
+      ],
+      "file": "typescript.svg",
+      "source_path": "public/icons/typescript/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "a72e88ebd02b5e28708e7dfb3ca09c5bc524482f3d0b6a3df3053ed5d51a5f6b",
+      "upstream_sha256": "a72e88ebd02b5e28708e7dfb3ca09c5bc524482f3d0b6a3df3053ed5d51a5f6b",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "ubuntu",
+      "label": "Ubuntu",
+      "domains": [
+        "ubuntu.com"
+      ],
+      "file": "ubuntu.svg",
+      "source_path": "public/icons/ubuntu/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "3b05953913a3516bac214790e365556295b824a1ec90d23ad832e27886bb30b8",
+      "upstream_sha256": "3b05953913a3516bac214790e365556295b824a1ec90d23ad832e27886bb30b8",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "vimeo",
+      "label": "Vimeo",
+      "domains": [
+        "vimeo.com"
+      ],
+      "file": "vimeo.svg",
+      "source_path": "public/icons/vimeo/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "9ad7a69de623fc3cd7a87eb9961202eaca86bb1e32abeadceac713b0811f58d3",
+      "upstream_sha256": "9ad7a69de623fc3cd7a87eb9961202eaca86bb1e32abeadceac713b0811f58d3",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "visual-studio-code",
+      "label": "Visual Studio Code",
+      "domains": [
+        "code.visualstudio.com"
+      ],
+      "file": "visual-studio-code.svg",
+      "source_path": "public/icons/visual-studio-code/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "0c3dbeed85a5881f0e778a941f6033b8b42022587187f1e23e6f1c31a91ed3a0",
+      "upstream_sha256": "0c3dbeed85a5881f0e778a941f6033b8b42022587187f1e23e6f1c31a91ed3a0",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "vite",
+      "label": "Vite",
+      "domains": [
+        "vite.dev",
+        "vitejs.dev"
+      ],
+      "file": "vite.svg",
+      "source_path": "public/icons/vite/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "1d85800a1f7e07cc92cdb5938a52dff050849e9a96de3cf4c3cd31662dde5d2c",
+      "upstream_sha256": "1d85800a1f7e07cc92cdb5938a52dff050849e9a96de3cf4c3cd31662dde5d2c",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "vitest",
+      "label": "Vitest",
+      "domains": [
+        "vitest.dev"
+      ],
+      "file": "vitest.svg",
+      "source_path": "public/icons/vitest/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "6d244e70c998b2e3207d75596ac0fc4f561e2cb906571f7d9e97b36f46308463",
+      "upstream_sha256": "6d244e70c998b2e3207d75596ac0fc4f561e2cb906571f7d9e97b36f46308463",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "vue",
+      "label": "Vue",
+      "domains": [
+        "vuejs.org"
+      ],
+      "file": "vue.svg",
+      "source_path": "public/icons/vue/default.svg",
+      "license": "MIT",
+      "license_file": "assets/licenses/thesvg-MIT.txt",
+      "sha256": "60a30f7a5713727d77d1d4b19bda2f7f11fad7d0fa7d62a708ab38c095aeb8d8",
+      "upstream_sha256": "60a30f7a5713727d77d1d4b19bda2f7f11fad7d0fa7d62a708ab38c095aeb8d8",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "wechat",
+      "label": "WeChat",
+      "domains": [
+        "weixin.qq.com",
+        "wechat.com"
+      ],
+      "file": "wechat.svg",
+      "source_path": "public/icons/wechat/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "439de170dff232935f08357fbfb852bb302545d6125861ed6074fe6237b3f912",
+      "upstream_sha256": "439de170dff232935f08357fbfb852bb302545d6125861ed6074fe6237b3f912",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "whatsapp",
+      "label": "WhatsApp",
+      "domains": [
+        "whatsapp.com",
+        "wa.me"
+      ],
+      "file": "whatsapp.svg",
+      "source_path": "public/icons/whatsapp/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "a4b676938ab2392d5755b2f9c99bf465587b72c984558e5e798d203645f9a0e7",
+      "upstream_sha256": "a4b676938ab2392d5755b2f9c99bf465587b72c984558e5e798d203645f9a0e7",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "wireguard",
+      "label": "WireGuard",
+      "domains": [
+        "wireguard.com"
+      ],
+      "file": "wireguard.svg",
+      "source_path": "public/icons/wireguard/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "2d834510d17264fe90e3c0c117f874be0c8163f7d06254a0e4c1dda37600c89f",
+      "upstream_sha256": "2d834510d17264fe90e3c0c117f874be0c8163f7d06254a0e4c1dda37600c89f",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "wordpress",
+      "label": "WordPress",
+      "domains": [
+        "wordpress.org",
+        "wordpress.com"
+      ],
+      "file": "wordpress.svg",
+      "source_path": "public/icons/wordpress/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "2f6afab5e812f045486103d57111a590aa0683ed130ccaf67d9dabd129c663a0",
+      "upstream_sha256": "2f6afab5e812f045486103d57111a590aa0683ed130ccaf67d9dabd129c663a0",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "xiaohongshu",
+      "label": "Xiaohongshu",
+      "domains": [
+        "xiaohongshu.com",
+        "xhslink.com"
+      ],
+      "file": "xiaohongshu.svg",
+      "source_path": "public/icons/xiaohongshu/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "23315f1bf4178aabeefe3a35459bd7021c79eb047ca84732294c9f1a7a0b1894",
+      "upstream_sha256": "23315f1bf4178aabeefe3a35459bd7021c79eb047ca84732294c9f1a7a0b1894",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "xiaomi",
+      "label": "Xiaomi",
+      "domains": [
+        "mi.com"
+      ],
+      "file": "xiaomi.svg",
+      "source_path": "public/icons/xiaomi/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "20fb26a3565ed90895c0f29ad006301a5dd9cede687b3ff4a27a0758ad0f9ede",
+      "upstream_sha256": "20fb26a3565ed90895c0f29ad006301a5dd9cede687b3ff4a27a0758ad0f9ede",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "y-combinator",
+      "label": "Y Combinator",
+      "domains": [
+        "ycombinator.com"
+      ],
+      "file": "y-combinator.svg",
+      "source_path": "public/icons/y-combinator/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "fbb1b86af7cdaa70d383c6d26f9a3c6fdeb6e8a7b4fae59f0346929ade604b46",
+      "upstream_sha256": "fbb1b86af7cdaa70d383c6d26f9a3c6fdeb6e8a7b4fae59f0346929ade604b46",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "zoom",
+      "label": "Zoom",
+      "domains": [
+        "zoom.us",
+        "zoom.com"
+      ],
+      "file": "zoom.svg",
+      "source_path": "public/icons/zoom/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "5d1bf4d38bc5fc437578292dafc3cb4a678682e3124f1e2910d817aee9658615",
+      "upstream_sha256": "5d1bf4d38bc5fc437578292dafc3cb4a678682e3124f1e2910d817aee9658615",
+      "modified": false,
+      "monochrome": false
+    },
+    {
+      "identity": "zotero",
+      "label": "Zotero",
+      "domains": [
+        "zotero.org"
+      ],
+      "file": "zotero.svg",
+      "source_path": "public/icons/zotero/default.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "550d1412ed5e69dbe41b4a009e38ea638be167bf8aa8139a62b87706b75662f5",
+      "upstream_sha256": "550d1412ed5e69dbe41b4a009e38ea638be167bf8aa8139a62b87706b75662f5",
       "modified": false,
       "monochrome": false
     }

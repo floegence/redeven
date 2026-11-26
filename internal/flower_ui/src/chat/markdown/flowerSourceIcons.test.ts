@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import manifest from '../../../../../assets/flower_source_icons.json';
 import { bundledFlowerSourceIcon, createFlowerSourceIconResolver, flowerLinkIconAttributes, flowerSourceIconPlaceholder, type FlowerSourceIcon } from './flowerSourceIcons';
 
 const icon = (): FlowerSourceIcon => ({ expires_at: new Date(Date.now() + 90 * 86400000).toISOString(), data_url: 'data:image/png;base64,aW1hZ2U=' });
@@ -10,9 +11,26 @@ describe('Flower source icons', () => {
     expect(placeholder).not.toContain('https://x"y.example');
   });
 
-  it('bundles common sites and matches domain boundaries without spoofing', () => {
-    for (const host of ['github.com', 'docs.github.com', 'arxiv.org', 'openai.com', 'wikipedia.org', 'stackoverflow.com', 'zhihu.com']) expect(bundledFlowerSourceIcon(host)).toBeTruthy();
-    for (const host of ['github.com.evil.example', 'fakegithub.com', 'unknown.example']) expect(bundledFlowerSourceIcon(host)).toBeUndefined();
+  it('resolves every registered brand, alias and subdomain to its own bundled artwork', () => {
+    const sources = new Set<string>();
+    for (const { domains, monochrome } of manifest.assets) {
+      const icon = bundledFlowerSourceIcon(domains[0]);
+      expect(icon?.src, domains[0]).toBeTruthy();
+      expect(icon?.monochrome).toBe(monochrome);
+      sources.add(icon!.src);
+      for (const domain of domains) {
+        expect(bundledFlowerSourceIcon(domain), domain).toBe(icon);
+        expect(bundledFlowerSourceIcon(`docs.${domain.toUpperCase()}.`), domain).toBe(icon);
+      }
+    }
+    expect(sources.size).toBe(200);
+  });
+
+  it('prefers the most specific brand and rejects domains that only look similar', () => {
+    expect(bundledFlowerSourceIcon('console.cloud.google.com')).toBe(bundledFlowerSourceIcon('cloud.google.com'));
+    expect(bundledFlowerSourceIcon('cloud.google.com')).not.toBe(bundledFlowerSourceIcon('google.com'));
+    expect(bundledFlowerSourceIcon('developer.mozilla.org')).not.toBe(bundledFlowerSourceIcon('mozilla.org'));
+    for (const host of ['github.com.evil.example', 'fakegithub.com', 'unknown.example', 'notdocker.com', 'cloud.google.com.example']) expect(bundledFlowerSourceIcon(host)).toBeUndefined();
   });
 
   it('only decorates complete credential-free web destinations with a bundled mark', () => {
