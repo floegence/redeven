@@ -42,6 +42,27 @@ await session.run(async () => {
   let browser;
   let page;
   let envServer;
+  const sample = '<input value="35" oninput="document.querySelector(\'output\').textContent=Number(922000*this.value/100).toLocaleString(\'en-US\')"><output>322,700</output>';
+  const fileHTML = process.env.REDEVEN_TEST_MODEL_EDITOR_HTML
+    ? await readFile(process.env.REDEVEN_TEST_MODEL_EDITOR_HTML, 'utf8') : sample.padEnd(1_209_145, ' ');
+  const fileMessage = '[Model editor](/workspace/review.html)';
+  async function qualifyFile(surface) {
+    const canvas = page.locator('.chat-html-canvas');
+    const frame = canvas.frameLocator('iframe');
+    const ratio = frame.locator('input').filter({ visible: true });
+    await frame.getByText(/322,700/).first().waitFor();
+    for (const input of await ratio.all()) {
+      if (await input.inputValue() !== '35') continue;
+      await input.fill('50');
+      await input.press('Tab');
+      break;
+    }
+    await frame.getByText(/461,000/).first().waitFor();
+    assert.equal(await canvas.locator('iframe').getAttribute('sandbox'), 'allow-scripts allow-pointer-lock');
+    await canvas.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(output,`${surface}-local-file.png`)});
+    return { bytes: Buffer.byteLength(fileHTML), updatedTokens: 461000 };
+  }
   const html =
     '<h1>Daily brief</h1><input aria-label="Reading note"><button onclick="this.textContent=\'Updated\'">Update report</button><a href="#economy">Economy</a><a href="https://example.com/news">News source</a><a href="javascript:alert(1)">Unsupported link</a><section id="economy" style="margin-top:1200px">Economy section</section>';
 
@@ -340,6 +361,11 @@ await session.run(async () => {
         Array.from(new Uint8Array(await (await fetch(document.querySelector('.chat-media-image').src)).arrayBuffer())),
       ),
     );
+    await page.evaluate(({ fileHTML, fileMessage }) => {
+      window.navigationFixture.fileHTML = fileHTML;
+      window.navigationFixture.publishHTML(fileMessage, false);
+    }, { fileHTML, fileMessage });
+    report.activityFile = await qualifyFile('activity');
     await page.evaluate(() => window.navigationFixture.dispose());
     assert.ok(await page.evaluate(() => window.navigationFixture.cancellations > 0), 'Disposal releases the workspace stream');
     // The session closes Electron before reclaiming both servers.
@@ -392,6 +418,11 @@ await session.run(async () => {
         const route = url.pathname;
         if (route.startsWith('/_redeven_proxy/api/ai/')) requests.push(`${request.method} ${route}`);
         let value;
+        if (route === '/_redeven_proxy/api/fs/file' && url.searchParams.get('preview') === '1' && url.searchParams.get('path') === '/workspace/review.html') {
+          response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+          response.end(fileHTML);
+          return true;
+        }
         if (route.endsWith('/ai/threads')) value = { threads: [thread] };
         else if (route.endsWith('/ai/conversation_preferences')) value = { revision: 0, reasoning_by_model: {} };
         else if (route.endsWith(`/ai/threads/${thread.thread_id}`) || route.endsWith(`/ai/threads/${thread.thread_id}/history`)) value = { thread, current };
@@ -502,7 +533,7 @@ await session.run(async () => {
     assert.equal(report.envStability.reloads, 0);
     assert.deepEqual(report.envStability.extraRequests, []);
     await page.screenshot({ path: path.join(output, 'env-after.png') });
-    report.envGeneration = await qualifyHtmlGeneration('env', async (text, generating) => {
+    const publishEnv = async (text, generating) => {
       const previous = current;
       const previousText = previous.items[0].text;
       current = {
@@ -540,8 +571,11 @@ await session.run(async () => {
         data_base64: payload.toString('base64'),
       };
       for (const stream of streams) stream.write('data: ' + JSON.stringify(frame) + '\n\n');
-    });
+    };
+    report.envGeneration = await qualifyHtmlGeneration('env', publishEnv);
     report.envHTML = await qualifyHtmlPreview('env');
+    await publishEnv(fileMessage, false);
+    report.envActivityFile = await qualifyFile('env-activity');
     assert.deepEqual(report.errors, []);
     assert.equal(child.exitCode, null);
     assert.equal(child.signalCode, null, 'External termination is a visible verification failure');

@@ -93,6 +93,7 @@ describe('Flower Markdown resource resolution', () => {
     await expect(resolveFlowerMarkdownMedia({ kind: 'html', title: '', src: '/project/a.html' }, controller.signal, context)).rejects.toThrow();
   });
   it('exposes preview and reveal actions for local HTML files', async () => {
+    // Only file-backed HTML opts into the file viewer's budget.
     const openMessageFile = vi.fn(async () => undefined);
     const controller = new AbortController();
     const adapter = {
@@ -108,6 +109,7 @@ describe('Flower Markdown resource resolution', () => {
     });
 
     expect(resolved.preview?.label).toBe(markdownMediaEnUS.previewHTML);
+    expect(resolved.htmlMaxBytes).toBe(2_097_152);
     expect(resolved.reveal?.label).toBe(markdownMediaEnUS.revealInFolder);
     resolved.preview?.onSelect();
     resolved.reveal?.onSelect();
@@ -115,6 +117,39 @@ describe('Flower Markdown resource resolution', () => {
       [{ path: '/project/report.html', action: 'preview' }],
       [{ path: '/project/report.html', action: 'reveal' }],
     ]);
+  });
+
+  it('uses exact UTF-8 byte limits, with or without an HTTP transport', async () => {
+    const doc = '界'.repeat(699050) + 'ab';
+    const source = { kind: 'html' as const, title: 'Report', src: '/project/report.html' };
+    const openMessageFile = vi.fn(async () => {});
+    const load = (blob: Blob) => resolveFlowerMarkdownMedia(source, new AbortController().signal, {
+      adapter: { loadMessageFile: async () => blob, openMessageFile } as unknown as FlowerSurfaceAdapter,
+      threadID: 'thread-a', workingDirectory: '/project', copy: markdownMediaEnUS, onActionError: vi.fn(),
+    });
+    const accepted = await load(new Blob([doc], {type: 'text/plain'}));
+    expect(await accepted.loadHTML?.(new AbortController().signal)).toBe(doc);
+    await expect(load(new Blob([doc, 'a'], {type: 'text/plain'}))).rejects.toMatchObject({ message: markdownMediaEnUS.htmlTooLarge, reveal: expect.any(Object) });
+    await expect(load(new Blob([doc], {type: 'text/plain-other'}))).rejects.toMatchObject({message: markdownMediaEnUS.unsupportedFile, reveal: undefined});
+  });
+
+  it('only offers a folder action for an authorized file rejection', async () => {
+    const openMessageFile = vi.fn(async () => {});
+    const source = {kind: 'html' as const, title: '', src: './report.html'};
+    const fail = (status: number, code?: string, canReveal = true) => resolveFlowerMarkdownMedia(source, new AbortController().signal, {
+      adapter: { openMessageFile: canReveal ? openMessageFile : undefined, loadMessageFile: async () => { throw Object.assign(new Error('transport'), { status, code }); } } as unknown as FlowerSurfaceAdapter,
+      threadID: 'test', workingDirectory: '/project', copy: markdownMediaEnUS, onActionError: vi.fn(),
+    });
+    for (const status of [401, 403]) await expect(fail(status)).rejects.toMatchObject({ message: markdownMediaEnUS.fileDenied, reveal: undefined });
+    await expect(fail(404)).rejects.toMatchObject({ message: markdownMediaEnUS.fileMissing, reveal: undefined });
+    await expect(fail(415)).rejects.toMatchObject({ message: markdownMediaEnUS.unsupportedFile, reveal: undefined });
+    await expect(fail(413, 'html_preview_too_large', false)).rejects.toMatchObject({ message: markdownMediaEnUS.htmlTooLarge, reveal: undefined });
+    await expect(fail(503)).rejects.toThrow('transport');
+    await expect(fail(413)).rejects.toThrow('transport');
+    const error = await fail(413, 'html_preview_too_large').catch(error => error);
+    expect(error.message).toBe(markdownMediaEnUS.htmlTooLarge);
+    error.reveal.onSelect();
+    expect(openMessageFile.mock.calls).toEqual([[{path:'/project/report.html', action:'reveal'}]]);
   });
   it('opens an authorized local file or its folder through distinct host actions', async () => {
     const openMessageFile = vi.fn(async () => undefined);

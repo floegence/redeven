@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower inline media
 tags: [flower, media, preview, security]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -22,7 +22,7 @@ One entry per rendered thread serves Markdown/Activity images. Children without 
 ## Resource and document boundaries
 `/api/fs/file?preview=1` supplies bounded chat previews. SVG previews reuse the existing self-contained vector validator, read at most 512 KiB once, and serve those validated bytes with nosniff, no-store and restrictive sandbox CSP. Scripts, handlers, external resources, XML base, CSS escapes and foreign content remain rejected; non-preview SVG navigation stays unavailable. Released Floe renders the authenticated image blob without a new renderer.
 
-Presentation adds no durable message/lifecycle or Floret API.
+Authorized local HTML files use the file viewer’s 2 MiB byte limit and are served as inert text. Fences keep their separate source limit. A terminal file error replaces Retry with one localized reason; only an authorized oversized file can offer the host’s folder action. Missing, denied or mismatched files grant no actions. Transient failures remain retryable. No durable message/lifecycle or Floret API changes.
 
 # Boundaries
 

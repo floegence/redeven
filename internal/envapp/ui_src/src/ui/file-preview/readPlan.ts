@@ -1,8 +1,9 @@
 import type { FilePreviewDescriptor, PreviewMode } from '../utils/filePreview';
+import { HTML_FILE_PREVIEW_MAX_BYTES } from '../../../../../flower_ui/src/htmlFilePreviewLimit';
 
 export const REDEVEN_FILE_PREVIEW_LIMITS = {
   defaultMaxBytes: 20 * 1024 * 1024,
-  textMaxBytes: 2 * 1024 * 1024,
+  textMaxBytes: HTML_FILE_PREVIEW_MAX_BYTES,
   sniffBytes: 64 * 1024,
 } as const;
 

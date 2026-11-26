@@ -1,4 +1,5 @@
-import { safeMarkdownMediaURL, type MarkdownMediaSource } from '@floegence/floe-webapp-core/chat-media';
+import { MarkdownPreviewUnavailable, safeMarkdownMediaURL, type MarkdownMediaSource } from '@floegence/floe-webapp-core/chat-media';
+import { HTML_FILE_PREVIEW_MAX_BYTES } from '../../htmlFilePreviewLimit';
 import type { ResolvedMarkdownMedia } from '@floegence/floe-webapp-core/chat';
 import type { FlowerMarkdownMediaCopy } from './mediaCopy';
 import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
@@ -75,7 +76,28 @@ export async function resolveFlowerMarkdownMedia(
   } else {
     const path = flowerMarkdownFilePath(source.src ?? '', context.workingDirectory);
     if (!path || !context.adapter.loadMessageFile) throw new Error('Media source is unavailable');
-    blob = await context.adapter.loadMessageFile({ path, signal });
+    const open = context.adapter.openMessageFile;
+    const tooLarge = () => new MarkdownPreviewUnavailable(context.copy.htmlTooLarge, open ? {
+      label: context.copy.revealInFolder,
+      onSelect: () => { void open({ path, action: 'reveal' }).catch(context.onActionError); },
+    } : undefined);
+    try {
+      blob = await context.adapter.loadMessageFile({ path, signal });
+    } catch (error) {
+      signal.throwIfAborted();
+      if (source.kind === 'html' && error && typeof error === 'object' && 'status' in error) {
+        if (error.status === 413 && 'code' in error && error.code === 'html_preview_too_large') throw tooLarge();
+        if (error.status === 401 || error.status === 403) throw new MarkdownPreviewUnavailable(context.copy.fileDenied);
+        if (error.status === 404) throw new MarkdownPreviewUnavailable(context.copy.fileMissing);
+        if (error.status === 415) throw new MarkdownPreviewUnavailable(context.copy.unsupportedFile);
+      }
+      throw error;
+    }
+    signal.throwIfAborted();
+    if (source.kind === 'html') {
+      if (blob.type.split(';', 1)[0] !== 'text/plain') throw new MarkdownPreviewUnavailable(context.copy.unsupportedFile);
+      if (blob.size > HTML_FILE_PREVIEW_MAX_BYTES) throw tooLarge();
+    }
     filePath = path;
   }
   signal.throwIfAborted();
@@ -86,8 +108,8 @@ export async function resolveFlowerMarkdownMedia(
     void openFile({ path, action }).catch(context.onActionError);
   };
   if (source.kind === 'html') {
-    if (!blob.type.startsWith('text/plain') || blob.size > 1_000_000) throw new Error('Invalid HTML preview');
     return {
+      htmlMaxBytes: HTML_FILE_PREVIEW_MAX_BYTES,
       loadHTML: async () => blob.text(),
       ...(path && openFile ? {
         preview: { get label() { return context.copy.previewHTML; }, onSelect: () => select('preview') },

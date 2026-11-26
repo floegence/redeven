@@ -410,8 +410,14 @@ describe('Env local Flower surface adapter', () => {
     const controller = new AbortController();
     expect(await adapter.loadMessageFile!({ path: '/workspace/report #1.html', signal: controller.signal })).toBe(blob);
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/_redeven_proxy/api/fs/file?path=%2Fworkspace%2Freport+%231.html&preview=1', expect.objectContaining({ method: 'GET', signal: controller.signal }));
-    fetchMock.mockResolvedValueOnce({ ok: false });
-    await expect(adapter.loadMessageFile!({ path: '/workspace/report.html', signal: controller.signal })).rejects.toThrow('unavailable');
+    for (const [response, code] of [
+      [Response.json({ ok: false, error_code: 'html_preview_too_large' }, { status: 413 }), 'html_preview_too_large'],
+      [new Response('Request too large', { status: 413 }), 'HTTP_ERROR'],
+      [new Response('Permission denied', { status: 403 }), 'HTTP_ERROR'],
+    ] as const) {
+      fetchMock.mockResolvedValueOnce(response);
+      await expect(adapter.loadMessageFile!({ path: '/workspace/report.html', signal: controller.signal })).rejects.toMatchObject({ status: response.status, code });
+    }
   });
 
   it('loads persisted message attachments with the local access resume credential', async () => {

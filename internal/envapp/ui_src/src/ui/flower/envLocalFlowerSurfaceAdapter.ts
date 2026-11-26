@@ -580,7 +580,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
   const messageFiles: Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'> = {
     loadMessageFile: async ({ path, signal }) => {
       const response = await fetchFlowerHTTP(messageFilePath(path), { method: 'GET', signal });
-      if (!response.ok) throw new Error('File preview is unavailable.');
+      if (!response.ok) await readApiJSONResponse(response);
       return response.blob();
     },
     ...(options.openMessageFile ? { openMessageFile: options.openMessageFile } : {}),

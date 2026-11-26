@@ -677,6 +677,33 @@ describe('Flower inline media', () => {
     expect(openMessageFile).toHaveBeenCalledWith({ path: '/Users/example-user/Downloads/code/test/pelican-ride.html', action: 'preview' });
   });
 
+  it.each([
+    { status: 403, reason: markdownMediaEnUS.fileDenied },
+    { status: 404, reason: markdownMediaEnUS.fileMissing },
+    { status: 413, reason: markdownMediaEnUS.htmlTooLarge, code: 'html_preview_too_large' },
+  ])('shows only authorized recovery for a historical HTML link after HTTP $status', async ({ status, reason, code }) => {
+    const path = '/workspace/report.html';
+    const seed = thread({ thread_id: 'file-error', messages: [{ id: 'reply', role: 'assistant', status: 'complete',
+      turn_id: 'turn', created_at_ms: 2, content: `[Report](${path})` }] });
+    const openMessageFile = vi.fn(async () => undefined);
+    const loadMessageFile = vi.fn().mockRejectedValue(Object.assign(new Error('File read failed'), { status, code }));
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [seed],
+      loadThread: async () => liveBootstrap(seed, 1), loadMessageFile, openMessageFile });
+    await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="file-error"] button')));
+    runtime.querySelector<HTMLButtonElement>('[data-thread-id="file-error"] button')!.click();
+    await waitFor(() => Boolean(runtime.querySelector('.chat-html-canvas[data-state="error"]')));
+    const card = runtime.querySelector<HTMLElement>('.chat-html-canvas')!;
+    expect(card.textContent).toContain(reason);
+    expect(card.querySelector('iframe, a, .chat-html-toolbar')).toBeNull();
+    const actions = Array.from(card.querySelectorAll('button'));
+    expect(actions.map(button => button.textContent)).toEqual(code ? [markdownMediaEnUS.revealInFolder] : []);
+    if (code) {
+      await userEvent.click(actions[0]!);
+      expect(openMessageFile).toHaveBeenCalledWith({ path, action: 'reveal' });
+    } else expect(openMessageFile).not.toHaveBeenCalled();
+    expect(loadMessageFile).toHaveBeenCalledTimes(1);
+  });
+
   it('retries a failed HTML file in place and restores its preview', async () => {
     const loadMessageFile = vi.fn().mockRejectedValueOnce(new Error('Unavailable'))
       .mockResolvedValueOnce(new Blob(['<h1>Recovered</h1>'], { type: 'text/plain' }));

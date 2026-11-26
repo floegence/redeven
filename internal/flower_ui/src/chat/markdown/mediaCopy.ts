@@ -20,6 +20,10 @@ export type FlowerMarkdownMediaCopy = MarkdownMediaLabels & {
   invalidLink: string;
   unsupportedLink: string;
   revealInFolder: string;
+  htmlTooLarge: string;
+  fileDenied: string;
+  fileMissing: string;
+  unsupportedFile: string;
 };
 
 export const markdownMediaEnUS = {
@@ -44,6 +48,10 @@ export const markdownMediaEnUS = {
   "invalidLink": "This link is invalid.",
   "unsupportedLink": "This link protocol is not supported.",
   "revealInFolder": "Open containing folder",
+  "htmlTooLarge": "HTML files over 2 MiB can’t be previewed here.",
+  "fileDenied": "You don’t have permission to preview this file.",
+  "fileMissing": "File not found.",
+  "unsupportedFile": "This file type can’t be previewed here.",
   "video": "Video",
   "audio": "Audio",
   "html": "Interactive preview",
