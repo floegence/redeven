@@ -55,7 +55,7 @@ func encodingIntegrationOptions(t *testing.T, provider string, executor TargetTo
 	state := t.TempDir()
 	t.Logf("owned runtime commit=working-tree pid=%d provider=%s state=%s", os.Getpid(), provider, state)
 	return Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: state, AgentHomeDir: state, Shell: "/bin/sh", TargetResolver: registry, TargetToolExecutor: executor,
-		Config:                &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Name: "OpenAI", Type: "openai", BaseURL: provider + "/v1", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}},
+		Config:                &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Name: "OpenAI", Type: "openai", BaseURL: provider + "/v1", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini", ContextWindow: 400000, MaxOutputTokens: 128000, InputModalities: []string{"text", "image"}}}}}},
 		ResolveProviderAPIKey: func(string) (string, bool, error) { return "fixture", true, nil }, ProviderRequestTimeoutPolicy: flruntime.ProviderRequestTimeoutPolicy{MaxAttemptDuration: 5 * time.Second, FirstOutputTimeout: 5 * time.Second, IdleTimeout: 5 * time.Second}}
 }
 func writeEncodingIntegrationCall(w http.ResponseWriter, name, id, args string) {
