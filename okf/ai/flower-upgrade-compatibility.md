@@ -58,7 +58,7 @@ Regenerate only after review with `UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE=1`.
 
 # Boundaries
 
-Historical producers are immutable evidence, never helpers linked into current production code. Source-only CI validates provenance; the dedicated exact commit qualification owns execution and product continuation evidence.
+Historical producers are immutable evidence, never production dependencies. CI checks provenance only. The exact-main local pre-push runs [historical continuation and cold-start isolation](../../scripts/check_flower_history_local.sh). An unreadable selected detail cannot block other conversations or New chat; a continuation failure does not invalidate readable history. Never scan conversations to qualify application startup.
 
 # Evidence
 

@@ -62,7 +62,7 @@ describe('Flower initial conversation loading', () => {
     let attempts = 0;
     const surface = renderSurfaceWithAdapter({ ...adapter(true),
       connectLiveStream: async function* (input): AsyncIterable<FlowerLiveStreamEnvelope> {
-        if (++attempts === 1) throw Object.assign(new Error('private diagnostic'), { code: 'envelope_encoding_failed' });
+        if (++attempts === 1) throw Object.assign(new Error('private diagnostic'), { code: 'flower_live_version_error' });
         await retry.promise;
         yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [] };
         await waitForAbort(input);

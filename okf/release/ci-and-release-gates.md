@@ -7,7 +7,7 @@ reviewed_at: "2026-11-03"
 ---
 # Summary
 
-Focused checks precede staged pre-commit and exact-tip main admission. Long-thread/browser/Electron/broad UI/Docker/native/stress remain explicit. Release requires authenticated artifacts and same-commit historical-conversation Actions. Staged notices use index snapshot/installed metadata/cached exact Go with GOTOOLCHAIN=local, no network/index rewrite.
+Focused checks precede staged pre-commit and exact-tip main admission. Long-thread/browser/Electron/broad UI/Docker/native/stress remain explicit. Release requires authenticated artifacts and exact-main tags. Staged notices use index snapshot/installed metadata/cached exact Go with GOTOOLCHAIN=local, no network/index rewrite.
 
 # Contract
 
@@ -24,7 +24,7 @@ go.mod owns exact Go patch, .node-version first-party Node; gates/engines/README
 Build UI before Go embeds. Env checkout lock covers cleanup/typecheck/Vite/budgets/compression; worktrees independent. build_assets cannot compress unlocked/missing output. Runtime Linux/Darwin amd64/arm64 uses published cgo/floeterm_native; untagged attachment rejects. Bash3.2 argument contracts tested; native execution remains explicit.
 
 ## Qualification/security
-History workflow opens copied immutable released-writer fixtures via public API/restart; release needs same-commit pass, ordinary checks validate provenance. [Upgrade](../ai/flower-upgrade-compatibility.md) owns retention. Use fresh canonical headless carriers per [dependency contract](../architecture/env-app-upstream-web-dependencies.md); Floe tests use real client/browser except declared boundaries. Preserve geometry/after-paint focus; PDF drag restores temporary scale.
+Local exact-main pre-push qualifies [historical upgrade and single-thread isolation](../ai/flower-upgrade-compatibility.md); Actions only checks fixture provenance. Use fresh canonical headless carriers per [dependency contract](../architecture/env-app-upstream-web-dependencies.md); Floe tests use real client/browser except declared boundaries. Preserve geometry/after-paint focus; PDF drag restores temporary scale.
 
 [Desktop lifecycle](../desktop/desktop-test-lifecycle.md) owns isolated preload/session/work paths and exact process-group/Windows-tree cleanup. External SIGKILL fails. Pinned Electron AMFI/signal failures are environmental: never resign or change trust/deps. Internal Windows qualification uses exact origin/main, Linux Runtime/two owned WSL distros and install/Start/Bridge/external-stop/Retry/Update/exact Stop before unsigned NSIS; unregister only owned distros.
 

@@ -283,13 +283,12 @@ test("release workflow validates exact main and contains no test gate", () => {
   assert.match(releaseWorkflow, /refs\/remotes\/origin\/main/);
   assert.match(releaseWorkflow, /tagged_commit.*main_commit/s);
   assert.match(releaseWorkflow, /tagged_commit.*GITHUB_SHA/s);
-  assert.ok(releaseWorkflow.includes('--workflow flower-history-qualification.yml --commit "${GITHUB_SHA}" --status success'));
-  assert.match(releaseWorkflow, /historical conversation qualification must pass for the exact release source/u);
-  const historyWorkflow = readFileSync(new URL('../.github/workflows/flower-history-qualification.yml', import.meta.url), 'utf8');
-  assert.match(historyWorkflow, /workflow_dispatch:/u);
-  assert.doesNotMatch(historyWorkflow, /(?:push|pull_request):/u);
-  for (const scenario of ['TestFlowerEveryHistoricalWriterUpgradesAndContinues', 'TestFlowerReleasedCompactionWritersUpgradeAndContinue', 'TestFlowerRestoreLifecycleFixtureCannotResumeOldWork']) assert.ok(historyWorkflow.includes(scenario));
-  assert.match(historyWorkflow, /GOWORK: "off"/u);
+  const workflows = new URL('../.github/workflows/', import.meta.url);
+  for (const file of globSync('*.yml', { cwd: workflows })) {
+    assert.doesNotMatch(readFileSync(new URL(file, workflows), 'utf8'), /flower-history-qualification|check_flower_history_local|TestFlowerEveryHistoricalWriter|vitest\.flower-isolation/);
+  }
+  assert.doesNotMatch(quickGate, /check_flower_history_local/);
+  assert.match(finalGate, /run_step "qualifying Flower history and thread isolation" .\/scripts\/check_flower_history_local\.sh/u);
   assert.equal(
     [...releaseJobsSource.matchAll(/^  ([a-z][a-z0-9-]*):$/gm)].length,
     [...releaseJobsSource.matchAll(/^    timeout-minutes: [0-9]+$/gm)].length,

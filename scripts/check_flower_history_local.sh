@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT_DIR=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT_DIR"
+export GOWORK=off
+python3 scripts/check_flower_storage_compatibility.py
+go test -tags flower_history_qualification ./internal/ai -count=1 -timeout=10m -run '^(TestFlowerEveryHistoricalWriterUpgradesAndContinues|TestFlowerReleasedCompactionWritersUpgradeAndContinue|TestFlowerRestoreLifecycleFixtureCannotResumeOldWork|TestFlowerReleasedCorrectionFailuresUpgradeAndRecover|TestFlowerFailedContinuationIsThreadLocal)$'
+source scripts/ui_package_common.sh
+cd internal/envapp/ui_src
+ui_pkg_ensure_dependencies "$PWD"
+ui_pkg_run_pnpm exec vitest run --config vitest.flower-isolation.config.ts
