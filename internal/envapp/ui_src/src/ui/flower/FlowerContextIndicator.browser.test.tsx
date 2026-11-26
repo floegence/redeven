@@ -128,6 +128,13 @@ for (const locale of ['en-US', 'zh-CN'] as const) for (const dark of [false, tru
   expect(total.getBoundingClientRect().right).toBeLessThan(closeButton.getBoundingClientRect().left);
   const rows = [...panel.querySelectorAll<HTMLElement>('.flower-context-composition-row')];
   expect(rows.length).toBe(9);
+  const firstRowTop = rows[0].offsetTop, contentHeight = panel.scrollHeight;
+  setUsage({ ...usage(), estimate: { ...base, phase: 'projected_request', measured: false, input_tokens: 115000, source: 'usage_anchored_delta' } });
+  expect(panel.textContent).not.toContain(copy().chat.contextIndicator.currentRequest);
+  expect(total.textContent).toContain('110k');
+  expect(trigger.getAttribute('aria-valuenow')).toBe('11');
+  expect(rows[0].offsetTop).toBe(firstRowTop);
+  expect(panel.scrollHeight).toBe(contentHeight);
   for (const row of rows) {
    expect(row.querySelector('.flower-model-context-fill')).not.toBeNull();
    expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);

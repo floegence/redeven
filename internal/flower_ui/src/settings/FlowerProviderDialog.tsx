@@ -10,8 +10,8 @@ import type { FlowerChatGPTAuth, FlowerChatGPTAccount, FlowerModelCatalogDiscove
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, untrack, type JSX } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
 import { cn } from '@floegence/floe-webapp-core';
-import { Check, ChevronDown, ExternalLink, Info, Pencil, Save } from '@floegence/floe-webapp-core/icons';
-import { Button, Checkbox, ConfirmDialog, Dialog, Dropdown, Input, Select, StableText, Tooltip } from '@floegence/floe-webapp-core/ui';
+import { AlertTriangle, Check, ChevronDown, ExternalLink, Info, Pencil, Save } from '@floegence/floe-webapp-core/icons';
+import { Button, Checkbox, ConfirmDialog, Dialog, Dropdown, Input, Select, StableText, SurfaceAnchoredLayer, Tooltip } from '@floegence/floe-webapp-core/ui';
 
 import { defaultFlowerProviderModels } from './modelSelection';
 import type { FlowerProviderDialogCopy } from '../copy';
@@ -34,6 +34,25 @@ import {
 } from './FlowerSettingsPrimitives';
 
 export type FlowerProviderDialogMode = 'create' | 'edit';
+
+function LowContextHint(props: { id: string; text: string; focusInput: () => void }) {
+  const [visible, setVisible] = createSignal(false);
+  let trigger: HTMLButtonElement | undefined;
+  return <div class="absolute inset-y-0 start-1 flex items-center">
+    <button ref={trigger} type="button" id={props.id} aria-label={props.text}
+      class="inline-flex size-7 items-center justify-center rounded text-warning focus-visible:outline focus-visible:outline-ring"
+      onMouseEnter={() => setVisible(true)} onMouseLeave={event => setVisible(document.activeElement === event.currentTarget)}
+      onFocus={() => setVisible(true)} onBlur={() => setVisible(false)} onClick={event => event.currentTarget.focus()}
+      on:keydown={event => {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); props.focusInput(); }
+      }}><AlertTriangle class="size-3.5" aria-hidden="true" /></button>
+    <Show when={visible()}>
+      <SurfaceAnchoredLayer anchor={trigger} portalScope="surface" gap={8} class="pointer-events-none z-50">
+        <div role="tooltip" class="w-64 max-w-[75vw] rounded-panel border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md">{props.text}</div>
+      </SurfaceAnchoredLayer>
+    </Show>
+  </div>;
+}
 
 export type FlowerProviderDialogProps = Readonly<{
   chatGPTAuth?: FlowerChatGPTAuth;
@@ -982,6 +1001,12 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                           const selectionDisabled = createMemo(() => Boolean(preset().unavailable && !enabled()));
                           const activeModel = () => store.draft!.models.find((m) => cleanModelName(m.model_name) === modelName());
                           const model = () => activeModel() ?? preset();
+                          const lowContextWindow = () => {
+                            const tokens = model().context_window ?? 0;
+                            return tokens > 0 && tokens < 50_000;
+                          };
+                          const contextHintID = createUniqueId();
+                          let contextInput: HTMLInputElement | undefined;
                           const declaredModel = () => flowerProviderModelCatalog(store.draft!).find(entry => entry.model_name === modelName() || (entry.wire_model_name || entry.model_name) === (model().wire_model_name || modelName()));
                           const modelNote = () => {
                             const value = preset();
@@ -1058,7 +1083,12 @@ export function FlowerProviderDialog(props: FlowerProviderDialogProps) {
                                     </div>
                                     <div>
                                       <FlowerFieldLabel hint={flowerModelNeedsConfiguration(model()) ? copy().required : undefined}>{copy().contextWindow}</FlowerFieldLabel>
-                                      <Input type="number" aria-label={copy().contextWindow} aria-invalid={flowerModelNeedsConfiguration(model()) && !((model().context_window ?? 0) > 0)} min="1" value={model().context_window ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { context_window: Number(event.currentTarget.value) || undefined }); }} placeholder="—" size="sm" class="w-full font-mono" />
+                                      <div class="relative">
+                                        <Input type="number" ref={contextInput} aria-label={copy().contextWindow} aria-describedby={lowContextWindow() ? contextHintID : undefined} aria-invalid={flowerModelNeedsConfiguration(model()) && !((model().context_window ?? 0) > 0)} min="1" value={model().context_window ?? ''} onInput={(event) => { if (modelIndex() >= 0) updateModel(modelIndex(), { context_window: Number(event.currentTarget.value) || undefined }); }} placeholder="—" size="sm" class="w-full font-mono" style={{ 'padding-inline-start': lowContextWindow() ? '2.25rem' : undefined }} />
+                                        <Show when={lowContextWindow()}>
+                                          <LowContextHint id={contextHintID} text={copy().catalog.lowContextWarning} focusInput={() => contextInput?.focus()} />
+                                        </Show>
+                                      </div>
                                       <Show when={declaredModel()?.capability_source === 'openai_models' && declaredModel()?.context_window && (model().context_window ?? 0) > declaredModel()!.context_window!}>
                                         <p role="status" class="mt-1 text-xs text-warning" data-flower-capacity-warning>{copy().catalog.contextOverrideWarning.replace('{count}', formatFlowerTokenCount(declaredModel()?.context_window))}</p>
                                       </Show>

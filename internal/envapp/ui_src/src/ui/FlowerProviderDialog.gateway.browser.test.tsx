@@ -5,7 +5,7 @@ import { FloeProvider } from '@floegence/floe-webapp-core';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { FlowerProviderDialog } from '../../../../flower_ui/src/settings/FlowerProviderDialog';
 import { resolveFlowerProviderModels, serializeFlowerProvider } from '../../../../flower_ui/src/settings/modelSelection';
@@ -16,7 +16,79 @@ const catalog: FlowerProviderModel[] = [{ capability_source: 'openai_models', mo
 let dispose: (() => void) | undefined;
 let host: HTMLElement;
 let style: HTMLStyleElement;
-afterEach(() => { dispose?.(); host?.remove(); style?.remove(); });
+afterEach(async () => { dispose?.(); host?.remove(); style?.remove(); await touch.emulateTouchInput(false); });
+
+const touch = commands as unknown as {
+  emulateTouchInput(enabled: boolean): Promise<void>;
+  clickVisibleControl(selector: string, input: 'touch'): Promise<void>;
+};
+
+for (const surface of ['desktop', 'env'] as const) for (const width of [1280, 390]) {
+  it(`keeps small context windows editable without reflow in ${surface} at ${width}px`, async () => {
+    await page.viewport(width, 900);
+    if (width === 390) await touch.emulateTouchInput(true);
+    style = document.createElement('style'); style.textContent = surface === 'desktop' ? desktopCSS : envCSS + flowerCSS; document.head.append(style);
+    host = document.createElement('div'); host.className = 'flower-surface'; document.body.append(host);
+    const model = { ...catalog[0], max_output_tokens: 4096 };
+    const [open, setOpen] = createSignal(true);
+    const [provider, setProvider] = createSignal<FlowerProviderDraft>({ id: 'gateway', type: 'openai', models: [model], catalog_models: [model], model_selection: { selected_models: [model.model_name] } });
+    dispose = render(() => <FloeProvider><FlowerProviderDialog open={open()} mode="edit" provider={provider()} keyConfigured webSearchKeyConfigured={false} onOpenChange={setOpen} onConfirm={draft => {
+      const saved = serializeFlowerProvider(draft);
+      setProvider({ ...saved, catalog_models: [model], models: resolveFlowerProviderModels(saved, [model]) }); setOpen(false);
+    }} /></FloeProvider>, host);
+    const edit = page.getByRole('button', { name: copy.catalog.edit, exact: true });
+    await userEvent.click(edit);
+    const input = page.getByRole('spinbutton', { name: copy.contextWindow, exact: true });
+    const output = page.getByRole('spinbutton', { name: copy.maxOutput, exact: true });
+    const warning = page.getByRole('button', { name: copy.catalog.lowContextWarning });
+    const tooltip = page.getByRole('tooltip').filter({ hasText: copy.catalog.lowContextWarning });
+    const bounds = () => {
+      const field = input.element().getBoundingClientRect(), next = output.element().getBoundingClientRect();
+      return [field.width, field.height, next.top - field.top, next.left - field.left, next.width, document.querySelector('[data-flower-model-editor]')!.getBoundingClientRect().height];
+    };
+    await userEvent.fill(input, '');
+    expect(warning.query()).toBeNull();
+    await userEvent.fill(input, '50000');
+    expect(warning.query()).toBeNull();
+    const normal = bounds();
+    await userEvent.fill(input, '49999');
+    await expect.element(warning).toBeVisible();
+    await expect.element(input).toHaveFocus();
+    await expect.element(input).toHaveAccessibleDescription(copy.catalog.lowContextWarning);
+    expect(bounds()).toEqual(normal);
+    warning.element().scrollIntoView({ block: 'center' });
+    const button = warning.element(), box = button.getBoundingClientRect();
+    expect(button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))).toBe(true);
+    expect(box.right).toBeLessThan(input.element().getBoundingClientRect().left + parseFloat(getComputedStyle(input.element()).paddingInlineStart));
+    if (width === 390) {
+      await touch.clickVisibleControl(`#${CSS.escape(warning.element().id)}`, 'touch');
+      await expect.element(warning).toHaveFocus();
+    } else {
+      await userEvent.hover(warning);
+      await expect.element(tooltip).toBeVisible();
+      await userEvent.unhover(warning);
+      await userEvent.keyboard('{Tab}');
+      await expect.element(warning).toHaveFocus();
+    }
+    await expect.element(tooltip).toBeVisible();
+    expect(bounds()).toEqual(normal);
+    const tip = tooltip.element().getBoundingClientRect();
+    expect(tip.left).toBeGreaterThanOrEqual(0); expect(tip.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(tip.top).toBeGreaterThanOrEqual(0); expect(tip.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(tooltip.element().scrollWidth).toBeLessThanOrEqual(tooltip.element().clientWidth);
+    await userEvent.keyboard('{Escape}');
+    await expect.element(tooltip).not.toBeInTheDocument();
+    await expect.element(input).toHaveFocus();
+    await userEvent.fill(input, '50000');
+    expect(warning.query()).toBeNull();
+    await userEvent.fill(input, '49999');
+    await userEvent.click(page.getByRole('button', { name: copy.saveProvider, exact: true }));
+    expect(provider().models[0].context_window).toBe(49999);
+    setOpen(true); await userEvent.click(edit);
+    await expect.element(input).toHaveValue(49999);
+    await expect.element(warning).toBeVisible();
+  });
+}
 
 for (const surface of ['desktop', 'env'] as const) for (const width of [1280, 390]) {
   it(`retains discovered gateway capabilities, warns on overrides and restores endpoint values in ${surface} at ${width}px`, async () => {
