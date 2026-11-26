@@ -260,6 +260,40 @@ test("exact-main pre-push remains bounded and delegates broad qualification", ()
   assert.doesNotMatch(finalGate, /run_step "[^"]+" .*check_renderer_e2e\.sh/u);
 });
 
+test('focused main checks select every affected package even for a large release diff', () => {
+  const focused = finalGate.match(/^check_focused_changed_tests\(\) \{[\s\S]*?^\}/mu)?.[0];
+  assert.ok(focused, 'missing focused checks');
+  const root = mkdtempSync(join(tmpdir(), 'redeven-focused-main-'));
+  try {
+    mkdirSync(join(root, 'desktop'));
+    for (const [directory, command, label] of [
+      ['scripts', 'check_center.sh', 'center'],
+      ['internal/envapp/ui_src/node_modules/.bin', 'vitest', 'ui'],
+    ]) {
+      mkdirSync(join(root, directory), { recursive: true });
+      writeFileSync(join(root, directory, command), `#!/bin/sh\necho ${label}\n`, { mode: 0o755 });
+    }
+    const unrelated = Array.from({ length: 24000 }, (_, index) => `other/file-${index}`).join('\n');
+    for (const [paths, expected] of [
+      [['desktop/file', 'internal/envapp/ui_src/file', 'internal/environmentcenter/file'], ['center', 'desktop', 'ui']],
+      [[], []],
+    ]) {
+      writeFileSync(join(root, 'paths'), [...paths, unrelated].join('\n'));
+      const result = spawnSync('bash', ['-euc', `set -o pipefail
+ROOT_DIR=$PWD; base=base; tip=tip
+git() { cat "$ROOT_DIR/paths"; }
+node() { :; }
+corepack() { echo desktop; }
+${focused}
+check_focused_changed_tests`], { cwd: root, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(result.stdout.split('\n').filter(Boolean), expected);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("Flower UI gate provisions Node 26 webstorage backing without discarding caller options", () => {
   assert.match(flowerGate, /case " \$\{NODE_OPTIONS:-\} "/);
   assert.match(flowerGate, /--localstorage-file=/);

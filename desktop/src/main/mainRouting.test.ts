@@ -392,9 +392,9 @@ describe('main routing', () => {
     const mainSrc = readMainSource();
 
     expect(mainSrc).toContain('DESKTOP_THEME_SET_SHELL_THEME_CHANNEL,');
-    expect(mainSrc).toContain('ipcMain.handle(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL, async (event, mode, presetName)');
     expect(mainSrc).toContain('event.returnValue = desktopRendererThemeSnapshot(');
-    expect(mainSrc).toContain('await appearanceForSender(event).setShellTheme(mode,presetName)');
+    expect(mainSrc).toMatch(/ipcMain\.handle\(DESKTOP_THEME_SET_SHELL_THEME_CHANNEL,\s*\(event, mode, presetName\) => choiceReply\(appearanceForSender\(event\)\.setShellTheme\(mode,\s*presetName\)\)\)/u);
+    expect(mainSrc).toContain('return desktopRendererThemeSnapshot(await request)');
   });
 
   it('returns structured launcher failures for stale sessions instead of raw exception text', () => {
@@ -456,7 +456,7 @@ describe('main routing', () => {
     expect(helperSrc).toContain("preload: applicationWindow ? 'none' : 'web_service_browser'");
     expect(helperSrc).toContain("chrome: 'desktop'");
     expect(helperSrc).toContain("targetURL: applicationWindow ? 'about:blank' : webServiceBrowserDocumentURL()");
-    expect(helperSrc).toContain('webServiceBrowserContentBounds(width, height, request.presentation)');
+    expect(helperSrc).toContain('contentView.setBounds(webServiceBrowserContentBounds(width, height, request.presentation, !!consent))');
     expect(helperSrc).toContain('const contentView = new WebContentsView({');
     expect(helperSrc).toContain('applicationWindow ? { preload: resolveHostApplicationWindowPreloadPath(');
     expect(helperSrc).toContain('applicationWindow ? attachHostApplicationWindow(win, contentView.webContents, browserEntryURL, () => ({');

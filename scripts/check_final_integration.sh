@@ -160,10 +160,10 @@ check_focused_changed_tests() {
   node "$ROOT_DIR/scripts/check_interaction_continuity.mjs" --base "$base" --tip "$tip"
   local changed
   changed="$(git diff --name-only "${base}...${tip}")"
-  if printf '%s\n' "$changed" | grep -Eq '^(cmd/(redeven-center|center-contracts)/|internal/(environmentcenter|envcenter_web|webbinding|webconnector)/|desktop/src/envcenter/|desktop/tests/envCenterContract|scripts/check_center)'; then
+  if grep -Eq '^(cmd/(redeven-center|center-contracts)/|internal/(environmentcenter|envcenter_web|webbinding|webconnector)/|desktop/src/envcenter/|desktop/tests/envCenterContract|scripts/check_center)' <<< "$changed"; then
     "$ROOT_DIR/scripts/check_center.sh" --contracts-only
   fi
-  if printf '%s\n' "$changed" | grep -q '^desktop/'; then
+  if grep -q '^desktop/' <<< "$changed"; then
     (
       cd "$ROOT_DIR/desktop"
       node --test scripts/build-main.test.mjs scripts/package-size.test.mjs
@@ -175,7 +175,7 @@ check_focused_changed_tests() {
         src/preload/sessionRestart.test.ts
     )
   fi
-  if printf '%s\n' "$changed" | grep -q '^internal/envapp/ui_src/'; then
+  if grep -q '^internal/envapp/ui_src/' <<< "$changed"; then
     (
       cd "$ROOT_DIR/internal/envapp/ui_src"
       node --test \
