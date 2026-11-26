@@ -98,6 +98,19 @@
       "monochrome": false
     },
     {
+      "identity": "coder",
+      "label": "Coder",
+      "domains": ["coder.com"],
+      "file": "coder.svg",
+      "source_path": "public/icons/coder/mono.svg",
+      "license": "CC0-1.0",
+      "license_file": "assets/licenses/CC0-1.0.txt",
+      "sha256": "a6d7395f0b062be87921ca07ded21a5a0e398eabdd28eda23929574941fa77ea",
+      "upstream_sha256": "a6d7395f0b062be87921ca07ded21a5a0e398eabdd28eda23929574941fa77ea",
+      "modified": false,
+      "monochrome": true
+    },
+    {
       "identity": "discord",
       "label": "Discord",
       "domains": [

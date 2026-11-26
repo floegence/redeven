@@ -2,6 +2,7 @@ import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import '../index.css';
 import { FlowerMarkdownBlock } from '../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
 import { createFlowerSourceIconResolver, type FlowerSourceIcon } from '../../../../flower_ui/src/chat/markdown/flowerSourceIcons';
@@ -22,6 +23,54 @@ const prefix = '你好😀 ';
 const source = { title: 'Official source', url: 'https://example.com/docs', start_index: 4, end_index: 4 + [...marker].length };
 
 describe('Flower canonical citations in Chromium', () => {
+  it('uses the Coder mark and the file browser artwork for local references, including line numbers', async () => {
+    const article = 'https://coder.com/docs/code-server/install/#docker';
+    const runner = '/project/internal/codeapp/codeserver/runner.go:295';
+    const [content, setContent] = createSignal(`现有 [启动实现](${runner}`);
+    const [streaming, setStreaming] = createSignal(true);
+    const open = vi.fn();
+    root = document.createElement('div'); root.className = 'flower-message-bubble flower-message-bubble-assistant'; document.body.append(root);
+    dispose = render(() => <FlowerMarkdownBlock content={content()} streaming={streaming()} mediaEnabled onOpenMediaLink={open} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    const pending = root.querySelector('a')!;
+    expect(pending.querySelector('svg')).toBeNull();
+    const selection = document.getSelection()!, range = document.createRange();
+    range.selectNodeContents(pending); selection.removeAllRanges(); selection.addRange(range);
+    expect(selection.toString(), pending.outerHTML).toBe('启动实现');
+    setContent(text => text + ')'); await frame();
+    expect(root.querySelector('a')).toBe(pending);
+    expect(selection.toString()).toBe('启动实现'); selection.removeAllRanges();
+    const cases = [
+      [runner, 'runner.go'], ['./docs/browser-editor-runtime.md', 'browser-editor-runtime.md'],
+      ['/project/backend.go:55:2', 'backend.go'], ['./Dockerfile', 'Dockerfile'], ['./a%20b.ts#L3', 'a b.ts'],
+    ];
+    setContent(text => text + ` · [Browser Editor 架构](${cases[1][0]}) · [code-server 安装文档](${article})\n\n| File |\n| --- |\n` + cases.slice(2).map(([href, name]) => `| [${name}](${href}) |`).join('\n') + '\n\n[Unknown site](https://unknown.example/runner.go) · [Fragment](#local)');
+    setStreaming(false); await frame();
+    expect(root.querySelector(`a[href="${article}"]`)?.getAttribute('data-flower-link-icon')).toBe('mono');
+    for (const [href, name] of cases) {
+      const link = root.querySelector<HTMLAnchorElement>(`a[href="${href}"]`)!;
+      const use = link.querySelector('svg[aria-hidden="true"] use');
+      expect(use, href).not.toBeNull();
+      const target = document.getElementById(use!.getAttribute('href')!.slice(1));
+      const reference = document.createElement('div');
+      const release = render(() => <FileItemIcon item={{ name, type: 'file' }} size={16} />, reference);
+      try {
+        expect(target?.querySelector('svg')?.dataset.fileIconType).toBe(reference.querySelector('svg')!.dataset.fileIconType);
+        expect(use!.getBoundingClientRect().width).toBeGreaterThan(8);
+      } finally { release(); }
+    }
+    for (const href of ['https://unknown.example/runner.go', '#local']) expect(root.querySelector(`a[href="${href}"] svg`)).toBeNull();
+    await expect.element(page.getByRole('link', { name: '启动实现', exact: true })).toBeVisible();
+    root.querySelector<HTMLAnchorElement>(`a[href="${runner}"]`)!.click();
+    await expect.poll(() => open.mock.calls.length).toBe(1);
+    expect(open.mock.calls[0][1]).toBe(runner);
+    for (const theme of ['classic-light', 'classic-dark']) {
+      document.documentElement.classList.toggle('dark', theme === 'classic-dark'); document.documentElement.dataset.floeShellTheme = theme;
+      root.style.width = theme === 'classic-light' ? '720px' : '300px';
+      expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+      await page.screenshot({ element: root, path: `__screenshots__/flower-coder-file-links-${theme}.png` });
+    }
+  });
+
   it('marks known website links in prose without changing their names, destinations or selection', async () => {
     const workflow = 'https://github.com/jianyintang/magpie-in-redeven/actions/workflows/sync-magpie.yml';
     const run = 'https://github.com/jianyintang/magpie-in-redeven/actions/runs/45431508412';

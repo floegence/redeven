@@ -10,6 +10,7 @@ const assets: Record<string, string> = {
   'aws.svg': new URL('../../assets/source-icons/aws.svg', import.meta.url).href,
   'bing.svg': new URL('../../assets/source-icons/bing.svg', import.meta.url).href,
   'cloudflare.svg': new URL('../../assets/source-icons/cloudflare.svg', import.meta.url).href,
+  'coder.svg': new URL('../../assets/source-icons/coder.svg', import.meta.url).href,
   'discord.svg': new URL('../../assets/source-icons/discord.svg', import.meta.url).href,
   'figma.svg': new URL('../../assets/source-icons/figma.svg', import.meta.url).href,
   'github.svg': new URL('../../assets/source-icons/github.svg', import.meta.url).href,

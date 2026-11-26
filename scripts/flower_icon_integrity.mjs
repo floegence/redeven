@@ -46,7 +46,7 @@ function collectFlowerIconAssets(repoRoot, kind, count) {
 }
 
 export function collectFlowerSourceIconAssets(repoRoot) {
-  return collectFlowerIconAssets(repoRoot, 'source', 27);
+  return collectFlowerIconAssets(repoRoot, 'source', 28);
 }
 
 export function collectFlowerProviderIconAssets(repoRoot) {

@@ -1116,7 +1116,7 @@ ${renderTerminalAgentIconTable(flowerProviderIcons.rows)}
 
 ## Bundled Flower Source Icons
 
-Flower identifies common source websites with 27 marks bundled unchanged from theSVG revision ${flowerSourceIcons.revision}. The pinned [icon metadata](${flowerSourceIcons.metadataURL}) declares each asset's MIT or CC0-1.0 license. Monochrome assets use a theme-aware alpha mask; color assets retain their original colors. Website names and marks remain the property of their respective owners and imply no endorsement. Fetched favicons are disposable Runtime presentation resources and are not redistributed in this bundle.
+Flower identifies common source websites with ${flowerSourceIcons.rows.length} marks bundled unchanged from theSVG revision ${flowerSourceIcons.revision}. The pinned [icon metadata](${flowerSourceIcons.metadataURL}) declares each asset's MIT or CC0-1.0 license. Monochrome assets use a theme-aware alpha mask; color assets retain their original colors. Website names and marks remain the property of their respective owners and imply no endorsement. Fetched favicons are disposable Runtime presentation resources and are not redistributed in this bundle.
 
 ${renderTerminalAgentIconTable(flowerSourceIcons.rows)}
 

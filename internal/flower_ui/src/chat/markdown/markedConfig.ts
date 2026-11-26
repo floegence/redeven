@@ -81,13 +81,20 @@ function renderInlineTokens(tokens: readonly Token[] | undefined, fallbackText: 
   }).join('');
 }
 
-function renderLink(token: MarkdownLinkToken, iconAttributes?: (href: string) => string): string {
+type LinkDecoration = { linkIconAttributes?: (href: string) => string; linkPrefix?: (href: string) => string };
+
+function fileIconSlot(content: string): string {
+  return `<span class="flower-chat-file-link-icon" aria-hidden="true">${content}</span>`;
+}
+
+function renderLink(token: MarkdownLinkToken, decoration?: LinkDecoration): string {
   const safeHref = safeFlowerMarkdownHref(token.href);
   const label = renderInlineTokens(token.tokens, token.text);
   if (!safeHref) return label;
   const titleAttr = token.title ? ` title="${escapeFlowerMarkdownHtml(token.title)}"` : '';
   const externalAttrs = /^(https?:|mailto:)/i.test(safeHref) ? ' target="_blank" rel="noopener noreferrer"' : '';
-  return `<a href="${escapeFlowerMarkdownHtml(safeHref)}" class="flower-chat-md-link"${externalAttrs}${titleAttr}${iconAttributes?.(safeHref) ?? ''}>${label}</a>`;
+  const icon = decoration?.linkPrefix?.(safeHref);
+  return `<a href="${escapeFlowerMarkdownHtml(safeHref)}" class="flower-chat-md-link"${externalAttrs}${titleAttr}${decoration?.linkIconAttributes?.(safeHref) ?? ''}>${icon ? fileIconSlot(icon) : ''}${label}</a>`;
 }
 
 function safeMediaReference(href: string): boolean {
@@ -107,7 +114,7 @@ export function isFlowerHTMLPreviewFence(token: Token): token is Tokens.Code {
   return /^\uFEFF?\s*(?:<!doctype\s+html(?:\s+[^>]*)?\s*>\s*)?<html(?:\s|>)/i.test(token.text);
 }
 
-export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; media?: boolean; htmlPreviews?: boolean; messageLink?: FlowerSurfaceAdapter['messageLink']; linkIconAttributes?: (href: string) => string; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
+export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagrams?: boolean; media?: boolean; htmlPreviews?: boolean; messageLink?: FlowerSurfaceAdapter['messageLink']; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
   // Tables retain navigable file references; their rich previews use the full
   // Markdown region below the table rather than inheriting a cell's width.
   let tableMedia: Map<string, string> | undefined;
@@ -116,7 +123,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
     const placeholder = markdownMediaPlaceholder(source);
     if (!tableMedia) return placeholder;
     tableMedia.set(`${source.kind}:${source.src}`, placeholder);
-    return renderLink(token, options.linkIconAttributes).replace('<a ', '<a data-flower-table-preview="" ');
+    return renderLink(token, options).replace('<a ', '<a data-flower-table-preview="" ');
   };
   return {
     table(token: Tokens.Table) {
@@ -138,7 +145,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
       finally { standaloneCellLink = undefined; }
     },
     text(token: Tokens.Text | Tokens.Escape) {
-      if ('pendingMarkdownLink' in token && token.pendingMarkdownLink && 'tokens' in token && token.tokens) return `<a class="flower-chat-md-link" data-flower-pending-link="">${this.parser.parseInline(token.tokens)}</a>`;
+      if ('pendingMarkdownLink' in token && token.pendingMarkdownLink && 'tokens' in token && token.tokens) return `<a class="flower-chat-md-link" data-flower-pending-link="">${options.linkPrefix ? fileIconSlot('') : ''}${this.parser.parseInline(token.tokens)}</a>`;
       if ('tokens' in token && token.tokens) return this.parser.parseInline(token.tokens);
       // Raw HTML is displayed as text, including Marked's raw-block text tokens.
       // Preserve already encoded entities in normal text, matching Marked.
@@ -159,7 +166,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
       if (options.media && kind && (standaloneCellLink === token || !/^https?:/i.test(token.href)) && (kind !== 'html' || options.htmlPreviews !== false) && !isExternalHTMLPage(token.href) && safeMediaReference(token.href)) {
         return media({ kind, src: token.href, title: token.text }, token);
       }
-      return renderLink(token, options.linkIconAttributes);
+      return renderLink(token, options);
     },
     codespan(token: { text: string }) {
       return `<code class="flower-chat-md-inline-code">${escapeFlowerMarkdownHtml(token.text)}</code>`;
@@ -181,7 +188,7 @@ export function createFlowerMarkdownRenderer(options: { diagrams?: boolean; medi
       return `<blockquote class="flower-chat-md-blockquote">${this.parser.parse(token.tokens)}</blockquote>`;
     },
     image(token: { href: string; title?: string | null; text: string }) {
-      if (options.media && (isExternalHTMLPage(token.href) || options.htmlPreviews === false && markdownMediaKind(token.href) === 'html')) return renderLink(token, options.linkIconAttributes);
+      if (options.media && (isExternalHTMLPage(token.href) || options.htmlPreviews === false && markdownMediaKind(token.href) === 'html')) return renderLink(token, options);
       if (!options.media) {
         const href = safeFlowerMarkdownHref(token.href);
         const titleAttr = token.title ? ` title="${escapeFlowerMarkdownHtml(token.title)}"` : '';

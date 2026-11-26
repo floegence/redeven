@@ -1338,7 +1338,7 @@ Flower uses 11 unchanged theSVG assets from revision bdfcb7cf0209c140f38afeb73eb
 
 ## Bundled Flower Source Icons
 
-Flower identifies common source websites with 27 marks bundled unchanged from theSVG revision bdfcb7cf0209c140f38afeb73ebccd432eff5c92. The pinned [icon metadata](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/src/data/icons.json) declares each asset's MIT or CC0-1.0 license. Monochrome assets use a theme-aware alpha mask; color assets retain their original colors. Website names and marks remain the property of their respective owners and imply no endorsement. Fetched favicons are disposable Runtime presentation resources and are not redistributed in this bundle.
+Flower identifies common source websites with 28 marks bundled unchanged from theSVG revision bdfcb7cf0209c140f38afeb73ebccd432eff5c92. The pinned [icon metadata](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/src/data/icons.json) declares each asset's MIT or CC0-1.0 license. Monochrome assets use a theme-aware alpha mask; color assets retain their original colors. Website names and marks remain the property of their respective owners and imply no endorsement. Fetched favicons are disposable Runtime presentation resources and are not redistributed in this bundle.
 
 | Brand asset | License | Pinned source | Bundled file | Modification |
 | --- | --- | --- | --- | --- |
@@ -1348,6 +1348,7 @@ Flower identifies common source websites with 27 marks bundled unchanged from th
 | AWS | MIT | [public/icons/aws/icon.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/aws/icon.svg) | internal/flower_ui/src/assets/source-icons/aws.svg | No |
 | Bing | MIT | [public/icons/bing/default.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/bing/default.svg) | internal/flower_ui/src/assets/source-icons/bing.svg | No |
 | Cloudflare | CC0-1.0 | [public/icons/cloudflare/default.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/cloudflare/default.svg) | internal/flower_ui/src/assets/source-icons/cloudflare.svg | No |
+| Coder | CC0-1.0 | [public/icons/coder/mono.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/coder/mono.svg) | internal/flower_ui/src/assets/source-icons/coder.svg | No; theme-aware alpha mask |
 | Discord | CC0-1.0 | [public/icons/discord/default.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/discord/default.svg) | internal/flower_ui/src/assets/source-icons/discord.svg | No |
 | Figma | CC0-1.0 | [public/icons/figma/default.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/figma/default.svg) | internal/flower_ui/src/assets/source-icons/figma.svg | No |
 | GitHub | CC0-1.0 | [public/icons/github/mono.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/github/mono.svg) | internal/flower_ui/src/assets/source-icons/github.svg | No; theme-aware alpha mask |

@@ -16,6 +16,7 @@ import { createMarkdownRenderModel } from './streamingMarkdownModel';
 import { createIncrementalMarkdownDOM } from './incrementalMarkdownDOM';
 import { createIncrementalCitations } from './incrementalCitations';
 import { enhanceFlowerSourceIcons, flowerLinkIconAttributes, type FlowerSourceIconResolver } from './flowerSourceIcons';
+import { createFlowerFileLinkIcons } from './flowerFileLinkIcons';
 import { parseFlowerSourceFence, renderFlowerSourceCards } from './flowerSourceCards';
 import type { FlowerCitationSource, FlowerMessageTextSource, FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
 import { FlowerContextMenu } from '../../FlowerContextMenu';
@@ -50,6 +51,8 @@ export interface FlowerMarkdownBlockProps {
 
 export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) => {
   const owner = getOwner();
+  const fileIcons = createFlowerFileLinkIcons();
+  onCleanup(fileIcons.dispose);
   const marked = createMarkdownParser({
     gfm: true,
     breaks: false,
@@ -58,6 +61,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   marked.use({ renderer: createFlowerMarkdownRenderer({
     media: props.mediaEnabled === true,
     linkIconAttributes: flowerLinkIconAttributes,
+    linkPrefix: fileIcons.prefix,
     get messageLink() { return props.messageLink; },
     get htmlPreviews() { return props.htmlPreviews; },
     diagrams: !!props.diagramLabels,
@@ -339,6 +343,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
         <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => { const button = menu().button; closeLinkMenu(); openMessageLink(button); }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{props.messageLink!.openLabel}</button>
         <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => { const href = menu().button.dataset.flowerMessageLink!; closeLinkMenu(); void writeTextToClipboard(href).catch(error => props.onOpenMediaLinkError?.(error)); }}><Copy class="h-3.5 w-3.5" aria-hidden="true" />{props.messageLink!.copyLabel}</button>
       </FlowerContextMenu>}</Show>
+      <svg class="flower-chat-file-icon-definitions" aria-hidden="true" width="0" height="0">{fileIcons.definitions}</svg>
       <div ref={contentRef} class="flower-chat-md-content" />
       {props.footer}
       <div ref={sourcesRef} class="flower-chat-md-authored-sources" />
