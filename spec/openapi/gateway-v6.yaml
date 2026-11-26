@@ -1607,6 +1607,13 @@
           },
           "listener_restart_required": {
             "type": "boolean"
+          },
+          "forwarded_origins": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Maps advertised endpoint origins to their configured listen addresses."
           }
         },
         "required": [
@@ -2955,6 +2962,13 @@
               "type": "string"
             },
             "description": "Exact request hostnames or IPs, without scheme or port. Empty permits all. CONNECT destinations retain separate local egress policy."
+          },
+          "forwarded_origins": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Maps advertised endpoint origins to their configured listen addresses."
           },
           "endpoints": {
             "type": "array",
