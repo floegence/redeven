@@ -32,9 +32,9 @@ func (w *observedDependencyWait) WaitThreads(ctx context.Context, in flruntime.W
 }
 
 func TestFlowerDependencyAwaitProviderBoundary(t *testing.T) {
-	for _, scenario := range []string{"report", "stop-confirmed", "stop-unknown"} {
+	for _, scenario := range []string{"report", "steer", "stop-confirmed", "stop-unknown"} {
 		t.Run(scenario, func(t *testing.T) {
-			stop := scenario != "report"
+			stop := strings.HasPrefix(scenario, "stop-")
 			gate := make(chan struct{})
 			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 			defer cancel()
@@ -77,6 +77,9 @@ func TestFlowerDependencyAwaitProviderBoundary(t *testing.T) {
 			herdrDone.Events[0].Text, orcaDone.Events[0].Text = "Herdr complete report", "Orca complete report"
 			inspect := delegationContextCall("inspect-ready", fmt.Sprintf(`{"action":"inspect","ids":[%q,%q]}`, herdr, orca))
 			gateway := delegationContextGateway(herdrDone, orcaDone, researchCall, inspect, parentCall, childStep, delegationContextDone())
+			if scenario == "steer" {
+				gateway = delegationContextGateway(herdrDone, orcaDone, researchCall, inspect, parentCall, delegationContextDone(), childStep)
+			}
 			observed := &observedDependencyWait{ThreadService: service, entered: make(chan struct{})}
 			started := make(chan struct{})
 			research := fltools.Define[map[string]any](fltools.Definition{Name: "research", InputSchema: fltools.StrictObject(nil, nil), Permission: fltools.PermissionSpec{Mode: fltools.PermissionAllow}}, nil, nil, func(ctx context.Context, inv fltools.Invocation[map[string]any]) (fltools.Result, error) {
@@ -140,7 +143,7 @@ func TestFlowerDependencyAwaitProviderBoundary(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer updates.Close()
-			if !stop {
+			if scenario == "report" {
 				time.Sleep(12 * time.Second)
 			}
 			const beforeRelease = 5 // Two finished children, T3, parent inspect, parent await.
@@ -152,6 +155,44 @@ func TestFlowerDependencyAwaitProviderBoundary(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+			} else if scenario == "steer" {
+				const direction = "Finish without waiting for T3."
+				ack, err := service.(flruntime.ThreadSteeringCommandService).SteerAck(ctx, flruntime.SteerInput{ThreadID: parentID, RequestKey: "redirect", Input: flruntime.UserInput{Text: direction}})
+				if err != nil || ack.RunID != active.RunID || ack.TurnID != active.TurnID {
+					t.Fatalf("steering: %+v %v", ack, err)
+				}
+				deadline, cancel := context.WithTimeout(ctx, 5*time.Second)
+				defer cancel()
+				for {
+					v, err := service.View(deadline, parentID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if v.Activity == flruntime.ThreadActivityIdle {
+						break
+					}
+					if _, err := updates.Next(deadline); err != nil {
+						t.Fatalf("parent did not yield while child was running: %v", err)
+					}
+				}
+				requests := gateway.Requests()
+				if len(requests) != beforeRelease+1 {
+					t.Fatalf("steer requests: %d", len(requests))
+				}
+				messages := requests[beforeRelease].Messages
+				if len(messages) < 2 || messages[len(messages)-1].Text != direction || messages[len(messages)-2].ToolResult == nil {
+					t.Fatalf("unpaired steering input: %+v", messages)
+				}
+				var result struct {
+					Data struct {
+						Reason   string
+						Handoffs []json.RawMessage
+					}
+				}
+				if err := json.Unmarshal([]byte(messages[len(messages)-2].ToolResult.Text), &result); err != nil || result.Data.Reason != "yielded" || len(result.Data.Handoffs) != 0 {
+					t.Fatalf("steer result: %+v %v", result, err)
+				}
+				close(gate)
 			} else {
 				close(gate)
 			}
@@ -196,7 +237,11 @@ func TestFlowerDependencyAwaitProviderBoundary(t *testing.T) {
 				t.Fatalf("requests=%d calls=%d", len(requests), observed.calls.Load())
 			}
 			reports := map[string]string{}
-			for _, msg := range requests[len(requests)-1].Messages {
+			parentRequest := len(requests) - 1
+			if scenario == "steer" {
+				parentRequest = beforeRelease
+			}
+			for _, msg := range requests[parentRequest].Messages {
 				if msg.ToolResult == nil {
 					continue
 				}
@@ -215,7 +260,9 @@ func TestFlowerDependencyAwaitProviderBoundary(t *testing.T) {
 					reports[report.ThreadID] = report.Content
 				}
 			}
-			if len(reports) != 3 || reports[herdr.String()] != "Herdr complete report" || reports[orca.String()] != "Orca complete report" || reports[child.String()] != "T3 complete report" {
+			if reports[herdr.String()] != "Herdr complete report" || reports[orca.String()] != "Orca complete report" ||
+				scenario == "report" && (len(reports) != 3 || reports[child.String()] != "T3 complete report") ||
+				scenario == "steer" && len(reports) != 2 {
 				t.Fatalf("parent reports=%v", reports)
 			}
 			v, err := service.View(ctx, parentID)

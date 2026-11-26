@@ -458,7 +458,13 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 		r.executionContext, r.executionCancel = context.WithCancelCause(context.Background())
 	}
 	executionContext := r.executionContext
-	admittedContext, cancel := context.WithCancelCause(executionContext)
+	// Keep Floret's invocation values (including cooperative yield) and deadline.
+	// The host run can independently revoke this admission.
+	admittedContext, cancel := context.WithCancelCause(ctx)
+	stopRunCancellation := context.AfterFunc(executionContext, func() { cancel(context.Cause(executionContext)) })
+	if cause := context.Cause(executionContext); cause != nil {
+		cancel(cause)
+	}
 	if r.executionAdmissions == nil {
 		r.executionAdmissions = make(map[uint64]context.CancelCauseFunc)
 	}
@@ -466,18 +472,11 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 	admissionID := r.nextExecutionAdmissionID
 	r.executionAdmissions[admissionID] = cancel
 	r.muExecution.Unlock()
-	stopCallerCancellation := context.AfterFunc(ctx, func() {
-		cause := context.Cause(ctx)
-		if cause == nil {
-			cause = ctx.Err()
-		}
-		cancel(cause)
-	})
 	var releaseOnce sync.Once
 	release := func() {
 		releaseOnce.Do(func() {
 			defer releaseFiles()
-			stopCallerCancellation()
+			stopRunCancellation()
 			r.muExecution.Lock()
 			delete(r.executionAdmissions, admissionID)
 			r.muExecution.Unlock()

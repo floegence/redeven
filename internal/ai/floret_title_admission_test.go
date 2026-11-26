@@ -2,10 +2,55 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	flprovider "github.com/floegence/floret/v7/provider"
 )
+
+func TestFloretAdmissionPreservesCallerScopeAndBothCancellationOwners(t *testing.T) {
+	type key struct{}
+	for _, owner := range []string{"caller", "run", "release"} {
+		t.Run(owner, func(t *testing.T) {
+			r := newRun(runOptions{ThreadID: "admission"})
+			deadline := time.Now().Add(time.Minute)
+			bounded, stop := context.WithDeadline(context.WithValue(t.Context(), key{}, "invocation"), deadline)
+			defer stop()
+			caller, cancel := context.WithCancelCause(bounded)
+			defer cancel(nil)
+			admitted, release, err := r.beginExecutionAdmission(caller)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer release()
+			if got, ok := admitted.Deadline(); !ok || !got.Equal(deadline) || admitted.Value(key{}) != "invocation" {
+				t.Fatal("admission lost caller scope")
+			}
+			cause := errors.New(owner)
+			switch owner {
+			case "caller":
+				cancel(cause)
+			case "run":
+				r.executionCancel(cause)
+			case "release":
+				release()
+				cause = context.Canceled
+			}
+			select {
+			case <-admitted.Done():
+				if !errors.Is(context.Cause(admitted), cause) {
+					t.Fatalf("cause: %v", context.Cause(admitted))
+				}
+			case <-time.After(time.Second):
+				t.Fatal("admission was not cancelled")
+			}
+			if owner != "caller" && caller.Err() != nil {
+				t.Fatal("admission cancelled its caller")
+			}
+		})
+	}
+}
 
 func TestProviderAdmissionKeepsFrozenPermissionSnapshot(t *testing.T) {
 	r := newRun(runOptions{
