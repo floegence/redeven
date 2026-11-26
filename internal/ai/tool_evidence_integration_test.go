@@ -122,7 +122,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 					match := matches[0].(map[string]any)
 					call("content_read", match["read"].(map[string]any))
 				case 4:
-					if !strings.Contains(anyToString(data["text"]),needle) || data["next_read"] != nil {
+					if !strings.Contains(anyToString(data["text"]), needle) || data["next_read"] != nil {
 						t.Errorf("source read differs from matched evidence: %#v", data)
 					}
 					verified.Store(true)
