@@ -153,6 +153,7 @@ it.each([
     expect(bounds.right).toBeLessThanOrEqual(page.getByRole('button', { name: 'More actions', exact: true }).element().getBoundingClientRect().left);
     expect(toolbar.getBoundingClientRect().bottom).toBe(top);
     await page.screenshot({ element: toolbar });
+    expect(embedded().allowFork).toBe(false);
     expect(embedded().initialContextAction?.context[0]).toMatchObject({ kind: 'text_snapshot', content: expect.stringContaining('conversation source-thread.') });
     if (remove) {
       (button.element() as HTMLButtonElement).focus();

@@ -8467,7 +8467,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-11-25",
         "tags": [
           "ai",
           "floret",
@@ -8477,15 +8477,15 @@
         "title": "Flower thread Fork and deletion coordination",
         "type": "AI Persistence Contract"
       },
-      "body_length": 2073,
+      "body_length": 2662,
       "summary": "Floret owns canonical Fork and deletion; Redeven authorizes endpoint scope and coordinates product settings, read state and file claims. Convergence uses typed canonical outcomes without a saga, compensating deletion or cross-database atomicity claim.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Fork\n`ForkThreadWithOptions` validates RWX access, the source ThreadID, endpoint identity, and a stable `client_request_id`. The shared endpoint/thread authority boundary must find a live product settings row for that exact endpoint before any Floret call.\n\nAn optional `source_item_id` selects a committed assistant answer on the active path. Floret retains that answer and its preceding history while excluding later items. Answer-level Fork supplies this anchor; thread-list Fork omits it and retains the current full path. Invalid or uncommitted anchors fail explicitly.\n\nDetail recovery retains the created destination and retries loading only.\n\n## Deletion\nThe service first reads endpoint-scoped Redeven product settings.\n\nCanonical deletion runs before product cleanup.\n\nFlower sends `force=true` after destructive confirmation, retires the local cache entry only after HTTP success, and has no pending, committed, failed, operation-id, or durable-intent UI state.",
-          "char_count": 975
+          "body": "## Fork\n`ForkThreadWithOptions` validates RWX access, the source ThreadID, endpoint identity, and a stable `client_request_id`. The shared endpoint/thread authority boundary must find a live product settings row for that exact endpoint before any Floret call.\n\nAn optional `source_item_id` selects a committed assistant answer on the active path. Floret retains that answer and its preceding history while excluding later items. Answer-level Fork supplies this anchor; thread-list Fork omits it and retains the current full path. Invalid or uncommitted anchors fail explicitly.\n\nA plugin creation draft owns one conversation and does not offer Fork. Reject either kind of Fork on a draft before canonical mutation. Plugin-managed conversations with their own Fork contract remain distinct.\n\nUnder the source file gate, use Floret's read-only exact request lookup. For a new request reject busy processes and stage the working files before creating any canonical destination. A replay keeps admitted edits; an interrupted publication can finish for the same request. A storage failure after canonical creation still requires reconciliation, not compensating deletion.\n\nDetail recovery retains the created destination and retries loading only.\n\n## Deletion\nThe service first reads endpoint-scoped Redeven product settings.\n\nCanonical deletion runs before product cleanup.\n\nFlower sends `force=true` after destructive confirmation, retires the local cache entry only after HTTP success, and has no pending, committed, failed, operation-id, or durable-intent UI state.",
+          "char_count": 1564
         },
         {
           "id": "boundaries",
@@ -26135,5 +26135,5 @@
       ]
     }
   ],
-  "source_sha256": "601edced500fbe3af15738ddf1a11bbfa7cabbdee8bfca4da8a64adb9df3ba10"
+  "source_sha256": "13b7b45df3fc163e4c5c3595bec8565421ef77de923fbd47b6e0a8af4999639c"
 }

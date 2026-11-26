@@ -3,7 +3,7 @@ type: AI Persistence Contract
 title: Flower thread Fork and deletion coordination
 tags: [ai, threads, persistence, floret]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-25"
 ---
 # Summary
 
@@ -15,6 +15,10 @@ Floret owns canonical Fork and deletion; Redeven authorizes endpoint scope and c
 `ForkThreadWithOptions` validates RWX access, the source ThreadID, endpoint identity, and a stable `client_request_id`. The shared endpoint/thread authority boundary must find a live product settings row for that exact endpoint before any Floret call.
 
 An optional `source_item_id` selects a committed assistant answer on the active path. Floret retains that answer and its preceding history while excluding later items. Answer-level Fork supplies this anchor; thread-list Fork omits it and retains the current full path. Invalid or uncommitted anchors fail explicitly.
+
+A plugin creation draft owns one conversation and does not offer Fork. Reject either kind of Fork on a draft before canonical mutation. Plugin-managed conversations with their own Fork contract remain distinct.
+
+Under the source file gate, use Floret's read-only exact request lookup. For a new request reject busy processes and stage the working files before creating any canonical destination. A replay keeps admitted edits; an interrupted publication can finish for the same request. A storage failure after canonical creation still requires reconciliation, not compensating deletion.
 
 Detail recovery retains the created destination and retries loading only.
 

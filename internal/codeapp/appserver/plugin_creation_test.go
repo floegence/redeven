@@ -114,6 +114,13 @@ func TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion(t *t
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	t.Run("rejects ordinary fork of a completed draft", func(t *testing.T) {
+		path := "/_redeven_proxy/api/ai/threads/" + read().ThreadID + "/fork"
+		response := performServerRequest(server, http.MethodPost, path, origin, `{"client_request_id":"draft-fork"}`)
+		if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), ai.ErrPluginDraftFork.Error()) {
+			t.Fatalf("draft fork HTTP %d: %s", response.Code, response.Body.String())
+		}
+	})
 	server.aiProvider = nil
 	if shown := read(); shown.WorkStatus != "unavailable" {
 		t.Fatalf("missing Flower reported completion: %+v", shown)

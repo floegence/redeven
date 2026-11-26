@@ -275,7 +275,7 @@ const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props)
     >
       <ItemButton kind="reference" label={props.copy.referenceThread} icon={<MessageSquare class="h-3.5 w-3.5" />} disabled={!!props.referenceDisabledReason} disabledReason={props.referenceDisabledReason} />
       <ItemButton kind="copy_thread_id" label={props.copy.copyThreadID} icon={<Copy class="h-3.5 w-3.5" />} />
-      <ItemButton kind="fork" label={props.copy.fork} icon={<GitBranch class="h-3.5 w-3.5" />} disabled={!props.canFork || !canForkThreadItem(props.item)} />
+      <Show when={props.canFork}><ItemButton kind="fork" label={props.copy.fork} icon={<GitBranch class="h-3.5 w-3.5" />} disabled={!canForkThreadItem(props.item)} /></Show>
       <FlowerDirectoryMenuItems
         path={props.workingDirectory}
         copy={props.copy}

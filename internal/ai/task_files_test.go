@@ -222,6 +222,12 @@ func TestTaskFilesBackgroundProcessPreventsCleanup(t *testing.T) {
 	if err = svc.CleanTaskFiles(t.Context(), meta, thread.ThreadID); !errors.Is(err, ErrThreadBusy) {
 		t.Fatalf("background cleanup %v", err)
 	}
+	if _, err = svc.ForkThread(t.Context(), meta, thread.ThreadID, "Branch"); !errors.Is(err, ErrThreadBusy) {
+		t.Fatalf("background fork: %v", err)
+	}
+	if issues, err := svc.ReconcileCanonicalRootOwnership(t.Context()); err != nil || issues != 0 {
+		t.Fatalf("busy fork left ownership issues: %d %v", issues, err)
+	}
 	if err = svc.DeleteThread(t.Context(), meta, thread.ThreadID, false); !errors.Is(err, ErrThreadBusy) {
 		t.Fatal("ordinary delete ignored process", err)
 	}

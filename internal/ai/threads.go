@@ -1169,6 +1169,13 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	if err := s.requireEndpointThreadAuthority(ctx, endpointID, sourceThreadID); err != nil {
 		return nil, err
 	}
+	if s.pluginCreation != nil {
+		if _, _, err := s.pluginCreation.Store.ForAnyThread(ctx, sourceThreadID); err == nil {
+			return nil, ErrPluginDraftFork
+		} else if !errors.Is(err, plugincreation.ErrNotFound) {
+			return nil, err
+		}
+	}
 	title := strings.TrimSpace(req.Title)
 	source, err := db.GetThreadSettings(ctxOrBackground(ctx), endpointID, sourceThreadID)
 	if err != nil {
@@ -1199,23 +1206,44 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		return nil, err
 	}
 	defer releaseFiles()
-	current, err := runtime.Fork(ctxOrBackground(ctx), flruntime.ForkThreadInput{
+	input := flruntime.ForkThreadInput{
 		SourceThreadID: identity.ThreadID(sourceThreadID), SourceItemID: strings.TrimSpace(req.SourceItemID), RequestKey: flruntime.RequestKey(clientRequestID),
-	})
+	}
+	reader, ok := runtime.(flruntime.ThreadForkReader)
+	if !ok {
+		return nil, flruntime.ErrUnsupportedStoreCapability
+	}
+	_, found, err := reader.LookupFork(ctxOrBackground(ctx), input)
 	if err != nil {
 		return nil, err
 	}
-	// The target gate also orders publication against orphan recovery/adoption.
-	releaseTarget, err := s.taskFiles.freeze(ctxOrBackground(ctx), current.ThreadID.String())
-	if err != nil {
-		return nil, err
-	}
-	defer releaseTarget()
 	releaseStage, err := s.taskFiles.freeze(ctxOrBackground(ctx), forkTaskStagingName(sourceThreadID, clientRequestID))
 	if err != nil {
 		return nil, err
 	}
 	defer releaseStage()
+	var stagedRoot *os.Root
+	var staging string
+	if !found {
+		if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
+			return nil, ErrThreadBusy
+		}
+		var discard func()
+		stagedRoot, staging, discard, err = stageForkTaskFiles(ctxOrBackground(ctx), s.stateDir, sourceThreadID, clientRequestID, input.SourceItemID, source.WorkspaceReady)
+		if err != nil {
+			return nil, err
+		}
+		defer discard()
+	}
+	current, err := runtime.Fork(ctxOrBackground(ctx), input)
+	if err != nil {
+		return nil, err
+	}
+	releaseTarget, err := s.taskFiles.freeze(ctxOrBackground(ctx), current.ThreadID.String())
+	if err != nil {
+		return nil, err
+	}
+	defer releaseTarget()
 	existing, err := db.GetThreadSettings(ctxOrBackground(ctx), endpointID, current.ThreadID.String())
 	if err != nil {
 		return nil, err
@@ -1232,10 +1260,14 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		}()
 		// Canonical identity is idempotent; settings publish only after file preparation.
 		// A failed preparation stays unadmitted and the same request can finish it.
-		if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
+		if stagedRoot != nil {
+			err = publishForkTaskFiles(ctxOrBackground(ctx), stagedRoot, staging, sourceThreadID, current.ThreadID.String(), input.SourceItemID)
+		} else if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
 			return nil, ErrThreadBusy
+		} else {
+			err = inheritForkTaskFiles(ctxOrBackground(ctx), s.stateDir, sourceThreadID, current.ThreadID.String(), clientRequestID, input.SourceItemID, source.WorkspaceReady)
 		}
-		if err = inheritForkTaskFiles(ctxOrBackground(ctx), s.stateDir, sourceThreadID, current.ThreadID.String(), clientRequestID, strings.TrimSpace(req.SourceItemID), source.WorkspaceReady); err != nil {
+		if err != nil {
 			return nil, err
 		}
 	}

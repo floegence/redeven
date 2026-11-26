@@ -5687,7 +5687,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				status := http.StatusBadRequest
 				if errors.Is(err, sql.ErrNoRows) {
 					status = http.StatusNotFound
-				} else if errors.Is(err, ai.ErrThreadForkUnavailable) || errors.Is(err, tessiven.ErrFlowerThreadBusy) {
+				} else if errors.Is(err, ai.ErrPluginDraftFork) || errors.Is(err, ai.ErrThreadBusy) || errors.Is(err, ai.ErrThreadForkUnavailable) || errors.Is(err, tessiven.ErrFlowerThreadBusy) {
 					status = http.StatusConflict
 				}
 				writeJSON(w, status, apiResp{OK: false, Error: err.Error()})

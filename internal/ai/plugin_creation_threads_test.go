@@ -2,6 +2,7 @@ package ai
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -224,6 +225,13 @@ func TestPluginDraftCreateIdentityCannotBecomeAnOrdinaryRoot(t *testing.T) {
 	repeated, err := svc.CreateThreadWithOptions(t.Context(), meta, req)
 	if err != nil || repeated.ThreadID != first.ThreadID {
 		t.Fatalf("owned retry: %+v %v", repeated, err)
+	}
+	if _, err := svc.ForkThread(t.Context(), meta, first.ThreadID, "Branch"); !errors.Is(err, ErrPluginDraftFork) {
+		t.Fatalf("draft fork: %v", err)
+	}
+	roots, err := svc.threadRuntime.List(t.Context(), flruntime.ThreadScope{})
+	if err != nil || len(roots) != 1 || roots[0].ID.String() != first.ThreadID {
+		t.Fatalf("draft fork changed canonical inventory: %v %v", roots, err)
 	}
 	req.pluginDraftID = ""
 	if _, err := svc.CreateThreadWithOptions(t.Context(), meta, req); err != threadstore.ErrCanonicalThreadSettingsConflict {

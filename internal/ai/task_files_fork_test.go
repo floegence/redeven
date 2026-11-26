@@ -3,13 +3,14 @@ package ai
 import (
 	"context"
 	"errors"
-	flruntime "github.com/floegence/floret/v7/runtime"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	flruntime "github.com/floegence/floret/v7/runtime"
 )
 
 func TestForkWorkingFilesAreIndependentAndReplayDoesNotOverwrite(t *testing.T) {
@@ -112,17 +113,12 @@ func TestForkWorkingFilesFailureIsUnpublishedAndRetryable(t *testing.T) {
 	if _, err = svc.ForkThreadWithOptions(t.Context(), meta, source.ThreadID, req); err == nil {
 		t.Fatal("copied external link")
 	}
-	// A failed preparation must not authorize execution on the canonical identity.
 	roots, e := svc.threadRuntime.List(t.Context(), flruntime.ThreadScope{})
 	if e != nil {
 		t.Fatal(e)
 	}
-	for _, root := range roots {
-		if root.ID.String() != source.ThreadID {
-			if e = svc.requireEndpointThreadAuthority(t.Context(), meta.EndpointID, root.ID.String()); e == nil {
-				t.Fatal("unprepared fork admitted execution")
-			}
-		}
+	if len(roots) != 1 || roots[0].ID.String() != source.ThreadID {
+		t.Fatalf("failed preparation created a canonical fork: %v", roots)
 	}
 	list, err := svc.ListThreads(t.Context(), meta, 100, "")
 	if err != nil || len(list.Threads) != 1 {

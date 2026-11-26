@@ -43,6 +43,7 @@ var (
 	ErrRunActive             = errors.New("run already active")
 	ErrThreadBusy            = errors.New("thread already active")
 	ErrThreadForkUnavailable = errors.New("thread cannot be forked while active or waiting")
+	ErrPluginDraftFork       = errors.New("plugin creation conversations cannot be forked")
 	ErrUserTurnNotAdmitted   = errors.New("user turn was not admitted by Floret")
 )
 

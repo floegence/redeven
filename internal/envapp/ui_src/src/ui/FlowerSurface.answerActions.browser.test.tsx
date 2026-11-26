@@ -111,6 +111,16 @@ it('downloads a real HTML file through the browser', async () => {
   expect(doc.querySelectorAll('section a')).toHaveLength(2);
 });
 
+it('keeps copy and export without a fork action in a single-conversation draft', async () => {
+  const source = snapshot();
+  const surface = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [source], loadThread: async () => liveBootstrap(source), forkThread: vi.fn() }, {
+    embeddedConversation: { scope: 'author-draft', threadID: source.thread_id, allowFork: false, render: parts => parts.conversation },
+  });
+  await waitFor(() => Boolean(surface.querySelector('.flower-answer-actions')));
+  expect(surface.querySelectorAll('.flower-answer-actions button')).toHaveLength(2);
+  expect(surface.querySelector('[aria-label="Fork from this answer"]')).toBeNull();
+});
+
 it('forks the clicked answer and reuses its request key after a transport failure', async () => {
   const source = snapshot();
   const forked = thread({ thread_id: 'answer-branch', title: 'Answer actions · Fork' });

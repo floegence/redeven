@@ -1311,6 +1311,7 @@ export function PluginCreationWorkspace(props: PluginCreationWorkspaceProps): JS
                 `${pluginCreationAPI}/drafts/${encodeURIComponent((await ensureDraft()).id)}/turns`,
               embeddedConversation: {
                 scope: `plugin-creation:${initialID === 'new' ? requestID : initialID}`,
+                allowFork: false,
                 get threadID() { return draft()?.thread_id; },
                 get request() { return askRequest(); },
                 get placeholder() { return i18n.t('uiCopy.plugin.flowerCreationPlaceholder'); },

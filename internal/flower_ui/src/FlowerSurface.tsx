@@ -611,6 +611,7 @@ export type FlowerSurfaceNotification = Readonly<{
 /** Two placements over the same Flower conversation, drafts and live runtime. */
 export type FlowerEmbeddedConversation = Readonly<{
   scope: string;
+  allowFork?: boolean;
   tessivenCanvasID?: string;
   /** Durable conversation identity supplied by an embedding surface. */
   threadID?: string;
@@ -5353,6 +5354,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || !surfaceEngaged() || !transcriptVisible() || companionCollapsed() || sidePanel() !== 'chat')) setTranscriptMenu(null);
   });
 
+  const forkAction = () => props.embeddedConversation?.allowFork === false ? undefined : props.adapter.forkThread;
   const handleThreadMenuAction = async (action: FlowerThreadMenuAction, item: FlowerThreadListItem, restore?: HTMLElement, sourceItemID?: string) => {
     if (action === 'reference') { addThreadReference(item); return; }
     if (action === 'pin') { toggleThreadPin(item); restoreThreadMenuFocus(restore); return; }
@@ -5383,29 +5385,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           await requestThreadStop(item.thread_id);
           return;
         }
-        case 'fork':
-          if (!props.adapter.forkThread) return;
+        case 'fork': {
+          const fork = forkAction();
+          if (!fork) return;
           setThreadActionBusy({ threadID: item.thread_id, action });
-          {
-            const requestKey = JSON.stringify([item.thread_id, sourceItemID ?? '']);
-            const request = forkRequests.get(requestKey) ?? {
-              client_request_id: createFlowerClientRequestID(),
-              title: flowerForkTitle(item.title, copy().threadList.forkSuffix),
-              ...(sourceItemID ? { source_item_id: sourceItemID } : {}),
-            };
-            forkRequests.set(requestKey, request);
-            const notifyForkAccepted = props.embeddedConversation?.onAccepted;
-            const forkCanvasID = props.embeddedConversation?.tessivenCanvasID;
-            const forked = await props.adapter.forkThread(item.thread_id, request);
-            forkRequests.delete(requestKey);
-            setThreadCache((cache) => cache.replaceSummary(forked));
-            setCreatedForkThreadID(forked.thread_id);
-            shouldRestoreFocus = false;
-            notifySuccess(copy().threadList.forkCreated);
-            notifyForkAccepted?.({ client_request_id: request.client_request_id, thread_id: forked.thread_id });
-            if (forkCanvasID === props.embeddedConversation?.tessivenCanvasID) await loadAndSelectThread(forked.thread_id);
-          }
+          const requestKey = JSON.stringify([item.thread_id, sourceItemID ?? '']);
+          const request = forkRequests.get(requestKey) ?? {
+            client_request_id: createFlowerClientRequestID(),
+            title: flowerForkTitle(item.title, copy().threadList.forkSuffix),
+            ...(sourceItemID ? { source_item_id: sourceItemID } : {}),
+          };
+          forkRequests.set(requestKey, request);
+          const notifyForkAccepted = props.embeddedConversation?.onAccepted;
+          const forkCanvasID = props.embeddedConversation?.tessivenCanvasID;
+          const forked = await fork(item.thread_id, request);
+          forkRequests.delete(requestKey);
+          setThreadCache((cache) => cache.replaceSummary(forked));
+          setCreatedForkThreadID(forked.thread_id);
+          shouldRestoreFocus = false;
+          notifySuccess(copy().threadList.forkCreated);
+          notifyForkAccepted?.({ client_request_id: request.client_request_id, thread_id: forked.thread_id });
+          if (forkCanvasID === props.embeddedConversation?.tessivenCanvasID) await loadAndSelectThread(forked.thread_id);
           return;
+        }
         default:
           return;
       }
@@ -13111,7 +13113,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             return true;
           } catch (error) { notifyThreadActionError(getErrorMessage(error)); return false; }
         }}
-        onFork={props.adapter.forkThread && thread() && thread()?.status !== 'read_only' ? () => {
+        onFork={forkAction() && thread() && thread()?.status !== 'read_only' ? () => {
           const current = thread();
           const item = current ? projectFlowerThreadListItem(current, copy().threadList.untitled) : undefined;
           if (item) void handleThreadMenuAction('fork', item, undefined, message().id);
@@ -16249,7 +16251,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           navigationVisible={!navigationOverlay() || threadDrawerOpen()}
           onNewInDirectory={startComposeInDirectory}
           referenceDisabledReason={threadReferenceDisabledReason()}
-          canFork={!!props.adapter.forkThread}
+          canFork={!!forkAction()}
           canRename={!!props.adapter.renameThread}
           canPin={!!props.adapter.setThreadPinned}
           onMovePinned={props.adapter.movePinnedThread ? movePinnedThread : undefined}
