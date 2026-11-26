@@ -118,7 +118,7 @@
 .flower-island-actions { flex: none; gap: 4px; }
 .flower-island-tool { width: 26px; height: 26px; justify-content: center; border-radius: 6px; color: var(--muted-foreground); }
 .flower-island-content { flex: 1; }
-.flower-island-list { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%) 4px 12px; align-content: start; column-gap: 9px; padding: 0 9px 4px; overflow: clip; }
+.flower-island-list { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%) 4px 12px; align-content: start; column-gap: 9px; padding: 0 9px 4px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .flower-island-list .flower-island-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .flower-island-list .flower-island-row > * { grid-row: 1; }
 .flower-island-list .flower-island-title { grid-column: 1; }
@@ -145,7 +145,7 @@
 .flower-island-forward { flex: none; color: var(--muted-foreground); }
 .flower-island-filters { flex: none; gap: 4px; height: 32px; padding-inline: 10px; }
 .flower-island-filters button { padding: 2px 8px; border-radius: 5px; color: var(--muted-foreground); font-size: 11px; }
-.flower-island[data-island-page='list'] .flower-island-list { max-height: 260px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.flower-island[data-island-page='list'] .flower-island-list { max-height: 260px; }
 .flower-island[data-island-page='list'] .flower-island-row, .flower-island-list p { height: 32px; }
 .flower-island-list p { grid-column: 1 / -1; margin: 0; padding: 6px 7px; font-size: 12px; color: var(--muted-foreground); }
 .flower-island button:hover, .flower-island-filters [aria-pressed='true'] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 7%, transparent); }

@@ -164,7 +164,7 @@ export function FlowerHeaderIsland(props: {
     </div>
     <div id="flower-island-content" class="flower-island-content" hidden={props.page === 'compact' || props.page === 'notice'}>
       <Show when={props.page === 'list'}><div class="flower-island-filters"><For each={['all', ...countKinds] as const}>{key => <button type="button" aria-pressed={props.filter === key} onClick={() => props.onFilter(key)}>{i18n.t(filterLabels[key])}</button>}</For></div></Show>
-      <Show when={overview()}><div class="flower-island-list" aria-label={previewHeading() ?? i18n.t('flowerSurface.threadList.title')}>
+      <Show when={overview() && props.page} keyed><div class="flower-island-list" aria-label={previewHeading() ?? i18n.t('flowerSurface.threadList.title')}>
         <For each={visibleIDs()} fallback={<Show when={props.page === 'list' && props.counts.known}><p>{i18n.t('shell.flowerCompanion.threadSwitcher.empty')}</p></Show>}>{id => <button type="button" class="flower-island-row" data-island-thread={id} onClick={event => { rowID = id; listOffset = props.page === 'list' ? event.currentTarget.parentElement!.scrollTop : 0; props.onThread(id); }}><EventLine row={rowsByID().get(id)!}/></button>}</For>
       </div></Show>
       <div ref={props.host} class="flower-island-chat" hidden={props.page !== 'chat'} inert={props.page !== 'chat'}/>

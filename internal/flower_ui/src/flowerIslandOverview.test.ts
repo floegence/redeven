@@ -44,8 +44,16 @@ describe('header island summary projection', () => {
     const finished = [row('failed', 'failed', true), row('done', 'success', true), row('stopped', 'canceled', true), row('fourth', 'success', true)];
     const inactive = [queued, row('idle', 'idle', true), row('read', 'success')];
     expect(projectIslandPreview(inactive)).toEqual({ rows: [], unreadResults: 0 });
-    expect(projectIslandPreview([...inactive, ...finished])).toEqual({ rows: finished.slice(0, 3), unreadResults: 4 });
+    expect(projectIslandPreview([...inactive, ...finished])).toEqual({ rows: finished, unreadResults: 4 });
     const running = row('new', 'running');
     expect(projectIslandPreview([...finished, running])).toEqual({ rows: [running], unreadResults: 0 });
+  });
+  it('keeps every current conversation in priority order beyond the preview viewport', () => {
+    const running = ['a', 'b', 'c', 'd'].map(id => row(id, 'running'));
+    const waiting = ['e', 'f', 'g', 'h'].map(id => row(id, 'waiting_user'));
+    expect(projectIslandPreview(running).rows).toEqual(running);
+    expect(projectIslandPreview([running[0], ...waiting, row('done', 'success', true), ...running.slice(1)])).toEqual({
+      rows: [...waiting, ...running], unreadResults: 0,
+    });
   });
 });

@@ -1245,7 +1245,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (islandPage() === 'notice') return 26;
     if (islandPage() === 'chat') return islandActions()?.draftBody() ? Math.min(544, islandDraftHeight()) : 544;
     if (islandPage() === 'list') return 68 + 32 * Math.max(1, Math.min(8, islandVisibleRows().length));
-    if (islandPage() === 'recent' && islandVisibleRows().length) return 36 + 26 * islandVisibleRows().length;
+    // Leave part of the fifth row visible when the preview can scroll.
+    if (islandPage() === 'recent' && islandVisibleRows().length) return 36 + Math.min(26 * islandVisibleRows().length, 4 * 26 + 8);
     return 32;
   };
   const [productActions, setProductActions] = createSignal<FlowerIslandActions>();

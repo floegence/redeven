@@ -2619,22 +2619,59 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const list = fixture.panel.querySelector<HTMLElement>('.flower-island-list')!;
     const visibleRows = () => [...list.querySelectorAll<HTMLElement>('[data-island-thread]')].map(node => [node.dataset.islandThread, node.querySelector<HTMLElement>('[data-tone]')?.dataset.tone]);
     setIslandFixtureRows(baseline);
-    expect(visibleRows()).toEqual([['ribbon-0', 'running'], ['ribbon-1', 'running'], ['ribbon-2', 'running']]);
+    expect(visibleRows()).toEqual(baseline.map(row => [row.id, 'running']));
     expect(trigger.innerText).toMatch(/16\s*In progress/i);
     setIslandFixtureRows(baseline.map((row, index) => index === 0 ? { ...row, status: 'waiting_approval' } : index === 9 ? { ...row, status: 'waiting_user' } : row));
-    expect(visibleRows()).toEqual([['ribbon-0', 'waiting_approval'], ['ribbon-9', 'waiting_user'], ['ribbon-1', 'running']]);
+    expect(visibleRows()).toEqual([['ribbon-0', 'waiting_approval'], ['ribbon-9', 'waiting_user'], ...baseline.filter((_, i) => i !== 0 && i !== 9).map(row => [row.id, 'running'])]);
     expect(list.querySelector('.flower-island-unread')).toBeNull();
-    await settleFrames(30);
-    expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
     setIslandFixtureRows(baseline.map(row => ({ ...row, status: 'success' })));
     expect(trigger.innerText).toContain('Unread results · 7');
-    expect(visibleRows()).toEqual([['ribbon-0', 'success'], ['ribbon-1', 'success'], ['ribbon-2', 'success']]);
-    expect(list.querySelectorAll('.flower-island-unread')).toHaveLength(3);
+    expect(visibleRows()).toEqual(baseline.filter(row => row.unread).map(row => [row.id, 'success']));
+    expect(list.querySelectorAll('.flower-island-unread')).toHaveLength(7);
     setIslandFixtureRows(baseline.map(row => ({ ...row, status: 'success', unread: false })));
     expect(visibleRows()).toEqual([]);
     expect(trigger.innerText).toMatch(/View all conversations/i);
     trigger.click();
     expect(fixture.panel.querySelector('[data-island-page="list"]')).not.toBeNull();
+  });
+
+  it('fits four preview rows, hints at the fifth and keeps overflow local to the preview', async () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({ id: `run-${i}`, title: `Run ${i}`, status: 'running' as const, unread: false, queued: false }));
+    setIslandFixtureRows(rows.slice(0, 1));
+    const fixture = await mountShell();
+    const trigger = fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!;
+    trigger.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    const list = fixture.panel.querySelector<HTMLElement>('.flower-island-list')!;
+    const row = (index: number) => list.querySelector<HTMLButtonElement>(`[data-island-thread="run-${index}"]`)!;
+    for (const count of [1, 2, 3, 4, 5]) {
+      setIslandFixtureRows(rows.slice(0, count));
+      expect(trigger.textContent).toMatch(new RegExp(`${count}\\s*In progress`, 'i'));
+      await vi.waitFor(() => {
+        expect(elementRect(row(0)).top).toBeCloseTo(elementRect(list).top, 0);
+        const remaining = elementRect(list).bottom - elementRect(row(count - 1)).top;
+        if (count <= 4) {
+          expect(remaining).toBeGreaterThanOrEqual(row(count - 1).offsetHeight);
+          expect(list.scrollHeight).toBe(list.clientHeight);
+        } else {
+          expect(remaining).toBeGreaterThan(0);
+          expect(remaining).toBeLessThan(row(count - 1).offsetHeight);
+        }
+      });
+    }
+    row(3).focus();
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(row(4));
+    await vi.waitFor(() => expect(elementRect(row(4)).bottom).toBeLessThanOrEqual(elementRect(list).bottom));
+    setIslandFixtureRows(rows);
+    expect(document.activeElement).toBe(row(4));
+    row(11).focus();
+    expect(list.scrollTop).toBeGreaterThan(0);
+    fixture.panel.querySelector<HTMLButtonElement>('.flower-island-actions .flower-island-link')!.click();
+    const full = fixture.panel.querySelector<HTMLElement>('[data-island-page="list"] .flower-island-list')!;
+    expect(full.scrollTop).toBe(0);
+    expect(full.querySelectorAll('[data-island-thread]')).toHaveLength(12);
+    expect(full.scrollHeight).toBeGreaterThan(full.clientHeight);
   });
 
   it('retracts a completion notice as soon as the thread starts its next run', async () => {

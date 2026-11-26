@@ -275,12 +275,22 @@ try {
   await island.hover();
   const recent = await capture('recent');
   const frames = await sampling;
-  assert.equal(recent.height, 114);
+  assert.ok(recent.height > 36 + 4 * 26 && recent.height < 36 + 5 * 26);
   assert.ok(frames.filter(frame => frame.width > compact.width + 1 && frame.width < recent.width - 1).length >= 4);
   assert.ok(frames.every(frame => Math.abs(frame.top - compact.y) < 0.1));
   const list = island.locator('.flower-island-list');
-  assert.deepEqual(await list.locator('[data-tone]').evaluateAll(nodes => nodes.map(node => node.dataset.tone)), ['running', 'running', 'running']);
-  assert.equal(await list.evaluate(el => el.scrollHeight - el.clientHeight), 0);
+  assert.deepEqual(await list.locator('[data-tone]').evaluateAll(nodes => nodes.map(node => node.dataset.tone)), Array(15).fill('running'));
+  const previewRows = list.locator('[data-island-thread]');
+  const fifth = await previewRows.nth(4).boundingBox(), viewport = await list.boundingBox();
+  assert.ok(fifth.y < viewport.y + viewport.height && fifth.y + fifth.height > viewport.y + viewport.height);
+  const spine = island.locator('.flower-island-spine'), beforeWheel = await spine.boundingBox();
+  await list.hover();
+  await page.mouse.wheel(0, 900);
+  await page.waitForFunction(() => {
+    const list = globalThis.document.querySelector('[data-island-page="recent"] .flower-island-list');
+    return list?.scrollTop > 0 && list.lastElementChild.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom;
+  });
+  assert.deepEqual(await spine.boundingBox(), beforeWheel);
   await page.mouse.move(12, 150);
   await page.waitForTimeout(150);
   await island.hover();

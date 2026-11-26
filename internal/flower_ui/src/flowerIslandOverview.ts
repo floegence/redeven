@@ -46,25 +46,21 @@ export const hasIslandCounts = (counts: FlowerIslandCounts) => Boolean(counts.ru
 const isResult = (row: FlowerIslandRow) => row.status === 'success' || row.status === 'failed' || row.status === 'canceled';
 
 export function projectIslandPreview(rows: readonly FlowerIslandRow[]) {
-  const limit = 3;
   const waiting: FlowerIslandRow[] = [];
   const running: FlowerIslandRow[] = [];
   const unread: FlowerIslandRow[] = [];
-  let unreadResults = 0;
   for (const row of rows) {
     const category = islandRowCategory(row);
     if (category === 'waiting') {
       waiting.push(row);
-      if (waiting.length === limit) break;
     } else if (category === 'running') {
-      if (running.length < limit) running.push(row);
+      running.push(row);
     } else if (category === 'unread' && isResult(row) && !row.queued) {
-      unreadResults++;
-      if (unread.length < limit) unread.push(row);
+      unread.push(row);
     }
   }
-  if (waiting.length || running.length) return { rows: [...waiting, ...running].slice(0, limit), unreadResults: 0 };
-  return { rows: unread, unreadResults };
+  if (waiting.length || running.length) return { rows: waiting.concat(running), unreadResults: 0 };
+  return { rows: unread, unreadResults: unread.length };
 }
 
 export function flowerIslandTransitions(previous: readonly FlowerIslandRow[], next: readonly FlowerIslandRow[]) {
