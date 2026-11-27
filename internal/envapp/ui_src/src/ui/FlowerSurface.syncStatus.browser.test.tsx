@@ -31,7 +31,7 @@ it.each([['zh-CN', 1280, true], ['en-US', 320, false], ['de-DE', 390, true]] as 
     const surface = renderSurfaceWithAdapterProps({ ...adapter(), loadThread, loadHistory: loadThread,
       connectLiveStream: async function* (input): AsyncIterable<FlowerLiveStreamEnvelope> {
         const attempt = ++attempts;
-        yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [selected] };
+        yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'reader-' + attempt, summaries: [selected] };
         if (attempt === 1) { await failure.promise; throw new Error('Private stream diagnostic'); }
         if (!input.signal.aborted) await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
       },
@@ -67,7 +67,9 @@ it.each([['zh-CN', 1280, true], ['en-US', 320, false], ['de-DE', 390, true]] as 
     recovered = true;
     await userEvent.keyboard('{Enter}');
     await waitFor(() => attempts === 2 && !surface.querySelector('.flower-thread-load-error') && Boolean(surface.querySelector('[data-flower-message-id]')));
-    expect(surface.querySelector('.flower-workspace-sync')).toBeNull();
+    const restored = surface.querySelector('.flower-workspace-sync');
+    if (restored) expect(restored.getAttribute('data-restored')).toBe('true');
+    await waitFor(() => !surface.querySelector('.flower-workspace-sync'), 5000);
     expect(surface.querySelector('.flower-model-status-sync')).toBeNull();
     expect(surface.querySelector('.flower-composer textarea')).toBe(editor);
     expect(editor.value).toBe('Preserved recovery draft');
@@ -91,7 +93,7 @@ it.each([['zh-CN', 320, false], ['en-US', 1100, true], ['de-DE', 390, true]] as 
         const attempt = ++attempts;
         if (attempt > 1) await ready.promise;
         yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [running] };
-        if (attempt === 1) { await failure.promise; throw new Error('private application diagnostic'); }
+        if (attempt === 1) { await failure.promise; throw Object.assign(new Error('private application diagnostic'), { status: 403 }); }
         if (!input.signal.aborted) await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
       },
     }, { copy, focusThreadRequest: { request_id: 'sync-layout', thread_id: running.thread_id } });
@@ -112,7 +114,7 @@ it.each([['zh-CN', 320, false], ['en-US', 1100, true], ['de-DE', 390, true]] as 
     expect(status.querySelector('.flower-sync-disclosure')?.getAttribute('aria-hidden')).toBe('true');
     const details = status.querySelector<HTMLButtonElement>('.flower-sync-details-toggle')!;
     details.click();
-    expect(status.textContent).toContain(copy.chat.syncFailed);
+    expect(status.textContent).toContain(copy.chat.syncAuthorization);
     details.focus();
     await userEvent.keyboard('{Escape}');
     expect(details.getAttribute('aria-expanded')).toBe('false');
