@@ -3,7 +3,7 @@ type: AI Prompt Contract
 title: Flower prompt and rule sources
 tags: [ai, flower, prompts, context]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -31,7 +31,7 @@ policy limiting artifacts to explicit user requests.
 
 Rule discovery respects authorized roots and Git worktrees. The inventory is a managed fact, not an instruction. On ordinary user submission, Flower captures the owner's personal rules and the selected project chain in Floret's published `TurnInput.Context`. The chronological source is the admitted input, including on Retry and Fork, not a reread of personal settings. Isolated plugin conversations do not receive personal rules. The current turn's list supersedes older lists. Root-to-target sources name their scope, with `AGENTS.md` first and matching sibling bodies rendered once. Incomplete discovery and context overflow are explicit; an unreadable individual source does not prevent an unrelated answer.
 
-Project content beyond the automatic byte budget is marked for explicit `file_read` from line one. Structured reads and targeted directory searches discover nested sources. Before a structured write or multi-file patch, Flower checks every target's applicable sources; new, unreadable or changed documents prevent mutation. Complete paginated reads count only across consecutive lines, and do not unlock another write in the same tool batch. Shell syntax is not interpreted. Rules do not authorize tools, delegation or broader filesystem access. Message details project source, scope and delivery status without copying rule bodies into the timeline.
+Targeted reads and pre-write discovery share a 48 KiB rule-body budget per tool batch; searches retain smaller discovery limits. Floret owns the final rendered request budget. A write with missing or revoked guidance defers the entire edit before filesystem effects. Model results identify applicable sources; Activity reports no mutation. When the provider returns tool calls, Flower credits intact admitted records and this execution's intact tool results in the deciding request, not previews or summaries. Later calls recheck source versions. A document lost after confirmed delivery can be sent again; a new delivery omitted before confirmation falls back to consecutive explicit pages from line one. That compatibility path proves pages were delivered, not simultaneous residency. Setting `REDEVEN_FLOWER_RULE_DELIVERY=explicit` in the service environment disables automatic mid-turn bodies for new executions. Unavailable sources block affected writes only. No saved patch is replayed. Change rules separately from governed files. Shell syntax is not interpreted; guidance never grants permissions. Public message details omit rule bodies.
 
 [Agent Plugin skills](flower-agent-plugins.md) join the existing skill catalog with installation-qualified selectors and current-authority checks. Packages do not rewrite the base system prompt or install a separate rule loader.
 

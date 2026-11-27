@@ -1538,6 +1538,15 @@ func (r *run) handleToolCall(ctx context.Context, toolID string, toolName string
 	}
 
 	if toolErrRaw != nil {
+		var deferred *ruleDeferral
+		if errors.As(toolErrRaw, &deferred) {
+			if meta == nil || !meta.CanRead {
+				setToolError(&aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "Project rules cannot be delivered without read permission; no files changed."}, nil)
+				return outcome, nil
+			}
+			outcome.Success, outcome.Result = true, deferred
+			return outcome, nil
+		}
 		if toolName == "extension_change" && errors.Is(toolErrRaw, errExtensionUnconfirmed) {
 			outcome.effectUncertain = true
 			outcome.executionFacts.completed = false
@@ -1948,11 +1957,7 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		if err := json.Unmarshal(b, &p); err != nil {
 			return nil, errors.New("invalid args")
 		}
-		result, err := r.toolFileRead(ctx, FileReadArgs{FilePath: p.Path, Offset: p.Offset, Limit: p.Limit})
-		if err == nil {
-			r.ruleScope.observe(result.Rules, &result)
-		}
-		return result, err
+		return r.readScopedFile(ctx, FileReadArgs{FilePath: p.Path, Offset: p.Offset, Limit: p.Limit}, projectRuleBudget)
 
 	case "file_read_many":
 		if meta == nil || !meta.CanRead {
@@ -1984,11 +1989,7 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		if err := json.Unmarshal(b, &p); err != nil {
 			return nil, errors.New("invalid args")
 		}
-		result, err := r.toolReadonlyFind(ctx, p.Root, p.Name, p.Type, p.MaxResults, p.MaxDepth, p.IncludeHidden)
-		if err == nil {
-			r.ruleScope.observe(result.Rules, nil)
-		}
-		return result, err
+		return r.toolReadonlyFind(ctx, p.Root, p.Name, p.Type, p.MaxResults, p.MaxDepth, p.IncludeHidden)
 
 	case "file_search":
 		if !r.canExecuteReadonlyExclusiveTool(ctx) {
@@ -2460,9 +2461,6 @@ func (r *run) toolReadFiles(ctx context.Context, paths []string, limit int) (rea
 		}
 		remainingBytes -= len(encoded)
 		out.Files = append(out.Files, item)
-		if item.Result != nil {
-			r.ruleScope.observe(item.Result.Rules, item.Result)
-		}
 	}
 	if out.Truncated {
 		out.NextIndex = len(out.Files)
@@ -3570,7 +3568,7 @@ func (r *run) toolApplyPatch(ctx context.Context, patchText string) (any, error)
 	if err != nil {
 		return nil, &patchApplyError{cause: err}
 	}
-	parsed, err = applyParsedPatch(ctx, scope, parsed, r.checkWriteRules)
+	parsed, err = applyParsedPatch(ctx, scope, parsed, r.checkRuleDirectories)
 	if err != nil {
 		if len(parsed.mutations) > 0 {
 			return confirmedPatchResult(parsed), err

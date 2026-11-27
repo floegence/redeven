@@ -395,6 +395,10 @@ func normalizeFileReadWindow(offset int, limit int) (startLine int, lineLimit in
 }
 
 func (r *run) toolFileRead(ctx context.Context, args FileReadArgs) (FileReadResult, error) {
+	return r.readScopedFile(ctx, args, 2400)
+}
+
+func (r *run) readScopedFile(ctx context.Context, args FileReadArgs, ruleBudget int) (FileReadResult, error) {
 	if err := ctx.Err(); err != nil {
 		return FileReadResult{}, err
 	}
@@ -424,7 +428,10 @@ func (r *run) toolFileRead(ctx context.Context, args FileReadArgs) (FileReadResu
 		}
 		out.rulePath = filepath.Join(parent, filepath.Base(logical))
 	}
-	out.Rules, err = r.nearbyRuleDocuments(ctx, filepath.Dir(out.FilePath))
+	if out.rulePath != "" {
+		ruleBudget = 2400
+	}
+	out.Rules, err = r.ruleDocumentsForRead(ctx, filepath.Dir(out.FilePath), ruleBudget)
 	if err != nil {
 		return FileReadResult{}, err
 	}

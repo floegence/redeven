@@ -602,7 +602,7 @@ func resolvePatchFiles(scope runPathScope, files []unifiedDiffFile) ([]unifiedDi
 	return resolved, nil
 }
 
-func applyParsedPatch(ctx context.Context, scope runPathScope, parsed parsedPatch, checkRules func(context.Context, string) error) (parsedPatch, error) {
+func applyParsedPatch(ctx context.Context, scope runPathScope, parsed parsedPatch, checkRules func(context.Context, []string, []string) error) (parsedPatch, error) {
 	files, err := resolvePatchFiles(scope, parsed.files)
 	if err != nil {
 		return parsedPatch{}, &patchApplyError{cause: err}
@@ -613,14 +613,18 @@ func applyParsedPatch(ctx context.Context, scope runPathScope, parsed parsedPatc
 	}
 	if checkRules != nil {
 		checked := map[string]bool{}
-		for _, ref := range resourceRefsFromPatchFiles(files) {
+		var dirs, targets []string
+		refs := resourceRefsFromPatchFiles(files)
+		for _, ref := range refs {
 			dir := filepath.Dir(ref.Value)
+			targets = append(targets, ref.Value)
 			if !checked[dir] {
-				if err := checkRules(ctx, dir); err != nil {
-					return parsedPatch{}, &patchApplyError{cause: err}
-				}
+				dirs = append(dirs, dir)
 				checked[dir] = true
 			}
+		}
+		if err := checkRules(ctx, dirs, targets); err != nil {
+			return parsedPatch{}, &patchApplyError{cause: err}
 		}
 	}
 	plans := make([]patchFilePlan, 0, len(files))

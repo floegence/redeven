@@ -71,6 +71,18 @@ func encodeModelToolResult(result ToolResult) (encodedModelToolResult, error) {
 		}
 	}
 	prepared := result
+	if len(result.ruleDelivery) > 0 {
+		// Activity and structured projections carry the receipt only. Text is the
+		// independently budgeted, complete model-facing source, not a UI preview.
+		_, receipt, err := encodeToolResultEnvelope(result)
+		if err != nil {
+			return encodedModelToolResult{}, err
+		}
+		model := cloneAnyMap(receipt)
+		model["rule_sources"] = result.ruleDelivery
+		text, err := json.Marshal(model)
+		return encodedModelToolResult{result: result, text: text, structured: receipt}, err
+	}
 	if result.ToolName == "computer_exec" {
 		if data, ok := result.Data.(map[string]any); ok && data["observation"] != nil {
 			for index, raw := range toAnySlice(data["observations"]) {

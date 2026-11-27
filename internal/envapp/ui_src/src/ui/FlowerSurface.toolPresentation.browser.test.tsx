@@ -99,12 +99,17 @@ it('explains missing saved edit details without claiming there are no changes', 
     blocks: [activityTimeline({ thread_id: 'missing-edits', turn_id: 'edits-turn', run_id: 'edits-run', status: 'success', items: [
       activityItem({ item_id: 'missing-edit', tool_id: 'missing-edit', tool_name: 'file_apply_patch', label: 'file_apply_patch', renderer: 'patch', status: 'success',
         payload: { files_changed: 1, additions: 25, hunks: 3 } }),
+      activityItem({ item_id: 'rules', tool_id: 'rules', tool_name: 'file_apply_patch', renderer: 'structured', status: 'success',
+        payload: { operation: 'rule_context_required', rows: [] } }),
     ] })],
   }] });
   const root = renderSurfaceWithAdapter({ ...adapter(), listThreads: async () => [seed], loadThread: async () => liveBootstrap(seed, 1) });
   await waitFor(() => Boolean(root.querySelector('[data-thread-id="missing-edits"] button')));
   root.querySelector<HTMLButtonElement>('[data-thread-id="missing-edits"] button')!.click();
   await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="missing-edit"] [data-flower-disclosure-trigger]')));
+  const rules = root.querySelector('[data-flower-activity-item-id="rules"]');
+  expect(rules?.textContent).toContain('Review project rules · No files changed');
+  expect(rules?.querySelector('.flower-activity-inline-change-stats')).toBeNull();
   root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="missing-edit"] [data-flower-disclosure-trigger]')!.click();
   await waitFor(() => root.textContent?.includes('File names and diffs are unavailable in this saved record.') === true);
   expect(root.textContent).not.toContain('No additional details');

@@ -472,7 +472,7 @@ func toolResultPayload(result ToolResult, project bool) (map[string]any, error) 
 			data["first_seq"], data["last_seq"], data["has_more"] = 0, 0, true
 		}
 	}
-	if result.ToolName == "file_apply_patch" && status == toolResultStatusSuccess {
+	if result.ToolName == "file_apply_patch" && status == toolResultStatusSuccess && result.Summary != ruleContextRequired {
 		if data, ok := modelPayload["data"].(map[string]any); ok {
 			// The canonical Activity retains the full diff and format metadata. The
 			// provider needs the confirmed files and counts, not an echo of its patch.
@@ -847,6 +847,9 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 }
 
 func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, error) {
+	if r != nil && len(result.ruleDelivery) > 0 {
+		r.ruleScope.budgetDelivery(result.ruleDelivery)
+	}
 	encoded, err := encodeModelToolResult(result)
 	if err != nil {
 		return fltools.Result{}, err
@@ -912,6 +915,9 @@ func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, erro
 		}
 	}
 	observedHostWork := ""
+	if (len(result.ruleDelivery) > 0 || len(result.rulePages) > 0) && r != nil {
+		r.ruleScope.issuedDelivery(result.ToolID, text, result.ruleDelivery, result.rulePages)
+	}
 	if r != nil && r.threadRuntime != nil && (result.ToolName == "terminal_exec" || result.ToolName == "terminal_read" || result.ToolName == "terminal_terminate") {
 		if data, ok := result.Data.(map[string]any); ok {
 			status, _ := data["status"].(string)
@@ -1355,6 +1361,9 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 	}
 	if toolName == "" {
 		return nil, nil
+	}
+	if result.Summary == ruleContextRequired && len(result.ruleDelivery) > 0 {
+		return &fltools.ActivityPresentation{Label: "Project rules: no files changed", Renderer: fltools.ActivityRendererStructured, Payload: fltools.StructuredActivityPayload{Operation: "rule_context_required", RowsProvided: true}}, nil
 	}
 	spec, hasSpec := aitools.PresentationSpec(toolName)
 	renderer := activityRendererFromSpec(spec, hasSpec)

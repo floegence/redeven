@@ -455,6 +455,7 @@
         "canvasList": "瀏覽畫布",
         "canvasRead": "讀取畫布",
         "canvasEditReceipt": "檢視編輯回條",
+        "ruleContextRequired": "檢視專案規則 · 未修改檔案",
         "canvasSearch": "搜尋畫布",
         "canvasEdit": "編輯畫布",
         "canvasValidate": "驗證畫布",

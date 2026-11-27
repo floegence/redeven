@@ -1513,6 +1513,9 @@ const TOOL_INPUT_LABELS: Readonly<Record<string, keyof FlowerToolActivityCopy>> 
 
 function structuredTitle(item: FlowerActivityItem, words: FlowerToolActivityCopy): FlowerActivityTitle {
   const tool = trimString(item.tool_name);
+  if ((tool === 'file_apply_patch' || tool === 'file_write') && item.payload?.operation === 'rule_context_required') {
+    return { kind: 'plain', text: words.ruleContextRequired };
+  }
   if (tool === 'automation_read_definition' && item.payload?.operation === 'read_edit_receipt') {
     return { kind: 'plain', text: words.canvasEditReceipt };
   }

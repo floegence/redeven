@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -16,10 +17,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 )
 
 const turnRuleKind = "flower_rule_documents"
+
+const projectRuleBudget = 48 << 10
+const ruleContextRequired = "rule_context_required"
+const removedRule = "removed"
 
 type ruleDocument struct {
 	Source string `json:"source"`
@@ -44,7 +50,7 @@ func (r *run) projectDocuments(discovery promptRepoRuleDiscovery, budget int) []
 				if r.ruleScope != nil {
 					visible = r.ruleScope.known(doc.Source)
 					if visible != "" {
-						readLimit = max(limit, 48<<10)
+						readLimit = max(limit, projectRuleBudget)
 					}
 				}
 				content, readErr := io.ReadAll(io.LimitReader(file, int64(readLimit)+1))
@@ -98,7 +104,7 @@ func (r *run) attachTurnRules(ctx context.Context, input *flruntime.TurnInput) e
 			docs = append(docs, ruleDocument{Source: "AGENTS.md", Scope: "personal", Status: "complete", Body: global.Text})
 		}
 	}
-	docs = append(docs, r.projectDocuments(workspace.RepoRules, 48<<10)...)
+	docs = append(docs, r.projectDocuments(workspace.RepoRules, projectRuleBudget)...)
 	input.Context = append(input.Context, flruntime.MessageContextItem{Kind: turnRuleKind, Title: "Current turn rules", Text: "This list replaces earlier turn rules. Only the listed scopes apply."})
 	base, err := json.Marshal(input.Context)
 	if err != nil {
@@ -160,17 +166,27 @@ func publicTurnRuleSources(items []flruntime.MessageContextItem) ([]flruntime.Me
 }
 
 type activeRuleScope struct {
-	mu      sync.Mutex
-	visible map[string]string
-	pending map[string]string
-	pages   map[string]ruleReadProgress
+	mu           sync.Mutex
+	initial      map[string]ruleDocument // Digests of admitted records, never rule bodies.
+	explicit     map[string]string
+	pages        map[string]ruleReadProgress
+	issued       map[string]ruleDeliveryReceipt
+	requestRules map[string]string
+	manualOnly   bool
+	batchBytes   int
+	batchSources map[string]string
+	missed       map[string]string
 }
 
 func newActiveRuleScope(items []flruntime.MessageContextItem) *activeRuleScope {
-	state := &activeRuleScope{visible: map[string]string{}, pending: map[string]string{}, pages: map[string]ruleReadProgress{}}
+	state := &activeRuleScope{initial: map[string]ruleDocument{}, explicit: map[string]string{}, pages: map[string]ruleReadProgress{}, issued: map[string]ruleDeliveryReceipt{}}
+	state.manualOnly = os.Getenv("REDEVEN_FLOWER_RULE_DELIVERY") == "explicit"
+	state.batchSources, state.missed = map[string]string{}, map[string]string{}
 	for _, item := range items {
 		if doc, ok := parseRuleContextItem(item); ok && doc.Status == "complete" && filepath.IsAbs(doc.Source) {
-			state.remember(doc, state.visible)
+			encoded, _ := json.Marshal(item)
+			doc.Body = ruleDigest([]byte(doc.Body))
+			state.initial[ruleDigest(encoded)] = doc
 		}
 	}
 	return state
@@ -184,35 +200,136 @@ func (state *activeRuleScope) remember(doc ruleDocument, target map[string]strin
 	}
 }
 
-func (state *activeRuleScope) advance() {
-	if state == nil {
-		return
-	}
-	state.mu.Lock()
-	defer state.mu.Unlock()
-	for path, digest := range state.pending {
-		state.visible[path] = digest
-	}
-	clear(state.pending)
-}
-
 func (state *activeRuleScope) known(path string) string {
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	return state.visible[path]
+	if digest := state.requestRules[path]; digest != "" {
+		return digest
+	}
+	return state.explicit[path]
 }
 
-func (state *activeRuleScope) observe(docs []ruleDocument, page *FileReadResult) {
+// Reserve the shared model-result budget only after permission checks. Parallel
+// results may describe the same source; only one carries its bytes.
+func (state *activeRuleScope) budgetDelivery(docs []ruleDocument) {
 	if state == nil {
 		return
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
-	for _, doc := range docs {
-		if doc.Status == "complete" {
-			state.remember(doc, state.pending)
+	for i := range docs {
+		d := &docs[i]
+		if d.Status != "complete" {
+			continue
+		}
+		digest := ruleDigest([]byte(d.Body))
+		if d.SameAs != "" {
+			if state.batchSources[d.SameAs] == "" {
+				d.Status, d.SameAs = "read from line 1", ""
+			} else {
+				state.batchSources[d.Source] = state.batchSources[d.SameAs]
+			}
+			continue
+		}
+		switch {
+		case state.manualOnly || state.missed[d.Source] == digest || len(d.Body) > projectRuleBudget-state.batchBytes:
+			d.Status, d.Body = "read from line 1", ""
+		case state.batchSources[d.Source] == digest:
+			d.Status, d.Body = "in another result in this batch", ""
+		default:
+			state.batchSources[d.Source] = digest
+			state.batchBytes += len(d.Body)
 		}
 	}
+}
+
+// Only a tool result issued by this run and present intact in the deciding
+// request establishes delivery. Pending explicit pages last at most one decision.
+type ruleDeliveryReceipt struct {
+	textDigest string
+	sources    map[string]string
+	pages      []*FileReadResult
+	confirmed  bool
+}
+
+func (state *activeRuleScope) issuedDelivery(callID string, text []byte, docs []ruleDocument, pages []*FileReadResult) {
+	if state == nil || callID == "" {
+		return
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	sources := map[string]string{}
+	for _, doc := range docs {
+		if doc.Status == "complete" {
+			state.remember(doc, sources)
+		} else if doc.Status == removedRule {
+			sources[doc.Source] = removedRule
+		}
+	}
+	if len(sources) != 0 || len(pages) != 0 {
+		state.issued[callID] = ruleDeliveryReceipt{textDigest: ruleDigest(text), sources: sources, pages: pages}
+	}
+}
+
+func (state *activeRuleScope) decidingRequest(messages []flprovider.Message) {
+	if state == nil {
+		return
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	state.requestRules = map[string]string{}
+	state.batchBytes = 0
+	clear(state.batchSources)
+	if len(state.issued) == 0 && len(state.initial) == 0 {
+		return
+	}
+	retained := map[string]ruleDeliveryReceipt{}
+	for _, m := range messages {
+		if m.Role == flprovider.RoleUser && len(state.initial) > 0 {
+			// Match only the exact host-issued record, not paths in user text or
+			// a compaction summary. Unknown renderings fall back to tool delivery.
+			for line := range strings.SplitSeq(m.Text, "\n") {
+				if !strings.HasPrefix(line, `{"kind":"flower_rule_documents"`) {
+					continue
+				}
+				if doc, ok := state.initial[ruleDigest([]byte(line))]; ok {
+					if doc.SameAs != "" {
+						state.requestRules[doc.Source] = state.requestRules[doc.SameAs]
+					} else {
+						state.requestRules[doc.Source] = doc.Body
+					}
+				}
+			}
+		}
+		if m.Role != flprovider.RoleTool || m.ToolResult == nil {
+			continue
+		}
+		v := m.ToolResult
+		if receipt, ok := state.issued[v.CallID]; ok && ruleDigest([]byte(v.Text)) == receipt.textDigest {
+			for _, page := range receipt.pages {
+				state.observePage(page)
+			}
+			receipt.pages = nil
+			receipt.confirmed = true
+			if len(receipt.sources) > 0 {
+				retained[v.CallID] = receipt
+			}
+			for path, digest := range receipt.sources {
+				state.requestRules[path] = digest
+			}
+		}
+	}
+	for id, receipt := range state.issued {
+		if _, ok := retained[id]; !ok && !receipt.confirmed {
+			for path, digest := range receipt.sources {
+				state.missed[path] = digest
+			}
+		}
+	}
+	state.issued = retained
+}
+
+func (state *activeRuleScope) observePage(page *FileReadResult) {
 	if page == nil || page.rulePath == "" {
 		return
 	}
@@ -225,7 +342,7 @@ func (state *activeRuleScope) observe(docs []ruleDocument, page *FileReadResult)
 	}
 	_, _ = io.WriteString(progress.digest, page.Content)
 	if page.EOF {
-		state.pending[page.rulePath] = fmt.Sprintf("%x", progress.digest.Sum(nil))
+		state.explicit[page.rulePath] = fmt.Sprintf("%x", progress.digest.Sum(nil))
 		delete(state.pages, page.rulePath)
 	} else {
 		progress.next = page.NextOffset
@@ -251,6 +368,10 @@ func (r *run) targetRuleDiscovery(ctx context.Context, dir string) (promptRepoRu
 }
 
 func (r *run) nearbyRuleDocuments(ctx context.Context, dir string) ([]ruleDocument, error) {
+	return r.ruleDocumentsForRead(ctx, dir, 2400)
+}
+
+func (r *run) ruleDocumentsForRead(ctx context.Context, dir string, budget int) ([]ruleDocument, error) {
 	if r.ruleScope == nil {
 		return nil, nil
 	}
@@ -258,22 +379,78 @@ func (r *run) nearbyRuleDocuments(ctx context.Context, dir string) ([]ruleDocume
 	if err != nil {
 		return nil, err
 	}
-	return r.projectDocuments(discovery, 2400), nil
+	return r.projectDocuments(discovery, budget), nil
 }
 
 func (r *run) checkWriteRules(ctx context.Context, dir string) error {
+	return r.checkRuleDirectories(ctx, []string{dir}, nil)
+}
+
+type ruleDeferral struct{ docs []ruleDocument }
+
+func (d *ruleDeferral) Error() string {
+	return "Project rules require a new editing decision; no files changed."
+}
+
+func rejectMixedRuleEdit(source, dir string, targets []string) error {
+	if !slices.Contains(targets, source) {
+		return nil
+	}
+	for _, target := range targets {
+		if target != source && !slices.Contains(promptRepoRuleCandidateNames, filepath.Base(target)) && taskPathWithin(target, dir) {
+			return errors.New("submit the project rule change separately from edits within its scope; no files changed")
+		}
+	}
+	return nil
+}
+
+func (r *run) checkRuleDirectories(ctx context.Context, dirs, targets []string) error {
 	if r.ruleScope == nil {
 		return nil
 	}
-	discovery, err := r.targetRuleDiscovery(ctx, dir)
-	if err != nil {
-		return err
+	var sources []promptRepoRuleFile
+	for _, target := range targets {
+		if slices.Contains(promptRepoRuleCandidateNames, filepath.Base(target)) {
+			if err := rejectMixedRuleEdit(target, filepath.Dir(target), targets); err != nil {
+				return err
+			}
+		}
+	}
+	seenPaths := map[string]bool{}
+	var searched []string
+	for _, dir := range dirs {
+		discovery, err := r.targetRuleDiscovery(ctx, dir)
+		if err != nil {
+			return err
+		}
+		searched = append(searched, discovery.Directories...)
+		for _, s := range discovery.Files {
+			key := filepath.Join(s.CanonicalDir, filepath.Base(s.Path))
+			if !seenPaths[key] {
+				seenPaths[key] = true
+				sources = append(sources, s)
+			}
+		}
 	}
 	scope, err := r.runPathScope()
 	if err != nil {
 		return err
 	}
-	for _, source := range discovery.Files {
+	deferred := &ruleDeferral{}
+	for _, directory := range searched {
+		for _, name := range promptRepoRuleCandidateNames {
+			path := filepath.Join(directory, name)
+			if !seenPaths[path] {
+				if prior := r.ruleScope.known(path); prior != "" && prior != removedRule {
+					deferred.docs = append(deferred.docs, ruleDocument{Scope: directory, Source: path, Status: removedRule})
+				}
+				seenPaths[path] = true
+			}
+		}
+	}
+	remaining := projectRuleBudget
+	equivalent := map[[2]string]string{}
+	for _, source := range sources {
 		if source.ReadError != "" {
 			return fmt.Errorf("rule source %q is unavailable; no changes made", source.Path)
 		}
@@ -281,8 +458,20 @@ func (r *run) checkWriteRules(ctx context.Context, dir string) error {
 		if err != nil {
 			return err
 		}
+		if err := rejectMixedRuleEdit(file.Name(), source.CanonicalDir, targets); err != nil {
+			_ = file.Close()
+			return err
+		}
 		digest := sha256.New()
-		size, err := io.Copy(digest, io.LimitReader(file, maxFileReadScanBytes+1))
+		// Keep at most the delivery budget while hashing the whole current source.
+		var body bytes.Buffer
+		n, err := io.Copy(io.MultiWriter(digest, &body), io.LimitReader(file, int64(remaining)+1))
+		size := n
+		if err == nil && n > int64(remaining) {
+			var rest int64
+			rest, err = io.Copy(digest, io.LimitReader(file, int64(maxFileReadScanBytes)+1-n))
+			size += rest
+		}
 		_ = file.Close()
 		if err != nil {
 			return err
@@ -291,9 +480,26 @@ func (r *run) checkWriteRules(ctx context.Context, dir string) error {
 		if size > maxFileReadScanBytes {
 			return fmt.Errorf("no changes made: rule source %q exceeds the %d-byte file_read scan limit", source.Path, maxFileReadScanBytes)
 		}
-		if seen != fmt.Sprintf("%x", digest.Sum(nil)) {
-			return fmt.Errorf("no changes made: read the complete current rule source %q with file_read, then reconsider the edit", source.Path)
+		version := fmt.Sprintf("%x", digest.Sum(nil))
+		if seen == version {
+			continue
 		}
+		doc := ruleDocument{Scope: source.CanonicalDir, Source: filepath.Join(source.CanonicalDir, filepath.Base(source.Path)), Status: "read from line 1"}
+		key := [2]string{source.CanonicalDir, version}
+		if prior := equivalent[key]; prior != "" {
+			doc.Status, doc.SameAs = "complete", prior
+		} else if size <= int64(remaining) {
+			if !utf8.Valid(body.Bytes()) || bytes.IndexByte(body.Bytes(), 0) >= 0 {
+				return fmt.Errorf("rule source %q is not UTF-8 text; no changes made", source.Path)
+			}
+			doc.Status, doc.Body = "complete", body.String()
+			equivalent[key] = doc.Source
+			remaining -= int(size)
+		}
+		deferred.docs = append(deferred.docs, doc)
+	}
+	if len(deferred.docs) > 0 {
+		return deferred
 	}
 	return ctx.Err()
 }

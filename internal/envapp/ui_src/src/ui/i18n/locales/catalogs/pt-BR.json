@@ -5474,6 +5474,7 @@
         "canvasList": "Explorar canvases",
         "canvasRead": "Ler canvas",
         "canvasEditReceipt": "Ver comprovante de edição",
+        "ruleContextRequired": "Revisar as regras do projeto · Nenhum arquivo alterado",
         "canvasSearch": "Pesquisar no canvas",
         "canvasEdit": "Editar canvas",
         "canvasValidate": "Validar canvas",

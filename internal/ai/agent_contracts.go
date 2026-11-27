@@ -127,6 +127,8 @@ type ToolCall struct {
 }
 
 type ToolResult struct {
+	ruleDelivery          []ruleDocument
+	rulePages             []*FileReadResult
 	effectUncertain       bool
 	executionFacts        toolExecutionFacts
 	ToolID                string             `json:"tool_id,omitempty"`

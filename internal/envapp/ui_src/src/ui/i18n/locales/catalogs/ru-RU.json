@@ -5577,6 +5577,7 @@
         "canvasList": "Просмотреть холсты",
         "canvasRead": "Прочитать холст",
         "canvasEditReceipt": "Посмотреть запись об изменении",
+        "ruleContextRequired": "Проверка правил проекта · Файлы не изменены",
         "canvasSearch": "Поиск по холсту",
         "canvasEdit": "Изменить холст",
         "canvasValidate": "Проверить холст",

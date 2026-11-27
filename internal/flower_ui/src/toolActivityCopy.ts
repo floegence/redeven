@@ -121,6 +121,7 @@ export const toolActivityEnUS = {
   "canvasList": "Browse canvases",
   "canvasRead": "Read canvas",
   "canvasEditReceipt": "View edit receipt",
+  "ruleContextRequired": "Review project rules · No files changed",
   "canvasSearch": "Search canvas",
   "canvasEdit": "Edit canvas",
   "canvasValidate": "Validate canvas",

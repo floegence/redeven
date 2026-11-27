@@ -2,6 +2,7 @@ package ai
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,19 +12,35 @@ import (
 	"sync/atomic"
 	"testing"
 
+	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/config"
 )
 
 func TestRuleDeliveryAcrossProviderSteps(t *testing.T) {
+	for _, first := range []string{"file_write", "file_apply_patch", "file_read"} {
+		t.Run(first, func(t *testing.T) { qualifyRuleDelivery(t, first) })
+	}
+}
+
+func qualifyRuleDelivery(t *testing.T, first string) {
+	t.Helper()
 	root := initPromptWorkspaceRepo(t)
 	nested := filepath.Join(root, "private")
 	if err := os.Mkdir(nested, 0700); err != nil {
 		t.Fatal(err)
 	}
 	target := filepath.Join(nested, "new.txt")
+	existing := filepath.Join(nested, "existing.txt")
+	const original = "original business data\n"
+	if err := os.WriteFile(existing, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	uncreated := filepath.Join(nested, "uncreated")
 	rule := filepath.Join(nested, "AGENTS.md")
-	if err := os.WriteFile(rule, []byte("NESTED_SCOPE_ONLY"), 0600); err != nil {
+	const tail = "NESTED_SCOPE_ONLY: create the alternative, not the original."
+	bodyText := strings.Repeat("a", 37424-len(tail)-1) + "\n" + tail
+	if err := os.WriteFile(rule, []byte(bodyText), 0600); err != nil {
 		t.Fatal(err)
 	}
 	var step atomic.Int32
@@ -51,16 +68,36 @@ func TestRuleDeliveryAcrossProviderSteps(t *testing.T) {
 			if strings.Contains(string(body.Input), "NESTED_SCOPE_ONLY") {
 				t.Error("unrelated nested document preloaded")
 			}
+			name = first
+			switch name {
+			case "file_read":
+				args = map[string]any{"path": existing}
+			case "file_apply_patch":
+				args = map[string]any{"input": fmt.Sprintf("*** Begin Patch\n*** Update File: %s\n@@\n-original business data\n+changed\n*** Add File: %s\n+new\n*** End Patch", existing, filepath.Join(uncreated, "other.txt"))}
+			}
 		case 2:
-			if _, err := os.Stat(target); !os.IsNotExist(err) || !strings.Contains(string(body.Input), "no changes made") {
-				t.Error("first write was not rejected before effects")
+			var input any
+			if err := json.Unmarshal(body.Input, &input); err != nil {
+				t.Error(err)
 			}
-			name = "file_read"
-			args = map[string]any{"path": rule}
-		case 3:
-			if !strings.Contains(string(body.Input), "NESTED_SCOPE_ONLY") {
-				t.Error("next provider request missing newly read rules")
+			outputs := collectOpenAIFunctionOutputs(input)
+			var result struct {
+				Status  string         `json:"status"`
+				Summary string         `json:"summary"`
+				Data    map[string]any `json:"data"`
+				Rules   []ruleDocument `json:"rule_sources"`
 			}
+			if len(outputs) != 1 || json.Unmarshal([]byte(outputs[0].Output), &result) != nil || result.Status != "success" || len(result.Rules) != 1 || result.Rules[0].Body != bodyText {
+				t.Error("next request did not contain the complete, deduplicated source")
+			}
+			if first == "file_read" {
+				if result.Data["content"] != original {
+					t.Error("read lost business file contents")
+				}
+			} else if result.Summary != ruleContextRequired || result.Data["reason"] != ruleContextRequired || result.Data["files_changed"] != float64(0) {
+				t.Error("missing zero-effect deferral")
+			}
+			args["file_path"] = target + ".alternative"
 		default:
 			writeAskUserIntegrationTextResponse(w, flusher, "done", "Done.")
 			return
@@ -95,8 +132,17 @@ func TestRuleDeliveryAcrossProviderSteps(t *testing.T) {
 	if err != nil || terminal.Failure != nil {
 		t.Fatalf("terminal: %v %v", err, terminal.Failure)
 	}
-	content, err := os.ReadFile(target)
-	if step.Load() != 4 || err != nil || string(content) != "confirmed" {
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("superseded write executed: %v", err)
+	}
+	if got, err := os.ReadFile(existing); err != nil || string(got) != original {
+		t.Fatalf("superseded update: %q %v", got, err)
+	}
+	if _, err := os.Stat(uncreated); !os.IsNotExist(err) {
+		t.Fatalf("superseded directory creation: %v", err)
+	}
+	content, err := os.ReadFile(target + ".alternative")
+	if step.Load() != 3 || err != nil || string(content) != "confirmed" {
 		t.Fatalf("steps=%d content=%q err=%v", step.Load(), content, err)
 	}
 	detail, err := svc.GetFlowerThreadDetail(t.Context(), meta, thread.ThreadID)
@@ -104,8 +150,11 @@ func TestRuleDeliveryAcrossProviderSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	wire, err := json.Marshal(detail)
-	if err != nil || !strings.Contains(string(wire), `"rule_sources"`) || strings.Contains(string(wire), "private-personal-body") {
+	if err != nil || !strings.Contains(string(wire), `"rule_sources"`) || strings.Contains(string(wire), tail) || strings.Contains(string(wire), "private-personal-body") {
 		t.Fatalf("invalid public rule projection: sources=%t body=%t err=%v", strings.Contains(string(wire), `"rule_sources"`), strings.Contains(string(wire), "private-personal-body"), err)
+	}
+	if deferred := strings.Contains(string(wire), `"operation":"rule_context_required"`); deferred != (first != "file_read") {
+		t.Fatalf("saved activity deferred=%v", deferred)
 	}
 }
 
@@ -132,6 +181,14 @@ func TestScopedRuleDeliveryBeforeMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.ruleScope = newActiveRuleScope(input.Context)
+	var rendered strings.Builder
+	for _, item := range input.Context {
+		raw, _ := json.Marshal(item)
+		rendered.Write(raw)
+		rendered.WriteByte('\n')
+	}
+	initial := flprovider.Message{Role: flprovider.RoleUser, Text: rendered.String()}
+	r.ruleScope.decidingRequest([]flprovider.Message{initial})
 	facts, sources := publicTurnRuleSources(input.Context)
 	if len(facts) != 0 || len(sources) != 2 || sources[1].SameAs == "" || sources[0].Body != "" {
 		t.Fatalf("unexpected public sources: %+v", sources)
@@ -149,11 +206,11 @@ func TestScopedRuleDeliveryBeforeMutation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.ruleScope.observe(result.Rules, &result)
+		pageMessage := issueRulePage(r.ruleScope, &result)
 		if err := r.checkWriteRules(t.Context(), nested); err == nil {
 			t.Fatal("same batch or partial page unlocked write")
 		}
-		r.ruleScope.advance()
+		r.ruleScope.decidingRequest([]flprovider.Message{initial, pageMessage})
 		if result.EOF {
 			if !strings.Contains(result.Content, "MANDATORY TAIL") {
 				t.Fatal("tail absent")
@@ -223,8 +280,7 @@ func TestRuleEncodingAndLinkedSource(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.ruleScope.observe(page.Rules, &page)
-		r.ruleScope.advance()
+		r.ruleScope.decidingRequest([]flprovider.Message{issueRulePage(r.ruleScope, &page)})
 		if page.EOF {
 			break
 		}
@@ -232,5 +288,118 @@ func TestRuleEncodingAndLinkedSource(t *testing.T) {
 	}
 	if err := r.checkWriteRules(t.Context(), root); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func issueRulePage(state *activeRuleScope, page *FileReadResult) flprovider.Message {
+	text, _ := json.Marshal(page)
+	id := fmt.Sprintf("read-%d", page.LineOffset)
+	state.issuedDelivery(id, text, page.Rules, []*FileReadResult{page})
+	return flprovider.Message{Role: flprovider.RoleTool, ToolResult: &flprovider.ToolResult{CallID: id, Text: string(text)}}
+}
+
+func TestRuleEvidenceRequiresIntactDecidingRequest(t *testing.T) {
+	root := initPromptWorkspaceRepo(t)
+	path := filepath.Join(root, "AGENTS.md")
+	if err := os.WriteFile(path, []byte("v1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r := newRun(runOptions{WorkingDir: root, AgentHomeDir: root, FilesystemScope: flowerTestFilesystemScope(t, root)})
+	r.ruleScope = newActiveRuleScope(nil)
+	var deferred *ruleDeferral
+	if err := r.checkWriteRules(t.Context(), root); !errors.As(err, &deferred) {
+		t.Fatal(err)
+	}
+	text, _ := json.Marshal(deferred.docs)
+	msg := flprovider.Message{Role: flprovider.RoleTool, ToolResult: &flprovider.ToolResult{CallID: "id", Text: string(text)}}
+	r.ruleScope.issuedDelivery("id", text, deferred.docs, nil)
+	if err := r.checkWriteRules(t.Context(), root); !errors.As(err, &deferred) {
+		t.Fatal("same-batch write unlocked")
+	}
+	r.ruleScope.decidingRequest([]flprovider.Message{msg})
+	if err := r.checkWriteRules(t.Context(), root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("v2"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.checkWriteRules(t.Context(), root); !errors.As(err, &deferred) || deferred.docs[0].Body != "v2" {
+		t.Fatal("stale source version accepted")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.checkWriteRules(t.Context(), root); !errors.As(err, &deferred) || deferred.docs[0].Status != removedRule {
+		t.Fatalf("missing revocation: %v", err)
+	}
+	r.ruleScope.issuedDelivery("removed", []byte("revoked"), deferred.docs, nil)
+	r.ruleScope.decidingRequest([]flprovider.Message{msg, {Role: flprovider.RoleTool, ToolResult: &flprovider.ToolResult{CallID: "removed", Text: "revoked"}}})
+	if err := r.checkWriteRules(t.Context(), root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("v1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	msg.ToolResult.Text = "compacted summary"
+	r.ruleScope.decidingRequest([]flprovider.Message{msg})
+	if err := r.checkWriteRules(t.Context(), root); !errors.As(err, &deferred) {
+		t.Fatal("summary unlocked write")
+	}
+	r.ruleScope = newActiveRuleScope(nil)
+	msg.ToolResult.Text = string(text)
+	r.ruleScope.decidingRequest([]flprovider.Message{msg})
+	if err := r.checkWriteRules(t.Context(), root); !errors.As(err, &deferred) {
+		t.Fatal("another run's receipt unlocked write")
+	}
+}
+
+func TestPatchRejectsMixedRuleAndGovernedFile(t *testing.T) {
+	root := initPromptWorkspaceRepo(t)
+	r := newRun(runOptions{WorkingDir: root, AgentHomeDir: root, FilesystemScope: flowerTestFilesystemScope(t, root)})
+	r.ruleScope = newActiveRuleScope(nil)
+	patch := "*** Begin Patch\n*** Add File: AGENTS.md\n+rule\n*** Add File: nested/file\n+code\n*** End Patch"
+	if _, err := r.toolApplyPatch(t.Context(), patch); err == nil || !strings.Contains(err.Error(), "separately") {
+		t.Fatalf("mixed patch: %v", err)
+	}
+	for _, path := range []string{"AGENTS.md", "nested"} {
+		if _, err := os.Stat(filepath.Join(root, path)); !os.IsNotExist(err) {
+			t.Fatalf("unexpected effect: %s %v", path, err)
+		}
+	}
+	if _, err := r.toolApplyPatch(t.Context(), "*** Begin Patch\n*** Add File: file\n+no rules\n*** End Patch"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "shared.md"), []byte("old\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("shared.md", filepath.Join(root, "AGENTS.md")); err != nil {
+		t.Fatal(err)
+	}
+	aliasPatch := "*** Begin Patch\n*** Update File: shared.md\n@@\n-old\n+new\n*** Delete File: file\n*** End Patch"
+	if _, err := r.toolApplyPatch(t.Context(), aliasPatch); err == nil || !strings.Contains(err.Error(), "separately") {
+		t.Fatalf("mixed patch through rule alias: %v", err)
+	}
+}
+
+func TestRuleBatchBudgetAndFallback(t *testing.T) {
+	state := newActiveRuleScope(nil)
+	doc := ruleDocument{Source: "/repo/AGENTS.md", Status: "complete", Body: strings.Repeat("R", projectRuleBudget)}
+	batch := []ruleDocument{doc, doc, {Source: "/other/AGENTS.md", Status: "complete", Body: "unrelated"}}
+	state.budgetDelivery(batch)
+	if batch[0].Body != doc.Body || batch[1].Body != "" || batch[2].Status != "read from line 1" {
+		t.Fatal("per-decision shared budget failed")
+	}
+	state.issuedDelivery("issued", []byte("full source"), batch, nil)
+	state.decidingRequest(nil)
+	batch = []ruleDocument{doc}
+	state.budgetDelivery(batch)
+	if batch[0].Status != "read from line 1" {
+		t.Fatal("undeliverable result retried without bound")
+	}
+	t.Setenv("REDEVEN_FLOWER_RULE_DELIVERY", "explicit")
+	batch = []ruleDocument{doc}
+	newActiveRuleScope(nil).budgetDelivery(batch)
+	if batch[0].Body != "" || batch[0].Status != "read from line 1" {
+		t.Fatal("operator fallback leaked automatic body")
 	}
 }

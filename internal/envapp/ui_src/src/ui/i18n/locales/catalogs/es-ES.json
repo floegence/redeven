@@ -5474,6 +5474,7 @@
         "canvasList": "Explorar lienzos",
         "canvasRead": "Leer lienzo",
         "canvasEditReceipt": "Ver comprobante de edición",
+        "ruleContextRequired": "Revisar las reglas del proyecto · No se modificó ningún archivo",
         "canvasSearch": "Buscar en el lienzo",
         "canvasEdit": "Editar lienzo",
         "canvasValidate": "Validar lienzo",

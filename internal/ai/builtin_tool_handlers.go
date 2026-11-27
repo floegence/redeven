@@ -122,16 +122,45 @@ func (h *builtInToolHandler) Execute(ctx context.Context, call ToolCall) (result
 		}, nil
 	}
 	if outcome.Success {
+		if deferred, ok := outcome.Result.(*ruleDeferral); ok {
+			return ToolResult{ToolID: call.ID, ToolName: toolName, Status: toolResultStatusSuccess, Summary: ruleContextRequired, Details: "No files changed. Reconsider the edit using the applicable project guidance. For sources marked read from line 1, read all pages with file_read before editing.", Data: map[string]any{"outcome": "deferred", "reason": ruleContextRequired, "mutation": "none", "files_changed": 0, "source_count": len(deferred.docs)}, ruleDelivery: deferred.docs}, nil
+		}
 		data, truncated := outcome.Result, isComputerUseTool(toolName) && computerSourceTruncated(outcome.Result)
+		var rules []ruleDocument
+		var pages []*FileReadResult
+		extract := func(read *FileReadResult) {
+			rules = append(rules, read.Rules...)
+			read.Rules = nil
+			if read.rulePath != "" {
+				pages = append(pages, read)
+			}
+		}
+		switch read := data.(type) {
+		case FileReadResult:
+			extract(&read)
+			data = read
+		case readonlyReadFilesResult:
+			for _, item := range read.Files {
+				if item.Result != nil {
+					extract(item.Result)
+				}
+			}
+			data = read
+		case readonlyFindResult:
+			rules, read.Rules = read.Rules, nil
+			data = read
+		}
 		return ToolResult{
-			ToolID:      strings.TrimSpace(call.ID),
-			ToolName:    toolName,
-			Status:      toolResultStatusSuccess,
-			Summary:     toolSuccessSummary(toolName),
-			Details:     toolSuccessDetails(toolName, data),
-			Data:        data,
-			Truncated:   truncated,
-			Attachments: append([]ToolAttachment(nil), outcome.Attachments...),
+			ToolID:       strings.TrimSpace(call.ID),
+			ToolName:     toolName,
+			Status:       toolResultStatusSuccess,
+			Summary:      toolSuccessSummary(toolName),
+			Details:      toolSuccessDetails(toolName, data),
+			Data:         data,
+			Truncated:    truncated,
+			Attachments:  append([]ToolAttachment(nil), outcome.Attachments...),
+			ruleDelivery: rules,
+			rulePages:    pages,
 		}, nil
 	}
 	if outcome.ToolError != nil {

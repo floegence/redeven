@@ -150,6 +150,7 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 		withFloretAttachmentToolRead(r.attachmentToolReadEnabled),
 		withFloretRequestAdmission(r.admitFloretProviderRequest),
 	)
+	flProvider.onToolDecision = r.ruleScope.decidingRequest
 	if capability.OutputControl != "" {
 		flProvider.outputControl = flprovider.OutputControl(capability.OutputControl)
 	}

@@ -5474,6 +5474,7 @@
         "canvasList": "Parcourir les canevas",
         "canvasRead": "Lire le canevas",
         "canvasEditReceipt": "Consulter le reçu de modification",
+        "ruleContextRequired": "Vérification des règles du projet · Aucun fichier modifié",
         "canvasSearch": "Rechercher dans le canevas",
         "canvasEdit": "Modifier le canevas",
         "canvasValidate": "Valider le canevas",

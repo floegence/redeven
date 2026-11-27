@@ -35,6 +35,7 @@ type floretProviderAdapter struct {
 	supportsFileInput          bool
 	supportsAttachmentToolRead bool
 	admitRequest               func(context.Context, flprovider.Request) (context.Context, func(), error)
+	onToolDecision             func([]flprovider.Message)
 }
 
 type floretProviderAdapterOption func(*floretProviderAdapter)
@@ -324,6 +325,9 @@ func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, provider
 			if err != nil {
 				sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventError, Err: err, Reason: err.Error()})
 				return
+			}
+			if p.onToolDecision != nil && requestContext.Err() == nil {
+				p.onToolDecision(providerReq.Messages)
 			}
 			sendFloretProviderEvent(ctx, out, flprovider.Event{Type: flprovider.EventToolCalls, ToolCalls: toolCalls})
 		}
