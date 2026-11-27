@@ -1954,8 +1954,6 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 			}
 		}
 	}
-	// File cleanup must not race active or background tools. An explicit force
-	// delete cancels the run first; background processes retain their existing owner.
 	if !force {
 		for _, id := range transportThreadIDs {
 			if s.taskFilesBusy(endpointID, id.String()) {
@@ -1963,16 +1961,13 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 			}
 		}
 	}
-	if !canonicalDeleted && force {
-		if _, cancelErr := runtime.Cancel(ctxOrBackground(ctx), flruntime.CancelInput{
-			ThreadID: identity.ThreadID(threadID), RequestKey: flruntime.RequestKey("delete-cancel:" + threadID),
-		}); cancelErr != nil && !errors.Is(cancelErr, flruntime.ErrThreadNotFound) && !errors.Is(cancelErr, flruntime.ErrThreadDeleted) {
-			return cancelErr
-		}
+	// Serialize with fork publication. Forced deletion admits one canonical
+	// command; Floret fences and joins execution before local file cleanup.
+	reserve := s.taskFiles.freeze
+	if force {
+		reserve = s.taskFiles.reserveDeletion
 	}
-	// Fork holds the same source gate through work-copy preparation and upload
-	// claim publication. Deletion must not remove its source authority midway.
-	releaseFiles, err := s.taskFiles.freeze(ctxOrBackground(ctx), threadID)
+	releaseFiles, err := reserve(ctxOrBackground(ctx), threadID)
 	if err != nil {
 		return err
 	}

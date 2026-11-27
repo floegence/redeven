@@ -979,7 +979,10 @@ func TestFlowerThreadDeleteUsesTypedRuntimeWithoutCompensation(t *testing.T) {
 		}
 	}
 	deleteSource := readRepoFile(t, root, filepath.Join("internal", "ai", "threads.go"))
-	for _, marker := range []string{"runtime.View", "runtime.Cancel", "runtime.Delete"} {
+	if strings.Contains(deleteSource, `"delete-cancel:`) {
+		t.Fatal("forced deletion must use Floret's delete fence, not a separate stop request")
+	}
+	for _, marker := range []string{"runtime.View", "runtime.Delete", "taskFiles.reserveDeletion"} {
 		if !strings.Contains(deleteSource, marker) {
 			t.Fatalf("threads.go must use typed runtime delete boundary %q", marker)
 		}

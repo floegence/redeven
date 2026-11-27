@@ -71,6 +71,16 @@ func (m *taskFileManager) acquire(ctx context.Context, id string) (func(), error
 
 // freeze waits for admitted filesystem effects, then excludes new effects and cleanup.
 func (m *taskFileManager) freeze(ctx context.Context, id string) (func(), error) {
+	return m.reserve(ctx, id, true)
+}
+
+// Deletion must exclude fork publication, but Floret's Delete is what cancels
+// active execution. Waiting for its file leases first could wait on the run itself.
+func (m *taskFileManager) reserveDeletion(ctx context.Context, id string) (func(), error) {
+	return m.reserve(ctx, id, false)
+}
+
+func (m *taskFileManager) reserve(ctx context.Context, id string, requireIdle bool) (func(), error) {
 	for {
 		m.mu.Lock()
 		if err := ctx.Err(); err != nil {
@@ -80,7 +90,7 @@ func (m *taskFileManager) freeze(ctx context.Context, id string) (func(), error)
 		if m.changed == nil {
 			m.changed = make(chan struct{})
 		}
-		if m.active[id] == 0 && m.frozen[id] == nil {
+		if (!requireIdle || m.active[id] == 0) && m.frozen[id] == nil {
 			release := m.freezeLocked(id)
 			m.mu.Unlock()
 			return release, nil

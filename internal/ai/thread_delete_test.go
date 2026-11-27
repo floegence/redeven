@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -81,5 +82,74 @@ func TestDeleteThreadWithoutSettingsDoesNotReadFloret(t *testing.T) {
 	meta := &session.Meta{EndpointID: "env_absent", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
 	if err := svc.DeleteThread(t.Context(), meta, "thread_absent", false); err != nil {
 		t.Fatalf("absent DELETE with unavailable Floret runtime: %v", err)
+	}
+}
+
+type deleteCommandProbe struct {
+	flruntime.ThreadService
+	inputs []flruntime.DeleteThreadInput
+}
+
+func (*deleteCommandProbe) Cancel(context.Context, flruntime.CancelInput) (flruntime.ThreadView, error) {
+	return flruntime.ThreadView{}, errors.New("unexpected independent stop before delete")
+}
+
+func (p *deleteCommandProbe) Delete(_ context.Context, in flruntime.DeleteThreadInput) error {
+	p.inputs = append(p.inputs, in)
+	return flruntime.ErrStaleAuthority
+}
+
+func TestForceDeleteReservesForkGateWithoutWaitingForExecution(t *testing.T) {
+	s := newSendTurnTestServiceWithActivation(t, true)
+	meta := testSendTurnMeta()
+	thread, err := s.CreateThread(t.Context(), meta, "Active lease", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := thread.ThreadID
+	space, err := prepareTaskFiles(s.stateDir, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(space.Scratch, "keep")
+	if err := os.WriteFile(marker, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	probe := &deleteCommandProbe{ThreadService: s.threadRuntime}
+	s.threadRuntime = probe
+	defer func() { s.threadRuntime = probe.ThreadService }()
+	releaseFork, err := s.taskFiles.freeze(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer releaseFork()
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if err := s.DeleteThread(ctx, meta, id, true); !errors.Is(err, context.DeadlineExceeded) || len(probe.inputs) != 0 {
+		t.Fatalf("delete during fork: %v, commands %v", err, probe.inputs)
+	}
+	releaseFork()
+	releaseRun, err := s.taskFiles.acquire(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer releaseRun()
+	ctx, cancel = context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	want := flruntime.DeleteThreadInput{ThreadID: identity.ThreadID(id), RequestKey: flruntime.RequestKey("delete:" + id)}
+	if err := s.DeleteThread(ctx, meta, id, true); !errors.Is(err, flruntime.ErrStaleAuthority) || len(probe.inputs) != 1 || probe.inputs[0] != want {
+		t.Fatalf("delete during execution: %v, commands %v", err, probe.inputs)
+	}
+	releaseRun()
+	if release, ok := s.taskFiles.tryFreeze(id); !ok {
+		t.Fatal("failed deletion retained file reservation")
+	} else {
+		release()
+	}
+	if b, err := os.ReadFile(marker); err != nil || string(b) != "original" {
+		t.Fatalf("working file after failed deletion: %q, %v", b, err)
+	}
+	if settings, err := s.threadsDB.GetThreadSettings(t.Context(), meta.EndpointID, id); err != nil || settings == nil {
+		t.Fatalf("lost product ownership after failed deletion: %v", err)
 	}
 }

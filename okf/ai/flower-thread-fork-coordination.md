@@ -7,16 +7,16 @@ reviewed_at: "2026-12-06"
 ---
 # Summary
 
-Floret owns canonical Fork and deletion. Redeven authorizes access and coordinates settings, read state and file claims; the two stores do not commit atomically. A side conversation belongs to its initiating user under a specific parent. It becomes visible only after its canonical first send.
+Floret owns Fork and deletion. Redeven owns access, settings, read state and file claims. The stores commit separately. Only the initiating user sees a side conversation, under its parent and after its first canonical send. Keep ownership until local cleanup succeeds so failures remain recoverable.
 
 # Contract
 
 ## Fork
-Before calling Floret, `ForkThreadWithOptions` requires RWX, a validated source ThreadID, endpoint, stable `client_request_id` and live settings for that endpoint/thread. Answer Fork supplies `source_item_id` for a committed assistant answer on the active path: include its history through that answer only. List Fork omits the anchor and retains the full current path. Reject invalid/uncommitted anchors and either Fork on single-conversation plugin creation drafts; plugin-managed Fork has its own contract.
+`ForkThreadWithOptions` requires RWX, valid source ThreadID, endpoint, stable `client_request_id` and matching live settings. Answer Fork anchors `source_item_id` at a committed assistant answer on the active path and includes history through that answer. List Fork takes the full path. Reject invalid anchors and both Forks on single-conversation plugin creation drafts; plugin-managed Fork is separate.
 
 Reachability follows that message selection. For each reachable, still-growing output, Floret freezes exactly the bytes visible in the same Fork snapshot. An already frozen reference retains its exact bound, including on a second Fork. The destination owns its retained bodies and artifacts independently: source appends and deletion cannot change them. Fork neither copies a live SQLite file nor transfers execution authority, pending approvals or provider continuation state.
 
-Under the source file gate, look up the exact request read-only. For a new Fork, reject busy processes and stage working files before canonical creation. Replay preserves admitted edits; complete interrupted publication for the same request. After canonical creation reconcile storage failures, never delete the destination. Detail recovery retries only its load.
+Under the source file gate, look up the exact request read-only. New Forks reject busy processes and stage files before creation. Replay preserves edits and resumes publication. Reconcile storage failures without deleting the destination. Detail recovery retries only its load.
 
 ## Parent-scoped membership
 Immutable `side_of_thread_id` names a root in the same endpoint/namespace, distinct from canonical fork origin and SubAgent `parent_thread_id`. A member prevents catalog removal of its parent. v17→18 preserves existing membership; v19 binds the initiating user independently of connection, read state and transient execution authority. Hide unattributed v18 rows unless the canonical first-send key and matching durable execution prove ownership; never infer it or membership from transcript text.
@@ -36,13 +36,13 @@ Side membership is not SubAgent execution ownership. Deliver events only to the 
 `GET threads/{parent}/side/{child}/stream` is independent. Register under the family lock after rechecking membership; baseline includes child summary and viewer read state. Bind child history revision to its observer. Removal retires subscribers and queued data; reconnect reauthorizes. Desktop names the running environment and startup timestamp; retained panels cannot boot or follow a replacement Runtime.
 
 ## Deletion
-Read endpoint-scoped settings first; canonical deletion precedes product cleanup. With side members, reject legacy delete even with force. Full-access `threads/{parent}/side/deletion` review returns count and digest of generation, principal, parent and sorted exact child IDs, including attributable unpublished forks. Recheck under the family lock before any delete; changes require fresh review. Delete children first. On cleanup failure preserve parent and prior deletions; review what remains before reconfirming. Single-child deletion binds its authorized parent and never cascades to siblings.
+Check endpoint settings first. Force reserves the fork gate without waiting for active file users. Floret Delete fences, cancels and joins execution; no separate Stop. Drain local file users before product cleanup. With side members, reject legacy delete even with force. Full-access `threads/{parent}/side/deletion` returns count and digest of generation, principal, parent and sorted child IDs, including attributable unpublished forks. Recheck under the family lock; changes require fresh review. Delete children first. On failure keep the parent and review remaining members. Single-child deletion binds its parent and excludes siblings.
 
-After destructive confirmation Flower sends `force=true`; retire the cache entry only on HTTP success. No operation ID, durable intent, pending/committed/failed UI or asynchronous deletion progress.
+After confirmation send `force=true`; evict only on HTTP success. No operation ID, durable intent or asynchronous progress UI.
 
 # Boundaries
 
-No product saga, source/destination turn or run map, Floret fork result, canonical title or Agent lifecycle snapshot. Adoption cannot authorize a foreign source, substitute destinations or reconstruct canonical content. Never edit/read Floret tables or restore deleted canonical threads. Deletion retries use typed Floret deleted/not-found outcomes and the current catalog row, not error text, polling or a recovery projection.
+No product saga, turn/run map, stored Fork result, canonical title or Agent lifecycle snapshot. Adoption cannot authorize foreign sources, change destinations or reconstruct history. Never access Floret tables or restore deleted threads. Retry deletion from typed deleted/not-found outcomes and the current catalog row, not error text, polling or projections.
 
 # Evidence
 
