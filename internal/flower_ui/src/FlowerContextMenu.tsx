@@ -8,6 +8,7 @@ export function FlowerContextMenu(props: Readonly<{
   x: number;
   y: number;
   label: string;
+  excludeIds?: readonly string[];
   resolveRestore: () => HTMLElement | undefined;
   onClose: (restoreFocus?: boolean) => void;
   children: JSX.Element;
@@ -134,7 +135,7 @@ export function FlowerContextMenu(props: Readonly<{
           });
         }}
       >
-        <ContextMenuActionItems itemClass="flower-thread-menu-item" onClose={() => props.onClose(false)} />
+        <ContextMenuActionItems excludeIds={props.excludeIds} itemClass="flower-thread-menu-item" onClose={() => props.onClose(false)} />
         {props.children}
       </div>
     </SurfaceFloatingLayer>

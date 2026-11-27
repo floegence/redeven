@@ -110,6 +110,11 @@ export type FlowerThreadListCopy = Readonly<{
   browseWorkingDirectory: string;
   openTerminalInWorkingDirectory: string;
   copySelectedText: string;
+  quoteHere: string;
+  askInNew: string;
+  quotedText: string;
+  comment: string;
+  addToDraft: string;
   workingDirectoryUnavailable: string;
   browseWorkingDirectoryReadDenied: string;
   workingDirectoryTerminalDenied: string;
@@ -1593,6 +1598,11 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     browseWorkingDirectory: 'Open folder',
     openTerminalInWorkingDirectory: 'Open terminal',
     copySelectedText: 'Copy',
+    quoteHere: 'Quote in this conversation',
+    askInNew: 'Ask Flower in a new conversation',
+    quotedText: 'Quoted passage',
+    comment: 'Your comment',
+    addToDraft: 'Add to draft',
     workingDirectoryUnavailable: 'The conversation working directory is unavailable.',
     browseWorkingDirectoryReadDenied: 'Read permission is required to browse the working directory.',
     workingDirectoryTerminalDenied: 'Read, write, and execute permissions are required to open a terminal.',

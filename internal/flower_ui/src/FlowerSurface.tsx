@@ -43,7 +43,7 @@ import { flowerAnswerHTML, downloadFlowerAnswer } from './chat/markdown/flowerAn
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
 import { flowerQueuedDraftReferences } from './composer/flowerQueuedDraft';
 import { flowerMessageTextForCopy } from './chat/markdown/flowerCitations';
-import { flowerDraftReferenceIdentity, flowerDraftReferenceContextItem, flowerDraftReferenceDescription } from './composer/flowerDraftReferenceModel';
+import { flowerDraftPrompt, flowerDraftReferenceIdentity, flowerDraftReferenceContextItem, flowerDraftReferenceDescription } from './composer/flowerDraftReferenceModel';
 import type { ThreadReferenceSnapshot } from './contextActionWire';
 import { withFlowerModelDirectory } from './modelDirectory';
 import { FlowerReadDeadlineError, FlowerRequestDeadlineError, withFlowerRequestDeadline, withFlowerReadDeadline } from './requestDeadline';
@@ -93,6 +93,7 @@ import { createInputHistoryController, MarkdownMedia, type InputHistoryEntry, ty
 import { flowerInputHistoryEntries, flowerLatestUserMessageID } from './composer/flowerInputHistory';
 
 import { FlowerContextMenu } from './FlowerContextMenu';
+import { useTranscriptLauncher } from './GlobalFlowerContextMenu';
 import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAction, type FlowerDirectoryMenuAvailability } from './FlowerDirectoryMenuItems';
 import type { FlowerWorkingDirectoryOpenRequest } from './contracts/flowerSurfaceContracts';
 
@@ -5453,6 +5454,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
   const transcriptMessageCopy = new WeakMap<HTMLElement, () => string>();
+  const selectionLauncher = useTranscriptLauncher();
+  const [quoteDraft, setQuoteDraft] = createSignal<{ threadID: string; text: string; comment: string; localID?: string }>();
   const [transcriptMenu, setTranscriptMenu] = createSignal<Readonly<{
     target: FlowerWorkingDirectoryOpenRequest | null;
     bound: boolean;
@@ -5461,6 +5464,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     y: number;
     restore: HTMLElement;
     selection: string;
+    passage: boolean;
     messageText: string;
   }> | null>(null);
   const closeTranscriptMenu = (restoreFocus = true) => {
@@ -5482,6 +5486,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const threadID = selectedThreadID();
     if (!threadID && !text) return;
     const messageRow = target.closest<HTMLElement>('[data-flower-message-id]');
+    const range = text && selection?.rangeCount === 1 ? selection.getRangeAt(0) : undefined;
+    const ancestor = range?.commonAncestorContainer;
+    const body = (ancestor instanceof Element ? ancestor : ancestor?.parentElement)?.closest('.flower-message-plain-text, .flower-chat-md-content');
+    const passage = Boolean(text.trim() && threadID && !props.embeddedConversation && !pendingThreadSelection()
+      && !selectedThreadDetailPending() && body?.contains(target) && body.closest('[data-flower-selectable-passage]')
+      && messageRow?.contains(body) && messageRow.dataset.flowerMessageStatus === 'complete' && !messageRow.dataset.flowerPendingMessage
+      && !Array.from(body.querySelectorAll('button, input, textarea, [aria-hidden="true"], [hidden]')).some(node => range?.intersectsNode(node)));
     event.preventDefault();
     event.stopPropagation();
     const rect = viewport.getBoundingClientRect();
@@ -5493,6 +5504,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       y: event instanceof MouseEvent ? event.clientY : rect.top + 18,
       restore: viewport,
       selection: text,
+      passage,
       messageText: messageRow && viewport.contains(messageRow) ? transcriptMessageCopy.get(messageRow)?.() ?? '' : '',
     });
   };
@@ -5503,6 +5515,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
 
   const forkAction = () => props.embeddedConversation?.allowFork === false ? undefined : props.adapter.forkThread;
+  createEffect(() => {
+    const draft = quoteDraft();
+    if (draft && (draft.threadID !== selectedThreadID() || pendingThreadSelection() || !surfaceEngaged() || companionCollapsed())) setQuoteDraft(undefined);
+  });
   const handleThreadMenuAction = async (action: FlowerThreadMenuAction, item: FlowerThreadListItem, restore?: HTMLElement, sourceItemID?: string) => {
     if (action === 'reference') { addThreadReference(item); return; }
     if (action === 'pin') { toggleThreadPin(item); restoreThreadMenuFocus(restore); return; }
@@ -7186,7 +7202,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
     const focusSelectionSequence = threadLoadSequence;
     const followInterruption = transcriptScroll.userInterruptionRevision();
-    const inspection = inspectFlowerText(promptInput);
+    const submittedText = flowerDraftPrompt(promptInput, currentComposerSessionDraft().references);
+    const inspection = inspectFlowerText(submittedText);
     if (!inspection) {
       notifyComposerError(attachmentCopy().invalidText);
       return;
@@ -7364,7 +7381,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           return;
         }
         setLongTextPreparing(true);
-        const preparedLongText = launchController.addLongText(promptInput);
+        const preparedLongText = launchController.addLongText(submittedText);
         if (preparedLongText.kind !== 'accepted') {
           notifyComposerError(attachmentCopy().unavailable);
           return;
@@ -7417,7 +7434,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
         setLongTextPreparing(false);
       }
-      const prompt = inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT ? '' : promptInput;
+      const prompt = inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT ? '' : submittedText;
       attachmentSnapshot = launchController.snapshot();
       const readyItems = attachmentItemsForSubmission(attachmentSnapshot);
       const attachmentIDs = flowerAttachmentIDs(readyItems);
@@ -10695,6 +10712,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     else focusComposerAt(composerSelection().start, true);
   };
   let snapshotPreviewOpener: HTMLElement | null = null;
+  const quoteUnavailable = () => Boolean(threadReferenceDisabledReason() || currentMessageEdit() || goalCommand() || bottomActionMode() !== 'chat');
+  const addQuote = () => {
+    const draft = quoteDraft();
+    if (!draft || draft.threadID !== selectedThreadID() || quoteUnavailable() || !draft.comment.trim()) return;
+    const label = copy().threadList.quotedText;
+    const reference: FlowerComposerDraftReference = { local_id: draft.localID ?? createComposerReferenceLocalID(), kind: 'snapshot', label,
+      quoteComment: draft.comment.trim(), snapshot: { kind: 'text', label, text: draft.text } };
+    updateComposerSessionDraft(draft.threadID, current => ({ ...current, references: draft.localID
+      ? current.references.map(item => item.local_id === draft.localID ? reference : item)
+      : [...current.references, reference] }));
+    setQuoteDraft(undefined);
+    setComposerReferenceAnnouncement(copy().chat.composerReferenceAdded(label));
+    requestAnimationFrame(() => { if (selectedThreadID() === draft.threadID) focusComposerIfConnected(); });
+  };
   const [referenceOpenBusy, setReferenceOpenBusy] = createSignal(false);
   const [referenceOpenError, setReferenceOpenError] = createSignal('');
   let referencePreviewGeneration = 0;
@@ -13638,7 +13669,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show
         when={thinking()}
         fallback={(
-          <div class={cn(
+          <div data-flower-selectable-passage={viewportScope === transcriptScroll && !message().live && !message().body_pending
+            && (message().role === 'user' || message().role === 'assistant') ? '' : undefined} class={cn(
             'flower-message-bubble',
             message().role === 'user'
               ? 'flower-message-bubble-framed'
@@ -16350,10 +16382,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             </span>
                             <span class="flower-composer-reference-chip-label">{reference.label}</span>
                           </>}>
-                            <button type="button" class="flower-composer-reference-chip-preview" title={reference.label}
-                              onClick={() => { captureSnapshotPreviewFocus(); setComposerSnapshotPreviewID({ sessionKey: currentComposerSessionKey(), localID: reference.local_id }); }}>
+                            <button type="button" class="flower-composer-reference-chip-preview" title={reference.kind === 'snapshot' && reference.quoteComment || reference.label}
+                              onClick={() => {
+                                if (reference.kind === 'snapshot' && reference.quoteComment) {
+                                  if (!quoteUnavailable()) setQuoteDraft({ threadID: selectedThreadID(), text: reference.snapshot.text, comment: reference.quoteComment, localID: reference.local_id });
+                                  return;
+                                }
+                                captureSnapshotPreviewFocus(); setComposerSnapshotPreviewID({ sessionKey: currentComposerSessionKey(), localID: reference.local_id });
+                              }}>
                               <Show when={headerIsland()} fallback={<FlowerContextIcon tone={contextTone} name={reference.label} />}><IslandGlyph kind={islandReferenceKind(contextTone)} name={reference.label}/></Show>
-                              <span class="flower-composer-reference-chip-label">{reference.label}</span>
+                              <span class="flower-composer-reference-chip-label">{reference.kind === 'snapshot' && reference.quoteComment || reference.label}</span>
                             </button>
                           </Show>
                           <button
@@ -17210,9 +17248,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             x={menu().x}
             y={menu().y}
             label={copy().threadList.contextMenuLabel(menu().title)}
+            excludeIds={menu().passage ? ['assistant.ask.flower'] : undefined}
             resolveRestore={() => menu().restore}
             onClose={closeTranscriptMenu}
           >
+            <Show when={menu().passage}>
+              <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={quoteUnavailable()} onClick={() => {
+                const origin = menu();
+                if (!origin.target || origin.target.thread_id !== selectedThreadID() || quoteUnavailable()) return;
+                setTranscriptMenu(null); setQuoteDraft({ threadID: origin.target.thread_id, text: origin.selection, comment: '' });
+              }}><Pencil class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.quoteHere}</button>
+              <Show when={selectionLauncher?.()}>{launch => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
+                const origin = menu(); setTranscriptMenu(null);
+                if (origin.target?.thread_id === selectedThreadID()) launch()({ text: origin.selection, label: copy().threadList.quotedText, title: copy().threadList.askInNew, x: origin.x, y: origin.y });
+              }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.askInNew}</button>}</Show>
+            </Show>
             <Show when={props.adapter.manageGoal && props.adapter.canMutate !== false && !selectedThreadReadOnly()}>
               <button type="button" role="menuitem" class="flower-thread-menu-item" title={copy().chat.commandGoal} onClick={() => { setTranscriptMenu(null); enterGoalCommand(); }}>
                 <FlowerGoalIcon class="h-3.5 w-3.5" strokeWidth={1.65} aria-hidden="true" /><span>/goal</span>
@@ -17248,6 +17298,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </FlowerContextMenu>
         )}
       </Show>
+      <DialogPlacementProvider mode="global"><Dialog open={Boolean(quoteDraft())} title={copy().threadList.quoteHere} closeLabel={copy().computer.close}
+        presentation="dialog" onOpenChange={open => { if (!open) setQuoteDraft(undefined); }}
+        footer={<Button size="sm" variant="primary" disabled={!quoteDraft()?.comment.trim() || quoteUnavailable()} onClick={addQuote}>{quoteDraft()?.localID ? copy().threadList.save : copy().threadList.addToDraft}</Button>}>
+        <Show when={quoteDraft()}><div class="flex min-w-0 flex-col gap-3">
+          <blockquote class="m-0 max-h-32 overflow-auto whitespace-pre-wrap break-words border-l-2 border-primary/50 pl-3 text-sm text-muted-foreground">{quoteDraft()?.text}</blockquote>
+          <textarea class="min-h-20 resize-y rounded-md border bg-background p-2 text-sm" aria-label={copy().threadList.comment} placeholder={copy().threadList.comment}
+            value={quoteDraft()?.comment ?? ''} onInput={e => { const comment = e.currentTarget.value; setQuoteDraft(draft => draft && { ...draft, comment }); }} />
+        </div></Show>
+      </Dialog></DialogPlacementProvider>
       <ConfirmDialog
         open={deleteTarget() !== null}
         onOpenChange={(open) => {

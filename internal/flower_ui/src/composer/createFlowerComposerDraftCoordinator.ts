@@ -58,7 +58,7 @@ export type FlowerComposerDraftReference = Readonly<{
   kind: FlowerComposerDraftReferenceKind;
   path: string;
   label: string;
-}> | (FlowerPageContextSnapshot & Readonly<{ local_id: string; kind: 'page_context' }>) | Readonly<{ local_id: string; kind: 'thread'; label: string; thread: ThreadReferenceSnapshot }> | Readonly<{ local_id: string; kind: 'snapshot'; label: string; snapshot: ReferenceSnapshot }>;
+}> | (FlowerPageContextSnapshot & Readonly<{ local_id: string; kind: 'page_context' }>) | Readonly<{ local_id: string; kind: 'thread'; label: string; thread: ThreadReferenceSnapshot }> | Readonly<{ local_id: string; kind: 'snapshot'; label: string; snapshot: ReferenceSnapshot; quoteComment?: string }>;
 
 export type FlowerComposerDraftValue = Readonly<{
   ordinary_edit_order?: number;

@@ -1,7 +1,11 @@
-import { onCleanup, type JSX } from 'solid-js';
+import { createContext, onCleanup, useContext, type JSX } from 'solid-js';
 import { createFlowerAskScopes, FlowerAskScopes, type FlowerAskOwner } from './FlowerAskScope';
 import { ContextMenuActions, type ContextMenuRequest, type ContextMenuEditingLabels } from '@floegence/floe-webapp-core/ui';
 import { FlowerContextMenuIcon } from './icons/FlowerSoftAuraIcon';
+
+type SelectionLauncher = (selection: { text: string; label: string; title: string; x: number; y: number }) => void;
+const TranscriptLauncher = createContext<() => SelectionLauncher | undefined>();
+export const useTranscriptLauncher = () => useContext(TranscriptLauncher);
 
 export function GlobalFlowerContextMenu(props: {
   enabled?: boolean;
@@ -11,6 +15,7 @@ export function GlobalFlowerContextMenu(props: {
   onError: (error: unknown) => void;
   prepare: (request: ContextMenuRequest) => () => void;
   pageOwner?: (target: HTMLElement) => FlowerAskOwner | undefined;
+  askSelection?: SelectionLauncher;
   children: JSX.Element;
 }) {
   const scopes = createFlowerAskScopes();
@@ -22,6 +27,6 @@ export function GlobalFlowerContextMenu(props: {
       return [{ id: 'assistant.ask.flower', label: props.label, disabled: props.disabled || owner?.disabled,
         icon: () => <FlowerContextMenuIcon />, onSelect: owner ? owner.prepare(request) : props.prepare(request) }];
     }}>
-    {props.children}
+    <TranscriptLauncher.Provider value={() => props.enabled === false || props.disabled ? undefined : props.askSelection}>{props.children}</TranscriptLauncher.Provider>
   </ContextMenuActions></FlowerAskScopes.Provider>;
 }

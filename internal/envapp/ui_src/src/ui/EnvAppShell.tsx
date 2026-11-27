@@ -6050,6 +6050,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   return (
     <GlobalFlowerContextMenu disabled={flowerTurnLauncherLocked()} enabled={canUseFlower() && hasRWXPermissions(env())} label={i18n.t('flowerTurnLauncher.windowTitle')}
+      askSelection={({ text, label, title, x, y }) => {
+        const context_items = [{ kind: 'text_snapshot' as const, title: label, content: text }];
+        openFlowerTurnLauncher({ id: createClientId(), source_surface: 'flower_composer', window_title: title, context_items,
+          context_action: buildAskFlowerContextAction({ source: 'flower_composer', context_items, executionContext: flowerTurnExecutionContext() }) }, { x, y });
+        bindScreenshotSource(undefined);
+      }}
       editingLabels={{ undo: i18n.t('editContextMenu.undo'), redo: i18n.t('editContextMenu.redo'), cut: i18n.t('editContextMenu.cut'), copy: i18n.t('editContextMenu.copy'), paste: i18n.t('editContextMenu.paste'), selectAll: i18n.t('editContextMenu.selectAll'), openLink: i18n.t('editContextMenu.openLink'), copyLink: i18n.t('editContextMenu.copyLink') }}
       onError={error => notify.error(i18n.t('shell.notifications.copyFailedTitle'), String(error))} pageOwner={foregroundAskOwner} prepare={prepareGlobalAskFlower}>
     <FlowerContextSources.Provider value={flowerContextSources}><EnvContext.Provider

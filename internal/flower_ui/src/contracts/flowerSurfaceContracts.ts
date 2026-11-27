@@ -1572,6 +1572,7 @@ export type FlowerTurnLauncherContextItem =
 export type FlowerTurnLauncherIntent = Readonly<{
   id: string;
   source_surface: FlowerTurnLauncherSourceSurface;
+  window_title?: string;
   initial_prompt?: string;
   /** Localized opening question owned by the launching product surface. */
   suggested_working_dir?: string;

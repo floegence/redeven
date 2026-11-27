@@ -6375,6 +6375,16 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
   });
   return (
     <SettingsPanelContext.Provider value={settingsHost}><FlowerContextSources.Provider value={flowerContextSources}><GlobalFlowerContextMenu disabled={flowerTurnLauncherLocked()} label={i18n().t('environmentCenter.askFlowerCardTitle')}
+      askSelection={({ text, label, title, x, y }) => {
+        const environment = flowerRuntimeEnvironment();
+        if (!environment || flowerTurnLauncherLocked()) return;
+        const base = buildEnvironmentFlowerTurnLauncherIntent(environment);
+        const context = { kind: 'text_snapshot' as const, title: label, content: text };
+        launcherScreenshotSource = undefined;
+        setFlowerTurnLauncherIntent({ ...base, window_title: title, context_items: [context], context_action: { ...base.context_action, context: [context] } });
+        setFlowerTurnLauncherAnchor({ x, y });
+        setFlowerTurnLauncherOpen(true);
+      }}
       editingLabels={{ undo: i18n().t('editContextMenu.undo'), redo: i18n().t('editContextMenu.redo'), cut: i18n().t('editContextMenu.cut'), copy: i18n().t('editContextMenu.copy'), paste: i18n().t('editContextMenu.paste'), selectAll: i18n().t('editContextMenu.selectAll'), openLink: i18n().t('editContextMenu.openLink'), copyLink: i18n().t('editContextMenu.copyLink') }}
       prepare={prepareGlobalAskFlower} onError={error => showActionToast(getErrorMessage(error), 'error')}>
       <RuntimeGatewaySetupDialog gateways={snapshot().gateway_sources} environment={gatewaySetupEnvironment()}

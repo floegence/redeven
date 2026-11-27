@@ -145,6 +145,55 @@ it('forks the clicked answer and reuses its request key after a transport failur
   await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="answer-branch"]')));
 });
 
+it('pairs each passage with its own comment and leaves the existing draft intact', async () => {
+  const source = snapshot();
+  const base = adapter(true);
+  const send = vi.fn(base.launchTurn);
+  const host = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [source], loadThread: async () => liveBootstrap(source), launchTurn: send }, {
+    focusThreadRequest: { request_id: 'quote', thread_id: source.thread_id },
+  });
+  await waitFor(() => Boolean(host.querySelector('.flower-answer-actions')));
+  const composer = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  const fill = (field: HTMLTextAreaElement, value: string) => { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
+  fill(composer, 'Keep my draft.');
+  const open = (element: Element) => {
+    const range = document.createRange(); range.selectNodeContents(element);
+    const selection = document.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+    element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 150, clientY: 250 }));
+  };
+  const byText = (selector: string, text: string) => [...document.querySelectorAll<HTMLButtonElement>(selector)].find(b => b.textContent?.trim() === text);
+  const writeComment = async (comment: string, button: string) => {
+    await waitFor(() => Boolean(document.querySelector('[role="dialog"] textarea')));
+    fill(document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')!, comment);
+    await userEvent.click(byText('[role="dialog"] button', button)!);
+  };
+  const add = async (selector: string, comment: string) => {
+    open(host.querySelector(selector)!);
+    await waitFor(() => Boolean(byText('[role="menuitem"]', 'Quote in this conversation')));
+    await userEvent.click(byText('[role="menuitem"]', 'Quote in this conversation')!);
+    await writeComment(comment, 'Add to draft');
+  };
+  open(host.querySelector('.flower-answer-actions time')!);
+  await waitFor(() => Boolean(document.querySelector('[role="menu"]')));
+  expect(byText('[role="menuitem"]', 'Quote in this conversation')).toBeUndefined();
+  await userEvent.keyboard('{Escape}');
+  await add('.flower-chat-md-content h1', 'Keep this heading.');
+  await add('.flower-chat-md-content p', 'Remove this comment.');
+  const chips = () => [...host.querySelectorAll<HTMLElement>('.flower-composer-reference-chip')];
+  expect(chips()).toHaveLength(2);
+  await userEvent.click(chips()[1]!.querySelector('button')!);
+  await writeComment('Changed second comment.', 'Save');
+  expect(chips()[1]!.textContent).toContain('Changed second comment.');
+  await userEvent.click(chips()[1]!.querySelector('.flower-composer-reference-chip-remove')!);
+  expect(chips()).toHaveLength(1);
+  expect(composer.value).toBe('Keep my draft.');
+  expect(send).not.toHaveBeenCalled();
+  await userEvent.click(host.querySelector('[data-flower-primary-action="send"]')!);
+  await waitFor(() => send.mock.calls.length === 1);
+  expect(send.mock.calls[0]![0]).toMatchObject({ thread_id: source.thread_id, prompt: 'Keep my draft.\n\nQuoted passage 1: Keep this heading.',
+    context_action: { context: [{ kind: 'reference_snapshot', reference_snapshot: { kind: 'text', label: 'Quoted passage 1', text: 'A considered answer' } }] } });
+});
+
 it('keeps answer actions and time absent while a response is streaming', async () => {
   const fixture = streamingFixture(2, 0);
   const runtime = renderSurfaceWithAdapterProps({ ...fixture.adapter, forkThread: vi.fn() }, { focusThreadRequest: { request_id: 'stream', thread_id: fixture.thread.thread_id } });

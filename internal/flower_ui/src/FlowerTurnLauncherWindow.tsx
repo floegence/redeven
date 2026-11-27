@@ -579,7 +579,7 @@ export function FlowerTurnLauncherWindow(props: FlowerTurnLauncherWindowProps) {
       portalScope="viewport"
       anchor={props.anchor}
       viewportInsets={props.viewportInsets}
-      title={copyValue(props.copy, 'window_title')}
+      title={presentedIntent()?.window_title || copyValue(props.copy, 'window_title')}
       icon={<FlowerIcon />}
       closeLabel={copyValue(props.copy, 'close')}
       busy={controller.sending()}

@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower references, origin context and canonical admission
 tags: [ui, flower, composer, references, floret]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ Connection-local chips retain ordered references until explicit Send; page chang
 Search actual cwd only. Private scratch uses bounded working-file list; a new draft without selected directory searches nothing. `@` requires whitespace and collapsed caret. Bound matches/chip layout; retry root errors, skip inaccessible children within limits. Picker/favorites add deduped refs without changing text/cwd/preferences or sending. Fence late picks by draft, scope, engagement and editability. `file_path` mapper authorizes; queued refs bind Thread/Queue/Reference and reauthorize. After outbox cleanup use authorized canonical reads.
 
 ## Origin page
+
+In a regular conversation, one selection inside a settled message body has explicit destinations. **Quote in this conversation** freezes the passage, pairs it with an editable comment, and appends one removable chip to the same draft. The text field and attachments stay intact. Send numbers the references and their comments together; the passage remains reference material, the comment authored input. **Ask Flower in a new conversation** opens the host's launcher with the frozen selection, not parent history. Opening either control creates no conversation and sends nothing. Other context owners retain their own actions.
 
 Capture exact visible authorized text (terminal current screen),never hidden resources/replacement editor. Activity captures only explicit New/open without selection,including close reversal; page changes/existing threads add nothing. Automatic refs never enable empty Send. Preview presentation is shared,authority is not.
 
