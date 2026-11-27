@@ -15,6 +15,19 @@ it('opens either immutable image reference scoped to one published item', () => 
   }
 });
 
+it('keeps side operations bound to exact parent and child paths', () => {
+  const side = '/_redeven_proxy/api/ai/threads/parent/side';
+  for (const [suffix, method] of [['?limit=20&cursor=child', 'GET'], ['/start', 'POST'], ['/child/stream', 'GET'], ['/child/history-page', 'POST'], ['/child/turns', 'POST'], ['/child?force=true', 'DELETE']] as const) {
+    const path = side + suffix;
+    expect(runtimeFlowerPath(path)).toBe(path);
+    for (const candidate of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const) expect(runtimeFlowerMethodAllowed(path, candidate)).toBe(candidate === method);
+  }
+  const deletion = side + '/deletion';
+  expect(runtimeFlowerPath(deletion)).toBe(deletion);
+  for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const) expect(runtimeFlowerMethodAllowed(deletion, method)).toBe(method === 'GET' || method === 'POST');
+  for (const suffix of ['?limit=-1', '?limit=101', '?cursor=1&cursor=2', '/child/fork', '/child/side/start', '/start/history', '/deletion/history', '/deletion?force=true', '/deletion?scope=abc', '/child%2Fother/turns']) expect(() => runtimeFlowerPath(side + suffix)).toThrow();
+});
+
 it('routes model profile transfers only to the exact POST endpoint', () => {
   const path = '/_redeven_proxy/api/ai/model-profile';
   expect(runtimeFlowerPath(path)).toBe(path);

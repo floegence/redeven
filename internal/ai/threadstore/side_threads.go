@@ -28,6 +28,38 @@ func migrateThreadstoreV19ToV20(tx *sql.Tx) error {
 }
 
 type sideThreadScopeKey struct{}
+
+func addSidePrincipal(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE ai_thread_settings ADD COLUMN side_user_public_id TEXT NOT NULL DEFAULT '' CHECK (side_user_public_id = '' OR side_of_thread_id <> '');
+CREATE TRIGGER trg_ai_thread_settings_side_user_insert BEFORE INSERT ON ai_thread_settings WHEN NEW.side_of_thread_id <> '' AND NEW.side_user_public_id = '' BEGIN SELECT RAISE(ABORT, 'missing side conversation user'); END;
+CREATE TRIGGER trg_ai_thread_settings_side_user_immutable BEFORE UPDATE OF side_user_public_id ON ai_thread_settings WHEN OLD.side_user_public_id <> '' AND NEW.side_user_public_id <> OLD.side_user_public_id BEGIN SELECT RAISE(ABORT, 'immutable side conversation user'); END;`)
+	return err
+}
+
+func migrateSidePrincipal(tx *sql.Tx) error {
+	if err := verifyProductSchemaVersion(tx, 20); err != nil {
+		return err
+	}
+	if err := addSidePrincipal(tx); err != nil {
+		return err
+	}
+	return verifyProductSchemaVersion(tx, 21)
+}
+
+// Only legacy membership with an exact canonical first-send key can be
+// attributed. Never infer the user from a channel, title, or later turn.
+func (s *Store) RecoverSidePrincipal(ctx context.Context, endpoint, namespace, parent, child, user, firstKey string) (bool, error) {
+	if user == "" || scopedSideParent(ctx, endpoint, child) != parent || parent == "" {
+		return false, sql.ErrNoRows
+	}
+	r, err := s.db.ExecContext(ctx, `UPDATE ai_thread_settings SET side_user_public_id = ? WHERE endpoint_id = ? AND namespace_public_id = ? AND thread_id = ? AND side_of_thread_id = ? AND side_user_public_id IN ('', ?) AND EXISTS (SELECT 1 FROM ai_flower_execution_authority WHERE request_key = ? AND thread_id = ? AND endpoint_id = ? AND namespace_public_id = ? AND user_public_id = ?)`, user, endpoint, namespace, child, parent, user, firstKey, child, endpoint, namespace, user)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.RowsAffected()
+	return n == 1, err
+}
+
 type sideThreadScope struct{ endpoint, parent, child string }
 
 // BindSideThread checks exact product membership. The caller separately
@@ -56,11 +88,11 @@ func scopedSideParent(ctx context.Context, endpoint, child string) string {
 
 // SideSettingsPage reads candidates only. The service separately checks
 // canonical acceptance before publishing any row or returning a cursor.
-func (s *Store) SideSettingsPage(ctx context.Context, endpoint, namespace, parent string, afterAt int64, afterID string, limit int) ([]ThreadSettings, error) {
+func (s *Store) SideSettingsPage(ctx context.Context, endpoint, namespace, parent, user string, afterAt int64, afterID string, limit int) ([]ThreadSettings, error) {
 	if s == nil || s.db == nil || endpoint == "" || namespace == "" || parent == "" || limit < 1 || limit > 201 {
 		return nil, sql.ErrNoRows
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+threadSelectColumnsSQL+` FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? AND side_of_thread_id = ? AND side_of_thread_id <> '' AND (MAX(interaction_at_unix_ms,settings_created_at_unix_ms) < ? OR (MAX(interaction_at_unix_ms,settings_created_at_unix_ms) = ? AND thread_id > ?)) ORDER BY MAX(interaction_at_unix_ms,settings_created_at_unix_ms) DESC,thread_id LIMIT ?`, endpoint, namespace, parent, afterAt, afterAt, afterID, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+threadSelectColumnsSQL+` FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? AND side_of_thread_id = ? AND side_user_public_id IN ('', ?) AND side_of_thread_id <> '' AND (MAX(interaction_at_unix_ms,settings_created_at_unix_ms) < ? OR (MAX(interaction_at_unix_ms,settings_created_at_unix_ms) = ? AND thread_id > ?)) ORDER BY MAX(interaction_at_unix_ms,settings_created_at_unix_ms) DESC,thread_id LIMIT ?`, endpoint, namespace, parent, user, afterAt, afterAt, afterID, limit)
 	if err != nil {
 		return nil, err
 	}

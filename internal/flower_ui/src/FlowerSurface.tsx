@@ -8,6 +8,7 @@ import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
 import { readingActivityGroups, readingCallTotals, readingDraftCalls, readingProcessTail, readingPublishedCalls } from './flowerReadingActivityGroups';
+import { createFlowerSideConversations } from './FlowerSideConversations';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerPathPickerMenu, type FlowerPathPicker } from './composer/flowerPathPickerMenu';
 import { FlowerGlobalRules } from './settings/FlowerGlobalRules';
@@ -5335,10 +5336,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const target = deleteTarget();
     if (!target || deleteSubmitting()) return;
     setDeleteError('');
-    if (!props.adapter.prepareThreadDeletion) { setDeleteReady(true); return; }
+    if (!props.adapter.prepareThreadDeletion && !props.adapter.sideConversations) { setDeleteReady(true); return; }
     setDeleteSubmitting(true);
     try {
-      const review = await props.adapter.prepareThreadDeletion(target.item.thread_id);
+      const id = target.item.thread_id;
+      let review = await props.adapter.prepareThreadDeletion?.(id);
+      const api = props.adapter.sideConversations;
+      if (!review && api && !props.embeddedConversation && threadCache().summaries.get(id)?.persistent_side_threads) {
+        const family = await api.reviewDeletion(id);
+        if (family.count) {
+          const text = copy().threadList;
+          review = {title:text.deleteDialogTitle, description:`${text.deleteDialogDescription(target.item.title || text.untitled)} ${text.sideChats}: ${family.count}.`, confirmLabel:text.deleteConfirm,
+            commit: () => api.deleteFamily(id,family.scope)};
+        }
+      }
       if (deleteTarget() === target) { setDeleteReview(review); setDeleteReady(true); }
     } catch (error) {
       if (deleteTarget() === target) setDeleteError(getErrorMessage(error));
@@ -5454,6 +5465,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
   const transcriptMessageCopy = new WeakMap<HTMLElement, () => string>();
+  const sideSource = new WeakMap<HTMLElement, () => string>();
+  const sideParent = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed() && !pendingThreadSelection()
+    && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '';
+  const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
+  const sideChats = createFlowerSideConversations({ parent: sideParent, canCreate: sideCanCreate, adapter: () => props.adapter, copy });
   const selectionLauncher = useTranscriptLauncher();
   const [quoteDraft, setQuoteDraft] = createSignal<{ threadID: string; text: string; comment: string; localID?: string }>();
   const [quotePresent, setQuotePresent] = createSignal(false);
@@ -5467,6 +5483,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     restore: HTMLElement;
     selection: string;
     passage: boolean;
+    sourceID: string;
+    sourceText: string;
     messageText: string;
   }> | null>(null);
   const closeTranscriptMenu = (restoreFocus = true) => {
@@ -5507,6 +5525,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       restore: viewport,
       selection: text,
       passage,
+      sourceID: passage ? messageRow?.dataset.flowerMessageId || '' : '',
+      sourceText: passage && messageRow ? sideSource.get(messageRow)?.() || '' : '',
       messageText: messageRow && viewport.contains(messageRow) ? transcriptMessageCopy.get(messageRow)?.() ?? '' : '',
     });
   };
@@ -8015,6 +8035,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       setDeleteTarget(null);
       notifySuccess(copy().threadList.deleteCommittedNotification);
     } catch (error) {
+      if (props.adapter.sideConversations && deleteTarget() === target) { setDeleteReview(undefined); setDeleteReady(false); }
       setDeleteError(getErrorMessage(error));
     } finally {
       setDeleteSubmitting(false);
@@ -14155,6 +14176,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               const key = previewKey(reading.threadID, requestKey);
               if (admittedPreviews[key]) setAdmittedPreview(key, undefined);
             });
+            if (viewportScope === transcriptScroll) sideSource.set(element, () => message().turn_id && !message().body_pending && !message().live ? message().content : '');
           }}
           data-flower-message-role={message().role}
           data-flower-message-status={message().status}
@@ -16835,6 +16857,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           >
             <Show when={!companionCollapsed()}>{companionHeaderIdentity()}</Show>
           </Show>
+          <Show when={sideParent()}><button type="button" class="flower-header-icon-button flower-side-trigger" title={copy().threadList.sideChats} aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()} onClick={e=>sideChats.openList(e.currentTarget)}><Workflow class="h-4 w-4"/><Show when={sideChats.count()}><small>{sideChats.count()}</small></Show></button></Show>
           {chatHeaderActions()}
         </div>
       </div>
@@ -17123,13 +17146,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     onCleanup(() => { for (const type of events) element.removeEventListener(type, guard, true); });
   };
   const conversationPanel = () => (
-      <section ref={guardConversationNavigation} class="flower-component-main"
+      <section ref={guardConversationNavigation} class="flower-component-main" data-side-open={sideChats.active() ? 'true' : undefined}
         inert={threadDrawerPresent() || settingsDialogPresent()}
         aria-hidden={threadDrawerPresent() || settingsDialogPresent() ? 'true' : undefined}>
         <div class="h-full min-h-0" data-flower-panel="chat" hidden={visiblePanel() !== 'chat'}
           aria-hidden={visiblePanel() !== 'chat'} inert={visiblePanel() !== 'chat'}>
           {chatPanel()}
         </div>
+        <Show when={sideChats.active()}>{sideChats.body()}</Show>
         <div class="h-full min-h-0" data-flower-panel="extensions" hidden={visiblePanel() !== 'extensions'}
           aria-hidden={visiblePanel() !== 'extensions'} inert={visiblePanel() !== 'extensions'}>
           <Show when={extensionsOpened() && props.adapter.extensions}>{adapter => <Suspense fallback={<div class="p-6" role="status">{copy().extensions.t('loading')}</div>}>
@@ -17266,6 +17290,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 const origin = menu(); setTranscriptMenu(null);
                 if (origin.target?.thread_id === selectedThreadID()) launch()({ text: origin.selection, label: copy().threadList.quotedText, title: copy().threadList.askInNew, x: origin.x, y: origin.y });
               }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.askInNew}</button>}</Show>
+              <Show when={sideCanCreate() && menu().sourceID && menu().sourceText}>
+                <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
+                  const origin = menu(); setTranscriptMenu(null);
+                  if (origin.target?.thread_id === sideParent()) sideChats.openDraft({ itemID:origin.sourceID, source:origin.sourceText, text:origin.selection, label:copy().threadList.quotedText }, origin.restore);
+                }}><Workflow class="h-3.5 w-3.5" aria-hidden="true"/>{copy().threadList.askInSide}</button>
+              </Show>
             </Show>
             <Show when={props.adapter.manageGoal && props.adapter.canMutate !== false && !selectedThreadReadOnly()}>
               <button type="button" role="menuitem" class="flower-thread-menu-item" title={copy().chat.commandGoal} onClick={() => { setTranscriptMenu(null); enterGoalCommand(); }}>

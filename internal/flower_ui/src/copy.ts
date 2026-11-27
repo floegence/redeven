@@ -112,6 +112,14 @@ export type FlowerThreadListCopy = Readonly<{
   copySelectedText: string;
   quoteHere: string;
   askInNew: string;
+  sideChats: string;
+  askInSide: string;
+  newSideChat: string;
+  sideContext: string;
+  sideContextSaved: string;
+  sideSourceChanged: string;
+  sideKeep: string;
+  sideMore: string;
   quotedText: string;
   comment: string;
   addToDraft: string;
@@ -1600,6 +1608,14 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     copySelectedText: 'Copy',
     quoteHere: 'Quote in this conversation',
     askInNew: 'Ask Flower in a new conversation',
+    sideChats: 'Side conversations',
+    askInSide: 'Ask in a side conversation',
+    newSideChat: 'New side conversation',
+    sideContext: 'Parent context is captured on first send.',
+    sideContextSaved: 'Branched from the parent conversation',
+    sideSourceChanged: 'The source message has changed.',
+    sideKeep: 'Keep the saved passage',
+    sideMore: 'More conversations',
     quotedText: 'Quoted passage',
     comment: 'Your comment',
     addToDraft: 'Add to draft',

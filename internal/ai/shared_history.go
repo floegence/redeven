@@ -126,7 +126,7 @@ func (s *Service) workspacePinFilter(ctx context.Context, meta *session.Meta, en
 
 func (s *Service) ordinaryLocalRoot(ctx context.Context, id string) (*threadstore.ThreadSettings, error) {
 	row, err := s.threadsDB.GetThreadSettings(ctx, session.LocalEnvironmentEndpoint, id)
-	if err != nil || row == nil || row.NamespacePublicID != session.LocalEnvironmentNamespace || row.ParentThreadID != "" {
+	if err != nil || row == nil || row.NamespacePublicID != session.LocalEnvironmentNamespace || row.ParentThreadID != "" || row.SideOfThreadID != "" {
 		return nil, err
 	}
 	visible, err := s.ordinaryThreadSettings(ctx, []threadstore.ThreadSettings{*row})

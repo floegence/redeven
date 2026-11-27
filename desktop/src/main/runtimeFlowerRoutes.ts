@@ -13,6 +13,9 @@ type RuntimeFlowerRoute = Readonly<{
 }>;
 
 const runtimeFlowerNoQuery = (parsed: URL): boolean => parsed.search === '';
+export const runtimeFlowerSideStreamPath = /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?!(?:deletion|start)\/)[\w-]+\/stream$/u;
+const sidePageQuery = (parsed: URL): boolean => [...parsed.searchParams].every(([key, value]) => parsed.searchParams.getAll(key).length === 1
+  && (key === 'limit' ? /^(?:[1-9]\d?|100)$/u.test(value) : key === 'cursor' && /^[a-zA-Z0-9_-]{1,256}$/u.test(value)));
 const runtimeFlowerLimitQuery = (parsed: URL): boolean => parsed.search === '' || /^\?limit=\d{1,4}$/u.test(parsed.search);
 const runtimeFlowerSubagentDetailQuery = (parsed: URL): boolean => parsed.search === ''
   || /^\?after_ordinal=\d+$/u.test(parsed.search)
@@ -51,6 +54,13 @@ export function isRuntimeFlowerReadinessPath(path: string): boolean {
 }
 
 const RUNTIME_FLOWER_ROUTES: readonly RuntimeFlowerRoute[] = [
+  { path: runtimeFlowerSideStreamPath, methods: ['GET'] },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side$/u, methods: ['GET'], allowsQuery: sidePageQuery },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/start$/u, methods: ['POST'] },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/deletion$/u, methods: ['GET', 'POST'] },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?!(?:deletion|start)$)[\w-]+$/u, methods: ['GET'] },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?!(?:deletion|start)$)[\w-]+$/u, methods: ['DELETE'], allowsQuery: runtimeFlowerDeleteQuery },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?!(?:deletion|start)\/)[\w-]+\/(history|history-page|history-item|history-body|history-release|turn-error|read|turns|cancel)$/u, methods: ['POST'] },
   ...TESSIVEN_RUNTIME_ROUTES,
   { path: '/_redeven_proxy/api/ai/agent-plugins', methods: ['GET', 'PUT', 'DELETE'] },
   { path: '/_redeven_proxy/api/ai/agent-plugins/prepare', methods: ['POST'] },

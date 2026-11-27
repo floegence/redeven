@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"math"
 	"strconv"
@@ -13,12 +14,43 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/floret/v7/threadquery"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/session"
 )
 
+var ErrSideCreationDisabled = errors.New("new side conversations are disabled")
+
+func (s *Service) sideCreationEnabled() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cfg != nil && s.cfg.SideThreadCreationEnabled
+}
+
+// Catalog projections have already excluded all managed conversations in a batch.
+type ordinaryCatalogPageKey struct{}
+
+func (s *Service) sideCapability(ctx context.Context, th *threadstore.ThreadSettings) (string, error) {
+	if _, plugin := pluginScope(ctx); plugin || th.ParentThreadID != "" || th.SideOfThreadID != "" || s.threadRuntime == nil {
+		return "", nil
+	}
+	if _, supported := s.threadRuntime.(flruntime.ThreadForkOriginReader); !supported {
+		return "", nil
+	}
+	if known, _ := ctx.Value(ordinaryCatalogPageKey{}).(bool); !known && (s.pluginCreation != nil || s.pluginFlower != nil) {
+		ordinary, err := s.ordinaryThreadSettings(ctx, []threadstore.ThreadSettings{*th})
+		if err != nil || len(ordinary) == 0 {
+			return "", err
+		}
+	}
+	if s.sideCreationEnabled() {
+		return "create", nil
+	}
+	return "existing_only", nil
+}
+
 func (s *Service) sideThreadParent(ctx context.Context, meta *session.Meta, parent string) (*threadstore.ThreadSettings, error) {
-	if _, scoped := pluginScope(ctx); scoped || meta == nil || meta.UserPublicID == "" {
+	if _, scoped := pluginScope(ctx); scoped || sideCreator(meta) == "" {
 		return nil, sql.ErrNoRows
 	}
 	p, err := s.threadSettingsForRead(ctx, meta, parent)
@@ -42,15 +74,66 @@ func (s *Service) sideThreadAccess(ctx context.Context, meta *session.Meta, pare
 	if _, err := s.sideThreadParent(ctx, meta, parent); err != nil {
 		return nil, err
 	}
+	return s.bindSidePrincipal(ctx, meta, parent, child)
+}
+
+func sideCreator(meta *session.Meta) string {
+	owner := meta.PersonalOwner()
+	if owner.Environment == "" || owner.Namespace == "" || strings.TrimSpace(owner.User) != owner.User {
+		return ""
+	}
+	return owner.User
+}
+
+func sideUserHash(user string) string {
+	digest := sha256.Sum256([]byte(user))
+	return hex.EncodeToString(digest[:])
+}
+
+func (s *Service) bindSidePrincipal(ctx context.Context, meta *session.Meta, parent, child string) (context.Context, error) {
 	bound, err := s.threadsDB.BindSideThread(ctx, meta.EndpointID, meta.NamespacePublicID, parent, child)
 	if err != nil {
 		return nil, err
 	}
-	return context.WithValue(bound, sideSessionKey{}, sideSession{user: meta.UserPublicID, endpoint: meta.EndpointID, namespace: meta.NamespacePublicID, parent: parent, child: child}), nil
+	settings, err := s.threadsDB.GetThreadSettings(bound, meta.EndpointID, child)
+	if err != nil {
+		return nil, err
+	}
+	creator := sideCreator(meta)
+	if settings == nil || creator == "" {
+		return nil, sql.ErrNoRows
+	}
+	if settings.SideUserPublicID == "" {
+		// Legacy authority records identify the transport user. A distinct
+		// personal profile cannot use that identity to claim an older row.
+		if creator != meta.UserPublicID {
+			return nil, sql.ErrNoRows
+		}
+		if _, found, err := s.sideFirstInput(bound, parent, child); err != nil || !found {
+			if err != nil {
+				return nil, err
+			}
+			return nil, sql.ErrNoRows
+		}
+		key, err := s.sideFirstSendKey(bound, parent, child)
+		if err != nil {
+			return nil, err
+		}
+		ok, err := s.threadsDB.RecoverSidePrincipal(bound, meta.EndpointID, meta.NamespacePublicID, parent, child, meta.UserPublicID, string(key))
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, sql.ErrNoRows
+		}
+	} else if settings.SideUserPublicID != creator {
+		return nil, sql.ErrNoRows
+	}
+	return context.WithValue(bound, sideSessionKey{}, sideSession{creator: creator, user: meta.UserPublicID, endpoint: meta.EndpointID, namespace: meta.NamespacePublicID, parent: parent, child: child}), nil
 }
 
 type sideSessionKey struct{}
-type sideSession struct{ user, endpoint, namespace, parent, child string }
+type sideSession struct{ creator, user, endpoint, namespace, parent, child string }
 
 func sideSessionFromContext(ctx context.Context) (sideSession, bool) {
 	if ctx == nil {
@@ -74,7 +157,7 @@ func (s *Service) runScopeForThread(ctx context.Context, meta *session.Meta, set
 	if settings.SideOfThreadID == "" && !scoped {
 		return nil, nil
 	}
-	if !scoped || side.child != settings.ThreadID || side.parent != settings.SideOfThreadID || side.user != meta.UserPublicID || side.endpoint != meta.EndpointID || side.namespace != meta.NamespacePublicID {
+	if !scoped || side.child != settings.ThreadID || side.parent != settings.SideOfThreadID || side.creator != sideCreator(meta) || side.user != meta.UserPublicID || side.endpoint != meta.EndpointID || side.namespace != meta.NamespacePublicID {
 		return nil, errReadPermissionDenied
 	}
 	principal := *meta
@@ -147,9 +230,11 @@ type StartSideTurnRequest struct {
 }
 
 type SideTurnPassage struct {
-	ItemID string `json:"item_id"`
-	Label  string `json:"label"`
-	Text   string `json:"text"`
+	ItemID        string `json:"item_id"`
+	SourceSHA256  string `json:"source_sha256"`
+	ReuseSnapshot bool   `json:"reuse_snapshot,omitempty"`
+	Label         string `json:"label"`
+	Text          string `json:"text"`
 }
 
 // The client freezes these fields and a fresh nonce once per submit. Length
@@ -168,6 +253,8 @@ func (req StartSideTurnRequest) boundRequestID(parent string) string {
 	}
 	for _, p := range req.Passages {
 		field(p.ItemID)
+		field(p.SourceSHA256)
+		field(strconv.FormatBool(p.ReuseSnapshot))
 		field(p.Label)
 		field(p.Text)
 	}
@@ -192,7 +279,10 @@ func (req StartSideTurnRequest) frozenInput(parent string) (RunInput, error) {
 	if len(req.Passages) > 0 {
 		action := &ContextActionEnvelope{SchemaVersion: ContextActionSchemaVersion, ActionID: contextActionAskFlowerID, Provider: contextActionFlowerProvider, Target: ContextActionTarget{TargetID: "current", Locality: contextActionLocalityAuto}, Source: ContextActionSource{Surface: contextActionSurfaceComposer}, Presentation: ContextActionPresentation{Label: "Quoted passage", Priority: 100}}
 		for _, p := range req.Passages {
-			if p.ItemID == "" {
+			if p.ItemID == "" || len(p.SourceSHA256) != 64 {
+				return RunInput{}, ErrInvalidContextAction
+			}
+			if _, err := hex.DecodeString(p.SourceSHA256); err != nil {
 				return RunInput{}, ErrInvalidContextAction
 			}
 			action.Context = append(action.Context, ContextActionContextItem{Kind: contextActionKindReferenceSnapshot, ReferenceSnapshot: &ContextActionReferenceSnapshot{Kind: "text", Label: p.Label, Text: p.Text}})
@@ -217,30 +307,95 @@ func sideRequestKey(kind, clientID string) string {
 	return "side-" + kind + "-" + hex.EncodeToString(h[:])
 }
 
+var ErrSidePassageChanged = errors.New("the selected message changed; confirm the saved passage or select again")
+
+// Index identifies the passage in the submitted command, not a current history position.
+type SidePassageChangedError struct{ Index int }
+
+func (*SidePassageChangedError) Error() string { return ErrSidePassageChanged.Error() }
+func (*SidePassageChangedError) Unwrap() error { return ErrSidePassageChanged }
+
+func (s *Service) checkSidePassages(ctx context.Context, meta *session.Meta, parent string, passages []SideTurnPassage) error {
+	for i, p := range passages {
+		if p.ReuseSnapshot {
+			continue
+		}
+		scope, err := s.flowerHistoryScope(ctx, meta, parent)
+		if err != nil {
+			return err
+		}
+		reader, ok := s.threadRuntime.(flruntime.ThreadItemPageReader)
+		if !ok {
+			return flruntime.ErrUnsupportedStoreCapability
+		}
+		page, err := reader.ItemPage(ctx, scope, flruntime.ThreadItemPageInput{ThreadID: identity.ThreadID(parent), AnchorID: p.ItemID, Direction: flruntime.ThreadWindowAround, Limit: 1})
+		if errors.Is(err, threadquery.ErrRecordUnavailable) {
+			return &SidePassageChangedError{Index: i}
+		}
+		if err != nil {
+			return err
+		}
+		if len(page.Items) != 1 || page.Items[0].ID != p.ItemID {
+			return &SidePassageChangedError{Index: i}
+		}
+		item := page.Items[0]
+		if item.Live || item.Kind != flruntime.ThreadItemUser && item.Kind != flruntime.ThreadItemAssistant {
+			return ErrInvalidContextAction
+		}
+		text := item.Text
+		if item.Body != nil {
+			raw, err := s.GetFlowerHistoryItem(ctx, meta, parent, p.ItemID)
+			if err != nil {
+				return err
+			}
+			var public struct {
+				Text string `json:"text"`
+			}
+			if err := json.Unmarshal(raw, &public); err != nil {
+				return err
+			}
+			text = public.Text
+		}
+		sum := sha256.Sum256([]byte(text))
+		if hex.EncodeToString(sum[:]) != p.SourceSHA256 {
+			return &SidePassageChangedError{Index: i}
+		}
+	}
+	return nil
+}
+
 // startSideTurn assigns the same digest to disjoint fork/send namespaces.
 // Neither the catalog row nor an upload claim proves that the first send ran.
-func (s *Service) sideFirstInput(ctx context.Context, parent, child string) (flruntime.UserInput, bool, error) {
+func (s *Service) sideFirstSendKey(ctx context.Context, parent, child string) (flruntime.RequestKey, error) {
 	id := identity.ThreadID(child)
 	origins, ok := s.threadRuntime.(flruntime.ThreadForkOriginReader)
 	if !ok {
-		return flruntime.UserInput{}, false, flruntime.ErrUnsupportedStoreCapability
+		return "", flruntime.ErrUnsupportedStoreCapability
 	}
 	origin, found, err := origins.ReadForkOrigin(ctx, id)
 	if err != nil {
-		return flruntime.UserInput{}, false, err
+		return "", err
 	}
 	digest, ok := strings.CutPrefix(string(origin.RequestKey), "side-fork-")
 	if !found || !origin.ReferenceHistory || origin.SourceThreadID.String() != parent || !ok || len(digest) != 64 {
-		return flruntime.UserInput{}, false, threadstore.ErrCanonicalThreadSettingsConflict
+		return "", threadstore.ErrCanonicalThreadSettingsConflict
 	}
 	if _, err := hex.DecodeString(digest); err != nil {
-		return flruntime.UserInput{}, false, threadstore.ErrCanonicalThreadSettingsConflict
+		return "", threadstore.ErrCanonicalThreadSettingsConflict
+	}
+	return flruntime.RequestKey("side-send-" + digest), nil
+}
+
+func (s *Service) sideFirstInput(ctx context.Context, parent, child string) (flruntime.UserInput, bool, error) {
+	key, err := s.sideFirstSendKey(ctx, parent, child)
+	if err != nil {
+		return flruntime.UserInput{}, false, err
 	}
 	sends, ok := s.threadRuntime.(flruntime.ThreadSendReader)
 	if !ok {
 		return flruntime.UserInput{}, false, flruntime.ErrUnsupportedStoreCapability
 	}
-	return sends.LookupSend(ctx, flruntime.LookupSendInput{ThreadID: id, RequestKey: flruntime.RequestKey("side-send-" + digest)})
+	return sends.LookupSend(ctx, flruntime.LookupSendInput{ThreadID: identity.ThreadID(child), RequestKey: key})
 }
 
 // OpenSideThread binds a single published destination. Transports reuse
@@ -285,17 +440,23 @@ func (s *Service) ListSideThreads(ctx context.Context, meta *session.Meta, paren
 	}
 	out := &ListThreadsResponse{Threads: []ThreadView{}}
 	for {
-		page, err := s.threadsDB.SideSettingsPage(ctx, meta.EndpointID, meta.NamespacePublicID, parent, position, after, limit+1)
+		page, err := s.threadsDB.SideSettingsPage(ctx, meta.EndpointID, meta.NamespacePublicID, parent, sideCreator(meta), position, after, limit+1)
 		if err != nil {
 			return nil, err
 		}
 		for _, settings := range page {
 			after, position = settings.ThreadID, max(settings.SettingsCreatedAtUnixMs, settings.InteractionAtUnixMs)
-			bound, err := s.threadsDB.BindSideThread(ctx, meta.EndpointID, meta.NamespacePublicID, parent, after)
+			bound, err := s.bindSidePrincipal(ctx, meta, parent, after)
+			if errors.Is(err, sql.ErrNoRows) || errors.Is(err, flruntime.ErrThreadDeleted) {
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
 			first, found, err := s.sideFirstInput(bound, parent, after)
+			if errors.Is(err, flruntime.ErrThreadDeleted) {
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -346,7 +507,7 @@ func (s *Service) StartSideTurn(ctx context.Context, meta *session.Meta, parent 
 		return empty, err
 	}
 	defer unlock()
-	dest, err := s.ForkThreadWithOptions(ctx, meta, parent, ForkThreadRequest{sideThread: true, ClientRequestID: sideRequestKey("fork", req.ClientRequestID)})
+	dest, err := s.ForkThreadWithOptions(ctx, meta, parent, ForkThreadRequest{sideThread: true, sidePassages: req.Passages, ClientRequestID: sideRequestKey("fork", req.ClientRequestID)})
 	if err != nil {
 		return empty, err
 	}
@@ -354,7 +515,7 @@ func (s *Service) StartSideTurn(ctx context.Context, meta *session.Meta, parent 
 	if err != nil {
 		return empty, err
 	}
-	ack, err := s.SendUserTurn(bound, meta, SendUserTurnRequest{ThreadID: dest.ThreadID, ClientRequestID: sideRequestKey("send", req.ClientRequestID), StorageGeneration: req.StorageGeneration, Input: input, StagingScopeID: req.StagingScopeID, StagingCapability: req.StagingCapability})
+	ack, err := s.admitScopedUserTurn(bound, meta, SendUserTurnRequest{ThreadID: dest.ThreadID, ClientRequestID: sideRequestKey("send", req.ClientRequestID), StorageGeneration: req.StorageGeneration, Input: input, StagingScopeID: req.StagingScopeID, StagingCapability: req.StagingCapability})
 	if err != nil {
 		return empty, err
 	}

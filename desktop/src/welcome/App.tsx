@@ -2905,6 +2905,9 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
       : localEnvironmentEntry();
     return environment;
   });
+  // Preserve the mounted transcript across routine status snapshots. Only a
+  // different incarnation invalidates the captured side-conversation target.
+  const flowerRuntimeStartedAt = createMemo(() => flowerRuntimeEnvironment()?.runtime_started_at_unix_ms);
   const settingsTransferAvailable = (owner: DesktopEnvironmentEntry | null | undefined) => {
     const current = snapshot().environments.find(entry => entry.id === owner?.id);
     return !!owner && !!current
@@ -6652,6 +6655,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
                     signal: lifetime.signal,
                     runtimeEnvironmentID: environmentID === 'default' ? undefined : environmentID,
                     openMessageURL: openFlowerMessageURL,
+                    sideRuntimeStartedAt: flowerRuntimeStartedAt(),
                     get runtimeDisplayName() { return i18n().t('flowerSurface.runtime.localEnvironment'); },
                     get runtimeSubtitle() { return i18n().t('flowerSurface.runtime.subtitle'); },
                     onSettingsChanged: flowerSettingsChanged,
@@ -6692,6 +6696,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
                         signal: lifetime.signal,
                         openMessageURL: openFlowerMessageURL,
                         runtimeEnvironmentID: environmentID === 'default' ? undefined : environmentID,
+                        sideRuntimeStartedAt: flowerRuntimeStartedAt(),
                         get runtimeDisplayName() { return i18n().t('flowerSurface.runtime.localEnvironment'); },
                         get runtimeSubtitle() { return i18n().t('flowerSurface.runtime.subtitle'); },
                         onSettingsChanged: flowerSettingsChanged,

@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -84,6 +85,24 @@ func validateInlineTurnText(text string) error {
 }
 
 func (s *Service) SendUserTurn(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (SendUserTurnResponse, error) {
+	if side, bound := sideSessionFromContext(ctx); bound {
+		if s == nil || meta == nil || side.child != req.ThreadID || side.creator != sideCreator(meta) || side.user != meta.UserPublicID || side.endpoint != meta.EndpointID || side.namespace != meta.NamespacePublicID {
+			return SendUserTurnResponse{}, sql.ErrNoRows
+		}
+		unlock, err := s.lockSideThreadFamily(ctx, side.endpoint, side.parent)
+		if err != nil {
+			return SendUserTurnResponse{}, err
+		}
+		defer unlock()
+		ctx, err = s.OpenSideThread(ctx, meta, side.parent, side.child)
+		if err != nil {
+			return SendUserTurnResponse{}, err
+		}
+	}
+	return s.admitScopedUserTurn(ctx, meta, req)
+}
+
+func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (SendUserTurnResponse, error) {
 	if s == nil {
 		return SendUserTurnResponse{}, errors.New("nil service")
 	}

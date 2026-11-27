@@ -8,6 +8,9 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"github.com/floegence/floret/v7/identity"
+	flruntime "github.com/floegence/floret/v7/runtime"
 )
 
 func openTaskFilesRoot(state string) (*os.Root, error) {
@@ -60,10 +63,56 @@ func (s *Service) removeUnpublishedForkFiles(ctx context.Context, thread string)
 	if readErr != nil || source == nil {
 		return readErr
 	}
+	if source.SideRequestKey != "" {
+		keep, err := s.recoverableSideSnapshot(ctx, *source, thread, false)
+		if err != nil || keep {
+			return err
+		}
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return base.RemoveAll(thread)
+}
+
+func (s *Service) recoverableSideSnapshot(ctx context.Context, origin taskForkSource, name string, staging bool) (bool, error) {
+	reader, ok := s.threadRuntime.(flruntime.ThreadForkReader)
+	if !ok {
+		return false, flruntime.ErrUnsupportedStoreCapability
+	}
+	id, found, err := reader.LookupFork(ctx, flruntime.ForkThreadInput{ReferenceHistory: true, SourceThreadID: identity.ThreadID(origin.ThreadID), SourceItemID: origin.SourceItemID, RequestKey: flruntime.RequestKey(origin.SideRequestKey)})
+	if errors.Is(err, flruntime.ErrThreadDeleted) {
+		return false, nil
+	}
+	if err != nil || !found {
+		return false, err
+	}
+	if (!staging && id.String() != name) || (staging && forkTaskStagingName(origin.ThreadID, origin.SideRequestKey) != name) {
+		return false, errors.New("side snapshot identity mismatch")
+	}
+	return true, nil
+}
+
+func (s *Service) sweepForkStage(ctx context.Context, base *os.Root, name string) error {
+	root, err := openTaskDirectory(base, name, false)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	origin, err := readTaskForkSource(root)
+	root.Close()
+	if err != nil {
+		return err
+	}
+	if origin != nil && origin.SideRequestKey != "" {
+		keep, err := s.recoverableSideSnapshot(ctx, *origin, name, true)
+		if err != nil || keep {
+			return err
+		}
+	}
+	return base.RemoveAll(name)
 }
 
 // Stream directory names in bounded batches. No resource ledger, historical
@@ -102,7 +151,7 @@ func (s *Service) sweepUnpublishedForkFiles(ctx context.Context) error {
 			}
 			hash, decodeErr := hex.DecodeString(strings.TrimPrefix(name, ".fork-"))
 			if strings.HasPrefix(name, ".fork-") && decodeErr == nil && len(hash) == 32 {
-				err = base.RemoveAll(name)
+				err = s.sweepForkStage(ctx, base, name)
 			} else {
 				err = s.removeUnpublishedForkFiles(ctx, name)
 			}

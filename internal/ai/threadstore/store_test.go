@@ -49,6 +49,7 @@ ORDER BY name
 		"settings_created_at_unix_ms",
 		"settings_updated_at_unix_ms",
 		"side_of_thread_id",
+		"side_user_public_id",
 		"thread_id",
 		"working_dir",
 		"working_dir_bound",

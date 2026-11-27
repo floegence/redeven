@@ -129,6 +129,7 @@ export type LocalEnvironmentFlowerSurfaceAdapterOptions = Readonly<{
   openMessageURL?: FlowerSurfaceAdapter['openMessageURL'];
   runtimeEnvironmentID?: string;
   expectedRuntimeStartedAt?: number;
+  sideRuntimeStartedAt?: number;
   directoryFavoritesClient?: ReturnType<typeof createDirectoryFavoritesClient>;
   modelReadResource?: FlowerModelReadResource;
   runtimeDisplayName?: string;
@@ -306,6 +307,7 @@ async function runtimeJSON<T>(
 export function runtimeFlowerStreamFetch(
   bridge: DesktopSettingsBridge,
   streamID: string,
+  target?: Pick<RuntimeFlowerStreamRequest, 'environment_id' | 'expected_runtime_started_at_unix_ms'>,
 ): typeof globalThis.fetch {
   return async (input, init) => {
     const path = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -350,7 +352,7 @@ export function runtimeFlowerStreamFetch(
       throw init.signal.reason;
     }
     init?.signal?.addEventListener('abort', abort, { once: true });
-    const started = await bridge.startRuntimeFlowerStream({ stream_id: streamID, path });
+    const started = await bridge.startRuntimeFlowerStream({ stream_id: streamID, path, ...target }).catch(error => { cleanup(true); throw error; });
     if (!started.ok) {
       cleanup(false);
       throw runtimeFlowerError(started.error, 'transport_unknown');
@@ -796,6 +798,12 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     if (!(media.bytes instanceof Uint8Array)) throw new Error('Attachment preview is unavailable.');
     return new Blob([new Uint8Array(media.bytes)], { type: media.mime_type });
   };
+  const sideTarget = options.runtimeEnvironmentID && (options.sideRuntimeStartedAt ?? options.expectedRuntimeStartedAt)
+    ? {environment_id: options.runtimeEnvironmentID, expected_runtime_started_at_unix_ms: options.sideRuntimeStartedAt ?? options.expectedRuntimeStartedAt} : undefined;
+  const sideBridge: DesktopSettingsBridge = { ...bridge, requestRuntimeFlower: request => {
+    if (!sideTarget) throw Object.assign(new Error('Side conversation runtime is unavailable.'), {status: 409});
+    return bridge.requestRuntimeFlower({...request, ...sideTarget});
+  } };
   const resource = options.modelReadResource ?? createDesktopFlowerModelReadResource(bridge, () => options.runtimeEnvironmentID ?? 'default', options.runtimeEnvironmentID);
   const preferences = createFlowerConversationPreferenceClient({
     load: signal => runtimeJSON<FlowerConversationPreferences>(bridge, 'GET', '/_redeven_proxy/api/ai/conversation_preferences', undefined, undefined, options.runtimeEnvironmentID, signal),
@@ -825,6 +833,15 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         page: (id, input, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-page`, input, undefined, options.runtimeEnvironmentID, signal),
         locate: (id, key, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-locate`, key, undefined, options.runtimeEnvironmentID, signal),
         details: (id, input, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-details`, input, undefined, options.runtimeEnvironmentID, signal),
+      },
+      sideRequest: sideTarget ? (method, path, body, staging, signal) => runtimeJSON(sideBridge, method, path, body, staging, options.runtimeEnvironmentID, signal) : undefined,
+      connectSideStream: async function* (path, signal) {
+        options.signal?.throwIfAborted();
+        if (!sideTarget || options.isAvailable?.() === false) throw Object.assign(new Error('Side conversation runtime is unavailable.'), {status:409});
+        const lifetime = options.signal ? AbortSignal.any([options.signal, signal]) : signal;
+        const streamID = `flower-${crypto.randomUUID()}`;
+        try { yield* fetchServerSentEvents(path, {method:'GET', signal:lifetime, fetch:runtimeFlowerStreamFetch(bridge, streamID, sideTarget)}); }
+        finally { bridge.cancelRuntimeFlowerStream(streamID); }
       },
       readParentEvents: (threadID, query, signal) => runtimeJSON(bridge, 'POST', '/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/subagent-events', query, undefined, options.runtimeEnvironmentID, signal),
       listThreads: input => runtimeJSON(bridge, 'GET', '/_redeven_proxy/api/ai/threads?' + new URLSearchParams({ limit: String(input?.limit ?? 25), ...(input?.cursor ? { cursor: input.cursor } : {}) }), undefined, undefined, options.runtimeEnvironmentID, input?.signal),

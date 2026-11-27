@@ -13,9 +13,11 @@ import (
 //   - Secrets (api keys) must never be stored in this config. Keys are managed via a separate local secrets file.
 //   - Field names are snake_case to match the rest of the runtime config surface.
 type AIConfig struct {
-	ModelSources         string            `json:"model_sources,omitempty"`
-	PreviousModels       *AIModelProfile   `json:"previous_models,omitempty"`
-	RetiredModelBindings map[string]string `json:"retired_model_bindings,omitempty"`
+	// The rollout switch controls new side forks only, never access to existing conversations.
+	SideThreadCreationEnabled bool              `json:"side_thread_creation_enabled,omitempty"`
+	ModelSources              string            `json:"model_sources,omitempty"`
+	PreviousModels            *AIModelProfile   `json:"previous_models,omitempty"`
+	RetiredModelBindings      map[string]string `json:"retired_model_bindings,omitempty"`
 	// Providers is the provider registry available to the runtime and UI.
 	//
 	// Notes:

@@ -73,12 +73,12 @@ func (service *Service) OrphanCanonicalRootIssueCount() int {
 }
 
 func (service *Service) orphanRootInventory(ctx context.Context) ([]flruntime.ThreadSummary, []identity.ThreadID, error) {
-	return service.classifyRootInventory(ctx, "")
+	return service.classifyRootInventory(ctx, "", nil)
 }
 
 // Deletion also checks unpublished canonical destinations. Never cancel the
 // parent just to discover that its confirmed deletion scope has changed.
-func (service *Service) classifyRootInventory(ctx context.Context, deletingParent string) ([]flruntime.ThreadSummary, []identity.ThreadID, error) {
+func (service *Service) classifyRootInventory(ctx context.Context, deletingParent string, visit func(sideFamilyMember) error) ([]flruntime.ThreadSummary, []identity.ThreadID, error) {
 	if service == nil || service.threadRuntime == nil || service.threadsDB == nil {
 		return nil, nil, errors.New("canonical root maintenance is unavailable")
 	}
@@ -108,7 +108,12 @@ func (service *Service) classifyRootInventory(ctx context.Context, deletingParen
 		}
 		for _, settings := range page {
 			if deletingParent != "" && settings.SideOfThreadID == deletingParent {
-				return nil, nil, ErrSideThreadsRequireConfirmation
+				if visit == nil {
+					return nil, nil, ErrSideThreadsRequireConfirmation
+				}
+				if err := visit(sideFamilyMember{id: settings.ThreadID}); err != nil {
+					return nil, nil, err
+				}
 			}
 			owned[strings.TrimSpace(settings.ThreadID)] = struct{}{}
 		}
@@ -130,7 +135,12 @@ func (service *Service) classifyRootInventory(ctx context.Context, deletingParen
 			}
 			if found && origin.ReferenceHistory {
 				if deletingParent != "" && origin.SourceThreadID.String() == deletingParent {
-					return nil, nil, ErrSideThreadsRequireConfirmation
+					if visit == nil {
+						return nil, nil, ErrSideThreadsRequireConfirmation
+					}
+					if err := visit(sideFamilyMember{id: root.ID.String(), unpublishedKey: string(origin.RequestKey)}); err != nil {
+						return nil, nil, err
+					}
 				}
 				// Only its parent-scoped first-send command may resume publication.
 				continue

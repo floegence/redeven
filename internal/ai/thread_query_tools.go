@@ -60,7 +60,7 @@ func (s *Service) threadQueryScope(ctx context.Context, meta *session.Meta, canv
 		return threadquery.Scope{}, errors.New("threads store not ready")
 	}
 	if side, scoped := sideSessionFromContext(ctx); scoped {
-		if meta.UserPublicID != side.user || meta.EndpointID != side.endpoint || meta.NamespacePublicID != side.namespace {
+		if sideCreator(meta) != side.creator || meta.UserPublicID != side.user || meta.EndpointID != side.endpoint || meta.NamespacePublicID != side.namespace {
 			return threadquery.Scope{}, errReadPermissionDenied
 		}
 		if _, err := s.sideThreadAccess(ctx, meta, side.parent, side.child); err != nil {

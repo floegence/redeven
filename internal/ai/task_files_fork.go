@@ -15,8 +15,10 @@ import (
 const taskForkSourceFile = ".fork-source.json"
 
 type taskForkSource struct {
-	ThreadID     string `json:"thread_id"`
-	SourceItemID string `json:"source_item_id,omitempty"`
+	ThreadID       string `json:"thread_id"`
+	SourceItemID   string `json:"source_item_id,omitempty"`
+	SideRequestKey string `json:"side_request_key,omitempty"`
+	SideUserHash   string `json:"side_user_hash,omitempty"`
 }
 
 func forkTaskStagingName(sourceID, requestKey string) string {
@@ -27,8 +29,13 @@ func forkTaskStagingName(sourceID, requestKey string) string {
 // stageForkTaskFiles prepares a private copy. Only complete directories are
 // renamed into a thread root, before settings publish the fork to the product.
 func stageForkTaskFiles(ctx context.Context, state, sourceID, requestKey, item string, owned ...bool) (*os.Root, string, func(), error) {
+	return stageForkSnapshot(ctx, state, requestKey, taskForkSource{ThreadID: sourceID, SourceItemID: item}, len(owned) > 0 && owned[0])
+}
+
+func stageForkSnapshot(ctx context.Context, state, requestKey string, origin taskForkSource, owned bool) (*os.Root, string, func(), error) {
+	sourceID := origin.ThreadID
 	var err error
-	if len(owned) > 0 && owned[0] {
+	if owned {
 		_, err = existingTaskFiles(state, sourceID)
 	} else {
 		_, err = prepareTaskFiles(state, sourceID)
@@ -77,7 +84,7 @@ func stageForkTaskFiles(ctx context.Context, state, sourceID, requestKey, item s
 			return fail(fmt.Errorf("working file changed while forking: %s", name))
 		}
 	}
-	encoded, err := json.Marshal(taskForkSource{ThreadID: sourceID, SourceItemID: item})
+	encoded, err := json.Marshal(origin)
 	if err != nil {
 		return fail(err)
 	}
@@ -117,6 +124,10 @@ func publishForkTaskFiles(ctx context.Context, base *os.Root, staging, sourceID,
 }
 
 func publishedForkTaskFiles(base *os.Root, sourceID, targetID, item string) (bool, error) {
+	return matchesForkTaskSnapshot(base, targetID, taskForkSource{ThreadID: sourceID, SourceItemID: item})
+}
+
+func matchesForkTaskSnapshot(base *os.Root, targetID string, expected taskForkSource) (bool, error) {
 	info, err := base.Lstat(targetID)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
@@ -136,10 +147,38 @@ func publishedForkTaskFiles(base *os.Root, sourceID, targetID, item string) (boo
 	if err != nil {
 		return false, err
 	}
-	if previous == nil || *previous != (taskForkSource{ThreadID: sourceID, SourceItemID: item}) {
+	if previous == nil || *previous != expected {
 		return false, errors.New("fork working file identity mismatch")
 	}
 	return true, nil
+}
+
+// Replay uses only the copy prepared before the canonical fork. There is no
+// authority to reconstruct that snapshot from today's parent workspace.
+func publishSideForkSnapshot(ctx context.Context, state, child string, origin taskForkSource) error {
+	if !taskFileComponent(child) || child == origin.ThreadID || origin.SideRequestKey == "" {
+		return errors.New("invalid side snapshot identity")
+	}
+	base, err := openTaskFilesParent(state, false)
+	if err != nil {
+		return err
+	}
+	defer base.Close()
+	if ready, err := matchesForkTaskSnapshot(base, child, origin); err != nil || ready {
+		return err
+	}
+	stage := forkTaskStagingName(origin.ThreadID, origin.SideRequestKey)
+	ready, err := matchesForkTaskSnapshot(base, stage, origin)
+	if err != nil {
+		return err
+	}
+	if !ready {
+		return errors.New("original side conversation working files are unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return base.Rename(stage, child)
 }
 
 func inheritForkTaskFiles(ctx context.Context, state, sourceID, targetID, requestKey, item string, owned ...bool) error {

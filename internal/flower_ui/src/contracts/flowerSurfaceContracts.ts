@@ -820,6 +820,7 @@ export type FlowerQueuedTurnAttachment = Readonly<{
 export type FlowerThreadSummary = Omit<FlowerThreadSnapshot, 'read_status'> & { readonly read_status?: FlowerThreadReadStatus };
 
 export type FlowerThreadSnapshot = Readonly<{
+  persistent_side_threads?: 'create' | 'existing_only';
   interaction_at_ms?: number;
   tessiven_canvas_id?: string;
   /** Settings-only placeholder; zero timestamps mean unavailable, never epoch time. */
@@ -1808,6 +1809,7 @@ export type FlowerThreadDeletionReview = Readonly<{
 }>;
 
 export type FlowerSurfaceAdapter = Readonly<{
+  sideConversations?: import('../sideConversation').SideConversationAdapter;
   extensions?: import('../extensions/types').FlowerExtensionsAdapter;
   runtime: FlowerSurfaceRuntimeDescriptor;
   canMutate?: boolean;

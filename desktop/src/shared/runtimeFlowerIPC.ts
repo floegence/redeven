@@ -49,6 +49,8 @@ export type RuntimeFlowerRequestResult = Readonly<
 export type RuntimeFlowerStreamRequest = Readonly<{
   stream_id: string;
   path: string;
+  environment_id?: string;
+  expected_runtime_started_at_unix_ms?: number;
 }>;
 
 export type RuntimeFlowerStreamStartResult = Readonly<{
@@ -83,12 +85,16 @@ export function normalizeRuntimeFlowerStreamID(value: unknown): string | null {
 
 export function normalizeRuntimeFlowerStreamRequest(value: unknown): RuntimeFlowerStreamRequest | null {
   const record = value && typeof value === 'object'
-    ? value as Readonly<{ stream_id?: unknown; path?: unknown }>
+    ? value as Readonly<Record<string, unknown>>
     : null;
   const streamID = normalizeRuntimeFlowerStreamID(record?.stream_id);
   const path = typeof record?.path === 'string' ? record.path : '';
+  const target = record?.environment_id;
+  const started = record?.expected_runtime_started_at_unix_ms;
+  if (target !== undefined && (typeof target !== 'string' || !target.trim() || target.trim() !== target || target.length > 256)) return null;
+  if (started !== undefined && (!target || typeof started !== 'number' || !Number.isSafeInteger(started) || started <= 0)) return null;
   return streamID && path.length <= 4_096 && path.startsWith('/')
-    ? { stream_id: streamID, path }
+    ? { stream_id: streamID, path, ...(target ? {environment_id: target} : {}), ...(started !== undefined ? {expected_runtime_started_at_unix_ms: started} : {}) }
     : null;
 }
 

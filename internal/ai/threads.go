@@ -101,16 +101,24 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 	if err != nil {
 		return ThreadView{}, err
 	}
+	var sideMode string
+	if w == nil && canvasID == "" {
+		sideMode, err = s.sideCapability(ctxOrBackground(ctx), th)
+		if err != nil {
+			return ThreadView{}, err
+		}
+	}
 	return ThreadView{
-		catalogEndpointID:  th.EndpointID,
-		TessivenCanvasID:   canvasID,
-		ThreadID:           strings.TrimSpace(th.ThreadID),
-		ModelID:            strings.TrimSpace(th.ModelID),
-		PermissionType:     permissionTypeString(permissionType),
-		WorkingDir:         workingDir,
-		ProjectDir:         projectDir,
-		RunStatus:          string(RunStateIdle),
-		ReasoningSelection: reasoningSelection,
+		catalogEndpointID:     th.EndpointID,
+		TessivenCanvasID:      canvasID,
+		ThreadID:              strings.TrimSpace(th.ThreadID),
+		ModelID:               strings.TrimSpace(th.ModelID),
+		PermissionType:        permissionTypeString(permissionType),
+		WorkingDir:            workingDir,
+		ProjectDir:            projectDir,
+		RunStatus:             string(RunStateIdle),
+		ReasoningSelection:    reasoningSelection,
+		PersistentSideThreads: sideMode,
 		// Model capability is live catalog state. Read projections preserve the
 		// stored selection and let the current model catalog decorate it in UI.
 		ReasoningCapability: config.AIReasoningCapability{},
@@ -623,6 +631,7 @@ func (s *Service) unavailableThreadSummary(ctx context.Context, settings *thread
 		return ThreadView{}, err
 	}
 	view.RunStatus = "read_only"
+	view.PersistentSideThreads = ""
 	code := "summary_read_failed"
 	if errors.Is(cause, flruntime.ErrAuthorityCorrupt) {
 		code = "authority_corrupt"
@@ -667,6 +676,9 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 	}
 	out := &ListThreadsResponse{Threads: make([]ThreadView, 0, len(list)), NextCursor: strings.TrimSpace(next)}
 	sharedWritable := viewer != nil && s.writesSharedWorkspace(ctx, viewer)
+	if _, plugin := pluginScope(ctx); !plugin {
+		ctx = context.WithValue(ctxOrBackground(ctx), ordinaryCatalogPageKey{}, true)
+	}
 	for _, row := range rows {
 		t := settings[row.ThreadID]
 		threadID := t.ThreadID
@@ -1278,6 +1290,16 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		return nil, err
 	}
 	// Serialize fork preparation with source filesystem effects and cleanup.
+	if req.sideThread {
+		// Parent edits take this lock as well. A selection version is a guard
+		// on a new fork, never the item at which to cut reference history.
+		var unlock func()
+		_, source, unlock, err = s.lockCanonicalThreadSettingsMutation(ctx, endpointID, sourceThreadID)
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+	}
 	releaseFiles, err := s.taskFiles.freeze(ctxOrBackground(ctx), sourceThreadID)
 	if err != nil {
 		return nil, err
@@ -1295,6 +1317,9 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	if err != nil {
 		return nil, err
 	}
+	if req.sideThread && !found && !s.sideCreationEnabled() {
+		return nil, ErrSideCreationDisabled
+	}
 	releaseStage, err := s.taskFiles.freeze(ctxOrBackground(ctx), forkTaskStagingName(sourceThreadID, clientRequestID))
 	if err != nil {
 		return nil, err
@@ -1302,16 +1327,30 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	defer releaseStage()
 	var stagedRoot *os.Root
 	var staging string
+	origin := taskForkSource{ThreadID: sourceThreadID, SourceItemID: input.SourceItemID}
+	if req.sideThread {
+		origin.SideRequestKey = clientRequestID
+		origin.SideUserHash = sideUserHash(sideCreator(meta))
+	}
 	if !found {
+		if err := s.checkSidePassages(ctx, meta, sourceThreadID, req.sidePassages); err != nil {
+			return nil, err
+		}
 		if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
 			return nil, ErrThreadBusy
 		}
 		var discard func()
-		stagedRoot, staging, discard, err = stageForkTaskFiles(ctxOrBackground(ctx), s.stateDir, sourceThreadID, clientRequestID, input.SourceItemID, source.WorkspaceReady)
+		stagedRoot, staging, discard, err = stageForkSnapshot(ctxOrBackground(ctx), s.stateDir, clientRequestID, origin, source.WorkspaceReady)
 		if err != nil {
 			return nil, err
 		}
-		defer discard()
+		if req.sideThread {
+			// An unknown Fork outcome may own this exact copy. The sweeper
+			// checks the canonical request before discarding it.
+			defer stagedRoot.Close()
+		} else {
+			defer discard()
+		}
 	}
 	current, err := runtime.Fork(ctxOrBackground(ctx), input)
 	if err != nil {
@@ -1341,7 +1380,9 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		}()
 		// Canonical identity is idempotent; settings publish only after file preparation.
 		// A failed preparation stays unadmitted and the same request can finish it.
-		if stagedRoot != nil {
+		if req.sideThread {
+			err = publishSideForkSnapshot(ctxOrBackground(ctx), s.stateDir, current.ThreadID.String(), origin)
+		} else if stagedRoot != nil {
 			err = publishForkTaskFiles(ctxOrBackground(ctx), stagedRoot, staging, sourceThreadID, current.ThreadID.String(), input.SourceItemID)
 		} else if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
 			return nil, ErrThreadBusy
@@ -1358,6 +1399,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	forked.ThreadID = current.ThreadID.String()
 	if req.sideThread {
 		forked.SideOfThreadID = sourceThreadID
+		forked.SideUserPublicID = sideCreator(meta)
 		forked.InteractionAtUnixMs = 0
 		if existing != nil {
 			return &ThreadView{ThreadID: forked.ThreadID}, nil
@@ -1867,12 +1909,14 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 		return nil
 	}
 	if settings.ParentThreadID == "" && settings.SideOfThreadID == "" {
-		unlock, err := s.lockSideThreadFamily(ctxOrBackground(ctx), endpointID, threadID)
-		if err != nil {
-			return err
+		if !sideFamilyLocked(ctx, s, endpointID, threadID) {
+			unlock, err := s.lockSideThreadFamily(ctxOrBackground(ctx), endpointID, threadID)
+			if err != nil {
+				return err
+			}
+			defer unlock()
 		}
-		defer unlock()
-		if _, _, err := s.classifyRootInventory(ctx, threadID); err != nil {
+		if _, _, err := s.classifyRootInventory(ctx, threadID, nil); err != nil {
 			return err
 		}
 	}
@@ -1938,6 +1982,13 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 	releaseFiles()
 	s.mu.Lock()
 	pool, desktop := s.openAIConnections, s.desktopModelSource
+	if settings.SideOfThreadID != "" {
+		for _, subscriber := range s.flowerLiveSubscribers {
+			if side, ok := sideSessionFromContext(subscriber.observerContext); ok && side.endpoint == endpointID && side.child == threadID {
+				closeFlowerLiveSubscriberLocked(s, subscriber, flowerLiveSubscriberCloseClient)
+			}
+		}
+	}
 	s.mu.Unlock()
 	releaseCtx, releaseCancel := context.WithTimeout(ctxOrBackground(ctx), time.Second)
 	for _, deletedID := range transportThreadIDs {

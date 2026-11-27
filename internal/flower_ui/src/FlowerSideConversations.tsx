@@ -1,0 +1,181 @@
+import { For, Show, createEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import type { FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+import { observeSideConversation, type SideDetail } from './sideConversationObservation';
+import type { FlowerSurfaceCopy } from './copy';
+import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
+import { freezeSideTurn, type FrozenSideTurn, type SideFollowUp, type SidePassage } from './sideConversation';
+
+export type SideSelection = Readonly<{ itemID: string; text: string; source: string; label: string }>;
+type DraftPassage = SideSelection & Readonly<{ reuse?: boolean }>;
+type SideDraft = { question: string; passages: readonly DraftPassage[]; first?: FrozenSideTurn; next?: SideFollowUp; changed?: DraftPassage; busy?: boolean };
+type Location = Readonly<{ parent: string; child: string | null }>;
+
+export function createFlowerSideConversations(options: {
+  parent: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
+}) {
+  const copy = options.copy;
+  const [place, setPlace] = createSignal<Location>();
+  const [rows, setRows] = createSignal<readonly FlowerThreadSnapshot[]>([]);
+  const [cursor, setCursor] = createSignal('');
+  const [detail, setDetail] = createSignal<SideDetail>();
+  const [revision, tick] = createSignal(0);
+  const [reload, refresh] = createSignal(0);
+  const [problem, setProblem] = createSignal('');
+  const [moreBusy, setMoreBusy] = createSignal(false);
+  const [confirmDelete, setConfirmDelete] = createSignal(false);
+  const [incoming, setIncoming] = createSignal<SideSelection>();
+  const [loading, setLoading] = createSignal(false);
+  let focusReturn: HTMLElement | undefined;
+  let panel: HTMLElement | undefined;
+  let textarea: HTMLTextAreaElement | undefined;
+  const drafts = new Map<string, SideDraft>();
+  const draftKey = (p: Location) => JSON.stringify([p.parent, p.child]);
+  const draftFor = (p: Location) => {
+    const key = draftKey(p);
+    let draft = drafts.get(key);
+    if (!draft) { draft = { question: '', passages: [] }; drafts.set(key, draft); }
+    return draft;
+  };
+  const draft = () => { revision(); const p = place(); return p && p.child !== null ? draftFor(p) : undefined; };
+  const changed = () => tick(n => n + 1);
+  const refreshAll = () => refresh(n => n + 1);
+  const clear = () => { setProblem(''); setConfirmDelete(false); setIncoming(undefined); };
+  const current = (p: Location) => options.parent() === p.parent && place() === p;
+  const navigate = (p: Location) => { clear(); setDetail(undefined); setPlace(p); };
+  const openList = (el: HTMLElement) => { const parent = options.parent(); if (!parent) return; focusReturn = el; navigate({ parent, child: null }); };
+  const openDraft = (selection?: SideSelection, el?: HTMLElement) => {
+    const parent = options.parent(); if (!parent || (!options.canCreate() && !drafts.get(draftKey({parent,child:''}))?.first)) return;
+    if (el) focusReturn = el;
+    const p = { parent, child: '' }; navigate(p);
+    const d = draftFor(p);
+    if (selection && (d.question || d.passages.length || d.first || d.busy)) setIncoming(selection);
+    else if (selection) d.passages = [selection];
+    changed(); queueMicrotask(() => { if (current(p)) textarea?.focus({preventScroll:true}); });
+  };
+  const close = () => { clear(); setPlace(undefined); setDetail(undefined); if (focusReturn?.isConnected) focusReturn.focus({preventScroll:true}); };
+  const fail = (e:unknown) => setProblem(e instanceof Error ? e.message : copy().chat.loadErrorTitle);
+  const active = () => Boolean(place() && place()!.parent === options.parent());
+  const editLocked = () => { const d = draft(); return !d || d.busy || Boolean(d.first || d.next) || options.adapter().canMutate === false; };
+  let listRead: AbortController | undefined;
+  createEffect(() => {
+    const parent = options.parent(), adapter = options.adapter().sideConversations; reload();
+    listRead?.abort(); const read = new AbortController(); listRead = read;
+    const old = untrack(place);
+    if (old && old.parent !== parent) { clear(); setPlace(undefined); setDetail(undefined); }
+    setRows([]); setCursor(''); setMoreBusy(false);
+    if (parent && adapter) void adapter.list(parent, '', read.signal).then(page => {
+      if (!read.signal.aborted) { setRows(page.threads); setCursor(page.next_cursor || ''); }
+    }).catch(e => { if (!read.signal.aborted && place()?.parent === parent) fail(e); });
+    onCleanup(() => read.abort());
+  });
+  const more = async () => {
+    const controller = listRead, parent = options.parent(), after = cursor(), adapter = options.adapter().sideConversations;
+    if (!controller || !after || !adapter || moreBusy()) return;
+    setMoreBusy(true);
+    try { const page = await adapter.list(parent, after, controller.signal); if (!controller.signal.aborted) {
+      setRows(prev => [...new Map([...prev, ...page.threads].map(row => [row.thread_id, row])).values()]); setCursor(page.next_cursor || '');
+    }} catch(e) {if (!controller.signal.aborted) fail(e);} finally { if (!controller.signal.aborted) setMoreBusy(false); }
+  };
+  createEffect(() => {
+    const p = place(), adapter = options.adapter().sideConversations, parent = options.parent(); reload();
+    if (!p || !p.child || p.parent !== parent || !adapter) {setLoading(false); return;}
+    setLoading(true);
+    onCleanup(observeSideConversation(adapter, parent, p.child, view => {
+      if (current(p)) {setDetail(view); setLoading(false);}
+    }, error => { if (current(p)) { setDetail(undefined); setLoading(false); fail(error); } }));
+  });
+  const submit = async () => {
+    const p = place(), host = options.adapter(), api = host.sideConversations;
+    if (!p || !current(p) || p.child === null || !api || host.canMutate === false) return;
+    const d = draftFor(p); if (!d.question.trim() || d.busy || d.changed || incoming()) return;
+    d.busy = true; changed(); setProblem('');
+    try {
+      if (!p.child) {
+        if (!d.first) {
+          if (!options.canCreate()) return;
+          const question = d.question, selections = d.passages;
+          const passages: SidePassage[] = await Promise.all(selections.map(async s => ({ item_id: s.itemID, label: s.label, text: s.text,
+            source_sha256: Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.source))), n => n.toString(16).padStart(2,'0')).join(''), reuse_snapshot: s.reuse === true })));
+          d.first = await freezeSideTurn(p.parent, { question, passages, storage_generation: await host.resolveStorageGeneration?.() ?? '', nonce: crypto.randomUUID(), attachment_ids: [], staging_scope_id: '' });
+        }
+        if (!current(p) || host !== options.adapter()) return;
+        const ack = await api.start(p.parent, d.first);
+        drafts.delete(draftKey(p));
+        if (current(p)) navigate({parent:p.parent, child:ack.child_id});
+      } else {
+        d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: crypto.randomUUID(), input: {text: d.question} };
+        if (!current(p) || host !== options.adapter()) return;
+        await api.send(p.parent, p.child, d.next); drafts.delete(draftKey(p));
+      }
+      if (p.parent === options.parent()) refreshAll();
+    } catch (e) {
+      if (d.first && e && typeof e === 'object' && 'code' in e && e.code === 'SIDE_PASSAGE_CHANGED') {
+        const data = 'data' in e ? e.data : undefined;
+        const index = data && typeof data === 'object' && 'passage_index' in data ? data.passage_index : undefined;
+        d.changed = typeof index === 'number' && Number.isSafeInteger(index) ? d.passages[index] : undefined;
+        d.first = undefined;
+        if (!d.changed && current(p)) fail(e);
+      } else {
+        if (d.first && e && typeof e === 'object' && 'code' in e && e.code === 'SIDE_CREATION_DISABLED') d.first = undefined;
+        if (current(p)) fail(e);
+      }
+    } finally { d.busy = false; changed(); }
+  };
+  const remove = async () => {
+    const p = place(), api = options.adapter().sideConversations;
+    if (!p?.child || !api || options.adapter().canMutate === false || draftFor(p).busy) return;
+    const d = draftFor(p); d.busy = true; changed(); setConfirmDelete(false);
+    try { await api.remove(p.parent,p.child); drafts.delete(draftKey(p)); if(current(p)) navigate({parent:p.parent,child:null}); refreshAll(); }
+    catch(e) { if (current(p)) fail(e); } finally {d.busy=false; changed();}
+  };
+  const stop = async () => {
+    const p = place(), view = detail()?.current, api = options.adapter().sideConversations;
+    if (!p?.child || !api || !view?.turn_id || !view.run_id || view.thread_id !== p.child || options.adapter().canMutate === false) return;
+    try { await api.stop(p.parent,p.child,{expected_turn_id:view.turn_id,expected_run_id:view.run_id,client_request_id:crypto.randomUUID()}); if(current(p)) refreshAll(); }
+    catch(e){if(current(p)) fail(e);}
+  };
+  const body = () => <aside class="flower-side-conversation" aria-label={copy().threadList.sideChats} ref={el => {panel=el; queueMicrotask(()=> {if(panel===el && !el.contains(document.activeElement)) el.focus({preventScroll:true});});}} tabIndex={-1}>
+    <header><button type="button" class="flower-header-icon-button" aria-label={copy().settings.backToChat} title={copy().settings.backToChat} onClick={close}><ChevronLeft class="h-4 w-4"/></button>
+      <h2>{place()?.child ? detail()?.thread.title || copy().threadList.sideChats : copy().threadList.sideChats}</h2>
+      <Show when={place()?.child !== null}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.sideChats} title={copy().threadList.sideChats} onClick={() => navigate({parent:options.parent(),child:null})}><Workflow class="h-4 w-4"/></button></Show>
+      <Show when={place()?.child && options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.deleteMenuAction} title={copy().threadList.deleteMenuAction} onClick={() => setConfirmDelete(true)}><Trash class="h-4 w-4"/></button></Show>
+    </header>
+    <Show when={problem()}><div class="flower-side-notice" role="alert">{problem()} <button type="button" class="flower-header-icon-button" aria-label={copy().threadList.refreshLabel} onClick={() => {setProblem('');refreshAll();}}><Refresh class="h-4 w-4"/></button></div></Show>
+    <Show when={place()?.child !== null} fallback={<div class="flower-side-list">
+      <Show when={options.canCreate() || (options.adapter().canMutate !== false && drafts.get(draftKey({parent:options.parent(),child:''}))?.first)}><Button size="sm" variant="ghost" onClick={() => openDraft()}><Plus class="h-4 w-4"/>{copy().threadList.newSideChat}</Button></Show>
+      <For each={rows()}>{row => <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}><span>{row.title || copy().threadList.untitled}</span><small>{copy().threadList.statuses[row.status]}</small><ChevronRight class="h-4 w-4"/></button>}</For>
+      <Show when={cursor()}><Button size="sm" variant="ghost" disabled={moreBusy()} onClick={() => void more()}>{copy().threadList.sideMore}</Button></Show>
+    </div>}>
+      <div class="flower-side-transcript" aria-busy={loading()}>
+        <div class="flower-side-context"><Workflow class="h-4 w-4"/><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
+        <For each={detail()?.thread.messages}>{message => <div class="flower-side-message" data-role={message.role}>
+          <FlowerMarkdownBlock content={message.content} userLineBreaks={message.role === 'user'} streaming={message.live}
+            htmlPreviews={false} mediaEnabled={false} diagramLabels={copy().chat.diagram} copyCodeLabel={copy().chat.copyCode} codeCopiedLabel={copy().chat.codeCopied}/>
+          <For each={message.references}>{ref => <Show when={ref.kind === 'text' && ref.text}><blockquote>{'text' in ref && ref.text}</blockquote></Show>}</For>
+        </div>}</For>
+        <Show when={detail()?.thread.error}>{error => <p role="alert" class="flower-side-notice">{error().message}</p>}</Show>
+      </div>
+      <div class="flower-side-compose">
+        <For each={draft()?.passages}>{s => <div><blockquote>{s.text}<button type="button" aria-label={copy().threadList.cancel} disabled={editLocked()} onClick={() => {
+          const d = draft(); if (!d || editLocked()) return;
+          d.passages = d.passages.filter(v => v !== s); if (d.changed === s) d.changed = undefined; changed();
+        }}><X class="h-3.5 w-3.5"/></button></blockquote>
+          <Show when={draft()?.changed === s}><div class="flower-side-notice" role="alert">{copy().threadList.sideSourceChanged} <Button size="sm" disabled={editLocked()} onClick={()=>{
+            const d = draft(); if (!d || editLocked() || d.changed !== s) return;
+            d.passages = d.passages.map(v => v === s ? {...v, reuse:true} : v); d.changed = undefined; changed();
+          }}><Check class="h-4 w-4"/>{copy().threadList.sideKeep}</Button></div></Show>
+        </div>}</For>
+        <Show when={incoming()}>{s => <div class="flower-side-notice"><blockquote>{s().text}</blockquote><Button size="sm" disabled={editLocked()} onClick={() => {const d=draft(); if(d){d.passages=[...d.passages,s()]; changed(); setIncoming(undefined);}}}>{copy().threadList.addToDraft}</Button> <Button size="sm" variant="ghost" onClick={()=>setIncoming(undefined)}>{copy().threadList.cancel}</Button></div>}</Show>
+        <textarea ref={el => textarea=el} rows={3} placeholder={copy().chat.placeholder} aria-label={copy().chat.placeholder} readOnly={editLocked()} value={draft()?.question || ''}
+          onInput={e => {const d=draft();if(d && !editLocked()){d.question=e.currentTarget.value; changed();}}}
+          onKeyDown={e => {if(e.key==='Enter' && !e.isComposing && !e.shiftKey && !e.repeat){e.preventDefault();void submit();}}}/>
+        <div class="flower-side-compose-actions"><Show when={detail()?.current.activity==='active'}><Button size="sm" variant="ghost" disabled={options.adapter().canMutate === false} onClick={()=>void stop()}>{copy().chat.stop}</Button></Show>
+          <Button size="sm" variant="primary" aria-label={copy().chat.send} title={copy().chat.send} disabled={!draft()?.question.trim() || draft()?.busy || !!draft()?.changed || !!incoming() || (!place()?.child && !draft()?.first && !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}><ArrowUp class="h-4 w-4"/></Button></div>
+      </div>
+    </Show>
+    <ConfirmDialog open={confirmDelete()} onOpenChange={setConfirmDelete} variant="destructive" title={copy().threadList.deleteDialogTitle} confirmText={copy().threadList.deleteConfirm} onConfirm={()=>void remove()}>{copy().threadList.deleteDialogDescription(detail()?.thread.title || copy().threadList.untitled)}</ConfirmDialog>
+  </aside>;
+  return {active, close, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
+}

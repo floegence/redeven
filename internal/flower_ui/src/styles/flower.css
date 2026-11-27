@@ -1370,6 +1370,35 @@
   overflow: hidden;
 }
 
+.flower-component-main[data-side-open] { container: flower-side-host / inline-size; display: flex; }
+.flower-component-main[data-side-open] > [data-flower-panel="chat"] { flex: 1; min-width: 0; }
+.flower-side-conversation { display: flex; flex-direction: column; flex: 0 0 clamp(20rem, 35%, 34rem); min-width: 0; min-height: 0; border-inline-start: 1px solid var(--border); background: var(--flower-chat-surface); }
+.flower-side-conversation > header { display: flex; align-items: center; gap: .375rem; padding: .5rem .75rem; min-height: 2.75rem; border-bottom: 1px solid var(--border); }
+.flower-side-conversation h2 { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--floe-type-body); font-weight: 600; }
+.flower-side-trigger small { font-variant-numeric: tabular-nums; }
+.flower-side-list, .flower-side-transcript { flex: 1; min-height: 0; overflow: auto; padding: .875rem; }
+.flower-side-list { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; }
+.flower-side-row { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; text-align: start; border-radius: .375rem; padding: .5rem; }
+.flower-side-row:hover, .flower-side-row:focus-visible { background: var(--muted); }
+.flower-side-row > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.flower-side-row small, .flower-side-context { color: var(--muted-foreground); font-size: var(--floe-type-caption); }
+.flower-side-context { display: flex; align-items: center; gap: .5rem; padding-block: .25rem .875rem; }
+.flower-side-context svg { flex-shrink: 0; }
+.flower-side-message { margin-block: .75rem; overflow-wrap: anywhere; }
+.flower-side-conversation blockquote { white-space: pre-wrap; }
+.flower-side-message[data-role="user"] { margin-inline-start: 1.5rem; background: var(--muted); border-radius: .5rem; padding: .5rem .75rem; }
+.flower-side-conversation blockquote { border-inline-start: 2px solid var(--primary); margin: .375rem 0; padding-inline-start: .625rem; overflow-wrap: anywhere; color: var(--muted-foreground); }
+.flower-side-compose { margin: .5rem .75rem .75rem; padding: .625rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--flower-chat-surface-elevated); }
+.flower-side-compose:focus-within { border-color: var(--primary); }
+.flower-side-compose > div > blockquote { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; max-height:6rem; overflow:auto; }
+.flower-side-compose textarea { width: 100%; min-height: 3.5rem; max-height: 8rem; resize: vertical; background: transparent; padding: .25rem; }
+.flower-side-compose-actions { display:flex; justify-content:flex-end; gap:.5rem; }
+.flower-side-notice { padding: .5rem .75rem; font-size: var(--floe-type-caption); overflow-wrap:anywhere; }
+@container flower-side-host (max-width: 48rem) {
+  .flower-component-main[data-side-open] > [data-flower-panel="chat"] { display:none; }
+  .flower-side-conversation { flex-basis: 100%; border: 0; }
+}
+
 .flower-chat-shell, .flower-subagent-detail-window, .flower-subagents-dropdown {
   --flower-reading-title: color-mix(in srgb, var(--foreground) 82%, var(--muted-foreground) 18%);
   --flower-reading-secondary: color-mix(in srgb, var(--muted-foreground) 82%, var(--foreground) 18%);

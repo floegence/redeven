@@ -1,7 +1,11 @@
 package ai
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -63,6 +67,11 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 	server := newRealtimeTestServer(t, 0)
 	open := func() *Service {
 		svc := openRealtimeTestService(t, dir, server.URL)
+		svc.mu.Lock()
+		cfg := *svc.cfg
+		cfg.SideThreadCreationEnabled = true
+		svc.cfg = &cfg
+		svc.mu.Unlock()
 		t.Cleanup(func() { _ = svc.Close() })
 		return svc
 	}
@@ -76,9 +85,55 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := StartSideTurnRequest{Nonce: "test-attempt-1", Question: "Keep the quote.", Passages: []SideTurnPassage{{ItemID: "source-item", Label: "Quoted passage", Text: "  original text\n"}}}
+	_, err = s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "seed-selection", Input: RunInput{Text: "A real selectable message."}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForFloretThreadIdle(t, s.threadRuntime, identity.ThreadID(parent.ThreadID))
+	parentView, err := s.threadRuntime.View(ctx, identity.ThreadID(parent.ThreadID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var passage SideTurnPassage
+	for _, item := range parentView.Items {
+		if item.Kind == flruntime.ThreadItemUser && item.Text == "A real selectable message." {
+			passage = SideTurnPassage{ItemID: item.ID, SourceSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(item.Text))), Label: "Quoted passage", Text: "selectable message"}
+		}
+	}
+	if passage.ItemID == "" {
+		t.Fatal("missing source message")
+	}
+	if err := s.checkSidePassages(ctx, meta, parent.ThreadID, []SideTurnPassage{passage}); err != nil {
+		t.Fatal(err)
+	}
+	changed := passage
+	changed.SourceSHA256 = fmt.Sprintf("%x", sha256.Sum256([]byte("earlier version")))
+	req := StartSideTurnRequest{Nonce: "test-attempt-1", Question: "Keep the quote.", Passages: []SideTurnPassage{changed}}
+	req.ClientRequestID = req.boundRequestID(parent.ThreadID)
+	if _, err := s.StartSideTurn(ctx, meta, parent.ThreadID, req); !errors.Is(err, ErrSidePassageChanged) {
+		t.Fatalf("changed source: %v", err)
+	}
+	changed.ReuseSnapshot = true
+	if err := s.checkSidePassages(ctx, meta, parent.ThreadID, []SideTurnPassage{changed}); err != nil {
+		t.Fatal(err)
+	}
+	req.Passages = []SideTurnPassage{passage}
 	req.ClientRequestID = req.boundRequestID(parent.ThreadID)
 	fork := flruntime.ForkThreadInput{SourceThreadID: identity.ThreadID(parent.ThreadID), ReferenceHistory: true, RequestKey: flruntime.RequestKey(sideRequestKey("fork", req.ClientRequestID))}
+	workspace, err := existingTaskFiles(dir, parent.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentFile := filepath.Join(workspace.Scratch, "note.txt")
+	if err := os.WriteFile(parentFile, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	origin := taskForkSource{ThreadID: parent.ThreadID, SideRequestKey: string(fork.RequestKey), SideUserHash: sideUserHash(meta.UserPublicID)}
+	base, _, _, err := stageForkSnapshot(ctx, dir, origin.SideRequestKey, origin, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.Close() // Process exit after staging; the exact fork commits before publication.
 	original, err := s.threadRuntime.Fork(ctx, fork)
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +142,19 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = open()
+	if err := os.WriteFile(parentFile, []byte("later"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.sweepUnpublishedForkFiles(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := publishSideForkSnapshot(ctx, dir, original.ThreadID.String(), origin); err != nil {
+		t.Fatal(err)
+	}
+	// A second crash after rename still must not discard the only frozen copy.
+	if err := s.removeUnpublishedForkFiles(ctx, original.ThreadID.String()); err != nil {
+		t.Fatal(err)
+	}
 	wrong := req
 	wrong.Question += " changed"
 	if _, err := s.StartSideTurn(ctx, meta, parent.ThreadID, wrong); !errors.Is(err, ErrTurnIdempotencyConflict) {
@@ -102,6 +170,10 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 	}
 	if _, err := s.ForkThreadWithOptions(ctx, meta, parent.ThreadID, ForkThreadRequest{sideThread: true, ClientRequestID: string(fork.RequestKey)}); err != nil {
 		t.Fatal(err)
+	}
+	childFile := filepath.Join(dir, "task-files", original.ThreadID.String(), "scratch", "note.txt")
+	if got, err := os.ReadFile(childFile); err != nil || string(got) != "original" {
+		t.Fatalf("recovered files: %q %v", got, err)
 	}
 	if page, err := s.ListSideThreads(ctx, meta, parent.ThreadID, 1, ""); err != nil || len(page.Threads) != 0 || page.NextCursor != "" {
 		t.Fatalf("published before admission: %+v %v", page, err)
@@ -169,6 +241,9 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stream.Close()
+	if ready := flowerBackpressureEnvelope(t, stream); ready.Kind != FlowerLiveStreamReady {
+		t.Fatal("missing ready")
+	}
 	var baseline []ThreadView
 	for {
 		frame := flowerBackpressureEnvelope(t, stream)
@@ -179,6 +254,12 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 	}
 	if len(baseline) != 1 || baseline[0].ThreadID != ack.ThreadID {
 		t.Fatalf("side baseline: %+v", baseline)
+	}
+	foreign := *meta
+	foreign.UserPublicID = "unrelated-user"
+	if wrong, err := s.SubscribeFlowerLiveStream(bound, &foreign, FlowerLiveStreamRequest{}); err == nil {
+		wrong.Close()
+		t.Fatal("foreign viewer could reuse a bound side subscription")
 	}
 	audience, ok := s.pluginEventAudience(ack.ThreadID)
 	if !ok {
@@ -198,5 +279,65 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 	}
 	if err := s.DeleteThread(ctx, meta, parent.ThreadID, true); !errors.Is(err, ErrSideThreadsRequireConfirmation) {
 		t.Fatalf("registered side did not guard parent: %v", err)
+	}
+	stale, err := s.ReviewSideFamilyDeletion(ctx, meta, parent.ThreadID)
+	if err != nil || stale.Count != 1 {
+		t.Fatalf("first review: %+v %v", stale, err)
+	}
+	// A canonical but unpublished child participates in the same review.
+	key := sideRequestKey("fork", "interrupted-sibling")
+	extra := taskForkSource{ThreadID: parent.ThreadID, SideRequestKey: key, SideUserHash: sideUserHash(meta.UserPublicID)}
+	base, _, _, err = stageForkSnapshot(ctx, dir, key, extra, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.Close()
+	unpublished, err := s.threadRuntime.Fork(ctx, flruntime.ForkThreadInput{ReferenceHistory: true, SourceThreadID: identity.ThreadID(parent.ThreadID), RequestKey: flruntime.RequestKey(key)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = s.DeleteSideFamily(ctx, meta, parent.ThreadID, stale.Scope); !errors.Is(err, ErrSideThreadsRequireConfirmation) {
+		t.Fatalf("stale review: %v", err)
+	}
+	if _, err := s.OpenSideThread(ctx, meta, parent.ThreadID, ack.ThreadID); err != nil {
+		t.Fatal("stale review affected child", err)
+	}
+	review, err := s.ReviewSideFamilyDeletion(ctx, meta, parent.ThreadID)
+	if err != nil || review.Count != 2 {
+		t.Fatalf("current review: %+v %v", review, err)
+	}
+	if err = s.DeleteSideFamily(ctx, meta, parent.ThreadID, review.Scope); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.Next(ctx); err == nil {
+		t.Fatal("deleted side still delivered observer data")
+	}
+	for _, id := range []identity.ThreadID{identity.ThreadID(parent.ThreadID), original.ThreadID, unpublished.ThreadID} {
+		if _, err := s.threadRuntime.View(ctx, id); !errors.Is(err, flruntime.ErrThreadDeleted) {
+			t.Fatalf("family member %s: %v", id, err)
+		}
+	}
+	if _, err := s.threadRuntime.View(ctx, identity.ThreadID(other.ThreadID)); err != nil {
+		t.Fatal("unrelated thread changed", err)
+	}
+}
+
+func TestSideForkCannotRecreateLostFilesFromLaterParent(t *testing.T) {
+	s := newSendTurnTestServiceWithActivation(t, true)
+	ctx, meta := t.Context(), testSendTurnMeta()
+	p, err := s.CreateThread(ctx, meta, "Parent", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := sideRequestKey("fork", "lost-files")
+	v, err := s.threadRuntime.Fork(ctx, flruntime.ForkThreadInput{SourceThreadID: identity.ThreadID(p.ThreadID), RequestKey: flruntime.RequestKey(key), ReferenceHistory: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.ForkThreadWithOptions(ctx, meta, p.ThreadID, ForkThreadRequest{sideThread: true, ClientRequestID: key}); err == nil {
+		t.Fatal("recreated missing snapshot from current parent")
+	}
+	if settings, err := s.threadsDB.GetThreadSettingsByCanonicalThreadID(ctx, v.ThreadID.String()); err != nil || settings != nil {
+		t.Fatalf("unexpected publication: %+v %v", settings, err)
 	}
 }

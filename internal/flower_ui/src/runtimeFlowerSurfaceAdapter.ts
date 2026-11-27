@@ -1,6 +1,7 @@
 import type { FlowerTaskFiles, FlowerTaskMaterials, FlowerTaskMaterial } from "./contracts/flowerSurfaceContracts";
 import { flowerTurnAdmissionError } from './flowerTurnAdmission';
 import { mapFlowerStopReceipt, mapFlowerStopScope } from './flowerStopScope';
+import { sideConversationAdapter, type SideRequest } from './sideConversation';
 import { isComputerSafetyAssistanceKind } from './computerAssistance';
 import type { FlowerModelCatalogDiscovery } from './contracts/flowerSurfaceContracts';
 import type {
@@ -121,6 +122,8 @@ export const FLOWER_LIVE_EVENT_WAIT_MS = 10_000;
 type RuntimeApprovalSubmitInput = FlowerSubmitApprovalRequest;
 
 export type FlowerRuntimeTransport = Readonly<{
+  sideRequest?: SideRequest;
+  connectSideStream?: (path: string, signal: AbortSignal) => AsyncIterable<FlowerLiveTransportFrame>;
   listThreads(input?: { cursor?: string; limit?: number; signal?: AbortSignal }): Promise<ListThreadsResponse>;
   loadThread(threadID: string, signal: AbortSignal): Promise<unknown>;
   releaseHistory?(threadID: string, input: { observer_id: string; reading_revision: number; subagent?: boolean }): Promise<void>;
@@ -543,6 +546,11 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
   };
 
   const adapter: FlowerSurfaceAdapter = {
+    sideConversations: options.transport.sideRequest ? sideConversationAdapter(options.transport.sideRequest,
+      raw => mapRuntimeThread(raw, options), raw => mapRuntimeThreadView(raw, options),
+      options.transport.connectSideStream ? async function* (path, signal) {
+        for await (const raw of assembleFlowerLiveEnvelopes(options.transport.connectSideStream!(path, signal))) yield mapRuntimeLiveStreamEnvelope(raw, options);
+      } : undefined) : undefined,
     runtime: options.runtime,
     get canMutate() { return !options.signal?.aborted && options.canMutate !== false; },
     keepLiveWhenHidden: Boolean(options.transport.connectLiveStream),

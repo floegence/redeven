@@ -173,7 +173,7 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 			if err != nil {
 				return canonicalImageSnapshot{}, err
 			}
-			if side, ok := sideSessionFromContext(ctx); ok && (side.user != meta.UserPublicID || side.namespace != meta.NamespacePublicID) {
+			if side, ok := sideSessionFromContext(ctx); ok && (side.creator != sideCreator(meta) || side.user != meta.UserPublicID || side.namespace != meta.NamespacePublicID) {
 				return canonicalImageSnapshot{}, errReadPermissionDenied
 			}
 			return s.readCanonicalThreadImage(ctx, meta, executionThreadID, locator, "")

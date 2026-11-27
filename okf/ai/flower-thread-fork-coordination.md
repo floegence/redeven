@@ -29,16 +29,26 @@ The product catalog stores a side conversation's immutable `side_of_thread_id` s
 
 Root navigation, pinning, global query membership and ordinary settings reads exclude side rows. A parent-authorized caller binds the exact endpoint, namespace, parent and child before using scoped settings. Resource claims and membership commit together. Neither a claim nor a catalog row is proof of an accepted first turn.
 
-`StartSideTurn` serializes first submission with parent deletion. Its `side1-` request identity commits to a fresh nonce, parent, storage generation, question, upload staging scope, ordered passages (item, label, exact text) and ordered attachment IDs. Fields are UTF-8 with unsigned 64-bit big-endian byte lengths, including decimal counts before each collection. Fork and send use distinct keys derived from that validated identity. Changing a field under the original identity fails before a new fork or send. An exact retry resolves the original destination; it does not select a new parent leaf.
+The v19 catalog binds side membership to the initiating user, independent of connection, read state or transient execution-authority retention. Unattributed v18 rows remain hidden unless the product can prove their owner using the canonical first-send key and matching durable execution record. No schema migration infers membership or ownership from transcript text.
+
+`StartSideTurn` serializes first submission with parent deletion. Its `side1-` identity hashes `flower.side-turn.v1`, nonce, parent, storage generation, exact question, upload staging scope, passage count, each passage (item ID, SHA-256 of its source text, lowercase `true` or `false` for confirmed snapshot reuse, label, exact selected text), attachment count and each attachment ID in order. Fields use UTF-8 with unsigned 64-bit big-endian byte lengths; counts are decimal strings. The upload capability is a header, not part of the body or hash. Fork and send use distinct keys derived from the validated identity. Changed fields conflict; an exact retry resolves the original destination rather than a new parent leaf.
+
+A new side fork checks saved passage versions under the parent edit lock. `SIDE_PASSAGE_CHANGED` identifies one zero-based index in the frozen request. Confirming that passage never confirms adjacent or newly appended passages. The original workspace copy is staged before Fork with request-bound provenance. An interrupted publication retains the matching staged or renamed copy as long as that canonical destination exists; replay never reconstructs missing files from the later parent workspace.
+
+Ordinary thread projections declare `persistent_side_threads: create|existing_only`; a missing or unrecognized declaration enables neither UI. `ai.side_thread_creation_enabled` opts an Environment into new forks. Disabling it does not block an exact fork replay, child continuations, reads or deletion. Transport availability is not a capability or authorization. Clients still check mutation permission and the server checks it independently.
 
 The parent list pages its indexed settings candidates, checks immutable reference fork origin and reads the corresponding canonical first send before exposing a destination. A missing send means the unpublished destination remains eligible for replay only. An old root deletion command never silently deletes a side conversation, including a reference destination not yet registered in the catalog. Ordinary orphan maintenance does not adopt or delete these destinations.
 
 Runtime routing distinguishes user side membership from SubAgent execution ownership. Only the matching authorized side subscription receives its events. A side run's conversation query scope contains its own thread, not the latest history of its parent. Cold preparation checks persisted execution identity against the destination catalog before recovering access.
 
+`GET threads/{parent}/side/{child}/stream` opens an independent Flower stream. Registration rechecks membership under the family lock. The baseline contains the child summary and the viewer's read state; the child history endpoint binds its own reading revision to that observer. Removing a child retires its subscribers and queued data. Each reconnect requires fresh authorization. Desktop side requests name the running environment and its startup timestamp; a retained panel cannot boot or follow a replacement Runtime.
+
 ## Deletion
 The service first reads endpoint-scoped Redeven product settings.
 
 Canonical deletion runs before product cleanup.
+
+A parent with side members rejects legacy deletion, including force. A full-access review at `threads/{parent}/side/deletion` returns a count and scope digest covering the generation, principal, parent and exact sorted child IDs (including attributable unpublished forks). Commit rechecks that set under the family lock. Changes require a new review before any deletion. Children are deleted first; a cleanup failure preserves the parent and does not roll back previously deleted members. Review the remaining scope before confirming again. Single-child deletion uses the exact authorized parent and never cascades to its siblings.
 
 Flower sends `force=true` after destructive confirmation, retires the local cache entry only after HTTP success, and has no pending, committed, failed, operation-id, or durable-intent UI state.
 
@@ -54,3 +64,4 @@ Redeven never opens or edits Floret tables, never restores a deleted canonical t
 - `redeven:internal/ai/threadstore/orphan_adoption_test.go` - Tests.
 - `redeven:internal/ai/threadstore/side_threads_test.go` - Membership, rollback and restart checks.
 - `redeven:internal/ai/side_thread_recovery_test.go` - First-send replay, publication, maintenance and scoped event checks.
+- `redeven:internal/codeapp/appserver/side_turn_test.go` - Parent edits, transport authorization, rollout and exact-scope deletion.

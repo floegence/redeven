@@ -163,49 +163,50 @@ type ThreadSummaryUnavailable struct {
 }
 
 type ThreadView struct {
-	catalogEndpointID    string
-	ReadStatus           *FlowerThreadReadView         `json:"read_status,omitempty"`
-	TessivenCanvasID     string                        `json:"tessiven_canvas_id,omitempty"`
-	SummaryUnavailable   *ThreadSummaryUnavailable     `json:"summary_unavailable,omitempty"`
-	Cancellation         *flruntime.ThreadCancellation `json:"cancellation,omitempty"`
-	ThreadID             string                        `json:"thread_id"`
-	Title                string                        `json:"title"`
-	TitleStatus          string                        `json:"title_status"`
-	TitleGeneration      int64                         `json:"title_generation"`
-	ModelID              string                        `json:"model_id"`
-	PermissionType       string                        `json:"permission_type"`
-	WorkingDir           string                        `json:"working_dir"`
-	ProjectDir           string                        `json:"project_dir,omitempty"`
-	QueuedTurnCount      int                           `json:"queued_turn_count"`
-	QueuedTurns          []QueuedTurnView              `json:"queued_turns"`
-	RunStatus            string                        `json:"run_status"`
-	ReadOnlyReason       string                        `json:"read_only_reason,omitempty"`
-	RunUpdatedAtUnixMs   int64                         `json:"run_updated_at_unix_ms"`
-	RunErrorCode         string                        `json:"run_error_code,omitempty"`
-	RunErrorDetail       string                        `json:"run_error_detail,omitempty"`
-	RunError             string                        `json:"run_error,omitempty"`
-	WaitingPrompt        *RequestUserInputPrompt       `json:"waiting_prompt,omitempty"`
-	ActiveRunID          string                        `json:"active_run_id,omitempty"`
-	RunProgress          *FlowerRunProgress            `json:"run_progress,omitempty"`
-	ApprovalPending      *bool                         `json:"approval_pending,omitempty"`
-	ApprovalPendingCount int                           `json:"approval_pending_count,omitempty"`
-	ReasoningSelection   config.AIReasoningSelection   `json:"reasoning_selection,omitempty"`
-	ReasoningCapability  config.AIReasoningCapability  `json:"reasoning_capability,omitempty"`
-	PinRank              int64                         `json:"pin_rank"`
-	PinnedAtUnixMs       int64                         `json:"pinned_at_unix_ms,omitempty"`
-	SettingsRevision     int64                         `json:"settings_revision"`
-	InteractionAtUnixMs  int64                         `json:"interaction_at_unix_ms,omitempty"`
-	CreatedAtUnixMs      int64                         `json:"created_at_unix_ms"`
-	UpdatedAtUnixMs      int64                         `json:"updated_at_unix_ms"`
-	LastMessageAtUnixMs  int64                         `json:"last_message_at_unix_ms"`
-	LastMessagePreview   string                        `json:"last_message_preview"`
-	Subagents            []FlowerSubagentSummary       `json:"subagents,omitempty"`
-	StopScope            *FlowerStopScope              `json:"stop_scope,omitempty"`
-	ModelContext         *flruntime.ThreadModelContext `json:"model_context,omitempty"`
-	ContextUsage         *FlowerContextUsage           `json:"context_usage,omitempty"`
-	ContextCompactions   []FlowerContextCompaction     `json:"context_compactions,omitempty"`
-	TimelineDecorations  []FlowerTimelineDecoration    `json:"timeline_decorations,omitempty"`
-	FlowerActivity       FlowerThreadReadSnapshot      `json:"-"`
+	catalogEndpointID     string
+	ReadStatus            *FlowerThreadReadView         `json:"read_status,omitempty"`
+	TessivenCanvasID      string                        `json:"tessiven_canvas_id,omitempty"`
+	SummaryUnavailable    *ThreadSummaryUnavailable     `json:"summary_unavailable,omitempty"`
+	Cancellation          *flruntime.ThreadCancellation `json:"cancellation,omitempty"`
+	ThreadID              string                        `json:"thread_id"`
+	Title                 string                        `json:"title"`
+	TitleStatus           string                        `json:"title_status"`
+	TitleGeneration       int64                         `json:"title_generation"`
+	ModelID               string                        `json:"model_id"`
+	PermissionType        string                        `json:"permission_type"`
+	WorkingDir            string                        `json:"working_dir"`
+	ProjectDir            string                        `json:"project_dir,omitempty"`
+	QueuedTurnCount       int                           `json:"queued_turn_count"`
+	QueuedTurns           []QueuedTurnView              `json:"queued_turns"`
+	RunStatus             string                        `json:"run_status"`
+	ReadOnlyReason        string                        `json:"read_only_reason,omitempty"`
+	RunUpdatedAtUnixMs    int64                         `json:"run_updated_at_unix_ms"`
+	RunErrorCode          string                        `json:"run_error_code,omitempty"`
+	RunErrorDetail        string                        `json:"run_error_detail,omitempty"`
+	RunError              string                        `json:"run_error,omitempty"`
+	WaitingPrompt         *RequestUserInputPrompt       `json:"waiting_prompt,omitempty"`
+	ActiveRunID           string                        `json:"active_run_id,omitempty"`
+	RunProgress           *FlowerRunProgress            `json:"run_progress,omitempty"`
+	ApprovalPending       *bool                         `json:"approval_pending,omitempty"`
+	ApprovalPendingCount  int                           `json:"approval_pending_count,omitempty"`
+	ReasoningSelection    config.AIReasoningSelection   `json:"reasoning_selection,omitempty"`
+	ReasoningCapability   config.AIReasoningCapability  `json:"reasoning_capability,omitempty"`
+	PinRank               int64                         `json:"pin_rank"`
+	PinnedAtUnixMs        int64                         `json:"pinned_at_unix_ms,omitempty"`
+	SettingsRevision      int64                         `json:"settings_revision"`
+	InteractionAtUnixMs   int64                         `json:"interaction_at_unix_ms,omitempty"`
+	CreatedAtUnixMs       int64                         `json:"created_at_unix_ms"`
+	UpdatedAtUnixMs       int64                         `json:"updated_at_unix_ms"`
+	LastMessageAtUnixMs   int64                         `json:"last_message_at_unix_ms"`
+	LastMessagePreview    string                        `json:"last_message_preview"`
+	Subagents             []FlowerSubagentSummary       `json:"subagents,omitempty"`
+	StopScope             *FlowerStopScope              `json:"stop_scope,omitempty"`
+	ModelContext          *flruntime.ThreadModelContext `json:"model_context,omitempty"`
+	ContextUsage          *FlowerContextUsage           `json:"context_usage,omitempty"`
+	ContextCompactions    []FlowerContextCompaction     `json:"context_compactions,omitempty"`
+	TimelineDecorations   []FlowerTimelineDecoration    `json:"timeline_decorations,omitempty"`
+	FlowerActivity        FlowerThreadReadSnapshot      `json:"-"`
+	PersistentSideThreads string                        `json:"persistent_side_threads,omitempty"`
 }
 
 type ListThreadsResponse struct {
@@ -278,6 +279,7 @@ type CreateThreadResponse struct {
 
 type ForkThreadRequest struct {
 	sideThread           bool
+	sidePassages         []SideTurnPassage
 	pluginConversationID string
 	SourceItemID         string `json:"source_item_id,omitempty"`
 	ClientRequestID      string `json:"client_request_id"`

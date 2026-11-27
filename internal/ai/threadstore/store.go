@@ -104,6 +104,7 @@ type ThreadSettings struct {
 	ThreadID               string `json:"thread_id"`
 	ParentThreadID         string `json:"parent_thread_id,omitempty"`
 	SideOfThreadID         string `json:"side_of_thread_id,omitempty"`
+	SideUserPublicID       string `json:"-"`
 	EndpointID             string `json:"endpoint_id"`
 	NamespacePublicID      string `json:"namespace_public_id"`
 	ModelID                string `json:"model_id"`
@@ -142,7 +143,7 @@ type ThreadSettingsRecoveryCursor struct {
 const threadSelectColumnsSQL = `
   thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready, working_dir_bound,
   pinned_at_unix_ms, pin_rank,
-  settings_created_at_unix_ms, settings_updated_at_unix_ms, interaction_at_unix_ms, side_of_thread_id
+  settings_created_at_unix_ms, settings_updated_at_unix_ms, interaction_at_unix_ms, side_of_thread_id, side_user_public_id
 `
 
 type rowScanner interface {
@@ -170,6 +171,7 @@ func scanThreadRow(scan rowScanner, t *ThreadSettings) error {
 		&t.SettingsUpdatedAtUnixMs,
 		&t.InteractionAtUnixMs,
 		&t.SideOfThreadID,
+		&t.SideUserPublicID,
 	); err != nil {
 		return err
 	}

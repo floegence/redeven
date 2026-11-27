@@ -36,7 +36,9 @@ func pluginScope(ctx context.Context) (pluginConversationScope, bool) {
 func samePluginScope(left, right context.Context) bool {
 	l, lok := pluginScope(left)
 	r, rok := pluginScope(right)
-	return lok == rok && l == r
+	ls, hasLeft := sideSessionFromContext(left)
+	rs, hasRight := sideSessionFromContext(right)
+	return lok == rok && l == r && hasLeft == hasRight && ls == rs
 }
 
 func (s *Service) pluginPinScopeFilter(ctx context.Context) threadstore.PinScopeFilter {

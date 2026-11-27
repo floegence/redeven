@@ -52,7 +52,7 @@ import { desktopEnvironmentID } from './desktopPreferences';
 import { createDesktopSecretCodec, DevelopmentSecretStorageError } from './developmentSecretStorage';
 import { environmentSettingsFailure, withEnvironmentAccessOwner, buildEnvironmentAccessSnapshot, requireEnvironmentAccessHostAvailable, requireEnvironmentAccessCompatible, requireEnvironmentManagementAvailable, type EnvironmentAccessOwner } from './environmentAccessSettings';
 import { assertRuntimeFlowerCompatible } from '../shared/runtimeFlowerAccess';
-import { isRuntimeFlowerReadinessPath, runtimeFlowerPath, runtimeFlowerMethod, runtimeFlowerMethodAllowed } from './runtimeFlowerRoutes';
+import { isRuntimeFlowerReadinessPath, runtimeFlowerPath, runtimeFlowerMethod, runtimeFlowerMethodAllowed, runtimeFlowerSideStreamPath } from './runtimeFlowerRoutes';
 import { certificateCommandArguments, selectDesktopCertificateExport, parseCertificateCommandReport, selectDesktopCertificateImport, runDesktopCertificateCommand, performDesktopCertificateOperation, requireHTTPSCertificateBeforeRestart, type CertificateImport } from './desktopCertificate';
 import { DESKTOP_CERTIFICATE_CHANNEL, parseDesktopCertificateRequest, parseDesktopCertificateReport, type DesktopCertificateRequest, type DesktopCertificateReport } from '../shared/desktopCertificate';
 import { DesktopTemplateSources } from './templateSources';
@@ -11857,7 +11857,7 @@ const runtimeFlowerReads = createRuntimeFlowerReadOwner();
 async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: AbortSignal): Promise<RuntimeFlowerRequestResult> {
   const method = runtimeFlowerMethod(request.method);
   const path = runtimeFlowerPath(request.path);
-  if (!runtimeFlowerMethodAllowed(path, method)) {
+  if (runtimeFlowerSideStreamPath.test(path) || !runtimeFlowerMethodAllowed(path, method)) {
     throw new Error('Flower runtime request method is not allowed for this path.');
   }
   signal?.throwIfAborted();
@@ -12040,7 +12040,8 @@ async function startRuntimeFlowerStream(
   } catch (error) {
     return { ok: false, error: runtimeFlowerErrorFromUnknown(error) };
   }
-  if (!runtimeFlowerMethodAllowed(path, 'GET') || !['/_redeven_proxy/api/ai/flower/stream', '/_redeven_proxy/api/tessiven/events'].includes(path)) {
+  const scopedSide = runtimeFlowerSideStreamPath.test(path);
+  if (!runtimeFlowerMethodAllowed(path, 'GET') || (scopedSide ? !request.environment_id || !request.expected_runtime_started_at_unix_ms || request.path !== path : !['/_redeven_proxy/api/ai/flower/stream', '/_redeven_proxy/api/tessiven/events'].includes(path))) {
     return { ok: false, error: runtimeFlowerError('runtime_flower_invalid_stream', 'Flower stream path is not allowed.') };
   }
   const key = runtimeFlowerStreamOperationKey(sender.id, request.stream_id);
@@ -12062,8 +12063,8 @@ async function startRuntimeFlowerStream(
   operation.releaseOwner = bindRuntimeFlowerStreamOwner(sender, () => finishRuntimeFlowerStream(operation, true));
 
   try {
-    const flowerTarget = await ensureRuntimeFlowerRecord(!isTessivenRuntimePath(path));
-    const lease = await retainRuntimeFlowerTarget(flowerTarget, `flower-stream:${key}`, !isTessivenRuntimePath(path));
+    const flowerTarget = request.environment_id ? await resolveRunningSettingsTarget({...request, method:'GET'}, runningBrowserFlowerTarget) : await ensureRuntimeFlowerRecord(!isTessivenRuntimePath(path));
+    const lease = await retainRuntimeFlowerTarget(flowerTarget, `flower-stream:${key}`, !request.environment_id && !isTessivenRuntimePath(path));
     if (operation.settled) { await lease?.release(); return { ok: false, error: runtimeFlowerError('runtime_flower_stream_cancelled', 'Flower stream was cancelled.') }; }
     operation.bridgeLease = lease;
     const record = flowerTarget.record;

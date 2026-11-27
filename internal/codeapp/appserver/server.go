@@ -1699,6 +1699,14 @@ func flowerParentEventReadErrorCode(leafID string, err error) string {
 func writeAIUserTurnError(w http.ResponseWriter, err error) {
 	response := apiResp{OK: false, Error: err.Error()}
 	switch {
+	case errors.Is(err, ai.ErrSideCreationDisabled):
+		response.ErrorCode = "SIDE_CREATION_DISABLED"
+	case errors.Is(err, ai.ErrSidePassageChanged):
+		response.ErrorCode = "SIDE_PASSAGE_CHANGED"
+		var changed *ai.SidePassageChangedError
+		if errors.As(err, &changed) {
+			response.Data = map[string]int{"passage_index": changed.Index}
+		}
 	case errors.Is(err, ai.ErrThreadWorkspaceUnavailable):
 		response.Error = ai.ErrThreadWorkspaceUnavailable.Error()
 		response.ErrorCode = "THREAD_WORKSPACE_UNAVAILABLE"
@@ -1735,9 +1743,13 @@ func aiThreadActionHTTPStatus(err error) int {
 		return http.StatusOK
 	case errors.Is(err, ai.ErrMessageEditUnconfirmed):
 		return http.StatusServiceUnavailable
+	case errors.Is(err, ai.ErrSideCreationDisabled):
+		return http.StatusForbidden
 	case errors.Is(err, sql.ErrNoRows), errors.Is(err, pluginflower.ErrUnavailable):
 		return http.StatusNotFound
 	case errors.Is(err, ai.ErrThreadWorkspaceUnavailable),
+		errors.Is(err, ai.ErrSideThreadsRequireConfirmation),
+		errors.Is(err, ai.ErrSidePassageChanged),
 		errors.Is(err, ai.ErrPluginWorkspaceUnavailable),
 		errors.Is(err, flruntime.ErrRequestConflict),
 		errors.Is(err, tessiven.ErrFlowerThreadBusy),
@@ -5242,6 +5254,162 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if action == "side" {
+			if parts[0] != threadID || parts[1] != action || r.URL.EscapedPath() != "/_redeven_proxy/api/ai/threads/"+rest {
+				writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "not found"})
+				return
+			}
+			if len(parts) == 2 && r.Method == http.MethodGet {
+				meta, ok := g.requirePermission(w, r, requiredPermissionRead)
+				if !ok || !g.requireAIService(w, aiSvc) {
+					return
+				}
+				limit, cursor, err := parseSidePageQuery(r.URL.RawQuery)
+				if err != nil {
+					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: err.Error()})
+					return
+				}
+				page, err := aiSvc.ListSideThreads(r.Context(), meta, threadID, limit, cursor)
+				if err != nil {
+					writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "side conversations unavailable"})
+					return
+				}
+				view, err := g.buildAIListThreadsView(r.Context(), meta, page)
+				if err != nil {
+					writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "side conversation read state unavailable"})
+					return
+				}
+				writeJSON(w, http.StatusOK, apiResp{OK: true, Data: view})
+				return
+			}
+			if r.URL.RawQuery != "" && r.Method != http.MethodDelete {
+				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "unexpected side conversation query"})
+				return
+			}
+			if len(parts) == 3 && parts[2] == "deletion" {
+				meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+				if !ok || !g.requireAIService(w, aiSvc) {
+					return
+				}
+				switch r.Method {
+				case http.MethodGet:
+					review, err := aiSvc.ReviewSideFamilyDeletion(r.Context(), meta, threadID)
+					if err != nil {
+						writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "deletion scope unavailable"})
+						return
+					}
+					writeJSON(w, http.StatusOK, apiResp{OK: true, Data: review})
+				case http.MethodPost:
+					var body struct {
+						Scope string `json:"scope"`
+					}
+					dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+					dec.DisallowUnknownFields()
+					if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF || len(body.Scope) != 64 {
+						writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid deletion scope"})
+						return
+					}
+					if err := aiSvc.DeleteSideFamily(r.Context(), meta, threadID, body.Scope); err != nil {
+						writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "could not delete the confirmed conversation scope", ErrorCode: "SIDE_DELETE_REVIEW_REQUIRED"})
+						return
+					}
+					g.appendAudit(meta, "ai_thread_delete", "success", map[string]any{"thread_id": threadID}, nil)
+					writeJSON(w, http.StatusOK, apiResp{OK: true})
+				default:
+					writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "not found"})
+				}
+				return
+			}
+			if len(parts) == 3 && parts[2] == "start" && r.Method == http.MethodPost {
+				meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+				if !ok || !g.requireAIService(w, aiSvc) {
+					return
+				}
+				if !aiSvc.EnabledForSession(meta) {
+					writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "ai not configured"})
+					return
+				}
+				dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20))
+				dec.DisallowUnknownFields()
+				var body ai.StartSideTurnRequest
+				if dec.Decode(&body) != nil || dec.Decode(&struct{}{}) != io.EOF {
+					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid side turn"})
+					return
+				}
+				scope, capability, err := optionalUploadStagingHeaders(r)
+				if err != nil || scope != body.StagingScopeID {
+					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "upload staging scope mismatch"})
+					return
+				}
+				body.StagingCapability = capability
+				ack, err := aiSvc.StartSideTurn(r.Context(), meta, threadID, body)
+				if err != nil {
+					writeAIUserTurnError(w, err)
+					return
+				}
+				g.appendAudit(meta, "ai_side_turn", "accepted", map[string]any{"parent_id": threadID, "thread_id": ack.ThreadID, "run_id": ack.RunID}, nil)
+				writeJSON(w, http.StatusAccepted, apiResp{OK: true, Data: sideTurnReceipt(threadID, ack)})
+				return
+			}
+			if len(parts) < 3 || len(parts) > 4 || parts[2] == "" || parts[2] == "start" || parts[2] == "deletion" {
+				writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "not found"})
+				return
+			}
+			child := parts[2]
+			action = ""
+			if len(parts) == 4 {
+				action = parts[3]
+				if action == "" {
+					writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "not found"})
+					return
+				}
+			}
+			permission := requiredPermissionRead
+			switch {
+			case (action == "" || action == "stream") && r.Method == http.MethodGet:
+			case r.Method == http.MethodPost && (action == "history" || action == "history-page" || action == "history-release" || action == "history-item" || action == "history-body" || action == "turn-error" || action == "read"):
+			case (action == "" && r.Method == http.MethodDelete) || (r.Method == http.MethodPost && (action == "turns" || action == "cancel")):
+				permission = requiredPermissionFull
+			default:
+				writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "not found"})
+				return
+			}
+			meta, ok := g.requirePermission(w, r, permission)
+			if !ok || !g.requireAIService(w, aiSvc) {
+				return
+			}
+			if r.Method == http.MethodDelete {
+				force, err := parseThreadDeleteForceQuery(r.URL.RawQuery)
+				if err != nil {
+					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid delete query"})
+					return
+				}
+				if err := aiSvc.DeleteSideConversation(r.Context(), meta, threadID, child, force); err != nil {
+					writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "side conversation unavailable"})
+					return
+				}
+				g.appendAudit(meta, "ai_thread_delete", "success", map[string]any{"thread_id": child, "parent_id": threadID}, nil)
+				writeJSON(w, http.StatusOK, apiResp{OK: true})
+				return
+			}
+			bound, err := aiSvc.OpenSideThread(r.Context(), meta, threadID, child)
+			if err != nil {
+				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "side conversation unavailable"})
+				return
+			}
+			r = r.WithContext(bound)
+			if action == "stream" {
+				if r.URL.RawQuery != "" || r.URL.ForceQuery {
+					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "unexpected stream query"})
+					return
+				}
+				serveAIFlowerLiveStream(w, r, aiSvc, meta)
+				return
+			}
+			threadID = child
+			parts = parts[2:]
+		}
+
 		switch {
 
 		case action == "task-materials" && len(parts) == 2 && r.Method == http.MethodGet:
@@ -6149,7 +6317,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			err = aiSvc.DeleteThread(r.Context(), meta, threadID, force)
 			if err != nil {
 				status := http.StatusBadRequest
-				if errors.Is(err, ai.ErrThreadBusy) {
+				if errors.Is(err, ai.ErrThreadBusy) || errors.Is(err, ai.ErrSideThreadsRequireConfirmation) {
 					status = http.StatusConflict
 				} else if errors.Is(err, sql.ErrNoRows) {
 					status = http.StatusNotFound

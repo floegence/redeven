@@ -390,6 +390,21 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	if endpointID == "" || userPublicID == "" {
 		return nil, errors.New("invalid Flower live stream request")
 	}
+	if side, scoped := sideSessionFromContext(ctx); scoped {
+		if side.endpoint != endpointID || side.creator != sideCreator(meta) || side.user != userPublicID || side.namespace != meta.NamespacePublicID {
+			return nil, errReadPermissionDenied
+		}
+		// Register before deletion can retire observers for this destination.
+		unlock, err := s.lockSideThreadFamily(ctx, endpointID, side.parent)
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+		ctx, err = s.OpenSideThread(ctx, meta, side.parent, side.child)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if scope, scoped := pluginScope(ctx); scoped {
 		if _, _, err := s.pluginConversationContext(ctx, meta, scope.Owner, scope.BindingID); err != nil {
 			return nil, err
@@ -447,7 +462,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 		if side, scoped := sideSessionFromContext(observerContext); scoped {
 			var row *threadstore.ThreadSettings
 			row, err = s.threadsDB.GetThreadSettings(observerContext, endpointID, side.child)
-			if err == nil && (row == nil || row.SideOfThreadID != side.parent || side.user != userPublicID || side.namespace != meta.NamespacePublicID || side.endpoint != endpointID) {
+			if err == nil && (row == nil || row.SideOfThreadID != side.parent || side.creator != sideCreator(meta) || side.user != userPublicID || side.namespace != meta.NamespacePublicID || side.endpoint != endpointID) {
 				err = errReadPermissionDenied
 			}
 			if err == nil {
