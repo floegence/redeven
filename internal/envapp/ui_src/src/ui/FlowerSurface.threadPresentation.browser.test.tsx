@@ -315,12 +315,14 @@ describe('Flower destination presentation', () => {
       pending.resolve(view);
     } else {
       pending.reject(new Error('Synthetic warm refresh failure'));
-      await waitFor(() => Boolean(root.querySelector('.flower-thread-sync-error .flower-failure-retry')));
+      const retry = () => root.querySelector<HTMLButtonElement>('.flower-thread-sync-error .flower-failure-retry');
+      await waitFor(() => Boolean(retry()));
       expect(preparing(root)).toBe(false);
       const details = root.querySelector<HTMLButtonElement>('.flower-thread-sync-error button[aria-expanded]')!;
       details.click();
       expect(details.getAttribute('aria-expanded')).toBe('true');
-      root.querySelector<HTMLButtonElement>('.flower-thread-sync-error .flower-failure-retry')!.click();
+      expect(retry()!.textContent).toContain('Retry');
+      retry()!.click();
     }
     await waitFor(() => !preparing(root) && !root.querySelector('.flower-thread-sync-error')
       && Boolean(root.querySelector('[data-flower-message-id="body-23"]')));
