@@ -162,8 +162,7 @@ assert.match(read('desktop/src/welcome/DesktopSettingsDialog.tsx'), /data-settin
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/settings-resources.css'), /settings-resource-row \{[^}]*min-width: 0/s);
 assert.match(read('internal/envapp/ui_src/src/ui/pages/settings/ContainerSettingsPanel.tsx'), /<ContainerServiceBrandMark engine=\{service.engine\}/);
 assert.doesNotMatch(read('internal/codeapp/appserver/server.go'), /api\/ai\/maintenance\/(snapshots|restore)/);
-assert.doesNotMatch(read('internal/ai/storage_snapshot.go'), /func captureFlowerSnapshot|func ListFlowerSnapshots/);
-assert.doesNotMatch(read('internal/ai/storage_restore.go'), /func RestoreFlowerSnapshot/);
+assert.doesNotMatch(read('internal/ai/storage_layout.go'), /captureFlowerSnapshot|ListFlowerSnapshots|RestoreFlowerSnapshot|recoverFlowerReplacement/);
 assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/pages/settings/AIReadinessSettingsSection.tsx'), /FlowerStorageSettings/);
 
 // IMPORTANT: Complete values and visible controls are product contracts. Do not

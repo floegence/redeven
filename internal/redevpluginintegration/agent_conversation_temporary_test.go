@@ -86,7 +86,7 @@ func TestInstalledPluginTemporaryChatLeavesNoThread(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.SQLite(path), DeferExecution: true})
+	reopened, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.ThreadSQLite(path), DeferExecution: true})
 	if err != nil {
 		t.Fatal(err)
 	}

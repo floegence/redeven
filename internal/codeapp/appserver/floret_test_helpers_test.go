@@ -127,7 +127,7 @@ func newAppserverTestFloretAgent(t *testing.T, gateway flprovider.Gateway) *flru
 func runAppserverTestFloretTurn(t *testing.T, path string, threadID identity.ThreadID, gateway flprovider.Gateway, request appserverTestFloretTurnRequest) flruntime.ThreadView {
 	t.Helper()
 	host, err := flruntime.Open(context.Background(), flruntime.Options{
-		Storage:  flstorage.SQLite(path),
+		Storage:  flstorage.ThreadSQLite(path),
 		IDSource: &appserverTestIDSource{turnID: request.TurnID, runID: request.RunID},
 	})
 	if err != nil {

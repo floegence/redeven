@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,19 +18,15 @@ import (
 
 type deletedSummaryThreadRuntime struct{ flruntime.ThreadService }
 
-func TestFlowerServicePublishesWhileHistoricalDisplayPreparationWaits(t *testing.T) {
+func TestFlowerConvertedServicePublishesWithoutHistoricalMigration(t *testing.T) {
 	state, _ := loadFlowerUpgradeFixture(t, "10ce4c152-lifecycle")
 	opts := fixtureMaintenanceOptions(t, state)
 	opts.DeferExecution = true
 	calls := fixtureModelServer(t, &opts)
-	started, release := make(chan struct{}), make(chan struct{})
-	var startedOnce, releaseOnce sync.Once
-	unblock := func() { releaseOnce.Do(func() { close(release) }) }
-	defer unblock()
+	var migrations atomic.Int32
 	opts.StoreStartupProgress = func(phase FloretStoreStartupPhase) {
 		if phase == FloretStoreStartupMigrating {
-			startedOnce.Do(func() { close(started) })
-			<-release
+			migrations.Add(1)
 		}
 	}
 	type result struct {
@@ -44,33 +39,20 @@ func TestFlowerServicePublishesWhileHistoricalDisplayPreparationWaits(t *testing
 	select {
 	case value = <-completed:
 	case <-time.After(2 * time.Second):
-		unblock()
 		value = <-completed
 		if value.service != nil {
 			_ = value.service.Close()
 		}
 		t.Fatal("service publication waited for unrelated historical display preparation")
 	}
-	// The worker may reach its first phase before or after publication.
-	// Publication must be independent of either scheduling order.
-	select {
-	case <-started:
-	case <-time.After(10 * time.Second):
-		unblock()
-		if value.service != nil {
-			_ = value.service.Close()
-		}
-		t.Fatal("historical display preparation did not start")
-	}
-	unblock()
 	if value.err != nil {
 		t.Fatal(value.err)
 	}
 	if err := value.service.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if calls.Load() != 0 {
-		t.Fatal("browsing preparation dispatched a provider")
+	if calls.Load() != 0 || migrations.Load() != 0 {
+		t.Fatal("converted store dispatched a provider or started another migration")
 	}
 }
 
@@ -187,47 +169,8 @@ func TestFlowerPreparationIgnoresDamagedHistoricalSnapshots(t *testing.T) {
 	if err := service.Close(); err != nil {
 		t.Fatal(err)
 	}
-	snapshots, err := ListFlowerSnapshots(t.Context(), state)
-	if err != nil || len(snapshots) != 1 || !snapshots[0].Unavailable {
-		t.Fatalf("snapshots=%+v %v", snapshots, err)
-	}
-}
-
-func TestFlowerSnapshotRetentionProtectsRecoveryAndListsDamagedBackups(t *testing.T) {
-	state, _ := loadFlowerUpgradeFixture(t, "10ce4c152")
-	var ids []string
-	for i := 0; i < 6; i++ {
-		m, err := captureFlowerSnapshot(t.Context(), state, "test", "automatic", false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		m.CreatedAt = time.Unix(int64(i+1), 0).UTC()
-		if err := writeMaintenanceJSON(filepath.Join(state, flowerMaintenanceDir, "snapshots", m.ID, "manifest.json"), m); err != nil {
-			t.Fatal(err)
-		}
-		ids = append(ids, m.ID)
-	}
-	scene, err := captureFlowerSnapshot(t.Context(), state, "test", "before_restore", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	broken := filepath.Join(state, flowerMaintenanceDir, "snapshots", ids[1], "manifest.json")
-	if err := os.WriteFile(broken, []byte("broken"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	items, err := ListFlowerSnapshots(t.Context(), state)
-	if err != nil || len(items) != 7 {
-		t.Fatalf("retention=%+v %v", items, err)
-	}
-	found := make(map[string]FlowerSnapshotSummary)
-	for _, item := range items {
-		found[item.ID] = item
-	}
-	if !found[scene.ID].Protected || !found[ids[1]].Unavailable {
-		t.Fatalf("protected snapshots=%+v", found)
-	}
-	if _, exists := found[ids[2]]; !exists {
-		t.Fatal("historical snapshot was removed")
+	if raw, err := os.ReadFile(filepath.Join(path, "manifest.json")); err != nil || string(raw) != "broken" {
+		t.Fatalf("runtime touched unrelated snapshot: %v", err)
 	}
 }
 

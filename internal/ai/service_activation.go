@@ -133,11 +133,6 @@ func (s *Service) Activate(ctx context.Context) error {
 	s.startServiceWorker(s.runMediaSweeps)
 	s.startUploadRecovery()
 	s.startStartupPreparation()
-	if !s.skipStorageMaintenance {
-		if err := removeObsoleteFlowerUpgrade(s.stateDir); err != nil && s.log != nil {
-			s.log.Warn("ai: obsolete upgrade record cleanup failed", "error", err)
-		}
-	}
 	return nil
 }
 

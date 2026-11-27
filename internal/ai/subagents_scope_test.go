@@ -142,7 +142,7 @@ func TestFlowerSubagentForkAndIndependentRootCannotControlSourceChildren(t *test
 		if err != nil || len(children) != 1 || children[0].ID != f.child {
 			t.Fatalf("source lost child ownership: %+v %v", children, err)
 		}
-		if err := f.host.Shutdown(t.Context()); err != nil {
+		if err := f.close(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		f.open(t)

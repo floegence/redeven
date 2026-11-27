@@ -62,7 +62,7 @@ func newParentEventForkFixture(t *testing.T) *parentEventForkFixture {
 
 func (f *parentEventForkFixture) open(t *testing.T) {
 	t.Helper()
-	host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.SQLite(f.path), EnableParentEvents: true})
+	host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.ThreadSQLite(f.path), EnableParentEvents: true})
 	if err != nil {
 		t.Fatal(err)
 	}

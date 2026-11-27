@@ -53,6 +53,9 @@ func TestPluginOriginalHistoryContinuesAfterDisconnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := os.CopyFS(filepath.Join(root, "ai/floret_threads.sqlite.d"), os.DirFS(snapshot+".d")); err != nil {
+		t.Fatal(err)
+	}
 	// Canonical historical image/attachment references need the corresponding
 	// product-owned immutable media bytes in this isolated root as well.
 	for _, relative := range []string{"computer/keyframes", "ai/uploads"} {

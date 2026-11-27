@@ -1,7 +1,6 @@
 package ai
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -282,9 +281,8 @@ func TestAgentPluginStdioRealExecution(t *testing.T) {
 	}
 }
 
-func TestAgentPluginsSurviveConversationSnapshotRestore(t *testing.T) {
+func TestAgentPluginsSurviveConvertedConversationRestart(t *testing.T) {
 	state, _ := loadFlowerUpgradeFixture(t, "10ce4c152-waiting")
-	snapshotID := captureFixtureSnapshot(t, state)
 	opts := fixtureMaintenanceOptions(t, state)
 	service, err := NewServiceContext(t.Context(), opts)
 	if err != nil {
@@ -297,18 +295,6 @@ func TestAgentPluginsSurviveConversationSnapshotRestore(t *testing.T) {
 	}
 	if err = service.Close(); err != nil {
 		t.Fatal(err)
-	}
-	registry := filepath.Join(state, "ai", "agent-plugins", "registry.sqlite")
-	before, err := os.ReadFile(registry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = RestoreFlowerSnapshot(t.Context(), opts, snapshotID); err != nil {
-		t.Fatal(err)
-	}
-	after, err := os.ReadFile(registry)
-	if err != nil || !bytes.Equal(before, after) {
-		t.Fatal("conversation restore changed plugin registry", err)
 	}
 	content, err := os.ReadFile(data)
 	if err != nil || string(content) != "persistent plugin data" {

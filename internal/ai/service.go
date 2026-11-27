@@ -70,7 +70,6 @@ type Options struct {
 	ModelCatalogDir         string
 	BuildVersion            string
 	DeferExecution          bool
-	skipStorageMaintenance  bool
 	temporaryParent         *Service
 
 	AgentHomeDir                  string
@@ -165,9 +164,7 @@ type Service struct {
 	suspendFloret           func(context.Context) error
 	floretThreadReadiness   func(context.Context, identity.ThreadID) (flruntime.ThreadReadiness, error)
 	prepareFloretThread     func(context.Context, identity.ThreadID) error
-	prepareFloretRestore    func(context.Context) (flruntime.RestorePreparation, error)
 	readState               *threadreadstate.Store
-	skipStorageMaintenance  bool
 
 	taskFiles                     taskFileManager
 	stateDir                      string
@@ -429,9 +426,12 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	}
 
 	uploadsDir := filepath.Join(storagecontract.LocationPath(strings.TrimSpace(opts.StateDir), "flower"), "uploads")
-	if !opts.skipStorageMaintenance {
-		if err := prepareFlowerStorage(ctx, opts); err != nil {
-			return nil, err
+	if opts.temporaryParent == nil {
+		if err := checkFlowerStorageLayout(ctx, opts.StateDir); err != nil {
+			if errors.Is(err, errUnsettledFlowerReplacement) {
+				return nil, flowerStorageError("recovery", "inspecting", floretStoreStartupError(FloretStoreStartupUnsupportedStore, false, false, err))
+			}
+			return nil, flowerStorageError("recovery", "inspecting", err)
 		}
 	}
 	storageGeneration, err := readFlowerStorageGeneration(opts.StateDir)
@@ -526,10 +526,8 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		suspendFloret:                   floretBootstrap.suspend,
 		floretThreadReadiness:           floretBootstrap.threadReadiness,
 		prepareFloretThread:             floretBootstrap.prepareThread,
-		prepareFloretRestore:            floretBootstrap.prepareRestore,
 		readState:                       reads,
 		storageGeneration:               storageGeneration,
-		skipStorageMaintenance:          opts.skipStorageMaintenance,
 		log:                             logger,
 		stateDir:                        strings.TrimSpace(opts.StateDir),
 		agentHomeDir:                    agentHomeDir,
@@ -607,13 +605,9 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 			svc.serviceWorkers.Add(1)
 			go func() { defer svc.serviceWorkers.Done(); svc.runPlatformModelCatalogs(lifecycleCtx) }()
 		}
-		// Restore staging owns conversation storage only. Environment extension
-		// configuration and credentials stay in the live runtime state directory.
-		if !opts.skipStorageMaintenance {
-			if err := svc.initializeAgentPlugins(); err != nil {
-				_ = svc.Close()
-				return nil, err
-			}
+		if err := svc.initializeAgentPlugins(); err != nil {
+			_ = svc.Close()
+			return nil, err
 		}
 		svc.skillManager.mcpManager = extensions
 	}
@@ -653,7 +647,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, errors.Join(err, svc.Close())
 	}
-	if !opts.skipStorageMaintenance {
+	if opts.temporaryParent == nil {
 		if err := svc.migrateThreadWorkspaces(ctx); err != nil {
 			return nil, errors.Join(err, svc.Close())
 		}

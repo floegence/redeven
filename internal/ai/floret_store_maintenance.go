@@ -83,7 +83,7 @@ func openFloretHost(ctx context.Context, path string, progress func(FloretStoreS
 	if err := ctx.Err(); err != nil {
 		return nil, floretStoreStartupError(FloretStoreStartupCancelled, true, true, err)
 	}
-	source := flstorage.SQLite(path)
+	source := flstorage.ThreadSQLite(path)
 	openPhase := "opening"
 	host, err := open(ctx, flruntime.Options{
 		Storage:            source,
@@ -197,7 +197,7 @@ func classifyFlowerStorageCause(err error) *FloretStoreStartupError {
 		return makeError(FloretStoreStartupUnsupportedStore, false, false)
 	}
 	var verification *sqliteutil.SchemaVerifyError
-	if errors.As(err, &verification) || errors.Is(err, flstorage.ErrSQLiteIntegrity) || errors.Is(err, errFlowerChecksum) {
+	if errors.As(err, &verification) || errors.Is(err, flstorage.ErrSQLiteIntegrity) {
 		return makeError(FloretStoreStartupIntegrityError, false, false)
 	}
 	var coded interface{ Code() int }

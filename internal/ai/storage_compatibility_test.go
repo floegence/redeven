@@ -112,57 +112,33 @@ func TestFlowerEveryHistoricalWriterUpgradesAndContinues(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			snapshots, err := ListFlowerSnapshots(t.Context(), state)
-			if err != nil || len(snapshots) != 0 {
-				t.Fatalf("unexpected automatic snapshots: %+v %v", snapshots, err)
+			if _, err := os.Stat(filepath.Join(state, flowerMaintenanceDir, "snapshots")); !os.IsNotExist(err) {
+				t.Fatalf("unexpected automatic snapshot directory: %v", err)
 			}
 		})
 	}
 }
 
-func TestFlowerRestoreLifecycleFixtureCannotResumeOldWork(t *testing.T) {
+func TestFlowerDeferredLifecycleReadPreservesWaitingWork(t *testing.T) {
 	state, fixture := loadFlowerUpgradeFixture(t, "10ce4c152-lifecycle")
-	snapshotID := captureFixtureSnapshot(t, state)
 	opts := fixtureMaintenanceOptions(t, state)
 	calls := fixtureModelServer(t, &opts)
-	svc, err := NewServiceContext(t.Context(), opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := RestoreFlowerSnapshot(t.Context(), opts, snapshotID); err != nil {
-		t.Fatal(err)
-	}
-	repairFixtureExecutionDirectory(t, state, opts.AgentHomeDir)
-	svc, err = NewServiceContext(t.Context(), opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer svc.Close()
-	if err := svc.Activate(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{fixture.ApprovalThreadID, fixture.WaitingThreadID, fixture.CancelledThreadID, fixture.CrashedThreadID, fixture.ChildThreadID} {
-		view, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(id))
-		if err != nil || view.Activity != flruntime.ThreadActivityIdle || len(view.Queue) != 0 {
-			t.Fatalf("old work resumed: %+v %v", view, err)
+	for range 2 {
+		svc, err := NewServiceContext(t.Context(), opts)
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, interaction := range view.Interactions {
-			if !interaction.Resolved {
-				t.Fatalf("old interaction accepted: %+v", interaction)
-			}
+		view, err := svc.threadRuntime.View(t.Context(), identity.ThreadID(fixture.WaitingThreadID))
+		if err != nil || len(view.Interactions) == 0 || len(view.Queue) == 0 {
+			t.Fatalf("waiting work changed: %v %v", view.Activity, err)
+		}
+		if err := svc.Close(); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if calls.Load() != 0 {
-		t.Fatal("restoring executed old model/tool work")
+		t.Fatal("deferred read executed old work")
 	}
-	_, err = svc.SendUserTurn(t.Context(), fixtureProductMeta(), SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), ClientRequestID: "new-after-restore", ThreadID: fixture.WaitingThreadID, Input: RunInput{Text: "Explicitly start a new task after restore."}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitForAskUserIntegrationThread(t, svc, fixtureProductMeta(), fixture.WaitingThreadID, func(view *ThreadView) bool { return view.RunStatus == "success" })
 }
 
 // Historical writers captured an absolute directory on their producing host.

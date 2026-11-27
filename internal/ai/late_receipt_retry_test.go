@@ -32,9 +32,7 @@ func TestFlowerRetryAfterReleasedLateReceipt(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(state, "ai"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := copyTargetThreadFile(seed, filepath.Join(state, "ai", "floret_threads.sqlite")); err != nil {
-		t.Fatal(err)
-	}
+	installThreadLayoutFixture(t, state, filepath.Base(filepath.Dir(seed)))
 	opts := fixtureMaintenanceOptions(t, state)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

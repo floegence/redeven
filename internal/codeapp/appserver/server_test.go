@@ -3111,12 +3111,6 @@ func TestServer_AILegacyThreadLiveEventsRouteIsRemoved(t *testing.T) {
 	t.Cleanup(func() {
 		_ = aiSvc.Close()
 	})
-	thread, err := aiSvc.CreateThread(context.Background(), &meta, "Live events read state", "", "", "")
-	if err != nil {
-		t.Fatalf("CreateThread: %v", err)
-	}
-	seedFloretThreadTurn(t, stateDir, thread.ThreadID, "turn_live_read_1", "run_live_read_1", "Initial", "Initial response")
-
 	srv, err := New(Options{
 		Backend:            &stubBackend{},
 		DistFS:             dist,
@@ -3176,10 +3170,10 @@ func TestServer_AIThreadForkDecodesBodyStrictly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateThread: %v", err)
 	}
-	seedFloretForkSourceThread(t, stateDir, thread.ThreadID)
 	if err := aiSvc.Close(); err != nil {
 		t.Fatalf("close AI service before canonical fork fixture: %v", err)
 	}
+	seedFloretForkSourceThread(t, stateDir, thread.ThreadID)
 	aiSvc, err = ai.NewService(aiOptions)
 	if err != nil {
 		t.Fatalf("reopen AI service after canonical fork fixture: %v", err)

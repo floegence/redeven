@@ -23,7 +23,6 @@ type floretBootstrapResult struct {
 	prepareThread        func(context.Context, identity.ThreadID) error
 	threadReadiness      func(context.Context, identity.ThreadID) (flruntime.ThreadReadiness, error)
 	activate             func(context.Context) error
-	prepareRestore       func(context.Context) (flruntime.RestorePreparation, error)
 	mediaInventory       func(context.Context) (flruntime.MediaInventory, error)
 	threadMediaInventory func(context.Context, identity.ThreadID) (flruntime.MediaInventory, error)
 	close                func() error
@@ -288,7 +287,6 @@ func configureFloretRuntime(host *flruntime.Host) (*floretBootstrapResult, error
 		threadReadiness:      host.Readiness,
 		prepareThread:        host.PrepareThread,
 		activate:             host.Activate,
-		prepareRestore:       host.PrepareRestore,
 		mediaInventory:       host.MediaInventory,
 		threadMediaInventory: host.ThreadMediaInventory,
 		close:                func() error { return host.Shutdown(context.Background()) },

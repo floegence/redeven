@@ -3,30 +3,30 @@ type: Recovery Contract
 title: Flower storage recovery and retired backups
 tags: [ai, storage, recovery]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-27"
 ---
 # Summary
 
-Ordinary startup and migrations do not create full Flower backups. Settings exposes runtime status and diagnostics, not obsolete snapshot browsing or restore controls. Cleanup retires only verified unprotected automatic snapshots; unknown records and live conversations remain untouched. Existing replacement journals settle before another generation opens. Cleanup preserves protected, unknown and damaged snapshots and never targets live conversation stores.
+Flower uses one Floret Host and one SQLite history per active thread. The fixed entry and its sibling `.d` directory are one Environment storage collection. Ordinary startup and migrations do not create Flower backups. Settings exposes runtime status and diagnostics, not snapshot browsing or restore controls.
 
 # Contract
 
 ## Retired automatic snapshots
-The public snapshot-list and restore APIs are removed. Successful activation and startup preparation admit one background cleanup of checksum-verified, unprotected automatic snapshots only. Cleanup checks cancellation, refuses a pending replacement journal, pins the snapshot directory, and never traverses links. Unknown, damaged, protected and before-restore records remain unchanged. Cleanup failure cannot block healthy conversations.
+The product neither lists, restores nor cleans historical Flower snapshots. It rejects an unsettled pre-baseline replacement before opening either store and does not execute, delete or reinterpret that operation. Pre-baseline data conversion is an explicit offline maintenance task; the running service never reads or writes through the old layout.
 
 No cleanup targets live conversations, uploads, read state, extension configuration, or opaque upstream stores. Filesystem statistics do not certify backups.
 
 ## Durable recovery and diagnostics
-Previously admitted durable replacements must finish and verify before opening another generation. A failed generation close fences recovery. Abandoned staging retires only after replacement completes.
+Capture or restore the complete quiescent Environment collection, including both `ai/floret_threads.sqlite` and `ai/floret_threads.sqlite.d`, product authorization, read state and managed media. Do not copy a running SQLite main file as a backup. A failed generation close fences recovery. Only Floret verifies its opaque routes, member identities and domain state. Redeven must not guess a replacement thread when a member is missing.
 
 The diagnostic settings category retains actual runtime status, safe retry/stop, sanitized diagnostics and explicit orphan ownership review. Diagnostics omit conversations, credentials, database contents and uploads. There is no generic deletion API or backup-success claim.
 
 # Boundaries
 
-Cleanup is limited to verified, unprotected automatic snapshots. It does not target live conversations, uploads, read state, extension configuration or opaque upstream stores. Diagnostics do not certify a recoverable backup. Redeven owns replacement settlement, snapshot cleanup and sanitized diagnostics. Floret owns its opaque conversation records and domain migrations; cleanup cannot inspect or repair them. Only verified unprotected automatic snapshots are eligible for retirement.
+Redeven owns the Environment storage boundary and sanitized diagnostics. Floret owns its opaque files and migrations starting at the per-thread baseline. An inspection, filesystem statistic or single exported thread does not certify a recoverable Environment backup.
 
 # Evidence
 
-- `redeven:internal/ai/storage_retirement.go` and `storage_retirement_test.go` - Restricted cleanup and preservation checks.
+- `redeven:internal/ai/storage_layout.go` and `storage_layout_test.go` - Read-only path admission and rejection of unsettled replacements.
 - `redeven:internal/codeapp/appserver/ai_storage_maintenance_test.go` - Retired endpoints reject access.
 - `redeven:internal/envapp/ui_src/src/ui/pages/settings/AIReadinessSettingsSection.tsx` - Runtime diagnostic surface.

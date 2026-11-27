@@ -47,9 +47,7 @@ func TestFlowerReleasedCorrectionFailuresUpgradeAndRecover(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(state, "ai"), 0700); err != nil {
 				t.Fatal(err)
 			}
-			if err := copyTargetThreadFile(filepath.Join(root, "history.sqlite"), filepath.Join(state, "ai", "floret_threads.sqlite")); err != nil {
-				t.Fatal(err)
-			}
+			installThreadLayoutFixture(t, state, filepath.Base(root))
 			opts := fixtureMaintenanceOptions(t, state)
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
