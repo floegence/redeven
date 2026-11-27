@@ -39,6 +39,7 @@ export type SideConversationAdapter = Readonly<{
   deleteFamily(parent: string, scope: string): Promise<void>;
   list(parent: string, cursor: string, signal: AbortSignal): Promise<{ threads: readonly FlowerThreadSnapshot[]; next_cursor?: string }>;
   open(parent: string, child: string, input: FlowerHistoryRequest, signal: AbortSignal): Promise<FlowerThreadView>;
+  markRead?(parent: string, child: string, revision: number): Promise<number>;
   start(parent: string, turn: FrozenSideTurn, staging?: FlowerAttachmentStagingScope): Promise<SideTurnReceipt>;
   send(parent: string, child: string, input: SideFollowUp, staging?: FlowerAttachmentStagingScope): Promise<void>;
   stop(parent: string, child: string, input: FlowerStopThreadInput): Promise<void>;
@@ -79,6 +80,12 @@ export function sideConversationAdapter(
       signal.throwIfAborted();
       if (view.thread.thread_id !== child || view.current.thread_id !== child) throw new Error('Unexpected side conversation detail.');
       return view;
+    },
+    async markRead(parent, child, revision) {
+      const result = await request<{ read_status?: { read_state?: { last_seen_activity_revision?: number } } }>('POST', childPath(parent, child) + '/read', {snapshot:{activity_revision:revision}});
+      const seen = result.read_status?.read_state?.last_seen_activity_revision;
+      if (typeof seen !== 'number' || !Number.isSafeInteger(seen) || seen < revision) throw new Error('Unexpected side read confirmation.');
+      return seen;
     },
     async start(parent, turn, staging) {
       const ack = await request<SideTurnReceipt>('POST', base(parent) + '/start', turn, staging);

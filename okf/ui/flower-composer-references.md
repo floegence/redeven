@@ -21,9 +21,9 @@ In regular chats, **Quote in this conversation** pairs a frozen selection from o
 
 Capture only visible authorized text (terminal: current screen), never hidden resources or a replacement editor. Activity captures only explicit New/open without selection, including close reversal. Page changes and existing threads add nothing. Automatic refs never enable empty Send. Share preview presentation, not authority.
 
-**Ask in a side conversation** opens a separate parent-panel draft. First Send takes the then-committed parent path as reference history. Reopen the saved child from the parent header: show only its exchanges, one transcript in narrow layouts. Its cache/stream never feeds root navigation. Close drops observation, not execution; reopening requires a fresh authorized window. See [membership, replay and deletion](../ai/flower-thread-fork-coordination.md#parent-scoped-membership).
+**Ask in a side conversation** opens a parent-scoped draft. First Send captures committed parent history. The header reopens child exchanges in an independent window (single column on narrow screens). Page by child anchor and observer revision. Only a visible complete tail confirms read. Close drops observation, not execution; reopen reauthorizes. Child streams never feed root navigation. See [membership and deletion](../ai/flower-thread-fork-coordination.md#parent-scoped-membership).
 
-In a saved child, Quote stays in its draft; Send freezes ordered passages/comments with the continuation key. Ordinary Ask sends only selected body text to the launcher. No nested side conversation or selection across references, attachments or messages.
+In a saved child, Quote stays local; Send freezes ordered passages/comments with its key. Ordinary Ask exports only selected text. No nested child or selection across references, attachments or messages.
 
 ## Global Ask Flower
 

@@ -1,17 +1,17 @@
-import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
+import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
 import { createLiveTransport } from './liveTransport';
 import { applyFlowerRuntimeCurrentView } from './runtimeCurrentView';
 import type { SideConversationAdapter } from './sideConversation';
 import { createThreadCache, type ThreadObservation } from './threadCache';
 
-export type SideDetail = Pick<FlowerThreadView, 'thread'> & {current: Pick<FlowerRuntimeCurrentView, 'activity' | 'turn_id' | 'run_id' | 'thread_id'>};
+export type SideDetail = Pick<FlowerThreadView, 'thread' | 'current'> & {observation: ThreadObservation};
 
 // One mounted side transcript owns one observer, with its own root reading
 // slot. Closing the stream releases that slot without cancelling a turn.
 export function observeSideConversation(api: SideConversationAdapter, parent: string, child: string,
-  publish: (view: SideDetail) => void, failed: (error: unknown) => void): () => void {
+  publish: (view: SideDetail) => void, failed: (error: unknown) => void, pending: () => void) {
   const connect = api.connect;
-  if (!connect) { failed(new Error('Side conversation observation is unavailable.')); return () => {}; }
+  if (!connect) { failed(new Error('Side conversation observation is unavailable.')); return {close() {},page() {}}; }
   const live = createLiveTransport<FlowerLiveStreamEnvelope>();
   let cache = createThreadCache().select(child);
   let observer: ThreadObservation | undefined;
@@ -19,7 +19,7 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
   let current: SideDetail['current'] | undefined;
   const show = () => {
     const thread = cache.views.get(child)?.thread;
-    if (current && thread) publish({current, thread});
+    if (current && thread && observer) publish({current, thread, observation:observer});
   };
   const receive = (thread: FlowerThreadSnapshot, next: FlowerRuntimeCurrentView, detail: boolean) => {
     const candidate = {thread, version: next.view_version};
@@ -29,22 +29,27 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
     if (result.runtimeState !== 'stale') current = next;
     show();
   };
-  return live.start({
+  let serial = Promise.resolve();
+  const enqueue = (work:()=>Promise<void>) => { const next=serial.then(work); serial=next.catch(()=>{}); return next; };
+  const read = async (target: ThreadObservation, input: FlowerHistoryRequest) => {
+    const signal = attempt;
+    const view = await api.open(parent, child, {...input,limit:50,observer_id:target.observerID,reading_revision:target.revision},signal);
+    if (!signal.aborted && observer === target) receive(view.thread,view.current,true);
+  };
+  const close = live.start({
     connect({signal}) { attempt = signal; return connect(parent, child, signal); },
     isReady: frame => frame.kind === 'ready',
-    onBoundary() { observer = undefined; cache = cache.invalidateRuntimeVersions(); },
+    onBoundary() { observer = undefined; current = undefined; cache = cache.invalidateRuntimeVersions(); pending(); },
     onTerminalError: failed,
-    async onCurrent(frame, epoch) {
+    onCurrent(frame, epoch) { return enqueue(async () => {
+      if (epoch !== live.connectionEpoch()) return;
       if (frame.thread_id && frame.thread_id !== child || frame.current && frame.current.thread_id !== child
         || frame.update && frame.update.thread_id !== child || frame.summaries?.some(row => row.thread_id !== child)
         || frame.subagent_current || frame.subagent_update) throw Object.assign(new Error('Unexpected side conversation observation.'), {status: 409});
       if (frame.kind === 'ready') {
         if (!frame.observer_id || observer) throw new Error('Missing or repeated side observer.');
-        const signal = attempt;
         observer = {observerID: frame.observer_id, epoch, revision: 1, slot:'root'};
-        const view = await api.open(parent, child, {observer_id: observer.observerID, reading_revision: observer.revision}, signal);
-        if (signal.aborted || epoch !== live.connectionEpoch()) return;
-        receive(view.thread, view.current, true);
+        await read(observer,{});
         return;
       }
       if (!observer || observer.epoch !== epoch) return;
@@ -62,6 +67,17 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
         cache = result.cache;
         if (result.accepted && result.observation) { current = result.observation; show(); }
       }
-    },
+    }); },
   });
+  return {close, page(view:SideDetail, direction:'before'|'after') {
+    const prior=observer, window=view.current.window;
+    const anchor=direction==='before' ? window?.has_before && window.first_item_id : window?.has_after && window.last_item_id;
+    if (!anchor || !prior || prior !== view.observation) return;
+    pending();
+    void enqueue(async()=>{
+      if (attempt.aborted || prior !== observer) return;
+      const target = {...prior,revision:prior.revision+1}; observer=target;
+      try { await read(target,{direction,anchor_id:anchor}); } catch(error) { if (!attempt.aborted && observer===target) failed(error); }
+    });
+  }};
 }

@@ -118,3 +118,43 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   expect(parentComposer().value).toBe('Keep this parent draft');
   expect(root.querySelectorAll('.flower-composer .flower-composer-reference-chip')).toHaveLength(0);
 });
+
+it('pages only the selected child and acknowledges its presented terminal tail', async () => {
+  const read = vi.fn(async (_parent:string,_child:string,revision:number) => revision);
+  const child = thread({thread_id:'side-child'});
+  const open = vi.fn<SideConversationAdapter['open']>(async (_p,_c,input) => {
+    const early = input.direction === 'before', id = early ? 'earlier' : 'latest';
+    const window = {first_item_id:id,last_item_id:id,has_before:!early,has_after:early};
+    const next = thread({...child, messages:[{id,turn_id:'turn',role:'assistant',content:id,status:'complete',created_at_ms:1}],
+      history_window:window, read_status:{is_unread:true,snapshot:{activity_revision:7},read_state:{last_seen_activity_revision:0}}});
+    const view=liveBootstrap(next,1);return {...view,current:{...view.current,window}};
+  });
+  const api = {open,markRead:read,list:async()=>({threads:[child]}),async *connect(_p:string,_c:string,signal:AbortSignal){
+    yield {schema_version:3 as const,kind:'ready' as const,baseline_complete:true,observer_id:'obs'};
+    if(!signal.aborted) await new Promise<void>(resolve=>signal.addEventListener('abort',()=>resolve(),{once:true}));
+  },start:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const host={...adapter(),sideConversations:api};const root=document.createElement('div');document.body.append(root);
+  const cover = document.createElement('div');
+  Object.assign(cover.style,{position:'fixed',inset:'0',zIndex:'9999'});
+  document.body.append(cover);
+  const dispose=render(()=>{const panel=createFlowerSideConversations({parent:()=>'p',parentModel:()=>'m',canCreate:()=>true,adapter:()=>host,copy:()=>labels});panel.openList(root);return panel.body();},root);
+  onTestFinished(()=>{dispose();root.remove();cover.remove();});
+  await waitFor(()=>!!root.querySelector('.flower-side-row'));root.querySelector<HTMLButtonElement>('.flower-side-row')!.click();
+  await waitFor(()=>root.querySelector('.flower-side-message p')?.textContent==='latest');
+  const button=(name:string)=>[...root.querySelectorAll('button')].find(b=>b.ariaLabel===name||b.textContent===name);
+  const draft=root.querySelector('textarea')!;draft.value='Unsent';draft.dispatchEvent(new Event('input',{bubbles:true}));
+  expect(button(labels.chat.history.older)).toBeDefined();
+  await new Promise(resolve=>setTimeout(resolve,150));expect(read).not.toHaveBeenCalled();
+  button(labels.chat.history.older)!.click();
+  await waitFor(()=>root.querySelector('.flower-side-message p')?.textContent==='earlier');
+  cover.remove();
+  expect(open.mock.calls.at(-1)?.slice(0,2)).toEqual(['p','side-child']);
+  expect(open.mock.calls.at(-1)?.[2]).toMatchObject({direction:'before',anchor_id:'latest'});
+  await new Promise(resolve=>setTimeout(resolve,150));expect(read).not.toHaveBeenCalled();
+  await userEvent.click(button(labels.chat.history.newer)!);
+  await waitFor(()=>root.querySelector('.flower-side-message p')?.textContent==='latest');
+  expect(open.mock.calls.at(-1)?.[2]).toMatchObject({direction:'after',anchor_id:'earlier'});
+  await waitFor(()=>read.mock.calls.length>0);
+  expect(read.mock.calls).toEqual([['p','side-child',7]]);
+  expect(draft.value).toBe('Unsent');expect(api.send).not.toHaveBeenCalled();
+});
