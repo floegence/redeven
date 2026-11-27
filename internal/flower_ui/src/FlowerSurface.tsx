@@ -127,7 +127,7 @@ import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolR
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
-import { FlowerInlineFailure } from './FlowerInlineFailure';
+import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
 import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
 import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
@@ -9541,10 +9541,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     };
     const retryAction = () => <Show when={!hasCompactionRecoveryDivider()
       && (targetThread()?.current_execution?.turn_kind !== 'context_compaction' || isCompactionRecovery(targetThread()))}>
-      <Button size="sm" variant="ghost" icon={Refresh} loading={retryPending()} disabled={retryBlocked()}
+      <FlowerFailureRetry loading={retryPending()} disabled={retryBlocked()}
         onClick={() => void retryContinuation()}>{isCompactionRecovery(targetThread())
           ? compactionRecoveryPending(targetThread()) ? copy().chat.compactionDivider.retrying : copy().chat.compactionDivider.retry
-          : copy().chat.retryReply}</Button>
+          : copy().chat.retryReply}</FlowerFailureRetry>
     </Show>;
     const configureProvider = () => <Button size="sm" variant="ghost" disabled={configureBlocked()} onClick={() => void configureThreadProvider(targetThread())}>{copy().settings.dialog.catalog.searchConfigure}</Button>;
     const historyStage = historyFailureStage(error);
@@ -14498,14 +14498,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             acceptedInputPrompts().has(selectedThreadID()) ? copy().chat.inputAcceptedSyncFailed
               : threadCache().views.get(selectedThreadID())?.version ? copy().chat.syncStatusFailed : copy().chat.threadLoadErrorTitle,
             message(),
-            <Button
-              size="sm"
-              variant="outline"
-              icon={Refresh}
-              onClick={retrySelectedThreadDetail}
-            >
-              {copy().chat.handlerRetry}
-            </Button>,
+            <FlowerFailureRetry onClick={retrySelectedThreadDetail}>{copy().chat.handlerRetry}</FlowerFailureRetry>,
           )}
         </div>
       )}
@@ -14517,15 +14510,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       {errorNotice(
         createdForkThreadID() === selectedThreadID() ? copy().threadList.forkLoadFailed : copy().chat.threadLoadErrorTitle,
         threadLoadError(),
-        <Button
-          class="flower-thread-load-retry"
-          size="sm"
-          variant="outline"
-          icon={Refresh}
-          onClick={retrySelectedThreadDetail}
-        >
-          {copy().chat.handlerRetry}
-        </Button>,
+        <FlowerFailureRetry class="flower-thread-load-retry" onClick={retrySelectedThreadDetail}>{copy().chat.handlerRetry}</FlowerFailureRetry>,
       )}
     </div>
   </Show>;

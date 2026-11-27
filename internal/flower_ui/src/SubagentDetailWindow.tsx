@@ -2,12 +2,12 @@ import { FeedbackIndicator, Button, FloatingWindow } from '@floegence/floe-webap
 import type { JSX } from 'solid-js';
 import { Show } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { ChevronDown, Clock, Refresh } from '@floegence/floe-webapp-core/icons';
+import { ChevronDown, Clock } from '@floegence/floe-webapp-core/icons';
 
 import type { FlowerSubagentsCopy } from './copy';
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerHistoryLoading } from './FlowerHistoryLoading';
-import { FlowerInlineFailure } from './FlowerInlineFailure';
+import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerSubagentPanelStatus } from './flowerSubagentProjection';
 
@@ -104,7 +104,7 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
             <Show when={props.error && !props.detailAvailable}>
               <div class="flower-subagent-detail-state-error flower-chat-notice">
                 <FlowerInlineFailure label={props.loadFailureLabel} detailsLabel={props.detailsLabel} action={
-                  <Button class="flower-subagent-detail-retry" size="sm" variant="ghost" icon={Refresh} disabled={props.loading} onClick={props.onRetryLoad}>{props.copy.detailRetry}</Button>
+                  <FlowerFailureRetry class="flower-subagent-detail-retry" disabled={props.loading} onClick={props.onRetryLoad}>{props.copy.detailRetry}</FlowerFailureRetry>
                 }>
                   <div class="flower-error-message">{props.error}</div>
                 </FlowerInlineFailure>

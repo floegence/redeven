@@ -1,5 +1,14 @@
 import { Show, createSignal, createUniqueId, type JSX } from 'solid-js';
 import { ChevronRight } from '@floegence/floe-webapp-core/icons';
+import { Button } from '@floegence/floe-webapp-core/ui';
+import { RotateCw } from 'lucide-solid';
+
+export function FlowerFailureRetry(props: {
+  class?: string; disabled?: boolean; loading?: boolean; onClick: () => void; children: JSX.Element;
+}) {
+  return <Button class={`flower-failure-retry ${props.class ?? ''}`} size="sm" variant="ghost" icon={RotateCw}
+    disabled={props.disabled} loading={props.loading} onClick={props.onClick}>{props.children}</Button>;
+}
 
 export function FlowerInlineFailure(props: {
   label: string; detailsLabel: string; hasDetails?: boolean; class?: string; action?: JSX.Element; children: JSX.Element;

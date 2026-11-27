@@ -71,7 +71,21 @@ it.each([['zh-CN', 390, 'light'], ['en-US', 1100, 'dark']] as const)('keeps %s p
   expect(card.querySelector('.flower-failure-label')?.textContent).toBe(copy.chat.modelServiceUnavailable);
   expect(card.querySelector<HTMLElement>('.flower-error-message')?.checkVisibility()).toBe(false);
   expect(card.getBoundingClientRect().height).toBeLessThan(130);
+  await document.fonts.ready;
   await page.screenshot({ element: surface, path: `__screenshots__/redeven-provider-errors-collapsed-${locale}.png` });
+  const row = card.querySelector<HTMLElement>('.flower-error-actions')!;
+  const status = row.querySelector<HTMLButtonElement>('.flower-failure-label')!;
+  const retry = [...row.querySelectorAll('button')].find(button => button.textContent === copy.chat.retryReply)!;
+  const icon = retry.querySelector('svg')!;
+  const text = (node: HTMLElement) => {
+    const { fontSize, fontWeight, fontFamily, lineHeight, letterSpacing } = getComputedStyle(node);
+    return { fontSize, fontWeight, fontFamily, lineHeight, letterSpacing };
+  };
+  expect(retry.dataset.floeControl).toBe('button');
+  expect(text(retry)).toEqual(text(status));
+  expect(icon.classList.contains('lucide-rotate-cw')).toBe(true);
+  expect(getComputedStyle(icon)).toMatchObject({ width: '12px', height: '12px', strokeWidth: '1.75px' });
+  expect(getComputedStyle(retry).color).toBe(theme === 'dark' ? 'rgb(223, 160, 139)' : 'rgb(151, 78, 58)');
   const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
   card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
   await userEvent.keyboard('{Enter}');

@@ -4835,6 +4835,10 @@
   align-items: center;
   gap: 0.125rem 0.625rem;
   margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  letter-spacing: 0;
 }
 
 .flower-inline-failure .flower-error-actions:empty { display: none; }
@@ -4849,14 +4853,15 @@
   padding: 0.125rem 0;
   border-radius: 0.25rem;
   color: var(--muted-foreground);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1rem;
+  font: inherit;
+  letter-spacing: inherit;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
   text-underline-offset: 0.18em;
 }
+.flower-failure-retry > span[aria-hidden='true'] { width: 0.75rem; height: 0.75rem; }
+.flower-failure-retry svg { stroke-width: 1.75; }
 .flower-inline-failure .flower-error-actions > :is(button:enabled, a):hover { color: var(--foreground); background: transparent; text-decoration: underline; }
 .flower-inline-failure .flower-error-actions > :is(button, a):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .flower-inline-failure .flower-error-actions > [aria-expanded='true'] svg { transform: rotate(90deg); }
@@ -12704,17 +12709,19 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-turn-error-trigger { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 0.15rem; border-radius: 0.25rem; color: var(--muted-foreground); font-size: 0.75rem; line-height: inherit; cursor: pointer; white-space: nowrap; }
 .flower-turn-error-trigger:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 0.15em; }
 .flower-turn-error-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-.flower-inline-failure { display: block; }
+.flower-inline-failure { display: block; --flower-retry-ink: #974e3a; }
+:root.dark .flower-inline-failure { --flower-retry-ink: #dfa08b; }
+:root[data-floe-theme-features~='high-contrast'] .flower-inline-failure { --flower-retry-ink: var(--foreground); }
 .flower-inline-failure .flower-error-actions > .flower-failure-label,
 .flower-turn-ended .flower-failure-label {
   display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%;
   min-height: 1.75rem; padding: 0; color: var(--muted-foreground);
-  font-size: 0.8125rem; font-weight: 400; line-height: 1.25rem; text-align: start;
+  font: inherit; letter-spacing: inherit; text-align: start;
   white-space: normal; overflow-wrap: anywhere; cursor: pointer;
 }
 .flower-failure-label svg { flex: none; }
 .flower-inline-failure .flower-error-actions > span.flower-failure-label { cursor: default; }
-.flower-inline-failure .flower-error-actions > button:not(.flower-failure-label):enabled { color: var(--primary); }
+.flower-inline-failure .flower-error-actions > button:not(.flower-failure-label):enabled { color: var(--flower-retry-ink); }
 @media (pointer: coarse) {
   .flower-inline-failure .flower-error-actions > .flower-failure-label,
   .flower-turn-ended .flower-failure-label { min-height: max(44px, 2.75rem); }
