@@ -5272,6 +5272,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!background && props.adapter.loadHistory && liveSyncState().status === 'reconnecting' && !computerObserverID()) {
       const summary = threadCache().summaries.get(tid);
       if (summary?.summary_unavailable?.code === 'authority_corrupt') return Promise.resolve(null);
+      const installed = threadCache().views.get(tid);
+      if (source === 'summary_update' && !force && installed && !needsThreadDetail(tid)) return Promise.resolve(installed.thread);
       const target = JSON.stringify([threadSnapshotRevision(summary), threadSettingsRevision(summary), threadDetailRuntimeKey(summary)]);
       if (independentSelection?.threadID === tid && !independentSelection.signal.aborted) {
         if (!independentSelection.settled) return independentSelection.result;
