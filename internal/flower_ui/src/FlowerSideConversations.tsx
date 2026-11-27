@@ -194,16 +194,18 @@ export function createFlowerSideConversations(options: {
       await releaseScope();
       if (p.parent === options.parent()) refreshAll();
     } catch (e) {
-      if (d.first && e && typeof e === 'object' && 'code' in e && e.code === 'SIDE_PASSAGE_CHANGED') {
-        const data = 'data' in e ? e.data : undefined;
-        const index = data && typeof data === 'object' && 'passage_index' in data ? data.passage_index : undefined;
-        d.changed = typeof index === 'number' && Number.isSafeInteger(index) ? d.passages[index] : undefined;
-        d.first = undefined;
-        if (!d.changed && current(p)) fail(e);
-      } else {
-        if (d.first && e && typeof e === 'object' && 'code' in e && e.code === 'SIDE_CREATION_DISABLED') d.first = undefined;
-        if (current(p)) fail(e);
+      if (dispatched && d.first && e && typeof e === 'object' && 'code' in e && 'status' in e) {
+        if (e.status === 403 && e.code === 'SIDE_CREATION_DISABLED') d.first = undefined;
+        else if (e.status === 409 && e.code === 'SIDE_PASSAGE_CHANGED') {
+          const data = 'data' in e ? e.data : undefined;
+          const index = data && typeof data === 'object' && 'passage_index' in data ? data.passage_index : undefined;
+          if (typeof index === 'number' && Number.isSafeInteger(index) && index >= 0 && index < d.first.passages.length && d.passages[index]) {
+            d.changed = d.passages[index];
+            d.first = undefined;
+          }
+        }
       }
+      if (!d.changed && current(p)) fail(e);
     } finally {
       if ((!d.first && !d.next) || (!dispatched && !recovering)) { d.first = undefined; d.next = undefined; await releaseScope(); }
       d.busy = false; changed();

@@ -38,9 +38,9 @@ export function throwSideStartFailure(error: unknown, passages: number): never {
   if (error instanceof RpcError && error.typeId === redevenV1TypeIds.ai.startSideTurn) {
     if (error.code === 601601 && /^(0|[1-9]\d*)$/u.test(error.message)) {
       const index = Number(error.message);
-      if (Number.isSafeInteger(index) && index < passages) throw Object.assign(new Error('The selected message changed.'), {code:'SIDE_PASSAGE_CHANGED', data:{passage_index:index}});
+      if (Number.isSafeInteger(index) && index < passages) throw Object.assign(new Error('The selected message changed.'), {status:409, code:'SIDE_PASSAGE_CHANGED', data:{passage_index:index}});
     }
-    if (error.code === 601602) throw Object.assign(new Error('New side conversations are disabled.'), {code:'SIDE_CREATION_DISABLED'});
+    if (error.code === 601602) throw Object.assign(new Error('New side conversations are disabled.'), {status:403, code:'SIDE_CREATION_DISABLED'});
   }
   throw error;
 }

@@ -23,7 +23,8 @@ describe('Redeven v1 AI codec', () => {
 
   it('interprets a passage index only within a typed first-turn rejection', () => {
     const failure = (code: number, message: string) => new RpcError({typeId:redevenV1TypeIds.ai.startSideTurn,code,message});
-    expect(() => throwSideStartFailure(failure(601601,'1'), 2)).toThrow(expect.objectContaining({code:'SIDE_PASSAGE_CHANGED',data:{passage_index:1}}));
+    expect(() => throwSideStartFailure(failure(601601,'1'), 2)).toThrow(expect.objectContaining({status:409,code:'SIDE_PASSAGE_CHANGED',data:{passage_index:1}}));
+    expect(() => throwSideStartFailure(failure(601602,''), 2)).toThrow(expect.objectContaining({status:403,code:'SIDE_CREATION_DISABLED'}));
     for (const error of [failure(601601,'2'), failure(601601,'01'), failure(409,'1'), new Error('SIDE_PASSAGE_CHANGED')]) {
       expect(() => throwSideStartFailure(error, 2)).toThrow(error);
     }

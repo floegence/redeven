@@ -7,6 +7,45 @@ import { TestFlowerSurface, adapter, liveBootstrap, thread, waitFor } from './Fl
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import type { SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
+import { createFlowerSideConversations } from '../../../../flower_ui/src/FlowerSideConversations';
+
+it('preserves the frozen first turn until a rejection identifies its passage or forbids creation', async () => {
+  const failure = (status: number, code: string, index?: number) => Object.assign(new Error('Start failed'), {status, code, data:{passage_index:index}});
+  const start = vi.fn<SideConversationAdapter['start']>();
+  const host = {...adapter(), sideConversations:{start, list:async()=>({threads:[]}), open:vi.fn(), send:vi.fn(), stop:vi.fn(), remove:vi.fn(), deleteFamily:vi.fn(), reviewDeletion:vi.fn()}};
+  const root = document.createElement('div'); document.body.append(root);
+  const dispose = render(() => {
+    const panel = createFlowerSideConversations({parent:()=>'parent', parentModel:()=>'model', canCreate:()=>true, adapter:()=>host, copy:()=>labels});
+    panel.openDraft({itemID:'item', source:'Amber lighthouse.', text:'Amber', label:'Passage'});
+    return panel.body();
+  },root);
+  onTestFinished(()=>{dispose();root.remove();});
+  const field = root.querySelector('textarea')!;
+  field.value='Keep this question'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  const submit = root.querySelector<HTMLButtonElement>('.flower-side-compose-actions button:last-child')!;
+  async function rejectWith(error: Error) {
+    start.mockRejectedValueOnce(error);
+    const before = start.mock.calls.length;
+    await userEvent.click(submit);
+    await waitFor(()=>start.mock.calls.length === before+1 && !!root.querySelector('[role="alert"]'));
+    return start.mock.calls[before]![1];
+  }
+  const first = await rejectWith(failure(409,'SIDE_PASSAGE_CHANGED',1));
+  expect(field.readOnly).toBe(true);
+  for (const error of [failure(409,'SIDE_PASSAGE_CHANGED'),failure(500,'SIDE_PASSAGE_CHANGED',0),failure(503,'SIDE_CREATION_DISABLED')]) {
+    expect(await rejectWith(error)).toBe(first);
+    expect(field.readOnly).toBe(true);
+  }
+  expect(await rejectWith(failure(409,'SIDE_PASSAGE_CHANGED',0))).toBe(first);
+  expect(field.readOnly).toBe(false);
+  expect(submit.disabled).toBe(true);
+  const keep = [...root.querySelectorAll('button')].find(b=>b.textContent?.trim()===labels.threadList.sideKeep)!;
+  await userEvent.click(keep);
+  const revised = await rejectWith(failure(403,'SIDE_CREATION_DISABLED'));
+  expect(revised.client_request_id).not.toBe(first.client_request_id);
+  expect(revised.passages[0]?.reuse_snapshot).toBe(true);
+  expect(field.readOnly).toBe(false);
+});
 
 it('opens a text-only ordinary Ask and freezes repeated quotes for the exact child continuation', async () => {
   await page.viewport(1100, 820);
