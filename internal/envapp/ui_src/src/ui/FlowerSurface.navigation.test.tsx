@@ -1643,7 +1643,7 @@ describe('FlowerSurface navigation', () => {
     const errorText = runtime.querySelector('.flower-error-card')?.textContent ?? '';
     expect(errorText).toContain('Some operations may have completed, but their results could not be confirmed.');
     expect(errorText).not.toContain('internal effect outcome detail');
-    expect(runtime.querySelector('.flower-error-actions button')?.textContent).toBe('Inspect and continue');
+    expect(runtime.querySelector('.flower-error-actions')?.textContent).toContain('Inspect and continue');
     expect(runtime.querySelector('[data-flower-effect-retry]')).toBeNull();
     expect((runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement).disabled).toBe(false);
   });
@@ -1674,7 +1674,7 @@ describe('FlowerSurface navigation', () => {
     expect(errorText).toContain('The model source returned an incomplete tool call. No tool was run.');
     expect(errorText).not.toContain('requires id, name, and args');
     expect(errorText).not.toContain('Flower tool call');
-    expect(runtime.querySelector('.flower-error-actions button')?.textContent).toContain('Switch model');
+    expect(runtime.querySelector('.flower-error-actions')?.textContent).toContain('Switch model');
   });
 
   it('clears global load errors after the thread list recovers', async () => {

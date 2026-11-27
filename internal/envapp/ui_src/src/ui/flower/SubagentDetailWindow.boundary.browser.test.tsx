@@ -93,6 +93,7 @@ function windowProps(open: boolean, onOpenChange: (open: boolean) => void): Suba
     viewportLeftInset: 12,
     zIndex: 160,
     threadLoadingLabel: 'Loading subagent detail',
+    loadFailureLabel: DEFAULT_FLOWER_SURFACE_COPY.chat.threadLoadErrorTitle, detailsLabel: DEFAULT_FLOWER_SURFACE_COPY.chat.runErrorDetails,
     scrollToLatestLabel: 'Scroll to latest',
     copy: DEFAULT_FLOWER_SURFACE_COPY.subagents!,
   };

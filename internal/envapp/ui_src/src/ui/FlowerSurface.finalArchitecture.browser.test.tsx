@@ -195,7 +195,7 @@ describe('Flower final thread cache and workspace transport', () => {
     await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
     expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Stopped with unconfirmed results');
     expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('This turn will not be replayed automatically.');
-    expect(runtime.querySelector('.flower-error-actions button')?.textContent).toContain('Inspect and continue');
+    expect(runtime.querySelector('.flower-error-actions')?.textContent).toContain('Inspect and continue');
     expect(runtime.querySelector('.flower-error-card')?.textContent).not.toContain('private effect details');
     expect((runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement).disabled).toBe(false);
   });
@@ -223,7 +223,7 @@ describe('Flower final thread cache and workspace transport', () => {
     const errorText = runtime.querySelector('.flower-error-card')?.textContent ?? '';
     expect(errorText).toContain('This turn cannot be retried.');
     expect(errorText).not.toContain('private effect dispatch state');
-    expect(runtime.querySelector('.flower-error-actions button')?.textContent).toContain('Inspect and continue');
+    expect(runtime.querySelector('.flower-error-actions')?.textContent).toContain('Inspect and continue');
     expect(runtime.querySelector('[data-flower-effect-retry]')).toBeNull();
     expect(runtime.querySelector('.flower-model-status-indicator')).toBeNull();
     expect((runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement).disabled).toBe(false);
@@ -748,6 +748,10 @@ describe('Flower final thread cache and workspace transport', () => {
     firstDetail.reject(new Error('Temporary child detail failure.'));
     await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-retry')));
     expect(document.querySelector('[data-floe-geometry-surface="floating-window"]')).toBe(windowBeforeFailure);
+    const failure = document.querySelector('.flower-subagent-detail-state-error .flower-inline-failure')!;
+    failure.querySelector<HTMLButtonElement>('.flower-failure-label')!.click();
+    expect(failure.querySelector<HTMLElement>('.flower-error-message')?.checkVisibility()).toBe(true);
+    expect(loadSubagentDetail).toHaveBeenCalledTimes(1);
 
     (document.querySelector('.flower-subagent-detail-retry') as HTMLButtonElement).click();
     await waitFor(() => document.body.textContent?.includes('Child detail recovered.') === true);
@@ -2267,7 +2271,11 @@ describe('Flower final thread cache and workspace transport', () => {
     expect(stop.disabled).toBe(false);
     expect((runtime.querySelector(`[data-thread-id="${running.thread_id}"] button`) as HTMLButtonElement).disabled).toBe(false);
 
-    (runtime.querySelector('.flower-chat-notices .flower-thread-sync-error .flower-error-actions button') as HTMLButtonElement).click();
+    const notice = runtime.querySelector('.flower-thread-sync-error .flower-inline-failure')!;
+    notice.querySelector<HTMLButtonElement>('.flower-failure-label')!.click();
+    expect(notice.querySelector<HTMLElement>('.flower-error-message')?.checkVisibility()).toBe(true);
+    expect(surfaceAdapter.loadThread.mock.calls.length).toBe(2);
+    notice.querySelector<HTMLButtonElement>('.flower-error-actions button:not([aria-expanded])')!.click();
     await waitFor(() => surfaceAdapter.loadThread.mock.calls.length === 3);
     expect(runtime.querySelector('.flower-chat-notices .flower-thread-sync-error .flower-error-card')).not.toBeNull();
     expect((runtime.querySelector('[data-flower-primary-action="send"]') as HTMLButtonElement).disabled).toBe(true);
@@ -2304,7 +2312,7 @@ describe('Flower final thread cache and workspace transport', () => {
     expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('could not generate a valid question');
     expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('reply so far has been preserved');
     expect(runtime.querySelector('.flower-error-card')?.textContent).not.toContain('private invalid control payload');
-    const retry = runtime.querySelector('.flower-error-actions button') as HTMLButtonElement;
+    const retry = runtime.querySelector('.flower-error-actions button:not([aria-expanded])') as HTMLButtonElement;
     expect(retry.textContent).toContain('Retry reply');
     retry.click();
     await waitFor(() => retryThread.mock.calls.length === 1);

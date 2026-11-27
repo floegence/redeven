@@ -127,6 +127,7 @@ import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolR
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
+import { FlowerInlineFailure } from './FlowerInlineFailure';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
 import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
 import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
@@ -8994,18 +8995,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
-  const errorNotice = (title: string, message: string, action?: JSX.Element, className = '', detail?: JSX.Element) => (
-    <div role="alert" class={cn('flower-error-card', className)}>
-      <div class="flower-error-icon" aria-hidden="true"><AlertTriangle class="h-4 w-4" /></div>
-      <div class="flower-error-copy">
-        <div class="flower-error-title">{title}</div>
-        <div class="flower-error-message">{message}</div>
-        <Show when={action}>
-          {(item) => <div class="flower-error-actions">{item()}</div>}
-        </Show>
-        {detail}
-      </div>
-    </div>
+  const errorNotice = (title: string, message: string, action: JSX.Element) => (
+    <FlowerInlineFailure label={title} detailsLabel={copy().chat.runErrorDetails} action={action}>
+      <div class="flower-error-message">{message}</div>
+    </FlowerInlineFailure>
   );
 
   const runtimeRestartedDivider = () => (
@@ -9409,8 +9402,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const retryBlocked = () => threadRecoveryBlocked(targetThread())
       || (isCompactionRecovery(targetThread()) && !props.adapter.compactThreadContext);
     const configureBlocked = () => props.adapter.canMutate === false || configuringProviderThreadID() === trimString(targetThread()?.thread_id);
-    const detailsID = createUniqueId();
-    const [detailsOpen, setDetailsOpen] = createSignal(false);
     const [detailsCopied, setDetailsCopied] = createSignal(false);
     const stoppedUnknown = () => code === 'floret_effect_outcome_unknown' && targetThread()?.cancellation?.source === 'user_stop';
     const continuationFailure = createMemo(() => {
@@ -9499,6 +9490,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           : copy().chat.retryReply}</Button>
     </Show>;
     const configureProvider = () => <Button size="sm" variant="ghost" disabled={configureBlocked()} onClick={() => void configureThreadProvider(targetThread())}>{copy().settings.dialog.catalog.searchConfigure}</Button>;
+    const historyStage = historyFailureStage(error);
+    const serviceFailure = !historyStage && ['provider_server_error', 'provider_unreachable', 'chatgpt_temporarily_unavailable'].includes(code);
+    const configInDetails = serviceFailure || code === 'provider_stream_interrupted' || code === 'provider_request_failed';
     const recovery = () => code === 'floret_effect_outcome_unknown' ? (
       <>
         <Show when={props.adapter.loadTurnError && targetThread()?.current_execution?.turn_id && targetThread()?.current_execution?.run_id && JSON.stringify([targetThread()!.thread_id, targetThread()!.current_execution!.turn_id, targetThread()!.current_execution!.run_id])} keyed>{identity => {
@@ -9514,7 +9508,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </>
     ) : providerFailure ? (
       <>
-        <Show when={!historyFailureStage(error)}>{configureProvider()}</Show>
+        <Show when={!historyStage && !configInDetails}>{configureProvider()}</Show>
         <Show when={code !== 'provider_request_too_large' || capacitySettingsChanged()}>{retryAction()}</Show>
         <Show when={code === 'chatgpt_usage_unavailable'}><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">{copy().settings.dialog.chatGPT.manageUsage}</a></Show>
       </>
@@ -9534,33 +9528,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </Button>
       )
       : undefined;
-    const action = () => <>
-      {recovery()}
-      <Show when={hasDiagnostics}>
-        <Button size="sm" variant="ghost" icon={ChevronRight} aria-expanded={detailsOpen()} aria-controls={detailsID}
-          onClick={() => setDetailsOpen(open => !open)}>{copy().chat.runErrorDetails}</Button>
-      </Show>
-    </>;
-    const transientProvider = ['provider_server_error', 'provider_unreachable', 'provider_stream_interrupted', 'chatgpt_temporarily_unavailable'].includes(code) && !historyFailureStage(error);
-    return <Show when={transientProvider && !continuationFailure()} fallback={errorNotice(
-      continuationFailure() ? copy().chat.runContinuationErrorTitle : stoppedUnknown() ? copy().chat.stopOutcomeUnknownTitle : contextFailure ? copy().chat.runContextErrorTitle : copy().chat.runErrorTitle,
-      stoppedUnknown() ? copy().chat.stopOutcomeUnknownDescription : presentRunError(error), action(),
-      continuationFailure() ? 'flower-run-error flower-continuation-error' : 'flower-run-error',
-      <Show when={hasDiagnostics}><div id={detailsID} class="flower-error-details" hidden={!detailsOpen()}>{diagnostics()}</div></Show>,
-    )}>
-      <div role="alert" class="flower-error-card flower-run-error flower-inline-failure">
-        <div class="flower-error-actions">
-          <button type="button" class="flower-failure-label" aria-expanded={detailsOpen()} aria-controls={detailsID} title={copy().chat.runErrorDetails}
-            onClick={() => setDetailsOpen(open => !open)}>{code === 'provider_stream_interrupted' ? copy().chat.turnProcess.interrupted : copy().chat.modelServiceUnavailable}<ChevronRight size={12} aria-hidden="true" /></button>
-          {retryAction()}
-        </div>
-        <div id={detailsID} class="flower-error-details" hidden={!detailsOpen()}>
-          <div class="flower-error-message">{presentRunError(error)}</div>
-          {diagnostics()}
-          {configureProvider()}
-        </div>
-      </div>
-    </Show>;
+    const label = () => continuationFailure() ? copy().chat.runContinuationErrorTitle
+      : stoppedUnknown() ? copy().chat.stopOutcomeUnknownTitle
+      : contextFailure ? copy().chat.runContextErrorTitle
+      : serviceFailure ? copy().chat.modelServiceUnavailable
+      : !historyStage && code === 'provider_stream_interrupted' ? copy().chat.turnProcess.interrupted
+      : copy().chat.runErrorTitle;
+    const message = createMemo(() => stoppedUnknown() ? copy().chat.stopOutcomeUnknownDescription : presentRunError(error));
+    return <FlowerInlineFailure class={continuationFailure() ? 'flower-run-error flower-continuation-error' : 'flower-run-error'} hasDetails={Boolean(message() || hasDiagnostics || configInDetails && !historyStage)}
+      label={label()} detailsLabel={copy().chat.runErrorDetails} action={recovery()}>
+      <div class="flower-error-message">{message()}</div>
+      {diagnostics()}
+      <Show when={configInDetails && !historyStage}>{configureProvider()}</Show>
+    </FlowerInlineFailure>;
   };
 
   const chatCopyValue = (
@@ -14365,6 +14345,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       viewportLeftInset={subagentViewportLeftInset()}
       zIndex={FLOWER_SURFACE_LAYER.subagentWindow}
       threadLoadingLabel={copy().chat.history.loading}
+      loadFailureLabel={copy().chat.threadLoadErrorTitle} detailsLabel={copy().chat.runErrorDetails}
       scrollToLatestLabel={copy().chat.scrollToLatest}
       copy={subagentsCopy()}
     />

@@ -20,10 +20,11 @@ it.each([['zh-CN', 390], ['en-US', 1100]] as const)('keeps %s loop failure and k
   await waitFor(()=>surface.querySelector('.flower-run-error')!==null);
   const card=surface.querySelector<HTMLElement>('.flower-run-error')!;
   expect(card.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.repeatedToolCalls);
-  const details=card.querySelector<HTMLDetailsElement>('details')!;
-  details.querySelector('summary')!.focus();
+  const status=card.querySelector<HTMLButtonElement>('.flower-failure-label')!;
+  status.focus();
   await userEvent.keyboard('{Enter}');
-  expect(details.open).toBe(true);
+  expect(status.getAttribute('aria-expanded')).toBe('true');
+  expect(document.getElementById(status.getAttribute('aria-controls')!)?.checkVisibility()).toBe(true);
   expect(card.querySelector('pre')?.textContent).toContain('"consecutive_calls":5');
   expect(card.querySelector('pre')?.textContent).toContain('"not_executed":true');
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth+1);

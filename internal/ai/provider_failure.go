@@ -597,8 +597,14 @@ func providerDiagnosticRunCode(d providerFailureDiagnostic) string {
 	if d.Code == "invalid_request_error" || d.Code == "invalid_function_parameters" {
 		return runErrorCodeProviderRequestInvalid
 	}
-	if responseRetryAdvice(d, nil).Category == flprovider.RetryStreamInterrupted {
+	switch responseRetryAdvice(d, nil).Category {
+	case flprovider.RetryStreamInterrupted:
 		return runErrorCodeProviderStreamInterrupted
+	case flprovider.RetryTransient:
+		// The stream can open with HTTP 200 and end with a typed service failure.
+		if d.Shape == "stream_error" {
+			return runErrorCodeProviderServerError
+		}
 	}
 	return runErrorCodeProviderRequestFailed
 }

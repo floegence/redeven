@@ -24,7 +24,7 @@ describe('Flower context failure recovery', () => {
     surface.querySelector<HTMLButtonElement>('[data-thread-id="thread-1"] button')!.click();
     await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
     const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
-    expect(card.querySelector('.flower-error-title')?.textContent).toBe('Model context limit');
+    expect(card.querySelector('.flower-failure-label')?.textContent).toBe('Model context limit');
     expect(card.querySelector('.flower-error-message')?.textContent).toContain(guidance);
     expect(card.textContent).not.toContain('raw engine message');
     const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
@@ -53,9 +53,9 @@ describe('Flower context failure recovery', () => {
     const card = surface.querySelector('.flower-error-card')!;
     expect(card.textContent).not.toContain('private effect state');
     expect(card.textContent).not.toContain('must stay hidden');
-    expect(card.querySelector('.flower-error-details')).toBeNull();
+    expect(card.querySelector('.flower-error-details pre')).toBeNull();
     expect(card.textContent).not.toContain('Retry reply');
-    expect(card.querySelector('button')?.textContent).toContain('Inspect and continue');
+    expect(card.querySelector('.flower-error-actions')?.textContent).toContain('Inspect and continue');
   });
 });
 
@@ -205,7 +205,7 @@ it.each(['en-US', 'zh-CN', 'zh-TW'] as const)('explains local history failures i
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
   expect(card.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.providerHistoryPreparationFailed);
-  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.retryReply + copy.chat.runErrorDetails);
+  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.runErrorTitle + copy.chat.retryReply);
   expect(card.querySelector('pre')?.textContent).toBe(detail);
   expect(base.retryThread).not.toHaveBeenCalled();
 });

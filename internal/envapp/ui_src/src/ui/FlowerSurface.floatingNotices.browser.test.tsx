@@ -108,7 +108,7 @@ it('keeps child loading and retry in the same floating stack without resizing it
   const error = window.querySelector<HTMLElement>('.flower-subagent-detail-state-error')!;
   expect(error.closest('.flower-chat-notices')).not.toBeNull();
   expect(error.querySelector('.flower-thread-wave')).toBeNull();
-  error.querySelector<HTMLButtonElement>('button')!.click();
+  error.querySelector<HTMLButtonElement>('.flower-subagent-detail-retry')!.click();
   await waitFor(() => loadSubagentDetail.mock.calls.length === 2 && Boolean(window.querySelector('.flower-subagent-detail-loading')));
   expect(window.querySelector('.flower-subagent-detail-state-error')).toBeNull();
   retry.reject(new Error('Child conversation still unavailable'));

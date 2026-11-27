@@ -91,7 +91,7 @@ it('aligns localized recovery labels and keeps the disclosure in place when deta
     tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
   const { surface, retryThread } = await mount({ code: 'floret_tool_argument_correction_exhausted', copy: localized });
   const card = surface.querySelector<HTMLElement>('.flower-run-error')!;
-  const controls = [localized.chat.retryReply, localized.chat.runErrorActions.configureCurrentModel, localized.chat.runErrorDetails]
+  const controls = [localized.chat.runErrorTitle, localized.chat.retryReply, localized.chat.runErrorActions.configureCurrentModel]
     .map(label => page.getByRole('button', { name: label, exact: true }).element() as HTMLButtonElement);
   const labelBounds = (control: HTMLElement) => {
     const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT, { acceptNode: node =>
@@ -103,19 +103,18 @@ it('aligns localized recovery labels and keeps the disclosure in place when deta
   await document.fonts.ready;
   for (const width of [450, 200]) {
     card.style.width = `${width}px`;
-    const [retry, configure, details] = controls;
+    const [details, retry, configure] = controls;
     expect(details.getAttribute('aria-expanded')).toBe('false');
     const boxes = () => controls.map(control => control.getBoundingClientRect());
     const initial = boxes();
     const positions = () => boxes().map(box => [box.left, box.top - card.getBoundingClientRect().top]);
     const initialPositions = positions();
     expect(new Set(initial.map(box => box.height)).size).toBe(1);
-    expect(Math.abs(labelBounds(retry).top - labelBounds(configure).top)).toBeLessThan(1);
     if (width === 450) {
-      expect(Math.abs(labelBounds(retry).top - labelBounds(details).top)).toBeLessThan(1);
+      expect(Math.abs(labelBounds(retry).top - labelBounds(configure).top)).toBeLessThan(1);
+      expect(initial[0].top).toBe(initial[1].top);
     } else {
-      expect(initial[2].top).toBeGreaterThanOrEqual(initial[0].bottom);
-      expect(initial[2].left).toBe(initial[0].left);
+      expect(initial.at(-1)!.top).toBeGreaterThanOrEqual(initial[0].bottom);
     }
     await page.screenshot({ element: page.getByRole('alert').filter({ hasText: localized.chat.runErrors.toolArgumentCorrectionExhausted }), path: `__screenshots__/recovery-actions-zh-${width}.png` });
     details.focus();
@@ -319,7 +318,7 @@ it('opens the current provider and model and returns to the failed chat on cance
 it.each(['provider_request_too_large', 'provider_request_rejected', 'provider_stream_interrupted', 'provider_request_failed', 'floret_tool_argument_correction_exhausted'])('retains a failed save for %s, saves once on repeated clicks, then retries manually with the saved preference', async (code) => {
   const { surface, configure, saveModelProfile, retryThread, snapshot } = await mount({ code });
   saveModelProfile.mockRejectedValueOnce(new Error('settings save unavailable'));
-  if (code === 'provider_stream_interrupted') {
+  if (code === 'provider_stream_interrupted' || code === 'provider_request_failed') {
     expect(configure().checkVisibility()).toBe(false);
     await userEvent.click(surface.querySelector<HTMLButtonElement>('.flower-failure-label')!);
   }
@@ -502,7 +501,7 @@ it('keeps an unknown provider failure actionable without guessing rejection', as
   const { surface, retryThread } = await mount({ code: 'provider_request_failed' });
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   expect(surface.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.providerRequestFailed);
-  expect(surface.querySelector('.flower-error-actions')?.textContent).toContain(copy.settings.dialog.catalog.searchConfigure);
+  expect(surface.querySelector('.flower-error-details')?.textContent).toContain(copy.settings.dialog.catalog.searchConfigure);
   expect(retryThread).not.toHaveBeenCalled();
 });
 

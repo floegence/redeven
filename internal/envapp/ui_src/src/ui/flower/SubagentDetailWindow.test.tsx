@@ -49,6 +49,7 @@ function mount(entries: Accessor<readonly FlowerTimelineEntry[]>, overrides: Par
       onPointerDown: scroll.onPointerDown, onTouchMove: scroll.onTouchMove,
       showScrollToLatest: false, onScrollToLatest: () => undefined, onRetryLoad: () => undefined,
       viewportLeftInset: 12, zIndex: 1, threadLoadingLabel: 'Loading', scrollToLatestLabel: 'Scroll to latest',
+      loadFailureLabel: DEFAULT_FLOWER_SURFACE_COPY.chat.threadLoadErrorTitle, detailsLabel: DEFAULT_FLOWER_SURFACE_COPY.chat.runErrorDetails,
       copy: DEFAULT_FLOWER_SURFACE_COPY.subagents!, ...overrides,
     };
     return <SubagentDetailWindow {...props} entries={entries()} />;

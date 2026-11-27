@@ -2,11 +2,12 @@ import { FeedbackIndicator, Button, FloatingWindow } from '@floegence/floe-webap
 import type { JSX } from 'solid-js';
 import { Show } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { AlertTriangle, ChevronDown, Clock, Refresh } from '@floegence/floe-webapp-core/icons';
+import { ChevronDown, Clock, Refresh } from '@floegence/floe-webapp-core/icons';
 
 import type { FlowerSubagentsCopy } from './copy';
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerHistoryLoading } from './FlowerHistoryLoading';
+import { FlowerInlineFailure } from './FlowerInlineFailure';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerSubagentPanelStatus } from './flowerSubagentProjection';
 
@@ -46,6 +47,8 @@ export type SubagentDetailWindowProps = Readonly<{
   viewportLeftInset: number;
   zIndex: number;
   threadLoadingLabel: string;
+  loadFailureLabel: string;
+  detailsLabel: string;
   scrollToLatestLabel: string;
   copy: FlowerSubagentsCopy;
 }>;
@@ -99,15 +102,12 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
             </Show>
 
             <Show when={props.error && !props.detailAvailable}>
-              <div class="flower-subagent-detail-state flower-subagent-detail-state-error flower-chat-notice" role="alert">
-                <AlertTriangle class="h-4 w-4" />
-                <div class="flower-subagent-detail-state-copy">
-                  <span>{props.error}</span>
-                  <button type="button" class="flower-subagent-detail-retry" onClick={props.onRetryLoad}>
-                    <Refresh class="h-3.5 w-3.5" />
-                    <span>{props.copy.detailRetry}</span>
-                  </button>
-                </div>
+              <div class="flower-subagent-detail-state-error flower-chat-notice">
+                <FlowerInlineFailure label={props.loadFailureLabel} detailsLabel={props.detailsLabel} action={
+                  <Button class="flower-subagent-detail-retry" size="sm" variant="ghost" icon={Refresh} disabled={props.loading} onClick={props.onRetryLoad}>{props.copy.detailRetry}</Button>
+                }>
+                  <div class="flower-error-message">{props.error}</div>
+                </FlowerInlineFailure>
               </div>
             </Show>
           </div>

@@ -218,6 +218,21 @@ func TestCompatibleProviderDiagnosticsKeepAdapterIdentity(t *testing.T) {
 	}
 }
 
+func TestStreamFailurePublicRunCode(t *testing.T) {
+	for _, tc := range []struct {
+		code, message, want string
+	}{
+		{"server_error", "Service temporarily unavailable (503: you can retry your request)", runErrorCodeProviderServerError},
+		{"unrecognized_error", "Service temporarily unavailable (503: you can retry your request)", runErrorCodeProviderRequestFailed},
+		{"basispoints_tool_arguments_stalled", "", runErrorCodeProviderStreamInterrupted},
+	} {
+		d := providerFailureDiagnostic{Provider: "openai", Status: 200, Code: tc.code, Shape: "stream_error", Message: tc.message}
+		if got := providerDiagnosticRunCode(d); got != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.code, got, tc.want)
+		}
+	}
+}
+
 func TestProviderDiagnosticsCaptureHTTPAndStreamFailures(t *testing.T) {
 	cases := []struct {
 		name                    string

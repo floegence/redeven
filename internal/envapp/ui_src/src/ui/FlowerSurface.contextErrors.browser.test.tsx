@@ -12,6 +12,24 @@ import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor 
 
 afterEach(() => document.documentElement.classList.remove('dark'));
 
+it.each(['provider_request_failed', 'floret_future_failure', 'unknown_future_code'])('uses the same inline disclosure for %s without inventing retry authority', async code => {
+  const failed = thread({ status: 'failed', error: { code, message: 'Failure detail.' } });
+  const base = { ...adapter(true), listThreads: vi.fn(async () => [failed]), loadThread: vi.fn(async () => liveBootstrap(failed)) };
+  const root = renderSurfaceWithAdapterProps(base, { focusThreadRequest: { request_id: 'inline', thread_id: failed.thread_id } });
+  await waitFor(() => Boolean(root.querySelector('.flower-run-error')));
+  const notice = root.querySelector<HTMLElement>('.flower-run-error')!;
+  const status = notice.querySelector<HTMLButtonElement>('.flower-failure-label');
+  expect(status).not.toBeNull();
+  expect(notice.querySelector('.flower-error-icon')).toBeNull();
+  const detail = document.getElementById(status!.getAttribute('aria-controls')!)!;
+  expect(detail.checkVisibility()).toBe(false);
+  expect(notice.innerText.includes('Retry reply')).toBe(code === 'provider_request_failed');
+  status!.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(detail.checkVisibility()).toBe(true);
+  expect(base.retryThread).not.toHaveBeenCalled();
+});
+
 it.each([['zh-CN', 390], ['en-US', 1100]] as const)('keeps %s context diagnostics accessible at %s px', async (locale, width) => {
   await page.viewport(width, 900);
   document.documentElement.classList.add('dark');
@@ -22,7 +40,7 @@ it.each([['zh-CN', 390], ['en-US', 1100]] as const)('keeps %s context diagnostic
   surface.style.cssText = `width:${width}px;height:850px;position:relative;`;
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
-  expect(card.querySelector('.flower-error-title')?.textContent).toBe(copy.chat.runContextErrorTitle);
+  expect(card.querySelector('.flower-failure-label')?.textContent).toBe(copy.chat.runContextErrorTitle);
   const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
   card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
   await userEvent.keyboard('{Enter}');
@@ -41,8 +59,10 @@ it.each([['zh-CN', 390, 'light'], ['en-US', 1100, 'dark']] as const)('keeps %s p
   document.documentElement.classList.toggle('dark', theme === 'dark');
   const i18n = createTestI18nHelpers(locale);
   const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
-  const reason = locale === 'zh-CN' ? '当前模型服务繁忙，请稍后重试。' : 'The model is overloaded. Please retry shortly.';
-  const failed = thread({ status: 'failed', error: { code: 'provider_server_error', message: 'controlled fallback', detail: JSON.stringify({ provider: 'openai', http_status: 500, message: reason, response_shape: 'standard_error' }) } });
+  const reason = locale === 'zh-CN' ? '深空 bps: Service temporarily unavailable (503: you can retry your request)' : 'The model is overloaded. Please retry shortly.';
+  const diagnostic = locale === 'zh-CN' ? { http_status: 200, response_shape: 'stream_error', code: 'server_error', attempt: { terminal_event: 'response.failed' } }
+    : { http_status: 500, response_shape: 'standard_error' };
+  const failed = thread({ status: 'failed', error: { code: 'provider_server_error', message: 'controlled fallback', detail: JSON.stringify({ provider: 'openai', message: reason, ...diagnostic }) } });
   const surface = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: vi.fn(async () => [failed]), loadThread: vi.fn(async () => liveBootstrap(failed)) }, { copy, focusThreadRequest: { request_id: 'provider-layout', thread_id: failed.thread_id } });
   surface.style.cssText = `width:${width}px;height:850px;position:relative;`;
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
@@ -73,7 +93,7 @@ it.each([['zh-CN', 390, 'history_preparation'], ['en-US', 1100, 'history_commit'
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
   expect(card.querySelector('.flower-error-message')?.textContent).toBe(stage === 'history_preparation' ? copy.chat.runErrors.providerHistoryPreparationFailed : copy.chat.runErrors.providerHistoryCommitFailed);
-  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.retryReply + copy.chat.runErrorDetails);
+  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.runErrorTitle + copy.chat.retryReply);
   const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
   card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
   await userEvent.keyboard('{Enter}');
