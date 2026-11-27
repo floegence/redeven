@@ -14,7 +14,9 @@ Shared Flower renders canonical images/video/audio/screenshots/self-contained HT
 ## Authoring and interaction
 `![Title](source)` displays image/video/audio; preview references are inert placeholders. Ordinary updates/health/labels do not reload ready media; real context changes cancel stale work. An `html preview` fence renders fragments/documents; plain `html` renders only a complete document beginning with doctype and html, leaving snippets as source.
 
-Remote links in prose stay navigable even when their URL ends in a media extension. A completed paragraph containing only such a link retains the link and adds a preview. Explicit embeds, local file previews and table previews keep their existing placement. If a resolved remote image cannot be decoded, Floe offers its authorized source link alongside Retry; a failed authorization never grants navigation.
+Remote media links in prose stay links; a completed link-only paragraph also gains a preview. Embeds, local files and table previews retain their placement. Decode failure offers Retry and the authorized source link; failed authorization never grants navigation.
+
+Assistant HTML, images and video fill the reading column, including table previews and image blocks. Images fit without distortion or upscaling. Audio, tool/user/queue thumbnails and task icons stay compact; readers keep independent window bounds.
 
 ## Request lifecycle and thread ownership
 One entry per rendered thread serves Markdown/Activity images. Children without trusted working directory cannot resolve against their parent's directory. Close/Escape restores only closing-window focus to a connected trigger, preserving navigation/composer focus.

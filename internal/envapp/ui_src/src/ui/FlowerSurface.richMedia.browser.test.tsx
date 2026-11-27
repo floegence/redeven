@@ -1,6 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
 import previewVideo from '../../scripts/fixtures/media/preview.mp4?url';
+import previewAudio from '../../scripts/fixtures/media/preview.m4a?url';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -34,6 +35,96 @@ async function imageBlob(): Promise<Blob> {
 }
 
 describe('Flower inline media', () => {
+  it.each([1600, 950, 390])('aligns visual deliverables with the composer at %ipx while audio and user tiles stay compact', async width => {
+    await page.viewport(1600, 900);
+    const src = '/api/ai/uploads/upl_image?thread_id=column&turn_id=turn';
+    const upload = { type: 'image' as const, src, alt: 'Portrait' };
+    const content = [
+      '| Attachment | Description |', '| --- | --- |', '| ![Portrait](/test.svg) | Design |', '',
+      '![Clip](/test.mp4)', '', '![Sound](/test.m4a)', '', '```html preview', '<main>Result</main>', '```',
+    ].join('\n');
+    const seed = thread({ thread_id: 'column', messages: [
+      { id: 'user', role: 'user', turn_id: 'turn', created_at_ms: 1, status: 'complete', content: '', blocks: [upload] },
+      { id: 'reply', role: 'assistant', turn_id: 'turn', created_at_ms: 2, status: 'complete', content, blocks: [{ type: 'markdown', content }, upload] },
+    ] });
+    const portrait = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="12" height="32"/>'], {type:'image/svg+xml'});
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [seed], loadThread: async () => liveBootstrap(seed, 1),
+      loadMessageFile: async ({path}) => path.endsWith('.svg') ? portrait : (await fetch(path.endsWith('.mp4') ? previewVideo : previewAudio)).blob(),
+      loadMessageAttachment: async () => portrait });
+    await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="column"] button')));
+    await userEvent.click(runtime.querySelector<HTMLButtonElement>('[data-thread-id="column"] button')!);
+    const reply = '[data-flower-message-id="reply"]';
+    await waitFor(() => Boolean(runtime.querySelector(`${reply} [data-media-kind="html"]`)));
+    await page.viewport(width, 900);
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    const column = runtime.querySelector('.flower-composer')!.getBoundingClientRect();
+    if (width === 1600) expect(column.width).toBe(896);
+    for (const selector of ['.flower-chat-md-table-scroll', '.flower-chat-md-table-previews [data-media-kind="image"]',
+      '[data-media-kind="video"]', '[data-media-kind="html"]', '.flower-message-image']) {
+      const rect = runtime.querySelector(`${reply} ${selector}`)!.getBoundingClientRect();
+      expect.soft(rect.left, selector).toBeCloseTo(column.left, 0);
+      expect.soft(rect.right, selector).toBeCloseTo(column.right, 0);
+    }
+    for (const kind of ['video', 'audio']) {
+      runtime.querySelector(`${reply} [data-media-kind="${kind}"]`)!.scrollIntoView();
+      await waitFor(() => Boolean(runtime.querySelector(`${reply} ${kind}`)));
+      const player = runtime.querySelector<HTMLMediaElement>(`${reply} ${kind}`)!;
+      player.muted = true;
+      await player.play();
+      await waitFor(() => player.currentTime > 0);
+      player.pause();
+      expect(player.getBoundingClientRect().width).toBe(kind === 'video' ? column.width : Math.min(column.width, 448));
+    }
+    expect(runtime.querySelector('[data-flower-message-id="user"] .flower-message-image')!.getBoundingClientRect().width).toBeLessThanOrEqual(160);
+    runtime.querySelector(`${reply} [data-media-kind="image"]`)!.scrollIntoView();
+    await waitFor(() => Boolean(runtime.querySelector(`${reply} .chat-media-image`)));
+    const picture = runtime.querySelector<HTMLImageElement>(`${reply} .chat-media-image`)!;
+    await picture.decode();
+    expect([picture.width,picture.height]).toEqual([12,32]);
+    const attachment = runtime.querySelector(`${reply} .flower-message-image`)!;
+    attachment.scrollIntoView();
+    await waitFor(() => Boolean(runtime.querySelector<HTMLImageElement>(`${reply} .flower-message-image img`)?.naturalHeight));
+    const delivered = runtime.querySelector<HTMLImageElement>(`${reply} .flower-message-image img`)!;
+    expect([delivered.width, delivered.height]).toEqual([12,32]);
+    expect(runtime.querySelector('.flower-chat-transcript')!.scrollWidth).toBe(runtime.querySelector('.flower-chat-transcript')!.clientWidth);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  });
+  it.each([1600, 390])('reserves the same assistant image frame through loading, decoding and fallback at %ipx', async width => {
+    await page.viewport(1600, 900);
+    const url = (name: string) => `/api/ai/uploads/${name}?thread_id=states&turn_id=turn`;
+    const seed = thread({ thread_id: 'states', messages: [{ id: 'reply', role: 'assistant', status: 'complete', created_at_ms: 1,
+      turn_id: 'turn', content: '', blocks: [{ type: 'image', src: url('portrait'), alt: 'Portrait' },
+        { type: 'image', src: url('broken'), alt: 'Broken image' }, { type: 'file', mimeType: 'text/plain', name: 'Notes', size: 5, url: url('notes') }] }] });
+    const requests = new Map<string, (blob: Blob) => void>();
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [seed], loadThread: async () => liveBootstrap(seed, 1),
+      loadMessageAttachment: ({url}) => new Promise(resolve => requests.set(url, resolve)) });
+    await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="states"] button')));
+    runtime.querySelector<HTMLButtonElement>('[data-thread-id="states"] button')!.click();
+    await waitFor(() => runtime.querySelectorAll('[data-loading="true"].flower-message-image').length === 2);
+    await page.viewport(width, 900);
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    const stack = runtime.querySelector('[data-flower-message-id="reply"] .flower-message-block-stack-assistant')!;
+    const geometry = () => [...stack.querySelectorAll('.flower-message-image, .flower-message-file')].map(node => {
+      const rect = node.getBoundingClientRect();
+      return [rect.width, rect.height, rect.top - stack.getBoundingClientRect().top];
+    });
+    const before = geometry();
+    expect(before).toHaveLength(3);
+    expect(before[0][0]).toBe(runtime.querySelector('.flower-composer')!.getBoundingClientRect().width);
+    for (const [index, name] of ['portrait','broken'].entries()) {
+      stack.querySelectorAll('.flower-message-image')[index].scrollIntoView();
+      await waitFor(() => requests.has(url(name)));
+      requests.get(url(name))!(index ? new Blob(['invalid bytes'], {type: 'image/png'})
+        : new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="400" height="1600"/>'], {type: 'image/svg+xml'}));
+      await waitFor(() => index ? Boolean(stack.querySelector('[data-image-fallback]')) : Boolean(stack.querySelector<HTMLImageElement>('img')?.naturalWidth));
+      expect(geometry()).toEqual(before);
+      if (index === 0) {
+        const photo = stack.querySelector('img')!.getBoundingClientRect();
+        expect(photo.width / photo.height).toBeCloseTo(0.25, 3);
+        expect(photo.height).toBeLessThanOrEqual(before[0][1]);
+      }
+    }
+  });
   it('keeps a repository SVG citation inline without requesting it and decodes an explicit image', async () => {
     const pageURL = 'https://github.com/example/project/blob/abc/assets/icon.svg';
     const rawURL = 'https://example.org/assets/icon.svg';
@@ -512,7 +603,7 @@ describe('Flower inline media', () => {
   });
 
   it('renders an assistant screenshot, file preview, and web link through the real conversation surface', async () => {
-    await page.viewport(1200, 950);
+    await page.viewport(1600, 950);
     const ref = `computer://browser-main/${'a'.repeat(64)}`;
     const seed = thread({ thread_id: 'rich-media', title: 'Visual report', messages: [{ id: 'reply', role: 'assistant', status: 'complete', turn_id: 'turn-1', created_at_ms: 2,
       content: `Here is the result.\n\n![Workspace overview](${ref})\n\n[Interactive report](/workspace/redeven/report.html)\n\n[Read the guide](https://example.com/guide.html)` }] });
@@ -534,6 +625,22 @@ describe('Flower inline media', () => {
     for (const element of [image, image.parentElement!, image.closest('.chat-media')!]) {
       expect(getComputedStyle(element).borderWidth).toBe('0px');
     }
+    const expectAligned = () => {
+      const column = runtime.querySelector('.flower-composer')!.getBoundingClientRect();
+      for (const frame of [preview, image.closest('.chat-media')!]) {
+        const rect = frame.getBoundingClientRect();
+        expect(rect.left).toBeCloseTo(column.left, 0);
+        expect(rect.right).toBeCloseTo(column.right, 0);
+      }
+      const slot = image.closest('button')!.getBoundingClientRect();
+      const scale = Math.min(1, slot.width / image.naturalWidth, slot.height / image.naturalHeight);
+      const pixels = image.getBoundingClientRect();
+      expect(Math.abs(pixels.width - image.naturalWidth * scale)).toBeLessThan(1);
+      expect(Math.abs(pixels.height - image.naturalHeight * scale)).toBeLessThan(1);
+      expect(pixels.left + pixels.width / 2).toBeCloseTo(slot.left + slot.width / 2, 0);
+      expect(pixels.top + pixels.height / 2).toBeCloseTo(slot.top + slot.height / 2, 0);
+    };
+    expectAligned();
     expect(getComputedStyle(image.closest('.chat-media')!).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     const link = runtime.querySelector<HTMLAnchorElement>('a[href="https://example.com/guide.html"]')!;
     expect(link.rel).toBe('noopener noreferrer');
@@ -549,6 +656,7 @@ describe('Flower inline media', () => {
     transcript.scrollTop = 0;
     await waitFor(() => image.getBoundingClientRect().width <= 390);
     expect(image.getBoundingClientRect().top).toBeGreaterThanOrEqual(transcript.getBoundingClientRect().top);
+    expectAligned();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     await page.screenshot({ path: './__screenshots__/redeven-flower-rich-media-mobile.png' });
   });

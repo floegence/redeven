@@ -45,6 +45,12 @@ describe('Flower queued content', () => {
   const row = surface.querySelector('[data-flower-queued-turn-dock-id="queue:first"]')!;
   const thumbnail = row.querySelector<HTMLButtonElement>('[data-flower-queued-attachment="image-1"]')!;
   await waitFor(() => !!row.querySelector<HTMLImageElement>('[data-flower-queued-attachment="image-1"] img')?.complete);
+  const tile = thumbnail.querySelector('.flower-message-image')!.getBoundingClientRect();
+  const pixels = thumbnail.querySelector('img')!.getBoundingClientRect();
+  expect([tile.width, tile.height]).toEqual([24, 24]);
+  expect(pixels.width).toBeGreaterThan(0);
+  expect(pixels.width).toBeLessThanOrEqual(tile.width);
+  expect(pixels.height).toBe(tile.height);
   thumbnail.click();
   await waitFor(() => !!document.querySelector('.flower-attachment-preview-window img'));
   expect(document.querySelector<HTMLImageElement>('.flower-attachment-preview-window img')!.naturalWidth).toBe(64);

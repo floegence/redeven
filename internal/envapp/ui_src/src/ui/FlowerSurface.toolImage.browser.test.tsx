@@ -130,17 +130,20 @@ it.each([false, true])('retains a tool image and open preview through 300 comple
   const fixture = streamingFixture(3, 0);
   const resourceRef = 'image://' + 'b'.repeat(64) + '/png';
   const initial = fixture.current();
-  const imageItem = { id: 'stable-image', ordinal: 2, kind: 'tool' as const, turn_id: initial.turn_id!, run_id: initial.run_id!,
+  const tail = initial.items!.at(-1)!;
+  const imageItem = { id: 'stable-image', ordinal: tail.ordinal, kind: 'tool' as const, turn_id: initial.turn_id!, run_id: initial.run_id!,
     activity: { item_id: 'stable-image', tool_id: 'stable-image', tool_name: 'image_read', kind: 'tool', status: 'success',
       presentation: { renderer: 'structured', target_refs: [{ kind: 'tool_image', label: 'chart.png', resource_ref: resourceRef }] } } };
   fixture.replace({ ...initial, items: [...initial.items!.filter(item => item.id !== 'streaming-tail'), imageItem,
-    { ...initial.items!.at(-1)!, ordinal: 3, kind: 'thinking', text: 'Thinking 0' }] });
+    { ...tail, ordinal: tail.ordinal + 1, kind: 'thinking', text: 'Thinking 0' }] });
   const canvas = document.createElement('canvas'); canvas.width = 16; canvas.height = 12;
   const blob = await new Promise<Blob>(resolve => canvas.toBlob(value => resolve(value!), 'image/png'));
   const loadToolImage = vi.fn(async () => blob);
   const surface = renderSurfaceWithAdapterProps({ ...adapter(true), ...fixture.adapter, loadToolImage }, {
     focusThreadRequest: { request_id: 'stable-image-focus', thread_id: fixture.thread.thread_id }, layout: true,
   });
+  await waitFor(() => Boolean(surface.querySelector('.flower-tool-sequence-toggle')));
+  surface.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')?.click();
   await waitFor(() => Boolean(surface.querySelector('[data-flower-activity-item-id="stable-image"]')));
   const row = surface.querySelector<HTMLElement>('[data-flower-activity-item-id="stable-image"]')!;
   row.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!.click();

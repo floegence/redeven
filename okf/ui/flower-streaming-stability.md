@@ -25,6 +25,8 @@ Mutation reads no geometry. Nested-tail/disclosure joins existing prepaint pass;
 
 During generation a simple unfinished inline destination shows its inert label; completion restores the authoritative link or literal source. Table tails update changed rows and cells. Stable header-derived column widths, horizontal scroll owners, selected rows and retained media previews survive growth. Neither presentation path owns viewport scrolling or delays transport.
 
+Media resolution, decode and errors preserve frame and neighbor geometry; explicit expansion may resize.
+
 The alternatives address different problems. [Streamdown](https://github.com/vercel/streamdown/tree/main/packages/streamdown) repairs unfinished syntax for presentation and memoizes rendered work. [VS Code Chat](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatMarkdownContentPart.ts) can morph incremental DOM for active responses while retaining the full source. [Streaming Markdown](https://github.com/thetarnav/streaming-markdown) favors append-only DOM so readers can select already printed text. Flower retains those benefits without adding another parser or delaying visible output: preview only a lexer-confirmed link, reuse sealed DOM and reconcile against the exact source at completion. Escaped punctuation is content, not an instruction to repair the author's Markdown.
 
 ## Text/layout

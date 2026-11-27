@@ -26,7 +26,7 @@ const (
 	flowersecGoVersion   = "v7.3.0"
 	flowersecCorePackage = "@floegence/flowersec-core"
 	flowersecCoreVersion = "7.3.0"
-	floeWebappVersion    = "0.105.4"
+	floeWebappVersion    = "0.106.0"
 	floeEnvCoreVersion   = floeWebappVersion
 	floretVersion        = "v7.129.1"
 )

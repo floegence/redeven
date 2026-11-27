@@ -85,10 +85,18 @@ await session.run(async () => {
       await canvas.locator('.chat-html-sheen').evaluate((element) => getComputedStyle(element).animationName),
       'chat-html-sweep',
     );
-    for (const width of [1240, 390]) {
+    const geometry = [];
+    for (const width of [1240, 950, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await canvas.scrollIntoViewIfNeeded();
       const bounds = await canvas.boundingBox();
+      const column = await page.locator('.flower-composer:visible').boundingBox();
+      const image = await page.locator('[data-media-kind="image"]:visible').boundingBox();
+      for (const [name, frame] of [['canvas', bounds], ['image', image]]) {
+        assert.ok(Math.abs(frame.x - column.x) < 1 && Math.abs(frame.x + frame.width - column.x - column.width) < 1,
+          `${surface} ${name} at ${width}: ${JSON.stringify({ frame, column })}`);
+      }
+      geometry.push({ viewport: width, left: column.x, right: column.x + column.width, canvas: bounds.width, image: image.width });
       const text = await status.boundingBox();
       assert.ok(Math.abs(text.x + text.width / 2 - bounds.x - bounds.width / 2) < 1);
       assert.ok(Math.abs(text.y + text.height / 2 - bounds.y - bounds.height / 2) < 1);
@@ -108,6 +116,7 @@ await session.run(async () => {
     await publish(prefix + fence + html + '\n```', false);
     await canvas.locator('iframe').waitFor();
     return {
+      geometry,
       noSkeleton: true,
       centered: true,
       textShimmer: true,
