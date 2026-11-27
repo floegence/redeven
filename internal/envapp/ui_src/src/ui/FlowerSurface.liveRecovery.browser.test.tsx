@@ -186,10 +186,10 @@ it('retries a failed reading interest locally and preserves the draft', async ()
   await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="history-recovery"] button')));
   drafts.open(selected.thread_id).mutate(value => ({ ...value, text: 'Keep my recovery draft' }));
   runtime.querySelector<HTMLButtonElement>('[data-thread-id="history-recovery"] button')!.click();
-  await waitFor(() => Boolean(runtime.querySelector('.flower-thread-load-error button')));
+  await waitFor(() => Boolean(runtime.querySelector('.flower-thread-load-retry')));
   await new Promise(resolve => setTimeout(resolve, 250));
   expect(loadHistory).toHaveBeenCalledTimes(1);
-  runtime.querySelector<HTMLButtonElement>('.flower-thread-load-error button')!.click();
+  runtime.querySelector<HTMLButtonElement>('.flower-thread-load-retry')!.click();
   await waitFor(() => runtime.textContent?.includes('Plan deploy') === true);
   expect(attempts).toHaveLength(1);
   expect(loadHistory).toHaveBeenCalledTimes(2);
