@@ -80,7 +80,7 @@ func TestPluginConversationContinuesAfterSourceRelocation(t *testing.T) {
 	if text := modelContextSnapshotText(snapshot); !strings.Contains(text, current.Directory) || strings.Contains(text, source.Directory) {
 		t.Fatalf("context retained obsolete directory: %s", text)
 	}
-	effect, err := svc.prepareThreadEffect(meta, send.ClientRequestID, RunStartRequest{ThreadID: thread.ThreadID, Input: send.Input, Options: send.Options})
+	effect, err := svc.prepareThreadEffect(t.Context(), meta, send.ClientRequestID, RunStartRequest{ThreadID: thread.ThreadID, Input: send.Input, Options: send.Options})
 	if err != nil {
 		t.Fatal(err)
 	}

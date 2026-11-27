@@ -53,3 +53,25 @@ func scopedSideParent(ctx context.Context, endpoint, child string) string {
 	}
 	return ""
 }
+
+// SideSettingsPage reads candidates only. The service separately checks
+// canonical acceptance before publishing any row or returning a cursor.
+func (s *Store) SideSettingsPage(ctx context.Context, endpoint, namespace, parent string, afterAt int64, afterID string, limit int) ([]ThreadSettings, error) {
+	if s == nil || s.db == nil || endpoint == "" || namespace == "" || parent == "" || limit < 1 || limit > 201 {
+		return nil, sql.ErrNoRows
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+threadSelectColumnsSQL+` FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? AND side_of_thread_id = ? AND side_of_thread_id <> '' AND (MAX(interaction_at_unix_ms,settings_created_at_unix_ms) < ? OR (MAX(interaction_at_unix_ms,settings_created_at_unix_ms) = ? AND thread_id > ?)) ORDER BY MAX(interaction_at_unix_ms,settings_created_at_unix_ms) DESC,thread_id LIMIT ?`, endpoint, namespace, parent, afterAt, afterAt, afterID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var page []ThreadSettings
+	for rows.Next() {
+		var t ThreadSettings
+		if err := scanThreadRow(rows, &t); err != nil {
+			return nil, err
+		}
+		page = append(page, t)
+	}
+	return page, rows.Err()
+}

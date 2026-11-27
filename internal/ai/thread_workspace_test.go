@@ -48,7 +48,7 @@ func TestThreadWorkspaceSelectedDirectoryAndPrivateScratch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	effect, err := svc.prepareThreadEffect(meta, "read", RunStartRequest{ThreadID: first.ThreadID})
+	effect, err := svc.prepareThreadEffect(t.Context(), meta, "read", RunStartRequest{ThreadID: first.ThreadID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestThreadWorkspacePackagedExecution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	effect, err := svc.prepareThreadEffect(meta, "packaged", RunStartRequest{ThreadID: thread.ThreadID})
+	effect, err := svc.prepareThreadEffect(t.Context(), meta, "packaged", RunStartRequest{ThreadID: thread.ThreadID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestThreadWorkspaceRejectsSiblingFileAccess(t *testing.T) {
 	if err := os.WriteFile(foreign, []byte("private"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	effect, err := svc.prepareThreadEffect(meta, "isolation", RunStartRequest{ThreadID: first.ThreadID})
+	effect, err := svc.prepareThreadEffect(t.Context(), meta, "isolation", RunStartRequest{ThreadID: first.ThreadID})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1253,6 +1253,14 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 			return nil, ErrThreadBusy
 		}
 	}
+	if source.SideOfThreadID != "" {
+		return nil, sql.ErrNoRows
+	}
+	if req.sideThread {
+		if _, err := s.sideThreadParent(ctx, meta, sourceThreadID); err != nil {
+			return nil, err
+		}
+	}
 	canvasID, err := s.tessivenThreadCanvas(ctxOrBackground(ctx), sourceThreadID)
 	if err != nil {
 		return nil, err
@@ -1276,7 +1284,8 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	}
 	defer releaseFiles()
 	input := flruntime.ForkThreadInput{
-		SourceThreadID: identity.ThreadID(sourceThreadID), SourceItemID: strings.TrimSpace(req.SourceItemID), RequestKey: flruntime.RequestKey(clientRequestID),
+		ReferenceHistory: req.sideThread,
+		SourceThreadID:   identity.ThreadID(sourceThreadID), SourceItemID: strings.TrimSpace(req.SourceItemID), RequestKey: flruntime.RequestKey(clientRequestID),
 	}
 	reader, ok := runtime.(flruntime.ThreadForkReader)
 	if !ok {
@@ -1313,9 +1322,12 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		return nil, err
 	}
 	defer releaseTarget()
-	existing, err := db.GetThreadSettings(ctxOrBackground(ctx), endpointID, current.ThreadID.String())
+	existing, err := db.GetThreadSettingsByCanonicalThreadID(ctxOrBackground(ctx), current.ThreadID.String())
 	if err != nil {
 		return nil, err
+	}
+	if existing != nil && (existing.EndpointID != endpointID || existing.NamespacePublicID != source.NamespacePublicID || (req.sideThread && existing.SideOfThreadID != sourceThreadID) || (!req.sideThread && existing.SideOfThreadID != "")) {
+		return nil, threadstore.ErrCanonicalThreadSettingsConflict
 	}
 	if existing == nil {
 		defer func() {
@@ -1344,6 +1356,13 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	now := time.Now().UnixMilli()
 	forked := *source
 	forked.ThreadID = current.ThreadID.String()
+	if req.sideThread {
+		forked.SideOfThreadID = sourceThreadID
+		forked.InteractionAtUnixMs = 0
+		if existing != nil {
+			return &ThreadView{ThreadID: forked.ThreadID}, nil
+		}
+	}
 	if existing == nil {
 		if err := s.prepareThreadWorkspace(&forked); err != nil {
 			return nil, err
@@ -1355,6 +1374,16 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	forked.PinRank = 0
 	forked.SettingsCreatedAtUnixMs = now
 	forked.SettingsUpdatedAtUnixMs = now
+	if req.sideThread {
+		uploads, err := s.sideForkUploads(ctx, meta, sourceThreadID, forked.ThreadID)
+		if err != nil {
+			return nil, err
+		}
+		if err := db.AdoptCanonicalFork(ctx, forked, sourceThreadID, uploads); err != nil {
+			return nil, err
+		}
+		return &ThreadView{ThreadID: forked.ThreadID}, nil
+	}
 	uploads, err := forkUploadDescriptors(canonicalViewAttachments(current))
 	if err != nil {
 		return nil, err
@@ -1837,6 +1866,16 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 	if settings == nil {
 		return nil
 	}
+	if settings.ParentThreadID == "" && settings.SideOfThreadID == "" {
+		unlock, err := s.lockSideThreadFamily(ctxOrBackground(ctx), endpointID, threadID)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		if _, _, err := s.classifyRootInventory(ctx, threadID); err != nil {
+			return err
+		}
+	}
 	runtime, err := s.typedFloretRuntime()
 	if err != nil {
 		return err
@@ -1951,8 +1990,10 @@ func (s *Service) ListThreadMessages(ctx context.Context, meta *session.Meta, th
 		return nil, errors.New("missing thread_id")
 	}
 
-	if _, err := s.threadSettingsForRead(ctx, meta, threadID); err != nil {
+	if settings, err := s.threadSettingsForRead(ctx, meta, threadID); err != nil {
 		return nil, err
+	} else if settings == nil {
+		return nil, sql.ErrNoRows
 	}
 	msgs, nextBeforeID, hasMore, err := s.listThreadTimelineMessages(ctx, meta, threadID, limit, beforeID)
 	if err != nil {

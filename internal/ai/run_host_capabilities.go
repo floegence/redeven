@@ -44,6 +44,10 @@ type runHostCapabilities struct {
 }
 
 func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (runHostCapabilities, error) {
+	return s.bindScopedRunHostCapabilities(endpointID, threadID, nil)
+}
+
+func (s *Service) bindScopedRunHostCapabilities(endpointID string, threadID string, bind runScopeBinder) (runHostCapabilities, error) {
 	if s == nil {
 		return runHostCapabilities{}, errors.New("run host service is required")
 	}
@@ -52,7 +56,7 @@ func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (r
 	if endpointID == "" || threadID == "" {
 		return runHostCapabilities{}, errors.New("run host authority identity is incomplete")
 	}
-	host, err := s.bindExactRunExecutionCapabilities(endpointID, threadID, threadID)
+	host, err := s.bindExactRunExecutionCapabilities(endpointID, threadID, threadID, bind)
 	if err != nil {
 		return runHostCapabilities{}, err
 	}
@@ -72,6 +76,13 @@ func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (r
 		if err != nil {
 			return openedCanonicalAttachment{}, err
 		}
+		ctx, err = bind.apply(ctx)
+		if err != nil {
+			return openedCanonicalAttachment{}, err
+		}
+		if side, ok := sideSessionFromContext(ctx); ok && side.user != owner.UserPublicID {
+			return openedCanonicalAttachment{}, errReadPermissionDenied
+		}
 		return s.openCanonicalLiveAttachment(ctx, owner, threadID, attachmentID)
 	}
 	return host, nil
@@ -81,7 +92,7 @@ func (s *Service) bindRunHostCapabilities(endpointID string, threadID string) (r
 // resources for one execution thread. A child capability keeps its parent as
 // the permission authority but cannot derive another child or mutate root
 // admission and presentation state.
-func (s *Service) bindExactRunExecutionCapabilities(endpointID string, executionThreadID string, effectAuthorityThreadID string) (runHostCapabilities, error) {
+func (s *Service) bindExactRunExecutionCapabilities(endpointID string, executionThreadID string, effectAuthorityThreadID string, bind runScopeBinder) (runHostCapabilities, error) {
 	if s == nil {
 		return runHostCapabilities{}, errors.New("run effect adapter is unavailable")
 	}
@@ -141,6 +152,10 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 			if err != nil {
 				return nil, err
 			}
+			ctx, err = bind.apply(ctx)
+			if err != nil {
+				return nil, err
+			}
 			return s.execThreadQueryTool(ctx, meta, name, args, canvasID)
 		},
 		pluginCreation: s.pluginCreation,
@@ -153,6 +168,13 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 			ctx, err := s.pluginExecutionContext(ctx, meta.UserPublicID, meta.EndpointID, executionThreadID)
 			if err != nil {
 				return canonicalImageSnapshot{}, err
+			}
+			ctx, err = bind.apply(ctx)
+			if err != nil {
+				return canonicalImageSnapshot{}, err
+			}
+			if side, ok := sideSessionFromContext(ctx); ok && (side.user != meta.UserPublicID || side.namespace != meta.NamespacePublicID) {
+				return canonicalImageSnapshot{}, errReadPermissionDenied
 			}
 			return s.readCanonicalThreadImage(ctx, meta, executionThreadID, locator, "")
 		},

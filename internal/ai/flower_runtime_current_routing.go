@@ -56,45 +56,48 @@ func (s *Service) resolveFlowerRuntimeRoute(ctx context.Context, threadID string
 	return endpoint, parent, err
 }
 
-func (s *Service) flowerRuntimeRoute(ctx context.Context, threadID string) (string, string, string, error) {
+type flowerRouteVisibility struct{ namespace, sideParent string }
+
+func (s *Service) flowerRuntimeRoute(ctx context.Context, threadID string) (string, string, flowerRouteVisibility, error) {
 	threadID = strings.TrimSpace(threadID)
 	if s == nil || threadID == "" {
-		return "", "", "", errors.New("flower runtime thread identity is incomplete")
+		return "", "", flowerRouteVisibility{}, errors.New("flower runtime thread identity is incomplete")
 	}
 	s.mu.Lock()
 	endpointID := s.flowerRuntimeEndpointByThread[threadID]
 	parentThreadID := s.flowerRuntimeParentByThread[threadID]
-	namespace, routeKnown := s.flowerRuntimeNamespaceByThread[threadID]
+	visibility, routeKnown := s.flowerRuntimeVisibilityByThread[threadID]
 	db := s.threadsDB
 	s.mu.Unlock()
 	if endpointID != "" && routeKnown {
-		return endpointID, parentThreadID, namespace, nil
+		return endpointID, parentThreadID, visibility, nil
 	}
 	if db == nil {
-		return "", "", "", errors.New("threads store not ready")
+		return "", "", flowerRouteVisibility{}, errors.New("threads store not ready")
 	}
 	settings, err := db.GetThreadSettingsByCanonicalThreadID(ctxOrBackground(ctx), threadID)
 	if err != nil || settings == nil {
-		return "", "", "", err
+		return "", "", flowerRouteVisibility{}, err
 	}
 	endpointID = strings.TrimSpace(settings.EndpointID)
 	if endpointID == "" {
-		return "", "", "", errors.New("flower runtime thread has no endpoint owner")
+		return "", "", flowerRouteVisibility{}, errors.New("flower runtime thread has no endpoint owner")
 	}
 	if err := s.rememberFlowerRuntimeEndpoint(threadID, endpointID); err != nil {
-		return "", "", "", err
+		return "", "", flowerRouteVisibility{}, err
 	}
 	parentThreadID = strings.TrimSpace(settings.ParentThreadID)
 	if parentThreadID != "" {
 		s.rememberFlowerRuntimeParent(threadID, parentThreadID)
 	}
 	s.mu.Lock()
-	if s.flowerRuntimeNamespaceByThread == nil {
-		s.flowerRuntimeNamespaceByThread = make(map[string]string)
+	if s.flowerRuntimeVisibilityByThread == nil {
+		s.flowerRuntimeVisibilityByThread = make(map[string]flowerRouteVisibility)
 	}
-	s.flowerRuntimeNamespaceByThread[threadID] = settings.NamespacePublicID
+	visibility = flowerRouteVisibility{settings.NamespacePublicID, settings.SideOfThreadID}
+	s.flowerRuntimeVisibilityByThread[threadID] = visibility
 	s.mu.Unlock()
-	return endpointID, parentThreadID, settings.NamespacePublicID, nil
+	return endpointID, parentThreadID, visibility, nil
 }
 
 func (s *Service) forgetFlowerRuntimeThread(threadID string) {
@@ -108,7 +111,7 @@ func (s *Service) forgetFlowerRuntimeThread(threadID string) {
 	s.mu.Lock()
 	delete(s.flowerRuntimeEndpointByThread, threadID)
 	delete(s.flowerRuntimeParentByThread, threadID)
-	delete(s.flowerRuntimeNamespaceByThread, threadID)
+	delete(s.flowerRuntimeVisibilityByThread, threadID)
 	delete(s.flowerSubagentBoundaryByThread, threadID)
 	s.mu.Unlock()
 }

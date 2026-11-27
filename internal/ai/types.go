@@ -277,6 +277,7 @@ type CreateThreadResponse struct {
 }
 
 type ForkThreadRequest struct {
+	sideThread           bool
 	pluginConversationID string
 	SourceItemID         string `json:"source_item_id,omitempty"`
 	ClientRequestID      string `json:"client_request_id"`

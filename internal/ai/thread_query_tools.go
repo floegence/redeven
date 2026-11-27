@@ -59,6 +59,19 @@ func (s *Service) threadQueryScope(ctx context.Context, meta *session.Meta, canv
 	if db == nil {
 		return threadquery.Scope{}, errors.New("threads store not ready")
 	}
+	if side, scoped := sideSessionFromContext(ctx); scoped {
+		if meta.UserPublicID != side.user || meta.EndpointID != side.endpoint || meta.NamespacePublicID != side.namespace {
+			return threadquery.Scope{}, errReadPermissionDenied
+		}
+		if _, err := s.sideThreadAccess(ctx, meta, side.parent, side.child); err != nil {
+			return threadquery.Scope{}, err
+		}
+		authority, err := json.Marshal([]string{"side", side.user, side.endpoint, side.namespace, side.parent, side.child})
+		if err != nil {
+			return threadquery.Scope{}, err
+		}
+		return threadquery.Scope{Authority: string(authority), ThreadIDs: []identity.ThreadID{identity.ThreadID(side.child)}}, nil
+	}
 	ids, err := db.ReadableThreadIDs(ctx, meta.EndpointID, meta.NamespacePublicID)
 	if err != nil {
 		return threadquery.Scope{}, err

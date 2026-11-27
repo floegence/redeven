@@ -229,7 +229,7 @@ type Service struct {
 	flowerThreadSummaryPublisher    *flowerThreadSummaryPublisher
 	flowerRuntimeEndpointByThread   map[string]string
 	flowerRuntimeParentByThread     map[string]string
-	flowerRuntimeNamespaceByThread  map[string]string
+	flowerRuntimeVisibilityByThread map[string]flowerRouteVisibility
 	flowerSubagentBoundaryByThread  map[string]string
 
 	toolMedia  toolMediaStore
@@ -583,7 +583,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		flowerLiveSubscribers:           make(map[uint64]*flowerLiveSubscriber),
 		flowerRuntimeEndpointByThread:   make(map[string]string),
 		flowerRuntimeParentByThread:     make(map[string]string),
-		flowerRuntimeNamespaceByThread:  make(map[string]string),
+		flowerRuntimeVisibilityByThread: make(map[string]flowerRouteVisibility),
 		flowerSubagentBoundaryByThread:  make(map[string]string),
 		toolMedia:                       newToolMediaStore(storagecontract.LocationPath(opts.StateDir, "flower_media")),
 		uploadsDir:                      uploadsDir,
@@ -1603,7 +1603,7 @@ type threadEffect struct {
 	builder                      *run
 }
 
-func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, req RunStartRequest) (*threadEffect, error) {
+func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, executionKey string, req RunStartRequest) (*threadEffect, error) {
 	if s == nil {
 		return nil, errors.New("nil service")
 	}
@@ -1626,7 +1626,7 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		return nil, errors.New("invalid thread effect product scope")
 	}
 	if channelID == "" {
-		if err := s.requireBackgroundThreadAuthority(context.Background(), meta, threadID); err != nil {
+		if err := s.requireBackgroundThreadAuthority(ctx, meta, threadID); err != nil {
 			return nil, err
 		}
 	}
@@ -1653,7 +1653,7 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 	if (cfg == nil || !cfg.HasModelProfile()) && (desktopModelSource == nil || !desktopModelSource.hasBinding()) && !platformSessionAvailable(meta) {
 		return nil, ErrNotConfigured
 	}
-	pctx, cancel := context.WithTimeout(context.Background(), persistTO)
+	pctx, cancel := context.WithTimeout(ctx, persistTO)
 	storageEndpoint, err := s.writableThreadStorage(pctx, meta, threadID)
 	if err == nil {
 		err = db.RequireThreadSettingsWritable(pctx, storageEndpoint, threadID)
@@ -1662,7 +1662,7 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 	if err != nil {
 		return nil, err
 	}
-	pctx, cancel = context.WithTimeout(context.Background(), persistTO)
+	pctx, cancel = context.WithTimeout(ctx, persistTO)
 	settings, err := db.GetThreadSettings(pctx, storageEndpoint, threadID)
 	cancel()
 	if err != nil {
@@ -1684,22 +1684,26 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		}
 		referenceAuthority = &resolved
 	}
-	pctx, cancel = context.WithTimeout(context.Background(), persistTO)
+	pctx, cancel = context.WithTimeout(ctx, persistTO)
 	workingDir, err := s.executionWorkingDir(pctx, meta, settings, executionKey)
 	cancel()
 	if err != nil {
 		return nil, err
 	}
-	projectDir, err := s.executionProjectDir(context.Background(), meta, settings)
+	projectDir, err := s.executionProjectDir(ctx, meta, settings)
 	if err != nil {
 		return nil, err
 	}
-	hostCapabilities, err := s.bindRunHostCapabilities(endpointID, threadID)
+	bind, err := s.runScopeForThread(ctx, meta, settings)
+	if err != nil {
+		return nil, err
+	}
+	hostCapabilities, err := s.bindScopedRunHostCapabilities(endpointID, threadID, bind)
 	if err != nil {
 		return nil, err
 	}
 	hostCapabilities.catalogEndpointID = storageEndpoint
-	productCapabilities, err := bindRootRunProductCapabilities(db, storageEndpoint, threadID)
+	productCapabilities, err := bindRootRunProductCapabilities(db, storageEndpoint, threadID, bind)
 	if err != nil {
 		return nil, err
 	}
@@ -1741,7 +1745,7 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 			return s.openSharedThreadAttachment(ctx, metaRef, threadID, "", id)
 		}
 	}
-	skills, mcp, err := s.threadExtensionManagers(context.Background(), meta, hostCapabilities.authorityThreadID, settings.ParentThreadID)
+	skills, mcp, err := s.threadExtensionManagers(ctx, meta, hostCapabilities.authorityThreadID, settings.ParentThreadID)
 	if err != nil {
 		return nil, err
 	}
@@ -1764,11 +1768,14 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		TargetResolver:     targetResolver, InteractionSafetyGate: interactionSafetyGate,
 		PublishComputerFrame: func(frame FlowerComputerFrame) { _ = s.PublishFlowerComputerFrame(metaRef, frame) },
 	})
-	if err := builder.bindAutomationWorkspace(context.Background()); err != nil {
+	if err := builder.bindAutomationWorkspace(ctx); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(settings.ParentThreadID) != "" {
 		builder.subagentDepth = 1
+		builder.allowSubagentDelegate = false
+	}
+	if settings.SideOfThreadID != "" {
 		builder.allowSubagentDelegate = false
 	}
 	builder.setPermissionState(permission, PermissionSnapshot{})

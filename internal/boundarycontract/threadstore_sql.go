@@ -801,6 +801,7 @@ func reviewedDynamicThreadstoreQuery(query ThreadstoreQueryContract) string {
 	// This is an explicit closed set. A new or semantically changed expression
 	// receives a different ID and remains unreviewed until added here.
 	reviews := map[string]string{
+		"threadstore.5b8a66fd1384bd99": "side directory uses the constant settings projection and binds endpoint, namespace, parent, cursor and limit",
 		"threadstore.c3fc9aee52affcb7": "root directory keyset reads use constant predicates, bound scope and position, and at most 4096 transaction-local edits",
 		"threadstore.cd4899cac5f52f4d": "reviewed exact endpoint/thread read with a bound side parent; only the package-constant column projection is formatted",
 		"threadstore.d6742c75c9503e99": "reviewed atomic conversation adoption; exact canonical identity read formats only the package-constant column projection and verifies product scope before binding uploads",

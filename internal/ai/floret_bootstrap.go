@@ -100,6 +100,10 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = service.bindSideExecution(ctx, &pending.meta, request)
+	if err != nil {
+		return nil, err
+	}
 	if request.RequestKey != "" && request.TurnID != "" {
 		if err := service.persistExecutionAuthority(ctx, &pending.meta, request.ThreadID.String(), request.RequestKey, request.TurnID.String(), pending.req.Options.PermissionType, pending.req); err != nil {
 			return nil, err
@@ -110,7 +114,7 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 	}
 	effect := pending.effect
 	if effect == nil {
-		effect, err = service.prepareThreadEffect(&pending.meta, request.RequestKey, RunStartRequest{
+		effect, err = service.prepareThreadEffect(ctx, &pending.meta, request.RequestKey, RunStartRequest{
 			ThreadID: request.ThreadID.String(), Model: pending.req.Model, Input: pending.req.Input,
 			Options: pending.req.Options, StagingScopeID: pending.req.StagingScopeID,
 			StagingCapability: pending.req.StagingCapability,

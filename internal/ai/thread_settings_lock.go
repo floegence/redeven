@@ -3,6 +3,7 @@ package ai
 import "context"
 
 type threadSettingsLockKey struct {
+	sideFamily bool
 	canvasID   string
 	endpointID string
 	threadID   string
@@ -17,6 +18,10 @@ type threadSettingsLock struct {
 // without making unrelated threads wait for preparation or provider work.
 func (s *Service) lockThreadSettings(ctx context.Context, endpointID, threadID string) (func(), error) {
 	return s.lockThreadAdmission(ctx, threadSettingsLockKey{endpointID: endpointID, threadID: threadID})
+}
+
+func (s *Service) lockSideThreadFamily(ctx context.Context, endpointID, parentID string) (func(), error) {
+	return s.lockThreadAdmission(ctx, threadSettingsLockKey{sideFamily: true, endpointID: endpointID, threadID: parentID})
 }
 
 func (s *Service) lockThreadAdmission(ctx context.Context, key threadSettingsLockKey) (func(), error) {

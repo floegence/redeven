@@ -15,8 +15,9 @@ import (
 )
 
 var (
-	ErrCanonicalRootNotOrphaned      = errors.New("canonical Floret root is not orphaned")
-	ErrCanonicalRootIdentityConflict = errors.New("canonical Floret root identity conflicts with product settings")
+	ErrCanonicalRootNotOrphaned       = errors.New("canonical Floret root is not orphaned")
+	ErrCanonicalRootIdentityConflict  = errors.New("canonical Floret root identity conflicts with product settings")
+	ErrSideThreadsRequireConfirmation = errors.New("parent owns side conversations; confirm the current deletion scope")
 )
 
 type OrphanCanonicalRoot struct {
@@ -72,6 +73,12 @@ func (service *Service) OrphanCanonicalRootIssueCount() int {
 }
 
 func (service *Service) orphanRootInventory(ctx context.Context) ([]flruntime.ThreadSummary, []identity.ThreadID, error) {
+	return service.classifyRootInventory(ctx, "")
+}
+
+// Deletion also checks unpublished canonical destinations. Never cancel the
+// parent just to discover that its confirmed deletion scope has changed.
+func (service *Service) classifyRootInventory(ctx context.Context, deletingParent string) ([]flruntime.ThreadSummary, []identity.ThreadID, error) {
 	if service == nil || service.threadRuntime == nil || service.threadsDB == nil {
 		return nil, nil, errors.New("canonical root maintenance is unavailable")
 	}
@@ -100,6 +107,9 @@ func (service *Service) orphanRootInventory(ctx context.Context) ([]flruntime.Th
 			return nil, nil, pageErr
 		}
 		for _, settings := range page {
+			if deletingParent != "" && settings.SideOfThreadID == deletingParent {
+				return nil, nil, ErrSideThreadsRequireConfirmation
+			}
 			owned[strings.TrimSpace(settings.ThreadID)] = struct{}{}
 		}
 		if !more {
@@ -110,6 +120,21 @@ func (service *Service) orphanRootInventory(ctx context.Context) ([]flruntime.Th
 	orphans := make([]identity.ThreadID, 0)
 	for _, root := range roots {
 		if _, ok := owned[root.ID.String()]; !ok {
+			reader, ok := service.threadRuntime.(flruntime.ThreadForkOriginReader)
+			if !ok {
+				return nil, nil, flruntime.ErrUnsupportedStoreCapability
+			}
+			origin, found, err := reader.ReadForkOrigin(ctxOrBackground(ctx), root.ID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if found && origin.ReferenceHistory {
+				if deletingParent != "" && origin.SourceThreadID.String() == deletingParent {
+					return nil, nil, ErrSideThreadsRequireConfirmation
+				}
+				// Only its parent-scoped first-send command may resume publication.
+				continue
+			}
 			orphans = append(orphans, root.ID)
 		}
 	}
@@ -261,7 +286,7 @@ func containsFloretThreadID(ids []identity.ThreadID, threadID string) bool {
 }
 
 func orphanAdoptionMatches(settings threadstore.ThreadSettings, req AdoptOrphanCanonicalRootRequest) bool {
-	return settings.ThreadID == req.ThreadID && settings.EndpointID == req.EndpointID &&
+	return settings.SideOfThreadID == "" && settings.ThreadID == req.ThreadID && settings.EndpointID == req.EndpointID &&
 		settings.NamespacePublicID == req.NamespacePublicID && settings.ModelID == req.ModelID &&
 		settings.PermissionType == req.PermissionType && settings.WorkingDir == req.WorkingDir
 }

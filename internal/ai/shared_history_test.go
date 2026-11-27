@@ -158,7 +158,7 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	if _, err := svc.restoreFloretEffectRequest(t.Context(), request); err != nil {
 		t.Fatal(err)
 	}
-	prepared, err := svc.prepareThreadEffect(&cloud, "cloud-create", RunStartRequest{ThreadID: created.ThreadID, Options: RunOptions{PermissionType: "approval_required"}})
+	prepared, err := svc.prepareThreadEffect(t.Context(), &cloud, "cloud-create", RunStartRequest{ThreadID: created.ThreadID, Options: RunOptions{PermissionType: "approval_required"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	if _, _, err := prepared.builder.admitFloretProviderRequest(t.Context(), flprovider.Request{}); err == nil {
 		t.Fatal("deleted chat admitted another request")
 	}
-	forkEffect, err := svc.prepareThreadEffect(&cloud, "fork-request", RunStartRequest{ThreadID: forked.ThreadID, Options: RunOptions{PermissionType: "approval_required"}})
+	forkEffect, err := svc.prepareThreadEffect(t.Context(), &cloud, "fork-request", RunStartRequest{ThreadID: forked.ThreadID, Options: RunOptions{PermissionType: "approval_required"}})
 	if err != nil {
 		t.Fatal(err)
 	}

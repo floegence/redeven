@@ -17,7 +17,7 @@ type runProductCapabilities struct {
 	getThreadOwnedUpload     func(context.Context, string) (*threadstore.UploadRecord, error)
 }
 
-func bindRootRunProductCapabilities(store *threadstore.Store, endpointID string, threadID string, _ ...string) (runProductCapabilities, error) {
+func bindRootRunProductCapabilities(store *threadstore.Store, endpointID string, threadID string, bind runScopeBinder) (runProductCapabilities, error) {
 	if store == nil {
 		return runProductCapabilities{}, errors.New("run product store is unavailable")
 	}
@@ -28,12 +28,24 @@ func bindRootRunProductCapabilities(store *threadstore.Store, endpointID string,
 	}
 	return runProductCapabilities{
 		currentSettings: func(ctx context.Context) (*threadstore.ThreadSettings, error) {
+			ctx, err := bind.apply(ctx)
+			if err != nil {
+				return nil, err
+			}
 			return store.GetThreadSettings(ctx, endpointID, threadID)
 		},
 		requireAuthorityWritable: func(ctx context.Context) error {
+			ctx, err := bind.apply(ctx)
+			if err != nil {
+				return err
+			}
 			return store.RequireThreadSettingsWritable(ctx, endpointID, threadID)
 		},
 		getThreadOwnedUpload: func(ctx context.Context, uploadID string) (*threadstore.UploadRecord, error) {
+			ctx, err := bind.apply(ctx)
+			if err != nil {
+				return nil, err
+			}
 			return store.GetCatalogThreadUpload(ctx, endpointID, threadID, strings.TrimSpace(uploadID))
 		},
 	}, nil

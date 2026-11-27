@@ -84,17 +84,21 @@ func (s *Service) pluginPinScopeFilter(ctx context.Context) threadstore.PinScope
 // ownership lookup drops the event; it must never become a public event.
 type flowerEventAudience struct {
 	pluginConversationScope
-	namespace string
+	namespace             string
+	sideParent, sideChild string
 }
 
 func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, bool) {
 	var audience flowerEventAudience
 	if s.threadsDB != nil {
-		_, _, namespace, err := s.flowerRuntimeRoute(context.Background(), threadID)
-		if err != nil || namespace == "" {
+		_, _, visibility, err := s.flowerRuntimeRoute(context.Background(), threadID)
+		if err != nil || visibility.namespace == "" {
 			return audience, false
 		}
-		audience.namespace = namespace
+		audience.namespace = visibility.namespace
+		if visibility.sideParent != "" {
+			audience.sideParent, audience.sideChild = visibility.sideParent, threadID
+		}
 	}
 	b, c, err := s.pluginThreadOwner(context.Background(), threadID)
 	if errors.Is(err, pluginflower.ErrUnavailable) {
@@ -108,6 +112,10 @@ func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, boo
 }
 
 func (subscriber *flowerLiveSubscriber) acceptsPluginAudience(audience flowerEventAudience) bool {
+	side, scoped := sideSessionFromContext(subscriber.observerContext)
+	if scoped || audience.sideParent != "" {
+		return scoped && audience.BindingID == "" && side.parent == audience.sideParent && side.child == audience.sideChild && side.endpoint == subscriber.endpointID && side.user == subscriber.userPublicID && side.namespace == subscriber.namespacePublicID && side.namespace == audience.namespace
+	}
 	scope, _ := pluginScope(subscriber.observerContext)
 	return subscriber.namespacePublicID == audience.namespace && scope.BindingID == audience.BindingID && scope.Owner == audience.Owner &&
 		(scope.ConversationID == "" || scope.ConversationID == audience.ConversationID) &&

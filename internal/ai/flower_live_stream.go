@@ -397,7 +397,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	}
 
 	var sharedMeta *session.Meta
-	if s.readsSharedLocalRoots(ctx, meta) {
+	if _, side := sideSessionFromContext(ctx); !side && s.readsSharedLocalRoots(ctx, meta) {
 		copy := *meta
 		sharedMeta = &copy
 	}
@@ -441,7 +441,21 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	if s.threadsDB != nil {
 		plugin, _ := pluginScope(observerContext)
 		scope := sidebarPageScope{endpoint: endpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, sharedLocal: sharedMeta != nil}
-		settings, next, err := s.sidebarSettingsPage(observerContext, sidebarPageSnapshot{scope: scope}, flowerLiveBaselinePageLimit)
+		var settings []threadstore.ThreadSettings
+		var next *sidebarPageSnapshot
+		var err error
+		if side, scoped := sideSessionFromContext(observerContext); scoped {
+			var row *threadstore.ThreadSettings
+			row, err = s.threadsDB.GetThreadSettings(observerContext, endpointID, side.child)
+			if err == nil && (row == nil || row.SideOfThreadID != side.parent || side.user != userPublicID || side.namespace != meta.NamespacePublicID || side.endpoint != endpointID) {
+				err = errReadPermissionDenied
+			}
+			if err == nil {
+				settings = []threadstore.ThreadSettings{*row}
+			}
+		} else {
+			settings, next, err = s.sidebarSettingsPage(observerContext, sidebarPageSnapshot{scope: scope}, flowerLiveBaselinePageLimit)
+		}
 		if err != nil {
 			closeFlowerLiveSubscription(s, subscriber)
 			return nil, err
@@ -495,6 +509,14 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 	ctx, cancel := context.WithCancel(ctx)
 	if scope, scoped := pluginScope(subscriber.observerContext); scoped {
 		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, scope)
+	}
+	if side, scoped := sideSessionFromContext(subscriber.observerContext); scoped {
+		bound, err := s.sideThreadAccess(ctx, &subscriber.readMeta, side.parent, side.child)
+		if err != nil {
+			cancel()
+			return err
+		}
+		ctx = bound
 	}
 	stop := context.AfterFunc(subscriber.observerContext, cancel)
 	defer func() { stop(); cancel() }()

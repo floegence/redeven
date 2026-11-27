@@ -333,7 +333,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		}
 		contextOwner = owner
 	} else {
-		effect, err = s.prepareThreadEffect(meta, executionKey, RunStartRequest{
+		effect, err = s.prepareThreadEffect(ctx, meta, executionKey, RunStartRequest{
 			ThreadID:          strings.TrimSpace(req.ThreadID),
 			Model:             strings.TrimSpace(req.Model),
 			Input:             req.Input,
@@ -522,7 +522,11 @@ func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta,
 		return nil, err
 	}
 	metaCopy := *meta
-	hostCapabilities, err := s.bindRunHostCapabilities(meta.EndpointID, req.ThreadID)
+	bind, err := s.runScopeForThread(ctx, meta, settings)
+	if err != nil {
+		return nil, err
+	}
+	hostCapabilities, err := s.bindScopedRunHostCapabilities(meta.EndpointID, req.ThreadID, bind)
 	if err != nil {
 		return nil, err
 	}
@@ -546,6 +550,9 @@ func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta,
 		return nil, err
 	}
 	r.setPermissionState(permission, PermissionSnapshot{})
+	if settings.SideOfThreadID != "" {
+		r.allowSubagentDelegate = false
+	}
 	r.subagentRuntime = newServiceFloretSubagentRuntime(s, r)
 	return r, nil
 }

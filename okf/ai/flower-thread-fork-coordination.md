@@ -29,6 +29,12 @@ The product catalog stores a side conversation's immutable `side_of_thread_id` s
 
 Root navigation, pinning, global query membership and ordinary settings reads exclude side rows. A parent-authorized caller binds the exact endpoint, namespace, parent and child before using scoped settings. Resource claims and membership commit together. Neither a claim nor a catalog row is proof of an accepted first turn.
 
+`StartSideTurn` serializes first submission with parent deletion. Its `side1-` request identity commits to a fresh nonce, parent, storage generation, question, upload staging scope, ordered passages (item, label, exact text) and ordered attachment IDs. Fields are UTF-8 with unsigned 64-bit big-endian byte lengths, including decimal counts before each collection. Fork and send use distinct keys derived from that validated identity. Changing a field under the original identity fails before a new fork or send. An exact retry resolves the original destination; it does not select a new parent leaf.
+
+The parent list pages its indexed settings candidates, checks immutable reference fork origin and reads the corresponding canonical first send before exposing a destination. A missing send means the unpublished destination remains eligible for replay only. An old root deletion command never silently deletes a side conversation, including a reference destination not yet registered in the catalog. Ordinary orphan maintenance does not adopt or delete these destinations.
+
+Runtime routing distinguishes user side membership from SubAgent execution ownership. Only the matching authorized side subscription receives its events. A side run's conversation query scope contains its own thread, not the latest history of its parent. Cold preparation checks persisted execution identity against the destination catalog before recovering access.
+
 ## Deletion
 The service first reads endpoint-scoped Redeven product settings.
 
@@ -47,3 +53,4 @@ Redeven never opens or edits Floret tables, never restores a deleted canonical t
 - `redeven:internal/ai/threads.go` - Source.
 - `redeven:internal/ai/threadstore/orphan_adoption_test.go` - Tests.
 - `redeven:internal/ai/threadstore/side_threads_test.go` - Membership, rollback and restart checks.
+- `redeven:internal/ai/side_thread_recovery_test.go` - First-send replay, publication, maintenance and scoped event checks.
