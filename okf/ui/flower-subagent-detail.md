@@ -7,45 +7,23 @@ reviewed_at: "2026-11-21"
 ---
 # Summary
 
-Authorized parent inventory controls child navigation; canonical thread identity chooses portraits and task labels. Single-target operations place the compact portrait/name capsule beside the action title. A deferred target field reserves the same line from its summary, before action or identity reads finish.
+Only the authorized parent task inventory enables SubAgent navigation. Canonical thread IDs choose portraits; labels and operation records alone grant no access. The header shows compact task status without prefetching detail. The detail window observes the child without switching the selected parent conversation.
 
 # Contract
 
 ## Task presentation
-The parent header shows at most three circular canonical portraits and a separate `+N` remainder. In the full-page header the portraits are 16px at the default text scale, with a plain text remainder. The entire group remains one directly accessible button, with a minimum 44px touch target. Dropdown and detail portraits retain their own sizes.
+The parent header is one accessible button (≥44px touch). Show up to three circular canonical portraits, 16px at default scale in the full-page header, plus a plain `+N`; dropdown/detail use their own sizes. For a single target, put portrait/name beside the action title. Reserve its line from the summary before deferred reads; keep loading/errors there, truncate long names without wrapping and preserve geometry for touch/enlarged fonts. Creation title is action only; the capsule owns full name/tooltip. Show creation errors.
 
-Only a confirmed running child gets a breathing status dot. The active count breathes when at least one child is running; queued and waiting children still count as active. Operation capsules keep their recorded status and stop breathing when their child is no longer running in the parent inventory. Reduced motion and forced colors keep the dots solid.
+Only confirmed running children have breathing dots. Queued/waiting count as active; animate the count only while any child runs. Operation capsules retain recorded status but stop breathing when the inventory no longer shows the child running. Use solid dots for reduced motion/forced colors.
 
-Loading and read failures stay in that slot; long names truncate without wrapping. Touch targets and enlarged fonts retain stable row geometry. Creation failures retain their error details.
-
-The existing field reader remains the sole read owner. Header rendering adds no request, polling, measurement loop, or child-detail prefetch. Portraits use bundled SVG selected by canonical `thread_id`. An identity without authorized parent membership remains informational; only the existing parent inventory enables child navigation. Name-only targets use the same compact capsule without inventing a portrait or navigation identity, including deferred fields and creation failures. Creation titles contain only the action; the capsule owns the task name and its full tooltip.
-
-[Subagent detail window](#detail-window) owns complete current-view reads, live replacement, Activity rendering, child navigation, and queued-input controls.
+The field reader alone reads; no header request, poll, measurement loop or prefetch. Choose bundled SVG by canonical `thread_id`; name-only, deferred or failed targets get a capsule, not an invented portrait or link. Never derive missing identity from sidecars, title, approval aliases, fallback IDs or local state.
 
 ## Detail window
-The detail GET returns exactly `{ summary, current }` and accepts no paging query. Child currents use the same bounded unsent-text coalescing and transient browser-frame rules as roots, described by [live current transport](flower-live-timeline.md).
-
-The window stacks three in-flow regions: a facts band, the transcript region, and an optional run-progress footer. The footer is a sibling of the transcript region, never an overlay, so a live run indicator can neither cover message text nor change the transcript's measured top and height. The footer centers one fixed-width pill under the window's inline center; [received output progress](flower-output-progress.md#output-progress) owns the pill's stability rules.
-
-Floret remains the lifecycle owner described in [Subagent runtime](../ai/subagent-runtime.md#child-runtime).
+GET returns exactly `{ summary, current }`, no paging query. Replace the live view using [root/child transport](flower-live-timeline.md) rules for bounded unsent text and transient frames. Detail owns Activity, child navigation and queued-input controls; [Floret](../ai/subagent-runtime.md#child-runtime) owns lifecycle. Stack facts, transcript and optional progress footer in flow. Center one fixed-width [progress pill](flower-output-progress.md#output-progress) in the sibling footer; it must not cover text or change transcript measurements.
 
 # Boundaries
 
-Flower must not recover a missing child identity from activity sidecars, a title, a delegated approval alias, a fallback thread id, or local state.
-
-The dropdown lists tasks only. The empty trigger and embedded conversation action
-use Flower's compact outline robot portrait, with rounded corners, an antenna
-and paired eyes. It inherits the control's foreground color across themes and
-interaction states; the control owns its accessible name. Canonical portrait
-stacks remain for existing agents. Empty dropdowns use
-a compact text row without an oversized illustration or placeholder card. The published
-SurfaceAnchoredLayer owns measured placement, local surface boundaries and
-viewport updates, with a six-pixel gap. Never position from an estimated menu
-width. Shared floating presence retains entry/exit motion and disables exiting
-content; shared overlay masking owns outside dismissal. Arrow/Home/End navigation
-and Escape focus restoration remain product task-list semantics.
-
-The detail window must not infer membership from activity, poll for updates, switch the selected parent conversation, persist a second transcript, or replay uncertain effects. [Subagent detail presentation](#task-presentation) owns parent membership, task labels, dropdown and operation capsules.
+List tasks only. Empty and embedded triggers use the foreground-colored compact rounded robot outline with antenna/paired eyes and control-owned accessible name; keep canonical stacks for existing agents. Empty list: text row, no illustration/card. Published SurfaceAnchoredLayer measures local bounds/viewport, gap 6px; never estimate menu width. Shared presence animates and disables exits; overlay masking handles outside dismissal. Arrow/Home/End navigate; Escape restores focus. Never poll, change parent selection, persist a second transcript or replay uncertain effects.
 
 # Evidence
 

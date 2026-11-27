@@ -17,13 +17,13 @@ Search actual cwd only. Private scratch uses bounded working-file list; a new dr
 
 ## Origin page
 
-In a regular conversation, one selection inside a settled message body has explicit destinations. **Quote in this conversation** freezes the passage, pairs it with an editable comment, and appends one removable chip to the same draft. The text field and attachments stay intact. Send numbers the references and their comments together; the passage remains reference material, the comment authored input. **Ask Flower in a new conversation** opens the host's launcher with the frozen selection, not parent history. Opening either control creates no conversation and sends nothing. Other context owners retain their own actions.
+In a regular conversation, **Quote in this conversation** freezes a selection within one settled message body as a removable draft chip with an editable comment. Keep text and attachments. Send numbers each reference with its authored comment; quoted text is reference material. **Ask Flower in a new conversation** opens the host launcher with only the frozen selection, not parent history. Opening either control creates no thread and sends nothing. Other context owners keep their actions.
 
-Capture exact visible authorized text (terminal current screen),never hidden resources/replacement editor. Activity captures only explicit New/open without selection,including close reversal; page changes/existing threads add nothing. Automatic refs never enable empty Send. Preview presentation is shared,authority is not.
+Capture only visible authorized text (terminal: current screen), never hidden resources or a replacement editor. Activity captures only explicit New/open without selection, including close reversal. Page changes and existing threads add nothing. Automatic refs never enable empty Send. Share preview presentation, not authority.
 
-**Ask in a side conversation** opens a separate draft in the parent panel. First Send captures the then-current committed parent path as reference history. The saved child shows only its own exchanges and is reached from the parent header. Its stream and reading cache never feed root navigation. Closing the panel releases observation without cancelling the run; returning opens a fresh authorized window. Narrow chat containers show one transcript at a time. Creation, replay and deletion follow the [parent-scoped membership contract](../ai/flower-thread-fork-coordination.md#parent-scoped-membership).
+**Ask in a side conversation** opens a separate parent-panel draft. First Send takes the then-committed parent path as reference history. Reopen the saved child from the parent header: show only its exchanges, one transcript in narrow layouts. Its cache/stream never feeds root navigation. Close drops observation, not execution; reopening requires a fresh authorized window. See [membership, replay and deletion](../ai/flower-thread-fork-coordination.md#parent-scoped-membership).
 
-In a saved child, Quote freezes ordered passages and comments on that child's Send. New-conversation Ask passes only selected body text. No nested side chats or selections across references, attachments or messages.
+In a saved child, Quote stays in its draft; Send freezes ordered passages/comments with the continuation key. Ordinary Ask sends only selected body text to the launcher. No nested side conversation or selection across references, attachments or messages.
 
 ## Global Ask Flower
 

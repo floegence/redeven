@@ -36,9 +36,7 @@ Final HTTP fixtures check OpenAI strict and DeepSeek non-strict controls across 
 
 # Boundaries
 
-The adapter may add product authorization, resource resolution, DTO mapping, and browser-safe presentation. It must not import Floret internals, read or migrate Floret storage, create a legacy run handler, infer lifecycle from error text or timestamps, or introduce a second event/retry/replay state machine.
-
-The obsolete logged max_tool_calls declaration is removed because it never enforced a limit.
+Redeven authorizes resources and maps DTOs for safe browser presentation. Never import Floret internals, read/migrate its store, revive a legacy run handler, infer lifecycle from error text/timestamps or add an event/retry/replay state machine.
 
 # Evidence
 

@@ -12,18 +12,16 @@ Redeven exposes the embedded OKF bundle through read-only `okf_get_index`, `okf_
 # Contract
 
 ## Mechanism
-Runtime OKF code loads the embedded bundle once, indexes root directory sections, scores structured summaries and sections in memory, and opens a concept summary or one selected section by id or path. Internal ids, paths, and unfiltered result objects never enter that display contract. OKF activity labels and operation values come from `ToolPresentationSpec`, so the Floret projection does not own a separate OKF display vocabulary.
+Load the embedded bundle once; index directory sections and score summaries/sections in memory. Activity uses `ToolPresentationSpec` labels and operations, not internal IDs, paths or unfiltered results.
 
 ## Tool workflow
-`okf_get_index` browses `okf/index.md` as a structured directory and returns summaries plus section counts. `okf_search` returns a bounded short candidate list with query-aware snippets and the best matching section id/title; title and Summary matches outrank section body matches.
-
-Evidence narrative participates in search and the section catalog. Explicit `section: "evidence"` reads its bounded body and references; `include_evidence` on another section adds only structured references. Default opening omits evidence content.
-
-Models should follow `okf_get_index -> okf_search -> okf_open Summary -> okf_open section` and must not rely on snippets for detailed contracts.
+1. `okf_get_index`: browse `okf/index.md` by section with summaries and section counts.
+2. `okf_search`: get bounded candidates, query-specific snippets and best section ID/title. Title/Summary outrank body; Evidence narrative is searchable and catalogued.
+3. `okf_open`: by concept ID or path, open Summary first, then one section for detail. Snippets are not contracts. Default omits Evidence; opening `evidence` returns bounded narrative and references, whereas `include_evidence` elsewhere adds only structured references.
 
 # Boundaries
 
-The tools return scoped Redeven repository knowledge and do not mutate OKF source or dist artifacts. They must not be used for current news, recent public events, market or pricing facts, third-party documentation, external facts, or general web facts. Source-level conclusions still require file or terminal verification after OKF navigation.
+Read-only repository knowledge, not web, third-party or current news/market/pricing facts. Verify source conclusions against files or terminal evidence. Never mutate source or dist through these tools.
 
 # Evidence
 

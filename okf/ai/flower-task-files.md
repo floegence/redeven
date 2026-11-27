@@ -25,7 +25,7 @@ Product schema 14→15 removed the per-command directory-mode column; 15→16 ke
 
 ## Fork and recovery
 
-Fork copies current scratch even at historical cuts; external finals/projects stay shared. Replace owner/Fork markers and map scratch-relative paths to the copy with bounded ancestor access, never rewriting history. Gate source admission/cleanup; drain or reject unreaped processes. Staged copy preserves executable bits, verifies identity/size/time/tree and rejects escaping links, hard links and special files. Publish by rename only when complete. Canonical retry uses the same ID without recopying edits. Recheck ownership on removal; gated 50-name maintenance batches skip in-flight work and reap unadmitted stages/marked Forks without settings. Cleanup retains markers and descendant files.
+Fork copies current scratch even at historical cuts; external finals/projects stay shared. Replace owner/Fork markers and map scratch-relative paths to the copy with bounded ancestor access, never rewriting history. Gate source admission/cleanup; drain or reject unreaped processes. Stage executable bits, verify identity/size/time/tree, reject escaping links, hard links and special files; publish only by complete rename. Retry the same canonical ID without recopying edits. Recheck ownership on removal. Gated 50-name sweeps skip in-flight work and reap unadmitted stages/marked Forks without settings, except the matching staged or renamed copy of a recoverable [side fork](flower-thread-fork-coordination.md#parent-scoped-membership). Cleanup retains markers and descendant files.
 
 ## Delivery and discovery
 
