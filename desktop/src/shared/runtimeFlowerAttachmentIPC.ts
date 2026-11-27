@@ -10,6 +10,8 @@ export const RUNTIME_FLOWER_ATTACHMENT_CHUNK_SIZE_BYTES = 256 * 1024;
 export type RuntimeFlowerAttachmentSource = 'uploaded_file' | 'long_text';
 
 export type RuntimeFlowerAttachmentPrepareRequest = Readonly<{
+  environment_id?: string;
+  expected_runtime_started_at_unix_ms?: number;
   operation_id: string;
   upload_request_id: string;
   staging_scope_id: string;
@@ -157,6 +159,11 @@ function normalizeChunk(value: unknown): Uint8Array<ArrayBuffer> | null {
 
 export function normalizeRuntimeFlowerAttachmentPrepareRequest(value: unknown): RuntimeFlowerAttachmentPrepareRequest | null {
   const record = value && typeof value === 'object' ? value as Partial<RuntimeFlowerAttachmentPrepareRequest> : {};
+  const target = record.environment_id, started = record.expected_runtime_started_at_unix_ms;
+  if (target !== undefined || started !== undefined) {
+    if (typeof target !== 'string' || !target.trim() || target !== target.trim() || target.length > 256 ||
+        typeof started !== 'number' || !Number.isSafeInteger(started) || started <= 0) return null;
+  }
   const operationID = boundedID(record.operation_id);
   const uploadRequestID = boundedID(record.upload_request_id);
   const stagingScopeID = boundedID(record.staging_scope_id);
@@ -173,6 +180,7 @@ export function normalizeRuntimeFlowerAttachmentPrepareRequest(value: unknown): 
     return null;
   }
   return {
+    ...(target !== undefined ? {environment_id: target, expected_runtime_started_at_unix_ms: started} : {}),
     operation_id: operationID,
     upload_request_id: uploadRequestID,
     staging_scope_id: stagingScopeID,

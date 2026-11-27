@@ -196,6 +196,13 @@ function mapEnvStagedLongText(raw: unknown, expected: FlowerStagedAttachment): F
   return { attachment: expected, text: record.text };
 }
 
+async function loadEnvAttachmentCapability(modelID: string): Promise<FlowerAttachmentCapability> {
+  const capability = normalizeFlowerAttachmentCapability(await fetchFlowerJSON<unknown>(
+    `/_redeven_proxy/api/ai/attachments/capabilities?model_id=${encodeURIComponent(trim(modelID))}`, {method:'GET'}));
+  if (capability.model_id !== trim(modelID)) throw new Error('Flower attachment capability returned a different model identity.');
+  return capability;
+}
+
 async function createEnvAttachmentStagingScope(targetID?: string): Promise<FlowerAttachmentStagingScope> {
   const resolvedTargetID = trim(targetID) || createFlowerClientRequestID();
   const response = await fetchFlowerJSONResponse<unknown>(
@@ -563,6 +570,8 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     },
     transport: {
       sideRequest: (method, path, body, staging, signal) => fetchFlowerJSON(path, { method, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }), ...(staging ? { headers: flowerAttachmentStagingHeaders(staging) } : {}) }),
+      sideAttachments: {loadAttachmentCapability: loadEnvAttachmentCapability, createAttachmentStagingScope: createEnvAttachmentStagingScope,
+        uploadAttachment: options.uploadAttachment ?? uploadEnvLocalFlowerAttachment, releaseAttachmentStagingScope: releaseEnvAttachmentStagingScope},
       connectSideStream: (path, signal) => readSessionEvents(path, {method: 'GET', signal}),
       listThreads: input => fetchFlowerJSON('/_redeven_proxy/api/ai/threads?' + new URLSearchParams({ limit: String(input?.limit ?? 25), ...(input?.cursor ? { cursor: input.cursor } : {}) }), { method: 'GET', signal: input?.signal }),
       loadThread: (threadID, signal) => fetchFlowerJSON<unknown>(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}`, { method: 'GET', signal }),
@@ -820,14 +829,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       return response.entries;
     },
     resolveHandler: async () => decision(options),
-    loadAttachmentCapability: async (modelID): Promise<FlowerAttachmentCapability> => {
-      const capability = normalizeFlowerAttachmentCapability(await fetchFlowerJSON<unknown>(
-        `/_redeven_proxy/api/ai/attachments/capabilities?model_id=${encodeURIComponent(trim(modelID))}`,
-        { method: 'GET' },
-      ));
-      if (capability.model_id !== trim(modelID)) throw new Error('Flower attachment capability returned a different model identity.');
-      return capability;
-    },
+    loadAttachmentCapability: loadEnvAttachmentCapability,
     createAttachmentStagingScope: createEnvAttachmentStagingScope,
     bindAttachmentStagingScope: async (scope, threadID) => {
       const bound = await fetchFlowerJSON<Omit<FlowerAttachmentStagingScope, 'capability'>>(

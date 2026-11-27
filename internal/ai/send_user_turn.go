@@ -99,10 +99,10 @@ func (s *Service) SendUserTurn(ctx context.Context, meta *session.Meta, req Send
 			return SendUserTurnResponse{}, err
 		}
 	}
-	return s.admitScopedUserTurn(ctx, meta, req)
+	return s.admitScopedUserTurn(ctx, meta, req, strings.TrimSpace(req.ThreadID))
 }
 
-func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (SendUserTurnResponse, error) {
+func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, req SendUserTurnRequest, uploadTargetID string) (SendUserTurnResponse, error) {
 	if s == nil {
 		return SendUserTurnResponse{}, errors.New("nil service")
 	}
@@ -226,7 +226,7 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 	if err != nil {
 		return SendUserTurnResponse{}, err
 	}
-	if response, handled, err := s.sendTypedExistingThread(ctx, meta, req, threadID); handled {
+	if response, handled, err := s.sendTypedExistingThread(ctx, meta, req, uploadTargetID); handled {
 		if err != nil {
 			s.rejectAIUserTurnLease(leaseKey, newlyAdmitted)
 			return response, err
@@ -334,7 +334,10 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		if db == nil {
 			return finish(SendUserTurnResponse{}, errors.New("threads store not ready"))
 		}
-		if err := db.ClaimStagedUploadsToThread(ctx, storageEndpoint, req.ThreadID, prepared.UploadIDs, prepared.AttachmentClaimPolicy, *prepared.StagingScope, false); err != nil {
+		// Keep the exact side draft recoverable between claiming bytes and
+		// canonical admission. The client releases its scope after receipt.
+		_, side := sideSessionFromContext(ctx)
+		if err := db.ClaimStagedUploadsToThread(ctx, storageEndpoint, req.ThreadID, prepared.UploadIDs, prepared.AttachmentClaimPolicy, *prepared.StagingScope, side); err != nil {
 			return finish(SendUserTurnResponse{}, err)
 		}
 	}

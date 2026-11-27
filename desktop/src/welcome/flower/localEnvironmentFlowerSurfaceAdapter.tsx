@@ -367,6 +367,17 @@ export function runtimeFlowerStreamFetch(
   };
 }
 
+async function loadDesktopAttachmentCapability(bridge: DesktopSettingsBridge, modelID: string): Promise<FlowerAttachmentCapability> {
+  const capability = normalizeFlowerAttachmentCapability(await runtimeJSON<unknown>(bridge, 'GET',
+    `/_redeven_proxy/api/ai/attachments/capabilities?model_id=${encodeURIComponent(trim(modelID))}`));
+  if (capability.model_id !== trim(modelID)) throw new Error('Flower attachment capability returned a different model identity.');
+  return capability;
+}
+
+async function releaseDesktopAttachmentScope(bridge: DesktopSettingsBridge, scope: FlowerAttachmentStagingScope): Promise<void> {
+  await runtimeJSON(bridge, 'DELETE', `/_redeven_proxy/api/ai/upload-staging-scopes/${encodeURIComponent(scope.staging_scope_id)}`, undefined, scope);
+}
+
 async function createDesktopAttachmentStagingScope(
   bridge: DesktopSettingsBridge,
   requestedTargetID?: string,
@@ -646,6 +657,7 @@ function mapRuntimeStagedLongText(
 async function uploadRuntimeFlowerAttachment(
   bridge: DesktopSettingsBridge,
   input: FlowerAttachmentUploadInput,
+  target?: {environment_id: string; expected_runtime_started_at_unix_ms?: number},
 ): Promise<FlowerStagedAttachment> {
   if (input.signal.aborted) throw abortError();
   const fileBytes = await input.file.arrayBuffer();
@@ -671,6 +683,7 @@ async function uploadRuntimeFlowerAttachment(
   input.signal.addEventListener('abort', cancel, { once: true });
   try {
     const prepared = await bridge.prepareRuntimeFlowerAttachment({
+      ...target,
       operation_id: operationID,
       upload_request_id: input.request_id,
       staging_scope_id: input.staging_scope.staging_scope_id,
@@ -835,6 +848,12 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         details: (id, input, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-details`, input, undefined, options.runtimeEnvironmentID, signal),
       },
       sideRequest: sideTarget ? (method, path, body, staging, signal) => runtimeJSON(sideBridge, method, path, body, staging, options.runtimeEnvironmentID, signal) : undefined,
+      sideAttachments: sideTarget ? {
+        loadAttachmentCapability: modelID => loadDesktopAttachmentCapability(sideBridge, modelID),
+        createAttachmentStagingScope: id => createDesktopAttachmentStagingScope(sideBridge, id),
+        releaseAttachmentStagingScope: scope => releaseDesktopAttachmentScope(sideBridge, scope),
+        uploadAttachment: input => uploadRuntimeFlowerAttachment(sideBridge, {...input, signal: options.signal ? AbortSignal.any([options.signal, input.signal]) : input.signal}, sideTarget),
+      } : undefined,
       connectSideStream: async function* (path, signal) {
         options.signal?.throwIfAborted();
         if (!sideTarget || options.isAvailable?.() === false) throw Object.assign(new Error('Side conversation runtime is unavailable.'), {status:409});
@@ -1102,15 +1121,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       }, undefined, options.runtimeEnvironmentID),
     ),
     resolveHandler: async () => decision(),
-    loadAttachmentCapability: async (modelID): Promise<FlowerAttachmentCapability> => {
-      const capability = normalizeFlowerAttachmentCapability(await runtimeJSON<unknown>(
-        bridge,
-        'GET',
-        `/_redeven_proxy/api/ai/attachments/capabilities?model_id=${encodeURIComponent(trim(modelID))}`,
-      ));
-      if (capability.model_id !== trim(modelID)) throw new Error('Flower attachment capability returned a different model identity.');
-      return capability;
-    },
+    loadAttachmentCapability: modelID => loadDesktopAttachmentCapability(bridge, modelID),
     createAttachmentStagingScope: (threadID) => createDesktopAttachmentStagingScope(bridge, threadID),
     bindAttachmentStagingScope: async (scope, threadID) => {
       const bound = await runtimeJSON<Omit<FlowerAttachmentStagingScope, 'capability'>>(
@@ -1119,15 +1130,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       );
       return { ...bound, capability: scope.capability };
     },
-    releaseAttachmentStagingScope: async (scope) => {
-      await runtimeJSON<unknown>(
-        bridge,
-        'DELETE',
-        `/_redeven_proxy/api/ai/upload-staging-scopes/${encodeURIComponent(scope.staging_scope_id)}`,
-        undefined,
-        scope,
-      );
-    },
+    releaseAttachmentStagingScope: scope => releaseDesktopAttachmentScope(bridge, scope),
     uploadAttachment: (input) => uploadRuntimeFlowerAttachment(bridge, input),
     deleteStagedAttachment: async (attachmentID, scope) => {
       await runtimeJSON<unknown>(

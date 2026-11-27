@@ -5469,7 +5469,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const sideParent = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed() && !pendingThreadSelection()
     && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '';
   const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
-  const sideChats = createFlowerSideConversations({ parent: sideParent, canCreate: sideCanCreate, adapter: () => props.adapter, copy });
+  const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy });
   const selectionLauncher = useTranscriptLauncher();
   const [quoteDraft, setQuoteDraft] = createSignal<{ threadID: string; text: string; comment: string; localID?: string }>();
   const [quotePresent, setQuotePresent] = createSignal(false);

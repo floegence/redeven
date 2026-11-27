@@ -11892,6 +11892,7 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
   const acceptsStagingAuthorization = isStagingRelease
     || (method === 'POST' && requestPathname === '/_redeven_proxy/api/ai/uploads')
     || (method === 'POST' && /^\/_redeven_proxy\/api\/ai\/threads\/[^/]+\/turns$/u.test(requestPathname))
+    || (method === 'POST' && !!request.environment_id && !!request.expected_runtime_started_at_unix_ms && /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?:start|(?!(?:deletion|start)\/)[\w-]+\/turns)$/u.test(requestPathname))
     || ((method === 'GET' || method === 'DELETE') && /^\/_redeven_proxy\/api\/ai\/uploads\/[^/]+(?:\/long_text)?$/u.test(requestPathname));
   if (stagingCapability && (stagingCapability.length > 1024 || /[\r\n\0]/u.test(stagingCapability))) {
     throw new Error('Flower attachment staging capability is invalid.');
@@ -12229,10 +12230,12 @@ async function prepareRuntimeFlowerAttachmentUpload(
       message: 'A Flower attachment upload with this operation id is already active.',
     };
   }
-	const flowerTarget = await ensureRuntimeFlowerRecord();
-	const record = flowerTarget.record;
-	const accessCacheKey = runtimeFlowerBaseURL(record);
-	const accessHeaders = await runtimeFlowerAccessHeaders(record, flowerTarget.local_environment);
+  const flowerTarget = input.environment_id
+    ? await resolveRunningSettingsTarget({method: 'POST', path: '/_redeven_proxy/api/ai/uploads', environment_id: input.environment_id, expected_runtime_started_at_unix_ms: input.expected_runtime_started_at_unix_ms}, runningBrowserFlowerTarget)
+    : await ensureRuntimeFlowerRecord();
+  const record = flowerTarget.record;
+  const accessCacheKey = runtimeFlowerBaseURL(record);
+  const accessHeaders = await runtimeFlowerAccessHeaders(record, flowerTarget.local_environment);
   const boundary = `redeven-${crypto.randomBytes(18).toString('hex')}`;
   const preamble = Buffer.from(
     `--${boundary}\r\nContent-Disposition: form-data; name="source"\r\n\r\n${input.source}\r\n` +
@@ -12244,8 +12247,10 @@ async function prepareRuntimeFlowerAttachmentUpload(
   const contentLength = preamble.byteLength + input.size_bytes + footer.byteLength;
   const url = new URL('/_redeven_proxy/api/ai/uploads', runtimeFlowerBaseURL(record));
   const client = url.protocol === 'https:' ? https : http;
+  const lease = input.environment_id ? await retainRuntimeFlowerTarget(flowerTarget, `flower-upload:${key}`, false) : undefined;
   let request!: ClientRequest;
   const response = new Promise<RuntimeFlowerHTTPResponse>((resolve, reject) => {
+    if (sender.isDestroyed() || runtimeFlowerAttachmentOperations.has(key)) throw new Error('The Flower attachment operation is no longer available.');
     request = client.request(url, {
       method: 'POST',
       timeout: 120_000,
@@ -12267,7 +12272,8 @@ async function prepareRuntimeFlowerAttachmentUpload(
     request.once('timeout', () => request.destroy(new Error('Flower attachment upload timed out.')));
     request.once('error', reject);
   });
-  void response.catch(() => undefined);
+  void response.finally(() => lease?.release()).catch(() => undefined);
+  if (!request) { await response; throw new Error('The Flower attachment transfer did not start.'); }
   const operation: RuntimeFlowerAttachmentOperation = {
     key,
     sender,

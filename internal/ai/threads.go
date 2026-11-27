@@ -1336,6 +1336,11 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		if err := s.checkSidePassages(ctx, meta, sourceThreadID, req.sidePassages); err != nil {
 			return nil, err
 		}
+		if req.validateSideDraft != nil {
+			if err := req.validateSideDraft(); err != nil {
+				return nil, err
+			}
+		}
 		if s.taskFilesProcessesBusy(endpointID, sourceThreadID) {
 			return nil, ErrThreadBusy
 		}

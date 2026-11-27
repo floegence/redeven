@@ -1,7 +1,8 @@
 import { For, Show, createEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
-import type { FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+import { ArrowUp, Check, ChevronLeft, ChevronRight, FileText, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import type { FlowerAttachmentStagingScope, FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+import { createFlowerAttachmentController } from './attachments/createFlowerAttachmentController';
 import { observeSideConversation, type SideDetail } from './sideConversationObservation';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
@@ -9,11 +10,11 @@ import { freezeSideTurn, type FrozenSideTurn, type SideFollowUp, type SidePassag
 
 export type SideSelection = Readonly<{ itemID: string; text: string; source: string; label: string }>;
 type DraftPassage = SideSelection & Readonly<{ reuse?: boolean }>;
-type SideDraft = { question: string; passages: readonly DraftPassage[]; first?: FrozenSideTurn; next?: SideFollowUp; changed?: DraftPassage; busy?: boolean };
+type SideDraft = { question: string; passages: readonly DraftPassage[]; files: readonly File[]; scope?: FlowerAttachmentStagingScope; first?: FrozenSideTurn; next?: SideFollowUp; changed?: DraftPassage; busy?: boolean };
 type Location = Readonly<{ parent: string; child: string | null }>;
 
 export function createFlowerSideConversations(options: {
-  parent: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
+  parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
 }) {
   const copy = options.copy;
   const [place, setPlace] = createSignal<Location>();
@@ -30,19 +31,22 @@ export function createFlowerSideConversations(options: {
   let focusReturn: HTMLElement | undefined;
   let panel: HTMLElement | undefined;
   let textarea: HTMLTextAreaElement | undefined;
+  let fileInput: HTMLInputElement | undefined;
+  let disposed = false;
+  onCleanup(() => {disposed = true; drafts.clear();});
   const drafts = new Map<string, SideDraft>();
   const draftKey = (p: Location) => JSON.stringify([p.parent, p.child]);
   const draftFor = (p: Location) => {
     const key = draftKey(p);
     let draft = drafts.get(key);
-    if (!draft) { draft = { question: '', passages: [] }; drafts.set(key, draft); }
+    if (!draft) { draft = { question: '', passages: [], files: [] }; drafts.set(key, draft); }
     return draft;
   };
   const draft = () => { revision(); const p = place(); return p && p.child !== null ? draftFor(p) : undefined; };
   const changed = () => tick(n => n + 1);
   const refreshAll = () => refresh(n => n + 1);
   const clear = () => { setProblem(''); setConfirmDelete(false); setIncoming(undefined); };
-  const current = (p: Location) => options.parent() === p.parent && place() === p;
+  const current = (p: Location) => !disposed && options.parent() === p.parent && place() === p;
   const navigate = (p: Location) => { clear(); setDetail(undefined); setPlace(p); };
   const openList = (el: HTMLElement) => { const parent = options.parent(); if (!parent) return; focusReturn = el; navigate({ parent, child: null }); };
   const openDraft = (selection?: SideSelection, el?: HTMLElement) => {
@@ -50,7 +54,7 @@ export function createFlowerSideConversations(options: {
     if (el) focusReturn = el;
     const p = { parent, child: '' }; navigate(p);
     const d = draftFor(p);
-    if (selection && (d.question || d.passages.length || d.first || d.busy)) setIncoming(selection);
+    if (selection && (d.question || d.passages.length || d.files.length || d.first || d.busy)) setIncoming(selection);
     else if (selection) d.passages = [selection];
     changed(); queueMicrotask(() => { if (current(p)) textarea?.focus({preventScroll:true}); });
   };
@@ -91,24 +95,57 @@ export function createFlowerSideConversations(options: {
     if (!p || !current(p) || p.child === null || !api || host.canMutate === false) return;
     const d = draftFor(p); if (!d.question.trim() || d.busy || d.changed || incoming()) return;
     d.busy = true; changed(); setProblem('');
+    let dispatched = false;
+    const recovering = !!(d.first || d.next);
+    const model = () => p.child ? detail()?.thread.model_id : options.parentModel();
+    const modelID = model();
+    const valid = () => current(p) && host === options.adapter() && host.canMutate !== false && modelID === model();
+    const releaseScope = async () => {
+      const scope = d.scope; d.scope = undefined;
+      if (scope) await api.attachments?.releaseAttachmentStagingScope(scope).catch(() => { /* Unreleased staging expires. */ });
+    };
     try {
+      const nonce = crypto.randomUUID();
+      let ids: string[] = [];
+      if (!d.first && !d.next && d.files.length) {
+        const files = d.files, attachments = api.attachments;
+        if (!attachments || !modelID || (!p.child && !options.canCreate())) return;
+        const capability = await attachments.loadAttachmentCapability(modelID);
+        if (!valid()) return;
+        if (capability.model_id !== modelID) throw new Error(copy().attachments.unavailable);
+        const target = p.child || `side-draft:${p.parent}:${nonce}`;
+        d.scope = await attachments.createAttachmentStagingScope(target, {kind:p.child ? 'thread' : 'draft'});
+        if (d.scope.target_id !== target) throw new Error(copy().attachments.unavailable);
+        if (!valid()) return;
+        const upload = createFlowerAttachmentController({capability, stagingScope:d.scope, upload:attachments.uploadAttachment});
+        try {
+          upload.addFiles(files, 'file');
+          await upload.waitForIdle();
+          if (!valid()) return;
+          ids = upload.snapshot().items.flatMap(item => item.status === 'staged_ready' && item.staged ? [item.staged.attachment_id] : []);
+          if (ids.length !== files.length) throw new Error(copy().attachments.errorUploadFailed);
+        } finally {upload.dispose();}
+      }
       if (!p.child) {
         if (!d.first) {
           if (!options.canCreate()) return;
           const question = d.question, selections = d.passages;
           const passages: SidePassage[] = await Promise.all(selections.map(async s => ({ item_id: s.itemID, label: s.label, text: s.text,
             source_sha256: Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.source))), n => n.toString(16).padStart(2,'0')).join(''), reuse_snapshot: s.reuse === true })));
-          d.first = await freezeSideTurn(p.parent, { question, passages, storage_generation: await host.resolveStorageGeneration?.() ?? '', nonce: crypto.randomUUID(), attachment_ids: [], staging_scope_id: '' });
+          d.first = await freezeSideTurn(p.parent, { question, passages, storage_generation: await host.resolveStorageGeneration?.() ?? '', nonce, attachment_ids: ids, staging_scope_id: d.scope?.staging_scope_id ?? '' });
         }
-        if (!current(p) || host !== options.adapter()) return;
-        const ack = await api.start(p.parent, d.first);
+        if (!valid()) return;
+        dispatched = true;
+        const ack = await api.start(p.parent, d.first, d.scope);
         drafts.delete(draftKey(p));
         if (current(p)) navigate({parent:p.parent, child:ack.child_id});
       } else {
-        d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: crypto.randomUUID(), input: {text: d.question} };
-        if (!current(p) || host !== options.adapter()) return;
-        await api.send(p.parent, p.child, d.next); drafts.delete(draftKey(p));
+        d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: nonce, ...(d.scope ? {staging_scope_id:d.scope.staging_scope_id} : {}), input: {text: d.question, ...(ids.length ? {attachments:ids.map(attachment_id => ({attachment_id}))} : {})} };
+        if (!valid()) return;
+        dispatched = true;
+        await api.send(p.parent, p.child, d.next, d.scope); drafts.delete(draftKey(p));
       }
+      await releaseScope();
       if (p.parent === options.parent()) refreshAll();
     } catch (e) {
       if (d.first && e && typeof e === 'object' && 'code' in e && e.code === 'SIDE_PASSAGE_CHANGED') {
@@ -121,7 +158,10 @@ export function createFlowerSideConversations(options: {
         if (d.first && e && typeof e === 'object' && 'code' in e && e.code === 'SIDE_CREATION_DISABLED') d.first = undefined;
         if (current(p)) fail(e);
       }
-    } finally { d.busy = false; changed(); }
+    } finally {
+      if ((!d.first && !d.next) || (!dispatched && !recovering)) { d.first = undefined; d.next = undefined; await releaseScope(); }
+      d.busy = false; changed();
+    }
   };
   const remove = async () => {
     const p = place(), api = options.adapter().sideConversations;
@@ -151,6 +191,9 @@ export function createFlowerSideConversations(options: {
       <div class="flower-side-transcript" aria-busy={loading()}>
         <div class="flower-side-context"><Workflow class="h-4 w-4"/><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
         <For each={detail()?.thread.messages}>{message => <div class="flower-side-message" data-role={message.role}>
+          <Show when={message.blocks?.flatMap(block => block.type === 'file' ? [block.name] : block.type === 'image' && block.alt ? [block.alt] : []).filter(Boolean)}>{names =>
+            <Show when={names().length}><ul class="flower-side-files" aria-label={copy().attachments.listLabel}><For each={names()}>{name => <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/><span title={name}>{name}</span></li>}</For></ul></Show>
+          }</Show>
           <FlowerMarkdownBlock content={message.content} userLineBreaks={message.role === 'user'} streaming={message.live}
             htmlPreviews={false} mediaEnabled={false} diagramLabels={copy().chat.diagram} copyCodeLabel={copy().chat.copyCode} codeCopiedLabel={copy().chat.codeCopied}/>
           <For each={message.references}>{ref => <Show when={ref.kind === 'text' && ref.text}><blockquote>{'text' in ref && ref.text}</blockquote></Show>}</For>
@@ -158,6 +201,9 @@ export function createFlowerSideConversations(options: {
         <Show when={detail()?.thread.error}>{error => <p role="alert" class="flower-side-notice">{error().message}</p>}</Show>
       </div>
       <div class="flower-side-compose">
+        <Show when={draft()?.files.length}><ul class="flower-side-files" aria-label={copy().attachments.listLabel}><For each={draft()?.files}>{(file, index) => <li><span title={file.name}>{file.name}</span><button type="button" aria-label={`${copy().attachments.remove}: ${file.name}`} disabled={editLocked()} onClick={() => {
+          const d = draft(); if (d && !editLocked()) {d.files = d.files.filter((_, i) => i !== index()); changed();}
+        }}><X class="h-3.5 w-3.5"/></button></li>}</For></ul></Show>
         <For each={draft()?.passages}>{s => <div><blockquote>{s.text}<button type="button" aria-label={copy().threadList.cancel} disabled={editLocked()} onClick={() => {
           const d = draft(); if (!d || editLocked()) return;
           d.passages = d.passages.filter(v => v !== s); if (d.changed === s) d.changed = undefined; changed();
@@ -171,7 +217,10 @@ export function createFlowerSideConversations(options: {
         <textarea ref={el => textarea=el} rows={3} placeholder={copy().chat.placeholder} aria-label={copy().chat.placeholder} readOnly={editLocked()} value={draft()?.question || ''}
           onInput={e => {const d=draft();if(d && !editLocked()){d.question=e.currentTarget.value; changed();}}}
           onKeyDown={e => {if(e.key==='Enter' && !e.isComposing && !e.shiftKey && !e.repeat){e.preventDefault();void submit();}}}/>
-        <div class="flower-side-compose-actions"><Show when={detail()?.current.activity==='active'}><Button size="sm" variant="ghost" disabled={options.adapter().canMutate === false} onClick={()=>void stop()}>{copy().chat.stop}</Button></Show>
+        <div class="flower-side-compose-actions"><Show when={options.adapter().sideConversations?.attachments && options.adapter().canMutate !== false}>
+          <input type="file" multiple hidden ref={el => fileInput = el} onChange={e => {const d=draft(); if (d && !editLocked()) {d.files=[...d.files,...Array.from(e.currentTarget.files ?? [])]; changed();} e.currentTarget.value='';}}/>
+          <button type="button" class="flower-header-icon-button flower-side-add-file" aria-label={copy().attachments.add} title={copy().attachments.add} disabled={editLocked()} onClick={() => fileInput?.click()}><Plus class="h-4 w-4"/></button>
+        </Show><Show when={detail()?.current.activity==='active'}><Button size="sm" variant="ghost" disabled={options.adapter().canMutate === false} onClick={()=>void stop()}>{copy().chat.stop}</Button></Show>
           <Button size="sm" variant="primary" aria-label={copy().chat.send} title={copy().chat.send} disabled={!draft()?.question.trim() || draft()?.busy || !!draft()?.changed || !!incoming() || (!place()?.child && !draft()?.first && !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}><ArrowUp class="h-4 w-4"/></Button></div>
       </div>
     </Show>

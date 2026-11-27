@@ -49,6 +49,16 @@ describe('runtime Flower attachment IPC', () => {
     })).toBeNull();
   });
 
+  it('requires a complete incarnation for an explicitly targeted upload', () => {
+    const req = {operation_id:'op', upload_request_id:'file', staging_scope_id:'scope', staging_capability:'cap', source:'uploaded_file',
+      display_name:'notes.txt', media_type:'text/plain', size_bytes:4, content_sha256:digest, display_name_sha256:digest};
+    const target = {environment_id:'env', expected_runtime_started_at_unix_ms:42};
+    expect(normalizeRuntimeFlowerAttachmentPrepareRequest({...req, ...target})).toMatchObject(target);
+    for (const invalid of [{environment_id:'env'}, {expected_runtime_started_at_unix_ms:42}, {...target, environment_id:' env'}, {...target, expected_runtime_started_at_unix_ms:0}]) {
+      expect(normalizeRuntimeFlowerAttachmentPrepareRequest({...req, ...invalid})).toBeNull();
+    }
+  });
+
   it('rejects header injection and non-canonical media type parameters', () => {
     const request = {
       operation_id: 'operation-1', upload_request_id: 'upload-1', staging_scope_id: 'staging-1', staging_capability: 'secret-1', source: 'uploaded_file',

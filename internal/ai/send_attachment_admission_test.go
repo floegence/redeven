@@ -14,7 +14,98 @@ import (
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
+	flruntime "github.com/floegence/floret/v7/runtime"
 )
+
+func TestSideFirstTurnClaimsOnlyItsOrderedDraftUploads(t *testing.T) {
+	s := newRealtimeTestService(t, time.Millisecond)
+	s.mu.Lock()
+	cfg := *s.cfg
+	cfg.SideThreadCreationEnabled = true
+	s.cfg = &cfg
+	s.mu.Unlock()
+	ctx, meta := t.Context(), testSendTurnMeta()
+	p, err := s.CreateThread(ctx, meta, "Parent", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := NewUploadOwner(meta.EndpointID, meta.UserPublicID, meta.ChannelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := StartSideTurnRequest{Question: "Read these in order.", Nonce: "ordered-fixture"}
+	scope, err := s.CreateUploadStagingScope(ctx, owner, "side-draft:"+p.ThreadID+":"+req.Nonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.StagingScopeID, req.StagingCapability = scope.StagingScopeID, scope.Capability
+	for _, text := range []string{"north.txt", "south.txt"} {
+		hash := fmt.Sprintf("%x", sha256.Sum256([]byte(text)))
+		u, err := s.SaveUpload(ctx, SaveUploadRequest{Owner: owner, StagingScopeID: scope.StagingScopeID, StagingCapability: scope.Capability, Reader: strings.NewReader(text), DisplayName: text, UploadRequestID: text, ExpectedContentSHA256: hash, ExpectedSizeBytes: int64(len(text)), DisplayNameSHA256: hash})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.AttachmentIDs = append([]string{u.AttachmentID}, req.AttachmentIDs...)
+	}
+	for _, change := range []func(*StartSideTurnRequest){
+		func(r *StartSideTurnRequest) { r.Nonce = "another-draft" },
+		func(r *StartSideTurnRequest) { r.StagingCapability = "wrong" },
+		func(r *StartSideTurnRequest) { r.StagingScopeID, r.StagingCapability = "", "" },
+		func(r *StartSideTurnRequest) { r.AttachmentIDs = []string{r.AttachmentIDs[0], r.AttachmentIDs[0]} },
+	} {
+		wrong := req
+		change(&wrong)
+		wrong.ClientRequestID = wrong.boundRequestID(p.ThreadID)
+		if _, err := s.StartSideTurn(ctx, meta, p.ThreadID, wrong); err == nil {
+			t.Fatal("invalid claim accepted")
+		}
+		_, found, err := s.threadRuntime.(flruntime.ThreadForkReader).LookupFork(ctx, flruntime.ForkThreadInput{SourceThreadID: identity.ThreadID(p.ThreadID), RequestKey: flruntime.RequestKey(sideRequestKey("fork", wrong.ClientRequestID)), ReferenceHistory: true})
+		if err != nil || found {
+			t.Errorf("invalid claim created a fork: found=%v err=%v", found, err)
+		}
+	}
+	req.ClientRequestID = req.boundRequestID(p.ThreadID)
+	ack, err := s.StartSideTurn(ctx, meta, p.ThreadID, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForFloretThreadIdle(t, s.threadRuntime, identity.ThreadID(ack.ThreadID))
+	bound, err := s.OpenSideThread(ctx, meta, p.ThreadID, ack.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := s.threadRuntime.View(bound, identity.ThreadID(ack.ThreadID))
+	if err != nil || len(view.Items) == 0 || len(view.Items[0].Attachments) != 2 {
+		t.Fatalf("missing admitted attachments: %v", err)
+	}
+	for i, id := range req.AttachmentIDs {
+		name := []string{"south.txt", "north.txt"}[i]
+		if view.Items[0].Attachments[i].Name != name {
+			t.Fatal("attachment order changed")
+		}
+		u, err := s.OpenCanonicalLiveAttachmentForTurn(bound, owner, ack.ThreadID, ack.TurnID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(u.FilePath)
+		if err != nil || string(b) != name {
+			t.Fatal("incorrect child bytes", err)
+		}
+		if _, err := s.OpenCanonicalLiveAttachmentForTurn(ctx, owner, ack.ThreadID, ack.TurnID, id); err == nil {
+			t.Fatal("bare child read")
+		}
+		if _, err := s.OpenCanonicalLiveAttachmentForTurn(ctx, owner, p.ThreadID, ack.TurnID, id); err == nil {
+			t.Fatal("parent read child upload")
+		}
+	}
+	if err := s.ReleaseUploadStagingScope(ctx, owner, scope.StagingScopeID, scope.Capability); err != nil {
+		t.Fatal(err)
+	}
+	replay, err := s.StartSideTurn(ctx, meta, p.ThreadID, req)
+	if err != nil || replay.ThreadID != ack.ThreadID || replay.TurnID != ack.TurnID {
+		t.Fatal("lost receipt after staging release", err)
+	}
+}
 
 func TestExistingThreadClaimsStagedAttachmentBeforeAdmission(t *testing.T) {
 	for _, invalid := range []string{"valid", "initial", "attachment_only", "capability", "target", "owner", "missing_scope", "missing_capability", "duplicate"} {

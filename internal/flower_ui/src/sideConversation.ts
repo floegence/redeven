@@ -1,4 +1,4 @@
-import type { FlowerAttachmentStagingScope, FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerStopThreadInput, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
+import type { FlowerAttachmentStagingScope, FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerStopThreadInput, FlowerSurfaceAdapter, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
 
 export type SidePassage = Readonly<{ item_id: string; source_sha256: string; reuse_snapshot?: boolean; label: string; text: string }>;
 export type SideFirstInput = Readonly<{
@@ -9,7 +9,8 @@ export type FrozenSideTurn = SideFirstInput & Readonly<{ client_request_id: stri
 export type SideTurnReceipt = Readonly<{ parent_id: string; child_id: string; first_turn_ack: {
   client_request_id: string; kind: 'start' | 'queued'; turn_id?: string; run_id?: string;
 } }>;
-export type SideFollowUp = Readonly<{ client_request_id: string; storage_generation: string; input: {text: string} }>;
+export type SideFollowUp = Readonly<{ client_request_id: string; storage_generation: string; staging_scope_id?: string; input: {text: string; attachments?: readonly {attachment_id: string}[]} }>;
+export type SideAttachmentHost = Required<Pick<FlowerSurfaceAdapter, 'loadAttachmentCapability' | 'createAttachmentStagingScope' | 'uploadAttachment' | 'releaseAttachmentStagingScope'>>;
 
 // Copy synchronously, before the digest yields. Changes to the live draft or
 // its attachment order must never change a retry of an uncertain submission.
@@ -32,13 +33,14 @@ export async function freezeSideTurn(parent: string, input: SideFirstInput): Pro
 }
 
 export type SideConversationAdapter = Readonly<{
+  attachments?: SideAttachmentHost;
   connect?(parent: string, child: string, signal: AbortSignal): AsyncIterable<FlowerLiveStreamEnvelope>;
   reviewDeletion(parent: string): Promise<{ count: number; scope: string }>;
   deleteFamily(parent: string, scope: string): Promise<void>;
   list(parent: string, cursor: string, signal: AbortSignal): Promise<{ threads: readonly FlowerThreadSnapshot[]; next_cursor?: string }>;
   open(parent: string, child: string, input: FlowerHistoryRequest, signal: AbortSignal): Promise<FlowerThreadView>;
   start(parent: string, turn: FrozenSideTurn, staging?: FlowerAttachmentStagingScope): Promise<SideTurnReceipt>;
-  send(parent: string, child: string, input: SideFollowUp): Promise<void>;
+  send(parent: string, child: string, input: SideFollowUp, staging?: FlowerAttachmentStagingScope): Promise<void>;
   stop(parent: string, child: string, input: FlowerStopThreadInput): Promise<void>;
   remove(parent: string, child: string): Promise<void>;
 }>;
@@ -54,10 +56,12 @@ export function sideConversationAdapter(
   request: SideRequest, mapSummary: (raw: { thread_id?: string; read_status: FlowerThreadSnapshot['read_status'] } & Record<string, unknown>) => FlowerThreadSnapshot,
   mapDetail: (raw: unknown) => FlowerThreadView,
   stream?: (path: string, signal: AbortSignal) => AsyncIterable<FlowerLiveStreamEnvelope>,
+  attachments?: SideAttachmentHost,
 ): SideConversationAdapter {
   const base = (parent: string) => '/_redeven_proxy/api/ai/threads/' + segment(parent) + '/side';
   const childPath = (parent: string, child: string) => base(parent) + '/' + segment(child);
   return {
+    attachments,
     ...(stream ? {connect: (parent: string, child: string, signal: AbortSignal) => stream(childPath(parent, child) + '/stream', signal)} : {}),
     async reviewDeletion(parent) {
       const review = await request<{count:number; scope:string}>('GET', base(parent) + '/deletion');
@@ -82,8 +86,8 @@ export function sideConversationAdapter(
         || !['start', 'queued'].includes(ack.first_turn_ack.kind)) throw new Error('Unexpected side conversation receipt.');
       return ack;
     },
-    async send(parent, child, input) {
-      const ack = await request<{ client_request_id: string; thread_id: string }>('POST', childPath(parent, child) + '/turns', input);
+    async send(parent, child, input, staging) {
+      const ack = await request<{ client_request_id: string; thread_id: string }>('POST', childPath(parent, child) + '/turns', input, staging);
       if (ack.client_request_id !== input.client_request_id || ack.thread_id !== child) throw new Error('Unexpected side turn receipt.');
     },
     async stop(parent, child, input) { await request('POST', childPath(parent, child) + '/cancel', input); },

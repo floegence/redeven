@@ -507,7 +507,20 @@ func (s *Service) StartSideTurn(ctx context.Context, meta *session.Meta, parent 
 		return empty, err
 	}
 	defer unlock()
-	dest, err := s.ForkThreadWithOptions(ctx, meta, parent, ForkThreadRequest{sideThread: true, sidePassages: req.Passages, ClientRequestID: sideRequestKey("fork", req.ClientRequestID)})
+	fork := ForkThreadRequest{sideThread: true, sidePassages: req.Passages, ClientRequestID: sideRequestKey("fork", req.ClientRequestID)}
+	draftTarget := "side-draft:" + parent + ":" + req.Nonce
+	if len(req.AttachmentIDs) != 0 || req.StagingScopeID != "" || req.StagingCapability != "" {
+		if len(req.AttachmentIDs) == 0 || req.StagingScopeID == "" || req.StagingCapability == "" || !validUploadStagingTargetID(draftTarget) {
+			return empty, errors.New("side attachments require their draft staging scope")
+		}
+		// A new fork must not capture the parent for an invalid draft. An
+		// accepted replay no longer needs a live staging capability.
+		fork.validateSideDraft = func() error {
+			_, _, err := s.prepareUserTurnForTarget(ctx, meta, meta.EndpointID, draftTarget, "", input, req.StagingScopeID, req.StagingCapability)
+			return err
+		}
+	}
+	dest, err := s.ForkThreadWithOptions(ctx, meta, parent, fork)
 	if err != nil {
 		return empty, err
 	}
@@ -515,7 +528,7 @@ func (s *Service) StartSideTurn(ctx context.Context, meta *session.Meta, parent 
 	if err != nil {
 		return empty, err
 	}
-	ack, err := s.admitScopedUserTurn(bound, meta, SendUserTurnRequest{ThreadID: dest.ThreadID, ClientRequestID: sideRequestKey("send", req.ClientRequestID), StorageGeneration: req.StorageGeneration, Input: input, StagingScopeID: req.StagingScopeID, StagingCapability: req.StagingCapability})
+	ack, err := s.admitScopedUserTurn(bound, meta, SendUserTurnRequest{ThreadID: dest.ThreadID, ClientRequestID: sideRequestKey("send", req.ClientRequestID), StorageGeneration: req.StorageGeneration, Input: input, StagingScopeID: req.StagingScopeID, StagingCapability: req.StagingCapability}, draftTarget)
 	if err != nil {
 		return empty, err
 	}
