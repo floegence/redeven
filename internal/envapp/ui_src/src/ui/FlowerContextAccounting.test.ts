@@ -25,7 +25,9 @@ describe('Flower confirmed request units', () => {
     const estimate = { ...sample(90000, 300000), measured: false, phase: 'projected_request' as const, pressure_status: 'near_threshold' as const };
     expect(buildFlowerContextWindow({ confirmed, estimate })!.input).toBe(126467);
     expect(buildFlowerContextComposition({ confirmed, estimate })!.total).toBe(169903);
-    expect(buildFlowerComposerContextIndicatorView({ confirmed, estimate }, DEFAULT_FLOWER_SURFACE_COPY).warning).toBe('Current request: Near limit');
+    const view = buildFlowerComposerContextIndicatorView({ confirmed, estimate }, DEFAULT_FLOWER_SURFACE_COPY);
+    expect(view.warning).toBe('');
+    expect(view.ariaValueText).toContain('Current request: Near limit');
   });
   it('never reconstructs missing history from a newer estimate or current context', () => {
     const confirmed = { ...sample(100), characters_available: false, characters: undefined };

@@ -38,7 +38,7 @@ describe('flower context presentation', () => {
     expect(view).toMatchObject({
       ariaLabel: 'Request input (tokens)', ratioValue: '91%',
       cacheHitLabel: 'Session cache hit rate', cacheHitValue: '—', tone: 'warning',
-      ratio: 0.91, progressValue: 91, warning: 'Near limit',
+      ratio: 0.91, progressValue: 91, warning: '',
       ariaValueText: 'Request input (tokens): = 182000 tokens, Measured, Last request, 91%, Latest request cache hit rate: Not available, Session cache hit rate: Not available, Near limit',
     });
   });

@@ -46,6 +46,25 @@ function mount(locale: () => RedevenLocale, usage: () => FlowerContextUsage, pro
  dispose = render(() => <FlowerComposerContextIndicator copy={copy()} usage={usage()} placement={placement} />, host);
  return { host, copy, trigger: host.querySelector<HTMLElement>('[role="progressbar"]')!, panel: document.getElementById(host.querySelector<HTMLElement>('[role="progressbar"]')!.getAttribute('aria-controls')!)! };
 }
+it('keeps near-limit pressure accessible without adding a popup row', async () => {
+ const value = fixture();
+ const confirmed = { ...value.confirmed!, input_tokens: 890000 };
+ const [usage, setUsage] = createSignal<FlowerContextUsage>({ ...value, confirmed });
+ const { copy, trigger, panel } = mount(() => 'zh-CN', usage);
+ trigger.focus();
+ await expect.poll(() => getComputedStyle(panel).opacity).toBe('1');
+ const height = panel.scrollHeight;
+ const labels = copy().chat.contextIndicator;
+ setUsage({ ...value, confirmed: { ...confirmed, pressure_status: 'near_threshold' } });
+ expect(trigger.getAttribute('aria-valuetext')).toContain(labels.nearThreshold);
+ expect(panel.textContent).not.toContain(labels.nearThreshold);
+ expect(panel.lastElementChild).toBe(panel.querySelector('.flower-context-cache-stats'));
+ expect(panel.scrollHeight).toBe(height);
+ for (const [pressure_status, label] of [['will_compact', labels.willCompact], ['hard_limit', labels.hardLimit]] as const) {
+  setUsage({ ...value, confirmed: { ...confirmed, pressure_status } });
+  expect(panel.textContent).toContain(label);
+ }
+});
 it('owns Escape after opening with the mouse and returns focus', async () => {
  await page.viewport(820, 700);
  const { host, trigger, panel } = mount(() => 'en-US', () => fixture());

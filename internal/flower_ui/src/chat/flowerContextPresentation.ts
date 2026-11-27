@@ -186,7 +186,7 @@ export function buildFlowerComposerContextIndicatorView(
     recentCacheHitValue,
     cacheHitLabel: labels.cacheHitLabel,
     cacheHitValue,
-    warning,
+    warning: pressure?.pressure_status === 'near_threshold' ? '' : warning,
   };
 }
 
