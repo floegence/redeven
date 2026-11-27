@@ -541,7 +541,7 @@ function EnvDisplayModeSwitcher(props: {
       {ENV_DISPLAY_MODE_SWITCHER_OPTIONS.map((option) => {
         const Icon = option.icon;
         const active = () => props.mode === option.id;
-        const label = () => i18n.t(option.id === 'activity' ? 'uiCopy.shell.activityMode' : 'uiCopy.shell.workbenchMode');
+        const label = () => option.id === 'activity' ? i18n.t('uiCopy.shell.activityMode') : i18n.t('uiCopy.shell.workbenchMode');
         return (
           <button
             type="button"

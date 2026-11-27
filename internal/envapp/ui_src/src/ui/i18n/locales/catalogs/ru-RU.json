@@ -7371,7 +7371,7 @@
         },
         "flowerLibrarySend": {
           "label": "Продолжать беседы Flower",
-          "description": "Отправлять сообщения в существующие беседы этой среды."
+          "description": "Отправлять сообщения в существующие беседы Flower в этой среде."
         },
         "flowerLibraryCreate": {
           "label": "Создавать беседы Flower",

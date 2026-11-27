@@ -7250,7 +7250,7 @@
         },
         "flowerLibrarySend": {
           "label": "Continuar conversaciones de Flower",
-          "description": "Enviar mensajes en conversaciones existentes de este entorno."
+          "description": "Enviar mensajes en las conversaciones de Flower que ya existen en este entorno."
         },
         "flowerLibraryCreate": {
           "label": "Crear conversaciones de Flower",

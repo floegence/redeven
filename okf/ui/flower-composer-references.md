@@ -17,7 +17,7 @@ Search actual cwd only. Private scratch uses bounded working-file list; a new dr
 
 ## Origin page
 
-In a regular conversation, **Quote in this conversation** freezes a selection within one settled message body as a removable draft chip with an editable comment. Keep text and attachments. Send numbers each reference with its authored comment; quoted text is reference material. **Ask Flower in a new conversation** opens the host launcher with only the frozen selection, not parent history. Opening either control creates no thread and sends nothing. Other context owners keep their actions.
+In regular chats, **Quote in this conversation** pairs a frozen selection from one settled message body with an editable comment in a removable chip. Keep draft text and attachments. Send numbers each quoted reference with its authored comment. **Ask Flower in a new conversation** opens the launcher with only the selection, not parent history. Neither action creates a thread or sends on open. Other context owners keep their actions.
 
 Capture only visible authorized text (terminal: current screen), never hidden resources or a replacement editor. Activity captures only explicit New/open without selection, including close reversal. Page changes and existing threads add nothing. Automatic refs never enable empty Send. Share preview presentation, not authority.
 
