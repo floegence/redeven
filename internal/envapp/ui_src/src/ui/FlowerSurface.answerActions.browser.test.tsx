@@ -186,12 +186,18 @@ it('pairs each passage with its own comment and leaves the existing draft intact
   expect(chips()[1]!.textContent).toContain('Changed second comment.');
   await userEvent.click(chips()[1]!.querySelector('.flower-composer-reference-chip-remove')!);
   expect(chips()).toHaveLength(1);
+  const secondComment = '\n  Keep both lines.\n    Preserve this indent.\n';
+  await add('.flower-chat-md-content p', secondComment);
+  expect(chips()).toHaveLength(2);
   expect(composer.value).toBe('Keep my draft.');
   expect(send).not.toHaveBeenCalled();
   await userEvent.click(host.querySelector('[data-flower-primary-action="send"]')!);
   await waitFor(() => send.mock.calls.length === 1);
-  expect(send.mock.calls[0]![0]).toMatchObject({ thread_id: source.thread_id, prompt: 'Keep my draft.\n\nQuoted passage 1: Keep this heading.',
-    context_action: { context: [{ kind: 'reference_snapshot', reference_snapshot: { kind: 'text', label: 'Quoted passage 1', text: 'A considered answer' } }] } });
+  expect(send.mock.calls[0]![0]).toMatchObject({ thread_id: source.thread_id, prompt: `Keep my draft.\n\nQuoted passage 1: Keep this heading.\n\nQuoted passage 2: ${secondComment}`,
+    context_action: { context: [
+      { kind: 'reference_snapshot', reference_snapshot: { kind: 'text', label: 'Quoted passage 1', text: 'A considered answer' } },
+      { kind: 'reference_snapshot', reference_snapshot: { kind: 'text', label: 'Quoted passage 2', text: 'A quiet toolbar keeps the reading flow clear.' } },
+    ] } });
 });
 
 it('keeps answer actions and time absent while a response is streaming', async () => {

@@ -5456,6 +5456,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const transcriptMessageCopy = new WeakMap<HTMLElement, () => string>();
   const selectionLauncher = useTranscriptLauncher();
   const [quoteDraft, setQuoteDraft] = createSignal<{ threadID: string; text: string; comment: string; localID?: string }>();
+  const [quotePresent, setQuotePresent] = createSignal(false);
+  const displayedQuote = createMemo<ReturnType<typeof quoteDraft>>(previous => quoteDraft() ?? (quotePresent() && previous?.threadID === selectedThreadID() ? previous : undefined));
   const [transcriptMenu, setTranscriptMenu] = createSignal<Readonly<{
     target: FlowerWorkingDirectoryOpenRequest | null;
     bound: boolean;
@@ -7202,12 +7204,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
     const focusSelectionSequence = threadLoadSequence;
     const followInterruption = transcriptScroll.userInterruptionRevision();
-    const submittedText = flowerDraftPrompt(promptInput, currentComposerSessionDraft().references);
-    const inspection = inspectFlowerText(submittedText);
-    if (!inspection) {
-      notifyComposerError(attachmentCopy().invalidText);
-      return;
-    }
     if (!settingsReady()) {
       notifyComposerError(settingsError() || copy().chat.loadingSettings);
       return;
@@ -7227,7 +7223,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     const operation = currentComposerDraftOperation();
     if (!composerDraftOperationCurrent(operation)) return;
-    const clientRequestID = operation.session.snapshot().value.client_request_id || createFlowerClientRequestID();
+    const submissionDraft = operation.session.snapshot().value;
+    const submittedText = flowerDraftPrompt(promptInput, submissionDraft.references);
+    const inspection = inspectFlowerText(submittedText);
+    if (!inspection) {
+      notifyComposerError(attachmentCopy().invalidText);
+      return;
+    }
+    const clientRequestID = submissionDraft.client_request_id || createFlowerClientRequestID();
     const operationMode = inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT
       ? 'preparing_long_text_submission' as const
       : 'ordinary' as const;
@@ -10718,10 +10721,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!draft || draft.threadID !== selectedThreadID() || quoteUnavailable() || !draft.comment.trim()) return;
     const label = copy().threadList.quotedText;
     const reference: FlowerComposerDraftReference = { local_id: draft.localID ?? createComposerReferenceLocalID(), kind: 'snapshot', label,
-      quoteComment: draft.comment.trim(), snapshot: { kind: 'text', label, text: draft.text } };
-    updateComposerSessionDraft(draft.threadID, current => ({ ...current, references: draft.localID
+      quoteComment: draft.comment, snapshot: { kind: 'text', label, text: draft.text } };
+    const result = draftSessionFor(draft.threadID).mutate(current => ({ ...current, references: draft.localID
       ? current.references.map(item => item.local_id === draft.localID ? reference : item)
       : [...current.references, reference] }));
+    updateComposerSessionDraft(draft.threadID, current => ({ ...current, references: result.snapshot.value.references }));
     setQuoteDraft(undefined);
     setComposerReferenceAnnouncement(copy().chat.composerReferenceAdded(label));
     requestAnimationFrame(() => { if (selectedThreadID() === draft.threadID) focusComposerIfConnected(); });
@@ -17248,7 +17252,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             x={menu().x}
             y={menu().y}
             label={copy().threadList.contextMenuLabel(menu().title)}
-            excludeIds={menu().passage ? ['assistant.ask.flower'] : undefined}
+            excludeIds={menu().passage && selectionLauncher?.() ? ['assistant.ask.flower'] : undefined}
             resolveRestore={() => menu().restore}
             onClose={closeTranscriptMenu}
           >
@@ -17299,12 +17303,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         )}
       </Show>
       <DialogPlacementProvider mode="global"><Dialog open={Boolean(quoteDraft())} title={copy().threadList.quoteHere} closeLabel={copy().computer.close}
-        presentation="dialog" onOpenChange={open => { if (!open) setQuoteDraft(undefined); }}
-        footer={<Button size="sm" variant="primary" disabled={!quoteDraft()?.comment.trim() || quoteUnavailable()} onClick={addQuote}>{quoteDraft()?.localID ? copy().threadList.save : copy().threadList.addToDraft}</Button>}>
-        <Show when={quoteDraft()}><div class="flex min-w-0 flex-col gap-3">
-          <blockquote class="m-0 max-h-32 overflow-auto whitespace-pre-wrap break-words border-l-2 border-primary/50 pl-3 text-sm text-muted-foreground">{quoteDraft()?.text}</blockquote>
+        presentation="dialog" onPresenceChange={setQuotePresent} onOpenChange={open => { if (!open) setQuoteDraft(undefined); }}
+        footer={<Button size="sm" variant="primary" disabled={!quoteDraft()?.comment.trim() || quoteUnavailable()} onClick={addQuote}>{displayedQuote()?.localID ? copy().threadList.save : copy().threadList.addToDraft}</Button>}>
+        <Show when={displayedQuote()}><div class="flex min-w-0 flex-col gap-3">
+          <blockquote class="m-0 max-h-32 overflow-auto whitespace-pre-wrap break-words border-l-2 border-primary/50 pl-3 text-sm text-muted-foreground">{displayedQuote()?.text}</blockquote>
           <textarea class="min-h-20 resize-y rounded-md border bg-background p-2 text-sm" aria-label={copy().threadList.comment} placeholder={copy().threadList.comment}
-            value={quoteDraft()?.comment ?? ''} onInput={e => { const comment = e.currentTarget.value; setQuoteDraft(draft => draft && { ...draft, comment }); }} />
+            value={displayedQuote()?.comment ?? ''} onInput={e => { const comment = e.currentTarget.value; setQuoteDraft(draft => draft && { ...draft, comment }); }} />
         </div></Show>
       </Dialog></DialogPlacementProvider>
       <ConfirmDialog
