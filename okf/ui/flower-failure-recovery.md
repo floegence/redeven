@@ -11,20 +11,17 @@ Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no rep
 
 # Contract
 
-Correction stays in the running turn. Typed
-exhaustion uses the existing localized Retry/Configure model surface, explains
-that rejected calls did not execute and retains confirmed results. Internal
-validation feedback never becomes user-facing transcript content.
+Correct within the running turn. On typed exhaustion, localized Retry/Configure explains that rejected calls did not execute. Retain confirmed results; keep internal validation out of the transcript.
 
-Every current turn failure, including unknown codes and child executions, uses the same quiet status disclosure in the transcript. The label opens the explanation and permitted diagnostics; the adjacent actions depend on recovery authority, not presentation. Temporary service failures and generic request failures keep provider configuration in details. A typed transient failure inside a successful HTTP stream is a service error, regardless of message wording. Unconfirmed effects offer inspection without replay. Retry feedback preserves the icon slot. Keyboard disclosure opens below the controls without invoking recovery. [Historical outcomes](flower-turn-process-disclosure.md#outcome) never offer a new execution retry.
+All current failures, including unknown codes and child executions, share one transcript disclosure. The label opens the explanation and permitted diagnostics; recovery authority determines adjacent actions. Temporary service and generic request failures keep provider configuration in details. A typed transient failure in a successful HTTP stream is a service error regardless of wording. Inspect unconfirmed effects without replay. Keyboard disclosure opens below controls without invoking recovery. [Historical outcomes](flower-turn-process-disclosure.md#outcome) never offer execution retry.
 
-Inline recovery actions share the status text size and weight. Retry uses a small single curved arrow and warm ink, with the same icon space when busy; its visible size does not reduce its touch target. This applies to execution and read retries without changing what either can do.
+Inline read and execution retries match status text size/weight and use one small curved arrow in warm ink. Keep the icon slot when busy and the full touch target. Appearance grants no authority.
 
-Stream recovery displays only canonical progress attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fencing, one bounded window refresh and connection recovery; reader failure cannot restart the workspace stream.
+Show only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart the workspace stream.
 
-Before accepted detail, show one floating error/Retry above the transcript without consuming its height or duplicating workspace/composer notices. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) preserves error explanations and recovery controls while keeping loaded messages and the composer stationary. Unconfirmed Stop remains separate. Loaded conversations retain live-sync recovery; embedded views omit global navigation. Leaving a read fences its completion and preserves Shell drafts without replay.
+Before accepted detail, float one error/Retry above the transcript. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) keeps explanations and actions without shifting messages/composer or duplicating notices. Unconfirmed Stop stays separate. Loaded conversations retain live recovery; embedded views omit global navigation. Leaving a read fences completion and keeps Shell drafts without replay.
 
-Full child reports bypass ordinary preview limits but retain provider budget; canonical Retry reuses confirmed complete reports without tool dispatch. [Historical compatibility](../ai/flower-upgrade-compatibility.md) owns supported migration evidence rather than a UI-pinned schema version.
+Full child reports bypass preview limits, not provider budget. Canonical Retry reuses confirmed complete reports without dispatch. [Compatibility](../ai/flower-upgrade-compatibility.md) owns migration evidence; UI pins no schema.
 
 # Boundaries
 
