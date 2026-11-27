@@ -115,9 +115,11 @@ export function historyReadingSelection(retained: readonly string[], page: reado
 }
 
 export type HistoryReadingGap = Readonly<{ beforeID: string; afterID: string; first: number; last: number; height: number; folded?: boolean; requestGap?: boolean;
+  outline?: NonNullable<FlowerHistoryWindow['folded_ranges']>[number];
+  hiddenTools?: number; hiddenErrors?: number;
   sequence?: Readonly<{ turnID: string; runID: string }>;
 }>;
-type Member = Readonly<{ id: string; ordinal: number }>;
+type Member = Readonly<{ id: string; ordinal: number; kind?: string; activity?: Readonly<Record<string, unknown>> }>;
 
 export function measureHistoryGapAnchor(viewport: HTMLElement | undefined, gaps: readonly HistoryReadingGap[], items: readonly Member[] | undefined) {
   if (!viewport || !gaps.length || !items?.length) return;
@@ -161,13 +163,16 @@ export function measureHistoryReadingHeights(viewport: HTMLElement | undefined, 
 // grows with all previously visited history. Ordinals are public membership
 // positions, not journal depths, so hidden control records cannot create gaps.
 export function historyReadingGaps(previous: readonly Member[], next: readonly Member[], gaps: readonly HistoryReadingGap[],
-  heights: ReadonlyMap<string, number>, skipped?: FlowerHistoryWindow['skipped_range'], proofs: FlowerHistoryWindow['sequence_gaps'] = [], requestID?: string): readonly HistoryReadingGap[] {
+  heights: ReadonlyMap<string, number>, skipped?: FlowerHistoryWindow['skipped_range'], proofs: FlowerHistoryWindow['sequence_gaps'] = [], requestID?: string,
+  outlines: FlowerHistoryWindow['folded_ranges'] = []): readonly HistoryReadingGap[] {
   const result: HistoryReadingGap[] = [];
   const positions = new Map(next.map(item => [item.id, item.ordinal]));
   const certified = gaps.filter(gap => (gap.folded || gap.sequence) && positions.get(gap.beforeID) === gap.first - 1
     && positions.get(gap.afterID) === gap.last);
+  const ranges = [...new Set([...outlines, ...certified.flatMap(gap => gap.outline ? [gap.outline] : [])])].filter(span => positions.get(span.first_item_id) === span.first_ordinal && positions.get(span.last_item_id) === span.last_ordinal);
   const sequences = proofs.filter(proof => proof.turn_id && proof.run_id && positions.get(proof.before_id) === proof.first - 1
     && positions.get(proof.after_id) === proof.last);
+  const counted = new Set<string>();
   for (let index = 1; index < next.length; index++) {
     const before = next[index - 1], after = next[index];
     const first = before.ordinal + 1, last = after.ordinal;
@@ -183,10 +188,18 @@ export function historyReadingGaps(previous: readonly Member[], next: readonly M
     const proof = sequences.find(proof => first >= proof.first && last <= proof.last);
     const continuity = proof
       ? { turnID: proof.turn_id, runID: proof.run_id } : prior?.sequence;
-    const folded = inRange || Boolean(prior?.folded || continuity);
+    const outline = ranges.find(span => before.ordinal >= span.first_ordinal && after.ordinal <= span.last_ordinal);
+    let hiddenTools = 0, hiddenErrors = 0;
+    if (outline && !counted.has(outline.first_item_id)) {
+      counted.add(outline.first_item_id);
+      const mounted = next.filter(item => item.ordinal >= outline.first_ordinal && item.ordinal <= outline.last_ordinal && item.kind === 'tool');
+      hiddenTools = outline.counts.tool - mounted.length;
+      hiddenErrors = outline.activity.error - mounted.filter(item => item.activity?.status === 'error').length;
+    }
+    const folded = inRange || Boolean(outline || prior?.folded || continuity);
     const requestGap = !folded && (before.id === requestID || gaps.some(gap => gap.requestGap && gap.beforeID === before.id && gap.afterID === after.id));
     result.push({ beforeID: before.id, afterID: after.id, first, last, height, ...(folded ? { folded: true } : {}), ...(requestGap ? { requestGap: true } : {}),
-      ...(continuity ? { sequence: continuity } : {}) });
+      ...(outline ? { outline, hiddenTools, hiddenErrors } : {}), ...(continuity ? { sequence: continuity } : {}) });
   }
   return result;
 }

@@ -159,5 +159,6 @@ export function createFlowerHistoryGapSubscriptions(entries: Accessor<readonly F
     && a.gap.height === b.gap.height && a.gap.folded === b.gap.folded && a.gap.requestGap === b.gap.requestGap
     && a.gap.sequence?.turnID === b.gap.sequence?.turnID && a.gap.sequence?.runID === b.gap.sequence?.runID)),
     sequences: createMemo(() => new Map([...current().values()].filter(value => value.gap.sequence).map(value => [value.entryKey, value.gap]))),
+    outlines: createMemo(() => new Map([...current().values()].filter(value => value.gap.outline).map(value => [value.entryKey, value.gap]))),
     breaks: createMemo(() => new Set([...current().values()].map(value => value.entryKey))) };
 }

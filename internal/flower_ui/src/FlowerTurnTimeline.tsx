@@ -32,11 +32,13 @@ type TimelineProps = Readonly<{
   visible: Accessor<boolean>;
   receipt?: Readonly<{ live: boolean; restoration: number }>;
   copy: FlowerTurnProcessCopy;
+  errorStatusLabel?: string;
   readingBreaks?: ReadonlySet<string>;
+  outlines?: ReadonlyMap<string, HistoryReadingGap>;
   sequenceGaps?: ReadonlyMap<string, HistoryReadingGap>;
   missingEvents?: readonly Readonly<{ after: number; before: number }>[];
   renderBefore?: (entry: Accessor<FlowerTimelineEntry>) => JSX.Element;
-  onDisclosure?: (openedRequest?: string) => void;
+  onDisclosure?: (openedRequest?: string, openedTurn?: string) => void;
   onSequenceDemand?: (group: FlowerToolSequence, expanded: boolean) => void;
   renderInside?: (entry: Accessor<FlowerTimelineEntry>) => JSX.Element;
   renderEntry: (entry: Accessor<FlowerTimelineEntry>, visible: Accessor<boolean>) => JSX.Element;
@@ -200,7 +202,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         ? [current.current_execution.turn_id] : [], previousProjection && previousProjection.threadID === threadID ? previousProjection.value : undefined, {
         hasBefore: props.thread?.history_window?.has_before ?? false,
         hasAfter: props.thread?.history_window?.has_after ?? false,
-        readingBreaks: props.readingBreaks, missingEvents: props.missingEvents,
+        readingBreaks: props.readingBreaks, outlines: props.outlines, missingEvents: props.missingEvents,
       });
     // Protect newly classified process before any row can become inert or hidden.
     const previous = previousProjection;
@@ -426,7 +428,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       const current = group();
       if (!current || current.disclosure === 'none') return;
       const owner = entry();
-      props.onDisclosure?.(!turnExpanded() && requestRow() && owner.type === 'message' ? owner.message.id : undefined);
+      props.onDisclosure?.(!turnExpanded() && requestRow() && owner.type === 'message' ? owner.message.id : undefined, !turnExpanded() ? current.turnID : undefined);
       if (turnExpanded()) {
         const focus = document.activeElement;
         if (current.processKeys.some((id) => focus && nodes.get(id)?.contains(focus))) button.focus({ preventScroll: true });
@@ -453,7 +455,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         && !current.blocks.some(block => block.type === 'input_response');
     });
     const Header = () => <Show when={state()?.summary?.turn}><FlowerTurnHeader
-      group={state()!.summary!} copy={props.copy} tick={props.clock} visible={props.visible}
+      group={state()!.summary!} copy={props.copy} errorStatusLabel={props.errorStatusLabel} tick={props.clock} visible={props.visible}
       connected={() => props.liveConfirmed?.() ?? true} viewport={props.scroll.viewport}
       animate={liveArrival} reducedMotion={props.reducedMotion}
       status={props.thread?.current_execution?.turn_id === state()?.turnID ? props.thread?.status : undefined}

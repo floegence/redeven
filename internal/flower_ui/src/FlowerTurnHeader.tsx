@@ -19,6 +19,7 @@ export function FlowerTurnHeader(props: Readonly<{
   expanded: boolean;
   controls: string;
   copy: FlowerTurnProcessCopy;
+  errorStatusLabel?: string;
   onToggle: (button: HTMLButtonElement) => void;
 }>) {
   let header!: HTMLDivElement;
@@ -60,10 +61,10 @@ export function FlowerTurnHeader(props: Readonly<{
   const details = () => {
     const current = props.group;
     if (!terminal() || !current.countsComplete) return '';
-    return (current.interleavedInputs ? [
+    return (current.interleavedInputs || current.toolErrorCount !== undefined ? [
       current.toolCallCount ? props.copy.toolCalls(current.toolCallCount) : '',
       current.inputResponseCount ? props.copy.userResponses(current.inputResponseCount) : '',
-      current.failedCallCount ? props.copy.failedCalls(current.failedCallCount) : '',
+      current.toolErrorCount !== undefined ? current.toolErrorCount && props.errorStatusLabel ? `${props.errorStatusLabel}: ${current.toolErrorCount}` : '' : current.failedCallCount ? props.copy.failedCalls(current.failedCallCount) : '',
       current.parentEventCount ? props.copy.subtaskUpdates(current.parentEventCount) : '',
     ] : current.parentEventCount ? [props.copy.subtaskUpdates(current.parentEventCount)] : []).filter(Boolean).join(' · ');
   };

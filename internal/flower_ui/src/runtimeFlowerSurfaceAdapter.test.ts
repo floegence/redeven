@@ -1163,7 +1163,8 @@ it.each([
 describe.each(['root', 'child', 'live root', 'live child'] as const)('history sequence proof transport: %s', surface => {
   const proof = { before_id: 'a', after_id: 'b', first: 2, last: 4, turn_id: 'turn', run_id: 'run' };
   async function readWindow(window: FlowerHistoryWindow) {
-    const current = { thread_id: 'thread', activity: 'idle' as const, view_version: 1, items: [] };
+    const items = [1, 11].map(ordinal => ({ id: 'item-' + ordinal, ordinal, kind: 'thinking' as const, turn_id: 'turn', run_id: 'run' }));
+    const current = { thread_id: 'thread', activity: 'idle' as const, view_version: 1, items };
     const detail = { summary: { parent_thread_id: 'parent', thread_id: 'thread', task_name: 'Review', title: 'Review', title_status: 'ready' as const, title_generation: 1, status: 'completed', can_send_input: true, can_interrupt: false, can_close: true }, current, window };
     const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({
       loadHistory: async () => ({ thread: { thread_id: 'thread', title: 'Review', title_status: 'ready', title_generation: 1, read_status: readStatus(), created_at_unix_ms: 1, updated_at_unix_ms: 1 }, current, window }),
@@ -1182,6 +1183,19 @@ describe.each(['root', 'child', 'live root', 'live child'] as const)('history se
   it('preserves ordered proofs, including adjacent gaps sharing a retained endpoint', async () => {
     const window = { leaf_id: 'leaf', has_before: false, has_after: false, sequence_gaps: [proof, { ...proof, before_id: 'b', after_id: 'c', first: 5, last: 7 }] };
     expect(await readWindow(window)).toEqual(window);
+  });
+  it('limits validated folded history to detached pages with exact endpoints', async () => {
+    const range = { thread_id: 'thread', leaf_id: 'leaf', turn_id: 'turn', run_id: 'run', first_item_id: 'item-1', last_item_id: 'item-11', first_ordinal: 1, last_ordinal: 11, counts: { thinking: 2, assistant: 1, tool: 8 }, activity: { success: 6, error: 2 } };
+    const window = { leaf_id: 'leaf', has_before: true, has_after: true, outline_supported: true, folded_ranges: [range] };
+    if (surface.startsWith('live')) {
+      await expect(readWindow(window)).rejects.toThrow('Invalid history outline');
+      return;
+    }
+    expect(await readWindow(window)).toEqual(window);
+    for (const patch of [{ run_id: 'other' }, { leaf_id: 'other' }, { last_item_id: 'missing' }, { last_ordinal: 10 }, { activity: { success: 8, error: 2 } }]) {
+      await expect(readWindow({ ...window, folded_ranges: [{ ...range, ...patch }] })).rejects.toThrow('Invalid history outline membership');
+    }
+    await expect(readWindow({ ...window, folded_ranges: [range, range] })).rejects.toThrow('Invalid history outline membership');
   });
   it.each([
     { leaf_id: '' }, { leaf_id: undefined }, { sequence_gaps: null }, { sequence_gaps: {} },

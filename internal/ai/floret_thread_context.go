@@ -17,6 +17,23 @@ type flowerCanonicalContextProjection struct {
 	Decorations  []FlowerTimelineDecoration
 }
 
+func (projection *flowerCanonicalContextProjection) omitDecoratedCompactions(window *FlowerHistoryWindow) {
+	if window == nil || len(window.FoldedRanges) == 0 {
+		return
+	}
+	decorated := make(map[string]bool, len(projection.Decorations))
+	for _, decoration := range projection.Decorations {
+		decorated[decoration.Compaction.OperationID] = true
+	}
+	remaining := projection.Compactions[:0]
+	for _, compaction := range projection.Compactions {
+		if !decorated[compaction.OperationID] {
+			remaining = append(remaining, compaction)
+		}
+	}
+	projection.Compactions = remaining
+}
+
 func flowerCurrentContextProjection(current flruntime.ThreadView) (flowerCanonicalContextProjection, error) {
 	if current.Context == nil {
 		return flowerCanonicalContextProjection{}, errors.New("Floret current view is missing its context snapshot")

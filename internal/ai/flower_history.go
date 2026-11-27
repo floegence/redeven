@@ -52,16 +52,19 @@ func flowerHistoryWindowInput(threadID identity.ThreadID, input FlowerHistoryReq
 
 // FlowerHistoryWindow is disposable reading state, never a journal cursor.
 type FlowerHistoryWindow struct {
+	OutlineSupported    bool `json:"outline_supported,omitempty"`
 	precedingCompaction uint64
-	OpeningPage         *flowerOpeningPage         `json:"opening_page,omitempty"`
-	SequenceGaps        []FlowerHistorySequenceGap `json:"sequence_gaps,omitempty"`
-	SkippedRange        *flruntime.ThreadItemRange `json:"skipped_range,omitempty"`
-	LeafID              string                     `json:"leaf_id,omitempty"`
-	Summary             *flruntime.ThreadSummary   `json:"-"`
-	FirstItemID         string                     `json:"first_item_id,omitempty"`
-	LastItemID          string                     `json:"last_item_id,omitempty"`
-	HasBefore           bool                       `json:"has_before"`
-	HasAfter            bool                       `json:"has_after"`
+	compactionAnchors   []flruntime.ThreadContextCompaction
+	FoldedRanges        []flruntime.ThreadItemRange `json:"folded_ranges,omitempty"`
+	OpeningPage         *flowerOpeningPage          `json:"opening_page,omitempty"`
+	SequenceGaps        []FlowerHistorySequenceGap  `json:"sequence_gaps,omitempty"`
+	SkippedRange        *flruntime.ThreadItemRange  `json:"skipped_range,omitempty"`
+	LeafID              string                      `json:"leaf_id,omitempty"`
+	Summary             *flruntime.ThreadSummary    `json:"-"`
+	FirstItemID         string                      `json:"first_item_id,omitempty"`
+	LastItemID          string                      `json:"last_item_id,omitempty"`
+	HasBefore           bool                        `json:"has_before"`
+	HasAfter            bool                        `json:"has_after"`
 }
 
 // Endpoints bind disposable continuity evidence to the accepted reading path.
@@ -76,6 +79,7 @@ type FlowerHistorySequenceGap struct {
 }
 
 type FlowerHistoryRequest struct {
+	OutlineLeaf     string                          `json:"outline_leaf,omitempty"`
 	SkipFolded      string                          `json:"skip_folded,omitempty"`
 	RetainItemIDs   []string                        `json:"retain_item_ids,omitempty"`
 	AnchorOffset    int                             `json:"anchor_offset,omitempty"`
@@ -160,6 +164,10 @@ func (s *Service) flowerHistoryScope(ctx context.Context, meta *session.Meta, th
 // Read the baseline from the subscription on which SetWindow publishes it.
 // There is deliberately no View-and-slice fallback.
 func readFlowerHistory(ctx context.Context, runtime flruntime.ThreadService, scope threadquery.Scope, input flruntime.ThreadWindowInput) (flruntime.ThreadView, *FlowerHistoryWindow, error) {
+	return readFlowerHistorySelection(ctx, runtime, scope, input, true)
+}
+
+func readFlowerHistorySelection(ctx context.Context, runtime flruntime.ThreadService, scope threadquery.Scope, input flruntime.ThreadWindowInput, discoverGaps bool) (flruntime.ThreadView, *FlowerHistoryWindow, error) {
 	source, ok := runtime.(flruntime.ThreadWindowSource)
 	if !ok {
 		return flruntime.ThreadView{}, nil, errors.New("published Floret window contract is unavailable")
@@ -179,8 +187,12 @@ func readFlowerHistory(ctx context.Context, runtime flruntime.ThreadService, sco
 		}
 		if update.Window != nil && update.Window.Value != nil {
 			current, window := flowerHistoryCurrent(update)
-			if err := flowerHistorySequenceGaps(ctx, runtime, scope, update, window); err != nil {
-				return flruntime.ThreadView{}, nil, err
+			if discoverGaps {
+				if err := flowerHistorySequenceGaps(ctx, runtime, scope, update, window); err != nil {
+					return flruntime.ThreadView{}, nil, err
+				}
+			} else if update.Context != nil && update.Context.Value != nil {
+				window.compactionAnchors = update.Context.Value.Compactions
 			}
 			return current, window, nil
 		}
@@ -216,7 +228,7 @@ func flowerHistoryCurrent(update flruntime.ThreadUpdate) (flruntime.ThreadView, 
 	if update.RestoredInputs != nil {
 		current.RestoredInputs = update.RestoredInputs.Value
 	}
-	window := &FlowerHistoryWindow{SkippedRange: w.SkippedRange, LeafID: w.LeafID, Summary: w.Summary, FirstItemID: w.FirstItemID, LastItemID: w.LastItemID, HasBefore: w.HasBefore, HasAfter: w.HasAfter}
+	window := &FlowerHistoryWindow{OutlineSupported: true, SkippedRange: w.SkippedRange, LeafID: w.LeafID, Summary: w.Summary, FirstItemID: w.FirstItemID, LastItemID: w.LastItemID, HasBefore: w.HasBefore, HasAfter: w.HasAfter}
 	if update.Context != nil && update.Context.Value != nil && window.HasBefore && !window.HasAfter && len(w.Items) > 0 {
 		for _, compaction := range update.Context.Value.Compactions {
 			if compaction.CanonicalOrdinal < w.Items[0].CanonicalOrdinal {
@@ -253,7 +265,12 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return nil, err
 	}
-	thread, err := s.threadViewFromRecord(ctx, meta, settings, current, window.Summary)
+	var thread ThreadView
+	if len(window.FoldedRanges) > 0 {
+		thread, err = s.threadViewFromRuntimeCurrent(ctx, settings, current, window.Summary)
+	} else {
+		thread, err = s.threadViewFromRecord(ctx, meta, settings, current, window.Summary)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -261,6 +278,7 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return nil, err
 	}
+	projection.omitDecoratedCompactions(window)
 	thread.ModelContext, thread.ContextUsage, thread.ContextCompactions, thread.TimelineDecorations = projection.ModelContext, projection.Usage, projection.Compactions, projection.Decorations
 	return &FlowerThreadDetail{Thread: thread, Current: current, Window: window, ComputerEvidence: evidence}, nil
 }

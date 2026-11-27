@@ -1076,6 +1076,7 @@ func (service *Service) getFlowerSubagentDetail(ctx context.Context, meta *sessi
 			return nil, err
 		}
 	}
+	projection.omitDecoratedCompactions(window)
 	return &FlowerSubagentDetailResponse{Window: window, ComputerEvidence: evidence,
 		ModelContext: projection.ModelContext, ContextUsage: projection.Usage,
 		ContextCompactions: projection.Compactions, TimelineDecorations: projection.Decorations,

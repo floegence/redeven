@@ -264,12 +264,28 @@ function mapRuntimeSummaryThread(thread: ThreadView, options: RuntimeFlowerSurfa
   return mapFlowerThreadSummary({ ...thread, updated_at_unix_ms: Math.max(updatedAt, lastMessageAt) }, [], options.mapperOptions);
 }
 
-function mapHistoryWindow(raw: unknown): NonNullable<FlowerRuntimeCurrentView['window']> {
+function mapHistoryWindow(raw: unknown, current?: FlowerRuntimeCurrentView): NonNullable<FlowerRuntimeCurrentView['window']> {
   const value = raw as NonNullable<FlowerRuntimeCurrentView['window']> | undefined;
   if (!value || typeof value.has_before !== 'boolean' || typeof value.has_after !== 'boolean'
+    || value.outline_supported !== undefined && typeof value.outline_supported !== 'boolean'
     || value.first_item_id !== undefined && typeof value.first_item_id !== 'string'
     || value.last_item_id !== undefined && typeof value.last_item_id !== 'string') throw new Error('Flower contract error: invalid history window.');
   const skipped = value.skipped_range;
+  if (value.folded_ranges !== undefined) {
+    if (!current || !value.leaf_id || !Array.isArray(value.folded_ranges) || value.folded_ranges.length > 24) throw new Error('Invalid history outline.');
+    const members = new Map(current.items?.map(item => [item.id, item]));
+    let end = 0;
+    for (const span of value.folded_ranges) {
+      const first = members.get(span?.first_item_id), last = members.get(span?.last_item_id);
+      if (!first || !last || span.thread_id !== current.thread_id || span.leaf_id !== value.leaf_id || !span.turn_id || !span.run_id
+        || [first, last].some(item => item.turn_id !== span.turn_id || item.run_id !== span.run_id || item.live)
+        || first.ordinal !== span.first_ordinal || last.ordinal !== span.last_ordinal || first.ordinal <= end || last.ordinal <= first.ordinal + 1
+        || [span.counts?.assistant, span.counts?.thinking, span.counts?.tool, span.activity?.success, span.activity?.error].some(count => !Number.isSafeInteger(count) || count < 0)
+        || span.counts.assistant + span.counts.thinking + span.counts.tool !== last.ordinal - first.ordinal + 1
+        || span.activity.success + span.activity.error !== span.counts.tool) throw new Error('Invalid history outline membership.');
+      end = last.ordinal;
+    }
+  }
   if (skipped && (!value.leaf_id || skipped.leaf_id !== value.leaf_id
     || [skipped.turn_id, skipped.run_id, skipped.first_item_id, skipped.last_item_id].some(id => typeof id !== 'string' || !id)
     || !Number.isSafeInteger(skipped.first_ordinal) || skipped.first_ordinal < 1
@@ -313,7 +329,7 @@ function mapRuntimeThreadView(raw: unknown, options: RuntimeFlowerSurfaceAdapter
     : undefined;
   if (current && productThread) {
     const base = mapRuntimeThreadDetailBase(productThread, options);
-    const bounded = value.window ? { ...current, window: mapHistoryWindow(value.window) } : current;
+    const bounded = value.window ? { ...current, window: mapHistoryWindow(value.window, current) } : current;
     const thread = applyFlowerRuntimeCurrentView(base, bounded);
     return { thread, current: bounded };
   }
@@ -487,7 +503,7 @@ function mapSubagentDetail(raw: LoadSubagentDetailResponse): FlowerSubagentDetai
   if (!raw.detail?.current || !raw.detail.summary) throw new Error('Missing subagent detail.');
   const summary = mapFlowerSubagents([raw.detail.summary], 'subagent.detail.summary')?.[0];
   if (!summary) throw new Error('Flower contract error: missing subagent summary.');
-  return { ...raw.detail, ...(raw.detail.window ? { window: mapHistoryWindow(raw.detail.window) } : {}), summary, model_context: raw.detail.model_context === undefined ? undefined : mapModelContext(raw.detail.model_context) ?? null, context_usage: raw.detail.context_usage === undefined ? undefined : mapContextUsage(raw.detail.context_usage), context_compactions: mapFlowerContextCompactions(raw.detail.context_compactions), timeline_decorations: mapFlowerTimelineDecorations(raw.detail.timeline_decorations) };
+  return { ...raw.detail, ...(raw.detail.window ? { window: mapHistoryWindow(raw.detail.window, raw.detail.current) } : {}), summary, model_context: raw.detail.model_context === undefined ? undefined : mapModelContext(raw.detail.model_context) ?? null, context_usage: raw.detail.context_usage === undefined ? undefined : mapContextUsage(raw.detail.context_usage), context_compactions: mapFlowerContextCompactions(raw.detail.context_compactions), timeline_decorations: mapFlowerTimelineDecorations(raw.detail.timeline_decorations) };
 }
 
 export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceAdapterOptions): FlowerSurfaceAdapter {

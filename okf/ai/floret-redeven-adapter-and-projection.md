@@ -18,6 +18,8 @@ After facts subscription loss, close the old workspace observers and rebind one 
 
 ## Observation
 
+On a history edge, Flower may request a bounded outline at the exact accepted leaf, without changing either observer slot. Floret returns inclusive source ranges or individual exceptions in canonical order. Only settled process in an ended turn may use a collapsed range; approval, unresolved effects, trailing output and other exceptions keep their identity. An interior compaction prevents tool-sequence continuity: its ordinary window restores the divider at its original anchor on disclosure. The interface retains range counts only with their endpoints on the same path, subtracts mounted tools, and loads detail from the exposed gap. Outline data never replaces live lifecycle, edit eligibility or model history.
+
 Floret provides ThreadFactsSource, ThreadWindowSource and canonical body readers. v7.87.4 owns bounded/lazy text, startup reuse and single-mutation titles from at most 16 KiB canonical prefix without detail/index writes. Blank-module adoption checks historical reopen/continuation. v7.106.2 retires old-interest resident/deferred detail while preserving ordered semantics and explicit baselines; no host compensating diffs/reads/subscription or persistence. Historical zero-byte Activity defaults come from Floret only on expansion.
 
 Reauthorize endpoint/user/namespace; locators grant nothing. Equal sidebar facts retain cache identity. Two cancellable slots per observer: conversation and child. Off-window Computer assistance uses server-only evidence. [Live delivery](../ui/flower-live-timeline.md) and [qualification](../operations/flower-live-queue-performance.md#contract) own budgets and transport; no schema change.

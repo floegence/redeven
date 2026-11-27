@@ -46,6 +46,7 @@ type flowerHistoryNoFullView struct {
 	flruntime.ThreadBodyManifestReader
 	flruntime.ThreadLiveBodyReader
 	flruntime.ThreadItemRangeReader
+	flruntime.ThreadItemRangePageReader
 	flruntime.ThreadItemPageReader
 	allowFullView *atomic.Bool
 }
@@ -256,8 +257,9 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 		ThreadWindowSource: runtime.(flruntime.ThreadWindowSource), ThreadSummaryReader: runtime.(flruntime.ThreadSummaryReader),
 		ThreadBodyReader: runtime.(flruntime.ThreadBodyReader), ThreadBodyManifestReader: runtime.(flruntime.ThreadBodyManifestReader),
 		ThreadLiveBodyReader: runtime.(flruntime.ThreadLiveBodyReader), allowFullView: &allowFullView,
-		ThreadItemRangeReader: runtime.(flruntime.ThreadItemRangeReader),
-		ThreadItemPageReader:  runtime.(flruntime.ThreadItemPageReader),
+		ThreadItemRangeReader:     runtime.(flruntime.ThreadItemRangeReader),
+		ThreadItemRangePageReader: runtime.(flruntime.ThreadItemRangePageReader),
+		ThreadItemPageReader:      runtime.(flruntime.ThreadItemPageReader),
 	}
 	if err := svc.Activate(t.Context()); err != nil {
 		t.Fatal(err)
@@ -404,6 +406,33 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	for _, item := range full.Current.Items {
 		if item.Kind == flruntime.ThreadItemTool {
 			toolsInOrder = append(toolsInOrder, item.ID)
+		}
+	}
+	tail, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, FlowerHistoryRequest{Direction: flruntime.ThreadWindowBefore, Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, direction := range []flruntime.ThreadWindowDirection{flruntime.ThreadWindowBefore, flruntime.ThreadWindowAfter} {
+		request := FlowerHistoryRequest{OutlineLeaf: tail.Window.LeafID, Direction: direction, AnchorID: toolsInOrder[100], Limit: 12}
+		page, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Window.LeafID != request.OutlineLeaf || len(page.Window.FoldedRanges) != 1 {
+			t.Fatalf("%s: missing canonical outline", direction)
+		}
+		span := page.Window.FoldedRanges[0]
+		if direction == flruntime.ThreadWindowBefore && (span.Counts.Tool != 100 || span.FirstItemID != toolsInOrder[0] || span.LastItemID != toolsInOrder[99]) || direction == flruntime.ThreadWindowAfter && (span.Counts.Tool != len(toolsInOrder)-101 || span.FirstItemID != toolsInOrder[101]) {
+			t.Fatalf("%s: incorrect range %+v", direction, span)
+		}
+		for _, item := range page.Current.Items {
+			if item.Ordinal > span.FirstOrdinal && item.Ordinal < span.LastOrdinal {
+				t.Fatal("folded interior was materialized")
+			}
+		}
+		request.ObserverID, request.ReadingRevision = "observer", 1
+		if _, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, request); !errors.Is(err, threadquery.ErrInvalidQuery) {
+			t.Fatalf("outline replaced observation: %v", err)
 		}
 	}
 	for _, mode := range []string{"turn", "tools"} {

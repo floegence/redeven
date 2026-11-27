@@ -419,6 +419,11 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         if (added.length) readingOrder = undefined;
         for (const item of added) archive.set(item.id, { item, bytes: utf8.encode(item.text ?? '').length });
         for (const message of projected) makeMessage(message);
+        if (page.context_compactions || page.timeline_decorations) {
+          for (const value of page.context_compactions ?? []) if (!compactions.has(value.operation_id)) compactions.set(value.operation_id, value);
+          for (const value of page.timeline_decorations ?? []) if (!decorations.has(value.decoration_id)) decorations.set(value.decoration_id, value);
+          setThread(readingDecorations(thread));
+        }
         for (const turn of page.turns ?? []) {
           const prior = priorTurns.get(turn.turn_id);
           priorTurns.set(turn.turn_id, prior ? { ...turn,

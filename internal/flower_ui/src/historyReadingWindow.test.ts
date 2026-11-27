@@ -167,6 +167,18 @@ it('preserves split folded gaps only while their canonical endpoints survive', (
   expect(historyReadingGaps(members, replaced, original, new Map()).every(gap => !gap.folded)).toBe(true);
 });
 
+it('subtracts mounted tools once per certified range, including after partial expansion', () => {
+  const member = (ordinal: number, status = 'success') => ({ id: String(ordinal), ordinal, kind: 'tool', activity: { status } });
+  const range = { thread_id: 'thread', leaf_id: 'leaf', turn_id: 'turn', run_id: 'run', first_item_id: '1', last_item_id: '9', first_ordinal: 1, last_ordinal: 9, counts: { tool: 9, thinking: 0, assistant: 0 }, activity: { error: 3, success: 6 } };
+  const edge = [member(1, 'error'), member(9)];
+  const initial = historyReadingGaps([], edge, [], new Map(), undefined, [], undefined, [range]);
+  expect(initial[0]).toMatchObject({ hiddenTools: 7, hiddenErrors: 2 });
+  const visible = [edge[0], member(5, 'error'), edge[1]];
+  const split = historyReadingGaps(edge, visible, initial, new Map());
+  expect(split.map(gap => [gap.hiddenTools, gap.hiddenErrors])).toEqual([[6, 1], [0, 0]]);
+  expect(historyReadingGaps(visible, visible.map(item => ({ ...item, id: `new-${item.id}` })), split, new Map()).every(gap => !gap.outline)).toBe(true);
+});
+
 it('bounds a folded navigation union and refuses live or oversized protected interests', () => {
   const row = { dataset: { flowerRowMessageId: '50', flowerTurnId: 'turn', flowerTurnProcess: 'true' }, querySelector: () => undefined };
   const summary = { getAttribute: () => 'false' };
