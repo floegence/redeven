@@ -211,6 +211,7 @@
     "has_after": false,
     "has_before": false,
     "last_item_id": "answer-running",
-    "leaf_id": "host-work-final:completion"
+    "leaf_id": "host-work-final:completion",
+    "outline_supported": true
   }
 }
