@@ -9390,14 +9390,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
-  const historicalRunError = (threadID: string, turnID: string, runID: string, executionResult = false) => <Show when={props.adapter.loadTurnError}><FlowerTurnError
+  const historicalRunError = (threadID: string, turnID: string, runID: string, statusLabel?: string) => <Show when={props.adapter.loadTurnError}><FlowerTurnError
     load={signal => props.adapter.loadTurnError!(threadID, turnID, runID, signal)} summary={presentRunError}
     evidence={error => <Show when={error.code === 'floret_effect_outcome_unknown' && error.terminal_exits?.length}>
       <p>{copy().chat.terminalExitUnconfirmed}</p>
       <For each={error.terminal_exits}>{exit => <FlowerTerminalExit threadID={threadID} runID={runID} exit={exit} read={props.adapter.readTerminalProcess} copy={copy().chat} />}</For>
     </Show>}
     loadingLabel={copy().chat.history.loading} failedLabel={copy().chat.history.failed} retryLabel={copy().taskFiles.retry}
-    detailsLabel={executionResult ? copy().chat.viewExecutionResult : copy().chat.runErrorDetails} copyLabel={copy().chat.runErrorCopyDetails} copiedLabel={copy().chat.messageCopied}
+    statusLabel={statusLabel} detailsLabel={statusLabel ? copy().chat.runErrorDetails : copy().chat.viewExecutionResult} copyLabel={copy().chat.runErrorCopyDetails} copiedLabel={copy().chat.messageCopied}
     closeLabel={copy().computer.close} onCopyError={cause => notifyThreadActionError(getErrorMessage(cause))} /></Show>;
   const runErrorNotice = (error: FlowerThreadSnapshot['error'], targetThread: Accessor<FlowerThreadSnapshot | null | undefined>) => {
     const code = trimString(error?.code);
@@ -9480,12 +9480,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const providerFailure = code.startsWith('provider_') || code.startsWith('chatgpt_');
     const hasDiagnostics = (contextFailure || providerFailure || runtimeFailure || code === 'model_context_unavailable') && Boolean(trimString(error?.detail));
     const diagnostics = () => hasDiagnostics ? (
-      <div id={detailsID} class="flower-error-details" hidden={!detailsOpen()}>
+      <>
         <pre>{error?.detail}</pre>
         <Button size="sm" variant="ghost" icon={Copy} onClick={() => {
           void writeTextToClipboard(error?.detail ?? '').then(() => setDetailsCopied(true)).catch((cause) => notifyThreadActionError(getErrorMessage(cause)));
         }}><StableText reserve={[copy().chat.messageCopied, copy().chat.runErrorCopyDetails]}>{detailsCopied() ? copy().chat.messageCopied : copy().chat.runErrorCopyDetails}</StableText></Button>
-      </div>
+      </>
     ) : undefined;
     const hasCompactionRecoveryDivider = () => {
       const operation = latestCompactionRecovery(targetThread());
@@ -9498,11 +9498,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           ? compactionRecoveryPending(targetThread()) ? copy().chat.compactionDivider.retrying : copy().chat.compactionDivider.retry
           : copy().chat.retryReply}</Button>
     </Show>;
+    const configureProvider = () => <Button size="sm" variant="ghost" disabled={configureBlocked()} onClick={() => void configureThreadProvider(targetThread())}>{copy().settings.dialog.catalog.searchConfigure}</Button>;
     const recovery = () => code === 'floret_effect_outcome_unknown' ? (
       <>
         <Show when={props.adapter.loadTurnError && targetThread()?.current_execution?.turn_id && targetThread()?.current_execution?.run_id && JSON.stringify([targetThread()!.thread_id, targetThread()!.current_execution!.turn_id, targetThread()!.current_execution!.run_id])} keyed>{identity => {
           const [threadID, turnID, runID] = JSON.parse(identity) as [string, string, string];
-          return historicalRunError(threadID, turnID, runID, true);
+          return historicalRunError(threadID, turnID, runID);
         }}</Show>
         <Button size="sm" variant="ghost" disabled={inspectBlocked()} onClick={() => void inspectAndContinue()}>{copy().chat.inspectAndContinue}</Button>
       </>
@@ -9513,7 +9514,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </>
     ) : providerFailure ? (
       <>
-        <Show when={!historyFailureStage(error)}><Button size="sm" variant="ghost" disabled={configureBlocked()} onClick={() => void configureThreadProvider(targetThread())}>{copy().settings.dialog.catalog.searchConfigure}</Button></Show>
+        <Show when={!historyFailureStage(error)}>{configureProvider()}</Show>
         <Show when={code !== 'provider_request_too_large' || capacitySettingsChanged()}>{retryAction()}</Show>
         <Show when={code === 'chatgpt_usage_unavailable'}><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">{copy().settings.dialog.chatGPT.manageUsage}</a></Show>
       </>
@@ -9540,20 +9541,26 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           onClick={() => setDetailsOpen(open => !open)}>{copy().chat.runErrorDetails}</Button>
       </Show>
     </>;
-    return (
-      <Show
-        when={continuationFailure()}
-        fallback={errorNotice(stoppedUnknown() ? copy().chat.stopOutcomeUnknownTitle : contextFailure ? copy().chat.runContextErrorTitle : copy().chat.runErrorTitle, stoppedUnknown() ? copy().chat.stopOutcomeUnknownDescription : presentRunError(error), action(), 'flower-run-error', diagnostics())}
-      >
-        {errorNotice(
-          copy().chat.runContinuationErrorTitle,
-          presentRunError(error),
-          action(),
-          'flower-run-error flower-continuation-error',
-          diagnostics(),
-        )}
-      </Show>
-    );
+    const transientProvider = ['provider_server_error', 'provider_unreachable', 'provider_stream_interrupted', 'chatgpt_temporarily_unavailable'].includes(code) && !historyFailureStage(error);
+    return <Show when={transientProvider && !continuationFailure()} fallback={errorNotice(
+      continuationFailure() ? copy().chat.runContinuationErrorTitle : stoppedUnknown() ? copy().chat.stopOutcomeUnknownTitle : contextFailure ? copy().chat.runContextErrorTitle : copy().chat.runErrorTitle,
+      stoppedUnknown() ? copy().chat.stopOutcomeUnknownDescription : presentRunError(error), action(),
+      continuationFailure() ? 'flower-run-error flower-continuation-error' : 'flower-run-error',
+      <Show when={hasDiagnostics}><div id={detailsID} class="flower-error-details" hidden={!detailsOpen()}>{diagnostics()}</div></Show>,
+    )}>
+      <div role="alert" class="flower-error-card flower-run-error flower-inline-failure">
+        <div class="flower-error-actions">
+          <button type="button" class="flower-failure-label" aria-expanded={detailsOpen()} aria-controls={detailsID} title={copy().chat.runErrorDetails}
+            onClick={() => setDetailsOpen(open => !open)}>{code === 'provider_stream_interrupted' ? copy().chat.turnProcess.interrupted : copy().chat.modelServiceUnavailable}<ChevronRight size={12} aria-hidden="true" /></button>
+          {retryAction()}
+        </div>
+        <div id={detailsID} class="flower-error-details" hidden={!detailsOpen()}>
+          <div class="flower-error-message">{presentRunError(error)}</div>
+          {diagnostics()}
+          {configureProvider()}
+        </div>
+      </div>
+    </Show>;
   };
 
   const chatCopyValue = (
@@ -14339,7 +14346,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       contextIndicator={<Show when={subagentDetailThread()?.model_context}><FlowerComposerContextIndicator placement="below-start" usage={subagentDetailThread()?.context_usage ?? {}} modelContext={subagentDetailThread()?.model_context} copy={copy()} /></Show>}
       renderTimeline={() => <HistoryLoadingContext.Provider value={childHistoryLoading.retain}><FlowerTurnTimeline thread={subagentTimelineThread()} entries={subagentDetailTimelineEntries()} readingBreaks={historyReadingBreaks(true)} sequenceGaps={childHistoryGaps.sequences()} missingEvents={subagentParentEventReading.missingIntervals()} onSequenceDemand={(group, expanded) => sequenceDemand(group, expanded, true)} onDisclosure={() => interruptDisclosureRead(true)} renderInside={entry => historyGapBefore(entry, true, true)} renderBefore={entry => <>{historyGapBefore(entry, true)}{receiptGapBefore(entry, subagentParentEventReading)}</>}
         failureNoticeVisible={runErrorNoticeVisible(subagentDetailThread())}
-        renderError={(turnID, runID) => historicalRunError(subagentDetailThread()!.thread_id, turnID, runID)}
+        renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(subagentDetailThread()!.thread_id, turnID, runID, label))}
         runtimeID={props.adapter.runtime.runtime_id} scope="subagent" choices={turnDisclosureChoices}
         scroll={subagentDetailScroll} reducedMotion={reducedMotionPreferred} liveConfirmed={livePresentationConfirmed}
         receipt={subagentTimelineReceipt()} copy={copy().chat.turnProcess}
@@ -16277,7 +16284,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             >
               <HistoryLoadingContext.Provider value={mainHistoryLoading.retain}><FlowerTurnTimeline thread={selectedTimelineThread()} entries={visibleTimelineEntries()} readingBreaks={historyReadingBreaks()} sequenceGaps={mainHistoryGaps.sequences()} missingEvents={parentEventReading.missingIntervals()} onSequenceDemand={(group, expanded) => sequenceDemand(group, expanded)} onDisclosure={() => interruptDisclosureRead()} renderInside={entry => historyGapBefore(entry, false, true)} renderBefore={entry => <>{historyGapBefore(entry)}{receiptGapBefore(entry, parentEventReading)}</>}
                 failureNoticeVisible={runErrorNoticeVisible(selectedThread())}
-                renderError={(turnID, runID) => historicalRunError(selectedThreadID(), turnID, runID)}
+                renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(selectedThreadID(), turnID, runID, label))}
                 runtimeID={props.adapter.runtime.runtime_id} scope="main" choices={turnDisclosureChoices}
                 scroll={transcriptScroll} reducedMotion={reducedMotionPreferred} liveConfirmed={livePresentationConfirmed}
                 receipt={selectedTimelineReceipt()} copy={copy().chat.turnProcess}

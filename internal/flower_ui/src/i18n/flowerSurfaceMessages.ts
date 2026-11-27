@@ -288,6 +288,7 @@ export const flowerSurfaceEnUS = {
     scrollToLatest: 'Scroll to latest',
     runtimeRestartedDivider: 'Redeven runtime restarted',
     runErrorTitle: 'Flower could not finish this reply.',
+    modelServiceUnavailable: 'Model service unavailable',
     runContinuationErrorTitle: 'Reply could not continue.',
     retryReply: 'Retry reply',
     resumeTask: 'Resume last task',

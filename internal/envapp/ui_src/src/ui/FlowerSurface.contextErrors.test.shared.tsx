@@ -27,10 +27,10 @@ describe('Flower context failure recovery', () => {
     expect(card.querySelector('.flower-error-title')?.textContent).toBe('Model context limit');
     expect(card.querySelector('.flower-error-message')?.textContent).toContain(guidance);
     expect(card.textContent).not.toContain('raw engine message');
-    const disclosure = card.querySelector<HTMLDetailsElement>('details')!;
-    expect(disclosure.open).toBe(false);
-    disclosure.querySelector('summary')!.click();
-    expect(disclosure.open).toBe(true);
+    const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
+    expect(disclosure.hidden).toBe(true);
+    card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.click();
+    expect(disclosure.hidden).toBe(false);
     expect(disclosure.querySelector('pre')?.textContent).toBe(detail);
     expect(card.querySelector('.flower-error-actions')?.textContent).toContain('Open settings');
     expect(retryThread).not.toHaveBeenCalled();
@@ -53,7 +53,7 @@ describe('Flower context failure recovery', () => {
     const card = surface.querySelector('.flower-error-card')!;
     expect(card.textContent).not.toContain('private effect state');
     expect(card.textContent).not.toContain('must stay hidden');
-    expect(card.querySelector('details')).toBeNull();
+    expect(card.querySelector('.flower-error-details')).toBeNull();
     expect(card.textContent).not.toContain('Retry reply');
     expect(card.querySelector('button')?.textContent).toContain('Inspect and continue');
   });
@@ -93,10 +93,10 @@ describe('Flower provider failure recovery', () => {
       expect(card.querySelector('.flower-error-actions')?.textContent).toContain(action);
       expect(card.querySelector('a[href="https://chatgpt.com/settings/usage"]') !== null).toBe(code === 'chatgpt_usage_unavailable');
       expect(retryThread).not.toHaveBeenCalled();
-      const disclosure = card.querySelector<HTMLDetailsElement>('details')!;
-      expect(disclosure.open).toBe(false);
-      disclosure.querySelector('summary')!.click();
-      expect(disclosure.open).toBe(true);
+      const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
+      expect(disclosure.hidden).toBe(true);
+      card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.click();
+      expect(disclosure.hidden).toBe(false);
       expect(disclosure.querySelector('pre')?.textContent).toBe(diagnosticDetail);
       disclosure.querySelector<HTMLButtonElement>('button')!.click();
       await waitFor(() => writeText.mock.calls.length === 1);
@@ -120,7 +120,7 @@ describe('Flower provider failure recovery', () => {
     expect(card.querySelector('.flower-error-message')?.textContent).toContain(reason);
     expect(card.querySelector('.flower-error-message')?.textContent).toContain('OpenRouter');
     expect(card.textContent).not.toContain('raw provider text');
-    expect(card.querySelector<HTMLDetailsElement>('details')?.open).toBe(false);
+    expect(card.querySelector<HTMLElement>('.flower-error-details')?.hidden).toBe(true);
     expect(retryThread).not.toHaveBeenCalled();
     const retry = Array.from(card.querySelectorAll('button')).find((button) => button.textContent === copy.chat.retryReply)!;
     retry.click();
@@ -161,10 +161,10 @@ describe('Flower upstream error messages', () => {
       await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
       const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
       expect(card.querySelector('.flower-error-message')?.textContent).toBe(DEFAULT_FLOWER_SURFACE_COPY.chat.runErrors.providerResponseValidationFailed);
-      const disclosure = card.querySelector<HTMLDetailsElement>('details')!;
-      expect(disclosure.open).toBe(false);
-      disclosure.querySelector('summary')!.click();
-      expect(disclosure.open).toBe(true);
+      const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
+      expect(disclosure.hidden).toBe(true);
+      card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.click();
+      expect(disclosure.hidden).toBe(false);
       expect(disclosure.querySelector('pre')?.textContent).toBe(diagnostic);
       disclosure.querySelector<HTMLButtonElement>('button')!.click();
       await waitFor(() => writeText.mock.calls.length === 1);
@@ -176,7 +176,7 @@ describe('Flower upstream error messages', () => {
     }
   });
 
-  it.each(['zh-CN', 'en-US'] as const)('shows the upstream reason directly in %s', async (locale) => {
+  it.each(['zh-CN', 'en-US'] as const)('preserves the upstream reason in %s', async (locale) => {
     const i18n = createTestI18nHelpers(locale);
     const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
     const reason = 'The model is overloaded. Please retry shortly.';
@@ -188,7 +188,7 @@ describe('Flower upstream error messages', () => {
     await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
     const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
     expect(card.querySelector('.flower-error-message')?.textContent).toBe(reason);
-    expect(card.querySelector<HTMLDetailsElement>('details')?.open).toBe(false);
+    expect(card.querySelector<HTMLElement>('.flower-error-details')?.hidden).toBe(true);
     expect(card.textContent).not.toContain(copy.chat.runErrors.providerUnreachable);
     expect(card.querySelector('.flower-error-actions')?.textContent).toContain(copy.chat.retryReply);
     expect(retryThread).not.toHaveBeenCalled();
@@ -205,7 +205,7 @@ it.each(['en-US', 'zh-CN', 'zh-TW'] as const)('explains local history failures i
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
   expect(card.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.providerHistoryPreparationFailed);
-  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.retryReply);
+  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.retryReply + copy.chat.runErrorDetails);
   expect(card.querySelector('pre')?.textContent).toBe(detail);
   expect(base.retryThread).not.toHaveBeenCalled();
 });
@@ -224,9 +224,9 @@ it('renders and copies complete original failure evidence as literal text', asyn
     await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
     const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
     expect(card.querySelector('.flower-error-message')?.textContent).toBe('Brief safe summary');
-    const disclosure = card.querySelector<HTMLDetailsElement>('details')!;
-    expect(disclosure.open).toBe(false);
-    disclosure.querySelector('summary')!.click();
+    const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
+    expect(disclosure.hidden).toBe(true);
+    card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.click();
     expect(disclosure.querySelector('pre')?.textContent).toBe(detail);
     expect(disclosure.querySelector('script')).toBeNull();
     disclosure.querySelector<HTMLButtonElement>('button')!.click();

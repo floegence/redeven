@@ -941,6 +941,7 @@
       "toolApprovalEligibleCount": "Freigabe möglich · {count}",
       "feedbackClose": "Rückmeldung schließen",
       "runContextErrorTitle": "Kontextlimit des Modells",
+      "modelServiceUnavailable": "Modelldienst vorübergehend nicht verfügbar",
       "runErrorDetails": "Technische Details",
       "runErrorCopyDetails": "Details kopieren",
       "runErrorContextBudgetInvalid": "Die Kontext- und Ausgabeeinstellungen dieser Anfrage sind nicht kompatibel. Prüfe Kontextfenster, Ausgabelimit, Denkeinstellungen und die Ausgabesteuerung des Anbieters und versuche es erneut. Setze bei Ollama num_ctx im Modelfile und lade das Modell neu.",

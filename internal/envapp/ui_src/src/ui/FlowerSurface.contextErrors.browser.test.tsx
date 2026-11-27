@@ -23,15 +23,15 @@ it.each([['zh-CN', 390], ['en-US', 1100]] as const)('keeps %s context diagnostic
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
   expect(card.querySelector('.flower-error-title')?.textContent).toBe(copy.chat.runContextErrorTitle);
-  const disclosure = card.querySelector<HTMLDetailsElement>('details')!;
-  disclosure.querySelector('summary')!.focus();
+  const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
+  card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
   await userEvent.keyboard('{Enter}');
-  expect(disclosure.open).toBe(true);
-  expect(getComputedStyle(disclosure.querySelector('summary')!).cursor).toBe('pointer');
+  expect(disclosure.hidden).toBe(false);
+  expect(getComputedStyle(card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!).cursor).toBe('pointer');
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   for (const button of card.querySelectorAll('button')) {
     expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(card.getBoundingClientRect().right + 1);
-    expect(getComputedStyle(button).whiteSpace).toBe('nowrap');
+    expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth + 1);
   }
   await page.screenshot({ element: surface, path: `__screenshots__/redeven-context-errors-${locale}.png` });
 });
@@ -48,13 +48,14 @@ it.each([['zh-CN', 390, 'light'], ['en-US', 1100, 'dark']] as const)('keeps %s p
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
   expect(card.querySelector('.flower-error-message')?.textContent).toBe(reason);
-  expect(card.querySelector('.flower-error-title')?.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+  expect(card.querySelector('.flower-failure-label')?.textContent).toBe(copy.chat.modelServiceUnavailable);
+  expect(card.querySelector<HTMLElement>('.flower-error-message')?.checkVisibility()).toBe(false);
   expect(card.getBoundingClientRect().height).toBeLessThan(130);
   await page.screenshot({ element: surface, path: `__screenshots__/redeven-provider-errors-collapsed-${locale}.png` });
-  const disclosure = card.querySelector<HTMLDetailsElement>('details')!;
-  disclosure.querySelector('summary')!.focus();
+  const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
+  card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
   await userEvent.keyboard('{Enter}');
-  expect(disclosure.open).toBe(true);
+  expect(disclosure.hidden).toBe(false);
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   for (const button of card.querySelectorAll('button')) expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(card.getBoundingClientRect().right + 1);
   await page.screenshot({ element: surface, path: `__screenshots__/redeven-provider-errors-${locale}.png` });
@@ -72,11 +73,11 @@ it.each([['zh-CN', 390, 'history_preparation'], ['en-US', 1100, 'history_commit'
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
   expect(card.querySelector('.flower-error-message')?.textContent).toBe(stage === 'history_preparation' ? copy.chat.runErrors.providerHistoryPreparationFailed : copy.chat.runErrors.providerHistoryCommitFailed);
-  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.retryReply);
-  const disclosure = card.querySelector<HTMLDetailsElement>('details')!;
-  disclosure.querySelector('summary')!.focus();
+  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.retryReply + copy.chat.runErrorDetails);
+  const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
+  card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
   await userEvent.keyboard('{Enter}');
-  expect(disclosure.open).toBe(true);
+  expect(disclosure.hidden).toBe(false);
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   const writeText = vi.fn(async () => undefined);
   const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');

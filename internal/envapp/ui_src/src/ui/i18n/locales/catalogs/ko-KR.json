@@ -5889,6 +5889,7 @@
       "toolApprovalEligibleCount": "승인 가능 · {count}개",
       "feedbackClose": "알림 세부 정보 닫기",
       "runContextErrorTitle": "모델 컨텍스트 한도",
+      "modelServiceUnavailable": "모델 서비스를 일시적으로 사용할 수 없음",
       "runErrorDetails": "기술 세부 정보",
       "runErrorCopyDetails": "세부 정보 복사",
       "runErrorContextBudgetInvalid": "이 요청의 컨텍스트와 출력 설정이 호환되지 않습니다. 모델의 컨텍스트 창, 출력 한도, 추론 설정과 공급자의 출력 제어 지원을 확인한 뒤 다시 시도하세요. Ollama는 Modelfile에서 num_ctx를 설정하고 모델을 다시 로드하세요.",

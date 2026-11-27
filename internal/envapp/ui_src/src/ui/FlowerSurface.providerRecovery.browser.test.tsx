@@ -319,6 +319,10 @@ it('opens the current provider and model and returns to the failed chat on cance
 it.each(['provider_request_too_large', 'provider_request_rejected', 'provider_stream_interrupted', 'provider_request_failed', 'floret_tool_argument_correction_exhausted'])('retains a failed save for %s, saves once on repeated clicks, then retries manually with the saved preference', async (code) => {
   const { surface, configure, saveModelProfile, retryThread, snapshot } = await mount({ code });
   saveModelProfile.mockRejectedValueOnce(new Error('settings save unavailable'));
+  if (code === 'provider_stream_interrupted') {
+    expect(configure().checkVisibility()).toBe(false);
+    await userEvent.click(surface.querySelector<HTMLButtonElement>('.flower-failure-label')!);
+  }
   await userEvent.click(configure());
   await waitFor(() => Boolean(document.querySelector('[data-flower-provider-search] input')));
   await userEvent.click(document.querySelector('[data-flower-provider-search] label')!);

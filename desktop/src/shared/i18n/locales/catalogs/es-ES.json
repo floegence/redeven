@@ -941,6 +941,7 @@
       "toolApprovalEligibleCount": "Se pueden aprobar · {count}",
       "feedbackClose": "Cerrar detalles del aviso",
       "runContextErrorTitle": "Límite de contexto del modelo",
+      "modelServiceUnavailable": "Servicio del modelo no disponible",
       "runErrorDetails": "Detalles técnicos",
       "runErrorCopyDetails": "Copiar detalles",
       "runErrorContextBudgetInvalid": "La configuración de contexto y salida de esta solicitud es incompatible. Revisa la ventana de contexto, el límite de salida, el razonamiento y el control de salida del proveedor y vuelve a intentarlo. En Ollama, configura num_ctx en el Modelfile y recarga el modelo.",

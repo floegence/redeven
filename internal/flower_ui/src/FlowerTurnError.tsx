@@ -59,6 +59,7 @@ export function FlowerTurnError(props: {
   failedLabel: string;
   retryLabel: string;
   detailsLabel: string;
+  statusLabel?: string;
   copyLabel: string;
   copiedLabel: string;
   closeLabel: string;
@@ -93,9 +94,9 @@ export function FlowerTurnError(props: {
     } catch (error) { props.onCopyError(error); }
   };
   return <>
-    <button type="button" class="flower-turn-error-trigger" aria-haspopup="dialog"
+    <button type="button" class="flower-turn-error-trigger" classList={{ 'flower-failure-label': !!props.statusLabel }} aria-haspopup="dialog" title={props.detailsLabel}
       aria-expanded={open()} onClick={() => setDialogOpen(true)}>
-      {props.detailsLabel}<ChevronRight size={12} aria-hidden="true" />
+      {props.statusLabel ?? props.detailsLabel}<ChevronRight size={12} aria-hidden="true" />
     </button>
     <Dialog open={open()} onOpenChange={setDialogOpen} title={props.detailsLabel}
       closeLabel={props.closeLabel} presentation="dialog" class="flower-turn-error-dialog"

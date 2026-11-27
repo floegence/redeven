@@ -16,7 +16,7 @@ exhaustion uses the existing localized Retry/Configure model surface, explains
 that rejected calls did not execute and retains confirmed results. Internal
 validation feedback never becomes user-facing transcript content.
 
-Current run errors place recovery actions, links and the technical-details toggle in one wrapping row aligned with the message. Labels share a baseline and target height; retry feedback preserves the icon slot. Keyboard disclosure opens diagnostics below the controls without moving the toggle or invoking recovery.
+Temporary service and stream failures pair a quiet status disclosure with the current retry action in the transcript. Configuration, the original explanation and available diagnostics stay behind the label. Other failures retain visible decision guidance and one wrapping row of appropriate actions. Retry feedback preserves the icon slot. Keyboard disclosure opens details below without moving the controls or invoking recovery. [Historical outcomes](flower-turn-process-disclosure.md#outcome) never offer a new execution retry.
 
 Stream recovery displays only canonical progress attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fencing, one bounded window refresh and connection recovery; reader failure cannot restart the workspace stream.
 

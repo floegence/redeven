@@ -40,7 +40,7 @@ type TimelineProps = Readonly<{
   onSequenceDemand?: (group: FlowerToolSequence, expanded: boolean) => void;
   renderInside?: (entry: Accessor<FlowerTimelineEntry>) => JSX.Element;
   renderEntry: (entry: Accessor<FlowerTimelineEntry>, visible: Accessor<boolean>) => JSX.Element;
-  renderError?: (turnID: string, runID: string) => JSX.Element;
+  renderError?: (turnID: string, runID: string, statusLabel: string) => JSX.Element;
 }>;
 
 // Each section owns only measured geometry and offscreen layout. Disclosure, grouping and
@@ -487,8 +487,9 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         <Show when={requestRow()}><Header /></Show>
         <Show when={ended()}>
           <div class="flower-turn-ended" role="status">
-            <EndedLabel />
-            <Show when={state()?.failureRunID}>{runID => props.renderError?.(state()!.turnID, runID())}</Show>
+            <Show when={props.renderError && state()?.failureRunID} fallback={<EndedLabel />}>
+              {runID => props.renderError!(state()!.turnID, runID(), ended())}
+            </Show>
           </div>
         </Show>
       </div>

@@ -15,7 +15,7 @@ Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, interme
 
 [Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions; retain answer, identity and timing through reads. Unknown prose stays visible. Total elapsed includes waiting; terminal tooltip gives work/wait with at most two nonzero units. Thinking-only work has its own toggle; interleaved answers default open. Settled input/answers fold with process; keep choices and viewport-contained decoration. Count only complete membership/events/boundaries; [sequences](flower-tool-sequences.md) fold independently.
 
-Historical failure/interruption exposes closed accessible details after outcome. Open reads exact authorized execution, showing localized summary and copyable literal diagnostics without geometry change. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors, current retry stays on current card.
+After continuation the original outcome itself opens available historical details in the same quiet style as [active recovery](flower-failure-recovery.md#contract), without a second warning or stale retry. Open reads only the exact authorized execution without changing timeline geometry. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors. A new running turn does not mean the failed turn completed.
 
 ## Ownership
 
@@ -35,7 +35,7 @@ Server samples anchor monotonic elapsed through waits/continuations and reanchor
 
 ## Outcome
 
-Use 13 px/20 px labels, decorative 16 px Floe status glyphs and quiet color with first-line alignment. Localize accessibility; no duplicate outcome in diagnostics/recovery.
+Use 13 px/20 px labels and quiet color. A historical failure with readable details uses the outcome as its single disclosure control; standalone outcomes retain the decorative 16 px Floe glyph with first-line alignment. Localize accessibility; no duplicate outcome in diagnostics/recovery.
 
 # Boundaries
 

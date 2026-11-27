@@ -12755,6 +12755,21 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-turn-error-trigger { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 0.15rem; border-radius: 0.25rem; color: var(--muted-foreground); font-size: 0.75rem; line-height: inherit; cursor: pointer; white-space: nowrap; }
 .flower-turn-error-trigger:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 0.15em; }
 .flower-turn-error-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.flower-inline-failure { display: block; }
+.flower-inline-failure .flower-error-actions { margin: 0; gap: 0.125rem 0.625rem; }
+.flower-inline-failure .flower-error-actions > .flower-failure-label,
+.flower-turn-ended .flower-failure-label {
+  display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%;
+  min-height: 1.75rem; padding: 0; color: var(--muted-foreground);
+  font-size: 0.8125rem; font-weight: 400; line-height: 1.25rem; text-align: start;
+  white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+}
+.flower-failure-label svg { flex: none; }
+.flower-inline-failure .flower-error-actions > button:not(.flower-failure-label):enabled { color: var(--primary); }
+@media (pointer: coarse) {
+  .flower-inline-failure .flower-error-actions > .flower-failure-label,
+  .flower-turn-ended .flower-failure-label { min-height: max(44px, 2.75rem); }
+}
 .flower-turn-error-dialog { width: min(40rem, calc(100vw - 2rem)); max-width: none; }
 .flower-turn-error-content { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 0.75rem; overflow: auto; overscroll-behavior: contain; }
 .flower-turn-error-summary { overflow-wrap: anywhere; font-size: 0.8125rem; line-height: 1.25rem; }

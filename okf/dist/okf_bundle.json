@@ -22436,15 +22436,15 @@
         "title": "Flower failure recovery",
         "type": "UI Contract"
       },
-      "body_length": 2530,
+      "body_length": 2744,
       "summary": "Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no replay. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correction before a question or Activity can appear.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Correction stays in the running turn. Typed\nexhaustion uses the existing localized Retry/Configure model surface, explains\nthat rejected calls did not execute and retains confirmed results. Internal\nvalidation feedback never becomes user-facing transcript content.\n\nCurrent run errors place recovery actions, links and the technical-details toggle in one wrapping row aligned with the message. Labels share a baseline and target height; retry feedback preserves the icon slot. Keyboard disclosure opens diagnostics below the controls without moving the toggle or invoking recovery.\n\nStream recovery displays only canonical progress attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fencing, one bounded window refresh and connection recovery; reader failure cannot restart the workspace stream.\n\nBefore accepted detail, show one floating error/Retry above the transcript without consuming its height or duplicating workspace/composer notices. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) preserves error explanations and recovery controls while keeping loaded messages and the composer stationary. Unconfirmed Stop remains separate. Loaded conversations retain live-sync recovery; embedded views omit global navigation. Leaving a read fences its completion and preserves Shell drafts without replay.\n\nFull child reports bypass ordinary preview limits but retain provider budget; canonical Retry reuses confirmed complete reports without tool dispatch. [Historical compatibility](../ai/flower-upgrade-compatibility.md) owns supported migration evidence rather than a UI-pinned schema version.",
-          "char_count": 1688
+          "body": "Correction stays in the running turn. Typed\nexhaustion uses the existing localized Retry/Configure model surface, explains\nthat rejected calls did not execute and retains confirmed results. Internal\nvalidation feedback never becomes user-facing transcript content.\n\nTemporary service and stream failures pair a quiet status disclosure with the current retry action in the transcript. Configuration, the original explanation and available diagnostics stay behind the label. Other failures retain visible decision guidance and one wrapping row of appropriate actions. Retry feedback preserves the icon slot. Keyboard disclosure opens details below without moving the controls or invoking recovery. [Historical outcomes](flower-turn-process-disclosure.md#outcome) never offer a new execution retry.\n\nStream recovery displays only canonical progress attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fencing, one bounded window refresh and connection recovery; reader failure cannot restart the workspace stream.\n\nBefore accepted detail, show one floating error/Retry above the transcript without consuming its height or duplicating workspace/composer notices. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) preserves error explanations and recovery controls while keeping loaded messages and the composer stationary. Unconfirmed Stop remains separate. Loaded conversations retain live-sync recovery; embedded views omit global navigation. Leaving a read fences its completion and preserves Shell drafts without replay.\n\nFull child reports bypass ordinary preview limits but retain provider budget; canonical Retry reuses confirmed complete reports without tool dispatch. [Historical compatibility](../ai/flower-upgrade-compatibility.md) owns supported migration evidence rather than a UI-pinned schema version.",
+          "char_count": 1902
         },
         {
           "id": "boundaries",
@@ -22487,6 +22487,12 @@
           "path": "ui/flower-live-timeline.md",
           "concept_id": "ui.flower-live-timeline",
           "title": "Flower incremental live state"
+        },
+        {
+          "label": "Historical outcomes",
+          "path": "ui/flower-turn-process-disclosure.md",
+          "concept_id": "ui.flower-turn-process-disclosure",
+          "title": "Flower turn status and process disclosure"
         }
       ],
       "backlinks": [
@@ -22500,6 +22506,12 @@
           "path": "ui/flower-provider-configuration.md",
           "concept_id": "ui.flower-provider-configuration",
           "title": "Flower provider setup and account selection"
+        },
+        {
+          "label": "Flower turn status and process disclosure",
+          "path": "ui/flower-turn-process-disclosure.md",
+          "concept_id": "ui.flower-turn-process-disclosure",
+          "title": "Flower turn status and process disclosure"
         }
       ]
     },
@@ -24230,15 +24242,15 @@
         "title": "Flower turn status and process disclosure",
         "type": "UI Contract"
       },
-      "body_length": 4372,
+      "body_length": 4597,
       "summary": "Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, intermediate/final IDs and complete-final boundary. Typed structure alone permits folding; prompts/summaries/time heuristics do not. Historical error details open only on demand in an accessible dialog without changing timeline geometry. Disclosure preserves canonical intermediate content and stable reading state as the active turn grows.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Facts and eligibility\n\n[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions; retain answer, identity and timing through reads. Unknown prose stays visible. Total elapsed includes waiting; terminal tooltip gives work/wait with at most two nonzero units. Thinking-only work has its own toggle; interleaved answers default open. Settled input/answers fold with process; keep choices and viewport-contained decoration. Count only complete membership/events/boundaries; [sequences](flower-tool-sequences.md) fold independently.\n\nHistorical failure/interruption exposes closed accessible details after outcome. Open reads exact authorized execution, showing localized summary and copyable literal diagnostics without geometry change. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors, current retry stays on current card.\n\n## Ownership\n\nAdmission displays noninteractive preparing/running/retrying/finalizing/waiting header before output. Announce status, not ticks. Exact terminal end/outcome enables toggle and one automatic process/intermediate fold, including failure/cancel/interruption; preserve final/trailing output. Focus/selection/gesture/details/open thinking/away-tail inspection permanently protects automatic fold. Capture unaffected anchor. Explicit choices persist through paging/reconnect/regrouping; only disclosure/navigation reopens. Retain inert folded content/offsets. Hosts share rendering, not scroll owners.\n\n## Placement and motion\n\nPlace after loaded request or before first response regardless of membership; prepend moves the same header with focus/choice. Engine owns cross-run supersession; Goals are turn-owned, finals run-owned. Preserve confirmed prefix and replace overlapping classification without history reads. Order by canonical Path, not timestamps.\n\nFixed one-line status/time/details with tabular digits. Followed 260 ms folds keep finals mounted and align real bottom before paint, no stale/synthetic offset; paused/manual folds preserve anchor/temporary room outside Latest distance. User input cancels follow. Outer fold adopts interrupted nested geometry/opacity and owns prose release; reversal preserves preferences.\n\nFresh label fades 0.68→1 in 180 ms, later 0.88→1 in 160 ms. One readable JSX node/opacity animation through wrapper/button; fast completion joins it. No clipping/blank/overlap; controls/geometry immediate. Ticks never replay. History/reconnect/restoration/urgent/reduced motion immediate; hide/input settles.\n\n## Elapsed time\n\nServer samples anchor monotonic elapsed through waits/continuations and reanchor after sleep/reconnect; without sample status only. Terminal time wins. Cache bounded detail only. One existing 1 s clock for visible active headers, unsubscribed hidden/offscreen/disconnected/terminal. No projection/network/fold work on ticks; reconnect waits for confirmation.\n\n## Outcome\n\nUse 13 px/20 px labels, decorative 16 px Floe status glyphs and quiet color with first-line alignment. Localize accessibility; no duplicate outcome in diagnostics/recovery.",
-          "char_count": 3151
+          "body": "## Facts and eligibility\n\n[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions; retain answer, identity and timing through reads. Unknown prose stays visible. Total elapsed includes waiting; terminal tooltip gives work/wait with at most two nonzero units. Thinking-only work has its own toggle; interleaved answers default open. Settled input/answers fold with process; keep choices and viewport-contained decoration. Count only complete membership/events/boundaries; [sequences](flower-tool-sequences.md) fold independently.\n\nAfter continuation the original outcome itself opens available historical details in the same quiet style as [active recovery](flower-failure-recovery.md#contract), without a second warning or stale retry. Open reads only the exact authorized execution without changing timeline geometry. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors. A new running turn does not mean the failed turn completed.\n\n## Ownership\n\nAdmission displays noninteractive preparing/running/retrying/finalizing/waiting header before output. Announce status, not ticks. Exact terminal end/outcome enables toggle and one automatic process/intermediate fold, including failure/cancel/interruption; preserve final/trailing output. Focus/selection/gesture/details/open thinking/away-tail inspection permanently protects automatic fold. Capture unaffected anchor. Explicit choices persist through paging/reconnect/regrouping; only disclosure/navigation reopens. Retain inert folded content/offsets. Hosts share rendering, not scroll owners.\n\n## Placement and motion\n\nPlace after loaded request or before first response regardless of membership; prepend moves the same header with focus/choice. Engine owns cross-run supersession; Goals are turn-owned, finals run-owned. Preserve confirmed prefix and replace overlapping classification without history reads. Order by canonical Path, not timestamps.\n\nFixed one-line status/time/details with tabular digits. Followed 260 ms folds keep finals mounted and align real bottom before paint, no stale/synthetic offset; paused/manual folds preserve anchor/temporary room outside Latest distance. User input cancels follow. Outer fold adopts interrupted nested geometry/opacity and owns prose release; reversal preserves preferences.\n\nFresh label fades 0.68→1 in 180 ms, later 0.88→1 in 160 ms. One readable JSX node/opacity animation through wrapper/button; fast completion joins it. No clipping/blank/overlap; controls/geometry immediate. Ticks never replay. History/reconnect/restoration/urgent/reduced motion immediate; hide/input settles.\n\n## Elapsed time\n\nServer samples anchor monotonic elapsed through waits/continuations and reanchor after sleep/reconnect; without sample status only. Terminal time wins. Cache bounded detail only. One existing 1 s clock for visible active headers, unsubscribed hidden/offscreen/disconnected/terminal. No projection/network/fold work on ticks; reconnect waits for confirmation.\n\n## Outcome\n\nUse 13 px/20 px labels and quiet color. A historical failure with readable details uses the outcome as its single disclosure control; standalone outcomes retain the decorative 16 px Floe glyph with first-line alignment. Localize accessibility; no duplicate outcome in diagnostics/recovery.",
+          "char_count": 3376
         },
         {
           "id": "boundaries",
@@ -24264,6 +24276,12 @@
           "title": "Flower historical writer acceptance"
         },
         {
+          "label": "active recovery",
+          "path": "ui/flower-failure-recovery.md",
+          "concept_id": "ui.flower-failure-recovery",
+          "title": "Flower failure recovery"
+        },
+        {
           "label": "sequences",
           "path": "ui/flower-tool-sequences.md",
           "concept_id": "ui.flower-tool-sequences",
@@ -24275,6 +24293,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Flower failure recovery",
+          "path": "ui/flower-failure-recovery.md",
+          "concept_id": "ui.flower-failure-recovery",
+          "title": "Flower failure recovery"
         },
         {
           "label": "Flower incremental live state",
@@ -26171,5 +26195,5 @@
       ]
     }
   ],
-  "source_sha256": "421d88d6ecfeaaa318238e748b9054668bd646bce7456f4ce25d83b774204304"
+  "source_sha256": "924e930a7271d95183015430891ce4d53ad85293f28432c07c5ef649456f11b0"
 }

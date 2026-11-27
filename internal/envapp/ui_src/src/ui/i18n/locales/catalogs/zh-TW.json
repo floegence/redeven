@@ -5889,6 +5889,7 @@
       "toolApprovalEligibleCount": "可處理 {count} 項",
       "feedbackClose": "關閉回饋詳情",
       "runContextErrorTitle": "模型上下文容量受限",
+      "modelServiceUnavailable": "模型服務暫時無法使用",
       "runErrorDetails": "技術詳細資訊",
       "runErrorCopyDetails": "複製詳細資訊",
       "runErrorContextBudgetInvalid": "此請求的上下文與輸出設定不相容。請檢查模型視窗、輸出上限、推理設定及服務商的輸出控制能力，然後重試。Ollama 請在 Modelfile 中設定 num_ctx 並重新載入模型。",

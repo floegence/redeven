@@ -757,9 +757,23 @@ describe('completed turn process disclosure', () => {
     const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     onTestFinished(() => clipboard.mockRestore());
     const loadTurnError = vi.fn(async () => error);
-    const { root, live } = await mount(stopped, undefined, { loadTurnError });
+    const retryThread = vi.fn(async () => undefined);
+    const { root, live } = await mount(stopped, undefined, { loadTurnError, retryThread });
     expect(loadTurnError).not.toHaveBeenCalled();
     expect(root.querySelectorAll('.flower-run-error')).toHaveLength(1);
+    const active = root.querySelector<HTMLElement>('.flower-run-error')!;
+    const status = active.querySelector<HTMLButtonElement>('.flower-failure-label')!;
+    expect(status?.textContent).toBe('Model service unavailable');
+    const retry = [...active.querySelectorAll('button')].find(button => button.textContent === 'Retry reply')!;
+    expect([...active.querySelectorAll('button')].filter(button => button.checkVisibility())).toEqual([status, retry]);
+    expect(retry.offsetLeft - status.offsetLeft - status.offsetWidth).toBeLessThanOrEqual(16);
+    status.click();
+    expect(active.querySelector('pre')?.innerText).toBe(detail);
+    status.click();
+    if (outcome === 'failed') {
+      retry.click(); retry.click();
+      await waitFor(() => retryThread.mock.calls.length === 1);
+    }
     const next = { ...continued(stopped), error: undefined, run_error_code: undefined, run_error_detail: undefined };
     live.push(next);
     await waitFor(() => Boolean(message(root, 'next-user')));
@@ -770,8 +784,10 @@ describe('completed turn process disclosure', () => {
       expect(document.querySelector('.flower-turn-error-detail')).toBeNull();
       await page.viewport(390, 900);
       const notice = trigger.closest<HTMLElement>('.flower-turn-ended')!;
-      const label = notice.querySelector<HTMLElement>('.flower-turn-ended-label')!;
-      expect(Math.abs(trigger.getBoundingClientRect().top - label.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
+      expect(trigger.classList.contains('flower-failure-label')).toBe(true);
+      expect(notice.querySelectorAll('button')).toHaveLength(1);
+      expect(notice.querySelector('.flower-turn-ended-icon')).toBeNull();
+      expect(trigger.textContent).toBe(outcome === 'failed' ? 'Flower could not complete this turn.' : 'This turn was interrupted.');
       const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
       const height = transcript.scrollHeight;
       const calls = loadTurnError.mock.calls.length;
@@ -819,7 +835,7 @@ describe('completed turn process disclosure', () => {
       .mockResolvedValue({ code: 'provider_server_error', message: 'Original failure', detail: 'retained diagnostic' });
     const { root } = await mount(continued(stopped), copy, { loadTurnError });
     const trigger = root.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!;
-    expect(trigger.textContent).toBe(copy.chat.runErrorDetails);
+    expect(trigger.textContent).toBe(copy.chat.turnProcess.failed);
     expect(loadTurnError).not.toHaveBeenCalled();
     trigger.click();
     await waitFor(() => loadTurnError.mock.calls.length === 1);

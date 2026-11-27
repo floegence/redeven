@@ -673,6 +673,7 @@
     "toolApprovalEligibleCount": "Can approve · {count}",
     "feedbackClose": "Close feedback",
     "runContextErrorTitle": "Model context limit",
+    "modelServiceUnavailable": "Model service unavailable",
     "runErrorDetails": "Technical details",
     "runErrorCopyDetails": "Copy details",
     "runErrorContextBudgetInvalid": "The request's context and output settings are incompatible. Check the model's context window, output limit, reasoning settings and provider output-control support, then retry. For Ollama, set num_ctx in the Modelfile and reload the model.",

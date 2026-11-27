@@ -941,6 +941,7 @@
       "toolApprovalEligibleCount": "Approbation possible · {count}",
       "feedbackClose": "Fermer les détails du message",
       "runContextErrorTitle": "Limite de contexte du modèle",
+      "modelServiceUnavailable": "Service du modèle indisponible",
       "runErrorDetails": "Détails techniques",
       "runErrorCopyDetails": "Copier les détails",
       "runErrorContextBudgetInvalid": "Les paramètres de contexte et de sortie de cette requête sont incompatibles. Vérifiez la fenêtre de contexte, la limite de sortie, le raisonnement et le contrôle de sortie du fournisseur, puis réessayez. Pour Ollama, définissez num_ctx dans le Modelfile et rechargez le modèle.",

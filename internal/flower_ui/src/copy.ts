@@ -670,6 +670,7 @@ export type FlowerSurfaceCopy = Readonly<{
     runtimeRestartedDivider: string;
     runErrorTitle: string;
     runContextErrorTitle: string;
+    modelServiceUnavailable: string;
     runErrorDetails: string;
     runErrorCopyDetails: string;
     runContinuationErrorTitle: string;
@@ -1223,6 +1224,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     runtimeRestartedDivider: 'Redeven runtime restarted',
     runErrorTitle: 'Flower could not finish this reply.',
     runContextErrorTitle: 'Model context limit',
+    modelServiceUnavailable: 'Model service unavailable',
     runErrorDetails: 'Technical details',
     runErrorCopyDetails: 'Copy details',
     runContinuationErrorTitle: 'Reply could not continue.',
