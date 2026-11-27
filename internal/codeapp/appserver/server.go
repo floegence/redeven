@@ -5398,6 +5398,16 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			r = r.WithContext(bound)
+			if action == "cancel" {
+				var body ai.StopThreadRequest
+				if err := decodeStrictJSON(http.MaxBytesReader(w, r.Body, 64<<10), &body); err != nil {
+					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid side stop request"})
+					return
+				}
+				resp, err := aiSvc.StopThread(bound, meta, child, body)
+				g.writeAIStopReceipt(w, meta, child, resp, err)
+				return
+			}
 			if action == "stream" {
 				if r.URL.RawQuery != "" || r.URL.ForceQuery {
 					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "unexpected stream query"})

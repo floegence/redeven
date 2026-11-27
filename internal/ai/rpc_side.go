@@ -149,7 +149,7 @@ func registerSideRPC(r *sessionrpc.Router, meta *session.Meta, gate *accessgate.
 		return &sideRPCSendAck{ThreadID: ack.ThreadID, SideTurnAck: ack.sideAck()}, nil
 	})
 	registerSideMethod(r, TypeID_AI_STOP_SIDE_THREAD, owner, requireRWX, func(ctx context.Context, s *Service, m *session.Meta, in sideRPCStop) (*StopThreadResponse, error) {
-		if !sideRPCSegment(in.ParentID) || !sideRPCSegment(in.ChildID) || in.ExpectedTurnID == "" || in.ExpectedRunID == "" || !validClientRequestID(in.ClientRequestID) {
+		if !sideRPCSegment(in.ParentID) || !sideRPCSegment(in.ChildID) {
 			return nil, errSideRPCPayload
 		}
 		bound, err := s.OpenSideThread(ctx, m, in.ParentID, in.ChildID)

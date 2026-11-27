@@ -119,6 +119,14 @@ func (s *Service) StopThread(ctx context.Context, meta *session.Meta, threadID s
 	if len(requests) == 1 {
 		request = requests[0]
 	}
+	if side, ok := sideSessionFromContext(ctx); ok {
+		_, turnErr := identity.ParseTurnID(request.ExpectedTurnID)
+		_, runErr := identity.ParseRunID(request.ExpectedRunID)
+		_, keyErr := identity.ParseLogicalRequestID(request.ClientRequestID)
+		if side.child != threadID || request.Subtree != nil || turnErr != nil || runErr != nil || keyErr != nil {
+			return StopThreadResponse{}, errors.New("side stop requires an exact execution and request identity")
+		}
+	}
 	request.ExpectedTurnID = strings.TrimSpace(request.ExpectedTurnID)
 	request.ExpectedRunID = strings.TrimSpace(request.ExpectedRunID)
 	request.ClientRequestID = strings.TrimSpace(request.ClientRequestID)

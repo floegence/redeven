@@ -3,15 +3,38 @@ package ai
 import (
 	"bytes"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/floegence/floret/v7/identity"
+	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionrpc"
 )
 
 func TestSideRPCParentCatalog(t *testing.T) {
-	s := openRealtimeTestService(t, t.TempDir(), newRealtimeTestServer(t, 0).URL)
+	entered := make(chan struct{}, 1)
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		if bytes.Contains(body, []byte("side-followup-194")) && bytes.Contains(body, []byte(`"tools"`)) {
+			entered <- struct{}{}
+			select {
+			case <-r.Context().Done():
+			case <-t.Context().Done():
+			}
+			return
+		}
+		slowOpenAIMock{}.handle(w, r)
+	}))
+	t.Cleanup(provider.Close)
+	s := openRealtimeTestService(t, t.TempDir(), provider.URL)
 	t.Cleanup(func() { _ = s.Close() })
 	s.mu.Lock()
 	cfg := *s.cfg
@@ -100,13 +123,39 @@ func TestSideRPCParentCatalog(t *testing.T) {
 	if !bytes.Contains(ack, []byte(`"client_request_id":"rpc-next"`)) || !bytes.Contains(ack, []byte(childID)) {
 		t.Fatalf("follow-up: %s", ack)
 	}
-	waitForFloretThreadIdle(t, s.threadRuntime, identity.ThreadID(childID))
-	if !bytes.Contains(call(reader, TypeID_AI_OPEN_SIDE_THREAD, target, 0), []byte("side-followup-194")) {
-		t.Fatal("missing accepted follow-up")
+	var follow SideTurnAck
+	if err := json.Unmarshal(ack, &follow); err != nil || follow.TurnID == "" || follow.RunID == "" {
+		t.Fatal("missing follow-up execution", err)
+	}
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("follow-up did not reach provider")
 	}
 	stop := map[string]any{"parent_id": other.ThreadID, "child_id": childID, "expected_turn_id": admission.FirstTurnAck.TurnID, "expected_run_id": admission.FirstTurnAck.RunID, "client_request_id": "rpc-stop"}
 	call(*meta, TypeID_AI_STOP_SIDE_THREAD, stop, 404)
 	call(reader, TypeID_AI_STOP_SIDE_THREAD, target, 403)
+	call(*meta, TypeID_AI_STOP_SIDE_THREAD, target, 400)
+	stop["parent_id"] = parent.ThreadID
+	call(*meta, TypeID_AI_STOP_SIDE_THREAD, stop, 409)
+	stop["expected_turn_id"] = follow.TurnID
+	call(*meta, TypeID_AI_STOP_SIDE_THREAD, stop, 409)
+	stop["expected_run_id"] = follow.RunID
+	call(reader, TypeID_AI_STOP_SIDE_THREAD, stop, 403)
+	for range 2 {
+		var receipt StopThreadResponse
+		if err := json.Unmarshal(call(*meta, TypeID_AI_STOP_SIDE_THREAD, stop, 0), &receipt); err != nil || !receipt.OK {
+			t.Fatal("stop not admitted", receipt, err)
+		}
+	}
+	waitForFloretThreadIdle(t, s.threadRuntime, identity.ThreadID(childID))
+	settled, err := s.threadRuntime.View(ctx, identity.ThreadID(childID))
+	if err != nil || settled.TurnID.String() != follow.TurnID || settled.LastOutcome == nil || *settled.LastOutcome != flruntime.TurnOutcomeCancelled {
+		t.Fatal("wrong terminal outcome after exact stop", settled.LastOutcome, err)
+	}
+	if !bytes.Contains(call(reader, TypeID_AI_OPEN_SIDE_THREAD, target, 0), []byte("side-followup-194")) {
+		t.Fatal("missing accepted follow-up")
+	}
 	call(*meta, TypeID_AI_DELETE_SIDE_THREAD, target, 0)
 	call(reader, TypeID_AI_OPEN_SIDE_THREAD, target, 404)
 }

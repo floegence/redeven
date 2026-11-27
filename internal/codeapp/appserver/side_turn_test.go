@@ -44,6 +44,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	const parentText = "parent-evidence-32be"
 	const question = "child-question-95fe"
 	payloads := make(chan string, 8)
+	followEntered, followEnded := make(chan struct{}, 1), make(chan struct{}, 1)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -59,6 +60,15 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		}
 		// Title generation is a separate, tool-free provider call.
 		if len(wire.Tools) > 0 {
+			if strings.Contains(string(body), "child-quote-738b") {
+				followEntered <- struct{}{}
+				select {
+				case <-r.Context().Done():
+					followEnded <- struct{}{}
+				case <-t.Context().Done():
+				}
+				return
+			}
 			select {
 			case payloads <- string(body):
 			default:
@@ -355,7 +365,10 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},
 		"source":{"surface":"flower_composer"},"presentation":{"label":"Flower","priority":100},"context":[
 		{"kind":"reference_snapshot","reference_snapshot":{"kind":"text","label":"Quoted passage 1","text":"child-quote-738b"}}]}}}`
-	call("POST", child+"/turns", "rw", followUp, 202)
+	var next struct{ Data ai.SideTurnAck }
+	if err := json.Unmarshal([]byte(call("POST", child+"/turns", "rw", followUp, 202)), &next); err != nil || next.Data.RunID == "" || next.Data.TurnID == "" {
+		t.Fatal("missing follow-up execution", err)
+	}
 	for {
 		frame := nextFrame()
 		if frame.ReadingRevision == 1 && frame.ThreadID == ack.ChildID && (frame.Update != nil || frame.Current != nil) && strings.Contains(lastFrame, `"text":"next question"`) {
@@ -363,6 +376,36 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		}
 	}
 	singlePath := base + "/" + single.Data.ChildID
+	select {
+	case <-followEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("follow-up did not reach provider")
+	}
+	stop := func(path, channel, turn, run string, want int) string {
+		t.Helper()
+		body, err := json.Marshal(ai.StopThreadRequest{ExpectedTurnID: turn, ExpectedRunID: run, ClientRequestID: "stop-followup"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return call("POST", path+"/cancel", channel, string(body), want)
+	}
+	stop(child, "ro", next.Data.TurnID, next.Data.RunID, 403)
+	stop(other.ThreadID+"/side/"+ack.ChildID, "rw", next.Data.TurnID, next.Data.RunID, 404)
+	for _, invalid := range []string{"", `{}`, `{"expected_turn_id":"alone"}`, `{"subtree":{}}`, `{"unexpected":1}`} {
+		call("POST", child+"/cancel", "rw", invalid, 400)
+	}
+	stop(child, "rw", ack.FirstTurnAck.TurnID, ack.FirstTurnAck.RunID, 409)
+	stop(child, "rw", next.Data.TurnID, ack.FirstTurnAck.RunID, 409)
+	stop(siblingPath, "rw", next.Data.TurnID, next.Data.RunID, 409)
+	if raw := stop(child, "rw", next.Data.TurnID, next.Data.RunID, 200); !strings.Contains(raw, `"data":{"ok":true}`) {
+		t.Fatal("stop not admitted", raw)
+	}
+	select {
+	case <-followEnded:
+	case <-time.After(5 * time.Second):
+		t.Fatal("provider request survived exact stop")
+	}
+	stop(child, "rw", next.Data.TurnID, next.Data.RunID, 200)
 	for _, path := range []string{child, parent.ThreadID, siblingPath} {
 		history := call("POST", path+"/history", "ro", `{}`, 200)
 		if strings.Contains(history, "child-quote-738b") != (path == child) {
