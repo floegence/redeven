@@ -40,6 +40,7 @@ type preparedModelWire struct {
 	mu                                    sync.Mutex
 	consumed                              bool
 	outputField                           string
+	countInput                            func(context.Context, []byte) (int64, bool)
 	payload                               []byte
 	estimate                              flprovider.TokenEstimate
 	fingerprint                           string
@@ -104,6 +105,15 @@ func (p *preparedModelWire) TokenEstimate() flprovider.TokenEstimate {
 	return cloneModelTokenEstimate(p.estimate)
 }
 func (p *preparedModelWire) RenderedPayloadFingerprint() string { return p.fingerprint }
+func (p *preparedModelWire) CountPreparedInput(ctx context.Context) (int64, bool) {
+	p.mu.Lock()
+	used, count, body := p.consumed, p.countInput, p.payload
+	p.mu.Unlock()
+	if used || count == nil {
+		return 0, false
+	}
+	return count(ctx, body)
+}
 func (p *preparedModelWire) StreamTurn(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
 	p.mu.Lock()
 	execute, payload := p.execute, p.payload

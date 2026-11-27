@@ -304,7 +304,40 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	prepared.measurementIdentity = p.preparedMeasurementIdentity(req)
 	prepared.measurementFormat = flprovider.RequestFormatOpenAIResponses
 	prepared.measurementProvider, prepared.measurementModel = p.providerType, req.Model
+	if p.officialOpenAI && !p.chatGPT && !continueServer {
+		prepared.countInput = p.countResponsesInput
+	}
 	return prepared, nil
+}
+
+// Unknown fields might affect input. Never silently omit them to qualify a count.
+func (p *openAIProvider) countResponsesInput(ctx context.Context, payload []byte) (int64, bool) {
+	fields, err := readFrozenWireFields(payload)
+	if err != nil || len(fields["model"]) == 0 || len(fields["input"]) == 0 {
+		return 0, false
+	}
+	for k, v := range fields {
+		switch k {
+		case "model", "input", "instructions", "tools", "tool_choice", "parallel_tool_calls", "reasoning", "text", "personality":
+		case "truncation":
+			if string(v) != `"disabled"` {
+				return 0, false
+			}
+		case "stream", "max_output_tokens", "temperature", "top_p", "store", "include", "prompt_cache_key":
+			delete(fields, k)
+		default:
+			return 0, false
+		}
+	}
+	body, err := fields.encode()
+	if err != nil {
+		return 0, false
+	}
+	r, err := p.client.Responses.InputTokens.Count(ctx, oresponses.InputTokenCountParams{}, ooption.WithRequestBody("application/json", body), ooption.WithMaxRetries(0))
+	if err != nil || r == nil || !r.JSON.InputTokens.Valid() || !r.JSON.Object.Valid() || r.Object != "response.input_tokens" || r.InputTokens < 0 {
+		return 0, false
+	}
+	return r.InputTokens, true
 }
 
 func (p *openAIProvider) streamResponsesTurn(ctx context.Context, aliases providerToolContract, payload []byte, onEvent func(StreamEvent), native responsesStreamContext) (result ModelGatewayResult, resultErr error) {

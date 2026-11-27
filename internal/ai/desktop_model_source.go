@@ -290,10 +290,11 @@ type desktopModelSourceStreamRequest struct {
 }
 
 type desktopModelSourcePrepareResult struct {
-	Handle      string                   `json:"handle,omitempty"`
-	Fingerprint string                   `json:"fingerprint,omitempty"`
-	Estimate    flprovider.TokenEstimate `json:"estimate"`
-	Supported   bool                     `json:"supported"`
+	CanCountInput bool                     `json:"can_count_input,omitempty"`
+	Handle        string                   `json:"handle,omitempty"`
+	Fingerprint   string                   `json:"fingerprint,omitempty"`
+	Estimate      flprovider.TokenEstimate `json:"estimate"`
+	Supported     bool                     `json:"supported"`
 }
 
 type desktopModelSourcePreparedOperation struct {
@@ -342,6 +343,7 @@ type desktopModelSourceRuntimeConn struct {
 }
 
 type desktopModelSourcePreparedTurn struct {
+	canCountInput  bool
 	conn           *desktopModelSourceRuntimeConn
 	lifetime       context.Context
 	accountStopped func()
@@ -397,7 +399,7 @@ func (p *desktopModelSourceProvider) prepareTurn(ctx context.Context, req ModelG
 }
 
 func newDesktopModelSourcePreparedTurn(ctx context.Context, conn *desktopModelSourceRuntimeConn, result desktopModelSourcePrepareResult) *desktopModelSourcePreparedTurn {
-	p := &desktopModelSourcePreparedTurn{conn: conn, lifetime: ctx, handle: result.Handle, estimate: result.Estimate, fingerprint: result.Fingerprint}
+	p := &desktopModelSourcePreparedTurn{conn: conn, lifetime: ctx, handle: result.Handle, estimate: result.Estimate, fingerprint: result.Fingerprint, canCountInput: result.CanCountInput}
 	context.AfterFunc(ctx, func() { p.release() })
 	return p
 }
@@ -415,6 +417,23 @@ func (p *desktopModelSourcePreparedTurn) TokenEstimate() flprovider.TokenEstimat
 }
 
 func (p *desktopModelSourcePreparedTurn) RenderedPayloadFingerprint() string { return p.fingerprint }
+
+type desktopPreparedCount struct {
+	Tokens      *int64 `json:"tokens,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty"`
+}
+
+func (p *desktopModelSourcePreparedTurn) CountPreparedInput(ctx context.Context) (int64, bool) {
+	if !p.canCountInput {
+		return 0, false
+	}
+	var out desktopPreparedCount
+	err := p.conn.call(ctx, "ai.turn.prepared.count", desktopModelSourcePreparedOperation{Handle: p.handle}, nil, &out)
+	if err != nil || out.Tokens == nil || *out.Tokens < 0 || out.Fingerprint != p.fingerprint {
+		return 0, false
+	}
+	return *out.Tokens, true
+}
 
 func (p *desktopModelSourcePreparedTurn) StreamTurn(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
 	var result ModelGatewayResult
@@ -1553,7 +1572,8 @@ func (s *desktopModelSourcePreparedStore) add(entry *desktopModelSourcePreparedE
 	}
 	s.entries[id] = entry
 	s.bytes += entry.size
-	return desktopModelSourcePrepareResult{Supported: true, Handle: id, Fingerprint: entry.turn.RenderedPayloadFingerprint(), Estimate: entry.turn.TokenEstimate()}, nil
+	wire, ok := entry.turn.(*preparedModelWire)
+	return desktopModelSourcePrepareResult{Supported: true, Handle: id, Fingerprint: entry.turn.RenderedPayloadFingerprint(), Estimate: entry.turn.TokenEstimate(), CanCountInput: ok && wire.countInput != nil}, nil
 }
 
 func (s *desktopModelSourcePreparedStore) closeAll() {
@@ -1823,7 +1843,7 @@ func (e *desktopModelSourceExecutor) handleRequest(ctx context.Context, frame De
 			return
 		}
 		sendResult(snapshot)
-	case "ai.turn.prepare", "ai.turn.prepared.stream", "ai.turn.prepared.close", "ai.turn.prepared.release", "ai.turn.prepared.replay", "ai.turn.prepared.refit":
+	case "ai.turn.prepare", "ai.turn.prepared.stream", "ai.turn.prepared.close", "ai.turn.prepared.release", "ai.turn.prepared.replay", "ai.turn.prepared.refit", "ai.turn.prepared.count":
 		if len(stores) == 0 || stores[0] == nil {
 			sendErr("PREPARED_UNAVAILABLE", errors.New("desktop prepared store unavailable"))
 			return
@@ -1929,6 +1949,16 @@ func (e *desktopModelSourceExecutor) handlePrepared(ctx context.Context, frame D
 		return nil, errors.New("desktop prepared request expired or unavailable")
 	}
 	switch frame.Method {
+	case "ai.turn.prepared.count":
+		counter, ok := entry.turn.(flprovider.PreparedInputCounter)
+		usable := !entry.closed && !entry.streamed
+		store.mu.Unlock()
+		if ok && usable {
+			if n, available := counter.CountPreparedInput(ctx); available && n >= 0 {
+				return desktopPreparedCount{Tokens: &n, Fingerprint: entry.turn.RenderedPayloadFingerprint()}, nil
+			}
+		}
+		return desktopPreparedCount{}, nil
 	case "ai.turn.prepared.release":
 		delete(store.entries, operation.Handle)
 		store.bytes -= entry.size

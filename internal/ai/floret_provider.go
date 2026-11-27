@@ -400,6 +400,13 @@ func (p *preparedFloretModelRequest) RenderedPayloadFingerprint() string {
 	return p.fingerprint
 }
 
+func (p *preparedFloretModelRequest) CountPreparedInput(ctx context.Context) (int64, bool) {
+	if c, ok := p.transport.(flprovider.PreparedInputCounter); ok {
+		return c.CountPreparedInput(ctx)
+	}
+	return 0, false
+}
+
 func (p *preparedFloretModelRequest) Close() error {
 	if p == nil {
 		return nil
