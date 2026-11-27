@@ -286,6 +286,27 @@ describe('Flower scroll tail controller', () => {
     expect(metrics.scrollTop()).toBe(1120);
     controller.dispose();
   });
+  it('spends only the clipped portion of a wheel when history grows at a partially scrollable edge', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ reducedMotionPreferred: () => true, canReadBefore: () => true,
+      requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+    const metrics = createViewport(120);
+    let documentTop = 20;
+    const title = { isConnected: true, closest: () => null, getBoundingClientRect: () => ({ top: documentTop - metrics.scrollTop(), height: 24 }) } as unknown as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (value: unknown) => value === title });
+    controller.bind(metrics.viewport);
+    controller.onWheel({ target: metrics.viewport, deltaY: -80 } as unknown as WheelEvent);
+    controller.preserveLayoutAnchor(title);
+    metrics.setScrollTop(0);
+    controller.onScroll();
+    documentTop += 120;
+    metrics.setScrollHeight(240);
+    controller.flushLayout(false);
+    raf.flushAll();
+    expect(metrics.scrollTop()).toBe(60);
+    controller.dispose();
+  });
+
   it('keeps native input when reserved space has no new reading target', () => {
     const { controller, raf } = createController();
     const metrics = createViewport(2000);

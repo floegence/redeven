@@ -73,9 +73,11 @@ export function createFlowerScrollTailController(
   // Only the part of an upward wheel clamped by the loaded history edge.
   // Prepending restores the anchor first, then spends this input distance.
   let pendingHistoryWheel = 0;
+  let nativeHistoryWheel = 0;
+  let partialHistoryWheel = false;
   let historyWheelTimestamp: number | undefined;
   let historyWheelDeadline = 0;
-  const clearHistoryWheel = () => { pendingHistoryWheel = 0; historyWheelTimestamp = undefined; historyWheelDeadline = 0; };
+  const clearHistoryWheel = () => { pendingHistoryWheel = nativeHistoryWheel = 0; partialHistoryWheel = false; historyWheelTimestamp = undefined; historyWheelDeadline = 0; };
   const expireWaitingWheel = () => {
     if (pendingHistoryWheel && historyWheelTimestamp === undefined && performance.now() >= historyWheelDeadline) clearHistoryWheel();
   };
@@ -266,7 +268,11 @@ export function createFlowerScrollTailController(
   };
   const advanceReadingAnchor = (delta: number) => {
     if (!anchor?.reading || !delta) return;
-    if (delta < 0) pendingHistoryWheel = Math.max(0, pendingHistoryWheel + delta);
+    if (delta < 0 && pendingHistoryWheel) {
+      const native = Math.min(-delta, nativeHistoryWheel);
+      nativeHistoryWheel -= native;
+      pendingHistoryWheel = Math.max(0, pendingHistoryWheel + delta + native);
+    }
     anchor.top -= delta;
     for (const fallback of anchor.fallbacks ?? []) fallback.top -= delta;
   };
@@ -652,11 +658,15 @@ export function createFlowerScrollTailController(
   const onWheel = (event: WheelEvent) => {
     if (event.defaultPrevented || event.ctrlKey || event.deltaY === 0 || !ownsScrollInput(event.target, event.deltaY)) return;
     if (event.deltaY > 0) { clearHistoryWheel(); }
+    const before = node?.scrollTop ?? 0;
     startUserScroll(event.deltaY);
     if (node && event.deltaY < 0 && !followingLatest() && options.canReadBefore?.()) {
       const pixels = -event.deltaY * (event.deltaMode === 2 ? node.clientHeight : event.deltaMode === 1 ? parseFloat(getComputedStyle(node).lineHeight) || 16 : 1);
       expireWaitingWheel();
-      pendingHistoryWheel += Math.max(0, pixels - node.scrollTop);
+      const native = Math.min(pixels, Math.max(0, before - (pendingHistoryWheel ? nativeHistoryWheel : 0)));
+      partialHistoryWheel = Boolean(pendingHistoryWheel && partialHistoryWheel || native > 0 && pixels > native);
+      nativeHistoryWheel = (pendingHistoryWheel ? nativeHistoryWheel : 0) + native;
+      pendingHistoryWheel += pixels - native;
       historyWheelDeadline = performance.now() + HISTORY_WHEEL_CONTINUITY_MS;
     }
   };
@@ -757,7 +767,8 @@ export function createFlowerScrollTailController(
       } else scheduleLayout();
     };
     const onScrollEnd = () => {
-      if (userScroll?.moved || historyWheelTimestamp === undefined) clearHistoryWheel();
+      const clipped = partialHistoryWheel && pendingHistoryWheel > 0 && performance.now() < historyWheelDeadline;
+      if (!clipped && (userScroll?.moved || historyWheelTimestamp === undefined)) clearHistoryWheel();
       endUserScroll();
     };
     document.addEventListener('pointerup', onRelease, true);
