@@ -36,7 +36,7 @@ type TimelineProps = Readonly<{
   sequenceGaps?: ReadonlyMap<string, HistoryReadingGap>;
   missingEvents?: readonly Readonly<{ after: number; before: number }>[];
   renderBefore?: (entry: Accessor<FlowerTimelineEntry>) => JSX.Element;
-  onDisclosure?: () => void;
+  onDisclosure?: (openedRequest?: string) => void;
   onSequenceDemand?: (group: FlowerToolSequence, expanded: boolean) => void;
   renderInside?: (entry: Accessor<FlowerTimelineEntry>) => JSX.Element;
   renderEntry: (entry: Accessor<FlowerTimelineEntry>, visible: Accessor<boolean>) => JSX.Element;
@@ -425,7 +425,8 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     const toggle = (button: HTMLButtonElement) => {
       const current = group();
       if (!current || current.disclosure === 'none') return;
-      props.onDisclosure?.();
+      const owner = entry();
+      props.onDisclosure?.(!turnExpanded() && requestRow() && owner.type === 'message' ? owner.message.id : undefined);
       if (turnExpanded()) {
         const focus = document.activeElement;
         if (current.processKeys.some((id) => focus && nodes.get(id)?.contains(focus))) button.focus({ preventScroll: true });

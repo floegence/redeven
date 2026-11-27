@@ -114,7 +114,7 @@ export function historyReadingSelection(retained: readonly string[], page: reado
   return combined.filter(id => candidates.has(id));
 }
 
-export type HistoryReadingGap = Readonly<{ beforeID: string; afterID: string; first: number; last: number; height: number; folded?: boolean;
+export type HistoryReadingGap = Readonly<{ beforeID: string; afterID: string; first: number; last: number; height: number; folded?: boolean; requestGap?: boolean;
   sequence?: Readonly<{ turnID: string; runID: string }>;
 }>;
 type Member = Readonly<{ id: string; ordinal: number }>;
@@ -161,7 +161,7 @@ export function measureHistoryReadingHeights(viewport: HTMLElement | undefined, 
 // grows with all previously visited history. Ordinals are public membership
 // positions, not journal depths, so hidden control records cannot create gaps.
 export function historyReadingGaps(previous: readonly Member[], next: readonly Member[], gaps: readonly HistoryReadingGap[],
-  heights: ReadonlyMap<string, number>, skipped?: FlowerHistoryWindow['skipped_range'], proofs: FlowerHistoryWindow['sequence_gaps'] = []): readonly HistoryReadingGap[] {
+  heights: ReadonlyMap<string, number>, skipped?: FlowerHistoryWindow['skipped_range'], proofs: FlowerHistoryWindow['sequence_gaps'] = [], requestID?: string): readonly HistoryReadingGap[] {
   const result: HistoryReadingGap[] = [];
   const positions = new Map(next.map(item => [item.id, item.ordinal]));
   const certified = gaps.filter(gap => (gap.folded || gap.sequence) && positions.get(gap.beforeID) === gap.first - 1
@@ -184,7 +184,8 @@ export function historyReadingGaps(previous: readonly Member[], next: readonly M
     const continuity = proof
       ? { turnID: proof.turn_id, runID: proof.run_id } : prior?.sequence;
     const folded = inRange || Boolean(prior?.folded || continuity);
-    result.push({ beforeID: before.id, afterID: after.id, first, last, height, ...(folded ? { folded: true } : {}),
+    const requestGap = !folded && (before.id === requestID || gaps.some(gap => gap.requestGap && gap.beforeID === before.id && gap.afterID === after.id));
+    result.push({ beforeID: before.id, afterID: after.id, first, last, height, ...(folded ? { folded: true } : {}), ...(requestGap ? { requestGap: true } : {}),
       ...(continuity ? { sequence: continuity } : {}) });
   }
   return result;

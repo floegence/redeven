@@ -466,10 +466,10 @@ func TestFlowerCPUQualification(t *testing.T) {
 					}
 				}
 			case "history_page":
-				var input flruntime.ThreadItemPageInput
+				var input FlowerReadingPageInput
 				err = json.NewDecoder(r.Body).Decode(&input)
 				if err == nil {
-					value, err = service.GetFlowerHistoryPage(r.Context(), meta, id, input)
+					value, err = service.GetFlowerReadingPage(r.Context(), meta, id, input)
 				}
 
 			case "history_release":

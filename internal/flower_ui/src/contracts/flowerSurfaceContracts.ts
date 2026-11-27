@@ -1816,6 +1816,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   loadThread: (threadID: string, signal: AbortSignal) => Promise<FlowerThreadView>;
   releaseHistory?: (threadID: string, input: { observer_id: string; reading_revision: number; subagent?: boolean }) => Promise<void>;
   loadHistoryPage?: (threadID: string, input: FlowerHistoryPageRequest, signal: AbortSignal) => Promise<FlowerHistoryPage>;
+  loadTurnRequest?: (threadID: string, input: FlowerHistoryPageRequest, signal: AbortSignal) => Promise<FlowerHistoryPage | null>;
   loadHistory?: (threadID: string, input: FlowerHistoryRequest, signal: AbortSignal) => Promise<FlowerThreadView>;
   loadActivityValue?: (threadID: string, input: FlowerActivityValueRequest, signal: AbortSignal) => Promise<FlowerActivityValue>;
   loadActivityStructure?: (threadID: string, input: FlowerActivityStructureRequest, signal: AbortSignal) => Promise<FlowerActivityStructurePage>;

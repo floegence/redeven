@@ -20,8 +20,8 @@ async function api(op: string, threadID = id, body?: unknown, signal?: AbortSign
   if (!response.ok) throw Object.assign(new Error(await response.text()), { status: response.status });
   const value = await response.json();
   // The product HTTP boundary adds viewer-owned read metadata after Service.
-  if (!liveReadState && value.thread) value.thread = { ...value.thread, read_status: readStatus };
-  if (!liveReadState && value.threads) value.threads = value.threads.map((thread: object) => ({ ...thread, read_status: readStatus }));
+  if (!liveReadState && value?.thread) value.thread = { ...value.thread, read_status: readStatus };
+  if (!liveReadState && value?.threads) value.threads = value.threads.map((thread: object) => ({ ...thread, read_status: readStatus }));
   return value;
 }
 const defaults = streamingFixture().adapter;

@@ -5354,12 +5354,12 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, requestLimit))
 			dec.DisallowUnknownFields()
 			if action == "history-page" {
-				var input flruntime.ThreadItemPageInput
+				var input ai.FlowerReadingPageInput
 				if err := dec.Decode(&input); err != nil || input.ThreadID != "" || dec.Decode(&struct{}{}) != io.EOF {
 					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid history page"})
 					return
 				}
-				page, err := aiSvc.GetFlowerHistoryPage(r.Context(), meta, threadID, input)
+				page, err := aiSvc.GetFlowerReadingPage(r.Context(), meta, threadID, input)
 				if err != nil {
 					writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
 					return
