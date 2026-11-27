@@ -3,6 +3,7 @@ import './flower-feature.css';
 import { commands, page, userEvent } from 'vitest/browser';
 import { createRoot, createSignal } from 'solid-js';
 import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
+import { createHistoryLoadingScope } from '../../../../flower_ui/src/FlowerHistoryLoading';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
@@ -190,6 +191,27 @@ async function mountChild(count = 330, _varied = false, sealed = false) {
 }
 
 describe('continuous history navigation', () => {
+  it('keeps gap prefetch quiet until missing content blocks the viewport', async () => {
+    const viewport = document.createElement('div');
+    viewport.style.cssText = 'position:fixed;top:0;height:300px;width:400px;overflow:auto';
+    const spacer = document.createElement('div');
+    spacer.style.height = '450px';
+    const gap = document.createElement('div');
+    gap.dataset.flowerHistoryGap = '';
+    gap.style.height = '300px';
+    viewport.append(spacer, gap);
+    document.body.append(viewport);
+    const { scope, dispose } = createRoot(dispose => ({ scope: createHistoryLoadingScope(() => true), dispose }));
+    try {
+      scope.read(viewport, 'gap');
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(scope.visible()).toBe(false);
+      viewport.scrollTop = 450;
+      await waitFor(() => scope.visible());
+      viewport.scrollTop = 0;
+      await waitFor(() => !scope.visible());
+    } finally { dispose(); viewport.remove(); }
+  });
   it.each(['before', 'after'] as const)('keeps sparse history boundaries reachable without inserting empty reading space (%s)', async direction => {
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'sparse-reader', messages: [] });

@@ -10,16 +10,23 @@ export function createHistoryLoadingScope(readingPage: () => boolean) {
     const background = count() ? undefined : edge();
     if (!background && !count() && !readingPage()) { setVisible(false); return; }
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const blocked = () => {
+      if (!background) return true;
+      const { viewport, direction } = background;
+      if (direction !== 'gap') return (direction === 'after' ? viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop : viewport.scrollTop) <= 2;
+      const bounds = viewport.getBoundingClientRect();
+      return bounds.height > 0 && [...viewport.querySelectorAll('[data-flower-history-gap]')].some(node => {
+        const rect = node.getBoundingClientRect();
+        return Math.min(rect.bottom, bounds.bottom) - Math.max(rect.top, bounds.top) >= bounds.height / 2;
+      });
+    };
     const evaluate = () => {
-      if (background) {
-        const { viewport, direction } = background;
-        if (direction !== 'gap' && (direction === 'after' ? viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop : viewport.scrollTop) > 2) {
-          clearTimeout(timer); timer = undefined;
-          setVisible(false);
-          return;
-        }
+      if (!blocked()) {
+        clearTimeout(timer); timer = undefined;
+        setVisible(false);
+        return;
       }
-      timer ??= setTimeout(() => setVisible(true), background ? 350 : 150);
+      timer ??= setTimeout(() => { timer = undefined; setVisible(blocked()); }, background ? 350 : 150);
     };
     evaluate();
     background?.viewport?.addEventListener('scroll', evaluate, { passive: true });

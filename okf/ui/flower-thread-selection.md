@@ -38,6 +38,8 @@ Floret owns summaries/windows/bodies. ThreadCache has12entries and one bounded c
 
 # Boundaries
 
+Floret owns the bounded cache of verified host-work bindings used to compute stop eligibility. The host still reauthorizes all targets; no cached display result grants control. Gap prefetch does not show a reading notice unless missing space actually obstructs the viewport at the feedback deadline.
+
 Published Floret source locators reduce execution preparation reads. Host retains windows/visibility/input state; older-history first-use preparation yields between cancellable transactions, separate from transcript readiness and never permission for full-history UI reads. Qualification uses checksummed published modules, no sibling wiring. Vocabulary-scoped digest-only token cache changes no attribution/budgets/storage.
 
 [Sidebar](flower-thread-sidebar.md) owns rows/rename/pending/pins; detail completion never marks unseen content read. View/Summary remain upstream. summary_unavailable preserves known history read-only; cold selection invents no detail/title/time, late marker cancels preparation, healthy replacement restores selection. Transient failures retain demand with capped backoff; elapsed time cannot fail connected slow reads.

@@ -23871,7 +23871,7 @@
         "title": "Flower conversation selection and detail reads",
         "type": "UI Contract"
       },
-      "body_length": 7970,
+      "body_length": 8271,
       "summary": "Acknowledge navigation before transcript work. One loader owns select/reselect/reconnect/retry; position transcript/active sequence before reveal. Restored labels/groups/turns are static; folded turns cannot block readiness and manual folds retain labels.",
       "sections": [
         {
@@ -23885,8 +23885,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Published Floret source locators reduce execution preparation reads. Host retains windows/visibility/input state; older-history first-use preparation yields between cancellable transactions, separate from transcript readiness and never permission for full-history UI reads. Qualification uses checksummed published modules, no sibling wiring. Vocabulary-scoped digest-only token cache changes no attribution/budgets/storage.\n\n[Sidebar](flower-thread-sidebar.md) owns rows/rename/pending/pins; detail completion never marks unseen content read. View/Summary remain upstream. summary_unavailable preserves known history read-only; cold selection invents no detail/title/time, late marker cancels preparation, healthy replacement restores selection. Transient failures retain demand with capped backoff; elapsed time cannot fail connected slow reads.",
-          "char_count": 847
+          "body": "Floret owns the bounded cache of verified host-work bindings used to compute stop eligibility. The host still reauthorizes all targets; no cached display result grants control. Gap prefetch does not show a reading notice unless missing space actually obstructs the viewport at the feedback deadline.\n\nPublished Floret source locators reduce execution preparation reads. Host retains windows/visibility/input state; older-history first-use preparation yields between cancellable transactions, separate from transcript readiness and never permission for full-history UI reads. Qualification uses checksummed published modules, no sibling wiring. Vocabulary-scoped digest-only token cache changes no attribution/budgets/storage.\n\n[Sidebar](flower-thread-sidebar.md) owns rows/rename/pending/pins; detail completion never marks unseen content read. View/Summary remain upstream. summary_unavailable preserves known history read-only; cold selection invents no detail/title/time, late marker cancels preparation, healthy replacement restores selection. Transient failures retain demand with capped backoff; elapsed time cannot fail connected slow reads.",
+          "char_count": 1148
         },
         {
           "id": "evidence",
@@ -26293,5 +26293,5 @@
       ]
     }
   ],
-  "source_sha256": "526d73f6a06533b57f45d6d24ac0a48dd2937c287bf053ed41b21d6d8ee79ddc"
+  "source_sha256": "9a25c5def986d7d03e81efa823513cb7afe1a31923c58353fae13e498d7e9cd0"
 }
