@@ -230,18 +230,15 @@ func TestFlowerFactsRebindAdmitsHealthyReadersWhileSummaryRecoveryIsPending(t *t
 
 func TestFlowerFactsRebindDoesNotWaitForObsoleteRecoveryRead(t *testing.T) {
 	service := newSendTurnTestServiceWithActivation(t, true)
-	thread, err := service.CreateThread(t.Context(), testSendTurnMeta(), "A", "", "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := &pendingRecoveryRuntime{flowerRecoveryRuntime: &flowerRecoveryRuntime{ThreadService: service.threadRuntime}, thread: identity.ThreadID(thread.ThreadID), blocked: make(chan struct{}), resume: make(chan struct{})}
+	const recoveryOnlyID = "held-recovery-thread"
+	source := &pendingRecoveryRuntime{flowerRecoveryRuntime: &flowerRecoveryRuntime{ThreadService: service.threadRuntime}, thread: recoveryOnlyID, blocked: make(chan struct{}), resume: make(chan struct{})}
 	defer close(source.resume)
 	service.threadRuntime = source
 	if err := service.Activate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	service.workloadMu.Lock()
-	service.workloadLeases["held"] = &aiWorkloadLease{accepted: true, threadID: thread.ThreadID, release: func() {}}
+	service.workloadLeases["held"] = &aiWorkloadLease{accepted: true, threadID: recoveryOnlyID, release: func() {}}
 	service.workloadMu.Unlock()
 	source.reject.Store(true)
 	source.blockOnce.Store(true)
@@ -255,6 +252,10 @@ func TestFlowerFactsRebindDoesNotWaitForObsoleteRecoveryRead(t *testing.T) {
 		t.Fatal("recovery did not start")
 	}
 	source.mu.Lock()
+	if len(source.subscriptions) != 2 {
+		source.mu.Unlock()
+		t.Fatal("cleanup began without a replacement facts subscription")
+	}
 	second := source.subscriptions[1]
 	source.mu.Unlock()
 	second.Close()
