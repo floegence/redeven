@@ -68,7 +68,7 @@ func (s *Service) readFlowerTurnRequest(ctx context.Context, scope threadquery.S
 		return nil, nil
 	}
 	question := page.Items[0]
-	if question.Kind != flruntime.ThreadItemUser || question.Live || question.Ordinal+1 != span.FirstOrdinal || question.TurnID != span.TurnID || question.RunID != span.RunID || len(page.Turns) != 1 || page.Turns[0].EndedAt == nil || page.Turns[0].RunID != span.RunID || page.Turns[0].TurnID != span.TurnID {
+	if question.Kind != flruntime.ThreadItemUser || question.Live || question.Ordinal+1 != span.FirstOrdinal || question.TurnID != span.TurnID || question.RunID != span.RunID || len(page.Turns) != 1 || page.Turns[0].EndedAt == nil || page.Turns[0].TurnID != span.TurnID {
 		return nil, nil
 	}
 	if raw, err := json.Marshal(page); err != nil || len(raw) > 8<<10 {

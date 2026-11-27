@@ -24,7 +24,7 @@ func (probe *requestLookupProbe) ItemPage(_ context.Context, scope threadquery.S
 }
 
 func TestFlowerTurnRequestPreview(t *testing.T) {
-	for _, mode := range []string{"mixed", "approval", "waiting", "uncertain", "stale", "wrong-run", "nonadjacent", "unsettled", "oversize", "deadline"} {
+	for _, mode := range []string{"mixed", "retried", "approval", "waiting", "uncertain", "stale", "wrong-run", "wrong-turn", "nonadjacent", "unsettled", "oversize", "deadline"} {
 		t.Run(mode, func(t *testing.T) {
 			ended := time.Now()
 			input := flruntime.ThreadItemPageInput{ThreadID: "thread", AncestorLeafID: "leaf", AnchorID: "edge", Direction: flruntime.ThreadWindowBefore, Limit: 1, PreviewBytes: 1024}
@@ -34,6 +34,10 @@ func TestFlowerTurnRequestPreview(t *testing.T) {
 			probe.page = flruntime.ThreadItemPage{ThreadID: "thread", LeafID: "leaf", HasAfter: true, Items: []flruntime.ThreadItem{{ID: "question", Kind: flruntime.ThreadItemUser, Ordinal: 2, TurnID: "turn", RunID: "run"}}, Turns: []flruntime.ThreadTurn{{TurnID: "turn", RunID: "run", EndedAt: &ended}}}
 			pages := 1
 			switch mode {
+			case "retried":
+				probe.page.Turns[0].RunID = "later-attempt"
+			case "wrong-turn":
+				probe.page.Turns[0].TurnID = "different-turn"
 			case "approval":
 				probe.span.Facts |= flruntime.ThreadItemRangeApproval
 				pages = 0
@@ -59,7 +63,7 @@ func TestFlowerTurnRequestPreview(t *testing.T) {
 			}
 			service := Service{threadRuntime: probe}
 			page, err := service.readFlowerTurnRequest(t.Context(), threadquery.Scope{Authority: "reader"}, input)
-			if err != nil || (page != nil) != (mode == "mixed") || probe.ranges != 1 || probe.pages != pages {
+			if err != nil || (page != nil) != (mode == "mixed" || mode == "retried") || probe.ranges != 1 || probe.pages != pages {
 				t.Fatalf("accepted=%v reads=%d/%d err=%v", page != nil, probe.ranges, probe.pages, err)
 			}
 		})

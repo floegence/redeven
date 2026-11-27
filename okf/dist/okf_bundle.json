@@ -23871,7 +23871,7 @@
         "title": "Flower conversation selection and detail reads",
         "type": "UI Contract"
       },
-      "body_length": 7624,
+      "body_length": 7970,
       "summary": "Acknowledge navigation before transcript work. One loader owns select/reselect/reconnect/retry; position transcript/active sequence before reveal. Restored labels/groups/turns are static; folded turns cannot block readiness and manual folds retain labels.",
       "sections": [
         {
@@ -23892,8 +23892,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "internal/flower_ui/src/threadDetailLoader.test.ts and continuous-history/browser suites verify these boundaries.",
-          "char_count": 112
+          "body": "`threadDetailLoader.test.ts` and the continuous-history browser suite cover selection and retry. A retried turn's latest run can differ from the request and range's original run. Register clipped wheel distance before a ready page moves the anchor. For a frozen incident, run `scripts/qualify_flower_folded_request.mjs --fixture=... --request-ordinal=... --output=...`; it verifies visible request text after one trusted wheel, not just DOM or HTTP presence.",
+          "char_count": 458
         }
       ],
       "snippet": "Acknowledge navigation before transcript work. One loader owns select/reselect/reconnect/retry; position transcript/active sequence before reveal. Restored labels/groups/turns are static; folded turns cannot block readiness and manual folds",
@@ -26293,5 +26293,5 @@
       ]
     }
   ],
-  "source_sha256": "45ca4ab5aa8047a0e6fd85b6d518c92b6177f2ad22d89dd033dcbfec36feeeca"
+  "source_sha256": "670fd783077c23d82d4159f5f8dea41ce552951377d6154834609f1dd51375a9"
 }

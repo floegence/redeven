@@ -4802,7 +4802,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!props.adapter.loadTurnRequest || !edge || !leaf || !window.has_before) return;
       const anchor = threadCache().runtimeItem(tid, edge);
       if (!anchor || anchor.live || !['tool', 'thinking', 'assistant'].includes(anchor.kind)
-        || !surface()?.turns?.some(turn => turn.turn_id === anchor.turn_id && turn.run_id === anchor.run_id && turn.ended_at)) return;
+        || !surface()?.turns?.some(turn => turn.turn_id === anchor.turn_id && turn.ended_at)) return;
       const key = JSON.stringify([tid, leaf, edge, liveTransport.connectionEpoch()]);
       if (slot?.key !== key) {
         clear();
@@ -4930,7 +4930,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setHistoryBusy(true); setHistoryError('');
     try {
       let interest = gap ? input : foldedReading(tid, viewport, input, protectedIDs);
-      if (await mainRequestPreview.consume(tid, window, interest)) return;
+      if (interest.skip_folded === 'turn' && props.adapter.loadTurnRequest && await mainRequestPreview.consume(tid, window, interest)) return;
       signal.throwIfAborted();
       const quiet = hasReadingTail(window, historyReadingInput);
       if (input.anchor_id && (quiet || !interest.skip_folded)) {

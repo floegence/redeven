@@ -270,7 +270,8 @@ describe('continuous history navigation', () => {
     const answer = mode === 'full' ? 'A long paragraph.\n\n'.repeat(80) : mode === 'reported'
       ? 'The change is ready.\n\n- Published the upstream fix.\n- Integrated the change locally.\n- Verified the large output.\n- Confirmed the history survived restart.\n- Removed the merged worktree.\n\nNo remote changes were made.' : 'The change is ready.';
     items.push({ id: 'conclusion', kind: 'assistant', text: answer, ordinal: items.length + 1 });
-    for (const item of items) Object.assign(item, { turn_id: 'work', run_id: 'work', canonical_ordinal: item.ordinal });
+    const latestRun = mode === 'mixed' ? 'retried' : 'work';
+    for (const item of items) Object.assign(item, { turn_id: 'work', run_id: item.id === 'conclusion' ? latestRun : 'work', canonical_ordinal: item.ordinal });
     const history = vi.fn(async (id: string, request: FlowerHistoryRequest) => {
       if (id === peer.thread_id) return liveBootstrap(peer);
       const selected = request.anchor_id ? selectPage(items, request) : items.slice(-50);
@@ -281,7 +282,7 @@ describe('continuous history navigation', () => {
         opening_page: { thread_id: id, leaf_id: 'folded-leaf', ...pageBounds(items, prefix), items: prefix },
       } : {};
       const current: FlowerRuntimeCurrentView = { thread_id: id, view_version: 1, activity: 'idle', items: selected,
-        window: { ...pageBounds(items, selected, request), leaf_id: 'folded-leaf', ...opening }, turns: [{ turn_id: 'work', run_id: 'work', started_at: '2026-10-01T00:00:00Z', ended_at: '2026-10-01T01:21:00Z', outcome: 'completed', elapsed_ms: 4860000, waiting_ms: 0, work_duration_ms: 4860000, final_item_ids: selected.filter(item => item.id === 'conclusion').map(item => item.id), final_boundary_complete: true }] };
+        window: { ...pageBounds(items, selected, request), leaf_id: 'folded-leaf', ...opening }, turns: [{ turn_id: 'work', run_id: latestRun, started_at: '2026-10-01T00:00:00Z', ended_at: '2026-10-01T01:21:00Z', outcome: 'completed', elapsed_ms: 4860000, waiting_ms: 0, work_duration_ms: 4860000, final_item_ids: selected.filter(item => item.id === 'conclusion').map(item => item.id), final_boundary_complete: true }] };
       return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
     });
     const turnRequest = vi.fn(async () => ({ thread_id: seed.thread_id, leaf_id: 'folded-leaf', ...pageBounds(items, items.slice(0, 1)), items: items.slice(0, 1) }));
@@ -346,8 +347,13 @@ describe('continuous history navigation', () => {
       if (mode === 'fill') expect(editor.value).toBe('Keep this draft');
       if (mode === 'mixed') {
         expect(row('question')).toBeNull();
-        viewport.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -80 }));
-        await waitFor(() => Boolean(row('question')));
+        const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+        await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: -640, preserveScroll: true });
+        await waitFor(() => {
+          const body = row('question')?.querySelector('.flower-message-block-stack-user')?.getBoundingClientRect();
+          const bounds = viewport.getBoundingClientRect();
+          return Boolean(body && body.height > 0 && Math.min(body.bottom, bounds.bottom) - Math.max(body.top, bounds.top) >= Math.min(24, body.height));
+        });
         expect(turnRequest).toHaveBeenCalledOnce();
         expect(history).toHaveBeenCalledOnce();
         expect(row('question')!.textContent).toContain('What changed?');

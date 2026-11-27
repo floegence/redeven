@@ -32,7 +32,7 @@ try {
         })().catch(() => errors.push('response')));
       });
       await page.goto(`${fixture.url}/?window=1&thread=${encodeURIComponent(fixture.thread)}`);
-      await page.waitForFunction(id => document.querySelector('main')?.dataset.flowerSelectedThreadId === id && !document.querySelector('[data-flower-tail-preparing="true"]') && document.querySelector('[data-flower-message-role="assistant"] .flower-chat-md-content'), fixture.thread);
+      await page.waitForFunction(id => document.querySelector('main')?.dataset.flowerSelectedThreadId === id && !document.querySelector('[data-flower-tail-preparing="true"]') && document.querySelector('.flower-chat-transcript :is([data-flower-message-role="assistant"] .flower-chat-md-content, .flower-failure-label)'), fixture.thread);
       const readyMs = await page.evaluate(() => performance.now());
       const viewport = page.locator('.flower-chat-transcript');
       const bounds = await viewport.boundingBox();

@@ -658,17 +658,19 @@ export function createFlowerScrollTailController(
   const onWheel = (event: WheelEvent) => {
     if (event.defaultPrevented || event.ctrlKey || event.deltaY === 0 || !ownsScrollInput(event.target, event.deltaY)) return;
     if (event.deltaY > 0) { clearHistoryWheel(); }
-    const before = node?.scrollTop ?? 0;
-    startUserScroll(event.deltaY);
-    if (node && event.deltaY < 0 && !followingLatest() && options.canReadBefore?.()) {
+    // The intent callback may synchronously prepend a ready page and move its anchor.
+    if (node && event.deltaY < 0 && options.canReadBefore?.()) {
       const pixels = -event.deltaY * (event.deltaMode === 2 ? node.clientHeight : event.deltaMode === 1 ? parseFloat(getComputedStyle(node).lineHeight) || 16 : 1);
       expireWaitingWheel();
-      const native = Math.min(pixels, Math.max(0, before - (pendingHistoryWheel ? nativeHistoryWheel : 0)));
+      const native = Math.min(pixels, Math.max(0, node.scrollTop - (pendingHistoryWheel ? nativeHistoryWheel : 0)));
       partialHistoryWheel = Boolean(pendingHistoryWheel && partialHistoryWheel || native > 0 && pixels > native);
       nativeHistoryWheel = (pendingHistoryWheel ? nativeHistoryWheel : 0) + native;
       pendingHistoryWheel += pixels - native;
       historyWheelDeadline = performance.now() + HISTORY_WHEEL_CONTINUITY_MS;
     }
+    startUserScroll(event.deltaY);
+    if (pendingHistoryWheel && followingLatest()) clearHistoryWheel();
+    else if (pendingHistoryWheel) requestFrame();
   };
   const activateDisclosure = (title: HTMLElement) => {
     clearHistoryWheel();

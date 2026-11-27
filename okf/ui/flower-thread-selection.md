@@ -44,4 +44,4 @@ Published Floret source locators reduce execution preparation reads. Host retain
 
 # Evidence
 
-internal/flower_ui/src/threadDetailLoader.test.ts and continuous-history/browser suites verify these boundaries.
+`threadDetailLoader.test.ts` and the continuous-history browser suite cover selection and retry. A retried turn's latest run can differ from the request and range's original run. Register clipped wheel distance before a ready page moves the anchor. For a frozen incident, run `scripts/qualify_flower_folded_request.mjs --fixture=... --request-ordinal=... --output=...`; it verifies visible request text after one trusted wheel, not just DOM or HTTP presence.
