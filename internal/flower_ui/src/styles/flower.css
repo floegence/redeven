@@ -1398,6 +1398,7 @@
 .flower-side-files li { display: flex; align-items: center; gap: .375rem; max-width: 100%; min-width: 0; padding: .125rem .375rem; border-radius: .25rem; background: var(--muted); font-size: .75rem; }
 .flower-side-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flower-side-files li button { flex: none; padding: .25rem; }
+.flower-side-files li .flower-side-quote-comment { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
 .flower-side-notice { padding: .5rem .75rem; font-size: var(--floe-type-caption); overflow-wrap:anywhere; }
 @container flower-side-host (max-width: 48rem) {
   .flower-component-main[data-side-open] > [data-flower-panel="chat"] { display:none; }

@@ -23,6 +23,8 @@ Capture exact visible authorized text (terminal current screen),never hidden res
 
 **Ask in a side conversation** opens a separate draft in the parent panel. First Send captures the then-current committed parent path as reference history. The saved child shows only its own exchanges and is reached from the parent header. Its stream and reading cache never feed root navigation. Closing the panel releases observation without cancelling the run; returning opens a fresh authorized window. Narrow chat containers show one transcript at a time. Creation, replay and deletion follow the [parent-scoped membership contract](../ai/flower-thread-fork-coordination.md#parent-scoped-membership).
 
+In a saved child, Quote freezes ordered passages and comments on that child's Send. New-conversation Ask passes only selected body text. No nested side chats or selections across references, attachments or messages.
+
 ## Global Ask Flower
 
 Floe resolves nearest declared source/keyboard owner including portals, never a fallback page. Capture only visible facts. Palette/Mod+Shift+J accepts valid or empty source; open creates nothing. Repeat focuses. Retarget supersedes automatic refs/capture but retains text, model and manual files. Pending/unknown Send locks target; new editable target gets new key.

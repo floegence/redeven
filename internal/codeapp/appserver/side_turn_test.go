@@ -351,7 +351,11 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	if raw := call("POST", base+"/start", "rw", frozen, 202); raw != newAck {
 		t.Fatal("rollout lost admitted receipt")
 	}
-	call("POST", child+"/turns", "rw", `{"client_request_id":"existing-followup","input":{"text":"next question"}}`, 202)
+	const followUp = `{"client_request_id":"existing-followup","input":{"text":"next question","context_action":{
+		"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},
+		"source":{"surface":"flower_composer"},"presentation":{"label":"Flower","priority":100},"context":[
+		{"kind":"reference_snapshot","reference_snapshot":{"kind":"text","label":"Quoted passage 1","text":"child-quote-738b"}}]}}}`
+	call("POST", child+"/turns", "rw", followUp, 202)
 	for {
 		frame := nextFrame()
 		if frame.ReadingRevision == 1 && frame.ThreadID == ack.ChildID && (frame.Update != nil || frame.Current != nil) && strings.Contains(lastFrame, `"text":"next question"`) {
@@ -359,6 +363,12 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		}
 	}
 	singlePath := base + "/" + single.Data.ChildID
+	for _, path := range []string{child, parent.ThreadID, siblingPath} {
+		history := call("POST", path+"/history", "ro", `{}`, 200)
+		if strings.Contains(history, "child-quote-738b") != (path == child) {
+			t.Fatalf("continuation quote projected to the wrong history: %s", path)
+		}
+	}
 	call("DELETE", singlePath+"?force=true", "ro", "", 403)
 	call("DELETE", singlePath+"?force=true", "rw", "", 200)
 	call("GET", singlePath, "rw", "", 404)

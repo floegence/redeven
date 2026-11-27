@@ -20,6 +20,7 @@ const FlowerSurface: Component<Omit<FlowerSurfaceProps, 'draftCoordinator'>> = (
   const adapter = fixtureAdapter(props.adapter);
   return <FlowerSurfaceComponent {...props} adapter={adapter} draftCoordinator={createFlowerComposerDraftCoordinator()} />;
 };
+export { FlowerSurface as TestFlowerSurface };
 
 const fixtureAdapters = new WeakMap<TestFlowerSurfaceAdapter, FlowerSurfaceAdapter>();
 function fixtureAdapter(adapter: TestFlowerSurfaceAdapter): FlowerSurfaceAdapter {

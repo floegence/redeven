@@ -23,6 +23,13 @@ export function GlobalFlowerContextMenu(props: {
   return <FlowerAskScopes.Provider value={scopes}><ContextMenuActions enabled={props.enabled} label={props.label} zIndex={5100} portalScope="viewport"
     editing={{ labels: props.editingLabels, onError: props.onError }}
     actions={request => {
+      const privateSurface = '[data-flower-private-transcript]';
+      if (request.target.closest(privateSurface)) return [];
+      if (request.selection) {
+        const doc = request.target.ownerDocument, selection = doc.getSelection();
+        if (selection && Array.from(doc.querySelectorAll(privateSurface)).some(panel =>
+          Array.from({length:selection.rangeCount}, (_, i) => selection.getRangeAt(i)).some(range => range.intersectsNode(panel)))) return [];
+      }
       const owner = scopes.captureTarget(request.target)?.value ?? props.pageOwner?.(request.target);
       return [{ id: 'assistant.ask.flower', label: props.label, disabled: props.disabled || owner?.disabled,
         icon: () => <FlowerContextMenuIcon />, onSelect: owner ? owner.prepare(request) : props.prepare(request) }];

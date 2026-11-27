@@ -44,7 +44,7 @@ import { flowerAnswerHTML, downloadFlowerAnswer } from './chat/markdown/flowerAn
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
 import { flowerQueuedDraftReferences } from './composer/flowerQueuedDraft';
 import { flowerMessageTextForCopy } from './chat/markdown/flowerCitations';
-import { flowerDraftPrompt, flowerDraftReferenceIdentity, flowerDraftReferenceContextItem, flowerDraftReferenceDescription } from './composer/flowerDraftReferenceModel';
+import { flowerDraftContextAction, flowerDraftPrompt, flowerDraftReferenceIdentity, flowerDraftReferenceContextItem, flowerDraftReferenceDescription } from './composer/flowerDraftReferenceModel';
 import type { ThreadReferenceSnapshot } from './contextActionWire';
 import { withFlowerModelDirectory } from './modelDirectory';
 import { FlowerReadDeadlineError, FlowerRequestDeadlineError, withFlowerRequestDeadline, withFlowerReadDeadline } from './requestDeadline';
@@ -95,6 +95,8 @@ import { flowerInputHistoryEntries, flowerLatestUserMessageID } from './composer
 
 import { FlowerContextMenu } from './FlowerContextMenu';
 import { useTranscriptLauncher } from './GlobalFlowerContextMenu';
+import { isSettledPassage, transcriptPassage } from './chat/transcriptPassage';
+import { FlowerPassageQuoteDialog } from './composer/FlowerPassageQuoteDialog';
 import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAction, type FlowerDirectoryMenuAvailability } from './FlowerDirectoryMenuItems';
 import type { FlowerWorkingDirectoryOpenRequest } from './contracts/flowerSurfaceContracts';
 
@@ -5472,8 +5474,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy });
   const selectionLauncher = useTranscriptLauncher();
   const [quoteDraft, setQuoteDraft] = createSignal<{ threadID: string; text: string; comment: string; localID?: string }>();
-  const [quotePresent, setQuotePresent] = createSignal(false);
-  const displayedQuote = createMemo<ReturnType<typeof quoteDraft>>(previous => quoteDraft() ?? (quotePresent() && previous?.threadID === selectedThreadID() ? previous : undefined));
+  const quoteView = createMemo(() => {
+    const q = quoteDraft();
+    return q && { owner: q.threadID, text: q.text, comment: q.comment, editing: !!q.localID };
+  });
   const [transcriptMenu, setTranscriptMenu] = createSignal<Readonly<{
     target: FlowerWorkingDirectoryOpenRequest | null;
     bound: boolean;
@@ -5506,13 +5510,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const threadID = selectedThreadID();
     if (!threadID && !text) return;
     const messageRow = target.closest<HTMLElement>('[data-flower-message-id]');
-    const range = text && selection?.rangeCount === 1 ? selection.getRangeAt(0) : undefined;
-    const ancestor = range?.commonAncestorContainer;
-    const body = (ancestor instanceof Element ? ancestor : ancestor?.parentElement)?.closest('.flower-message-plain-text, .flower-chat-md-content');
-    const passage = Boolean(text.trim() && threadID && !props.embeddedConversation && !pendingThreadSelection()
-      && !selectedThreadDetailPending() && body?.contains(target) && body.closest('[data-flower-selectable-passage]')
-      && messageRow?.contains(body) && messageRow.dataset.flowerMessageStatus === 'complete' && !messageRow.dataset.flowerPendingMessage
-      && !Array.from(body.querySelectorAll('button, input, textarea, [aria-hidden="true"], [hidden]')).some(node => range?.intersectsNode(node)));
+    const passage = Boolean(text && threadID && !props.embeddedConversation && !pendingThreadSelection()
+      && !selectedThreadDetailPending() && messageRow?.dataset.flowerMessageStatus === 'complete' && !messageRow.dataset.flowerPendingMessage
+      && transcriptPassage(selection, target, messageRow));
     event.preventDefault();
     event.stopPropagation();
     const rect = viewport.getBoundingClientRect();
@@ -7475,18 +7475,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       consumedAttachmentLocalIDs = readyItems.map((item) => item.local_id);
       if (!submissionCurrent() || !settingsReady() || surfaceReadOnly()) return;
       try {
-        const referenceItems: ContextActionEnvelope['context'] = frozenReferences.map(flowerDraftReferenceContextItem);
-        const contextAction: ContextActionEnvelope | undefined = frozenContextAction
-          ? { ...frozenContextAction, context: [...frozenContextAction.context, ...referenceItems] }
-          : referenceItems.length > 0 ? {
-            schema_version: CONTEXT_ACTION_SCHEMA_VERSION,
-            action_id: 'assistant.ask.flower',
-            provider: 'flower',
-            target: { target_id: 'current', locality: 'auto' },
-            source: { surface: 'flower_composer' },
-            context: referenceItems,
-            presentation: { label: copy().chat.titleFallback, priority: 100 },
-          } : undefined;
+        const contextAction = flowerDraftContextAction(frozenReferences, copy().chat.titleFallback, frozenContextAction ?? undefined);
         const admittedThreadID = selectedID || scopeBinding.threadID;
         const launchInput: FlowerTurnLaunchInput = {
           submission_mode: submissionMode,
@@ -13694,8 +13683,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show
         when={thinking()}
         fallback={(
-          <div data-flower-selectable-passage={viewportScope === transcriptScroll && !message().live && !message().body_pending
-            && (message().role === 'user' || message().role === 'assistant') ? '' : undefined} class={cn(
+          <div data-flower-selectable-passage={viewportScope === transcriptScroll && isSettledPassage(message()) ? '' : undefined} class={cn(
             'flower-message-bubble',
             message().role === 'user'
               ? 'flower-message-bubble-framed'
@@ -17332,15 +17320,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </FlowerContextMenu>
         )}
       </Show>
-      <DialogPlacementProvider mode="global"><Dialog open={Boolean(quoteDraft())} title={copy().threadList.quoteHere} closeLabel={copy().computer.close}
-        presentation="dialog" onPresenceChange={setQuotePresent} onOpenChange={open => { if (!open) setQuoteDraft(undefined); }}
-        footer={<Button size="sm" variant="primary" disabled={!quoteDraft()?.comment.trim() || quoteUnavailable()} onClick={addQuote}>{displayedQuote()?.localID ? copy().threadList.save : copy().threadList.addToDraft}</Button>}>
-        <Show when={displayedQuote()}><div class="flex min-w-0 flex-col gap-3">
-          <blockquote class="m-0 max-h-32 overflow-auto whitespace-pre-wrap break-words border-l-2 border-primary/50 pl-3 text-sm text-muted-foreground">{displayedQuote()?.text}</blockquote>
-          <textarea class="min-h-20 resize-y rounded-md border bg-background p-2 text-sm" aria-label={copy().threadList.comment} placeholder={copy().threadList.comment}
-            value={displayedQuote()?.comment ?? ''} onInput={e => { const comment = e.currentTarget.value; setQuoteDraft(draft => draft && { ...draft, comment }); }} />
-        </div></Show>
-      </Dialog></DialogPlacementProvider>
+      <FlowerPassageQuoteDialog copy={copy()} owner={selectedThreadID()} quote={quoteView()} disabled={quoteUnavailable()}
+        onSave={addQuote} onComment={comment => setQuoteDraft(draft => draft && {...draft, comment})} onClose={() => setQuoteDraft(undefined)} />
       <ConfirmDialog
         open={deleteTarget() !== null}
         onOpenChange={(open) => {

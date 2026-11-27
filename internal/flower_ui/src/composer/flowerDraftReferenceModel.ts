@@ -1,4 +1,4 @@
-import type { ContextActionContextItem } from '../contextActionWire';
+import { CONTEXT_ACTION_SCHEMA_VERSION, type ContextActionContextItem, type ContextActionEnvelope } from '../contextActionWire';
 import type { FlowerComposerDraftReference } from './createFlowerComposerDraftCoordinator';
 import { normalizeFlowerComposerReferencePath } from './flowerComposerReferenceIndex';
 
@@ -22,6 +22,14 @@ export function flowerDraftReferenceContextItem(reference: FlowerComposerDraftRe
     case 'file':
     case 'directory': return { kind: 'file_path', path: reference.path, is_directory: reference.kind === 'directory' };
   }
+}
+
+export function flowerDraftContextAction(references: readonly FlowerComposerDraftReference[], label: string, existing?: ContextActionEnvelope): ContextActionEnvelope | undefined {
+  const items = references.map(flowerDraftReferenceContextItem);
+  if (existing) return {...existing, context: [...existing.context, ...items]};
+  if (!items.length) return undefined;
+  return { schema_version: CONTEXT_ACTION_SCHEMA_VERSION, action_id: 'assistant.ask.flower', provider: 'flower',
+    target: {target_id: 'current', locality: 'auto'}, source: {surface: 'flower_composer'}, context: items, presentation: {label, priority: 100} };
 }
 
 /** Quote comments are authored input. Keep them out of read-only reference text. */
