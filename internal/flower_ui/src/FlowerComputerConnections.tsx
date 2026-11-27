@@ -101,7 +101,7 @@ export function FlowerComputerConnections(props: {
       if (epoch === generation) setProfiles(value);
     }, props.copy.profileFailed, true);
   };
-  const manageProfile = (id: string, action: 'start' | 'stop') => run(async epoch => {
+  const manageProfile = (id: string, action: 'start' | 'stop' | 'retain_unresolved') => run(async epoch => {
     try {
       const value = await management()!.manageBrowserProfile!(id, action);
       if (epoch === generation) { setProfiles(value); setStopProfile(''); }
@@ -232,9 +232,12 @@ export function FlowerComputerConnections(props: {
             <div class="mt-3 space-y-2"><For each={profiles()}>{profile => <section class="flower-computer-profile-card rounded-md border border-border p-3 text-xs" aria-label={profile.id === 'browser-main' ? props.copy.profileDefault : profile.name}>
               <div class="flex flex-wrap items-center gap-2"><Globe class="size-4 shrink-0" aria-hidden="true" /><span class="min-w-0 flex-1 break-words text-xs">{profile.id === 'browser-main' ? props.copy.profileDefault : profile.name}</span>
                 <span class="text-xs text-muted-foreground">{({ running: props.copy.browserRunning, idle: props.copy.browserIdle, stopped: props.copy.stopped, failed: props.copy.browserNeedsAttention })[profile.state ?? 'stopped']}</span>
+                <Show when={profile.pages !== undefined}><span>{props.copy.browserPages}: {profile.pages}</span></Show>
+                <Show when={(profile.downloads ?? 0) > 0}><span>{props.copy.activeDownloads}: {profile.downloads}</span></Show>
                 <Show when={management()?.manageBrowserProfile}><Button size="sm" variant="outline" disabled={!mutable()} onClick={() => { if (!profile.state || profile.state === 'stopped') void manageProfile(profile.id, 'start'); else setStopProfile(profile.id); }}>{!profile.state || profile.state === 'stopped' ? props.copy.browserStart : props.copy.browserStop}</Button></Show>
               </div>
-              <Show when={stopProfile() === profile.id}><div class="mt-3 space-y-2"><p class="text-xs text-muted-foreground">{props.copy.browserStopHint}</p><div class="flex gap-2"><Button size="sm" variant="outline" disabled={!mutable()} onClick={() => void manageProfile(profile.id, 'stop')}>{props.copy.browserStop}</Button><Button size="sm" variant="ghost" disabled={!mutable()} onClick={() => setStopProfile('')}>{props.copy.cancel}</Button></div></div></Show>
+              <Show when={profile.needs_review}><div class="mt-2 flex flex-wrap items-center gap-2"><span>{props.copy.browserNeedsAttention}: {profile.needs_review}</span><Button size="sm" variant="outline" disabled={!mutable()} onClick={() => void manageProfile(profile.id, 'retain_unresolved')}>{props.copy.keepUnresolvedPages}</Button></div></Show>
+              <Show when={stopProfile() === profile.id}><div class="mt-3 space-y-2"><p class="text-xs text-muted-foreground">{props.copy.browserStopHint}</p><div class="flex gap-2"><Button size="sm" variant="outline" disabled={!mutable() || (profile.downloads ?? 0) > 0} onClick={() => void manageProfile(profile.id, 'stop')}>{props.copy.browserStop}</Button><Button size="sm" variant="ghost" onClick={() => setStopProfile('')}>{props.copy.cancel}</Button></div></div></Show>
             </section>}</For></div>
             <form class="mt-3 flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); void run(async epoch => {
             const value = await management()!.createManagedProfile!(profileName().trim());

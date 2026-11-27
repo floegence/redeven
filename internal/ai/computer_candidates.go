@@ -425,6 +425,9 @@ func (r *ComputerUseRuntime) SelectComputerCandidate(ctx context.Context, call T
 	}
 	if candidate.connection != nil {
 		connection := *candidate.connection
+		if connection.NewTab && connection.ManagedProfileID != "" {
+			connection.selection = &call
+		}
 		if !connection.NewTab {
 			tabs, tabsErr := r.candidateBrowserTabs(ctx, connection)
 			matched := false
@@ -454,6 +457,9 @@ func (r *ComputerUseRuntime) SelectComputerCandidate(ctx context.Context, call T
 			return target, err
 		}
 		target, err = r.ConnectBrowser(ctx, connection)
+		if connection.selection != nil {
+			return target, err
+		}
 		if err == nil && connection.NewTab {
 			createdTarget = target
 		}
@@ -498,8 +504,13 @@ func (r *ComputerUseRuntime) selectComputerTarget(ctx context.Context, call Targ
 	if !target.Ready {
 		return target, &targetToolPolicyError{code: targetReadinessErrorCode(target), target: target.ID, targetState: target.State, repairAction: targetRepairAction(target)}
 	}
+	return r.selectPreparedComputerTarget(ctx, call, target, nil, nil)
+}
+
+func (r *ComputerUseRuntime) selectPreparedComputerTarget(ctx context.Context, call TargetToolCall, target TargetDescriptor, staged TargetToolExecutor, tx *managedPageTransaction) (TargetDescriptor, error) {
 	call.TargetID = target.ID
 	control := r.controlForTarget(target.ID)
+	var err error
 	select {
 	case <-ctx.Done():
 		return target, ctx.Err()
@@ -507,7 +518,7 @@ func (r *ComputerUseRuntime) selectComputerTarget(ctx context.Context, call Targ
 	}
 	defer func() { <-control.gate }()
 	control.mu.Lock()
-	busy := control.threadID != "" && (control.threadID != call.ThreadID || call.RunID == "" || control.runID != "" && control.runID != call.RunID)
+	busy := control.browser != nil || control.threadID != "" && (control.threadID != call.ThreadID || call.RunID == "" || control.runID != "" && control.runID != call.RunID)
 	pauseErr := control.pauseError(call)
 	if control.permitsRecoveryContinuation(call) {
 		pauseErr = nil
@@ -528,6 +539,9 @@ func (r *ComputerUseRuntime) selectComputerTarget(ctx context.Context, call Targ
 	r.mu.RLock()
 	executor, closed := r.executors[target.ID], r.closed
 	r.mu.RUnlock()
+	if staged != nil {
+		executor = staged
+	}
 	if closed || executor == nil {
 		return target, computerTargetFailure(call, "TARGET_CONNECTION_REQUIRED")
 	}
@@ -537,14 +551,38 @@ func (r *ComputerUseRuntime) selectComputerTarget(ctx context.Context, call Targ
 		selection.Arguments = nil
 		result, selectErr := executor.ExecuteTargetTool(ctx, selection)
 		if selectErr != nil {
+			if tx != nil && takeoverResult(result, selectErr) {
+				tx.protected = true
+			}
 			return target, selectErr
 		}
 		if takeoverResult(result, nil) {
+			if tx != nil {
+				tx.protected = true
+			}
 			control.recordPause(call, result, nil)
 			return target, &targetToolPolicyError{code: "interaction_takeover_required", target: target.ID, safety: result.Safety}
 		}
 	}
-	if err = r.BindThreadTarget(ctx, call.ThreadID, target.ID); err != nil {
+	// Once binding storage is entered, an ambiguous acknowledgement must not
+	// close a page that may already be the conversation's working position.
+	if staged != nil {
+		bindings := r.computerStore(ctx)
+		if bindings == nil {
+			return target, errors.New("computer target binding store is unavailable")
+		}
+		if tx != nil {
+			tx.stage = "binding"
+			if err := tx.profile.journal.record(tx.operation, tx.native, "binding"); err != nil {
+				return target, err
+			}
+			tx.protected = true
+		}
+		err = bindings.SetComputerTarget(ctx, call.ThreadID, target.ID)
+	} else {
+		err = r.BindThreadTarget(ctx, call.ThreadID, target.ID)
+	}
+	if err != nil {
 		return target, err
 	}
 	if call.RunID != "" {
@@ -597,6 +635,12 @@ func (r *run) execComputerManagement(ctx context.Context, toolID, toolName strin
 		payload := map[string]any{"selected": false}
 		var created *computerTabCreatedError
 		if errors.As(err, &created) {
+			if created.stage != "" {
+				payload["failure_stage"] = created.stage
+			}
+			if created.cleanup != "" {
+				payload["cleanup_state"] = created.cleanup
+			}
 			payload["action_executed"] = true
 			payload["completed_actions"] = []string{"new_tab"}
 			payload["created_target"] = map[string]any{"target_id": created.targetID, "target_kind": created.targetKind}

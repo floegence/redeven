@@ -22,43 +22,51 @@ import (
 )
 
 type ComputerManagedProfile struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	State string `json:"state,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	State       string `json:"state,omitempty"`
+	Pages       *int   `json:"pages,omitempty"`
+	Downloads   *int   `json:"downloads,omitempty"`
+	NeedsReview int    `json:"needs_review,omitempty"`
 }
 
 // The Runtime owns one browser process per managed profile. Tab executors only
 // attach to an explicit page, so creating a tab never duplicates a profile lock.
 type managedBrowserReply struct {
-	Idle  *bool                `json:"idle,omitempty"`
-	ID    string               `json:"id"`
-	Error string               `json:"error"`
-	Tabs  []ComputerBrowserTab `json:"tabs"`
-	Tab   *ComputerBrowserTab  `json:"tab"`
+	Disposition string               `json:"disposition,omitempty"`
+	Idle        *bool                `json:"idle,omitempty"`
+	Pages       *int                 `json:"pages,omitempty"`
+	Downloads   *int                 `json:"downloads,omitempty"`
+	ID          string               `json:"id"`
+	Error       string               `json:"error"`
+	Tabs        []ComputerBrowserTab `json:"tabs"`
+	Tab         *ComputerBrowserTab  `json:"tab"`
 }
 type managedBrowserPending struct {
 	result chan managedBrowserReply
 	timer  *time.Timer
 }
 type managedBrowserProfile struct {
-	browser   *managedBrowserProcess
-	closeErr  error
-	idleSince time.Time
-	cmd       *exec.Cmd
-	input     io.WriteCloser
-	reader    *bufio.Reader
-	output    io.Closer
-	endpoint  string
-	done      chan struct{}
-	mu        sync.Mutex
-	writeMu   sync.Mutex
-	readOnce  sync.Once
-	closeOnce sync.Once
-	retired   bool
-	sequence  uint64
-	ready     chan []byte
-	pending   map[string]*managedBrowserPending
-	onFailure func()
+	pageTransactions bool
+	journal          *managedPageJournal
+	browser          *managedBrowserProcess
+	closeErr         error
+	idleSince        time.Time
+	cmd              *exec.Cmd
+	input            io.WriteCloser
+	reader           *bufio.Reader
+	output           io.Closer
+	endpoint         string
+	done             chan struct{}
+	mu               sync.Mutex
+	writeMu          sync.Mutex
+	readOnce         sync.Once
+	closeOnce        sync.Once
+	retired          bool
+	sequence         uint64
+	ready            chan []byte
+	pending          map[string]*managedBrowserPending
+	onFailure        func()
 }
 
 func (p *managedBrowserProfile) fault() {
@@ -202,6 +210,9 @@ func (p *managedBrowserProfile) receive(ctx context.Context, destination any) er
 	}
 }
 func (p *managedBrowserProfile) request(ctx context.Context, command string) (managedBrowserReply, error) {
+	return p.pageRequest(ctx, command, "")
+}
+func (p *managedBrowserProfile) pageRequest(ctx context.Context, command, operation string) (managedBrowserReply, error) {
 	if err := ctx.Err(); err != nil {
 		return managedBrowserReply{}, err
 	}
@@ -226,7 +237,11 @@ func (p *managedBrowserProfile) request(ctx context.Context, command string) (ma
 	})
 	p.pending[id] = request
 	p.mu.Unlock()
-	body, _ := json.Marshal(map[string]string{"id": id, "command": command})
+	message := map[string]string{"id": id, "command": command}
+	if operation != "" {
+		message["operation"] = operation
+	}
+	body, _ := json.Marshal(message)
 	_, err := p.input.Write(append(body, '\n'))
 	p.writeMu.Unlock()
 	if err != nil {
@@ -252,6 +267,12 @@ func (p *managedBrowserProfile) request(ctx context.Context, command string) (ma
 	}
 	if reply.Error != "" {
 		if command == "new_tab" {
+			if reply.Error == "PAGE_LIMIT" {
+				return reply, errors.New("managed browser page limit reached")
+			}
+			if reply.Tab != nil && reply.Tab.ID != "" {
+				return reply, errors.New("managed page preparation failed")
+			}
 			return managedBrowserReply{}, errBrowserOutcomeUnknown
 		}
 		return managedBrowserReply{}, errors.New("managed browser command failed")
@@ -320,7 +341,7 @@ func (r *ComputerUseRuntime) managedProfilesLocked() ([]ComputerManagedProfile, 
 		var profile ComputerManagedProfile
 		decoder := json.NewDecoder(bytes.NewReader(body))
 		decoder.DisallowUnknownFields()
-		if readErr != nil || len(body) > 1024 || decoder.Decode(&profile) != nil || decoder.Decode(new(any)) != io.EOF || profile.State != "" || profile.ID != entry.Name() || strings.TrimSpace(profile.Name) != profile.Name || profile.Name == "" || len(profile.Name) > 120 {
+		if readErr != nil || len(body) > 1024 || decoder.Decode(&profile) != nil || decoder.Decode(new(any)) != io.EOF || profile.State != "" || profile.Pages != nil || profile.Downloads != nil || profile.NeedsReview != 0 || profile.ID != entry.Name() || strings.TrimSpace(profile.Name) != profile.Name || profile.Name == "" || len(profile.Name) > 120 {
 			return nil, errors.New("invalid managed profile")
 		}
 		profiles = append(profiles, profile)
@@ -401,11 +422,12 @@ func (r *ComputerUseRuntime) managedProfileLocked(ctx context.Context, profileID
 	profile := &managedBrowserProfile{browser: browser, cmd: cmd, input: input, reader: bufio.NewReader(output), output: output, done: make(chan struct{})}
 	go func() { _ = cmd.Wait(); close(profile.done) }()
 	var ready struct {
-		Type     string `json:"type"`
-		Version  int    `json:"protocol_version"`
-		Error    string `json:"error"`
-		Endpoint string `json:"endpoint"`
-		Reason   string `json:"reason"`
+		PageTransactions bool   `json:"page_transactions"`
+		Type             string `json:"type"`
+		Version          int    `json:"protocol_version"`
+		Error            string `json:"error"`
+		Endpoint         string `json:"endpoint"`
+		Reason           string `json:"reason"`
 	}
 	if err := profile.receive(ctx, &ready); err != nil {
 		profile.close()
@@ -443,6 +465,14 @@ func (r *ComputerUseRuntime) managedProfileLocked(ctx context.Context, profileID
 		return nil, errors.New("managed browser endpoint identity mismatch")
 	}
 	profile.endpoint = ready.Endpoint
+	profile.pageTransactions = ready.PageTransactions
+	if ready.PageTransactions {
+		profile.journal, err = openPageJournal(directory)
+		if err != nil {
+			profile.close()
+			return nil, err
+		}
+	}
 	if r.managedProfiles == nil {
 		r.managedProfiles = make(map[string]*managedBrowserProfile)
 	}
@@ -454,9 +484,22 @@ func (r *ComputerUseRuntime) managedProfileLocked(ctx context.Context, profileID
 }
 func (r *ComputerUseRuntime) connectManagedBrowserLocked(ctx context.Context, connection ComputerBrowserConnection, targetID string) (_ TargetDescriptor, resultErr error) {
 	createdTargetID := ""
+	var transaction *managedPageTransaction
 	defer func() {
+		cleanup := ""
+		stage := ""
+		if transaction != nil {
+			cleanup = transaction.finish(resultErr == nil || transaction.protected)
+			if createdTargetID == "" && transaction.native != "" {
+				createdTargetID = targetID
+				if createdTargetID == "" {
+					createdTargetID = "managed-" + transaction.native
+				}
+			}
+			stage = transaction.stage
+		}
 		if createdTargetID != "" && resultErr != nil {
-			resultErr = &computerTabCreatedError{cause: resultErr, targetID: createdTargetID, targetKind: "browser.managed"}
+			resultErr = &computerTabCreatedError{cause: resultErr, targetID: createdTargetID, targetKind: "browser.managed", cleanup: cleanup, stage: stage}
 		}
 	}()
 	profile, err := r.managedProfileLocked(ctx, connection.ManagedProfileID)
@@ -468,12 +511,35 @@ func (r *ComputerUseRuntime) connectManagedBrowserLocked(ctx context.Context, co
 	if connection.NewTab {
 		command = "new_tab"
 	}
-	tabs, err := profile.call(ctx, command)
-	if err != nil {
-		return TargetDescriptor{}, err
+	var tabs []ComputerBrowserTab
+	if connection.NewTab && profile.pageTransactions {
+		op, startErr := profile.journal.begin(connection.selection)
+		if startErr != nil {
+			return TargetDescriptor{}, startErr
+		}
+		transaction = &managedPageTransaction{profile: profile, operation: op, stage: "create"}
+		var reply managedBrowserReply
+		reply, err = profile.pageRequest(ctx, command, transaction.operation)
+		if reply.Error == "PAGE_LIMIT" {
+			_ = profile.journal.record(op, "", "rejected")
+			transaction = nil
+			return TargetDescriptor{}, err
+		}
+		if reply.Tab != nil {
+			tabs = []ComputerBrowserTab{*reply.Tab}
+			transaction.native = reply.Tab.ID
+			if transaction.native != "" {
+				err = errors.Join(err, profile.journal.record(op, transaction.native, "pending"))
+			}
+		}
+	} else {
+		tabs, err = profile.call(ctx, command)
 	}
 	if connection.NewTab {
 		if len(tabs) == 0 || tabs[0].ID == "" {
+			if err != nil {
+				return TargetDescriptor{}, err
+			}
 			return TargetDescriptor{}, errBrowserOutcomeUnknown
 		}
 		createdTargetID = targetID
@@ -481,13 +547,23 @@ func (r *ComputerUseRuntime) connectManagedBrowserLocked(ctx context.Context, co
 			createdTargetID = "managed-" + tabs[0].ID
 		}
 	}
+	if err != nil {
+		return TargetDescriptor{}, err
+	}
+	if transaction != nil {
+		transaction.stage = "inventory"
+	}
+	nativeCreated := ""
+	if connection.NewTab {
+		nativeCreated = tabs[0].ID
+	}
 	tabs, err = r.browserInventoryPrivacy(ctx, profile.endpoint, tabs)
 	if err != nil {
 		return TargetDescriptor{}, err
 	}
 	var chosen *ComputerBrowserTab
 	for i := range tabs {
-		if connection.NewTab || tabs[i].ID == connection.TabID {
+		if connection.NewTab && tabs[i].ID == nativeCreated || !connection.NewTab && tabs[i].ID == connection.TabID {
 			chosen = &tabs[i]
 			break
 		}
@@ -499,6 +575,12 @@ func (r *ComputerUseRuntime) connectManagedBrowserLocked(ctx context.Context, co
 		return TargetDescriptor{}, &targetToolPolicyError{code: "target_selection_stale"}
 	}
 	if existing := r.managedTabTargetID(profile.endpoint, chosen.ID); existing != "" {
+		if connection.NewTab {
+			if transaction != nil {
+				transaction.protected = true
+			}
+			return TargetDescriptor{}, errors.New("new browser page identity already in use")
+		}
 		return r.registry.ResolveTarget(ctx, existing)
 	}
 	if targetID == "" {
@@ -511,6 +593,9 @@ func (r *ComputerUseRuntime) connectManagedBrowserLocked(ctx context.Context, co
 	executor := NewPlaywrightTargetExecutor(resources.NodeBinary, resources.HelperPath, resources.ProfileDir)
 	executor.CDPURL, executor.TabID, executor.BrowserContextID, executor.ManagedAttachment = profile.endpoint, chosen.ID, chosen.ProfileID, true
 	executor.DownloadDir = filepath.Join(resources.ProfileDir, connection.ManagedProfileID, "downloads")
+	if transaction != nil {
+		transaction.stage = "source_ready"
+	}
 	executor.sourceHost, err = r.browserSourceHostLocked(ctx)
 	if err != nil {
 		return TargetDescriptor{}, err
@@ -531,6 +616,19 @@ func (r *ComputerUseRuntime) connectManagedBrowserLocked(ctx context.Context, co
 		_ = executor.Close()
 		return TargetDescriptor{}, err
 	}
+	if connection.selection != nil {
+		if transaction != nil {
+			transaction.stage = "selection"
+		}
+		_, err = r.selectPreparedComputerTarget(ctx, *connection.selection, target, executor, transaction)
+		if err != nil && (transaction == nil || !transaction.protected) {
+			_ = executor.Close()
+			r.mu.Lock()
+			delete(r.controls, target.ID)
+			r.mu.Unlock()
+			return TargetDescriptor{}, err
+		}
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if prior := r.executors[target.ID]; prior != nil && targetID != "browser-main" {
@@ -538,7 +636,7 @@ func (r *ComputerUseRuntime) connectManagedBrowserLocked(ctx context.Context, co
 		return r.registry.ResolveTarget(ctx, targetID)
 	}
 	r.executors[target.ID] = executor
-	return target, r.registry.Register(target)
+	return target, errors.Join(err, r.registry.Register(target))
 }
 func (s *Service) ManagedBrowserProfiles(ctx context.Context, meta *session.Meta, name string) ([]ComputerManagedProfile, error) {
 	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
@@ -570,6 +668,17 @@ func (host *ComputerUseRuntime) ManagedBrowserProfiles(ctx context.Context, meta
 		profiles[i].State = "stopped"
 		if p := host.managedProfiles[profiles[i].ID]; p != nil {
 			profiles[i].State = "running"
+			if p.journal != nil {
+				profiles[i].NeedsReview = p.journal.uncertain()
+				if !p.stopped() {
+					probe, cancel := context.WithTimeout(ctx, time.Second)
+					status, err := p.request(probe, "idle_status")
+					cancel()
+					if err == nil {
+						profiles[i].Pages, profiles[i].Downloads = status.Pages, status.Downloads
+					}
+				}
+			}
 			if p.stopped() {
 				profiles[i].State = "failed"
 			} else if !p.idleSince.IsZero() {

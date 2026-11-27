@@ -3,7 +3,7 @@ type: Browser Integration Contract
 title: Managed browsers and authorized Chrome tabs
 tags: [ai, browser-use, chrome, profiles]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-11-26"
 ---
 # Summary
 
@@ -17,6 +17,10 @@ This is neither a model tool nor another opening path.
 Both carriers use /_redeven_proxy/api/browser/installation. Default profiles lazily create their first page; later selected-page loss fails explicitly.
 
 Published FloeBrowser launches one sandboxed Chromium group per profile; Node attaches to loopback CDP. Keep profile-local basic credential storage/mock keychain, never personal keychains. Inventory never launches Chrome. Explicit Start reuses owner without creating or selecting a page.
+
+New managed pages are staged before registry publication. Only the owning helper generation may compensate a failed selection using its private operation and initial document guard. A changed document, active download, popup or uncertain handoff is not disposable. Selection commits before the first observation. A failed select retains the confirmed creation identity and reports failure stage and cleanup separately; `closed` requires absence in the complete native target directory. Legacy helpers, restored pages, extension and external CDP acquire no close authority. Run completion releases control, not session pages.
+
+Profile-local atomic receipts store an opaque invocation digest (or nonce), generation, native ID and state, not titles or URLs. Retain at most 128 settled records; 32 unresolved operations block further creation. After restart incomplete records become unknown, never close instructions. Management shows physical page/download counts when available. Explicitly keeping unresolved pages settles records without native input. Stop rechecks active downloads and control; no page rollback may kill a process group.
 
 Explicit Stop confirms page closure with saved sign-ins/downloads retained. Gates reject Stop during action/task/private-control/viewer ownership. Retire authority before releasing gates; queued work cannot restart/replace the old page. Running/idle/stopped/failed state comes from Runtime, not profile metadata.
 
@@ -52,3 +56,4 @@ Recovery uses ordinary profile preparation; private input cannot own another def
 - redeven:internal/ai/computer_managed_browser.go; computer_browser_process_unix.go; computer_browser_management.go.
 - Nov 2 macOS arm64/Chromium 153.0.8010.12: 100 lifecycle cycles reaped all groups after fixing missing keychain flags. Real checks include helper kill/hang, owner crash/restart, idle release, retention, active-task denial, independent browser, sandbox and popups. Linux and uncatchable kill without restart remain unqualified; Git (`282f5170020f`) retains UI/localization counts. API tests fence authority, fields/actions and paths.
 - redeven:internal/ai/computer_managed_browser_test.go; redeven:internal/ai/computer_extension.go.
+- redeven:internal/ai/computer_managed_page_integration_test.go (100 failed selections with 23 retained target identities); redeven:internal/ai/computer_managed_page_sol_test.go (configured Sol, canonical creation and cleanup plus raw Chrome inventory, group/helper and port release). `REDEVEN_MANAGED_PAGE_REAL_IDLE=1` exercises the actual wall-clock maintenance interval.

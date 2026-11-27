@@ -1413,6 +1413,8 @@
     "browserStart": "Start",
     "browserStop": "Stop",
     "browserStopHint": "This closes the pages in this profile. Saved sign-ins and downloaded files are kept.",
+    "activeDownloads": "Active downloads",
+    "keepUnresolvedPages": "Keep unresolved pages",
     "browserLifecycleFailed": "Unable to change the browser state. Stop any task using it, release browser control, then try again.",
     "title": "Browser and desktop",
     "target": "Pages and apps",

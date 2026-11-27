@@ -308,25 +308,3 @@ func (p *managedBrowserProcess) close() error {
 	})
 	return p.closeErr
 }
-
-// Publish the complete identity atomically before reporting readiness. A killed
-// writer cannot turn a later cleanup into a partially decoded PID decision.
-func writeBrowserProcessReceipt(filename string, body []byte) error {
-	file, err := os.CreateTemp(filepath.Dir(filename), ".flower-browser-receipt-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	if _, err = file.Write(body); err != nil {
-		file.Close()
-		return err
-	}
-	if err = file.Sync(); err != nil {
-		file.Close()
-		return err
-	}
-	if err = file.Close(); err != nil {
-		return err
-	}
-	return os.Rename(file.Name(), filename)
-}

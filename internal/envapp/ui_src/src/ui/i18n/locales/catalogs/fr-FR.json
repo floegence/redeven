@@ -6802,6 +6802,8 @@
       "browserStart": "Démarrer",
       "browserStop": "Arrêter",
       "browserStopHint": "Les pages de ce profil seront fermées. Les connexions enregistrées et les fichiers téléchargés seront conservés.",
+      "activeDownloads": "Téléchargements en cours",
+      "keepUnresolvedPages": "Conserver les pages à vérifier",
       "browserLifecycleFailed": "Impossible de modifier l’état du navigateur. Arrêtez les tâches qui l’utilisent et libérez le contrôle du navigateur, puis réessayez."
     },
     "taskFiles": {

@@ -6802,6 +6802,8 @@
       "browserStart": "起動",
       "browserStop": "停止",
       "browserStopHint": "このプロファイルのページを閉じます。保存済みのログイン情報とダウンロードしたファイルは保持されます。",
+      "activeDownloads": "進行中のダウンロード",
+      "keepUnresolvedPages": "未確認のページを保持",
       "browserLifecycleFailed": "ブラウザーの状態を変更できません。使用中のタスクを停止し、ブラウザーの操作権を返してから再試行してください。"
     },
     "taskFiles": {

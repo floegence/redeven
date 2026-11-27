@@ -1743,7 +1743,7 @@ export type FlowerBrowserInstallationSnapshot = FlowerBrowserInstallation & Read
   desktop_error?: 'package_mismatch' | 'desktop_download_failed' | 'desktop_upload_failed' | 'status_failed';
 }>;
 export type FlowerBrowserInstallRequest = Readonly<{ action: 'prepare_system' | 'start' | 'chunk' | 'complete' | 'cancel'; package_id?: string; source?: 'download' | 'upload'; operation_id?: string; offset?: number; data?: string }>;
-export type FlowerManagedProfile = Readonly<{ id: string; name: string; state?: 'running' | 'idle' | 'stopped' | 'failed' }>;
+export type FlowerManagedProfile = Readonly<{ id: string; name: string; state?: 'running' | 'idle' | 'stopped' | 'failed'; pages?: number; downloads?: number; needs_review?: number }>;
 export type FlowerComputerManagement = Readonly<{
   loadBrowserInstallation?: () => Promise<FlowerBrowserInstallationSnapshot>;
   saveBrowserEnabled?: (enabled: boolean) => Promise<FlowerBrowserInstallationSnapshot>;
@@ -1759,7 +1759,7 @@ export type FlowerComputerManagement = Readonly<{
   selectCandidate: (threadID: string, candidateRef: string) => Promise<FlowerTargetDescriptor>;
   listManagedProfiles?: () => Promise<readonly FlowerManagedProfile[]>;
   createManagedProfile?: (name: string) => Promise<readonly FlowerManagedProfile[]>;
-  manageBrowserProfile?: (profileID: string, action: 'start' | 'stop') => Promise<readonly FlowerManagedProfile[]>;
+  manageBrowserProfile?: (profileID: string, action: 'start' | 'stop' | 'retain_unresolved') => Promise<readonly FlowerManagedProfile[]>;
   openExtension?: (action: 'extensions' | 'folder' | 'connect', installationID: string) => Promise<void>;
   setupExtension?: (installationID: string) => Promise<FlowerComputerExtensionSetup>;
   prepareRemoteBrowser?: (installationID: string, signal: AbortSignal) => Promise<void>;

@@ -3,6 +3,8 @@ export const computerUseEnUS = {
   setupDragTitle: "Drag the folder into your browser’s Extensions page",
   browserProfiles: "Browser profiles",
   browserRunning: "Running",
+  activeDownloads: "Active downloads",
+  keepUnresolvedPages: "Keep unresolved pages",
   browserIdle: "Idle",
   browserNeedsAttention: "Needs attention",
   browserStart: "Start",

@@ -1639,6 +1639,8 @@
       "browserStart": "Iniciar",
       "browserStop": "Parar",
       "browserStopHint": "As páginas deste perfil serão fechadas. Os logins salvos e os arquivos baixados serão mantidos.",
+      "activeDownloads": "Downloads em andamento",
+      "keepUnresolvedPages": "Manter páginas pendentes de revisão",
       "browserLifecycleFailed": "Não foi possível alterar o estado do navegador. Pare as tarefas que o utilizam e libere o controle do navegador antes de tentar novamente.",
       "title": "Navegador e área de trabalho",
       "target": "Páginas e aplicativos",

@@ -1639,6 +1639,8 @@
       "browserStart": "Starten",
       "browserStop": "Stoppen",
       "browserStopHint": "Die Seiten dieses Profils werden geschlossen. Gespeicherte Anmeldungen und heruntergeladene Dateien bleiben erhalten.",
+      "activeDownloads": "Aktive Downloads",
+      "keepUnresolvedPages": "Ungeklärte Seiten behalten",
       "browserLifecycleFailed": "Der Browserstatus konnte nicht geändert werden. Beenden Sie aktive Aufgaben und geben Sie die Browsersteuerung frei. Versuchen Sie es dann erneut.",
       "title": "Browser und Desktop",
       "target": "Seiten und Apps",

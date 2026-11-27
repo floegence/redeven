@@ -338,8 +338,8 @@ await browser.close();`, executor.CDPURL, executor.TabID, loss)
 				if inventory.DefaultCandidateRef != "" {
 					t.Fatal("failed browser advertised a default ready candidate")
 				}
-			} else if inventory.DefaultCandidateRef != fresh.CandidateRef {
-				t.Fatal("closed tab lost its fresh page default")
+			} else if inventory.DefaultCandidateRef != "" {
+				t.Fatal("closed tab advertised an implicit replacement")
 			}
 			if !fresh.NewTab || fresh.State != expectedState || fresh.Kind != "browser.managed" {
 				t.Fatalf("managed candidate does not reflect service health: %+v", inventory)
@@ -372,12 +372,12 @@ await browser.close();`, executor.CDPURL, executor.TabID, loss)
 					t.Fatal("recovery rebound the selected page")
 				}
 				inventory, err = host.ComputerTargets(ctx, TargetToolCall{ThreadID: "thread-first", ToolName: "computer_list_targets"}, ToolTargetPolicy{})
-				if err != nil || inventory.DefaultCandidateRef == "" {
-					t.Fatalf("recovered browser has no new selection: %+v %v", inventory, err)
+				if err != nil || inventory.DefaultCandidateRef != "" {
+					t.Fatalf("recovery must require explicit selection: %+v %v", inventory, err)
 				}
 				fresh = ComputerCandidate{}
 				for _, candidate := range inventory.Candidates {
-					if candidate.CandidateRef == inventory.DefaultCandidateRef {
+					if candidate.NewTab && candidate.Kind == "browser.managed" && candidate.CandidateRef != "" {
 						fresh = candidate
 					}
 				}

@@ -345,6 +345,7 @@ type computerConnectionError struct {
 // A browser adapter received confirmation that a new tab was created before
 // a later selection step failed. The wrapped error retains its own identity.
 type computerTabCreatedError struct {
+	cleanup, stage       string
 	cause                error
 	targetID, targetKind string
 }

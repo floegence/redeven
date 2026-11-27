@@ -127,6 +127,7 @@ func (r *ComputerUseRuntime) releaseIdleManagedBrowsers(ctx context.Context, now
 			continue
 		}
 		probe, cancel := context.WithTimeout(ctx, time.Second)
+		p.reconcilePageReceipts(probe)
 		reply, err := p.request(probe, "idle_status")
 		cancel()
 		if err != nil || reply.Idle == nil || !*reply.Idle || !r.reserveManagedProfileLocked(p, false) {
@@ -181,7 +182,7 @@ func (r *ComputerUseRuntime) ManageBrowserProfile(ctx context.Context, meta *ses
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
-	if action != "start" && action != "stop" {
+	if action != "start" && action != "stop" && action != "retain_unresolved" {
 		return nil, errors.New("invalid browser action")
 	}
 	if err := r.connectMu.LockContext(ctx); err != nil {
@@ -205,9 +206,30 @@ func (r *ComputerUseRuntime) ManageBrowserProfile(ctx context.Context, meta *ses
 		return r.ManagedBrowserProfiles(ctx, meta, "")
 	}
 	p := r.managedProfiles[id]
+	if action == "retain_unresolved" {
+		if p == nil || p.journal == nil {
+			r.connectMu.Unlock()
+			return nil, errors.New("page review unavailable")
+		}
+		err = p.journal.retainUnknown()
+		r.connectMu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+		return r.ManagedBrowserProfiles(ctx, meta, "")
+	}
 	if p == nil {
 		r.connectMu.Unlock()
 		return r.ManagedBrowserProfiles(ctx, meta, "")
+	}
+	if !p.stopped() && p.pageTransactions {
+		probe, cancel := context.WithTimeout(ctx, time.Second)
+		status, probeErr := p.request(probe, "idle_status")
+		cancel()
+		if probeErr != nil || status.Downloads == nil || *status.Downloads != 0 {
+			r.connectMu.Unlock()
+			return nil, errManagedBrowserInUse
+		}
 	}
 	if !r.reserveManagedProfileLocked(p, true) {
 		r.connectMu.Unlock()

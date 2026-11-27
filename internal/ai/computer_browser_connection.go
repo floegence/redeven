@@ -18,16 +18,17 @@ import (
 )
 
 type ComputerBrowserConnection struct {
-	nativeTargetID     string // Runtime-owned stable native identity for workspace resolution.
-	privatePopup       bool   // Set only by the shared source owner's managed popup event.
-	ManagedProfileID   string `json:"managed_profile_id,omitempty"`
-	ExtensionProfileID string `json:"extension_profile_id,omitempty"`
-	NewTab             bool   `json:"new_tab,omitempty"`
-	CDPURL             string `json:"cdp_url"`
-	TabID              string `json:"tab_id"`
-	TabTitle           string `json:"tab_title,omitempty"`
-	TabURL             string `json:"tab_url,omitempty"`
-	ProfileID          string `json:"profile_id"`
+	selection          *TargetToolCall // Bind a new managed candidate before publishing its executor.
+	nativeTargetID     string          // Runtime-owned stable native identity for workspace resolution.
+	privatePopup       bool            // Set only by the shared source owner's managed popup event.
+	ManagedProfileID   string          `json:"managed_profile_id,omitempty"`
+	ExtensionProfileID string          `json:"extension_profile_id,omitempty"`
+	NewTab             bool            `json:"new_tab,omitempty"`
+	CDPURL             string          `json:"cdp_url"`
+	TabID              string          `json:"tab_id"`
+	TabTitle           string          `json:"tab_title,omitempty"`
+	TabURL             string          `json:"tab_url,omitempty"`
+	ProfileID          string          `json:"profile_id"`
 }
 
 func (c ComputerBrowserConnection) validate() error {

@@ -527,6 +527,25 @@ for (const width of [390, 1280]) it(`manages browser profiles without selecting 
   expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1);
   if (import.meta.env.VITE_FLOWER_COMPUTER_SCREENSHOTS === '1') await page.screenshot({ element: dialog, path: `__screenshots__/browser-lifecycle-${width}.png` });
 });
+it('shows physical pages and active downloads, and lets the user retain unresolved pages without stopping', async () => {
+  const { management } = mount();
+  management.listManagedProfiles.mockResolvedValue([{ id: 'browser-main', name: 'Default', state: 'running', pages: 23, downloads: 1, needs_review: 2 }]);
+  management.manageBrowserProfile.mockResolvedValue([{ id: 'browser-main', name: 'Default', state: 'running', pages: 23, downloads: 1 }]);
+  await ready(); button(copy.browserSettings).click();
+  await waitFor(() => !!document.querySelector('details'));
+  (document.querySelector('details summary') as HTMLElement).click();
+  await waitFor(() => !!button(copy.keepUnresolvedPages) && !button(copy.keepUnresolvedPages).disabled);
+  expect(document.body.textContent).toContain(`${copy.browserPages}: 23`);
+  expect(document.body.textContent).toContain(`${copy.activeDownloads}: 1`);
+  button(copy.keepUnresolvedPages).click();
+  await waitFor(() => !button(copy.keepUnresolvedPages));
+  expect(management.manageBrowserProfile).toHaveBeenCalledWith('browser-main', 'retain_unresolved');
+  button(copy.browserStop).click();
+  const stops = [...document.querySelectorAll<HTMLButtonElement>('button')].filter(item => item.textContent?.trim() === copy.browserStop);
+  expect(stops.at(-1)?.disabled).toBe(true);
+  expect(management.manageBrowserProfile).toHaveBeenCalledTimes(1);
+  expect(management.selectCandidate).not.toHaveBeenCalled();
+});
 it('retains the profile and explains an unsuccessful stop', async () => {
   const { management } = mount();
   management.listManagedProfiles.mockResolvedValue([{ id: 'browser-main', name: 'Default', state: 'running' }]);
