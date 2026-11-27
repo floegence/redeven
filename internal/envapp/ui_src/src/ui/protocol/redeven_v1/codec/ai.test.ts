@@ -1,6 +1,7 @@
 import { fromWireAIStopThreadResponse, toWireAIStopThreadRequest } from './ai';
 import { RpcError } from '@floegence/floe-webapp-protocol';
-import { decodeSideAdmission, decodeSideDetail, decodeSideFollowUp, throwSideStartFailure } from './sideConversation';
+import { decodeSideAdmission, decodeSideFollowUp, throwSideStartFailure } from './sideConversation';
+import { decodeSideDetail } from './sidePresentation';
 import { redevenV1TypeIds } from '../typeIds';
 import { describe, expect, it } from 'vitest';
 import {

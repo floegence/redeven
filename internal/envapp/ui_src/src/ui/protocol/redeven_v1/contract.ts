@@ -8,7 +8,8 @@ import {
   publishDebugConsoleStructuredEvent,
 } from '../../services/debugConsoleCapture';
 import { redevenV1TypeIds } from './typeIds';
-import { decodeSideAdmission, decodeSideDetail, decodeSideFollowUp, decodeSideList, sideListPayload, sideOpenPayload, sideStartPayload, sideTarget, throwSideStartFailure } from './codec/sideConversation';
+import { decodeSideAdmission, decodeSideFollowUp, sideListPayload, sideOpenPayload, sideStartPayload, sideTarget, throwSideStartFailure } from './codec/sideConversation';
+import type { decodeSideDetail, decodeSideList } from './codec/sidePresentation';
 import type { FlowerLiveThreadMapperOptions } from '../../../../../../flower_ui/src/flowerLiveMapper';
 import type {
   AIRealtimeEvent,
@@ -635,8 +636,16 @@ export function createRedevenV1Rpc(helpers: RpcHelpers): RedevenV1Rpc {
         }),
     },
     ai: {
-      listSideThreads: (req, presentation, options) => call(redevenV1TypeIds.ai.listSideThreads, sideListPayload(req), raw => decodeSideList(raw, req.parentId, presentation), options),
-      openSideThread: (req, presentation, options) => call(redevenV1TypeIds.ai.openSideThread, sideOpenPayload(req), raw => decodeSideDetail(raw, req.childId, presentation), options),
+      listSideThreads: async (req, presentation, options) => {
+        const payload = sideListPayload(req);
+        const { decodeSideList } = await import('./codec/sidePresentation');
+        return call(redevenV1TypeIds.ai.listSideThreads, payload, raw => decodeSideList(raw, payload.parent_id, presentation), options);
+      },
+      openSideThread: async (req, presentation, options) => {
+        const payload = sideOpenPayload(req);
+        const { decodeSideDetail } = await import('./codec/sidePresentation');
+        return call(redevenV1TypeIds.ai.openSideThread, payload, raw => decodeSideDetail(raw, payload.child_id, presentation), options);
+      },
       deleteSideThread: async req => {
         const result = await call(redevenV1TypeIds.ai.deleteSideThread, {...sideTarget(req), force: req.force === true}, decodeWire(redevenWireSchemaNames.fromWireAIStopThreadResponse, fromWireAIStopThreadResponse));
         if (!result.ok) throw new Error('Side conversation deletion was not acknowledged.');
