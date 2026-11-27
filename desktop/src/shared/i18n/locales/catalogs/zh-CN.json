@@ -721,7 +721,7 @@
       "runErrorFloretEngineFailed": "编排引擎失败，Flower 未能完成本轮回复。",
       "runErrorFloretContextPrefixDrift": "Flower 无法恢复对话上下文。已保存的结果仍然保留，请重试以继续。",
       "runErrorFloretControlContractFailed": "Flower 未能生成有效的提问。已生成的回复已保留，请重试以继续。",
-      "runErrorFloretAuthorityConsistencyFailed": "已提交的工具结果无法完成一致性校验，Flower 未能完成本轮回复。工具不会重复执行；请发送新消息继续。",
+      "runErrorFloretAuthorityConsistencyFailed": "Flower 无法核实已保存的回复或工具结果。本次校验没有重新运行工具。继续前，请先核对哪些操作已经完成。",
       "runErrorFloretEffectOutcomeUnknown": "部分操作可能已完成，但结果无法确认。本轮无法重试。选择“检查状态并继续”，让 Flower 先检查现场和既有产物，再开始新一轮继续任务。",
       "runErrorRuntimeRestarted": "本地运行时在本次回复完成前重启了。请在运行时就绪后重新开始回复。",
       "runtimeRestartedDivider": "Redeven 运行时已重启",

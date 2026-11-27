@@ -133,7 +133,7 @@ func userFacingRunError(code string, fallback string) string {
 	case runErrorCodeFloretAdmissionBlocked:
 		return "Flower could not start the next turn because the runtime still reports an active turn. Restart recovery did not complete, so the turn was not admitted."
 	case runErrorCodeFloretAuthorityConsistency:
-		return "Flower could not finish this turn because the committed tool result could not be verified. The tool was not run again; start a new reply to continue."
+		return "Flower could not verify the saved reply or tool result. This check did not rerun any tools. Check completed actions before continuing."
 	case runErrorCodeFloretEffectOutcomeUnknown:
 		return "Some operations may have completed, but their results could not be confirmed. The task was stopped to avoid duplicate execution. Verify the actual effects before starting new work; this turn cannot be retried."
 	default:
@@ -290,7 +290,7 @@ func projectFloretTurnFailure(failure *flruntime.ThreadTurnFailure, fallbackCode
 		return fallbackCode, userFacingRunError(fallbackCode, "")
 	}
 	message := strings.TrimSpace(failure.Message)
-	if code := floretLoopFailureCode(failure); code != "" {
+	if code := floretFailureReasonCode(failure); code != "" {
 		return code, userFacingRunError(code, "")
 	}
 	switch failure.Code {
@@ -399,11 +399,13 @@ func providerHTTPStatusFromSDKError(text string) (int, bool) {
 
 // Only validated provider envelopes, engine-authored content-filter copy and
 // typed failure fields cross this boundary. Raw upstream bodies stay private.
-func floretLoopFailureCode(failure *flruntime.ThreadTurnFailure) string {
+func floretFailureReasonCode(failure *flruntime.ThreadTurnFailure) string {
 	if failure == nil || failure.Validate() != nil {
 		return ""
 	}
 	switch failure.Reason {
+	case flruntime.ThreadTurnFailureFinalResponseOwnership:
+		return runErrorCodeFloretAuthorityConsistency
 	case flruntime.ThreadTurnFailureToolArgumentCorrectionExhausted:
 		return runErrorCodeToolArgumentCorrection
 	case flruntime.ThreadTurnFailureRepeatedToolCalls:
@@ -422,7 +424,7 @@ func canonicalFailureDetail(failure *flruntime.ThreadTurnFailure) string {
 	if failure == nil {
 		return ""
 	}
-	if code := floretLoopFailureCode(failure); code != "" {
+	if code := floretFailureReasonCode(failure); code != "" {
 		fields := map[string]any{"code": code, "failure_code": string(failure.Code), "reason": string(failure.Reason)}
 		if failure.ToolRepetition != nil {
 			fields["tool_repetition"] = failure.ToolRepetition
@@ -488,7 +490,7 @@ func canonicalFailureDetail(failure *flruntime.ThreadTurnFailure) string {
 // scopedFailureDetail adds only canonical execution identity to allowlisted diagnostics.
 func scopedFailureDetail(failure *flruntime.ThreadTurnFailure, threadID, turnID, runID string) string {
 	detail := canonicalFailureDetail(failure)
-	if failure == nil || detail == "" || floretLoopFailureCode(failure) == "" {
+	if failure == nil || detail == "" || floretFailureReasonCode(failure) == "" {
 		return detail
 	}
 	var fields map[string]any

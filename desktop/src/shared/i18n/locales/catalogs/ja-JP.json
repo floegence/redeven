@@ -721,7 +721,7 @@
       "runErrorFloretEngineFailed": "Flower は、オーケストレーション エンジンが失敗したため、このターンを終了できませんでした。",
       "runErrorFloretContextPrefixDrift": "Flower は会話のコンテキストを復元できませんでした。保存済みの結果は保持されています。再試行して続けてください。",
       "runErrorFloretControlContractFailed": "Flower は有効な質問を生成できませんでした。生成済みの回答は保存されています。再試行して続けてください。",
-      "runErrorFloretAuthorityConsistencyFailed": "確定済みのツール結果を検証できなかったため、Flower はこのターンを完了できませんでした。ツールは再実行されません。新しいメッセージを送信して続行してください。",
+      "runErrorFloretAuthorityConsistencyFailed": "Flower は、保存された返信またはツールの結果を検証できませんでした。この検証でツールが再実行されることはありません。続行する前に、完了済みの操作を確認してください。",
       "runErrorFloretEffectOutcomeUnknown": "一部の操作は完了している可能性がありますが、結果を確認できません。このターンは再試行できません。「状態を確認して続行」で Flower が現状と既存の成果物を確認してから、新しいターンで続行します。",
       "runErrorRuntimeRestarted": "この返信が完了する前にローカル実行環境が再起動しました。実行環境の準備ができたら新しい返信を開始してください。",
       "runtimeRestartedDivider": "Redeven ランタイムが再起動しました",

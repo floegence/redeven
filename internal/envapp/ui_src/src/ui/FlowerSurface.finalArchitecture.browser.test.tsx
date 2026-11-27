@@ -2287,6 +2287,34 @@ describe('Flower final thread cache and workspace transport', () => {
     expect((runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement).value).toBe('Keep this draft while Flower resyncs');
   });
 
+  it.each([
+    ['floret_authority_consistency_failed', 'Check completed actions', false],
+    ['floret_storage_failed', 'disk space', true],
+  ] as const)('presents the appropriate recovery for %s', async (code, expected, retryable) => {
+    const detail = '{"reason":"final_response_ownership"}';
+    const failed = thread({ thread_id: 'thread-recovery', status: 'failed',
+      error: { code, message: 'private failure', detail: retryable ? undefined : detail } });
+    const retryThread = vi.fn(async () => {});
+    const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: vi.fn(async () => [failed]),
+      loadThread: vi.fn(async () => liveBootstrap(failed)), retryThread });
+    const select = () => runtime.querySelector<HTMLButtonElement>(`[data-thread-id="${failed.thread_id}"] button`);
+    await waitFor(() => Boolean(select()));
+    select()!.click();
+    await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
+    const card = runtime.querySelector('.flower-error-card')!;
+    expect(card.textContent).toContain(expected);
+    expect(card.textContent).not.toContain('private failure');
+    expect(card.textContent?.includes('Retry reply')).toBe(retryable);
+    if (!retryable) {
+      expect(card.textContent).not.toContain('disk space');
+      card.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      await waitFor(() => Boolean(card.querySelector('.flower-error-details:not([hidden])')));
+      expect(card.querySelector('pre')?.textContent).toBe(detail);
+      expect(card.textContent).toContain('Copy details');
+    }
+    expect(retryThread).not.toHaveBeenCalled();
+  });
+
   it('presents a failed Floret control contract with retry reply', async () => {
     const failed = thread({
       thread_id: 'thread-control-contract-failed',

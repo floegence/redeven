@@ -9,6 +9,8 @@ reviewed_at: "2026-11-19"
 
 Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acceptance exercises the same serialized Activity contract.
 
+Floret owns the run that completed a reply. Late tool completion does not change it. Current and historical `final_response_ownership` reasons use the consistency message without the storage retry action; ordinary storage failures remain distinct.
+
 # Contract
 
 The compatibility baseline is Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a` with published Floret `v7.5.0`.

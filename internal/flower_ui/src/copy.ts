@@ -1281,7 +1281,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       floretEngineFailed: 'Flower could not finish this turn because the orchestration engine failed.',
       floretContextPrefixDrift: 'Flower could not restore the conversation context. Saved results are preserved. Retry to continue.',
       floretControlContractFailed: 'Flower could not generate a valid question. The reply so far has been preserved. Retry to continue.',
-      floretAuthorityConsistencyFailed: 'Flower could not finish this turn because the committed tool result could not be verified. The tool was not run again; start a new reply to continue.',
+      floretAuthorityConsistencyFailed: 'Flower could not verify the saved reply or tool result. This check did not rerun any tools. Check completed actions before continuing.',
       modelContextUnavailable: 'Could not load the current context. Resolve the issue shown in the error details, then retry.',
       floretEffectOutcomeUnknown: 'Some operations may have completed, but their results could not be confirmed. This turn cannot be retried. Use Inspect and continue to let Flower check current state and existing artifacts before continuing in a new turn.',
       runtimeRestarted: 'The local runtime restarted before this reply finished. Start a new reply when the runtime is ready.',

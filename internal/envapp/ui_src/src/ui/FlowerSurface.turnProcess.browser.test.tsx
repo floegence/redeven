@@ -826,6 +826,28 @@ describe('completed turn process disclosure', () => {
     await waitFor(() => Boolean(message(root, 'next-user')));
     await check();
   });
+  it('localizes historical reply ownership failures and copies evidence without retrying', async () => {
+    const stopped = current(true, { turns: [turn({ outcome: 'failed', has_failure: true, final_item_ids: [], final_boundary_complete: false })] });
+    const copy = createLocalizedFlowerSurfaceCopy(createTestI18nHelpers('zh-CN') as unknown as FlowerSurfaceTranslator);
+    const detail = JSON.stringify({ failure_code: 'storage', reason: 'final_response_ownership' });
+    const loadTurnError = vi.fn(async () => ({ code: 'floret_authority_consistency_failed', message: 'private failure', detail }));
+    const retryThread = vi.fn(async () => {});
+    const clipboard = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    onTestFinished(() => clipboard.mockRestore());
+    const { root } = await mount(continued(stopped), copy, { loadTurnError, retryThread });
+    root.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!.click();
+    await waitFor(() => document.querySelector('.flower-turn-error-detail')?.textContent === detail);
+    const dialog = document.querySelector<HTMLElement>('.flower-turn-error-dialog')!;
+    expect(dialog.innerText).toContain(copy.chat.runErrors.floretAuthorityConsistencyFailed);
+    expect(dialog.innerText).not.toContain(copy.chat.runErrors.storageFailed);
+    expect(dialog.innerText).not.toContain(copy.chat.retryReply);
+    expect(dialog.innerText).not.toContain('private failure');
+    [...dialog.querySelectorAll('button')].find(button => button.innerText === copy.chat.runErrorCopyDetails)!.click();
+    await waitFor(() => clipboard.mock.calls.length === 1);
+    expect(clipboard).toHaveBeenCalledWith(detail);
+    expect(retryThread).not.toHaveBeenCalled();
+  });
+
   it('reads diagnostics only while open and retries a failed read explicitly', async () => {
     const stopped = current(true, { turns: [turn({ outcome: 'failed', has_failure: true, final_item_ids: [], final_boundary_complete: false })] });
     const copy = createLocalizedFlowerSurfaceCopy(createTestI18nHelpers('zh-CN') as unknown as FlowerSurfaceTranslator);

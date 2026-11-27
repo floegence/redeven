@@ -2637,7 +2637,7 @@
               "fixtures",
               "release"
             ],
-            "summary": "Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acceptance exercises the same serialized Activity contract.",
+            "summary": "Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acceptance exercises the same serialized Activity contract.\n\nFloret owns the run that completed a reply. Late tool completion does not change it. Current and historical `final_response_ownership` reasons use the consistency message without the storage retry action; ordinary storage failures remain distinct.",
             "section_count": 4
           },
           {
@@ -8623,8 +8623,8 @@
         "title": "Flower historical writer acceptance",
         "type": "Compatibility Contract"
       },
-      "body_length": 4578,
-      "summary": "Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acceptance exercises the same serialized Activity contract.",
+      "body_length": 4827,
+      "summary": "Immutable fixtures come from locked released Redeven writers; current tests copy and verify them. The released Floret v7.102.0 host-work fixture also qualifies unknown-outcome history through the public runtime and Redeven DTO. Browser acceptance exercises the same serialized Activity contract.\n\nFloret owns the run that completed a reply. Late tool completion does not change it. Current and historical `final_response_ownership` reasons use the consistency message without the storage retry action; ordinary storage failures remain distinct.",
       "sections": [
         {
           "id": "contract",
@@ -26195,5 +26195,5 @@
       ]
     }
   ],
-  "source_sha256": "d36bbebba234f84cd254126a1481dae141a99525c72a100198e7de150888eb42"
+  "source_sha256": "8d7f0915fdaf195c54429f90a70eab36c647369da71e8e5e59f0505130fd3417"
 }

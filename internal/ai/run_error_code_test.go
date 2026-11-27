@@ -181,8 +181,27 @@ func TestUserFacingRunErrorHidesAuthorityFailureDetails(t *testing.T) {
 	if strings.Contains(lower, "authority state is corrupt") || strings.Contains(lower, "session tree") {
 		t.Fatalf("msg=%q exposed authority internals", msg)
 	}
-	if !strings.Contains(lower, "tool result") || !strings.Contains(lower, "not run again") {
+	if !strings.Contains(lower, "saved reply or tool result") || !strings.Contains(lower, "did not rerun") || !strings.Contains(lower, "completed actions") {
 		t.Fatalf("msg=%q, want safe result-consistency guidance", msg)
+	}
+}
+
+func TestFinalResponseOwnershipUsesConsistencyNotStorage(t *testing.T) {
+	const message = "floret authority state is corrupt: final response is outside its canonical turn"
+	for _, category := range []flruntime.ThreadTurnFailureCode{flruntime.ThreadTurnFailureStorage, flruntime.ThreadTurnFailureEngineContract} {
+		failure := &flruntime.ThreadTurnFailure{Code: category, Message: message, Reason: flruntime.ThreadTurnFailureFinalResponseOwnership}
+		code, text := projectFloretTurnFailure(failure, "")
+		if code != runErrorCodeFloretAuthorityConsistency || strings.Contains(text, "disk") || !strings.Contains(canonicalFailureDetail(failure), string(failure.Reason)) {
+			t.Fatalf("%s: %s", code, text)
+		}
+	}
+	code, _ := projectFloretTurnFailure(&flruntime.ThreadTurnFailure{Code: flruntime.ThreadTurnFailureStorage, Message: message}, "")
+	if code != runErrorCodeStorage {
+		t.Fatal("host inferred ownership from prose")
+	}
+	invalid := &flruntime.ThreadTurnFailure{Code: flruntime.ThreadTurnFailureStorage, Message: "private I/O error", Reason: flruntime.ThreadTurnFailureFinalResponseOwnership}
+	if code, _ := projectFloretTurnFailure(invalid, ""); code != runErrorCodeStorage || canonicalFailureDetail(invalid) != "" {
+		t.Fatal("invalid reason overrode storage evidence")
 	}
 }
 

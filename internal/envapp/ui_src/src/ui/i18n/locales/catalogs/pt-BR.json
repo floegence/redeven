@@ -5672,7 +5672,7 @@
       "runErrorFloretEngineFailed": "Flower não pôde terminar este turno porque o mecanismo de orquestração falhou.",
       "runErrorFloretContextPrefixDrift": "Flower não conseguiu restaurar o contexto da conversa. Os resultados salvos foram preservados. Tente novamente para continuar.",
       "runErrorFloretControlContractFailed": "Flower não conseguiu gerar uma pergunta válida. A resposta gerada foi preservada. Tente novamente para continuar.",
-      "runErrorFloretAuthorityConsistencyFailed": "Flower não pôde concluir este turno porque o resultado confirmado da ferramenta não pôde ser verificado. A ferramenta não foi executada novamente; envie uma nova mensagem para continuar.",
+      "runErrorFloretAuthorityConsistencyFailed": "O Flower não conseguiu verificar a resposta ou o resultado da ferramenta que foi salvo. A verificação não executou nenhuma ferramenta novamente. Confira as ações já concluídas antes de continuar.",
       "runErrorFloretEffectOutcomeUnknown": "Algumas operações podem ter sido concluídas, mas seus resultados não foram confirmados. Este turno não pode ser repetido. Use “Verificar e continuar” para que Flower confira o estado atual e os resultados existentes antes de continuar em um novo turno.",
       "runErrorRuntimeRestarted": "O ambiente de execução local reiniciou antes que esta resposta terminasse. Inicie uma nova resposta quando ele estiver pronto.",
       "runtimeRestartedDivider": "O ambiente de execução do Redeven foi reiniciado",
