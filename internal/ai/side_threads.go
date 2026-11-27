@@ -237,6 +237,28 @@ type SideTurnPassage struct {
 	Text          string `json:"text"`
 }
 
+// SideTurnAdmission acknowledges one canonical acceptance, not its current presentation.
+type SideTurnAdmission struct {
+	ParentID     string      `json:"parent_id"`
+	ChildID      string      `json:"child_id"`
+	FirstTurnAck SideTurnAck `json:"first_turn_ack"`
+}
+
+type SideTurnAck struct {
+	ClientRequestID string `json:"client_request_id"`
+	Kind            string `json:"kind"`
+	TurnID          string `json:"turn_id,omitempty"`
+	RunID           string `json:"run_id,omitempty"`
+}
+
+func (r SendUserTurnResponse) SideAdmission(parent string) SideTurnAdmission {
+	return SideTurnAdmission{ParentID: parent, ChildID: r.ThreadID, FirstTurnAck: r.sideAck()}
+}
+
+func (r SendUserTurnResponse) sideAck() SideTurnAck {
+	return SideTurnAck{ClientRequestID: r.ClientRequestID, Kind: r.Kind, TurnID: r.TurnID, RunID: r.RunID}
+}
+
 // The client freezes these fields and a fresh nonce once per submit. Length
 // framing counts UTF-8 bytes. No JSON key order, whitespace normalization or
 // product-side idempotency ledger is part of the protocol.

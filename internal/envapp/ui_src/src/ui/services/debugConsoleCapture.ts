@@ -64,6 +64,10 @@ type DebugConsoleFetchCaptureContext = Readonly<{
 }>;
 
 const protocolOperationByTypeID = new Map<number, string>();
+const privateFlowerMethods = new Set<number>([
+  redevenV1TypeIds.ai.listSideThreads, redevenV1TypeIds.ai.openSideThread, redevenV1TypeIds.ai.deleteSideThread,
+  redevenV1TypeIds.ai.startSideTurn, redevenV1TypeIds.ai.sendSideTurn, redevenV1TypeIds.ai.stopSideThread,
+]);
 const clientListeners = new Set<DebugConsoleClientListener>();
 const clientEventRing: DiagnosticsEvent[] = [];
 
@@ -199,7 +203,7 @@ function shouldCaptureURL(url: URL): boolean {
   if (!path) {
     return false;
   }
-  if (path.startsWith('/_redeven_proxy/api/debug/diagnostics')) {
+  if (path.startsWith('/_redeven_proxy/api/debug/diagnostics') || /^\/_redeven_proxy\/api\/ai\/threads\/[^/]+\/side(?:\/|$)/u.test(path)) {
     return false;
   }
   if (path.startsWith('/_redeven_proxy/api/') || path.startsWith('/api/local/') || path.startsWith('/_redeven_direct/')) {
@@ -693,7 +697,7 @@ export async function captureDebugConsoleProtocolCall<Req, Resp>(args: Readonly<
   payload: Req;
   execute: () => Promise<Resp>;
 }>): Promise<Resp> {
-  if (!captureEnabled) {
+  if (!captureEnabled || privateFlowerMethods.has(args.typeID)) {
     return args.execute();
   }
   const startedAtUnixMs = Date.now();

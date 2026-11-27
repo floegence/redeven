@@ -18,6 +18,33 @@ afterEach(() => {
 });
 
 describe('debugConsoleCapture', () => {
+  it('keeps parent-scoped Flower traffic outside the global diagnostic ring', async () => {
+    const original = globalThis.fetch;
+    const transport = vi.fn(async () => new Response('private child response'));
+    globalThis.fetch = transport as typeof fetch;
+    const live = vi.fn();
+    const unsubscribe = subscribeDebugConsoleClientEvents(live);
+    try {
+      setDebugConsoleCaptureEnabled(true);
+      installDebugConsoleBrowserCapture();
+      const url = 'http://localhost/_redeven_proxy/api/ai/threads/parent/side/child/history';
+      expect(await (await fetch(url, {method: 'POST', body: '{}'})).text()).toBe('private child response');
+      expect(transport).toHaveBeenCalledTimes(1);
+      for (const typeID of [redevenV1TypeIds.ai.listSideThreads, redevenV1TypeIds.ai.openSideThread, redevenV1TypeIds.ai.deleteSideThread, redevenV1TypeIds.ai.startSideTurn, redevenV1TypeIds.ai.sendSideTurn, redevenV1TypeIds.ai.stopSideThread]) {
+        const execute = vi.fn(async () => ({text: 'private child response'}));
+        expect((await captureDebugConsoleProtocolCall({typeID, payload: {child_id: 'child'}, execute})).text).toBe('private child response');
+        expect(execute).toHaveBeenCalledTimes(1);
+      }
+      await new Promise(resolve => window.setTimeout(resolve, 0));
+      expect(live).not.toHaveBeenCalled();
+      expect(getDebugConsoleClientEventRingSnapshot().events).toHaveLength(0);
+    } finally {
+      unsubscribe();
+      resetDebugConsoleCaptureForTests();
+      globalThis.fetch = original;
+    }
+  });
+
   it('captures local API fetch request and response payloads', async () => {
     const originalFetch = globalThis.fetch;
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({

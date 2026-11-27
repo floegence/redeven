@@ -80,6 +80,12 @@ export const redevenV1TypeIds = {
     listMessages: 6006,
     stopThread: 6011,
     submitRequestUserInputResponse: 6012,
+    listSideThreads: 6013,
+    openSideThread: 6014,
+    deleteSideThread: 6015,
+    startSideTurn: 6016,
+    sendSideTurn: 6017,
+    stopSideThread: 6018,
   },
   sessions: {
     listActive: 5001,

@@ -8,6 +8,8 @@ import {
   publishDebugConsoleStructuredEvent,
 } from '../../services/debugConsoleCapture';
 import { redevenV1TypeIds } from './typeIds';
+import { decodeSideAdmission, decodeSideDetail, decodeSideFollowUp, decodeSideList, sideListPayload, sideOpenPayload, sideStartPayload, sideTarget, throwSideStartFailure } from './codec/sideConversation';
+import type { FlowerLiveThreadMapperOptions } from '../../../../../../flower_ui/src/flowerLiveMapper';
 import type {
   AIRealtimeEvent,
   AIListMessagesRequest,
@@ -279,6 +281,12 @@ export type RedevenV1Rpc = {
     submitRequestUserInputResponse: (req: AISubmitRequestUserInputResponseRequest) => Promise<AISubmitRequestUserInputResponseResponse>;
     stopThread: (req: AIStopThreadRequest) => Promise<AIStopThreadResponse>;
     listMessages: (req: AIListMessagesRequest) => Promise<AIListMessagesResponse>;
+    listSideThreads: (req: Parameters<typeof sideListPayload>[0], presentation: FlowerLiveThreadMapperOptions, options?: RpcOperationOptions) => Promise<ReturnType<typeof decodeSideList>>;
+    openSideThread: (req: Parameters<typeof sideOpenPayload>[0], presentation: FlowerLiveThreadMapperOptions, options?: RpcOperationOptions) => Promise<ReturnType<typeof decodeSideDetail>>;
+    deleteSideThread: (req: Parameters<typeof sideTarget>[0] & {force?: boolean}) => Promise<void>;
+    startSideTurn: (req: Parameters<typeof sideStartPayload>[0]) => Promise<ReturnType<typeof decodeSideAdmission>>;
+    sendSideTurn: (req: Parameters<typeof sideTarget>[0] & {clientRequestId: string; storageGeneration: string; text: string}) => Promise<ReturnType<typeof decodeSideFollowUp>>;
+    stopSideThread: (req: Parameters<typeof sideTarget>[0] & {expectedTurnId: string; expectedRunId: string; clientRequestId: string}) => Promise<void>;
     onEvent: (handler: (event: AIRealtimeEvent) => void) => () => void;
   };
   monitor: {
@@ -627,6 +635,22 @@ export function createRedevenV1Rpc(helpers: RpcHelpers): RedevenV1Rpc {
         }),
     },
     ai: {
+      listSideThreads: (req, presentation, options) => call(redevenV1TypeIds.ai.listSideThreads, sideListPayload(req), raw => decodeSideList(raw, req.parentId, presentation), options),
+      openSideThread: (req, presentation, options) => call(redevenV1TypeIds.ai.openSideThread, sideOpenPayload(req), raw => decodeSideDetail(raw, req.childId, presentation), options),
+      deleteSideThread: async req => {
+        const result = await call(redevenV1TypeIds.ai.deleteSideThread, {...sideTarget(req), force: req.force === true}, decodeWire(redevenWireSchemaNames.fromWireAIStopThreadResponse, fromWireAIStopThreadResponse));
+        if (!result.ok) throw new Error('Side conversation deletion was not acknowledged.');
+      },
+      startSideTurn: async req => {
+        const payload = sideStartPayload(req);
+        try { return await call(redevenV1TypeIds.ai.startSideTurn, payload, raw => decodeSideAdmission(raw, payload.parent_id, payload.turn.client_request_id)); }
+        catch (err) { return throwSideStartFailure(err, payload.turn.passages.length); }
+      },
+      sendSideTurn: req => call(redevenV1TypeIds.ai.sendSideTurn, {...sideTarget(req), client_request_id:req.clientRequestId, storage_generation:req.storageGeneration, input:{text:req.text}}, raw => decodeSideFollowUp(raw, req.childId, req.clientRequestId)),
+      stopSideThread: async req => {
+        const result = await call(redevenV1TypeIds.ai.stopSideThread, {...sideTarget(req), expected_turn_id:req.expectedTurnId, expected_run_id:req.expectedRunId, client_request_id:req.clientRequestId}, decodeWire(redevenWireSchemaNames.fromWireAIStopThreadResponse, fromWireAIStopThreadResponse));
+        if (!result.ok) throw new Error('Side conversation stop was not acknowledged.');
+      },
       sendUserTurn: async (req) => {
         const payload = toWireAISendUserTurnRequest(req);
         const resp = await call(redevenV1TypeIds.ai.sendUserTurn, payload, decodeWire(redevenWireSchemaNames.fromWireAISendUserTurnResponse, fromWireAISendUserTurnResponse));

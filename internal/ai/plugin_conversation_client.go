@@ -458,7 +458,7 @@ func (s *Service) PluginFlowerClient(ctx context.Context, meta *session.Meta, ow
 	if err != nil {
 		return nil, err
 	}
-	if err := s.decoratePluginFlowerReadOutput(ctx, meta, value); err != nil {
+	if err := s.decorateFlowerReadOutput(ctx, meta, value); err != nil {
 		return nil, err
 	}
 	// A delayed result belongs to its original binding and grants. Revocation

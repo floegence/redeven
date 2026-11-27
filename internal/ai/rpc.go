@@ -21,6 +21,12 @@ const (
 	TypeID_AI_MESSAGES_LIST                      uint32 = 6006
 	TypeID_AI_STOP_THREAD                        uint32 = 6011
 	TypeID_AI_SUBMIT_REQUEST_USER_INPUT_RESPONSE uint32 = 6012
+	TypeID_AI_LIST_SIDE_THREADS                  uint32 = 6013
+	TypeID_AI_OPEN_SIDE_THREAD                   uint32 = 6014
+	TypeID_AI_DELETE_SIDE_THREAD                 uint32 = 6015
+	TypeID_AI_START_SIDE_TURN                    uint32 = 6016
+	TypeID_AI_SEND_SIDE_TURN                     uint32 = 6017
+	TypeID_AI_STOP_SIDE_THREAD                   uint32 = 6018
 )
 
 type aiSendUserTurnReq struct {
@@ -106,6 +112,7 @@ func RegisterRPCServiceProviderWithAccessGate(r *sessionrpc.Router, meta *sessio
 	if r == nil || acquire == nil {
 		return func() {}
 	}
+	registerSideRPC(r, meta, gate, acquire)
 	accessgate.RegisterTyped[aiSendUserTurnReq, aiSendUserTurnResp](r, TypeID_AI_SEND_USER_TURN, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *aiSendUserTurnReq) (*aiSendUserTurnResp, error) {
 		if meta == nil || !meta.CanRead || !meta.CanWrite || !meta.CanExecute {
 			return nil, &sessionrpc.Error{Code: 403, Message: "read/write/execute permission denied"}

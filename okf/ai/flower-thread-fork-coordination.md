@@ -43,6 +43,8 @@ The parent list pages its indexed settings candidates, checks immutable referenc
 
 Runtime routing distinguishes user side membership from SubAgent execution ownership. Only the matching authorized side subscription receives its events. A side run's conversation query scope contains its own thread, not the latest history of its parent. Cold preparation checks persisted execution identity against the destination catalog before recovering access.
 
+Session RPC exposes the same parent-scoped catalog and bounded history (`listSideThreads`, `openSideThread`) to readers. Starting, sending, stopping and deleting require full access. No method treats a child ID as a grant. First submission returns the same admission receipt as HTTP. A typed passage conflict (RPC `601601`, decimal passage index) or creation-disabled rejection (`601602`) is distinct from an indeterminate command outcome. For staged uploads use authenticated HTTP; never include the upload capability in RPC JSON. Env browser diagnostics exclude these RPC calls and parent-scoped side URLs from live debug capture.
+
 `GET threads/{parent}/side/{child}/stream` opens an independent Flower stream. Registration rechecks membership under the family lock. The baseline contains the child summary and the viewer's read state; the child history endpoint binds its own reading revision to that observer. Removing a child retires its subscribers and queued data. Each reconnect requires fresh authorization. Desktop side requests name the running environment and its startup timestamp; a retained panel cannot boot or follow a replacement Runtime.
 
 ## Deletion

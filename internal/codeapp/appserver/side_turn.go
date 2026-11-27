@@ -41,21 +41,4 @@ func parseSidePageQuery(raw string) (int, string, error) {
 	return limit, cursor, nil
 }
 
-type sideFirstTurnAck struct {
-	ClientRequestID string `json:"client_request_id"`
-	Kind            string `json:"kind"`
-	TurnID          string `json:"turn_id,omitempty"`
-	RunID           string `json:"run_id,omitempty"`
-}
-
-type sideTurnAdmission struct {
-	ParentID     string           `json:"parent_id"`
-	ChildID      string           `json:"child_id"`
-	FirstTurnAck sideFirstTurnAck `json:"first_turn_ack"`
-}
-
-// Presentation and queue state are separate parent-authorized reads, never
-// part of an admission receipt (including when replayed after a restart).
-func sideTurnReceipt(parent string, ack ai.SendUserTurnResponse) sideTurnAdmission {
-	return sideTurnAdmission{ParentID: parent, ChildID: ack.ThreadID, FirstTurnAck: sideFirstTurnAck{ClientRequestID: ack.ClientRequestID, Kind: ack.Kind, TurnID: ack.TurnID, RunID: ack.RunID}}
-}
+type sideTurnAdmission = ai.SideTurnAdmission

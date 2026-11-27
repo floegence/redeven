@@ -471,7 +471,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 		case "list":
 			value, e := service.ListThreads(r.Context(), meta, 200, "")
 			if e == nil {
-				e = service.decoratePluginFlowerReadOutput(r.Context(), meta, value)
+				e = service.decorateFlowerReadOutput(r.Context(), meta, value)
 			}
 			if e != nil {
 				http.Error(w, e.Error(), 500)
@@ -507,7 +507,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 				if err == nil {
 					value, err = service.GetFlowerThreadHistory(r.Context(), meta, id, input)
 					if err == nil {
-						err = service.decoratePluginFlowerReadOutput(r.Context(), meta, value)
+						err = service.decorateFlowerReadOutput(r.Context(), meta, value)
 					}
 				}
 			case "history_page":
@@ -560,7 +560,7 @@ func TestFlowerCPUQualification(t *testing.T) {
 		case "detail":
 			value, e := service.GetFlowerThreadDetail(r.Context(), meta, r.URL.Query().Get("id"))
 			if e == nil {
-				e = service.decoratePluginFlowerReadOutput(r.Context(), meta, value)
+				e = service.decorateFlowerReadOutput(r.Context(), meta, value)
 			}
 			if e != nil {
 				http.Error(w, e.Error(), 500)

@@ -1,4 +1,7 @@
 import { fromWireAIStopThreadResponse, toWireAIStopThreadRequest } from './ai';
+import { RpcError } from '@floegence/floe-webapp-protocol';
+import { decodeSideAdmission, decodeSideDetail, decodeSideFollowUp, throwSideStartFailure } from './sideConversation';
+import { redevenV1TypeIds } from '../typeIds';
 import { describe, expect, it } from 'vitest';
 import {
   fromWireAIEventNotify,
@@ -7,6 +10,24 @@ import {
 } from './ai';
 
 describe('Redeven v1 AI codec', () => {
+  it('binds side receipts and history to the requested destination', () => {
+    const ack = {client_request_id:'first', kind:'start', turn_id:'turn'};
+    const receipt = {parent_id:'parent', child_id:'child', first_turn_ack:ack};
+    expect(decodeSideAdmission(receipt, 'parent', 'first')).toMatchObject(receipt);
+    expect(() => decodeSideAdmission(receipt, 'other', 'first')).toThrow();
+    expect(() => decodeSideAdmission(receipt, 'parent', 'later')).toThrow();
+    expect(() => decodeSideFollowUp({...ack, thread_id:'other'}, 'child', 'first')).toThrow();
+    expect(() => decodeSideDetail({thread:{thread_id:'child'},current:{thread_id:'other'},window:{}}, 'child', {runtimeID:'env',runtimeKind:'env_local',sourceLabel:'Env',targetLabels:[]})).toThrow('Unexpected side conversation baseline');
+  });
+
+  it('interprets a passage index only within a typed first-turn rejection', () => {
+    const failure = (code: number, message: string) => new RpcError({typeId:redevenV1TypeIds.ai.startSideTurn,code,message});
+    expect(() => throwSideStartFailure(failure(601601,'1'), 2)).toThrow(expect.objectContaining({code:'SIDE_PASSAGE_CHANGED',data:{passage_index:1}}));
+    for (const error of [failure(601601,'2'), failure(601601,'01'), failure(409,'1'), new Error('SIDE_PASSAGE_CHANGED')]) {
+      expect(() => throwSideStartFailure(error, 2)).toThrow(error);
+    }
+  });
+
   it('passes Ask Flower context actions through sendUserTurn without permission material', () => {
     const req = toWireAISendUserTurnRequest({
       threadId: 'th_1',

@@ -246,11 +246,11 @@ function missingThreadIDMessage(options: RuntimeFlowerSurfaceAdapterOptions): st
   return trim(options.missingThreadID) || 'Missing thread id.';
 }
 
-function mapRuntimeThread(thread: ThreadView, options: RuntimeFlowerSurfaceAdapterOptions): FlowerThreadSnapshot {
+function mapRuntimeThread(thread: ThreadView, options: Pick<RuntimeFlowerSurfaceAdapterOptions, 'mapperOptions'>): FlowerThreadSnapshot {
 	return mapFlowerThread(thread, [], options.mapperOptions, thread.read_status);
 }
 
-function mapRuntimeThreadDetailBase(thread: ThreadView, options: RuntimeFlowerSurfaceAdapterOptions): FlowerThreadSnapshot {
+function mapRuntimeThreadDetailBase(thread: ThreadView, options: Pick<RuntimeFlowerSurfaceAdapterOptions, 'mapperOptions'>): FlowerThreadSnapshot {
   return mapRuntimeThread({
     ...thread,
     run_status: 'idle',
@@ -328,7 +328,7 @@ function mapHistoryWindow(raw: unknown, current?: FlowerRuntimeCurrentView): Non
   return value;
 }
 
-function mapRuntimeThreadView(raw: unknown, options: RuntimeFlowerSurfaceAdapterOptions): FlowerThreadView {
+export function mapRuntimeThreadView(raw: unknown, options: Pick<RuntimeFlowerSurfaceAdapterOptions, 'mapperOptions'>): FlowerThreadView {
   const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const current = value.current && typeof value.current === 'object'
     ? value.current as FlowerRuntimeCurrentView

@@ -5348,7 +5348,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				g.appendAudit(meta, "ai_side_turn", "accepted", map[string]any{"parent_id": threadID, "thread_id": ack.ThreadID, "run_id": ack.RunID}, nil)
-				writeJSON(w, http.StatusAccepted, apiResp{OK: true, Data: sideTurnReceipt(threadID, ack)})
+				writeJSON(w, http.StatusAccepted, apiResp{OK: true, Data: ack.SideAdmission(threadID)})
 				return
 			}
 			if len(parts) < 3 || len(parts) > 4 || parts[2] == "" || parts[2] == "start" || parts[2] == "deletion" {

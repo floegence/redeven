@@ -89,7 +89,7 @@ func FlowerReadStatus(current, seen int64) FlowerThreadReadView {
 	return FlowerThreadReadView{IsUnread: current > seen, Snapshot: FlowerThreadReadSnapshot{ActivityRevision: current}, ReadState: FlowerThreadReadRecord{LastSeenActivityRevision: seen}}
 }
 
-func (s *Service) decoratePluginFlowerReadOutput(ctx context.Context, meta *session.Meta, value any) error {
+func (s *Service) decorateFlowerReadOutput(ctx context.Context, meta *session.Meta, value any) error {
 	var views []*ThreadView
 	switch v := value.(type) {
 	case *FlowerThreadDetail:
