@@ -160,7 +160,7 @@ it.each([['zh-CN', 320, false], ['en-US', 1100, true], ['de-DE', 390, true]] as 
     await waitFor(() => attempts === 2);
     expect(surface.querySelector('.flower-sync-label')?.textContent).toBe(copy.chat.syncWorking);
     expect(retry.getAttribute('aria-disabled')).toBe('true');
-    expect(retry.textContent).toContain(copy.chat.syncWorking);
+    expect(retry.textContent).toContain(copy.chat.syncResync);
     expect(retry.querySelector('svg')).not.toBeNull();
     retry.click();
     expect(attempts).toBe(2);

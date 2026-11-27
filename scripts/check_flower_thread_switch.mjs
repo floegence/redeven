@@ -53,7 +53,7 @@ await session.run(async () => {
  }
  const require = createRequire(path.join(root, 'internal/envapp/ui_src/package.json'));
  const desktop = createRequire(path.join(root, 'desktop/package.json'));
- const { _electron: electron } = require('playwright');
+ const { _electron: electron, chromium } = require('playwright');
  const electronLaunch = performance.now();
  const application = await session.launchElectron(electron, { chromiumSandbox: true, executablePath: desktop('electron'), args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=long-thread-gate'],
   env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'), FLOWER_PERF_URL: info.url + '/?cpu=1&edit-reads=1&thread=' } });
@@ -115,6 +115,36 @@ await session.run(async () => {
  }
  await writeFile(output, JSON.stringify(report, null, 2));
  if (report.fling) assert.ok(Number.isFinite(report.fling.returnAt) && report.fling.completedReads > 0 && report.fling.reads > 0 && !report.fling.blankFrames && !report.fling.loadingFrames && !report.fling.returnReads && report.fling.gapCoverage.longestMs < 150, JSON.stringify(report.fling));
+ if (!external && info.synthetic) {
+   const verifyOutage = async client => {
+     let failures = 0;
+     const stream = url => url.pathname === '/live';
+     await client.route(stream, route => { failures++; return route.fulfill({ status: 503, body: 'Unavailable' }); });
+     const history = (id, observed) => client.waitForResponse(response => {
+       const url = new URL(response.url());
+       return url.pathname === '/fixture' && url.searchParams.get('op') === 'history' && url.searchParams.get('id') === id
+         && response.ok() && Boolean(response.request().postDataJSON()?.observer_id) === observed;
+     });
+     await client.goto(info.url + '/?window=1&thread=');
+     for (const id of [info.control, info.thread]) {
+       await Promise.all([history(id, false), client.locator('[data-thread-id=' + JSON.stringify(id) + '] .flower-thread-card-select-button').click()]);
+     }
+     const message = client.locator('[data-flower-message-role="assistant"]').last();
+     await message.waitFor({ state: 'visible' });
+     const last = await message.getAttribute('data-flower-message-id');
+     assert.ok(last);
+     if (failures < 2) await client.waitForResponse(response => stream(new URL(response.url())) && response.status() === 503);
+     assert.ok(failures >= 2);
+     await Promise.all([history(info.thread, true), client.unroute(stream)]);
+     await client.locator('[data-flower-message-id=' + JSON.stringify(last) + ']').waitFor({ state: 'visible' });
+     return { failedHandshakes: failures, observedHandoff: true, sameMessage: true };
+   };
+   report.outage = { electron: await verifyOutage(page) };
+   const browser = await session.launchBrowser(chromium, { chromiumSandbox: true });
+   try { report.outage.chromium = await verifyOutage(await browser.newPage()); }
+   finally { await session.closeBrowser(browser); }
+   await writeFile(output, JSON.stringify(report, null, 2));
+ }
  console.log(JSON.stringify({ evidence: output, ...report.acceptance }));
  assert.equal(report.acceptance.passed, true, report.acceptance.failures.join(', '));
 });

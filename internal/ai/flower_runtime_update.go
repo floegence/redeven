@@ -45,6 +45,24 @@ func (s *Service) startFlowerRuntimeViewPump() error {
 	s.mu.Unlock()
 	go func() {
 		defer s.serviceWorkers.Done()
+		recoveries := make(chan context.Context, 1)
+		recoveryDone := make(chan struct{})
+		go func() {
+			defer close(recoveryDone)
+			for ctx := range recoveries {
+				if ctx.Err() == nil {
+					s.reconcileFlowerRuntimeRecovery(ctx)
+				}
+			}
+		}()
+		var stopRecovery context.CancelFunc
+		defer func() {
+			if stopRecovery != nil {
+				stopRecovery()
+			}
+			close(recoveries)
+			<-recoveryDone
+		}()
 		defer func() { s.mu.Lock(); s.flowerRuntimePumpRunning = false; s.mu.Unlock() }()
 		defer func() {
 			if subscription != nil {
@@ -68,29 +86,40 @@ func (s *Service) startFlowerRuntimeViewPump() error {
 				closeFlowerLiveSubscriberLocked(s, subscriber, flowerLiveSubscriberCloseRuntime)
 			}
 			s.mu.Unlock()
+			if stopRecovery != nil {
+				stopRecovery()
+				stopRecovery = nil
+				select {
+				case <-recoveries:
+				default:
+				}
+			}
 			if s.log != nil {
-				s.log.Warn("ai: re-establish Floret thread updates", "error", nextErr)
+				s.log.Warn("ai: re-establish Floret thread updates", "overflow", errors.Is(nextErr, flruntime.ErrThreadUpdateOverflow), "invalidated", errors.Is(nextErr, flruntime.ErrThreadUpdateInvalidated))
 			}
 			// Subscription failure invalidates the workspace connection. Rebinding
 			// owns only the service subscription; LiveTransport owns browser recovery.
-			for {
+			for delay := 100 * time.Millisecond; ; delay = min(2*delay, 10*time.Second) {
 				subscription, err = source.SubscribeFacts(s.lifecycleCtx)
-				if err == nil {
-					err = s.reconcileFlowerRuntimeRecovery(s.lifecycleCtx)
-					if err != nil {
-						subscription.Close()
-					}
-				}
 				if err == nil {
 					s.mu.Lock()
 					s.flowerRuntimeUpdatesUnavailable = false
 					s.mu.Unlock()
+					if s.log != nil {
+						s.log.Info("ai: rebound Floret thread updates")
+					}
+					ctx, cancel := context.WithCancel(s.lifecycleCtx)
+					stopRecovery = cancel
+					recoveries <- ctx
 					break
 				}
 				if errors.Is(err, flruntime.ErrHostClosed) {
 					return
 				}
-				timer := time.NewTimer(100 * time.Millisecond)
+				if s.log != nil && delay == 100*time.Millisecond {
+					s.log.Warn("ai: Floret facts registration unavailable")
+				}
+				timer := time.NewTimer(delay)
 				select {
 				case <-s.lifecycleCtx.Done():
 					timer.Stop()
@@ -105,14 +134,21 @@ func (s *Service) startFlowerRuntimeViewPump() error {
 
 // Rebind first, then read authoritative cleanup facts. This is a recovery
 // boundary, never part of text publication or a second lifecycle state.
-func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) error {
+func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) {
 	reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader)
 	if !ok {
-		return errors.New("published Floret summary recovery contract is unavailable")
+		if s.log != nil {
+			s.log.Error("ai: Floret summary recovery capability unavailable")
+		}
+		return
 	}
 	ids := map[string]struct{}{}
+	pluginWatches := make(map[string]*pluginExecutionWatch)
+	accountTurns := make(map[string]identity.TurnID)
+	leases := make(map[string]map[string]*aiWorkloadLease)
 	s.mu.Lock()
-	for id := range s.pluginExecutionWatches {
+	for id, watch := range s.pluginExecutionWatches {
+		pluginWatches[id] = watch
 		ids[id] = struct{}{}
 	}
 	s.mu.Unlock()
@@ -122,14 +158,19 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) error {
 	}
 	s.pluginApprovalsMu.Unlock()
 	s.accountMu.Lock()
-	for id := range s.accountTasks {
+	for id, watch := range s.accountTasks {
+		accountTurns[id] = watch.turnID
 		ids[id] = struct{}{}
 	}
 	s.accountMu.Unlock()
 	s.workloadMu.Lock()
-	for _, lease := range s.workloadLeases {
+	for key, lease := range s.workloadLeases {
 		if lease.accepted && lease.threadID != "" {
 			ids[lease.threadID] = struct{}{}
+			if leases[lease.threadID] == nil {
+				leases[lease.threadID] = make(map[string]*aiWorkloadLease)
+			}
+			leases[lease.threadID][key] = lease
 		}
 	}
 	s.workloadMu.Unlock()
@@ -147,34 +188,76 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) error {
 		}
 		computer.mu.RUnlock()
 	}
-	for id := range ids {
-		summary, err := reader.Summary(ctx, identity.ThreadID(id))
-		if errors.Is(err, flruntime.ErrThreadNotFound) {
-			summary = flruntime.ThreadSummary{ID: identity.ThreadID(id), Activity: flruntime.ThreadActivityIdle}
-		} else if err != nil {
-			return err
-		}
-		s.reconcileFlowerRuntimeFacts(flruntime.ThreadUpdate{ThreadID: summary.ID, TurnID: summary.TurnID, RunID: summary.RunID,
-			Facts: flruntime.ThreadRuntimeFacts{Activity: summary.Activity, Attention: summary.Attention, LastOutcome: summary.LastOutcome, QueueCount: summary.QueueCount}})
-		s.mu.Lock()
-		if watch := s.pluginExecutionWatches[id]; watch != nil && watch.turn != summary.TurnID {
-			watch.stop()
-			delete(s.pluginExecutionWatches, id)
-		}
-		s.mu.Unlock()
-		s.accountMu.Lock()
-		if watch, exists := s.accountTasks[id]; exists && watch.turnID != summary.TurnID {
-			watch.stop()
-			delete(s.accountTasks, id)
-		}
-		s.accountMu.Unlock()
-		for _, run := range controls[id] {
-			if summary.Activity == flruntime.ThreadActivityIdle || run != summary.RunID.String() {
-				computer.releaseComputerControl(id, run)
+	for delay := time.Second; len(ids) > 0; delay = min(2*delay, 30*time.Second) {
+		for id := range ids {
+			if ctx.Err() != nil {
+				return
+			}
+			readCtx, cancel := context.WithTimeout(ctx, s.persistTimeout())
+			summary, err := reader.Summary(readCtx, identity.ThreadID(id))
+			cancel()
+			if ctx.Err() != nil {
+				return
+			}
+			if errors.Is(err, flruntime.ErrThreadNotFound) {
+				summary = flruntime.ThreadSummary{ID: identity.ThreadID(id), Activity: flruntime.ThreadActivityIdle}
+			} else if err != nil || summary.ID.String() != id {
+				if delay == time.Second && s.log != nil {
+					s.log.Warn("ai: Flower recovery summary pending", "thread_id", logsafe.Text(id, 256))
+				}
+				continue
+			}
+			delete(ids, id)
+			if delay > time.Second && s.log != nil {
+				s.log.Info("ai: Flower recovery summary resolved", "thread_id", logsafe.Text(id, 256))
+			}
+			idle := summary.Activity == flruntime.ThreadActivityIdle
+			if idle && summary.QueueCount == 0 {
+				var released []*aiWorkloadLease
+				s.workloadMu.Lock()
+				for key, lease := range leases[id] {
+					if s.workloadLeases[key] == lease {
+						delete(s.workloadLeases, key)
+						released = append(released, lease)
+					}
+				}
+				s.resumeMediaSweepLocked()
+				s.workloadMu.Unlock()
+				for _, lease := range released {
+					lease.Release()
+				}
+			}
+			s.reconcilePluginApprovalEvidence(flruntime.ThreadUpdate{ThreadID: summary.ID, TurnID: summary.TurnID,
+				Facts: flruntime.ThreadRuntimeFacts{Activity: summary.Activity, Attention: summary.Attention, LastOutcome: summary.LastOutcome}})
+			s.mu.Lock()
+			if watch := s.pluginExecutionWatches[id]; watch != nil && watch == pluginWatches[id] && (watch.turn != summary.TurnID || idle && summary.Attention.ApprovalCount == 0 && summary.Attention.InputCount == 0) {
+				watch.stop()
+				delete(s.pluginExecutionWatches, id)
+			}
+			s.mu.Unlock()
+			s.accountMu.Lock()
+			if watch, exists := s.accountTasks[id]; exists && watch.turnID == accountTurns[id] && (watch.turnID != summary.TurnID || idle) {
+				watch.stop()
+				delete(s.accountTasks, id)
+			}
+			s.accountMu.Unlock()
+			for _, run := range controls[id] {
+				if summary.Activity == flruntime.ThreadActivityIdle || run != summary.RunID.String() {
+					computer.releaseComputerControl(id, run)
+				}
 			}
 		}
+		if len(ids) == 0 {
+			return
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
 	}
-	return nil
 }
 
 func (s *Service) reconcileFlowerRuntimeFacts(update flruntime.ThreadUpdate) {

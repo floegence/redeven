@@ -1255,11 +1255,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let threadsRefreshSequence = 0;
   let threadsReadController: AbortController | undefined;
   let flowerLiveReadyCount = 0;
+  let independentListRead = false;
+  const cancelIndependentList = () => {
+    if (!independentListRead) return;
+    independentListRead = false;
+    threadsReadController?.abort();
+    threadsReadController = undefined;
+    threadsRefreshRequest = null;
+    threadsRefreshSequence++;
+    setThreadsRefreshing(false);
+  };
+  let independentSelection: { threadID: string; signal: AbortSignal; target: string; settled: boolean; result: Promise<FlowerThreadSnapshot | null> } | undefined;
   const flowerBaseline = createFlowerThreadBaseline();
   let navigationReadController = new AbortController();
   let selectionWindowRead: { tid: string; sequence: number; epoch: number; revision: number; result: ReturnType<typeof readHistory> } | undefined;
   const [navigationReadRevision, setNavigationReadRevision] = createSignal(0);
   const releaseNavigationReads = () => {
+    independentSelection = undefined;
     selectionWindowRead = undefined;
     interruptLatestReading = undefined;
     navigationReadController.abort();
@@ -2719,7 +2731,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     pending && !props.embeddedConversation && threadListState() !== 'ready' && !selectedThreadDetailMatches(selectedThreadID())
   ), true);
   const initialConversationFailed = () => props.adapter.connectLiveStream
-    ? liveSyncState().status === 'failed'
+    ? liveSyncState().status === 'failed' || liveSyncState().status === 'reconnecting' && threadListState() === 'error'
     : threadListState() === 'error';
   const surfaceWarmupActive = createMemo(() => warmupState() !== null || initialConversationPending());
   createEffect(() => {
@@ -5107,6 +5119,31 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const tid = trimString(threadID);
     if (!tid || surfaceDisposed || demandSignal?.aborted || retiredThreadIDs.has(tid)
       || (!background && (pendingThreadSelection() || tid !== selectedThreadID()))) return Promise.resolve(null);
+    if (!background && props.adapter.loadHistory && liveSyncState().status === 'reconnecting' && !computerObserverID()) {
+      const summary = threadCache().summaries.get(tid);
+      if (summary?.summary_unavailable?.code === 'authority_corrupt') return Promise.resolve(null);
+      const target = JSON.stringify([threadSnapshotRevision(summary), threadSettingsRevision(summary), threadDetailRuntimeKey(summary)]);
+      if (independentSelection?.threadID === tid && !independentSelection.signal.aborted) {
+        if (!independentSelection.settled) return independentSelection.result;
+        if (!force && (independentSelection.target === target || !needsThreadDetail(tid))) return independentSelection.result;
+      }
+      const signal = demandSignal ? AbortSignal.any([navigationReadController.signal, demandSignal]) : navigationReadController.signal;
+      const input = historyReadingThreadID === tid ? historyReadingInput : {};
+      const result = recoverHistoryRequest(readSignal => readHistory(tid, input, readSignal, false), copy().chat.syncTimeout, signal).then(view => {
+        if (signal.aborted || selectedThreadID() !== tid || computerObserverID() || surfaceDisposed || retiredThreadIDs.has(tid)) return null;
+        const received = receiveThreadView(view, source, liveTransport.connectionEpoch());
+        acceptSelectedThreadBaseline(tid);
+        return received.thread;
+      }).catch(error => {
+        if (!signal.aborted && selectedThreadID() === tid && !surfaceDisposed) {
+          setThreadLoadError(threadDetailUserError(error));
+          cancelSelectedThreadTailReveal();
+        }
+        return null;
+      }).finally(() => { if (independentSelection?.result === result) independentSelection.settled = true; });
+      independentSelection = { threadID: tid, signal, target, settled: false, result };
+      return result;
+    }
     // A foreground bounded read installs interest on the live observer. Wait
     // for that observer once, before creating loader demand, so the ready
     // baseline and navigation share one read and the same revision fence.
@@ -5120,7 +5157,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     const cached = threadCache().views.get(tid);
     const summary = threadCache().summaries.get(tid);
-    if (summary?.summary_unavailable) return Promise.resolve(null);
+    if (summary?.summary_unavailable?.code === 'authority_corrupt') return Promise.resolve(null);
     if (!force && cached?.version && !needsThreadDetail(tid)) return Promise.resolve(cached.thread);
     if (force) detailLoader.invalidate(tid);
     const signal = background ? demandSignal : demandSignal
@@ -5133,7 +5170,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   createEffect(() => {
     const threadID = trimString(selectedThreadID());
     const summary = selectedThreadSummary();
-    if (summary?.summary_unavailable) {
+    if (summary?.summary_unavailable?.code === 'authority_corrupt') {
       untrack(() => { detailLoader.forget(threadID); setThreadDetailLoading(threadID, false); cancelSelectedThreadTailReveal(); });
       return;
     }
@@ -5471,7 +5508,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const interruptionRevision = transcriptScroll.userInterruptionRevision();
     const cached = threadCache().views.get(tid);
     const detailAvailable = Boolean(cached);
-    const unavailable = Boolean(threadCache().summaries.get(tid)?.summary_unavailable);
+    const unavailable = threadCache().summaries.get(tid)?.summary_unavailable?.code === 'authority_corrupt';
     const refreshNeeded = !unavailable && (!cached || Boolean(props.adapter.loadHistory || revalidateWarmDetail
       || threadNeedsFileActivityTargets(cached.thread)
       || needsThreadDetail(tid)));
@@ -5584,11 +5621,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setThreadListError('');
     try {
       const next = (await loadFlowerThreadList(adapter, page => {
-        if (surfaceDisposed || props.adapter !== adapter || refreshSequence !== threadsRefreshSequence) return;
+        if (surfaceDisposed || controller.signal.aborted || props.adapter !== adapter || refreshSequence !== threadsRefreshSequence) return;
         setThreadCache(cache => page.reduce((next, thread) => retiredThreadIDs.has(trimString(thread.thread_id)) ? next : next.replaceSummary(thread), cache));
         setThreadListState('ready');
       }, controller.signal)).filter((thread) => !retiredThreadIDs.has(trimString(thread.thread_id)));
-      if (surfaceDisposed || props.adapter !== adapter || refreshSequence !== threadsRefreshSequence) {
+      if (surfaceDisposed || controller.signal.aborted || props.adapter !== adapter || refreshSequence !== threadsRefreshSequence) {
         return false;
       }
       const selectedID = selectedThreadID();
@@ -5632,6 +5669,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   // Summary events can arrive in bursts while a run is thinking. Coalesce the
   // list reconciliation and never allow overlapping full-list requests.
   const refreshThreads = (): Promise<boolean> => {
+    if (liveSyncState().status === 'reconnecting' && !computerObserverID()) independentListRead = true;
     if (threadsRefreshRequest) return threadsRefreshRequest;
     const request = performThreadsRefresh();
     threadsRefreshRequest = request;
@@ -6311,6 +6349,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (envelope.kind === 'ready') {
+      if (independentListRead || independentSelection) {
+        cancelIndependentList();
+        releaseNavigationReads();
+        detailLoader.reset();
+        setThreadCache(cache => cache.invalidateRuntimeVersions());
+      }
       if (flowerLiveReadyCount > 0) void refreshSettingsForRevision(true).catch(() => undefined);
       historyBodies.resume();
       setComputerObserverID(envelope.observer_id ?? ''); setComputerLiveFrame(undefined);
@@ -6438,8 +6482,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         return envelope.kind === 'ready' ? frames.waitUntilIdle() : frames.waitForCapacity();
       },
       isReady: envelope => envelope.kind === 'ready',
-      onState: setLiveSyncState,
+      onState: state => {
+        const previous = untrack(liveSyncState).status;
+        setLiveSyncState(state);
+        if (state.status === 'reconnecting' && previous !== 'reconnecting' && props.adapter.loadHistory) untrack(() => {
+          if (!props.embeddedConversation && threadListState() !== 'ready') {
+            void refreshThreads();
+          }
+          const selected = selectedThreadID();
+          if (selected) void requestThreadDetail(selected, 'summary_update');
+        });
+      },
       onBoundary: () => {
+        if (untrack(liveSyncState).status === 'reconnecting' && !untrack(computerObserverID)) return;
         setViewerBaselineEpoch(undefined);
         frames.boundary();
         rootObservationRecovery.reset(); childObservationRecovery.reset();
@@ -6460,6 +6515,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         setComputerObserverID(''); setComputerLiveFrame(undefined);
       },
       onTerminalError: error => {
+        cancelIndependentList();
+        if (independentSelection) releaseNavigationReads();
         const failure = error as { name?: unknown; code?: unknown; status?: unknown } | null;
         if ([401, 403, 423].includes(Number(failure?.status))) props.onIslandRows?.(undefined);
         // Never log payloads, credentials or arbitrary server error messages.
@@ -14548,7 +14605,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </div>
           <Show when={!failed()} fallback={
             <Button size="sm" variant="outline" icon={Refresh} onClick={() => {
-              if (props.adapter.connectLiveStream) liveTransport.restart();
+              if (props.adapter.connectLiveStream && liveSyncState().status !== 'reconnecting') liveTransport.restart();
               else void refreshThreads();
             }}>{copy().chat.handlerRetry}</Button>
           }>

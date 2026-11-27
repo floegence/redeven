@@ -619,7 +619,7 @@ function createCache(
       reads.clear();
       // Floret versions order notifications within one Runtime process only.
       const next = new Map([...views].map(([id, entry]) => [id, {
-        ...entry, view: { ...entry.view, version: 0 },
+        ...entry, observation: undefined, view: { ...entry.view, version: 0 },
       }]));
       return createCache(selectedId, summaries, next, clock, reads, retainedIDs);
     },

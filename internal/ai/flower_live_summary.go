@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/floegence/floret/v7/identity"
-	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/logsafe"
 )
@@ -44,30 +43,13 @@ func (s *Service) publishCanonicalThreadSummary(ctx context.Context, endpointID,
 	} else if audience.BindingID != "" {
 		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, audience.pluginConversationScope)
 	}
-	ordinary, err := s.visibleThreadSettings(ctx, []threadstore.ThreadSettings{*settings})
+	page, err := s.threadListFromSettings(ctx, []threadstore.ThreadSettings{*settings}, "")
 	if err != nil {
 		return err
 	}
-	if len(ordinary) == 0 {
-		return nil
-	}
-	summary, err := threadSummaryFromRuntime(ctx, s.threadRuntime, identity.ThreadID(threadID))
-	if errors.Is(err, flruntime.ErrAuthorityCorrupt) {
-		view, err := s.unavailableThreadSummary(ctx, settings)
-		if err != nil {
-			return err
-		}
+	for _, view := range page.Threads {
 		s.publishFlowerLiveSummary(endpointID, view)
-		return nil
 	}
-	if err != nil {
-		return err
-	}
-	view, err := s.threadViewFromSummary(ctx, settings, summary)
-	if err != nil {
-		return err
-	}
-	s.publishFlowerLiveSummary(endpointID, view)
 	return nil
 }
 

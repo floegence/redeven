@@ -32,7 +32,7 @@ export function FlowerSyncNotice(props: {
     || awaitingConfirmation();
   const visible = () => failed() || busy() || restored() || recoveryVisible();
   const presence = createFloatingPresence({ open: visible, element: () => root });
-  const label = () => failed() ? props.copy.syncPaused : restored() ? props.copy.syncRestored : props.copy.syncWorking;
+  const label = () => failed() || props.state.status === 'reconnecting' ? props.copy.syncPaused : restored() ? props.copy.syncRestored : props.copy.syncWorking;
   const close = () => { setExpanded(false); detailButton?.focus({ preventScroll: true }); };
   const settle = () => {
     if (expanded() || root?.contains(document.activeElement) || root?.matches(':hover')) { setSettlePending(true); return; }
@@ -78,11 +78,11 @@ export function FlowerSyncNotice(props: {
         <span class="flower-sync-dot" aria-hidden="true" />{label()}
       </Button>}>
         <div class="flower-sync-bar">
-          <span class="flower-sync-label"><Show when={restored()} fallback={<span class="flower-sync-dot" aria-hidden="true" />}><Check class="size-3.5" aria-hidden="true" /></Show>{label()}</span>
+          <span class="flower-sync-label"><Show when={restored()} fallback={<Show when={busy()} fallback={<span class="flower-sync-dot" aria-hidden="true" />}><Refresh class="size-3.5 flower-sync-spinner" aria-hidden="true" /></Show>}><Check class="size-3.5" aria-hidden="true" /></Show>{label()}</span>
           <Show when={!restored()}><Button ref={retryButton} size="sm" variant="ghost" class="flower-sync-retry" aria-disabled={busy()} aria-busy={busy()}
             onClick={() => { if (!busy()) props.onResync(); }}>
-            <Refresh class={busy() ? 'size-3.5 flower-sync-spinner' : 'size-3.5'} aria-hidden="true" />
-            {busy() ? props.copy.syncWorking : props.copy.syncResync}
+            <Refresh class="size-3.5" aria-hidden="true" />
+            {props.copy.syncResync}
           </Button></Show>
           <Button ref={detailButton} size="sm" variant="ghost" class="flower-sync-details-toggle" aria-label={props.copy.syncDetails}
             aria-expanded={expanded()} aria-controls={id} onClick={() => setExpanded(value => !value)}><ChevronDown class="size-4 flower-sync-chevron" aria-hidden="true" /></Button>

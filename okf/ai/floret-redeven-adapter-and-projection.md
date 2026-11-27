@@ -12,6 +12,8 @@ Redeven authorizes ownership/resources and maps typed Floret views, updates, fai
 
 # Contract
 
+After facts subscription loss, close the old workspace observers and rebind one published Floret facts subscription. Registration admits new workspace baselines independently of cleanup for missed account, plugin, Computer and workload events. A cancellable worker reconciles only affected resource owners, retries unresolved summary reads with capped backoff, and never releases an unconfirmed lease. Rebinding again or closing the service retires the worker. Page reads use Floret's authorized summary-page reader; an authorized missing summary is not proof of an idle execution.
+
 [Goals](flower-goals.md) use the optional public controller; ordinary executable items retain strict identity.
 
 ## Observation

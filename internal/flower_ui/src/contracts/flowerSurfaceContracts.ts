@@ -821,7 +821,7 @@ export type FlowerThreadSnapshot = Readonly<{
   interaction_at_ms?: number;
   tessiven_canvas_id?: string;
   /** Settings-only placeholder; zero timestamps mean unavailable, never epoch time. */
-  summary_unavailable?: Readonly<{ code: 'authority_corrupt' }>;
+  summary_unavailable?: Readonly<{ code: 'authority_corrupt' | 'summary_read_failed' }>;
   // Browser-only presentation sample; not part of the runtime wire contract.
   turn_clock?: import('../flowerTurnClock').FlowerTurnClockSample;
   history_window?: FlowerHistoryWindow;
@@ -1299,7 +1299,7 @@ export type FlowerThreadPinMetadata = Readonly<{
 export type FlowerThreadListItem = Readonly<{
   active_run_id?: string;
   interaction_at_ms?: number;
-  summary_unavailable?: Readonly<{ code: 'authority_corrupt' }>;
+  summary_unavailable?: Readonly<{ code: 'authority_corrupt' | 'summary_read_failed' }>;
   cancellation?: FlowerThreadCancellation;
   thread_id: string;
   title: string;

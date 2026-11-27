@@ -170,7 +170,7 @@ describe('Flower workspace synchronization recovery', () => {
     editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
     disconnect.resolve();
     await waitFor(() => attempts === 3, 2000);
-    expect(noticeMessage(surface.querySelector('.flower-workspace-sync'))).toContain('Syncing');
+    expect(noticeMessage(surface.querySelector('.flower-workspace-sync'))).toContain('Live updates interrupted');
     expect(surface.querySelector('[data-flower-progress-kind]')).toBeNull();
     expect(surface.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
     expect(surface.textContent).toContain('Plan deploy');

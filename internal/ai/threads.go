@@ -614,13 +614,17 @@ func (s *Service) ListThreads(ctx context.Context, meta *session.Meta, limit int
 
 // A settings-only placeholder never invents canonical facts. The explicit
 // discriminator permits a local unavailable row in both baseline and live lists.
-func (s *Service) unavailableThreadSummary(ctx context.Context, settings *threadstore.ThreadSettings) (ThreadView, error) {
+func (s *Service) unavailableThreadSummary(ctx context.Context, settings *threadstore.ThreadSettings, cause error) (ThreadView, error) {
 	view, err := s.threadSettingsView(ctx, settings)
 	if err != nil {
 		return ThreadView{}, err
 	}
 	view.RunStatus = "read_only"
-	view.SummaryUnavailable = &ThreadSummaryUnavailable{Code: "authority_corrupt"}
+	code := "summary_read_failed"
+	if errors.Is(cause, flruntime.ErrAuthorityCorrupt) {
+		code = "authority_corrupt"
+	}
+	view.SummaryUnavailable = &ThreadSummaryUnavailable{Code: code}
 	return view, nil
 }
 
@@ -629,20 +633,46 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 	if err != nil {
 		return nil, err
 	}
-	list, err = s.visibleThreadSettings(ctx, list)
+	reader, ok := typed.(flruntime.ThreadSummaryReader)
+	if !ok {
+		return nil, errors.New("published Floret summary capability is unavailable")
+	}
+	ids := make([]identity.ThreadID, 0, len(list))
+	settings := make(map[identity.ThreadID]*threadstore.ThreadSettings, len(list))
+	for index := range list {
+		id := identity.ThreadID(list[index].ThreadID)
+		ids = append(ids, id)
+		settings[id] = &list[index]
+	}
+	rows, err := flruntime.ReadThreadSummaryPage(ctx, reader, ids, func(ctx context.Context, candidates []identity.ThreadID) ([]identity.ThreadID, error) {
+		batch := make([]threadstore.ThreadSettings, 0, len(candidates))
+		for _, id := range candidates {
+			batch = append(batch, *settings[id])
+		}
+		visible, err := s.visibleThreadSettings(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		grants := make([]identity.ThreadID, 0, len(visible))
+		for _, item := range visible {
+			grants = append(grants, identity.ThreadID(item.ThreadID))
+		}
+		return grants, nil
+	})
 	if err != nil {
 		return nil, err
 	}
 	out := &ListThreadsResponse{Threads: make([]ThreadView, 0, len(list)), NextCursor: strings.TrimSpace(next)}
-	for _, t := range list {
-		threadID := strings.TrimSpace(t.ThreadID)
-		summary, err := threadSummaryFromRuntime(ctxOrBackground(ctx), typed, identity.ThreadID(threadID))
+	for _, row := range rows {
+		t := settings[row.ThreadID]
+		threadID := t.ThreadID
+		summary, err := row.Summary, row.Err
 		if err != nil {
 			if errors.Is(err, flruntime.ErrThreadNotFound) || errors.Is(err, flruntime.ErrThreadDeleted) {
 				continue
 			}
-			if errors.Is(err, flruntime.ErrAuthorityCorrupt) {
-				view, settingsErr := s.unavailableThreadSummary(ctx, &t)
+			if !errors.Is(err, flruntime.ErrHostClosed) {
+				view, settingsErr := s.unavailableThreadSummary(ctx, t, err)
 				if settingsErr != nil {
 					return nil, settingsErr
 				}
@@ -651,7 +681,7 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 			}
 			return nil, fmt.Errorf("read canonical Floret thread %s summary: %w", threadID, err)
 		}
-		view, err := s.threadViewFromSummary(ctx, &t, summary)
+		view, err := s.threadViewFromSummary(ctx, t, summary)
 		if err != nil {
 			return nil, fmt.Errorf("build thread %s summary: %w", threadID, err)
 		}

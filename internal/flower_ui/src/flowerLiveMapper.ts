@@ -1421,7 +1421,8 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
   const threadID = trim(record.thread_id);
   if (!threadID) throw new Error('Flower contract error: thread summary requires thread_id.');
   const unavailable = recordValue(record.summary_unavailable);
-  if (record.summary_unavailable !== undefined && (!unavailable || Array.isArray(unavailable) || unavailable.code !== 'authority_corrupt'
+  const unavailableCode = unavailable?.code;
+  if (record.summary_unavailable !== undefined && (!unavailable || Array.isArray(unavailable) || unavailableCode !== 'authority_corrupt' && unavailableCode !== 'summary_read_failed'
     || Object.keys(unavailable).length !== 1 || record.run_status !== 'read_only'
     || record.created_at_unix_ms !== 0 || record.updated_at_unix_ms !== 0
     || record.title_generation !== 0 || trim(record.title_status) || trim(record.active_run_id) || trim(record.title)
@@ -1476,7 +1477,7 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
     created_at_ms: unavailable ? 0 : unixMs(record.created_at_unix_ms, 'thread.created_at_unix_ms'),
     ...(record.interaction_at_unix_ms ? { interaction_at_ms: unixMs(record.interaction_at_unix_ms, 'thread.interaction_at_unix_ms') } : {}),
     updated_at_ms: unavailable ? 0 : unixMs(record.updated_at_unix_ms ?? record.last_message_at_unix_ms, 'thread.updated_at_unix_ms'),
-    ...(unavailable ? { summary_unavailable: { code: 'authority_corrupt' as const } } : {}),
+    ...(unavailableCode === 'authority_corrupt' || unavailableCode === 'summary_read_failed' ? { summary_unavailable: { code: unavailableCode } } : {}),
     status,
     ...(activeRunID ? { active_run_id: activeRunID } : {}),
     ...(progress ? { run_progress: progress } : {}),
