@@ -3,7 +3,7 @@ type: AI Persistence Contract
 title: Flower thread Fork and deletion coordination
 tags: [ai, threads, persistence, floret]
 lifecycle: contract
-reviewed_at: "2026-11-27"
+reviewed_at: "2026-12-06"
 ---
 # Summary
 
@@ -24,6 +24,11 @@ Under the source file gate, use Floret's read-only exact request lookup. For a n
 
 Detail recovery retains the created destination and retries loading only.
 
+## Parent-scoped membership
+The product catalog stores a side conversation's immutable `side_of_thread_id` separately from SubAgent `parent_thread_id` and canonical fork origin. A side row must name a root in the same endpoint and namespace. Its parent cannot be removed from the catalog while that row remains. The v17 to v18 migration leaves all existing memberships unchanged.
+
+Root navigation, pinning, global query membership and ordinary settings reads exclude side rows. A parent-authorized caller binds the exact endpoint, namespace, parent and child before using scoped settings. Resource claims and membership commit together. Neither a claim nor a catalog row is proof of an accepted first turn.
+
 ## Deletion
 The service first reads endpoint-scoped Redeven product settings.
 
@@ -41,3 +46,4 @@ Redeven never opens or edits Floret tables, never restores a deleted canonical t
 
 - `redeven:internal/ai/threads.go` - Source.
 - `redeven:internal/ai/threadstore/orphan_adoption_test.go` - Tests.
+- `redeven:internal/ai/threadstore/side_threads_test.go` - Membership, rollback and restart checks.

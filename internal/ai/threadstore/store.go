@@ -103,6 +103,7 @@ func (s *Store) Close() error {
 type ThreadSettings struct {
 	ThreadID               string `json:"thread_id"`
 	ParentThreadID         string `json:"parent_thread_id,omitempty"`
+	SideOfThreadID         string `json:"side_of_thread_id,omitempty"`
 	EndpointID             string `json:"endpoint_id"`
 	NamespacePublicID      string `json:"namespace_public_id"`
 	ModelID                string `json:"model_id"`
@@ -141,7 +142,7 @@ type ThreadSettingsRecoveryCursor struct {
 const threadSelectColumnsSQL = `
   thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready, working_dir_bound,
   pinned_at_unix_ms, pin_rank,
-  settings_created_at_unix_ms, settings_updated_at_unix_ms, interaction_at_unix_ms
+  settings_created_at_unix_ms, settings_updated_at_unix_ms, interaction_at_unix_ms, side_of_thread_id
 `
 
 type rowScanner interface {
@@ -168,6 +169,7 @@ func scanThreadRow(scan rowScanner, t *ThreadSettings) error {
 		&t.SettingsCreatedAtUnixMs,
 		&t.SettingsUpdatedAtUnixMs,
 		&t.InteractionAtUnixMs,
+		&t.SideOfThreadID,
 	); err != nil {
 		return err
 	}
@@ -251,7 +253,7 @@ func (s *Store) ReadableThreadIDs(ctx context.Context, endpointID, namespacePubl
 	if endpointID == "" || namespacePublicID == "" {
 		return nil, errors.New("missing thread authority")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? ORDER BY thread_id`, endpointID, namespacePublicID)
+	rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? AND side_of_thread_id = '' ORDER BY thread_id`, endpointID, namespacePublicID)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +305,7 @@ func (s *Store) listRootSettings(ctx context.Context, endpointID, namespace stri
 SELECT
 %s
 FROM ai_thread_settings
-WHERE endpoint_id = ? AND parent_thread_id = ''
+WHERE endpoint_id = ? AND parent_thread_id = '' AND side_of_thread_id = ''
 `, threadSelectColumnsSQL)
 	if namespace != "" {
 		q += " AND namespace_public_id = ?"
@@ -316,7 +318,7 @@ WHERE endpoint_id = ? AND parent_thread_id = ''
 		if err != nil {
 			return nil, "", err
 		}
-		if anchor == nil || anchor.ParentThreadID != "" || namespace != "" && anchor.NamespacePublicID != namespace {
+		if anchor == nil || anchor.ParentThreadID != "" || anchor.SideOfThreadID != "" || namespace != "" && anchor.NamespacePublicID != namespace {
 			return nil, "", errors.New("conversation cursor expired; refresh the conversation list")
 		}
 		q += `
@@ -446,8 +448,8 @@ func (s *Store) GetThreadSettings(ctx context.Context, endpointID string, thread
 SELECT
 %s
 FROM ai_thread_settings
-WHERE endpoint_id = ? AND thread_id = ?
-`, threadSelectColumnsSQL), endpointID, threadID), &t)
+WHERE endpoint_id = ? AND thread_id = ? AND side_of_thread_id = ?
+`, threadSelectColumnsSQL), endpointID, threadID, scopedSideParent(ctx, endpointID, threadID)), &t)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -478,7 +480,7 @@ func (s *Store) CreateThreadSettings(ctx context.Context, t ThreadSettings) erro
 	t.PermissionType = permissionType
 	t.WorkingDir = strings.TrimSpace(t.WorkingDir)
 
-	if t.ThreadID == "" || t.EndpointID == "" {
+	if t.ThreadID == "" || t.EndpointID == "" || t.SideOfThreadID != "" {
 		return errors.New("invalid thread")
 	}
 	now := time.Now().UnixMilli()

@@ -617,11 +617,11 @@ func reviewedScopedTable(query ThreadstoreQueryContract, table string) (columns,
 				return []string{"name"}, []string{"name"}, true
 			}
 		case "root_clock":
-			if query.ID == "threadstore.4c1d2a3d8a362454" || query.ID == "threadstore.b9a398d746be1886" {
+			if query.ID == "threadstore.deb51cfbebe6e67c" || query.ID == "threadstore.b9a398d746be1886" {
 				return []string{"epoch"}, nil, true
 			}
 		case "root_edits":
-			if query.ID == "threadstore.4c1d2a3d8a362454" || query.ID == "threadstore.b9a398d746be1886" || query.ID == "threadstore.c3fc9aee52affcb7" {
+			if query.ID == "threadstore.deb51cfbebe6e67c" || query.ID == "threadstore.b9a398d746be1886" || query.ID == "threadstore.c3fc9aee52affcb7" {
 				return []string{"seq", "thread", "endpoint", "namespace", "rank", "activity"}, []string{"seq", "thread", "endpoint", "namespace", "rank", "activity"}, true
 			}
 		}
@@ -802,6 +802,8 @@ func reviewedDynamicThreadstoreQuery(query ThreadstoreQueryContract) string {
 	// receives a different ID and remains unreviewed until added here.
 	reviews := map[string]string{
 		"threadstore.c3fc9aee52affcb7": "root directory keyset reads use constant predicates, bound scope and position, and at most 4096 transaction-local edits",
+		"threadstore.cd4899cac5f52f4d": "reviewed exact endpoint/thread read with a bound side parent; only the package-constant column projection is formatted",
+		"threadstore.d6742c75c9503e99": "reviewed atomic conversation adoption; exact canonical identity read formats only the package-constant column projection and verifies product scope before binding uploads",
 		"threadstore.056535db2815e7bf": "reviewed shared sqliteutil pragma execution; threadstore supplies only the three package-constant PRAGMA statements in threadstoreSchemaSpec",
 		"threadstore.06a04faca957c1fb": "reviewed fixed-table ai_uploads UPDATE; dynamic fragment is a validated placeholder list only",
 		"threadstore.af134c278d3b3eeb": "reviewed root settings page; namespace and keyset predicates use fixed SQL and bound parameters; cursor anchors are checked against the same scope",

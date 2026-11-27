@@ -72,7 +72,7 @@ var allowedAuthorities = map[string]struct{}{
 
 var (
 	sqlMutationPattern                     = regexp.MustCompile(`(?is)\b(?:create\s+(?:table|index|trigger)|alter\s+table|drop\s+(?:table|index|trigger)|insert(?:\s+or\s+(?:rollback|abort|replace|fail|ignore))?\s+into|replace\s+into|update\s+[a-z_][a-z0-9_]*\s+set|delete\s+from)\b`)
-	sqlTablePattern                        = regexp.MustCompile(`(?is)\b(?:create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table|drop\s+table(?:\s+if\s+exists)?|insert(?:\s+or\s+(?:rollback|abort|replace|fail|ignore))?\s+into|replace\s+into|update|delete\s+from)\s+[\x60"\[]?([a-z_][a-z0-9_]*)`)
+	sqlTablePattern                        = regexp.MustCompile(`(?is)\b(?:create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table|drop\s+table(?:\s+if\s+exists)?|insert(?:\s+or\s+(?:rollback|abort|replace|fail|ignore))?\s+into|replace\s+into|(?:before|after|instead\s+of)\s+update(?:\s+of\s+[a-z_][a-z0-9_]*(?:\s*,\s*[a-z_][a-z0-9_]*)*)?\s+on|update|delete\s+from)\s+[\x60"\[]?([a-z_][a-z0-9_]*)`)
 	sqlReadTablePattern                    = regexp.MustCompile(`(?is)\b(?:from|join)\s+[\x60"\[]?([a-z_][a-z0-9_]*)`)
 	typeScriptFSNamespaceImportPattern     = regexp.MustCompile(`(?m)\bimport\s+\*\s+as\s+([A-Za-z_$][\w$]*)\s+from\s+["'](?:node:)?fs(?:/promises)?["']`)
 	typeScriptFSDefaultImportPattern       = regexp.MustCompile(`(?m)\bimport\s+([A-Za-z_$][\w$]*)\s+from\s+["'](?:node:)?fs(?:/promises)?["']`)

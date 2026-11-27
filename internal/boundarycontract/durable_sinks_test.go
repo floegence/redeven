@@ -411,6 +411,15 @@ func TestThreadstoreBoundaryManifestRejectsUnboundDML(t *testing.T) {
 	}
 }
 
+func TestExtractSQLTablesRetainsUpdateTriggerTargetAndBody(t *testing.T) {
+	for _, event := range []string{"BEFORE UPDATE", "AFTER UPDATE OF x, y"} {
+		source := "CREATE TRIGGER guard " + event + " ON product_rows BEGIN UPDATE audit_rows SET x = (SELECT x FROM source_rows); END;"
+		if got := extractSQLTables([]byte(source)); !reflect.DeepEqual(got, []string{"audit_rows", "product_rows", "source_rows"}) {
+			t.Fatalf("%s tables = %v", event, got)
+		}
+	}
+}
+
 func TestExtractSQLTablesSupportsSQLiteInsertConflictActions(t *testing.T) {
 	for _, action := range []string{"ROLLBACK", "ABORT", "REPLACE", "FAIL", "IGNORE"} {
 		t.Run(action, func(t *testing.T) {

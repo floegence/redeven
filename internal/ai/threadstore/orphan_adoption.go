@@ -28,6 +28,9 @@ func (s *Store) GetThreadSettingsByCanonicalThreadID(ctx context.Context, thread
 }
 
 func (s *Store) AdoptCanonicalRootSettings(ctx context.Context, settings ThreadSettings) error {
+	if settings.SideOfThreadID != "" {
+		return ErrCanonicalThreadSettingsConflict
+	}
 	return s.adoptCanonicalRoot(ctx, settings, "", nil)
 }
 
@@ -37,7 +40,7 @@ type ForkUpload struct {
 }
 
 func (s *Store) AdoptCanonicalFork(ctx context.Context, settings ThreadSettings, source string, uploads []ForkUpload) error {
-	if source == "" || source == settings.ThreadID {
+	if source == "" || source == settings.ThreadID || settings.SideOfThreadID != "" && (settings.SideOfThreadID != source || settings.ParentThreadID != "") {
 		return ErrCanonicalThreadSettingsConflict
 	}
 	return s.adoptCanonicalRoot(ctx, settings, source, uploads)
@@ -64,6 +67,11 @@ func (s *Store) adoptCanonicalRoot(ctx context.Context, settings ThreadSettings,
 	if settings.ThreadID == "" || settings.EndpointID == "" || settings.NamespacePublicID == "" || settings.ModelID == "" {
 		return errors.New("canonical root adoption settings are incomplete")
 	}
+	// This scope stays inside the transaction. A successful exact match or
+	// checked INSERT below must precede the upload binding's own row check.
+	if settings.SideOfThreadID != "" {
+		ctx = context.WithValue(ctx, sideThreadScopeKey{}, sideThreadScope{settings.EndpointID, settings.SideOfThreadID, settings.ThreadID})
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -82,7 +90,7 @@ func (s *Store) adoptCanonicalRoot(ctx context.Context, settings ThreadSettings,
 	err = scanThreadRow(tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT %s FROM ai_thread_settings WHERE thread_id = ? ORDER BY endpoint_id LIMIT 1`, threadSelectColumnsSQL), settings.ThreadID), &existing)
 	switch {
 	case err == nil:
-		if existing.ThreadID == settings.ThreadID && existing.ParentThreadID == settings.ParentThreadID && existing.EndpointID == settings.EndpointID && existing.NamespacePublicID == settings.NamespacePublicID &&
+		if existing.ThreadID == settings.ThreadID && existing.SideOfThreadID == settings.SideOfThreadID && existing.ParentThreadID == settings.ParentThreadID && existing.EndpointID == settings.EndpointID && existing.NamespacePublicID == settings.NamespacePublicID &&
 			existing.ModelID == settings.ModelID && existing.ReasoningSelectionJSON == settings.ReasoningSelectionJSON &&
 			existing.PermissionType == settings.PermissionType && existing.WorkingDir == settings.WorkingDir && existing.WorkingDirBound == settings.WorkingDirBound {
 			return publishForkUploads(ctx, tx, settings, source, uploads)
@@ -98,10 +106,10 @@ func (s *Store) adoptCanonicalRoot(ctx context.Context, settings ThreadSettings,
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO ai_thread_settings(
 		thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready, working_dir_bound,
-		pinned_at_unix_ms, settings_created_at_unix_ms, settings_updated_at_unix_ms, owner_root_id
-	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`, settings.ThreadID, settings.ParentThreadID, settings.EndpointID,
+		pinned_at_unix_ms, settings_created_at_unix_ms, settings_updated_at_unix_ms, owner_root_id, side_of_thread_id
+	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`, settings.ThreadID, settings.ParentThreadID, settings.EndpointID,
 		settings.NamespacePublicID, settings.ModelID, settings.ReasoningSelectionJSON, settings.PermissionType, settings.WorkingDir, settings.WorkspaceReady, settings.WorkingDirBound,
-		now, now, rootID)
+		now, now, rootID, settings.SideOfThreadID)
 	if err != nil {
 		return err
 	}

@@ -8473,7 +8473,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-27",
+        "reviewed_at": "2026-12-06",
         "tags": [
           "ai",
           "floret",
@@ -8483,15 +8483,15 @@
         "title": "Flower thread Fork and deletion coordination",
         "type": "AI Persistence Contract"
       },
-      "body_length": 3141,
+      "body_length": 3949,
       "summary": "Floret owns canonical Fork and deletion; Redeven authorizes endpoint scope and coordinates product settings, read state and file claims. Convergence uses typed canonical outcomes without a saga, compensating deletion or cross-database atomicity claim.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Fork\n`ForkThreadWithOptions` validates RWX access, the source ThreadID, endpoint identity, and a stable `client_request_id`. The shared endpoint/thread authority boundary must find a live product settings row for that exact endpoint before any Floret call.\n\nAn optional `source_item_id` selects a committed assistant answer on the active path. Floret retains that answer and its preceding history while excluding later items. Answer-level Fork supplies this anchor; thread-list Fork omits it and retains the current full path. Invalid or uncommitted anchors fail explicitly.\n\nReachability follows that message selection. For each reachable, still-growing output, Floret freezes exactly the bytes visible in the same Fork snapshot. An already frozen reference retains its exact bound, including on a second Fork. The destination owns its retained bodies and artifacts independently: source appends and deletion cannot change them. Fork neither copies a live SQLite file nor transfers execution authority, pending approvals or provider continuation state.\n\nA plugin creation draft owns one conversation and does not offer Fork. Reject either kind of Fork on a draft before canonical mutation. Plugin-managed conversations with their own Fork contract remain distinct.\n\nUnder the source file gate, use Floret's read-only exact request lookup. For a new request reject busy processes and stage the working files before creating any canonical destination. A replay keeps admitted edits; an interrupted publication can finish for the same request. A storage failure after canonical creation still requires reconciliation, not compensating deletion.\n\nDetail recovery retains the created destination and retries loading only.\n\n## Deletion\nThe service first reads endpoint-scoped Redeven product settings.\n\nCanonical deletion runs before product cleanup.\n\nFlower sends `force=true` after destructive confirmation, retires the local cache entry only after HTTP success, and has no pending, committed, failed, operation-id, or durable-intent UI state.",
-          "char_count": 2043
+          "body": "## Fork\n`ForkThreadWithOptions` validates RWX access, the source ThreadID, endpoint identity, and a stable `client_request_id`. The shared endpoint/thread authority boundary must find a live product settings row for that exact endpoint before any Floret call.\n\nAn optional `source_item_id` selects a committed assistant answer on the active path. Floret retains that answer and its preceding history while excluding later items. Answer-level Fork supplies this anchor; thread-list Fork omits it and retains the current full path. Invalid or uncommitted anchors fail explicitly.\n\nReachability follows that message selection. For each reachable, still-growing output, Floret freezes exactly the bytes visible in the same Fork snapshot. An already frozen reference retains its exact bound, including on a second Fork. The destination owns its retained bodies and artifacts independently: source appends and deletion cannot change them. Fork neither copies a live SQLite file nor transfers execution authority, pending approvals or provider continuation state.\n\nA plugin creation draft owns one conversation and does not offer Fork. Reject either kind of Fork on a draft before canonical mutation. Plugin-managed conversations with their own Fork contract remain distinct.\n\nUnder the source file gate, use Floret's read-only exact request lookup. For a new request reject busy processes and stage the working files before creating any canonical destination. A replay keeps admitted edits; an interrupted publication can finish for the same request. A storage failure after canonical creation still requires reconciliation, not compensating deletion.\n\nDetail recovery retains the created destination and retries loading only.\n\n## Parent-scoped membership\nThe product catalog stores a side conversation's immutable `side_of_thread_id` separately from SubAgent `parent_thread_id` and canonical fork origin. A side row must name a root in the same endpoint and namespace. Its parent cannot be removed from the catalog while that row remains. The v17 to v18 migration leaves all existing memberships unchanged.\n\nRoot navigation, pinning, global query membership and ordinary settings reads exclude side rows. A parent-authorized caller binds the exact endpoint, namespace, parent and child before using scoped settings. Resource claims and membership commit together. Neither a claim nor a catalog row is proof of an accepted first turn.\n\n## Deletion\nThe service first reads endpoint-scoped Redeven product settings.\n\nCanonical deletion runs before product cleanup.\n\nFlower sends `force=true` after destructive confirmation, retires the local cache entry only after HTTP success, and has no pending, committed, failed, operation-id, or durable-intent UI state.",
+          "char_count": 2751
         },
         {
           "id": "boundaries",
@@ -8504,8 +8504,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/ai/threads.go` - Source.\n- `redeven:internal/ai/threadstore/orphan_adoption_test.go` - Tests.",
-          "char_count": 113
+          "body": "- `redeven:internal/ai/threads.go` - Source.\n- `redeven:internal/ai/threadstore/orphan_adoption_test.go` - Tests.\n- `redeven:internal/ai/threadstore/side_threads_test.go` - Membership, rollback and restart checks.",
+          "char_count": 213
         }
       ],
       "evidence": [
@@ -8518,6 +8518,11 @@
           "id": "redeven:internal/ai/threadstore/orphan_adoption_test.go:0:tests.",
           "source": "redeven:internal/ai/threadstore/orphan_adoption_test.go",
           "description": "Tests."
+        },
+        {
+          "id": "redeven:internal/ai/threadstore/side_threads_test.go:0:membership, rollback and restart checks.",
+          "source": "redeven:internal/ai/threadstore/side_threads_test.go",
+          "description": "Membership, rollback and restart checks."
         }
       ],
       "snippet": "Floret owns canonical Fork and deletion; Redeven authorizes endpoint scope and coordinates product settings, read state and file claims. Convergence uses typed canonical outcomes without a saga, compensating deletion or cross-database atomi",
@@ -26327,5 +26332,5 @@
       ]
     }
   ],
-  "source_sha256": "4607a22b0d2263e398109c3f9d06955a369fba41ed66c452ad0db18a43b1d511"
+  "source_sha256": "c64376aa7e0d17afebe49620dec8e0cb407c4650d9dc429bbdbce77c62b5372f"
 }

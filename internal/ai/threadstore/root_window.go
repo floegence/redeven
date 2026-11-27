@@ -34,19 +34,19 @@ CREATE TEMP TABLE root_edits(seq INTEGER PRIMARY KEY, thread TEXT NOT NULL, endp
 CREATE TEMP TRIGGER trim_root_edits AFTER INSERT ON root_edits BEGIN
  DELETE FROM root_edits WHERE seq = NEW.seq - 4096;
 END;
-CREATE TEMP TRIGGER inserted_root AFTER INSERT ON main.ai_thread_settings WHEN NEW.parent_thread_id='' BEGIN
+CREATE TEMP TRIGGER inserted_root AFTER INSERT ON main.ai_thread_settings WHEN (NEW.parent_thread_id='' AND NEW.side_of_thread_id='') BEGIN
  INSERT INTO root_edits(thread) VALUES(NEW.thread_id);
 END;
-CREATE TEMP TRIGGER deleted_root AFTER DELETE ON main.ai_thread_settings WHEN OLD.parent_thread_id='' BEGIN
+CREATE TEMP TRIGGER deleted_root AFTER DELETE ON main.ai_thread_settings WHEN (OLD.parent_thread_id='' AND OLD.side_of_thread_id='') BEGIN
  INSERT INTO root_edits(thread,endpoint,namespace,rank,activity) VALUES(OLD.thread_id,OLD.endpoint_id,OLD.namespace_public_id,OLD.pin_rank,MAX(OLD.interaction_at_unix_ms,OLD.settings_created_at_unix_ms));
 END;
 CREATE TEMP TRIGGER reordered_root AFTER UPDATE OF pin_rank,interaction_at_unix_ms,settings_created_at_unix_ms,endpoint_id,namespace_public_id,parent_thread_id ON main.ai_thread_settings
-WHEN (OLD.parent_thread_id='' OR NEW.parent_thread_id='') AND (OLD.pin_rank,MAX(OLD.interaction_at_unix_ms,OLD.settings_created_at_unix_ms),OLD.endpoint_id,OLD.namespace_public_id,OLD.parent_thread_id) IS NOT (NEW.pin_rank,MAX(NEW.interaction_at_unix_ms,NEW.settings_created_at_unix_ms),NEW.endpoint_id,NEW.namespace_public_id,NEW.parent_thread_id) BEGIN
- INSERT INTO root_edits(thread,endpoint,namespace,rank,activity) VALUES(OLD.thread_id,CASE WHEN OLD.parent_thread_id='' THEN OLD.endpoint_id END,OLD.namespace_public_id,OLD.pin_rank,MAX(OLD.interaction_at_unix_ms,OLD.settings_created_at_unix_ms));
+WHEN ((OLD.parent_thread_id='' AND OLD.side_of_thread_id='') OR (NEW.parent_thread_id='' AND NEW.side_of_thread_id='')) AND (OLD.pin_rank,MAX(OLD.interaction_at_unix_ms,OLD.settings_created_at_unix_ms),OLD.endpoint_id,OLD.namespace_public_id,OLD.parent_thread_id) IS NOT (NEW.pin_rank,MAX(NEW.interaction_at_unix_ms,NEW.settings_created_at_unix_ms),NEW.endpoint_id,NEW.namespace_public_id,NEW.parent_thread_id) BEGIN
+ INSERT INTO root_edits(thread,endpoint,namespace,rank,activity) VALUES(OLD.thread_id,CASE WHEN (OLD.parent_thread_id='' AND OLD.side_of_thread_id='') THEN OLD.endpoint_id END,OLD.namespace_public_id,OLD.pin_rank,MAX(OLD.interaction_at_unix_ms,OLD.settings_created_at_unix_ms));
 END;`
 
 const rootActivity = `MAX(interaction_at_unix_ms,settings_created_at_unix_ms)`
-const rootSelect = `SELECT thread_id,pin_rank,` + rootActivity + ` FROM ai_thread_settings WHERE endpoint_id=? AND namespace_public_id=? AND parent_thread_id=''`
+const rootSelect = `SELECT thread_id,pin_rank,` + rootActivity + ` FROM ai_thread_settings WHERE endpoint_id=? AND namespace_public_id=? AND parent_thread_id='' AND side_of_thread_id=''`
 const rootSort = ` ORDER BY pin_rank DESC,` + rootActivity + ` DESC,thread_id LIMIT ?`
 
 func (s *Store) RootWindow(ctx context.Context, scopes []RootScope, clock RootClock, after RootPosition, limit int) ([]RootPosition, RootClock, error) {

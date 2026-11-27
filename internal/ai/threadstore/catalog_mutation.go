@@ -13,7 +13,8 @@ func requireThreadWritableTx(ctx context.Context, tx *sql.Tx, endpointID, thread
 		return errors.New("store not initialized")
 	}
 	var found int
-	err := tx.QueryRowContext(ctxOrBackground(ctx), `SELECT 1 FROM ai_thread_settings WHERE endpoint_id = ? AND thread_id = ?`, strings.TrimSpace(endpointID), strings.TrimSpace(threadID)).Scan(&found)
+	endpointID, threadID = strings.TrimSpace(endpointID), strings.TrimSpace(threadID)
+	err := tx.QueryRowContext(ctxOrBackground(ctx), `SELECT 1 FROM ai_thread_settings WHERE endpoint_id = ? AND thread_id = ? AND side_of_thread_id = ?`, endpointID, threadID, scopedSideParent(ctx, endpointID, threadID)).Scan(&found)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sql.ErrNoRows
 	}
@@ -56,7 +57,7 @@ func (s *Store) RequireThreadSettingsWritable(ctx context.Context, endpointID, t
 		return errors.New("invalid thread identity")
 	}
 	var found int
-	err := s.db.QueryRowContext(ctxOrBackground(ctx), `SELECT 1 FROM ai_thread_settings WHERE endpoint_id = ? AND thread_id = ?`, endpointID, threadID).Scan(&found)
+	err := s.db.QueryRowContext(ctxOrBackground(ctx), `SELECT 1 FROM ai_thread_settings WHERE endpoint_id = ? AND thread_id = ? AND side_of_thread_id = ?`, endpointID, threadID, scopedSideParent(ctx, endpointID, threadID)).Scan(&found)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sql.ErrNoRows
 	}

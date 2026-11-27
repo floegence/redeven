@@ -48,7 +48,7 @@ func (s *Store) SetThreadPinnedInScope(ctx context.Context, endpointID, threadID
 	}
 	defer func() { _ = tx.Rollback() }()
 	var settings ThreadSettings
-	if err := tx.QueryRowContext(ctx, `SELECT thread_id, pinned_at_unix_ms, pin_rank, settings_updated_at_unix_ms FROM ai_thread_settings WHERE endpoint_id = ? AND thread_id = ? AND parent_thread_id = ''`, endpointID, threadID).Scan(&settings.ThreadID, &settings.PinnedAtUnixMs, &settings.PinRank, &settings.SettingsUpdatedAtUnixMs); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT thread_id, pinned_at_unix_ms, pin_rank, settings_updated_at_unix_ms FROM ai_thread_settings WHERE endpoint_id = ? AND thread_id = ? AND parent_thread_id = '' AND side_of_thread_id = ''`, endpointID, threadID).Scan(&settings.ThreadID, &settings.PinnedAtUnixMs, &settings.PinRank, &settings.SettingsUpdatedAtUnixMs); err != nil {
 		return nil, err
 	}
 	changes := make([]ThreadPinMetadata, 0)
@@ -149,7 +149,7 @@ func (s *Store) MovePinnedThreadInScope(ctx context.Context, endpointID, threadI
 }
 
 func readPinnedThreadOrderTx(ctx context.Context, tx *sql.Tx, endpointID string) ([]ThreadSettings, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT thread_id, namespace_public_id, pinned_at_unix_ms, pin_rank, settings_updated_at_unix_ms FROM ai_thread_settings WHERE endpoint_id = ? AND parent_thread_id = '' AND pinned_at_unix_ms > 0 ORDER BY pin_rank DESC, settings_created_at_unix_ms DESC, thread_id ASC`, endpointID)
+	rows, err := tx.QueryContext(ctx, `SELECT thread_id, namespace_public_id, pinned_at_unix_ms, pin_rank, settings_updated_at_unix_ms FROM ai_thread_settings WHERE endpoint_id = ? AND parent_thread_id = '' AND side_of_thread_id = '' AND pinned_at_unix_ms > 0 ORDER BY pin_rank DESC, settings_created_at_unix_ms DESC, thread_id ASC`, endpointID)
 	if err != nil {
 		return nil, err
 	}

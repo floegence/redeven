@@ -13,7 +13,7 @@ import (
 const (
 	threadstoreSchemaKind           = "ai_threadstore_product_v1"
 	threadstoreMinimumSchemaVersion = 1
-	threadstoreCurrentSchemaVersion = 19
+	threadstoreCurrentSchemaVersion = 20
 )
 
 // CurrentSchemaVersion returns the product-only threadstore schema version.
@@ -54,6 +54,7 @@ func threadstoreSchemaSpecWithPendingInputMigration(ctx context.Context, migrate
 			{FromVersion: 16, ToVersion: 17, Apply: migrateSidebarInteraction},
 			{FromVersion: 17, ToVersion: 18, Apply: migrateOwnerRoot},
 			{FromVersion: 18, ToVersion: 19, Apply: migrateWorkspaceOwner},
+			{FromVersion: 19, ToVersion: 20, Apply: migrateThreadstoreV19ToV20},
 		},
 		Verify: verifyThreadstoreSchema,
 	}
@@ -134,6 +135,7 @@ CREATE INDEX idx_ai_thread_settings_endpoint_pinned_created ON ai_thread_setting
 		addSidebarInteraction,
 		addOwnerRoot,
 		addWorkspaceOwner,
+		addSideThreadOwnership,
 	}
 	for _, build := range builders {
 		if err := build(tx); err != nil {
