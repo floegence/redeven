@@ -7618,15 +7618,15 @@
         "title": "Flower storage recovery and retired backups",
         "type": "Recovery Contract"
       },
-      "body_length": 2279,
+      "body_length": 2775,
       "summary": "Flower uses one Floret Host and one SQLite history per active thread. The fixed entry and its sibling `.d` directory are one Environment storage collection. Ordinary startup and migrations do not create Flower backups. Settings exposes runtime status and diagnostics, not snapshot browsing or restore controls.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Retired automatic snapshots\nThe product neither lists, restores nor cleans historical Flower snapshots. It rejects an unsettled pre-baseline replacement before opening either store and does not execute, delete or reinterpret that operation. Pre-baseline data conversion is an explicit offline maintenance task; the running service never reads or writes through the old layout.\n\nNo cleanup targets live conversations, uploads, read state, extension configuration, or opaque upstream stores. Filesystem statistics do not certify backups.\n\n## Durable recovery and diagnostics\nCapture or restore the complete quiescent Environment collection, including both `ai/floret_threads.sqlite` and `ai/floret_threads.sqlite.d`, product authorization, read state and managed media. Do not copy a running SQLite main file as a backup. A failed generation close fences recovery. Only Floret verifies its opaque routes, member identities and domain state. Redeven must not guess a replacement thread when a member is missing.\n\nThe diagnostic settings category retains actual runtime status, safe retry/stop, sanitized diagnostics and explicit orphan ownership review. Diagnostics omit conversations, credentials, database contents and uploads. There is no generic deletion API or backup-success claim.",
-          "char_count": 1287
+          "body": "## Retired automatic snapshots\nThe product neither lists, restores nor cleans historical Flower snapshots. It rejects an unsettled pre-baseline replacement before opening either store and does not execute, delete or reinterpret that operation. Pre-baseline data conversion is an explicit offline maintenance task; the running service never reads or writes through the old layout.\n\nThe active baseline requires Floret format 7 with format-2 thread members. For a stopped format-6 installation, retain a complete sealed backup, convert an independent snapshot with the upstream offline tool, verify all members, then replace the complete collection under exclusive admission. Reopen the chosen thread through the public Host before starting Desktop. Rollback requires the matching prior application and the entire old collection; it cannot retain writes made after replacement.\n\nNo cleanup targets live conversations, uploads, read state, extension configuration, or opaque upstream stores. Filesystem statistics do not certify backups.\n\n## Durable recovery and diagnostics\nCapture or restore the complete quiescent Environment collection, including both `ai/floret_threads.sqlite` and `ai/floret_threads.sqlite.d`, product authorization, read state and managed media. Do not copy a running SQLite main file as a backup. A failed generation close fences recovery. Only Floret verifies its opaque routes, member identities and domain state. Redeven must not guess a replacement thread when a member is missing.\n\nThe diagnostic settings category retains actual runtime status, safe retry/stop, sanitized diagnostics and explicit orphan ownership review. Diagnostics omit conversations, credentials, database contents and uploads. There is no generic deletion API or backup-success claim.",
+          "char_count": 1783
         },
         {
           "id": "boundaries",
@@ -8473,7 +8473,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-25",
+        "reviewed_at": "2026-11-27",
         "tags": [
           "ai",
           "floret",
@@ -8483,15 +8483,15 @@
         "title": "Flower thread Fork and deletion coordination",
         "type": "AI Persistence Contract"
       },
-      "body_length": 2662,
+      "body_length": 3141,
       "summary": "Floret owns canonical Fork and deletion; Redeven authorizes endpoint scope and coordinates product settings, read state and file claims. Convergence uses typed canonical outcomes without a saga, compensating deletion or cross-database atomicity claim.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Fork\n`ForkThreadWithOptions` validates RWX access, the source ThreadID, endpoint identity, and a stable `client_request_id`. The shared endpoint/thread authority boundary must find a live product settings row for that exact endpoint before any Floret call.\n\nAn optional `source_item_id` selects a committed assistant answer on the active path. Floret retains that answer and its preceding history while excluding later items. Answer-level Fork supplies this anchor; thread-list Fork omits it and retains the current full path. Invalid or uncommitted anchors fail explicitly.\n\nA plugin creation draft owns one conversation and does not offer Fork. Reject either kind of Fork on a draft before canonical mutation. Plugin-managed conversations with their own Fork contract remain distinct.\n\nUnder the source file gate, use Floret's read-only exact request lookup. For a new request reject busy processes and stage the working files before creating any canonical destination. A replay keeps admitted edits; an interrupted publication can finish for the same request. A storage failure after canonical creation still requires reconciliation, not compensating deletion.\n\nDetail recovery retains the created destination and retries loading only.\n\n## Deletion\nThe service first reads endpoint-scoped Redeven product settings.\n\nCanonical deletion runs before product cleanup.\n\nFlower sends `force=true` after destructive confirmation, retires the local cache entry only after HTTP success, and has no pending, committed, failed, operation-id, or durable-intent UI state.",
-          "char_count": 1564
+          "body": "## Fork\n`ForkThreadWithOptions` validates RWX access, the source ThreadID, endpoint identity, and a stable `client_request_id`. The shared endpoint/thread authority boundary must find a live product settings row for that exact endpoint before any Floret call.\n\nAn optional `source_item_id` selects a committed assistant answer on the active path. Floret retains that answer and its preceding history while excluding later items. Answer-level Fork supplies this anchor; thread-list Fork omits it and retains the current full path. Invalid or uncommitted anchors fail explicitly.\n\nReachability follows that message selection. For each reachable, still-growing output, Floret freezes exactly the bytes visible in the same Fork snapshot. An already frozen reference retains its exact bound, including on a second Fork. The destination owns its retained bodies and artifacts independently: source appends and deletion cannot change them. Fork neither copies a live SQLite file nor transfers execution authority, pending approvals or provider continuation state.\n\nA plugin creation draft owns one conversation and does not offer Fork. Reject either kind of Fork on a draft before canonical mutation. Plugin-managed conversations with their own Fork contract remain distinct.\n\nUnder the source file gate, use Floret's read-only exact request lookup. For a new request reject busy processes and stage the working files before creating any canonical destination. A replay keeps admitted edits; an interrupted publication can finish for the same request. A storage failure after canonical creation still requires reconciliation, not compensating deletion.\n\nDetail recovery retains the created destination and retries loading only.\n\n## Deletion\nThe service first reads endpoint-scoped Redeven product settings.\n\nCanonical deletion runs before product cleanup.\n\nFlower sends `force=true` after destructive confirmation, retires the local cache entry only after HTTP success, and has no pending, committed, failed, operation-id, or durable-intent UI state.",
+          "char_count": 2043
         },
         {
           "id": "boundaries",
@@ -26293,5 +26293,5 @@
       ]
     }
   ],
-  "source_sha256": "6db81308cf2ef1dbda0cb513fccb4f0f7079be4d3fc0faf73d3ae5d3387e5ca5"
+  "source_sha256": "9c5cff71851c381b7c5764b80b5929f76f3a86629f0d64ec36301837254034ad"
 }

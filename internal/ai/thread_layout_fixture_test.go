@@ -16,16 +16,16 @@ import (
 func installThreadLayoutFixture(t *testing.T, state, name string) {
 	t.Helper()
 	digests := map[string]string{
-		"late-receipt-v7.129.1":        "b265945f926b3a6bf3404c31fe220daa5f09d8ef8676a9c054a25a4d6d0712c3",
-		"compaction-v7.64.0":           "cedec25cc7fbf6c478f2a8d7b3ea478546dd9138aa689b7f0f61b098d9036ce4",
-		"compaction-v7.68.2":           "975950a2b014649ec5f428469e7dc0ff63367755249fa507d8c982c9a1d7bc30",
-		"tool-correction-v7.69.1":      "5b5aa44773e63059a5c7d0637e3d0e5e3f471cf56b88a4ce6c4be16326a964d9",
-		"host-work-completed-v7.106.2": "ad366d3bfb52ce42ea10d57c8d32e1ee0547a5f930148cf1372dd3e4c51c83c6",
-		"10ce4c152":                    "35eb1ddc67f4d88232109b50d161359b1fc4d71e661764d6a960a16b7a26d3a4",
-		"10ce4c152-lifecycle":          "d4221f0dbd4b3275f17391b8d5e1f57816838e31375ac2489a82a833b938a843",
-		"10ce4c152-waiting":            "3ddd03bdef2b67fe181cbac4db98c9a0b2cc0d346a3711a58f5d7474acb10e67",
+		"late-receipt-v7.129.1":        "9aa73d08c870b926111a659f54788d2ad4ba41b0d96f0b9795eaf57782be5e20",
+		"compaction-v7.64.0":           "d5708baf4eca58b7cff4125080c9e5f682d3bd69684e729964d6a962b5e080c8",
+		"compaction-v7.68.2":           "a8f4541ec60de5439b4b0905dacb1b6b675d90ad9b371972cc8fad814872fe02",
+		"tool-correction-v7.69.1":      "7e2e7a23896157c6a4861f70a9154e168c35b627631ee01d238543c2e224f391",
+		"host-work-completed-v7.106.2": "29d7e6649f72c563f6575e23c66dcabffcc2343593f2b208d8c6f015dc33f044",
+		"10ce4c152":                    "cce5025de4d207bfdac55a94f65bdd9c7ede729e374243a33b47aa3ed8ed4938",
+		"10ce4c152-lifecycle":          "36b51d46459a94130c0a9e18b996c23cdc0fe863568125c9f994ea6eb852922e",
+		"10ce4c152-waiting":            "01153684ea10e8906def4fb827f1064fda20980a0ecaf7985a8f6ad75ef23507",
 	}
-	data, err := os.ReadFile(filepath.Join("testdata", "thread-layout-v1", name+".tar.gz"))
+	data, err := os.ReadFile(filepath.Join("testdata", "thread-layout-v2", name+".tar.gz"))
 	if err != nil || fmt.Sprintf("%x", sha256.Sum256(data)) != digests[name] {
 		t.Fatalf("invalid converted fixture %s: %v", name, err)
 	}

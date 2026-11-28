@@ -48,7 +48,7 @@ func TestRetainedOutputAuthorizedPagesSearchRestartAndFork(t *testing.T) {
 	}
 	file := filepath.Join(t.TempDir(), "output.sqlite")
 	open := func() (*flruntime.Host, flruntime.ThreadService) {
-		host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.SQLite(file)})
+		host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.ThreadSQLite(file)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,11 +232,25 @@ func TestRetainedOutputAuthorizedPagesSearchRestartAndFork(t *testing.T) {
 	if err != nil || page.Output == nil || page.Output.SHA256 != hex.EncodeToString(sum[:]) {
 		t.Fatalf("restart lost source: %+v %v", page, err)
 	}
-	fork, err := service.Fork(t.Context(), flruntime.ForkThreadInput{SourceThreadID: thread.ThreadID, RequestKey: "output-fork"})
+	var answer string
+	for _, item := range view.Items {
+		if item.Kind == flruntime.ThreadItemAssistant && item.Text == "Done" {
+			answer = item.ID
+		}
+	}
+	if answer == "" {
+		t.Fatal("missing selected assistant answer")
+	}
+	fork, err := service.Fork(t.Context(), flruntime.ForkThreadInput{SourceThreadID: thread.ThreadID, SourceItemID: answer, RequestKey: "output-fork"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	addSettings(fork.ThreadID)
+	if err := host.Shutdown(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	host, service = open()
+	svc.threadRuntime = service
 	in.ThreadID = fork.ThreadID
 	inherited, found, err := service.(flruntime.ThreadToolResultReader).LookupToolResult(t.Context(), in)
 	if err != nil || !found {

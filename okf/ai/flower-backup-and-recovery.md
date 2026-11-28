@@ -14,6 +14,8 @@ Flower uses one Floret Host and one SQLite history per active thread. The fixed 
 ## Retired automatic snapshots
 The product neither lists, restores nor cleans historical Flower snapshots. It rejects an unsettled pre-baseline replacement before opening either store and does not execute, delete or reinterpret that operation. Pre-baseline data conversion is an explicit offline maintenance task; the running service never reads or writes through the old layout.
 
+The active baseline requires Floret format 7 with format-2 thread members. For a stopped format-6 installation, retain a complete sealed backup, convert an independent snapshot with the upstream offline tool, verify all members, then replace the complete collection under exclusive admission. Reopen the chosen thread through the public Host before starting Desktop. Rollback requires the matching prior application and the entire old collection; it cannot retain writes made after replacement.
+
 No cleanup targets live conversations, uploads, read state, extension configuration, or opaque upstream stores. Filesystem statistics do not certify backups.
 
 ## Durable recovery and diagnostics
