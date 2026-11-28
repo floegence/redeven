@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-11-28"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, interme
 
 ## Facts and eligibility
 
-[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions; retain answer, identity and timing through reads. Unknown prose stays visible. Total elapsed includes waiting; terminal tooltip gives work/wait with at most two nonzero units. Thinking-only work has its own toggle; interleaved answers default open. Settled input/answers fold with process; keep choices and viewport-contained decoration. Count only complete membership/events/boundaries; [sequences](flower-tool-sequences.md) fold independently.
+[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions; retain answer, identity and timing through reads. Unknown prose stays visible. Total elapsed includes waiting; terminal tooltip gives work/wait with at most two nonzero units. Thinking-only work has its own toggle. Historical process starts folded, including turns with interleaved user responses. Paging and viewport visibility are not disclosure choices. The request and final output stay visible. Count only complete membership/events/boundaries; [sequences](flower-tool-sequences.md) fold independently.
 
 After continuation the original outcome itself opens available historical details in the same quiet style as [active recovery](flower-failure-recovery.md#contract), without a second warning or stale retry. Open reads only the exact authorized execution without changing timeline geometry. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors. A new running turn does not mean the failed turn completed.
 

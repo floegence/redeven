@@ -347,7 +347,7 @@ describe('canonical turn process presentation', () => {
       outcome: 'interrupted', ended_at: '2026-10-11T12:02:18Z', intermediate_item_ids: [], final_item_ids: [], final_boundary_complete: false,
     })]).groups.get('turn');
     expect(result).toMatchObject({
-      disclosure: 'manual', interleavedInputs: true, inputResponseCount: 1, toolCallCount: 4, failedCallCount: 1,
+      disclosure: 'automatic', interleavedInputs: true, inputResponseCount: 1, toolCallCount: 4, failedCallCount: 1,
       processKeys: [...before, inputResponse(), ...after].map(value => value.key),
     });
   });
@@ -400,7 +400,7 @@ describe('canonical turn process presentation', () => {
     const after = [withRun(toolEntry('after-one'), 'run-b'), withRun(toolEntry('after-two', 'error'), 'run-b')];
     const result = projectFlowerTurnProcess([...before, answer, ...after], [turn({ run_id: 'run-b', outcome: 'interrupted',
       ended_at: '2026-10-11T12:02:18Z', intermediate_item_ids: [], final_item_ids: [], final_boundary_complete: false })]).groups.get('turn');
-    expect(result).toMatchObject({ disclosure: 'manual', interleavedInputs: true, inputResponseCount: 1, toolCallCount: 4, failedCallCount: 1 });
+    expect(result).toMatchObject({ disclosure: 'automatic', interleavedInputs: true, inputResponseCount: 1, toolCallCount: 4, failedCallCount: 1 });
     expect(result?.processKeys).toContain('answer');
   });
   it('keeps ordinary dialogue outside the process without changing its disclosure', () => {

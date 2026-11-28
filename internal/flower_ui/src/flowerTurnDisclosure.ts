@@ -31,7 +31,7 @@ export function createFlowerTurnDisclosureStore() {
       return Boolean(choice && choice.policy !== 'none');
     },
     expanded(key: string, policy: FlowerTurnDisclosurePolicy): boolean {
-      return policy === 'none' || (state(key)[0]()?.expanded ?? policy !== 'automatic');
+      return policy === 'none' || Boolean(state(key)[0]()?.expanded);
     },
     observe(key: string, policy: FlowerTurnDisclosurePolicy, inspected: () => boolean = () => false, beforeCollapse?: () => void, animate = true): boolean {
       const previous = current(key);
@@ -43,23 +43,16 @@ export function createFlowerTurnDisclosureStore() {
       // choices and content being inspected survive later observations.
       if (previous) {
         if (previous.policy !== policy) {
-          const retained = previous.retained || policy === 'automatic' && previous.expanded && inspected();
-          const collapse = policy === 'automatic' && previous.expanded && !retained;
+          const retained = previous.retained || previous.expanded && inspected();
+          const collapse = previous.expanded && !retained;
           if (collapse) beforeCollapse?.();
           update(key, { policy, retained, expanded: previous.expanded && !collapse, animate });
           return collapse;
         }
         return false;
       }
-      const retained = false;
-      const expanded = policy === 'manual';
-      update(key, { policy, expanded, retained, animate });
+      update(key, { policy, expanded: false, retained: false, animate });
       return false;
-    },
-    retainExpanded(key: string) {
-      const previous = current(key);
-      if (!previous || !previous.expanded || previous.policy === 'none' || previous.retained) return;
-      update(key, { ...previous, retained: true });
     },
     reveal(key: string) {
       const previous = current(key);
@@ -68,7 +61,7 @@ export function createFlowerTurnDisclosureStore() {
     },
     toggle(key: string, policy: FlowerTurnDisclosurePolicy) {
       if (policy === 'none') return;
-      const expanded = !(current(key)?.expanded ?? policy !== 'automatic');
+      const expanded = !current(key)?.expanded;
       update(key, { policy, expanded, retained: true, animate: true });
     },
   };

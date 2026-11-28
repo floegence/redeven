@@ -1161,6 +1161,10 @@ describe('completed turn process disclosure', () => {
     const { root } = await mount(initial);
     const overview = () => summary(root);
     const toolGroups = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
+    await waitFor(() => overview()?.getAttribute('aria-expanded') === 'false');
+    expect(hidden(root, 'answer')).toBe(true);
+    expect(hidden(root, 'final-a')).toBe(false);
+    overview()!.click();
     await waitFor(() => overview()?.textContent?.includes('4 tool calls') === true && toolGroups().length === 2
       && toolGroups().every((button) => button.getAttribute('aria-expanded') === 'false'));
 
@@ -1234,6 +1238,9 @@ describe('completed turn process disclosure', () => {
     const { root } = await mount(initial);
     const overview = () => summary(root);
     const toolGroups = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
+    await waitFor(() => overview()?.getAttribute('aria-expanded') === 'false');
+    expect(hidden(root, 'answer')).toBe(true);
+    overview()!.click();
     await waitFor(() => overview()?.textContent?.includes('4 tool calls') === true && toolGroups().length === 2
       && toolGroups().every((button) => button.getAttribute('aria-expanded') === 'false'));
     expect(overview()?.textContent).toContain('1 user response');

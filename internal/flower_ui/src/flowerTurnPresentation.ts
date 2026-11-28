@@ -5,7 +5,7 @@ import type { FlowerActivityTimelineBlock, FlowerRuntimeTurn, FlowerThreadSnapsh
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { HistoryReadingGap } from './historyReadingWindow';
 
-export type FlowerTurnDisclosurePolicy = 'none' | 'manual' | 'automatic';
+export type FlowerTurnDisclosurePolicy = 'none' | 'automatic';
 
 export type FlowerTurnProcess = Readonly<{
   turnID: string;
@@ -221,7 +221,7 @@ export function projectFlowerTurnProcess(entries: readonly FlowerTimelineEntry[]
     // A lone thinking row already owns its disclosure and timing.
     const onlyProcess = processKeys.length === 1 ? group.onlyProcess : undefined;
     const thinkingOnly = onlyProcess && classifyProcessRow(onlyProcess).thinkingOnly;
-    const disclosure: FlowerTurnDisclosurePolicy = !disclosable || thinkingOnly ? 'none' : interleavedInputs ? 'manual' : 'automatic';
+    const disclosure: FlowerTurnDisclosurePolicy = !disclosable || thinkingOnly ? 'none' : 'automatic';
     const prior = previous?.groups.get(turnID);
     const retained = prior && prior.turn === turn && prior.disclosure === disclosure
       && prior.parentEventCount === parentEventCount && prior.terminalKey === terminalKey && prior.summaryKey === summaryKey

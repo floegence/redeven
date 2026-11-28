@@ -124,7 +124,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   let layoutAnchor: HTMLElement | undefined;
   let gestureTarget: Element | undefined;
   let gestureFrame: number | undefined;
-  let menuOwner: string | undefined;
+  let menuOwner: { turnID?: string; target: Element } | undefined;
   const threadID = createMemo(() => props.thread?.thread_id);
   const identity = (turnID: string) => JSON.stringify([props.runtimeID, threadID(), turnID]);
   const contentID = (key: string) => `flower-process-${encodeURIComponent(`${props.scope}:${threadID()}:${key}`)}`;
@@ -152,18 +152,18 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     if (layoutAnchor) props.scroll.releaseDisclosure(layoutAnchor);
   });
 
-  const inspectionProtected = (turnID: string, processKeys: readonly string[], protectThinking = false, inspectedNodes?: readonly HTMLElement[]) => {
-    const reading = !props.scroll.followingLatest();
+  const protectionFor = (turnID: string, scope: 'new-process' | 'turn' | 'sequence', protectVisible = false) => {
+    const reading = protectVisible && !props.scroll.followingLatest();
     let visible: DOMRect | undefined;
     const selection = document.getSelection();
-    return (inspectedNodes ?? processKeys.map(key => nodes.get(key))).some((row) => {
+    return (row: HTMLElement | undefined) => {
       if (!row) return false;
       if (row.contains(document.activeElement) || gestureTarget && row.contains(gestureTarget)) return true;
-      if (menuOwner === turnID && document.querySelector('[role="menu"]')) return true;
+      if (menuOwner?.turnID === turnID && (scope !== 'sequence' || row.contains(menuOwner.target)) && document.querySelector('[role="menu"]')) return true;
       if (row.querySelector('details[open]')) return true;
       if (row.querySelector('[data-flower-reading-paused]')) return true;
       for (const button of row.querySelectorAll('[aria-expanded="true"]')) {
-        if (button.closest('.flower-thinking-disclosure') && (!protectThinking || button.getAttribute('data-flower-manual-open') !== 'true')) continue;
+        if (button.closest('.flower-thinking-disclosure') && (scope === 'new-process' || button.getAttribute('data-flower-manual-open') !== 'true')) continue;
         if (button.matches('.flower-tool-sequence-toggle') && button.getAttribute('data-flower-manual-open') !== 'true') continue;
         if (button.matches('.flower-activity-inline-button') && button.getAttribute('data-flower-manual-open') !== 'true') continue;
         return true;
@@ -177,7 +177,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       visible ??= props.scroll.viewport()?.getBoundingClientRect();
       const rect = row.getBoundingClientRect();
       return Boolean(visible && rect.bottom > visible.top && rect.top < visible.bottom);
-    });
+    };
   };
   const preserveReadingAnchor = (processKeys: readonly string[]) => {
     if (props.scroll.followingLatest()) { props.scroll.beginAutomaticFold(() => motions.size > 0); return; }
@@ -229,10 +229,13 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         // folding boundary, when the user's current selection/focus matters.
         if (group.disclosure === 'none') continue;
         const newlyFoldable = group.processKeys.filter((key) => previous.value.rows.has(key) && !prior?.processMembers.has(key));
-        if (newlyFoldable.length && inspectionProtected(group.turnID, newlyFoldable)) {
+        if (!newlyFoldable.length) continue;
+        const protectedRow = protectionFor(group.turnID, 'new-process', liveArrival());
+        const protectedKeys = newlyFoldable.filter(key => protectedRow(nodes.get(key)));
+        if (protectedKeys.length) {
           // A newly classified row may already contain the user's selection.
           // Keep that row visible without reopening the rest of a folded turn.
-          setRetainedRows(previous => new Set([...previous, ...newlyFoldable]));
+          setRetainedRows(previous => new Set([...previous, ...protectedKeys]));
         }
       }
     });
@@ -269,9 +272,9 @@ export function FlowerTurnTimeline(props: TimelineProps) {
           return element ? [element] : [];
         });
         const turnID = processes().rows.get(group.entryKeys[0])?.turnID ?? '';
-        if (inspectionProtected(turnID, group.entryKeys, true, inspectedNodes)) {
-          props.choices.observe(sequenceIdentity(group.key), 'manual');
-          props.choices.retainExpanded(sequenceIdentity(group.key));
+        if (inspectedNodes.length && inspectedNodes.some(protectionFor(turnID, 'sequence'))) {
+          props.choices.observe(sequenceIdentity(group.key), 'automatic');
+          props.choices.reveal(sequenceIdentity(group.key));
         }
       }
     });
@@ -300,7 +303,10 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         // Automatic folding must not hide a title that has just arrived.
         if (group.disclosure === 'automatic' && group.processKeys.some(key => revealing.has(key))) continue;
         props.choices.observe(identity(group.turnID), group.disclosure,
-          () => inspectionProtected(group.turnID, group.processKeys, true), () => preserveReadingAnchor(group.processKeys), animate);
+          () => {
+            const protectedRow = protectionFor(group.turnID, 'turn', animate);
+            return group.processKeys.some(key => protectedRow(nodes.get(key)));
+          }, () => preserveReadingAnchor(group.processKeys), animate);
       }
     }));
   });
@@ -377,7 +383,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
       const turn = turns.get(key);
       if (retained.has(key) || turn?.summaryKey === key || turn?.terminalKey === key || revealing.has(key)) continue;
       const node = nodes.get(key);
-      if (node && (node.querySelector('.flower-thinking-disclosure') || untrack(() => inspectionProtected(turn?.turnID ?? '', [key])))) retained.add(key);
+      if (node && (node.querySelector('.flower-thinking-disclosure') || untrack(() => protectionFor(turn?.turnID ?? '', 'new-process')(node)))) retained.add(key);
       else omitted.add(key);
     }
     inspected = retained;
@@ -483,7 +489,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
           <div class="flower-turn-row-content" ref={(node) => { motion.bindContent(node); nodes.set(key, node); }}
             onPointerDown={(event) => startGesture(event.target as Element)}
             onKeyDown={(event) => startGesture(event.target as Element)}
-            onContextMenu={() => { menuOwner = state()?.turnID; }}>
+            onContextMenu={event => { menuOwner = { turnID: state()?.turnID, target: event.target as Element }; }}>
             {props.renderInside?.(entry)}<Show when={contentMounted()}><Content /></Show>
           </div>
         </div>

@@ -6,6 +6,50 @@ import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurre
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
+it('keeps a newly discovered tool sequence folded when paging past a visible standalone tool', async () => {
+  const seed = thread({ thread_id: 'tool-reader', messages: [] });
+  const tool = (id: string, ordinal: number): FlowerRuntimeCurrentItem => ({ id, ordinal, canonical_ordinal: ordinal, kind: 'tool',
+    turn_id: 'finished', run_id: 'past', activity: { item_id: id, tool_id: id, kind: 'tool', tool_name: 'terminal_exec', status: 'success',
+      severity: 'quiet', needs_attention: false, requires_approval: false, presentation: { label: id, renderer: 'terminal', payload: { command: 'pwd' } } } });
+  const tools = [tool('older', 1), tool('edge', 2)];
+  const answer: FlowerRuntimeCurrentItem = { id: 'answer', kind: 'assistant', ordinal: 3, canonical_ordinal: 3, turn_id: 'finished', run_id: 'past', text: 'Final answer.\n\n'.repeat(80) };
+  const held = deferred<void>();
+  const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
+    const paging = Boolean(request.anchor_id || request.item_ids);
+    if (paging) await held.promise;
+    const items = [...(paging ? tools : tools.slice(1)), answer];
+    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, view_version: 1, activity: 'idle', last_outcome: 'completed', items,
+      window: { leaf_id: 'leaf', first_item_id: items[0].id, last_item_id: answer.id, has_before: !paging, has_after: false } };
+    return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
+  });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history,
+    async *connectLiveStream({ signal }) {
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'tool-reader', summaries: [seed] };
+      await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  try {
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="edge"]')) && !root.querySelector('[data-flower-tail-preparing=true]'));
+    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    const edge = root.querySelector<HTMLElement>('[data-flower-activity-item-id="edge"]')!;
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+    viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
+    await waitFor(() => history.mock.calls.some(([, request]) => Boolean(request.anchor_id || request.item_ids)));
+    expect(edge.getBoundingClientRect().bottom).toBeGreaterThan(viewport.getBoundingClientRect().top);
+    expect(edge.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().bottom);
+    expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
+    held.resolve();
+    const header = () => root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle');
+    await waitFor(() => header()?.dataset.flowerLoadedMembers === '2');
+    expect(header()!.getAttribute('aria-expanded')).toBe('false');
+    expect(header()!.hasAttribute('data-flower-manual-open')).toBe(false);
+    expect(edge.closest('[inert]')).not.toBeNull();
+    header()!.click();
+    await waitFor(() => header()?.getAttribute('aria-expanded') === 'true');
+    expect(edge.closest('[inert]')).toBeNull();
+  } finally { held.resolve(); }
+});
+
 it('keeps the focused final answer toolbar and following message spacing when scrolling into a smaller history preview', async () => {
   await page.viewport(1100, 820);
   const seed = thread({ thread_id: 'answer-reader', messages: [] });
