@@ -36,7 +36,29 @@ export async function measureFlowerSelection(page, id, expectReply) {
       }; document.addEventListener('click', click, true);
     }, { id, expectReply });
     await target.click();
-    await page.waitForFunction(() => window.switchSample !== undefined, undefined, { timeout: 15000 });
+    try { await page.waitForFunction(() => window.switchSample !== undefined, undefined, { timeout: 15000 }); }
+    catch (cause) {
+      const state = await page.evaluate(() => {
+        const main = document.querySelector('[data-flower-selected-thread-id]');
+        const viewport = main?.querySelector('.flower-chat-transcript');
+        const bounds = viewport?.getBoundingClientRect();
+        const editor = main?.querySelector('.flower-composer textarea');
+        const count = selector => Array.from(viewport?.querySelectorAll(selector) ?? []).filter(row => {
+          const box = row.getBoundingClientRect();
+          return bounds && box.height && box.top < bounds.bottom && box.bottom > bounds.top && row.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        }).length;
+        return { selected: main?.dataset.flowerSelectedThreadId, pending: main?.dataset.flowerPendingThreadId,
+          loading: main?.dataset.flowerSelectedThreadLoading, preparing: viewport?.dataset.flowerTailPreparing === 'true',
+          enabledEditor: !!editor && !editor.disabled && editor.getBoundingClientRect().height > 0,
+          scroll: viewport && [viewport.scrollTop, viewport.clientHeight, viewport.scrollHeight],
+          mounted: viewport?.querySelectorAll('[data-flower-reading-node]').length,
+          replies: count('[data-flower-message-role="assistant"] .flower-chat-md-content'), turns: count('[data-flower-turn-header]'),
+          pendingBodies: count('[data-flower-history-body-pending]'), error: !!main?.querySelector('.flower-thread-load-error,.flower-thread-sync-error'),
+          requests: performance.getEntriesByType('resource').filter(entry => new URL(entry.name).pathname === '/fixture').slice(-32)
+            .map(entry => [new URL(entry.name).searchParams.get('op'), entry.responseStatus, Math.round(entry.duration), entry.encodedBodySize]) };
+      });
+      throw new Error(`Selection did not present: ${JSON.stringify(state)}`, { cause });
+    }
     return page.evaluate(() => window.switchSample);
 }
 

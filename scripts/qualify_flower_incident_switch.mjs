@@ -16,7 +16,7 @@ assert.ok(output);
 assert.equal(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim(), '', 'Committed source required');
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const require = createRequire(new URL('../internal/envapp/ui_src/package.json', import.meta.url));
-const browser = await require('playwright').chromium.launch();
+const browser = await require('playwright').chromium.launch({ chromiumSandbox: true });
 const report = { source, browser: browser.version(), samples: [], errors: [], passed: false };
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -33,6 +33,9 @@ try {
   report.warm = distribution(report.samples.filter(sample => !sample.cold).map(sample => sample.ms));
   report.passed = !report.errors.length && report.cold.max <= switchBudget.coldMs && report.warm.p95 < switchBudget.warmP95Ms;
   assert.ok(report.passed, 'Real thread opening or switching missed its budget');
+} catch (error) {
+  report.failure = error.message;
+  throw error;
 } finally {
   try { await browser.close(); }
   finally { await writeFile(output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 }); }
