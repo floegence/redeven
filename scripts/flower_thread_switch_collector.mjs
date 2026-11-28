@@ -25,7 +25,7 @@ export async function measureFlowerSelection(page, id, expectReply) {
           const correct = main?.getAttribute('data-flower-selected-thread-id') === id && !main.getAttribute('data-flower-pending-thread-id')
             && main.getAttribute('data-flower-selected-thread-loading') === 'false' && !main.querySelector('[data-flower-tail-preparing=true]')
             && !main.querySelector('.flower-thread-load-error,.flower-thread-sync-error') && editor && !editor.disabled && editor.getBoundingClientRect().height > 0;
-          const transcript = correct && main.querySelector('.flower-chat-transcript');
+          const transcript = correct ? main.querySelector('.flower-chat-transcript') : null;
           const viewport = transcript && transcript.getBoundingClientRect();
           const expected = window.switchTarget;
           const row = expected && transcript && transcript.querySelector(`[data-flower-reading-node="${CSS.escape(JSON.stringify([expected.key.kind, expected.key.id]))}"]`);

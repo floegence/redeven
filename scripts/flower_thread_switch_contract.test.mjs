@@ -3,7 +3,29 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluateThreadSwitch } from './flower_thread_switch_contract.mjs';
 import { assertClosedHistory } from './flower_closed_history_qualification.mjs';
-import { canonicalTailTarget } from './flower_thread_switch_collector.mjs';
+import { runInNewContext } from 'node:vm';
+import { canonicalTailTarget, measureFlowerSelection } from './flower_thread_switch_collector.mjs';
+test('a canonical selection keeps sampling until the editor and three visible frames are ready', async () => {
+ const id = 'thread', key = { kind: 'process', id: 'process' };
+ const bounds = { top: 0, bottom: 100, left: 0, right: 100, height: 100, width: 100 };
+ let ready = false, click, frame;
+ const body = { getBoundingClientRect: () => bounds, checkVisibility: () => true };
+ const transcript = { getBoundingClientRect: () => bounds, querySelector: () => ({ querySelectorAll: () => [body] }) };
+ const main = { getAttribute: name => ({ 'data-flower-selected-thread-id': id, 'data-flower-selected-thread-loading': String(!ready) })[name],
+   querySelector: selector => ({ '.flower-composer textarea': { getBoundingClientRect: () => bounds }, '.flower-chat-transcript': transcript })[selector] };
+ const browser = { window: {}, performance, NodeFilter: { SHOW_TEXT: 4 }, CSS: { escape: value => value }, requestAnimationFrame: callback => { frame = callback; },
+   document: { addEventListener: (_, listener) => { click = listener; }, removeEventListener() {}, querySelector: () => main,
+     createTreeWalker: () => ({ nextNode: () => ({ nodeValue: 'Completed' }) }), createRange: () => ({ selectNodeContents() {}, getClientRects: () => [bounds] }) } };
+ const page = { evaluate: (callback, input) => runInNewContext(`(${callback})(input)`, { ...browser, input }),
+   locator: () => ({ scrollIntoViewIfNeeded() {}, click: () => click({ isTrusted: true, target: { closest: () => ({ getAttribute: () => id }) } }) }),
+   waitForResponse: () => ({ json: () => ({ thread_id: id, parent: { kind: '', id: '' }, nodes: [{ key, turn_id: 'turn' }], turns: { turn: { outcome: 'completed' } } }) }),
+   waitForFunction: () => {
+     frame(); assert.equal(browser.window.switchSample, undefined); ready = true;
+     frame(); frame(); assert.equal(browser.window.switchSample, undefined); frame();
+   } };
+ const sample = await measureFlowerSelection(page, id, 'canonical-tail');
+ assert.equal(sample.correct, true); assert.equal(sample.presentation, 'closed-process'); assert.equal(sample.firstReplyMs, undefined);
+});
 test('canonical presentation distinguishes final reply text from an ended process header', () => {
  const process = { key: { kind: 'process', id: 'segment' }, turn_id: 'turn' };
  const reply = { key: { kind: 'item', id: 'reply' }, item: { kind: 'assistant' } };
