@@ -102,7 +102,7 @@ const create = async (program, name) => {
   await expect(dialog().getByRole('combobox')).toHaveText('Default shell (Zsh)');
   await dialog().getByRole('combobox').click();
   const options = page.getByRole('listbox').getByRole('option');
-  assert.deepEqual((await options.allTextContents()).slice(0,5), ['Default shell (Zsh)','Pi','Codex','Claude Code','OpenCode']);
+  assert.deepEqual((await options.locator('[data-program-label]').allTextContents()).slice(0,5), ['Default shell (Zsh)','Pi','Codex','Claude Code','OpenCode']);
   if (!report.shells) {
     report.shells = [];
     for (const option of (await options.all()).slice(5)) {

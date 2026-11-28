@@ -1014,7 +1014,11 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const [groupEditorTarget, setGroupEditorTarget] = createSignal<TerminalGroup | 'create' | null>(null);
   createEffect(() => {
-    if (groupEditorTarget()) untrack(() => void terminalCatalog?.refreshGroups().catch(() => undefined));
+    if (!groupEditorTarget()) return;
+    const refresh = () => void terminalCatalog?.refreshGroups().catch(() => undefined);
+    untrack(refresh);
+    window.addEventListener('focus', refresh);
+    onCleanup(() => window.removeEventListener('focus', refresh));
   });
   const [savingGroup, setSavingGroup] = createSignal(false);
   const [titleEditor, setTitleEditor] = createSignal<{id: string; value: string; conversationRevision?: number; client: ReturnType<typeof protocol.session>} | null>(null);

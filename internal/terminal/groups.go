@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -52,13 +53,10 @@ func (m *Manager) CreateGroup(name string, defaultWorkingDir string) (GroupCatal
 }
 
 var errUnknownLauncher = errors.New("unsupported terminal group launcher")
+var groupAgents = []string{"pi", "codex", "claude", "opencode"}
 
 func validGroupLauncher(launcher string) bool {
-	switch launcher {
-	case "", "pi", "claude", "codex", "opencode":
-		return true
-	}
-	return false
+	return launcher == "" || slices.Contains(groupAgents, launcher)
 }
 
 func supportsGroupAgentLabels(launcher string) bool {
@@ -78,6 +76,12 @@ func (m *Manager) createGroup(name string, defaultWorkingDir string, launcher st
 		return GroupCatalogSnapshot{}, Group{}, terminalGroupWorkingDirError(err)
 	}
 	m.groupOperationMu.Lock()
+	if agent != "" {
+		if _, err := resolveGroupAgent(agent); err != nil {
+			m.groupOperationMu.Unlock()
+			return GroupCatalogSnapshot{}, Group{}, err
+		}
+	}
 	if shell != "" {
 		if _, err := m.resolveGroupShell(shell); err != nil {
 			m.groupOperationMu.Unlock()
@@ -129,6 +133,11 @@ func (m *Manager) updateGroupClient(groupID string, name *string, defaultWorking
 		agent, shell := splitGroupChoice(*launcher)
 		if !validGroupLauncher(agent) {
 			return GroupCatalogSnapshot{}, Group{}, errUnknownLauncher
+		}
+		if agent != "" && agent != current.Launcher {
+			if _, err := resolveGroupAgent(agent); err != nil {
+				return GroupCatalogSnapshot{}, Group{}, err
+			}
 		}
 		if shell != "" && shell != current.Shell {
 			if _, err := m.resolveGroupShell(shell); err != nil {
@@ -326,7 +335,11 @@ func registerTerminalGroupRPCs(m *Manager, r *sessionrpc.Router, meta *session.M
 			return nil, err
 		}
 		snapshot := m.GroupCatalogSnapshot()
-		return m.groupListResponse(snapshot, req != nil && req.ScopedNames, req != nil && req.ShellChoices), nil
+		resp := m.groupListResponse(snapshot, req != nil && req.ScopedNames, req != nil && req.ShellChoices)
+		if resp.ShellInventory != nil && req.AgentChoices {
+			resp.ShellInventory.InstalledAgents = installedGroupAgents()
+		}
+		return resp, nil
 	})
 	accessgate.RegisterTyped[terminalGroupCreateReq, terminalGroupMutationResp](r, TypeID_TERMINAL_GROUP_CREATE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalGroupCreateReq) (*terminalGroupMutationResp, error) {
 		if err := requireProcessLaunchPermission(meta); err != nil {
@@ -423,6 +436,8 @@ func terminalGroupRPCError(err error) error {
 	switch {
 	case errors.Is(err, errUnknownLauncher):
 		return &sessionrpc.Error{Code: 400, Message: err.Error()}
+	case errors.Is(err, errAgentUnavailable):
+		return &sessionrpc.Error{Code: 409, Message: err.Error()}
 	case errors.Is(err, ErrTerminalGroupNotFound), errors.Is(err, ErrSessionNotFound):
 		return &sessionrpc.Error{Code: 404, Message: err.Error()}
 	case errors.Is(err, ErrTerminalGroupNameConflict), errors.Is(err, ErrDefaultTerminalGroupLocked):
@@ -435,6 +450,7 @@ func terminalGroupRPCError(err error) error {
 }
 
 type terminalGroupListReq struct {
+	AgentChoices bool `json:"agent_choices,omitempty"`
 	ShellChoices bool `json:"shell_choices,omitempty"`
 	ScopedNames  bool `json:"scoped_names,omitempty"`
 }

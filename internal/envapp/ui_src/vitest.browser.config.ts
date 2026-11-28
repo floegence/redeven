@@ -129,6 +129,18 @@ export default mergeConfig(viteConfig, defineConfig({
         ? { port: configuredBrowserPort }
         : undefined,
       commands: {
+        openTerminalInstallGuide: async ({ page }) => {
+          const destination = 'https://developers.openai.com/codex/cli/';
+          const frame = await frameForSelector(page, `a[href="${destination}"]`);
+          await page.context().route(destination, route => route.fulfill({ contentType: 'text/html', body: '<title>Installation</title>' }));
+          try {
+            const [popup] = await Promise.all([page.waitForEvent('popup'), frame.locator(`a[href="${destination}"]`).click()]);
+            try {
+              await popup.waitForURL(destination);
+              return {url: popup.url(), isolated: await popup.evaluate(() => window.opener === null)};
+            } finally { await popup.close(); }
+          } finally { await page.context().unroute(destination); }
+        },
         recordFoldedThreadMetrics: async ({ page }, sample: 'growth' | 'switch', metrics: Record<string, unknown>) => {
           const directory = process.env.FLOEGENCE_TEST_REPORTS;
           if (directory && (sample === 'growth' || sample === 'switch')) await writeFile(path.join(directory, `flower-folded-${sample}.json`),

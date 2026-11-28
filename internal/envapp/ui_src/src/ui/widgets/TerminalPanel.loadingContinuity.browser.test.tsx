@@ -18,6 +18,7 @@ const envState = vi.hoisted(() => ({ allowed: (() => true) as () => boolean, id:
 const rpcState = vi.hoisted(() => ({
   sessions: [] as any[],
   extraGroups: [] as TerminalGroup[],
+  installedAgents: [] as string[],
   views: [] as any[],
   viewRevision: 1,
   viewListeners: new Set<(snapshot: { revision: number; views: any[] }) => void>(),
@@ -87,6 +88,7 @@ vi.mock('../protocol/redeven_v1', () => ({
       }),
       listSessions: vi.fn(async () => ({ sessions: rpcState.sessions })),
       listGroups: vi.fn(async () => ({
+        shellInventory: {default:'sh', choices:[], installedAgents:[...rpcState.installedAgents]},
         groups: [{
           id: 'default',
           name: 'Default',
@@ -259,6 +261,7 @@ describe('TerminalPanel loading continuity', () => {
     layoutState.active = () => true;
     rpcState.sessions = [];
     rpcState.extraGroups = [];
+    rpcState.installedAgents = [];
     rpcState.views = []; rpcState.viewRevision = 1;
     localStorage.removeItem("redeven_terminal_workspace:v1:env-1:terminal_page:active-view");
     runtimeState.propsBySession.clear();
@@ -298,7 +301,11 @@ describe('TerminalPanel loading continuity', () => {
     await expect.element(dialog.getByLabelText('Startup directory', { exact: false })).toBeVisible();
     const launcher = dialog.getByRole('combobox', { name: 'Default program' });
     await userEvent.click(launcher);
-    await expect.element(page.getByRole('option', { name: 'Claude Code' })).toBeVisible();
+    const claude = page.getByRole('option', { name: 'Claude Code' });
+    await expect.element(claude).toHaveAttribute('aria-disabled', 'true');
+    rpcState.installedAgents = ['claude'];
+    window.dispatchEvent(new Event('focus'));
+    await expect.element(claude).toHaveAccessibleDescription('Installed');
     await userEvent.keyboard('{End}{Enter}');
     await expect.element(launcher).toHaveTextContent('Claude Code');
     await userEvent.keyboard('{ArrowDown}{Escape}');

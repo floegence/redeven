@@ -3,7 +3,7 @@ type: UI Contract
 title: Terminal session groups
 tags: [ui, terminal, groups, activity, workbench, sqlite]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-11-28"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ v1→v2 resolves duplicate session leaves by highest revision, newest creation, 
 Click a view name to activate it or its thumbnail to edit its layout, including an inactive view. The footer targets the active view. Preserve members, vacancies and selection across 2–32 slots. New view offers six named, keyboard-accessible layout icons in its owning window. Selection creates a view with distinct vacancies for drag or explicit launch; dismissal changes nothing.
 
 Every group offers the Environment default, Pi, Codex, Claude Code, OpenCode and executable Runtime shells in one selector. Catalog v8 distinguishes following the default from pinning an explicit shell. `shell_choices:true` opts into discovery from default, system registry and PATH; missing choices remain visible but cannot start. Older clients can edit directories without clearing selections. Changes affect future launches only. Plain shell/split uses the default; agents hand off the PTY once with literal arguments or fail without substitution. Apply the same directory and process permissions on both surfaces. See [session titles](terminal-session-titles.md) for native conversation identity.
+
+Group list clients can additionally request `agent_choices:true`. The shell inventory then includes `installed_agents`, resolved on the Environment PATH using the same executable check as launch, without running the CLIs. An empty array means none; an absent field means unverified. Only confirmed agents are selectable. A missing agent's row pairs its disabled choice with a separately focusable official installation link; installed rows and the closed field have no install action. Following a guide does not select a program or submit the draft. Returning to the editor window refreshes discovery. Create and change recheck availability; unrelated edits preserve a saved missing program.
 
 Membership uses IDs, never cwd or labels. Suggest the startup directory basename; number only launcher-local conflicts or reserved Default. Preserve typed/saved names. Block an explicit conflict and disambiguate same-name groups by program in actions. v6 migrated settings, names, IDs, revisions and order intact: `scoped_names:true` opts into case-insensitive launcher-local names. Legacy responses use stable globally distinct aliases; edits never write an alias back as the name.
 

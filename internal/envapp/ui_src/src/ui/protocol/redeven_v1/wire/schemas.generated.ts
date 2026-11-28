@@ -6205,6 +6205,12 @@ export const redevenWireSchemas = {
                 "path"
               ]
             }
+          },
+          "installed_agents": {
+            "kind": "array",
+            "item": {
+              "kind": "string"
+            }
           }
         },
         "required": [

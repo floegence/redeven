@@ -1,7 +1,9 @@
 package terminal
 
 import (
+	"errors"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -10,8 +12,29 @@ import (
 )
 
 type shellInventory struct {
-	Default string               `json:"default"`
-	Choices []termgo.ShellChoice `json:"choices"`
+	InstalledAgents []string             `json:"installed_agents,omitzero"`
+	Default         string               `json:"default"`
+	Choices         []termgo.ShellChoice `json:"choices"`
+}
+
+var errAgentUnavailable = errors.New("CLI not found on the Environment PATH")
+
+func resolveGroupAgent(agent string) (string, error) {
+	executable, err := exec.LookPath(agent)
+	if err != nil || !filepath.IsAbs(executable) {
+		return "", fmt.Errorf("%s %w", agent, errAgentUnavailable)
+	}
+	return executable, nil
+}
+
+func installedGroupAgents() []string {
+	installed := make([]string, 0, len(groupAgents))
+	for _, agent := range groupAgents {
+		if _, err := resolveGroupAgent(agent); err == nil {
+			installed = append(installed, agent)
+		}
+	}
+	return installed
 }
 
 func (m *Manager) defaultShell() string {

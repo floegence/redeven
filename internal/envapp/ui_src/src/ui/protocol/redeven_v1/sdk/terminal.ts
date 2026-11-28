@@ -82,7 +82,7 @@ export type TerminalGroupCatalogSnapshot = Readonly<{
   groups: readonly TerminalGroup[];
 }>;
 
-export type TerminalShellInventory = Readonly<{ default: string; choices: readonly {name: string; path: string}[] }>;
+export type TerminalShellInventory = Readonly<{ default: string; choices: readonly {name: string; path: string}[]; installedAgents?: readonly string[] }>;
 
 export type TerminalGroupCreateRequest = Readonly<{
   shell?: string;

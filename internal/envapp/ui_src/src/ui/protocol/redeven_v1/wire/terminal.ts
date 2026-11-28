@@ -191,7 +191,7 @@ export type wire_terminal_group = {
 };
 
 export type wire_terminal_group_list_resp = {
-  shell_inventory?: { default: string; choices: {name: string; path: string}[] };
+  shell_inventory?: { default: string; choices: {name: string; path: string}[]; installed_agents?: string[] };
   revision: number;
   groups: wire_terminal_group[];
 };

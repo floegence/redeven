@@ -298,7 +298,10 @@ export function fromWireTerminalGroupListResponse(resp: wire_terminal_group_list
   if (groups.filter((group) => group.id === 'default' && group.isDefault).length !== 1) {
     throw new Error('terminal group catalog is missing Default');
   }
-  return { revision: terminalCatalogRevision(resp?.revision), groups, ...(resp.shell_inventory ? {shellInventory: resp.shell_inventory} : {}) };
+  const inventory = resp.shell_inventory;
+  return { revision: terminalCatalogRevision(resp?.revision), groups, ...(inventory ? {shellInventory: {
+    default: inventory.default, choices: inventory.choices, installedAgents: inventory.installed_agents,
+  }} : {}) };
 }
 
 export function toWireTerminalGroupCreateRequest(req: TerminalGroupCreateRequest): wire_terminal_group_create_req {

@@ -1,12 +1,84 @@
 package terminal
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/sessionrpc"
 )
+
+func installTestGroupAgents(t *testing.T, agents ...string) {
+	t.Helper()
+	bin := t.TempDir()
+	for _, agent := range agents {
+		if err := os.Symlink("/bin/sh", filepath.Join(bin, agent)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestGroupAgentAvailability(t *testing.T) {
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("PATH", bin)
+	manager := NewManager("/bin/sh", home, home, nil)
+	t.Cleanup(manager.Cleanup)
+	router := sessionrpc.NewRouter()
+	registerTerminalGroupRPCs(manager, router, &session.Meta{CanWrite: true, CanExecute: true}, nil)
+	list := func(agentChoices bool) map[string]json.RawMessage {
+		t.Helper()
+		var response struct {
+			Inventory map[string]json.RawMessage `json:"shell_inventory"`
+		}
+		if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_LIST, map[string]bool{"shell_choices": true, "agent_choices": agentChoices}, &response); err != nil {
+			t.Fatal(err)
+		}
+		return response.Inventory
+	}
+	installed := func(want ...string) {
+		t.Helper()
+		var got []string
+		if data := list(true)["installed_agents"]; json.Unmarshal(data, &got) != nil || got == nil || !slices.Equal(got, want) {
+			t.Fatalf("installed_agents = %s, want %v", data, want)
+		}
+	}
+	if _, ok := list(false)["installed_agents"]; ok {
+		t.Fatal("unexpected field for older client")
+	}
+	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte("not executable"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	installed()
+	if _, _, err := manager.createGroup("Missing", home, "pi", false, false, true); err == nil {
+		t.Fatal("created group with missing agent")
+	}
+	pi := filepath.Join(bin, "pi")
+	if err := os.Symlink("/bin/sh", pi); err != nil {
+		t.Fatal(err)
+	}
+	installed("pi")
+	_, group, err := manager.createGroup("Project", home, "pi", false, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(pi); err != nil {
+		t.Fatal(err)
+	}
+	installed()
+	name, saved, missing := "Renamed", "pi", "codex"
+	if _, _, err := manager.updateGroup(group.ID, &name, nil, &saved, nil, nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := manager.updateGroup(group.ID, nil, nil, &missing, nil, nil, true); err == nil {
+		t.Fatal("changed group to missing agent")
+	}
+}
 
 func TestGroupAgentsHandOffDefaultShellPTY(t *testing.T) {
 	root := t.TempDir()

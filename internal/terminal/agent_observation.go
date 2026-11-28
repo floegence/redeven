@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -100,9 +99,9 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 	if !validGroupLauncher(agent) || agent == "" {
 		return nil, terminalGroupRPCError(errUnknownLauncher)
 	}
-	executable, err := exec.LookPath(agent)
-	if err != nil || !filepath.IsAbs(executable) {
-		return nil, &sessionrpc.Error{Code: 404, Message: agent + " CLI not found on the Environment PATH"}
+	executable, err := resolveGroupAgent(agent)
+	if err != nil {
+		return nil, &sessionrpc.Error{Code: 404, Message: err.Error()}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	observed := &groupAgentSession{conversation: agentConversation{Agent: agent, Phase: "unknown", Revision: 1}, ctx: ctx, cancel: cancel, done: make(chan struct{})}

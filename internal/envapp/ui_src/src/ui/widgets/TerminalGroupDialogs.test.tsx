@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
 import { render } from 'solid-js/web';
-import { Show } from 'solid-js';
+import { Show, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TerminalGroupEditorDialog, defaultTerminalGroupNameFromPath } from './TerminalGroupDialogs';
 
 vi.mock('@floegence/floe-webapp-core/ui', async (importOriginal) => ({
-  Select: (await importOriginal<typeof import('@floegence/floe-webapp-core/ui')>()).Select,
+  Popover: (await importOriginal<typeof import('@floegence/floe-webapp-core/ui')>()).Popover,
   Checkbox: (await importOriginal<typeof import('@floegence/floe-webapp-core/ui')>()).Checkbox,
   createFloatingPresence: (options: { open: () => boolean }) => ({
     mounted: () => Boolean(options.open()),
@@ -54,15 +54,53 @@ afterEach(() => {
 });
 
 describe('TerminalGroupEditorDialog', () => {
+  const installedAgents = ['pi', 'codex', 'claude', 'opencode'];
+  const inventory = {default: 'zsh', choices: [], installedAgents};
+  const optionLabel = (option: Element) => option.querySelector('[data-program-label]')?.textContent;
+
+  it('disables unavailable agents, links to their own guides and keeps the draft across installation changes', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const [installed, setInstalled] = createSignal<string[]>([]);
+    const submit = vi.fn();
+    const dispose = render(() => <TerminalGroupEditorDialog open group={null} inventory={{...inventory, installedAgents: installed()}} defaultWorkingDir="/work" onCancel={() => undefined} onSubmit={submit} />, host);
+    const links = () => [...document.querySelectorAll('a')];
+    const trigger = host.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    expect(links()).toHaveLength(0);
+    trigger.click();
+    expect(links().map(link => [link.getAttribute('aria-label'), link.href])).toEqual([
+      ['Pi installation guide', 'https://docs.pi.dev/latest/quickstart#1-install-pi'], ['Codex installation guide', 'https://developers.openai.com/codex/cli/'],
+      ['Claude Code installation guide', 'https://code.claude.com/docs/en/setup'], ['OpenCode installation guide', 'https://opencode.ai/docs/#cli'],
+    ]);
+    expect(links().every(link => link.target === '_blank' && link.relList.contains('noopener'))).toBe(true);
+    const name = host.querySelector('input')!;
+    name.value = 'Research'; name.dispatchEvent(new InputEvent('input', {bubbles: true}));
+    const codex = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => optionLabel(option) === 'Codex')!;
+    expect(codex().getAttribute('aria-disabled')).toBe('true');
+    expect(codex().getAttribute('aria-description')).toBe('Not installed');
+    codex().click();
+    expect(trigger.textContent).toBe('Default shell (Zsh)');
+    setInstalled(['codex']);
+    expect(codex().getAttribute('aria-description')).toBe('Installed');
+    expect(links().some(link => link.getAttribute('aria-label')?.startsWith('Codex'))).toBe(false);
+    codex().click();
+    expect(trigger.textContent).toBe('Codex');
+    expect(links()).toHaveLength(0);
+    setInstalled([]);
+    expect(name.value).toBe('Research');
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('Not installed');
+    name.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}));
+    expect(submit).not.toHaveBeenCalled();
+    dispose();
+  });
   it('offers checked Claude naming only when choosing Claude Code', () => {
     const host = document.body.appendChild(document.createElement('div'));
     const submit = vi.fn();
     const dispose = render(() => <TerminalGroupEditorDialog open group={null} defaultWorkingDir="/work"
-      inventory={{default: 'zsh', choices: [{name: 'zsh', path: '/bin/zsh'}]}} onCancel={() => undefined} onSubmit={submit} />, host);
+      inventory={{...inventory, choices: [{name: 'zsh', path: '/bin/zsh'}]}} onCancel={() => undefined} onSubmit={submit} />, host);
     const naming = () => Array.from(host.querySelectorAll('label')).find(label => label.textContent?.includes('Generate missing titles with Claude'))?.querySelector('input');
     const choose = (program: string) => {
       host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
-      Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option => option.textContent === program)!.click();
+      Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option => optionLabel(option) === program)!.click();
     };
     expect(naming()).toBeUndefined();
     for (const program of ['Zsh', 'Pi', 'Codex', 'OpenCode', 'Default shell (Zsh)']) {
@@ -80,10 +118,10 @@ describe('TerminalGroupEditorDialog', () => {
   it('enables both Pi defaults when choosing an agent from an opted-out group', () => {
     const host = document.body.appendChild(document.createElement('div'));
     const submit = vi.fn();
-    const dispose = render(() => <TerminalGroupEditorDialog open group={{ id: 'g', name: 'Work', defaultWorkingDir: '/work', isDefault: false, sortOrder: 1, createdAtMs: 1, updatedAtMs: 1 }} defaultWorkingDir="/" onCancel={() => undefined} onSubmit={submit} />, host);
+    const dispose = render(() => <TerminalGroupEditorDialog open inventory={inventory} group={{ id: 'g', name: 'Work', defaultWorkingDir: '/work', isDefault: false, sortOrder: 1, createdAtMs: 1, updatedAtMs: 1 }} defaultWorkingDir="/" onCancel={() => undefined} onSubmit={submit} />, host);
     const choose = (program: string) => {
       host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
-      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => option.textContent === program)!.click();
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => optionLabel(option) === program)!.click();
     };
     expect(host.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
     choose('Pi');
@@ -102,15 +140,16 @@ describe('TerminalGroupEditorDialog', () => {
     document.body.appendChild(host);
     const dispose = render(() => <TerminalGroupEditorDialog open
       group={{ id: 'g', name: 'API', defaultWorkingDir: '/work', launcher: 'claude', isDefault: false, sortOrder: 1, createdAtMs: 1, updatedAtMs: 1 }}
-      inventory={{default: 'zsh', choices: [{name: 'bash', path: '/bin/bash'}, {name: 'zsh', path: '/bin/zsh'}]}}
+      inventory={{default: 'zsh', choices: [{name: 'bash', path: '/bin/bash'}, {name: 'zsh', path: '/bin/zsh'}], installedAgents: []}}
       defaultWorkingDir="/" onCancel={() => undefined} onSubmit={onSubmit} />, host);
     const trigger = host.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
     expect(trigger.textContent).toBe('Claude Code');
     trigger.click();
     const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
-    expect(options.map(option => option.textContent)).toEqual(['Default shell (Zsh)', 'Pi', 'Codex', 'Claude Code', 'OpenCode', 'Bash', 'Zsh']);
+    expect(options.map(optionLabel)).toEqual(['Default shell (Zsh)', 'Pi', 'Codex', 'Claude Code', 'OpenCode', 'Bash', 'Zsh']);
     expect(options.slice(1, 5).map(option => option.querySelector('[data-terminal-agent-glyph]')?.getAttribute('data-terminal-agent-glyph'))).toEqual(['pi', 'codex', 'claude', 'opencode']);
     expect(options[3]?.getAttribute('aria-selected')).toBe('true');
+    expect(options[3]?.getAttribute('aria-disabled')).toBe('true');
     const glyph = (element: Element) => element.querySelector('[data-terminal-shell-glyph]')?.innerHTML;
     expect(glyph(options[0]!)).toBeDefined();
     expect(glyph(options[0]!)).toBe(glyph(options[6]!));
@@ -122,7 +161,7 @@ describe('TerminalGroupEditorDialog', () => {
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
     expect(onSubmit).toHaveBeenCalledWith('API', '/work', '', false, false, false, '');
     trigger.click();
-    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => option.textContent === 'Zsh')!.click();
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option => optionLabel(option) === 'Zsh')!.click();
     Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Confirm')!.click();
     expect(onSubmit).toHaveBeenLastCalledWith('API', '/work', '', false, false, false, 'zsh');
     dispose();
@@ -131,7 +170,10 @@ describe('TerminalGroupEditorDialog', () => {
     const host = document.body.appendChild(document.createElement('div'));
     const dispose = render(() => <TerminalGroupEditorDialog open group={null} defaultWorkingDir="/work" onCancel={() => undefined} onSubmit={() => undefined} />, host);
     host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
-    expect([...document.querySelectorAll('[role="option"]')].map(option => option.textContent)).toEqual(['Default shell', 'Pi', 'Codex', 'Claude Code', 'OpenCode']);
+    const options = [...document.querySelectorAll('[role="option"]')];
+    expect(options.map(optionLabel)).toEqual(['Default shell', 'Pi', 'Codex', 'Claude Code', 'OpenCode']);
+    expect(options.slice(1).every(option => option.getAttribute('aria-description') === 'Not verified' && option.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(host.querySelector('a')).toBeNull();
     dispose();
   });
   it('keeps a missing shell selected when changing the directory', () => {
@@ -141,7 +183,7 @@ describe('TerminalGroupEditorDialog', () => {
     expect(host.querySelector('[role="combobox"]')?.textContent).toBe('Fish (unavailable)');
     host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
     const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
-    expect(options.at(-1)?.textContent).toBe('Fish (unavailable)');
+    expect(optionLabel(options.at(-1)!)).toBe('Fish (unavailable)');
     expect(options.at(-1)?.getAttribute('aria-disabled')).toBe('true');
     host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
     const path = host.querySelector<HTMLInputElement>('[data-testid="terminal-group-path-input"]')!;
@@ -236,13 +278,13 @@ describe('TerminalGroupEditorDialog', () => {
   it('suggests an available name for each program in the same directory', () => {
     const host = document.body.appendChild(document.createElement('div'));
     const submit = vi.fn();
-    const dispose = render(() => <TerminalGroupEditorDialog open group={null} defaultWorkingDir="/work/app"
+    const dispose = render(() => <TerminalGroupEditorDialog open inventory={{...inventory, default: ''}} group={null} defaultWorkingDir="/work/app"
       groups={(['', 'pi', 'pi'] as const).map((launcher, index) => ({id: String(index), name: index === 2 ? 'app 2' : 'APP', launcher, isDefault: false, defaultWorkingDir: '/other/app', sortOrder: index, createdAtMs: 1, updatedAtMs: 1}))} onCancel={() => undefined} onSubmit={submit} />, host);
     const name = host.querySelector('input')!;
     expect(name.value).toBe('app 2');
     const choose = (label: string) => {
       host.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
-      Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option => option.textContent === label)!.click();
+      Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(option => optionLabel(option) === label)!.click();
     };
     choose('Pi');
     expect(name.value).toBe('app 3');

@@ -17,6 +17,7 @@ import (
 )
 
 func TestTerminalGroupNamingRPCCompatibility(t *testing.T) {
+	installTestGroupAgents(t, "pi", "opencode")
 	home := t.TempDir()
 	manager := NewManager("/bin/sh", home, home, nil)
 	router := sessionrpc.NewRouter()
@@ -296,6 +297,7 @@ func TestAgentGroupMigratesReleasedCatalogWithoutChangingMembers(t *testing.T) {
 }
 
 func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
+	installTestGroupAgents(t, "pi")
 	home := t.TempDir()
 	dir := filepath.Join(home, "space ; literal")
 	if err := os.Mkdir(dir, 0700); err != nil {
@@ -349,6 +351,7 @@ func TestAgentGroupIntentHonorsDirectoryAndPreservesShellLaunch(t *testing.T) {
 }
 
 func TestOpenCodeGroupLaunch(t *testing.T) {
+	installTestGroupAgents(t, "opencode")
 	dir := t.TempDir()
 	manager := newQuietTestManager(t, dir)
 	t.Cleanup(manager.Cleanup)

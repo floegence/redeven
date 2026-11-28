@@ -54,6 +54,7 @@ func TestClaudeNamingCacheRetainsTopicAndOpeningState(t *testing.T) {
 }
 
 func TestClaudeNamingGrantsOnlyObservedOptedInConversation(t *testing.T) {
+	installTestGroupAgents(t, "claude")
 	home := t.TempDir()
 	profile := filepath.Join(home, "profile")
 	t.Setenv("CLAUDE_CONFIG_DIR", profile)

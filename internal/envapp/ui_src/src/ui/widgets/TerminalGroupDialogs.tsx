@@ -1,4 +1,4 @@
-import { Button, Checkbox, DirectoryPicker, Select, type PickerPanelProps } from '@floegence/floe-webapp-core/ui';
+import { Button, Checkbox, DirectoryPicker, type PickerPanelProps } from '@floegence/floe-webapp-core/ui';
 import { FolderOpen } from '@floegence/floe-webapp-core/icons';
 import { Show, createEffect, createMemo, createSignal, createUniqueId } from 'solid-js';
 
@@ -6,24 +6,22 @@ import type { TerminalGroup, TerminalGroupLauncher, TerminalShellInventory } fro
 import { supportsTerminalGroupLabels, terminalGroupLaunchers } from '../protocol/redeven_v1/terminalGroupLaunchers';
 import { useI18n } from '../i18n';
 import { ConfirmDialog, Dialog } from '../primitives/EnvAppModal';
-import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
-import { TerminalAgentGlyph } from './TerminalAgentGlyph';
-import { TerminalShellGlyph } from './TerminalShellGlyph';
+import { TerminalProgramPicker, type TerminalProgramChoice } from './TerminalProgramPicker';
 import { groupProgramName, shellDisplayName } from './terminalGroupNaming';
 import { terminalGroupNameMatcher } from '../protocol/redeven_v1/terminalGroupNames';
 
+const agentInstallGuides = {
+  pi: 'https://docs.pi.dev/latest/quickstart#1-install-pi',
+  codex: 'https://developers.openai.com/codex/cli/',
+  claude: 'https://code.claude.com/docs/en/setup',
+  opencode: 'https://opencode.ai/docs/#cli',
+} satisfies Record<Exclude<TerminalGroupLauncher, ''>, string>;
+
 const agentOptions = terminalGroupLaunchers.filter(value => value !== '').map(value => ({
-  value, label: groupProgramName(value),
+  value, label: groupProgramName(value), guide: agentInstallGuides[value],
 }));
 
 const optionRow = 'min-h-9 w-full min-w-0 rounded-md px-2 py-1.5 text-start hover:bg-accent/50 focus-within:bg-accent/50 pointer-coarse:min-h-11';
-
-function LauncherIcon(props: { value: string; defaultShell?: string }) {
-  const agent = () => agentOptions.find(option => option.value === props.value)?.value;
-  return <Show when={agent()} fallback={<TerminalShellGlyph name={props.value.startsWith('shell:') ? props.value.slice(6) : props.defaultShell} />}>
-    {identity => <TerminalAgentGlyph identity={identity()} class="size-4" />}
-  </Show>;
-}
 
 export function defaultTerminalGroupNameFromPath(path: string): string {
   const raw = String(path ?? '').trim();
@@ -51,16 +49,23 @@ export function TerminalGroupEditorDialog(props: {
   const [launcher, setLauncher] = createSignal<TerminalGroupLauncher>('');
   const [shell, setShell] = createSignal('');
   const program = () => shell() ? `shell:${shell()}` : launcher();
-  const launcherOptions = createMemo(() => {
+  const availability = (installed: boolean | undefined) => i18n.t(installed === undefined ? 'terminal.programNotChecked' : installed ? 'terminal.programInstalled' : 'terminal.programNotInstalled');
+  const launcherOptions = createMemo<readonly TerminalProgramChoice[]>(() => {
     const inventory = props.inventory;
     const current = inventory?.default;
-    const choices = (inventory?.choices ?? []).map(item => ({value: `shell:${item.name}`, label: shellDisplayName(item.name), disabled: false}));
-    const saved = props.group?.shell;
+    const agents = agentOptions.map(agent => {
+      const installed = inventory?.installedAgents?.includes(agent.value);
+      return {...agent, disabled: !installed, description: availability(installed), guide: installed === false ? agent.guide : undefined};
+    });
+    const choices: TerminalProgramChoice[] = (inventory?.choices ?? []).map(item => ({value: `shell:${item.name}`, label: shellDisplayName(item.name), path: item.path, disabled: false, description: availability(true)}));
+    const saved = shell() || props.group?.shell;
     if (saved && !choices.some(item => item.value === `shell:${saved}`)) {
-      choices.push({value: `shell:${saved}`, label: inventory ? i18n.t('terminal.unavailableShell', {shell: shellDisplayName(saved)}) : shellDisplayName(saved), disabled: true});
+      choices.push({value: `shell:${saved}`, label: inventory ? i18n.t('terminal.unavailableShell', {shell: shellDisplayName(saved)}) : shellDisplayName(saved), disabled: true, description: availability(inventory ? false : undefined)});
     }
-    return [{value: '', label: current ? i18n.t('terminal.currentDefaultShell', {shell: shellDisplayName(current)}) : i18n.t('terminal.defaultShell')}, ...agentOptions, ...choices];
+    return [{value: '', label: current ? i18n.t('terminal.currentDefaultShell', {shell: shellDisplayName(current)}) : i18n.t('terminal.defaultShell'), disabled: false, description: undefined}, ...agents, ...choices];
   });
+  const unavailableChoice = () => launcherOptions().find(option => option.value === program() && option.disabled);
+  const newChoiceUnavailable = () => Boolean(unavailableChoice()) && !(props.group && launcher() === (props.group.launcher ?? '') && shell() === (props.group.shell ?? ''));
   const [agentLabels, setAgentLabels] = createSignal(true);
   const [agentPreview, setAgentPreview] = createSignal(false);
   const [claudeNaming, setClaudeNaming] = createSignal(false);
@@ -85,6 +90,7 @@ export function TerminalGroupEditorDialog(props: {
   });
   const validatingName = () => props.open && !props.saving;
   const conflict = () => validatingName() && unavailable(name().trim());
+  const canSubmit = () => !props.saving && Boolean(name().trim() && workingDir().trim()) && !conflict() && !newChoiceUnavailable();
   const nameHint = () => {
     if (!validatingName()) return '';
     const other = findConflict(explicitName() === null ? directoryName() : name().trim());
@@ -115,7 +121,7 @@ export function TerminalGroupEditorDialog(props: {
     setAgentPreview(next === 'pi');
   };
   const submit = () => {
-    if (props.saving || !name().trim() || !workingDir().trim() || conflict()) return;
+    if (!canSubmit()) return;
     const submittedName = name().trim();
     props.onSubmit(submittedName, workingDir().trim(), launcher(), supportsTerminalGroupLabels(launcher()) && agentLabels(), launcher() === 'pi' && agentLabels() && agentPreview(), supportsClaudeNaming() && agentLabels() && claudeNaming(), shell());
     if (props.saving) setExplicitName(submittedName);
@@ -130,7 +136,7 @@ export function TerminalGroupEditorDialog(props: {
         footer={(
           <div class="flex justify-end gap-2">
             <Button class="cursor-pointer" size="sm" variant="outline" disabled={props.saving} onClick={props.onCancel}>{i18n.t('common.actions.cancel')}</Button>
-            <Button class="cursor-pointer disabled:cursor-not-allowed" size="sm" disabled={props.saving || !name().trim() || !workingDir().trim() || conflict()} onClick={submit}>{i18n.t('common.actions.confirm')}</Button>
+            <Button class="cursor-pointer disabled:cursor-not-allowed" size="sm" disabled={!canSubmit()} onClick={submit}>{i18n.t('common.actions.confirm')}</Button>
           </div>
         )}
       >
@@ -180,16 +186,10 @@ export function TerminalGroupEditorDialog(props: {
           <p class="text-[11px] leading-4 text-muted-foreground">{i18n.t('terminal.groupDefaultPathHint')}</p>
           <div>
             <label for={launcherId} class="block text-xs font-medium text-foreground">{i18n.t('terminal.groupLauncher')}</label>
-            <div class="relative mt-1">
-              <Select id={launcherId} ariaLabel={i18n.t('terminal.groupLauncher')} class="h-9 cursor-pointer ps-9"
-                value={program()} options={launcherOptions()} zIndex={ENV_APP_FLOATING_LAYER.productModal + 1}
-                onChange={chooseLauncher}
-                renderOption={option => <><LauncherIcon value={option.value} defaultShell={props.inventory?.default} /><span title={props.inventory?.choices.find(item => `shell:${item.name}` === option.value)?.path}>{option.label}</span></>}
-              />
-              <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-foreground">
-                <LauncherIcon value={program()} defaultShell={props.inventory?.default} />
-              </span>
-            </div>
+            <TerminalProgramPicker id={launcherId} label={i18n.t('terminal.groupLauncher')} value={program()} defaultShell={props.inventory?.default} options={launcherOptions()} onChange={chooseLauncher} />
+            <Show when={unavailableChoice() && launcher()}>
+              <p role="status" class="mt-1 text-xs text-muted-foreground">{groupProgramName(launcher())} · {unavailableChoice()?.description}</p>
+            </Show>
             <Show when={supportsTerminalGroupLabels(launcher())}>
               <div class="mt-2 grid min-w-0 gap-0.5" data-terminal-title-options>
                 <Checkbox class={optionRow} checked={agentLabels()} onChange={setAgentLabels} label={i18n.t('terminal.agentLabels')} />

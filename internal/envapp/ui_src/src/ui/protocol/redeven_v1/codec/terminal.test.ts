@@ -492,6 +492,10 @@ describe('terminal codec', () => {
     const first = {...fixture, id: 'one', name: 'Σ', launcher: 'pi' as const, sort_order: 1, is_default: false};
     const second = {...first, id: 'two', name: 'ς', launcher: 'opencode' as const, sort_order: 2};
     const decode = (groups: Parameters<typeof fromWireTerminalGroupListResponse>[0]['groups']) => fromWireTerminalGroupListResponse({revision: 4, groups});
+    for (const installed of [undefined, [], ['claude']]) {
+      const catalog = fromWireTerminalGroupListResponse({revision: 4, groups: [fixture], shell_inventory: {default:'sh', choices:[], installed_agents:installed}});
+      expect(catalog.shellInventory?.installedAgents).toEqual(installed);
+    }
     expect(decode([fixture, first, second]).groups.map(group => group.name)).toEqual(['Default', 'Σ', 'ς']);
     expect(() => decode([fixture, first, {...second, launcher: 'pi'}])).toThrow('duplicates');
     expect(() => decode([fixture, first, {...second, id: first.id}])).toThrow('duplicates');
