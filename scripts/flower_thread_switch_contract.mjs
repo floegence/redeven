@@ -5,8 +5,10 @@ export function evaluateThreadSwitch(report) {
   if (report.errors?.length !== 0) failures.push('renderer or transport errors');
   if (!Array.isArray(report.samples) || report.samples.length < switchBudget.warmSamples + 1) failures.push('complete opening and switching samples');
   if (!report.samples?.every(sample => sample.trusted && sample.correct && Number.isFinite(sample.ms) && sample.ms >= 0)) failures.push('trusted click to correct visible interactive destination');
-  const cold = report.samples?.filter(sample => sample.cold).map(sample => sample.ms) ?? [];
-  const warm = report.samples?.filter(sample => !sample.cold).map(sample => sample.ms) ?? [];
+  const history = (report.samples ?? []).filter(sample => !report.emptyControlID || sample.id !== report.emptyControlID);
+  if (!history.every(sample => sample.id && Number.isFinite(sample.firstReplyMs) && sample.firstReplyMs >= 0 && sample.firstReplyMs <= sample.ms)) failures.push('visible reply in the selected history');
+  const cold = history.filter(sample => sample.cold).map(sample => sample.ms);
+  const warm = history.filter(sample => !sample.cold).map(sample => sample.ms);
   if (!cold.length || Math.max(...cold) > switchBudget.coldMs) failures.push('cold opening budget');
   if (warm.length < switchBudget.warmSamples || distribution(warm).p95 >= switchBudget.warmP95Ms) failures.push('warm switching P95 budget');
   if (!report.editReads?.length || report.editReads.some(read => !read.exact || !Number.isFinite(read.ms) || read.ms < 0) || distribution(report.editReads.map(read => read.ms)).p95 > switchBudget.editP95Ms) failures.push('complete canonical edit read budget');

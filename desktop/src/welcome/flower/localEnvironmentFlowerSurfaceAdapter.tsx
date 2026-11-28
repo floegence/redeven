@@ -818,6 +818,11 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       get subtitle() { return options.runtimeSubtitle ?? LOCAL_ENVIRONMENT_SUBTITLE; },
     },
     transport: {
+      reading: {
+        page: (id, input, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-page`, input, undefined, options.runtimeEnvironmentID, signal),
+        locate: (id, key, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-locate`, key, undefined, options.runtimeEnvironmentID, signal),
+        details: (id, input, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-details`, input, undefined, options.runtimeEnvironmentID, signal),
+      },
       readParentEvents: (threadID, query, signal) => runtimeJSON(bridge, 'POST', '/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/subagent-events', query, undefined, options.runtimeEnvironmentID, signal),
       listThreads: input => runtimeJSON(bridge, 'GET', '/_redeven_proxy/api/ai/threads?' + new URLSearchParams({ limit: String(input?.limit ?? 25), ...(input?.cursor ? { cursor: input.cursor } : {}) }), undefined, undefined, options.runtimeEnvironmentID, input?.signal),
 		loadThread: (threadID, signal) => runtimeJSON(bridge, 'GET', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}`, undefined, undefined, options.runtimeEnvironmentID, signal),

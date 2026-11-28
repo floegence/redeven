@@ -99,13 +99,14 @@ func (input FlowerHistoryRequest) isOpening() bool {
 // FlowerHistoryBodyRequest resumes one presentation source at an accepted UTF-8 offset.
 // The server resolves the source again; client locators never grant access.
 type FlowerHistoryBodyRequest struct {
-	ItemID       string                    `json:"item_id"`
-	RunID        identity.RunID            `json:"run_id,omitempty"`
-	SourceID     string                    `json:"source_id,omitempty"`
-	EntryID      string                    `json:"entry_id,omitempty"`
-	Field        flruntime.ThreadBodyField `json:"field"`
-	ThroughBytes int                       `json:"through_bytes"`
-	OffsetBytes  int                       `json:"offset_bytes"`
+	Reading      *flruntime.ThreadReadingVersion `json:"reading,omitempty"`
+	ItemID       string                          `json:"item_id"`
+	RunID        identity.RunID                  `json:"run_id,omitempty"`
+	SourceID     string                          `json:"source_id,omitempty"`
+	EntryID      string                          `json:"entry_id,omitempty"`
+	Field        flruntime.ThreadBodyField       `json:"field"`
+	ThroughBytes int                             `json:"through_bytes"`
+	OffsetBytes  int                             `json:"offset_bytes"`
 }
 
 // FlowerHistoryBodyChunk keeps source retirement explicit. A sealed source is
@@ -128,8 +129,8 @@ func (s *Service) GetFlowerHistoryBody(ctx context.Context, meta *session.Meta, 
 	if !ok {
 		return empty, errors.New("published Floret item text contract is unavailable")
 	}
-	chunk, err := reader.ReadItemText(ctx, scope, flruntime.ThreadItemTextInput{ThreadID: identity.ThreadID(threadID), ItemID: input.ItemID, RunID: input.RunID, SourceID: input.SourceID, EntryID: input.EntryID, Field: input.Field, ThroughBytes: input.ThroughBytes, OffsetBytes: input.OffsetBytes, LimitBytes: flowerHistoryBodyChunkBytes})
-	if errors.Is(err, threadquery.ErrRecordUnavailable) && input.RunID != "" && input.SourceID == input.ItemID && input.EntryID == "" {
+	chunk, err := reader.ReadItemText(ctx, scope, flruntime.ThreadItemTextInput{Reading: input.Reading, ThreadID: identity.ThreadID(threadID), ItemID: input.ItemID, RunID: input.RunID, SourceID: input.SourceID, EntryID: input.EntryID, Field: input.Field, ThroughBytes: input.ThroughBytes, OffsetBytes: input.OffsetBytes, LimitBytes: flowerHistoryBodyChunkBytes})
+	if input.Reading == nil && errors.Is(err, threadquery.ErrRecordUnavailable) && input.RunID != "" && input.SourceID == input.ItemID && input.EntryID == "" {
 		// Floret owns the transition and rejects the retired live locator. Only
 		// its authorized current locator can confirm this expected handoff;
 		// unavailable or unchanged sources retain their original error.

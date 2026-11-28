@@ -2,7 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluateThreadSwitch } from './flower_thread_switch_contract.mjs';
-const valid = () => ({ errors: [], samples: Array.from({ length: 21 }, (_, i) => ({ cold: i === 0, ms: 150, trusted: true, correct: true })), editReads: [{ ms: 60, exact: true }], rapidSwitch: { correct: true, draftPreserved: true } });
+import { assertClosedHistory } from './flower_closed_history_qualification.mjs';
+test('a child prefetch, a transient disclosure or a one-frame layout jump fails closed history', () => {
+ const sample = { frames: 260, turns: 22, rootPages: 2, expanded: 0, children: 0, details: 0, flatReads: 0, pairedFrames: 240, proseFrames: 130, lostText: 0, maxSpacingDrift: 0.5, settledFrames: 25, maxSettledDrift: 0 };
+ assert.doesNotThrow(() => assertClosedHistory(sample));
+ for (const change of [{children: 1}, {expanded: 1}, {details: 1}, {flatReads: 1}, {maxSpacingDrift: 1.5}, {maxSettledDrift: 2}, {turns: 19}, {rootPages: 0}, {pairedFrames: 0}, {proseFrames: 0}, {lostText: 1}, {settledFrames: 0}]) {
+   assert.throws(() => assertClosedHistory({ ...sample, ...change }));
+ }
+});
+const valid = () => ({ errors: [], samples: Array.from({ length: 21 }, (_, i) => ({ id: i % 2 ? 'history-a' : 'history-b', firstReplyMs: 120, cold: i === 0, ms: 150, trusted: true, correct: true })), editReads: [{ ms: 60, exact: true }], rapidSwitch: { correct: true, draftPreserved: true } });
+test('a ready composer without visible reply text cannot qualify a history switch', () => {
+ for (const evidence of [undefined, -1, NaN, 151]) {
+   const report = valid(); report.samples[1].firstReplyMs = evidence;
+   assert.equal(evaluateThreadSwitch(report).passed, false);
+ }
+});
+test('navigating to the empty fixture control cannot replace a warm history sample', () => {
+ const report = valid(); report.emptyControlID = 'control'; report.samples[1].id = 'control'; delete report.samples[1].firstReplyMs;
+ assert.equal(evaluateThreadSwitch(report).passed, false);
+ report.samples.push({ ...report.samples[3] });
+ assert.equal(evaluateThreadSwitch(report).passed, true);
+});
 test('cold opening allows 500 ms but rejects any slower opening', () => {
  const report = valid();
  report.samples[0].ms = 500;

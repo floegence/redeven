@@ -1,7 +1,7 @@
 import type { FlowerChatMessage, FlowerRuntimeCurrentItem } from './contracts/flowerSurfaceContracts';
 
 /** Project source timestamps without inferring timing from commit or arrival times. */
-export function runtimeThinkingTiming(item: FlowerRuntimeCurrentItem): FlowerChatMessage['thinking_timing'] {
+export function runtimeThinkingTiming(item: Pick<FlowerRuntimeCurrentItem, 'output_started_at' | 'output_ended_at' | 'live'>): FlowerChatMessage['thinking_timing'] {
   if (item.output_started_at === undefined && item.output_ended_at === undefined) return undefined;
   const start = Date.parse(item.output_started_at ?? '');
   const end = item.output_ended_at === undefined ? undefined : Date.parse(item.output_ended_at);

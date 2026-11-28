@@ -451,11 +451,29 @@ func TestFlowerCPUQualification(t *testing.T) {
 				return
 			}
 			encode(w, value)
-		case "history", "history_page", "history_release", "history_body", "history_item":
+		case "history", "history_page", "history_release", "history_body", "history_item", "reading_page", "reading_locate", "reading_details":
 			var value any
 			var err error
 			id := r.URL.Query().Get("id")
 			switch r.URL.Query().Get("op") {
+			case "reading_page":
+				var input FlowerNodePageInput
+				err = json.NewDecoder(r.Body).Decode(&input)
+				if err == nil {
+					value, err = service.GetFlowerNodePage(r.Context(), meta, id, input)
+				}
+			case "reading_locate":
+				var input flruntime.ThreadReadingKey
+				err = json.NewDecoder(r.Body).Decode(&input)
+				if err == nil {
+					value, err = service.LocateFlowerNode(r.Context(), meta, id, input)
+				}
+			case "reading_details":
+				var input FlowerNodeDetailsInput
+				err = json.NewDecoder(r.Body).Decode(&input)
+				if err == nil {
+					value, err = service.GetFlowerNodeDetails(r.Context(), meta, id, input)
+				}
 			case "history":
 				var input FlowerHistoryRequest
 				err = json.NewDecoder(r.Body).Decode(&input)

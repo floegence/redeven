@@ -32,6 +32,9 @@ function trim(value: unknown): string {
 }
 
 type RuntimeExecutionIdentity = Readonly<{ turnID: string; runID: string }>;
+type PresentationItem = Omit<FlowerRuntimeCurrentItem, 'ordinal'>;
+type MessageOwner = Pick<FlowerThreadSnapshot, 'thread_id' | 'updated_at_ms'>;
+type MessageControls = Pick<FlowerRuntimeCurrentView, 'interactions' | 'tool_call_previews'>;
 
 function runtimeInteractionIdentity(interaction: FlowerRuntimeInteraction): RuntimeExecutionIdentity {
   const interactionID = trim(interaction.id);
@@ -43,7 +46,7 @@ function runtimeInteractionIdentity(interaction: FlowerRuntimeInteraction): Runt
   return { turnID, runID };
 }
 
-function runtimeItemIdentity(item: FlowerRuntimeCurrentItem): RuntimeExecutionIdentity {
+function runtimeItemIdentity(item: PresentationItem): RuntimeExecutionIdentity {
   const itemID = trim(item.id);
   const turnID = trim(item.turn_id);
   const runID = trim(item.run_id);
@@ -98,16 +101,16 @@ function approvalTarget(value: unknown): { kind: string; label: string } | null 
   return { kind, label };
 }
 
-function messageStatus(item: FlowerRuntimeCurrentItem): FlowerChatMessage['status'] {
+function messageStatus(item: PresentationItem): FlowerChatMessage['status'] {
   return item.live ? 'streaming' : 'complete';
 }
 
-function itemCreatedAt(item: FlowerRuntimeCurrentItem, fallback: number): number {
+function itemCreatedAt(item: Pick<PresentationItem, 'created_at'>, fallback: number): number {
   const parsed = Date.parse(String(item.created_at ?? ''));
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function itemReferences(item: FlowerRuntimeCurrentItem): FlowerChatMessage['references'] {
+function itemReferences(item: PresentationItem): FlowerChatMessage['references'] {
   const references = (item.references ?? []).filter(reference => trim(reference.reference_id) && trim(reference.label));
   return references.length > 0 ? references : undefined;
 }
@@ -140,7 +143,7 @@ function attachmentBlocks(attachments: readonly Readonly<{
   return blocks;
 }
 
-function itemAttachmentBlocks(item: FlowerRuntimeCurrentItem): NonNullable<FlowerChatMessage['blocks']> {
+function itemAttachmentBlocks(item: PresentationItem): NonNullable<FlowerChatMessage['blocks']> {
   return attachmentBlocks(item.attachments);
 }
 
@@ -191,7 +194,7 @@ function mergeResolvedApproval(activity: FlowerActivityItem, interaction: Flower
   }
 }
 
-function activityBlock(base: FlowerThreadSnapshot, view: FlowerRuntimeCurrentView, item: FlowerRuntimeCurrentItem, identity: RuntimeExecutionIdentity): FlowerActivityTimelineBlock {
+function activityBlock(base: MessageOwner, view: MessageControls, item: PresentationItem, identity: RuntimeExecutionIdentity): FlowerActivityTimelineBlock {
   let activity: FlowerActivityItem = { ...activityItem(item.activity ?? {}), ...(item.activity_bodies?.length ? { body_pending: true } : {}) };
   if (item.activity_summary) {
     const field_summary = mapFlowerActivitySummary(item.activity_summary);
@@ -239,11 +242,15 @@ function activityBlock(base: FlowerThreadSnapshot, view: FlowerRuntimeCurrentVie
 
 export function runtimeMessages(base: FlowerThreadSnapshot, view: FlowerRuntimeCurrentView): readonly FlowerChatMessage[] {
   const previews = flowerCurrentToolCallPreviews(view);
-  view = { ...view, tool_call_previews: previews };
+  return projectFlowerMessageItems(base, view.items ?? [], { interactions: view.interactions, tool_call_previews: previews });
+}
+
+export function projectFlowerMessageItems(base: MessageOwner, items: readonly PresentationItem[], view: MessageControls = {}): readonly FlowerChatMessage[] {
+  const previews = view.tool_call_previews ?? [];
   const matchedCalls = new Set<string>();
   const messages: FlowerChatMessage[] = [];
   const seenItemIDs = new Set<string>();
-  for (const item of view.items ?? []) {
+  for (const item of items) {
     const identity = runtimeItemIdentity(item);
     const itemID = trim(item.id);
     if (!itemID || seenItemIDs.has(itemID)) continue;
@@ -314,7 +321,7 @@ export function runtimeMessages(base: FlowerThreadSnapshot, view: FlowerRuntimeC
       blocks: [{ type: 'tool-call-preview', call }],
     });
   }
-  const byID = new Map((view.items ?? []).map(item => [item.id, item]));
+  const byID = new Map(items.map(item => [item.id, item]));
   return messages.map(message => {
     const item = byID.get(message.id);
     const pending = item?.body ? { kind: 'text' as const, bytes: item.body.bytes }

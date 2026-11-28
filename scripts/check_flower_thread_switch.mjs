@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createDesktopTestSession } from './desktop_test_session.mjs';
 import { collectThreadSwitch } from './flower_thread_switch_collector.mjs';
+import { assertClosedHistory, measureClosedHistory } from './flower_closed_history_qualification.mjs';
 import { evaluateThreadSwitch, switchBudget } from './flower_thread_switch_contract.mjs';
 import { historyGapCoverage } from './flower_history_qualification_contract.mjs';
 const root = path.resolve(import.meta.dirname, '..');
@@ -62,7 +63,7 @@ await session.run(async () => {
  assert.ok(ids.length >= 2 && ids.every(Boolean));
  await page.locator('[data-thread-id=' + JSON.stringify(ids[0]) + '] .flower-thread-card-select-button').waitFor({ state: 'visible' });
  const electronToSidebarMs = performance.now() - electronLaunch;
- const report = { source, sourceDirty, upstream: execFileSync('go', ['list', '-m', '-f', '{{.Version}}', 'github.com/floegence/floret/v7'], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }).trim(), manifest, ...await collectThreadSwitch(page, ids) };
+ const report = { source, sourceDirty, upstream: execFileSync('go', ['list', '-m', '-f', '{{.Version}}', 'github.com/floegence/floret/v7'], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }).trim(), manifest, ...await collectThreadSwitch(page, ids, info.synthetic ? info.control : undefined) };
  report.acceptance = evaluateThreadSwitch(report);
  report.electronToSidebarMs = electronToSidebarMs;
  if (!external || info.synthetic === true) {
@@ -114,6 +115,11 @@ await session.run(async () => {
      completedReads: sizes.length, requestBodyBytes: sizes.reduce((sum, value) => sum + value.requestBodySize, 0), responseBodyBytes: sizes.reduce((sum, value) => sum + value.responseBodySize, 0) });
  }
  await writeFile(output, JSON.stringify(report, null, 2));
+ if (!external || info.synthetic === true) {
+   report.closedHistory = await measureClosedHistory(page);
+   await writeFile(output, JSON.stringify(report, null, 2));
+   assertClosedHistory(report.closedHistory);
+ }
  if (report.fling) assert.ok(Number.isFinite(report.fling.returnAt) && report.fling.completedReads > 0 && report.fling.reads > 0 && !report.fling.blankFrames && !report.fling.loadingFrames && !report.fling.returnReads && report.fling.gapCoverage.longestMs < 150, JSON.stringify(report.fling));
  if (!external && info.synthetic) {
    const verifyOutage = async client => {

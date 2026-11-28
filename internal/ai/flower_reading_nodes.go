@@ -1,0 +1,173 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/floegence/floret/v7/identity"
+	"github.com/floegence/floret/v7/provider"
+	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/floret/v7/threadquery"
+	"github.com/floegence/redeven/internal/session"
+)
+
+type FlowerNodePageInput struct {
+	Parent     flruntime.ThreadReadingKey      `json:"parent"`
+	Direction  flruntime.ThreadWindowDirection `json:"direction"`
+	Limit      int                             `json:"limit"`
+	Generation int64                           `json:"generation,omitempty"`
+	Cursor     *flruntime.ThreadReadingCursor  `json:"cursor,omitempty"`
+	StartAt    *flruntime.ThreadReadingKey     `json:"start_at,omitempty"`
+}
+
+type FlowerNodeDetailsInput struct {
+	Parent     flruntime.ThreadReadingKey `json:"parent"`
+	ItemID     string                     `json:"item_id"`
+	Generation int64                      `json:"generation"`
+	Revision   int64                      `json:"revision"`
+	SHA256     string                     `json:"sha256"`
+}
+
+type flowerNodeDetails struct {
+	Goal        *flruntime.ThreadGoalChange    `json:"goal,omitempty"`
+	Steering    *flruntime.ThreadSteering      `json:"steering,omitempty"`
+	Sources     []provider.Source              `json:"sources,omitempty"`
+	Attachments []flowerPublicAttachment       `json:"attachments,omitempty"`
+	References  []flruntime.MessageReference   `json:"references,omitempty"`
+	Context     []flruntime.MessageContextItem `json:"context,omitempty"`
+	RuleSources []ruleDocument                 `json:"rule_sources,omitempty"`
+	Interaction *flowerPublicInteraction       `json:"interaction,omitempty"`
+}
+
+type flowerNodeMessage struct {
+	flowerNodeDetails
+	Kind             flruntime.ThreadItemKind           `json:"kind"`
+	CanonicalOrdinal uint64                             `json:"canonical_ordinal"`
+	Final            bool                               `json:"final,omitempty"`
+	Text             string                             `json:"text,omitempty"`
+	Body             *flruntime.ThreadItemBody          `json:"body,omitempty"`
+	Deferred         *flruntime.ThreadReadingDetailsRef `json:"deferred,omitempty"`
+	OutputStartedAt  *time.Time                         `json:"output_started_at,omitempty"`
+	OutputEndedAt    *time.Time                         `json:"output_ended_at,omitempty"`
+}
+
+type flowerNode struct {
+	Key          flruntime.ThreadReadingKey              `json:"key"`
+	Revision     int64                                   `json:"revision"`
+	CreatedAt    time.Time                               `json:"created_at"`
+	TurnID       identity.TurnID                         `json:"turn_id,omitempty"`
+	RunID        identity.RunID                          `json:"run_id,omitempty"`
+	ToolCount    int                                     `json:"tool_count,omitempty"`
+	FailureCount int                                     `json:"failure_count,omitempty"`
+	Item         *flowerNodeMessage                      `json:"item,omitempty"`
+	Tool         *flruntime.ThreadReadingTool            `json:"tool,omitempty"`
+	Receipt      *flruntime.ParentEvent                  `json:"receipt,omitempty"`
+	Compaction   *flruntime.ThreadReadingCompactionFacts `json:"compaction,omitempty"`
+}
+
+type flowerNodePage struct {
+	ThreadID   identity.ThreadID                                `json:"thread_id"`
+	LeafID     string                                           `json:"leaf_id"`
+	Generation int64                                            `json:"generation"`
+	Parent     flruntime.ThreadReadingKey                       `json:"parent"`
+	Nodes      []flowerNode                                     `json:"nodes"`
+	Turns      map[identity.TurnID]*flruntime.ThreadReadingTurn `json:"turns,omitempty"`
+	Next       *flruntime.ThreadReadingCursor                   `json:"next,omitempty"`
+}
+
+func projectFlowerNodeDetails(value flruntime.ThreadReadingMessageDetails, threadID identity.ThreadID, turnID identity.TurnID) flowerNodeDetails {
+	contextItems, rules := publicTurnRuleSources(value.Context)
+	out := flowerNodeDetails{Goal: value.Goal, Steering: value.Steering, Sources: value.Sources, Attachments: projectFlowerAttachments(value.Attachments, threadID.String(), turnID.String(), ""), References: publicRuntimeReferences(value.References), Context: contextItems, RuleSources: rules}
+	if value.Interaction != nil {
+		interaction := projectFlowerInteraction(*value.Interaction, nil)
+		out.Interaction = &interaction
+	}
+	return out
+}
+
+func projectFlowerNodePage(source flruntime.ThreadReadingPage) flowerNodePage {
+	out := flowerNodePage{ThreadID: source.ThreadID, LeafID: source.LeafID, Generation: source.Generation, Parent: source.Parent, Turns: source.Turns, Next: source.Next, Nodes: make([]flowerNode, len(source.Nodes))}
+	for index, row := range source.Nodes {
+		node := flowerNode{Key: row.Key, Revision: row.Revision, CreatedAt: row.CreatedAt, TurnID: row.TurnID, RunID: row.RunID, ToolCount: row.ToolCount, FailureCount: row.FailureCount, Tool: row.Tool, Receipt: row.Receipt, Compaction: row.Compaction}
+		if message := row.Item; message != nil {
+			node.Item = &flowerNodeMessage{flowerNodeDetails: projectFlowerNodeDetails(message.ThreadReadingMessageDetails, source.ThreadID, row.TurnID), Kind: message.Kind, CanonicalOrdinal: message.CanonicalOrdinal, Final: message.Final, Text: message.Text, Body: message.Body, Deferred: message.Deferred, OutputStartedAt: message.OutputStartedAt, OutputEndedAt: message.OutputEndedAt}
+		}
+		out.Nodes[index] = node
+	}
+	return out
+}
+
+func (s *Service) flowerNodeReader(ctx context.Context, meta *session.Meta, threadID string) (flruntime.ThreadReadingPageReader, threadquery.Scope, error) {
+	scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+	if err != nil {
+		return nil, scope, err
+	}
+	if plugin, scoped := pluginScope(ctx); scoped {
+		encoded, err := json.Marshal(plugin)
+		if err != nil {
+			return nil, scope, err
+		}
+		scope.Authority = pluginFlowerRequestKey(plugin.BindingID, threadID, string(encoded), scope.Authority)
+	}
+	reader, ok := s.threadRuntime.(flruntime.ThreadReadingPageReader)
+	if !ok {
+		return nil, scope, flruntime.ErrUnsupportedStoreCapability
+	}
+	return reader, scope, nil
+}
+
+func (s *Service) GetFlowerNodePage(ctx context.Context, meta *session.Meta, threadID string, request FlowerNodePageInput) (flowerNodePage, error) {
+	var empty flowerNodePage
+	reader, scope, err := s.flowerNodeReader(ctx, meta, threadID)
+	if err != nil {
+		return empty, err
+	}
+	input := flruntime.ThreadReadingPageInput{ThreadID: identity.ThreadID(threadID), Parent: request.Parent, Direction: request.Direction, Limit: request.Limit, Generation: request.Generation, Cursor: request.Cursor, StartAt: request.StartAt}
+	for {
+		source, err := reader.ReadPage(ctx, scope, input)
+		if err != nil {
+			return empty, err
+		}
+		page := projectFlowerNodePage(source)
+		raw, err := json.Marshal(page)
+		if err != nil {
+			return empty, err
+		}
+		if len(raw) <= 64<<10 {
+			return page, nil
+		}
+		if len(page.Nodes) <= 1 {
+			return empty, threadquery.ErrSnapshotLimit
+		}
+		input.Limit = len(page.Nodes) / 2
+		input.Generation = source.Generation
+	}
+}
+
+func (s *Service) LocateFlowerNode(ctx context.Context, meta *session.Meta, threadID string, key flruntime.ThreadReadingKey) (flruntime.ThreadReadingLocation, error) {
+	reader, scope, err := s.flowerNodeReader(ctx, meta, threadID)
+	if err != nil {
+		return flruntime.ThreadReadingLocation{}, err
+	}
+	return reader.LocateReadingNode(ctx, scope, identity.ThreadID(threadID), key)
+}
+
+func (s *Service) GetFlowerNodeDetails(ctx context.Context, meta *session.Meta, threadID string, input FlowerNodeDetailsInput) (flowerNodeDetails, error) {
+	reader, scope, err := s.flowerNodeReader(ctx, meta, threadID)
+	if err != nil {
+		return flowerNodeDetails{}, err
+	}
+	return readFlowerNodeDetails(ctx, reader, scope, flruntime.ThreadReadingDetailsInput{ThreadID: identity.ThreadID(threadID), Parent: input.Parent, ItemID: input.ItemID, Generation: input.Generation, Revision: input.Revision, SHA256: input.SHA256})
+}
+
+func readFlowerNodeDetails(ctx context.Context, reader flruntime.ThreadReadingPageReader, scope threadquery.Scope, input flruntime.ThreadReadingDetailsInput) (flowerNodeDetails, error) {
+	value, err := reader.ReadMessageDetails(ctx, scope, input)
+	if err != nil {
+		return flowerNodeDetails{}, err
+	}
+	if len(value.Attachments) > 0 && value.TurnID == "" {
+		return flowerNodeDetails{}, threadquery.ErrRecordUnavailable
+	}
+	return projectFlowerNodeDetails(value, input.ThreadID, value.TurnID), nil
+}

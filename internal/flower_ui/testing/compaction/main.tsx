@@ -40,6 +40,11 @@ const adapter = createRuntimeFlowerSurfaceAdapter({
     }
     } : {}),
     loadThread: (threadID, signal) => api('detail', threadID, undefined, signal),
+    reading: {
+      page: (id, input, signal) => api('reading_page', id, input, signal),
+      locate: (id, key, signal) => api('reading_locate', id, key, signal),
+      details: (id, input, signal) => api('reading_details', id, input, signal),
+    },
     ...(new URLSearchParams(location.search).has('cpu') || new URLSearchParams(location.search).has('window') ? {
       loadHistory: (threadID: string, input: unknown, signal: AbortSignal) => api('history', threadID, input, signal),
       loadHistoryPage: (threadID: string, input: unknown, signal: AbortSignal) => api('history_page', threadID, input, signal),

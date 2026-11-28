@@ -980,7 +980,7 @@ export type FlowerHistoryWindow = Readonly<{ skipped_range?: Readonly<{ leaf_id:
   opening_page?: FlowerHistoryPage;
   sequence_gaps?: readonly Readonly<{ before_id: string; after_id: string; first: number; last: number; turn_id: string; run_id: string }>[];
   leaf_id?: string; first_item_id?: string; last_item_id?: string; has_before: boolean; has_after: boolean }>;
-export type FlowerHistoryBodyRequest = Readonly<{ item_id: string; run_id?: string; source_id?: string; entry_id?: string; field: string; through_bytes: number; offset_bytes: number }>;
+export type FlowerHistoryBodyRequest = Readonly<{ reading?: import('../flowerReadingDocument').ReadingVersion; item_id: string; run_id?: string; source_id?: string; entry_id?: string; field: string; through_bytes: number; offset_bytes: number }>;
 export type FlowerHistoryBodyChunk = FlowerHistoryBodyRequest & Readonly<{ thread_id: string; bytes: number; text: string; source_changed?: boolean }>;
 // Demand-only canonical records; this is never an observation baseline.
 export type FlowerHistoryPageRequest = Readonly<{ ancestor_leaf_id?: string; anchor_id: string; direction: 'before' | 'after'; limit: number; preview_bytes?: number }>;
@@ -1004,14 +1004,15 @@ export type FlowerActivitySummary = Readonly<{
   action?: string; has_error?: boolean; uncertain_effect?: boolean;
   fields: readonly FlowerActivityField[];
 }>;
-export type FlowerActivityValueRequest = Readonly<{ item_id: string; path: string; maximum_bytes: number; maximum_nodes: number; fields?: readonly string[]; text_fields?: readonly string[] }>;
+export type FlowerActivityValueRequest = Readonly<{ reading?: import('../flowerReadingDocument').ReadingVersion; item_id: string; path: string; maximum_bytes: number; maximum_nodes: number; fields?: readonly string[]; text_fields?: readonly string[] }>;
 export type FlowerActivityValue = Readonly<{ thread_id: string; item_id: string; turn_id: string; run_id: string; path: string; value: unknown; text_fields?: readonly FlowerActivityField[] }>;
-export type FlowerActivityStructureRequest = Readonly<{ item_id: string; path: string; version?: string; offset?: number; limit?: number }>;
+export type FlowerActivityStructureRequest = Readonly<{ reading?: import('../flowerReadingDocument').ReadingVersion; item_id: string; path: string; version?: string; offset?: number; limit?: number }>;
 export type FlowerActivityStructurePage = Readonly<{
   thread_id: string; item_id: string; turn_id: string; run_id: string; version: string;
   field: FlowerActivityField; children: readonly FlowerActivityField[]; next: number; has_more: boolean;
 }>;
 export type FlowerActivityFieldRequest = Readonly<{
+	reading?: import('../flowerReadingDocument').ReadingVersion;
 	align_start?: boolean;
   item_id: string; path: string; entry_id?: string; source_sha256?: string; sha256?: string;
   source_id?: string; run_id?: string; offset_bytes: number; limit_bytes?: number;
@@ -1819,6 +1820,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   listThreads: (options?: { signal?: AbortSignal; onPage?: (threads: readonly FlowerThreadSnapshot[]) => void }) => Promise<readonly FlowerThreadSnapshot[]>;
   loadThread: (threadID: string, signal: AbortSignal) => Promise<FlowerThreadView>;
   releaseHistory?: (threadID: string, input: { observer_id: string; reading_revision: number; subagent?: boolean }) => Promise<void>;
+  reading?: import('../flowerReadingDocument').FlowerReadingTransport;
   loadHistoryPage?: (threadID: string, input: FlowerHistoryPageRequest, signal: AbortSignal) => Promise<FlowerHistoryPage>;
   loadTurnRequest?: (threadID: string, input: FlowerHistoryPageRequest, signal: AbortSignal) => Promise<FlowerHistoryPage | null>;
   loadHistory?: (threadID: string, input: FlowerHistoryRequest, signal: AbortSignal) => Promise<FlowerThreadView>;

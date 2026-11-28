@@ -1,0 +1,229 @@
+import type { FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEvent, FlowerRuntimeCurrentItem, FlowerRuntimeTurn } from './contracts/flowerSurfaceContracts';
+
+export type ReadingKey = Readonly<{ kind: '' | 'item' | 'process' | 'sequence' | 'receipt' | 'compaction'; id: string }>;
+export type ReadingVersion = Readonly<{ parent: ReadingKey; generation: number; revision: number }>;
+export type ReadingNode = Readonly<{
+  key: ReadingKey; revision: number; created_at: string; turn_id?: string; run_id?: string;
+  tool_count?: number; failure_count?: number;
+  item?: Pick<FlowerRuntimeCurrentItem, 'kind' | 'body' | 'text' | 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'output_started_at' | 'output_ended_at'> & Readonly<{
+    canonical_ordinal: number; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
+    final?: boolean; deferred?: Readonly<{ sha256: string; sources?: number; attachments?: number; references?: number; context?: number; interaction?: boolean; goal?: boolean; steering?: boolean }>;
+  }>;
+  tool?: Readonly<{ name: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string }>;
+  receipt?: FlowerParentEvent;
+  compaction?: Readonly<{ step?: number; phase: string; status: string; tokens_before?: number; tokens_after_estimate?: number }>;
+}>;
+export type ReadingCursor = Readonly<{ thread_id: string; generation: number; parent: ReadingKey; anchor: ReadingKey; scope: string }>;
+export type ReadingRequest = Readonly<{
+  parent: ReadingKey; generation?: number; direction: 'before' | 'after'; cursor?: ReadingCursor; start_at?: ReadingKey; limit: number;
+}>;
+export type ReadingTurn = Omit<FlowerRuntimeTurn, 'turn_id' | 'final_item_ids' | 'intermediate_item_ids' | 'final_boundary_complete'> & Readonly<{ final_boundary_complete?: boolean }>;
+export type ReadingDetailsRequest = Readonly<{ parent: ReadingKey; item_id: string; generation: number; revision: number; sha256: string }>;
+export type ReadingDetails = Pick<NonNullable<ReadingNode['item']>, 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'context'>;
+export type ReadingLocation = Readonly<{ thread_id: string; generation: number; key: ReadingKey; ancestors: readonly ReadingKey[] }>;
+export type FlowerReadingTransport = Readonly<{
+  page(threadID: string, request: ReadingRequest, signal: AbortSignal): Promise<ReadingPage>;
+  locate(threadID: string, key: ReadingKey, signal: AbortSignal): Promise<ReadingLocation>;
+  details(threadID: string, request: ReadingDetailsRequest, signal: AbortSignal): Promise<ReadingDetails>;
+}>;
+export type ReadingPage = Readonly<{
+  thread_id: string; generation: number; parent: ReadingKey; leaf_id: string; nodes: readonly ReadingNode[]; next?: ReadingCursor;
+  turns?: Readonly<Record<string, ReadingTurn>>;
+}>;
+export const readingRoot: ReadingKey = Object.freeze({ kind: '', id: '' });
+export const readingIdentity = (key: ReadingKey) => JSON.stringify([key.kind, key.id]);
+const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kind && left.id === right.id;
+const container = (node: ReadingKey) => node.kind === 'sequence' || node.kind === 'process';
+
+type Direction = ReadingRequest['direction'];
+type Boundary = { cursor: ReadingCursor } | { start_at: ReadingKey };
+type Siblings = {
+  owner?: Siblings; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initialized: boolean;
+  before?: Boundary; after?: Boundary; pending?: { controller: AbortController; promise: Promise<void> };
+  lifetime: AbortController;
+};
+const siblings = (owner?: Siblings): Siblings => ({ owner, rows: [], turns: new Map(), initialized: false, lifetime: new AbortController() });
+
+type BodyRead = (thread: string, request: FlowerHistoryBodyRequest, signal: AbortSignal) => Promise<FlowerHistoryBodyChunk>;
+const utf8 = new TextEncoder();
+
+async function readCommittedText(threadID: string, node: ReadingNode, reading: ReadingVersion, fetch: BodyRead, signal: AbortSignal) {
+  const body = node.item?.body;
+  if (!body || !Number.isSafeInteger(body.bytes) || body.bytes < 0 || body.preview_bytes !== 0 || Boolean(node.item?.text)) throw new Error('Invalid committed body extent.');
+  const chunks: string[] = [];
+  let offset = 0, extent: number | undefined;
+  do {
+    signal.throwIfAborted();
+    const chunk = await fetch(threadID, { reading, item_id: node.key.id, field: body.field, entry_id: body.entry_id, source_id: body.source_id, run_id: body.run_id, through_bytes: body.bytes, offset_bytes: offset }, signal);
+    signal.throwIfAborted();
+    if (chunk.source_changed || chunk.thread_id !== threadID || chunk.item_id !== node.key.id || chunk.field !== body.field || chunk.run_id !== body.run_id || chunk.entry_id !== body.entry_id || chunk.source_id !== body.source_id
+      || chunk.offset_bytes !== offset || typeof chunk.text !== 'string' || !Number.isSafeInteger(chunk.bytes) || chunk.bytes < 0 || chunk.through_bytes !== chunk.bytes || chunk.bytes > body.bytes || extent !== undefined && extent !== chunk.bytes) throw new Error('Committed body source changed.');
+    const size = utf8.encode(chunk.text).length;
+    extent = chunk.bytes;
+    if (!size && offset !== extent || offset + size > extent) throw new Error('Invalid committed body progress.');
+    chunks.push(chunk.text); offset += size;
+  } while (offset < extent);
+  return chunks.join('');
+}
+
+export function createFlowerReadingDocument(threadID: string, load: (request: ReadingRequest, signal: AbortSignal) => Promise<ReadingPage>, changed: () => void,
+  protect: (key: ReadingKey) => boolean = () => false) {
+  let opened = new Map<string, Siblings>([[readingIdentity(readingRoot), siblings()]]);
+  let generation = 0, disposed = false;
+  let navigation: AbortController | undefined;
+  function interruptNavigation() { navigation?.abort(); navigation = undefined; }
+
+  function receive(list: Siblings, request: ReadingRequest, page: ReadingPage, expectedGeneration = generation) {
+    if (page.thread_id !== threadID || !sameKey(page.parent, request.parent) || !Number.isSafeInteger(page.generation) || page.generation < 1
+      || expectedGeneration && page.generation !== expectedGeneration || !Array.isArray(page.nodes) || page.nodes.length > request.limit) throw new Error('Invalid reading page.');
+    const edgeIndex = request.direction === 'before' ? page.nodes.length - 1 : 0;
+    if (request.start_at && (!page.nodes[edgeIndex] || !sameKey(page.nodes[edgeIndex].key, request.start_at))) throw new Error('Missing reading boundary.');
+    const overlapping = list.initialized && request.start_at;
+    const incoming = overlapping ? page.nodes.filter((_, index) => index !== edgeIndex) : page.nodes;
+    const ids = new Set(list.rows.map(row => readingIdentity(row.key)));
+    for (const row of incoming) {
+      const key = readingIdentity(row.key);
+      if (!row.key.id || ids.has(key) || row.revision < 1 || !Number.isSafeInteger(row.revision)) throw new Error('Invalid sibling identity.');
+      ids.add(key);
+    }
+    const next = page.next;
+    const edge = request.direction === 'before' ? page.nodes[0] : page.nodes.at(-1);
+    if (next && (!edge || !sameKey(next.anchor, edge.key) || !sameKey(next.parent, request.parent) || next.thread_id !== threadID
+      || next.generation !== page.generation || !next.scope)) throw new Error('Invalid reading continuation.');
+    const turns = new Map(list.turns);
+    for (const [id, turn] of Object.entries(page.turns ?? {})) {
+      if (!page.nodes.some(row => row.turn_id === id)) throw new Error('Unexpected reading turn.');
+      turns.set(id, turn);
+    }
+    const replaced = request.start_at ? list.rows.map(row => sameKey(row.key, request.start_at!) && row.revision !== page.nodes[edgeIndex].revision ? page.nodes[edgeIndex] : row) : list.rows;
+    const before = request.direction === 'before';
+    let rows = before ? [...incoming, ...replaced] : [...replaced, ...incoming];
+    const capacity = 160;
+    let trim = Math.max(0, rows.length - capacity);
+    for (let count = 0; count < trim; count++) {
+      const key = rows[before ? rows.length - 1 - count : count].key;
+      if (protect(key) || opened.has(readingIdentity(key))) { trim = count; break; }
+    }
+    list[request.direction] = next ? { cursor: next } : undefined;
+    if (trim) {
+      rows = before ? rows.slice(0, -trim) : rows.slice(trim);
+      list[before ? 'after' : 'before'] = { start_at: (before ? rows.at(-1)! : rows[0]).key };
+      const retained = new Set(rows.map(row => row.turn_id));
+      for (const id of turns.keys()) if (!retained.has(id)) turns.delete(id);
+    }
+    list.turns = turns;
+    list.rows = rows;
+    list.initialized = true;
+  }
+
+  function read(parent: ReadingKey, direction: Direction): Promise<void> {
+    const list = opened.get(readingIdentity(parent));
+    if (disposed || !list) return Promise.resolve();
+    if (list.pending) return list.pending.promise;
+    const boundary = list[direction];
+    if (list.initialized && !boundary) return Promise.resolve();
+    interruptNavigation();
+    const request: ReadingRequest = { parent, direction, generation: generation || undefined, ...boundary, limit: 40 };
+    const controller = new AbortController();
+    const promise = Promise.resolve().then(async () => {
+      if (controller.signal.aborted) return;
+      try {
+        const page = await load(request, controller.signal);
+        if (!controller.signal.aborted) { receive(list, request, page); generation = page.generation; }
+      } catch (error) {
+        if (!controller.signal.aborted) throw error;
+      } finally {
+        if (list.pending?.controller === controller) { list.pending = undefined; if (!disposed) changed(); }
+      }
+    });
+    list.pending = { controller, promise };
+    changed();
+    return promise;
+  }
+
+  function close(key: ReadingKey) {
+    if (!container(key)) return;
+    interruptNavigation();
+    const list = opened.get(readingIdentity(key));
+    if (!list) return;
+    for (const [id, candidate] of opened) {
+      for (let owner: Siblings | undefined = candidate; owner; owner = owner.owner) {
+        if (owner !== list) continue;
+        candidate.lifetime.abort(); candidate.pending?.controller.abort(); candidate.pending = undefined;
+        opened.delete(id);
+        break;
+      }
+    }
+    changed();
+  }
+
+  async function reveal(key: ReadingKey, locate: FlowerReadingTransport['locate']) {
+    if (disposed || !key.id) throw new Error('Unknown reading target.');
+    interruptNavigation();
+    const control = new AbortController();
+    navigation = control;
+    try {
+      const location = await locate(threadID, key, control.signal);
+      control.signal.throwIfAborted();
+      if (location.thread_id !== threadID || !sameKey(location.key, key) || !Number.isSafeInteger(location.generation) || location.generation < 1
+        || !Array.isArray(location.ancestors) || location.ancestors.length > 2) throw new Error('Invalid reading location.');
+      const path = [...location.ancestors, key];
+      const replacement = new Map<string, Siblings>();
+      let parent = readingRoot, owner: Siblings | undefined;
+      for (const target of path) {
+        if (!target.id || !sameKey(parent, readingRoot) && !container(parent) || replacement.has(readingIdentity(target))) throw new Error('Invalid reading path.');
+        const request: ReadingRequest = { parent, start_at: target, direction: 'after', limit: 40, generation: location.generation };
+        const page = await load(request, control.signal);
+        control.signal.throwIfAborted();
+        const list = siblings(owner);
+        receive(list, request, page, location.generation);
+        list.before = { start_at: target };
+        replacement.set(readingIdentity(parent), list);
+        owner = list;
+        parent = target;
+      }
+      for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
+      generation = location.generation;
+      opened = replacement;
+      changed();
+    } finally { if (navigation === control) navigation = undefined; }
+  }
+
+  return {
+    read,
+    reveal,
+    async hydrateText(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal) {
+      const list = opened.get(readingIdentity(parent));
+      if (disposed || !list || !list.rows.includes(node) || !node.item?.body) return;
+      const interest = AbortSignal.any([signal, list.lifetime.signal]);
+      const text = await readCommittedText(threadID, node, { parent, generation, revision: node.revision }, fetch, interest);
+      interest.throwIfAborted();
+      if (!list.rows.includes(node)) return;
+      const item = { ...node.item, text }; delete item.body;
+      list.rows = list.rows.map(row => row === node ? { ...row, item } : row);
+      changed();
+    },
+    generation: () => generation,
+    rows: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.rows ?? [],
+    turn: (parent: ReadingKey, id: string) => opened.get(readingIdentity(parent))?.turns.get(id),
+    loading: (parent: ReadingKey) => Boolean(opened.get(readingIdentity(parent))?.pending),
+    expanded: (key: ReadingKey) => container(key) && opened.has(readingIdentity(key)),
+    hasMore: (key: ReadingKey, direction: 'before' | 'after') => Boolean(opened.get(readingIdentity(key))?.[direction]),
+    open(parent: ReadingKey, key: ReadingKey) {
+      interruptNavigation();
+      const owner = opened.get(readingIdentity(parent));
+      if (disposed || !owner || !container(key) || !owner.rows.some(row => sameKey(row.key, key))) return Promise.reject(new Error('Unknown reading parent.'));
+      const id = readingIdentity(key);
+      if (!opened.has(id)) opened.set(id, siblings(owner));
+      const list = opened.get(id)!;
+      return list.initialized ? Promise.resolve() : read(key, 'after');
+    },
+    close,
+    dispose() {
+      disposed = true;
+      interruptNavigation();
+      for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
+      opened.clear();
+    },
+  };
+}

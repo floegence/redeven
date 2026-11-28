@@ -124,6 +124,7 @@ export type FlowerRuntimeTransport = Readonly<{
   listThreads(input?: { cursor?: string; limit?: number; signal?: AbortSignal }): Promise<ListThreadsResponse>;
   loadThread(threadID: string, signal: AbortSignal): Promise<unknown>;
   releaseHistory?(threadID: string, input: { observer_id: string; reading_revision: number; subagent?: boolean }): Promise<void>;
+  reading?: FlowerSurfaceAdapter['reading'];
   loadHistoryPage?(threadID: string, input: import('./contracts/flowerSurfaceContracts').FlowerHistoryPageRequest & { turn_request?: true }, signal: AbortSignal): Promise<import('./contracts/flowerSurfaceContracts').FlowerHistoryPage>;
   loadHistory?(threadID: string, input: FlowerHistoryRequest, signal: AbortSignal): Promise<unknown>;
   loadActivityValue?(threadID: string, input: import('./contracts/flowerSurfaceContracts').FlowerActivityValueRequest, signal: AbortSignal): Promise<import('./contracts/flowerSurfaceContracts').FlowerActivityValue>;
@@ -568,6 +569,11 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     },
     loadThread,
     releaseHistory: options.transport.releaseHistory,
+    reading: options.transport.reading && {
+      page: (id, input, signal) => historyTransportRead(() => options.transport.reading!.page(id, input, signal), signal),
+      locate: (id, key, signal) => historyTransportRead(() => options.transport.reading!.locate(id, key, signal), signal),
+      details: (id, input, signal) => historyTransportRead(() => options.transport.reading!.details(id, input, signal), signal),
+    },
     loadHistoryPage: options.transport.loadHistoryPage ? async (threadID, input, signal) =>
       historyTransportRead(() => options.transport.loadHistoryPage!(threadID, input, signal), signal) : undefined,
     loadTurnRequest: options.transport.loadHistoryPage ? (threadID, input, signal) =>

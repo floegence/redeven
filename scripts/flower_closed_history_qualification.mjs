@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+
+export function assertClosedHistory(audit) {
+  assert.ok(audit.frames > 1 && audit.turns >= 20 && audit.rootPages > 0, 'Native traversal must cross twenty distinct collapsed turns and an actual root page boundary');
+  assert.equal(audit.expanded, 0, 'Historical process or sequence expanded without a user action');
+  assert.equal(audit.children, 0, 'Hidden sibling page fetched');
+  assert.equal(audit.details, 0, 'Unopened tool or message detail fetched');
+  assert.equal(audit.flatReads, 0, 'Flat history read during sibling traversal');
+  assert.ok(audit.pairedFrames > 0 && audit.maxSpacingDrift <= 1, 'Common on-screen reading anchors changed their relative distance');
+  assert.ok(audit.proseFrames > 0, 'Traversal never held a visible text range across frames');
+  assert.equal(audit.lostText, 0, 'Visible characters disappeared or changed without user action');
+  assert.ok(audit.settledFrames > 0 && audit.maxSettledDrift <= 1, 'Settled reading anchor moved');
+}
+
+export async function measureClosedHistory(page) {
+  const viewport = page.locator('.flower-chat-transcript');
+  const network = { rootPages: 0, children: 0, details: 0, flatReads: 0 };
+  const observe = request => {
+    const url = new URL(request.url());
+    if (url.pathname !== '/fixture') return;
+    switch (url.searchParams.get('op')) {
+      case 'reading_page': {
+        const parent = request.postDataJSON()?.parent;
+        if (parent?.kind === '' && parent.id === '') network.rootPages++;
+        else network.children++;
+        break;
+      }
+      case 'reading_details': case 'activity_value': case 'activity_structure': case 'activity_field': network.details++; break;
+      case 'history': case 'history_item': case 'history_page': network.flatReads++; break;
+    }
+  };
+  page.on('request', observe);
+  try {
+    await viewport.evaluate(element => {
+      const disclosures = '.flower-turn-summary-button[aria-expanded="true"],.flower-tool-sequence-toggle[aria-expanded="true"]';
+      const alreadyOpen = new Set(element.querySelectorAll(disclosures));
+      const audit = window.flowerClosedTraversal = { frames: 0, turns: new Set(), expanded: 0, pairedFrames: 0, proseFrames: 0, lostText: 0, maxSpacingDrift: 0, settledFrames: 0, maxSettledDrift: 0, sampleIdle: false, stopped: false };
+      let previous = new Map(), text = [], wasIdle = false, lastScroll = element.scrollTop;
+      const sample = () => {
+        if (audit.stopped) return;
+        const bounds = element.getBoundingClientRect();
+        const current = new Map();
+        for (const title of element.querySelectorAll('[data-flower-turn-header]')) {
+          const rect = title.getBoundingClientRect();
+          if (!rect.height || rect.bottom <= bounds.top || rect.top >= bounds.bottom || !title.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+          const id = title.dataset.flowerTurnHeader;
+          if (id && title.querySelector('button[aria-expanded="false"]')) audit.turns.add(id);
+          if (id) current.set(title, rect.top - bounds.top);
+        }
+        if ([...element.querySelectorAll(disclosures)].some(button => !alreadyOpen.has(button))) audit.expanded++;
+        const deltas = [];
+        const scrollDelta = element.scrollTop - lastScroll;
+        let visibleText = false;
+        for (const anchor of text) {
+          const rect = anchor.range.getBoundingClientRect();
+          if (!anchor.node.isConnected || !rect.height || anchor.range.toString() !== anchor.value) {
+            const expected = anchor.top - scrollDelta;
+            if (expected > 0 && expected < bounds.height - anchor.height) audit.lostText++;
+          } else if (rect.bottom > bounds.top && rect.top < bounds.bottom) {
+            visibleText = true;
+            deltas.push(rect.top - bounds.top - anchor.top);
+          }
+        }
+        if (visibleText) audit.proseFrames++;
+        text = [];
+        for (const vertical of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const horizontal of [0.27, 0.47, 0.65]) {
+          const x = bounds.left + bounds.width * horizontal, y = bounds.top + bounds.height * vertical;
+          const caret = document.caretPositionFromPoint(x, y);
+          const node = caret?.offsetNode;
+          if (node?.nodeType !== Node.TEXT_NODE || !node.parentElement?.closest('.flower-chat-md-content') || !element.contains(node) || !node.length) continue;
+          const offset = Math.min(caret.offset, node.length - 1), range = document.createRange();
+          range.setStart(node, offset); range.setEnd(node, offset + 1);
+          const rect = range.getBoundingClientRect(), value = range.toString();
+          if (!value.trim() || !rect.width || rect.bottom <= bounds.top || rect.top >= bounds.bottom || !node.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          text.push({ range, node, value, top: rect.top - bounds.top, height: rect.height });
+        }
+        for (const [key, top] of current) if (previous.has(key)) deltas.push(top - previous.get(key));
+        if (deltas.length > 1) {
+          audit.pairedFrames++;
+          audit.maxSpacingDrift = Math.max(audit.maxSpacingDrift, Math.max(...deltas) - Math.min(...deltas));
+        }
+        if (wasIdle && audit.sampleIdle && deltas.length) {
+          audit.settledFrames++;
+          audit.maxSettledDrift = Math.max(audit.maxSettledDrift, ...deltas.map(Math.abs));
+        }
+        previous = current; wasIdle = audit.sampleIdle; lastScroll = element.scrollTop; audit.frames++;
+        requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    const box = await viewport.boundingBox();
+    assert.ok(box?.height > 0);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let step = 0; step < 360; step++) {
+      await page.mouse.wheel(0, -300);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      if (network.rootPages && await page.evaluate(() => window.flowerClosedTraversal.turns.size >= 20)) break;
+    }
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { window.flowerClosedTraversal.sampleIdle = true; });
+    await page.waitForTimeout(500);
+    return { ...network, ...await page.evaluate(() => {
+      const { turns, frames, expanded, pairedFrames, proseFrames, lostText, maxSpacingDrift, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
+      return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, maxSpacingDrift, settledFrames, maxSettledDrift };
+    }) };
+  } finally {
+    page.off('request', observe);
+    await page.evaluate(() => { if (window.flowerClosedTraversal) window.flowerClosedTraversal.stopped = true; });
+  }
+}
