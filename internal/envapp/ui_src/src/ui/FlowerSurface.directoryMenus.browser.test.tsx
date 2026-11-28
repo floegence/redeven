@@ -2,7 +2,8 @@ import '../index.css';
 import './flower-feature.css';
 import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, settingsSnapshot, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { DEFAULT_FLOWER_SURFACE_COPY as defaults } from '../../../../flower_ui/src/copy';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import type { EnvAppTranslationKey } from './i18n';
@@ -20,6 +21,48 @@ function menuAction(label: string): HTMLButtonElement {
 }
 
 describe('Flower conversation directory menus', () => {
+  it('routes all header shortcuts by project path and never borrows a thread workspace', async () => {
+    await page.viewport(1280, 900);
+    const path = "/two/same folder's";
+    const current = thread({ thread_id: 'current', project_dir: "/one/same folder's" });
+    const other = thread({ thread_id: 'other', project_dir: path, working_dir: '/private/other' });
+    const unbound = thread({ thread_id: 'unbound', project_dir: '', working_dir: '/private/unbound' });
+    const loadThread = vi.fn(async (id: string) => liveBootstrap([current, other, unbound].find(item => item.thread_id === id)!));
+    const browse = vi.fn(async () => {}), terminal = vi.fn(async () => {});
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    onTestFinished(() => writeText.mockRestore());
+    const surface = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [current, other, unbound], loadThread,
+      loadSettings: async () => ({ ...settingsSnapshot(), conversation_preferences: { revision: 1, reasoning_by_model: {}, working_dir: '/remembered' } }),
+      openWorkingDirectoryInFileBrowser: browse, openWorkingDirectoryInTerminal: terminal,
+    }, { layout: true });
+    await userEvent.click(page.getByRole('radio', { name: defaults.threadList.viewByDirectory }));
+    await userEvent.click(surface.querySelector<HTMLButtonElement>('[data-thread-id="current"] .flower-thread-card-select-button')!);
+    await waitFor(() => surface.querySelector('main')?.dataset.flowerSelectedThreadLoading === 'false');
+    const open = async (directory: string) => {
+      const toggle = page.getByRole('button', { name: directory || defaults.threadList.noDirectory, exact: true });
+      await userEvent.click(toggle, { button: 'right' });
+      expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(directory || defaults.threadList.noDirectory);
+    };
+    const target = { source: 'directory_group', path };
+    await open(path); await userEvent.click(menuAction(defaults.threadList.browseWorkingDirectory));
+    expect(browse).toHaveBeenCalledExactlyOnceWith(target);
+    await open(path); await userEvent.click(menuAction(defaults.threadList.openTerminalInWorkingDirectory));
+    expect(terminal).toHaveBeenCalledExactlyOnceWith(target);
+    await open(path); await userEvent.click(menuAction(defaults.threadList.copyWorkingDirectory));
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(path);
+    expect(surface.querySelector('main')?.dataset.flowerSelectedThreadId).toBe(current.thread_id);
+    expect(loadThread.mock.calls.flat()).not.toContain(other.thread_id);
+    await open(path); await userEvent.click(menuAction(defaults.chat.newChat));
+    const draftFolder = () => surface.querySelector('.flower-working-directory-browse');
+    await expect.poll(() => draftFolder()?.getAttribute('title')).toContain(path);
+    await open('');
+    for (const label of [defaults.threadList.browseWorkingDirectory, defaults.threadList.openTerminalInWorkingDirectory, defaults.threadList.copyWorkingDirectory]) {
+      expect(menuAction(label).getAttribute('aria-disabled')).toBe('true');
+    }
+    await userEvent.click(menuAction(defaults.chat.newChat));
+    expect(draftFolder()).toBeNull();
+  });
+
   it.each(SUPPORTED_LOCALES.flatMap(locale => [false, true].map(saved => ({ locale, saved }))))(
     'renders concise $locale conversation actions without favorites (already saved: $saved)', async ({ locale, saved }) => {
     await page.viewport(1280, 900);

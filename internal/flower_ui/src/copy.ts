@@ -139,6 +139,7 @@ export type FlowerThreadListCopy = Readonly<{
   viewByDirectory: string;
   workspaces: string;
   noDirectory: string;
+  newChat: string;
   newInDirectory: (directory: string) => string;
   showMoreThreads: (count: number) => string;
   reorderDirectory: string;
@@ -1616,6 +1617,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     viewByDirectory: 'Directory',
     workspaces: 'Workspaces and conversations',
     noDirectory: 'No working directory',
+    newChat: 'New chat',
     newInDirectory: (directory) => `New conversation in ${directory}`,
     showMoreThreads: (count) => `Show ${count} more`,
     reorderDirectory: 'Drag to reorder; use Alt and arrow keys to move',

@@ -15,7 +15,7 @@ import type { FlowerThreadPinPosition } from '../contracts/flowerSurfaceContract
 import { FlowerContextMenu } from '../FlowerContextMenu';
 import { flowerInteractionTime, flowerThreadProjectDirectory } from './threadListModel';
 import type { FlowerFrontPresentation } from './threadFrontRows';
-import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAvailability } from '../FlowerDirectoryMenuItems';
+import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAction, type FlowerDirectoryMenuAvailability } from '../FlowerDirectoryMenuItems';
 
 import type { FlowerThreadListCopy, FlowerThreadTimeGroup } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
@@ -346,6 +346,7 @@ export type FlowerThreadListProps = Readonly<{
   onRevealComplete?: (threadID: string) => void;
   navigationVisible?: boolean;
   onNewInDirectory?: (path: string) => void;
+  onDirectoryMenuAction?: (action: FlowerDirectoryMenuAction, path: string, restore?: HTMLElement) => void;
   onRefresh: () => void;
   onMenuAction?: (action: FlowerThreadMenuAction, thread: FlowerThreadListItem, restore?: HTMLElement) => void;
   directoryActions?: FlowerDirectoryMenuAvailability;
@@ -780,13 +781,22 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
     restoreControl: 'menu' | 'select';
     workingDirectory: string;
     projectDirectory?: string;
-  } | null>(null);
+  } | { path: string; x: number; y: number } | null>(null);
   const menuPresentation = createMemo(() => {
     const state = menu();
-    if (!state) return null;
+    if (!state || !('threadID' in state)) return null;
     const item = itemByID().get(state.threadID);
     return item ? { ...state, item: { ...item, project_dir: state.projectDirectory } } : null;
   });
+  const directoryMenu = () => {
+    const state = menu();
+    return state && 'path' in state ? state : null;
+  };
+  const threadMenuDirectoryActions = () => {
+    const state = menu();
+    return state && 'threadID' in state && state.projectDirectory && state.projectDirectory === state.workingDirectory
+      ? props.boundDirectoryActions : props.directoryActions;
+  };
   const [pressing, setPressing] = createSignal(false);
   const [scrolling, setScrolling] = createSignal(false);
   let settleScroll: ReturnType<typeof setTimeout> | undefined;
@@ -821,28 +831,26 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
   const showLoadError = createMemo(() => Boolean(props.error?.trim()) && !showLoadingSkeleton());
   const searchDisabled = createMemo(() => showLoadingSkeleton());
 
-  const openMenu = (event: MouseEvent | KeyboardEvent, item: FlowerThreadListItem) => {
+  const menuPosition = (event: MouseEvent | KeyboardEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    let x = 0;
-    let y = 0;
-    let restoreControl: 'menu' | 'select' = 'select';
     if (event instanceof MouseEvent && event.type === 'contextmenu') {
-      x = event.clientX;
-      y = event.clientY;
-    } else {
-      const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-      const rect = target?.getBoundingClientRect();
-      x = rect ? rect.left : 24;
-      y = rect ? rect.bottom + 4 : 24;
+      return { x: event.clientX, y: event.clientY };
     }
-    if (event.currentTarget instanceof HTMLButtonElement) {
-      restoreControl = event.currentTarget.classList.contains('flower-thread-card-menu-button') ? 'menu' : 'select';
-    }
-    setMenu({ threadID: item.thread_id, x, y, restoreControl, workingDirectory: item.working_dir, projectDirectory: item.project_dir });
+    const rect = event.currentTarget instanceof HTMLElement ? event.currentTarget.getBoundingClientRect() : undefined;
+    return { x: rect?.left ?? 24, y: rect ? rect.bottom + 4 : 24 };
+  };
+  const openMenu = (event: MouseEvent | KeyboardEvent, item: FlowerThreadListItem) => {
+    const restoreControl = event.currentTarget instanceof HTMLButtonElement && event.currentTarget.classList.contains('flower-thread-card-menu-button') ? 'menu' : 'select';
+    setMenu({ threadID: item.thread_id, ...menuPosition(event), restoreControl, workingDirectory: item.working_dir, projectDirectory: item.project_dir });
+  };
+  const openDirectoryMenu = (event: MouseEvent | KeyboardEvent, path: string) => {
+    const point = menuPosition(event);
+    if (!directoryDrag()) setMenu({ path, ...point });
   };
 
   const resolveMenuRestore = (state: NonNullable<ReturnType<typeof menu>>): HTMLElement | undefined => {
+    if ('path' in state) return listRef?.querySelector<HTMLElement>(`[data-flower-directory-header="${CSS.escape(state.path)}"] .flower-directory-toggle`) ?? undefined;
     const card = Array.from(listRef?.querySelectorAll<HTMLElement>('[data-flower-thread-card]') ?? [])
       .find((candidate) => candidate.getAttribute('data-thread-id') === state.threadID);
     return card?.querySelector<HTMLElement>(state.restoreControl === 'menu'
@@ -869,7 +877,10 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
   ));
 
   createEffect(() => {
-    if (menu() && (!menuPresentation() || props.visible === false)) setMenu(null);
+    const state = menu();
+    if (!state) return;
+    const present = 'path' in state ? !statusFilter() && groupByKey().has(`directory:${state.path}`) : menuPresentation();
+    if (!present || props.visible === false) setMenu(null);
   });
 
   return (
@@ -1013,13 +1024,17 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
                 if (key.startsWith('group:directory:')) {
                   const path = key.slice('group:directory:'.length);
                   return <div ref={createFlowerContextTarget(() => ({ id: path, label: path || copy().noDirectory, state: { directory: path } }))} class="flower-directory-header" data-flower-directory-header={path}
+                    onContextMenu={event => openDirectoryMenu(event, path)}
                     data-dragging={directoryDrag()?.path === path ? 'true' : undefined}
                     data-drop-before={directoryDrag()?.target?.path === path && directoryDrag()?.target?.placement === 'before' ? 'true' : undefined}>
                     <button type="button" class="flower-directory-toggle" aria-expanded={!collapsed().has(path)}
                       title={path || copy().noDirectory} aria-label={path || copy().noDirectory} aria-description={directoryReorderable() ? copy().reorderDirectory : undefined}
                       onPointerDown={event => beginDirectoryGesture(event, path)}
                       onClick={() => toggleDirectory(path)}
-                      onKeyDown={event => moveDirectoryWithKeyboard(event, path)}>
+                      onKeyDown={event => {
+                        if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) openDirectoryMenu(event, path);
+                        else moveDirectoryWithKeyboard(event, path);
+                      }}>
                       <span class="flower-directory-icon h-3.5 w-3.5 shrink-0" aria-hidden="true" data-state={collapsed().has(path) ? 'closed' : 'open'}>
                         <Show when={!collapsed().has(path)} fallback={<Folder class="h-full w-full" />}>
                           <FolderOpen class="h-full w-full" />
@@ -1160,12 +1175,32 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
           </div>
         </Dialog>
       </DialogPlacementProvider>
+      <Show when={directoryMenu()}>{state => (
+        <FlowerContextMenu x={state().x} y={state().y} label={state().path || copy().noDirectory}
+          resolveRestore={resolveCurrentMenuRestore} onClose={closeMenu}>
+          <Show when={props.onNewInDirectory}>
+            <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={props.warmup || props.loading}
+              onClick={() => { const { path } = state(); closeMenu(false); props.onNewInDirectory?.(path); }}>
+              <Plus class="h-3.5 w-3.5" /><span>{copy().newChat}</span>
+            </button>
+          </Show>
+          <Show when={props.onDirectoryMenuAction}>
+            <FlowerDirectoryMenuItems path={state().path} copy={copy()} availability={props.boundDirectoryActions}
+              onAction={action => {
+                const { path } = state();
+                const restore = resolveCurrentMenuRestore();
+                closeMenu(false);
+                props.onDirectoryMenuAction?.(action, path, restore);
+              }} />
+          </Show>
+        </FlowerContextMenu>
+      )}</Show>
       <Show when={menuPresentation()}>
         {(state) => (
           <FlowerThreadContextMenu
             item={state().item}
             workingDirectory={state().workingDirectory}
-            directoryActions={menu()?.projectDirectory && menu()?.projectDirectory === menu()?.workingDirectory ? props.boundDirectoryActions : props.directoryActions}
+            directoryActions={threadMenuDirectoryActions()}
             x={state().x}
             y={state().y}
             copy={copy()}

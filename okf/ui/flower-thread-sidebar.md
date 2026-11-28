@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-26"
+reviewed_at: "2026-11-28"
 ---
 # Summary
 
@@ -42,6 +42,8 @@ Confirmed sends, queued input, explicit retry/resume and decisions advance one n
 Filters span authorized directories/pins; show matching workspace without changing read acknowledgement. Freeze scoped root IDs for five minutes and recheck access on each page. Live baseline and fresh page share interaction order. Action/running filters read bounded canonical pages per active run, ≤3 concurrent; elapsed uses matching turn start, verified pending decisions oldest first. Missing time never hides status. Close cancels reads.
 
 At local width ≤18rem (22.5 coarse), mode selector uses accessible icons; elsewhere labels. Directory uses full path, six initial/six more, reset on collapse. Pin-only directory permits New without changing default. Single summary pass includes unloaded collapsed work, no per-header polls/history. Floe disclosure takes 280ms; departing rows immediately inert/hidden. Retain identity on reversal; respect reduced motion and user scroll.
+
+Right-click or Shift+F10 on a directory header offers New chat, Open folder, Open terminal and Copy path for that group, without selecting a thread or toggling disclosure. The unassigned group starts an explicitly unbound draft; its path actions stay disabled. [Directory navigation](flower-working-directory-navigation.md) owns capabilities and destinations.
 
 Migrate renderer preference only when host value absent. Drag title or use Alt+Up/Down/touch long press to reorder; swipe scrolls, search disables reorder. Frame-coalesce hit/edge-scroll, save once on release; cancel/Escape/blur/outside/teardown release ownership. Workspace picker searches pins; directory owns unpinned paging/New. Selection clears blocking filter, opens only required group/batch before scroll. Unpin expands destination first; mobile waits for reopened drawer. Background updates never scroll.
 

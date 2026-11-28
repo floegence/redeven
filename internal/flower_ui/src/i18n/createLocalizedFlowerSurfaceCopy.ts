@@ -930,6 +930,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       workspaces: t(i18n, k('threadList.workspaces')),
       noDirectory: t(i18n, k('threadList.noDirectory')),
       newInDirectory: (directory) => t(i18n, k('threadList.newInDirectory'), { directory }),
+      newChat: t(i18n, k('chat.newChat')),
       showMoreThreads: (count) => t(i18n, k('threadList.showMoreThreads'), { count }),
       reorderDirectory: t(i18n, k('threadList.reorderDirectory')),
       closeWorkspaces: t(i18n, k('threadList.closeWorkspaces')),

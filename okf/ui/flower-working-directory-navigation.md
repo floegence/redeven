@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower working directory navigation
 tags: [ui, flower, filesystem, terminal, workbench]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-28"
 ---
 # Summary
 
@@ -28,7 +28,7 @@ Menu actions use concise localized verbs without repeating the conversation or w
 Directory actions retain real icons and aligned labels. Their current labels fit one line in every shipped locale; longer future labels can wrap within the menu instead of introducing horizontal scrolling. Browser visual acceptance uses the published icons and floating layer.
 
 ## Destination behavior
-Activity Files reuses its singleton window/geometry; Terminal creates a new session. Workbench creates the matching widget. Request IDs, lazy loading, terminal admission and layout persistence retain ownership. Created-thread browsing includes ThreadID; menu/terminal actions require it.
+Activity Files reuses its singleton window/geometry; Terminal creates a new session. Workbench creates the matching widget. Request IDs, lazy loading, terminal admission and layout persistence retain ownership. Thread actions carry ThreadID; directory-group actions carry the captured project path, not a representative thread. A draft alone cannot start a terminal.
 
 ## Availability and recovery
 Browsing and Terminal availability are separate. Disabled reasons/errors are explicit; rejected terminal paths cannot silently fall back to Home. Existing transport, process, authorization and persistence owners remain; Flower adds no queue, lifecycle mirror or retry owner.

@@ -15,7 +15,7 @@ describe('Flower working directory host navigation', () => {
     });
     await expect(navigation.openWorkingDirectoryInTerminal!({ thread_id: '', path: '/workspace/draft' })).rejects.toThrow('Unavailable directory');
   });
-  it('requests new components and explicitly centers terminals without serializing a shell command', async () => {
+  it.each([{ thread_id: 'thread-b' }, { source: 'directory_group' as const }])('opens exact paths for %o without serializing a shell command', async target => {
     const openFileBrowserAtPath = vi.fn(async () => undefined);
     const openTerminalInDirectory = vi.fn();
     const navigation = createFlowerWorkingDirectoryNavigation({
@@ -24,7 +24,7 @@ describe('Flower working directory host navigation', () => {
       openFileBrowserAtPath,
       openTerminalInDirectory,
     });
-    const request = { thread_id: 'thread-b', path: "/workspace/中文 folder's;$HOME" };
+    const request = { ...target, path: "/workspace/中文 folder's;$HOME" };
     await navigation.openWorkingDirectoryInFileBrowser!(request);
     await navigation.openWorkingDirectoryInTerminal!(request);
     expect(openFileBrowserAtPath).toHaveBeenCalledExactlyOnceWith(request.path, {

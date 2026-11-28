@@ -5514,7 +5514,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ) => {
     const path = normalizeAbsolutePath(request.path);
     try {
-      if (!path || !request.thread_id) throw new Error(copy().threadList.workingDirectoryUnavailable);
+      if (!path) throw new Error(copy().threadList.workingDirectoryUnavailable);
       if (action === 'copy_workdir') {
         await writeClipboardText(path, copy().threadList.workingDirectoryLabel);
         restoreThreadMenuFocus(restore);
@@ -5526,7 +5526,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         await props.adapter.openWorkingDirectoryInTerminal(request);
         return;
       }
-      if (action !== 'browse_workdir' || !props.adapter.loadTaskFiles) throw new Error(copy().threadList.workingDirectoryUnavailable);
+      if (action !== 'browse_workdir' || !request.thread_id || !props.adapter.loadTaskFiles) throw new Error(copy().threadList.workingDirectoryUnavailable);
       setTaskFilesInitialView('working');
       if (selectedThreadID() === request.thread_id) setTaskFilesOpen(true);
       else { setPendingTaskFilesThread(request.thread_id); selectThread(request.thread_id); }
@@ -16599,6 +16599,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           onRevealComplete={threadID => { if (threadListRevealID() === threadID) setThreadListRevealID(''); }}
           navigationVisible={!navigationOverlay() || threadDrawerOpen()}
           onNewInDirectory={startComposeInDirectory}
+          onDirectoryMenuAction={(action, path, restore) => void handleDirectoryMenuAction(action, { source: 'directory_group', path }, true, restore)}
           referenceDisabledReason={threadReferenceDisabledReason()}
           canFork={!!forkAction()}
           canRename={!!props.adapter.renameThread}

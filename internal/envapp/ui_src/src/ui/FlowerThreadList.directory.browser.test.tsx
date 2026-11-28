@@ -138,6 +138,24 @@ function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'g
 }
 
 describe('Flower directory navigation', () => {
+  it('opens a menu for the exact directory header without selecting a conversation or toggling the group', async () => {
+    const ui = mount();
+    await userEvent.click(page.getByRole('radio', { name: copy.viewByDirectory }));
+    const path = '/two/project';
+    const toggle = ui.header(path).querySelector('button')!;
+    await userEvent.click(toggle);
+    await userEvent.click(toggle, { button: 'right' });
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await userEvent.click(page.getByRole('menuitem', { name: DEFAULT_FLOWER_SURFACE_COPY.chat.newChat }));
+    expect(ui.onNew).toHaveBeenCalledExactlyOnceWith(path);
+    expect(ui.onSelect).not.toHaveBeenCalled();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
   async function selectStatus(label: string, count: number) {
     await userEvent.click(page.getByRole('button', { name: /^Filter conversations/ }));
     await userEvent.click(page.getByRole('menuitem', { name: `${label} · ${count}`, exact: true }));

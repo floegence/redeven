@@ -1570,8 +1570,9 @@ export type FlowerTurnLauncherIntent = Readonly<{
 }>;
 
 export type FlowerWorkingDirectoryOpenRequest = Readonly<{
-  /** Absent when browsing the current new-conversation draft directory. */
+  /** Group and draft navigation have no owning thread. */
   thread_id?: string;
+  source?: 'directory_group';
   path: string;
 }>;
 
