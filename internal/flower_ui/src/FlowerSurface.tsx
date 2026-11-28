@@ -14263,7 +14263,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           return <FlowerReadingMessage threadID={owner.threadID} document={owner.document} parent={parent} node={node()} transport={owner.api} copy={copy().chat} scroll={scroll}
             render={entry => messageEntry(entry, scroll, thread, media)} />;
         };
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} renderNode={render} scroll={scroll} copy={copy().chat} />;
+        const activeExecution = () => {
+          const current = thread();
+          return current?.thread_id === owner.threadID && current.active_run_id === current.current_execution?.run_id ? current.current_execution : undefined;
+        };
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeExecution()} renderNode={render} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <For each={[...tailRows().keys()]}>{key => timelineEntry(() => tailRows().get(key)!, scroll, thread, media, visible, events)}</For>
     </>;

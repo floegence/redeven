@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluateThreadSwitch } from './flower_thread_switch_contract.mjs';
 import { assertClosedHistory } from './flower_closed_history_qualification.mjs';
+import { canonicalTailTarget } from './flower_thread_switch_collector.mjs';
+test('canonical presentation distinguishes final reply text from an ended process header', () => {
+ const process = { key: { kind: 'process', id: 'segment' }, turn_id: 'turn' };
+ const reply = { key: { kind: 'item', id: 'reply' }, item: { kind: 'assistant' } };
+ const root = { parent: { kind: '', id: '' }, turns: { turn: { outcome: 'completed' } } };
+ assert.deepEqual(canonicalTailTarget({ ...root, nodes: [process, reply] }), { kind: 'assistant', key: reply.key });
+ assert.deepEqual(canonicalTailTarget({ ...root, nodes: [reply, process] }), { kind: 'closed-process', key: process.key });
+ assert.throws(() => canonicalTailTarget({ ...root, turns: {}, nodes: [process] }));
+ assert.throws(() => canonicalTailTarget({ ...root, parent: process.key, nodes: [reply] }));
+});
 test('a child prefetch, a transient disclosure or a one-frame layout jump fails closed history', () => {
  const sample = { frames: 260, turns: 22, rootPages: 2, expanded: 0, children: 0, details: 0, flatReads: 0, pairedFrames: 240, proseFrames: 130, lostText: 0, maxSpacingDrift: 0.5, settledFrames: 25, maxSettledDrift: 0 };
  assert.doesNotThrow(() => assertClosedHistory(sample));

@@ -27,11 +27,12 @@ try {
   await page.goto(`${fixture.url}/?cpu=1&thread=`);
   for (let index = 0; index < ids.length + switchBudget.warmSamples; index++) {
     const id = ids[index % ids.length];
-    report.samples.push({ id, cold: index < ids.length, ...await measureFlowerSelection(page, id, true) });
+    report.samples.push({ id, cold: index < ids.length, ...await measureFlowerSelection(page, id, 'canonical-tail') });
   }
   report.cold = distribution(report.samples.filter(sample => sample.cold).map(sample => sample.ms));
   report.warm = distribution(report.samples.filter(sample => !sample.cold).map(sample => sample.ms));
-  report.passed = !report.errors.length && report.cold.max <= switchBudget.coldMs && report.warm.p95 < switchBudget.warmP95Ms;
+  report.passed = !report.errors.length && report.samples.some(sample => sample.presentation === 'assistant' && Number.isFinite(sample.firstReplyMs))
+    && report.cold.max <= switchBudget.coldMs && report.warm.p95 < switchBudget.warmP95Ms;
   assert.ok(report.passed, 'Real thread opening or switching missed its budget');
 } catch (error) {
   report.failure = error.message;

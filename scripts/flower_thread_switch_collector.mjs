@@ -1,9 +1,20 @@
 // Production Flower and actual HTTP fixture. No provider calls or edit commands.
+export function canonicalTailTarget(page) {
+  if (page?.parent?.kind !== '' || page.parent.id !== '' || !Array.isArray(page.nodes)) throw new Error('Missing root sibling baseline');
+  for (const node of page.nodes.toReversed()) {
+    if (node.key.kind === 'process' && page.turns?.[node.turn_id]?.outcome) return { key: node.key, kind: 'closed-process' };
+    if (node.item?.kind === 'assistant' || node.item?.kind === 'user') return { key: node.key, kind: node.item.kind };
+  }
+  throw new Error('No verifiable canonical tail text or completed process');
+}
+
 export async function measureFlowerSelection(page, id, expectReply) {
     const target = page.locator('[data-thread-id=' + JSON.stringify(id) + '] .flower-thread-card-select-button');
     await target.scrollIntoViewIfNeeded();
+    const canonical = expectReply === 'canonical-tail';
     await page.evaluate(({ id, expectReply }) => {
       window.switchSample = undefined;
+      window.switchTarget = undefined;
       const click = event => {
         if (!event.isTrusted || event.target.closest('[data-thread-id]')?.getAttribute('data-thread-id') !== id) return;
         document.removeEventListener('click', click, true);
@@ -16,7 +27,11 @@ export async function measureFlowerSelection(page, id, expectReply) {
             && !main.querySelector('.flower-thread-load-error,.flower-thread-sync-error') && editor && !editor.disabled && editor.getBoundingClientRect().height > 0;
           const transcript = correct && main.querySelector('.flower-chat-transcript');
           const viewport = transcript && transcript.getBoundingClientRect();
-          const visible = expectReply && viewport && [...transcript.querySelectorAll('[data-flower-message-role="assistant"] .flower-chat-md-content')].some(body => {
+          const expected = window.switchTarget;
+          const row = expected && transcript && transcript.querySelector(`[data-flower-reading-node="${CSS.escape(JSON.stringify([expected.key.kind, expected.key.id]))}"]`);
+          const candidates = expectReply === 'canonical-tail' ? row?.querySelectorAll(expected.kind === 'closed-process'
+            ? 'button[aria-expanded="false"] .flower-turn-header-label' : `[data-flower-message-role="${expected.kind}"] .flower-chat-md-content`) : transcript && transcript.querySelectorAll('[data-flower-message-role="assistant"] .flower-chat-md-content');
+          const visible = expectReply && viewport && [...(candidates || [])].some(body => {
             const box = body.getBoundingClientRect();
             if (box.top >= viewport.bottom || box.bottom <= viewport.top || !body.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
             const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
@@ -30,13 +45,26 @@ export async function measureFlowerSelection(page, id, expectReply) {
           });
           if (visible && firstReply === undefined) firstReply = performance.now() - start;
           frames = correct && (!expectReply || visible) ? frames + 1 : 0;
-          if (frames >= 3) window.switchSample = { ms: performance.now() - start, firstReplyMs: firstReply, trusted: event.isTrusted, correct: true };
+          if (frames >= 3) window.switchSample = { ms: performance.now() - start, firstContentMs: firstReply, firstReplyMs: !expected || expected.kind === 'assistant' ? firstReply : undefined, presentation: expected?.kind, trusted: event.isTrusted, correct: true };
           else requestAnimationFrame(sample);
         }; requestAnimationFrame(sample);
       }; document.addEventListener('click', click, true);
     }, { id, expectReply });
-    await target.click();
-    try { await page.waitForFunction(() => window.switchSample !== undefined, undefined, { timeout: 15000 }); }
+    const baseline = canonical && page.waitForResponse(response => {
+      const url = new URL(response.url());
+      if (url.pathname !== '/fixture' || url.searchParams.get('op') !== 'reading_page' || url.searchParams.get('id') !== id || !response.ok()) return false;
+      const request = response.request().postDataJSON();
+      return request?.parent?.kind === '' && !request.cursor && !request.start_at && request.direction === 'before';
+    }, { timeout: 15000 });
+    try {
+      const [, response] = await Promise.all([target.click(), baseline]);
+      if (response) {
+        const source = await response.json();
+        if (source.thread_id !== id) throw new Error('Wrong canonical destination');
+        await page.evaluate(target => { window.switchTarget = target; }, canonicalTailTarget(source));
+      }
+      await page.waitForFunction(() => window.switchSample !== undefined, undefined, { timeout: 15000 });
+    }
     catch (cause) {
       const state = await page.evaluate(() => {
         const main = document.querySelector('[data-flower-selected-thread-id]');

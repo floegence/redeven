@@ -8,6 +8,7 @@ type Document = ReturnType<typeof createFlowerReadingDocument>;
 type Props = Readonly<{
   document: Document;
   revision: Accessor<number>;
+  activeExecution?: Readonly<{ turn_id: string; run_id: string }>;
   scroll: FlowerScrollTailController;
   copy: FlowerSurfaceCopy['chat'];
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
@@ -81,7 +82,9 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         props.revision();
         const source = row();
         const facts = source.turn_id ? props.document.turn(props.parent, source.turn_id) : undefined;
-        if (!sequence && facts && !facts.outcome && facts.run_id === source.run_id && !expanded() && !props.document.manuallyClosed(key)) untrack(() => void open());
+        const active = props.activeExecution;
+        if (!sequence && active && active.turn_id === source.turn_id && active.run_id === source.run_id
+          && facts && !facts.outcome && facts.run_id === active.run_id && !expanded() && !props.document.manuallyClosed(key)) untrack(() => void open());
       });
       const toggle = (button: HTMLButtonElement) => {
         props.scroll.activateDisclosure(button);

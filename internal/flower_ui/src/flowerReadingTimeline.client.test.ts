@@ -6,6 +6,36 @@ import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { createFlowerReadingDocument, readingRoot, type ReadingKey, type ReadingNode, type ReadingPage } from './flowerReadingDocument';
 import { createFlowerScrollTailController } from './flowerScrollTail';
 
+it('never opens historical processes from an absent outcome, including a previous run of the current turn', async () => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const [revision, notify] = createSignal(0);
+  const rows = ['previous', 'current'].map(run => ({ key: { kind: 'process' as const, id: run }, run_id: run, turn_id: 'turn', created_at: '2026-11-28T00:00:00Z', revision: 1 }));
+  const calls: ReadingKey[] = [];
+  const model = createFlowerReadingDocument('test', async request => {
+    calls.push(request.parent);
+    return { thread_id: 'test', generation: 1, leaf_id: 'leaf', parent: request.parent, nodes: request.parent.kind ? [] : rows,
+      turns: request.parent.kind ? undefined : { turn: { run_id: 'previous' } } } as ReadingPage;
+  }, () => notify(value => value + 1));
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
+  const [active, setActive] = createSignal<{ turn_id: string; run_id: string }>();
+  const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll, get activeExecution() { return active(); }, copy: DEFAULT_FLOWER_SURFACE_COPY.chat, renderNode: () => null }), mount);
+  try {
+    await model.read(readingRoot, 'before');
+    expect(calls).toEqual([readingRoot]);
+    expect(mount.querySelectorAll('button[aria-expanded="false"]')).toHaveLength(2);
+    setActive({ turn_id: 'turn', run_id: 'current' });
+    await Promise.resolve();
+    expect(calls).toEqual([readingRoot]);
+    setActive({ turn_id: 'turn', run_id: 'previous' });
+    await vi.waitFor(() => expect(calls).toEqual([readingRoot, rows[0].key]));
+    mount.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')!.click();
+    setActive({ turn_id: 'turn', run_id: 'previous' });
+    await Promise.resolve();
+    expect(mount.querySelectorAll('button[aria-expanded="false"]')).toHaveLength(2);
+    expect(calls).toHaveLength(2);
+  } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
+});
+
 it('continues on the same visible root boundary after a short page without opening children', async () => {
   const mount = document.body.appendChild(document.createElement('div'));
   const root = mount.appendChild(document.createElement('div'));
