@@ -1122,6 +1122,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   onCleanup(() => { historyBodies.dispose(); activityFields.dispose(); });
   const historyBodyVisibility = createHistoryBodyVisibility();
+  const historyBoundaryVisibility = createHistoryBodyVisibility(HISTORY_EDGE_MARGIN_PX);
   const [threadDetailLoadingIDs, setThreadDetailLoadingIDs] = createSignal<ReadonlySet<string>>(new Set());
   const [localReadVisibilityRevision, setLocalReadVisibilityRevision] = createSignal(0);
   const [threadActionBusy, setThreadActionBusy] = createSignal<{ threadID: string; action: FlowerThreadMenuAction } | null>(null);
@@ -4588,17 +4589,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         || chunk.offset_bytes !== offset || chunk.through_bytes !== (body!.run_id ? body!.bytes : Math.min(body!.bytes, chunk.bytes)))) {
         throw new Error('Body response differs from its request.');
       }
-      const viewport = viewportScope?.followingLatest() ? undefined : viewportScope?.viewport();
-      const bounds = viewport?.getBoundingClientRect();
-      const anchor = viewport && bounds
-        ? [...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id]')].find(element => {
-          const top = element.getBoundingClientRect().top;
-          return top >= bounds.top && top < bounds.bottom;
-        }) : undefined;
-      if (anchor) {
-        viewportScope!.preserveLayoutAnchor(anchor);
-        requestTranscriptAnimationFrame(() => viewportScope!.finishDisclosure(anchor));
-      }
+      const reading = viewportScope && !viewportScope.followingLatest() ? viewportScope : undefined;
+      reading?.preserveLayoutAnchor();
       const hydrated = batch(() => {
         const accepted = chunk ? threadCache().appendBody(threadID, chunk) : threadCache().hydrateItem(threadID, expected, item!) ? 'applied' : 'rejected';
         // Byte chunks extend an already admitted body; they do not restore
@@ -4612,7 +4604,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (threadCache().runtimeItem(threadID, itemID)?.body || threadCache().runtimeItem(threadID, itemID)?.activity_bodies?.length) throw new Error('Body changed during read.');
         return;
       }
-      if (hydrated === 'applied') setTranscriptLayoutRevision(value => value + 1);
+      if (hydrated === 'applied') {
+        setTranscriptLayoutRevision(value => value + 1);
+        if (!threadCache().runtimeItem(threadID, itemID)?.body) reading?.flushLayout(false);
+      }
       const remaining = threadCache().runtimeItem(threadID, itemID);
       return Boolean(remaining?.body || remaining?.activity_bodies?.length);
     }, priority ?? (initial.live ? 'interactive' : 'visible'));
@@ -4637,6 +4632,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const releaseHistoryInterest = (threadID: string, revision: number, subagent = false) => {
     const observer = computerObserverID();
     if (threadID && observer) void props.adapter.releaseHistory?.(threadID, { observer_id: observer, reading_revision: revision, subagent }).catch(() => undefined);
+  };
+  const historyProseBoundary = (threadID: Accessor<string>, scroll: FlowerScrollTailController, itemID: string, direction: 'before' | 'after') => {
+    let marker!: HTMLDivElement;
+    const [visible, setVisible] = createSignal(false);
+    onMount(() => createEffect(() => {
+      const viewport = scroll.viewport();
+      if (viewport) onCleanup(historyBoundaryVisibility.observe(marker, viewport, setVisible));
+    }));
+    createEffect(() => {
+      const tid = threadID();
+      void liveSyncState().connectionEpoch;
+      if (!tid || !visible()) return;
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      untrack(() => loadHistoryItem(tid, itemID, controller.signal, scroll));
+    });
+    return <div ref={marker} data-flower-prose-boundary={direction}>{historyBodyControl(threadID, () => itemID)}</div>;
   };
   const readHistory = async (tid: string, input: import('./contracts/flowerSurfaceContracts').FlowerHistoryRequest, signal: AbortSignal, foreground: boolean) => {
     if (!props.adapter.loadHistory) return props.adapter.loadThread(tid, signal);
@@ -4926,6 +4938,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!historyReadingPending || !tid || !window || !viewport || !props.adapter.loadHistory || selectedThreadTailPreparing()) { mainHistoryLoading.finish(); return; }
     // Consume one coalesced demand; a folded-only page does not satisfy it.
     historyReadingPending = false;
+    if (!explicitHistoryRead && historyScrollDirection && viewport.querySelector(`[data-flower-prose-boundary="${historyScrollDirection}"]`)) { mainHistoryLoading.finish(); return; }
     const explicit = Boolean(explicitHistoryRead);
     const gap = explicit ? undefined : historyGapRequest(viewport, historyScrollDirection, window);
     const input = explicitHistoryRead ?? gap ?? historyReadingRequest(window,
@@ -7069,6 +7082,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (active?.requestStatus === 'history') return;
     if (!subagentReadingPending || !active || !window || !viewport || !props.adapter.loadHistory || active.requestStatus !== 'idle' || subagentTailPreparing()) { childHistoryLoading.finish(); return; }
     subagentReadingPending = false;
+    if (!subagentExplicitHistoryRead && subagentHistoryDirection && viewport.querySelector(`[data-flower-prose-boundary="${subagentHistoryDirection}"]`)) { childHistoryLoading.finish(); return; }
     const explicit = Boolean(subagentExplicitHistoryRead);
     const gap = explicit ? undefined : historyGapRequest(viewport, subagentHistoryDirection, window);
     const input = subagentExplicitHistoryRead ?? gap ?? historyReadingRequest(window,
@@ -14570,6 +14584,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
       contextIndicator={<Show when={subagentDetailThread()?.model_context}><FlowerComposerContextIndicator placement="below-start" usage={subagentDetailThread()?.context_usage ?? {}} modelContext={subagentDetailThread()?.model_context} copy={copy()} /></Show>}
       renderTimeline={() => <HistoryLoadingContext.Provider value={childHistoryLoading.retain}><FlowerTurnTimeline thread={subagentTimelineThread()} entries={subagentDetailTimelineEntries()} readingBreaks={historyReadingBreaks(true)} sequenceGaps={childHistoryGaps.sequences()} missingEvents={subagentParentEventReading.missingIntervals()} onSequenceDemand={(group, expanded) => sequenceDemand(group, expanded, true)} onDisclosure={(id, turn) => interruptDisclosureRead(true, id, turn)} renderInside={entry => historyGapBefore(entry, true, true)} renderBefore={entry => <>{historyGapBefore(entry, true)}{receiptGapBefore(entry, subagentParentEventReading)}</>}
+        renderHistoryBoundary={props.adapter.loadHistoryItem && ((id, direction) => historyProseBoundary(activeSubagentID, subagentDetailScroll, id, direction))}
         outlines={childHistoryGaps.outlines()} errorStatusLabel={copy().chat.toolStatuses.error}
         failureNoticeVisible={runErrorNoticeVisible(subagentDetailThread())}
         renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(subagentDetailThread()!.thread_id, turnID, runID, label))}
@@ -16495,6 +16510,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               fallback={selectedThreadFallbackState()}
             >
               <HistoryLoadingContext.Provider value={mainHistoryLoading.retain}><FlowerTurnTimeline thread={selectedTimelineThread()} entries={visibleTimelineEntries()} readingBreaks={historyReadingBreaks()} sequenceGaps={mainHistoryGaps.sequences()} missingEvents={parentEventReading.missingIntervals()} onSequenceDemand={(group, expanded) => sequenceDemand(group, expanded)} onDisclosure={(id, turn) => interruptDisclosureRead(false, id, turn)} renderInside={entry => historyGapBefore(entry, false, true)} renderBefore={entry => <>{historyGapBefore(entry)}{receiptGapBefore(entry, parentEventReading)}</>}
+                renderHistoryBoundary={props.adapter.loadHistoryItem && ((id, direction) => historyProseBoundary(selectedThreadID, transcriptScroll, id, direction))}
                 outlines={mainHistoryGaps.outlines()} errorStatusLabel={copy().chat.toolStatuses.error}
                 failureNoticeVisible={runErrorNoticeVisible(selectedThread())}
                 renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(selectedThreadID(), turnID, runID, label))}

@@ -7,6 +7,7 @@ import { createStore } from 'solid-js/store';
 import { AlertCircle, AlertTriangle, CircleStop } from '@floegence/floe-webapp-core/icons';
 import type { FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { HistoryReadingGap } from './historyReadingWindow';
+import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
 import type { FlowerTurnProcessCopy } from './copy';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerScrollTailController } from './flowerScrollTail';
@@ -38,6 +39,7 @@ type TimelineProps = Readonly<{
   sequenceGaps?: ReadonlyMap<string, HistoryReadingGap>;
   missingEvents?: readonly Readonly<{ after: number; before: number }>[];
   renderBefore?: (entry: Accessor<FlowerTimelineEntry>) => JSX.Element;
+  renderHistoryBoundary?: (itemID: string, direction: 'before' | 'after') => JSX.Element;
   onDisclosure?: (openedRequest?: string, openedTurn?: string) => void;
   onSequenceDemand?: (group: FlowerToolSequence, expanded: boolean) => void;
   renderInside?: (entry: Accessor<FlowerTimelineEntry>) => JSX.Element;
@@ -103,9 +105,6 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     restoration = props.receipt?.restoration;
     return !restored && (props.receipt?.live ?? true) && (props.liveConfirmed?.() ?? false) && !props.scroll.isPreparing();
   });
-  const sections = createMemo<FlowerHistorySection[]>((previous = []) => projectFlowerHistorySections(props.entries, props.thread, previous));
-  const sectionKeys = createMemo(() => sections().map(section => section.key));
-  const subscribeSection = createFlowerKeyedSubscriptions(() => new Map(sections().map(section => [section.key, section.entries])), Object.is, true);
   const failureTurnID = createMemo(() => props.failureNoticeVisible
     ? props.thread?.turns?.at(-1)?.turn_id : undefined);
   const nodes = new Map<string, HTMLElement>();
@@ -243,6 +242,20 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     return value;
   });
   const sequenceIdentity = (key: string) => JSON.stringify([props.runtimeID, props.thread?.thread_id, 'tools', key]);
+  const readingPage = createMemo<HistoryProseWindow<FlowerTimelineEntry>>((previous = { entries: [] }) => {
+    const entries = props.entries, thread = threadID();
+    if (!thread || !entries.length || !props.renderHistoryBoundary) return { thread, entries };
+    return historyProseWindow(thread, entries, previous, entry => {
+      if (entry.type !== 'message' || !entry.message.canonical_ordinal || entry.message.live || entry.message.body_pending?.kind !== 'text'
+        || entry.message.body_pending.retained || !entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')) return;
+      const group = processes().rows.get(entry.key);
+      if (group?.processMembers.has(entry.key) && !props.choices.expanded(identity(group.turnID), group.disclosure)) return;
+      return entry.message.id;
+    });
+  });
+  const sections = createMemo<FlowerHistorySection[]>((previous = []) => projectFlowerHistorySections(readingPage().entries, props.thread, previous));
+  const sectionKeys = createMemo(() => sections().map(section => section.key));
+  const subscribeSection = createFlowerKeyedSubscriptions(() => new Map(sections().map(section => [section.key, section.entries])), Object.is, true);
   const sequenceTokens = createFlowerSequenceTokens(() => props.entries);
   const sequenceTurns = createFlowerSequenceTurns(() => props.thread?.turns ?? []);
   let previousSequences: { threadID?: string; value: FlowerToolSequenceProjection } | undefined;
@@ -505,6 +518,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     );
   };
   return <FlowerActivityTitleRevealContext.Provider value={titleReveal}><FlowerToolSequenceContext.Provider value={sequenceContext}><div class="flower-turn-timeline" ref={timeline}>
+    <Show when={readingPage().before} keyed>{id => props.renderHistoryBoundary!(id, 'before')}</Show>
     <For each={sectionKeys()}>{sectionKey => {
       const section = subscribeSection(sectionKey);
       const subscribeEntry = createFlowerEntrySubscriptions(() => section()!);
@@ -518,5 +532,6 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         return <>{props.renderBefore?.(entry)}{row(key, entry)}</>;
       }}</For></HistorySection>;
     }}</For>
+    <Show when={readingPage().after} keyed>{id => props.renderHistoryBoundary!(id, 'after')}</Show>
   </div></FlowerToolSequenceContext.Provider></FlowerActivityTitleRevealContext.Provider>;
 }

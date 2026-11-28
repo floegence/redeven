@@ -124,7 +124,7 @@ export function createHistoryBodyLoader(timeoutMessage: () => string, changed: (
 
 // Share one observer per scroll viewport, rather than a scroll handler or layout
 // scan for every message. Offscreen bodies never enter the download queue.
-export function createHistoryBodyVisibility() {
+export function createHistoryBodyVisibility(margin = HISTORY_BODY_VIEWPORT_MARGIN_PX) {
   const roots = new Map<Element, { observer: IntersectionObserver; callbacks: Map<Element, (visible: boolean) => void> }>();
   return {
     observe(element: Element, root: Element, callback: (visible: boolean) => void) {
@@ -133,7 +133,7 @@ export function createHistoryBodyVisibility() {
         const callbacks = new Map<Element, (visible: boolean) => void>();
         const observer = new IntersectionObserver(entries => {
           for (const entry of entries) callbacks.get(entry.target)?.(entry.isIntersecting);
-        }, { root, rootMargin: `${HISTORY_BODY_VIEWPORT_MARGIN_PX}px 0px` });
+        }, { root, rootMargin: `${margin}px 0px` });
         owner = { observer, callbacks }; roots.set(root, owner);
       }
       owner.callbacks.set(element, callback); owner.observer.observe(element);

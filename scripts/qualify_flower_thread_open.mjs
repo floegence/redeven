@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createDesktopTestSession } from './desktop_test_session.mjs';
 import { assertHistoryTraversal } from './flower_history_qualification_contract.mjs';
+import { observeHistoryProse } from './flower_history_prose_probe.mjs';
 
 const root = process.cwd();
 const argument = name => process.argv.find(value => value.startsWith('--' + name + '='))?.slice(name.length + 3);
@@ -380,6 +381,7 @@ try {
     if (historyScrollSteps > 0) {
       assert.equal(info.boundary, 'product-http', 'Deep scrolling must cross the production HTTP boundary.');
       const viewport = page.locator('.flower-chat-transcript');
+      await viewport.evaluate(observeHistoryProse);
       if (visualFrames) await page.evaluate(() => {
         window.historyVisualGeometry = { active: true, frames: [] };
         const sample = () => {
@@ -447,6 +449,8 @@ try {
           ...assertHistoryTraversal(evidence.historyScroll.slice(start), direction, historyScrollSteps) });
       }
       await Promise.all(pending);
+      evidence.historyProse = await page.evaluate(() => window.finishFlowerHistoryProseProbe());
+      assert.deepEqual(evidence.historyProse.changes, [], 'Visible history prose and its neighbors must remain stable throughout native scrolling.');
       const reads = evidence.requests.slice(responses).filter(read => read.op === 'history');
       const selections = reads.filter(read => read.status === 200).map(read => ({
         bytes: Buffer.byteLength(read.input ?? ''), items: JSON.parse(read.input ?? '{}').item_ids?.length ?? 0,

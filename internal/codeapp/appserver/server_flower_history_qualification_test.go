@@ -143,7 +143,7 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 		server.serveHTTP(response, r)
 		w.Header().Set("Content-Type", "application/json")
 		if response.Code != http.StatusOK {
-			t.Logf("%s request bytes=%d status=%d", op, r.ContentLength, response.Code)
+			t.Logf("%s request bytes=%d status=%d canceled=%t", op, r.ContentLength, response.Code, r.Context().Err() != nil)
 			w.WriteHeader(response.Code)
 			_, _ = w.Write(response.Body.Bytes())
 			return

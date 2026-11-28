@@ -102,7 +102,70 @@ it('keeps the focused final answer toolbar and following message spacing when sc
   } finally { held.resolve(); }
 });
 
-it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offset: 40, chunked: true }, { offset: -28, chunked: true }])('keeps the visible table row fixed when a clipped preview completes (%j)', async ({ offset, chunked }) => {
+it.each([false, true])('never paints a clipped answer on either side of a historical question (cold opening window: %s)', async cold => {
+  await page.viewport(1280, 900);
+  const seed = thread({ thread_id: 'two-answers', messages: [] });
+  const prefix = '历史观察：';
+  const complete = prefix + '继续核对消息记录。'.repeat(23);
+  const size = (text: string) => new TextEncoder().encode(text).length;
+  const items: FlowerRuntimeCurrentItem[] = ['first', 'between', 'second', 'tail'].map((id, index) => ({ id,
+    ordinal: index + 1, canonical_ordinal: index + 1, turn_id: 'turn-' + index, run_id: 'run-' + index,
+    kind: index % 2 === 0 ? 'assistant' : 'user', text: index % 2 === 0 ? prefix : id,
+    ...(index % 2 === 0 ? { body: { field: 'content' as const, source_id: id, bytes: size(complete), preview_bytes: size(prefix) } } : {}),
+  }));
+  const held = { first: deferred<void>(), second: deferred<void>() };
+  const history = async (_id: string, request: FlowerHistoryRequest) => {
+    const selected = cold || request.anchor_id || request.item_ids ? items : items.slice(-1);
+    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, last_outcome: 'completed', items: selected,
+      window: { leaf_id: 'leaf', first_item_id: selected[0].id, last_item_id: 'tail', has_before: selected.length === 1, has_after: false } };
+    return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
+  };
+  let retry = !cold;
+  const body = vi.fn(async (_tid: string, id: string) => {
+    await held[id as keyof typeof held].promise;
+    if (retry && id === 'first') { retry = false; throw new Error('Document unavailable'); }
+    return { ...items.find(item => item.id === id)!, text: complete, body: undefined };
+  });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [seed], loadHistory: history, loadHistoryItem: body,
+    async *connectLiveStream({ signal }) {
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'two-answers', summaries: [seed] };
+      await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  let frame = 0, partialPaints = 0;
+  const prose = (id: string) => root.querySelector<HTMLElement>(`[data-flower-message-id="${id}"] .flower-chat-md-content p`);
+  const sample = () => {
+    for (const id of ['first', 'second']) { const node = prose(id); if (node && node.textContent !== complete) partialPaints++; }
+    frame = requestAnimationFrame(sample);
+  };
+  sample();
+  try {
+    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id=tail]')) && !root.querySelector('[data-flower-tail-preparing=true]'));
+    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
+    await waitFor(() => body.mock.calls.some(([, id]) => id === 'second'));
+    expect(prose('second')).toBeNull();
+    held.second.resolve();
+    await waitFor(() => body.mock.calls.some(([, id]) => id === 'first'));
+    const second = prose('second')!, between = root.querySelector<HTMLElement>('[data-flower-message-id=between]')!;
+    const distance = () => second.getBoundingClientRect().top - between.getBoundingClientRect().top;
+    const before = distance();
+    expect(second.textContent).toBe(complete);
+    expect(prose('first')).toBeNull();
+    held.first.resolve();
+    if (!cold) {
+      await waitFor(() => Boolean(root.querySelector('[data-flower-prose-boundary] button')));
+      root.querySelector<HTMLButtonElement>('[data-flower-prose-boundary] button')!.click();
+    }
+    await waitFor(() => prose('first')?.textContent === complete);
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(prose('second')).toBe(second);
+    expect(Math.abs(distance() - before)).toBeLessThanOrEqual(1);
+    expect(partialPaints).toBe(0);
+  } finally { cancelAnimationFrame(frame); held.second.resolve(); held.first.resolve(); }
+});
+
+it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offset: 40, chunked: true }, { offset: -28, chunked: true }])('keeps a visible table row fixed as an older clipped document becomes readable (%j)', async ({ offset, chunked }) => {
   await page.viewport(1440, 1000);
   const seed = thread({ thread_id: 'visible-table-reader', messages: [] });
   const heading = '## Historical weather\n\n| City | Weather | Detail |\n| --- | --- | --- |\n';
@@ -115,7 +178,7 @@ it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offs
     body: { field: 'content', source_id: 'visible-table', bytes: text.length, preview_bytes: preview.length } };
   const items: FlowerRuntimeCurrentItem[] = [
     { id: 'table-user', kind: 'user', ordinal: 1, canonical_ordinal: 1, turn_id: 'table-turn', run_id: 'table-run', text: 'Read the historical table.' }, old,
-    { id: 'following-user', kind: 'user', ordinal: 3, canonical_ordinal: 3, turn_id: 'following-turn', run_id: 'following-run', text: 'Next request.' },
+    { id: 'following-user', kind: 'assistant', ordinal: 3, canonical_ordinal: 3, turn_id: 'following-turn', run_id: 'following-run', text: heading + rows.slice(0, 12).join('\n') },
     { id: 'following-answer', kind: 'assistant', ordinal: 4, canonical_ordinal: 4, turn_id: 'following-turn', run_id: 'following-run', text: 'Later answer.\n\n'.repeat(16) },
   ];
   const history = async (_id: string, request: FlowerHistoryRequest) => {
@@ -141,8 +204,8 @@ it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offs
   const viewport = root.querySelector<HTMLDivElement>('.flower-chat-transcript')!;
   viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -80, bubbles: true }));
   viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
-  await waitFor(() => Boolean(root.querySelector('[data-flower-message-id=visible-table] tbody tr')));
-  const row = () => root.querySelectorAll<HTMLElement>('[data-flower-message-id=visible-table] tbody tr')[8];
+  await waitFor(() => Boolean(root.querySelector('[data-flower-prose-boundary=before]')));
+  const row = () => root.querySelectorAll<HTMLElement>('[data-flower-message-id=following-user] tbody tr')[1];
   const targetTop = viewport.getBoundingClientRect().top + offset;
   viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -80, bubbles: true }));
   viewport.scrollTop += row().getBoundingClientRect().top - targetTop;
@@ -156,13 +219,14 @@ it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offs
   expect(top).toBeGreaterThan(viewport.getBoundingClientRect().top - 20);
   expect(top).toBeLessThan(viewport.getBoundingClientRect().top + 100);
   const frames: { top: number; missing: boolean; malformed: boolean }[] = []; let sampling = true;
-  const tableOwner = root.querySelector('[data-flower-message-id=visible-table]');
+  const tableOwner = root.querySelector('[data-flower-message-id=following-user]');
+  expect(root.querySelector('[data-flower-message-id=visible-table]')).toBeNull();
   const sample = () => {
     if (!sampling) return;
     const current = row();
     const cells = current ? [...current.children].map(cell => cell.getBoundingClientRect()) : [];
     frames.push({ top: current?.getBoundingClientRect().top ?? NaN,
-      missing: !current || root.querySelector('[data-flower-message-id=visible-table]') !== tableOwner || !current.checkVisibility(),
+      missing: !current || root.querySelector('[data-flower-message-id=following-user]') !== tableOwner || !current.checkVisibility(),
       malformed: cells.length !== 3 || cells.some((cell, index) => cell.height <= 0 || index > 0 && cell.left < cells[index - 1].right - 1),
     });
     requestAnimationFrame(sample);
@@ -207,17 +271,18 @@ it.each([
     turn_id: 'old-turn', run_id: 'old-run', text: preview, body: { field: 'content', source_id: 'old-answer', bytes: text.length, preview_bytes: preview.length } };
   const items: FlowerRuntimeCurrentItem[] = [
     { id: 'old-user', kind: 'user', ordinal: 1, canonical_ordinal: 1, turn_id: 'old-turn', run_id: 'old-run', text: 'Prepare a report.' }, old,
-    { id: 'active-user', kind: 'user', ordinal: 3, canonical_ordinal: 3, turn_id: 'active-turn', run_id: 'active-run', text: 'Continue with the next task.' },
-    ...Array.from({ length: 24 }, (_, i): FlowerRuntimeCurrentItem => ({ id: `tool-${i}`, kind: 'tool', ordinal: i + 4,
+    { id: 'ready-neighbor', kind: 'user', ordinal: 3, canonical_ordinal: 3, turn_id: 'ready-turn', run_id: 'ready-run', text: 'Readable neighbor.\n\n'.repeat(5) },
+    { id: 'active-user', kind: 'user', ordinal: 4, canonical_ordinal: 4, turn_id: 'active-turn', run_id: 'active-run', text: 'Continue with the next task.' },
+    ...Array.from({ length: 24 }, (_, i): FlowerRuntimeCurrentItem => ({ id: `tool-${i}`, kind: 'tool', ordinal: i + 5,
       turn_id: 'active-turn', run_id: 'active-run', activity: { item_id: `tool-${i}`, tool_id: `tool-${i}`, tool_name: 'terminal_exec',
         status: 'success', kind: 'tool', severity: 'quiet', needs_attention: false, requires_approval: false } })),
-    { id: 'active-answer', kind: 'assistant', ordinal: 28, turn_id: 'active-turn', run_id: 'active-run', live: true,
+    { id: 'active-answer', kind: 'assistant', ordinal: 29, turn_id: 'active-turn', run_id: 'active-run', live: true,
       text: 'Current progress.\n\n'.repeat(32) },
   ];
   let version = 1;
   const events: FlowerLiveStreamEnvelope[] = []; let wake: (() => void) | undefined;
   const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
-    const selected = request.anchor_id || request.item_ids ? items : items.slice(2);
+    const selected = request.anchor_id || request.item_ids ? items : items.slice(3);
     const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, view_version: version, activity: 'active',
       turn_id: 'active-turn', run_id: 'active-run', run_progress: { phase: 'streaming' }, items: selected, interactions: [], queue: [],
       turns: [{ turn_id: 'old-turn', run_id: 'old-run', outcome: 'completed' as const, final_boundary_complete: true, final_item_ids: ['old-answer'],
@@ -270,14 +335,8 @@ it.each([
   requestAnimationFrame(sample);
   try {
     await waitFor(() => chunked ? chunks.mock.calls.length === 2 : body.mock.calls.length > 0);
-    const oldRow = root.querySelector<HTMLElement>('[data-flower-message-id=old-answer]')!;
-    const bubble = oldRow.querySelector('.flower-message-bubble');
-    const toolbar = oldRow.querySelector<HTMLElement>('.flower-answer-actions')!;
-    expect(toolbar.querySelector('time')).not.toBeNull();
-    const buttons = [...toolbar.querySelectorAll('button')];
-    expect(buttons.map(button => button.disabled)).toEqual([true, true, false]);
-    expect(oldRow.textContent).toContain('A completed report with a long results table.');
-    expect(oldRow.querySelector('table')).toBeNull();
+    expect(root.querySelector('[data-flower-message-id=old-answer]')).toBeNull();
+    expect(root.querySelector('[data-flower-prose-boundary=before]')).not.toBeNull();
     const answer = items.at(-1)!; const suffix = 'Live updates continue.\n\n';
     events.push({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: history.mock.calls.at(-1)![1].reading_revision,
       update: { thread_id: seed.thread_id, turn_id: 'active-turn', run_id: 'active-run', base_version: version++, view_version: version,
@@ -304,8 +363,11 @@ it.each([
     expect(samples.every(sample => !sample.skeleton && !sample.missing && !sample.blank && !sample.duplicate)).toBe(true);
     if (native) expect(anchor.getBoundingClientRect().top - expectedTop).toBeCloseTo(60, 0);
     expect(root.textContent).toContain(suffix.trim());
-    expect(oldRow.querySelector('.flower-message-bubble')).toBe(bubble);
-    expect(oldRow.querySelector('.flower-answer-actions')).toBe(toolbar);
+    const oldRow = root.querySelector<HTMLElement>('[data-flower-message-id=old-answer]')!;
+    const toolbar = oldRow.querySelector<HTMLElement>('.flower-answer-actions')!;
+    expect(toolbar.querySelector('time')).not.toBeNull();
+    const buttons = [...toolbar.querySelectorAll('button')];
+    expect(buttons).toHaveLength(3);
     expect(buttons.every(button => button.isConnected && !button.disabled)).toBe(true);
     expect(oldRow.querySelectorAll('tbody tr')).toHaveLength(36);
     expect(oldRow.querySelector('[data-flower-history-body-pending]')).toBeNull();

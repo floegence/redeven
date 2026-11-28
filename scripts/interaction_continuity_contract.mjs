@@ -1,6 +1,7 @@
 // IMPORTANT: Keep interaction continuity executable at commit and integration boundaries.
 export const continuityTests = Object.freeze({
   state: [
+    '../internal/flower_ui/src/historyProseWindow.test.ts',
     '../internal/flower_ui/src/runtimeThreadRecord.test.ts',
     'src/shared/i18n/desktopI18n.test.ts',
     'src/welcome/viewModel.test.ts',

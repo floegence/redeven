@@ -1287,7 +1287,7 @@ describe('continuous history navigation', () => {
     const preview = text.slice(0, 320);
     const old: FlowerRuntimeCurrentItem = { id: 'old-table', kind: 'assistant', turn_id: 'old-turn', run_id: 'old-run',
       ordinal: 2, canonical_ordinal: 2, text: preview, body: { field: 'content', source_id: 'old-table', bytes: text.length, preview_bytes: preview.length } };
-    items.push(old, { id: 'retry-user', kind: 'user', turn_id: 'work-0', run_id: 'run-0', ordinal: 3, canonical_ordinal: 3, text: 'Continue.' });
+    items.push(old, { id: 'retry-user', kind: 'user', turn_id: 'work-0', run_id: 'run-0', ordinal: 3, canonical_ordinal: 3, text: 'Continue.\n\nUse the next observation.' });
     const held = deferred<void>();
     const body = vi.fn(async () => { await held.promise; return { ...old, body: undefined, text }; });
     const turns = Array.from({ length: count }, (_, index) => {
@@ -1363,12 +1363,13 @@ describe('continuous history navigation', () => {
         expect(Math.abs(header().getBoundingClientRect().top - initialTop)).toBeLessThanOrEqual(1);
         await wheel.wheelScrollRegion({ regionSelector: selector, deltaY: -80, preserveScroll: true });
       }
-      await waitFor(() => Boolean(viewport.querySelector('[data-flower-message-id="old-table"]')));
+      await waitFor(() => Boolean(viewport.querySelector('[data-flower-prose-boundary="before"]')));
+      expect(viewport.querySelector('[data-flower-message-id="old-table"]')).toBeNull();
       await new Promise(resolve => setTimeout(resolve, 400));
       const expectedWheel = ended ? 0 : repeated ? 120 : 80;
       if (ended) expect(Math.max(...samples.map(frame => Math.abs(frame.displacement)))).toBeLessThanOrEqual(1);
       expect(Math.max(...samples.map(frame => Math.abs(frame.displacement)))).toBeLessThanOrEqual(expectedWheel + 2);
-      expect(header().getBoundingClientRect().top - initialTop).toBeCloseTo(expectedWheel, 0);
+      expect(Math.abs(header().getBoundingClientRect().top - initialTop - expectedWheel)).toBeLessThanOrEqual(1);
       const steps = samples.slice(1).map((frame, i) => frame.displacement - samples[i].displacement);
       expect(Math.min(...steps)).toBeGreaterThanOrEqual(-2);
       if (!reduced) expect(Math.max(...steps)).toBeLessThanOrEqual(expectedWheel * 0.53 + 1);

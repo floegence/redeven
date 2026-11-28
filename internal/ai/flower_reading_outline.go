@@ -30,7 +30,7 @@ func (s *Service) readFlowerOutline(ctx context.Context, scope threadquery.Scope
 	if len(spans) == 0 {
 		return adjacent()
 	}
-	selection := flruntime.ThreadWindowInput{ThreadID: input.ThreadID, IncludeSummary: true, ActivityFields: true, PreviewBytes: 128}
+	selection := flruntime.ThreadWindowInput{ThreadID: input.ThreadID, IncludeSummary: true, ActivityFields: true, PreviewBytes: input.PreviewBytes}
 	var folded []flruntime.ThreadItemRange
 	for _, span := range spans {
 		selection.ItemIDs = append(selection.ItemIDs, span.FirstItemID)
