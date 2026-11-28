@@ -1,5 +1,5 @@
 import { createListTransition } from '@solid-primitives/transition-group';
-import { mapArray, onCleanup, type JSX } from 'solid-js';
+import { mapArray, onCleanup, untrack, type JSX } from 'solid-js';
 
 const settle = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
 
@@ -30,9 +30,13 @@ export function TerminalSidebarRows(props: {
     animation.finished.then(release, release);
   };
 
+  let renderedCount = untrack(() => props.ids.length);
   const rows = createListTransition(slots, {
     exitMethod: 'keep-index',
-    onChange({ added, removed, unchanged, finishRemoved }) {
+    onChange({ list, added, removed, unchanged, finishRemoved }) {
+      // finishRemoved also reports only unchanged rows, but it shrinks the rendered list.
+      const reorder = !added.length && !removed.length && list.length === renderedCount;
+      renderedCount = list.length;
       const resumed = new Map<HTMLElement, { height: number; opacity: string }>();
       for (const slot of added) {
         const departing = departures.get(slot.dataset.terminalMotionSlot!);
@@ -65,7 +69,7 @@ export function TerminalSidebarRows(props: {
           finishRemoved([slot]);
         });
       }
-      const moved = !added.length && !removed.length ? unchanged : [];
+      const moved = reorder ? unchanged : [];
       const positions = moved.map(slot => slot.getBoundingClientRect().top);
       queueMicrotask(() => {
         if (disposed || media?.matches) return;

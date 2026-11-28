@@ -292,7 +292,7 @@ function TerminalGroupSessions(props: { expanded: boolean; id: string; children:
     <div ref={region} class="terminal-group-disclosure" inert={!props.expanded}>
       <Show when={presence.mounted()}>
         <div class="min-h-0 overflow-y-clip">
-          <div class="relative pt-0.5" data-terminal-group-sessions={props.id} data-terminal-tree-children={props.id}>
+          <div class="relative" data-terminal-group-sessions={props.id} data-terminal-tree-children={props.id}>
             {props.children}
           </div>
         </div>
@@ -1078,7 +1078,7 @@ ${navigationGroup().defaultWorkingDir}`}
                       });
                       return (
                         <div
-                          class="relative transition-[translate,opacity] duration-150"
+                          class="relative mt-0.5 transition-[translate,opacity] duration-150"
                           classList={{
                             'opacity-35': draggedSessionId() === item().id,
                             'translate-y-[3px]': rowDropIntent()?.position === 'before',

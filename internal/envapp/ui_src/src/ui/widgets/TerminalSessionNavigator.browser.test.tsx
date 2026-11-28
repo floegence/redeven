@@ -39,7 +39,7 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
     transformOrigin: 'top left',
   });
   document.body.appendChild(host);
-  const items: TerminalSessionNavigationItem[] = ['single', 'first', 'second'].map((id) => ({
+  const items: TerminalSessionNavigationItem[] = ['single', 'first', 'second', 'third'].map((id) => ({
     id,
     label: id,
     title: id === 'first' ? 'redeven-terminal-workspace' : id,
@@ -66,7 +66,7 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
   }));
   const [groups, setGroups] = createSignal<TerminalSessionNavigationGroup[]>([
     { id: 'default', name: 'Default', itemIds: ['single'], isDefault: true },
-    { id: 'workspace', name: 'Workspace terminal development', itemIds: ['first', 'second'], isDefault: false },
+    { id: 'workspace', name: 'Workspace terminal development', itemIds: ['first', 'second', 'third'], isDefault: false },
     { id: 'empty', name: 'Empty', itemIds: [], isDefault: false },
   ].map((group) => ({
     ...group,
@@ -88,7 +88,7 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
       activeTitle="first"
       activeAvatar={{ kind: 'initial' }}
       filterQuery=""
-      itemIds={connected() ? items.map((item) => item.id) : []}
+      itemIds={connected() ? groups().flatMap(group => group.itemIds) : []}
       itemById={new Map((connected() ? items : []).map((item) => [item.id, item]))}
       groups={connected() ? groups() : []}
       sidebarActiveSessionId="first"
@@ -109,7 +109,10 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
       onOpenKeyboardMenu={() => undefined}
       onOpenContextMenu={() => undefined}
       onCopyPath={() => undefined}
-      onCloseSession={() => undefined}
+      onCloseSession={id => setGroups(current => current.map(group => {
+        const itemIds = group.itemIds.filter(itemId => itemId !== id);
+        return { ...group, itemIds, totalSessionCount: itemIds.length };
+      }))}
       onOpenFiles={() => undefined}
     />
   ), host);
@@ -259,6 +262,43 @@ it('opens space for a row, then closes from its painted height when interrupted'
   expect(anchor.offsetTop).toBe(start);
 });
 
+it.each(['first', 'second'])('settles following rows only once when closing the %s session', async id => {
+  const host = mountNavigator(false);
+  await settleLayout();
+  const closing = host.querySelector<HTMLElement>(`[data-terminal-motion-slot="${id}"]`)!;
+  const close = closing.querySelector<HTMLButtonElement>('[data-terminal-session-close]')!;
+  const next = closing.nextElementSibling!.querySelector<HTMLElement>('[data-terminal-session-row]')!;
+  const followingGroup = host.querySelector<HTMLElement>('[data-terminal-group-header="empty"]')!;
+  const positions = () => [next, followingGroup].map(element => element.getBoundingClientRect().top);
+  const initial = positions();
+  const stride = initial[0] - closing.querySelector('[data-terminal-session-row]')!.getBoundingClientRect().top;
+  close.focus();
+  close.click();
+  expect(closing.inert).toBe(true);
+  const exit = closing.getAnimations().find(animation => animation.id === 'terminal-row-exit')!;
+  const duration = Number(exit.effect!.getTiming().duration);
+  exit.pause();
+  exit.currentTime = 0;
+  expect(positions()).toEqual(initial);
+  exit.currentTime = duration / 2;
+  const middle = positions();
+  exit.currentTime = duration - 0.01;
+  const penultimate = positions();
+  exit.finish();
+  await exit.finished;
+  await Promise.resolve();
+  expect(closing.isConnected).toBe(false);
+  const final = positions();
+  for (const [index, top] of initial.entries()) {
+    expect(middle[index]).toBeLessThan(top);
+    expect(middle[index]).toBeGreaterThan(penultimate[index]);
+    expect(final[index]).toBeCloseTo(penultimate[index], 1);
+    expect(final[index]).toBeCloseTo(top - stride, 1);
+  }
+  expect(next.querySelector('[data-terminal-session-id]')).toBe(document.activeElement);
+  expect(host.getAnimations({ subtree: true }).filter(animation => animation.id === 'terminal-row-move')).toHaveLength(0);
+});
+
 it.each([false, true])('reverses a folding group without replacing the session rows (mobile=%s)', async (mobile) => {
   const host = mountNavigator(mobile);
   await settleLayout();
@@ -334,6 +374,25 @@ it('folds immediately when reduced motion is requested', async () => {
   } finally {
     await media.emulateMediaPreferences({ reducedMotion: null });
   }
+});
+
+it('closes consecutive sessions immediately with reduced motion, including the last row', async () => {
+  const media = commands as unknown as { emulateMediaPreferences: (preferences: { reducedMotion: 'reduce' | null }) => Promise<void> };
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  try {
+    const host = mountNavigator(false);
+    const header = host.querySelector<HTMLElement>('[data-terminal-group-header="empty"]')!;
+    for (const id of ['second', 'first', 'third']) {
+      const slot = host.querySelector<HTMLElement>(`[data-terminal-motion-slot="${id}"]`)!;
+      const expected = header.getBoundingClientRect().top - slot.offsetHeight;
+      slot.querySelector<HTMLButtonElement>('[data-terminal-session-close]')!.click();
+      expect(header.getBoundingClientRect().top).toBe(expected);
+      await Promise.resolve();
+      expect(slot.isConnected).toBe(false);
+      expect(header.getBoundingClientRect().top).toBe(expected);
+    }
+    expect(host.getAnimations({ subtree: true }).filter(animation => animation.id.startsWith('terminal-row-'))).toHaveLength(0);
+  } finally { await media.emulateMediaPreferences({ reducedMotion: null }); }
 });
 
 

@@ -101,7 +101,6 @@
 [data-terminal-motion-slot] { display: grid; grid-template-rows: 1fr; flex: none; min-width: 0; }
 [data-terminal-motion-slot][hidden] { display: none; }
 .terminal-motion-content { display: flow-root; min-height: 0; }
-[data-terminal-group-sessions] > [data-terminal-motion-slot]:not(:first-child) > .terminal-motion-content > [data-terminal-tree-child] { margin-top: 2px; }
 .terminal-group-disclosure[inert] { grid-template-rows: 0fr; opacity: 0; }
 [aria-expanded='true'] > .terminal-group-chevron { transform: rotate(90deg); }
 @media (hover: hover) and (pointer: fine) {
