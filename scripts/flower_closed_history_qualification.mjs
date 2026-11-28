@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 
 export function assertClosedHistory(audit) {
-  assert.ok(audit.frames > 1 && audit.turns >= 20 && audit.rootPages > 0, 'Native traversal must cross twenty distinct collapsed turns and an actual root page boundary');
+  assert.ok(audit.turns >= 20, 'Fixed history traversal must cross twenty distinct collapsed turns');
+  assertStableTraversal(audit);
+}
+
+export function assertStableTraversal(audit) {
+  assert.ok(audit.frames > 1 && audit.turns > 1 && audit.rootPages > 0, 'Native traversal must cross distinct collapsed turns and a root page boundary');
   assert.equal(audit.expanded, 0, 'Historical process or sequence expanded without a user action');
   assert.equal(audit.children, 0, 'Hidden sibling page fetched');
   assert.equal(audit.details, 0, 'Unopened tool or message detail fetched');
@@ -93,12 +98,12 @@ export async function measureClosedHistory(page) {
     for (let step = 0; step < 360; step++) {
       await page.mouse.wheel(0, -300);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      if (network.rootPages && await page.evaluate(() => window.flowerClosedTraversal.turns.size >= 20)) break;
+      if (network.rootPages && await viewport.evaluate(element => window.flowerClosedTraversal.turns.size >= 20 || element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]'))) break;
     }
     await page.waitForTimeout(300);
     await page.evaluate(() => { window.flowerClosedTraversal.sampleIdle = true; });
     await page.waitForTimeout(500);
-    return { ...network, ...await page.evaluate(() => {
+    return { ...network, reachedStart: await viewport.evaluate(element => element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]')), ...await page.evaluate(() => {
       const { turns, frames, expanded, pairedFrames, proseFrames, lostText, maxSpacingDrift, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
       return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, maxSpacingDrift, settledFrames, maxSettledDrift };
     }) };

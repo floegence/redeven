@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { distribution } from './flower_long_thread_contract.mjs';
 import { switchBudget } from './flower_thread_switch_contract.mjs';
 import { measureFlowerSelection } from './flower_thread_switch_collector.mjs';
+import { assertStableTraversal, measureClosedHistory } from './flower_closed_history_qualification.mjs';
 
 const option = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3);
 const fixture = JSON.parse(await readFile(option('fixture'), 'utf8'));
@@ -17,7 +18,7 @@ assert.equal(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const require = createRequire(new URL('../internal/envapp/ui_src/package.json', import.meta.url));
 const browser = await require('playwright').chromium.launch({ chromiumSandbox: true });
-const report = { source, browser: browser.version(), samples: [], errors: [], passed: false };
+const report = { source, browser: browser.version(), samples: [], traversal: [], errors: [], passed: false };
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('pageerror', () => report.errors.push('renderer'));
@@ -31,6 +32,17 @@ try {
   }
   report.cold = distribution(report.samples.filter(sample => sample.cold).map(sample => sample.ms));
   report.warm = distribution(report.samples.filter(sample => !sample.cold).map(sample => sample.ms));
+  let selected = report.samples.at(-1).id;
+  for (const id of ids) {
+    if (id !== selected) await measureFlowerSelection(page, id, 'canonical-tail');
+    selected = id;
+    const audit = await measureClosedHistory(page);
+    report.traversal.push({ id, ...audit });
+  }
+  for (const audit of report.traversal) {
+    assert.ok(audit.turns >= 20 || audit.reachedStart, 'Shorter real histories must reach the start');
+    assertStableTraversal(audit);
+  }
   report.passed = !report.errors.length && report.samples.some(sample => sample.presentation === 'assistant' && Number.isFinite(sample.firstReplyMs))
     && report.cold.max <= switchBudget.coldMs && report.warm.p95 < switchBudget.warmP95Ms;
   assert.ok(report.passed, 'Real thread opening or switching missed its budget');
