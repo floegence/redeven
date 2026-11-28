@@ -38,7 +38,7 @@ export async function measureClosedHistory(page) {
   try {
     await viewport.evaluate(element => {
       const disclosures = '.flower-turn-summary-button[aria-expanded="true"],.flower-tool-sequence-toggle[aria-expanded="true"]';
-      const audit = window.flowerClosedTraversal = { frames: 0, turns: new Set(), expanded: 0, pairedFrames: 0, proseFrames: 0, lostText: 0, maxSpacingDrift: 0, settledFrames: 0, maxSettledDrift: 0, sampleIdle: false, stopped: false };
+      const audit = window.flowerClosedTraversal = { frames: 0, turns: new Set(), expanded: 0, pairedFrames: 0, proseFrames: 0, lostText: 0, lostSamples: [], maxSpacingDrift: 0, settledFrames: 0, maxSettledDrift: 0, sampleIdle: false, stopped: false };
       let previous = new Map(), text = [], wasIdle = false, lastScroll = element.scrollTop;
       const sample = () => {
         if (audit.stopped) return;
@@ -59,7 +59,16 @@ export async function measureClosedHistory(page) {
           const rect = anchor.range.getBoundingClientRect();
           if (!anchor.node.isConnected || !rect.height || anchor.range.toString() !== anchor.value) {
             const expected = anchor.top - scrollDelta;
-            if (expected > 0 && expected < bounds.height - anchor.height) audit.lostText++;
+            if (expected > 0 && expected < bounds.height - anchor.height) {
+              audit.lostText++;
+              if (audit.lostSamples.length < 12) {
+                const row = element.querySelector(`[data-flower-reading-node="${CSS.escape(anchor.key)}"]`);
+                const box = row?.getBoundingClientRect();
+                audit.lostSamples.push({ frame: audit.frames, key: anchor.key, connected: anchor.node.isConnected, rowReplaced: row !== anchor.row,
+                  rowBefore: anchor.rowTop, rowAfter: box ? box.top - bounds.top : null, priorHeight: anchor.rowHeight, height: box?.height,
+                  viewport: bounds.height, scrollDelta, before: anchor.top, expected, sameValue: anchor.range.toString() === anchor.value, rangeHeight: rect.height });
+              }
+            }
           } else if (rect.bottom > bounds.top && rect.top < bounds.bottom) {
             visibleText = true;
             deltas.push(rect.top - bounds.top - anchor.top);
@@ -76,7 +85,9 @@ export async function measureClosedHistory(page) {
           range.setStart(node, offset); range.setEnd(node, offset + 1);
           const rect = range.getBoundingClientRect(), value = range.toString();
           if (!value.trim() || !rect.width || rect.bottom <= bounds.top || rect.top >= bounds.bottom || !node.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-          text.push({ range, node, value, top: rect.top - bounds.top, height: rect.height });
+          const row = node.parentElement.closest('[data-flower-reading-node]');
+          const rowBox = row?.getBoundingClientRect();
+          text.push({ range, node, value, top: rect.top - bounds.top, height: rect.height, key: row?.dataset.flowerReadingNode ?? '', row, rowTop: rowBox && rowBox.top - bounds.top, rowHeight: rowBox?.height });
         }
         for (const [key, top] of current) if (previous.has(key)) deltas.push(top - previous.get(key));
         if (deltas.length > 1) {
@@ -104,8 +115,8 @@ export async function measureClosedHistory(page) {
     await page.evaluate(() => { window.flowerClosedTraversal.sampleIdle = true; });
     await page.waitForTimeout(500);
     return { ...network, reachedStart: await viewport.evaluate(element => element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]')), ...await page.evaluate(() => {
-      const { turns, frames, expanded, pairedFrames, proseFrames, lostText, maxSpacingDrift, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
-      return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, maxSpacingDrift, settledFrames, maxSettledDrift };
+      const { turns, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
+      return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, settledFrames, maxSettledDrift };
     }) };
   } finally {
     page.off('request', observe);
