@@ -37,6 +37,9 @@ func flowerFoldedRange(mode string) *flruntime.ThreadWindowRange {
 }
 
 func flowerHistoryWindowInput(threadID identity.ThreadID, input FlowerHistoryRequest) flruntime.ThreadWindowInput {
+	if input.ReadingTail {
+		return flruntime.ThreadWindowInput{ThreadID: threadID, ReadingTail: true, IncludeSummary: true, ActivityFields: true, PreviewBytes: flowerHistoryBodyChunkBytes}
+	}
 	limit := input.Limit
 	preview := 1024
 	if input.isOpening() {
@@ -79,6 +82,7 @@ type FlowerHistorySequenceGap struct {
 }
 
 type FlowerHistoryRequest struct {
+	ReadingTail     bool                            `json:"reading_tail,omitempty"`
 	OutlineLeaf     string                          `json:"outline_leaf,omitempty"`
 	SkipFolded      string                          `json:"skip_folded,omitempty"`
 	RetainItemIDs   []string                        `json:"retain_item_ids,omitempty"`
@@ -93,7 +97,7 @@ type FlowerHistoryRequest struct {
 }
 
 func (input FlowerHistoryRequest) isOpening() bool {
-	return input.AnchorID == "" && input.Direction == "" && input.Limit == 0 && input.ItemIDs == nil && len(input.RetainItemIDs) == 0
+	return !input.ReadingTail && input.AnchorID == "" && input.Direction == "" && input.Limit == 0 && input.ItemIDs == nil && len(input.RetainItemIDs) == 0
 }
 
 // FlowerHistoryBodyRequest resumes one presentation source at an accepted UTF-8 offset.
@@ -188,7 +192,7 @@ func readFlowerHistorySelection(ctx context.Context, runtime flruntime.ThreadSer
 		}
 		if update.Window != nil && update.Window.Value != nil {
 			current, window := flowerHistoryCurrent(update)
-			if discoverGaps {
+			if discoverGaps && !input.ReadingTail {
 				if err := flowerHistorySequenceGaps(ctx, runtime, scope, update, window); err != nil {
 					return flruntime.ThreadView{}, nil, err
 				}

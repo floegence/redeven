@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createDesktopTestSession } from './desktop_test_session.mjs';
@@ -30,10 +30,19 @@ await session.run(async () => {
   await writeFile(path.join(state, 'qualification-owner.json'), JSON.stringify({ purpose: 'thread-open-qualification' }));
   const module = JSON.parse(execFileSync('go', ['list', '-m', '-json', 'github.com/floegence/floret/v7'], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }));
   assert.ok(!module.Replace && module.Version && module.Dir, 'Only the published upstream writer owns canonical fixture records');
-  const seed = await session.spawn('go', ['test', './runtime', '-run', '^TestWriteLongThreadQualificationFixture$', '-count=1', '-v', '-timeout=45m'], {
+  const mounted = process.env.REDEVEN_SWITCH_PUBLISHED_FIXTURE;
+  if (mounted) {
+   const provenance = JSON.parse(await readFile(path.join(mounted, 'writer.json'), 'utf8'));
+   assert.equal(provenance.module, module.Path); assert.equal(provenance.version, module.Version); assert.equal(provenance.sum, module.Sum);
+   await cp(path.join(mounted, 'ai'), ai, { recursive: true, errorOnExist: true, force: false });
+   const { verifySwitchFixture } = await import('./flower_switch_fixture.mjs');
+   await verifySwitchFixture(ai);
+  } else {
+   const seed = await session.spawn('go', ['test', './runtime', '-run', '^TestWriteLongThreadQualificationFixture$', '-count=1', '-v', '-timeout=45m'], {
    cwd: module.Dir, env: { ...process.env, GOWORK: 'off', FLORET_LONG_THREAD_FIXTURE_DIR: ai, FLORET_LONG_THREAD_FIXTURE_SCALE: '100', FLORET_LONG_THREAD_FIXTURE_SINGLE_TURN: '0' }, stdio: 'inherit',
   }, { kind: 'published-history-writer', allowCleanExit: true });
-  await session.wait(seed, 2700000); assert.equal(seed.exitCode, 0);
+   await session.wait(seed, 2700000); assert.equal(seed.exitCode, 0);
+  }
   manifest = JSON.parse(await readFile(path.join(ai, 'manifest.json'), 'utf8'));
   assert.ok(manifest.items >= switchBudget.minimumItems);
   const build = await session.spawn(process.execPath, ['scripts/qualify_flower_cpu.mjs', '--build', '--dist=' + dist], { cwd: root, stdio: 'inherit' }, { kind: 'qualification-build', allowCleanExit: true });
@@ -72,7 +81,7 @@ await session.run(async () => {
    const viewport = page.locator('.flower-chat-transcript');
    await page.waitForFunction(id => document.querySelector('main')?.dataset.flowerSelectedThreadId === id && !document.querySelector('[data-flower-tail-preparing="true"]') && document.querySelector('[data-flower-message-role="assistant"]'), ids[0]);
    const requests = [], transfers = [];
-   await page.route(url => url.pathname === '/fixture' && url.searchParams.get('op') === 'history', async route => {
+   await page.route(url => url.pathname === '/fixture' && url.searchParams.get('op') === 'reading_page', async route => {
      requests.push(route.request());
      await new Promise(resolve => setTimeout(resolve, 150));
      await route.continue();
@@ -86,7 +95,7 @@ await session.run(async () => {
      const sample = () => {
        if (!audit.active) return;
        const bounds = element.getBoundingClientRect();
-       audit.geometry.push({ at: performance.now(), height: bounds.height, gaps: Array.from(element.querySelectorAll('[data-flower-history-gap]'), node => {
+       audit.geometry.push({ at: performance.now(), height: bounds.height, gaps: Array.from(element.querySelectorAll('[data-flower-reading-boundary]'), node => {
          const rect = node.getBoundingClientRect();
          return [rect.top - bounds.top, rect.bottom - bounds.top];
        }) });

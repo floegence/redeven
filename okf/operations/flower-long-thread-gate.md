@@ -13,6 +13,8 @@ Flower qualification requires complete conversations, responsive interaction and
 
 ## Execution
 
+The fixed switch workload can be generated before launching the graphical environment by the same published module. Mount its directory read-only as `REDEVEN_SWITCH_PUBLISHED_FIXTURE`, with `writer.json` (module path, version and Go checksum) and `ai/` from the released writer. The gate copies the fixture into its owned state, checks the complete sorted file digest, profile and exact item/tool/turn counts before startup. This moves preparation only; interactive sampling and budgets remain unchanged.
+
 Run `node scripts/check_flower_long_thread.mjs --fast` for regressions; omit `--fast` for sustained/browser qualification. Freeze published Desktop/Env dependencies; use visible composited Electron and production throttling. Interruption, nonzero exit, missing evidence/tools/tests or failed cleanup fails. Keep the 110 ms/21 commits-per-second negative regression and profile-exclusion test. No workload/budget waiver. Isolate credentials with a temporary profile, mock keychain and basic password store; never use the user's keychain or change production policy.
 
 ## Correctness and sustained work

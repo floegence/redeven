@@ -1,0 +1,53 @@
+import { Show, createContext, createEffect, createMemo, createSignal, onCleanup, useContext, type Accessor, type JSX } from 'solid-js';
+import type { FlowerReadingTransport, ReadingKey, ReadingNode, createFlowerReadingDocument } from './flowerReadingDocument';
+import type { FlowerScrollTailController } from './flowerScrollTail';
+import type { FlowerTimelineEntry } from './flowerTimelineProjection';
+import { readingMessage } from './flowerReadingMessageProjection';
+import type { FlowerSurfaceCopy } from './copy';
+
+type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
+export type ReadingMessageOwner = Readonly<{
+  document: ReturnType<typeof createFlowerReadingDocument>; parent: ReadingKey; node: ReadingNode; threadID: string;
+}>;
+const ReadingOwner = createContext<ReadingMessageOwner>();
+export const useReadingMessageOwner = () => useContext(ReadingOwner);
+
+export function FlowerReadingMessage(props: {
+  threadID: string; document: ReturnType<typeof createFlowerReadingDocument>; parent: ReadingKey; node: ReadingNode;
+  transport: FlowerReadingTransport; scroll: FlowerScrollTailController; copy: FlowerSurfaceCopy['chat'];
+  render: (entry: Accessor<Message>) => JSX.Element;
+}) {
+  const entry = createMemo(() => readingMessage(props.threadID, props.node));
+  const [opening, setOpening] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
+  const revision = createMemo(() => props.node.revision);
+  let pending: AbortController | undefined;
+  createEffect(() => {
+    revision();
+    setOpening(false); setFailed(false);
+    onCleanup(() => { pending?.abort(); pending = undefined; });
+  });
+  const details = async (button: HTMLElement) => {
+    if (!props.node.item?.deferred || pending) return;
+    const owner = new AbortController(); pending = owner;
+    setFailed(false); setOpening(true);
+    props.scroll.activateDisclosure(button);
+    try { await props.document.hydrateDetails(props.parent, props.node, props.transport.details, owner.signal); }
+    catch { if (!owner.signal.aborted) setFailed(true); }
+    finally {
+      if (pending === owner) {
+        pending = undefined; setOpening(false);
+        props.scroll.flushLayout(false);
+        if (button.isConnected) props.scroll.finishDisclosure(button);
+      }
+    }
+  };
+  return <div class="flower-reading-message" data-flower-reading-item={props.node.key.id}>
+    <ReadingOwner.Provider value={props}><Show when={entry()}>{value => props.render(value)}</Show></ReadingOwner.Provider>
+    <Show when={props.node.item?.deferred}>
+      <button type="button" class="flower-history-gap-button" aria-busy={opening()} onClick={event => void details(event.currentTarget)}>
+        {failed() ? props.copy.history.failed : props.copy.history.expand}
+      </button>
+    </Show>
+  </div>;
+}

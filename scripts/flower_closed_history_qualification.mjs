@@ -33,7 +33,6 @@ export async function measureClosedHistory(page) {
   try {
     await viewport.evaluate(element => {
       const disclosures = '.flower-turn-summary-button[aria-expanded="true"],.flower-tool-sequence-toggle[aria-expanded="true"]';
-      const alreadyOpen = new Set(element.querySelectorAll(disclosures));
       const audit = window.flowerClosedTraversal = { frames: 0, turns: new Set(), expanded: 0, pairedFrames: 0, proseFrames: 0, lostText: 0, maxSpacingDrift: 0, settledFrames: 0, maxSettledDrift: 0, sampleIdle: false, stopped: false };
       let previous = new Map(), text = [], wasIdle = false, lastScroll = element.scrollTop;
       const sample = () => {
@@ -47,7 +46,7 @@ export async function measureClosedHistory(page) {
           if (id && title.querySelector('button[aria-expanded="false"]')) audit.turns.add(id);
           if (id) current.set(title, rect.top - bounds.top);
         }
-        if ([...element.querySelectorAll(disclosures)].some(button => !alreadyOpen.has(button))) audit.expanded++;
+        if (element.querySelector(disclosures)) audit.expanded++;
         const deltas = [];
         const scrollDelta = element.scrollTop - lastScroll;
         let visibleText = false;

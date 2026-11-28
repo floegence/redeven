@@ -344,6 +344,7 @@ type flowerPublicContext struct {
 	TimelineDecorations []FlowerTimelineDecoration    `json:"timeline_decorations"`
 }
 type flowerPublicUpdate struct {
+	ReadingLeaf      string                                                        `json:"reading_leaf,omitempty"`
 	ThreadID         identity.ThreadID                                             `json:"thread_id"`
 	TurnID           identity.TurnID                                               `json:"turn_id,omitempty"`
 	RunID            identity.RunID                                                `json:"run_id,omitempty"`
@@ -370,6 +371,7 @@ func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evid
 		return nil, errors.New("Flower update evidence requires the same thread and a current runtime version")
 	}
 	out := flowerPublicUpdate{ThreadID: update.ThreadID, TurnID: update.TurnID, RunID: update.RunID, BaseVersion: update.BaseVersion, ViewVersion: update.ViewVersion, Facts: projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt), ItemOrder: update.ItemOrder, Goal: update.Goal, ParentEvents: update.ParentEvents, Turns: update.Turns, ToolCallPreviews: update.ToolCallPreviews}
+	out.ReadingLeaf = update.ReadingLeaf
 	for _, change := range update.Items {
 		value := flowerPublicItemChange{Kind: change.Kind, ItemID: change.ItemID, Append: change.Append, Body: change.Body}
 		if change.Item != nil {

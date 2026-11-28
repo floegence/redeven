@@ -26,9 +26,10 @@ type flowerHistoryInterest struct {
 }
 
 type flowerHistoryPending struct {
-	opening  bool
-	revision uint64
-	result   chan flowerHistoryReadResult
+	readingTail bool
+	opening     bool
+	revision    uint64
+	result      chan flowerHistoryReadResult
 }
 
 type flowerHistoryReadResult struct {
@@ -53,6 +54,9 @@ func (interest *flowerHistoryInterest) lock(ctx context.Context) (func(), error)
 }
 
 func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *session.Meta, scope threadquery.Scope, request FlowerHistoryRequest, input flruntime.ThreadWindowInput) (flruntime.ThreadView, *FlowerHistoryWindow, error) {
+	if request.ReadingTail && (request.SkipFolded != "" || request.OutlineLeaf != "" || request.AnchorOffset != 0 || request.AnchorID != "" || request.Direction != "" || request.Limit != 0 || request.ItemIDs != nil || request.RetainItemIDs != nil) {
+		return flruntime.ThreadView{}, nil, threadquery.ErrInvalidQuery
+	}
 	if request.OutlineLeaf != "" {
 		return s.readFlowerOutline(ctx, scope, request, input)
 	}
@@ -122,7 +126,7 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 		s.mu.Unlock()
 		s.observeFlowerHistoryInterest(observerCtx, meta, subscriber, interest, sub, input.ThreadID.String(), request.ParentThreadID)
 	}
-	pending := &flowerHistoryPending{opening: opening, revision: request.ReadingRevision, result: make(chan flowerHistoryReadResult, 1)}
+	pending := &flowerHistoryPending{readingTail: request.ReadingTail, opening: opening, revision: request.ReadingRevision, result: make(chan flowerHistoryReadResult, 1)}
 	s.mu.Lock()
 	if subscriber.closed || interest.subscription != sub || request.ReadingRevision <= max(interest.revision, interest.requested) {
 		s.mu.Unlock()
@@ -217,7 +221,7 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			var bounds *FlowerHistoryWindow
 			if update.Window != nil && update.Window.Value != nil {
 				baseline, bounds = flowerHistoryCurrent(update)
-				if correlated {
+				if correlated && pending != nil && !pending.readingTail {
 					if err := flowerHistorySequenceGaps(observerCtx, s.threadRuntime, scope, update, bounds); err != nil {
 						s.mu.Lock()
 						if interest.subscription == sub {

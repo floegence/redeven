@@ -1,0 +1,111 @@
+import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { readingRoot, readingIdentity, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingKey } from './flowerReadingDocument';
+import type { FlowerScrollTailController } from './flowerScrollTail';
+
+function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
+  if (!viewport) return false;
+  const document = viewport.ownerDocument;
+  const selection = document.getSelection();
+  const selector = `[data-flower-reading-node="${CSS.escape(readingIdentity(key))}"]`;
+  for (const target of [document.activeElement, selection?.anchorNode, selection?.focusNode]) {
+    const element = target?.nodeType === 1 ? target as Element : target?.parentElement;
+    if (element && viewport.contains(element) && element.closest(selector)) return true;
+  }
+  const row = viewport.querySelector(selector);
+  if (!row) return false;
+  const rect = row.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
+  return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom;
+}
+
+export function createFlowerReadingSession(thread: Accessor<string>, transport: Accessor<FlowerReadingTransport | undefined>, scroll: FlowerScrollTailController, authority: Accessor<unknown>) {
+  const [revision, notify] = createSignal(0);
+  const [failure, setFailure] = createSignal<unknown>();
+  const bookmarks = new Map<string, { choices: ReadingChoices; anchor?: { key: ReadingKey; offset: number } }>();
+  let scope: unknown, endpoint: FlowerReadingTransport | undefined;
+  const current = createMemo(() => {
+    const threadID = thread(), api = transport(), nextScope = authority();
+    if (scope !== nextScope || endpoint !== api) { bookmarks.clear(); scope = nextScope; endpoint = api; }
+    if (!threadID || !api) return;
+    let retired = false;
+    const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
+      () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor());
+    onCleanup(() => { retired = true; document.dispose(); });
+    return { threadID, document, api, observed: '', pending: '', refreshing: false, restored: false, prepared: false };
+  });
+  const remember = () => {
+    const owner = current(), viewport = scroll.viewport();
+    if (!owner || !owner.prepared) return;
+    const choices = owner.document.choices();
+    let anchor: { key: ReadingKey; offset: number } | undefined;
+    if (viewport && !scroll.followingLatest()) {
+      const bounds = viewport.getBoundingClientRect();
+      const row = [...viewport.querySelectorAll<HTMLElement>('[data-flower-reading-node]')].find(element => {
+        const rect = element.getBoundingClientRect(); return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom && !element.querySelector('[data-flower-reading-node]');
+      });
+      if (row) {
+        const [kind, id] = JSON.parse(row.dataset.flowerReadingNode!) as [ReadingKey['kind'], string];
+        anchor = { key: { kind, id }, offset: row.getBoundingClientRect().top - bounds.top };
+      }
+    }
+    bookmarks.delete(owner.threadID); bookmarks.set(owner.threadID, { choices, anchor });
+    if (bookmarks.size > 12) bookmarks.delete(bookmarks.keys().next().value!);
+  };
+  const restorePosition = () => {
+    const owner = current(), viewport = scroll.viewport(), anchor = owner && bookmarks.get(owner.threadID)?.anchor;
+    if (!owner?.prepared || owner.restored || !viewport || !anchor) return false;
+    const row = viewport.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(anchor.key))}"]`);
+    if (!row || !row.getBoundingClientRect().height) return false;
+    scroll.stopFollowing(); scroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + anchor.offset);
+    owner.restored = true;
+    return true;
+  };
+  const open = async () => {
+    const owner = current(); setFailure(undefined);
+    if (!owner) return;
+    const bookmark = bookmarks.get(owner.threadID);
+    try {
+      if (bookmark?.anchor) await owner.document.reveal(bookmark.anchor.key, owner.api.locate);
+      else await owner.document.read(readingRoot, 'before');
+      if (current() !== owner) return;
+      if (bookmark) await owner.document.restoreChoices(bookmark.choices);
+      if (current() !== owner) return;
+      owner.prepared = true; notify(value => value + 1);
+    }
+    catch (error) { if (current() === owner) setFailure(error); }
+  };
+  createEffect(() => { current(); untrack(() => void open()); });
+  async function synchronize(owner: NonNullable<ReturnType<typeof current>>) {
+    if (owner.refreshing || !owner.pending || !owner.document.ready()) return;
+    const expected = owner.pending;
+    if (expected === owner.document.leaf()) { owner.pending = ''; return; }
+    owner.refreshing = true;
+    try {
+      if (await owner.document.refresh(scroll.followingLatest()) && owner.pending === expected) owner.pending = '';
+    } catch (error) { if (current() === owner) { owner.pending = ''; setFailure(error); } }
+    finally {
+      owner.refreshing = false;
+      if (current() === owner && owner.pending && owner.pending !== expected) void synchronize(owner);
+    }
+  }
+  const observe = (id: string, leaf: string | undefined) => {
+    const owner = current();
+    if (!leaf || !owner || owner.threadID !== id || owner.observed === leaf) return;
+    owner.observed = leaf; owner.pending = leaf;
+    void synchronize(owner);
+  };
+  createEffect(() => { revision(); scroll.flushLayout(false); const owner = current(); if (owner) untrack(() => void synchronize(owner)); });
+  const reveal = async (key: ReadingKey) => {
+    const owner = current();
+    if (!owner) return false;
+    await owner.document.reveal(key, owner.api.locate);
+    if (owner !== current()) return false;
+    const viewport = scroll.viewport();
+    const target = viewport?.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(key))}"]`);
+    if (!target || !viewport) return false;
+    scroll.stopFollowing();
+    viewport.scrollTop += target.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    scroll.preserveLayoutAnchor(target);
+    return true;
+  };
+  return { current, revision, failure, open, reveal, observe, remember, restorePosition };
+}

@@ -3,7 +3,7 @@ import { SurfaceFloatingLayer, Tooltip, createFloatingPresence } from '@floegenc
 import { Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 
-import type { FlowerTimelineDecoration } from '../contracts/flowerSurfaceContracts';
+import type { CompactionDisplayFacts } from './flowerContextPresentation';
 import type { FlowerSurfaceCopy } from '../copy';
 import { compactionDividerDetail, compactionDividerLabel } from './flowerContextPresentation';
 
@@ -13,8 +13,8 @@ function FlowerContextCompactionRunningIcon() {
   );
 }
 
-export function FlowerContextCompactionDivider(props: {
-  decoration: Extract<FlowerTimelineDecoration, { kind: 'context_compaction' }>;
+export function FlowerContextCompactionDivider<Decoration extends { decoration_id: string; compaction: CompactionDisplayFacts }>(props: {
+  decoration: Decoration;
   copy: FlowerSurfaceCopy;
   onRetry?: () => void;
   retrying?: boolean;

@@ -11,7 +11,7 @@ export type ReadingNode = Readonly<{
   }>;
   tool?: Readonly<{ name: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string }>;
   receipt?: FlowerParentEvent;
-  compaction?: Readonly<{ step?: number; phase: string; status: string; tokens_before?: number; tokens_after_estimate?: number }>;
+  compaction?: Readonly<{ step?: number; phase: string; status: 'running' | 'compacted' | 'failed' | 'cancelled' | 'noop'; tokens_before?: number; tokens_after_estimate?: number }>;
 }>;
 export type ReadingCursor = Readonly<{ thread_id: string; generation: number; parent: ReadingKey; anchor: ReadingKey; scope: string }>;
 export type ReadingRequest = Readonly<{
@@ -32,6 +32,7 @@ export type ReadingPage = Readonly<{
 }>;
 export const readingRoot: ReadingKey = Object.freeze({ kind: '', id: '' });
 export const readingIdentity = (key: ReadingKey) => JSON.stringify([key.kind, key.id]);
+export type ReadingChoices = { expanded: readonly string[]; collapsed: readonly string[] };
 const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kind && left.id === right.id;
 const container = (node: ReadingKey) => node.kind === 'sequence' || node.kind === 'process';
 
@@ -67,11 +68,14 @@ async function readCommittedText(threadID: string, node: ReadingNode, reading: R
 }
 
 export function createFlowerReadingDocument(threadID: string, load: (request: ReadingRequest, signal: AbortSignal) => Promise<ReadingPage>, changed: () => void,
-  protect: (key: ReadingKey) => boolean = () => false) {
+  protect: (key: ReadingKey) => boolean = () => false, beforePublish: () => void = () => {}) {
   let opened = new Map<string, Siblings>([[readingIdentity(readingRoot), siblings()]]);
   let generation = 0, disposed = false;
+  let leaf = '';
+  const collapsed = new Set<string>();
   let navigation: AbortController | undefined;
-  function interruptNavigation() { navigation?.abort(); navigation = undefined; }
+  let refreshing: AbortController | undefined;
+  function interruptNavigation() { navigation?.abort(); navigation = undefined; refreshing?.abort(); refreshing = undefined; }
 
   function receive(list: Siblings, request: ReadingRequest, page: ReadingPage, expectedGeneration = generation) {
     if (page.thread_id !== threadID || !sameKey(page.parent, request.parent) || !Number.isSafeInteger(page.generation) || page.generation < 1
@@ -129,7 +133,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       if (controller.signal.aborted) return;
       try {
         const page = await load(request, controller.signal);
-        if (!controller.signal.aborted) { receive(list, request, page); generation = page.generation; }
+        if (!controller.signal.aborted) { beforePublish(); receive(list, request, page); if (!generation) leaf = page.leaf_id; generation = page.generation; }
       } catch (error) {
         if (!controller.signal.aborted) throw error;
       } finally {
@@ -146,6 +150,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     interruptNavigation();
     const list = opened.get(readingIdentity(key));
     if (!list) return;
+    collapsed.add(readingIdentity(key));
     for (const [id, candidate] of opened) {
       for (let owner: Siblings | undefined = candidate; owner; owner = owner.owner) {
         if (owner !== list) continue;
@@ -182,6 +187,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         owner = list;
         parent = target;
       }
+      beforePublish();
       for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
       generation = location.generation;
       opened = replacement;
@@ -189,8 +195,84 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     } finally { if (navigation === control) navigation = undefined; }
   }
 
+  async function refresh(followLatest = false) {
+    if (disposed || !generation || navigation || [...opened.values()].some(list => list.pending)) return false;
+    refreshing?.abort();
+    const controller = new AbortController(); refreshing = controller;
+    const prepared = new Map<Siblings, Siblings>();
+    let sampledLeaf: string | undefined;
+    try {
+      for (const [id, list] of opened) {
+        if (!list.initialized || list.pending) continue;
+        const [kind, item] = JSON.parse(id) as [ReadingKey['kind'], string];
+        const parent: ReadingKey = { kind, id: item };
+        const newOwner = list.owner && prepared.get(list.owner);
+        if (list.owner && !newOwner?.rows.some(row => sameKey(row.key, parent))) continue;
+        const next = siblings(list.owner);
+        const atTail = followLatest && !list.after && !list.owner;
+        const direction = atTail ? 'before' : 'after';
+        const start = !atTail && list.before ? list.rows[0]?.key : undefined;
+        let boundary: Boundary | undefined = start && { start_at: start };
+        const far = atTail ? list.rows[0] : list.rows.at(-1);
+        let received = 0;
+        do {
+          const request: ReadingRequest = { parent, direction, generation, ...boundary, limit: 40 };
+          const page = await load(request, controller.signal);
+          controller.signal.throwIfAborted();
+          sampledLeaf ??= page.leaf_id;
+          if (sampledLeaf !== page.leaf_id) return false;
+          receive(next, request, page);
+          received += page.nodes.length;
+          if (!page.next || received >= Math.max(40, list.rows.length) || far && page.nodes.some(row => sameKey(row.key, far.key))) break;
+          boundary = { cursor: page.next };
+        } while (true);
+        if (start) next.before = { start_at: start };
+        prepared.set(list, next);
+      }
+      controller.signal.throwIfAborted();
+      beforePublish();
+      for (const [id, list] of opened) {
+        const result = prepared.get(list);
+        if (!result) {
+          if (list.owner && prepared.has(list.owner) && !list.owner.rows.some(row => readingIdentity(row.key) === id) || list.owner?.lifetime.signal.aborted) {
+            list.lifetime.abort(); list.pending?.controller.abort(); opened.delete(id);
+          }
+          continue;
+        }
+        const prior = new Map(list.rows.map(row => [readingIdentity(row.key), row]));
+        list.rows = result.rows.map(row => { const previous = prior.get(readingIdentity(row.key)); return previous?.revision === row.revision ? previous : row; });
+        list.before = result.before; list.after = result.after; list.turns = result.turns;
+      }
+      leaf = sampledLeaf ?? leaf;
+      changed();
+      return true;
+    } catch (error) { if (!controller.signal.aborted) throw error; return false; }
+    finally { if (refreshing === controller) refreshing = undefined; }
+  }
+
+  async function latest() {
+    const rootID = readingIdentity(readingRoot), root = opened.get(rootID);
+    if (disposed || !root?.after) return;
+    interruptNavigation();
+    root.pending?.controller.abort(); root.pending = undefined;
+    const control = new AbortController(); navigation = control;
+    try {
+      const request: ReadingRequest = { parent: readingRoot, direction: 'before', limit: 40 };
+      const page = await load(request, control.signal);
+      control.signal.throwIfAborted();
+      const next = siblings();
+      receive(next, request, page, 0);
+      beforePublish();
+      for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
+      opened = new Map([[rootID, next]]); generation = page.generation; leaf = page.leaf_id;
+      changed();
+    } finally { if (navigation === control) navigation = undefined; }
+  }
+
   return {
     read,
+    refresh,
+    latest,
     reveal,
     async hydrateText(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal) {
       const list = opened.get(readingIdentity(parent));
@@ -198,22 +280,63 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       const interest = AbortSignal.any([signal, list.lifetime.signal]);
       const text = await readCommittedText(threadID, node, { parent, generation, revision: node.revision }, fetch, interest);
       interest.throwIfAborted();
-      if (!list.rows.includes(node)) return;
-      const item = { ...node.item, text }; delete item.body;
-      list.rows = list.rows.map(row => row === node ? { ...row, item } : row);
+      const accepted = list.rows.find(row => sameKey(row.key, node.key));
+      if (!accepted?.item || accepted.revision !== node.revision || accepted.item.body !== node.item.body) return;
+      beforePublish();
+      const item = { ...accepted.item, text }; delete item.body;
+      list.rows = list.rows.map(row => row === accepted ? { ...row, item } : row);
+      changed();
+    },
+    async hydrateDetails(parent: ReadingKey, node: ReadingNode, fetch: FlowerReadingTransport['details'], signal: AbortSignal) {
+      const list = opened.get(readingIdentity(parent));
+      const ref = node.item?.deferred;
+      if (disposed || !list || !list.rows.includes(node) || !ref) return;
+      const interest = AbortSignal.any([signal, list.lifetime.signal]);
+      interest.throwIfAborted();
+      const details = await fetch(threadID, { parent, generation, revision: node.revision, item_id: node.key.id, sha256: ref.sha256 }, interest);
+      interest.throwIfAborted();
+      const accepted = list.rows.find(row => sameKey(row.key, node.key));
+      if (!accepted?.item || accepted.revision !== node.revision || accepted.item.deferred !== ref) return;
+      beforePublish();
+      const item = { ...accepted.item, goal: details.goal, steering: details.steering, sources: details.sources, references: details.references, attachments: details.attachments, context: details.context, rule_sources: details.rule_sources, interaction: details.interaction };
+      delete item.deferred;
+      list.rows = list.rows.map(row => row === accepted ? { ...row, item } : row);
       changed();
     },
     generation: () => generation,
+    leaf: () => leaf,
+    ready: () => opened.get(readingIdentity(readingRoot))?.initialized === true,
     rows: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.rows ?? [],
     turn: (parent: ReadingKey, id: string) => opened.get(readingIdentity(parent))?.turns.get(id),
     loading: (parent: ReadingKey) => Boolean(opened.get(readingIdentity(parent))?.pending),
     expanded: (key: ReadingKey) => container(key) && opened.has(readingIdentity(key)),
+    manuallyClosed: (key: ReadingKey) => collapsed.has(readingIdentity(key)),
+    choices: (): ReadingChoices => ({ expanded: [...opened.keys()].filter(id => id !== readingIdentity(readingRoot)), collapsed: [...collapsed] }),
+    restoreChoices: async (choices: ReadingChoices) => {
+      for (const id of choices.collapsed) collapsed.add(id);
+      const wanted = new Set(choices.expanded);
+      async function restore(parent: ReadingKey) {
+        const owner = opened.get(readingIdentity(parent));
+        if (!owner) return;
+        for (const row of owner.rows) {
+          const id = readingIdentity(row.key);
+          if (!wanted.has(id) || disposed || !container(row.key)) continue;
+          if (!opened.has(id)) {
+            opened.set(id, siblings(owner));
+            await read(row.key, 'after');
+          }
+          await restore(row.key);
+        }
+      }
+      await restore(readingRoot);
+    },
     hasMore: (key: ReadingKey, direction: 'before' | 'after') => Boolean(opened.get(readingIdentity(key))?.[direction]),
     open(parent: ReadingKey, key: ReadingKey) {
       interruptNavigation();
       const owner = opened.get(readingIdentity(parent));
       if (disposed || !owner || !container(key) || !owner.rows.some(row => sameKey(row.key, key))) return Promise.reject(new Error('Unknown reading parent.'));
       const id = readingIdentity(key);
+      collapsed.delete(id);
       if (!opened.has(id)) opened.set(id, siblings(owner));
       const list = opened.get(id)!;
       return list.initialized ? Promise.resolve() : read(key, 'after');

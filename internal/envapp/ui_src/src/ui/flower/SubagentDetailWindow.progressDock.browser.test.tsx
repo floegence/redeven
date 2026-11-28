@@ -51,7 +51,7 @@ function windowProps(open: boolean, onOpenChange: (open: boolean) => void): Suba
     loading: false,
     error: '',
     detailAvailable: true,
-    entries: [],
+    hasTimeline: false,
     renderTimeline: () => null,
     bindScroll: () => undefined,
     onScroll: () => undefined,

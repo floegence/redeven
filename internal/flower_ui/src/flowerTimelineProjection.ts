@@ -124,7 +124,7 @@ function messageRenderID(message: FlowerChatMessage): string {
   return message.role === 'user' && message.id.startsWith('steer:') ? `user:${message.id.slice(6)}` : message.id;
 }
 
-function contentBlocksFromMessage(threadID: string, message: FlowerChatMessage): readonly FlowerRenderableMessageBlock[] {
+export function contentBlocksFromMessage(threadID: string, message: FlowerChatMessage): readonly FlowerRenderableMessageBlock[] {
   const projectedBlocks = (message.blocks ?? []).flatMap((block, index): readonly FlowerRenderableMessageBlock[] => {
     if (block.type === 'tool-call-preview') {
       if (block.call.thread_id !== threadID || block.call.run_id !== message.run_id || block.call.turn_id !== message.turn_id) {

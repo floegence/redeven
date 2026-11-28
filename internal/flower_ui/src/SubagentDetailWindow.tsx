@@ -8,7 +8,6 @@ import type { FlowerSubagentsCopy } from './copy';
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerHistoryLoading } from './FlowerHistoryLoading';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
-import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerSubagentPanelStatus } from './flowerSubagentProjection';
 
 export type SubagentDetailWindowProps = Readonly<{
@@ -30,7 +29,7 @@ export type SubagentDetailWindowProps = Readonly<{
   preparationNotice?: JSX.Element;
   error: string;
   detailAvailable: boolean;
-  entries: readonly FlowerTimelineEntry[];
+  hasTimeline: boolean;
   inputControls?: JSX.Element;
   contextIndicator?: JSX.Element;
   renderTimeline: () => JSX.Element;
@@ -128,7 +127,7 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
           >
             <div class="flower-subagent-detail-timeline" inert={props.preparing}>
               <Show
-                when={props.entries.length > 0}
+                when={props.hasTimeline}
                 fallback={<div class="flower-subagent-detail-empty">{props.copy.emptyDescription}</div>}
               >
                 {props.renderTimeline()}

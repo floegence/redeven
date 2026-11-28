@@ -190,14 +190,16 @@ export function buildFlowerComposerContextIndicatorView(
   };
 }
 
-function compactedInputRange(compaction: FlowerContextCompaction) {
+export type CompactionDisplayFacts = Pick<FlowerContextCompaction, 'status' | 'reason' | 'trigger' | 'decision' | 'error'>;
+
+function compactedInputRange(compaction: CompactionDisplayFacts) {
   if (compaction.status !== 'compacted') return undefined;
   const before = formatContextTokenCount(compaction.decision?.pressure.projected_input_tokens);
   const after = formatContextTokenCount(compaction.decision?.after?.pressure.projected_input_tokens);
   return before && after ? { before, after } : undefined;
 }
 
-export function compactionDividerLabel(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
+export function compactionDividerLabel(compaction: CompactionDisplayFacts, copy: FlowerSurfaceCopy): string {
   const labels = copy.chat.compactionDivider ?? DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider;
   const fallback = DEFAULT_FLOWER_SURFACE_COPY.chat.compactionDivider;
   switch (trimString(compaction.status)) {
@@ -219,7 +221,7 @@ export function compactionDividerLabel(compaction: FlowerContextCompaction, copy
   }
 }
 
-function compactionThresholdLabel(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
+function compactionThresholdLabel(compaction: CompactionDisplayFacts, copy: FlowerSurfaceCopy): string {
   const pressure = compaction.decision?.pressure;
   if (compaction.reason !== 'threshold' || compaction.trigger !== 'pre_request' || compaction.decision?.capacity || !pressure?.compaction_needed) return '';
   const input = pressure.projected_input_tokens;
@@ -228,7 +230,7 @@ function compactionThresholdLabel(compaction: FlowerContextCompaction, copy: Flo
   return copy.chat.compactionDivider.threshold(formatContextTokenCount(input), formatContextTokenCount(limit));
 }
 
-export function compactionDividerDetail(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
+export function compactionDividerDetail(compaction: CompactionDisplayFacts, copy: FlowerSurfaceCopy): string {
   const threshold = compactionThresholdLabel(compaction, copy);
   const lifecycle = compactionLifecycleDetail(compaction, copy);
   if (!threshold) return lifecycle;
@@ -236,7 +238,7 @@ export function compactionDividerDetail(compaction: FlowerContextCompaction, cop
   return [threshold, window && `${copy.settings.dialog.contextWindow}: ${window}`, lifecycle].filter(Boolean).join(' · ');
 }
 
-function compactionLifecycleDetail(compaction: FlowerContextCompaction, copy: FlowerSurfaceCopy): string {
+function compactionLifecycleDetail(compaction: CompactionDisplayFacts, copy: FlowerSurfaceCopy): string {
   if (compaction.status === 'noop') {
     switch (compaction.reason) {
       case 'context_too_small': return copy.chat.compactionContextTooSmall;

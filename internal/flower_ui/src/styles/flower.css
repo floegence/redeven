@@ -12625,6 +12625,13 @@ button.flower-attachment-preview-trigger:disabled {
 }
 
 .flower-turn-timeline { --flower-sequence-row-height: 2rem; }
+.flower-reading-timeline > [data-flower-reading-node] + [data-flower-reading-node] { margin-block-start: 1rem; }
+.flower-reading-timeline .flower-turn-summary-chevron,
+.flower-reading-timeline .flower-tool-sequence-chevron { transition: transform 120ms ease-out; }
+.flower-reading-timeline button[aria-expanded='true'] > :is(.flower-turn-summary-chevron, .flower-tool-sequence-chevron) { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) {
+  .flower-reading-timeline :is(.flower-turn-summary-chevron, .flower-tool-sequence-chevron) { transition: none; }
+}
 .flower-turn-timeline, .flower-turn-row { min-width: 0; }
 /* Measured section shells own offscreen geometry; rows never use estimates. */
 .flower-turn-row-viewport { overflow: clip; min-width: 0; }

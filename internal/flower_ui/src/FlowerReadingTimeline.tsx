@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, createUniqueId, onCleanup, onMount, type Accessor, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import { readingIdentity, readingRoot, type createFlowerReadingDocument, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
@@ -15,21 +15,31 @@ type Props = Readonly<{
 
 function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' | 'after' }) {
   const [failed, setFailed] = createSignal(false);
-  const read = async () => {
-    setFailed(false);
-    props.scroll.preserveLayoutAnchor();
-    try { await props.document.read(props.parent, props.direction); }
-    catch { setFailed(true); }
-  };
   let marker!: HTMLButtonElement;
+  let observer: IntersectionObserver | undefined;
+  let pending = false;
+  const read = async () => {
+    if (pending) return;
+    pending = true;
+    setFailed(false);
+    try {
+      await props.document.read(props.parent, props.direction);
+      if (observer && marker.isConnected && props.document.hasMore(props.parent, props.direction)) {
+        observer.unobserve(marker);
+        queueMicrotask(() => { if (marker.isConnected) observer?.observe(marker); });
+      }
+    }
+    catch { setFailed(true); }
+    finally { pending = false; }
+  };
   onMount(() => {
     const viewport = props.scroll.viewport();
     if (!viewport) return;
-    const observer = new IntersectionObserver(records => {
+    observer = new IntersectionObserver(records => {
       if (!failed() && records.some(record => record.isIntersecting)) void read();
     }, { root: viewport, rootMargin: '320px 0px' });
     observer.observe(marker);
-    onCleanup(() => observer.disconnect());
+    onCleanup(() => { observer?.disconnect(); observer = undefined; });
   });
   return <button ref={marker} type="button" class="flower-history-gap-button" onClick={() => void read()}
     data-flower-reading-boundary={props.direction} aria-busy={(props.revision(), props.document.loading(props.parent))}>
@@ -47,7 +57,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
     <For each={keys()}>{id => {
       const row = () => byKey().get(id)!;
       const key = row().key;
-      if (key.kind !== 'sequence' && key.kind !== 'process') return props.renderNode(props.parent, row);
+      if (key.kind !== 'sequence' && key.kind !== 'process') return <div data-flower-reading-node={id}>{props.renderNode(props.parent, row)}</div>;
       const controls = createUniqueId();
       const sequence = key.kind === 'sequence';
       const expanded = () => { props.revision(); return props.document.expanded(key); };
@@ -67,12 +77,18 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         try { await props.document.open(props.parent, key); }
         catch { setFailed(true); }
       };
+      createEffect(() => {
+        props.revision();
+        const source = row();
+        const facts = source.turn_id ? props.document.turn(props.parent, source.turn_id) : undefined;
+        if (!sequence && facts && !facts.outcome && facts.run_id === source.run_id && !expanded() && !props.document.manuallyClosed(key)) untrack(() => void open());
+      });
       const toggle = (button: HTMLButtonElement) => {
         props.scroll.activateDisclosure(button);
         if (expanded()) props.document.close(key); else void open();
         queueMicrotask(() => { if (button.isConnected) props.scroll.finishDisclosure(button); });
       };
-      return <div data-flower-reading-node={id} class={sequence ? 'flower-tool-sequence-slot' : 'flower-turn-row'}>
+      return <div data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-slot' : 'flower-turn-row'}>
         <div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
             aria-expanded={expanded()} aria-controls={controls} aria-label={`${expanded() ? props.copy.turnProcess.collapse : props.copy.turnProcess.expand}: ${label()}`}
@@ -95,5 +111,5 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
 }
 
 export function FlowerReadingTimeline(props: Props) {
-  return <div class="flower-reading-timeline"><SiblingList {...props} parent={readingRoot} /></div>;
+  return <div class="flower-turn-timeline flower-reading-timeline"><SiblingList {...props} parent={readingRoot} /></div>;
 }

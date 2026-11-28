@@ -348,6 +348,13 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	}
 	allowFullView.Store(false)
 	if opening {
+		controls, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, FlowerHistoryRequest{ReadingTail: true})
+		if err != nil || controls.Window == nil || controls.Window.LeafID == "" || len(controls.Current.Items) != 0 || controls.Window.OpeningPage != nil || len(controls.Window.SequenceGaps) != 0 || controls.Current.ViewVersion == 0 {
+			t.Fatalf("reading controls hydrated committed members or lost authority: %v", err)
+		}
+		if _, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, FlowerHistoryRequest{ReadingTail: true, SkipFolded: "turn"}); !errors.Is(err, threadquery.ErrInvalidQuery) {
+			t.Fatalf("accepted conflicting reading selection: %v", err)
+		}
 		stream, err := svc.SubscribeFlowerLiveStream(t.Context(), meta, FlowerLiveStreamRequest{})
 		if err != nil {
 			t.Fatal(err)

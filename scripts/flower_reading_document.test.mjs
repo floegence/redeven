@@ -5,6 +5,103 @@ import { createFlowerReadingDocument, readingRoot } from '../internal/flower_ui/
 const node = (kind, id) => ({ key: { kind, id }, revision: 1, created_at: '2026-01-01T00:00:00Z' });
 const page = (parent, nodes) => ({ thread_id: 'thread', generation: 3, leaf_id: 'leaf', parent, nodes });
 
+test('a burst of new replies cannot evict the visible historical turn or its open child', async () => {
+  const turn = node('process', 'selected'), child = node('item', 'selected-child');
+  const rows = [turn, ...Array.from({ length: 39 }, (_, index) => node('item', String(index)))];
+  const calls = [];
+  const reader = createFlowerReadingDocument('thread', async request => {
+    calls.push(request);
+    if (request.parent.kind) return page(request.parent, [child]);
+    const before = request.direction === 'before';
+    const anchor = request.start_at ?? request.cursor?.anchor;
+    const index = anchor ? rows.findIndex(row => row.key.id === anchor.id) : -1;
+    const pivot = index < 0 ? before ? rows.length : 0 : index + Number(before === Boolean(request.start_at));
+    const items = before ? rows.slice(Math.max(0, pivot - request.limit), pivot) : rows.slice(pivot, pivot + request.limit);
+    const edge = before ? items[0] : items.at(-1);
+    return { ...page(readingRoot, items), next: (before ? edge !== rows[0] : edge !== rows.at(-1)) ? { thread_id: 'thread', generation: 3, parent: readingRoot, anchor: edge.key, scope: 'reader' } : undefined };
+  }, () => {}, key => key.id === turn.key.id);
+  await reader.read(readingRoot, 'before'); await reader.open(readingRoot, turn.key);
+  rows.push(...Array.from({ length: 120 }, (_, index) => node('item', `later-${index}`)));
+  await reader.refresh();
+  assert.equal(reader.rows(readingRoot)[0], turn); assert.equal(reader.rows(turn.key)[0], child);
+  assert.equal(reader.hasMore(readingRoot, 'after'), true); assert.equal(calls.length, 4);
+  reader.dispose();
+});
+
+test('refreshes mounted siblings without opening closed branches or replacing unchanged hydrated text', async () => {
+  const closed = node('process', 'closed'), opened = node('process', 'opened'), old = node('item', 'answer');
+  let revision = 1;
+  const calls = [];
+  const model = createFlowerReadingDocument('thread', async request => {
+    calls.push(request.parent);
+    return request.parent.kind ? page(request.parent, [{ ...old, revision }]) : page(readingRoot, [closed, { ...opened, revision }]);
+  }, () => {});
+  await model.read(readingRoot, 'before'); await model.open(readingRoot, opened.key);
+  const first = model.rows(readingRoot)[0]; revision++;
+  await model.refresh();
+  assert.deepEqual(calls, [readingRoot, opened.key, readingRoot, opened.key]);
+  assert.equal(model.rows(readingRoot)[0], first);
+  assert.equal(model.expanded(opened.key), true); assert.equal(model.expanded(closed.key), false);
+  assert.equal(model.rows(opened.key)[0].revision, 2);
+  model.dispose();
+});
+
+test('a warm return restores only reachable disclosures using freshly authorized rows', async () => {
+  const first = node('process', 'first'), second = node('process', 'second'), nested = node('sequence', 'nested');
+  let version = 1;
+  const calls = [];
+  const load = async ({ parent }) => {
+    calls.push(parent);
+    const rows = !parent.kind ? [first, second] : parent.id === 'first' ? [nested] : [node('item', `authorized-${version}`)];
+    return page(parent, rows);
+  };
+  const previous = createFlowerReadingDocument('thread', load, () => {});
+  await previous.read(readingRoot, 'before'); await previous.open(readingRoot, first.key); await previous.open(first.key, nested.key);
+  await previous.open(readingRoot, second.key); previous.close(second.key);
+  const choices = previous.choices(); assert.ok(!JSON.stringify(choices).includes('authorized-1')); previous.dispose();
+  version++; calls.length = 0;
+  const next = createFlowerReadingDocument('thread', load, () => {});
+  await next.read(readingRoot, 'before'); await next.restoreChoices(choices);
+  assert.deepEqual(calls, [readingRoot, first.key, nested.key]); assert.equal(next.rows(nested.key)[0].key.id, 'authorized-2');
+  assert.equal(next.manuallyClosed(second.key), true); next.dispose();
+});
+
+test('samples the current reader position immediately before installing asynchronous pages or prose', async () => {
+  let deliver, position = 10;
+  const captures = [];
+  const answer = { ...node('item', 'long'), item: { kind: 'assistant', canonical_ordinal: 3, body: { bytes: 4, preview_bytes: 0, source_id: 'long', field: 'content' } } };
+  const model = createFlowerReadingDocument('thread', () => new Promise(resolve => { deliver = resolve; }), () => {}, undefined,
+    () => captures.push([position, model.rows(readingRoot)[0]?.item.text]));
+  const read = model.read(readingRoot, 'before'); await Promise.resolve();
+  position = 200; assert.deepEqual(captures, []);
+  deliver(page(readingRoot, [answer])); await read;
+  const text = model.hydrateText(readingRoot, answer, (_id, req) => new Promise(resolve => { deliver = () => resolve({ ...req, thread_id: 'thread', bytes: 4, text: '🌸' }); }), new AbortController().signal);
+  position = 450; deliver(); await text;
+  assert.deepEqual(captures, [[200, undefined], [450, undefined]]);
+  assert.equal(model.rows(readingRoot)[0].item.text, '🌸'); model.dispose();
+});
+
+test('explicit details and visible text converge independently at the same revision', async () => {
+  for (const detailsFirst of [true, false]) {
+    const body = { entry_id: 'question', field: 'content', bytes: 3, preview_bytes: 0 };
+    const ref = { sha256: '1'.repeat(64), attachments: 1 };
+    const question = { ...node('item', 'question'), item: { kind: 'user', canonical_ordinal: 5, body, deferred: ref } };
+    const model = createFlowerReadingDocument('thread', async () => page(readingRoot, [question]), () => {});
+    await model.read(readingRoot, 'before');
+    const signal = new AbortController().signal;
+    let text, metadata;
+    const ready = model.hydrateText(readingRoot, question, async (_id, input) => new Promise(resolve => { text = () => resolve({ ...input, thread_id: 'thread', bytes: 3, text: 'abc' }); }), signal);
+    const opened = model.hydrateDetails(readingRoot, question, async (_id, input) => {
+      assert.deepEqual(input, { parent: readingRoot, generation: 3, revision: 1, item_id: 'question', sha256: ref.sha256 });
+      return new Promise(resolve => { metadata = () => resolve({ attachments: [{ name: 'notice', mime_type: 'text/plain' }] }); });
+    }, signal);
+    if (detailsFirst) { metadata(); await opened; text(); await ready; } else { text(); await ready; metadata(); await opened; }
+    const item = model.rows(readingRoot)[0].item;
+    assert.equal(item.body, undefined); assert.equal(item.deferred, undefined); assert.equal(item.text, 'abc'); assert.equal(item.attachments[0].name, 'notice');
+    model.dispose();
+  }
+});
+
 test('admits exact UTF-8 prose atomically; rejects late, mismatched or non-advancing chunks', async () => {
   const body = { source_id: 'answer', field: 'content', bytes: 10, preview_bytes: 0 };
   const answer = { ...node('item', 'answer'), item: { kind: 'assistant', canonical_ordinal: 12, body } };

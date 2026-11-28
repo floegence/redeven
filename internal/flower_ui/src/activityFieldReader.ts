@@ -1,12 +1,17 @@
 import type { FlowerActivityField, FlowerActivityFieldChunk, FlowerActivityStructurePage, FlowerActivityValue, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import { recoverHistoryRequest } from './historyReadRecovery';
 import { createActivityReadQueue } from './activityReadQueue';
+import type { ReadingVersion } from './flowerReadingDocument';
 
 const encoder = new TextEncoder();
 export const ACTIVITY_FIELD_CHUNK_BYTES = 16 << 10;
 export const ACTIVITY_FIELD_CACHE_BYTES = 16 << 20;
 export const ACTIVITY_STRUCTURE_CACHE_BYTES = 2 << 20;
 type Transport = Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityField' | 'loadActivityValue'>;
+
+function readingScope(reading?: ReadingVersion) {
+  return reading && [reading.parent.kind, reading.parent.id, reading.generation, reading.revision];
+}
 
 function boundedCache<T>(budget: number) {
   const entries = new Map<string, { value: T; bytes: number }>();
@@ -53,7 +58,7 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
   let scope = new AbortController();
   const lifetime = new AbortController();
   const reader = {
-    async snapshot(threadID: string, itemID: string, path: string, signal: AbortSignal, maximumBytes = 96 << 10, maximumNodes = 96, selectedFields?: readonly string[], textFields?: readonly string[], recovery: 'automatic' | 'manual' = 'automatic'): Promise<FlowerActivityValue> {
+    async snapshot(threadID: string, itemID: string, path: string, signal: AbortSignal, maximumBytes = 96 << 10, maximumNodes = 96, selectedFields?: readonly string[], textFields?: readonly string[], recovery: 'automatic' | 'manual' = 'automatic', reading?: ReadingVersion): Promise<FlowerActivityValue> {
       signal.throwIfAborted(); lifetime.signal.throwIfAborted();
       if (!transport.loadActivityValue) invalid('atomic value transport is unavailable');
       if (!integer(maximumBytes) || maximumBytes < 1 || maximumBytes > (256 << 10)
@@ -64,9 +69,9 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
         || selectedFields.some(field => !field || field.length > 128 || /[/~]/u.test(field)))) invalid('invalid selected fields');
       if (textFields && (!selectedFields || textFields.length > 8 || new Set(textFields).size !== textFields.length
         || textFields.some(field => !field || field.length > 128 || /[/~]/u.test(field) || selectedFields.includes(field)))) invalid('invalid deferred fields');
-      const key = JSON.stringify([threadID, itemID, path, maximumBytes, maximumNodes, selectedFields, textFields]);
+      const key = JSON.stringify([threadID, itemID, path, maximumBytes, maximumNodes, selectedFields, textFields, readingScope(reading)]);
       const read = (attemptSignal: AbortSignal) => queue.run('value:' + key, attemptSignal, readSignal => transport.loadActivityValue!(threadID,
-        { item_id: itemID, path, maximum_bytes: maximumBytes, maximum_nodes: maximumNodes, ...(selectedFields ? { fields: selectedFields } : {}), ...(textFields ? { text_fields: textFields } : {}) }, readSignal), 'interactive');
+        { reading, item_id: itemID, path, maximum_bytes: maximumBytes, maximum_nodes: maximumNodes, ...(selectedFields ? { fields: selectedFields } : {}), ...(textFields ? { text_fields: textFields } : {}) }, readSignal), 'interactive');
       const result = await (recovery === 'manual' ? read(owned) : recoverHistoryRequest(read, 'Activity read timed out.', owned));
       owned.throwIfAborted();
       if (epoch !== generation) throw new DOMException('Read scope changed.', 'AbortError');
@@ -94,14 +99,15 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
       }
       return result;
     },
-    async value(threadID: string, itemID: string, path: string, signal: AbortSignal, maximumBytes = 96 << 10, maximumNodes = 96, selectedFields?: readonly string[]): Promise<unknown> {
-      return (await reader.snapshot(threadID, itemID, path, signal, maximumBytes, maximumNodes, selectedFields)).value;
+    async value(threadID: string, itemID: string, path: string, signal: AbortSignal, maximumBytes = 96 << 10, maximumNodes = 96, selectedFields?: readonly string[], reading?: ReadingVersion): Promise<unknown> {
+      return (await reader.snapshot(threadID, itemID, path, signal, maximumBytes, maximumNodes, selectedFields, undefined, 'automatic', reading)).value;
     },
-    async structure(threadID: string, itemID: string, path: string, signal: AbortSignal, offset = 0, version?: string, limit = 16) {
+    async structure(threadID: string, itemID: string, path: string, signal: AbortSignal, offset = 0, version?: string, limit = 16, reading?: ReadingVersion) {
       signal.throwIfAborted();
       lifetime.signal.throwIfAborted();
       if (!transport.loadActivityStructure) invalid('structure transport is unavailable');
-      const key = JSON.stringify([threadID, itemID, path, version, offset, limit]);
+      const shapeKey = (shape?: string) => JSON.stringify([threadID, itemID, path, shape, offset, limit, readingScope(reading)]);
+      const key = shapeKey(version);
       // A resident version pins shape only. Text extents, scalar values and
       // frozen SourceIDs can change without changing that shape.
       const immutable = version && !version.startsWith('resident:');
@@ -109,7 +115,7 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
       if (cached) return cached;
       const epoch = generation;
       const owned = AbortSignal.any([signal, lifetime.signal, scope.signal]);
-      const page = await recoverHistoryRequest(attemptSignal => queue.run('shape:' + key, attemptSignal, readSignal => transport.loadActivityStructure!(threadID, { item_id: itemID, path, offset, limit, ...(version ? { version } : {}) }, readSignal), 'interactive'), 'Activity read timed out.', owned);
+      const page = await recoverHistoryRequest(attemptSignal => queue.run('shape:' + key, attemptSignal, readSignal => transport.loadActivityStructure!(threadID, { reading, item_id: itemID, path, offset, limit, ...(version ? { version } : {}) }, readSignal), 'interactive'), 'Activity read timed out.', owned);
       owned.throwIfAborted();
       if (epoch !== generation) throw new DOMException('Read scope changed.', 'AbortError');
       validateField(page.field);
@@ -124,10 +130,10 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
         || page.field.kind !== 'array' && page.field.kind !== 'object' && (page.children.length || page.has_more)
         || encoder.encode(JSON.stringify(page)).length > (64 << 10)) invalid('invalid structure page');
       if (new Set(page.children.map(child => child.path)).size !== page.children.length) invalid('duplicate structure child');
-      if (!page.version.startsWith('resident:')) structures.put(JSON.stringify([threadID, itemID, path, page.version, offset, limit]), page);
+      if (!page.version.startsWith('resident:')) structures.put(shapeKey(page.version), page);
       return page;
     },
-    async chunk(threadID: string, itemID: string, field: FlowerActivityField, offset: number, signal: AbortSignal, alignStart = false) {
+    async chunk(threadID: string, itemID: string, field: FlowerActivityField, offset: number, signal: AbortSignal, alignStart = false, reading?: ReadingVersion) {
       signal.throwIfAborted();
       lifetime.signal.throwIfAborted();
       const extent = field.bytes ?? 0;
@@ -150,12 +156,12 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
       if (!field.source_id && (!field.entry_id || !field.source_sha256 || !field.sha256)) invalid('string has no frozen source');
       const base = field.source_offset_bytes ?? 0;
       const path = field.source_path ?? field.path;
-      const key = JSON.stringify([threadID, itemID, activityFieldIdentity(field), offset, alignStart]);
+      const key = JSON.stringify([threadID, itemID, activityFieldIdentity(field), offset, alignStart, readingScope(reading)]);
       const cached = fields.get(key);
       const epoch = generation;
       const owned = AbortSignal.any([signal, lifetime.signal, scope.signal]);
       const chunk = cached ?? await recoverHistoryRequest(attemptSignal => queue.run('field:' + key, attemptSignal, readSignal => transport.loadActivityField!(threadID, {
-        item_id: itemID, path, entry_id: field.entry_id, source_sha256: field.source_sha256, sha256: field.sha256,
+        reading, item_id: itemID, path, entry_id: field.entry_id, source_sha256: field.source_sha256, sha256: field.sha256,
         source_id: field.source_id, run_id: field.run_id, offset_bytes: base + offset, limit_bytes: Math.max(4, Math.min(ACTIVITY_FIELD_CHUNK_BYTES, extent - offset)),
         ...(alignStart ? { align_start: true } : {}),
       }, readSignal), 'interactive'), 'Activity read timed out.', owned);
@@ -180,4 +186,16 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
     get requests() { return { active: queue.active, pending: queue.pending }; },
   };
   return reader;
+}
+
+export function pinnedActivityReader(source: ReturnType<typeof createActivityFieldReader>, reading: ReadingVersion): ReturnType<typeof createActivityFieldReader> {
+  return {
+    ...source,
+    snapshot: (thread, item, path, signal, bytes, nodes, fields, text, recovery) => source.snapshot(thread, item, path, signal, bytes, nodes, fields, text, recovery, reading),
+    value: (thread, item, path, signal, bytes, nodes, fields) => source.value(thread, item, path, signal, bytes, nodes, fields, reading),
+    structure: (thread, item, path, signal, offset, version, limit) => source.structure(thread, item, path, signal, offset, version, limit, reading),
+    chunk: (thread, item, field, offset, signal, align) => source.chunk(thread, item, field, offset, signal, align, reading),
+    get bytes() { return source.bytes; },
+    get requests() { return source.requests; },
+  };
 }

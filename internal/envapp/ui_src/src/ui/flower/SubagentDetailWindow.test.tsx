@@ -39,7 +39,7 @@ function mount(entries: Accessor<readonly FlowerTimelineEntry[]>, overrides: Par
       open: true, onOpenChange: () => undefined, threadID: 'child', title: 'Inspect sources',
       status: 'running', statusLabel: 'Running', statusIndicator: null,
       elapsedLabel: '12s', description: 'Inspect source evidence.',
-      loading: false, error: '', detailAvailable: true, entries: [],
+      loading: false, error: '', detailAvailable: true, hasTimeline: false,
       renderTimeline: () => <FlowerTurnTimeline thread={null} entries={entries()} failureNoticeVisible={false}
         runtimeID="test" scope="subagent" choices={choices} scroll={scroll} reducedMotion={() => true}
         clock={() => 0} visible={() => true}
@@ -52,7 +52,7 @@ function mount(entries: Accessor<readonly FlowerTimelineEntry[]>, overrides: Par
       loadFailureLabel: DEFAULT_FLOWER_SURFACE_COPY.chat.threadLoadErrorTitle, detailsLabel: DEFAULT_FLOWER_SURFACE_COPY.chat.runErrorDetails,
       copy: DEFAULT_FLOWER_SURFACE_COPY.subagents!, ...overrides,
     };
-    return <SubagentDetailWindow {...props} entries={entries()} />;
+    return <SubagentDetailWindow {...props} hasTimeline={entries().length > 0} />;
   }, root));
   return root;
 }

@@ -1,0 +1,35 @@
+import type { FlowerActivityField, FlowerActivityItem, FlowerActivityTimelineBlock } from './contracts/flowerSurfaceContracts';
+import type { createActivityFieldReader } from './activityFieldReader';
+import { mapFlowerActivityItem } from './flowerLiveMapper';
+import type { ReadingNode } from './flowerReadingDocument';
+
+export function readingToolTitle(node: ReadingNode) {
+  const tool = node.tool;
+  if (!tool) throw new Error('Missing tool title.');
+  const item = mapFlowerActivityItem({ item_id: node.key.id, kind: 'tool', tool_name: tool.name, status: tool.status || 'unknown',
+    requires_approval: Boolean((tool.facts ?? 0) & 64), presentation: { renderer: tool.renderer, payload: tool.action ? { action: tool.action } : undefined } });
+  if (!item) throw new Error('Missing tool identity.');
+  return item;
+}
+
+export function readingToolBlock(threadID: string, node: ReadingNode, item: FlowerActivityItem): FlowerActivityTimelineBlock {
+  return { type: 'activity-timeline', schema_version: 1, thread_id: threadID, turn_id: node.turn_id, run_id: node.run_id,
+    summary: { status: item.status, severity: item.severity, needs_attention: item.needs_attention, total_items: 1, counts: { [item.status]: 1 } }, items: [item] };
+}
+
+export async function readToolFields(reader: ReturnType<typeof createActivityFieldReader>, threadID: string, node: ReadingNode, signal: AbortSignal): Promise<FlowerActivityItem> {
+  const item = readingToolTitle(node);
+  const fields: FlowerActivityField[] = [];
+  let offset = 0, version: string | undefined, callID: string | undefined;
+  for (;;) {
+    const page = await reader.structure(threadID, node.key.id, '/payload', signal, offset, version, 64);
+    signal.throwIfAborted();
+    if (page.run_id !== node.run_id || page.turn_id !== node.turn_id) throw new Error('Tool execution changed.');
+    if (!offset) callID = page.tool_call_id;
+    fields.push(...page.children);
+    version = page.version;
+    if (!page.has_more) break;
+    offset = page.next;
+  }
+  return { ...item, tool_id: callID, field_summary: { fields, version, renderer: item.renderer, action: node.tool?.action } };
+}

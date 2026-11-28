@@ -14,6 +14,22 @@ function transport() {
   };
 }
 describe('activity field reader', () => {
+  it('does not share structure, values or chunks across reading node versions', async () => {
+    const loadActivityValue = vi.fn(async () => ({ thread_id: 'thread', item_id: 'tool', turn_id: 'turn', run_id: 'run', path: '/payload', value: true }));
+    const api = { ...transport(), loadActivityValue };
+    const reader = createActivityFieldReader(api);
+    const first = { parent: { kind: 'sequence' as const, id: 'group' }, generation: 4, revision: 1 };
+    const versions = [first, { ...first, revision: 2 }, { ...first, generation: 5 }, { ...first, parent: { ...first.parent, id: 'other' } }];
+    try {
+      for (const pin of versions) {
+        await Promise.all([reader.structure('thread', 'tool', field.path, signal(), 0, 'v1', 16, pin), reader.chunk('thread', 'tool', field, 0, signal(), false, pin)]);
+      }
+      await Promise.all(versions.map(pin => reader.snapshot('thread', 'tool', '/payload', signal(), 512, 4, undefined, undefined, 'manual', pin)));
+      for (const mock of [api.loadActivityStructure, api.loadActivityField, api.loadActivityValue]) {
+        expect(mock.mock.calls.map(call => (call as unknown as [string, { reading: unknown }])[1].reading)).toEqual(versions);
+      }
+    } finally { reader.dispose(); }
+  });
   it('releases physical read slots during retry backoff', async () => {
     vi.useFakeTimers();
     const api = transport();
