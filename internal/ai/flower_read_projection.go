@@ -22,22 +22,23 @@ type FlowerMarkReadResponse struct {
 	ReadStatus FlowerThreadReadView `json:"read_status"`
 }
 
-func (s *Service) EnsureFlowerReadRecords(ctx context.Context, meta *session.Meta, threads []ThreadView) (map[string]threadreadstate.Record, error) {
+func (s *Service) FlowerReadRecords(ctx context.Context, meta *session.Meta, threads []ThreadView) (map[string]threadreadstate.Record, error) {
 	if err := requireRead(meta); err != nil {
 		return nil, err
 	}
 	if s.ThreadReadState() == nil {
 		return nil, errors.New("Flower read state is unavailable")
 	}
-	snapshots := make(map[string]threadreadstate.FlowerSnapshot, len(threads))
+	ids := make([]string, 0, len(threads))
 	for _, thread := range threads {
 		if err := s.requirePluginThreadScope(ctx, thread.ThreadID); err != nil {
 			return nil, err
 		}
-		snapshots[thread.ThreadID] = threadreadstate.FlowerSnapshot{ActivityRevision: max(0, thread.FlowerActivity.ActivityRevision)}
+		ids = append(ids, thread.ThreadID)
 	}
-	return s.ThreadReadState().EnsureFlower(ctx, meta.EndpointID, meta.UserPublicID, snapshots)
+	return s.ThreadReadState().ReadFlower(ctx, meta.EndpointID, ids)
 }
+
 func (s *Service) MarkFlowerRead(ctx context.Context, meta *session.Meta, threadID string, req FlowerMarkReadRequest) (FlowerMarkReadResponse, error) {
 	if req.Snapshot == nil || req.Snapshot.ActivityRevision == nil || *req.Snapshot.ActivityRevision < 0 {
 		return FlowerMarkReadResponse{}, ErrInvalidFlowerReadSnapshot
@@ -52,17 +53,24 @@ func (s *Service) MarkFlowerRead(ctx context.Context, meta *session.Meta, thread
 	if *req.Snapshot.ActivityRevision > thread.FlowerActivity.ActivityRevision {
 		return FlowerMarkReadResponse{}, ErrFlowerReadSnapshotAhead
 	}
-	record, err := s.ThreadReadState().AdvanceFlower(ctx, meta.EndpointID, meta.UserPublicID, threadID, threadreadstate.FlowerSnapshot{ActivityRevision: *req.Snapshot.ActivityRevision})
+	record, advanced, err := s.ThreadReadState().AdvanceFlower(ctx, meta.EndpointID, threadID, threadreadstate.FlowerSnapshot{ActivityRevision: *req.Snapshot.ActivityRevision})
 	if err != nil {
 		return FlowerMarkReadResponse{}, err
 	}
-	view := projectFlowerReadStatus(*thread, record)
+	view := FlowerReadStatus(thread.FlowerActivity.ActivityRevision, record.LastSeenActivityRevision)
+	if advanced {
+		if err := s.publishFlowerReadState(meta, threadID, view); err != nil {
+			return FlowerMarkReadResponse{}, err
+		}
+	}
 	return FlowerMarkReadResponse{ReadStatus: view}, nil
 }
-func projectFlowerReadStatus(thread ThreadView, record threadreadstate.Record) FlowerThreadReadView {
-	current, seen := max(0, thread.FlowerActivity.ActivityRevision), max(0, record.LastSeenActivityRevision)
+
+func FlowerReadStatus(current, seen int64) FlowerThreadReadView {
+	current, seen = max(0, current), max(0, seen)
 	return FlowerThreadReadView{IsUnread: current > seen, Snapshot: FlowerThreadReadSnapshot{ActivityRevision: current}, ReadState: FlowerThreadReadRecord{LastSeenActivityRevision: seen}}
 }
+
 func (s *Service) decoratePluginFlowerReadOutput(ctx context.Context, meta *session.Meta, value any) error {
 	var views []*ThreadView
 	switch v := value.(type) {
@@ -84,12 +92,12 @@ func (s *Service) decoratePluginFlowerReadOutput(ctx context.Context, meta *sess
 	for _, view := range views {
 		threads = append(threads, *view)
 	}
-	records, err := s.EnsureFlowerReadRecords(ctx, meta, threads)
+	records, err := s.FlowerReadRecords(ctx, meta, threads)
 	if err != nil {
 		return err
 	}
 	for _, view := range views {
-		status := projectFlowerReadStatus(*view, records[view.ThreadID])
+		status := FlowerReadStatus(view.FlowerActivity.ActivityRevision, records[view.ThreadID].LastSeenActivityRevision)
 		view.ReadStatus = &status
 	}
 	return nil

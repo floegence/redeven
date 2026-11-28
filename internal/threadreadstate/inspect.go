@@ -62,8 +62,14 @@ func validateExisting(tx *sql.Tx) error {
 	if version == 0 {
 		return nil
 	}
+	if version == currentSchemaVersion {
+		return verifySchema(tx)
+	}
 	expected := []string{"endpoint_id", "scope_id", "surface", "thread_id", "last_seen_activity_revision", "last_read_message_at_unix_ms", "last_seen_waiting_prompt_id", "last_read_updated_at_unix_s", "last_seen_activity_signature", "updated_at_unix_ms"}
 	if version == 4 {
+		if err := verifyReceiptKeys(tx, version); err != nil {
+			return &sqliteutil.SchemaVerifyError{Kind: schemaKind, Err: err}
+		}
 		expected = []string{"endpoint_id", "scope_id", "surface", "thread_id", "last_seen_activity_revision", "updated_at_unix_ms"}
 	}
 	columns, err := sqliteutil.TableColumnNamesTx(tx, "thread_read_state")

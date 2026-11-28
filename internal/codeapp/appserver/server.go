@@ -5741,12 +5741,12 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 		case action == "read" && r.Method == http.MethodPost:
 			meta, ok := g.requirePermission(w, r, requiredPermissionRead)
-			if !ok {
+			if !ok || !g.requireAIService(w, aiSvc) {
 				return
 			}
 			dec := json.NewDecoder(r.Body)
 			dec.DisallowUnknownFields()
-			var body aiMarkThreadReadRequest
+			var body ai.FlowerMarkReadRequest
 			if err := dec.Decode(&body); err != nil {
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 				return
@@ -5755,23 +5755,17 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 				return
 			}
-			resp, err := g.markAIThreadRead(r.Context(), meta, threadID, body)
+			resp, err := aiSvc.MarkFlowerRead(r.Context(), meta, threadID, body)
 			if err != nil {
 				switch {
-				case errors.Is(err, errInvalidFlowerReadSnapshot), errors.Is(err, errFlowerReadSnapshotAhead):
+				case errors.Is(err, ai.ErrInvalidFlowerReadSnapshot), errors.Is(err, ai.ErrFlowerReadSnapshotAhead):
 					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: err.Error()})
-				case errors.Is(err, errFlowerThreadNotFound):
+				case errors.Is(err, ai.ErrFlowerReadThreadNotFound):
 					writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: err.Error()})
 				default:
 					writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "failed to mark Flower thread read"})
 				}
 				return
-			}
-			if aiSvc != nil {
-				if err := aiSvc.PublishFlowerViewerReadState(meta, threadID, flowerAIReadStatusView(resp.ReadStatus)); err != nil {
-					writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "failed to publish Flower read state"})
-					return
-				}
 			}
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
 			return

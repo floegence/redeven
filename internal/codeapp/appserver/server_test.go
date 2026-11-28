@@ -2708,7 +2708,7 @@ func TestServer_Settings_IncludesAIKeyStatus(t *testing.T) {
 	}
 }
 
-func TestServer_AIThreadReadState_ListDetailAndReadArePerUser(t *testing.T) {
+func TestServer_AIThreadReadState_ListDetailAndReadAreShared(t *testing.T) {
 	t.Parallel()
 
 	dist := fstest.MapFS{
@@ -2969,16 +2969,16 @@ func TestServer_AIThreadReadState_ListDetailAndReadArePerUser(t *testing.T) {
 	if len(firstUserOneList.Data.Threads) != 1 {
 		t.Fatalf("user1 thread count=%d, want=1", len(firstUserOneList.Data.Threads))
 	}
-	if firstUserOneList.Data.Threads[0].ReadStatus.IsUnread {
-		t.Fatalf("user1 first list is_unread=true, want=false")
+	if !firstUserOneList.Data.Threads[0].ReadStatus.IsUnread {
+		t.Fatal("listing presented no content but acknowledged the first user")
 	}
 
 	firstUserTwoList := readList(originUser2)
 	if len(firstUserTwoList.Data.Threads) != 1 {
 		t.Fatalf("user2 thread count=%d, want=1", len(firstUserTwoList.Data.Threads))
 	}
-	if firstUserTwoList.Data.Threads[0].ReadStatus.IsUnread {
-		t.Fatalf("user2 first list is_unread=true, want=false")
+	if !firstUserTwoList.Data.Threads[0].ReadStatus.IsUnread {
+		t.Fatal("listing presented no content but acknowledged the second user")
 	}
 
 	if err := aiSvc.Close(); err != nil {
@@ -3067,8 +3067,8 @@ func TestServer_AIThreadReadState_ListDetailAndReadArePerUser(t *testing.T) {
 	}
 
 	userTwoAfterRead := readList(originUser2)
-	if !userTwoAfterRead.Data.Threads[0].ReadStatus.IsUnread {
-		t.Fatalf("user2 list is_unread=false after user1 mark-read, want per-user read-state")
+	if userTwoAfterRead.Data.Threads[0].ReadStatus != userOneAfterRead.Data.Threads[0].ReadStatus {
+		t.Fatal("authorized users did not observe the same receipt")
 	}
 
 	if err := aiSvc.ThreadReadState().Close(); err != nil {
@@ -3370,15 +3370,8 @@ func TestServer_AIThreadDeleteRemovesReadStateForAllUsers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateThread: %v", err)
 	}
-	if _, err := store.EnsureFlower(context.Background(), creatorMeta.EndpointID, creatorMeta.UserPublicID, map[string]threadreadstate.FlowerSnapshot{
-		thread.ThreadID: {ActivityRevision: 100},
-	}); err != nil {
-		t.Fatalf("EnsureFlower(user first): %v", err)
-	}
-	if _, err := store.EnsureFlower(context.Background(), creatorMeta.EndpointID, metaByChannel["ch_test_ai_delete_cleanup_user_2"].UserPublicID, map[string]threadreadstate.FlowerSnapshot{
-		thread.ThreadID: {ActivityRevision: 110},
-	}); err != nil {
-		t.Fatalf("EnsureFlower(other user): %v", err)
+	if _, _, err := store.AdvanceFlower(context.Background(), creatorMeta.EndpointID, thread.ThreadID, threadreadstate.FlowerSnapshot{ActivityRevision: 110}); err != nil {
+		t.Fatalf("advance shared watermark: %v", err)
 	}
 
 	srv, err := New(Options{
@@ -3415,11 +3408,9 @@ func TestServer_AIThreadDeleteRemovesReadStateForAllUsers(t *testing.T) {
 		t.Fatal("timed out waiting for asynchronous Flower read-state retirement")
 	}
 
-	_, err = store.EnsureFlower(context.Background(), creatorMeta.EndpointID, creatorMeta.UserPublicID, map[string]threadreadstate.FlowerSnapshot{
-		thread.ThreadID: {ActivityRevision: 1},
-	})
+	_, err = store.ReadFlower(context.Background(), creatorMeta.EndpointID, []string{thread.ThreadID})
 	if !errors.Is(err, threadreadstate.ErrThreadRetired) {
-		t.Fatalf("EnsureFlower(read_state verify) error=%v, want %v", err, threadreadstate.ErrThreadRetired)
+		t.Fatalf("ReadFlower(read_state verify) error=%v, want %v", err, threadreadstate.ErrThreadRetired)
 	}
 
 	detailRR := performServerRequest(srv, http.MethodGet, "/_redeven_proxy/api/ai/threads/"+url.PathEscape(thread.ThreadID), originUser1, "")

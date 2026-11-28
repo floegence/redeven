@@ -1065,7 +1065,7 @@ func TestFlowerLiveThreadBatchDoesNotExposeViewerReadState(t *testing.T) {
 	}
 }
 
-func TestFlowerLiveViewerReadBaselineIsPrivateAndRestoredOnReconnect(t *testing.T) {
+func TestFlowerLiveReadBaselineIsRestoredOnReconnect(t *testing.T) {
 	svc := newSendTurnTestService(t)
 	meta := testSendTurnMeta()
 	thread, err := svc.CreateThread(t.Context(), meta, "Read baseline", "", "", "")
@@ -1076,7 +1076,7 @@ func TestFlowerLiveViewerReadBaselineIsPrivateAndRestoredOnReconnect(t *testing.
 	if activity <= 1 {
 		t.Fatalf("invalid test activity: %d", activity)
 	}
-	if _, err := svc.ThreadReadState().AdvanceFlower(t.Context(), meta.EndpointID, meta.UserPublicID, thread.ThreadID, threadreadstate.FlowerSnapshot{ActivityRevision: activity - 1}); err != nil {
+	if _, _, err := svc.ThreadReadState().AdvanceFlower(t.Context(), meta.EndpointID, thread.ThreadID, threadreadstate.FlowerSnapshot{ActivityRevision: activity - 1}); err != nil {
 		t.Fatal(err)
 	}
 	for _, reconnect := range []bool{false, true} {
@@ -1104,7 +1104,7 @@ func TestFlowerLiveViewerReadBaselineIsPrivateAndRestoredOnReconnect(t *testing.
 			t.Fatalf("private baseline reconnect=%t: %s", reconnect, frame.Data)
 		}
 		subscription.Close()
-		if _, err := svc.ThreadReadState().AdvanceFlower(t.Context(), meta.EndpointID, meta.UserPublicID, thread.ThreadID, threadreadstate.FlowerSnapshot{ActivityRevision: activity}); err != nil {
+		if _, _, err := svc.ThreadReadState().AdvanceFlower(t.Context(), meta.EndpointID, thread.ThreadID, threadreadstate.FlowerSnapshot{ActivityRevision: activity}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1129,13 +1129,15 @@ func TestFlowerLiveViewerReadBaselineIsPrivateAndRestoredOnReconnect(t *testing.
 	}
 }
 
-func TestFlowerLiveViewerReadStateIsSharedOnlyWithSameUser(t *testing.T) {
+func TestFlowerLiveReadStateIsSharedWithinAuthorizedAudience(t *testing.T) {
 	t.Parallel()
 	svc := newFlowerLiveMemoryTestService()
 	firstMeta := flowerLiveMemoryTestMeta("env_live_stream_viewer")
 	secondMeta := firstMeta
 	otherMeta := firstMeta
 	otherMeta.UserPublicID = "other_user"
+	outOfScope := firstMeta
+	outOfScope.NamespacePublicID = "another-namespace"
 	threadID := "thread_viewer"
 
 	first, err := svc.SubscribeFlowerLiveStream(context.Background(), &firstMeta, FlowerLiveStreamRequest{})
@@ -1153,6 +1155,12 @@ func TestFlowerLiveViewerReadStateIsSharedOnlyWithSameUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer other.Close()
+	excluded, err := svc.SubscribeFlowerLiveStream(context.Background(), &outOfScope, FlowerLiveStreamRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer excluded.Close()
+	_ = nextFlowerLiveStreamFrame(t, excluded)
 	_ = nextFlowerLiveStreamFrame(t, first)
 	_ = nextFlowerLiveStreamFrame(t, second)
 	_ = nextFlowerLiveStreamFrame(t, other)
@@ -1162,7 +1170,10 @@ func TestFlowerLiveViewerReadStateIsSharedOnlyWithSameUser(t *testing.T) {
 		Snapshot:  FlowerThreadReadSnapshot{ActivityRevision: 7},
 		ReadState: FlowerThreadReadRecord{LastSeenActivityRevision: 7},
 	}
-	if err := svc.PublishFlowerViewerReadState(&firstMeta, threadID, readStatus); err != nil {
+	if err := svc.publishFlowerReadState(&firstMeta, threadID, readStatus); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.publishFlowerReadState(&otherMeta, threadID, FlowerReadStatus(9, 5)); err != nil {
 		t.Fatal(err)
 	}
 	firstFrame := nextFlowerLiveStreamFrame(t, first)
@@ -1176,10 +1187,17 @@ func TestFlowerLiveViewerReadStateIsSharedOnlyWithSameUser(t *testing.T) {
 	if !strings.Contains(string(firstFrame.Data), `"last_seen_activity_revision":7`) {
 		t.Fatalf("viewer frame omitted read state: %s", firstFrame.Data)
 	}
+	var merged FlowerLiveStreamEnvelope
+	if err := json.Unmarshal(firstFrame.Data, &merged); err != nil || merged.ReadStatus == nil || *merged.ReadStatus != FlowerReadStatus(9, 7) {
+		t.Fatalf("coalesced receipt lost activity or watermark: %s %v", firstFrame.Data, err)
+	}
+	if frame := nextFlowerLiveStreamFrame(t, other); !bytes.Equal(frame.Data, firstFrame.Data) {
+		t.Fatal("authorized readers saw different watermarks")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
 	defer cancel()
-	if frame, err := other.Next(ctx); !errors.Is(err, context.DeadlineExceeded) || frame != nil {
-		t.Fatalf("other user received private frame=%#v error=%v", frame, err)
+	if frame, err := excluded.Next(ctx); !errors.Is(err, context.DeadlineExceeded) || frame != nil {
+		t.Fatalf("foreign namespace received frame=%#v error=%v", frame, err)
 	}
 }
 

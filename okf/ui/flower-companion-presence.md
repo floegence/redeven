@@ -14,7 +14,7 @@ Collapsed Flower projects canonical work and local editor intent. One retained t
 ## Presence
 ### Desktop island
 
-Project compact status and personal read visibility from existing list, not transcript text. Retain ≤12 notifications in memory, clearing on identity/access change. Baseline is silent. Only transitions to pending input/approval or active→terminal produce notices; never steal focus or interrupt chat. Hover/filter neither selects/reads detail nor acknowledges content. Only explicit action engages Flower. Compact editor rules below apply to independent file previews.
+Project compact status and thread read visibility from the existing list, not transcript text. Retain ≤12 notifications in memory, clearing on identity/access change. Baseline is silent. Only transitions to pending input/approval or active→terminal produce notices; never steal focus or interrupt chat. Hover/filter neither selects/reads detail nor acknowledges content. Only explicit action engages Flower. Compact editor rules below apply to independent file previews.
 
 ### Status and live output
 
@@ -24,7 +24,7 @@ Priority: running, queued, attention, unread failure, unread cancellation, unrea
 Only a matching successful run observed running while collapsed may temporarily replace an idle editor with completion feedback. Exclude history, queued-only work, failures, cancellation, attention, expired/mismatched runs and completion with other running/queued work. Feedback is ephemeral.
 
 ### Observation and transport
-Use the shared workspace SSE; summaries cannot invent personal read state. Expansion requests current selected detail without a second stream; disconnect uses existing recovery.
+Use the shared workspace SSE; summaries cannot invent read acknowledgements. Expansion requests current selected detail without a second stream; disconnect uses existing recovery.
 
 ### Composer precedence
 One derived entry owns rendering and click/keyboard target:

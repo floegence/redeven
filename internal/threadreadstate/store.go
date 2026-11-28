@@ -10,30 +10,19 @@ import (
 	"github.com/floegence/redeven/internal/persistence/sqliteutil"
 )
 
-type Surface string
+const SurfaceFlower = "flower"
 
-const (
-	SurfaceFlower Surface = "flower"
-)
-
-type Store struct {
-	db *sql.DB
-}
+type Store struct{ db *sql.DB }
 
 var ErrThreadRetired = errors.New("thread read state retired")
 
 type Record struct {
-	EndpointID               string  `json:"endpoint_id"`
-	ScopeID                  string  `json:"scope_id"`
-	Surface                  Surface `json:"surface"`
-	ThreadID                 string  `json:"thread_id"`
-	LastSeenActivityRevision int64   `json:"last_seen_activity_revision"`
-	UpdatedAtUnixMs          int64   `json:"updated_at_unix_ms"`
+	ThreadID                 string
+	LastSeenActivityRevision int64
+	UpdatedAtUnixMs          int64
 }
 
-type FlowerSnapshot struct {
-	ActivityRevision int64
-}
+type FlowerSnapshot struct{ ActivityRevision int64 }
 
 func Open(path string) (*Store, error) {
 	db, err := sqliteutil.Open(path, schemaSpec())
@@ -58,424 +47,102 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-func (s *Store) EnsureFlower(
-	ctx context.Context,
-	endpointID string,
-	userPublicID string,
-	snapshots map[string]FlowerSnapshot,
-) (map[string]Record, error) {
-	return s.ensure(ctx, endpointID, userPublicID, SurfaceFlower, snapshots)
-}
-
-func (s *Store) AdvanceFlower(
-	ctx context.Context,
-	endpointID string,
-	userPublicID string,
-	threadID string,
-	snapshot FlowerSnapshot,
-) (Record, error) {
-	record, err := s.advance(ctx, recordKey{
-		EndpointID: endpointID,
-		ScopeID:    userPublicID,
-		Surface:    SurfaceFlower,
-		ThreadID:   threadID,
-	}, snapshot)
-	if err != nil {
-		return Record{}, err
+func (s *Store) ReadFlower(ctx context.Context, endpointID string, threadIDs []string) (map[string]Record, error) {
+	if s == nil || s.db == nil || strings.TrimSpace(endpointID) == "" {
+		return nil, errors.New("missing read state store or endpoint")
 	}
-	return record, nil
-}
-
-func (s *Store) RetireFlowerThreadReadState(ctx context.Context, endpointID string, threadID string) error {
-	return s.retireThread(ctx, endpointID, SurfaceFlower, threadID)
-}
-
-func (s *Store) retireThread(ctx context.Context, endpointID string, surface Surface, threadID string) error {
-	if s == nil || s.db == nil {
-		return errors.New("thread read state store not initialized")
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	scope, err := normalizeThreadScope(threadScopeKey{EndpointID: endpointID, Surface: surface, ThreadID: threadID})
-	if err != nil {
-		return err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `
-INSERT INTO thread_read_state_retirements(endpoint_id, surface, thread_id, retired_at_unix_ms)
-VALUES(?, ?, ?, ?)
-ON CONFLICT(endpoint_id, surface, thread_id) DO NOTHING
-`, scope.EndpointID, string(scope.Surface), scope.ThreadID, time.Now().UnixMilli()); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `
-DELETE FROM thread_read_state
-WHERE endpoint_id = ? AND surface = ? AND thread_id = ?
-`, scope.EndpointID, string(scope.Surface), scope.ThreadID); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-type recordKey struct {
-	EndpointID string
-	ScopeID    string
-	Surface    Surface
-	ThreadID   string
-}
-
-type threadScopeKey struct {
-	EndpointID string
-	Surface    Surface
-	ThreadID   string
-}
-
-func (s *Store) ensure(
-	ctx context.Context,
-	endpointID string,
-	scopeID string,
-	surface Surface,
-	snapshots map[string]FlowerSnapshot,
-) (map[string]Record, error) {
-	if s == nil || s.db == nil {
-		return nil, errors.New("thread read state store not initialized")
-	}
-	key, err := normalizeScope(endpointID, scopeID, surface)
-	if err != nil {
-		return nil, err
-	}
-
-	threadIDs := make([]string, 0, len(snapshots))
-	for threadID := range snapshots {
-		threadID = normalizeThreadID(threadID)
-		if threadID == "" {
-			continue
-		}
-		threadIDs = append(threadIDs, threadID)
-	}
+	records := make(map[string]Record, len(threadIDs))
 	if len(threadIDs) == 0 {
-		return map[string]Record{}, nil
+		return records, nil
 	}
-
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = tx.Rollback() }()
-	if err := rejectRetiredThreadsTx(ctx, tx, key.EndpointID, key.Surface, threadIDs); err != nil {
-		return nil, err
-	}
-
-	out, err := loadRecordsByThreadTx(ctx, tx, key, threadIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	nowUnixMs := time.Now().UnixMilli()
-	for _, threadID := range threadIDs {
-		if _, ok := out[threadID]; ok {
-			continue
+	defer tx.Rollback()
+	for start := 0; start < len(threadIDs); start += 256 {
+		batch := threadIDs[start:min(start+256, len(threadIDs))]
+		args := make([]any, 0, len(batch)+2)
+		for _, id := range batch {
+			if strings.TrimSpace(id) == "" {
+				return nil, errors.New("missing thread id")
+			}
+			args = append(args, id)
 		}
-		record := Record{
-			EndpointID:      key.EndpointID,
-			ScopeID:         key.ScopeID,
-			Surface:         key.Surface,
-			ThreadID:        threadID,
-			UpdatedAtUnixMs: nowUnixMs,
-		}
-		record = applyFlowerSeed(record, snapshots[threadID])
-		if err := upsertRecordTx(ctx, tx, record); err != nil {
-			return nil, err
-		}
-		out[threadID] = record
-	}
-
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (s *Store) advance(
-	ctx context.Context,
-	key recordKey,
-	snapshot FlowerSnapshot,
-) (Record, error) {
-	if s == nil || s.db == nil {
-		return Record{}, errors.New("thread read state store not initialized")
-	}
-	key, err := normalizeKey(key)
-	if err != nil {
-		return Record{}, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Record{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := rejectRetiredThreadsTx(ctx, tx, key.EndpointID, key.Surface, []string{key.ThreadID}); err != nil {
-		return Record{}, err
-	}
-
-	current, err := loadRecordTx(ctx, tx, key)
-	if err != nil {
-		return Record{}, err
-	}
-	if current == nil {
-		current = &Record{
-			EndpointID: key.EndpointID,
-			ScopeID:    key.ScopeID,
-			Surface:    key.Surface,
-			ThreadID:   key.ThreadID,
-		}
-	}
-
-	next := *current
-	next.UpdatedAtUnixMs = time.Now().UnixMilli()
-	if key.Surface != SurfaceFlower {
-		return Record{}, errors.New("unsupported surface")
-	}
-	next = applyFlowerAdvance(next, snapshot)
-	if err := upsertRecordTx(ctx, tx, next); err != nil {
-		return Record{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return Record{}, err
-	}
-	return next, nil
-}
-
-func rejectRetiredThreadsTx(ctx context.Context, tx *sql.Tx, endpointID string, surface Surface, threadIDs []string) error {
-	if tx == nil {
-		return errors.New("thread read state transaction is unavailable")
-	}
-	for _, threadID := range threadIDs {
-		var retired int
-		err := tx.QueryRowContext(ctx, `
-SELECT 1
-FROM thread_read_state_retirements
-WHERE endpoint_id = ? AND surface = ? AND thread_id = ?
-`, strings.TrimSpace(endpointID), string(surface), normalizeThreadID(threadID)).Scan(&retired)
-		switch {
-		case err == nil:
-			return ErrThreadRetired
-		case errors.Is(err, sql.ErrNoRows):
-			continue
-		default:
-			return err
-		}
-	}
-	return nil
-}
-
-func loadRecordTx(ctx context.Context, tx *sql.Tx, key recordKey) (*Record, error) {
-	row := tx.QueryRowContext(ctx, `
-SELECT endpoint_id, scope_id, surface, thread_id,
-       last_seen_activity_revision,
-       updated_at_unix_ms
-FROM thread_read_state
-WHERE endpoint_id = ? AND scope_id = ? AND surface = ? AND thread_id = ?
-`,
-		key.EndpointID,
-		key.ScopeID,
-		string(key.Surface),
-		key.ThreadID,
-	)
-	record, err := scanRecord(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &record, nil
-}
-
-func loadRecordsByThreadTx(ctx context.Context, tx *sql.Tx, key recordKey, threadIDs []string) (map[string]Record, error) {
-	placeholders := make([]string, 0, len(threadIDs))
-	args := make([]any, 0, 3+len(threadIDs))
-	args = append(args, key.EndpointID, key.ScopeID, string(key.Surface))
-	for _, threadID := range threadIDs {
-		placeholders = append(placeholders, "?")
-		args = append(args, threadID)
-	}
-
-	query := `
-SELECT endpoint_id, scope_id, surface, thread_id,
-       last_seen_activity_revision,
-       updated_at_unix_ms
-FROM thread_read_state
-WHERE endpoint_id = ? AND scope_id = ? AND surface = ? AND thread_id IN (` + strings.Join(placeholders, ",") + `)
-`
-
-	rows, err := tx.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := make(map[string]Record, len(threadIDs))
-	for rows.Next() {
-		record, err := scanRecord(rows)
+		args = append(args, endpointID, endpointID)
+		query := `WITH requested(id) AS (VALUES ` + strings.TrimSuffix(strings.Repeat("(?),", len(batch)), ",") + `) SELECT requested.id,COALESCE(r.last_seen_activity_revision,0),COALESCE(r.updated_at_unix_ms,0),t.thread_id IS NOT NULL FROM requested LEFT JOIN thread_read_state r ON r.endpoint_id=? AND r.surface='flower' AND r.thread_id=requested.id LEFT JOIN thread_read_state_retirements t ON t.endpoint_id=? AND t.surface='flower' AND t.thread_id=requested.id`
+		rows, err := tx.QueryContext(ctx, query, args...)
 		if err != nil {
 			return nil, err
 		}
-		out[record.ThreadID] = record
+		for rows.Next() {
+			var row Record
+			var retired bool
+			if err := rows.Scan(&row.ThreadID, &row.LastSeenActivityRevision, &row.UpdatedAtUnixMs, &retired); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			if retired {
+				rows.Close()
+				return nil, ErrThreadRetired
+			}
+			records[row.ThreadID] = row
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, err
+		}
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return out, nil
+	return records, tx.Commit()
 }
 
-func upsertRecordTx(ctx context.Context, tx *sql.Tx, record Record) error {
-	_, err := tx.ExecContext(ctx, `
-INSERT INTO thread_read_state (
-  endpoint_id,
-  scope_id,
-  surface,
-  thread_id,
-  last_seen_activity_revision,
-  updated_at_unix_ms
-)
-VALUES (?, ?, ?, ?, ?, ?)
-ON CONFLICT(endpoint_id, scope_id, surface, thread_id) DO UPDATE SET
-  last_seen_activity_revision = excluded.last_seen_activity_revision,
-  updated_at_unix_ms = excluded.updated_at_unix_ms
-`,
-		record.EndpointID,
-		record.ScopeID,
-		string(record.Surface),
-		record.ThreadID,
-		record.LastSeenActivityRevision,
-		record.UpdatedAtUnixMs,
-	)
-	return err
+func (s *Store) AdvanceFlower(ctx context.Context, endpointID, threadID string, snapshot FlowerSnapshot) (Record, bool, error) {
+	if s == nil || s.db == nil || strings.TrimSpace(endpointID) == "" || strings.TrimSpace(threadID) == "" || snapshot.ActivityRevision < 0 {
+		return Record{}, false, errors.New("invalid read confirmation")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Record{}, false, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `INSERT INTO thread_read_state(endpoint_id,surface,thread_id,last_seen_activity_revision,updated_at_unix_ms)
+SELECT ?, 'flower', ?, ?, ? WHERE ?>0 AND NOT EXISTS(SELECT 1 FROM thread_read_state_retirements WHERE endpoint_id=? AND surface='flower' AND thread_id=?)
+ON CONFLICT(endpoint_id,surface,thread_id) DO UPDATE SET last_seen_activity_revision=excluded.last_seen_activity_revision,updated_at_unix_ms=excluded.updated_at_unix_ms WHERE excluded.last_seen_activity_revision>thread_read_state.last_seen_activity_revision`, endpointID, threadID, snapshot.ActivityRevision, time.Now().UnixMilli(), snapshot.ActivityRevision, endpointID, threadID)
+	if err != nil {
+		return Record{}, false, err
+	}
+	changes, err := result.RowsAffected()
+	if err != nil {
+		return Record{}, false, err
+	}
+	var retired bool
+	record := Record{ThreadID: threadID}
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(r.last_seen_activity_revision,0),COALESCE(r.updated_at_unix_ms,0),t.thread_id IS NOT NULL FROM (SELECT ? endpoint,? thread) k LEFT JOIN thread_read_state r ON r.endpoint_id=k.endpoint AND r.surface='flower' AND r.thread_id=k.thread LEFT JOIN thread_read_state_retirements t ON t.endpoint_id=k.endpoint AND t.surface='flower' AND t.thread_id=k.thread`, endpointID, threadID).Scan(&record.LastSeenActivityRevision, &record.UpdatedAtUnixMs, &retired)
+	if err != nil {
+		return Record{}, false, err
+	}
+	if retired {
+		return Record{}, false, ErrThreadRetired
+	}
+	if err := tx.Commit(); err != nil {
+		return Record{}, false, err
+	}
+	return record, changes != 0, nil
 }
 
-type rowScanner interface {
-	Scan(dest ...any) error
-}
-
-func scanRecord(scan rowScanner) (Record, error) {
-	var surface string
-	var record Record
-	if err := scan.Scan(
-		&record.EndpointID,
-		&record.ScopeID,
-		&surface,
-		&record.ThreadID,
-		&record.LastSeenActivityRevision,
-		&record.UpdatedAtUnixMs,
-	); err != nil {
-		return Record{}, err
+func (s *Store) RetireFlowerThreadReadState(ctx context.Context, endpointID, threadID string) error {
+	if s == nil || s.db == nil || strings.TrimSpace(endpointID) == "" || strings.TrimSpace(threadID) == "" {
+		return errors.New("invalid retired thread")
 	}
-	record.Surface = Surface(strings.TrimSpace(surface))
-	record.EndpointID = strings.TrimSpace(record.EndpointID)
-	record.ScopeID = strings.TrimSpace(record.ScopeID)
-	record.ThreadID = strings.TrimSpace(record.ThreadID)
-	if record.LastSeenActivityRevision < 0 {
-		record.LastSeenActivityRevision = 0
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
 	}
-	return record, nil
-}
-
-func normalizeScope(endpointID string, scopeID string, surface Surface) (recordKey, error) {
-	key := recordKey{
-		EndpointID: endpointID,
-		ScopeID:    scopeID,
-		Surface:    surface,
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO thread_read_state_retirements(endpoint_id,surface,thread_id,retired_at_unix_ms) VALUES(?,'flower',?,?) ON CONFLICT(endpoint_id,surface,thread_id) DO NOTHING`, endpointID, threadID, time.Now().UnixMilli()); err != nil {
+		return err
 	}
-	key.EndpointID = strings.TrimSpace(key.EndpointID)
-	key.ScopeID = strings.TrimSpace(key.ScopeID)
-	key.Surface = normalizeSurface(key.Surface)
-	if key.EndpointID == "" {
-		return recordKey{}, errors.New("missing endpoint_id")
+	if _, err := tx.ExecContext(ctx, `DELETE FROM thread_read_state WHERE endpoint_id=? AND surface='flower' AND thread_id=?`, endpointID, threadID); err != nil {
+		return err
 	}
-	if key.ScopeID == "" {
-		return recordKey{}, errors.New("missing scope_id")
-	}
-	if key.Surface == "" {
-		return recordKey{}, errors.New("missing surface")
-	}
-	return key, nil
-}
-
-func normalizeKey(key recordKey) (recordKey, error) {
-	key.EndpointID = strings.TrimSpace(key.EndpointID)
-	key.ScopeID = strings.TrimSpace(key.ScopeID)
-	key.ThreadID = normalizeThreadID(key.ThreadID)
-	key.Surface = normalizeSurface(key.Surface)
-	if key.EndpointID == "" {
-		return recordKey{}, errors.New("missing endpoint_id")
-	}
-	if key.ScopeID == "" {
-		return recordKey{}, errors.New("missing scope_id")
-	}
-	if key.Surface == "" {
-		return recordKey{}, errors.New("missing surface")
-	}
-	if key.ThreadID == "" {
-		return recordKey{}, errors.New("missing thread_id")
-	}
-	return key, nil
-}
-
-func normalizeThreadScope(scope threadScopeKey) (threadScopeKey, error) {
-	scope.EndpointID = strings.TrimSpace(scope.EndpointID)
-	scope.Surface = normalizeSurface(scope.Surface)
-	scope.ThreadID = normalizeThreadID(scope.ThreadID)
-	if scope.EndpointID == "" {
-		return threadScopeKey{}, errors.New("missing endpoint_id")
-	}
-	if scope.Surface == "" {
-		return threadScopeKey{}, errors.New("missing surface")
-	}
-	if scope.ThreadID == "" {
-		return threadScopeKey{}, errors.New("missing thread_id")
-	}
-	return scope, nil
-}
-
-func normalizeSurface(surface Surface) Surface {
-	switch Surface(strings.ToLower(strings.TrimSpace(string(surface)))) {
-	case SurfaceFlower:
-		return SurfaceFlower
-	default:
-		return ""
-	}
-}
-
-func normalizeThreadID(threadID string) string {
-	return strings.TrimSpace(threadID)
-}
-
-func normalizeFlowerSnapshot(snapshot FlowerSnapshot) FlowerSnapshot {
-	return FlowerSnapshot{ActivityRevision: maxInt64(0, snapshot.ActivityRevision)}
-}
-
-func applyFlowerSeed(record Record, snapshot FlowerSnapshot) Record {
-	snapshot = normalizeFlowerSnapshot(snapshot)
-	record.LastSeenActivityRevision = snapshot.ActivityRevision
-	return record
-}
-
-func applyFlowerAdvance(record Record, snapshot FlowerSnapshot) Record {
-	snapshot = normalizeFlowerSnapshot(snapshot)
-	if snapshot.ActivityRevision > record.LastSeenActivityRevision {
-		record.LastSeenActivityRevision = snapshot.ActivityRevision
-	}
-	return record
-}
-
-func maxInt64(left int64, right int64) int64 {
-	if left > right {
-		return left
-	}
-	return right
+	return tx.Commit()
 }

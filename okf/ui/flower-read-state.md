@@ -3,17 +3,17 @@ type: UI Contract
 title: Flower read state
 tags: [ui, flower, threads, read-state]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-27"
 ---
 # Summary
 
-Redeven confirms reads per user from server version and actual local presentation. Old responses cannot restore already-cleared indicators; unseen activity stays unread. Temporary sync failures recover in background without blocking operations or inventing acknowledgements.
+Redeven records one activity watermark per Flower thread in its environment. Every authorized reader sees the same unread indicator. Confirmation on another client does not change local scroll, drafts or selection.
 
 # Contract
 
-Flower read state is a Redeven-owned per-user activity watermark. A separate loaded-content revision prevents metadata or private confirmations from qualifying stale body content as current.
+Only actual presentation confirms the displayed activity revision. Listing, loading and reconnecting do not seed receipts. A missing receipt means zero. A separate loaded-content revision prevents metadata or shared confirmations from qualifying stale local content as current.
 
-No storage format or historical watermark is reset.
+Schema 5 merges confirmed revisions by maximum within each endpoint and thread. Retirement wins. Repeated or lower confirmations do not write or fan out; future versions are rejected. A higher revision notifies authorized subscribers in the thread namespace and binding, without a reader identity. This changes no Floret data.
 
 For the selected observation, newly committed, fully loaded assistant text at the
 growing tail also proves a lower bound on activity: its canonical creation time

@@ -17,7 +17,6 @@ import (
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/logsafe"
 	"github.com/floegence/redeven/internal/session"
-	"github.com/floegence/redeven/internal/threadreadstate"
 )
 
 const (
@@ -264,6 +263,7 @@ type flowerLiveEncodedBatch struct {
 	err                 error
 	route               flowerLiveRoute
 	mailbox             string
+	readStatus          *FlowerThreadReadView
 	baseVersion         uint64
 	version             uint64
 	current             bool
@@ -518,17 +518,17 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: summaries, ObserverID: subscriber.observerID, BaselineComplete: &complete, ViewerBaselineComplete: complete && (len(summaries) == 0 || readState == nil),
 	})}
 	if readState != nil {
-		snapshots := make(map[string]threadreadstate.FlowerSnapshot, len(summaries))
+		ids := make([]string, 0, len(summaries))
 		for _, summary := range summaries {
-			snapshots[summary.ThreadID] = threadreadstate.FlowerSnapshot{ActivityRevision: summary.FlowerActivity.ActivityRevision}
+			ids = append(ids, summary.ThreadID)
 		}
-		records, err := readState.EnsureFlower(ctx, subscriber.endpointID, subscriber.userPublicID, snapshots)
+		records, err := readState.ReadFlower(ctx, subscriber.endpointID, ids)
 		if err != nil {
 			return err
 		}
 		for index, summary := range summaries {
 			seen := records[summary.ThreadID].LastSeenActivityRevision
-			status := FlowerThreadReadView{IsUnread: summary.FlowerActivity.ActivityRevision > seen, Snapshot: summary.FlowerActivity, ReadState: FlowerThreadReadRecord{LastSeenActivityRevision: seen}}
+			status := FlowerReadStatus(summary.FlowerActivity.ActivityRevision, seen)
 			batches = append(batches, newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState, ThreadID: summary.ThreadID, ReadStatus: &status, ViewerBaselineComplete: complete && index == len(summaries)-1}))
 		}
 	}
@@ -674,10 +674,7 @@ func (s *Service) publishFlowerLiveSummary(endpointID string, summary ThreadView
 	s.flowerLiveMetrics.fanoutNanoseconds.Add(uint64(time.Since(fanoutStartedAt)))
 }
 
-// PublishFlowerViewerReadState broadcasts a validated product-owned read state
-// only to live views owned by the same endpoint user. Canonical shared batches
-// never contain this viewer-private state.
-func (s *Service) PublishFlowerViewerReadState(meta *session.Meta, threadID string, readStatus FlowerThreadReadView) error {
+func (s *Service) publishFlowerReadState(meta *session.Meta, threadID string, readStatus FlowerThreadReadView) error {
 	if s == nil {
 		return errors.New("nil service")
 	}
@@ -701,7 +698,7 @@ func (s *Service) PublishFlowerViewerReadState(meta *session.Meta, threadID stri
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.closed || subscriber.endpointID != endpointID || subscriber.userPublicID != userPublicID || !subscriber.acceptsPluginAudience(audience) {
+		if subscriber.closed || subscriber.endpointID != endpointID || !subscriber.acceptsPluginAudience(audience) {
 			continue
 		}
 		enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
@@ -732,6 +729,10 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 		}
 	case FlowerLiveStreamViewerReadState:
 		batch.mailbox = "read:" + envelope.ThreadID
+		if envelope.ReadStatus != nil {
+			status := *envelope.ReadStatus
+			batch.readStatus = &status
+		}
 	case FlowerLiveStreamModelDirectoryChanged:
 		batch.mailbox = "models"
 	case FlowerLiveStreamSettingsChanged:
@@ -946,6 +947,15 @@ func enqueueFlowerLiveSubscriberLocked(service *Service, subscriber *flowerLiveS
 	if batch.mailbox != "" {
 		for index, previous := range subscriber.queue {
 			if previous.mailbox == batch.mailbox {
+				if newer, queued := batch.readStatus, previous.readStatus; newer != nil && queued != nil {
+					status := FlowerReadStatus(max(newer.Snapshot.ActivityRevision, queued.Snapshot.ActivityRevision), max(newer.ReadState.LastSeenActivityRevision, queued.ReadState.LastSeenActivityRevision))
+					if status == *queued {
+						return true
+					}
+					if status != *newer {
+						batch = newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState, ThreadID: strings.TrimPrefix(batch.mailbox, "read:"), ReadStatus: &status})
+					}
+				}
 				return replaceFlowerLiveQueuedBatchLocked(service, subscriber, index, batch)
 			}
 		}

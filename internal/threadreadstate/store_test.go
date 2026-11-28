@@ -23,38 +23,37 @@ func openTestStore(t *testing.T) *Store {
 	return store
 }
 
-func TestStore_EnsureFlowerSeedsMissingBaselineAndAdvanceIsMonotonic(t *testing.T) {
+func TestStore_ReadFlowerStartsAtZeroAndAdvanceIsMonotonic(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
 	store := openTestStore(t)
 
-	records, err := store.EnsureFlower(ctx, "env_1", "user_1", map[string]FlowerSnapshot{
-		"th_1": {ActivityRevision: 130},
-	})
+	records, err := store.ReadFlower(ctx, "env_1", []string{"th_1"})
 	if err != nil {
 		t.Fatalf("EnsureFlower: %v", err)
 	}
 
 	record := records["th_1"]
-	if record.ScopeID != "user_1" {
-		t.Fatalf("ScopeID=%q, want user_1", record.ScopeID)
+	if record.LastSeenActivityRevision != 0 {
+		t.Fatalf("initial receipt=%+v", record)
 	}
-	if record.LastSeenActivityRevision != 130 {
-		t.Fatalf("LastSeenActivityRevision=%d, want=130", record.LastSeenActivityRevision)
+	record, advanced, err := store.AdvanceFlower(ctx, "env_1", "th_1", FlowerSnapshot{ActivityRevision: 130})
+	if err != nil || !advanced {
+		t.Fatalf("initial advance: %+v %t %v", record, advanced, err)
 	}
 
-	record, err = store.AdvanceFlower(ctx, "env_1", "user_1", "th_1", FlowerSnapshot{
+	record, advanced, err = store.AdvanceFlower(ctx, "env_1", "th_1", FlowerSnapshot{
 		ActivityRevision: 125,
 	})
 	if err != nil {
 		t.Fatalf("AdvanceFlower(regress): %v", err)
 	}
-	if record.LastSeenActivityRevision != 130 {
+	if advanced || record.LastSeenActivityRevision != 130 {
 		t.Fatalf("LastSeenActivityRevision=%d after regress, want=130", record.LastSeenActivityRevision)
 	}
 
-	record, err = store.AdvanceFlower(ctx, "env_1", "user_1", "th_1", FlowerSnapshot{
+	record, _, err = store.AdvanceFlower(ctx, "env_1", "th_1", FlowerSnapshot{
 		ActivityRevision: 130,
 	})
 	if err != nil {
@@ -64,7 +63,7 @@ func TestStore_EnsureFlowerSeedsMissingBaselineAndAdvanceIsMonotonic(t *testing.
 		t.Fatalf("LastSeenActivityRevision=%d after same revision, want=130", record.LastSeenActivityRevision)
 	}
 
-	record, err = store.AdvanceFlower(ctx, "env_1", "user_1", "th_1", FlowerSnapshot{
+	record, _, err = store.AdvanceFlower(ctx, "env_1", "th_1", FlowerSnapshot{
 		ActivityRevision: 200,
 	})
 	if err != nil {
@@ -74,9 +73,7 @@ func TestStore_EnsureFlowerSeedsMissingBaselineAndAdvanceIsMonotonic(t *testing.
 		t.Fatalf("LastSeenActivityRevision=%d after progress, want=200", record.LastSeenActivityRevision)
 	}
 
-	userRecords, err := store.EnsureFlower(ctx, "env_1", "user_1", map[string]FlowerSnapshot{
-		"th_1": {ActivityRevision: 200},
-	})
+	userRecords, err := store.ReadFlower(ctx, "env_1", []string{"th_1"})
 	if err != nil {
 		t.Fatalf("EnsureFlower(user_1): %v", err)
 	}
@@ -91,15 +88,15 @@ func TestStore_FlowerRevisionIsTheOnlyReadWatermark(t *testing.T) {
 	ctx := context.Background()
 	store := openTestStore(t)
 
-	records, err := store.EnsureFlower(ctx, "env_1", "user_1", map[string]FlowerSnapshot{"th_1": {ActivityRevision: 2}})
+	records, err := store.ReadFlower(ctx, "env_1", []string{"th_1"})
 	if err != nil {
 		t.Fatalf("EnsureFlower: %v", err)
 	}
-	if got := records["th_1"].LastSeenActivityRevision; got != 2 {
-		t.Fatalf("seed LastSeenActivityRevision=%d, want 2", got)
+	if got := records["th_1"].LastSeenActivityRevision; got != 0 {
+		t.Fatalf("initial LastSeenActivityRevision=%d, want 0", got)
 	}
 
-	record, err := store.AdvanceFlower(ctx, "env_1", "user_1", "th_1", FlowerSnapshot{
+	record, _, err := store.AdvanceFlower(ctx, "env_1", "th_1", FlowerSnapshot{
 		ActivityRevision: 3,
 	})
 	if err != nil {
@@ -143,9 +140,7 @@ INSERT INTO thread_read_state (
 		t.Fatalf("migrate v1 store: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	records, err := store.EnsureFlower(ctx, "env_1", "user_1", map[string]FlowerSnapshot{
-		"thread_1": {ActivityRevision: 17},
-	})
+	records, err := store.ReadFlower(ctx, "env_1", []string{"thread_1"})
 	if err != nil {
 		t.Fatalf("load migrated read state: %v", err)
 	}
@@ -155,9 +150,7 @@ INSERT INTO thread_read_state (
 	if err := store.RetireFlowerThreadReadState(ctx, "env_1", "thread_1"); err != nil {
 		t.Fatalf("retire migrated thread: %v", err)
 	}
-	if _, err := store.EnsureFlower(ctx, "env_1", "user_1", map[string]FlowerSnapshot{
-		"thread_1": {ActivityRevision: 18},
-	}); !errors.Is(err, ErrThreadRetired) {
+	if _, err := store.ReadFlower(ctx, "env_1", []string{"thread_1"}); !errors.Is(err, ErrThreadRetired) {
 		t.Fatalf("EnsureFlower after migration retirement error = %v, want %v", err, ErrThreadRetired)
 	}
 }
@@ -248,9 +241,7 @@ INSERT INTO thread_read_state (
 	if err != nil {
 		t.Fatalf("migrate v3 store: %v", err)
 	}
-	records, err := store.EnsureFlower(ctx, "env_1", "user_1", map[string]FlowerSnapshot{
-		"thread_1": {ActivityRevision: 99},
-	})
+	records, err := store.ReadFlower(ctx, "env_1", []string{"thread_1"})
 	if err != nil {
 		_ = store.Close()
 		t.Fatalf("load migrated read state: %v", err)
@@ -286,9 +277,7 @@ WHERE name IN (
 		t.Fatalf("reopen v4 store: %v", err)
 	}
 	t.Cleanup(func() { _ = reopened.Close() })
-	reopenedRecords, err := reopened.EnsureFlower(ctx, "env_1", "user_1", map[string]FlowerSnapshot{
-		"thread_1": {ActivityRevision: 99},
-	})
+	reopenedRecords, err := reopened.ReadFlower(ctx, "env_1", []string{"thread_1"})
 	if err != nil {
 		t.Fatalf("load reopened read state: %v", err)
 	}
@@ -363,7 +352,7 @@ INSERT INTO thread_read_state (
   last_seen_waiting_prompt_id, last_read_updated_at_unix_s,
   last_seen_activity_signature, updated_at_unix_ms
 ) VALUES ('env_1', 'user_1', 'codex', 'codex_1', 0, 0, '', 9, 'codex', 10);
-		PRAGMA user_version = 5;
+		PRAGMA user_version = 6;
 `); err != nil {
 		_ = v2DB.Close()
 		t.Fatalf("seed future v2 store: %v", err)
@@ -400,7 +389,7 @@ func TestStore_RetireFlowerThreadRejectsFutureEnsureAndAdvance(t *testing.T) {
 	ctx := context.Background()
 	store := openTestStore(t)
 	snapshot := FlowerSnapshot{ActivityRevision: 10}
-	if _, err := store.EnsureFlower(ctx, "env_retired", "user_1", map[string]FlowerSnapshot{"thread_retired": snapshot}); err != nil {
+	if _, err := store.ReadFlower(ctx, "env_retired", []string{"thread_retired"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.RetireFlowerThreadReadState(ctx, "env_retired", "thread_retired"); err != nil {
@@ -409,10 +398,10 @@ func TestStore_RetireFlowerThreadRejectsFutureEnsureAndAdvance(t *testing.T) {
 	if err := store.RetireFlowerThreadReadState(ctx, "env_retired", "thread_retired"); err != nil {
 		t.Fatalf("idempotent retirement: %v", err)
 	}
-	if _, err := store.EnsureFlower(ctx, "env_retired", "user_2", map[string]FlowerSnapshot{"thread_retired": snapshot}); !errors.Is(err, ErrThreadRetired) {
+	if _, err := store.ReadFlower(ctx, "env_retired", []string{"thread_retired"}); !errors.Is(err, ErrThreadRetired) {
 		t.Fatalf("EnsureFlower error=%v, want %v", err, ErrThreadRetired)
 	}
-	if _, err := store.AdvanceFlower(ctx, "env_retired", "user_1", "thread_retired", snapshot); !errors.Is(err, ErrThreadRetired) {
+	if _, _, err := store.AdvanceFlower(ctx, "env_retired", "thread_retired", snapshot); !errors.Is(err, ErrThreadRetired) {
 		t.Fatalf("AdvanceFlower error=%v, want %v", err, ErrThreadRetired)
 	}
 	var records int

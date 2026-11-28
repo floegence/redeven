@@ -256,11 +256,7 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		return s.MovePinnedThread(ctx, m, id, in.AnchorID, in.Placement)
 	}),
 	"thread.read": pluginThreadOperation("read", func(s *Service, ctx context.Context, m *session.Meta, id string, in FlowerMarkReadRequest) (FlowerMarkReadResponse, error) {
-		out, err := s.MarkFlowerRead(ctx, m, id, in)
-		if err == nil {
-			err = s.PublishFlowerViewerReadState(m, id, out.ReadStatus)
-		}
-		return out, err
+		return s.MarkFlowerRead(ctx, m, id, in)
 	}),
 	"threads.list": pluginOperation("read", func(ctx context.Context, c pluginClientScope, in pluginPageInput) (*ListThreadsResponse, error) {
 		return c.service.ListThreads(ctx, c.meta, in.Limit, in.Cursor)

@@ -517,9 +517,6 @@ func TestFlowerCPUQualification(t *testing.T) {
 			}
 			id := r.URL.Query().Get("id")
 			out, err := service.MarkFlowerRead(r.Context(), meta, id, input)
-			if err == nil {
-				err = service.PublishFlowerViewerReadState(meta, id, out.ReadStatus)
-			}
 			if err != nil {
 				http.Error(w, err.Error(), 500)
 				return

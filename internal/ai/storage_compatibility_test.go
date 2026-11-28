@@ -15,7 +15,6 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
-	"github.com/floegence/redeven/internal/threadreadstate"
 )
 
 func fixtureProductMeta() *session.Meta {
@@ -67,7 +66,7 @@ func TestFlowerEveryHistoricalWriterUpgradesAndContinues(t *testing.T) {
 			if calls.Load() != 0 {
 				t.Fatal("preparation executed a model")
 			}
-			reads, err := svc.ThreadReadState().EnsureFlower(t.Context(), meta.EndpointID, meta.UserPublicID, map[string]threadreadstate.FlowerSnapshot{fixture.ThreadIDs[0]: {ActivityRevision: 1000}})
+			reads, err := svc.ThreadReadState().ReadFlower(t.Context(), meta.EndpointID, []string{fixture.ThreadIDs[0]})
 			if err != nil || reads[fixture.ThreadIDs[0]].LastSeenActivityRevision != 1 {
 				t.Fatalf("read state changed: %+v %v", reads, err)
 			}

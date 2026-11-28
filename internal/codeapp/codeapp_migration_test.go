@@ -78,10 +78,8 @@ func TestAppServerThreadReadStatePathMigratesLegacyStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("threadreadstate.Open legacy: %v", err)
 	}
-	if _, err := legacy.AdvanceFlower(
-		context.Background(),
-		"env_1",
-		"user_1",
+	if _, _, err := legacy.AdvanceFlower(
+		context.Background(), "env_1",
 		"thread_1",
 		threadreadstate.FlowerSnapshot{
 			ActivityRevision: 42,
@@ -111,11 +109,7 @@ func TestAppServerThreadReadStatePathMigratesLegacyStore(t *testing.T) {
 		t.Fatalf("threadreadstate.Open current: %v", err)
 	}
 	defer func() { _ = current.Close() }()
-	records, err := current.EnsureFlower(context.Background(), "env_1", "user_1", map[string]threadreadstate.FlowerSnapshot{
-		"thread_1": {
-			ActivityRevision: 42,
-		},
-	})
+	records, err := current.ReadFlower(context.Background(), "env_1", []string{"thread_1"})
 	if err != nil {
 		t.Fatalf("EnsureFlower current: %v", err)
 	}
