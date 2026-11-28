@@ -6,6 +6,28 @@ import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { createFlowerReadingDocument, readingRoot, type ReadingKey, type ReadingNode, type ReadingPage } from './flowerReadingDocument';
 import { createFlowerScrollTailController } from './flowerScrollTail';
 
+it('retains the exact mounted text range when an older sibling page arrives', async () => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const [revision, notify] = createSignal(0);
+  const model = createFlowerReadingDocument('test', async request => {
+    const key: ReadingKey = { kind: 'item', id: request.cursor ? 'earlier' : 'visible' };
+    return { thread_id: 'test', leaf_id: 'leaf', generation: 1, parent: readingRoot, nodes: [{key, revision: 1, created_at: '2026-11-28T00:00:00Z'}],
+      next: request.cursor ? undefined : {thread_id: 'test', generation: 1, parent: readingRoot, anchor: key, scope: 'reader'} };
+  }, () => notify(value => value + 1));
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
+  const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll, copy: DEFAULT_FLOWER_SURFACE_COPY.chat,
+    renderNode: (_parent, row) => { const paragraph = document.createElement('p'); paragraph.textContent = row().key.id; return paragraph; } }), mount);
+  try {
+    await model.read(readingRoot, 'before');
+    const text = mount.querySelector('p')!.firstChild!;
+    const range = document.createRange(); range.selectNodeContents(text);
+    await model.read(readingRoot, 'before');
+    expect(mount.querySelectorAll('p')).toHaveLength(2);
+    expect(mount.querySelectorAll('p')[1].firstChild).toBe(text);
+    expect(range.toString()).toBe('visible');
+  } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
+});
+
 it('never opens historical processes from an absent outcome, including a previous run of the current turn', async () => {
   const mount = document.body.appendChild(document.createElement('div'));
   const [revision, notify] = createSignal(0);

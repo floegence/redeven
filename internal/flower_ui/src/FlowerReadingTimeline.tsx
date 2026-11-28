@@ -56,9 +56,12 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
   return <>
     <Show when={more('before')}><PageBoundary {...props} direction="before" /></Show>
     <For each={keys()}>{id => {
-      const row = () => byKey().get(id)!;
+      const row = createMemo(() => byKey().get(id)!);
       const key = row().key;
-      if (key.kind !== 'sequence' && key.kind !== 'process') return <div data-flower-reading-node={id}>{props.renderNode(props.parent, row)}</div>;
+      if (key.kind !== 'sequence' && key.kind !== 'process') {
+        const content = untrack(() => props.renderNode(props.parent, row));
+        return <div data-flower-reading-node={id}>{content}</div>;
+      }
       const controls = createUniqueId();
       const sequence = key.kind === 'sequence';
       const expanded = () => { props.revision(); return props.document.expanded(key); };

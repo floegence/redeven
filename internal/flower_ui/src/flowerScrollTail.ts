@@ -172,6 +172,10 @@ export function createFlowerScrollTailController(
       }
       if (shell) return resolveTarget(shell);
     }
+    return [...node.querySelectorAll<HTMLElement>('[data-flower-reading-node]')].find(row => {
+      const rect = row.getBoundingClientRect();
+      return rect.height > 0 && rect.top >= bounds.top && rect.top < bounds.bottom;
+    });
   };
   const readingAnchor = (title: HTMLElement) => {
     const fallbacks: { title: HTMLElement; top: number }[] = [];
@@ -181,13 +185,13 @@ export function createFlowerScrollTailController(
     if (bounds && node?.ownerDocument) {
       for (const y of [bounds.top + 40, bounds.top + bounds.height / 2, bounds.bottom - 40]) {
         const hit = node.ownerDocument.elementFromPoint(bounds.left + bounds.width / 2, y);
-        const row = hit?.closest<HTMLElement>('[data-flower-row-message-id], [data-parent-event]');
+        const row = hit?.closest<HTMLElement>('[data-flower-row-message-id], [data-parent-event], [data-flower-reading-node]');
         if (row && node.contains(row) && !row.contains(title) && row.getBoundingClientRect().height > 0
           && !fallbacks.some(value => value.title === row)) fallbacks.push({ title: row, top: row.getBoundingClientRect().top });
       }
     }
     for (let parent = title.parentElement; parent && parent !== node; parent = parent.parentElement) {
-      if (parent.matches('[data-flower-row-message-id], [data-flower-message-id], [data-parent-event], .flower-history-message')) {
+      if (parent.matches('[data-flower-row-message-id], [data-flower-message-id], [data-parent-event], .flower-history-message, [data-flower-reading-node]')) {
         fallbacks.push({ title: parent, top: parent.getBoundingClientRect().top });
       }
     }
