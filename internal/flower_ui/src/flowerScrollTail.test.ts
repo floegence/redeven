@@ -797,6 +797,26 @@ it('samples the native offset once before an unchanged tail layout', () => {
   controller.dispose();
 });
 
+it.each([-180, 180])('does not reapply %i pixels already visible when the wheel handler takes its anchor', delta => {
+  const { controller, raf } = createController();
+  const metrics = createViewport(2000);
+  metrics.setScrollTop(600);
+  let documentTop = 650;
+  const title = { isConnected: true, closest: () => null,
+    getBoundingClientRect: () => ({ top: documentTop - metrics.scrollTop(), height: 20 }) } as unknown as HTMLElement;
+  Object.assign(metrics.viewport, { contains: () => true });
+  try {
+    controller.bind(metrics.viewport); controller.stopFollowing(); controller.flushLayout();
+    metrics.setScrollTop(600 + delta);
+    controller.onWheel({ target: metrics.viewport, deltaY: delta } as unknown as WheelEvent);
+    controller.preserveLayoutAnchor(title);
+    documentTop += 240; metrics.setScrollHeight(2240);
+    controller.flushLayout(false); controller.onScroll(); raf.flushAll();
+    expect(title.getBoundingClientRect().top).toBe(50 - delta);
+    expect(metrics.scrollTop()).toBe(840 + delta);
+  } finally { controller.dispose(); }
+});
+
 it('uses a single native offset sample when first laying out a viewport', () => {
   const { controller } = createController();
   const metrics = createViewport();

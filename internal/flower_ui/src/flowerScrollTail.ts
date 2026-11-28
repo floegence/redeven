@@ -482,7 +482,8 @@ export function createFlowerScrollTailController(
   };
   const startUserScroll = (direction: number) => {
     if (!node) return;
-    if (!measuredViewport) { knownScrollTop = node.scrollTop; measuredViewport = true; }
+    const inputTop = node.scrollTop;
+    if (!measuredViewport) { knownScrollTop = inputTop; measuredViewport = true; }
     const notifyIntent = () => { if (direction) options.onScrollIntent?.(direction < 0 ? 'before' : 'after'); };
     // Input cannot leave the tail while all content fits in the viewport.
     if (node.scrollHeight <= node.clientHeight) {
@@ -496,9 +497,10 @@ export function createFlowerScrollTailController(
     stopFollowing();
     // At the oldest loaded edge, wheel input may not produce a scroll event.
     // Keep that visible position protected while its pending page arrives.
+    knownScrollTop = inputTop;
     captureReadingAnchor();
     options.onUserInteraction?.();
-    userScroll = { top: node.scrollTop, height: node.scrollHeight, viewportHeight: node.clientHeight, direction, moved: false };
+    userScroll = { top: inputTop, height: node.scrollHeight, viewportHeight: node.clientHeight, direction, moved: false };
     scrollIntentFrame = clearFrame(scrollIntentFrame);
     // Native scrolling happens after the input default action. Expire input
     // that did not scroll; an actual scroll keeps ownership until scrollend.

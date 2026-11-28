@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-11-28"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Body-free workspace/account/Computer facts await baseline; accepted reads bypass
 
 Initially ≤80 latest items with 1 KiB previews/Activity summaries under byte cap; anchored default 50. Page ≤150 items/512 KiB; POST ≤64 KiB/150 IDs; locator ≤8 KiB; exact membership ≤448 KiB previews excluding hydrated bodies. Charge max(transmitted, window bytes). Viewer/current events prove no coverage. Refresh intervals without Latest, retain sealed bodies and visible/focused/selected islands, evict inactive documents whole. Prefetch gaps without summary scans.
 
-[Selection](flower-thread-selection.md) keeps reading continuous. Upward input can page at a stationary edge; preserve visible text/folded header before paint. Resume unused wheel motion only during the same gesture if space returns within 160 ms of last input. Otherwise keep the page, discard motion. Reverse input, disclosure, navigation and Latest cancel motion; reduced motion is immediate. Resume follow only within 1 px of tail.
+[Selection](flower-thread-selection.md) keeps reading continuous. A new reading anchor uses the native offset at capture: movement already visible when input is handled is not applied again by a scroll or layout callback. Upward input can page at a stationary edge; preserve visible text/folded header before paint. Resume unused wheel motion only during the same gesture if space returns within 160 ms of last input. Otherwise keep the page, discard motion. Reverse input, disclosure, navigation and Latest cancel motion; reduced motion is immediate. Resume follow only within 1 px of tail.
 
 One observer installs navigation/collapsed rows. Exact same-turn/run proof skips intermediate prose only; active/unknown/trailing/approval/input/unsafe facts stop. Bound repeats by accepted IDs; scroll/expand reaches keyed gaps. [Sequence proofs](flower-tool-sequences.md#membership-and-counts) share HTTP/observer coverage without bodies or new observers. Disclosure retires demand; fresh input restarts it. Foreground pages may publish during baseline. Sealed-prefix reuse requires exact ID/kind/turn/run/both ordinals. Stale windows prove no ends. Receipts align to one preview page/displayed span. Activity/sequence preserve counts, unknowns, mutations, expanded files and authorized frozen fields.
 
