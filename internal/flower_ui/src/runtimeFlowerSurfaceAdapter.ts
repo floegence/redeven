@@ -574,6 +574,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     loadThread,
     releaseHistory: options.transport.releaseHistory,
     reading: options.transport.reading && {
+      controls: options.transport.reading.controls,
       reviewStop: options.transport.reading.reviewStop && (async (id, signal) => mapFlowerStopScope(await options.transport.reading!.reviewStop!(id, signal), id)),
       children: options.transport.reading.children && (async (id, cursor, signal) => {
         const page = await historyTransportRead(() => options.transport.reading!.children!(id, cursor, signal), signal);
@@ -619,7 +620,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
       const parentID = trim(parentThreadID);
       const childID = trim(childThreadID);
       if (!parentID || !childID) throw new Error(missingThreadIDMessage(options));
-      return mapSubagentDetail(await options.transport.loadSubagentDetail(parentID, childID, input, signal));
+      return mapSubagentDetail(await options.transport.loadSubagentDetail(parentID, childID, input ?? { reading_tail: true }, signal));
     },
     ...(options.transport.operateSubagentInput ? {
       operateSubagentInput: async (parentThreadID: string, childThreadID: string, input: FlowerSubagentInputOperation) => {

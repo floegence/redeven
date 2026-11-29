@@ -819,6 +819,9 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     },
     transport: {
       reading: {
+        reviewStop: (id, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-stop-scope`, {}, undefined, options.runtimeEnvironmentID, signal),
+        controls: (id, cursor, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-controls`, cursor, undefined, options.runtimeEnvironmentID, signal),
+        children: (id, cursor, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-children`, { cursor }, undefined, options.runtimeEnvironmentID, signal),
         page: (id, input, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-page`, input, undefined, options.runtimeEnvironmentID, signal),
         locate: (id, key, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-locate`, key, undefined, options.runtimeEnvironmentID, signal),
         details: (id, input, signal) => runtimeJSON(bridge, 'POST', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-details`, input, undefined, options.runtimeEnvironmentID, signal),

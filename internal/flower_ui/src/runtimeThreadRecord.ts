@@ -1,4 +1,5 @@
 import { batch, createSignal } from 'solid-js';
+import type { ReadingControlCursor, ReadingControlPage } from './flowerReadingDocument';
 import { createStore, type SetStoreFunction } from 'solid-js/store';
 import type { FlowerChatMessage, FlowerHistoryPage, FlowerHistoryBodyChunk, FlowerHistoryWindow, FlowerRuntimeTurn, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerRuntimeUpdate, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import { FlowerLiveSyncError } from './flowerLiveWire';
@@ -332,6 +333,28 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
     get runID() { return components.run_id; },
     presentation,
     get version() { return acceptedVersion; },
+    acceptControls(cursor: ReadingControlCursor, page: ReadingControlPage) {
+      const window = components.window;
+      const expected = window?.control_continuations?.[cursor.set];
+      if (!window || !expected || expected.position !== cursor.position || expected.scope !== cursor.scope || expected.generation !== cursor.generation || expected.revision !== cursor.revision) return false;
+      const matches = (value: ReadingControlPage) => value.thread_id === threadID && value.set === cursor.set && value.revision === cursor.revision && value.generation === cursor.generation;
+      if (!matches(page) || page.next && (!matches(page.next) || page.next.position <= cursor.position || page.next.scope !== cursor.scope)) invalid('invalid control continuation');
+      const field = { queued: 'queue', pending: 'interactions', restored: 'restored_inputs' }[cursor.set] as 'queue' | 'interactions' | 'restored_inputs';
+      const rows = page[field] ?? [];
+      const ids = new Set((components[field] ?? []).map(row => row.id));
+      for (const row of rows) {
+        if (!row.id || ids.has(row.id)) invalid('duplicate control');
+        ids.add(row.id);
+      }
+      const nextWindow = { ...window, control_continuations: { ...window.control_continuations, [cursor.set]: page.next } };
+      const next = { ...components, window: nextWindow, [field]: [...(components[field] ?? []), ...rows] };
+      const projected = projectFlowerRuntimeComponents(thread, next, {}, { [field]: true });
+      batch(() => {
+        components = next;
+        setThread({ queued_turns: projected.queued_turns, restored_inputs: projected.restored_inputs, approval_actions: projected.approval_actions, history_window: nextWindow });
+      });
+      return true;
+    },
     enrichFileTargets(source: Pick<FlowerThreadSnapshot, 'thread_id' | 'messages'>) {
       let changed = false;
       for (const candidate of readPresentationValue(source.messages)) {

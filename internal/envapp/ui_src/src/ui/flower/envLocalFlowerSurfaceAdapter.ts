@@ -609,6 +609,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       releaseHistory: async (threadID, input) => { await fetchFlowerJSON('/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/history-release', { method: 'POST', body: JSON.stringify(input) }); },
       loadHistory: (threadID, input, signal) => fetchFlowerJSON('/_redeven_proxy/api/ai/threads/' + encodeURIComponent(threadID) + '/history', { method: 'POST', body: JSON.stringify(input), signal }),
       reading: {
+        controls: (id, cursor, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-controls`, { method: 'POST', body: JSON.stringify(cursor), signal }),
         reviewStop: (id, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-stop-scope`, { method: 'POST', body: '{}', signal }),
         children: (id, cursor, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-children`, { method: 'POST', body: JSON.stringify({ cursor }), signal }),
         page: (id, input, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-page`, { method: 'POST', body: JSON.stringify(input), signal }),

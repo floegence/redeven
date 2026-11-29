@@ -46,9 +46,10 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 		Items: observation.Drafts, Attention: head.Attention, Context: &flruntime.ThreadContextSnapshot{Policy: head.Policy, UsageTotals: head.UsageTotals}}
 	window := &FlowerHistoryWindow{LeafID: page.LeafID, Summary: &summary, ReadingPage: &page, ReadingGeneration: page.Generation, PublicationRevision: head.Revision}
 	window.ChildCount, window.hasStopCandidate = &head.ChildCount, head.HasStopCandidate
+	window.QueuedCount = &head.Queued
 	if facts := observation.Execution; facts != nil {
 		view.Attention, view.Cancellation, view.Failure, view.RunProgress = facts.Attention, facts.Cancellation, facts.Failure, facts.RunProgress
-	} else if head.Cancelling || head.FailureCode != "" {
+	} else if head.Activity == flruntime.ThreadActivityActive || head.Cancelling || head.FailureCode != "" {
 		reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader)
 		if !ok {
 			return empty, nil, nil, flruntime.ErrUnsupportedStoreCapability
@@ -94,7 +95,7 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 		if !ok {
 			return empty, nil, nil, flruntime.ErrUnsupportedStoreCapability
 		}
-		input := flruntime.ThreadReadingControlPageInput{ThreadReadingControlVersion: flruntime.ThreadReadingControlVersion{ThreadID: id, Generation: page.Generation, Revision: head.Revision, Set: selection.set}, Limit: 40}
+		input := flruntime.ThreadReadingControlPageInput{ThreadReadingControlVersion: flruntime.ThreadReadingControlVersion{ThreadID: id, Generation: page.Generation, Revision: head.Revision, Set: selection.set}, Limit: 4}
 		controls, err := reader.ReadPublishedControlPage(ctx, scope, input)
 		if err != nil {
 			return empty, nil, nil, err
@@ -108,6 +109,15 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 		switch selection.set {
 		case flruntime.ThreadReadingPending:
 			view.Interactions = controls.Interactions
+			if latest := head.LatestInput; latest != nil {
+				filtered := view.Interactions[:0]
+				for _, item := range view.Interactions {
+					if item.Kind != flruntime.ThreadInteractionInput {
+						filtered = append(filtered, item)
+					}
+				}
+				view.Interactions = append(filtered, *latest)
+			}
 		case flruntime.ThreadReadingQueued:
 			view.Queue = controls.Queued
 		case flruntime.ThreadReadingRestored:

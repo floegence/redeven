@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai"
@@ -35,7 +36,7 @@ type aiFlowerThreadDetailEnvelope struct {
 }
 
 func (e aiFlowerThreadDetailEnvelope) MarshalJSON() ([]byte, error) {
-	current, err := ai.MarshalFlowerCurrentView(e.Current, e.ComputerEvidence)
+	current, err := ai.MarshalFlowerWindowCurrent(e.Current, time.Now(), e.Window, e.ComputerEvidence)
 	if err != nil {
 		return nil, err
 	}

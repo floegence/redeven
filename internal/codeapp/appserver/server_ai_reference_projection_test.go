@@ -91,22 +91,27 @@ func TestServer_AIThreadDetailProjectsCanonicalReferencesWithoutHostSecrets(t *t
 	var response struct {
 		OK   bool `json:"ok"`
 		Data struct {
-			Current struct {
-				Items []struct {
-					Kind string `json:"kind"`
-					Text string `json:"text"`
-				} `json:"items"`
-			} `json:"current"`
+			Window struct {
+				ReadingPage struct {
+					Nodes []struct {
+						Item *struct {
+							Kind string `json:"kind"`
+							Text string `json:"text"`
+						} `json:"item"`
+					} `json:"nodes"`
+				} `json:"reading_page"`
+			} `json:"window"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(rr.Body.Bytes(), &response); err != nil {
 		t.Fatalf("unmarshal thread detail: %v", err)
 	}
-	if !response.OK || len(response.Data.Current.Items) < 2 {
+	nodes := response.Data.Window.ReadingPage.Nodes
+	if !response.OK || len(nodes) < 2 {
 		t.Fatalf("thread detail response=%#v, want canonical user and assistant items", response)
 	}
-	if response.Data.Current.Items[0].Kind != "user" || response.Data.Current.Items[1].Kind != "assistant" || response.Data.Current.Items[1].Text != "canonical response" {
-		t.Fatalf("typed current items=%#v", response.Data.Current.Items)
+	if nodes[0].Item == nil || nodes[0].Item.Kind != "user" || nodes[len(nodes)-1].Item == nil || nodes[len(nodes)-1].Item.Kind != "assistant" || nodes[len(nodes)-1].Item.Text != "canonical response" {
+		t.Fatalf("reading nodes=%#v", nodes)
 	}
 }
 

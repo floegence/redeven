@@ -24,6 +24,7 @@ export type ReadingDetailsRequest = Readonly<{ parent: ReadingKey; item_id: stri
 export type ReadingDetails = Pick<NonNullable<ReadingNode['item']>, 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'context'>;
 export type ReadingLocation = Readonly<{ thread_id: string; generation: number; key: ReadingKey; ancestors: readonly ReadingKey[] }>;
 export type FlowerReadingTransport = Readonly<{
+  controls?(threadID: string, cursor: ReadingControlCursor, signal: AbortSignal): Promise<ReadingControlPage>;
   reviewStop?(threadID: string, signal: AbortSignal): Promise<import('./contracts/flowerSurfaceContracts').FlowerStopScope>;
   children?(threadID: string, cursor: ReadingChildCursor | undefined, signal: AbortSignal): Promise<{ children: readonly FlowerSubagentSummary[]; next?: ReadingChildCursor }>;
   page(threadID: string, request: ReadingRequest, signal: AbortSignal): Promise<ReadingPage>;
@@ -31,6 +32,9 @@ export type FlowerReadingTransport = Readonly<{
   details(threadID: string, request: ReadingDetailsRequest, signal: AbortSignal): Promise<ReadingDetails>;
 }>;
 export type ReadingChildCursor = Readonly<{ parent: string; after: string; scope: string }>;
+export type ReadingControlSet = 'pending' | 'queued' | 'restored';
+export type ReadingControlCursor = Readonly<{ thread_id: string; set: ReadingControlSet; generation: number; revision: number; scope: string; position: number }>;
+export type ReadingControlPage = Omit<ReadingControlCursor, 'scope' | 'position'> & Pick<import('./contracts/flowerSurfaceContracts').FlowerRuntimeCurrentView, 'queue' | 'interactions' | 'restored_inputs'> & { next?: ReadingControlCursor };
 export type ReadingPage = Readonly<{
   thread_id: string; generation: number; parent: ReadingKey; leaf_id: string; nodes: readonly ReadingNode[]; next?: ReadingCursor;
   turns?: Readonly<Record<string, ReadingTurn>>;

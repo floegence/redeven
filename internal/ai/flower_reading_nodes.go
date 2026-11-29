@@ -25,6 +25,39 @@ type FlowerChildPageInput struct {
 	Cursor *flruntime.ThreadReadingChildCursor `json:"cursor,omitempty"`
 }
 
+type flowerControlPage struct {
+	flruntime.ThreadReadingControlVersion
+	Next           *flruntime.ThreadReadingControlCursor `json:"next,omitempty"`
+	Interactions   []flowerPublicInteraction             `json:"interactions,omitempty"`
+	Queue          []flowerPublicQueuedInput             `json:"queue,omitempty"`
+	RestoredInputs []flowerPublicRestoredInput           `json:"restored_inputs,omitempty"`
+}
+
+func (s *Service) GetFlowerControlPage(ctx context.Context, meta *session.Meta, thread string, cursor flruntime.ThreadReadingControlCursor) (flowerControlPage, error) {
+	_, scope, err := s.flowerNodeReader(ctx, meta, thread)
+	if err != nil {
+		return flowerControlPage{}, err
+	}
+	if cursor.ThreadID.String() != thread {
+		return flowerControlPage{}, threadquery.ErrInvalidQuery
+	}
+	reader, ok := s.threadRuntime.(flruntime.ThreadReadingControlPageReader)
+	if !ok {
+		return flowerControlPage{}, flruntime.ErrUnsupportedStoreCapability
+	}
+	page, err := reader.ReadPublishedControlPage(ctx, scope, flruntime.ThreadReadingControlPageInput{ThreadReadingControlVersion: cursor.ThreadReadingControlVersion, Cursor: &cursor, Limit: 16})
+	if err != nil {
+		return flowerControlPage{}, err
+	}
+	result := flowerControlPage{ThreadReadingControlVersion: page.ThreadReadingControlVersion, Next: page.Next, Queue: projectFlowerQueue(page.Queued, thread), RestoredInputs: projectFlowerRestored(page.Restored)}
+	for _, interaction := range page.Interactions {
+		if interaction.Kind == flruntime.ThreadInteractionApproval {
+			result.Interactions = append(result.Interactions, projectFlowerInteraction(interaction, nil))
+		}
+	}
+	return result, nil
+}
+
 type flowerChildPage struct {
 	Children []FlowerSubagentSummary             `json:"children"`
 	Next     *flruntime.ThreadReadingChildCursor `json:"next,omitempty"`

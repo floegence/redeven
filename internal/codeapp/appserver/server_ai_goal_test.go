@@ -92,7 +92,7 @@ func TestServerAIGoalReviewDetailPreservesEvidenceWhileWaitingForUser(t *testing
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	response := performServerRequest(server, http.MethodGet, "/_redeven_proxy/api/ai/threads/"+current.ThreadID.String(), origin, "")
+	response := performServerRequest(server, http.MethodPost, "/_redeven_proxy/api/ai/threads/"+current.ThreadID.String()+"/history", origin, `{"limit":40}`)
 	if response.Code != http.StatusOK {
 		t.Fatalf("thread detail status=%d body=%s", response.Code, response.Body.String())
 	}

@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"strings"
 
@@ -29,9 +30,12 @@ func (s *Service) OperateFlowerSubagentInput(ctx context.Context, meta *session.
 	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, parentID); err != nil {
 		return nil, err
 	}
-	detail, err := s.GetFlowerSubagentDetail(ctx, meta, parentID, childID)
+	_, settings, err := s.flowerHistoryAccess(ctx, meta, childID)
 	if err != nil {
 		return nil, err
+	}
+	if settings.ParentThreadID != parentID {
+		return nil, sql.ErrNoRows
 	}
 	unlockCanvas, err := s.lockTessivenExecution(ctx, childID)
 	if err != nil {
@@ -43,13 +47,24 @@ func (s *Service) OperateFlowerSubagentInput(ctx context.Context, meta *session.
 		return nil, errors.New("subagent steering is unavailable")
 	}
 	threadID := identity.ThreadID(childID)
+	summary, err := threadSummaryFromRuntime(ctx, s.threadRuntime, threadID)
+	if err != nil {
+		return nil, err
+	}
+	if summary.ParentThreadID.String() != parentID {
+		return nil, sql.ErrNoRows
+	}
+	current, err := s.threadRuntime.View(ctx, threadID)
+	if err != nil {
+		return nil, err
+	}
 	key := flruntime.RequestKey("subagent-input:" + in.ClientRequestID)
 	var result flruntime.ThreadView
 	switch in.Action {
 	case "steer_queue", "remove_queue":
 		var queued *flruntime.QueuedInput
-		for index := range detail.Current.Queue {
-			item := &detail.Current.Queue[index]
+		for index := range current.Queue {
+			item := &current.Queue[index]
 			if item.ID == in.ItemID && queuedInputFingerprint(item.Input) == in.ExpectedInputFingerprint {
 				queued = item
 				break
@@ -68,7 +83,7 @@ func (s *Service) OperateFlowerSubagentInput(ctx context.Context, meta *session.
 		}
 	case "resend_steering":
 		var input *flruntime.UserInput
-		for _, item := range detail.Current.Items {
+		for _, item := range current.Items {
 			if item.ID == in.ItemID && item.Kind == flruntime.ThreadItemSteering && item.Steering != nil && item.Steering.Status == flruntime.ThreadSteeringCancelled && item.Steering.Reason == "stopped" {
 				copy := flruntime.UserInput{Text: item.Text, Attachments: item.Attachments, References: item.References, Context: item.Context}
 				input = &copy
@@ -95,8 +110,7 @@ func (s *Service) OperateFlowerSubagentInput(ctx context.Context, meta *session.
 			return nil, err
 		}
 	}
-	detail.Current = result
-	return detail, nil
+	return &FlowerSubagentDetailResponse{Current: result, Summary: flowerSubagentSummaryFromSnapshot(subagentSnapshotFromThread(summary, result))}, nil
 }
 
 func (s *Service) prepareSubagentOperationAuthority(ctx context.Context, meta *session.Meta, childID, requestKey string) error {

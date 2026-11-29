@@ -981,6 +981,8 @@ export type FlowerHistoryWindow = Readonly<{ skipped_range?: Readonly<{ leaf_id:
   reading_page?: import('../flowerReadingDocument').ReadingPage;
   reading_generation?: number;
   child_count?: number;
+  queued_count?: number;
+  control_continuations?: Partial<Record<import('../flowerReadingDocument').ReadingControlSet, import('../flowerReadingDocument').ReadingControlCursor>>;
   publication_revision?: number;
   sequence_gaps?: readonly Readonly<{ before_id: string; after_id: string; first: number; last: number; turn_id: string; run_id: string }>[];
   leaf_id?: string; first_item_id?: string; last_item_id?: string; has_before: boolean; has_after: boolean }>;

@@ -439,7 +439,7 @@ describe('runtime Flower surface adapter read state', () => {
 
 		const detail = await adapter.loadSubagentDetail(' parent-detail ', ' child-detail ');
 
-		expect(loadSubagentDetail).toHaveBeenCalledWith('parent-detail', 'child-detail', undefined, undefined);
+		expect(loadSubagentDetail).toHaveBeenCalledWith('parent-detail', 'child-detail', { reading_tail: true }, undefined);
 		expect(detail.current.view_version).toBe(4);
         expect(detail.model_context?.snapshot.sections[0].text).toBe('Child catalog');
 		expect(detail).toEqual(expect.not.objectContaining({ timeline: expect.anything(), generated_at_ms: expect.anything() }));

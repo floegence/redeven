@@ -3,7 +3,7 @@ type: Recovery Contract
 title: Flower storage recovery and retired backups
 tags: [ai, storage, recovery]
 lifecycle: contract
-reviewed_at: "2026-11-27"
+reviewed_at: "2026-11-29"
 ---
 # Summary
 
@@ -14,7 +14,9 @@ Flower uses one Floret Host and one SQLite history per active thread. The fixed 
 ## Retired automatic snapshots
 The product neither lists, restores nor cleans historical Flower snapshots. It rejects an unsettled pre-baseline replacement before opening either store and does not execute, delete or reinterpret that operation. Pre-baseline data conversion is an explicit offline maintenance task; the running service never reads or writes through the old layout.
 
-The active baseline requires Floret format 7 with format-2 thread members. For a stopped format-6 installation, retain a complete sealed backup, convert an independent snapshot with the upstream offline tool, verify all members, then replace the complete collection under exclusive admission. Reopen the chosen thread through the public Host before starting Desktop. Rollback requires the matching prior application and the entire old collection; it cannot retain writes made after replacement.
+The active baseline requires Floret format 12 with format-7 thread members. For stopped formats 6 through 11, retain a complete backup of the catalog, members and Redeven settings. Convert an independent snapshot with the published Floret offline operator for the source format. Verify the members, replace the complete collection under exclusive admission and reopen the chosen thread through the public Host before starting Desktop. Restore the matching application and complete backup together for rollback. Preserve subsequent writes separately before rollback.
+
+Floret publishes the reading header and the order, parent and summary of each reading node as the thread changes. `ObserveReading` supplies the root page and the subscription watermark together. Redeven sends up to 40 root nodes within a 64 KiB encoded page. A cold thread can have watermark zero. Reading an older root page uses its generation and neighbor cursor. Expanding a process or tool sequence reads children from the selected parent. Reading a tool body or long message requires its own source identity. Each surface owns its scroll anchor and disclosure choices. The global read receipt follows its separate activity revision.
 
 No cleanup targets live conversations, uploads, read state, extension configuration, or opaque upstream stores. Filesystem statistics do not certify backups.
 

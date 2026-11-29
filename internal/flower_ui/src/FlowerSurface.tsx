@@ -4387,6 +4387,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     && !selectedThreadReadOnly()
     && !queuedTurnSendPending(trimString(selectedThreadID())) && !queueTakeBackPending().has(trimString(selectedThreadID()))
     && selectedCanonicalQueuedTurns().length > 1
+    && !selectedThread()?.history_window?.control_continuations?.queued
   );
   const beginQueuedTurnDrag = (event: DragEvent & { currentTarget: HTMLDivElement }, queueID: string) => {
     if (!queuedTurnReorderEnabled()) {
@@ -8635,7 +8636,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const selectedSubagentSummaries = createMemo(() => {
     const directory = childDirectory();
     const live = selectedThread()?.subagents?.filter(summary => trimString(summary.parent_thread_id) === selectedThreadID());
-    return live ?? (directory?.parent === selectedThreadID() ? directory?.items : undefined);
+    return directory?.parent === selectedThreadID() ? directory.items : live;
   });
   const selectedChildCount = () => selectedThread()?.subagents?.length ?? selectedThread()?.history_window?.child_count ?? selectedSubagentItems().length;
   const selectedSubagentItems = createMemo<readonly FlowerSubagentPanelItem[]>((previous) => {
@@ -9436,6 +9437,27 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         items={() => previews().slice(3).map(preview => ({ id: preview.id, label: preview.label, disabled: !available(preview), icon: () => icon(preview) }))}
         onSelect={id => { const preview = previews().find(item => item.id === id); if (preview) open(preview); }} /></Show>
     </div></Show>;
+  };
+  const controlMore = (set: import('./flowerReadingDocument').ReadingControlSet, source = selectedThread) => {
+    const [busy, setBusy] = createSignal(false);
+    let request: AbortController | undefined;
+    onCleanup(() => request?.abort());
+    const cursor = () => source()?.history_window?.control_continuations?.[set];
+    async function more() {
+      const input = cursor(), api = props.adapter.reading?.controls;
+      if (!input || !api || busy()) return;
+      const id = source()?.thread_id;
+      if (!id || id !== input.thread_id) return;
+      request = new AbortController();
+      setBusy(true);
+      try {
+        const page = await api(id, input, request.signal);
+        if (!request.signal.aborted && source()?.thread_id === id) threadCache().acceptControls(input, page);
+      } catch (error) {
+        if (!request.signal.aborted) notifyThreadActionError(getErrorMessage(error));
+      } finally { setBusy(false); }
+    }
+    return <Show when={cursor() && props.adapter.reading?.controls}><button type="button" class="flower-history-body-control" disabled={busy()} onClick={() => void more()}>{copy().chat.media.more}</button></Show>;
   };
   const queuedTurnsDock = () => (
     <Show when={selectedQueueDockRows().length > 0}>
@@ -14713,10 +14735,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </Show>
             <Show when={subagentInputCommand(item.queue_id)?.error}><p role="alert">{subagentInputCommand(item.queue_id)?.error}</p></Show>
           </div>}</For>
+          {controlMore('queued', subagentDetailThread)}
         </section>
       </Show></>}
 
-      contextIndicator={<Show when={subagentDetailThread()?.model_context}><FlowerComposerContextIndicator placement="below-start" usage={subagentDetailThread()?.context_usage ?? {}} modelContext={subagentDetailThread()?.model_context} copy={copy()} /></Show>}
+      contextIndicator={<Show when={subagentDetailThread()?.context_usage ?? subagentDetailThread()?.model_context}><FlowerComposerContextIndicator placement="below-start" usage={subagentDetailThread()?.context_usage ?? {}} copy={copy()} /></Show>}
       renderTimeline={() => <HistoryLoadingContext.Provider value={childHistoryLoading.retain}>{readingTimeline(true)}</HistoryLoadingContext.Provider>}
       bindScroll={bindSubagentDetailViewport}
       onScroll={updateSubagentHistoryScroll}
@@ -16279,7 +16302,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   </section>
                 </Show>
                 {queuedTurnsDock()}
+                {controlMore('queued')}
+                {controlMore('restored')}
               </Show>
+              {controlMore('pending')}
               {composerNotices()}
               {composerInputSurface()}
             </div>

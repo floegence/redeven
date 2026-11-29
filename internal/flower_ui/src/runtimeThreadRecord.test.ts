@@ -23,6 +23,20 @@ function append(base = 1, text = '!', offset = 10): FlowerRuntimeUpdate {
 }
 
 describe('runtime item records', () => {
+  it('extends only the selected control collection at its published cursor', () => {
+    const { current, initial } = fixture();
+    const cursor = { thread_id: 'thread', set: 'queued' as const, generation: 2, revision: 11, position: 3, scope: 'reader' };
+    const window = { has_before: false, has_after: false, reading_generation: 2, queued_count: 5, control_continuations: { queued: cursor } };
+    const input = (id: string) => ({ id, request_key: id, input: { text: id } });
+    const baseline = { ...current, window, queue: ['one','two','three','four'].map(input) };
+    const record = createRuntimeThreadRecord(baseline, applyFlowerRuntimeCurrentView(initial, baseline));
+    const page = { ...cursor, queue: [input('five')] };
+    expect(record.acceptControls({ ...cursor, revision: 10 }, page)).toBe(false);
+    expect(record.acceptControls(cursor, page)).toBe(true);
+    expect(record.presentation[0].queued_turn_count).toBe(5);
+    expect(record.presentation[0].queued_turns?.map(turn => turn.queue_id)).toEqual(['one','two','three','four','five']);
+    expect(record.acceptControls(cursor, page)).toBe(false);
+  });
   it('keeps validated turn references untouched when unrelated rows arrive or change', () => {
     const { current, initial } = fixture();
     let reads = 0;

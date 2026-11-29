@@ -490,7 +490,7 @@ export function projectFlowerRuntimeComponents(
   const interactionsChanged = !changed || Boolean(changed.interactions);
   if (interactionsChanged) for (const interaction of current.interactions ?? []) runtimeInteractionIdentity(interaction);
   const pending = interactionsChanged ? (current.interactions ?? []).filter((interaction) => !interaction.resolved) : [];
-  const approvalCount = interactionsChanged ? pending.filter((interaction) => interaction.kind === 'approval').length : base.approval_pending_count ?? 0;
+  const approvalCount = current.window?.reading_generation ? current.attention?.approval_count ?? 0 : interactionsChanged ? pending.filter((interaction) => interaction.kind === 'approval').length : base.approval_pending_count ?? 0;
   const hasInput = interactionsChanged ? pending.some((interaction) => interaction.kind === 'input') : Boolean(base.input_request);
   const runtimeError = trim(current.error);
   const status: FlowerThreadSnapshot['status'] = hasInput
@@ -553,7 +553,7 @@ export function projectFlowerRuntimeComponents(
     approval_pending_count: approvalCount,
     approval_actions: approvalActions,
     input_request: inputRequest,
-    queued_turn_count: queuedTurns.length,
+    queued_turn_count: current.window?.queued_count ?? queuedTurns.length,
     queued_turns: queuedTurns,
     restored_inputs: changed && !changed.restored_inputs ? base.restored_inputs : current.restored_inputs ?? [],
     parent_events: changed && !changed.parent_events ? base.parent_events : current.parent_events === undefined ? undefined : validateParentEventPage(current.parent_events, threadID),

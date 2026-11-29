@@ -5287,12 +5287,14 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			serveFlowerTaskFile(w, r, aiSvc, meta, threadID, action == "task-file-content")
 			return
 
-		case (action == "reading-page" || action == "reading-locate" || action == "reading-details" || action == "reading-children" || action == "reading-stop-scope") && r.Method == http.MethodPost && len(parts) == 2:
+		case (action == "reading-page" || action == "reading-controls" || action == "reading-locate" || action == "reading-details" || action == "reading-children" || action == "reading-stop-scope") && r.Method == http.MethodPost && len(parts) == 2:
 			meta, ok := g.requirePermission(w, r, requiredPermissionRead)
 			if !ok || !g.requireAIService(w, aiSvc) {
 				return
 			}
 			switch action {
+			case "reading-controls":
+				serveFlowerNodeRead(w, r, meta, threadID, aiSvc.GetFlowerControlPage)
 			case "reading-children":
 				serveFlowerNodeRead(w, r, meta, threadID, aiSvc.GetFlowerChildPage)
 			case "reading-stop-scope":
@@ -5550,7 +5552,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				}
 				resp, err = aiSvc.GetFlowerSubagentHistory(r.Context(), meta, threadID, childID, *input)
 			} else {
-				resp, err = aiSvc.GetFlowerSubagentDetail(r.Context(), meta, threadID, childID)
+				resp, err = aiSvc.GetFlowerSubagentHistory(r.Context(), meta, threadID, childID, ai.FlowerHistoryRequest{ReadingTail: true})
 			}
 			if err != nil {
 				status := http.StatusBadRequest

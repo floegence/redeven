@@ -59,6 +59,7 @@ func flowerHistoryWindowInput(threadID identity.ThreadID, input FlowerHistoryReq
 // FlowerHistoryWindow is disposable reading state, never a journal cursor.
 type FlowerHistoryWindow struct {
 	ChildCount           *uint64 `json:"child_count,omitempty"`
+	QueuedCount          *int    `json:"queued_count,omitempty"`
 	hasStopCandidate     bool
 	computerEvidence     *FlowerComputerEvidence
 	OutlineSupported     bool `json:"outline_supported,omitempty"`

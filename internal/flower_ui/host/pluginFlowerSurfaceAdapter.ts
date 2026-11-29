@@ -86,6 +86,9 @@ export async function createPluginFlowerSurfaceAdapter(options: {
     releaseHistory: async (id, input) => { await thread('read', 'history.release', id, input); },
     loadHistory: (id, input, signal) => thread('read', 'history.window', id, input, signal),
     reading: {
+      reviewStop: (id, signal) => thread('read', 'reading.stop_scope', id, {}, signal),
+      controls: (id, cursor, signal) => thread('read', 'reading.controls', id, cursor, signal),
+      children: (id, cursor, signal) => thread('read', 'reading.children', id, { cursor }, signal),
       page: (id, input, signal) => thread('read', 'reading.page', id, input, signal),
       locate: (id, key, signal) => thread('read', 'reading.locate', id, key, signal),
       details: (id, input, signal) => thread('read', 'reading.details', id, input, signal),

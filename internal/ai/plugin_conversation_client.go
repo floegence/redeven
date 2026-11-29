@@ -262,14 +262,17 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		return c.service.ListThreads(ctx, c.meta, in.Limit, in.Cursor)
 	}),
 	"thread.get": pluginThreadOperation("read", func(s *Service, ctx context.Context, m *session.Meta, id string, _ pluginEmpty) (*FlowerThreadDetail, error) {
-		return s.GetFlowerThreadDetail(ctx, m, id)
+		return s.GetFlowerThreadHistory(ctx, m, id, FlowerHistoryRequest{ReadingTail: true})
 	}),
-	"history.window":  pluginThreadOperation("read", (*Service).GetFlowerThreadHistory),
-	"reading.page":    pluginThreadOperation("read", (*Service).GetFlowerNodePage),
-	"reading.locate":  pluginThreadOperation("read", (*Service).LocateFlowerNode),
-	"reading.details": pluginThreadOperation("read", (*Service).GetFlowerNodeDetails),
-	"history.page":    pluginThreadOperation("read", (*Service).GetFlowerReadingPage),
-	"history.body":    pluginThreadOperation("read", (*Service).GetFlowerHistoryBody),
+	"history.window":     pluginThreadOperation("read", (*Service).GetFlowerThreadHistory),
+	"reading.page":       pluginThreadOperation("read", (*Service).GetFlowerNodePage),
+	"reading.controls":   pluginThreadOperation("read", (*Service).GetFlowerControlPage),
+	"reading.children":   pluginThreadOperation("read", (*Service).GetFlowerChildPage),
+	"reading.stop_scope": pluginThreadOperation("read", (*Service).ReviewFlowerStop),
+	"reading.locate":     pluginThreadOperation("read", (*Service).LocateFlowerNode),
+	"reading.details":    pluginThreadOperation("read", (*Service).GetFlowerNodeDetails),
+	"history.page":       pluginThreadOperation("read", (*Service).GetFlowerReadingPage),
+	"history.body":       pluginThreadOperation("read", (*Service).GetFlowerHistoryBody),
 	"history.item": pluginThreadOperation("read", func(s *Service, ctx context.Context, m *session.Meta, id string, in pluginIDInput) (json.RawMessage, error) {
 		return s.GetFlowerHistoryItem(ctx, m, id, in.ID)
 	}),

@@ -16,14 +16,14 @@ import (
 func installThreadLayoutFixture(t *testing.T, state, name string) {
 	t.Helper()
 	digests := map[string]string{
-		"late-receipt-v7.129.1":        "103b656fc733bd9f68a703e0ff9b8fa73dac6812a74cea519f2609702fa365cb",
-		"compaction-v7.64.0":           "a6fd904f136730451c074134c5b4fa2405eee21fb2384b4b1cc8915df7536af0",
-		"compaction-v7.68.2":           "cc52a1a424779fbb29e4074fef53e7ced39a02190ece6306b7c45b23b9aa7fbb",
-		"tool-correction-v7.69.1":      "499f8de3e1c0d4e1a90e424b81663f08d27ebea745802a0510a57b310cf25612",
-		"host-work-completed-v7.106.2": "c9332b3ea87dd9098a2de183767a78968bf3ae14ca92ac37982a261f9813b203",
-		"10ce4c152":                    "207d7b1324a7745c4d4a622c96587f64e14d5ae3cd6b34c06689783325994dac",
-		"10ce4c152-lifecycle":          "a5cee38c3eb44ac64466bcb86023121fa0b4a7ead5dfab91efc63a6ad29a3add",
-		"10ce4c152-waiting":            "dc84e5b9e0e850466ec1a6f46dc509dad9b75dcaa87515650c2dac30017e7e18",
+		"late-receipt-v7.129.1":        "86b4e62c746174cda47924cc192611e1a634b65d75e8ed83120d58f7b836cd7c",
+		"compaction-v7.64.0":           "371f226946a4141017ef67981f675382dca8c316247afa8211a1ce39fbea06fd",
+		"compaction-v7.68.2":           "7c95da0f8af114c6c0078241f498c4fda3bc991a3ca38c3f86e1304d436b6949",
+		"tool-correction-v7.69.1":      "c5d5bc4830f34261f8c2be65d3a9e8d6d60ef22918930c89ed4f46e5853b0444",
+		"host-work-completed-v7.106.2": "8a24e371ad1d5ace7439a5fd22c0391d6c257248e916baadad9f1e89a5bac6cd",
+		"10ce4c152":                    "569d6048d736c6703f65cbf782ba3db69f9140e5ff01a4e0701b602c9c70ed50",
+		"10ce4c152-lifecycle":          "270587b4f52d2c18dda91dd546d68ba6ab867cd124114adad74e20f4fa2e0588",
+		"10ce4c152-waiting":            "b9122b3d7653b99b215d1171a8fe4103a9e81a5ac03979a7c0ce402a471ab791",
 	}
 	data, err := os.ReadFile(filepath.Join("testdata", "thread-layout-v2", name+".tar.gz"))
 	if err != nil || fmt.Sprintf("%x", sha256.Sum256(data)) != digests[name] {

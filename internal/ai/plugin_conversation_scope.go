@@ -454,7 +454,7 @@ func (s *Service) openPluginConversation(ctx context.Context, meta *session.Meta
 		}
 	}
 	if c.ThreadID != "" {
-		detail, err := s.GetFlowerThreadDetail(ctx, meta, c.ThreadID)
+		detail, err := s.GetFlowerThreadHistory(ctx, meta, c.ThreadID, FlowerHistoryRequest{ReadingTail: true})
 		if err != nil {
 			return c, nil, err
 		}

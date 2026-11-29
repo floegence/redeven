@@ -81,6 +81,17 @@ func MarshalFlowerCurrentView(current flruntime.ThreadView, evidence ...*FlowerC
 	return flowerCurrentJSONAt(current, time.Now(), evidence...)
 }
 
+func MarshalFlowerWindowCurrent(current flruntime.ThreadView, sampledAt time.Time, window *FlowerHistoryWindow, evidence *FlowerComputerEvidence) (json.RawMessage, error) {
+	public, err := projectFlowerCurrent(current, sampledAt, evidence)
+	if err != nil {
+		return nil, err
+	}
+	if window != nil && window.QueuedCount != nil {
+		public.QueueCount = *window.QueuedCount
+	}
+	return json.Marshal(public)
+}
+
 // The explicit current field in each wire envelope overrides the embedded raw
 // field, so private runtime data never reaches envelope serialization.
 type flowerCurrentJSONView flruntime.ThreadView
@@ -103,7 +114,7 @@ func projectFlowerContext(current flruntime.ThreadView) (*flowerPublicContext, e
 }
 
 func (d FlowerThreadDetail) MarshalJSON() ([]byte, error) {
-	public, err := MarshalFlowerCurrentView(d.Current, d.ComputerEvidence)
+	public, err := MarshalFlowerWindowCurrent(d.Current, time.Now(), d.Window, d.ComputerEvidence)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +140,7 @@ func (d FlowerThreadDetail) MarshalJSON() ([]byte, error) {
 }
 
 func (d FlowerSubagentDetailResponse) MarshalJSON() ([]byte, error) {
-	public, err := MarshalFlowerCurrentView(d.Current, d.ComputerEvidence)
+	public, err := MarshalFlowerWindowCurrent(d.Current, time.Now(), d.Window, d.ComputerEvidence)
 	if err != nil {
 		return nil, err
 	}
@@ -242,13 +253,13 @@ func marshalFlowerLiveEnvelopeAt(e FlowerLiveStreamEnvelope, sampledAt time.Time
 	var current, subagentCurrent, update, subagentUpdate json.RawMessage
 	var err error
 	if e.Current != nil {
-		current, err = flowerCurrentJSONAt(*e.Current, sampledAt, e.updateEvidence)
+		current, err = MarshalFlowerWindowCurrent(*e.Current, sampledAt, e.Window, e.updateEvidence)
 		if err != nil {
 			return nil, err
 		}
 	}
 	if e.SubagentCurrent != nil {
-		subagentCurrent, err = flowerCurrentJSONAt(*e.SubagentCurrent, sampledAt, e.updateEvidence)
+		subagentCurrent, err = MarshalFlowerWindowCurrent(*e.SubagentCurrent, sampledAt, e.Window, e.updateEvidence)
 		if err != nil {
 			return nil, err
 		}
