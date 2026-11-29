@@ -37,6 +37,20 @@
 }
 
 .terminal-agent-mask, .terminal-shell-mask { mask-position: center; mask-repeat: no-repeat; mask-size: contain; background: currentColor; }
+.terminal-program-menu { --terminal-program-hover: color-mix(in srgb, var(--popover-foreground) 18%, var(--popover)); }
+@media (any-hover: hover) {
+  .terminal-program-menu :is([role='option']:enabled, a[href]):hover { background-color: var(--terminal-program-hover); }
+  .terminal-program-menu [role='option']:enabled:hover .text-muted-foreground { color: var(--popover-foreground); }
+}
+.terminal-program-menu [role='option']:enabled:focus-visible .text-muted-foreground { color: var(--popover-foreground); }
+.terminal-program-menu :is([role='option']:enabled, a[href]):focus-visible {
+  background-color: var(--terminal-program-hover);
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .terminal-program-menu :is([role='option']:enabled, a[href]):hover { outline: 1px solid Highlight; outline-offset: -2px; }
+}
 .terminal-shell-initials { display: grid; place-items: center; width: 100%; height: 100%; font: 700 11px/1 var(--font-mono); }
 .terminal-shell-initials::before { content: attr(data-initials); }
 [data-terminal-agent-glyph='pi'] .terminal-agent-mask {
