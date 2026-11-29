@@ -2250,7 +2250,7 @@ function serializeCloudEnvironmentCatalog(
 
 export async function loadDesktopPreferences(paths: DesktopPreferencesPaths, codec: DesktopSecretCodec): Promise<DesktopPreferences> {
   const cloudCatalogPaths = defaultDesktopCatalogPaths(paths.stateRoot);
-  await validateDesktopCloudState({
+  const catalogLocalEnvironment = await validateDesktopCloudState({
     ...paths,
     localEnvironmentFile: cloudCatalogPaths.localEnvironmentFile,
     cloudDirectories: [cloudCatalogPaths.providersDir, cloudCatalogPaths.providerEnvironmentsDir],
@@ -2260,7 +2260,6 @@ export async function loadDesktopPreferences(paths: DesktopPreferencesPaths, cod
   const catalogPaths = defaultDesktopCatalogPaths(paths.stateRoot);
   const migrationJournalPath = path.join(paths.stateRoot, 'maintenance', 'environment-registration-migration.json');
   const migrationJournal = await readJSONFile<DesktopEnvironmentRegistrationMigrationJournal>(migrationJournalPath);
-  const catalogLocalEnvironment = await readJSONFile(catalogPaths.localEnvironmentFile);
   const catalogConnections = await readJSONDirectory(catalogPaths.connectionsDir);
   const catalogProviders = await readJSONDirectory(catalogPaths.providersDir);
   const catalogCloudEnvironments = await readJSONDirectory(catalogPaths.providerEnvironmentsDir);

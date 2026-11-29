@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-type environmentCatalogProviderBinding struct {
+type environmentCatalogCloudBinding struct {
 	CloudOrigin            string `json:"cloud_origin"`
 	CloudID                string `json:"cloud_id"`
 	EnvPublicID            string `json:"env_public_id"`
@@ -55,14 +55,7 @@ type environmentCatalogFile struct {
 			LocalUIPasswordConfigured bool   `json:"local_ui_password_configured"`
 		} `json:"access"`
 	} `json:"local_hosting"`
-	CurrentProviderBinding *environmentCatalogProviderBinding `json:"current_provider_binding,omitempty"`
-}
-
-type catalogEnvironmentBinding struct {
-	CloudOrigin       string
-	CloudID           string
-	EnvPublicID       string
-	AccessPointOrigin string
+	CurrentCloudBinding *environmentCatalogCloudBinding `json:"current_cloud_binding,omitempty"`
 }
 
 func catalogRootForLayout(layout StateLayout) (string, error) {
@@ -96,7 +89,44 @@ func readLocalEnvironmentCatalogRecord(path string) (*environmentCatalogFile, er
 	if file.SchemaVersion != 1 || strings.TrimSpace(file.RecordKind) != "local_environment" {
 		return nil, fmt.Errorf("unsupported environment catalog; configuration was left unchanged")
 	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return nil, err
+	}
+	if previous, found := fields["current_provider_binding"]; found {
+		if _, conflict := fields["current_cloud_binding"]; conflict || file.LocalHosting.Owner != "agent" || file.ID != DefaultLocalEnvironmentID || file.RecordKind != "local_environment" {
+			return nil, fmt.Errorf("unsupported or ambiguous local catalog Cloud binding")
+		}
+		binding, err := decodePreviousCatalogCloudBinding(previous)
+		if err != nil {
+			return nil, err
+		}
+		file.CurrentCloudBinding = binding
+	}
 	return &file, nil
+}
+
+func decodePreviousCatalogCloudBinding(raw json.RawMessage) (*environmentCatalogCloudBinding, error) {
+	var fields map[string]json.RawMessage
+	var binding environmentCatalogCloudBinding
+	invalid := fmt.Errorf("unsupported previous Runtime catalog Cloud binding")
+	if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(raw, &binding) != nil || len(fields) != 6 {
+		return nil, invalid
+	}
+	for _, name := range []string{"cloud_origin", "cloud_id", "env_public_id", "access_point_origin", "remote_web_supported", "remote_desktop_supported"} {
+		if _, ok := fields[name]; !ok {
+			return nil, invalid
+		}
+	}
+	for _, origin := range []string{binding.CloudOrigin, binding.AccessPointOrigin} {
+		if normalized, err := normalizeAccessPointOrigin(origin); err != nil || normalized != origin {
+			return nil, invalid
+		}
+	}
+	if strings.TrimSpace(binding.CloudID) == "" || strings.TrimSpace(binding.EnvPublicID) == "" || !binding.RemoteWebSupported || !binding.RemoteDesktopSupported {
+		return nil, invalid
+	}
+	return &binding, nil
 }
 
 func defaultCatalogEnvironmentLabel(layout StateLayout) string {
@@ -129,7 +159,7 @@ func ReadEnvironmentCatalogAccess(layout StateLayout) (*EnvironmentCatalogAccess
 	}, nil
 }
 
-func bindingForConfig(cfg *Config) (*catalogEnvironmentBinding, error) {
+func bindingForConfig(cfg *Config) (*environmentCatalogCloudBinding, error) {
 	if cfg == nil {
 		return nil, nil
 	}
@@ -151,11 +181,13 @@ func bindingForConfig(cfg *Config) (*catalogEnvironmentBinding, error) {
 	if cloudID == "" {
 		return nil, nil
 	}
-	return &catalogEnvironmentBinding{
-		CloudOrigin:       normalizedCloudOrigin,
-		CloudID:           cloudID,
-		EnvPublicID:       envID,
-		AccessPointOrigin: normalizedAccessPointOrigin,
+	return &environmentCatalogCloudBinding{
+		CloudOrigin:            normalizedCloudOrigin,
+		CloudID:                cloudID,
+		EnvPublicID:            envID,
+		AccessPointOrigin:      normalizedAccessPointOrigin,
+		RemoteWebSupported:     true,
+		RemoteDesktopSupported: true,
 	}, nil
 }
 
@@ -208,16 +240,7 @@ func WriteEnvironmentCatalogRecord(layout StateLayout, cfg *Config, access *Envi
 		}
 	}
 
-	if binding != nil {
-		record.CurrentProviderBinding = &environmentCatalogProviderBinding{
-			CloudOrigin:            binding.CloudOrigin,
-			CloudID:                binding.CloudID,
-			EnvPublicID:            binding.EnvPublicID,
-			AccessPointOrigin:      binding.AccessPointOrigin,
-			RemoteWebSupported:     true,
-			RemoteDesktopSupported: true,
-		}
-	}
+	record.CurrentCloudBinding = binding
 
 	record.LocalHosting.StateDir = strings.TrimSpace(layout.StateDir)
 	record.LocalHosting.Owner = "agent"

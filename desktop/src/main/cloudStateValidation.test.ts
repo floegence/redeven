@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DesktopCloudStateError, validateDesktopCloudState } from './cloudStateValidation';
-import { createPlaintextSecretCodec, loadDesktopPreferences } from './desktopPreferences';
+import { createPlaintextSecretCodec, loadDesktopPreferences, saveDesktopPreferences } from './desktopPreferences';
 
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true }); });
@@ -14,6 +14,39 @@ async function fixture() {
 }
 
 describe('saved Cloud contract validation', () => {
+  it('opens the Runtime catalog with either writer spelling and saves only the canonical binding', async () => {
+    const fixtureFile = path.resolve(__dirname, '../../../spec/fixtures/runtime-local-catalog.json');
+    const canonical = JSON.parse(await fs.readFile(fixtureFile, 'utf8'));
+    const { current_cloud_binding: binding, ...environment } = canonical;
+    const options = await fixture();
+    await fs.mkdir(path.dirname(options.localEnvironmentFile));
+    const codec = createPlaintextSecretCodec();
+    for (const key of ['current_cloud_binding', 'current_provider_binding']) {
+      const raw = JSON.stringify({ ...environment, [key]: binding });
+      await fs.writeFile(options.localEnvironmentFile, raw);
+      const loaded = await loadDesktopPreferences(options, codec);
+      expect(await fs.readFile(options.localEnvironmentFile, 'utf8')).toBe(raw);
+      expect(loaded.local_environment).toMatchObject({ current_cloud_binding: binding, pinned: true, last_used_at_ms: 789 });
+      await saveDesktopPreferences(options, loaded, codec);
+      const saved = JSON.parse(await fs.readFile(options.localEnvironmentFile, 'utf8'));
+      expect(saved.current_cloud_binding).toEqual(binding);
+      expect(saved).not.toHaveProperty('current_provider_binding');
+      expect((await loadDesktopPreferences(options, codec)).local_environment.current_cloud_binding).toEqual(binding);
+    }
+    for (const invalid of [
+      { ...canonical, current_provider_binding: binding },
+      { ...environment, current_provider_binding: { ...binding, provider_origin: binding.cloud_origin } },
+      { ...environment, current_provider_binding: { ...binding, cloud_id: '' } },
+      { ...environment, current_provider_binding: { ...binding, cloud_origin: 'https://redeven.test/account' } },
+      { ...environment, local_hosting: {}, current_provider_binding: binding },
+    ]) {
+      const raw = JSON.stringify(invalid);
+      await fs.writeFile(options.localEnvironmentFile, raw);
+      await expect(loadDesktopPreferences(options, codec)).rejects.toMatchObject({ code: 'desktop_cloud_state_invalid' });
+      expect(await fs.readFile(options.localEnvironmentFile, 'utf8')).toBe(raw);
+    }
+  });
+
   it.each(['rcpp-v3', 'rcpp-v4', 'rcpp-v6'])('rejects %s without changing configuration or exposing secrets', async protocol => {
     const options = await fixture();
     await fs.mkdir(options.cloudDirectories[0], { recursive: true });

@@ -11,6 +11,29 @@ export class DesktopCloudStateError extends Error {
 
 const retiredFields = new Set(['provider_origin', 'provider_id', 'provider', 'current_provider_binding', 'provider_environments']);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isRuntimeCatalogOrigin(value: unknown): boolean {
+  return typeof value === 'string' && /^https:\/\/[^\s\\/?#@]+$/u.test(value) && URL.canParse(value);
+}
+
+function readLocalCatalog(record: Record<string, unknown>): Record<string, unknown> {
+  if (!Object.hasOwn(record, 'current_provider_binding')) return record;
+  const { current_provider_binding: previous, ...catalog } = record;
+  const runtimeOwned = catalog.schema_version === 1 && catalog.record_kind === 'local_environment' && catalog.id === 'local'
+    && isRecord(catalog.local_hosting) && catalog.local_hosting.owner === 'agent';
+  if (!runtimeOwned || Object.hasOwn(catalog, 'current_cloud_binding') || !isRecord(previous)) return record;
+  const completeSnapshot = Object.keys(previous).length === 6
+    && isRuntimeCatalogOrigin(previous.cloud_origin) && isRuntimeCatalogOrigin(previous.access_point_origin)
+    && typeof previous.cloud_id === 'string' && previous.cloud_id.trim() !== ''
+    && typeof previous.env_public_id === 'string' && previous.env_public_id.trim() !== ''
+    && previous.remote_web_supported === true && previous.remote_desktop_supported === true;
+  if (!completeSnapshot) return record;
+  return { ...catalog, current_cloud_binding: previous };
+}
+
 function validateRecord(value: unknown, file: string): void {
   if (!value || typeof value !== 'object') return;
   if (Array.isArray(value)) { for (const child of value) validateRecord(child, file); return; }
@@ -29,7 +52,7 @@ function validateRecord(value: unknown, file: string): void {
 export async function validateDesktopCloudState(options: {
   stateRoot: string; preferencesFile: string; secretsFile: string;
   localEnvironmentFile: string; cloudDirectories: readonly string[];
-}): Promise<void> {
+}): Promise<Record<string, unknown> | null> {
   const journal = path.join(options.stateRoot, 'maintenance', 'cloud-identity-migration.json');
   try {
     await fs.lstat(journal);
@@ -43,6 +66,7 @@ export async function validateDesktopCloudState(options: {
       }
     } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
+  let localCatalog: Record<string, unknown> | null = null;
   for (const file of files) {
     let raw: string;
     try { raw = await fs.readFile(file, 'utf8'); }
@@ -57,6 +81,12 @@ export async function validateDesktopCloudState(options: {
     if (record[versionField] != null && (!Number.isInteger(record[versionField]) || Number(record[versionField]) < 1 || Number(record[versionField]) > maxVersion)) {
       throw new DesktopCloudStateError(file, 'Unsupported saved Cloud state schema.');
     }
-    validateRecord(value, file);
+    if (file === options.localEnvironmentFile) {
+      localCatalog = readLocalCatalog(record);
+      validateRecord(localCatalog, file);
+    } else {
+      validateRecord(record, file);
+    }
   }
+  return localCatalog;
 }

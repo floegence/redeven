@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Environment library, registrations and card presentation
 tags: [desktop, environment, cloud, welcome]
 lifecycle: contract
-reviewed_at: "2026-11-28"
+reviewed_at: "2026-11-29"
 ---
 # Summary
 
@@ -17,6 +17,8 @@ Pair Local/SSH/WSL with Cloud only when Runtime ID, Cloud origin/ID and ENV ID a
 Cloud groups by signed-in account in a shared grid. Refresh serves normal/sync-failure states; expiry offers Sign in again. Either owner's pin makes the group Pinned; controls affect active owner only and explain another pin.
 
 ## Registration ownership
+Runtime and Desktop write the local catalog's optional Cloud display snapshot as `current_cloud_binding`. Both readers recognize the previous Go writer's `current_provider_binding` only on its schema-1, agent-owned `local` record with the complete Cloud snapshot. Reads keep the file intact and the next normal catalog write uses the canonical spelling. Conflicting keys and retired provider records remain unsupported. This correction preserves account credentials and confers no enrollment or access authority.
+
 Actions identify Local/Runtime target/URL/Gateway-member storage. Main serializes writes, immediately publishes committed snapshots and fences late probes/Open after removal. Explicit EnvironmentRegistrationRef, never renderer/placement inference, owns create/edit/rename/pin/remove. First WSL fills empty default; selection replaces, deletion clears atomically.
 
 Retired SSH-catalog migration matches destination/port/normalized root, transfers credentials/settings, retains target names and removes duplicate built-in Local projections without remote mutation. Remove decoder/journal only when catalog minimum excludes it. Launcher declares active_progress_surface(open/runtime_lifecycle/reinstall/gateway); Main/renderer consume it without another timeline.

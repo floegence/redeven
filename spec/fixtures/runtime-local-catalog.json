@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "record_kind": "local_environment",
+  "id": "local",
+  "label": "Local Environment",
+  "pinned": true,
+  "created_at_ms": 123,
+  "updated_at_ms": 456,
+  "last_used_at_ms": 789,
+  "preferred_open_route": "local_host",
+  "local_hosting": {
+    "owner": "agent",
+    "access": { "local_ui_protocol": "https", "local_ui_bind": "localhost:23998", "local_ui_password_configured": true }
+  },
+  "current_cloud_binding": {
+    "cloud_origin": "https://redeven.test",
+    "cloud_id": "example_control_plane",
+    "env_public_id": "env_demo",
+    "access_point_origin": "https://dev.redeven.test",
+    "remote_web_supported": true,
+    "remote_desktop_supported": true
+  }
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -68,7 +69,7 @@ func readCatalogEnvironmentFile(t *testing.T, path string) environmentCatalogFil
 	return file
 }
 
-func TestWriteEnvironmentCatalogRecordWritesLocalEnvironmentProviderBinding(t *testing.T) {
+func TestWriteEnvironmentCatalogRecordWritesLocalEnvironmentCloudBinding(t *testing.T) {
 	stateRoot := t.TempDir()
 	layout, err := LocalEnvironmentStateLayout(stateRoot)
 	if err != nil {
@@ -92,6 +93,7 @@ func TestWriteEnvironmentCatalogRecordWritesLocalEnvironmentProviderBinding(t *t
 	}
 
 	recordPath := filepath.Join(stateRoot, "catalog", "local-environment.json")
+	assertCatalogCloudBinding(t, recordPath)
 	record := readCatalogEnvironmentFile(t, recordPath)
 	if record.RecordKind != "local_environment" {
 		t.Fatalf("RecordKind = %q", record.RecordKind)
@@ -108,27 +110,78 @@ func TestWriteEnvironmentCatalogRecordWritesLocalEnvironmentProviderBinding(t *t
 	if !record.LocalHosting.Access.LocalUIPasswordConfigured {
 		t.Fatalf("LocalHosting.Access.LocalUIPasswordConfigured = false, want true")
 	}
-	if record.CurrentProviderBinding == nil {
-		t.Fatalf("CurrentProviderBinding = nil")
-	}
-	if record.CurrentProviderBinding.CloudOrigin != "https://redeven.test" {
-		t.Fatalf("CurrentProviderBinding.CloudOrigin = %q", record.CurrentProviderBinding.CloudOrigin)
-	}
-	if record.CurrentProviderBinding.AccessPointOrigin != "https://dev.redeven.test" {
-		t.Fatalf("CurrentProviderBinding.AccessPointOrigin = %q", record.CurrentProviderBinding.AccessPointOrigin)
-	}
-	if record.CurrentProviderBinding.CloudID != "example_control_plane" {
-		t.Fatalf("CurrentProviderBinding.CloudID = %q", record.CurrentProviderBinding.CloudID)
-	}
-	if record.CurrentProviderBinding.EnvPublicID != "env_demo" {
-		t.Fatalf("CurrentProviderBinding.EnvPublicID = %q", record.CurrentProviderBinding.EnvPublicID)
-	}
 	if _, err := os.Stat(filepath.Join(stateRoot, "catalog", "environments")); !os.IsNotExist(err) {
 		t.Fatalf("unexpected extra catalog directory, err=%v", err)
 	}
 }
 
-func TestWriteEnvironmentCatalogRecordKeepsLocalIdentityWithoutProviderID(t *testing.T) {
+func catalogFixture(t *testing.T) []byte {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", "spec", "fixtures", "runtime-local-catalog.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+func assertCatalogCloudBinding(t *testing.T, recordPath string) {
+	t.Helper()
+	body, err := os.ReadFile(recordPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, want map[string]any
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(catalogFixture(t), &want); err != nil {
+		t.Fatal(err)
+	}
+	if _, retired := got["current_provider_binding"]; retired || !reflect.DeepEqual(got["current_cloud_binding"], want["current_cloud_binding"]) {
+		t.Fatal("catalog does not carry the canonical Cloud binding")
+	}
+}
+
+func TestUpdateAccessOnPreviousRuntimeCatalog(t *testing.T) {
+	layout, err := LocalEnvironmentStateLayout(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(layout.StateRoot, "catalog", "local-environment.json")
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		t.Fatal(err)
+	}
+	previous := bytes.Replace(catalogFixture(t), []byte(`"current_cloud_binding"`), []byte(`"current_provider_binding"`), 1)
+	for _, invalid := range [][]byte{
+		bytes.Replace(previous, []byte(`"current_provider_binding"`), []byte(`"current_cloud_binding":null,"current_provider_binding"`), 1),
+		bytes.Replace(previous, []byte(`"cloud_origin"`), []byte(`"provider_origin"`), 1),
+	} {
+		if err := os.WriteFile(file, invalid, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := UpdateEnvironmentCatalogAccess(layout, EnvironmentCatalogAccess{LocalUIProtocol: LocalUIProtocolHTTP}); err == nil {
+			t.Fatal("overwrote unsupported catalog")
+		}
+		if after, err := os.ReadFile(file); err != nil || !bytes.Equal(after, invalid) {
+			t.Fatal("failed update changed the catalog")
+		}
+	}
+	if err := os.WriteFile(file, previous, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadEnvironmentCatalogAccess(layout); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := os.ReadFile(file); err != nil || !bytes.Equal(after, previous) {
+		t.Fatal("reading access modified the catalog")
+	}
+	if err := UpdateEnvironmentCatalogAccess(layout, EnvironmentCatalogAccess{LocalUIProtocol: LocalUIProtocolHTTP}); err != nil {
+		t.Fatal(err)
+	}
+	assertCatalogCloudBinding(t, file)
+}
+
+func TestWriteEnvironmentCatalogRecordKeepsLocalIdentityWithoutCloudID(t *testing.T) {
 	stateRoot := t.TempDir()
 	layout, err := LocalEnvironmentStateLayout(stateRoot)
 	if err != nil {
@@ -155,8 +208,8 @@ func TestWriteEnvironmentCatalogRecordKeepsLocalIdentityWithoutProviderID(t *tes
 	if record.RecordKind != "local_environment" {
 		t.Fatalf("RecordKind = %q", record.RecordKind)
 	}
-	if record.CurrentProviderBinding != nil {
-		t.Fatalf("CurrentProviderBinding = %#v, want nil", record.CurrentProviderBinding)
+	if record.CurrentCloudBinding != nil {
+		t.Fatalf("CurrentCloudBinding = %#v, want nil", record.CurrentCloudBinding)
 	}
 }
 
@@ -231,7 +284,7 @@ func TestWriteEnvironmentCatalogRecordReusesExistingLocalEnvironmentRecordProper
 		UpdatedAtMS:   456,
 		LastUsedAtMS:  789,
 		PreferredOpen: "remote_desktop",
-		CurrentProviderBinding: &environmentCatalogProviderBinding{
+		CurrentCloudBinding: &environmentCatalogCloudBinding{
 			CloudOrigin:            "https://redeven.test",
 			CloudID:                "redeven",
 			EnvPublicID:            "env_demo",
