@@ -69,8 +69,11 @@ await session.run(async () => {
     }, { width, theme });
     let firstHeight;
     for (const tabIndex of [0, 1]) {
-      await tabs.nth(tabIndex).click();
-      const row = card.getByRole('tabpanel').locator('[data-runtime-cloud-row]');
+      const tab = tabs.nth(tabIndex);
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      const panelID = await tab.getAttribute('aria-controls');
+      const row = card.locator(`[role="tabpanel"][id="${panelID}"] [data-runtime-cloud-row]:visible`);
       await row.waitFor();
       assert.match(await row.innerText(), /已连接/u);
       assert.equal(await card.getByRole('button', { name: '更换通路' }).count(), 0);
