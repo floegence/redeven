@@ -552,6 +552,7 @@ export class DefaultDesktopSSHTransportManager implements DesktopSSHTransportMan
       }
     });
     const deadline = this.deps.now() + Math.max(1, readyTimeoutMs);
+    let lastCheckStderr = '';
     for (;;) {
       if (!processAlive(master)) {
         throw transportUnavailableError(
@@ -559,25 +560,29 @@ export class DefaultDesktopSSHTransportManager implements DesktopSSHTransportMan
           entry.masterStderr,
         );
       }
-      const check = await this.runProcess(entry, [
-        ...sharedArgs(entry),
-        '-O', 'check',
-        ...targetArgs(entry.target),
-      ], undefined, undefined, undefined, Math.max(1, deadline - this.deps.now()));
-      if (check.exit_code === 0 && processAlive(master)) {
-        return;
+      const remainingMs = deadline - this.deps.now();
+      if (remainingMs <= 0) break;
+      try {
+        const check = await this.runProcess(entry, [
+          ...sharedArgs(entry),
+          '-O', 'check',
+          ...targetArgs(entry.target),
+        ], undefined, undefined, undefined, remainingMs);
+        if (check.exit_code === 0 && processAlive(master)) return;
+        if (compact(check.stderr)) lastCheckStderr = check.stderr;
+      } catch (error) {
+        if (!(error instanceof DesktopSSHCommandTimeoutError)) throw error;
+        if (compact(error.stderr)) lastCheckStderr = error.stderr;
+        break;
       }
-      if (this.deps.now() >= deadline) {
-        master.kill('SIGTERM');
-        throw transportUnavailableError(
-          `Timed out waiting for SSH control connection to "${desktopSSHAuthority(entry.target)}".`,
-          compact(check.stderr) !== ''
-            ? `[ssh -O check]\n${check.stderr}`
-            : entry.masterStderr,
-        );
-      }
-      await delay(this.deps, this.readyPollMs);
+      const waitMs = Math.min(this.readyPollMs, deadline - this.deps.now());
+      if (waitMs > 0) await delay(this.deps, waitMs);
     }
+    master.kill('SIGTERM');
+    throw transportUnavailableError(
+      `Timed out waiting for SSH control connection to "${desktopSSHAuthority(entry.target)}".`,
+      [entry.masterStderr, lastCheckStderr && `[ssh -O check]\n${lastCheckStderr}`].filter(Boolean).join('\n'),
+    );
   }
 
   private async verifyTransport(entry: TransportEntry, generation: number, timeoutMs = 5_000): Promise<SSHTransportVerification> {
