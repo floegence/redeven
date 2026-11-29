@@ -12,6 +12,7 @@ export function assertStableTraversal(audit) {
   assert.equal(audit.details, 0, 'Unopened tool or message detail fetched');
   assert.equal(audit.flatReads, 0, 'Flat history read during sibling traversal');
   assert.ok(audit.pairedFrames > 0 && audit.maxSpacingDrift <= 1, 'Common on-screen reading anchors changed their relative distance');
+  assert.ok(audit.maxInputDrift <= 1, 'Reading anchors moved beyond the native wheel input');
   assert.ok(audit.proseFrames > 0, 'Traversal never held a visible text range across frames');
   assert.equal(audit.lostText, 0, 'Visible characters disappeared or changed without user action');
   assert.ok(audit.settledFrames > 0 && audit.maxSettledDrift <= 1, 'Settled reading anchor moved');
@@ -38,7 +39,7 @@ export async function measureClosedHistory(page) {
   try {
     await viewport.evaluate(element => {
       const disclosures = '.flower-turn-summary-button[aria-expanded="true"],.flower-tool-sequence-toggle[aria-expanded="true"]';
-      const audit = window.flowerClosedTraversal = { frames: 0, turns: new Set(), expanded: 0, pairedFrames: 0, proseFrames: 0, lostText: 0, lostSamples: [], maxSpacingDrift: 0, settledFrames: 0, maxSettledDrift: 0, sampleIdle: false, stopped: false };
+      const audit = window.flowerClosedTraversal = { frames: 0, turns: new Set(), expanded: 0, pairedFrames: 0, proseFrames: 0, lostText: 0, lostSamples: [], maxSpacingDrift: 0, maxInputDrift: 0, inputSample: null, remainingInput: 0, settledFrames: 0, maxSettledDrift: 0, sampleIdle: false, stopped: false };
       let previous = new Map(), text = [], wasIdle = false, lastScroll = element.scrollTop;
       const sample = () => {
         if (audit.stopped) return;
@@ -58,8 +59,8 @@ export async function measureClosedHistory(page) {
         for (const anchor of text) {
           const rect = anchor.range.getBoundingClientRect();
           if (!anchor.node.isConnected || !rect.height || anchor.range.toString() !== anchor.value) {
-            const expected = anchor.top - scrollDelta;
-            if (expected > 0 && expected < bounds.height - anchor.height) {
+            const expected = anchor.top + audit.remainingInput;
+            if (anchor.top > 0 && expected < bounds.height - anchor.height) {
               audit.lostText++;
               if (audit.lostSamples.length < 12) {
                 const row = element.querySelector(`[data-flower-reading-node="${CSS.escape(anchor.key)}"]`);
@@ -69,8 +70,8 @@ export async function measureClosedHistory(page) {
                   viewport: bounds.height, scrollDelta, before: anchor.top, expected, sameValue: anchor.range.toString() === anchor.value, rangeHeight: rect.height });
               }
             }
-          } else if (rect.bottom > bounds.top && rect.top < bounds.bottom) {
-            visibleText = true;
+          } else {
+            visibleText ||= rect.bottom > bounds.top && rect.top < bounds.bottom;
             deltas.push(rect.top - bounds.top - anchor.top);
           }
         }
@@ -89,7 +90,18 @@ export async function measureClosedHistory(page) {
           const rowBox = row?.getBoundingClientRect();
           text.push({ range, node, value, top: rect.top - bounds.top, height: rect.height, key: row?.dataset.flowerReadingNode ?? '', row, rowTop: rowBox && rowBox.top - bounds.top, rowHeight: rowBox?.height });
         }
-        for (const [key, top] of current) if (previous.has(key)) deltas.push(top - previous.get(key));
+        for (const [title, top] of previous) {
+          if (title.isConnected && title.getBoundingClientRect().height) deltas.push(title.getBoundingClientRect().top - bounds.top - top);
+        }
+        if (deltas.length) {
+          const minimum = Math.min(...deltas), maximum = Math.max(...deltas);
+          const excess = Math.max(-minimum, maximum - audit.remainingInput);
+          if (excess > audit.maxInputDrift) {
+            audit.maxInputDrift = excess;
+            audit.inputSample = { frame: audit.frames, available: audit.remainingInput, minimum, maximum, scrollDelta };
+          }
+          audit.remainingInput = Math.max(0, audit.remainingInput - Math.max(0, maximum));
+        }
         if (deltas.length > 1) {
           audit.pairedFrames++;
           audit.maxSpacingDrift = Math.max(audit.maxSpacingDrift, Math.max(...deltas) - Math.min(...deltas));
@@ -107,16 +119,18 @@ export async function measureClosedHistory(page) {
     assert.ok(box?.height > 0);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let step = 0; step < 360; step++) {
-      await page.mouse.wheel(0, -300);
+      const pixels = 300;
+      await page.evaluate(distance => { window.flowerClosedTraversal.remainingInput = distance; }, pixels);
+      await page.mouse.wheel(0, -pixels);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (network.rootPages && await viewport.evaluate(element => window.flowerClosedTraversal.turns.size >= 20 || element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]'))) break;
     }
     await page.waitForTimeout(300);
-    await page.evaluate(() => { window.flowerClosedTraversal.sampleIdle = true; });
+    await page.evaluate(() => { window.flowerClosedTraversal.sampleIdle = true; window.flowerClosedTraversal.remainingInput = 0; });
     await page.waitForTimeout(500);
     return { ...network, reachedStart: await viewport.evaluate(element => element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]')), ...await page.evaluate(() => {
-      const { turns, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
-      return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, settledFrames, maxSettledDrift };
+      const { turns, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
+      return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift };
     }) };
   } finally {
     page.off('request', observe);
