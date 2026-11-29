@@ -119,6 +119,7 @@
     "readyNoticeDescription": "Flower est maintenant disponible.",
     "workspaceAvailable": "Les fichiers et les terminaux restent accessibles pendant la préparation.",
     "states": {
+      "statusUnknownDescription": "Flower n’a pas pu confirmer son état. Vérifiez votre connexion et réessayez.",
       "unavailableTitle": "Préparation de Flower",
       "unavailableDescription": "Vérification que les conversations existantes peuvent être utilisées en toute sécurité. Aucune action n’est requise.",
       "inspectingTitle": "Préparation de Flower",

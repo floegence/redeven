@@ -86,7 +86,7 @@ function presentationActions(
   if (snapshot.state === 'stopped') return canRetryGeneration ? { primaryAction: 'retry', secondaryAction: 'show_diagnostics' } : { primaryAction: 'show_diagnostics' };
   if (snapshot.stoppable && canRetryGeneration) return { primaryAction: 'stop' };
   if (snapshot.state !== 'blocked') return {};
-  if (snapshot.retry_reason === 'readiness_request_timeout') return { primaryAction: 'refresh', secondaryAction: 'show_diagnostics' };
+  if (snapshot.requestFailure || snapshot.retry_reason === 'readiness_request_timeout') return { primaryAction: 'refresh', secondaryAction: 'show_diagnostics' };
   const canRetry = canRetryGeneration && snapshot.retryable && snapshot.safe_to_retry;
   switch (snapshot.reason_code) {
     case 'temporarily_blocked':
@@ -121,6 +121,12 @@ function stateCopy(snapshot: AIReadinessSnapshot): Readonly<{
   description: TranslationKey;
   tone: AIReadinessPresentation['tone'];
 }> {
+  if (snapshot.requestFailure === 'access') {
+    return { title: 'accessGate.resumeBlockedTitle', description: 'accessGate.resumeBlockedDescription', tone: 'warning' };
+  }
+  if (snapshot.requestFailure === 'unavailable' || snapshot.reason_code === 'ai_readiness_contract_error') {
+    return { title: 'aiReadiness.states.temporarilyUnavailableTitle', description: 'aiReadiness.states.statusUnknownDescription', tone: 'warning' };
+  }
   if (snapshot.retry_reason === 'readiness_request_timeout') {
     return { title: 'aiReadiness.states.temporarilyUnavailableTitle', description: 'aiReadiness.states.temporarilyUnavailableDescription', tone: 'warning' };
   }
@@ -163,16 +169,15 @@ function stateCopy(snapshot: AIReadinessSnapshot): Readonly<{
 
   switch (snapshot.reason_code) {
     case 'temporarily_blocked':
-    case 'store_io_error':
     case 'cancelled':
+    case 'contract_error':
     case 'ai_service_startup_error':
-      return { title: 'aiReadiness.states.needsCheckTitle', description: 'aiReadiness.states.needsCheckDescription', tone: 'danger' };
+      return { title: 'aiReadiness.states.temporarilyUnavailableTitle', description: 'aiReadiness.states.temporarilyUnavailableDescription', tone: 'warning' };
     case 'update_required':
       return { title: 'aiReadiness.states.updateRequiredTitle', description: 'aiReadiness.states.updateRequiredDescription', tone: 'warning' };
     case 'unsupported_store':
+    case 'store_io_error':
     case 'store_integrity_error':
-    case 'contract_error':
-    case 'ai_readiness_contract_error':
       return { title: 'aiReadiness.states.needsCheckTitle', description: 'aiReadiness.states.needsCheckDescription', tone: 'danger' };
     case 'environment_permission_error':
       return { title: 'aiReadiness.states.permissionTitle', description: 'aiReadiness.states.permissionDescription', tone: 'warning' };
@@ -200,7 +205,7 @@ export function createAIReadinessPresentation(
     tone: copy.tone,
     title: text(i18n, copy.title),
     description: text(i18n, copy.description),
-    dataStatement: dataStatement(snapshot, i18n),
+    dataStatement: snapshot.requestFailure || snapshot.reason_code === 'ai_readiness_contract_error' ? '' : dataStatement(snapshot, i18n),
     ...(snapshot.state === 'degraded' ? { primaryAction: 'review_issues' as const } : presentationActions(snapshot, options.canRetryGeneration !== false)),
     diagnosticRows: rows,
     diagnosticText: rows.map((row) => `${row.label}: ${row.value}`).join('\n'),

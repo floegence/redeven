@@ -859,11 +859,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const accessPasswordRequired = createMemo(() => Boolean(accessStatus()?.password_required));
   const accessServerUnlocked = createMemo(() => Boolean(accessStatus()?.unlocked));
   const accessPending = createMemo(() => !accessChecked());
-  const readinessAccessGranted = createMemo(() => {
-    if (accessPending()) return false;
-    if (!accessPasswordRequired() || accessServerUnlocked()) return true;
-    return !isLocalMode() && Boolean(String(accessResumeToken() ?? '').trim());
-  });
+  const [accessResumeClient, setAccessResumeClient] = createSignal<unknown>(null);
   const [accessRecoveryBusy, setAccessRecoveryBusy] = createSignal(false);
   const [authenticationRevision, setAuthenticationRevision] = createSignal(0);
   const accessLocked = createMemo(() => {
@@ -882,6 +878,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return 'ready';
   });
   const accessGateVisible = createMemo(() => accessGatePhase() !== 'ready');
+  const authorizedSession = createMemo(() => {
+    if (accessPending() || accessLocked() || accessRecoveryBusy() || !accessChannelReady() || protocol.status() !== 'connected') return null;
+    const client = protocol.session?.();
+    return client && accessResumeClient() === client ? client : null;
+  });
   const accessRecoverable = createMemo(() => accessPasswordRequired() && !accessPending() && !accessLocked());
   const accessRetryDuration = () => formatAccessUnlockRetryAfter(accessRetryRemainingMs(), {
     minute: i18n.t('accessGate.minuteAbbreviation'),
@@ -1143,13 +1144,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     autoStart: false,
     initialPaused: true,
   });
-  let aiReadinessAccessible = false;
-  createEffect(() => {
-    const accessible = readinessAccessGranted() && protocol.status() === 'connected';
-    if (accessible && !aiReadinessAccessible) void aiReadinessController.resume();
-    if (!accessible && aiReadinessAccessible) aiReadinessController.pause();
-    aiReadinessAccessible = accessible;
-  });
+  createEffect(on(authorizedSession, (client, previous) => {
+    if (previous) aiReadinessController.pause();
+    if (client) void aiReadinessController.resume();
+  }));
   let announcedLongStartupReadySequence = 0;
   createEffect(() => {
     const sequence = aiReadinessController.longStartupReadySequence();
@@ -3391,7 +3389,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     openSurface('ai', { focus: true, openStrategy: 'focus_latest_or_create' });
   };
 
-  const [accessResumeClient, setAccessResumeClient] = createSignal<unknown>(null);
   let accessRecoverySeq = 0;
   let accessResumeInFlight: { key: number; promise: Promise<void> } | null = null;
 
@@ -6172,10 +6169,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           return setPluginPin(menu.placement, menu.inventoryKey, false);
         }}
       />
-      <TerminalSettingsAttachmentsProvider><TerminalSessionCatalogProvider accessReady={
-        !accessGateVisible() && !accessRecoveryBusy() && accessChannelReady()
-        && protocol.status() === 'connected' && accessResumeClient() === protocol.session?.()
-      }>
+      <TerminalSettingsAttachmentsProvider><TerminalSessionCatalogProvider accessReady={Boolean(authorizedSession())}>
         <DownloadContext.Provider value={downloadManager}>
         <FileBrowserSurfaceContext.Provider value={fileBrowserSurfaceContextValue}>
           <FilePreviewContext.Provider value={filePreviewContextValue}>

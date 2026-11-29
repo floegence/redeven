@@ -11481,7 +11481,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-10-25",
+        "reviewed_at": "2026-11-29",
         "tags": [
           "flower",
           "readiness",
@@ -11492,15 +11492,15 @@
         "title": "Flower startup and recovery presentation",
         "type": "Interaction Contract"
       },
-      "body_length": 2333,
+      "body_length": 2425,
       "summary": "Both carriers project one readiness owner and typed Stop/Retry, retaining drafts/navigation. Close failure needs restart; contradictory facts are nonretryable. Activity, Workbench and Settings share readiness. After Runtime readiness, retain Flower loading until the first authoritative list page or selected detail is applied. Confirmed empty lists admit; empty partial-ready envelopes do not. Remaining pages load progressively. Embedded conversations wait only for their own detail.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Before admission hide stale content, composer and suggestions. Start readiness HTTP only after secure connection. Slow connected reads stay loading until response or owner cancellation; disconnect/relock cancels. Use current protocol permission snapshot, not unlock UI, for revocation. Terminal failure stops loading and offers the typed localized action; no extra timer or controller.\n\nCollapsed companion shows preparation/failure or initial list/detail loading in one status control. On desktop the [header island](../ui/flower-activity-companion.md#desktop-header-island) remains in the titlebar even in Terminal. Click/keyboard opens details, never automatic retry, Stop or expansion. Keep close and explicit recovery accessible.\n\nAfter admission retain transcript, drafts, navigation and selection on refresh/reconnect. [Message continuity](../ui/flower-live-timeline.md) owns live growth; body locators never restart initial loading. Historical preparation preserves operational generation; thread-local failure leaves New chat/navigation available. Only oldest snapshot stores may wait for identity scan before admission. Unconfirmed, failed or revoked permissions block writes; show progress totals only when known.",
-          "char_count": 1224
+          "body": "Before admission hide stale content, composer and suggestions. Start the first readiness read when the current protocol session confirms access. Replacing or relocking the session cancels its reads and discards late results. Slow authorized reads stay loading until response or cancellation. A failed request offers a read-only status check. Access failures show session guidance. Only a validated Runtime snapshot can authorize a preparation retry or report a storage failure.\n\nCollapsed companion shows preparation/failure or initial list/detail loading in one status control. On desktop the [header island](../ui/flower-activity-companion.md#desktop-header-island) remains in the titlebar even in Terminal. Click/keyboard opens details, never automatic retry, Stop or expansion. Keep close and explicit recovery accessible.\n\nAfter admission retain transcript, drafts, navigation and selection on refresh/reconnect. [Message continuity](../ui/flower-live-timeline.md) owns live growth; body locators never restart initial loading. Historical preparation preserves operational generation; thread-local failure leaves New chat/navigation available. Only oldest snapshot stores may wait for identity scan before admission. Unconfirmed, failed or revoked permissions block writes; show progress totals only when known.",
+          "char_count": 1316
         },
         {
           "id": "boundaries",
@@ -26305,5 +26305,5 @@
       ]
     }
   ],
-  "source_sha256": "099fb6c51f3056a133eb27697c4ba8ffb09565a02a667401add8f799bf307a22"
+  "source_sha256": "7490a3ed312036f4922fe77e130ab84f5a1e9e0783d9b0785ed5c7295472d39b"
 }

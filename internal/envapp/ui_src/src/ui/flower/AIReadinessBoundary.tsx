@@ -184,7 +184,7 @@ export function AIReadinessBoundary(props: AIReadinessBoundaryProps) {
   const actionLabel = (action: AIReadinessAction): string => {
     switch (action) {
       case 'stop': return i18n.t('aiReadiness.startup.stop');
-      case 'refresh': return i18n.t('common.actions.refresh');
+      case 'refresh': return props.controller.snapshot().requestFailure ? i18n.t('aiReadiness.actions.retry') : i18n.t('common.actions.refresh');
       case 'retry':
         return props.controller.retryPending()
           ? i18n.t('aiReadiness.actions.retrying')
@@ -333,7 +333,7 @@ export function AIReadinessBoundary(props: AIReadinessBoundaryProps) {
             <Show when={busy() && (props.controller.snapshot().work_total ?? 0) > 0}>
               <p class="ai-readiness-elapsed" aria-live="polite">{i18n.t('aiReadiness.startup.progress', { completed: props.controller.snapshot().work_completed ?? 0, total: props.controller.snapshot().work_total ?? 0 })}</p>
             </Show>
-            <Show when={!busy() && projection().dataStatement !== projection().description}>
+            <Show when={!busy() && projection().dataStatement && projection().dataStatement !== projection().description}>
               <div class="ai-readiness-data-statement">
                 <ShieldCheck class="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{projection().dataStatement}</span>
@@ -383,7 +383,7 @@ export function AIReadinessBoundary(props: AIReadinessBoundaryProps) {
                   <Show when={busy()}>
                     <div class="ai-readiness-diagnostics__context">
                       <p>{projection().description}</p>
-                      <Show when={projection().dataStatement !== projection().description}>
+                      <Show when={projection().dataStatement && projection().dataStatement !== projection().description}>
                         <p>{projection().dataStatement}</p>
                       </Show>
                       <Show when={!longBusy()}>

@@ -119,6 +119,7 @@
     "readyNoticeDescription": "Flower теперь доступен.",
     "workspaceAvailable": "Во время подготовки файлы и терминалы остаются доступны.",
     "states": {
+      "statusUnknownDescription": "Flower не удалось подтвердить своё состояние. Проверьте подключение и попробуйте снова.",
       "unavailableTitle": "Подготовка Flower",
       "unavailableDescription": "Проверяется безопасная доступность существующих диалогов. Ничего делать не нужно.",
       "inspectingTitle": "Подготовка Flower",

@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Flower startup and recovery presentation
 tags: [flower, startup, readiness, recovery, ui]
 lifecycle: contract
-reviewed_at: "2026-10-25"
+reviewed_at: "2026-11-29"
 ---
 # Summary
 
@@ -11,7 +11,7 @@ Both carriers project one readiness owner and typed Stop/Retry, retaining drafts
 
 # Contract
 
-Before admission hide stale content, composer and suggestions. Start readiness HTTP only after secure connection. Slow connected reads stay loading until response or owner cancellation; disconnect/relock cancels. Use current protocol permission snapshot, not unlock UI, for revocation. Terminal failure stops loading and offers the typed localized action; no extra timer or controller.
+Before admission hide stale content, composer and suggestions. Start the first readiness read when the current protocol session confirms access. Replacing or relocking the session cancels its reads and discards late results. Slow authorized reads stay loading until response or cancellation. A failed request offers a read-only status check. Access failures show session guidance. Only a validated Runtime snapshot can authorize a preparation retry or report a storage failure.
 
 Collapsed companion shows preparation/failure or initial list/detail loading in one status control. On desktop the [header island](../ui/flower-activity-companion.md#desktop-header-island) remains in the titlebar even in Terminal. Click/keyboard opens details, never automatic retry, Stop or expansion. Keep close and explicit recovery accessible.
 

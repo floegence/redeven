@@ -1219,10 +1219,6 @@ vi.mock('./services/controlplaneApi', () => ({
   unlockLocalAccess: unlockLocalAccessMock,
   waitForLocalPluginSessionReady: waitForLocalPluginSessionReadyMock,
 }));
-vi.mock('./accessResume', () => ({
-  consumeAccessResumeTokenFromWindow: () => '',
-}));
-
 vi.mock('./icons/FlowerIcon', () => ({ FlowerIcon: () => <span /> }));
 vi.mock('./workbench/EnvWorkbenchPage', () => ({
   EnvWorkbenchPage: (props: any) => {
@@ -7045,14 +7041,16 @@ describe('EnvAppShell remote access gate', () => {
     }
   });
 
-  it('waits for the secure session before refreshing AI readiness after remote unlock', async () => {
+  it.each(['password', 'handoff'] as const)('reads Flower readiness once per authorized remote channel after %s entry', async (entry) => {
     getLocalRuntimeMock.mockResolvedValue(null);
     getEnvPublicIDFromSessionMock.mockReturnValue('env_demo');
-    const connectDeferred = deferred<void>();
-    connectMock.mockImplementationOnce(async () => {
-      publishProtocolSnapshot({ state: 'connecting', attempt: protocolSnapshot.attempt + 1 });
-      await connectDeferred.promise;
-    });
+    if (entry === 'handoff') window.history.replaceState(null, '', '#redeven_access_resume=fixture');
+    const firstResume = deferred<void>();
+    const replacementResume = deferred<void>();
+    accessStatusMock.mockResolvedValue({ passwordRequired: true, unlocked: false });
+    accessResumeMock.mockImplementationOnce(() => firstResume.promise).mockImplementationOnce(() => replacementResume.promise);
+    const retiredRead = deferred<Record<string, unknown>>();
+    fetchLocalApiJSONMock.mockImplementationOnce(() => retiredRead.promise);
 
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -7064,39 +7062,48 @@ describe('EnvAppShell remote access gate', () => {
       await flushAsync();
       expect(fetchLocalApiJSONMock).not.toHaveBeenCalled();
 
-      const input = host.querySelector('input[type="password"]') as HTMLInputElement;
-      input.value = 'secret';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      host.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-
-      await flushUntil(() => protocolSnapshot.state === 'connecting');
-
-      expect(unlockEnvAppAccessMock).toHaveBeenCalledWith('secret');
-      expect(protocolSnapshot.state).toBe('connecting');
-      expect(accessResumeMock).not.toHaveBeenCalled();
+      if (entry === 'password') {
+        const input = host.querySelector('input[type="password"]') as HTMLInputElement;
+        input.value = 'secret';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+      await flushUntil(() => accessResumeMock.mock.calls.length === 1);
+      expect(protocolSnapshot.state).toBe('connected');
       expect(host.textContent).toContain('Preparing secure session');
-      expect(host.querySelector('[data-testid="workbench-page"]')).toBeNull();
       expect(fetchLocalApiJSONMock).not.toHaveBeenCalled();
-      publishProtocolConnected();
-      await flushUntil(() => fetchLocalApiJSONMock.mock.calls.length > 0);
-      expect(fetchLocalApiJSONMock).toHaveBeenCalledWith(
+      firstResume.resolve();
+      await flushUntil(() => fetchLocalApiJSONMock.mock.calls.length === 1);
+      expect(fetchLocalApiJSONMock).toHaveBeenLastCalledWith(
         '/_redeven_proxy/api/ai/readiness',
         expect.objectContaining({ method: 'GET', signal: expect.any(AbortSignal) }),
       );
+      const retiredSignal = fetchLocalApiJSONMock.mock.calls[0][1].signal as AbortSignal;
+      publishProtocolWaiting(new Error('disconnected'));
+      await flushAsync();
+      expect(retiredSignal.aborted).toBe(true);
+      publishProtocolConnected('replacement-channel');
+      await flushUntil(() => accessResumeMock.mock.calls.length === 2);
+      expect(fetchLocalApiJSONMock).toHaveBeenCalledTimes(1);
+      replacementResume.resolve();
+      await flushUntil(() => fetchLocalApiJSONMock.mock.calls.length === 2);
+      retiredRead.resolve({ state: 'inspecting', retryable: false, safe_to_retry: false });
+      await flushAsync();
+      expect(fetchLocalApiJSONMock).toHaveBeenCalledTimes(2);
     } finally {
-      connectDeferred.resolve();
+      firstResume.resolve();
+      replacementResume.resolve();
+      retiredRead.resolve({});
       dispose();
     }
   });
 
-  it('pauses pending AI readiness across remote relock and refreshes once after regrant', async () => {
+  it('keeps Flower readiness paused through denied remote access and reads once after regrant', async () => {
     vi.useFakeTimers();
     getLocalRuntimeMock.mockResolvedValue(null);
     getEnvPublicIDFromSessionMock.mockReturnValue('env_demo');
     getEnvAppAccessStatusMock.mockReset().mockResolvedValue({ password_required: true, unlocked: false });
-    const lateReadiness = deferred<Record<string, unknown>>();
     fetchLocalApiJSONMock.mockReset()
-      .mockImplementationOnce(() => lateReadiness.promise)
       .mockResolvedValue({
         state: 'ready',
         reason_code: '',
@@ -7124,28 +7131,23 @@ describe('EnvAppShell remote access gate', () => {
       firstInput.value = 'secret';
       firstInput.dispatchEvent(new Event('input', { bubbles: true }));
       host.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      await flushUntil(() => fetchLocalApiJSONMock.mock.calls.length === 1 && accessResumeMock.mock.calls.length === 1, 40);
+      await flushUntil(() => accessResumeMock.mock.calls.length === 1, 40);
+      expect(fetchLocalApiJSONMock).not.toHaveBeenCalled();
 
       resumeFailure.resolve();
       await flushUntil(() => host.textContent?.includes('Unlock runtime') ?? false, 40);
-      lateReadiness.resolve({
-        state: 'inspecting',
-        reason_code: '',
-        retryable: false,
-        safe_to_retry: false,
-      });
       await flushAsync();
       await vi.advanceTimersByTimeAsync(5_000);
-      expect(fetchLocalApiJSONMock).toHaveBeenCalledTimes(1);
+      expect(fetchLocalApiJSONMock).not.toHaveBeenCalled();
 
       const secondInput = host.querySelector('input[type="password"]') as HTMLInputElement;
       secondInput.value = 'secret-again';
       secondInput.dispatchEvent(new Event('input', { bubbles: true }));
       host.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      await flushUntil(() => fetchLocalApiJSONMock.mock.calls.length === 2, 40);
+      await flushUntil(() => fetchLocalApiJSONMock.mock.calls.length === 1, 40);
 
       expect(unlockEnvAppAccessMock).toHaveBeenLastCalledWith('secret-again');
-      expect(fetchLocalApiJSONMock).toHaveBeenCalledTimes(2);
+      expect(fetchLocalApiJSONMock).toHaveBeenCalledTimes(1);
     } finally {
       dispose();
     }

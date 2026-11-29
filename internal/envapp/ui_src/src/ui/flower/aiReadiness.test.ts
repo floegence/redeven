@@ -256,9 +256,13 @@ describe('createAIReadinessController', () => {
     retryController.dispose();
   });
 
-  it('maps a synchronous request throw through the readiness failure boundary', async () => {
+  it.each([
+    [new Error('transport failure'), 'unavailable'],
+    [new LocalApiError({ message: 'locked', status: 423 }), 'access'],
+    [new LocalApiError({ message: 'upstream unavailable', status: 503 }), 'unavailable'],
+  ] as const)('keeps a failed request separate from the store status (%s)', async (error, failure) => {
     const request = vi.fn(() => {
-      throw new Error('synchronous transport failure');
+      throw error;
     });
     const controller = createAIReadinessController({ request, visibilitySource: null });
 
@@ -266,7 +270,8 @@ describe('createAIReadinessController', () => {
 
     expect(controller.snapshot()).toEqual({
       state: 'blocked',
-      reason_code: 'ai_readiness_contract_error',
+      reason_code: '',
+      requestFailure: failure,
       retryable: false,
       safe_to_retry: false,
     });

@@ -114,6 +114,14 @@ describe('AIReadinessBoundary', () => {
     expect(fixture.host.textContent).not.toContain('Prepare again');
     fixture.dispose();
   });
+  it.each(['access', 'unavailable'] as const)('checks status without replaying preparation after a failed %s request', (requestFailure) => {
+    const fixture = mount(snapshot('', { requestFailure }));
+    buttonWithText(fixture.host, 'Check again').click();
+    expect(fixture.refresh).toHaveBeenCalledOnce();
+    expect(fixture.retry).not.toHaveBeenCalled();
+    expect(fixture.host.textContent).not.toContain('Agent data needs checking');
+    fixture.dispose();
+  });
   it.each([
     'unavailable',
     'inspecting',

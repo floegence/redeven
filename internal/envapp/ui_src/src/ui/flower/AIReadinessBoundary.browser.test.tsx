@@ -344,10 +344,12 @@ describe('AIReadinessBoundary browser layout', () => {
     [blockedReason('store_integrity_error'), 'Agent data needs checking'],
     [blockedReason('environment_permission_error'), 'Redeven cannot access Agent data'],
     [blockedReason('store_io_error'), 'Agent data needs checking'],
-    [blockedReason('cancelled'), 'Agent data needs checking'],
-    [blockedReason('contract_error'), 'Agent data needs checking'],
-    [blockedReason('ai_service_startup_error'), 'Agent data needs checking'],
-    [blockedReason('ai_readiness_contract_error'), 'Agent data needs checking'],
+    [blockedReason('cancelled'), 'Agent is temporarily unavailable'],
+    [blockedReason('contract_error'), 'Agent is temporarily unavailable'],
+    [blockedReason('ai_service_startup_error'), 'Agent is temporarily unavailable'],
+    [blockedReason('ai_readiness_contract_error'), 'Agent is temporarily unavailable'],
+    [blockedReason('', { requestFailure: 'access' }), 'Secure session needs attention'],
+    [blockedReason('', { requestFailure: 'unavailable' }), 'Agent is temporarily unavailable'],
   ] as const)('renders a nonblank, non-overflowing desktop state for %s', async (snapshot, title) => {
     await page.viewport(1280, 720);
     const host = mount(snapshot);
@@ -359,9 +361,13 @@ describe('AIReadinessBoundary browser layout', () => {
     expect(surface.scrollWidth).toBeLessThanOrEqual(surface.clientWidth + 1);
     const titleRect = host.querySelector<HTMLElement>('.ai-readiness-title')!.getBoundingClientRect();
     const descriptionRect = host.querySelector<HTMLElement>('.ai-readiness-description')!.getBoundingClientRect();
-    const dataRect = host.querySelector<HTMLElement>('.ai-readiness-data-statement')!.getBoundingClientRect();
     expect(titleRect.bottom).toBeLessThanOrEqual(descriptionRect.top + 1);
-    expect(descriptionRect.bottom).toBeLessThanOrEqual(dataRect.top + 1);
+    const statement = host.querySelector<HTMLElement>('.ai-readiness-data-statement');
+    if (snapshot.requestFailure || snapshot.reason_code === 'ai_readiness_contract_error') {
+      expect(statement).toBeNull();
+    } else {
+      expect(descriptionRect.bottom).toBeLessThanOrEqual(statement!.getBoundingClientRect().top + 1);
+    }
     await expectAuditedVisualEvidence(1280, 720);
   });
 

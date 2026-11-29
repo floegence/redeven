@@ -798,6 +798,7 @@ export const enUS = defineDictionary({
     },
     states: {
       unavailableTitle: 'Getting Flower ready',
+      statusUnknownDescription: 'Flower could not confirm its status. Check your connection and try again.',
       unavailableDescription: 'Confirming that existing conversations are ready to use. No action is needed.',
       inspectingTitle: 'Getting Flower ready',
       inspectingDescription: 'Confirming that existing conversations are ready to use. No action is needed.',

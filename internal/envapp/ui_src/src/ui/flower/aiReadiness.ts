@@ -1,7 +1,7 @@
 import { createSignal, getOwner, onCleanup, type Accessor } from 'solid-js';
 import { withFlowerReadDeadline } from '../../../../../flower_ui/src/requestDeadline';
 
-import { fetchSessionJSON } from '../services/sessionHTTP';
+import { fetchSessionJSON, isSessionEventAuthorizationError } from '../services/sessionHTTP';
 import { LocalApiError } from '../services/localApi';
 
 export type AIReadinessState =
@@ -52,6 +52,7 @@ export type AIReadinessSnapshot = Readonly<{
   work_completed?: number;
   work_total?: number;
   retry_reason?: string;
+  requestFailure?: 'access' | 'unavailable';
 }>;
 
 export type AIReadinessController = Readonly<{
@@ -362,7 +363,14 @@ export function createAIReadinessController(args: CreateAIReadinessControllerArg
   };
 
   const resolveFailure = (error: unknown): AIReadinessSnapshot => {
-    return aiReadinessFromLocalApiError(error) ?? contractErrorSnapshot;
+    const reported = aiReadinessFromLocalApiError(error);
+    if (reported) return reported;
+    if (error instanceof LocalApiError && error.code === 'INVALID_JSON_RESPONSE') return contractErrorSnapshot;
+    return {
+      ...unavailableSnapshot,
+      state: 'blocked',
+      requestFailure: isSessionEventAuthorizationError(error) ? 'access' : 'unavailable',
+    };
   };
 
   const invokeRequest = (url: string, init: RequestInit): Promise<unknown> => {

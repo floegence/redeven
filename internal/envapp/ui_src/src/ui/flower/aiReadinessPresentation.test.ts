@@ -38,10 +38,10 @@ const reasonActionCases: readonly ReasonActionCase[] = [
   { reasonCode: 'store_integrity_error', primaryAction: 'show_diagnostics', title: 'Agent data needs checking' },
   { reasonCode: 'environment_permission_error', primaryAction: 'open_permissions', secondaryAction: 'show_diagnostics', title: 'Redeven cannot access Agent data' },
   { reasonCode: 'store_io_error', primaryAction: 'retry', secondaryAction: 'show_diagnostics', title: 'Agent is temporarily unavailable', safeRetry: true },
-  { reasonCode: 'cancelled', primaryAction: 'show_diagnostics', title: 'Agent data needs checking' },
-  { reasonCode: 'contract_error', primaryAction: 'show_diagnostics', title: 'Agent data needs checking' },
-  { reasonCode: 'ai_service_startup_error', primaryAction: 'show_diagnostics', title: 'Agent data needs checking' },
-  { reasonCode: 'ai_readiness_contract_error', primaryAction: 'show_diagnostics', title: 'Agent data needs checking' },
+  { reasonCode: 'cancelled', primaryAction: 'show_diagnostics', title: 'Agent is temporarily unavailable' },
+  { reasonCode: 'contract_error', primaryAction: 'show_diagnostics', title: 'Agent is temporarily unavailable' },
+  { reasonCode: 'ai_service_startup_error', primaryAction: 'show_diagnostics', title: 'Agent is temporarily unavailable' },
+  { reasonCode: 'ai_readiness_contract_error', primaryAction: 'show_diagnostics', title: 'Agent is temporarily unavailable' },
 ];
 
 describe('createAIReadinessPresentation', () => {

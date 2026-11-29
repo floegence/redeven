@@ -119,6 +119,7 @@
     "readyNoticeDescription": "Flower を利用できます。",
     "workspaceAvailable": "準備中もファイルとターミナルは引き続き利用できます。",
     "states": {
+      "statusUnknownDescription": "Flower の状態を確認できませんでした。接続を確認して、もう一度お試しください。",
       "unavailableTitle": "Flower を準備しています",
       "unavailableDescription": "既存の会話を安全に利用できることを確認しています。操作は不要です。",
       "inspectingTitle": "Flower を準備しています",
