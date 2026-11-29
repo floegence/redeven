@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { createDesktopTestSession } from './desktop_test_session.mjs';
 import { workload, distribution, presentedMouseLatency, evaluateLongThread, assertLongThread, offerDragInput } from './flower_long_thread_contract.mjs';
 import { collectDrag } from './flower_long_thread_collector.mjs';
+import { presentedWindowDrag } from './flower_drag_presentation.mjs';
 import { verifyFlowerRendered } from './qualify_flower_content.mjs';
 
 assert.equal(process.argv.length, 2, 'The fixed acceptance workload has no reduced-load or threshold overrides');
@@ -156,8 +157,9 @@ await session.run(async () => {
     finally { await cdp.send('IO.close', { handle: stream }); }
     await writeFile(path.join(output, name + '-trace.json'), raw);
     const clockEnd = await sampleFixtureClock(page);
+    const traceEvents = JSON.parse(raw).traceEvents;
     const result = { name, seconds, sent, inputErrors, interruptions: state.interruptions, active: state.hot, visible: state.visible, draftPreserved: state.draftPreserved, focusPreserved: state.focusPreserved, selectionPreserved: state.selectionPreserved,
-      startedAt: state.started, endedAt: state.ended, clockStart, clockEnd, outputs: state.outputs, commits: state.commits.length, nodes: state.nodes, presented: presentedMouseLatency(JSON.parse(raw).traceEvents), frames: distribution(state.frames.map(item => item.delta).filter(value => value > 0)),
+      startedAt: state.started, endedAt: state.ended, clockStart, clockEnd, outputs: state.outputs, commits: state.commits.length, nodes: state.nodes, presented: presentedWindowDrag(traceEvents), nativeInputSpans: presentedMouseLatency(traceEvents), frames: distribution(state.frames.map(item => item.delta).filter(value => value > 0)),
       longTasks: distribution(state.tasks.map(item => item.duration)), queue: distribution(state.queues.map(item => item.durationMs)), updates: after.produced - before.produced,
       producedBefore: before.produced, generationSeconds: generationStarted ? (monotonicStart - generationStarted) / 1000 : 0 };
     result.readConfirmations = after.readConfirmations - before.readConfirmations;

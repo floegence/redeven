@@ -9,6 +9,11 @@ export function collectDrag() {
   dragRoot = focus instanceof Element ? focus.closest('[data-floe-geometry-surface="floating-window"]') : undefined;
   const draft = document.querySelector('[aria-label="Preview draft"]');
   const selection = [draft.selectionStart, draft.selectionEnd];
+  const traceDrag = (phase, id) => {
+    const name = `flower.drag.${phase}.${id}`;
+    performance.mark(name);
+    performance.clearMarks(name);
+  };
   const handler = event => {
     if (event.type === 'pointerdown') dragRoot = event.target instanceof Element ? event.target.closest('[data-floe-geometry-surface="floating-window"]') : undefined;
     if (event.type === 'pointermove' && !(event.buttons & 1)) {
@@ -18,6 +23,7 @@ export function collectDrag() {
     if (!dragRoot) return;
     latest = { id: state.events.length, type: event.type, at: performance.now(), source: event.timeStamp, x: event.clientX, y: event.clientY, trusted: event.isTrusted };
     state.events.push(latest);
+    if (event.isTrusted && event.type === 'pointermove') traceDrag('input', latest.id);
     if (event.type === 'pointerup') dragRoot = undefined;
   };
   const eventTypes = ['pointerdown', 'pointermove', 'pointerup'];
@@ -48,6 +54,7 @@ export function collectDrag() {
   });
   outputs.observe(document.body, { subtree: true, characterData: true, childList: true });
   const transforms = new WeakMap();
+  if (dragRoot) transforms.set(dragRoot, dragRoot.style.transform);
   const mutations = new MutationObserver(records => {
     for (const record of records) {
       const element = record.target;
@@ -55,6 +62,7 @@ export function collectDrag() {
       const value = element.style.transform;
       if (transforms.get(element) === value) continue;
       transforms.set(element, value);
+      if (latest.trusted) traceDrag('transform', latest.id);
       state.commits.push({ at: performance.now(), event: latest.id, source: latest.source, delay: performance.now() - latest.source, style: value });
     }
   });

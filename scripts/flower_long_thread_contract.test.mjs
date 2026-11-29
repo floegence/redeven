@@ -95,6 +95,30 @@ test('trace excludes coalesced spans from presentation quantiles but counts them
   assert.equal(presentedMouseLatency([]).p95, null);
   assert.throws(() => distribution([NaN]));
 });
+test('credits only the final drag transform submitted and presented by its own frame', async () => {
+  const { presentedWindowDrag } = await import('./flower_drag_presentation.mjs');
+  const event = (name, ph, ts, args = {}, extra = {}) => ({ name, ph, ts, args, pid: 8, tid: 2, ...extra });
+  const pair = (name, start, end, id, args = {}, tid = 2) => [event(name, 'b', start, args, { id2: { local: id }, tid }), event(name, 'e', end, {}, { id2: { local: id }, tid })];
+  const input = (id, start) => [...pair('EventLatency', start, start + 7, 'input', { event_latency: { event_type: 'MOUSE_DRAGGED' } }),
+    ...pair('RendererMainProcessing', start + 1, start + 6, 'input'), event('EventDispatch', 'X', start + 2, { data: { type: 'pointermove' } }, { dur: 3 }),
+    event(`flower.drag.input.${id}`, 'I', start + 3), event(`flower.drag.transform.${id}`, 'I', start + 5)];
+  const frameID = { sequence_number: 17, source_id: 3 };
+  const trace = [...input(1, 10), ...input(2, 23), event('ProxyMain::BeginMainFrame', 'X', 8, { begin_frame_id: 17 }, { dur: 43 }),
+    event('ProxyMain::BeginMainFrame::commit', 'X', 45, {}, { dur: 4 }),
+    ...pair('AnimationFrame', 5, 40, 'animation', { id: 'frame', animation_frame_timing_info: { begin_frame_id: frameID } }),
+    event('AnimationFrame::Presentation', 'n', 80, { id: 'frame', begin_frame_id: frameID }),
+    ...pair('PipelineReporter', 6, 80, 'compositor', { frame_reporter: { frame_source: 3, frame_sequence: 17, state: 'STATE_PRESENTED_ALL' } }, 5),
+    ...pair('SubmitCompositorFrameToPresentationCompositorFrame', 54, 80, 'compositor', {}, 5)];
+  assert.deepEqual(presentedWindowDrag(trace), { all: 2, unpresented: 1, count: 1, p95: .057, max: .057 });
+  for (const name of ['EventDispatch', 'flower.drag.input.2', 'AnimationFrame::Presentation', 'ProxyMain::BeginMainFrame::commit', 'SubmitCompositorFrameToPresentationCompositorFrame']) {
+    assert.equal(presentedWindowDrag(trace.filter(entry => entry.name !== name)).count, 0, name);
+  }
+  for (const replace of [entry => ({ ...entry, pid: 9 }), entry => ({ ...entry, args: { ...entry.args, id: 'other' } }),
+    entry => ({ ...entry, args: { ...entry.args, begin_frame_id: { ...frameID, source_id: 4 } } })]) {
+    assert.equal(presentedWindowDrag(trace.map(entry => entry.name === 'AnimationFrame::Presentation' ? replace(entry) : entry)).count, 0);
+  }
+  assert.equal(presentedWindowDrag(trace.map(entry => entry.name === 'flower.drag.transform.2' ? { ...entry, ts: 47 } : entry)).count, 0);
+});
 test('scope covers projection, transports, host widgets, published locks and gate mutations', () => {
   for (const file of ['internal/flower_ui/src/FlowerSurface.tsx','internal/ai/flower_live_stream.go','internal/envapp/ui_src/pnpm-lock.yaml','desktop/pnpm-lock.yaml','go.mod','go.sum','.node-version','scripts/qualify_flower_content.mjs','.githooks/pre-push']) assert.ok(longThreadAffected(file), file);
   assert.equal(longThreadAffected('README.md'), false);
