@@ -23,6 +23,8 @@ Admission displays noninteractive preparing/running/retrying/finalizing/waiting 
 
 ## Placement and motion
 
+Following Latest inside the current execution reads the newest page of its open process on publication. Match both the turn and the run. A paused reader keeps their page. Manual expansion of a historical process starts at its first page. Each client owns those choices. Presented, complete assistant prose advances the global read receipt.
+
 Place after loaded request or before first response regardless of membership; prepend moves the same header with focus/choice. Engine owns cross-run supersession; Goals are turn-owned, finals run-owned. Preserve confirmed prefix and replace overlapping classification without history reads. Order by canonical Path, not timestamps.
 
 Fixed one-line status/time/details with tabular digits. Followed 260 ms folds keep finals mounted and align real bottom before paint, no stale/synthetic offset; paused/manual folds preserve anchor/temporary room outside Latest distance. User input cancels follow. Outer fold adopts interrupted nested geometry/opacity and owns prose release; reversal preserves preferences.

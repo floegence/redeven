@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
-import { readingIdentity, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
+import { readingIdentity, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingExecution, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 
 function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
@@ -17,7 +17,7 @@ function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
   return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom;
 }
 
-export function createFlowerReadingSession(thread: Accessor<string>, transport: Accessor<FlowerReadingTransport | undefined>, scroll: FlowerScrollTailController, authority: Accessor<unknown>) {
+export function createFlowerReadingSession(thread: Accessor<string>, transport: Accessor<FlowerReadingTransport | undefined>, scroll: FlowerScrollTailController, authority: Accessor<unknown>, activeExecution: (threadID: string) => ReadingExecution | undefined) {
   const [revision, notify] = createSignal(0);
   const [failure, setFailure] = createSignal<unknown>();
   const bookmarks = new Map<string, { choices: ReadingChoices; anchor?: { key: ReadingKey; offset: number } }>();
@@ -88,7 +88,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     if (expected === owner.document.leaf()) { owner.pending = ''; return; }
     owner.refreshing = true;
     try {
-      if (await owner.document.refresh(scroll.followingLatest()) && owner.pending === expected) owner.pending = '';
+      if (await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID)) && owner.pending === expected) owner.pending = '';
     } catch (error) { if (current() === owner) { owner.pending = ''; setFailure(error); } }
     finally {
       owner.refreshing = false;

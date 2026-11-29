@@ -5,6 +5,40 @@ import { createFlowerReadingDocument, readingRoot } from '../internal/flower_ui/
 const node = (kind, id) => ({ key: { kind, id }, revision: 1, created_at: '2026-01-01T00:00:00Z' });
 const page = (parent, nodes) => ({ thread_id: 'thread', generation: 3, leaf_id: 'leaf', parent, nodes });
 
+test('following a growing active process reads its latest bounded page while a previous run stays in place', async () => {
+  const active = { turn_id: 'current', run_id: 'run' };
+  const current = { ...node('process', 'current'), ...active };
+  const history = { ...node('process', 'history'), turn_id: 'current', run_id: 'earlier' };
+  const requests = [];
+  let count = 40;
+  const model = createFlowerReadingDocument('thread', async request => {
+    const { parent, direction, limit } = request;
+    requests.push(request);
+    if (!parent.kind) return { ...page(parent, [history, current]), leaf_id: String(count) };
+    const start = direction === 'before' ? count - limit : 0;
+    const nodes = Array.from({ length: limit }, (_, index) => {
+      const ordinal = start + index + 1;
+      return { ...node('item', `${parent.id}-${ordinal}`), created_at: new Date(ordinal).toISOString(), item: { kind: 'assistant', canonical_ordinal: ordinal, text: String(ordinal) } };
+    });
+    const edge = direction === 'before' ? nodes[0] : nodes.at(-1);
+    const next = count > limit ? { thread_id: 'thread', generation: 3, parent, anchor: edge.key, scope: 'reader' } : undefined;
+    return { ...page(parent, nodes), leaf_id: String(count), next };
+  }, () => {});
+  try {
+    await model.read(readingRoot, 'before');
+    await model.open(readingRoot, current.key);
+    await model.open(readingRoot, history.key);
+    for (count of [70, 100, 200]) {
+      requests.length = 0;
+      await model.refresh(true, active);
+      assert.equal(model.rows(current.key).at(-1).item.text, String(count));
+      assert.equal(model.loadedTailRevision(), count);
+      assert.equal(model.rows(history.key)[0].item.text, '1');
+      assert.equal(requests.length, 3);
+    }
+  } finally { model.dispose(); }
+});
+
 test('a followed publication advances read coverage only for newly admitted complete assistant prose', async () => {
   const prose = (id, time, extra = {}) => ({ ...node('item', id), created_at: new Date(time).toISOString(), item: { kind: 'assistant', text: 'Complete reply', canonical_ordinal: time, ...extra } });
   const group = node('process', 'active');

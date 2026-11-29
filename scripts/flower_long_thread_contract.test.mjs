@@ -63,6 +63,7 @@ test('acceptance rejects missing evidence, short workloads and every correctness
     r => r.canonical.outcome = 'failed', r => r.canonical.failure = { code: 'engine_contract' }, r => delete r.canonical.outcome,
     r => r.samples.pop(), r => r.samples.push(r.samples[0]), r => r.setup.history_verified = false,
     r => r.samples.filter(sample => sample.name !== 'idle').forEach(sample => { sample.readConfirmations = 0; }),
+    r => r.samples.find(sample => sample.name === 'long').readConfirmations = 0,
     r => r.canonical.exact_tools = false, r => r.rendered[1].id = r.rendered[0].id, r => r.canonical.exact_text = false, r => r.canonical.exact_reasoning = false, r => r.canonical.tools = 3,
     r => r.rendered.pop() && (r.rendered[0].exact = false), r => r.rendered = [], r => r.errors.push('renderer error'),
     ...['visible','draftPreserved','focusPreserved','selectionPreserved'].map(key => r => r.samples[2][key] = false),

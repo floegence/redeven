@@ -1608,7 +1608,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const readingAuthorized = createMemo(() => ![401, 403, 423].includes(Number((liveSyncState().error as { status?: number } | undefined)?.status)));
   const readingTransport = () => readingAuthorized() ? props.adapter.reading : undefined;
-  const mainReading = createFlowerReadingSession(selectedThreadID, readingTransport, transcriptScroll, () => props.adapter.runtime.runtime_id);
+  const activeReadingExecution = (threadID: string) => {
+    const current = threadCache().views.get(threadID)?.thread;
+    return current?.active_run_id && current.active_run_id === current.current_execution?.run_id ? current.current_execution : undefined;
+  };
+  const mainReading = createFlowerReadingSession(selectedThreadID, readingTransport, transcriptScroll, () => props.adapter.runtime.runtime_id, activeReadingExecution);
   const selectedContentRevision = createMemo(() => {
     mainReading.revision();
     const view = threadCache().views.get(selectedThreadID());
@@ -1625,7 +1629,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
     },
   ));
-  const childReading = createFlowerReadingSession(activeSubagentID, readingTransport, subagentDetailScroll, () => props.adapter.runtime.runtime_id);
+  const childReading = createFlowerReadingSession(activeSubagentID, readingTransport, subagentDetailScroll, () => props.adapter.runtime.runtime_id, activeReadingExecution);
   const observeReading = (child: boolean, id: string, leaf: string | undefined) => (child ? childReading : mainReading).observe(id, leaf);
   const closeSubagentOverlays = () => {
     childReading.remember();
@@ -14404,14 +14408,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           return <FlowerReadingMessage threadID={owner.threadID} document={owner.document} parent={parent} node={node()} transport={owner.api} copy={copy().chat} scroll={scroll}
             render={entry => messageEntry(entry, scroll, thread, media)} />;
         };
-        const activeExecution = () => {
-          const current = thread();
-          return current?.thread_id === owner.threadID && current.active_run_id === current.current_execution?.run_id ? current.current_execution : undefined;
-        };
         const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction, signal => {
           requestReadingText({threadID: owner.threadID, parent, node, document: owner.document}, direction, signal, 'visible');
         });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeExecution()} renderNode={render} renderBodyBoundary={bodyBoundary} scroll={scroll} copy={copy().chat} />;
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} renderNode={render} renderBodyBoundary={bodyBoundary} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <For each={[...tailRows().keys()]}>{key => timelineEntry(() => tailRows().get(key)!, scroll, thread, media, visible, events)}</For>
     </>;

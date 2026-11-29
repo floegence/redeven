@@ -79,7 +79,6 @@ export function evaluateLongThread(report) {
   check(Array.isArray(ids) && ids.length >= minimumTools * 2 && new Set(ids).size === ids.length && report.rendered?.length === ids.length && new Set(report.rendered.map(item => item.id)).size === ids.length && report.rendered.every(item => ids.includes(item.id) && item.exact === true), 'every generated prose/reasoning item remains accessible and exact');
   check(Array.isArray(report.errors) && report.errors.length === 0, 'no renderer or synchronization errors');
   const names = ['idle', 'early', 'long', 'repeat'];
-  check(report.samples?.some(sample => names.includes(sample.name) && sample.name !== 'idle' && Number.isSafeInteger(sample.readConfirmations) && sample.readConfirmations > 0), 'active foreground samples must exercise viewer acknowledgments');
   check(report.samples?.length === names.length && names.every(name => report.samples.filter(item => item.name === name).length === 1), 'complete unique idle/early/long/repeat samples');
   const idle = report.samples?.find(item => item.name === 'idle');
   for (const sample of report.samples ?? []) {
@@ -96,6 +95,7 @@ export function evaluateLongThread(report) {
     check(Array.isArray(sample.inputErrors) && sample.inputErrors.length === 0, label + 'no input dispatch failures');
     check(Array.isArray(sample.interruptions) && sample.interruptions.length === 0, label + 'uninterrupted pointer and window ownership');
     if (sample.name === 'idle') continue;
+    check(Number.isSafeInteger(sample.readConfirmations) && sample.readConfirmations > 0, label + 'foreground viewer acknowledges newly published prose');
     check(finite(sample.updates, value => value / sample.seconds >= workload.hz * .95), label + 'provider maintains >=95% of 80Hz');
     check(sample.output?.count > 0 && sample.output.coverage >= .95 && finite(sample.output.p95, value => value <= 250), label + '>=95% live prose markers visible within P95 250ms');
     check(sample.queue?.count > 0 && finite(sample.queue.p95, value => value <= 12) && finite(sample.queue.max, value => value <= 50), label + 'reactive apply P95 <=12ms and max <=50ms');

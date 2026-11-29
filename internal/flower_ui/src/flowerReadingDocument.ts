@@ -1,6 +1,7 @@
 import type { FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEvent, FlowerRuntimeCurrentItem, FlowerRuntimeTurn, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
 
 export type ReadingKey = Readonly<{ kind: '' | 'item' | 'process' | 'sequence' | 'receipt' | 'compaction'; id: string }>;
+export type ReadingExecution = Readonly<{ turn_id: string; run_id: string }>;
 export type ReadingVersion = Readonly<{ parent: ReadingKey; generation: number; revision: number }>;
 export type ReadingTextRange = Readonly<{ start: number; end: number; extent: number; parts: readonly Readonly<{ start: number; text: string }>[] }>;
 export type ReadingNode = Readonly<{
@@ -203,7 +204,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     } finally { if (navigation === control) navigation = undefined; }
   }
 
-  async function refresh(followLatest = false) {
+  async function refresh(followLatest = false, active?: ReadingExecution) {
     if (disposed || !generation || navigation || [...opened.values()].some(list => list.pending)) return false;
     refreshing?.abort();
     const controller = new AbortController(); refreshing = controller;
@@ -215,9 +216,11 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         const [kind, item] = JSON.parse(id) as [ReadingKey['kind'], string];
         const parent: ReadingKey = { kind, id: item };
         const newOwner = list.owner && prepared.get(list.owner);
-        if (list.owner && !newOwner?.rows.some(row => sameKey(row.key, parent))) continue;
+        const ownerNode = newOwner?.rows.find(row => sameKey(row.key, parent));
+        if (list.owner && !ownerNode) continue;
         const next = siblings(list.owner);
-        const atTail = followLatest && !list.after && !list.owner;
+        const activeProcess = parent.kind === 'process' && active && ownerNode?.turn_id === active.turn_id && ownerNode.run_id === active.run_id;
+        const atTail = followLatest && (activeProcess || !list.after && !list.owner);
         const direction = atTail ? 'before' : 'after';
         const start = !atTail && list.before ? list.rows[0]?.key : undefined;
         let boundary: Boundary | undefined = start && { start_at: start };
@@ -404,7 +407,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       await restore(readingRoot);
     },
     hasMore: (key: ReadingKey, direction: 'before' | 'after') => Boolean(opened.get(readingIdentity(key))?.[direction]),
-    open(parent: ReadingKey, key: ReadingKey) {
+    open(parent: ReadingKey, key: ReadingKey, direction: Direction = 'after') {
       interruptNavigation();
       const owner = opened.get(readingIdentity(parent));
       if (disposed || !owner || !container(key) || !owner.rows.some(row => sameKey(row.key, key))) return Promise.reject(new Error('Unknown reading parent.'));
@@ -412,7 +415,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       collapsed.delete(id);
       if (!opened.has(id)) opened.set(id, siblings(owner));
       const list = opened.get(id)!;
-      return list.initialized ? Promise.resolve() : read(key, 'after');
+      return list.initialized ? Promise.resolve() : read(key, direction);
     },
     close,
     dispose() {

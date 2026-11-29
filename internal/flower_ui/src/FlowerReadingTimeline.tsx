@@ -95,9 +95,9 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         return [sequence ? copy.continuousTools : status, source.tool_count ? copy.toolCalls(source.tool_count) : '',
           source.failure_count ? copy.failedCalls(source.failure_count) : ''].filter(Boolean).join(' · ');
       });
-      const open = async () => {
+      const open = async (direction: 'before' | 'after' = 'after') => {
         setFailed(false);
-        try { await props.document.open(props.parent, key); }
+        try { await props.document.open(props.parent, key, direction); }
         catch { setFailed(true); }
       };
       createEffect(() => {
@@ -106,7 +106,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         const facts = source.turn_id ? props.document.turn(props.parent, source.turn_id) : undefined;
         const active = props.activeExecution;
         if (!sequence && active && active.turn_id === source.turn_id && active.run_id === source.run_id
-          && facts && !facts.outcome && facts.run_id === active.run_id && !expanded() && !props.document.manuallyClosed(key)) untrack(() => void open());
+          && facts && !facts.outcome && facts.run_id === active.run_id && !expanded() && !props.document.manuallyClosed(key)) untrack(() => void open(props.scroll.followingLatest() ? 'before' : 'after'));
       });
       const toggle = (button: HTMLButtonElement) => {
         props.scroll.activateDisclosure(button);
