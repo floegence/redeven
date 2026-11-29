@@ -14411,7 +14411,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction, signal => {
           requestReadingText({threadID: owner.threadID, parent, node, document: owner.document}, direction, signal, 'visible');
         });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} renderNode={render} renderBodyBoundary={bodyBoundary} scroll={scroll} copy={copy().chat} />;
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} renderNode={render} renderBodyBoundary={bodyBoundary}
+          renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <For each={[...tailRows().keys()]}>{key => timelineEntry(() => tailRows().get(key)!, scroll, thread, media, visible, events)}</For>
     </>;

@@ -6,6 +6,32 @@ import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { createFlowerReadingDocument, readingRoot, type ReadingKey, type ReadingNode, type ReadingPage } from './flowerReadingDocument';
 import { createFlowerScrollTailController } from './flowerScrollTail';
 
+it('shows terminal timing and offers failure details without fetching a folded process', async () => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const [revision, notify] = createSignal(0);
+  const calls: ReadingKey[] = [];
+  const key: ReadingKey = { kind: 'process', id: 'process' };
+  const copy = DEFAULT_FLOWER_SURFACE_COPY.chat;
+  const model = createFlowerReadingDocument('test', async request => {
+    calls.push(request.parent);
+    return { thread_id: 'test', generation: 1, leaf_id: 'leaf', parent: request.parent,
+      nodes: [{ key, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T00:00:00Z' }],
+      turns: { turn: { run_id: 'run', started_at: '2026-11-29T00:00:00Z', ended_at: '2026-11-29T00:02:38Z', outcome: 'failed', has_failure: true, elapsed_ms: 158000, waiting_ms: 20000, work_duration_ms: 138000 } } };
+  }, () => notify(value => value + 1));
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
+  const diagnose = vi.fn((turn: string, run: string) => `${turn}/${run}`);
+  const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll, copy, renderNode: () => null, renderFailure: diagnose }), mount);
+  try {
+    await model.read(readingRoot, 'before');
+    const button = mount.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+    expect(button.textContent).toContain(copy.turnProcess.total([copy.turnProcess.minute(2), copy.turnProcess.second(38)].join(' ')));
+    expect(button.title).toContain(copy.turnProcess.second(20));
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(mount.textContent).toContain('turn/run');
+    expect(calls).toEqual([readingRoot]);
+  } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
+});
+
 it('retains the exact mounted text range when an older sibling page arrives', async () => {
   const mount = document.body.appendChild(document.createElement('div'));
   const [revision, notify] = createSignal(0);

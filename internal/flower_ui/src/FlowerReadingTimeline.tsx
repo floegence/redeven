@@ -4,6 +4,7 @@ import { readingIdentity, readingRoot, type createFlowerReadingDocument, type Re
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerSurfaceCopy } from './copy';
 import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
+import { flowerDurationParts } from './flowerTurnPresentation';
 
 type Document = ReturnType<typeof createFlowerReadingDocument>;
 type Props = Readonly<{
@@ -13,6 +14,7 @@ type Props = Readonly<{
   scroll: FlowerScrollTailController;
   copy: FlowerSurfaceCopy['chat'];
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
+  renderFailure?: (turnID: string, runID: string, label: string) => JSX.Element;
   renderBodyBoundary?: (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => JSX.Element;
 }>;
 
@@ -85,14 +87,26 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
       const sequence = key.kind === 'sequence';
       const expanded = () => { props.revision(); return props.document.expanded(key); };
       const [failed, setFailed] = createSignal(false);
+      const turn = createMemo(() => {
+        props.revision();
+        const source = row();
+        if (sequence || !source.turn_id) return;
+        const facts = props.document.turn(props.parent, source.turn_id);
+        return facts?.run_id === source.run_id ? facts : undefined;
+      });
+      const duration = (milliseconds: number) => flowerDurationParts(milliseconds).map(part => props.copy.turnProcess[part.unit](part.count)).join(' ') || props.copy.turnProcess.lessThanSecond;
+      const timing = () => {
+        const facts = turn();
+        if (facts?.ended_at) return props.copy.turnProcess.timingDetail(duration(facts.work_duration_ms), duration(facts.waiting_ms));
+      };
       const label = createMemo(() => {
         props.revision();
         const source = row();
-        const facts = source.turn_id && props.document.turn(props.parent, source.turn_id);
+        const facts = turn();
         const copy = props.copy.turnProcess;
         const status = !facts || !facts.outcome ? copy.inProgress : facts.outcome === 'failed' ? copy.failedShort
           : facts.outcome === 'cancelled' ? copy.cancelled : facts.outcome === 'interrupted' ? copy.interruptedShort : copy.completed;
-        return [sequence ? copy.continuousTools : status, source.tool_count ? copy.toolCalls(source.tool_count) : '',
+        return [sequence ? copy.continuousTools : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', source.tool_count ? copy.toolCalls(source.tool_count) : '',
           source.failure_count ? copy.failedCalls(source.failure_count) : ''].filter(Boolean).join(' · ');
       });
       const open = async (direction: 'before' | 'after' = 'after') => {
@@ -116,13 +130,15 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
       return <div data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-slot' : 'flower-turn-row'}>
         <div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
-            aria-expanded={expanded()} aria-controls={controls} aria-label={`${expanded() ? props.copy.turnProcess.collapse : props.copy.turnProcess.expand}: ${label()}`}
+            aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={`${expanded() ? props.copy.turnProcess.collapse : props.copy.turnProcess.expand}: ${label()}`}
             onClick={event => toggle(event.currentTarget)}>
             <Show when={sequence}><Layers class="flower-tool-sequence-icon" aria-hidden="true" /></Show>
             <span class={sequence ? 'flower-tool-sequence-label' : 'flower-turn-header-label'}>{label()}</span>
             <ChevronRight class={sequence ? 'flower-tool-sequence-chevron' : 'flower-turn-summary-chevron'} aria-hidden="true" />
           </button>
         </div>
+        <Show when={turn()?.has_failure && props.renderFailure}>{renderFailure => renderFailure()(row().turn_id!, turn()!.run_id,
+          turn()!.outcome === 'failed' ? props.copy.turnProcess.failedShort : props.copy.turnProcess.interruptedShort)}</Show>
         <div id={controls} hidden={!expanded()}>
           <Show when={expanded()}>
             <Show when={failed()}><button type="button" class="flower-history-gap-button" onClick={() => void open()}>{props.copy.history.failed}</button></Show>
