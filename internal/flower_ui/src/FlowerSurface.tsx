@@ -3,6 +3,7 @@ import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
 import { FlowerReadingMessage, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
 import { readingMessage } from './flowerReadingMessageProjection';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
+import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
 import { hasSelectedRange } from './flowerSelection';
@@ -8205,10 +8206,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const returnToLatest = async (child = false) => {
     const scroll = child ? subagentDetailScroll : transcriptScroll;
     const session = child ? childReading : mainReading, owner = session.current();
-    if (!owner) return;
     const moved = scroll.userInterruptionRevision();
     try {
-      await owner.document.latest();
+      if (owner) await owner.document.latest();
       if (session.current() === owner && moved === scroll.userInterruptionRevision()) scroll.scrollToBottom({ smooth: true });
     } catch (error) { if (session.current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) notifyThreadActionError(getErrorMessage(error)); }
   };
@@ -14381,9 +14381,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const media = child ? subagentThreadMedia : selectedThreadMedia;
     const events = child ? subagentParentEventReading : parentEventReading;
     const visible = () => documentVisible() && surfaceEngaged() && !companionCollapsed();
-    const tail = createMemo(() => (child ? subagentDetailTimelineEntries() : visibleTimelineEntries()).filter(entry =>
-      entry.type === 'queued_turn' || entry.type === 'input_request' || entry.type === 'error' || entry.type === 'message' && (entry.message.live || !entry.message.canonical_ordinal)));
-    const tailRows = createMemo(() => new Map(tail().map(entry => [entry.key, entry])));
+    const tail = createMemo(() => {
+      const entries = child ? subagentDetailTimelineEntries() : visibleTimelineEntries();
+      if (!props.adapter.reading) return entries;
+      return entries.filter(entry => {
+        switch (entry.type) {
+          case 'message': return entry.message.live || !entry.message.canonical_ordinal;
+          case 'parent_event': return !entry.event.canonical_ordinal;
+          case 'context_compaction': return !entry.decoration.compaction.canonical_ordinal;
+          default: return true;
+        }
+      });
+    });
+    const rootRows = createMemo(() => {
+      session.revision();
+      return session.current()?.document.rows(readingRoot);
+    });
+    const publishedRuns = createMemo(() => new Set(rootRows()?.flatMap(node => node.key.kind === 'process' && node.run_id ? [node.run_id] : [])));
     return <>
       <Show when={session.failure()}><button type="button" class="flower-history-gap-button" onClick={() => void session.open()}>{copy().chat.history.failed}</button></Show>
       <Show when={session.current()} keyed>{owner => {
@@ -14414,7 +14428,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} renderNode={render} renderBodyBoundary={bodyBoundary}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
-      <For each={[...tailRows().keys()]}>{key => timelineEntry(() => tailRows().get(key)!, scroll, thread, media, visible, events)}</For>
+      <Show when={tail().length}><FlowerTurnTimeline entries={tail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
+        runtimeID={props.adapter.runtime.runtime_id} choices={turnDisclosureChoices} reducedMotion={reducedMotionPreferred} scroll={scroll} clock={activityClockNow}
+        copy={copy().chat.turnProcess} visible={visible} liveConfirmed={livePresentationConfirmed} failureNoticeVisible={runErrorNoticeVisible(thread())}
+        receipt={child ? subagentTimelineReceipt() : selectedTimelineReceipt()} errorStatusLabel={copy().chat.toolStatuses.error}
+        renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(thread()!.thread_id, turnID, runID, label))}
+        renderEntry={(entry, shown) => timelineEntry(entry, scroll, thread, media, shown, events)} /></Show>
     </>;
   };
 

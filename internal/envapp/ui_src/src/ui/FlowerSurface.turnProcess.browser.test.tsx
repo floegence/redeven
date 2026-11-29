@@ -5,6 +5,8 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { FlowerLiveStreamEnvelope, FlowerParentEvent, FlowerRuntimeCurrentView, FlowerRuntimeTurn, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { canonicalProcessFixture } from '../../../../flower_ui/src/flowerCanonicalProcess.testFixture';
+import { readingIdentity, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
+import { openPublishedProcess } from './FlowerSurface.publishedProcess.testFixture';
 import { parentProcessEvents, parentProcessPage } from '../../../../flower_ui/src/flowerParentEventProcess.testFixture';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
@@ -111,24 +113,35 @@ afterEach(async () => { document.getSelection()?.removeAllRanges(); await media.
 
 describe('completed turn process disclosure', () => {
   it('opens a large historical process without measuring animations throughout the document', async () => {
-    const base = current(true);
-    const progress = Array.from({ length: 160 }, (_, index) => ({ id: 'report-' + index, kind: 'assistant' as const,
-      ordinal: 2 + index, turn_id: 'turn', run_id: 'run', text: 'Progress paragraph ' + index }));
-    const { root } = await mount({ ...base, items: [base.items![0], ...progress, { ...base.items!.at(-1)!, ordinal: 170 }],
-      turns: [turn({ intermediate_item_ids: progress.map(item => item.id), final_item_ids: [base.items!.at(-1)!.id] })] });
+    const process: ReadingNode = { key: { kind: 'process', id: 'reports' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: turn().started_at };
+    const progress = Array.from({ length: 160 }, (_, index): ReadingNode => ({ ...process, key: { kind: 'item', id: 'report-' + index },
+      item: { kind: 'assistant', canonical_ordinal: index + 2, text: 'Progress paragraph ' + index } }));
+    const { root, requests } = await openPublishedProcess([process], new Map([[readingIdentity(process.key), progress]]), { turn: turn() });
     const button = summary(root)!;
     expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(requests).toHaveLength(0);
     const measured = new Set<Element>();
     const original = Element.prototype.getBoundingClientRect;
     const reads = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function(this: Element) {
-      if (this.matches('.flower-turn-row-content')) measured.add(this);
+      const row = this.closest('[data-flower-reading-node]');
+      if (row) measured.add(row);
       return original.call(this);
     });
     try {
       await userEvent.click(button);
-      await waitFor(() => progress.every(item => messageRow(root, item.id).querySelector('.flower-turn-row-viewport')?.getAttribute('data-state') === 'open'));
-      expect(progress.every(item => message(root, item.id)?.textContent?.includes(item.text))).toBe(true);
+      await waitFor(() => Boolean(message(root, progress[0].key.id)));
       expect(measured.size).toBeLessThanOrEqual(24);
+      reads.mockRestore();
+      for (const item of progress) {
+        if (!message(root, item.key.id)) {
+          const next = root.querySelector<HTMLButtonElement>('[data-flower-reading-boundary="after"]');
+          next?.scrollIntoView();
+          await waitFor(() => Boolean(message(root, item.key.id)));
+        }
+        expect(message(root, item.key.id).textContent).toContain(item.item!.text);
+      }
+      expect(requests).toHaveLength(4);
+      expect(requests.every(request => request.parent.id === process.key.id && request.limit === 40)).toBe(true);
       expect(button.getAttribute('aria-expanded')).toBe('true');
     } finally { reads.mockRestore(); }
   });
@@ -1293,10 +1306,15 @@ describe('completed turn process disclosure', () => {
     expect(root.querySelector('button[aria-controls="flower-subagents-dropdown"]')).not.toBeNull();
   });
   it('loads successful history collapsed without an initial animation', async () => {
-    const { root } = await mount(current(true));
+    const common = { turn_id: 'turn', run_id: 'run', revision: 1, created_at: turn().started_at };
+    const process: ReadingNode = { ...common, key: { kind: 'process', id: 'work' } };
+    const final: ReadingNode = { ...common, key: { kind: 'item', id: 'final-a' }, item: { kind: 'assistant', text: 'Final answer', canonical_ordinal: 3, final: true } };
+    const { root, requests } = await openPublishedProcess([process, final], new Map(), { turn: turn() });
     expect(summary(root)?.getAttribute('aria-expanded')).toBe('false');
-    expect(messageRow(root, 'progress').querySelector('.flower-turn-row-viewport')?.getAttribute('data-state')).toBe('closed');
-    expect(message(root, 'final-a').closest('.flower-turn-row-viewport')?.getAttribute('data-state')).toBe('open');
+    expect(message(root, 'progress')).toBeNull();
+    expect(message(root, 'final-a').checkVisibility()).toBe(true);
+    expect(summary(root)!.getAnimations({ subtree: true })).toHaveLength(0);
+    expect(requests).toHaveLength(0);
   });
   it('collapses typed legacy process while retaining every assistant reply and manual choice', async () => {
     const legacy = current(true, { turns: [turn({ intermediate_item_ids: [], final_item_ids: [], final_boundary_complete: false })] });

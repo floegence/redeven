@@ -6,6 +6,35 @@ import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { createFlowerReadingDocument, readingRoot, type ReadingKey, type ReadingNode, type ReadingPage } from './flowerReadingDocument';
 import { createFlowerScrollTailController } from './flowerScrollTail';
 
+it.each(['following', 'reading', 'focus', 'manual'] as const)('settles an automatically opened process once while protecting %s', async mode => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const [revision, notify] = createSignal(0);
+  const execution = { turn_id: 'turn', run_id: 'run' };
+  const row = { key: { kind: 'process' as const, id: 'process' }, ...execution, created_at: '2026-01-01T00:00:00Z', revision: 1 };
+  let finished = false;
+  const model = createFlowerReadingDocument('test', async ({ parent }) => ({ thread_id: 'test', parent, generation: 1, leaf_id: finished ? 'done' : 'work', nodes: parent.kind ? [
+    { key: { kind: 'item' as const, id: 'detail' }, created_at: row.created_at, revision: 1 }] : [row],
+    turns: parent.kind ? undefined : { turn: { ...execution, started_at: row.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
+      ...(finished ? { ended_at: row.created_at, outcome: 'completed' as const } : {}) } } }), () => notify(value => value + 1));
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
+  const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll, activeExecution: execution, copy: DEFAULT_FLOWER_SURFACE_COPY.chat,
+    renderNode: () => document.createElement('button') }), mount);
+  try {
+    await model.read(readingRoot, 'before');
+    await vi.waitFor(() => expect(model.rows(row.key)).toHaveLength(1));
+    const header = mount.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+    if (mode === 'reading') scroll.stopFollowing();
+    if (mode === 'focus') mount.querySelector<HTMLButtonElement>('[data-flower-reading-node] [data-flower-reading-node] button')!.focus();
+    if (mode === 'manual') { header.click(); header.click(); await vi.waitFor(() => expect(model.rows(row.key)).toHaveLength(1)); }
+    finished = true;
+    await model.refresh(scroll.followingLatest(), execution);
+    expect(model.expanded(row.key)).toBe(mode !== 'following');
+    scroll.startFollowing(); header.blur();
+    await model.refresh(true);
+    expect(model.expanded(row.key)).toBe(mode !== 'following');
+  } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
+});
+
 it('shows terminal timing and offers failure details without fetching a folded process', async () => {
   const mount = document.body.appendChild(document.createElement('div'));
   const [revision, notify] = createSignal(0);

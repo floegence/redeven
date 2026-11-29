@@ -25,6 +25,7 @@ type TimelineProps = Readonly<{
   failureNoticeVisible: boolean;
   runtimeID: string;
   scope: string;
+  publishedRuns?: ReadonlySet<string>;
   choices: FlowerTurnDisclosureStore;
   scroll: FlowerScrollTailController;
   reducedMotion: Accessor<boolean>;
@@ -196,7 +197,8 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const processes = createMemo(() => {
     const current = props.thread;
     const threadID = current?.thread_id;
-    const value = projectFlowerTurnProcess(props.entries, current?.turns,
+    const turns = props.publishedRuns?.size ? current?.turns?.filter(turn => !props.publishedRuns!.has(turn.run_id)) : current?.turns;
+    const value = projectFlowerTurnProcess(props.entries, turns,
       current?.current_execution && ['running', 'waiting_user', 'waiting_approval'].includes(current.status)
         ? [current.current_execution.turn_id] : [], previousProjection && previousProjection.threadID === threadID ? previousProjection.value : undefined, {
         hasBefore: props.thread?.history_window?.has_before ?? false,

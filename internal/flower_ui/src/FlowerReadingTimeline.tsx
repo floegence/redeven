@@ -84,6 +84,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         return <div data-flower-reading-node={id}>{content}</div>;
       }
       const controls = createUniqueId();
+      let group: HTMLDivElement | undefined;
       const sequence = key.kind === 'sequence';
       const expanded = () => { props.revision(); return props.document.expanded(key); };
       const [failed, setFailed] = createSignal(false);
@@ -109,9 +110,9 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         return [sequence ? copy.continuousTools : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', source.tool_count ? copy.toolCalls(source.tool_count) : '',
           source.failure_count ? copy.failedCalls(source.failure_count) : ''].filter(Boolean).join(' · ');
       });
-      const open = async (direction: 'before' | 'after' = 'after') => {
+      const open = async (direction: 'before' | 'after' = 'after', automatic = false) => {
         setFailed(false);
-        try { await props.document.open(props.parent, key, direction); }
+        try { await props.document.open(props.parent, key, direction, automatic); }
         catch { setFailed(true); }
       };
       createEffect(() => {
@@ -119,15 +120,25 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         const source = row();
         const facts = source.turn_id ? props.document.turn(props.parent, source.turn_id) : undefined;
         const active = props.activeExecution;
+        if (!sequence && facts?.ended_at && facts.outcome && facts.run_id === source.run_id) {
+          untrack(() => props.document.settle(key, () => {
+            if (!group || !props.scroll.followingLatest() || props.scroll.latestPointerBlocked() || group.contains(document.activeElement)) return true;
+            const selection = group.ownerDocument.getSelection();
+            if (selection && !selection.isCollapsed) {
+              for (let index = 0; index < selection.rangeCount; index++) if (selection.getRangeAt(index).intersectsNode(group)) return true;
+            }
+            return Boolean(group.querySelector(':scope > [id] [aria-expanded="true"], details[open], [data-flower-reading-paused]'));
+          }));
+        }
         if (!sequence && active && active.turn_id === source.turn_id && active.run_id === source.run_id
-          && facts && !facts.outcome && facts.run_id === active.run_id && !expanded() && !props.document.manuallyClosed(key)) untrack(() => void open(props.scroll.followingLatest() ? 'before' : 'after'));
+          && facts && !facts.outcome && facts.run_id === active.run_id && !expanded() && !props.document.manuallyClosed(key)) untrack(() => void open(props.scroll.followingLatest() ? 'before' : 'after', true));
       });
       const toggle = (button: HTMLButtonElement) => {
         props.scroll.activateDisclosure(button);
         if (expanded()) props.document.close(key); else void open();
         queueMicrotask(() => { if (button.isConnected) props.scroll.finishDisclosure(button); });
       };
-      return <div data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-slot' : 'flower-turn-row'}>
+      return <div ref={group} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-slot' : 'flower-turn-row'}>
         <div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
             aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={`${expanded() ? props.copy.turnProcess.collapse : props.copy.turnProcess.expand}: ${label()}`}
