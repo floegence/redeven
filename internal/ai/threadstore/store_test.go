@@ -39,6 +39,7 @@ ORDER BY name
 		"interaction_at_unix_ms",
 		"model_id",
 		"namespace_public_id",
+		"owner_root_id",
 		"parent_thread_id",
 		"permission_type",
 		"pin_rank",

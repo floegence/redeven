@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Flower conversations embedded in user plugins
 tags: [flower, plugins, capabilities, isolation]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-28"
 ---
 # Summary
 
@@ -38,6 +38,8 @@ Temporary conversations bind live surface, installation and Agent; use in-memory
 Use one role picker in custom UI. Official embed selects current model in composer; settings control tools/access, not providers or duplicate defaults. Trusted model review for an existing conversation requires its identity. `binding.describe.default_model_id` is base model. An explicit empty preference clears override, omission preserves it; resolve fresh for next conversation, not existing turn.
 
 `pluginflower` owns immutable membership, drafts/outbox and lifecycle receipts, not messages. Bind before visibility. Exclude plugin roots/descendants from ordinary inventory, direct reads, events, files, computer and orphan handling. Scope root list and cursor to authenticated endpoint/namespace before paging; apply same scope to live baseline and updates. Installation binding narrows further.
+
+Product settings record the ownership root when the thread is created or adopted. A child inherits this ID from its parent in the same endpoint and namespace. Each read checks the requested thread's current binding or deletion record, then its recorded root's current binding when needed. This keeps descendant privacy intact during deletion and bounds the number of lookups at every nesting depth.
 
 Each `authoring.Environment` registers capability/view with its own Host, grants and session/instance checks. Route native/approval/MCP to current preview only. Registration retires/rebuilds with Host; no preview automation authority. Preview receipts bind instance plus local audit ID. Draft deletion needs owner RWX and preview-only `DeleteData` before workspace removal; formal uninstall requires admin. Resume canonical cleanup from actual audit without reinstall.
 

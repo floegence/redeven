@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -166,29 +167,18 @@ func (s *Service) pluginThreadOwner(ctx context.Context, threadID string) (plugi
 	if s.pluginFlower == nil {
 		return pluginflower.Binding{}, pluginflower.Conversation{}, pluginflower.ErrUnavailable
 	}
-	seen := map[string]bool{}
-	for threadID != "" {
-		if seen[threadID] {
-			return pluginflower.Binding{}, pluginflower.Conversation{}, errors.New("cyclic plugin conversation ownership")
-		}
-		seen[threadID] = true
-		b, c, err := s.pluginFlower.ThreadOwner(ctx, threadID)
-		if err == nil || !errors.Is(err, pluginflower.ErrUnavailable) {
-			return b, c, err
-		}
-		if s.threadsDB == nil {
-			break
-		}
-		settings, err := s.threadsDB.GetThreadSettingsByCanonicalThreadID(ctx, threadID)
-		if err != nil {
-			return b, c, err
-		}
-		if settings == nil {
-			break
-		}
-		threadID = settings.ParentThreadID
+	binding, conversation, err := s.pluginFlower.ThreadOwner(ctx, threadID)
+	if !errors.Is(err, pluginflower.ErrUnavailable) || s.threadsDB == nil {
+		return binding, conversation, err
 	}
-	return pluginflower.Binding{}, pluginflower.Conversation{}, pluginflower.ErrUnavailable
+	root, lookupErr := s.threadsDB.OwnerRoot(ctx, threadID)
+	if errors.Is(lookupErr, sql.ErrNoRows) || lookupErr == nil && root == threadID {
+		return binding, conversation, err
+	}
+	if lookupErr != nil {
+		return binding, conversation, lookupErr
+	}
+	return s.pluginFlower.ThreadOwner(ctx, root)
 }
 
 func (s *Service) requirePluginThreadScope(ctx context.Context, threadID string) error {

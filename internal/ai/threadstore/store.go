@@ -532,11 +532,15 @@ func (s *Store) CreateThreadSettings(ctx context.Context, t ThreadSettings) erro
 	} else {
 		t.PinRank = 0
 	}
+	rootID, err := ownerRootForInsert(ctx, tx, t)
+	if err != nil {
+		return err
+	}
 	_, err = tx.ExecContext(ctx, `
 INSERT INTO ai_thread_settings(
   thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready, working_dir_bound,
-  pinned_at_unix_ms, pin_rank, settings_created_at_unix_ms, settings_updated_at_unix_ms
-) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  pinned_at_unix_ms, pin_rank, settings_created_at_unix_ms, settings_updated_at_unix_ms, owner_root_id
+) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `,
 		t.ThreadID,
 		t.ParentThreadID,
@@ -552,6 +556,7 @@ INSERT INTO ai_thread_settings(
 		t.PinRank,
 		t.SettingsCreatedAtUnixMs,
 		t.SettingsUpdatedAtUnixMs,
+		rootID,
 	)
 	if err != nil {
 		return err

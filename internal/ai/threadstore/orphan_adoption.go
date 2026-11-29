@@ -63,7 +63,7 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 	err = scanThreadRow(tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT %s FROM ai_thread_settings WHERE thread_id = ? ORDER BY endpoint_id LIMIT 1`, threadSelectColumnsSQL), settings.ThreadID), &existing)
 	switch {
 	case err == nil:
-		if existing.ThreadID == settings.ThreadID && existing.EndpointID == settings.EndpointID && existing.NamespacePublicID == settings.NamespacePublicID &&
+		if existing.ThreadID == settings.ThreadID && existing.ParentThreadID == settings.ParentThreadID && existing.EndpointID == settings.EndpointID && existing.NamespacePublicID == settings.NamespacePublicID &&
 			existing.ModelID == settings.ModelID && existing.ReasoningSelectionJSON == settings.ReasoningSelectionJSON &&
 			existing.PermissionType == settings.PermissionType && existing.WorkingDir == settings.WorkingDir && existing.WorkingDirBound == settings.WorkingDirBound {
 			if err := bindUploadsToRefTx(ctx, tx, settings.EndpointID, settings.ThreadID, UploadRefKindThread, settings.ThreadID, uploadIDs, "", "", ""); err != nil {
@@ -76,12 +76,16 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 		return err
 	}
 	now := time.Now().UnixMilli()
+	rootID, err := ownerRootForInsert(ctx, tx, settings)
+	if err != nil {
+		return err
+	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO ai_thread_settings(
 		thread_id, parent_thread_id, endpoint_id, namespace_public_id, model_id, reasoning_selection_json, permission_type, working_dir, workspace_ready, working_dir_bound,
-		pinned_at_unix_ms, settings_created_at_unix_ms, settings_updated_at_unix_ms
-	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`, settings.ThreadID, settings.ParentThreadID, settings.EndpointID,
+		pinned_at_unix_ms, settings_created_at_unix_ms, settings_updated_at_unix_ms, owner_root_id
+	) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`, settings.ThreadID, settings.ParentThreadID, settings.EndpointID,
 		settings.NamespacePublicID, settings.ModelID, settings.ReasoningSelectionJSON, settings.PermissionType, settings.WorkingDir, settings.WorkspaceReady, settings.WorkingDirBound,
-		now, now)
+		now, now, rootID)
 	if err != nil {
 		return err
 	}
