@@ -26,7 +26,7 @@ await session.run(async () => {
  if (external) info = JSON.parse(await readFile(external, 'utf8'));
  else {
   assert.equal(sourceDirty, false, 'Formal qualification requires clean committed source');
-  await mkdir(ai, { recursive: true });
+  await mkdir(state);
   await writeFile(path.join(state, 'qualification-owner.json'), JSON.stringify({ purpose: 'thread-open-qualification' }));
   const module = JSON.parse(execFileSync('go', ['list', '-m', '-json', 'github.com/floegence/floret/v7'], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }));
   assert.ok(!module.Replace && module.Version && module.Dir, 'Only the published upstream writer owns canonical fixture records');
@@ -38,6 +38,7 @@ await session.run(async () => {
    const { verifySwitchFixture } = await import('./flower_switch_fixture.mjs');
    await verifySwitchFixture(ai);
   } else {
+   await mkdir(ai);
    const seed = await session.spawn('go', ['test', './runtime', '-run', '^TestWriteLongThreadQualificationFixture$', '-count=1', '-v', '-timeout=45m'], {
    cwd: module.Dir, env: { ...process.env, GOWORK: 'off', FLORET_LONG_THREAD_FIXTURE_DIR: ai, FLORET_LONG_THREAD_FIXTURE_SCALE: '100', FLORET_LONG_THREAD_FIXTURE_SINGLE_TURN: '0' }, stdio: 'inherit',
   }, { kind: 'published-history-writer', allowCleanExit: true });
