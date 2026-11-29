@@ -18,7 +18,12 @@ test('a canonical selection keeps sampling until the editor and three visible fr
      createTreeWalker: () => ({ nextNode: () => ({ nodeValue: 'Completed' }) }), createRange: () => ({ selectNodeContents() {}, getClientRects: () => [bounds] }) } };
  const page = { evaluate: (callback, input) => runInNewContext(`(${callback})(input)`, { ...browser, input }),
    locator: () => ({ scrollIntoViewIfNeeded() {}, click: () => click({ isTrusted: true, target: { closest: () => ({ getAttribute: () => id }) } }) }),
-   waitForResponse: () => ({ json: () => ({ thread_id: id, parent: { kind: '', id: '' }, nodes: [{ key, turn_id: 'turn' }], turns: { turn: { outcome: 'completed' } } }) }),
+   waitForResponse: accepts => {
+     const response = { ok: () => true, url: () => `http://localhost/fixture?op=history&id=${id}`, request: () => ({ postDataJSON: () => ({ reading_tail: true }) }),
+       json: () => ({ window: { reading_page: { thread_id: id, parent: { kind: '', id: '' }, nodes: [{ key, turn_id: 'turn' }], turns: { turn: { outcome: 'completed' } } } } }) };
+     assert.ok(accepts(response));
+     return response;
+   },
    waitForFunction: () => {
      frame(); assert.equal(browser.window.switchSample, undefined); ready = true;
      frame(); frame(); assert.equal(browser.window.switchSample, undefined); frame();
