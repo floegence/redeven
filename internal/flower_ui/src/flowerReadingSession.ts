@@ -49,7 +49,18 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         anchor = { key: { kind, id }, offset: row.getBoundingClientRect().top - bounds.top };
       }
     }
-    bookmarks.delete(owner.threadID); bookmarks.set(owner.threadID, { choices, anchor, window: owner.document.retain() });
+    let visible: [string, string] | undefined;
+    if (viewport) {
+      const bounds = viewport.getBoundingClientRect();
+      for (const row of viewport.querySelectorAll<HTMLElement>('.flower-reading-timeline > [data-flower-reading-node]')) {
+        const rect = (row.getClientRects().length ? row : row.firstElementChild)?.getBoundingClientRect();
+        if (!rect?.height || rect.bottom < bounds.top - 320 || rect.top > bounds.bottom + 320) continue;
+        const id = row.dataset.flowerReadingNode!;
+        if (visible) visible[1] = id;
+        else visible = [id, id];
+      }
+    }
+    bookmarks.delete(owner.threadID); bookmarks.set(owner.threadID, { choices, anchor, window: owner.document.retain(visible) });
     if (bookmarks.size > 12) bookmarks.delete(bookmarks.keys().next().value!);
   };
   const restorePosition = () => {

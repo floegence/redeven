@@ -59,6 +59,7 @@ type ReadingWindow = {
   threadID: string; generation: number; leaf: string; loadedTailRevision: number;
   lists: { id: string; parent?: string; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initial?: ReadingKey; before?: Boundary; after?: Boundary }[];
   collapsed: string[]; automatic: string[];
+  visible?: readonly [string, string];
 };
 
 type BodyRead = (thread: string, request: FlowerHistoryBodyRequest, signal: AbortSignal) => Promise<FlowerHistoryBodyChunk>;
@@ -330,7 +331,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   }
 
   return {
-    retain(): ReadingWindow | undefined {
+    retainedViewport: retained?.visible,
+    retain(visible?: readonly [string, string]): ReadingWindow | undefined {
       if (disposed || !generation || opened.size > 16) return;
       const lists: ReadingWindow['lists'] = [];
       const parents = new Map<Siblings, string>();
@@ -345,7 +347,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         parents.set(list, id);
         lists.push({ id, parent: list.owner && parents.get(list.owner), rows: list.rows, turns: list.turns, initial: list.initial, before: list.before, after: list.after });
       }
-      return { threadID, generation, leaf, loadedTailRevision, lists, collapsed: [...collapsed], automatic: [...automaticallyOpened] };
+      return { threadID, generation, leaf, loadedTailRevision, lists, collapsed: [...collapsed], automatic: [...automaticallyOpened], visible };
     },
     acceptOpening(page: ReadingPage) {
       const list = opened.get(readingIdentity(readingRoot));
