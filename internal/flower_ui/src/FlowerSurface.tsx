@@ -4599,7 +4599,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const observer = computerObserverID();
     if (threadID && observer) void props.adapter.releaseHistory?.(threadID, { observer_id: observer, reading_revision: revision, subagent }).catch(() => undefined);
   };
-  const historyProseBoundary = (threadID: Accessor<string>, scroll: FlowerScrollTailController, itemID: string, direction: 'before' | 'after') => {
+  const historyProseBoundary = (threadID: Accessor<string>, scroll: FlowerScrollTailController, itemID: string, direction: 'before' | 'after', request: (signal: AbortSignal) => void) => {
     let marker!: HTMLDivElement;
     const [visible, setVisible] = createSignal(false);
     onMount(() => createEffect(() => {
@@ -4612,9 +4612,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!tid || !visible()) return;
       const controller = new AbortController();
       onCleanup(() => controller.abort());
-      untrack(() => loadHistoryItem(tid, itemID, controller.signal, scroll));
+      untrack(() => request(controller.signal));
     });
-    return <div ref={marker} data-flower-prose-boundary={direction}>{historyBodyControl(threadID, () => itemID)}</div>;
+    return <div ref={marker} data-flower-prose-boundary={direction} data-flower-reading-boundary={direction}>{historyBodyControl(threadID, () => itemID)}</div>;
   };
   const readHistory = async (tid: string, input: import('./contracts/flowerSurfaceContracts').FlowerHistoryRequest, signal: AbortSignal, foreground: boolean) => {
     if (!props.adapter.loadHistory) return props.adapter.loadThread(tid, signal);
@@ -14267,7 +14267,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           const current = thread();
           return current?.thread_id === owner.threadID && current.active_run_id === current.current_execution?.run_id ? current.current_execution : undefined;
         };
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeExecution()} renderNode={render} scroll={scroll} copy={copy().chat} />;
+        const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction, signal => {
+          historyBodies.request(historyBodyKey(owner.threadID, node.key.id), JSON.stringify([readingIdentity(parent), owner.document.generation(), node.revision]), signal, interest => {
+            const read = props.adapter.loadHistoryBody;
+            if (!read) throw new Error('Body transport unavailable.');
+            return owner.document.hydrateText(parent, node, read, interest);
+          }, 'visible');
+        });
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeExecution()} renderNode={render} renderBodyBoundary={bodyBoundary} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <For each={[...tailRows().keys()]}>{key => timelineEntry(() => tailRows().get(key)!, scroll, thread, media, visible, events)}</For>
     </>;

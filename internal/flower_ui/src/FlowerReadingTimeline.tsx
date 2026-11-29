@@ -3,6 +3,7 @@ import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import { readingIdentity, readingRoot, type createFlowerReadingDocument, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerSurfaceCopy } from './copy';
+import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
 
 type Document = ReturnType<typeof createFlowerReadingDocument>;
 type Props = Readonly<{
@@ -12,6 +13,7 @@ type Props = Readonly<{
   scroll: FlowerScrollTailController;
   copy: FlowerSurfaceCopy['chat'];
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
+  renderBodyBoundary?: (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => JSX.Element;
 }>;
 
 function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' | 'after' }) {
@@ -51,10 +53,27 @@ function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' |
 function SiblingList(props: Props & { parent: ReadingKey }) {
   const rows = createMemo(() => { props.revision(); return props.document.rows(props.parent); });
   const byKey = createMemo(() => new Map(rows().map(row => [readingIdentity(row.key), row])));
-  const keys = createMemo(() => [...byKey().keys()]);
+  type Edge = { key: string; node: ReadingNode };
+  const prose = createMemo<HistoryProseWindow<Edge>>((previous = { entries: [] }) => {
+    const entries = [...byKey()].map(([key, node]) => ({ key, node }));
+    const scope = readingIdentity(props.parent);
+    const initial = props.document.initial(props.parent);
+    const index = initial ? entries.findIndex(row => row.key === readingIdentity(initial)) : -1;
+    const seed = index < 0 ? Math.max(0, entries.length - 1) : index;
+    const pending = (row: Edge) => row.node.item?.body && row.node.item.kind !== 'thinking' ? row.key : undefined;
+    if (!previous.entries.length && entries[seed] && pending(entries[seed])) {
+      return { thread: scope, entries: [], before: entries[seed].key };
+    }
+    return historyProseWindow(scope, entries, previous, pending, seed);
+  });
+  const keys = createMemo(() => prose().entries.map(row => row.key));
+  const edge = (direction: 'before' | 'after') => {
+    const id = prose()[direction];
+    return id && byKey().get(id);
+  };
   const more = (direction: 'before' | 'after') => { props.revision(); return props.document.hasMore(props.parent, direction); };
   return <>
-    <Show when={more('before')}><PageBoundary {...props} direction="before" /></Show>
+    <Show when={edge('before')} keyed fallback={<Show when={more('before')}><PageBoundary {...props} direction="before" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'before')}</Show>
     <For each={keys()}>{id => {
       const row = createMemo(() => byKey().get(id)!);
       const key = row().key;
@@ -112,7 +131,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         </div>
       </div>;
     }}</For>
-    <Show when={more('after')}><PageBoundary {...props} direction="after" /></Show>
+    <Show when={edge('after')} keyed fallback={<Show when={more('after')}><PageBoundary {...props} direction="after" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'after')}</Show>
   </>;
 }
 

@@ -39,6 +39,7 @@ const container = (node: ReadingKey) => node.kind === 'sequence' || node.kind ==
 type Direction = ReadingRequest['direction'];
 type Boundary = { cursor: ReadingCursor } | { start_at: ReadingKey };
 type Siblings = {
+  initial?: ReadingKey;
   owner?: Siblings; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initialized: boolean;
   before?: Boundary; after?: Boundary; pending?: { controller: AbortController; promise: Promise<void> };
   lifetime: AbortController;
@@ -115,6 +116,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       const retained = new Set(rows.map(row => row.turn_id));
       for (const id of turns.keys()) if (!retained.has(id)) turns.delete(id);
     }
+    if (!list.initialized) list.initial = request.start_at ?? page.nodes[before ? page.nodes.length - 1 : 0]?.key;
     list.turns = turns;
     list.rows = rows;
     list.initialized = true;
@@ -270,6 +272,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   }
 
   return {
+    initial: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initial,
     read,
     refresh,
     latest,
