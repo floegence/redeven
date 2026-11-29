@@ -43,70 +43,25 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 		Title: head.Title, TitleStatus: head.TitleStatus, TitleGeneration: head.TitleGeneration, CreatedAt: head.CreatedAt, UpdatedAt: head.UpdatedAt, LastItemPreview: head.Preview, LastItemAt: head.PreviewAt,
 		Activity: head.Activity, LastOutcome: head.LastOutcome, TurnID: head.TurnID, RunID: head.RunID, TurnKind: head.TurnKind, QueueCount: head.Queued}
 	view := flruntime.ThreadView{ThreadID: id, ViewVersion: observation.ViewVersion, Activity: head.Activity, LastOutcome: head.LastOutcome, TurnID: head.TurnID, RunID: head.RunID, TurnKind: head.TurnKind,
-		Items: observation.Drafts, Attention: head.Attention, Context: &flruntime.ThreadContextSnapshot{Policy: head.Policy, UsageTotals: head.UsageTotals}}
+		Items: observation.Drafts, Attention: head.Attention, Failure: head.Failure, Cancellation: head.Cancellation, RunProgress: head.RunProgress, Context: &flruntime.ThreadContextSnapshot{Policy: head.Policy, UsageTotals: head.UsageTotals}}
 	window := &FlowerHistoryWindow{LeafID: page.LeafID, Summary: &summary, ReadingPage: &page, ReadingGeneration: page.Generation, PublicationRevision: head.Revision}
 	window.ChildCount, window.hasStopCandidate = &head.ChildCount, head.HasStopCandidate
 	window.QueuedCount = &head.Queued
 	if facts := observation.Execution; facts != nil {
 		view.Attention, view.Cancellation, view.Failure, view.RunProgress = facts.Attention, facts.Cancellation, facts.Failure, facts.RunProgress
-	} else if head.Activity == flruntime.ThreadActivityActive || head.Cancelling || head.FailureCode != "" {
-		reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader)
-		if !ok {
-			return empty, nil, nil, flruntime.ErrUnsupportedStoreCapability
-		}
-		value, err := reader.Summary(ctx, id)
-		if err != nil {
-			return empty, nil, nil, err
-		}
-		if value.TurnID != head.TurnID || value.RunID != head.RunID || value.Activity != head.Activity || !value.UpdatedAt.Equal(head.UpdatedAt) {
-			return empty, nil, nil, threadquery.ErrCursorInvalid
-		}
-		view.Attention, view.Cancellation, view.Failure, view.RunProgress = value.Attention, value.Cancellation, value.Failure, value.RunProgress
 	}
-	if head.Goal != nil {
-		reader, ok := s.threadRuntime.(flruntime.ThreadReadingControlReader)
-		if !ok {
-			return empty, nil, nil, flruntime.ErrUnsupportedStoreCapability
-		}
-		view.Goal, err = reader.ReadPublishedGoal(ctx, scope, id, page.Generation, *head.Goal)
-		if err != nil {
-			return empty, nil, nil, err
-		}
+	view.Goal = head.CurrentGoal
+	if head.CurrentUsage != nil {
+		view.Context = head.CurrentUsage
 	}
-	if head.Confirmed != nil || head.Estimate != nil {
-		reader, ok := s.threadRuntime.(flruntime.ThreadReadingUsageReader)
-		if !ok {
-			return empty, nil, nil, flruntime.ErrUnsupportedStoreCapability
-		}
-		usage, err := reader.ReadPublishedUsage(ctx, scope, id, page.Generation, head.Revision)
-		if err != nil {
-			return empty, nil, nil, err
-		}
-		view.Context = &usage
-	}
-	for _, selection := range []struct {
-		set   flruntime.ThreadReadingControlSet
-		count int
-	}{{flruntime.ThreadReadingPending, head.Pending}, {flruntime.ThreadReadingQueued, head.Queued}, {flruntime.ThreadReadingRestored, head.Restored}} {
-		if selection.count == 0 {
-			continue
-		}
-		reader, ok := s.threadRuntime.(flruntime.ThreadReadingControlPageReader)
-		if !ok {
-			return empty, nil, nil, flruntime.ErrUnsupportedStoreCapability
-		}
-		input := flruntime.ThreadReadingControlPageInput{ThreadReadingControlVersion: flruntime.ThreadReadingControlVersion{ThreadID: id, Generation: page.Generation, Revision: head.Revision, Set: selection.set}, Limit: 4}
-		controls, err := reader.ReadPublishedControlPage(ctx, scope, input)
-		if err != nil {
-			return empty, nil, nil, err
-		}
+	for set, controls := range head.ControlPages {
 		if controls.Next != nil {
 			if window.ControlContinuations == nil {
 				window.ControlContinuations = make(map[flruntime.ThreadReadingControlSet]*flruntime.ThreadReadingControlCursor)
 			}
-			window.ControlContinuations[selection.set] = controls.Next
+			window.ControlContinuations[set] = controls.Next
 		}
-		switch selection.set {
+		switch set {
 		case flruntime.ThreadReadingPending:
 			view.Interactions = controls.Interactions
 			if latest := head.LatestInput; latest != nil {

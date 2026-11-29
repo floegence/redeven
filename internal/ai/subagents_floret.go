@@ -1045,9 +1045,11 @@ func (service *Service) GetFlowerSubagentHistory(ctx context.Context, meta *sess
 		return nil, err
 	}
 	snapshot := subagentSnapshotFromThread(*window.Summary, view)
-	view.Items, err = service.hydrateActivityTargets(ctx, meta, childThreadID, view.Items)
-	if err != nil {
-		return nil, err
+	if !input.ReadingTail {
+		view.Items, err = service.hydrateActivityTargets(ctx, meta, childThreadID, view.Items)
+		if err != nil {
+			return nil, err
+		}
 	}
 	evidence, err := service.flowerHistoryComputerEvidence(ctx, scope, view, window)
 	if err != nil {

@@ -2049,6 +2049,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [referenceEditSessionKey, setReferenceEditSessionKey] = createSignal<string>();
   const referenceMessageEdit = createMemo(() => currentMessageEdit()?.sessionKey === referenceEditSessionKey() ? currentMessageEdit() : undefined);
   const [editableMessage, setEditableMessage] = createSignal<FlowerMessageEditDraft>();
+  const [messageActions, setMessageActions] = createSignal<Extract<FlowerTimelineEntry, { type: 'message' }>>();
+  const [checkingMessageActions, setCheckingMessageActions] = createSignal(false);
   const [messageVersionLoading, setMessageVersionLoading] = createSignal(false);
   const [messageEditRefresh, setMessageEditRefresh] = createSignal(0);
   const [messageVersion, setMessageVersion] = createSignal<{ threadID: string; key: string; history: FlowerMessageEditHistory }>();
@@ -2058,28 +2060,25 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     messageEditSelectionController.abort();
     messageEditSelectionController = new AbortController();
     setMessageVersionLoading(false);
+    setMessageActions(undefined);
     onCleanup(() => messageEditSelectionController.abort());
   }));
   const messageEditEligibility = createMemo(() => JSON.stringify([selectedThreadID(),
     flowerLatestUserMessageID(selectedThread()?.messages ?? []),
     selectedThread()?.status, selectedThreadReadOnly(), messageEditRefresh(), selectedThreadLoading(), selectedThreadTailPreparing(), pendingThreadSelection()]));
-  createEffect(on(messageEditEligibility, () => {
+  createEffect(on([messageEditEligibility, messageActions], () => {
     const threadID = selectedThreadID();
+    const item = messageActions()?.message;
     const sequence = ++messageEditReadSequence;
     setEditableMessage(undefined);
-    if (!threadID || !props.adapter.prepareMessageEdit || selectedThreadReadOnly() || selectedThreadLoading() || selectedThreadTailPreparing() || pendingThreadSelection()
-      || !flowerLatestUserMessageID(selectedThread()?.messages ?? [])) return;
+    setCheckingMessageActions(false);
+    if (!item || !threadID || !props.adapter.prepareMessageEdit || selectedThreadReadOnly() || selectedThreadLoading() || selectedThreadTailPreparing() || pendingThreadSelection()) return;
     const controller = new AbortController();
-    // Reveal the authoritative history first. An optional row action must not
-    // compete with navigation, and offscreen inputs need no complete draft read.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        void withFlowerReadDeadline(signal => props.adapter.prepareMessageEdit!(threadID, signal), copy().chat.syncTimeout, controller.signal).then(draft => {
-          if (!controller.signal.aborted && !surfaceDisposed && sequence === messageEditReadSequence) setEditableMessage(draft);
-        }).catch(() => { /* Canonical rejection exposes no edit action. */ });
-      });
-    });
-    onCleanup(() => { cancelAnimationFrame(frame); controller.abort(); });
+    setCheckingMessageActions(true);
+    void withFlowerReadDeadline(signal => props.adapter.prepareMessageEdit!(threadID, signal), copy().chat.syncTimeout, controller.signal).then(draft => {
+      if (draft.item_id === item.id && !controller.signal.aborted && !surfaceDisposed && sequence === messageEditReadSequence) setEditableMessage(draft);
+    }).catch(() => {}).finally(() => { if (!controller.signal.aborted) setCheckingMessageActions(false); });
+    onCleanup(() => controller.abort());
   }));
   const putMessageEdit = (edit: MessageEditSession) => setMessageEdits(previous => new Map(previous).set(edit.threadID, edit));
   const closeMessageEdit = (accepted = false, target = currentMessageEdit()) => {
@@ -2114,8 +2113,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (surfaceDisposed) return;
       const entries = selectedTimelineEntries();
       const rowIndex = entries.findIndex(entry => entry.type === 'message' && entry.message.id === target.item_id);
-      const retainedRow = entries[rowIndex];
-      if (retainedRow?.type !== 'message') throw new Error(copy().chat.history.failed);
+      const retainedRow = entries[rowIndex] ?? messageActions();
+      if (retainedRow?.type !== 'message' || retainedRow.message.id !== target.item_id) throw new Error(copy().chat.history.failed);
       const draft = source ?? target;
       const sessionKey = `message-edit:${threadID}:${createFlowerClientRequestID()}`;
       const attachments = draft.attachments.map(admitted => ({ local_id: `retained:${admitted.attachment_id}`, source: 'file' as const,
@@ -6341,7 +6340,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   });
 
-  const recoverReadingObservation = (threadID: string, child = false): boolean => {
+  const refreshReadingObservation = (threadID: string, child = false, invalidated = true): boolean => {
     if (!props.adapter.loadHistory || !computerObserverID()
       || threadID !== (child ? activeSubagentID() : selectedThreadID())) return false;
     const epoch = liveTransport.connectionEpoch();
@@ -6357,7 +6356,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         else await requestThreadDetail(threadID, 'background_refresh', true, false, signal);
       } catch (error) { if (!signal.aborted) liveTransport.fail(error, epoch); }
     });
-    if (scheduled) {
+    if (scheduled && invalidated) {
       // Keep the keyed document and viewport, but never apply another delta
       // belonging to the rejected interest while its bounded repair is pending.
       if (child) {
@@ -6411,7 +6410,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (envelope.history_invalidated) {
       const invalidated = envelope.history_invalidated;
       if (!invalidated.parent_thread_id || invalidated.parent_thread_id === activeSubagentDetail()?.parentThreadID)
-        recoverReadingObservation(invalidated.thread_id, Boolean(invalidated.parent_thread_id));
+        refreshReadingObservation(invalidated.thread_id, Boolean(invalidated.parent_thread_id));
       return;
     }
     if (envelope.facts_only) {
@@ -6449,7 +6448,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         };
         if (received.accepted) {
           observeReading(childReading, update.thread_id, update.reading_leaf);
-          if (update.reading_changed) recoverReadingObservation(update.thread_id, childReading);
+          if (update.reading_changed) refreshReadingObservation(update.thread_id, childReading, false);
           recordTimelineReceipt(update.thread_id, !restoring);
           (childReading ? childObservationRecovery : rootObservationRecovery).healthy();
         }
@@ -6607,7 +6606,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const failure = captureFlowerLiveFailure(error, envelope, epoch);
       const threadID = (envelope.update ?? envelope.subagent_update ?? envelope.current ?? envelope.subagent_current)?.thread_id;
       if (threadID && envelope.reading_revision !== undefined
-        && recoverReadingObservation(threadID, Boolean(envelope.subagent_update || envelope.subagent_current))) {
+        && refreshReadingObservation(threadID, Boolean(envelope.subagent_update || envelope.subagent_current))) {
         console.warn('Flower reading observation is recovering.', flowerSyncFailureDiagnostic(failure));
         return;
       }
@@ -14109,7 +14108,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   <Show when={messageTime()}>
                     {(value) => <time class="flower-message-time" datetime={new Date(message().created_at_ms).toISOString()}>{value()}</time>}
                   </Show>
-                  <MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="user" />
+                  <Show when={viewportScope === transcriptScroll && props.adapter.prepareMessageEdit && !pendingDelivery() && !selectedThreadReadOnly()}>
+                    <button type="button" class="flower-message-action" aria-label={copy().chat.media.more} title={copy().chat.media.more}
+                      data-flower-message-actions={message().id} aria-expanded={messageActions()?.message.id === message().id}
+                      onClick={() => setMessageActions(previous => previous?.message.id === message().id ? undefined : entry())}>
+                      <MoreHorizontal class="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </Show>
+                  <Show when={messageActions()?.message.id === message().id || !props.adapter.prepareMessageEdit || viewportScope !== transcriptScroll || pendingDelivery() || selectedThreadReadOnly()}>
+                    <MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="user" />
+                    <Show when={messageActions()?.message.id === message().id && checkingMessageActions()}><HistoryReadPending /></Show>
+                  </Show>
                   <Show when={editableMessage()?.item_id === message().id && !pendingDelivery() && !selectedThreadReadOnly()}>
                     <button type="button" class="flower-message-action" aria-label={copy().chat.messageEditTitle} title={copy().chat.messageEditTitle}
                       data-flower-message-edit={message().id} disabled={messageVersionLoading() || Boolean(currentMessageEdit())} onClick={() => openMessageEdit()}>

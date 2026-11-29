@@ -275,9 +275,11 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	if window == nil || window.Summary == nil || window.Summary.ID != current.ThreadID {
 		return nil, errors.New("canonical history baseline has no matching summary")
 	}
-	current.Items, err = s.hydrateActivityTargets(ctx, meta, threadID, current.Items)
-	if err != nil {
-		return nil, err
+	if !input.ReadingTail {
+		current.Items, err = s.hydrateActivityTargets(ctx, meta, threadID, current.Items)
+		if err != nil {
+			return nil, err
+		}
 	}
 	evidence, err := s.flowerHistoryComputerEvidence(ctx, scope, current, window)
 	if err != nil {

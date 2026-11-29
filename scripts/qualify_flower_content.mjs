@@ -41,7 +41,37 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   const markdown = createMarkdownParser({ gfm: true, breaks: false, pedantic: false });
   const rendered = [];
   const positions = new Map(visible.items.map((item, index) => [item.id, index]));
-  for (const item of visible.items.filter(item => item.kind === 'assistant' || item.kind === 'thinking')) {
+  const reading = viewport.locator('.flower-reading-timeline').first();
+  const indexed = Boolean(await reading.count());
+  const revealReadingItem = async item => {
+    let list = reading;
+    const position = positions.get(item.id);
+    const row = reading.locator('[data-flower-reading-item=' + JSON.stringify(item.id) + ']').first();
+    const deadline = Date.now() + 60000;
+    while (!await row.count()) {
+      if (Date.now() >= deadline) throw new Error(`Missing published reading item ${item.id}`);
+      const direct = list.locator(':scope > [data-flower-reading-node]');
+      const keys = await direct.evaluateAll(nodes => nodes.map(node => JSON.parse(node.dataset.flowerReadingNode)));
+      const known = keys.map(([kind, id], index) => ({kind, id, index, start: positions.get(id)})).filter(key => key.start !== undefined);
+      const owner = known.findLast(key => key.start <= position);
+      if (owner && (owner.kind === 'sequence' || owner.kind === 'process') && (owner.start === position || known.some(key => key.start > position) || !await list.locator(':scope > [data-flower-reading-boundary="after"]').count())) {
+        const group = direct.nth(owner.index);
+        const toggle = group.locator(':scope > div > button[data-flower-disclosure-trigger]');
+        if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+        list = group.locator(':scope > div[id]');
+        continue;
+      }
+      const direction = !known.length || position < known[0].start ? 'before' : 'after';
+      const edge = list.locator(':scope > [data-flower-reading-boundary=' + JSON.stringify(direction) + ']');
+      if (await edge.count()) {
+        await edge.evaluate(marker => marker.scrollIntoView({block: 'center', behavior: 'instant'}));
+      }
+      await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
+    }
+    await revealSection(row);
+    return row;
+  };
+  const revealWindowItem = async item => {
     // A turn can contain several independently folded process groups. Open
     // the control for this row rather than repeatedly opening the first one.
     const wrapper = locate(bodySelector + '[data-flower-row-message-id=' + JSON.stringify(item.id) + ']').first();
@@ -93,9 +123,12 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
         await settleDisclosures();
       }
     }
-    const row = locate(bodySelector + (item.kind === 'thinking'
+    return locate(bodySelector + (item.kind === 'thinking'
       ? '[data-flower-thinking-id=' + JSON.stringify(`${item.id}:block:0`) + ']'
       : '[data-flower-message-id=' + JSON.stringify(item.id) + ']')).first();
+  };
+  for (const item of visible.items.filter(item => item.kind === 'assistant' || item.kind === 'thinking')) {
+    const row = await (indexed ? revealReadingItem(item) : revealWindowItem(item));
     try { await row.waitFor({ state: 'attached', timeout: 15000 }); } catch (error) {
       await page.content().then(html => writeFile(output + '.dom.html', html)).catch(() => {});
       await page.screenshot({ path: output + '.png' }).catch(() => {});
@@ -125,6 +158,18 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       } finally { await input.dispose(); }
     }
     const contentSelector = item.kind === 'thinking' ? '.flower-message-plain-text' : '.flower-chat-md-block';
+    if (indexed && item.kind === 'assistant') {
+      const deadline = Date.now() + 60000;
+      while (!await row.locator(contentSelector).count()) {
+        if (Date.now() >= deadline) throw new Error(`Unformatted published prose ${item.id}`);
+        const format = row.locator('.flower-reading-text-range > button.flower-history-body-control');
+        const boundary = row.locator('[data-flower-prose-boundary]').first();
+        if (await format.count()) await format.click();
+        else if (await boundary.count()) await boundary.evaluate(marker => marker.scrollIntoView({block:'center', behavior:'instant'}));
+        else await row.scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
+      }
+    }
     await row.locator(contentSelector).first().waitFor({ state: 'attached', timeout: 15000 });
     const { actual, actualCode } = await row.locator(contentSelector).evaluateAll(nodes => ({
       actual: nodes.map(node => {

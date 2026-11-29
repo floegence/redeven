@@ -29,6 +29,8 @@ async function mount(extra: Partial<FlowerSurfaceAdapter> = {}, active = false) 
  surface.style.height = '760px';
  await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
  (surface.querySelector('[data-thread-id="edit-message"] button') as HTMLButtonElement).click();
+ await waitFor(() => !!surface.querySelector('[data-flower-message-actions="user:old"]'));
+ surface.querySelector<HTMLButtonElement>('[data-flower-message-actions="user:old"]')!.click();
  await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"]'));
  return { surface, stop };
 }
@@ -748,8 +750,12 @@ describe('Flower edit read navigation ownership', () => {
   surface.style.height = '760px';
   await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
   surface.querySelector<HTMLButtonElement>('[data-thread-id="edit-message"] .flower-thread-card-select-button')!.click();
-  await vi.waitFor(() => expect(reads.some(read => read.id === 'edit-message'), 'eligibility requested').toBe(true));
   await vi.waitFor(() => expect(surface.querySelector('[data-flower-message-id="user:old"]'), 'source row revealed').not.toBeNull());
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(reads).toHaveLength(0);
+  const actions = surface.querySelector<HTMLButtonElement>('[data-flower-message-actions="user:old"]')!;
+  actions.click();
+  await vi.waitFor(() => expect(reads.some(read => read.id === 'edit-message'), 'eligibility requested').toBe(true));
   const active = reads.filter(read => read.id === 'edit-message').at(-1)!;
   surface.querySelector<HTMLButtonElement>('[data-thread-id="other"] .flower-thread-card-select-button')!.click();
   await vi.waitFor(() => expect(surface.querySelector('[data-thread-id="other"]')?.getAttribute('data-flower-thread-active'), 'destination active').toBe('true'));
