@@ -20,17 +20,19 @@ function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
 export function createFlowerReadingSession(thread: Accessor<string>, transport: Accessor<FlowerReadingTransport | undefined>, scroll: FlowerScrollTailController, authority: Accessor<unknown>, activeExecution: (threadID: string) => ReadingExecution | undefined) {
   const [revision, notify] = createSignal(0);
   const [failure, setFailure] = createSignal<unknown>();
-  const bookmarks = new Map<string, { choices: ReadingChoices; anchor?: { key: ReadingKey; offset: number } }>();
+  const bookmarks = new Map<string, { window?: ReturnType<ReturnType<typeof createFlowerReadingDocument>['retain']>; choices: ReadingChoices; anchor?: { key: ReadingKey; offset: number } }>();
   let scope: unknown, endpoint: FlowerReadingTransport | undefined;
   const current = createMemo(() => {
     const threadID = thread(), api = transport(), nextScope = authority();
     if (scope !== nextScope || endpoint !== api) { bookmarks.clear(); scope = nextScope; endpoint = api; }
     if (!threadID || !api) return;
     let retired = false;
+    const saved = bookmarks.get(threadID)?.window;
     const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
-      () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor());
+      () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved);
     onCleanup(() => { retired = true; document.dispose(); });
-    return { threadID, document, api, opening: undefined as ReadingPage | undefined, preparing: false, observed: '', pending: '', refreshing: false, restored: false, prepared: false };
+    setFailure(undefined);
+    return { threadID, document, api, opening: undefined as ReadingPage | undefined, preparing: false, observed: '', pending: '', refreshing: false, restored: false, prepared: Boolean(saved) };
   });
   const remember = () => {
     const owner = current(), viewport = scroll.viewport();
@@ -47,7 +49,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         anchor = { key: { kind, id }, offset: row.getBoundingClientRect().top - bounds.top };
       }
     }
-    bookmarks.delete(owner.threadID); bookmarks.set(owner.threadID, { choices, anchor });
+    bookmarks.delete(owner.threadID); bookmarks.set(owner.threadID, { choices, anchor, window: owner.document.retain() });
     if (bookmarks.size > 12) bookmarks.delete(bookmarks.keys().next().value!);
   };
   const restorePosition = () => {
@@ -78,7 +80,11 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
   };
   const acceptOpening = (page: ReadingPage) => {
     const owner = current();
-    if (!owner || owner.threadID !== page.thread_id || owner.prepared) return;
+    if (!owner || owner.threadID !== page.thread_id) return;
+    if (owner.prepared) {
+      owner.opening = page.leaf_id !== owner.document.leaf() ? page : undefined;
+      return;
+    }
     owner.opening = page;
     if (!owner.prepared) void open();
   };
@@ -88,7 +94,10 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     if (expected === owner.document.leaf()) { owner.pending = ''; return; }
     owner.refreshing = true;
     try {
-      if (await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID)) && owner.pending === expected) owner.pending = '';
+      const opening = owner.opening?.leaf_id === expected ? owner.opening : undefined;
+      if (await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), opening) && owner.pending === expected) {
+        owner.pending = ''; owner.opening = undefined;
+      }
     } catch (error) { if (current() === owner) { owner.pending = ''; setFailure(error); } }
     finally {
       owner.refreshing = false;
@@ -121,5 +130,6 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     scroll.preserveLayoutAnchor(target);
     return true;
   };
-  return { current, revision, failure, open, acceptOpening, reveal, observe, remember, restorePosition };
+  const hasWindow = (id: string) => Boolean(endpoint && endpoint === transport() && scope === authority() && bookmarks.get(id)?.window);
+  return { current, revision, failure, open, acceptOpening, reveal, observe, remember, restorePosition, hasWindow, forget: (id: string) => bookmarks.delete(id) };
 }

@@ -23,17 +23,17 @@ export function fixtureChunk(threadID: string, request: FlowerHistoryBodyRequest
 }
 
 export function publishedTranscript(seed: FlowerThreadSnapshot, roots: readonly ReadingNode[], openingStart: number,
-  options: { current?: Partial<FlowerRuntimeCurrentView>; turns?: ReadingPage['turns']; children?: ReadonlyMap<string, readonly ReadingNode[]>; beforeRead?: () => Promise<void> } = {}) {
+  options: { leaf?: string; current?: Partial<FlowerRuntimeCurrentView>; turns?: ReadingPage['turns']; children?: ReadonlyMap<string, readonly ReadingNode[]>; beforeRead?: () => Promise<void> } = {}) {
   const threadID = seed.thread_id;
   const page = (parent: ReadingKey, nodes: readonly ReadingNode[], next?: ReadingKey): ReadingPage => ({
-    parent, nodes, thread_id: threadID, generation: 1, leaf_id: 'published',
+    parent, nodes, thread_id: threadID, generation: 1, leaf_id: options.leaf ?? 'published',
     turns: Object.fromEntries(Object.entries(options.turns ?? {}).filter(([id]) => nodes.some(row => row.turn_id === id))),
     next: next && { thread_id: threadID, generation: 1, parent, anchor: next, scope: 'fixture' },
   });
   const loadHistory = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistory']>>(async (_id, request) => {
     if (!request.reading_tail) throw new Error('Expected the reading baseline');
     const current: FlowerRuntimeCurrentView = { view_version: 1, activity: 'idle', items: [], thread_id: threadID, ...options.current,
-      window: { has_before: false, has_after: false, leaf_id: 'published', reading_generation: 1,
+      window: { has_before: false, has_after: false, leaf_id: options.leaf ?? 'published', reading_generation: 1,
         reading_page: page(readingRoot, roots.slice(openingStart), openingStart ? roots[openingStart].key : undefined) } };
     return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
   });

@@ -1,5 +1,5 @@
 import { distribution } from './flower_long_thread_contract.mjs';
-export const switchBudget = Object.freeze({ minimumItems: 109600, warmSamples: 20, coldMs: 500, warmP95Ms: 250, editP95Ms: 500 });
+export const switchBudget = Object.freeze({ minimumItems: 109600, warmSamples: 20, coldMs: 500, warmMaxMs: 50, editP95Ms: 500 });
 export function evaluateThreadSwitch(report) {
   const failures = [];
   if (report.errors?.length !== 0) failures.push('renderer or transport errors');
@@ -8,9 +8,10 @@ export function evaluateThreadSwitch(report) {
   const history = (report.samples ?? []).filter(sample => !report.emptyControlID || sample.id !== report.emptyControlID);
   if (!history.every(sample => sample.id && Number.isFinite(sample.firstReplyMs) && sample.firstReplyMs >= 0 && sample.firstReplyMs <= sample.ms)) failures.push('visible reply in the selected history');
   const cold = history.filter(sample => sample.cold).map(sample => sample.ms);
-  const warm = history.filter(sample => !sample.cold).map(sample => sample.ms);
+  const hits = (report.samples ?? []).filter(sample => !sample.cold);
+  const warm = hits.map(sample => sample.firstInteractiveMs).filter(value => Number.isFinite(value) && value >= 0);
   if (!cold.length || Math.max(...cold) > switchBudget.coldMs) failures.push('cold opening budget');
-  if (warm.length < switchBudget.warmSamples || distribution(warm).p95 >= switchBudget.warmP95Ms) failures.push('warm switching P95 budget');
+  if (history.filter(sample => !sample.cold).length < switchBudget.warmSamples || warm.length !== hits.length || hits.some(sample => sample.firstInteractiveMs > sample.ms || sample.firstReplyMs > sample.firstInteractiveMs) || Math.max(...warm) > switchBudget.warmMaxMs) failures.push('warm switching maximum budget');
   if (!report.editReads?.length || report.editReads.some(read => !read.exact || !Number.isFinite(read.ms) || read.ms < 0) || distribution(report.editReads.map(read => read.ms)).p95 > switchBudget.editP95Ms) failures.push('complete canonical edit read budget');
   if (report.editRequests !== report.editReads?.length) failures.push('unsolicited editing draft read');
   if (report.rapidSwitch?.correct !== true || report.rapidSwitch?.draftPreserved !== true) failures.push('rapid navigation and draft ownership');

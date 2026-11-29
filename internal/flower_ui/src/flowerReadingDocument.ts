@@ -55,6 +55,11 @@ type Siblings = {
   lifetime: AbortController;
 };
 const siblings = (owner?: Siblings): Siblings => ({ owner, rows: [], turns: new Map(), initialized: false, lifetime: new AbortController() });
+type ReadingWindow = {
+  threadID: string; generation: number; leaf: string; loadedTailRevision: number;
+  lists: { id: string; parent?: string; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initial?: ReadingKey; before?: Boundary; after?: Boundary }[];
+  collapsed: string[]; automatic: string[];
+};
 
 type BodyRead = (thread: string, request: FlowerHistoryBodyRequest, signal: AbortSignal) => Promise<FlowerHistoryBodyChunk>;
 const utf8 = new TextEncoder();
@@ -75,7 +80,7 @@ async function readCommittedPart(threadID: string, node: ReadingNode, reading: R
 }
 
 export function createFlowerReadingDocument(threadID: string, load: (request: ReadingRequest, signal: AbortSignal) => Promise<ReadingPage>, changed: () => void,
-  protect: (key: ReadingKey) => boolean = () => false, beforePublish: () => void = () => {}) {
+  protect: (key: ReadingKey) => boolean = () => false, beforePublish: () => void = () => {}, retained?: ReadingWindow) {
   let opened = new Map<string, Siblings>([[readingIdentity(readingRoot), siblings()]]);
   let generation = 0, disposed = false;
   let leaf = '';
@@ -84,6 +89,14 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   const automaticallyOpened = new Set<string>();
   let navigation: AbortController | undefined;
   let refreshing: AbortController | undefined;
+  if (retained?.threadID === threadID) {
+    generation = retained.generation; leaf = retained.leaf; loadedTailRevision = retained.loadedTailRevision;
+    for (const { id, parent, ...data } of retained.lists) {
+      opened.set(id, { ...siblings(parent ? opened.get(parent) : undefined), ...data, initialized: true });
+    }
+    for (const id of retained.collapsed) collapsed.add(id);
+    for (const id of retained.automatic) automaticallyOpened.add(id);
+  }
   function interruptNavigation() { navigation?.abort(); navigation = undefined; refreshing?.abort(); refreshing = undefined; }
 
   function receive(list: Siblings, request: ReadingRequest, page: ReadingPage, expectedGeneration = generation) {
@@ -207,7 +220,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     } finally { if (navigation === control) navigation = undefined; }
   }
 
-  async function refresh(followLatest = false, active?: ReadingExecution) {
+  async function refresh(followLatest = false, active?: ReadingExecution, tailPage?: ReadingPage) {
     if (disposed || !generation || navigation || [...opened.values()].some(list => list.pending)) return false;
     refreshing?.abort();
     const controller = new AbortController(); refreshing = controller;
@@ -231,7 +244,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         let received = 0;
         do {
           const request: ReadingRequest = { parent, direction, generation, ...boundary, limit: 40 };
-          const page = await load(request, controller.signal);
+          const page: ReadingPage = atTail && !list.owner && !boundary && tailPage ? tailPage : await load(request, controller.signal);
           controller.signal.throwIfAborted();
           sampledLeaf ??= page.leaf_id;
           if (sampledLeaf !== page.leaf_id) return false;
@@ -317,6 +330,23 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   }
 
   return {
+    retain(): ReadingWindow | undefined {
+      if (disposed || !generation || opened.size > 16) return;
+      const lists: ReadingWindow['lists'] = [];
+      const parents = new Map<Siblings, string>();
+      let count = 0, textSize = 0;
+      for (const [id, list] of opened) {
+        count += list.rows.length;
+        if (!list.initialized || count > 320) return;
+        for (const row of list.rows) {
+          textSize += (row.item?.text?.length ?? 0) + (row.textRange ? row.textRange.end - row.textRange.start : 0);
+          if (textSize > 512 * 1024) return;
+        }
+        parents.set(list, id);
+        lists.push({ id, parent: list.owner && parents.get(list.owner), rows: list.rows, turns: list.turns, initial: list.initial, before: list.before, after: list.after });
+      }
+      return { threadID, generation, leaf, loadedTailRevision, lists, collapsed: [...collapsed], automatic: [...automaticallyOpened] };
+    },
     acceptOpening(page: ReadingPage) {
       const list = opened.get(readingIdentity(readingRoot));
       if (disposed || !list || list.initialized || list.pending || generation) throw new Error('Reading opening was superseded.');

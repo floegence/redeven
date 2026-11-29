@@ -17,7 +17,7 @@ test('a canonical selection keeps sampling until the editor and three visible fr
    document: { addEventListener: (_, listener) => { click = listener; }, removeEventListener() {}, querySelector: () => main,
      createTreeWalker: () => ({ nextNode: () => ({ nodeValue: 'Completed' }) }), createRange: () => ({ selectNodeContents() {}, getClientRects: () => [bounds] }) } };
  const page = { evaluate: (callback, input) => runInNewContext(`(${callback})(input)`, { ...browser, input }),
-   locator: () => ({ scrollIntoViewIfNeeded() {}, click: () => click({ isTrusted: true, target: { closest: () => ({ getAttribute: () => id }) } }) }),
+   locator: () => ({ scrollIntoViewIfNeeded() {}, click: () => click({ timeStamp: performance.now(), isTrusted: true, target: { closest: () => ({ getAttribute: () => id }) } }) }),
    waitForResponse: accepts => {
      const response = { ok: () => true, url: () => `http://localhost/fixture?op=history&id=${id}`, request: () => ({ postDataJSON: () => ({ reading_tail: true }) }),
        json: () => ({ window: { reading_page: { thread_id: id, parent: { kind: '', id: '' }, nodes: [{ key, turn_id: 'turn' }], turns: { turn: { outcome: 'completed' } } } } }) };
@@ -47,7 +47,7 @@ test('a child prefetch, a transient disclosure or a one-frame layout jump fails 
    assert.throws(() => assertClosedHistory({ ...sample, ...change }));
  }
 });
-const valid = () => ({ errors: [], samples: Array.from({ length: 21 }, (_, i) => ({ id: i % 2 ? 'history-a' : 'history-b', firstReplyMs: 120, cold: i === 0, ms: 150, trusted: true, correct: true })), editRequests: 1, editReads: [{ ms: 60, exact: true }], rapidSwitch: { correct: true, draftPreserved: true } });
+const valid = () => ({ errors: [], samples: Array.from({ length: 21 }, (_, i) => ({ id: i % 2 ? 'history-a' : 'history-b', firstReplyMs: 25, firstInteractiveMs: 25, cold: i === 0, ms: 60, trusted: true, correct: true })), editRequests: 1, editReads: [{ ms: 60, exact: true }], rapidSwitch: { correct: true, draftPreserved: true } });
 test('switching fails when mounting a row reads an extra draft', () => {
  assert.deepEqual(evaluateThreadSwitch({ ...valid(), editRequests: 2 }).failures, ['unsolicited editing draft read']);
 });
@@ -70,14 +70,14 @@ test('cold opening allows 500 ms but rejects any slower opening', () => {
  report.samples.push({ ...report.samples[0], ms: 500.1 });
  assert.deepEqual(evaluateThreadSwitch(report).failures, ['cold opening budget']);
 });
-test('warm switching requires P95 strictly below 250 ms', () => {
+test('one warm switch above 50 ms fails even when P95 passes', () => {
  const report = valid();
- report.samples[20].ms = 300;
- for (const ms of [249.9, 250, 250.1]) {
-   report.samples[19].ms = ms;
+ for (const ms of [49.9, 50, 50.1]) {
+   report.samples[20].firstInteractiveMs = ms;
    const result = evaluateThreadSwitch(report);
-   assert.equal(result.warm.p95, ms);
-   assert.deepEqual(result.failures, ms < 250 ? [] : ['warm switching P95 budget']);
+   assert.equal(result.warm.p95, 25);
+   assert.equal(result.warm.max, ms);
+   assert.deepEqual(result.failures, ms <= 50 ? [] : ['warm switching maximum budget']);
  }
 });
 test('opening and switching gate rejects latency, missing evidence and lost state', () => {

@@ -8,17 +8,20 @@ export function canonicalTailTarget(page) {
   throw new Error('No verifiable canonical tail text or completed process');
 }
 
+const baselines = new WeakMap();
+
 export async function measureFlowerSelection(page, id, expectReply) {
     const target = page.locator('[data-thread-id=' + JSON.stringify(id) + '] .flower-thread-card-select-button');
     await target.scrollIntoViewIfNeeded();
     const canonical = expectReply === 'canonical-tail';
-    await page.evaluate(({ id, expectReply }) => {
+    const previous = baselines.get(page)?.get(id);
+    await page.evaluate(({ id, expectReply, previous }) => {
       window.switchSample = undefined;
-      window.switchTarget = undefined;
+      window.switchTarget = previous;
       const click = event => {
         if (!event.isTrusted || event.target.closest('[data-thread-id]')?.getAttribute('data-thread-id') !== id) return;
         document.removeEventListener('click', click, true);
-        const start = performance.now(); let frames = 0, firstReply;
+        const start = event.timeStamp; let frames = 0, firstReady;
         const sample = () => {
           const main = document.querySelector('[data-flower-selected-thread-id]');
           const editor = main?.querySelector('.flower-composer textarea');
@@ -43,13 +46,14 @@ export async function measureFlowerSelection(page, id, expectReply) {
             }
             return false;
           });
-          if (visible && firstReply === undefined) firstReply = performance.now() - start;
-          frames = correct && (!expectReply || visible) ? frames + 1 : 0;
-          if (frames >= 3) window.switchSample = { ms: performance.now() - start, firstContentMs: firstReply, firstReplyMs: !expected || expected.kind === 'assistant' ? firstReply : undefined, presentation: expected?.kind, trusted: event.isTrusted, correct: true };
+          if (correct && (!expectReply || visible)) {
+            if (frames++ === 0) firstReady = performance.now() - start;
+          } else frames = 0;
+          if (frames >= 3) window.switchSample = { ms: performance.now() - start, firstInteractiveMs: firstReady, firstContentMs: visible ? firstReady : undefined, firstReplyMs: visible && (!expected || expected.kind === 'assistant') ? firstReady : undefined, presentation: expected?.kind, trusted: event.isTrusted, correct: true };
           else requestAnimationFrame(sample);
         }; requestAnimationFrame(sample);
       }; document.addEventListener('click', click, true);
-    }, { id, expectReply });
+    }, { id, expectReply, previous });
     const baseline = canonical && page.waitForResponse(response => {
       const url = new URL(response.url());
       if (url.pathname !== '/fixture' || url.searchParams.get('op') !== 'history' || url.searchParams.get('id') !== id || !response.ok()) return false;
@@ -61,7 +65,11 @@ export async function measureFlowerSelection(page, id, expectReply) {
       if (response) {
         const source = (await response.json()).window?.reading_page;
         if (source?.thread_id !== id) throw new Error('Wrong canonical destination');
-        await page.evaluate(target => { window.switchTarget = target; }, canonicalTailTarget(source));
+        const target = canonicalTailTarget(source);
+        if (!baselines.has(page)) baselines.set(page, new Map());
+        baselines.get(page).set(id, target);
+        if (!previous) await page.evaluate(target => { window.switchTarget = target; }, target);
+        else if (JSON.stringify(previous) !== JSON.stringify(target)) throw new Error('Static switch fixture changed during measurement');
       }
       await page.waitForFunction(() => window.switchSample !== undefined, undefined, { timeout: 15000 });
     }
@@ -99,11 +107,13 @@ export async function collectThreadSwitch(page, ids, emptyControlID) {
   });
   page.on('pageerror', error => report.errors.push(String(error)));
   page.on('response', response => { if (new URL(response.url()).pathname === '/fixture' && !response.ok()) report.errors.push('HTTP ' + response.status() + ' ' + response.url()); });
-  const choose = async (id, cold) => {
-    report.samples.push({ id, cold, ...await measureFlowerSelection(page, id, id !== emptyControlID) });
+  const visited = new Set();
+  const choose = async id => {
+    report.samples.push({ id, cold: !visited.has(id), ...await measureFlowerSelection(page, id, id !== emptyControlID && 'canonical-tail') });
+    visited.add(id);
   };
   // No prior selection: the first long thread opens cold in this renderer.
-  await choose(ids[0], true);
+  await choose(ids[0]);
   const readDraft = async id => page.evaluate(async id => {
     const start = performance.now(); const response = await fetch('/fixture?op=message_edit&id=' + encodeURIComponent(id));
     const draft = await response.json();
@@ -112,12 +122,13 @@ export async function collectThreadSwitch(page, ids, emptyControlID) {
   // Explicit canonical read models scrolling to a user outside the tail window.
   for (let index = 0, histories = 0; histories < 20; index++) {
     const id = ids[(index + 1) % ids.length];
-    const [draft] = await Promise.all([readDraft(ids[0]), choose(id, false)]);
+    const warm = visited.has(id);
+    const [draft] = await Promise.all([readDraft(ids[0]), choose(id)]);
     report.editReads.push(draft);
-    if (id !== emptyControlID) histories++;
+    if (warm && id !== emptyControlID) histories++;
   }
   const destination = ids.at(-1);
-  if (report.samples.at(-1).id !== destination) await choose(destination, false);
+  if (report.samples.at(-1).id !== destination) await choose(destination);
   const text = 'Keep this local switch qualification draft';
   await page.locator('.flower-composer textarea').fill(text);
   for (const id of [ids[0], destination, ids[0], destination]) {

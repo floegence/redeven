@@ -6,6 +6,46 @@ import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerSurfaceA
 import { fixtureChunk, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
+it('shows cached reply and composer before a held warm refresh, then displays the new reply', async () => {
+  await page.viewport(1440, 900);
+  const seeds = ['alpha', 'beta'].map(thread_id => thread({ thread_id, updated_at_ms: Date.parse('2026-10-01T00:00:00Z'), messages: [] }));
+  const held = deferred<void>();
+  let hold = false, refreshing = false;
+  const fixture = (id: string) => {
+    const seed = seeds.find(candidate => candidate.thread_id === id)!;
+    const version = id === 'alpha' && hold ? 2 : 1;
+    const rows = Array.from({ length: version }, (_, index) => publishedItem({ id: `${id}-${index + 1}`, kind: 'assistant',
+      ordinal: index + 1, canonical_ordinal: index + 1, turn_id: `turn-${index}`, run_id: `run-${index}`, text: `Answer ${id}-${index + 1}` }, true));
+    return publishedTranscript(seed, rows, 0, { leaf: `${id}-${version}`, current: { view_version: version } });
+  };
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => seeds,
+    async loadHistory(id, request, signal) {
+      if (id === 'alpha' && hold) { refreshing = true; await held.promise; }
+      return fixture(id).loadHistory(id, request, signal);
+    },
+    reading: { ...fixture('alpha').reading, async page(id, request, signal) {
+      return fixture(id).reading.page(id, request, signal);
+    } },
+    async *connectLiveStream({ signal }) {
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'warm', summaries: seeds };
+      await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: 'alpha' } });
+  const choose = (id: string) => root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] .flower-thread-card-select-button`)!.click();
+  const visible = (id: string) => root.querySelector<HTMLElement>(`[data-flower-message-id="${id}"] .flower-chat-md-content`)?.checkVisibility({ visibilityProperty: true }) === true;
+  try {
+    await waitFor(() => visible('alpha-1'));
+    choose('beta'); await waitFor(() => visible('beta-1'));
+    hold = true; choose('alpha');
+    await waitFor(() => refreshing);
+    await waitFor(() => visible('alpha-1'));
+    expect(visible('beta-1')).toBe(false);
+    expect(root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!.disabled).toBe(false);
+    held.resolve(); await waitFor(() => visible('alpha-2'));
+    expect(visible('alpha-1')).toBe(true);
+  } finally { held.resolve(); }
+});
+
 it('keeps a newly discovered tool sequence folded when paging past a visible standalone tool', async () => {
   const seed = thread({ thread_id: 'tool-reader', messages: [] });
   const tool = (id: string, ordinal: number): FlowerRuntimeCurrentItem => ({ id, ordinal, canonical_ordinal: ordinal, kind: 'tool',

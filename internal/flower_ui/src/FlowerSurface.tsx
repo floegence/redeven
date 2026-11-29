@@ -2002,6 +2002,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const selectedThreadLoading = createMemo(() => (
     threadDetailLoadingIDs().has(trimString(selectedThreadID()))
+    && !(mainReading.hasWindow(selectedThreadID()) && mainReading.current()?.prepared)
   ));
   // Delay feedback, never data or first-paint readiness. Keep one deadline
   // through detail, visible body reads and layout; a new selection owns its own.
@@ -5666,6 +5667,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const cached = threadCache().views.get(tid);
     const detailAvailable = Boolean(cached);
     const unavailable = threadCache().summaries.get(tid)?.summary_unavailable?.code === 'authority_corrupt';
+    const warm = detailAvailable && !threadCache().summaries.get(tid)?.summary_unavailable && mainReading.hasWindow(tid);
     const refreshNeeded = !unavailable && (!cached || Boolean(props.adapter.loadHistory || revalidateWarmDetail
       || threadNeedsFileActivityTargets(cached.thread)
       || needsThreadDetail(tid)));
@@ -5680,7 +5682,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!started) resetHistoryReading(tid, edit ? { anchor_id: edit.target.item_id, direction: 'around', limit: 50 } : {});
       setThreadLoadError('');
       transcriptScroll.startFollowing();
-      beginSelectedThreadTailReveal(tid, sequence, !refreshNeeded);
+      beginSelectedThreadTailReveal(tid, sequence, warm || !refreshNeeded);
       // ThreadCache remains the single owner of the committed conversation identity.
       setSelectedThreadID(tid);
     });
@@ -5695,17 +5697,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (detailAvailable) {
-      // Prepare cached DOM in the same task. Reveal only when no new baseline
-      // is needed; otherwise keep its obsolete geometry behind preparation.
       queueMicrotask(() => {
         if (selectedThreadTailRevealIsCurrent(tid, sequence)) transcriptScroll.flushLayout();
       });
       if (!mobileNavigation()) requestComposerFocus(focusOwner);
       if (!refreshNeeded) return;
     }
-    // The already-required bounded read is the finite entry boundary. Do not
-    // expose a warm but obsolete layout or wait for a continuously running
-    // thread to become quiet. Cancellation and observer handoff stay in the loader.
     const accepted = await requestThreadDetail(tid, detailAvailable ? 'background_refresh' : 'initial_load', detailAvailable);
     if (sequence !== threadLoadSequence || selectedThreadID() !== tid) return;
     // A disconnected or superseded read returns null; only the replacement
@@ -5717,10 +5714,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       scheduleThreadSelectionContentPresented(loaded.thread_id);
       if (selectedThreadTailRevealIsCurrent(loaded.thread_id, sequence)) {
         scheduleSelectedThreadTailReveal(loaded.thread_id, sequence);
-      } else if (transcriptScroll.userInterruptionRevision() === interruptionRevision) {
+      } else if (!warm && transcriptScroll.userInterruptionRevision() === interruptionRevision) {
         scrollSelectedThreadToLatestAfterLayout(loaded.thread_id, sequence);
       }
-      if (!mobileNavigation()) requestComposerFocus(focusOwner);
+      if (!warm && !mobileNavigation()) requestComposerFocus(focusOwner);
     } else {
       if (selectedThreadTailRevealIsCurrent(tid, sequence)) {
         cancelSelectedThreadTailReveal();
@@ -8027,6 +8024,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     threadsReadController?.abort();
     threadsRefreshRequest = null;
 
+    mainReading.forget(tid); childReading.forget(tid);
     detailLoader.forget(tid);
     setThreadDetailLoading(tid, false);
     readSync.retire(tid);
@@ -8145,7 +8143,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       void result.catch(() => undefined);
       selectionWindowRead = { tid, sequence: claimedSequence, epoch: liveTransport.connectionEpoch(), revision: historyReadingRevision, result };
     }
-    scheduleThreadSelectionAfterPaint(tid, claimedSequence, focusOwner);
+    if (mainReading.hasWindow(tid) && threadCache().views.has(tid) && !threadCache().summaries.get(tid)?.summary_unavailable) {
+      const transaction = threadSelectionTransaction;
+      if (transaction?.value === tid) emitThreadSelectionEvent(transaction, 'commit_started');
+      void loadAndSelectThread(tid, false, claimedSequence, focusOwner);
+      if (transaction?.value === tid && threadSelectionTransaction === transaction) emitThreadSelectionEvent(transaction, 'committed');
+    } else scheduleThreadSelectionAfterPaint(tid, claimedSequence, focusOwner);
   });
   const [threadListRevealID, setThreadListRevealID] = createSignal('');
 
