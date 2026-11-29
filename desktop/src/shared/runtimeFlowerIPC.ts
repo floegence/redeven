@@ -8,6 +8,7 @@ export const RUNTIME_FLOWER_COMPUTER_MEDIA_PATH = /^\/_redeven_proxy\/api\/ai\/t
 
 export type RuntimeFlowerMedia = Readonly<{ bytes: Uint8Array; mime_type: string }>;
 export const RUNTIME_FLOWER_TOOL_IMAGE_PATH = /^\/_redeven_proxy\/api\/ai\/threads\/[A-Za-z0-9_-]+\/tool-media\/[a-f0-9]{64}\/(png|jpeg|webp)$/u;
+export const RUNTIME_FLOWER_THREAD_READ_PATH = /^\/_redeven_proxy\/api\/ai\/threads\/[^/?#]+\/(history|history-page|history-item|history-body|turn-error|reading-page|reading-controls|reading-children|reading-locate|reading-details|reading-stop-scope|activity-value|activity-field|activity-structure|subagent-events)$/u;
 
 export type RuntimeFlowerRequestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -116,5 +117,5 @@ export function normalizeRuntimeFlowerReadID(value: unknown): string | null {
 export function isRuntimeFlowerCancellableRead(request: RuntimeFlowerRequest): boolean {
   if (request.staging_scope_id !== undefined || request.staging_capability !== undefined) return false;
   return request.method === 'GET' && request.body === undefined
-    || request.method === 'POST' && /^\/_redeven_proxy\/api\/ai\/threads\/[^/?#]+\/(history|history-item|history-body|activity-value|activity-field|activity-structure|subagent-events)$/u.test(request.path);
+    || request.method === 'POST' && RUNTIME_FLOWER_THREAD_READ_PATH.test(request.path);
 }

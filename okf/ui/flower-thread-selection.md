@@ -38,6 +38,8 @@ Tools/reports retain previews. Existing owner reads authorized bodies; collapse/
 ## Detail read ownership
 Floret owns summaries/windows/bodies. ThreadCache has12entries and one bounded coordinator for navigation, command confirmation and reference preflight; cancellation never reconnects workspace stream.
 
+Desktop admits the adapter's exact thread-scoped POST reads for sibling pages, controls, lookup, children and tool details through its main-process route policy. The same paths support read cancellation; releasing an observer or mutating a thread is not a cancellable read. Exercise scrolling and nested disclosures through the Desktop bridge as well as the direct runtime transport.
+
 # Boundaries
 
 Floret owns the bounded cache of verified host-work bindings used to compute stop eligibility. The host still reauthorizes all targets; no cached display result grants control. Gap prefetch does not show a reading notice unless missing space actually obstructs the viewport at the feedback deadline.
