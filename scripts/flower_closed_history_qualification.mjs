@@ -64,7 +64,7 @@ export async function measureClosedHistory(page) {
           if (id) current.set(title, rect.top - bounds.top);
         }
         if (element.querySelector(disclosures)) audit.expanded++;
-        const deltas = [];
+        const deltas = [], anchors = [];
         const scrollDelta = element.scrollTop - lastScroll;
         let visibleText = false;
         for (const anchor of text) {
@@ -84,6 +84,8 @@ export async function measureClosedHistory(page) {
           } else {
             visibleText ||= rect.bottom > bounds.top && rect.top < bounds.bottom;
             deltas.push(rect.top - bounds.top - anchor.top);
+            const row = anchor.row.getBoundingClientRect();
+            anchors.push({ key: anchor.key, before: anchor.top, after: rect.top - bounds.top, rowBefore: anchor.rowTop, rowAfter: row.top - bounds.top, priorHeight: anchor.rowHeight, height: row.height });
           }
         }
         if (visibleText) audit.proseFrames++;
@@ -109,7 +111,7 @@ export async function measureClosedHistory(page) {
           const excess = Math.max(-minimum, maximum - audit.remainingInput);
           if (excess > audit.maxInputDrift) {
             audit.maxInputDrift = excess;
-            audit.inputSample = { frame: audit.frames, available: audit.remainingInput, minimum, maximum, scrollDelta };
+            audit.inputSample = { frame: audit.frames, available: audit.remainingInput, minimum, maximum, scrollDelta, scrollTop: element.scrollTop, height: element.scrollHeight, anchors: anchors.filter((value, index) => !anchors.slice(0, index).some(other => other.key === value.key)).slice(0, 8) };
           }
           audit.remainingInput = Math.max(0, audit.remainingInput - Math.max(0, maximum));
         }
