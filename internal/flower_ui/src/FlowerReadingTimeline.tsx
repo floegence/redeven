@@ -18,14 +18,13 @@ type Props = Readonly<{
   renderBodyBoundary?: (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => JSX.Element;
 }>;
 
-function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' | 'after'; extend?: () => void }) {
+function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' | 'after' }) {
   const [failed, setFailed] = createSignal(false);
   let marker!: HTMLButtonElement;
   let observer: IntersectionObserver | undefined;
   let pending = false;
   const read = async () => {
     if (pending) return;
-    if (props.extend) { props.extend(); return; }
     pending = true;
     setFailed(false);
     try {
@@ -69,31 +68,38 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
     }
     return historyProseWindow(scope, entries, previous, pending, seed);
   });
-  const bounds = !props.parent.kind && props.document.retainedViewport;
-  const entries = createMemo(() => prose().entries.map(row => row.key));
-  const initialEntries = untrack(entries);
-  const [before, setBefore] = createSignal(bounds && bounds[0] !== initialEntries[0] ? bounds[0] : undefined);
-  const [after, setAfter] = createSignal(bounds && bounds[1] !== initialEntries.at(-1) ? bounds[1] : undefined);
-  const start = createMemo(() => Math.max(0, before() ? entries().indexOf(before()!) : 0));
-  const end = createMemo(() => {
-    const index = after() ? entries().indexOf(after()!) : -1;
-    return index < start() ? entries().length : index + 1;
-  });
-  const keys = createMemo(() => entries().slice(start(), end()));
-  const extend = (direction: 'before' | 'after') => {
-    props.scroll.preserveLayoutAnchor();
-    if (direction === 'before') setBefore(undefined);
-    else setAfter(undefined);
-  };
+  const keys = createMemo(() => prose().entries.map(row => row.key));
   const edge = (direction: 'before' | 'after') => {
     const id = prose()[direction];
     return id ? byKey().get(id) : undefined;
   };
   const more = (direction: 'before' | 'after') => { props.revision(); return props.document.hasMore(props.parent, direction); };
   return <>
-    <Show when={start() > 0} fallback={<Show when={edge('before')} keyed fallback={<Show when={more('before')}><PageBoundary {...props} direction="before" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'before')}</Show>}><PageBoundary {...props} direction="before" extend={() => extend('before')} /></Show>
+    <Show when={edge('before')} keyed fallback={<Show when={more('before')}><PageBoundary {...props} direction="before" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'before')}</Show>
     <For each={keys()}>{id => {
       const row = createMemo(() => byKey().get(id)!);
+      const height = !props.parent.kind && props.document.retainedRowHeights?.get(id);
+      if (height) {
+        const [visible, setVisible] = createSignal(false);
+        let slot!: HTMLDivElement;
+        onMount(() => {
+          const observer = new IntersectionObserver(records => {
+            if (!records.some(record => record.isIntersecting)) return;
+            observer.disconnect();
+            props.scroll.preserveLayoutAnchor();
+            setVisible(true);
+          }, { root: props.scroll.viewport(), rootMargin: '400px 0px' });
+          observer.observe(slot);
+          onCleanup(() => observer.disconnect());
+        });
+        return <Show when={visible()} fallback={<div ref={slot} data-flower-reading-node={id} aria-hidden="true" style={{ height: `${height}px` }} />}>{renderRow(id, row)}</Show>;
+      }
+      return renderRow(id, row);
+    }}</For>
+    <Show when={edge('after')} keyed fallback={<Show when={more('after')}><PageBoundary {...props} direction="after" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'after')}</Show>
+  </>;
+
+  function renderRow(id: string, row: Accessor<ReadingNode>) {
       const key = row().key;
       if (key.kind !== 'sequence' && key.kind !== 'process') {
         const content = untrack(() => props.renderNode(props.parent, row));
@@ -173,9 +179,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
           </Show>
         </div>
       </div>;
-    }}</For>
-    <Show when={end() < entries().length} fallback={<Show when={edge('after')} keyed fallback={<Show when={more('after')}><PageBoundary {...props} direction="after" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'after')}</Show>}><PageBoundary {...props} direction="after" extend={() => extend('after')} /></Show>
-  </>;
+  }
 }
 
 export function FlowerReadingTimeline(props: Props) {
