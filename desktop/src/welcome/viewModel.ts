@@ -1274,12 +1274,12 @@ function runtimeCloudLinkMenuAction(
   if (!target) {
     return {
       id: 'connect_cloud_runtime',
-      label: 'Connect...',
-      label_key: 'environmentAction.connectToProviderEllipsis',
+      label: 'Connect Cloud',
+      label_key: 'environmentAction.connectCloud',
       action: {
         intent: 'connect_cloud_runtime',
-        label: 'Connect...',
-        label_key: 'environmentAction.connectToProviderEllipsis',
+        label: 'Connect Cloud',
+        label_key: 'environmentAction.connectCloud',
         enabled: false,
         variant: 'outline',
         disabled_reason: 'Choose an available Redeven Cloud Environment before connecting this runtime.',
@@ -1343,12 +1343,12 @@ function runtimeCloudLinkMenuAction(
     case 'connecting':
       return {
         id: 'connect_cloud_runtime',
-        label: 'Connect...',
-        label_key: 'environmentAction.connectToProviderEllipsis',
+        label: 'Connect Cloud',
+        label_key: 'environmentAction.connectCloud',
         action: {
           intent: 'connect_cloud_runtime',
-          label: 'Connect...',
-          label_key: 'environmentAction.connectToProviderEllipsis',
+          label: 'Connect Cloud',
+          label_key: 'environmentAction.connectCloud',
           enabled: false,
           variant: 'outline',
           disabled_reason: 'A Redeven Cloud connection operation is already running.',
@@ -1370,12 +1370,12 @@ function runtimeCloudLinkMenuAction(
     case 'unsupported':
       return {
         id: 'connect_cloud_runtime',
-        label: 'Connect...',
-        label_key: 'environmentAction.connectToProviderEllipsis',
+        label: 'Connect Cloud',
+        label_key: 'environmentAction.connectCloud',
         action: {
           intent: 'connect_cloud_runtime',
-          label: 'Connect...',
-          label_key: 'environmentAction.connectToProviderEllipsis',
+          label: 'Connect Cloud',
+          label_key: 'environmentAction.connectCloud',
           enabled: false,
           variant: 'outline',
           disabled_reason: 'Choose an available Redeven Cloud Environment before connecting this runtime.',
@@ -1385,15 +1385,15 @@ function runtimeCloudLinkMenuAction(
       break;
   }
   const canConnect = runtimeCloudLinkCanConnect(environment, target);
-  const label = 'Connect...';
+  const label = 'Connect Cloud';
   return {
     id: 'connect_cloud_runtime',
     label,
-    label_key: 'environmentAction.connectToProviderEllipsis',
+    label_key: 'environmentAction.connectCloud',
     action: {
       intent: 'connect_cloud_runtime',
       label,
-      label_key: 'environmentAction.connectToProviderEllipsis',
+      label_key: 'environmentAction.connectCloud',
       enabled: canConnect,
       variant: 'outline',
       ...(!canConnect ? { disabled_reason: 'Choose an available Redeven Cloud Environment before connecting this runtime.' } : {}),

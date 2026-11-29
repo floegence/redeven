@@ -858,6 +858,13 @@ function EnvironmentOwnerSurface(
   }>,
 ) {
   const runtime = () => props.managementEnvironment ?? props.environment;
+  const targetID = createMemo<DesktopRuntimeTargetID | undefined>(previous => runtime().runtime_connection_target?.id ?? previous);
+  const targetAvailable = () => props.ownerAvailable && runtime().runtime_connection_target?.id === targetID();
+  const cloudBinding = createMemo<RuntimeServiceCloudLinkBinding | undefined>(previous => runtime().runtime_service?.bindings?.cloud_link ?? previous);
+  const connectAction = createMemo(() => environmentAccessPresentation(runtime(), props.presentation.actions(buildProviderBackedEnvironmentActionModel(runtime()).action_presentation), props.i18n)
+    .menu_actions.find(item => item.action.intent === 'connect_cloud_runtime'));
+  const showCloudRow = () => !!targetID() && !!cloudBinding() && (!!cloudBinding()?.cloud || !!runtime().runtime_service?.gateway_memberships?.length
+    || (!props.paired && !props.gatewayPerspective && cloudBinding()?.state === 'unbound' && !!connectAction()));
   const gatewayOperationState = createMemo(() => environmentOperationState(runtime(), props.actionProgress, props.busyState));
   const card = createMemo(() => {
     const original = props.presentation.card(props.environment);
@@ -868,7 +875,7 @@ function EnvironmentOwnerSurface(
       {id:'gateway-name',label:props.i18n.t('gatewayConnections.tab'),value:props.gatewayMember?.gateway_name || props.gatewayMember?.gateway_id || '',value_tone:'default' as const},
     ]),
     {id:'gateway-address',label:props.i18n.t('gatewayJoin.address'),value:props.gatewayMember?.endpoints[0]?.address ?? '',value_tone:'default' as const,copy_value:true as const},
-  ] : props.presentation.facts(props.environment).filter(fact => !props.paired || fact.id !== 'cloud-connection'));
+  ] : props.presentation.facts(props.environment).filter(fact => fact.id !== 'cloud-connection' || (!props.paired && !showCloudRow())));
   const environmentActionModel = createMemo(() => buildProviderBackedEnvironmentActionModel(props.environment));
   const ownerLabel = createMemo(() => props.paired
     ? props.i18n.t('environmentCenter.relationshipOwnerLabel', {
@@ -940,9 +947,6 @@ function EnvironmentOwnerSurface(
     setGatewayActionID(props.gatewayPerspective ? props.gatewayMember?.gateway_id : undefined);
     setGatewayMode(mode);
   };
-  const targetID = createMemo<DesktopRuntimeTargetID | undefined>(previous => runtime().runtime_connection_target?.id ?? previous);
-  const targetAvailable = () => props.ownerAvailable && runtime().runtime_connection_target?.id === targetID();
-  const cloudBinding = createMemo<RuntimeServiceCloudLinkBinding | undefined>(previous => runtime().runtime_service?.bindings?.cloud_link ?? previous);
   const gatewayActions = createMemo(() => {
     if (runtimeGatewayAccessPresentation(runtime())) {
       return [{
@@ -1038,7 +1042,7 @@ function EnvironmentOwnerSurface(
               <Clock aria-hidden="true" />
               <span>{card().runtime_started_label}</span>
             </span>
-            <Show when={!props.paired && (!props.gatewayPerspective || !!props.environment.runtime_service?.bindings?.cloud_link.cloud) && environmentControlPlaneLabel(props.environment)}>
+            <Show when={!props.paired && !showCloudRow() && !props.gatewayPerspective && environmentControlPlaneLabel(props.environment)}>
               {(label) => (
                 <span class="redeven-card-cloud-affiliation" title={label()}>
                   <Cloud aria-hidden="true" />
@@ -1053,16 +1057,18 @@ function EnvironmentOwnerSurface(
         {props.gatewaySelector}
         <props.Facts
           environmentID={props.environment.id} i18n={props.i18n} facts={facts()}
-          environmentLabel={props.environment.label} minRows={props.gatewayPerspective && (runtime().runtime_service?.gateway_memberships?.length ?? 0) > 1 ? 1 : props.paired ? 2 : 3}
+          environmentLabel={props.environment.label} minRows={props.gatewayPerspective && (runtime().runtime_service?.gateway_memberships?.length ?? 0) > 1 ? 1 : props.paired || showCloudRow() ? 2 : 3}
           onFactAction={props.runEnvironmentCardFactAction}
           configureAddress={props.environment.can_edit ? target => props.editEnvironment(props.environment, target) : undefined}
           openInBrowser={props.openInBrowser} copyEnvironmentValue={props.copyEnvironmentValue}
           endpointPopoverOpen={props.endpointPopoverOpen} onEndpointPopoverOpenChange={props.onEndpointPopoverOpenChange}
           selectedEndpointID={props.selectedEndpointID} selectEndpointForQRCode={props.selectEndpointForQRCode}
         />
-        <Show when={props.paired && props.relationshipRole === 'cloud' && !runtime().runtime_service?.bindings?.cloud_link.cloud}>{props.connectionStatus()}</Show>
-        <Show when={targetID() && cloudBinding()}>
-          <RuntimeCloudConnections targetID={targetID()!} binding={cloudBinding()!} available={targetAvailable()} onOpenChange={setCloudOpen}
+        <Show when={props.paired && props.relationshipRole === 'cloud' && !cloudBinding()?.cloud}>{props.connectionStatus()}</Show>
+        <Show when={showCloudRow()}>
+          <RuntimeCloudConnections targetID={targetID()!} runtimeLabel={runtime().label} binding={cloudBinding()!} available={targetAvailable()} onOpenChange={setCloudOpen}
+            connect={connectAction() && {label:connectAction()!.label, enabled:connectAction()!.action.enabled, reason:connectAction()!.action.disabled_reason,
+              run:() => { const item = connectAction(); if (targetAvailable() && item?.action.enabled) void props.runLocalEnvironmentAction(runtime(),item.action,'connect'); }}}
             memberships={runtime().runtime_service?.gateway_memberships ?? []} i18n={props.i18n} openInBrowser={props.openInBrowser}
             onChanged={async () => { if (!await props.refreshEnvironmentRuntime(runtime(), 'connect')) throw new Error('Runtime status could not be refreshed'); }} />
         </Show>

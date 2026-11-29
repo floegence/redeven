@@ -3232,7 +3232,7 @@
     "updateAndRestart": "Обновить и перезапустить...",
     "restartRuntimeEllipsis": "Перезапустить...",
     "connectToProvider": "Подключить",
-    "connectToProviderEllipsis": "Подключить...",
+    "connectCloud": "Подключить к Cloud",
     "disconnectFromProvider": "Отключить",
     "connectingToProvider": "Подключение к Redeven Cloud",
     "disconnectingFromProvider": "Отключение от Redeven Cloud",

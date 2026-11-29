@@ -3183,7 +3183,7 @@
     "updateAndRestart": "更新して再起動...",
     "restartRuntimeEllipsis": "再起動...",
     "connectToProvider": "接続",
-    "connectToProviderEllipsis": "接続...",
+    "connectCloud": "Cloud に接続",
     "disconnectFromProvider": "切断",
     "connectingToProvider": "Redeven Cloudに接続します",
     "disconnectingFromProvider": "Redeven Cloudから切断します",

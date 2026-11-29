@@ -46,7 +46,7 @@ try {
           const labels = (await menu.getByRole('menuitem').allTextContents()).map(label => label.trim());
           const gatewayIndex = labels.indexOf(i18n.t('gatewayJoin.menuAction'));
           const cloudLabel = i18n.t(connectionState === 'connected' ? 'environmentAction.disconnectFromProvider'
-            : connectionState === 'unlinked' ? 'environmentAction.connectToProviderEllipsis' : 'providerRecovery.restore');
+            : connectionState === 'unlinked' ? 'environmentAction.connectCloud' : 'providerRecovery.restore');
           assert.ok(gatewayIndex > 0);
           assert.equal(labels.indexOf(cloudLabel), gatewayIndex + 1);
           assert.equal(await menu.getByRole('separator').count(), 1);

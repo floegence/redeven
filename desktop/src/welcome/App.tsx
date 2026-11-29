@@ -838,7 +838,7 @@ function environmentActionTranslationKey(action: EnvironmentActionModel): Deskto
     case 'start_and_open': return 'environmentAction.startAndOpen';
     case 'request_open_access': return 'environmentAction.requestAccess';
     case 'resolve_gateway': return 'environmentStatus.resolveGateway';
-    case 'connect_cloud_runtime': return 'environmentAction.connectToProviderEllipsis';
+    case 'connect_cloud_runtime': return 'environmentAction.connectCloud';
     case 'disconnect_cloud_runtime': return 'environmentAction.disconnectFromProvider';
     case 'start_runtime': return 'environmentAction.startRuntime';
     case 'stop_runtime': return 'environmentAction.stopRuntime';

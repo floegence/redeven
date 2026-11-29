@@ -3183,7 +3183,7 @@
     "updateAndRestart": "更新並重新啟動...",
     "restartRuntimeEllipsis": "重新啟動...",
     "connectToProvider": "連線",
-    "connectToProviderEllipsis": "連線...",
+    "connectCloud": "連接 Cloud",
     "disconnectFromProvider": "中斷連線",
     "connectingToProvider": "連接到 Redeven Cloud",
     "disconnectingFromProvider": "與 Redeven Cloud 斷開連接",

@@ -4085,6 +4085,17 @@ pre,
   line-height: 1rem;
 }
 .redeven-cloud-connection-label { display: flex; align-items: center; gap: .3rem; min-width: 0; flex: 0 0 auto; color: var(--muted-foreground); }
+.redeven-runtime-cloud-row { width: 100%; cursor: pointer; text-align: start; }
+.redeven-runtime-cloud-row:hover .redeven-cloud-connection-trigger { text-decoration: underline; text-underline-offset: .1875rem; }
+.redeven-runtime-cloud-row:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--floe-radius-sm); }
+.redeven-runtime-cloud-drawer { width: min(25rem, 100%); }
+.redeven-runtime-cloud-path { display: flex; align-items: center; gap: .65rem; padding: 1rem .25rem; }
+.redeven-runtime-cloud-path > svg { box-sizing: content-box; width: 1rem; height: 1rem; padding: .5rem; border-radius: var(--floe-radius-sm); background: var(--muted); }
+.redeven-runtime-cloud-path strong { flex: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.redeven-runtime-cloud-path strong::before, .redeven-runtime-cloud-path strong::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.redeven-runtime-cloud-detail { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-block: .5rem; border-bottom: 1px solid var(--border); }
+.redeven-runtime-cloud-detail > span { color: var(--muted-foreground); }
+.redeven-runtime-cloud-detail strong { min-width: 0; overflow-wrap: anywhere; text-align: end; font-weight: 500; }
 .redeven-cloud-connection-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .redeven-cloud-connection-label > svg { width: .75rem; height: .75rem; flex-shrink: 0; opacity: .72; }
 .redeven-cloud-connection-value { display: flex; align-items: center; justify-content: flex-end; gap: .375rem; min-width: 0; flex: 1; }

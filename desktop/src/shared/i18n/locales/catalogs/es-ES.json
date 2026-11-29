@@ -3187,7 +3187,7 @@
     "updateAndRestart": "Actualizar y reiniciar...",
     "restartRuntimeEllipsis": "Reiniciar...",
     "connectToProvider": "Conectar",
-    "connectToProviderEllipsis": "Conectar...",
+    "connectCloud": "Conectar a Cloud",
     "disconnectFromProvider": "Desconectar",
     "connectingToProvider": "Conectarse al Redeven Cloud",
     "disconnectingFromProvider": "Desconectarse del Redeven Cloud",

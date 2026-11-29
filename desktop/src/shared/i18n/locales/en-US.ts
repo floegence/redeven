@@ -1568,7 +1568,7 @@ export const enUS = {
     updateAndRestart: 'Update and restart...',
     restartRuntimeEllipsis: 'Restart...',
     connectToProvider: 'Connect',
-    connectToProviderEllipsis: 'Connect...',
+    connectCloud: 'Connect Cloud',
     disconnectFromProvider: 'Disconnect',
     disconnectLegacyControlPlane: 'Disconnect legacy control-plane link',
     connectingToProvider: 'Connecting to Redeven Cloud',

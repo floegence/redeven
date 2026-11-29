@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Environment library, registrations and card presentation
 tags: [desktop, environment, cloud, welcome]
 lifecycle: contract
-reviewed_at: "2026-11-05"
+reviewed_at: "2026-11-28"
 ---
 # Summary
 
@@ -26,6 +26,8 @@ Retired SSH-catalog migration matches destination/port/normalized root, transfer
 Open launches a window; Show focuses an existing one. Neither changes admission. Use one stable plane, reversible hover, localized wrapping progress and touch/reduced-motion states. Busy blocks duplicates without shifting primary action; keep log/close reachable in long locales.
 
 Header batch refresh ends when all probes settle; each card owns its own probe. Observation never implies a pending action, and neither completion clears the other. Runtime/Cloud/paired Gateway status share badge placement but independent readiness. [Navigation](desktop-welcome-navigation.md) owns retained layout.
+
+A reported Runtime Cloud association occupies one actionable fact row. The row opens a right-side drawer for the exact Runtime, with connection, selected route and approval shown separately. Disconnect requires confirmation. Route changes retain their verification and operation receipt. The top Local/Cloud tabs own the active perspective, and the split-button arrow opens its anchored action menu. Closing the drawer preserves the selected tab.
 
 ## Platform presentation
 

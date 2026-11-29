@@ -658,7 +658,7 @@ describe('linked environment owner interactions', () => {
       const items = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
       const gatewayIndex = items.findIndex(item => item.textContent?.trim() === 'Add Gateway access');
       const cloudLabel = connectionState === 'connected' ? 'Disconnect'
-        : connectionState === 'unlinked' ? 'Connect...' : 'Restore Redeven Cloud connection';
+        : connectionState === 'unlinked' ? 'Connect Cloud' : 'Restore Redeven Cloud connection';
       const cloudIndex = items.findIndex(item => item.textContent?.trim() === cloudLabel);
       expect(gatewayIndex).toBeGreaterThan(0);
       expect(cloudIndex).toBe(gatewayIndex + 1);

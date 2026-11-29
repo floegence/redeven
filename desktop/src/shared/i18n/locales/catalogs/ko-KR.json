@@ -3183,7 +3183,7 @@
     "updateAndRestart": "업데이트 후 재시작...",
     "restartRuntimeEllipsis": "다시 시작...",
     "connectToProvider": "연결",
-    "connectToProviderEllipsis": "연결...",
+    "connectCloud": "Cloud에 연결",
     "disconnectFromProvider": "연결 해제",
     "connectingToProvider": "Redeven Cloud",
     "disconnectingFromProvider": "Redeven Cloud에 연결 중",

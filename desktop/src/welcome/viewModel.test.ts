@@ -2584,12 +2584,12 @@ describe('buildEnvironmentCardModel', () => {
       action_presentation: {
         menu_actions: expect.arrayContaining([{
           id: 'connect_cloud_runtime',
-          label: 'Connect...',
-          label_key: 'environmentAction.connectToProviderEllipsis',
+          label: 'Connect Cloud',
+          label_key: 'environmentAction.connectCloud',
           action: {
             intent: 'connect_cloud_runtime',
-            label: 'Connect...',
-            label_key: 'environmentAction.connectToProviderEllipsis',
+            label: 'Connect Cloud',
+            label_key: 'environmentAction.connectCloud',
             enabled: true,
             variant: 'outline',
           },

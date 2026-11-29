@@ -1,6 +1,7 @@
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
 import { type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import {Button, Select} from '@floegence/floe-webapp-core/ui';
+import { ChevronRight, Cloud, ExternalLink, Monitor } from '@floegence/floe-webapp-core/icons';
 import {createEffect, createMemo, createSignal, on, onCleanup, Show} from 'solid-js';
 import type {DesktopI18n} from '../shared/i18n';
 
@@ -10,6 +11,7 @@ import type {CloudRouteOperation, RuntimeCloudOperation} from '../shared/runtime
 /** Only Runtime commits a route. This view retains the original operation ID. */
 export function RuntimeCloudConnections(props: Readonly<{
  available?: boolean; onOpenChange?: (open: boolean) => void;
+ runtimeLabel: string; connect?: { label: string; enabled: boolean; reason?: string; run: () => void };
  targetID: DesktopRuntimeTargetID; binding: RuntimeServiceCloudLinkBinding;
  memberships: readonly RuntimeGatewayAttachment[]; i18n: DesktopI18n;
  onChanged: () => void | Promise<void>; openInBrowser: (url: string) => unknown;
@@ -19,6 +21,7 @@ export function RuntimeCloudConnections(props: Readonly<{
  const [operation,setOperation] = createSignal<CloudRouteOperation>(), [pending,setPending] = createSignal('');
  const [error,setError] = createSignal(''), [busy,setBusy] = createSignal(false), [corrupt,setCorrupt] = createSignal(false);
  const cloud = () => props.binding.cloud;
+ const [page, setPage] = createSignal<'overview' | 'route' | 'disconnect'>('overview');
  const [sessionKey, setSessionKey] = createSignal('');
  const [authorityRevoked, setAuthorityRevoked] = createSignal(false);
  const [sessionTarget, setSessionTarget] = createSignal(props.targetID);
@@ -95,37 +98,96 @@ export function RuntimeCloudConnections(props: Readonly<{
    await run({operation:'preflight',operation_id:id,expected_route_revision:cloud()?.route_revision ?? props.binding.route_revision ?? 0,selection:selected() === 'direct' ? {kind:'direct'} : {kind:'gateway',attachment_id:selected()}});
   } catch {setError(t('cloudRoute.storageFailed'));}
  }
- const routeLabel = () => cloud()?.route.kind === 'direct' ? t('cloudRoute.direct') : props.memberships.find(m => m.attachment_id === cloud()?.route.attachment_id)?.gateway_name || t('cloudRoute.gatewayUnavailable');
- return <><Show when={!cloud() && props.memberships.length > 0}><div class="mt-3 flex flex-wrap items-center gap-2 text-sm"><span>{t('cloudRoute.selected')}: {props.binding.route?.kind === 'gateway' ? props.memberships.find(item => item.attachment_id === props.binding.route?.attachment_id)?.gateway_name || t('cloudRoute.gatewayUnavailable') : t('cloudRoute.direct')}</span><Button size="sm" disabled={!available()} onClick={() => {setSelected(props.binding.route?.attachment_id ?? 'direct');changeOpen(true);}}>{pending() ? t('cloudRoute.pendingOperation') : t('cloudRoute.change')}</Button></div></Show><Show when={cloud()}>{status => <div class="mt-3 space-y-2 rounded-md border border-border p-3 text-sm">
-  <p>{t('cloudRoute.approval')}: {t(`cloudRoute.${status().approval_state}`)}</p>
-  <p>{t('cloudRoute.connection')}: {t(status().connection_state === 'connected' ? 'cloudRoute.connected' : 'cloudRoute.disconnected')}</p>
-  <p>{t('cloudRoute.selected')}: {routeLabel()}</p>
-  <Show when={status().reason_code}><p class="break-all text-xs text-muted-foreground">{status().reason_code}</p></Show>
-  <Show when={status().next_attempt_at_unix_ms}><p>{t('cloudRoute.nextAttempt', {time:new Date(status().next_attempt_at_unix_ms!).toLocaleTimeString()})}</p></Show>
-  <Show when={!['approved','pending','revoked'].includes(status().approval_state)}><p class="text-xs text-muted-foreground">{t('cloudRoute.reauthorizeHelp')}</p></Show>
-  <div class="flex flex-wrap gap-2">
-   <Button size="sm" class="cursor-pointer" onClick={() => {setSelected(status().route.kind === 'direct' ? 'direct' : status().route.attachment_id!);changeOpen(true);}}>{t('cloudRoute.change')}</Button>
-   <Button size="sm" variant="outline" class="cursor-pointer" disabled={busy() || invalid()} onClick={() => void run({operation:'retry',expected_association_revision:status().association_revision})}>{t('cloudRoute.retry')}</Button>
-   <Button size="sm" variant="ghost" class="cursor-pointer" onClick={() => props.binding.cloud_origin && props.openInBrowser(props.binding.cloud_origin)}>{t('cloudRoute.manageApproval')}</Button>
-   <Show when={status().enabled}><Button size="sm" variant="ghost" class="cursor-pointer" disabled={busy() || invalid()} onClick={() => {
-    setBusy(true);
-    const owner = generation, key = storageKey();
-    const current = () => owner === generation && key === storageKey() && props.available !== false;
-    void (async () => {
-     try {
-      const result = await window.redevenDesktopLauncher?.performAction({kind:'disconnect_cloud_runtime',runtime_target_id:props.targetID});
-      if (!current()) return;
-      if (result?.ok) await refresh(owner); else setError(result?.message || t('cloudRoute.unknown'));
-     } catch {if(owner === generation) setError(t('cloudRoute.unknown'));}
-     finally {if(owner === generation) setBusy(false);}
-    })();
-   }}>{t('cloudRoute.cancelIntent')}</Button></Show>
-  </div>
-  <Show when={pending() && !open()}><Button size="sm" variant="outline" class="cursor-pointer" onClick={() => changeOpen(true)}>{t('cloudRoute.pendingOperation')}</Button></Show>
-  <Show when={error() && !open()}><p role="alert" class="text-error">{error()}</p></Show>
- </div>}</Show><Dialog open={open()} onOpenChange={changeOpen} title={t('cloudRoute.change')} closeLabel={t('common.close')}>
+ const route = () => cloud()?.route ?? props.binding.route;
+ const routeLabel = () => {
+  if (route()?.kind !== 'gateway') return t('cloudRoute.direct');
+  const gateway = props.memberships.find(member => member.attachment_id === route()?.attachment_id);
+  return gateway?.gateway_name || gateway?.gateway_id || t('cloudRoute.gatewayUnavailable');
+ };
+ const connectionLabel = () => {
+  switch (cloud()?.connection_state ?? props.binding.connection_state) {
+   case 'connected': return t('cloudRoute.connected');
+   case 'connecting': return t('providerRecovery.connecting');
+   case 'retrying': return t('providerRecovery.retrying');
+   case 'authorization_required': return t('providerRecovery.needsAuthorization');
+   case 'disconnecting': return t('environmentAction.disconnectingFromProvider');
+   case 'error': return t('providerRecovery.attention');
+   case 'unknown': return t('providerRecovery.unknown');
+   default: return t('cloudRoute.disconnected');
+  }
+ };
+ function openRoute() {
+  setSelected(route()?.attachment_id ?? 'direct');
+  setPage('route');
+ }
+ async function disconnect() {
+  if (busy() || invalid() || !cloud()?.enabled || page() !== 'disconnect') return;
+  const owner = generation;
+  setBusy(true); setError('');
+  try {
+   const result = await window.redevenDesktopLauncher?.performAction({kind:'disconnect_cloud_runtime',runtime_target_id:sessionTarget()});
+   if (owner !== generation) return;
+   if (result?.ok) {
+    setPage('overview');
+    changeOpen(false);
+    await refresh(generation);
+   }
+   else setError(result?.message || t('cloudRoute.unknown'));
+  } catch { if (owner === generation) setError(t('cloudRoute.unknown')); }
+  finally { if (owner === generation) setBusy(false); }
+ }
+ const summary = () => {
+  if (pending()) return t('cloudRoute.pendingOperation');
+  const status = cloud();
+  if (status && !status.enabled) return t('environmentAction.connectCloud');
+  if (status && status.approval_state !== 'approved') return t(`cloudRoute.${status.approval_state}`);
+  if (!status && props.binding.state === 'unbound' && props.connect) return props.connect.label;
+  return connectionLabel();
+ };
+ const tone = () => {
+  if (pending()) return 'warning';
+  const status = cloud();
+  if (!status?.enabled) return 'muted';
+  return status.approval_state === 'approved' && status.connection_state === 'connected' ? 'success' : 'warning';
+ };
+ return <><button type="button" class="redeven-runtime-cloud-row redeven-cloud-connection-status" data-runtime-cloud-row data-tone={tone()}
+   aria-haspopup="dialog" aria-expanded={open()} aria-label={`${t('environmentCenter.providerFilter')} · ${summary()}`} onClick={() => {
+    setPage('overview'); changeOpen(true); if (pending() || corrupt()) openRoute();
+   }}>
+   <span class="redeven-cloud-connection-label"><Cloud aria-hidden="true"/>{t('environmentCenter.providerFilter')}</span>
+   <span class="redeven-cloud-connection-trigger"><span>{summary()}</span><ChevronRight aria-hidden="true"/></span>
+  </button>
+  <Dialog open={open()} onOpenChange={changeOpen} presentation="side-drawer" drawerSide="right" class="redeven-runtime-cloud-drawer"
+   title={page() === 'route' ? t('cloudRoute.change') : page() === 'disconnect' ? t('cloudRoute.cancelIntent') : t('environmentCenter.providerFilter')} closeLabel={t('common.close')}>
    <div class="space-y-4">
-    <Show when={invalid()}><p role="alert" class="text-warning">{t('interactionContinuity.unavailable')}</p><Button variant="outline" disabled={props.available === false || busy()} onClick={() => { if (props.available !== false && !busy()) { generation++; setAuthorityRevoked(false); setSessionTarget(props.targetID); setSessionKey(storageKey()); loadStored(storageKey()); } }}>{t('interactionContinuity.revalidate')}</Button></Show>
+    <p class="flex items-center gap-2 break-all text-sm text-muted-foreground"><Monitor class="size-4 shrink-0" aria-hidden="true"/>{props.runtimeLabel}</p>
+    <Show when={invalid()}><p role="alert" class="text-warning">{t('interactionContinuity.unavailable')}</p><Button variant="outline" disabled={props.available === false || busy()} onClick={() => { if (props.available !== false && !busy()) { generation++; setAuthorityRevoked(false); setSessionTarget(props.targetID); setSessionKey(storageKey()); loadStored(storageKey()); if (page() === 'disconnect') setPage('overview'); } }}>{t('interactionContinuity.revalidate')}</Button></Show>
+    <Show when={page() === 'overview'}>
+     <Show when={cloud()}>{status => <div class="redeven-runtime-cloud-detail"><span>{t('cloudRoute.connection')}</span><strong>{status().enabled ? connectionLabel() : t('cloudRoute.disconnected')}</strong></div>}</Show>
+     <section aria-label={t('cloudRoute.selected')}>
+      <div class="redeven-runtime-cloud-detail"><span>{t('cloudRoute.selected')}</span>
+       <Show when={cloud() || props.memberships.length}><Button size="sm" variant="ghost" disabled={busy()} onClick={openRoute}>{t('cloudRoute.change')}<ChevronRight class="size-3.5" aria-hidden="true"/></Button></Show>
+      </div>
+      <div class="redeven-runtime-cloud-path"><Monitor aria-hidden="true"/><strong>{routeLabel()}</strong><Cloud aria-hidden="true"/></div>
+     </section>
+     <Show when={cloud()} fallback={<Show when={props.connect}>{action => <Button disabled={!action().enabled || invalid()} title={action().reason} onClick={() => { if (!invalid() && action().enabled) { changeOpen(false); action().run(); } }}>{action().label}</Button>}</Show>}>{status => <>
+      <div class="redeven-runtime-cloud-detail"><span>{t('cloudRoute.approval')}</span><div class="flex flex-wrap items-center justify-end gap-1"><strong>{t(`cloudRoute.${status().approval_state}`)}</strong>
+       <Show when={props.binding.cloud_origin}>{origin => <Button size="sm" variant="ghost" disabled={invalid()} title={origin()} onClick={() => { if (!invalid()) props.openInBrowser(origin()); }}>{t('cloudRoute.manageApproval')}<ExternalLink class="size-3.5" aria-hidden="true"/></Button>}</Show>
+      </div></div>
+      <Show when={status().reason_code}><p class="break-all text-xs text-muted-foreground">{status().reason_code}</p></Show>
+      <Show when={status().next_attempt_at_unix_ms}>{time => <p class="text-xs text-muted-foreground">{t('cloudRoute.nextAttempt', {time:props.i18n.formatDateTime(time(), {timeStyle:'medium'})})}</p>}</Show>
+      <Show when={!['approved','pending','revoked'].includes(status().approval_state)}><p class="text-sm text-muted-foreground">{t('cloudRoute.reauthorizeHelp')}</p></Show>
+      <div class="flex flex-wrap justify-between gap-2 border-t border-border pt-3">
+       <Show when={status().enabled}><Button size="sm" variant="ghost" class="text-error" disabled={invalid() || busy()} onClick={() => setPage('disconnect')}>{t('cloudRoute.cancelIntent')}</Button></Show>
+       <Button size="sm" variant="outline" disabled={invalid() || busy()} onClick={() => void run({operation:'retry',expected_association_revision:status().association_revision})}>{status().enabled ? t('cloudRoute.retry') : t('environmentAction.connectCloud')}</Button>
+      </div>
+     </>}</Show>
+    </Show>
+    <Show when={page() === 'disconnect'}><p>{t('environmentCenter.disconnectProviderQuestion',{label:props.runtimeLabel})}</p><p class="text-muted-foreground">{t('environmentCenter.disconnectProviderRuntimeNote')}</p>
+     <div class="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={busy()} onClick={() => setPage('overview')}>{t('common.cancel')}</Button><Button variant="destructive" disabled={busy() || invalid() || !cloud()?.enabled} onClick={() => void disconnect()}>{t('cloudRoute.cancelIntent')}</Button></div>
+    </Show>
+    <Show when={error()}><p role="alert" class="text-error">{error()}</p></Show>
+    <Show when={page() === 'route'}>
     <p>{t('cloudRoute.impact')}</p>
     <label class="block space-y-2"><span>{t('cloudRoute.selected')}</span>
      <Select ariaLabel={t('cloudRoute.selected')} value={selected()} disabled={busy() || !!pending() || corrupt()}
@@ -135,17 +197,16 @@ export function RuntimeCloudConnections(props: Readonly<{
        ...props.memberships.map(member => ({ value: member.attachment_id, label: member.gateway_name || member.gateway_id })),
       ]} />
     </label>
-    <Show when={error()}><p role="alert" class="text-error">{error()}</p></Show>
     <Show when={operation()}><p role="status">{t(operation()?.state === 'awaiting_confirmation' ? 'cloudRoute.ready' : 'cloudRoute.committed')}</p></Show>
     <div class="flex flex-wrap justify-end gap-2">
-     <Button class="cursor-pointer" variant="ghost" onClick={() => changeOpen(false)}>{t('common.close')}</Button>
+     <Button class="cursor-pointer" variant="ghost" onClick={() => setPage('overview')} disabled={busy()}>{t('common.back')}</Button>
      <Show when={corrupt()}><Button class="cursor-pointer" variant="outline" onClick={() => {try {window.localStorage.removeItem(sessionKey());setSelected('direct');setCorrupt(false);setError('');} catch {setError(t('cloudRoute.storageFailed'));}}}>{t('cloudRoute.reviewCurrent')}</Button></Show>
      <Show when={pending()} fallback={<Button class="cursor-pointer" disabled={busy() || corrupt() || invalid() || selectionInvalid()} onClick={() => void preflight()}>{t('cloudRoute.verify')}</Button>}>
       <Button class="cursor-pointer" variant="outline" disabled={busy() || props.available === false || sessionTarget() !== props.targetID} onClick={() => void run({operation:'query',operation_id:pending()})}>{t('cloudRoute.query')}</Button>
       <Button class="cursor-pointer" variant="ghost" disabled={busy() || props.available === false || sessionTarget() !== props.targetID} onClick={() => void run({operation:'cancel',operation_id:pending()})}>{t('common.cancel')}</Button>
       <Show when={operation()?.state === 'awaiting_confirmation'}><Button class="cursor-pointer" disabled={busy() || invalid()} onClick={() => void run({operation:'commit',operation_id:pending()})}>{t('cloudRoute.confirm')}</Button></Show>
      </Show>
-    </div>
+    </div></Show>
    </div>
   </Dialog>
  </>;
