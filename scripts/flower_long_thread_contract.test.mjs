@@ -95,6 +95,14 @@ test('trace excludes coalesced spans from presentation quantiles but counts them
   assert.equal(presentedMouseLatency([]).p95, null);
   assert.throws(() => distribution([NaN]));
 });
+test('keeps adjacent 64-bit frame identifiers distinct when reading Chromium trace JSON', async () => {
+  const { dragTraceEvents } = await import('./flower_drag_presentation.mjs');
+  const raw = '{"traceEvents":[{"main_frame_id":9233997529979641710,"surface_frame_trace_id":4656702932695857564},{"main_frame_id":9233997529979641711,"surface_frame_trace_id":4656702932695857565}]}';
+  assert.deepEqual(dragTraceEvents(raw), [
+    { main_frame_id: '9233997529979641710', surface_frame_trace_id: '4656702932695857564' },
+    { main_frame_id: '9233997529979641711', surface_frame_trace_id: '4656702932695857565' },
+  ]);
+});
 test('credits only the final drag transform submitted and presented by its own frame', async () => {
   const { presentedWindowDrag } = await import('./flower_drag_presentation.mjs');
   const event = (name, ph, ts, args = {}, extra = {}) => ({ name, ph, ts, args, pid: 8, tid: 2, ...extra });
@@ -102,20 +110,22 @@ test('credits only the final drag transform submitted and presented by its own f
   const input = (id, start) => [...pair('EventLatency', start, start + 7, 'input', { event_latency: { event_type: 'MOUSE_DRAGGED' } }),
     ...pair('RendererMainProcessing', start + 1, start + 6, 'input'), event('EventDispatch', 'X', start + 2, { data: { type: 'pointermove' } }, { dur: 3 }),
     event(`flower.drag.input.${id}`, 'I', start + 3), event(`flower.drag.transform.${id}`, 'I', start + 5)];
-  const frameID = { sequence_number: 17, source_id: 3 };
+  const frameID = { sequence_number: 18, source_id: 3 };
+  const mainID = '9233997529979641710', surfaceID = '4656702932695857564';
+  const main = { main_frame_pipeline: { main_frame_id: mainID } };
   const trace = [...input(1, 10), ...input(2, 23), event('ProxyMain::BeginMainFrame', 'X', 8, { begin_frame_id: 17 }, { dur: 43 }),
-    event('ProxyMain::BeginMainFrame::commit', 'X', 45, {}, { dur: 4 }),
-    ...pair('AnimationFrame', 5, 40, 'animation', { id: 'frame', animation_frame_timing_info: { begin_frame_id: frameID } }),
-    event('AnimationFrame::Presentation', 'n', 80, { id: 'frame', begin_frame_id: frameID }),
-    ...pair('PipelineReporter', 6, 80, 'compositor', { frame_reporter: { frame_source: 3, frame_sequence: 17, state: 'STATE_PRESENTED_ALL' } }, 5),
+    event('ProxyMain::BeginMainFrame::commit', 'X', 45, main, { dur: 4 }),
+    event('MainFrame.Draw', 'X', 51, { main_frame_pipeline: { main_frame_id: mainID, last_begin_frame_id_during_first_draw: frameID } }, { dur: 8, tid: 5 }),
+    event('Graphics.Pipeline', 'X', 54, { chrome_graphics_pipeline: { step: 'STEP_SUBMIT_COMPOSITOR_FRAME', surface_frame_trace_id: surfaceID } }, { dur: 2, tid: 5 }),
+    ...pair('PipelineReporter', 6, 80, 'compositor', { frame_reporter: { frame_source: 3, frame_sequence: 18, surface_frame_trace_id: surfaceID, state: 'STATE_PRESENTED_ALL' } }, 5),
     ...pair('SubmitCompositorFrameToPresentationCompositorFrame', 54, 80, 'compositor', {}, 5)];
   assert.deepEqual(presentedWindowDrag(trace), { all: 2, unpresented: 1, count: 1, p95: .057, max: .057 });
-  for (const name of ['EventDispatch', 'flower.drag.input.2', 'AnimationFrame::Presentation', 'ProxyMain::BeginMainFrame::commit', 'SubmitCompositorFrameToPresentationCompositorFrame']) {
+  for (const name of ['EventDispatch', 'flower.drag.input.2', 'Graphics.Pipeline', 'ProxyMain::BeginMainFrame::commit', 'SubmitCompositorFrameToPresentationCompositorFrame']) {
     assert.equal(presentedWindowDrag(trace.filter(entry => entry.name !== name)).count, 0, name);
   }
-  for (const replace of [entry => ({ ...entry, pid: 9 }), entry => ({ ...entry, args: { ...entry.args, id: 'other' } }),
-    entry => ({ ...entry, args: { ...entry.args, begin_frame_id: { ...frameID, source_id: 4 } } })]) {
-    assert.equal(presentedWindowDrag(trace.map(entry => entry.name === 'AnimationFrame::Presentation' ? replace(entry) : entry)).count, 0);
+  for (const replace of [entry => ({ ...entry, pid: 9 }), entry => ({ ...entry, args: { main_frame_pipeline: { ...entry.args.main_frame_pipeline, main_frame_id: '9233997529979641711' } } }),
+    entry => ({ ...entry, args: { main_frame_pipeline: { ...entry.args.main_frame_pipeline, last_begin_frame_id_during_first_draw: { ...frameID, source_id: 4 } } } })]) {
+    assert.equal(presentedWindowDrag(trace.map(entry => entry.name === 'MainFrame.Draw' ? replace(entry) : entry)).count, 0);
   }
   assert.equal(presentedWindowDrag(trace.map(entry => entry.name === 'flower.drag.transform.2' ? { ...entry, ts: 47 } : entry)).count, 0);
 });
