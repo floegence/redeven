@@ -47,7 +47,10 @@ test('a child prefetch, a transient disclosure or a one-frame layout jump fails 
    assert.throws(() => assertClosedHistory({ ...sample, ...change }));
  }
 });
-const valid = () => ({ errors: [], samples: Array.from({ length: 21 }, (_, i) => ({ id: i % 2 ? 'history-a' : 'history-b', firstReplyMs: 120, cold: i === 0, ms: 150, trusted: true, correct: true })), editReads: [{ ms: 60, exact: true }], rapidSwitch: { correct: true, draftPreserved: true } });
+const valid = () => ({ errors: [], samples: Array.from({ length: 21 }, (_, i) => ({ id: i % 2 ? 'history-a' : 'history-b', firstReplyMs: 120, cold: i === 0, ms: 150, trusted: true, correct: true })), editRequests: 1, editReads: [{ ms: 60, exact: true }], rapidSwitch: { correct: true, draftPreserved: true } });
+test('switching fails when mounting a row reads an extra draft', () => {
+ assert.deepEqual(evaluateThreadSwitch({ ...valid(), editRequests: 2 }).failures, ['unsolicited editing draft read']);
+});
 test('a ready composer without visible reply text cannot qualify a history switch', () => {
  for (const evidence of [undefined, -1, NaN, 151]) {
    const report = valid(); report.samples[1].firstReplyMs = evidence;

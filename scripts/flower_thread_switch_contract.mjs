@@ -12,6 +12,7 @@ export function evaluateThreadSwitch(report) {
   if (!cold.length || Math.max(...cold) > switchBudget.coldMs) failures.push('cold opening budget');
   if (warm.length < switchBudget.warmSamples || distribution(warm).p95 >= switchBudget.warmP95Ms) failures.push('warm switching P95 budget');
   if (!report.editReads?.length || report.editReads.some(read => !read.exact || !Number.isFinite(read.ms) || read.ms < 0) || distribution(report.editReads.map(read => read.ms)).p95 > switchBudget.editP95Ms) failures.push('complete canonical edit read budget');
+  if (report.editRequests !== report.editReads?.length) failures.push('unsolicited editing draft read');
   if (report.rapidSwitch?.correct !== true || report.rapidSwitch?.draftPreserved !== true) failures.push('rapid navigation and draft ownership');
   return { passed: failures.length === 0, failures, cold: distribution(cold), warm: distribution(warm), edit: distribution(report.editReads?.map(read => read.ms) ?? []) };
 }

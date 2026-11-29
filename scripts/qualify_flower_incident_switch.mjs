@@ -19,9 +19,13 @@ assert.equal(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const require = createRequire(new URL('../internal/envapp/ui_src/package.json', import.meta.url));
 const browser = await require('playwright').chromium.launch({ chromiumSandbox: true });
-const report = { source, browser: browser.version(), samples: [], traversal: [], errors: [], passed: false };
+const report = { source, browser: browser.version(), samples: [], traversal: [], editRequests: 0, errors: [], passed: false };
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/fixture' && url.searchParams.get('op') === 'message_edit') report.editRequests++;
+  });
   page.on('pageerror', () => report.errors.push('renderer'));
   page.on('response', response => {
     if (!response.ok() && new URL(response.url()).pathname === '/fixture') report.errors.push(`HTTP ${response.status()}`);
@@ -41,6 +45,7 @@ try {
     report.traversal.push({ id, ...audit });
   }
   report.disclosures = { steps: [] };
+  assert.equal(report.editRequests, 0, 'Reading and switching must never prepare an editing draft');
   await inspectFlowerDisclosures(browser, fixture.url, ids[0], report.disclosures);
   for (const audit of report.traversal) {
     assert.ok(audit.turns >= 20 || audit.reachedStart, 'Shorter real histories must reach the start');

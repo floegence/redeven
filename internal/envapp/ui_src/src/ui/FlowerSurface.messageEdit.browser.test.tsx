@@ -353,14 +353,13 @@ describe('Flower latest message editing', () => {
   const { surface } = await mount({ prepareMessageEdit: async () => ({ ...draft, revision_request_key: 'previous' }) });
   const actions = surface.querySelector<HTMLElement>('.flower-message-action-row-user')!;
   const buttons = [...actions.querySelectorAll<HTMLButtonElement>('button')];
-  expect(buttons).toHaveLength(3);
+  expect(buttons).toHaveLength(4);
   const visual = (button: HTMLButtonElement) => {
    const style = getComputedStyle(button);
    const icon = getComputedStyle(button.querySelector('svg')!);
    return { width: style.width, height: style.height, color: style.color, opacity: style.opacity, border: style.border, radius: style.borderRadius, background: style.backgroundColor, iconWidth: icon.width, iconHeight: icon.height, stroke: icon.strokeWidth };
   };
-  expect(visual(buttons[1]!)).toEqual(visual(buttons[0]!));
-  expect(visual(buttons[2]!)).toEqual(visual(buttons[0]!));
+  for (const button of buttons.slice(1)) expect(visual(button)).toEqual(visual(buttons[0]!));
   buttons[1]!.focus({ preventScroll: true });
   expect(getComputedStyle(buttons[1]!).outlineStyle).toBe('solid');
   buttons[1]!.blur();
@@ -587,6 +586,8 @@ describe('Flower latest message editing', () => {
   onTestFinished(() => { dispose(); surface.remove(); });
   await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
   surface.querySelector<HTMLButtonElement>('[data-thread-id="edit-message"] button')!.click();
+  await waitFor(() => !!surface.querySelector('[data-flower-message-actions="user:old"]'));
+  surface.querySelector<HTMLButtonElement>('[data-flower-message-actions="user:old"]')!.click();
   await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"]'));
   setText(surface, 'Ordinary draft'); await open(surface); setText(surface, 'Replacement'); send(surface);
   await waitFor(() => edit.mock.calls.length === 1);

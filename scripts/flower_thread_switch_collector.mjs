@@ -92,7 +92,11 @@ export async function measureFlowerSelection(page, id, expectReply) {
 
 export async function collectThreadSwitch(page, ids, emptyControlID) {
   if (new Set(ids).size !== ids.length || ids.length < 2 || ids[0] === emptyControlID) throw new Error('Distinct destinations with a populated cold thread required');
-  const report = { emptyControlID, samples: [], editReads: [], errors: [], rapidSwitch: undefined };
+  const report = { emptyControlID, samples: [], editRequests: 0, editReads: [], errors: [], rapidSwitch: undefined };
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/fixture' && url.searchParams.get('op') === 'message_edit') report.editRequests++;
+  });
   page.on('pageerror', error => report.errors.push(String(error)));
   page.on('response', response => { if (new URL(response.url()).pathname === '/fixture' && !response.ok()) report.errors.push('HTTP ' + response.status() + ' ' + response.url()); });
   const choose = async (id, cold) => {

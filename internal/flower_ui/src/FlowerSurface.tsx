@@ -1672,7 +1672,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (threadLoadError()) { cancelSelectedThreadTailReveal(); return; }
     if (!selectedThread() || !selectedThreadTailReveal()?.baselineReady) return;
     if (mainReading.failure()) { cancelSelectedThreadTailReveal(); return; }
-    if (!mainReading.current()?.prepared) return;
+    if (props.adapter.reading && !mainReading.current()?.prepared) return;
     const edit = messageEdits().get(threadID);
     if (edit) {
       const viewport = transcriptScroll.viewport();
@@ -1718,7 +1718,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!subagentTailPreparing()) return;
     if (subagentDetailError()) { cancelSubagentTailReveal(); return; }
     if (childReading.failure()) { cancelSubagentTailReveal(); return; }
-    if (!subagentDetailThread() || subagentDetailLoading() || !childReading.current()?.prepared) return;
+    if (!subagentDetailThread() || subagentDetailLoading() || (props.adapter.reading && !childReading.current()?.prepared)) return;
     if (childReading.restorePosition() || prepareTranscriptDestination(activeSubagentID(), subagentDetailScroll)) {
       cancelSubagentTailReveal();
     }
@@ -2063,7 +2063,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setMessageActions(undefined);
     onCleanup(() => messageEditSelectionController.abort());
   }));
-  const messageEditEligibility = createMemo(() => JSON.stringify([selectedThreadID(),
+  const messageEditEligibility = createMemo(() => messageActions() && JSON.stringify([selectedThreadID(),
     flowerLatestUserMessageID(selectedThread()?.messages ?? []),
     selectedThread()?.status, selectedThreadReadOnly(), messageEditRefresh(), selectedThreadLoading(), selectedThreadTailPreparing(), pendingThreadSelection()]));
   createEffect(on([messageEditEligibility, messageActions], () => {
@@ -4648,7 +4648,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       historyReadingThreadID = tid;
     }
       signal.throwIfAborted();
-      const view = await props.adapter.loadHistory(tid, { reading_tail: true, ...(observer ? { observer_id: observer, reading_revision: revision } : {}) }, signal);
+      const selection = !props.adapter.reading && input.anchor_id ? input : { reading_tail: true };
+      const view = await props.adapter.loadHistory(tid, { ...selection, ...(observer ? { observer_id: observer, reading_revision: revision } : {}) }, signal);
       signal.throwIfAborted();
       if (view.thread.thread_id !== tid || view.current.thread_id !== tid) throw new Error('History response identity does not match its request.');
       if (observer && (revision !== historyReadingRevision || observer !== computerObserverID())) throw new DOMException('History read was superseded.', 'AbortError');
@@ -14108,6 +14109,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   <Show when={messageTime()}>
                     {(value) => <time class="flower-message-time" datetime={new Date(message().created_at_ms).toISOString()}>{value()}</time>}
                   </Show>
+                  <MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="user" />
                   <Show when={viewportScope === transcriptScroll && props.adapter.prepareMessageEdit && !pendingDelivery() && !selectedThreadReadOnly()}>
                     <button type="button" class="flower-message-action" aria-label={copy().chat.media.more} title={copy().chat.media.more}
                       data-flower-message-actions={message().id} aria-expanded={messageActions()?.message.id === message().id}
@@ -14115,10 +14117,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       <MoreHorizontal class="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </Show>
-                  <Show when={messageActions()?.message.id === message().id || !props.adapter.prepareMessageEdit || viewportScope !== transcriptScroll || pendingDelivery() || selectedThreadReadOnly()}>
-                    <MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="user" />
-                    <Show when={messageActions()?.message.id === message().id && checkingMessageActions()}><HistoryReadPending /></Show>
-                  </Show>
+                  <Show when={messageActions()?.message.id === message().id && checkingMessageActions()}><HistoryReadPending /></Show>
                   <Show when={editableMessage()?.item_id === message().id && !pendingDelivery() && !selectedThreadReadOnly()}>
                     <button type="button" class="flower-message-action" aria-label={copy().chat.messageEditTitle} title={copy().chat.messageEditTitle}
                       data-flower-message-edit={message().id} disabled={messageVersionLoading() || Boolean(currentMessageEdit())} onClick={() => openMessageEdit()}>
