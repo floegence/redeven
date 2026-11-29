@@ -5,6 +5,25 @@ import { createFlowerReadingDocument, readingRoot } from '../internal/flower_ui/
 const node = (kind, id) => ({ key: { kind, id }, revision: 1, created_at: '2026-01-01T00:00:00Z' });
 const page = (parent, nodes) => ({ thread_id: 'thread', generation: 3, leaf_id: 'leaf', parent, nodes });
 
+test('a new published generation replaces cached rows and retires the previous child reads', async () => {
+  const old = node('process', 'old');
+  const fresh = node('item', 'new');
+  let release;
+  const reader = createFlowerReadingDocument('thread', async (request, signal) => {
+    await new Promise(resolve => { release = resolve; });
+    assert.ok(signal.aborted);
+    return page(request.parent, [node('item', 'retired')]);
+  }, () => {});
+  reader.acceptOpening(page(readingRoot, [old]));
+  const pending = reader.open(readingRoot, old.key);
+  await Promise.resolve();
+  reader.acceptOpening({ ...page(readingRoot, [fresh]), generation: 4 });
+  release(); await pending;
+  assert.deepEqual(reader.rows(readingRoot), [fresh]);
+  assert.equal(reader.expanded(old.key), false);
+  assert.equal(reader.generation(), 4);
+});
+
 test('following a growing active process reads its latest bounded page while a previous run stays in place', async () => {
   const active = { turn_id: 'current', run_id: 'run' };
   const current = { ...node('process', 'current'), ...active };

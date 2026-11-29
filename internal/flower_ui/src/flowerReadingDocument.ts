@@ -352,10 +352,14 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       return { threadID, generation, leaf, loadedTailRevision, lists, collapsed: [...collapsed], automatic: [...automaticallyOpened], offscreen: offscreenRows?.() };
     },
     acceptOpening(page: ReadingPage) {
-      const list = opened.get(readingIdentity(readingRoot));
-      if (disposed || !list || list.initialized || list.pending || generation) throw new Error('Reading opening was superseded.');
+      if (disposed || generation && page.generation <= generation) throw new Error('Reading opening was superseded.');
+      const list = siblings();
       const request: ReadingRequest = { parent: readingRoot, direction: 'before', limit: 40 };
-      receive(list, request, page);
+      receive(list, request, page, page.generation);
+      interruptNavigation();
+      for (const prior of opened.values()) { prior.lifetime.abort(); prior.pending?.controller.abort(); }
+      opened = new Map([[readingIdentity(readingRoot), list]]);
+      automaticallyOpened.clear(); collapsed.clear(); loadedTailRevision = 0;
       generation = page.generation;
       leaf = page.leaf_id;
       changed();

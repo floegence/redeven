@@ -82,6 +82,11 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const owner = current();
     if (!owner || owner.threadID !== page.thread_id) return;
     if (owner.prepared) {
+      if (page.generation > owner.document.generation()) {
+        owner.document.acceptOpening(page);
+        owner.observed = ''; owner.pending = ''; owner.opening = undefined;
+        return;
+      }
       owner.opening = page.leaf_id !== owner.document.leaf() ? page : undefined;
       return;
     }

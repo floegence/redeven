@@ -5667,7 +5667,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const cached = threadCache().views.get(tid);
     const detailAvailable = Boolean(cached);
     const unavailable = threadCache().summaries.get(tid)?.summary_unavailable?.code === 'authority_corrupt';
-    const warm = detailAvailable && !threadCache().summaries.get(tid)?.summary_unavailable && mainReading.hasWindow(tid);
+    const warm = detailAvailable && !messageEdits().has(tid) && !threadCache().summaries.get(tid)?.summary_unavailable && mainReading.hasWindow(tid);
     const refreshNeeded = !unavailable && (!cached || Boolean(props.adapter.loadHistory || revalidateWarmDetail
       || threadNeedsFileActivityTargets(cached.thread)
       || needsThreadDetail(tid)));
@@ -5682,7 +5682,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!started) resetHistoryReading(tid, edit ? { anchor_id: edit.target.item_id, direction: 'around', limit: 50 } : {});
       setThreadLoadError('');
       transcriptScroll.startFollowing();
-      beginSelectedThreadTailReveal(tid, sequence, warm || !refreshNeeded);
+      if (warm) { releasePreparingBodyReads(); setSelectedThreadTailReveal(null); }
+      else beginSelectedThreadTailReveal(tid, sequence, !refreshNeeded);
       // ThreadCache remains the single owner of the committed conversation identity.
       setSelectedThreadID(tid);
     });
@@ -5698,7 +5699,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     if (detailAvailable) {
       queueMicrotask(() => {
-        if (selectedThreadTailRevealIsCurrent(tid, sequence)) transcriptScroll.flushLayout();
+        if (warm && sequence === threadLoadSequence && selectedThreadID() === tid) {
+          if (!mainReading.restorePosition()) transcriptScroll.scrollToBottom({ smooth: false });
+        } else if (selectedThreadTailRevealIsCurrent(tid, sequence)) transcriptScroll.flushLayout();
       });
       if (!mobileNavigation()) requestComposerFocus(focusOwner);
       if (!refreshNeeded) return;
