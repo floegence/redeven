@@ -52,15 +52,15 @@ export async function measureFlowerSelection(page, id, expectReply) {
     }, { id, expectReply });
     const baseline = canonical && page.waitForResponse(response => {
       const url = new URL(response.url());
-      if (url.pathname !== '/fixture' || url.searchParams.get('op') !== 'reading_page' || url.searchParams.get('id') !== id || !response.ok()) return false;
+      if (url.pathname !== '/fixture' || url.searchParams.get('op') !== 'history' || url.searchParams.get('id') !== id || !response.ok()) return false;
       const request = response.request().postDataJSON();
-      return request?.parent?.kind === '' && !request.cursor && !request.start_at && request.direction === 'before';
+      return request?.reading_tail === true;
     }, { timeout: 15000 });
     try {
       const [, response] = await Promise.all([target.click(), baseline]);
       if (response) {
-        const source = await response.json();
-        if (source.thread_id !== id) throw new Error('Wrong canonical destination');
+        const source = (await response.json()).window?.reading_page;
+        if (source?.thread_id !== id) throw new Error('Wrong canonical destination');
         await page.evaluate(target => { window.switchTarget = target; }, canonicalTailTarget(source));
       }
       await page.waitForFunction(() => window.switchSample !== undefined, undefined, { timeout: 15000 });

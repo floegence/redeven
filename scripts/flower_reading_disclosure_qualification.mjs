@@ -38,10 +38,10 @@ export async function inspectFlowerDisclosures(browser, url, thread, evidence) {
       requests.push({ op, thread: target.searchParams.get('id'), parent: body.parent, item: body.item_id, reading: body.reading, path: body.path });
     });
     await page.goto(`${url}/?cpu=1&thread=`);
-    const root = page.waitForResponse(response => new URL(response.url()).searchParams.get('op') === 'reading_page'
-      && new URL(response.url()).searchParams.get('id') === thread && response.request().postDataJSON()?.parent.kind === '' && response.ok());
+    const root = page.waitForResponse(response => new URL(response.url()).searchParams.get('op') === 'history'
+      && new URL(response.url()).searchParams.get('id') === thread && response.request().postDataJSON()?.reading_tail === true && response.ok());
     const [, response] = await Promise.all([measureFlowerSelection(page, thread, 'canonical-tail'), root]);
-    return { page, requests, nodes: (await response.json()).nodes };
+    return { page, requests, nodes: (await response.json()).window.reading_page.nodes };
   }
   try {
     const reader = await openClient(), other = await openClient();

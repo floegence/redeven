@@ -13531,6 +13531,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Show when={range()?.start} keyed>{_offset => boundary('before')}</Show>
         <For each={range()?.parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For>
         <Show when={range() && range()!.end < range()!.extent ? range()!.end : undefined} keyed>{_offset => boundary('after')}</Show>
+        <Show when={markdown() && range()?.start === 0 && range()?.end === range()?.extent}>
+          <button type="button" class="flower-history-body-control" onClick={() => reading!.document.formatText(reading!.parent, reading!.node)}>{copy().chat.history.expand}</button>
+        </Show>
         <Show when={assistantCopyLayout()}><AnswerFooter /></Show>
       </div>;
     };

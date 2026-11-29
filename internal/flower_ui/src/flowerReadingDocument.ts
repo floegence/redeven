@@ -287,12 +287,24 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     refresh,
     latest,
     reveal,
+    formatText(parent: ReadingKey, node: ReadingNode) {
+      const list = opened.get(readingIdentity(parent));
+      const range = node.textRange;
+      if (disposed || !list?.rows.includes(node) || !node.item || !range || range.start !== 0 || range.end !== range.extent) return;
+      const { body, ...item } = node.item;
+      const { textRange, ...rest } = node;
+      const complete = { ...rest, item: { ...item, text: range.parts.map(part => part.text).join('') } };
+      beforePublish();
+      list.rows = list.rows.map(row => row === node ? complete : row);
+      changed();
+    },
     async textForAction(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal) {
       const list = opened.get(readingIdentity(parent));
       if (disposed || !list || !list.rows.includes(node) || !node.item) throw new Error('Reading source is unavailable.');
       const interest = AbortSignal.any([signal, list.lifetime.signal]);
       interest.throwIfAborted();
       if (!node.item.body) return node.item.text ?? '';
+      if (node.textRange?.start === 0 && node.textRange.end === node.textRange.extent) return node.textRange.parts.map(part => part.text).join('');
       const version = { parent, generation, revision: node.revision };
       const parts: string[] = [];
       let offset = 0, extent = node.textRange?.extent ?? node.item.body.bytes;
@@ -323,7 +335,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       if (!accepted?.item || accepted.revision !== node.revision || accepted.item.body !== node.item.body || accepted.textRange !== node.textRange) return;
       beforePublish();
       let replacement: ReadingNode = { ...accepted, textRange };
-      if (textRange.start === 0 && textRange.end === textRange.extent) {
+      if (textRange.start === 0 && textRange.end === textRange.extent && textRange.extent <= 16 * 1024) {
         const item = { ...accepted.item, text: textRange.parts.map(part => part.text).join('') };
         delete item.body;
         const { textRange: _range, ...complete } = accepted;

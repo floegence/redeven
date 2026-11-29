@@ -97,7 +97,7 @@ export function createFlowerScrollTailController(
   let smoothScroll: { startedAt: number; startTop: number } | undefined;
   const [followingLatest, setFollowingLatest] = createSignal(true);
   let userInterruptionRevision = 0;
-  let anchor: { title: HTMLElement; top: number; activated: boolean; finished?: boolean; reading?: boolean; fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string; bodyTarget?: { messageID: string; tag: string; index: number } } | undefined;
+  let anchor: { title: HTMLElement; top: number; activated: boolean; finished?: boolean; reading?: boolean; fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string; bodyTarget?: { messageID: string; tag: string; index: number }; textOffset?: { messageID: string; offset: string } } | undefined;
   type Gesture = {
     target: Element;
     pointerID?: number;
@@ -202,11 +202,18 @@ export function createFlowerScrollTailController(
     // prefix. Keep the position of this body element within its message.
     const bodyTarget = message?.dataset.flowerMessageId && tag && /^(p|pre|li|tr)$/.test(tag)
       ? { messageID: message.dataset.flowerMessageId, tag, index: [...message.querySelectorAll(tag)].indexOf(title) } : undefined;
-    return { title, top: title.getBoundingClientRect().top, activated: true, reading: true, fallbacks, turnHeaderID, bodyTarget };
+    const textOffset = message?.dataset.flowerMessageId && title.dataset.flowerTextOffset !== undefined
+      ? { messageID: message.dataset.flowerMessageId, offset: title.dataset.flowerTextOffset } : undefined;
+    return { title, top: title.getBoundingClientRect().top, activated: true, reading: true, fallbacks, turnHeaderID, bodyTarget, textOffset };
   };
   const restoreConnectedAnchor = () => {
     if (!anchor || !node) return false;
     if (anchor.title.isConnected && node.contains(anchor.title) && anchor.title.getBoundingClientRect().height !== 0) return true;
+    if (anchor.textOffset) {
+      const { messageID, offset } = anchor.textOffset;
+      const title = node.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(messageID)}"] [data-flower-text-offset="${CSS.escape(offset)}"]`);
+      if (title && title.getBoundingClientRect().height > 0) { anchor.title = title; return true; }
+    }
     // A folded summary moves to the canonical first row as pages arrive.
     // Its turn identity, unlike that temporary DOM node, remains stable.
     if (anchor.turnHeaderID) {

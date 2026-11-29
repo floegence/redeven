@@ -61,11 +61,12 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
   };
   const open = async () => {
     const owner = current(); setFailure(undefined);
-    if (!owner || !owner.opening || owner.preparing || owner.prepared) return;
+    if (!owner || owner.preparing || owner.prepared || !owner.opening && !owner.document.ready()) return;
     const bookmark = bookmarks.get(owner.threadID);
     owner.preparing = true;
     try {
-      if (!owner.document.ready()) owner.document.acceptOpening(owner.opening);
+      if (!owner.document.ready() && owner.opening) owner.document.acceptOpening(owner.opening);
+      owner.opening = undefined;
       if (bookmark?.anchor) await owner.document.reveal(bookmark.anchor.key, owner.api.locate);
       if (current() !== owner) return;
       if (bookmark) await owner.document.restoreChoices(bookmark.choices);
@@ -77,7 +78,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
   };
   const acceptOpening = (page: ReadingPage) => {
     const owner = current();
-    if (!owner || owner.threadID !== page.thread_id) return;
+    if (!owner || owner.threadID !== page.thread_id || owner.prepared) return;
     owner.opening = page;
     if (!owner.prepared) void open();
   };
