@@ -33,6 +33,22 @@ function receive(
 }
 
 describe('ThreadCache', () => {
+  it('accepts the first live change at watermark zero and fences that same watermark after reconnect', () => {
+    const observation = { observerID: 'reader', epoch: 1, revision: 1, slot: 'root' as const };
+    const current: FlowerRuntimeCurrentView = { thread_id: 'root', view_version: 0, activity: 'idle', items: [],
+      window: { leaf_id: 'leaf', has_before: false, has_after: false } };
+    const candidate = { version: 0, thread: { ...thread('root', 1, ''), history_window: current.window, messages: [] } };
+    const cache = createThreadCache().select('root').receiveView(candidate, { current, observation }).cache;
+    const update: FlowerRuntimeUpdate = { thread_id: 'root', base_version: 0, view_version: 1,
+      facts: { activity: 'idle', attention: {}, queue_count: 0 } };
+    expect(cache.matchesObservedBaseline(current, observation)).toBe(true);
+    const reset = cache.invalidateRuntimeVersions();
+    expect(reset.receiveUpdate(update, { observation }).accepted).toBe(false);
+    const renewed = { ...observation, epoch: 2 };
+    const reconnected = reset.receiveView(candidate, { current, observation: renewed }).cache;
+    expect(reconnected.matchesObservedBaseline(current, renewed)).toBe(true);
+    expect(reconnected.receiveUpdate(update, { observation: renewed }).accepted).toBe(true);
+  });
   it('recognizes only the installed live baseline and its observer, epoch, revision and slot', () => {
     const candidate = view('root', 7, 'Visible body');
     const observation = { observerID: 'reader', epoch: 1, revision: 2, slot: 'root' as const };

@@ -196,6 +196,7 @@ function canAdmitObservation(previous: ThreadObservation | undefined, incoming: 
 }
 
 type CacheEntry = {
+  invalidated?: boolean;
   observation?: ThreadObservation;
   view: ThreadDetailView;
   usedAt: number;
@@ -210,6 +211,7 @@ export type ThreadCache = {
   select(id: string | null): ThreadCache;
   retainDetails(ids: readonly string[]): ThreadCache;
   invalidateRuntimeVersions(): ThreadCache;
+  hasCurrentDetail(threadID: string): boolean;
   replaceSummary(summary: FlowerThreadSummary): ThreadCache;
   replaceSummaries(summaries: readonly FlowerThreadSummary[]): ThreadCache;
   resetRootSummaries(summaries: readonly FlowerThreadSummary[]): ThreadCache;
@@ -361,7 +363,8 @@ function createCache(
     const sameBaseline = Boolean(options?.current?.window && priorRuntime?.matchesBaseline(options.current));
     // Display bounds include archived history. Only the installed observation
     // can classify an equal-version authoritative window's actual membership.
-    const classified = !admitted ? 'stale' : options?.current?.window && current?.version === view.version
+    const invalidated = views.get(id)?.invalidated;
+    const classified = !admitted ? 'stale' : invalidated ? 'accepted' : options?.current?.window && current?.version === view.version
       ? sameBaseline ? 'unchanged' : 'accepted' : classifyThreadView(current, view);
     if (admitted && classified === 'stale' && options?.current?.window && reads.has(id) && !options.observation) throw new FlowerLiveSyncError('History read was overtaken by a newer baseline.');
     const ownershipChanged = admitted && options?.observation && (options.observation.epoch !== views.get(id)?.observation?.epoch
@@ -386,7 +389,7 @@ function createCache(
     // Continuous native updates already cover an older HTTP actor snapshot.
     // Its activity watermark can confirm retained content without replacing the
     // newer lifecycle. Reconnect resets version to zero before any such claim.
-    const nativeCoversRead = Boolean(admitted && current?.version && views.get(id)?.runtime && options?.current
+    const nativeCoversRead = Boolean(admitted && !invalidated && current && priorRuntime && options?.current
       && options.current.view_version === view.version && view.version <= current.version);
     const contentRevision = current && runtimeState === 'stale' && !nativeCoversRead ? current.contentRevision
       : runtimeState === 'accepted' ? incomingContentRevision
@@ -419,17 +422,17 @@ function createCache(
       // input must not first index every archived presentation message.
       thread: options?.current && priorRuntime ? mergedThread : retainThreadPresentation(current?.thread, mergedThread),
     };
-    const reuseRuntime = runtimeState === 'accepted' && options?.current && priorRuntime
+    const reuseRuntime = !invalidated && runtimeState === 'accepted' && options?.current && priorRuntime
       && (sameBaseline || priorRuntime.adoptMembership(options.current));
     const runtime = runtimeState === 'accepted' && options?.current && !reuseRuntime
-      ? createRuntimeThreadRecord(options.current, { ...mergedView.thread, ...acceptedTitle }, priorRuntime) : priorRuntime;
+      ? createRuntimeThreadRecord(options.current, { ...mergedView.thread, ...acceptedTitle }, priorRuntime) : invalidated && runtimeState === 'accepted' ? undefined : priorRuntime;
     if (reuseRuntime) runtime?.syncMetadata({ ...mergedView.thread, ...acceptedTitle });
     const initializedView = runtimeState === 'accepted' && options?.current && runtime
       ? { ...mergedView, get version() { return runtime.version; }, thread: runtime.initializeThread() } : runtime ? { ...mergedView, get version() { return runtime.version; }, thread: runtime.syncAdjuncts(mergedView.thread as FlowerThreadSnapshot) } : mergedView;
     const next = new Map(views);
     // Live traffic is not a user visit. Background updates cannot displace
     // the displayed thread or outrank previously visited conversations.
-    next.set(id, { view: initializedView, runtime, observation: runtimeState === 'accepted' && options?.observation || views.get(id)?.observation, retainedBytes: undefined, usedAt: views.get(id)?.usedAt ?? (id === selectedId || retainedIDs.has(id) ? clock + 1 : 0) });
+    next.set(id, { view: initializedView, runtime, invalidated: invalidated && runtimeState !== 'accepted', observation: runtimeState === 'accepted' && options?.observation || views.get(id)?.observation, retainedBytes: undefined, usedAt: views.get(id)?.usedAt ?? (id === selectedId || retainedIDs.has(id) ? clock + 1 : 0) });
     pruneDetails(next, selectedId, retainedIDs, reads);
     const summary = new Map(summaries);
     const metadata = options?.preserveSummary && currentSummary
@@ -469,9 +472,10 @@ function createCache(
     summaries,
     readingItemIDs(threadID) { return views.get(threadID)?.runtime?.readingItemIDs() ?? []; },
     runtimeDocument(threadID) { return views.get(threadID)?.runtime; },
+    hasCurrentDetail(threadID) { const entry = views.get(threadID); return !!entry && !entry.invalidated; },
     matchesObservedBaseline(current, observation) {
       const entry = views.get(current.thread_id), owner = entry?.observation;
-      return Boolean(current.window && entry?.view.version && owner && owner.observerID === observation.observerID
+      return Boolean(current.window && entry && !entry.invalidated && owner && owner.observerID === observation.observerID
         && owner.slot === observation.slot && owner.revision === observation.revision && owner.epoch === observation.epoch
         && !reads.get(current.thread_id)?.updates.length && entry.runtime?.matchesBaseline(current));
     },
@@ -569,7 +573,7 @@ function createCache(
       }
       // Unvisited threads retain only workspace summaries. Reconnection also
       // fences old actor versions until the normal detail read establishes them.
-      if (!entry?.runtime || entry.view.version === 0) {
+      if (!entry?.runtime || entry.invalidated) {
         const pending = reads.get(update.thread_id);
         if (pending) {
           if (pending.updates.length >= 64) throw new FlowerLiveSyncError('Flower baseline update queue overflow.');
@@ -619,7 +623,7 @@ function createCache(
       reads.clear();
       // Floret versions order notifications within one Runtime process only.
       const next = new Map([...views].map(([id, entry]) => [id, {
-        ...entry, observation: undefined, view: { ...entry.view, version: 0 },
+        ...entry, invalidated: true, observation: undefined, view: { ...entry.view, version: 0 },
       }]));
       return createCache(selectedId, summaries, next, clock, reads, retainedIDs);
     },

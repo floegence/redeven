@@ -1772,7 +1772,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 	};
 	const selectedThreadSummaryNeedsDetail = createMemo(() => (
 		needsThreadDetail(selectedThreadID())
-      || (Boolean(computerObserverID()) && threadCache().views.get(selectedThreadID())?.version === 0)
+      || (Boolean(computerObserverID()) && !threadCache().hasCurrentDetail(selectedThreadID()))
 	));
 	const selectedThreadTerminalSyncing = createMemo(() => {
 		const summary = selectedThreadSummary();
@@ -4366,7 +4366,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
       const result = receiveThreadDetail({
         thread: { ...live.thread, ...(navigation?.childThreadID === live.thread.thread_id ? { parent_thread_id: navigation.parentThreadID } : {}) },
-        version: Math.max(1, Math.floor(Number(live.current.view_version) || 0)),
+        version: live.current.view_version,
       }, source, live.current, true, observation);
       if (observation) { historyReadRevisions.delete(live); acceptHistoryReading(observation.revision); }
       return result;
@@ -5145,7 +5145,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       // A baseline revision can arrive during the initial request. Its queued
       // demand is satisfied if that response already includes the newer state.
       const cached = threadCache().views.get(tid);
-      if (!target.force && cached?.version && target.epoch === liveTransport.connectionEpoch()
+      if (!target.force && cached && threadCache().hasCurrentDetail(tid) && target.epoch === liveTransport.connectionEpoch()
         && !needsThreadDetail(tid)) return cached.thread;
       const releaseRead = threadCache().beginRuntimeRead(tid);
       try {
@@ -5303,7 +5303,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const cached = threadCache().views.get(tid);
     const summary = threadCache().summaries.get(tid);
     if (summary?.summary_unavailable?.code === 'authority_corrupt') return Promise.resolve(null);
-    if (!force && cached?.version && !needsThreadDetail(tid)) return Promise.resolve(cached.thread);
+    if (!force && cached && threadCache().hasCurrentDetail(tid) && !needsThreadDetail(tid)) return Promise.resolve(cached.thread);
     if (force) detailLoader.invalidate(tid);
     const signal = background ? demandSignal : demandSignal
       ? AbortSignal.any([navigationReadController.signal, demandSignal]) : navigationReadController.signal;
@@ -6062,7 +6062,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       buildFlowerTimelineEntries(projected);
       const received = receiveThreadDetail({
         thread: projected,
-        version: Math.max(1, Math.floor(Number(current.view_version) || 0)),
+        version: current.view_version,
         contentRevision: threadCache().views.get(threadID)?.contentRevision ?? 0,
       }, source, current, false, observation, source === 'live_current' && !restoring);
       if (received.runtimeState === 'unchanged') {
@@ -6903,8 +6903,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     observation?: ThreadObservation,
   ): boolean => {
     const childThreadID = trimString(current.thread_id);
-    const viewVersion = Math.max(0, Math.floor(Number(current.view_version) || 0));
-    if (!parentThreadID || !childThreadID || !viewVersion) return false;
+    const viewVersion = current.view_version;
+    if (!parentThreadID || !childThreadID || !Number.isSafeInteger(viewVersion) || viewVersion < 0) return false;
     const selected = untrack(activeSubagentDetail);
     if (!selected || selected.parentThreadID !== parentThreadID || selected.childThreadID !== childThreadID) return false;
     const nextSummary = summary
@@ -6921,7 +6921,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     buildFlowerTimelineEntries(projected);
     const cached = threadCache().views.get(childThreadID);
-    if (cached?.version && viewVersion < cached.version) return false;
+    if (cached && threadCache().hasCurrentDetail(childThreadID) && viewVersion < cached.version) return false;
     const result = receiveThreadDetail({ thread: projected, version: viewVersion }, 'live_current', current, true, observation, !restoring);
     if (cached?.version === viewVersion) {
       // Context supplements have independent acceptance at the same actor
@@ -8770,7 +8770,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const cached = threadCache().views.get(threadID);
     // A confirmed live reading already carries canonical Goal facts. Opening
     // an auxiliary editor must neither sample another window nor replace it.
-    const confirmed = props.adapter.loadHistory && cached?.version && cached.thread.history_window
+    const confirmed = props.adapter.loadHistory && cached?.thread.history_window && threadCache().hasCurrentDetail(threadID)
       && liveSyncState().status === 'ready' && historyObserverEpoch === epoch
       && historyAcceptedReadingRevision > 0 && historyAcceptedReadingRevision === historyReadingRevision
       && !needsThreadDetail(threadID);
