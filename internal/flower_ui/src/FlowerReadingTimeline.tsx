@@ -60,7 +60,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
     const initial = props.document.initial(props.parent);
     const index = initial ? entries.findIndex(row => row.key === readingIdentity(initial)) : -1;
     const seed = index < 0 ? Math.max(0, entries.length - 1) : index;
-    const pending = (row: Edge) => row.node.item?.body && row.node.item.kind !== 'thinking' ? row.key : undefined;
+    const pending = (row: Edge) => row.node.item?.body && !row.node.textRange && row.node.item.kind !== 'thinking' ? row.key : undefined;
     if (!previous.entries.length && entries[seed] && pending(entries[seed])) {
       return { thread: scope, entries: [], before: entries[seed].key };
     }

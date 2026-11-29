@@ -19,6 +19,35 @@ import (
 	"github.com/floegence/floret/v7/tools"
 )
 
+type boundedChildDetailRuntime struct {
+	flruntime.ThreadService
+	flruntime.ThreadWindowSource
+}
+
+func (*boundedChildDetailRuntime) View(context.Context, identity.ThreadID) (flruntime.ThreadView, error) {
+	return flruntime.ThreadView{}, errors.New("child detail requested complete history")
+}
+
+func (*boundedChildDetailRuntime) Summary(context.Context, identity.ThreadID) (flruntime.ThreadSummary, error) {
+	return flruntime.ThreadSummary{}, errors.New("child detail requested a separate summary")
+}
+
+func TestFlowerChildDetailUsesOnlyItsAuthorizedWindow(t *testing.T) {
+	fixture := newParentEventForkFixture(t)
+	meta := testSendTurnMeta()
+	if err := fixture.service.ensureChildThreadSettings(t.Context(), &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: fixture.source, permissionType: FlowerPermissionReadonly}, fixture.child.String(), fixture.source); err != nil {
+		t.Fatal(err)
+	}
+	fixture.service.threadRuntime = &boundedChildDetailRuntime{fixture.canonical, fixture.canonical.(flruntime.ThreadWindowSource)}
+	detail, err := fixture.service.GetFlowerSubagentDetail(t.Context(), meta, fixture.source, fixture.child.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.Window == nil || detail.Summary.ThreadID != fixture.child.String() || detail.Summary.ParentThreadID != fixture.source || detail.Current.ThreadID != fixture.child {
+		t.Fatalf("incorrect child window: %+v", detail)
+	}
+}
+
 func TestFlowerHistoryInlineBudgetOnlyForObservedTail(t *testing.T) {
 	for _, test := range []struct {
 		request FlowerHistoryRequest
@@ -192,6 +221,14 @@ func TestFlowerHistoryBodyBoundedAuthorizedResume(t *testing.T) {
 	}
 	if len(runtime.reads) != 1 {
 		t.Fatal("invalid requests read body bytes")
+	}
+	input.RunID, input.Before = "", true
+	if _, err := svc.GetFlowerHistoryBody(t.Context(), meta, thread.ThreadID, input); !errors.Is(err, threadquery.ErrInvalidQuery) || len(runtime.reads) != 1 {
+		t.Fatal("reverse read needs a committed reading version", err)
+	}
+	input.Reading = &flruntime.ThreadReadingVersion{Generation: 2, Revision: 11}
+	if _, err := svc.GetFlowerHistoryBody(t.Context(), meta, thread.ThreadID, input); err != nil || len(runtime.reads) != 2 || !runtime.reads[1].Before || runtime.reads[1].Reading != input.Reading || runtime.reads[1].OffsetBytes != input.OffsetBytes || runtime.reads[1].LimitBytes != flowerHistoryBodyChunkBytes {
+		t.Fatal("reverse seek lost its pinned version, range or budget", runtime.reads, err)
 	}
 }
 

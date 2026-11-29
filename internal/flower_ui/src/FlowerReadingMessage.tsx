@@ -7,7 +7,7 @@ import type { FlowerSurfaceCopy } from './copy';
 
 type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
 export type ReadingMessageOwner = Readonly<{
-  document: ReturnType<typeof createFlowerReadingDocument>; parent: ReadingKey; node: ReadingNode; threadID: string;
+  document: ReturnType<typeof createFlowerReadingDocument>; parent: ReadingKey; node: ReadingNode; threadID: string; transport: FlowerReadingTransport;
 }>;
 const ReadingOwner = createContext<ReadingMessageOwner>();
 export const useReadingMessageOwner = () => useContext(ReadingOwner);

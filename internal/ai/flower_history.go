@@ -104,6 +104,7 @@ func (input FlowerHistoryRequest) isOpening() bool {
 // FlowerHistoryBodyRequest resumes one presentation source at an accepted UTF-8 offset.
 // The server resolves the source again; client locators never grant access.
 type FlowerHistoryBodyRequest struct {
+	Before       bool                            `json:"before,omitempty"`
 	Reading      *flruntime.ThreadReadingVersion `json:"reading,omitempty"`
 	ItemID       string                          `json:"item_id"`
 	RunID        identity.RunID                  `json:"run_id,omitempty"`
@@ -127,14 +128,14 @@ func (s *Service) GetFlowerHistoryBody(ctx context.Context, meta *session.Meta, 
 	if err != nil {
 		return empty, err
 	}
-	if input.ItemID == "" || input.OffsetBytes < 0 || input.ThroughBytes < input.OffsetBytes {
+	if input.ItemID == "" || input.OffsetBytes < 0 || input.ThroughBytes < input.OffsetBytes || input.Before && input.Reading == nil {
 		return empty, threadquery.ErrInvalidQuery
 	}
 	reader, ok := s.threadRuntime.(flruntime.ThreadItemTextReader)
 	if !ok {
 		return empty, errors.New("published Floret item text contract is unavailable")
 	}
-	chunk, err := reader.ReadItemText(ctx, scope, flruntime.ThreadItemTextInput{Reading: input.Reading, ThreadID: identity.ThreadID(threadID), ItemID: input.ItemID, RunID: input.RunID, SourceID: input.SourceID, EntryID: input.EntryID, Field: input.Field, ThroughBytes: input.ThroughBytes, OffsetBytes: input.OffsetBytes, LimitBytes: flowerHistoryBodyChunkBytes})
+	chunk, err := reader.ReadItemText(ctx, scope, flruntime.ThreadItemTextInput{Before: input.Before, Reading: input.Reading, ThreadID: identity.ThreadID(threadID), ItemID: input.ItemID, RunID: input.RunID, SourceID: input.SourceID, EntryID: input.EntryID, Field: input.Field, ThroughBytes: input.ThroughBytes, OffsetBytes: input.OffsetBytes, LimitBytes: flowerHistoryBodyChunkBytes})
 	if input.Reading == nil && errors.Is(err, threadquery.ErrRecordUnavailable) && input.RunID != "" && input.SourceID == input.ItemID && input.EntryID == "" {
 		// Floret owns the transition and rejects the retired live locator. Only
 		// its authorized current locator can confirm this expected handoff;

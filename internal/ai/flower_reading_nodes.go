@@ -124,25 +124,42 @@ func (s *Service) GetFlowerNodePage(ctx context.Context, meta *session.Meta, thr
 		return empty, err
 	}
 	input := flruntime.ThreadReadingPageInput{ThreadID: identity.ThreadID(threadID), Parent: request.Parent, Direction: request.Direction, Limit: request.Limit, Generation: request.Generation, Cursor: request.Cursor, StartAt: request.StartAt}
+	source, err := reader.ReadPage(ctx, scope, input)
+	if err != nil {
+		return empty, err
+	}
+	return boundedFlowerNodePage(source)
+}
+
+func boundedFlowerNodePage(source flruntime.ThreadReadingPage) (flowerNodePage, error) {
+	var accepted flowerNodePage
+	minimum, maximum := 1, len(source.Nodes)
+	count := maximum
 	for {
-		source, err := reader.ReadPage(ctx, scope, input)
+		retained, err := source.Retain(count)
 		if err != nil {
-			return empty, err
+			return flowerNodePage{}, err
 		}
-		page := projectFlowerNodePage(source)
+		page := projectFlowerNodePage(retained)
 		raw, err := json.Marshal(page)
 		if err != nil {
-			return empty, err
+			return flowerNodePage{}, err
 		}
 		if len(raw) <= 64<<10 {
-			return page, nil
+			accepted = page
+			minimum = count + 1
+		} else {
+			maximum = count - 1
 		}
-		if len(page.Nodes) <= 1 {
-			return empty, threadquery.ErrSnapshotLimit
+		if minimum > maximum {
+			break
 		}
-		input.Limit = len(page.Nodes) / 2
-		input.Generation = source.Generation
+		count = minimum + (maximum-minimum)/2
 	}
+	if accepted.ThreadID == "" {
+		return flowerNodePage{}, threadquery.ErrSnapshotLimit
+	}
+	return accepted, nil
 }
 
 func (s *Service) LocateFlowerNode(ctx context.Context, meta *session.Meta, threadID string, key flruntime.ThreadReadingKey) (flruntime.ThreadReadingLocation, error) {

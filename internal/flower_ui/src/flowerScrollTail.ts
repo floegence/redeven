@@ -164,7 +164,7 @@ export function createFlowerScrollTailController(
       for (const x of [bounds.left + bounds.width / 2, bounds.left + 96, bounds.left + bounds.width / 3]) {
         const hit = node.ownerDocument.elementFromPoint(x, y);
         const target = hit?.closest<HTMLElement>(
-          '.flower-activity-inline-button, .flower-tool-sequence-toggle, .flower-turn-summary-button, [data-flower-message-id] p, [data-flower-message-id] pre, [data-flower-message-id] li, [data-flower-message-id] tr, [data-parent-event], [data-flower-message-id]');
+          '.flower-activity-inline-button, .flower-tool-sequence-toggle, .flower-turn-summary-button, [data-flower-text-offset], [data-flower-message-id] p, [data-flower-message-id] pre, [data-flower-message-id] li, [data-flower-message-id] tr, [data-parent-event], [data-flower-message-id]');
         if (target && node.contains(target) && target.getBoundingClientRect().height > 0) {
           if (target.matches('[data-flower-message-id]')) { shell ??= target; continue; }
           return resolveTarget(target);

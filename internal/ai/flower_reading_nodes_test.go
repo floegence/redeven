@@ -4,12 +4,56 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 )
+
+type wireBudgetPageReader struct {
+	flruntime.ThreadService
+	flruntime.ThreadReadingPageReader
+	reads int
+}
+
+func (reader *wireBudgetPageReader) ReadPage(ctx context.Context, scope threadquery.Scope, input flruntime.ThreadReadingPageInput) (flruntime.ThreadReadingPage, error) {
+	reader.reads++
+	page, err := reader.ThreadReadingPageReader.ReadPage(ctx, scope, input)
+	if err != nil {
+		return page, err
+	}
+	page.Nodes = nil
+	for index := range input.Limit {
+		page.Nodes = append(page.Nodes, flruntime.ThreadReadingNode{Key: flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingItem, ID: strconv.Itoa(index)}, Revision: 1, Item: &flruntime.ThreadReadingMessage{Text: strings.Repeat("<", 4096)}})
+	}
+	return page, nil
+}
+
+func TestFlowerNodeWireBudgetSeeksOnce(t *testing.T) {
+	fixture := newParentEventForkFixture(t)
+	reader := &wireBudgetPageReader{ThreadService: fixture.canonical, ThreadReadingPageReader: fixture.canonical.(flruntime.ThreadReadingPageReader)}
+	fixture.service.threadRuntime = reader
+	for _, direction := range []flruntime.ThreadWindowDirection{flruntime.ThreadWindowBefore, flruntime.ThreadWindowAfter} {
+		reader.reads = 0
+		page, err := fixture.service.GetFlowerNodePage(t.Context(), testSendTurnMeta(), fixture.source, FlowerNodePageInput{Direction: direction, Limit: 40})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reader.reads != 1 || len(page.Nodes) != 2 || page.Next == nil || page.Next.Scope == "" {
+			t.Fatalf("reads=%d nodes=%d cursor=%+v", reader.reads, len(page.Nodes), page.Next)
+		}
+		edge := page.Nodes[1].Key
+		if direction == flruntime.ThreadWindowBefore {
+			edge = page.Nodes[0].Key
+		}
+		raw, err := json.Marshal(page)
+		if err != nil || len(raw) > 64<<10 || edge != page.Next.Anchor {
+			t.Fatalf("wire bytes=%d cursor=%+v error=%v", len(raw), page.Next, err)
+		}
+	}
+}
 
 func TestFlowerNodeDetailsPublicProjection(t *testing.T) {
 	const id = "upl_abcdefghijklmnopqrstuvwx"

@@ -980,8 +980,8 @@ export type FlowerHistoryWindow = Readonly<{ skipped_range?: Readonly<{ leaf_id:
   opening_page?: FlowerHistoryPage;
   sequence_gaps?: readonly Readonly<{ before_id: string; after_id: string; first: number; last: number; turn_id: string; run_id: string }>[];
   leaf_id?: string; first_item_id?: string; last_item_id?: string; has_before: boolean; has_after: boolean }>;
-export type FlowerHistoryBodyRequest = Readonly<{ reading?: import('../flowerReadingDocument').ReadingVersion; item_id: string; run_id?: string; source_id?: string; entry_id?: string; field: string; through_bytes: number; offset_bytes: number }>;
-export type FlowerHistoryBodyChunk = FlowerHistoryBodyRequest & Readonly<{ thread_id: string; bytes: number; text: string; source_changed?: boolean }>;
+export type FlowerHistoryBodyRequest = Readonly<{ before?: boolean; reading?: import('../flowerReadingDocument').ReadingVersion; item_id: string; run_id?: string; source_id?: string; entry_id?: string; field: string; through_bytes: number; offset_bytes: number }>;
+export type FlowerHistoryBodyChunk = Omit<FlowerHistoryBodyRequest, 'before' | 'reading'> & Readonly<{ thread_id: string; bytes: number; text: string; source_changed?: boolean }>;
 // Demand-only canonical records; this is never an observation baseline.
 export type FlowerHistoryPageRequest = Readonly<{ ancestor_leaf_id?: string; anchor_id: string; direction: 'before' | 'after'; limit: number; preview_bytes?: number }>;
 export type FlowerHistoryPage = Pick<FlowerThreadSnapshot, 'context_compactions' | 'timeline_decorations'> & Readonly<{ thread_id: string; leaf_id: string; first_item_id?: string; last_item_id?: string;

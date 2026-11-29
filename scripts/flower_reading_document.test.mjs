@@ -66,6 +66,25 @@ test('a warm return restores only reachable disclosures using freshly authorized
   assert.equal(next.manuallyClosed(second.key), true); next.dispose();
 });
 
+test('installs the authorized opening once and continues from its supplied cursor', async () => {
+  const first = node('process', 'earlier'), last = node('process', 'latest');
+  const cursor = { thread_id: 'thread', parent: readingRoot, generation: 3, anchor: last.key, scope: 'reader' };
+  const opening = { ...page(readingRoot, [last]), next: cursor };
+  const requests = [];
+  const model = createFlowerReadingDocument('thread', async request => { requests.push(request); return page(readingRoot, [first]); }, () => {});
+  assert.throws(() => model.acceptOpening({ ...opening, thread_id: 'foreign' }));
+  assert.equal(model.ready(), false);
+  model.acceptOpening(opening);
+  assert.equal(model.rows(readingRoot)[0], last);
+  assert.equal(model.expanded(last.key), false);
+  assert.deepEqual(requests, []);
+  await model.read(readingRoot, 'before');
+  assert.deepEqual(requests.map(request => request.cursor), [cursor]);
+  assert.deepEqual(model.rows(readingRoot), [first, last]);
+  assert.throws(() => model.acceptOpening(opening));
+  model.dispose();
+});
+
 test('samples the current reader position immediately before installing asynchronous pages or prose', async () => {
   let deliver, position = 10;
   const captures = [];
@@ -102,7 +121,7 @@ test('explicit details and visible text converge independently at the same revis
   }
 });
 
-test('admits exact UTF-8 prose atomically; rejects late, mismatched or non-advancing chunks', async () => {
+test('admits exact UTF-8 prose one visible interval at a time and rejects invalid responses', async () => {
   const body = { source_id: 'answer', field: 'content', bytes: 10, preview_bytes: 0 };
   const answer = { ...node('item', 'answer'), item: { kind: 'assistant', canonical_ordinal: 12, body } };
   const model = createFlowerReadingDocument('thread', async () => page(readingRoot, [answer]), () => {});
@@ -114,14 +133,64 @@ test('admits exact UTF-8 prose atomically; rejects late, mismatched or non-advan
     assert.equal(model.rows(readingRoot)[0], answer);
   }
   const calls = [];
-  await model.hydrateText(readingRoot, answer, async (_id, req) => {
-    calls.push(req); assert.equal(model.rows(readingRoot)[0].item.text, undefined);
+  const read = async (_id, req) => {
+    calls.push(req);
     return chunk(req, req.offset_bytes ? '终。' : '🌸');
-  }, signal.signal);
+  };
+  await model.hydrateText(readingRoot, answer, read, signal.signal);
+  assert.equal(calls.length, 1);
+  const partial = model.rows(readingRoot)[0];
+  assert.equal(partial.item.body, body);
+  assert.deepEqual(partial.textRange, {start: 0, end: 4, extent: 10, parts: [{start: 0, text: '🌸'}]});
+  await model.hydrateText(readingRoot, partial, read, signal.signal);
   assert.deepEqual(calls.map(req => req.offset_bytes), [0, 4]);
   assert.ok(calls.every(req => req.reading.parent === readingRoot && req.reading.generation === 3 && req.reading.revision === 1));
   assert.equal(model.rows(readingRoot)[0].item.text, '🌸终。'); assert.equal(model.rows(readingRoot)[0].item.body, undefined);
   model.dispose();
+});
+
+test('seeks directly to the visible tail of a 2 MiB answer without reading the prefix', async () => {
+  const bytes = 2 << 20, size = 16 << 10;
+  const body = { source_id: 'answer', field: 'content', bytes, preview_bytes: 0 };
+  const answer = { ...node('item', 'answer'), item: { kind: 'assistant', canonical_ordinal: 12, body } };
+  const model = createFlowerReadingDocument('thread', async () => page(readingRoot, [answer]), () => {});
+  await model.read(readingRoot, 'before');
+  const calls = [];
+  const read = async (_id, req) => {
+    assert.equal(req.before, true); calls.push(req.offset_bytes);
+    return { ...req, thread_id: 'thread', bytes, offset_bytes: req.offset_bytes-size, text: '🌸'.repeat(size/4) };
+  };
+  const signal = new AbortController().signal;
+  await model.hydrateText(readingRoot, answer, read, signal, 'before');
+  const tail = model.rows(readingRoot)[0];
+  assert.deepEqual(calls, [bytes]); assert.equal(tail.textRange.start, bytes-size); assert.equal(tail.textRange.end, bytes);
+  await model.hydrateText(readingRoot, tail, read, signal, 'before');
+  assert.equal(model.rows(readingRoot)[0].textRange.parts[1], tail.textRange.parts[0]);
+  assert.deepEqual(calls, [bytes,bytes-size]);
+  model.dispose();
+});
+
+test('explicit whole-text actions retain the displayed interval and abort on disclosure disposal', async () => {
+  const body = { source_id: 'answer', field: 'content', bytes: 10, preview_bytes: 0 };
+  const answer = { ...node('item', 'answer'), item: { kind: 'assistant', canonical_ordinal: 1, body } };
+  const model = createFlowerReadingDocument('thread', async () => page(readingRoot, [answer]), () => {});
+  await model.read(readingRoot, 'before');
+  const signal = new AbortController().signal;
+  const reply = (request, offset, text) => ({ ...request, thread_id: 'thread', bytes: 10, offset_bytes: offset, text });
+  await model.hydrateText(readingRoot, answer, async (_id, request) => reply(request, 4, '终。'), signal, 'before');
+  const partial = model.rows(readingRoot)[0];
+  const calls = [];
+  const text = await model.textForAction(readingRoot, partial, async (_id, request) => {
+    calls.push(request.offset_bytes);
+    assert.deepEqual(request.reading, { parent: readingRoot, revision: 1, generation: 3 });
+    return reply(request, request.offset_bytes, request.offset_bytes === 0 ? '🌸' : '终。');
+  }, signal);
+  assert.equal(text, '🌸终。'); assert.deepEqual(calls, [0, 4]);
+  assert.equal(model.rows(readingRoot)[0], partial);
+  let respond;
+  const pending = model.textForAction(readingRoot, partial, async (_id, request) => new Promise(resolve => { respond = () => resolve(reply(request, 0, '🌸')); }), signal);
+  model.dispose(); respond();
+  await assert.rejects(pending, { name: 'AbortError' });
 });
 
 test('crossing twenty closed processes reads only siblings; two clients disclose independently', async () => {

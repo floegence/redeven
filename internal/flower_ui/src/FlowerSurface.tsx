@@ -1,6 +1,7 @@
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
-import { FlowerReadingMessage, useReadingMessageOwner } from './FlowerReadingMessage';
+import { FlowerReadingMessage, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
+import { readingMessage } from './flowerReadingMessageProjection';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
@@ -4615,6 +4616,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       untrack(() => request(controller.signal));
     });
     return <div ref={marker} data-flower-prose-boundary={direction} data-flower-reading-boundary={direction}>{historyBodyControl(threadID, () => itemID)}</div>;
+  };
+  const requestReadingText = (reading: Omit<ReadingMessageOwner, 'transport'>, direction: 'before' | 'after', signal: AbortSignal, priority: ActivityReadPriority) => {
+    const node = reading.node;
+    const body = node.item?.body;
+    if (!body) return;
+    const reverse = direction === 'before' && (node.item?.kind === 'assistant' || node.item?.kind === 'user') && !body.run_id && body.field === 'content';
+    const offset = reverse ? node.textRange?.start ?? body.bytes : node.textRange?.end ?? 0;
+    const identity = JSON.stringify([readingIdentity(reading.parent), reading.document.generation(), node.revision, direction, offset]);
+    historyBodies.request(historyBodyKey(reading.threadID, node.key.id), identity, signal, async interest => {
+      const read = props.adapter.loadHistoryBody;
+      if (!read) throw new Error('Body transport unavailable.');
+      await reading.document.hydrateText(reading.parent, node, read, interest, reverse ? 'before' : 'after');
+    }, priority);
   };
   const readHistory = async (tid: string, input: import('./contracts/flowerSurfaceContracts').FlowerHistoryRequest, signal: AbortSignal, foreground: boolean) => {
     if (!props.adapter.loadHistory) return props.adapter.loadThread(tid, signal);
@@ -9841,6 +9855,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const messageCopyActionKey = (message: FlowerChatMessage): string => `message:${message.id}:copy`;
 
+  const readActionMessage = async (owner: ReadingMessageOwner, signal: AbortSignal, includeSources: boolean) => {
+    const { parent, node, threadID, document, transport } = owner;
+    const item = node.item;
+    if (!item || !props.adapter.loadHistoryBody) throw new Error('Reading source is unavailable.');
+    const generation = document.generation();
+    const text = await document.textForAction(parent, node, props.adapter.loadHistoryBody, signal);
+    const details = includeSources && item.deferred?.sources ? await transport.details(threadID, {
+      parent, item_id: node.key.id, revision: node.revision, generation, sha256: item.deferred.sha256,
+    }, signal) : undefined;
+    signal.throwIfAborted();
+    if (owner.node.revision !== node.revision || owner.document !== document || document.generation() !== generation) throw new Error('Reading source changed.');
+    const result = readingMessage(threadID, { ...node, item: { ...item, ...details, text, body: undefined } });
+    if (!result) throw new Error('Reading message is unavailable.');
+    return result;
+  };
+
 
   const copyMessageText = async (message: FlowerChatMessage, text: string) => {
     const value = trimString(text);
@@ -9870,6 +9900,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     placement: 'assistant' | 'user';
   }> = (buttonProps) => {
     const value = () => trimString(buttonProps.text);
+    const owner = useReadingMessageOwner();
+    const [loading, setLoading] = createSignal(false);
+    const lifetime = new AbortController();
+    onCleanup(() => lifetime.abort());
     const copied = () => copiedMessageAction() === messageCopyActionKey(buttonProps.message);
     const label = () => copied() ? copy().chat.messageCopied : copy().chat.copyMessage;
     return (
@@ -9878,13 +9912,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           type="button"
           class={cn('flower-message-action', 'flower-message-copy-button', `flower-message-copy-button-${buttonProps.placement}`)}
           data-copied={copied() ? 'true' : 'false'}
-          disabled={buttonProps.pending}
+          disabled={loading() || buttonProps.pending && !owner?.node.item?.body}
+          aria-busy={loading()}
           aria-label={label()}
           title={label()}
-          onClick={(event) => {
+          onClick={async (event) => {
             event.preventDefault();
             event.stopPropagation();
-            void copyMessageText(buttonProps.message, value());
+            if (loading()) return;
+            setLoading(true);
+            try {
+              const full = owner?.node.item?.body ? await readActionMessage(owner, lifetime.signal, false) : undefined;
+              lifetime.signal.throwIfAborted();
+              await copyMessageText(buttonProps.message, full ? messageCopyText(full.message, full.blocks) : value());
+            } catch (error) { if (!lifetime.signal.aborted) notifyThreadActionError(getErrorMessage(error)); }
+            finally { if (!lifetime.signal.aborted) setLoading(false); }
           }}
         >
           <Copy class="flower-message-copy-icon flower-message-copy-icon-idle h-3.5 w-3.5" />
@@ -13394,6 +13436,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     const reading = useReadingMessageOwner();
     const turnEnd = createMemo(() => reading ? () => reading.document.turn(reading.parent, reading.node.turn_id ?? '')?.ended_at : (viewportScope === transcriptScroll ? selectedTurnEnds : childTurnEnds)(thread()?.thread_id, message().turn_id));
+    const lifetime = new AbortController();
+    onCleanup(() => lifetime.abort());
     const answerTime = createMemo(() => {
       const timestamp = turnEnd()();
       const ended = timestamp ? Date.parse(timestamp) : NaN;
@@ -13406,13 +13450,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         exportLabel={copy().chat.exportAnswerHTML} exportedLabel={copy().chat.answerExported}
         forkLabel={copy().chat.forkFromAnswer} forkBusyLabel={copy().threadList.forkCreating}
         settled={message().status === 'complete' && message().live !== true}
-        bodyPending={Boolean(message().body_pending)}
+        bodyPending={Boolean(message().body_pending) && !reading?.node.item?.body}
         forkBusy={threadActionBusy() !== null}
         onExport={async () => {
           try {
-            await downloadFlowerAnswer(flowerAnswerHTML({ content: message().content, blocks: message().blocks, sources: message().sources ?? block().sources ?? [], title: thread()?.title || 'Flower', timestamp: answerTime(), sourcesLabel: copy().chat.citationSources, unavailableLabel: copy().chat.citationUnavailable }), answerTime(), props.adapter.exportFile);
+            const full = reading && (reading.node.item?.body || reading.node.item?.deferred?.sources) ? await readActionMessage(reading, lifetime.signal, true) : undefined;
+            lifetime.signal.throwIfAborted();
+            const answer = full?.message ?? message();
+            await downloadFlowerAnswer(flowerAnswerHTML({ content: answer.content, blocks: answer.blocks, sources: answer.sources ?? block().sources ?? [], title: thread()?.title || 'Flower', timestamp: answerTime(), sourcesLabel: copy().chat.citationSources, unavailableLabel: copy().chat.citationUnavailable }), answerTime(), props.adapter.exportFile);
             return true;
-          } catch (error) { notifyThreadActionError(getErrorMessage(error)); return false; }
+          } catch (error) { if (!lifetime.signal.aborted) notifyThreadActionError(getErrorMessage(error)); return false; }
         }}
         onFork={forkAction() && thread() && thread()?.status !== 'read_only' ? () => {
           const current = thread();
@@ -13422,7 +13469,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       />
     </Show>;
     const assistantCopyLayout = createMemo(() => message().role === 'assistant' && block().block_type !== 'thinking');
+    const RangeBody: Component = () => {
+      const range = () => reading?.node.textRange;
+      const boundary = (direction: 'before' | 'after') => historyProseBoundary(() => reading!.threadID, viewportScope, reading!.node.key.id, direction,
+        signal => requestReadingText(reading!, direction, signal, 'visible'));
+      return <div class="flower-reading-text-range">
+        <Show when={range()?.start} keyed>{_offset => boundary('before')}</Show>
+        <For each={range()?.parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For>
+        <Show when={range() && range()!.end < range()!.extent ? range()!.end : undefined} keyed>{_offset => boundary('after')}</Show>
+        <Show when={assistantCopyLayout()}><AnswerFooter /></Show>
+      </div>;
+    };
     const ContentBody: Component = () => (
+      <Show when={reading?.node.textRange} fallback={<CompleteContentBody />}><RangeBody /></Show>
+    );
+    const CompleteContentBody: Component = () => (
       <Show when={thinking() && message().body_pending?.kind === 'text' && !message().live && !message().body_pending?.retained}
         fallback={<MarkdownBody />}>
         {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
@@ -13741,7 +13802,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   // retained message stays mounted. Failed reads wait for Retry.
                   void liveSyncState().connectionEpoch;
                   const node = reading?.node;
-                  if (!visible() || !needsBody() || pending?.kind !== 'text'
+                  if (!visible() || !needsBody() || pending?.kind !== 'text' || node?.textRange
                     || !reading && (viewportScope === transcriptScroll && selectedThreadTailPreparing()
                     || viewportScope === subagentDetailScroll && subagentTailPreparing())) return;
                   // Hydration can move a previously intersecting placeholder
@@ -13760,16 +13821,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   untrack(() => {
                     const priority = contentBlock().block_type === 'thinking' ? 'interactive' : 'visible';
                     if (!reading || !node) { loadHistoryItem(tid, itemID, controller.signal, viewportScope, priority); return; }
-                    const read = props.adapter.loadHistoryBody;
-                    historyBodies.request(historyBodyKey(reading.threadID, itemID), JSON.stringify([readingIdentity(reading.parent), reading.document.generation(), node.revision]), controller.signal, signal => {
-                      if (!read) throw new Error('Body transport unavailable.');
-                      return reading.document.hydrateText(reading.parent, node, read, signal);
-                    }, priority);
+                    requestReadingText(reading, 'after', controller.signal, priority);
                   });
                 });
-                return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
+                return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
                   {messageContentBubble(message, contentBlock, streaming, showAnswerFooter, copyText, thread, media, viewportScope, setThinkingElement)}
-                  <Show when={contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
+                  <Show when={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
                     {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
                   </Show>
                   <Show when={message().body_pending?.kind === 'text' && (message().body_pending?.retained || message().live) && historyBodyState(thread()?.thread_id ?? '', message().id) === 'failed'}>
@@ -13973,7 +14030,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   <Show when={messageTime()}>
                     {(value) => <time class="flower-message-time" datetime={new Date(message().created_at_ms).toISOString()}>{value()}</time>}
                   </Show>
-                  <MessageCopyButton message={message()} text={copyText()} placement="user" />
+                  <MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="user" />
                   <Show when={editableMessage()?.item_id === message().id && !pendingDelivery() && !selectedThreadReadOnly()}>
                     <button type="button" class="flower-message-action" aria-label={copy().chat.messageEditTitle} title={copy().chat.messageEditTitle}
                       data-flower-message-edit={message().id} disabled={messageVersionLoading() || Boolean(currentMessageEdit())} onClick={() => openMessageEdit()}>
@@ -14268,11 +14325,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           return current?.thread_id === owner.threadID && current.active_run_id === current.current_execution?.run_id ? current.current_execution : undefined;
         };
         const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction, signal => {
-          historyBodies.request(historyBodyKey(owner.threadID, node.key.id), JSON.stringify([readingIdentity(parent), owner.document.generation(), node.revision]), signal, interest => {
-            const read = props.adapter.loadHistoryBody;
-            if (!read) throw new Error('Body transport unavailable.');
-            return owner.document.hydrateText(parent, node, read, interest);
-          }, 'visible');
+          requestReadingText({threadID: owner.threadID, parent, node, document: owner.document}, direction, signal, 'visible');
         });
         return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeExecution()} renderNode={render} renderBodyBoundary={bodyBoundary} scroll={scroll} copy={copy().chat} />;
       }}</Show>

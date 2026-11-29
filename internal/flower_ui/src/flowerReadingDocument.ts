@@ -2,8 +2,10 @@ import type { FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEven
 
 export type ReadingKey = Readonly<{ kind: '' | 'item' | 'process' | 'sequence' | 'receipt' | 'compaction'; id: string }>;
 export type ReadingVersion = Readonly<{ parent: ReadingKey; generation: number; revision: number }>;
+export type ReadingTextRange = Readonly<{ start: number; end: number; extent: number; parts: readonly Readonly<{ start: number; text: string }>[] }>;
 export type ReadingNode = Readonly<{
   key: ReadingKey; revision: number; created_at: string; turn_id?: string; run_id?: string;
+  textRange?: ReadingTextRange;
   tool_count?: number; failure_count?: number;
   item?: Pick<FlowerRuntimeCurrentItem, 'kind' | 'body' | 'text' | 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'output_started_at' | 'output_ended_at'> & Readonly<{
     canonical_ordinal: number; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
@@ -49,23 +51,19 @@ const siblings = (owner?: Siblings): Siblings => ({ owner, rows: [], turns: new 
 type BodyRead = (thread: string, request: FlowerHistoryBodyRequest, signal: AbortSignal) => Promise<FlowerHistoryBodyChunk>;
 const utf8 = new TextEncoder();
 
-async function readCommittedText(threadID: string, node: ReadingNode, reading: ReadingVersion, fetch: BodyRead, signal: AbortSignal) {
+async function readCommittedPart(threadID: string, node: ReadingNode, reading: ReadingVersion, fetch: BodyRead, signal: AbortSignal, before: boolean, offset: number) {
   const body = node.item?.body;
   if (!body || !Number.isSafeInteger(body.bytes) || body.bytes < 0 || body.preview_bytes !== 0 || Boolean(node.item?.text)) throw new Error('Invalid committed body extent.');
-  const chunks: string[] = [];
-  let offset = 0, extent: number | undefined;
-  do {
-    signal.throwIfAborted();
-    const chunk = await fetch(threadID, { reading, item_id: node.key.id, field: body.field, entry_id: body.entry_id, source_id: body.source_id, run_id: body.run_id, through_bytes: body.bytes, offset_bytes: offset }, signal);
-    signal.throwIfAborted();
-    if (chunk.source_changed || chunk.thread_id !== threadID || chunk.item_id !== node.key.id || chunk.field !== body.field || chunk.run_id !== body.run_id || chunk.entry_id !== body.entry_id || chunk.source_id !== body.source_id
-      || chunk.offset_bytes !== offset || typeof chunk.text !== 'string' || !Number.isSafeInteger(chunk.bytes) || chunk.bytes < 0 || chunk.through_bytes !== chunk.bytes || chunk.bytes > body.bytes || extent !== undefined && extent !== chunk.bytes) throw new Error('Committed body source changed.');
-    const size = utf8.encode(chunk.text).length;
-    extent = chunk.bytes;
-    if (!size && offset !== extent || offset + size > extent) throw new Error('Invalid committed body progress.');
-    chunks.push(chunk.text); offset += size;
-  } while (offset < extent);
-  return chunks.join('');
+  const prior = node.textRange;
+  signal.throwIfAborted();
+  const chunk = await fetch(threadID, { reading, before: before || undefined, item_id: node.key.id, field: body.field, entry_id: body.entry_id, source_id: body.source_id, run_id: body.run_id, through_bytes: body.bytes, offset_bytes: offset }, signal);
+  signal.throwIfAborted();
+  if (chunk.source_changed || chunk.thread_id !== threadID || chunk.item_id !== node.key.id || chunk.field !== body.field || chunk.run_id !== body.run_id || chunk.entry_id !== body.entry_id || chunk.source_id !== body.source_id
+    || typeof chunk.text !== 'string' || !Number.isSafeInteger(chunk.bytes) || chunk.bytes < 0 || chunk.through_bytes !== chunk.bytes || chunk.bytes > body.bytes || prior && prior.extent !== chunk.bytes) throw new Error('Committed body source changed.');
+  const size = utf8.encode(chunk.text).length;
+  const start = chunk.offset_bytes, end = start + size;
+  if (!Number.isSafeInteger(start) || start < 0 || end > chunk.bytes || size > 16 * 1024 || size === 0 && chunk.bytes !== 0 || (before ? end : start) !== offset) throw new Error('Invalid committed body progress.');
+  return { start, end, extent: chunk.bytes, text: chunk.text };
 }
 
 export function createFlowerReadingDocument(threadID: string, load: (request: ReadingRequest, signal: AbortSignal) => Promise<ReadingPage>, changed: () => void,
@@ -272,22 +270,63 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   }
 
   return {
+    acceptOpening(page: ReadingPage) {
+      const list = opened.get(readingIdentity(readingRoot));
+      if (disposed || !list || list.initialized || list.pending || generation) throw new Error('Reading opening was superseded.');
+      const request: ReadingRequest = { parent: readingRoot, direction: 'before', limit: 40 };
+      receive(list, request, page);
+      generation = page.generation;
+      leaf = page.leaf_id;
+      changed();
+    },
     initial: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initial,
     read,
     refresh,
     latest,
     reveal,
-    async hydrateText(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal) {
+    async textForAction(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal) {
+      const list = opened.get(readingIdentity(parent));
+      if (disposed || !list || !list.rows.includes(node) || !node.item) throw new Error('Reading source is unavailable.');
+      const interest = AbortSignal.any([signal, list.lifetime.signal]);
+      interest.throwIfAborted();
+      if (!node.item.body) return node.item.text ?? '';
+      const version = { parent, generation, revision: node.revision };
+      const parts: string[] = [];
+      let offset = 0, extent = node.textRange?.extent ?? node.item.body.bytes;
+      while (offset < extent) {
+        const part = await readCommittedPart(threadID, node, version, fetch, interest, false, offset);
+        if (part.extent !== extent) throw new Error('Committed body extent changed.');
+        parts.push(part.text);
+        offset = part.end;
+      }
+      interest.throwIfAborted();
+      if (generation !== version.generation || !list.rows.some(row => sameKey(row.key, node.key) && row.revision === node.revision)) throw new Error('Reading source changed.');
+      return parts.join('');
+    },
+    async hydrateText(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal, direction: Direction = 'after') {
       const list = opened.get(readingIdentity(parent));
       if (disposed || !list || !list.rows.includes(node) || !node.item?.body) return;
       const interest = AbortSignal.any([signal, list.lifetime.signal]);
-      const text = await readCommittedText(threadID, node, { parent, generation, revision: node.revision }, fetch, interest);
+      if (node.textRange && (direction === 'before' ? node.textRange.start === 0 : node.textRange.end === node.textRange.extent)) return;
+      const before = direction === 'before';
+      const prior = node.textRange;
+      const offset = before ? prior?.start ?? node.item.body.bytes : prior?.end ?? 0;
+      const chunk = await readCommittedPart(threadID, node, { parent, generation, revision: node.revision }, fetch, interest, before, offset);
+      const part = { start: chunk.start, text: chunk.text };
+      const textRange = { start: before ? chunk.start : prior?.start ?? chunk.start, end: before ? prior?.end ?? chunk.end : chunk.end, extent: chunk.extent,
+        parts: before ? [part, ...(prior?.parts ?? [])] : [...(prior?.parts ?? []), part] };
       interest.throwIfAborted();
       const accepted = list.rows.find(row => sameKey(row.key, node.key));
-      if (!accepted?.item || accepted.revision !== node.revision || accepted.item.body !== node.item.body) return;
+      if (!accepted?.item || accepted.revision !== node.revision || accepted.item.body !== node.item.body || accepted.textRange !== node.textRange) return;
       beforePublish();
-      const item = { ...accepted.item, text }; delete item.body;
-      list.rows = list.rows.map(row => row === accepted ? { ...row, item } : row);
+      let replacement: ReadingNode = { ...accepted, textRange };
+      if (textRange.start === 0 && textRange.end === textRange.extent) {
+        const item = { ...accepted.item, text: textRange.parts.map(part => part.text).join('') };
+        delete item.body;
+        const { textRange: _range, ...complete } = accepted;
+        replacement = { ...complete, item };
+      }
+      list.rows = list.rows.map(row => row === accepted ? replacement : row);
       changed();
     },
     async hydrateDetails(parent: ReadingKey, node: ReadingNode, fetch: FlowerReadingTransport['details'], signal: AbortSignal) {

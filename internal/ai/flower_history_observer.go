@@ -207,8 +207,8 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			}
 			s.mu.Unlock()
 			// Authorization is refreshed for every delivered read observation.
-			scope, err := s.flowerHistoryScope(observerCtx, &metaCopy, threadID)
-			if err != nil {
+			scope, settings, err := s.flowerHistoryAccess(observerCtx, &metaCopy, threadID)
+			if err != nil || parentID != "" && settings.ParentThreadID != parentID {
 				s.mu.Lock()
 				if interest.subscription == sub {
 					subscriber.closeErr = ErrFlowerLiveSync
@@ -221,6 +221,14 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			var bounds *FlowerHistoryWindow
 			if update.Window != nil && update.Window.Value != nil {
 				baseline, bounds = flowerHistoryCurrent(update)
+				if parentID != "" && (bounds.Summary == nil || bounds.Summary.ParentThreadID.String() != parentID || bounds.Summary.ID.String() != threadID) {
+					s.mu.Lock()
+					if interest.subscription == sub {
+						invalidateFlowerHistoryInterestLocked(s, subscriber, interest, threadID, parentID)
+					}
+					s.mu.Unlock()
+					return
+				}
 				if correlated && pending != nil && !pending.readingTail {
 					if err := flowerHistorySequenceGaps(observerCtx, s.threadRuntime, scope, update, bounds); err != nil {
 						s.mu.Lock()

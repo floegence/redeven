@@ -996,15 +996,10 @@ func (service *Service) publishFlowerSubagentsPatch(ctx context.Context, endpoin
 }
 
 func (service *Service) GetFlowerSubagentDetail(ctx context.Context, meta *session.Meta, parentThreadID, childThreadID string) (*FlowerSubagentDetailResponse, error) {
-	return service.getFlowerSubagentDetail(ctx, meta, parentThreadID, childThreadID, FlowerHistoryRequest{})
+	return service.GetFlowerSubagentHistory(ctx, meta, parentThreadID, childThreadID, FlowerHistoryRequest{})
 }
 
 func (service *Service) GetFlowerSubagentHistory(ctx context.Context, meta *session.Meta, parentThreadID, childThreadID string, input FlowerHistoryRequest) (*FlowerSubagentDetailResponse, error) {
-	input.ParentThreadID = parentThreadID
-	return service.getFlowerSubagentDetail(ctx, meta, parentThreadID, childThreadID, input)
-}
-
-func (service *Service) getFlowerSubagentDetail(ctx context.Context, meta *session.Meta, parentThreadID, childThreadID string, input FlowerHistoryRequest) (*FlowerSubagentDetailResponse, error) {
 	if service == nil {
 		return nil, errors.New("nil service")
 	}
@@ -1027,54 +1022,36 @@ func (service *Service) getFlowerSubagentDetail(ctx context.Context, meta *sessi
 			return nil, err
 		}
 	}
-	// Establish the canonical parent relationship before installing an observer.
-	// Summary owns its preparation; a throwaway history window is unnecessary.
-	summary, err := threadSummaryFromRuntime(ctx, service.threadRuntime, identity.ThreadID(childThreadID))
-	if err != nil {
-		return nil, err
-	}
-	if summary.ParentThreadID.String() != parentThreadID {
+	scope, settings, err := service.flowerHistoryAccess(ctx, meta, childThreadID)
+	if errors.Is(err, flruntime.ErrThreadNotFound) {
 		return nil, sql.ErrNoRows
 	}
-	var view flruntime.ThreadView
-	var window *FlowerHistoryWindow
-	if input.ParentThreadID != "" {
-		scope, scopeErr := service.flowerHistoryScope(ctx, meta, childThreadID)
-		if scopeErr != nil {
-			return nil, scopeErr
-		}
-		view, window, err = service.readFlowerHistoryForObserver(ctx, meta, scope, input, flowerHistoryWindowInput(summary.ID, input))
-		if err == nil {
-			if window == nil || window.Summary == nil || window.Summary.ID != summary.ID || window.Summary.ParentThreadID.String() != parentThreadID {
-				return nil, errors.New("canonical child history baseline has no matching summary")
-			}
-			summary = *window.Summary
-		}
-	} else {
-		view, err = service.threadRuntime.View(ctxOrBackground(ctx), summary.ID)
-	}
 	if err != nil {
 		return nil, err
+	}
+	if settings.ParentThreadID != parentThreadID {
+		return nil, sql.ErrNoRows
+	}
+	input.ParentThreadID = parentThreadID
+	view, window, err := service.readFlowerHistoryForObserver(ctx, meta, scope, input, flowerHistoryWindowInput(identity.ThreadID(childThreadID), input))
+	if err != nil {
+		return nil, err
+	}
+	if window == nil || window.Summary == nil || window.Summary.ID.String() != childThreadID || window.Summary.ParentThreadID.String() != parentThreadID {
+		return nil, sql.ErrNoRows
 	}
 	projection, err := flowerCurrentContextProjection(view)
 	if err != nil {
 		return nil, err
 	}
-	snapshot := subagentSnapshotFromThread(summary, view)
+	snapshot := subagentSnapshotFromThread(*window.Summary, view)
 	view.Items, err = service.hydrateActivityTargets(ctx, meta, childThreadID, view.Items)
 	if err != nil {
 		return nil, err
 	}
-	evidence := &view
-	if window != nil {
-		scope, scopeErr := service.flowerHistoryScope(ctx, meta, childThreadID)
-		if scopeErr != nil {
-			return nil, scopeErr
-		}
-		evidence, err = service.flowerHistoryComputerEvidence(ctx, scope, view.ThreadID, view.Interactions)
-		if err != nil {
-			return nil, err
-		}
+	evidence, err := service.flowerHistoryComputerEvidence(ctx, scope, view.ThreadID, view.Interactions)
+	if err != nil {
+		return nil, err
 	}
 	projection.omitDecoratedCompactions(window)
 	return &FlowerSubagentDetailResponse{Window: window, ComputerEvidence: evidence,
