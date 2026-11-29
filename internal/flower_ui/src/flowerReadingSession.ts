@@ -93,7 +93,13 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     owner.observed = leaf; owner.pending = leaf;
     void synchronize(owner);
   };
-  createEffect(() => { revision(); scroll.flushLayout(false); const owner = current(); if (owner) untrack(() => void synchronize(owner)); });
+  createEffect(() => {
+    revision();
+    const owner = current();
+    if (!owner) return;
+    queueMicrotask(() => { if (owner === current()) scroll.flushLayout(false); });
+    untrack(() => void synchronize(owner));
+  });
   const reveal = async (key: ReadingKey) => {
     const owner = current();
     if (!owner) return false;
