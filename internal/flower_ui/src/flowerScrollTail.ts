@@ -669,9 +669,9 @@ export function createFlowerScrollTailController(
       const pixels = -event.deltaY * (event.deltaMode === 2 ? node.clientHeight : event.deltaMode === 1 ? parseFloat(getComputedStyle(node).lineHeight) || 16 : 1);
       expireWaitingWheel();
       const native = Math.min(pixels, Math.max(0, node.scrollTop - (pendingHistoryWheel ? nativeHistoryWheel : 0)));
-      partialHistoryWheel = Boolean(pendingHistoryWheel && partialHistoryWheel || native > 0 && pixels > native);
+      partialHistoryWheel = native > 0 && pixels > native;
       nativeHistoryWheel = (pendingHistoryWheel ? nativeHistoryWheel : 0) + native;
-      pendingHistoryWheel += pixels - native;
+      pendingHistoryWheel = pixels - native;
       historyWheelDeadline = performance.now() + HISTORY_WHEEL_CONTINUITY_MS;
     }
     startUserScroll(event.deltaY);

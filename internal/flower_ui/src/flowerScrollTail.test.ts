@@ -718,6 +718,23 @@ it('does not carry a stationary edge wheel into a new upward gesture', () => {
   } finally { controller.dispose(); clock.mockRestore(); }
 });
 
+it('does not replay a backlog of wheel input when a slow history page appears', () => {
+  const raf = createRafHarness();
+  const controller = createFlowerScrollTailController({ reducedMotionPreferred: () => true, canReadBefore: () => true,
+    requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+  const metrics = createViewport(100);
+  let documentTop = 20;
+  const title = { isConnected: true, closest: () => null, getBoundingClientRect: () => ({ top: documentTop - metrics.scrollTop(), height: 20 }) } as unknown as HTMLElement;
+  Object.assign(metrics.viewport, { contains: () => true });
+  try {
+    controller.bind(metrics.viewport); controller.stopFollowing(); controller.preserveLayoutAnchor(title);
+    for (const distance of [300, 300, 120]) controller.onWheel({ target: metrics.viewport, deltaY: -distance } as unknown as WheelEvent);
+    documentTop += 1200; metrics.setScrollHeight(1300);
+    controller.flushLayout(false); raf.flushAll();
+    expect(title.getBoundingClientRect().top).toBe(140);
+  } finally { controller.dispose(); }
+});
+
 it('does not add a bottom snap to a native downward wheel near the tail', () => {
   const { controller, raf } = createController();
   const metrics = createViewport(1000);
