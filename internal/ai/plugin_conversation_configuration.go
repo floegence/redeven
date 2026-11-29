@@ -154,7 +154,7 @@ func (s *Service) GetPluginFlowerConfiguration(ctx context.Context, meta *sessio
 		if err != nil {
 			return out, err
 		}
-		out.Conversation, err = s.GetThread(ctx, meta, conversation.ThreadID)
+		out.Conversation, err = s.GetThreadSummary(ctx, meta, conversation.ThreadID)
 		if err != nil {
 			return out, err
 		}

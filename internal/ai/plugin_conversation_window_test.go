@@ -327,6 +327,32 @@ func TestTemporaryConversationWindowIsolationAndRetirement(t *testing.T) {
 		t.Fatal(e)
 	}
 	siblingID := sibling.(PluginFlowerConversation).ID
+	resolveInput, err := json.Marshal(pluginIDInput{ID: siblingID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := call(a, "a", "client.read", map[string]any{"operation": "conversation.resolve", "protocol": PluginFlowerClientProtocol, "conversation_id": siblingID, "input_json": string(resolveInput)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var target pluginConversationIdentity
+	if err := json.Unmarshal([]byte(resolved.(map[string]any)["output_json"].(string)), &target); err != nil {
+		t.Fatal(err)
+	}
+	readInput, err := json.Marshal(pluginThreadInput[pluginEmpty]{ThreadID: target.ThreadID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opening, err := call(a, "a", "client.read", map[string]any{"operation": "thread.get", "protocol": PluginFlowerClientProtocol, "conversation_id": siblingID, "input_json": string(readInput)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var detail struct {
+		Window FlowerHistoryWindow `json:"window"`
+	}
+	if err := json.Unmarshal([]byte(opening.(map[string]any)["output_json"].(string)), &detail); err != nil || detail.Window.ReadingPage == nil {
+		t.Fatalf("temporary opening missing its committed reading page: %v", err)
+	}
 	live := func(op, id, input string) string {
 		t.Helper()
 		out, e := call(a, "a", "client.read", map[string]any{"operation": "live." + op, "protocol": PluginFlowerClientProtocol, "conversation_id": id, "input_json": input})

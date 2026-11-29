@@ -305,7 +305,7 @@ func openFloretRuntimeWith(ctx context.Context, storePath string, progress func(
 }
 
 func openTemporaryFloretRuntime(ctx context.Context) (*floretBootstrapResult, error) {
-	return bootstrapOpenedFloretHost(flruntime.Open(ctx, flruntime.Options{Storage: flstorage.Memory(), EnableParentEvents: true, DeferExecution: true}))
+	return bootstrapOpenedFloretHost(flruntime.Open(ctx, flruntime.Options{Storage: flstorage.ThreadMemory(), EnableParentEvents: true, DeferExecution: true}))
 }
 
 func bootstrapOpenedFloretHost(host *flruntime.Host, err error) (*floretBootstrapResult, error) {

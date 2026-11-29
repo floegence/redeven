@@ -512,7 +512,7 @@ func (s *Service) pluginFlowerConversationView(ctx context.Context, meta *sessio
 	if c.Lifecycle != "active" && c.Lifecycle != "archived" {
 		return PluginFlowerConversation{}, pluginflower.ErrUnavailable
 	}
-	view, err := s.GetThread(ctx, meta, c.ThreadID)
+	view, err := s.GetThreadSummary(ctx, meta, c.ThreadID)
 	if err != nil {
 		return PluginFlowerConversation{}, err
 	}
