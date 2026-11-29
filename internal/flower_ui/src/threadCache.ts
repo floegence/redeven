@@ -506,6 +506,7 @@ function createCache(
     })),
     select(id) {
       const nextID = id == null || id.trim() === '' ? null : id.trim();
+      if (nextID === selectedId) return this;
       const next = touch(nextID ?? '');
       const previous = selectedId ? next.get(selectedId) : undefined;
       if (previous) next.set(selectedId!, { ...previous, observation: selectedId === nextID || retainedIDs.has(selectedId!) ? previous.observation : undefined, retainedBytes: undefined });

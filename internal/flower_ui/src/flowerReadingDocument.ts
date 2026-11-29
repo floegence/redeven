@@ -90,6 +90,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   const automaticallyOpened = new Set<string>();
   let navigation: AbortController | undefined;
   let refreshing: AbortController | undefined;
+  let offscreenRows: (() => ReadonlyMap<string, number>) | undefined;
   if (retained?.threadID === threadID) {
     generation = retained.generation; leaf = retained.leaf; loadedTailRevision = retained.loadedTailRevision;
     for (const { id, parent, ...data } of retained.lists) {
@@ -332,7 +333,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
 
   return {
     retainedRowHeights: retained?.offscreen,
-    retain(offscreen?: ReadonlyMap<string, number>): ReadingWindow | undefined {
+    trackRows(reader?: () => ReadonlyMap<string, number>) { offscreenRows = reader; },
+    retain(): ReadingWindow | undefined {
       if (disposed || !generation || opened.size > 16) return;
       const lists: ReadingWindow['lists'] = [];
       const parents = new Map<Siblings, string>();
@@ -347,7 +349,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         parents.set(list, id);
         lists.push({ id, parent: list.owner && parents.get(list.owner), rows: list.rows, turns: list.turns, initial: list.initial, before: list.before, after: list.after });
       }
-      return { threadID, generation, leaf, loadedTailRevision, lists, collapsed: [...collapsed], automatic: [...automaticallyOpened], offscreen };
+      return { threadID, generation, leaf, loadedTailRevision, lists, collapsed: [...collapsed], automatic: [...automaticallyOpened], offscreen: offscreenRows?.() };
     },
     acceptOpening(page: ReadingPage) {
       const list = opened.get(readingIdentity(readingRoot));

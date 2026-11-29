@@ -49,15 +49,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         anchor = { key: { kind, id }, offset: row.getBoundingClientRect().top - bounds.top };
       }
     }
-    const offscreen = new Map<string, number>();
-    if (viewport) {
-      const bounds = viewport.getBoundingClientRect();
-      for (const row of viewport.querySelectorAll<HTMLElement>('.flower-reading-timeline > [data-flower-reading-node]')) {
-        const rect = row.getBoundingClientRect();
-        if (rect.height && (rect.bottom < bounds.top - 400 || rect.top > bounds.bottom + 400)) offscreen.set(row.dataset.flowerReadingNode!, rect.height);
-      }
-    }
-    bookmarks.delete(owner.threadID); bookmarks.set(owner.threadID, { choices, anchor, window: owner.document.retain(offscreen) });
+    bookmarks.delete(owner.threadID); bookmarks.set(owner.threadID, { choices, anchor, window: owner.document.retain() });
     if (bookmarks.size > 12) bookmarks.delete(bookmarks.keys().next().value!);
   };
   const restorePosition = () => {

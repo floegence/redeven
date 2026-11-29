@@ -196,5 +196,48 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
 }
 
 export function FlowerReadingTimeline(props: Props) {
-  return <div class="flower-turn-timeline flower-reading-timeline"><SiblingList {...props} parent={readingRoot} /></div>;
+  let timeline!: HTMLDivElement;
+  onMount(() => {
+    const owner = props.document;
+    const viewport = props.scroll.viewport();
+    if (!viewport) return;
+    const outside = new Set<HTMLElement>();
+    const sizes = new WeakMap<Element, number>();
+    const update = (records: IntersectionObserverEntry[]) => {
+      for (const record of records) {
+        const node = record.target as HTMLElement;
+        if (record.isIntersecting || node.parentElement !== timeline) outside.delete(node);
+        else outside.add(node);
+      }
+    };
+    const visibility = new IntersectionObserver(update, { root: viewport, rootMargin: '320px 0px' });
+    const sizing = new ResizeObserver(records => {
+      for (const record of records) sizes.set(record.target, record.borderBoxSize[0]?.blockSize ?? 0);
+    });
+    const track = (node: Node) => {
+      if (!(node instanceof HTMLElement) || !node.dataset.flowerReadingNode) return;
+      sizing.observe(node); visibility.observe(node);
+    };
+    const changes = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.removedNodes) if (node instanceof HTMLElement) {
+          visibility.unobserve(node); sizing.unobserve(node); outside.delete(node);
+        }
+        record.addedNodes.forEach(track);
+      }
+    });
+    changes.observe(timeline, { childList: true });
+    Array.from(timeline.children).forEach(track);
+    owner.trackRows(() => {
+      update(visibility.takeRecords());
+      const heights = new Map<string, number>();
+      for (const node of outside) {
+        const height = sizes.get(node);
+        if (height && node.parentElement === timeline) heights.set(node.dataset.flowerReadingNode!, height);
+      }
+      return heights;
+    });
+    onCleanup(() => { owner.trackRows(); changes.disconnect(); sizing.disconnect(); visibility.disconnect(); });
+  });
+  return <div ref={timeline} class="flower-turn-timeline flower-reading-timeline"><SiblingList {...props} parent={readingRoot} /></div>;
 }
