@@ -218,10 +218,10 @@ type ListThreadsResponse struct {
 // The two fields have distinct owners and are replaced atomically by the detail
 // endpoint; summary updates never write Current.
 type FlowerThreadDetail struct {
-	ComputerEvidence *flruntime.ThreadView `json:"-"`
-	Window           *FlowerHistoryWindow  `json:"window,omitempty"`
-	Thread           ThreadView            `json:"thread"`
-	Current          flruntime.ThreadView  `json:"current"`
+	ComputerEvidence *FlowerComputerEvidence `json:"-"`
+	Window           *FlowerHistoryWindow    `json:"window,omitempty"`
+	Thread           ThreadView              `json:"thread"`
+	Current          flruntime.ThreadView    `json:"current"`
 }
 
 type FlowerSubagentSummary struct {
@@ -245,7 +245,7 @@ type FlowerSubagentSummary struct {
 }
 
 type FlowerSubagentDetailResponse struct {
-	ComputerEvidence    *flruntime.ThreadView         `json:"-"`
+	ComputerEvidence    *FlowerComputerEvidence       `json:"-"`
 	Window              *FlowerHistoryWindow          `json:"window,omitempty"`
 	ContextCompactions  []FlowerContextCompaction     `json:"context_compactions"`
 	TimelineDecorations []FlowerTimelineDecoration    `json:"timeline_decorations"`

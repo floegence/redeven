@@ -173,15 +173,15 @@ func projectFlowerAttachments(values []flruntime.MessageAttachment, threadID, tu
 	}
 	return out
 }
-func projectFlowerInteraction(value flruntime.ThreadInteraction, evidence *flruntime.ThreadView) flowerPublicInteraction {
+func projectFlowerInteraction(value flruntime.ThreadInteraction, evidence *FlowerComputerEvidence) flowerPublicInteraction {
 	value = publicFloretInteraction(value)
 	out := flowerPublicInteraction{ID: value.ID, TurnID: value.TurnID, RunID: value.RunID, Kind: value.Kind, ToolCallID: value.ToolCallID, Resolved: value.Resolved, Approved: value.Approved, Approval: value.Approval, Input: value.Input, Resolution: value.Resolution}
 	if evidence != nil {
-		out.ComputerAssistance = computerAssistanceFromEvidence(*evidence, value)
+		out.ComputerAssistance = assistanceForEvidence(evidence.lookup(value))
 	}
 	return out
 }
-func projectFlowerItem(value flruntime.ThreadItem, threadID string, evidence *flruntime.ThreadView) flowerPublicItem {
+func projectFlowerItem(value flruntime.ThreadItem, threadID string, evidence *FlowerComputerEvidence) flowerPublicItem {
 	out := flowerPublicItem{ActivitySummary: publicFlowerActivitySummary(value.ActivitySummary), OutputStartedAt: value.OutputStartedAt, OutputEndedAt: value.OutputEndedAt, Body: value.Body, ActivityBodies: value.ActivityBodies, Goal: value.Goal, Steering: value.Steering, Sources: value.Sources, ID: value.ID, TurnID: value.TurnID, RunID: value.RunID, CanonicalOrdinal: value.CanonicalOrdinal, Ordinal: value.Ordinal, Kind: value.Kind, Text: value.Text, Live: value.Live, CreatedAt: value.CreatedAt, Attachments: projectFlowerAttachments(value.Attachments, threadID, value.TurnID.String(), ""), References: publicRuntimeReferences(value.References), Context: value.Context}
 	if value.Activity != nil {
 		activity := projectFlowerActivity(*value.Activity)
@@ -195,7 +195,7 @@ func projectFlowerItem(value flruntime.ThreadItem, threadID string, evidence *fl
 	return out
 }
 
-func projectFlowerWindowItem(value flruntime.ThreadItem, threadID string, evidence *flruntime.ThreadView) (flowerPublicItem, error) {
+func projectFlowerWindowItem(value flruntime.ThreadItem, threadID string, evidence *FlowerComputerEvidence) (flowerPublicItem, error) {
 	out := projectFlowerItem(value, threadID, evidence)
 	if value.ActivitySummary != nil {
 		// The canonical window is budgeted before product-only compaction. Keep
@@ -302,8 +302,8 @@ func projectFlowerFacts(facts flruntime.ThreadRuntimeFacts, threadID, turnID, ru
 	}
 	return out
 }
-func projectFlowerCurrent(current flruntime.ThreadView, sampledAt time.Time, evidence ...*flruntime.ThreadView) (flowerPublicCurrent, error) {
-	source := &current
+func projectFlowerCurrent(current flruntime.ThreadView, sampledAt time.Time, evidence ...*FlowerComputerEvidence) (flowerPublicCurrent, error) {
+	source := &FlowerComputerEvidence{ThreadView: current}
 	if len(evidence) > 0 && evidence[0] != nil {
 		source = evidence[0]
 	}
@@ -344,6 +344,7 @@ type flowerPublicContext struct {
 	TimelineDecorations []FlowerTimelineDecoration    `json:"timeline_decorations"`
 }
 type flowerPublicUpdate struct {
+	ReadingChanged   bool                                                          `json:"reading_changed,omitempty"`
 	ReadingLeaf      string                                                        `json:"reading_leaf,omitempty"`
 	ThreadID         identity.ThreadID                                             `json:"thread_id"`
 	TurnID           identity.TurnID                                               `json:"turn_id,omitempty"`
@@ -363,7 +364,7 @@ type flowerPublicUpdate struct {
 	RestoredInputs   *flruntime.ThreadComponent[[]flowerPublicRestoredInput]       `json:"restored_inputs,omitempty"`
 }
 
-func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evidence *flruntime.ThreadView) (json.RawMessage, error) {
+func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evidence *FlowerComputerEvidence) (json.RawMessage, error) {
 	if update.ThreadID == "" || update.ViewVersion <= update.BaseVersion {
 		return nil, errors.New("Flower update requires exact identity and increasing versions")
 	}
@@ -372,6 +373,7 @@ func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evid
 	}
 	out := flowerPublicUpdate{ThreadID: update.ThreadID, TurnID: update.TurnID, RunID: update.RunID, BaseVersion: update.BaseVersion, ViewVersion: update.ViewVersion, Facts: projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt), ItemOrder: update.ItemOrder, Goal: update.Goal, ParentEvents: update.ParentEvents, Turns: update.Turns, ToolCallPreviews: update.ToolCallPreviews}
 	out.ReadingLeaf = update.ReadingLeaf
+	out.ReadingChanged = update.ReadingChanged
 	for _, change := range update.Items {
 		value := flowerPublicItemChange{Kind: change.Kind, ItemID: change.ItemID, Append: change.Append, Body: change.Body}
 		if change.Item != nil {

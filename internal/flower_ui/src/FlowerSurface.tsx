@@ -918,6 +918,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
   const stopThreadRequests = new Map<string, Promise<void>>();
   const stopThreadTargets = new Map<string, FlowerStopThreadInput>();
+  const [stopReview, setStopReview] = createSignal<NonNullable<FlowerStopThreadInput['subtree']>>();
   const updateThreadIDMembership = (
     setter: typeof setStoppingThreadIDs,
     threadID: string,
@@ -1881,7 +1882,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ));
   const selectedThreadCanStop = createMemo(() => {
     const scope = selectedThread()?.stop_scope;
-    return scope === undefined ? selectedRootCanStop() : !selectedThreadReadOnly() && (Boolean(scope.snapshot) || selectedThreadStopPending());
+    return scope === undefined ? selectedRootCanStop() : !selectedThreadReadOnly() && (Boolean(scope.snapshot || scope.review) || selectedThreadStopPending());
   });
 
   // Quiescence of the selected root alone says nothing about a child. A
@@ -1891,7 +1892,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     for (const id of new Set([...stoppingThreadIDs(), ...unconfirmedStops()])) {
       const frozen = stopThreadTargets.get(id)?.subtree;
       const scope = cache.views.get(id)?.thread.stop_scope;
-      if (!frozen || !scope) continue;
+      if (!frozen || !scope || scope.review) continue;
       if (frozenStopStillApplies(frozen, scope)) continue;
       stopThreadTargets.delete(id);
       updateThreadIDMembership(setStoppingThreadIDs, id, false);
@@ -4264,8 +4265,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     try {
       const summary = threadCache().summaries.get(threadID);
       const cache = threadCache();
+      let runtimeCurrent = current;
+      if (current?.window?.reading_page) {
+        const { reading_page, ...window } = current.window;
+        runtimeCurrent = { ...current, window };
+      }
       const options = {
-        current,
+        current: runtimeCurrent,
         observation: current?.window ? observation : undefined,
         preserveSummary: source === 'summary_update'
           && (threadSnapshotRevision(summary) > (candidate.contentRevision ?? threadSnapshotRevision(candidate.thread))
@@ -4282,6 +4288,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       activityState,
       settingsState,
     } = result;
+    if (runtimeState !== 'stale' && current?.window?.reading_page) {
+      (threadID === activeSubagentID() ? childReading : mainReading).acceptOpening(current.window.reading_page);
+    }
     if (runtimeState === 'accepted') {
       observeReading(threadID === activeSubagentID(), threadID, current?.window?.leaf_id);
       const page = current?.window?.opening_page;
@@ -5698,7 +5707,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (sequence !== threadLoadSequence || selectedThreadID() !== tid) return;
     // A disconnected or superseded read returns null; only the replacement
     // reader may accept that baseline, never the canceled promise's cache.
-    if (accepted && threadCache().views.get(tid)?.version) acceptSelectedThreadBaseline(tid);
+    if (accepted && threadCache().hasCurrentDetail(tid)) acceptSelectedThreadBaseline(tid);
     const loaded = threadCache().views.get(tid)?.thread;
     if (loaded) {
       setSelectedThreadWithDetail(loaded.thread_id);
@@ -6439,6 +6448,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         };
         if (received.accepted) {
           observeReading(childReading, update.thread_id, update.reading_leaf);
+          if (update.reading_changed) recoverReadingObservation(update.thread_id, childReading);
           recordTimelineReceipt(update.thread_id, !restoring);
           (childReading ? childObservationRecovery : rootObservationRecovery).healthy();
         }
@@ -6864,6 +6874,35 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     rows[nextIndex]?.focus();
   };
 
+  const [childDirectory, setChildDirectory] = createSignal<{ parent: string; items: readonly FlowerSubagentSummary[]; next?: import('./flowerReadingDocument').ReadingChildCursor; busy: boolean; failed?: boolean }>();
+  let childDirectoryRead: AbortController | undefined;
+  const readChildDirectory = async (parent: string, append: boolean) => {
+    const read = props.adapter.reading?.children;
+    if (!read || !parent) return;
+    const prior = append ? childDirectory() : undefined;
+    if (append && (!prior?.next || prior.parent !== parent || prior.busy)) return;
+    childDirectoryRead?.abort();
+    const controller = new AbortController();
+    childDirectoryRead = controller;
+    const items = prior?.items ?? [];
+    setChildDirectory({ parent, items, next: prior?.next, busy: true });
+    try {
+      const page = await read(parent, prior?.next, controller.signal);
+      if (controller.signal.aborted || parent !== selectedThreadID()) return;
+      const merged = new Map(items.map(child => [child.thread_id, child]));
+      for (const child of page.children) merged.set(child.thread_id, child);
+      setChildDirectory({ parent, items: [...merged.values()], next: page.next, busy: false });
+    } catch (error) {
+      if (controller.signal.aborted || parent !== selectedThreadID()) return;
+      setChildDirectory({ parent, items, next: prior?.next, busy: false, failed: true });
+      notifyThreadActionError(error instanceof Error ? error.message : String(error));
+    }
+  };
+  createEffect(on(() => subagentDropdownOpen() ? selectedThreadID() : '', parent => {
+    childDirectoryRead?.abort();
+    if (parent && selectedThread()?.history_window?.child_count !== undefined) void readChildDirectory(parent, false);
+  }));
+  onCleanup(() => childDirectoryRead?.abort());
   const openSubagents = () => {
     if (!subagentDropdownOpen()) setSettledSubagentsExpanded(false);
     setSubagentDropdownOpen((open) => !open);
@@ -7620,6 +7659,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!clicked?.stop_scope && flowerThreadIsStopping(clicked)) return Promise.resolve();
     const clickedRunID = clicked?.active_run_id ?? clicked?.current_execution?.run_id;
     let target = stopThreadTargets.get(stoppingThreadID);
+    if (!target && clicked?.stop_scope?.review && props.adapter.reading?.reviewStop) {
+      const signal = navigationReadController.signal;
+      const request = props.adapter.reading.reviewStop(stoppingThreadID, signal).then(scope => {
+        if (signal.aborted || surfaceDisposed || selectedThreadID() !== stoppingThreadID) return;
+        if (scope.snapshot) setStopReview(scope.snapshot);
+        else setThreadCache(cache => cache.updateDetailAdjuncts(stoppingThreadID, thread => ({ ...thread, stop_scope: scope })));
+      }).catch(error => { if (!signal.aborted) notifyThreadActionError(getErrorMessage(error)); }).finally(() => stopThreadRequests.delete(stoppingThreadID));
+      stopThreadRequests.set(stoppingThreadID, request);
+      return request;
+    }
     if (!target && clicked?.stop_scope) {
       if (!clicked.stop_scope.snapshot) return Promise.resolve();
       target = { subtree: clicked.stop_scope.snapshot, client_request_id: createFlowerClientRequestID() };
@@ -8326,7 +8375,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const unsubscribe = preference?.subscribe?.(fps => { if (current) applyComputerFrameRate(fps); });
     onCleanup(() => { current = false; unsubscribe?.(); computerRateRevision++; computerRateChanging = false; });
   }));
-  const computerCurrentVerified = () => (threadCache().views.get(selectedThreadID())?.version ?? 0) > 0;
+  const computerCurrentVerified = () => threadCache().hasCurrentDetail(selectedThreadID());
   const resumeComputerViewer = () => batch(() => {
     if (computerControlDisconnected() && (!computerObserverID() || !computerCurrentVerified())) return;
     setComputerControlDisconnected(false);
@@ -8583,7 +8632,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       setContextSnapshotPreview(null);
     }
   });
-  const selectedSubagentSummaries = createMemo(() => selectedThread()?.subagents?.filter(summary => trimString(summary.parent_thread_id) === selectedThreadID()));
+  const selectedSubagentSummaries = createMemo(() => {
+    const directory = childDirectory();
+    const live = selectedThread()?.subagents?.filter(summary => trimString(summary.parent_thread_id) === selectedThreadID());
+    return live ?? (directory?.parent === selectedThreadID() ? directory?.items : undefined);
+  });
+  const selectedChildCount = () => selectedThread()?.subagents?.length ?? selectedThread()?.history_window?.child_count ?? selectedSubagentItems().length;
   const selectedSubagentItems = createMemo<readonly FlowerSubagentPanelItem[]>((previous) => {
     const threadID = selectedThreadID();
     const subagents = selectedSubagentSummaries();
@@ -14477,7 +14531,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <div class="flower-subagents-dropdown-header">
             <div class="flower-subagents-dropdown-title">
               <span>{subagentsCopy().title}</span>
-              <Show when={selectedSubagentItems().length > 0}><span class="flower-subagents-dropdown-count">{selectedSubagentItems().length}</span></Show>
+              <Show when={selectedChildCount() > 0}><span class="flower-subagents-dropdown-count">{selectedChildCount()}</span></Show>
             </div>
             <Show when={selectedActiveSubagentCount() > 0}>
               <span class="flower-subagents-dropdown-active-count">
@@ -14487,6 +14541,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </Show>
           </div>
           <div class="flower-subagents-dropdown-content" {...props.approvalScrollViewportProps}>
+            <Show when={childDirectory()?.parent === selectedThreadID() && (childDirectory()?.next || childDirectory()?.failed)}>
+              <button type="button" disabled={childDirectory()?.busy} onClick={() => void readChildDirectory(selectedThreadID(), Boolean(childDirectory()?.next))}>{copy().chat.media.more}</button>
+            </Show>
             <Show
               when={selectedSubagentItems().length > 0}
               fallback={(
@@ -14754,7 +14811,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <FlowerSyncNotice state={liveSyncState()} stopUnconfirmed={unconfirmedStops().size > 0}
         explainFailure={Boolean(selectedThreadID()) && !selectedThreadHasContent()}
         confirmed={!selectedThreadID() || !threadLoadError() && !awaitingAcceptedInputView() && !selectedThreadDetailPending()
-          && Boolean(threadCache().views.get(selectedThreadID())?.version) && !selectedThreadSummaryNeedsDetail()}
+          && threadCache().hasCurrentDetail(selectedThreadID()) && !selectedThreadSummaryNeedsDetail()}
         message={workspaceSyncMessage()} copy={copy().chat} onResync={resyncWorkspace} />
     </Show>
   </>);
@@ -14765,7 +14822,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <div class="flower-thread-sync-error flower-chat-notice">
           {errorNotice(
             acceptedInputPrompts().has(selectedThreadID()) ? copy().chat.inputAcceptedSyncFailed
-              : threadCache().views.get(selectedThreadID())?.version ? copy().chat.syncStatusFailed : copy().chat.threadLoadErrorTitle,
+              : threadCache().hasCurrentDetail(selectedThreadID()) ? copy().chat.syncStatusFailed : copy().chat.threadLoadErrorTitle,
             message(),
             <FlowerFailureRetry onClick={retrySelectedThreadDetail}>{copy().chat.handlerRetry}</FlowerFailureRetry>,
           )}
@@ -16232,7 +16289,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     : `${computerStageHistorical() ? copy().chat.computerViewLastScreenshot : copy().chat.computerStageRestore}. ${copy().chat.computerStageStatus[computerStageSessionState()]}`;
   const subagentHeaderLabel = () => {
     const items = selectedSubagentItems();
-    if (!items.length) return subagentsCopy().openLabel;
+    if (!items.length) return selectedChildCount() ? `${subagentsCopy().openLabel} · ${subagentsCopy().activity.agentsCount(String(selectedChildCount()))}` : subagentsCopy().openLabel;
     const statuses = [...new Set(items.map(item => item.status))];
     return `${subagentsCopy().openLabel} · ${statuses.map(status => (
       `${subagentStatusLabel(status)}: ${subagentsCopy().activity.agentsCount(String(items.filter(item => item.status === status).length))}`
@@ -16336,7 +16393,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 ref={element => { subagentTriggerRef = element; }}
                 type="button"
                 class={cn('flower-header-icon-button', selectedSubagentItems().length > 0 && 'flower-subagent-header-button', (subagentDropdownOpen() || activeSubagentID()) && 'flower-header-icon-button-active')}
-                data-flower-subagent-count={selectedSubagentItems().length || undefined}
+                data-flower-subagent-count={selectedChildCount() || undefined}
                 aria-label={action.label()}
                 title={action.label()}
                 aria-haspopup="dialog"
@@ -16848,6 +16905,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           }}>{copy().chat.goalDiscardDraft}</button>
         </Show>
       </FlowerContextMenu>}</Show>
+      <ConfirmDialog open={Boolean(stopReview() && stopReview()?.thread_id === selectedThreadID())} onOpenChange={open => { if (!open) setStopReview(undefined); }}
+        variant="destructive" title={copy().chat.stop} confirmText={copy().chat.stop} onConfirm={() => {
+          const snapshot = stopReview();
+          setStopReview(undefined);
+          if (!snapshot || snapshot.thread_id !== selectedThreadID()) return;
+          stopThreadTargets.set(snapshot.thread_id, { subtree: snapshot, client_request_id: createFlowerClientRequestID() });
+          void requestThreadStop(snapshot.thread_id);
+        }}>
+        <ul><For each={stopReview()?.targets}>{target => <li>{threadCache().summaries.get(target.thread_id)?.title || target.thread_id} · {target.turn_id}</li>}</For></ul>
+      </ConfirmDialog>
       <ConfirmDialog open={Boolean(discardCandidate())} onOpenChange={open => { if (!open) setDiscardCandidate(undefined); }}
         variant="destructive" title={copy().chat.goalDiscardDraft} confirmText={copy().chat.goalDiscardDraft} onConfirm={confirmDiscardDraft}>
         <Show when={discardCandidate()}>{target => <p>{draftSummary(target().value)}</p>}</Show>

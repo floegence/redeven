@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
+	"github.com/floegence/floret/v7/observation"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
@@ -56,19 +58,26 @@ func flowerHistoryWindowInput(threadID identity.ThreadID, input FlowerHistoryReq
 
 // FlowerHistoryWindow is disposable reading state, never a journal cursor.
 type FlowerHistoryWindow struct {
-	OutlineSupported    bool `json:"outline_supported,omitempty"`
-	precedingCompaction uint64
-	compactionAnchors   []flruntime.ThreadContextCompaction
-	FoldedRanges        []flruntime.ThreadItemRange `json:"folded_ranges,omitempty"`
-	OpeningPage         *flowerOpeningPage          `json:"opening_page,omitempty"`
-	SequenceGaps        []FlowerHistorySequenceGap  `json:"sequence_gaps,omitempty"`
-	SkippedRange        *flruntime.ThreadItemRange  `json:"skipped_range,omitempty"`
-	LeafID              string                      `json:"leaf_id,omitempty"`
-	Summary             *flruntime.ThreadSummary    `json:"-"`
-	FirstItemID         string                      `json:"first_item_id,omitempty"`
-	LastItemID          string                      `json:"last_item_id,omitempty"`
-	HasBefore           bool                        `json:"has_before"`
-	HasAfter            bool                        `json:"has_after"`
+	ChildCount           *uint64 `json:"child_count,omitempty"`
+	hasStopCandidate     bool
+	computerEvidence     *FlowerComputerEvidence
+	OutlineSupported     bool `json:"outline_supported,omitempty"`
+	precedingCompaction  uint64
+	compactionAnchors    []flruntime.ThreadContextCompaction
+	FoldedRanges         []flruntime.ThreadItemRange                                                 `json:"folded_ranges,omitempty"`
+	OpeningPage          *flowerOpeningPage                                                          `json:"opening_page,omitempty"`
+	ReadingPage          *flowerNodePage                                                             `json:"reading_page,omitempty"`
+	ReadingGeneration    int64                                                                       `json:"reading_generation,omitempty"`
+	PublicationRevision  int64                                                                       `json:"publication_revision,omitempty"`
+	ControlContinuations map[flruntime.ThreadReadingControlSet]*flruntime.ThreadReadingControlCursor `json:"control_continuations,omitempty"`
+	SequenceGaps         []FlowerHistorySequenceGap                                                  `json:"sequence_gaps,omitempty"`
+	SkippedRange         *flruntime.ThreadItemRange                                                  `json:"skipped_range,omitempty"`
+	LeafID               string                                                                      `json:"leaf_id,omitempty"`
+	Summary              *flruntime.ThreadSummary                                                    `json:"-"`
+	FirstItemID          string                                                                      `json:"first_item_id,omitempty"`
+	LastItemID           string                                                                      `json:"last_item_id,omitempty"`
+	HasBefore            bool                                                                        `json:"has_before"`
+	HasAfter             bool                                                                        `json:"has_after"`
 }
 
 // Endpoints bind disposable continuity evidence to the accepted reading path.
@@ -269,12 +278,27 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return nil, err
 	}
-	evidence, err := s.flowerHistoryComputerEvidence(ctx, scope, current.ThreadID, current.Interactions)
+	evidence, err := s.flowerHistoryComputerEvidence(ctx, scope, current, window)
 	if err != nil {
 		return nil, err
 	}
 	var thread ThreadView
-	if len(window.FoldedRanges) > 0 {
+	if input.ReadingTail {
+		thread, err = s.threadViewFromRuntimeCurrent(ctx, settings, current, window.Summary)
+		if err == nil {
+			thread.WaitingPrompt = requestUserInputPromptFromCurrent(current)
+			thread.QueuedTurnCount = window.Summary.QueueCount
+			thread.StopScope = &FlowerStopScope{}
+			if window.hasStopCandidate && requireRWX(meta) == nil {
+				err = s.requireStopMember(ctx, meta, current.ThreadID)
+				if stopProjectionDenied(err) {
+					err = nil
+				} else if err == nil {
+					thread.StopScope.Review = true
+				}
+			}
+		}
+	} else if len(window.FoldedRanges) > 0 {
 		thread, err = s.threadViewFromRuntimeCurrent(ctx, settings, current, window.Summary)
 	} else {
 		thread, err = s.threadViewFromRecord(ctx, meta, settings, current, window.Summary)
@@ -468,141 +492,105 @@ func (s *Service) GetFlowerHistoryItem(ctx context.Context, meta *session.Meta, 
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(projectFlowerItem(hydrated[0], threadID, &current))
+	return json.Marshal(projectFlowerItem(hydrated[0], threadID, &FlowerComputerEvidence{ThreadView: current}))
 }
 
-// Safety provenance may refer to a tool outside the displayed interval. Read
-// canonical evidence on the server only when a pending input cites it; never
-// serialize those historical items as part of a bounded page.
-// Evidence needs ordered safety facts from the pending turns, never transcript
-// bodies. Scan bounded canonical pages, stop at each turn's user boundary, and
-// reject a moving path rather than combine independently sampled histories.
-func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threadquery.Scope, id identity.ThreadID, interactions []flruntime.ThreadInteraction) (*flruntime.ThreadView, error) {
-	return readFlowerComputerEvidence(ctx, id, interactions,
-		func(ctx context.Context, input flruntime.ThreadWindowInput) (flruntime.ThreadView, *FlowerHistoryWindow, error) {
-			return readFlowerHistory(ctx, s.threadRuntime, scope, input)
-		}, func(ctx context.Context, item flruntime.ThreadItem) (flruntime.ThreadItem, error) {
-			return s.flowerComputerEvidenceItem(ctx, scope, id, item)
-		})
-}
-
-func readFlowerComputerEvidence(ctx context.Context, id identity.ThreadID, interactions []flruntime.ThreadInteraction,
-	read func(context.Context, flruntime.ThreadWindowInput) (flruntime.ThreadView, *FlowerHistoryWindow, error),
-	resolve func(context.Context, flruntime.ThreadItem) (flruntime.ThreadItem, error)) (*flruntime.ThreadView, error) {
-	pending := make(map[identity.TurnID]bool)
-	for _, interaction := range interactions {
-		if interaction.Kind == flruntime.ThreadInteractionInput && !interaction.Resolved && interaction.Input != nil && (len(interaction.Input.EvidenceRefs) > 0 || strings.HasPrefix(interaction.ID, "tool-input:")) {
-			pending[interaction.TurnID] = true
-		}
+func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threadquery.Scope, current flruntime.ThreadView, window *FlowerHistoryWindow) (*FlowerComputerEvidence, error) {
+	if window != nil && window.computerEvidence != nil {
+		return window.computerEvidence, nil
 	}
-	if len(pending) == 0 {
-		return nil, nil
-	}
-	view := &flruntime.ThreadView{ThreadID: id}
-	input := flruntime.ThreadWindowInput{ThreadID: id, Limit: 64, ActivityFields: true, PreviewBytes: 128, Direction: flruntime.ThreadWindowBefore}
-	var leaf string
-	var version uint64
-	for {
-		page, window, err := read(ctx, input)
-		if err != nil {
-			return nil, err
+	result := &FlowerComputerEvidence{ThreadView: flruntime.ThreadView{ThreadID: current.ThreadID, ViewVersion: current.ViewVersion, Interactions: current.Interactions}, latest: make(map[computerTurnTarget]uint64)}
+	var query flruntime.ThreadReadingToolLinkInput
+	loaded := make(map[string]bool)
+	for _, interaction := range current.Interactions {
+		if interaction.Resolved || interaction.Kind != flruntime.ThreadInteractionInput || interaction.Input == nil {
+			continue
 		}
-		if window == nil || input.AnchorID != "" && (window.LeafID != leaf || page.ViewVersion != version) {
-			return nil, threadquery.ErrRecordUnavailable
+		refs := interaction.Input.EvidenceRefs
+		var run identity.RunID
+		if strings.HasPrefix(interaction.ID, "tool-input:") {
+			refs, run = []string{interaction.ToolCallID}, interaction.RunID
 		}
-		leaf, version = window.LeafID, page.ViewVersion
-		view.ViewVersion = version
-		for index := len(page.Items) - 1; index >= 0; index-- {
-			item := page.Items[index]
-			if !pending[item.TurnID] {
+		if len(refs) == 0 {
+			continue
+		}
+		reader, ok := s.threadRuntime.(flruntime.ThreadReadingToolLinkReader)
+		if !ok {
+			return nil, flruntime.ErrUnsupportedStoreCapability
+		}
+		if query.Generation == 0 {
+			if window != nil {
+				query.Generation, query.Revision = window.ReadingGeneration, window.PublicationRevision
+			}
+			if query.Generation == 0 {
+				opener, ok := s.threadRuntime.(flruntime.ThreadReadingOpener)
+				if !ok {
+					return nil, flruntime.ErrUnsupportedStoreCapability
+				}
+				head, err := opener.OpenThread(ctx, scope, current.ThreadID, 1)
+				if err != nil {
+					return nil, err
+				}
+				if window != nil && window.LeafID != head.Page.LeafID {
+					return nil, threadquery.ErrCursorInvalid
+				}
+				query.Generation, query.Revision = head.Page.Generation, head.Revision
+			}
+			query.ThreadID, query.ToolNames = current.ThreadID, computerUseToolNames
+		}
+		query.TurnID, query.RunID = interaction.TurnID, run
+		for _, ref := range refs {
+			if ref == "" {
 				continue
 			}
-			if item.Kind == flruntime.ThreadItemUser {
-				delete(pending, item.TurnID)
-				continue
-			}
-			if item.Activity == nil || !isComputerUseTool(item.Activity.ToolName) {
-				continue
-			}
-			item, err = resolve(ctx, item)
+			query.CallID = ref
+			links, err := reader.ReadPublishedToolLinks(ctx, scope, query)
 			if err != nil {
 				return nil, err
 			}
-			view.Items = append(view.Items, item)
-		}
-		if len(pending) == 0 || !window.HasBefore {
-			break
-		}
-		if window.FirstItemID == "" || window.FirstItemID == input.AnchorID {
-			return nil, threadquery.ErrRecordUnavailable
-		}
-		input.AnchorID = window.FirstItemID
-	}
-	// Field reads may span source transactions. Confirm the monotonic version
-	// and leaf before accepting safety facts sampled across those reads.
-	confirmed, confirmedWindow, err := read(ctx, flruntime.ThreadWindowInput{ThreadID: id, Limit: 1, ActivityFields: true, PreviewBytes: 128})
-	if err != nil {
-		return nil, err
-	}
-	if confirmedWindow == nil || confirmedWindow.LeafID != leaf || confirmed.ViewVersion != version {
-		return nil, threadquery.ErrRecordUnavailable
-	}
-	for left, right := 0, len(view.Items)-1; left < right; left, right = left+1, right-1 {
-		view.Items[left], view.Items[right] = view.Items[right], view.Items[left]
-	}
-	return view, nil
-}
-
-func (s *Service) flowerComputerEvidenceItem(ctx context.Context, scope threadquery.Scope, id identity.ThreadID, item flruntime.ThreadItem) (flruntime.ThreadItem, error) {
-	if item.ActivitySummary == nil {
-		return item, nil
-	}
-	presentation := &fltools.ActivityPresentation{}
-	for _, field := range []struct {
-		path   string
-		target any
-	}{{"/chips", &presentation.Chips}, {"/target_refs", &presentation.TargetRefs}} {
-		raw := item.ActivitySummary.Values[field.path]
-		if len(raw) == 0 {
-			for _, source := range item.ActivitySummary.Fields {
-				if source.Path != field.path || source.Kind != "array" || source.Count == 0 {
+			for _, link := range links.Matches {
+				if loaded[link.ItemID] {
 					continue
 				}
-				// Unusually large safety collections are still explicit field
-				// reads. Never treat omitted summary metadata as canonical absence.
-				reader, ok := s.threadRuntime.(flruntime.ThreadActivityValueReader)
-				if !ok {
-					return item, errors.New("published Floret activity value contract is unavailable")
+				loaded[link.ItemID] = true
+				presentation := &fltools.ActivityPresentation{}
+				for _, chip := range link.Chips {
+					presentation.Chips = append(presentation.Chips, fltools.ActivityChip{Kind: chip.Kind, Value: chip.Value})
 				}
-				values := make([]json.RawMessage, 0, source.Count)
-				for index := 0; index < source.Count; index++ {
-					value, err := reader.ReadActivityValue(ctx, scope, flruntime.ThreadActivityValueInput{ThreadID: id, ItemID: item.ID, Path: fmt.Sprintf("%s/%d", field.path, index), MaximumBytes: 64 << 10, MaximumNodes: 16})
-					if err != nil {
-						return item, err
-					}
-					if value.ThreadID != id || value.ItemID != item.ID || value.TurnID != item.TurnID || value.RunID != item.RunID {
-						return item, threadquery.ErrRecordUnavailable
-					}
-					values = append(values, value.Value)
+				for _, target := range link.Targets {
+					presentation.TargetRefs = append(presentation.TargetRefs, fltools.ActivityTargetRef{Kind: target.Kind, ResourceRef: target.ResourceRef})
 				}
-				var err error
-				raw, err = json.Marshal(values)
-				if err != nil {
-					return item, err
-				}
-			}
-		}
-		if len(raw) > 0 {
-			if err := json.Unmarshal(raw, field.target); err != nil {
-				return item, err
+				result.Items = append(result.Items, flruntime.ThreadItem{ID: link.ItemID, TurnID: link.TurnID, RunID: link.RunID, CanonicalOrdinal: link.CanonicalOrdinal, Kind: flruntime.ThreadItemTool, Activity: &observation.ActivityItem{ToolID: link.CallID, ToolName: link.ToolName, Presentation: presentation}})
 			}
 		}
 	}
-	activity := *item.Activity
-	activity.Presentation = presentation
-	item.Activity = &activity
-	item.Text, item.Body, item.ActivityBodies, item.ActivitySummary = "", nil, nil, nil
-	return item, nil
+	if query.Generation == 0 {
+		return nil, nil
+	}
+	slices.SortFunc(result.Items, func(left, right flruntime.ThreadItem) int {
+		return cmp.Compare(left.CanonicalOrdinal, right.CanonicalOrdinal)
+	})
+	reader := s.threadRuntime.(flruntime.ThreadReadingToolLinkReader)
+	for _, interaction := range result.Interactions {
+		if interaction.Resolved {
+			continue
+		}
+		evidence := resolveComputerInputEvidence(result.ThreadView, interaction)
+		if evidence == nil || evidence.call.TargetID == "" {
+			continue
+		}
+		key := computerTurnTarget{interaction.TurnID.String(), evidence.call.TargetID}
+		if _, found := result.latest[key]; found {
+			continue
+		}
+		query.CallID, query.RunID, query.TurnID, query.TargetKind, query.ResourceRef = "", "", interaction.TurnID, "computer_target", evidence.call.TargetID
+		links, err := reader.ReadPublishedToolLinks(ctx, scope, query)
+		if err != nil {
+			return nil, err
+		}
+		result.latest[key] = links.LatestTargetOrdinal
+	}
+	return result, nil
 }
 
 // MarshalFlowerHistoryCurrent keeps command receipts on the same bounded

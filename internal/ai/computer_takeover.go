@@ -72,6 +72,22 @@ type computerInputEvidence struct {
 	kind     string
 	call     TargetToolCall
 	activity *observation.ActivityItem
+	ordinal  uint64
+}
+
+type FlowerComputerEvidence struct {
+	flruntime.ThreadView
+	latest map[computerTurnTarget]uint64
+}
+
+type computerTurnTarget struct{ turn, target string }
+
+func (source *FlowerComputerEvidence) lookup(interaction flruntime.ThreadInteraction) *computerInputEvidence {
+	evidence := resolveComputerInputEvidence(source.ThreadView, interaction)
+	if evidence != nil && source.latest[computerTurnTarget{interaction.TurnID.String(), evidence.call.TargetID}] > evidence.ordinal {
+		return nil
+	}
+	return evidence
 }
 
 func resolveComputerInputEvidence(view flruntime.ThreadView, interaction flruntime.ThreadInteraction) *computerInputEvidence {
@@ -99,7 +115,7 @@ func resolveComputerInputEvidence(view flruntime.ThreadView, interaction flrunti
 			if found != nil {
 				return nil
 			}
-			evidence := &computerInputEvidence{activity: activity, call: TargetToolCall{ThreadID: view.ThreadID.String(), TurnID: interaction.TurnID.String(), RunID: interaction.RunID.String(), ToolCallID: ref}}
+			evidence := &computerInputEvidence{activity: activity, ordinal: item.CanonicalOrdinal, call: TargetToolCall{ThreadID: view.ThreadID.String(), TurnID: interaction.TurnID.String(), RunID: interaction.RunID.String(), ToolCallID: ref}}
 			for _, chip := range activity.Presentation.Chips {
 				if chip.Kind != "computer_assistance" {
 					continue
@@ -160,7 +176,10 @@ func resolveComputerInputEvidence(view flruntime.ThreadView, interaction flrunti
 }
 
 func computerControlCall(view flruntime.ThreadView, interaction flruntime.ThreadInteraction) (TargetToolCall, bool, error) {
-	evidence := resolveComputerInputEvidence(view, interaction)
+	return controlCallForEvidence(resolveComputerInputEvidence(view, interaction))
+}
+
+func controlCallForEvidence(evidence *computerInputEvidence) (TargetToolCall, bool, error) {
 	if evidence == nil || evidence.kind == "connection" || evidence.kind == "installation" || evidence.kind == "desktop_setup" {
 		return TargetToolCall{}, false, nil
 	}
@@ -171,7 +190,10 @@ func computerControlCall(view flruntime.ThreadView, interaction flruntime.Thread
 }
 
 func computerAssistanceFromEvidence(view flruntime.ThreadView, interaction flruntime.ThreadInteraction) *ComputerInputAssistance {
-	evidence := resolveComputerInputEvidence(view, interaction)
+	return assistanceForEvidence(resolveComputerInputEvidence(view, interaction))
+}
+
+func assistanceForEvidence(evidence *computerInputEvidence) *ComputerInputAssistance {
 	if evidence == nil {
 		return nil
 	}

@@ -68,6 +68,11 @@ func TestFlowerHistoryInlineBudgetOnlyForObservedTail(t *testing.T) {
 
 type flowerHistoryNoFullView struct {
 	flruntime.ThreadService
+	flruntime.ThreadReadingObserver
+	flruntime.ThreadReadingControlReader
+	flruntime.ThreadReadingControlPageReader
+	flruntime.ThreadReadingUsageReader
+	flruntime.ThreadReadingToolLinkReader
 	flruntime.ThreadFactsSource
 	flruntime.ThreadWindowSource
 	flruntime.ThreadSummaryReader
@@ -291,6 +296,9 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	// may read the complete view; history reads keep the same runtime owner.
 	svc.threadRuntime = flowerHistoryNoFullView{
 		ThreadService: runtime, ThreadFactsSource: runtime.(flruntime.ThreadFactsSource),
+		ThreadReadingObserver: runtime.(flruntime.ThreadReadingObserver), ThreadReadingControlReader: runtime.(flruntime.ThreadReadingControlReader),
+		ThreadReadingControlPageReader: runtime.(flruntime.ThreadReadingControlPageReader),
+		ThreadReadingUsageReader:       runtime.(flruntime.ThreadReadingUsageReader), ThreadReadingToolLinkReader: runtime.(flruntime.ThreadReadingToolLinkReader),
 		ThreadWindowSource: runtime.(flruntime.ThreadWindowSource), ThreadSummaryReader: runtime.(flruntime.ThreadSummaryReader),
 		ThreadBodyReader: runtime.(flruntime.ThreadBodyReader), ThreadBodyManifestReader: runtime.(flruntime.ThreadBodyManifestReader),
 		ThreadLiveBodyReader: runtime.(flruntime.ThreadLiveBodyReader), allowFullView: &allowFullView,
@@ -386,7 +394,7 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	allowFullView.Store(false)
 	if opening {
 		controls, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, FlowerHistoryRequest{ReadingTail: true})
-		if err != nil || controls.Window == nil || controls.Window.LeafID == "" || len(controls.Current.Items) != 0 || controls.Window.OpeningPage != nil || len(controls.Window.SequenceGaps) != 0 || controls.Current.ViewVersion == 0 {
+		if err != nil || controls.Window == nil || controls.Window.LeafID == "" || controls.Window.ReadingPage == nil || len(controls.Window.ReadingPage.Nodes) == 0 || controls.Window.ReadingPage.LeafID != controls.Window.LeafID || len(controls.Current.Items) != 0 || controls.Window.OpeningPage != nil || len(controls.Window.SequenceGaps) != 0 || controls.Current.ViewVersion == 0 {
 			t.Fatalf("reading controls hydrated committed members or lost authority: %v", err)
 		}
 		if _, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, FlowerHistoryRequest{ReadingTail: true, SkipFolded: "turn"}); !errors.Is(err, threadquery.ErrInvalidQuery) {

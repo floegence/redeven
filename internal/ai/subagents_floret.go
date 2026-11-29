@@ -1049,7 +1049,7 @@ func (service *Service) GetFlowerSubagentHistory(ctx context.Context, meta *sess
 	if err != nil {
 		return nil, err
 	}
-	evidence, err := service.flowerHistoryComputerEvidence(ctx, scope, view.ThreadID, view.Interactions)
+	evidence, err := service.flowerHistoryComputerEvidence(ctx, scope, view, window)
 	if err != nil {
 		return nil, err
 	}

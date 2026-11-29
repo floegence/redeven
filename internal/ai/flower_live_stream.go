@@ -94,7 +94,7 @@ type FlowerLiveStreamEnvelope struct {
 	Summaries              []ThreadView               `json:"summaries,omitempty"`
 	Update                 *flruntime.ThreadUpdate    `json:"update,omitempty"`
 	SubagentUpdate         *flruntime.ThreadUpdate    `json:"subagent_update,omitempty"`
-	updateEvidence         *flruntime.ThreadView
+	updateEvidence         *FlowerComputerEvidence
 	Current                *flruntime.ThreadView         `json:"current,omitempty"`
 	SubagentCurrent        *flruntime.ThreadView         `json:"subagent_current,omitempty"`
 	Subagents              *[]FlowerSubagentSummary      `json:"subagents,omitempty"`
@@ -201,6 +201,10 @@ func (s *Service) broadcastFlowerComputerStatus(endpointID string, status Flower
 }
 
 func (s *Service) flowerComputerStatusesForCurrent(ctx context.Context, current flruntime.ThreadView, onlyTarget string) []FlowerComputerStatus {
+	return s.flowerComputerStatuses(ctx, &FlowerComputerEvidence{ThreadView: current}, onlyTarget)
+}
+
+func (s *Service) flowerComputerStatuses(ctx context.Context, current *FlowerComputerEvidence, onlyTarget string) []FlowerComputerStatus {
 	if s == nil || current.ThreadID == "" || s.targetResolver == nil || !s.computerUseEnabled() {
 		return nil
 	}
@@ -209,7 +213,7 @@ func (s *Service) flowerComputerStatusesForCurrent(ctx context.Context, current 
 		if interaction.Resolved || interaction.Kind != flruntime.ThreadInteractionInput {
 			continue
 		}
-		call, computer, err := computerControlCall(current, interaction)
+		call, computer, err := controlCallForEvidence(current.lookup(interaction))
 		if err != nil || !computer || onlyTarget != "" && call.TargetID != onlyTarget {
 			continue
 		}
@@ -1146,7 +1150,7 @@ func (s *FlowerLiveStreamSubscription) resolveFlowerLiveRefresh(ctx context.Cont
 	} else {
 		envelope.Current = &current
 	}
-	envelope.updateEvidence = &current
+	envelope.updateEvidence = &FlowerComputerEvidence{ThreadView: current}
 	batch := newFlowerLiveEncodedBatch(envelope)
 	s.service.mu.Lock()
 	defer s.service.mu.Unlock()

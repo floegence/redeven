@@ -22,6 +22,7 @@ type flowerHistoryInterest struct {
 	subscription *flruntime.ThreadUpdateSubscription
 	cancel       context.CancelFunc
 	threadID     string
+	reading      bool
 	pending      *flowerHistoryPending
 }
 
@@ -65,6 +66,13 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 	}
 	opening := request.isOpening()
 	if request.ObserverID == "" {
+		if request.ReadingTail {
+			current, window, sub, err := s.openFlowerReading(ctx, ctx, meta, scope, input.ThreadID, request.ParentThreadID)
+			if sub != nil {
+				sub.Close()
+			}
+			return current, window, err
+		}
 		current, window, err := readFlowerHistory(ctx, s.threadRuntime, scope, input)
 		if err == nil && opening {
 			s.addFlowerOpeningPage(ctx, scope, current, window)
@@ -98,9 +106,12 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 	if superseded {
 		return flruntime.ThreadView{}, nil, errors.New("history read was superseded")
 	}
+	if request.ReadingTail {
+		return s.installFlowerReading(ctx, meta, scope, request, input.ThreadID, subscriber, interest)
+	}
 	s.mu.Lock()
 	sub := interest.subscription
-	sameThread := sub != nil && interest.threadID == input.ThreadID.String()
+	sameThread := sub != nil && !interest.reading && interest.threadID == input.ThreadID.String()
 	s.mu.Unlock()
 	if !sameThread {
 		source, ok := s.threadRuntime.(flruntime.ThreadWindowSource)
@@ -288,13 +299,13 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			if update.Interactions != nil {
 				interactions = update.Interactions.Value
 			}
-			evidence, err := s.flowerHistoryComputerEvidence(observerCtx, scope, identity.ThreadID(threadID), interactions)
+			evidence, err := s.flowerHistoryComputerEvidence(observerCtx, scope, flruntime.ThreadView{ThreadID: identity.ThreadID(threadID), ViewVersion: update.ViewVersion, Interactions: interactions}, bounds)
 			if err != nil {
 				s.fenceFlowerLiveEndpoint(metaCopy.EndpointID)
 				return
 			}
 			if evidence != nil {
-				for _, status := range s.flowerComputerStatusesForCurrent(observerCtx, *evidence, "") {
+				for _, status := range s.flowerComputerStatuses(observerCtx, evidence, "") {
 					s.broadcastFlowerComputerStatus(metaCopy.EndpointID, status)
 				}
 			}
@@ -361,6 +372,7 @@ func clearFlowerHistoryInterestLocked(s *Service, subscriber *flowerLiveSubscrib
 		delete(subscriber.workspaceFacts, identity.ThreadID(interest.threadID))
 	}
 	interest.threadID = ""
+	interest.reading = false
 	if interest.cancel != nil {
 		interest.cancel()
 	}

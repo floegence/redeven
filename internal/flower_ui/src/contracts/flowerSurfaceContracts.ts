@@ -978,6 +978,10 @@ export type FlowerHistoryWindow = Readonly<{ skipped_range?: Readonly<{ leaf_id:
   folded_ranges?: readonly FlowerFoldedRange[];
   outline_supported?: boolean;
   opening_page?: FlowerHistoryPage;
+  reading_page?: import('../flowerReadingDocument').ReadingPage;
+  reading_generation?: number;
+  child_count?: number;
+  publication_revision?: number;
   sequence_gaps?: readonly Readonly<{ before_id: string; after_id: string; first: number; last: number; turn_id: string; run_id: string }>[];
   leaf_id?: string; first_item_id?: string; last_item_id?: string; has_before: boolean; has_after: boolean }>;
 export type FlowerHistoryBodyRequest = Readonly<{ before?: boolean; reading?: import('../flowerReadingDocument').ReadingVersion; item_id: string; run_id?: string; source_id?: string; entry_id?: string; field: string; through_bytes: number; offset_bytes: number }>;
@@ -1202,6 +1206,7 @@ export type FlowerThreadView = Readonly<{
 
 export type FlowerRuntimeComponent<T> = Readonly<{ value: T }>;
 export type FlowerRuntimeUpdate = Readonly<{
+  reading_changed?: boolean;
   reading_leaf?: string;
   thread_id: string;
   turn_id?: string;
@@ -1939,7 +1944,7 @@ export type FlowerTaskMaterials = Readonly<{ items: readonly FlowerTaskMaterial[
 /** One stop action, frozen at click time and reused after an unconfirmed response. */
 export type FlowerStopTarget = Readonly<{ thread_id: string; turn_id: string; run_id: string }>;
 export type FlowerStopSnapshot = Readonly<{ thread_id: string; request_key: string; targets: readonly FlowerStopTarget[] }>;
-export type FlowerStopScope = Readonly<{ snapshot?: FlowerStopSnapshot }>;
+export type FlowerStopScope = Readonly<{ review?: boolean; snapshot?: FlowerStopSnapshot }>;
 export type FlowerStopThreadInput = Readonly<{client_request_id: string}> & (
   | Readonly<{subtree: FlowerStopSnapshot; expected_turn_id?: never; expected_run_id?: never}>
   | Readonly<{subtree?: never; expected_turn_id: string; expected_run_id: string}>);

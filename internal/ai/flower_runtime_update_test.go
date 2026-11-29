@@ -79,7 +79,7 @@ func TestFlowerUpdateEvidenceUsesCurrentSameThreadFacts(t *testing.T) {
 				next.ID = "later-observation"
 				evidence.Items = append(append([]flruntime.ThreadItem(nil), evidence.Items...), next)
 			}
-			raw, err := flowerUpdateJSONAt(update, time.Time{}, &evidence)
+			raw, err := flowerUpdateJSONAt(update, time.Time{}, &FlowerComputerEvidence{ThreadView: evidence})
 			if variant == "wrong-thread" || variant == "older" {
 				if err == nil {
 					t.Fatal("invalid evidence admitted")

@@ -744,8 +744,8 @@ func TestFlowerChildWindowRetainsComputerAuthorityOutsideMembership(t *testing.T
 	current.Items = nil
 	current.Interactions = []flruntime.ThreadInteraction{interaction}
 	for _, value := range []any{
-		FlowerSubagentDetailResponse{Current: current, ComputerEvidence: &evidence, Window: &FlowerHistoryWindow{}},
-		FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, SubagentCurrent: &current, updateEvidence: &evidence},
+		FlowerSubagentDetailResponse{Current: current, ComputerEvidence: &FlowerComputerEvidence{ThreadView: evidence}, Window: &FlowerHistoryWindow{}},
+		FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, SubagentCurrent: &current, updateEvidence: &FlowerComputerEvidence{ThreadView: evidence}},
 	} {
 		raw, err := json.Marshal(value)
 		if err != nil {

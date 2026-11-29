@@ -348,7 +348,7 @@ func TestFlowerWorkspaceStreamBaselinesAndBroadcastsCanonicalComputerStatus(t *t
 
 	bounded := current
 	bounded.Items = nil
-	evidence := &current
+	evidence := &FlowerComputerEvidence{ThreadView: current}
 	public, err := MarshalFlowerCurrentView(bounded, evidence)
 	if err != nil {
 		t.Fatal(err)

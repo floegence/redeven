@@ -27,11 +27,11 @@ type aiThreadEnvelope struct {
 }
 
 type aiFlowerThreadDetailEnvelope struct {
-	ComputerEvidence *flruntime.ThreadView   `json:"-"`
-	Window           *ai.FlowerHistoryWindow `json:"window,omitempty"`
-	ClientRequestID  string                  `json:"client_request_id,omitempty"`
-	Thread           aiThreadView            `json:"thread"`
-	Current          flruntime.ThreadView    `json:"current"`
+	ComputerEvidence *ai.FlowerComputerEvidence `json:"-"`
+	Window           *ai.FlowerHistoryWindow    `json:"window,omitempty"`
+	ClientRequestID  string                     `json:"client_request_id,omitempty"`
+	Thread           aiThreadView               `json:"thread"`
+	Current          flruntime.ThreadView       `json:"current"`
 }
 
 func (e aiFlowerThreadDetailEnvelope) MarshalJSON() ([]byte, error) {

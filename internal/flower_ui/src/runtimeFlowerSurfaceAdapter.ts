@@ -272,6 +272,10 @@ function mapHistoryWindow(raw: unknown, current?: FlowerRuntimeCurrentView): Non
     || value.first_item_id !== undefined && typeof value.first_item_id !== 'string'
     || value.last_item_id !== undefined && typeof value.last_item_id !== 'string') throw new Error('Flower contract error: invalid history window.');
   const skipped = value.skipped_range;
+  if (value.reading_page && (!current || value.reading_page.thread_id !== current.thread_id || value.reading_page.leaf_id !== (value.leaf_id ?? '')
+    || value.reading_page.generation !== value.reading_generation || value.reading_page.parent?.kind !== '' || value.reading_page.parent.id !== '' || !Array.isArray(value.reading_page.nodes) || value.reading_page.nodes.length > 40)) {
+    throw new Error('Flower contract error: invalid reading opening.');
+  }
   if (value.folded_ranges !== undefined) {
     if (!current || !value.leaf_id || !Array.isArray(value.folded_ranges) || value.folded_ranges.length > 24) throw new Error('Invalid history outline.');
     const members = new Map(current.items?.map(item => [item.id, item]));
@@ -512,7 +516,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     const tid = trim(threadID);
     if (!tid) throw new Error(missingThreadIDMessage(options));
     signal.throwIfAborted();
-    const raw = await (options.transport.loadHistory ? options.transport.loadHistory(tid, {}, signal) : options.transport.loadThread(tid, signal));
+    const raw = await (options.transport.loadHistory ? options.transport.loadHistory(tid, { reading_tail: true }, signal) : options.transport.loadThread(tid, signal));
     signal.throwIfAborted();
     return mapRuntimeThreadView(raw, options);
   };
@@ -570,6 +574,14 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     loadThread,
     releaseHistory: options.transport.releaseHistory,
     reading: options.transport.reading && {
+      reviewStop: options.transport.reading.reviewStop && (async (id, signal) => mapFlowerStopScope(await options.transport.reading!.reviewStop!(id, signal), id)),
+      children: options.transport.reading.children && (async (id, cursor, signal) => {
+        const page = await historyTransportRead(() => options.transport.reading!.children!(id, cursor, signal), signal);
+        const children = mapFlowerSubagents(page.children, 'reading.children');
+        if (!children || children.length > 24 || children.some(child => child.parent_thread_id !== id)
+          || page.next && (page.next.parent !== id || page.next.after !== children.at(-1)?.thread_id || !page.next.scope)) throw new Error('Invalid child reading page.');
+        return { children, next: page.next };
+      }),
       page: (id, input, signal) => historyTransportRead(() => options.transport.reading!.page(id, input, signal), signal),
       locate: (id, key, signal) => historyTransportRead(() => options.transport.reading!.locate(id, key, signal), signal),
       details: (id, input, signal) => historyTransportRead(() => options.transport.reading!.details(id, input, signal), signal),

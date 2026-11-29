@@ -32,6 +32,10 @@ export function frozenStopStillApplies(frozen: FlowerStopSnapshot, scope: Flower
 
 export function mapFlowerStopScope(value: unknown, root: string): FlowerStopScope {
   const scope = record(value);
+  if (scope.review !== undefined) {
+    if (scope.review !== true || scope.snapshot !== undefined) return invalid();
+    return { review: true };
+  }
   if (scope.snapshot === undefined) return {};
   const raw = record(scope.snapshot);
   const list = targets(raw.targets);

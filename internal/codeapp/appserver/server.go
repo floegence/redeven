@@ -5287,12 +5287,16 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			serveFlowerTaskFile(w, r, aiSvc, meta, threadID, action == "task-file-content")
 			return
 
-		case (action == "reading-page" || action == "reading-locate" || action == "reading-details") && r.Method == http.MethodPost && len(parts) == 2:
+		case (action == "reading-page" || action == "reading-locate" || action == "reading-details" || action == "reading-children" || action == "reading-stop-scope") && r.Method == http.MethodPost && len(parts) == 2:
 			meta, ok := g.requirePermission(w, r, requiredPermissionRead)
 			if !ok || !g.requireAIService(w, aiSvc) {
 				return
 			}
 			switch action {
+			case "reading-children":
+				serveFlowerNodeRead(w, r, meta, threadID, aiSvc.GetFlowerChildPage)
+			case "reading-stop-scope":
+				serveFlowerNodeRead(w, r, meta, threadID, aiSvc.ReviewFlowerStop)
 			case "reading-page":
 				serveFlowerNodeRead(w, r, meta, threadID, aiSvc.GetFlowerNodePage)
 			case "reading-locate":
@@ -5452,7 +5456,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			if !g.requireAIService(w, aiSvc) {
 				return
 			}
-			detail, err := aiSvc.GetFlowerThreadHistory(r.Context(), meta, threadID, ai.FlowerHistoryRequest{})
+			detail, err := aiSvc.GetFlowerThreadHistory(r.Context(), meta, threadID, ai.FlowerHistoryRequest{ReadingTail: true})
 			if err != nil {
 				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
 				return

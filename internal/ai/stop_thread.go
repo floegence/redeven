@@ -16,7 +16,15 @@ import (
 // Stop eligibility is an all-or-nothing product projection. Never serialize
 // a subset of a Floret snapshot or use its content hash as authorization.
 type FlowerStopScope struct {
+	Review   bool                        `json:"review,omitempty"`
 	Snapshot *flruntime.StopSubtreeInput `json:"snapshot,omitempty"`
+}
+
+func (s *Service) ReviewFlowerStop(ctx context.Context, meta *session.Meta, id string, _ struct{}) (*FlowerStopScope, error) {
+	if _, err := s.flowerHistoryScope(ctx, meta, id); err != nil {
+		return nil, err
+	}
+	return s.flowerStopScope(ctx, meta, identity.ThreadID(id))
 }
 
 func (s *Service) requireStopMember(ctx context.Context, meta *session.Meta, id identity.ThreadID) error {

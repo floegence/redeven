@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
-import { readingRoot, readingIdentity, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingKey } from './flowerReadingDocument';
+import { readingIdentity, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 
 function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
@@ -30,7 +30,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
       () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor());
     onCleanup(() => { retired = true; document.dispose(); });
-    return { threadID, document, api, observed: '', pending: '', refreshing: false, restored: false, prepared: false };
+    return { threadID, document, api, opening: undefined as ReadingPage | undefined, preparing: false, observed: '', pending: '', refreshing: false, restored: false, prepared: false };
   });
   const remember = () => {
     const owner = current(), viewport = scroll.viewport();
@@ -61,19 +61,26 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
   };
   const open = async () => {
     const owner = current(); setFailure(undefined);
-    if (!owner) return;
+    if (!owner || !owner.opening || owner.preparing || owner.prepared) return;
     const bookmark = bookmarks.get(owner.threadID);
+    owner.preparing = true;
     try {
+      if (!owner.document.ready()) owner.document.acceptOpening(owner.opening);
       if (bookmark?.anchor) await owner.document.reveal(bookmark.anchor.key, owner.api.locate);
-      else await owner.document.read(readingRoot, 'before');
       if (current() !== owner) return;
       if (bookmark) await owner.document.restoreChoices(bookmark.choices);
       if (current() !== owner) return;
       owner.prepared = true; notify(value => value + 1);
     }
     catch (error) { if (current() === owner) setFailure(error); }
+    finally { owner.preparing = false; }
   };
-  createEffect(() => { current(); untrack(() => void open()); });
+  const acceptOpening = (page: ReadingPage) => {
+    const owner = current();
+    if (!owner || owner.threadID !== page.thread_id) return;
+    owner.opening = page;
+    if (!owner.prepared) void open();
+  };
   async function synchronize(owner: NonNullable<ReturnType<typeof current>>) {
     if (owner.refreshing || !owner.pending || !owner.document.ready()) return;
     const expected = owner.pending;
@@ -113,5 +120,5 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     scroll.preserveLayoutAnchor(target);
     return true;
   };
-  return { current, revision, failure, open, reveal, observe, remember, restorePosition };
+  return { current, revision, failure, open, acceptOpening, reveal, observe, remember, restorePosition };
 }

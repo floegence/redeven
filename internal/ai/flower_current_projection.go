@@ -35,7 +35,7 @@ func flowerCurrentJSON(current flruntime.ThreadView) (json.RawMessage, error) {
 	return flowerCurrentJSONAt(current, time.Now())
 }
 
-func flowerCurrentJSONAt(current flruntime.ThreadView, sampledAt time.Time, evidence ...*flruntime.ThreadView) (json.RawMessage, error) {
+func flowerCurrentJSONAt(current flruntime.ThreadView, sampledAt time.Time, evidence ...*FlowerComputerEvidence) (json.RawMessage, error) {
 	public, err := projectFlowerCurrent(current, sampledAt, evidence...)
 	if err != nil {
 		return nil, err
@@ -77,7 +77,7 @@ func validateFlowerCurrentIdentity(current flruntime.ThreadView) error {
 // MarshalFlowerCurrentView is the appserver handoff for detail envelopes that
 // cannot embed FlowerThreadDetail directly. It keeps the same projection rule
 // as every typed response and live frame.
-func MarshalFlowerCurrentView(current flruntime.ThreadView, evidence ...*flruntime.ThreadView) (json.RawMessage, error) {
+func MarshalFlowerCurrentView(current flruntime.ThreadView, evidence ...*FlowerComputerEvidence) (json.RawMessage, error) {
 	return flowerCurrentJSONAt(current, time.Now(), evidence...)
 }
 

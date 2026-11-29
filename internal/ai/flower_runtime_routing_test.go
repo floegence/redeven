@@ -64,6 +64,11 @@ func TestResolveFlowerRuntimeRouteLoadsPersistedParentIdentity(t *testing.T) {
 	}
 	defer store.Close()
 	if err := store.CreateThreadSettings(context.Background(), threadstore.ThreadSettings{
+		ThreadID: "thread-parent-route", EndpointID: "env-route", PermissionType: "approval_required",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateThreadSettings(context.Background(), threadstore.ThreadSettings{
 		ThreadID: "thread-child-route", ParentThreadID: "thread-parent-route", EndpointID: "env-route",
 		PermissionType: "approval_required",
 	}); err != nil {

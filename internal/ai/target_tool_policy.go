@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -185,16 +186,10 @@ func isComputerManagementTool(toolName string) bool {
 	return toolName == "computer_list_targets" || toolName == "computer_select_target"
 }
 
+var computerUseToolNames = []string{"computer_list_targets", "computer_select_target", "computer_observe", "computer_exec", "computer_capture_screenshot", "computer_click", "computer_double_click", "computer_type_text", "computer_press_key", "computer_scroll", "computer_drag", "computer_wait", "browser_navigate", "browser_go_back", "browser_reload"}
+
 func isComputerUseTool(toolName string) bool {
-	if isComputerManagementTool(toolName) {
-		return true
-	}
-	switch strings.TrimSpace(toolName) {
-	case "computer_observe", "computer_exec", "computer_capture_screenshot", "computer_click", "computer_double_click", "computer_type_text", "computer_press_key", "computer_scroll", "computer_drag", "computer_wait", "browser_navigate", "browser_go_back", "browser_reload":
-		return true
-	default:
-		return false
-	}
+	return slices.Contains(computerUseToolNames, strings.TrimSpace(toolName))
 }
 
 func requiredTargetCapabilities(toolName string) []string {

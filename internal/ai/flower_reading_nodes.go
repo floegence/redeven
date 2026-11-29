@@ -21,6 +21,42 @@ type FlowerNodePageInput struct {
 	StartAt    *flruntime.ThreadReadingKey     `json:"start_at,omitempty"`
 }
 
+type FlowerChildPageInput struct {
+	Cursor *flruntime.ThreadReadingChildCursor `json:"cursor,omitempty"`
+}
+
+type flowerChildPage struct {
+	Children []FlowerSubagentSummary             `json:"children"`
+	Next     *flruntime.ThreadReadingChildCursor `json:"next,omitempty"`
+}
+
+func (s *Service) GetFlowerChildPage(ctx context.Context, meta *session.Meta, id string, input FlowerChildPageInput) (flowerChildPage, error) {
+	_, scope, err := s.flowerNodeReader(ctx, meta, id)
+	if err != nil {
+		return flowerChildPage{}, err
+	}
+	reader, ok := s.threadRuntime.(flruntime.ThreadReadingChildrenReader)
+	if !ok {
+		return flowerChildPage{}, flruntime.ErrUnsupportedStoreCapability
+	}
+	page, err := reader.ReadPublishedChildren(ctx, scope, identity.ThreadID(id), input.Cursor, 24)
+	if err != nil {
+		return flowerChildPage{}, err
+	}
+	children := make([]FlowerSubagentSummary, 0, len(page.Children))
+	for _, child := range page.Children {
+		settings, err := s.threadSettingsForRead(ctx, meta, child.ID.String())
+		if err != nil {
+			return flowerChildPage{}, err
+		}
+		if settings == nil || settings.ParentThreadID != id || child.ParentThreadID.String() != id {
+			return flowerChildPage{}, flruntime.ErrThreadNotFound
+		}
+		children = append(children, flowerSubagentSummaryFromSnapshot(subagentSnapshotFromSummary(child)))
+	}
+	return flowerChildPage{Children: children, Next: page.Next}, nil
+}
+
 type FlowerNodeDetailsInput struct {
 	Parent     flruntime.ThreadReadingKey `json:"parent"`
 	ItemID     string                     `json:"item_id"`
@@ -103,18 +139,26 @@ func (s *Service) flowerNodeReader(ctx context.Context, meta *session.Meta, thre
 	if err != nil {
 		return nil, scope, err
 	}
-	if plugin, scoped := pluginScope(ctx); scoped {
-		encoded, err := json.Marshal(plugin)
-		if err != nil {
-			return nil, scope, err
-		}
-		scope.Authority = pluginFlowerRequestKey(plugin.BindingID, threadID, string(encoded), scope.Authority)
+	scope, err = flowerReadingScope(ctx, scope, threadID)
+	if err != nil {
+		return nil, scope, err
 	}
 	reader, ok := s.threadRuntime.(flruntime.ThreadReadingPageReader)
 	if !ok {
 		return nil, scope, flruntime.ErrUnsupportedStoreCapability
 	}
 	return reader, scope, nil
+}
+
+func flowerReadingScope(ctx context.Context, scope threadquery.Scope, threadID string) (threadquery.Scope, error) {
+	if plugin, scoped := pluginScope(ctx); scoped {
+		encoded, err := json.Marshal(plugin)
+		if err != nil {
+			return scope, err
+		}
+		scope.Authority = pluginFlowerRequestKey(plugin.BindingID, threadID, string(encoded), scope.Authority)
+	}
+	return scope, nil
 }
 
 func (s *Service) GetFlowerNodePage(ctx context.Context, meta *session.Meta, threadID string, request FlowerNodePageInput) (flowerNodePage, error) {
