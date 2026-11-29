@@ -44,12 +44,12 @@ import (
 
 const (
 	// LocalEnvPublicID is the fixed env_public_id used for Local UI mode.
-	LocalEnvPublicID = "env_local"
+	LocalEnvPublicID = session.LocalEnvironmentEndpoint
 
 	localAccessResumeHeader       = "X-Redeven-Access-Resume"
 	localDesktopBridgeTokenHeader = "X-Redeven-Desktop-Bridge-Token"
 
-	localNamespacePublicID = "ns_local"
+	localNamespacePublicID = session.LocalEnvironmentNamespace
 	localUserPublicID      = "user_local"
 	localUserEmail         = "local@redeven"
 
@@ -2129,6 +2129,7 @@ func (s *Server) mintPending(meta session.Meta, wsURL, spendOrigin, traceID, acc
 	expiresAt := now.Add(4 * time.Minute)
 
 	meta.ChannelID = channelID
+	meta.LocalAppSession = true
 	accessSessionID = strings.TrimSpace(accessSessionID)
 	if accessSessionID == "" && privateLoopback {
 		accessSessionID = "trusted-desktop"

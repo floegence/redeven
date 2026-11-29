@@ -79,7 +79,7 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 	s.mu.Lock()
 	var subscriber *flowerLiveSubscriber
 	for _, candidate := range s.flowerLiveSubscribers {
-		if candidate.observerID == request.ObserverID && candidate.endpointID == meta.EndpointID && candidate.userPublicID == meta.UserPublicID && candidate.namespacePublicID == meta.NamespacePublicID && samePluginScope(ctx, candidate.observerContext) && !candidate.closed {
+		if candidate.observerID == request.ObserverID && candidate.channelID == meta.ChannelID && candidate.endpointID == meta.EndpointID && candidate.userPublicID == meta.UserPublicID && candidate.namespacePublicID == meta.NamespacePublicID && samePluginScope(ctx, candidate.observerContext) && !candidate.closed {
 			subscriber = candidate
 			break
 		}

@@ -685,6 +685,10 @@ func (s *Service) resolveLiveUpload(ctx context.Context, owner UploadOwner, thre
 	if err := s.requirePluginUploadScope(ctx, owner, threadID); err != nil {
 		return nil, err
 	}
+	return s.resolveThreadOwnedAttachment(ctx, owner.EndpointID, owner.OwnerUserHash, threadID, turnID, uploadID, membership)
+}
+
+func (s *Service) resolveThreadOwnedAttachment(ctx context.Context, endpointID, uploaderHash, threadID, turnID, uploadID string, membership CanonicalAttachmentMembership) (*OpenUploadResult, error) {
 	if strings.TrimSpace(membership.ThreadID) != threadID || strings.TrimSpace(membership.TurnID) != turnID || strings.TrimSpace(membership.AttachmentID) != uploadID || strings.TrimSpace(membership.ResourceRef) == "" {
 		return nil, NewUploadError(UploadErrorIntegrityMismatch, false, errors.New("canonical attachment membership is inconsistent"))
 	}
@@ -703,11 +707,16 @@ func (s *Service) resolveLiveUpload(ctx context.Context, owner UploadOwner, thre
 	if dir == "" || db == nil {
 		return nil, NewUploadError(UploadErrorStoreUnavailable, true, errors.New("attachment store is unavailable"))
 	}
-	rec, err := db.GetThreadOwnedUpload(ctxOrBackground(ctx), owner.EndpointID, threadID, uploadID)
+	var rec *threadstore.UploadRecord
+	if uploaderHash == "" {
+		rec, err = db.GetCatalogThreadUpload(ctxOrBackground(ctx), endpointID, threadID, uploadID)
+	} else {
+		rec, err = db.GetThreadOwnedUpload(ctxOrBackground(ctx), endpointID, threadID, uploadID)
+	}
 	if err != nil || rec == nil || rec.State != threadstore.UploadStateLive {
 		return nil, NewUploadError(UploadErrorNotFound, false, errors.New("attachment not found"))
 	}
-	if rec.OwnerUserHash != owner.OwnerUserHash {
+	if uploaderHash != "" && rec.OwnerUserHash != uploaderHash {
 		return nil, NewUploadError(UploadErrorNotFound, false, errors.New("attachment not found"))
 	}
 	if strings.TrimSpace(membership.Name) != rec.Name || normalizeMediaType(membership.DetectedMediaType) != normalizeMediaType(rec.DetectedMediaType) || membership.SizeBytes != rec.SizeBytes {

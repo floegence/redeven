@@ -79,6 +79,21 @@ func (s *Store) DeleteThreadProductData(ctx context.Context, endpointID, threadI
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := requireThreadWritableTx(ctx, tx, endpointID, threadID); errors.Is(err, sql.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	var ambiguous bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ai_thread_settings WHERE thread_id = ? AND endpoint_id <> ?)`, threadID, endpointID).Scan(&ambiguous); err != nil {
+		return err
+	}
+	if ambiguous {
+		return ErrCanonicalThreadSettingsConflict
+	}
+	if err := releaseOtherThreadUploadsTx(ctx, tx, endpointID, threadID); err != nil {
+		return err
+	}
 	if _, err := prepareUploadCleanupForThreadTx(ctxOrBackground(ctx), tx, endpointID, threadID, time.Now().UnixMilli()); err != nil {
 		return err
 	}

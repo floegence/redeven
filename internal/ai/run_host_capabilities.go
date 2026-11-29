@@ -32,6 +32,7 @@ type runHostCapabilities struct {
 	tessivenCanvasID         string
 	tessivenResources        *tessiven.ResourceBackend
 	authorityThreadID        string
+	catalogEndpointID        string
 	requestThreadSummary     func()
 	resolveRunModel          func(context.Context, *config.AIConfig, string, string, *run) (resolvedRunModel, error)
 	openLiveAttachment       func(context.Context, UploadOwner, string) (openedCanonicalAttachment, error)

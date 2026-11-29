@@ -21,6 +21,7 @@ func TestStoreSchemaContainsOnlyProductThreadState(t *testing.T) {
 		"ai_upload_refs",
 		"ai_upload_staging_scopes",
 		"ai_uploads",
+		"ai_workspace_owner",
 	}
 	gotTables := schemaNamesForTest(t, store.db, `
 SELECT name

@@ -2427,8 +2427,8 @@ func (g *Server) requireLocalAppPermission(w http.ResponseWriter, r *http.Reques
 const (
 	// LocalUIChannelID is the synthetic session channel used by Local UI Env App requests.
 	LocalUIChannelID        = "local-ui"
-	localEnvPublicID        = "env_local"
-	localNamespacePublicID  = "ns_local"
+	localEnvPublicID        = session.LocalEnvironmentEndpoint
+	localNamespacePublicID  = session.LocalEnvironmentNamespace
 	localUserPublicID       = "user_local"
 	localUserEmail          = "local@redeven"
 	localFloeAppAgent       = "com.floegence.redeven.agent"
@@ -2472,6 +2472,7 @@ func localSessionMetaForRoute(route localUIRoute, cap config.PermissionSet) *ses
 
 	return &session.Meta{
 		ChannelID:         LocalUIChannelID,
+		LocalAppSession:   true,
 		LocalEntry:        route.entry,
 		EndpointID:        localEnvPublicID,
 		FloeApp:           floeApp,
@@ -6699,14 +6700,22 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		uploadID := strings.TrimSpace(parts[0])
-		meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+		threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
+		turnID := strings.TrimSpace(r.URL.Query().Get("turn_id"))
+		queueID := strings.TrimSpace(r.URL.Query().Get("queue_id"))
+		admitted := !readLongText && r.Method != http.MethodDelete && threadID != "" && turnID != "" && queueID == ""
+		permission := requiredPermissionFull
+		if admitted {
+			permission = requiredPermissionRead
+		}
+		meta, ok := g.requirePermission(w, r, permission)
 		if !ok {
 			return
 		}
 		if !g.requireAIService(w, aiSvc) {
 			return
 		}
-		if !aiSvc.EnabledForSession(meta) {
+		if !admitted && !aiSvc.EnabledForSession(meta) {
 			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "ai not configured"})
 			return
 		}
@@ -6743,13 +6752,10 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"attachment_id": uploadID, "deleted": true}})
 			return
 		}
-		threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
-		turnID := strings.TrimSpace(r.URL.Query().Get("turn_id"))
-		queueID := strings.TrimSpace(r.URL.Query().Get("queue_id"))
 		var opened *ai.OpenUploadResult
 		switch {
-		case threadID != "" && turnID != "" && queueID == "":
-			opened, err = aiSvc.OpenCanonicalLiveAttachmentForTurn(r.Context(), owner, threadID, turnID, uploadID)
+		case admitted:
+			opened, err = aiSvc.OpenHistoryAttachment(r.Context(), meta, threadID, turnID, uploadID)
 		case threadID != "" && turnID == "" && queueID != "":
 			opened, err = aiSvc.OpenQueuedUpload(r.Context(), owner, threadID, queueID, uploadID)
 		case threadID == "" && turnID == "" && queueID == "":

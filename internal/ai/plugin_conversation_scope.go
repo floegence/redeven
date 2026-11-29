@@ -132,7 +132,7 @@ func (s *Service) visibleThreadSettings(ctx context.Context, list []threadstore.
 	return out, nil
 }
 
-func (s *Service) flowerLiveBaselineThreadIDs(ctx context.Context, endpointID, namespace string) ([]string, error) {
+func (s *Service) flowerLiveBaselineThreadIDs(ctx context.Context, endpointID, namespace string, shared bool) ([]string, error) {
 	if scope, scoped := pluginScope(ctx); scoped {
 		conversations, err := s.pluginFlower.Conversations(ctx, scope.Owner, scope.BindingID)
 		if err != nil {
@@ -146,7 +146,11 @@ func (s *Service) flowerLiveBaselineThreadIDs(ctx context.Context, endpointID, n
 		}
 		return ids, nil
 	}
-	ids, err := s.threadsDB.ListRootThreadIDs(ctx, endpointID, namespace, flowerLiveEnvelopeByteLimit)
+	sharedEndpoint, sharedNamespace := "", ""
+	if shared {
+		sharedEndpoint, sharedNamespace = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
+	}
+	ids, err := s.threadsDB.ListRootThreadIDsInScopes(ctx, endpointID, namespace, sharedEndpoint, sharedNamespace, flowerLiveEnvelopeByteLimit)
 	if err != nil || s.pluginFlower == nil {
 		return ids, err
 	}

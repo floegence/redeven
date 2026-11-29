@@ -17,7 +17,7 @@ import (
 // queue item, admission receipt, or any other agent lifecycle state.
 func (s *Store) ClaimStagedUploadsToThread(
 	ctx context.Context,
-	endpointID string,
+	catalogEndpoint string,
 	threadID string,
 	uploadIDs []string,
 	admission AttachmentClaimPolicy,
@@ -27,11 +27,12 @@ func (s *Store) ClaimStagedUploadsToThread(
 	if s == nil || s.db == nil {
 		return errors.New("store not initialized")
 	}
-	endpointID = strings.TrimSpace(endpointID)
+	catalogEndpoint = strings.TrimSpace(catalogEndpoint)
 	threadID = strings.TrimSpace(threadID)
 	scope = normalizeUploadStagingScope(scope)
 	uploadIDs = dedupeNonEmptyStrings(uploadIDs)
-	if endpointID == "" || threadID == "" || scope.EndpointID != endpointID {
+	endpointID := scope.EndpointID
+	if endpointID == "" || catalogEndpoint == "" || threadID == "" {
 		return errors.New("invalid upload claim")
 	}
 	if len(uploadIDs) == 0 {
@@ -58,7 +59,7 @@ func (s *Store) ClaimStagedUploadsToThread(
 			return errors.New("attachment is not owned by the exact staging scope")
 		}
 	}
-	if err := bindUploadsToRefTx(ctxOrBackground(ctx), tx, endpointID, threadID, UploadRefKindThread, threadID, uploadIDs, UploadRefKindStaging, refID, scope.OwnerUserHash); err != nil {
+	if err := bindUploadsInCatalogTx(ctxOrBackground(ctx), tx, catalogEndpoint, endpointID, threadID, UploadRefKindThread, threadID, uploadIDs, UploadRefKindStaging, refID, scope.OwnerUserHash); err != nil {
 		return err
 	}
 	if retainStagingClaim {

@@ -13,21 +13,18 @@ import (
 )
 
 func (g *Server) handleExtensionOperation(w http.ResponseWriter, r *http.Request, svc *ai.Service, meta *session.Meta, verb string) {
-	target := meta.EndpointID
-	if route, ok := localUIRouteFromRequest(r); ok {
-		if route.kind != localUIRouteEnv || route.pluginChannelID != "" || meta.ChannelID != LocalUIChannelID {
-			writeJSON(w, http.StatusForbidden, apiResp{Error: "extension_entry_denied"})
-			return
-		}
-		// env_local is a routing alias shared by every local installation.
-		// Never use it as the CLI's wrong-environment precondition.
-		cfg, e := config.Load(g.configPath)
-		if e != nil || cfg.LocalEnvironmentPublicID == "" {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{Error: "extension_target_unavailable"})
-			return
-		}
-		target = cfg.LocalEnvironmentPublicID
-	} else if meta.FloeApp != "com.floegence.redeven.agent" {
+	route, local := localUIRouteFromRequest(r)
+	if meta == nil || meta.FloeApp != localFloeAppAgent || (local && (route.kind != localUIRouteEnv || route.pluginChannelID != "" || meta.ChannelID != LocalUIChannelID)) {
+		writeJSON(w, http.StatusForbidden, apiResp{Error: "extension_entry_denied"})
+		return
+	}
+	cfg, err := config.Load(g.configPath)
+	if err != nil || cfg.LocalEnvironmentPublicID == "" {
+		writeJSON(w, http.StatusServiceUnavailable, apiResp{Error: "extension_target_unavailable"})
+		return
+	}
+	target, current := cfg.SessionRuntimeID(meta)
+	if !current || (local && !meta.LocalAppSession) {
 		writeJSON(w, http.StatusForbidden, apiResp{Error: "extension_entry_denied"})
 		return
 	}

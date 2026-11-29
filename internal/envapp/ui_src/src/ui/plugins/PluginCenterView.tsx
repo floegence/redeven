@@ -54,7 +54,7 @@ export type PluginCenterViewProps = {
   showTitle?: boolean;
   visible?: boolean;
   pluginWidgetCounts?: Readonly<Record<string, number>>;
-  projection: PluginInventoryProjection;
+  projection?: PluginInventoryProjection;
   activityPinnedInventoryKeys?: readonly string[];
   onSetActivityPin?: (inventoryKey: string, pinned: boolean) => void | Promise<void>;
   loading: boolean;
@@ -113,10 +113,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
     });
   };
   const [activeTab, setActiveTab] = createSignal<PluginCenterTab>(initialTabForProjection(props.projection));
-  // The shell supplies an empty fallback projection while the first inventory
-  // request is in flight. Treat that fallback as unresolved so the tab follows
-  // the authoritative inventory once it arrives.
-  const [initialTabResolved, setInitialTabResolved] = createSignal(props.projection.items.length > 0);
+  const [initialTabResolved, setInitialTabResolved] = createSignal(Boolean(props.projection?.items.length));
   const [query, setQuery] = createSignal('');
   const [category, setCategory] = createSignal<PluginPresentationCategory | 'all'>('all');
   const [sourceFilter, setSourceFilter] = createSignal<PluginSourceFilter>('all');
@@ -133,13 +130,13 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
   const [externalDialogOpen, setExternalDialogOpen] = createSignal(false);
   const [dataRecoveryTargetID, setDataRecoveryTargetID] = createSignal<string>();
   const [dataRecoveryOpen, setDataRecoveryOpen] = createSignal(false);
-  const dataRecoveryItem = createMemo(() => props.projection.items.find((item) => item.pluginInstanceID === dataRecoveryTargetID()));
+  const dataRecoveryItem = createMemo(() => props.projection?.items.find((item) => item.pluginInstanceID === dataRecoveryTargetID()));
   const requestDataRecovery = (item: PluginInventoryItem) => {
     setDataRecoveryTargetID(item.pluginInstanceID);
     setDataRecoveryOpen(true);
   };
   const [connectionsKey, setConnectionsKey] = createSignal<string>();
-  const connectionItem = () => props.projection.items.find((item) => item.inventoryKey === connectionsKey());
+  const connectionItem = () => props.projection?.items.find((item) => item.inventoryKey === connectionsKey());
   type DownloadSession = { key: string; item?: PluginInventoryItem; preset?: ExternalPluginSourcePreset };
   const [downloadSessions, setDownloadSessions] = createSignal<DownloadSession[]>([]);
   const [currentDownload, setCurrentDownload] = createSignal<DownloadSession>();
@@ -240,7 +237,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
 
   const [marketSort, setMarketSort] = createSignal<MarketSort>('popular');
   const [sortRevision, setSortRevision] = createSignal(0);
-  const projection = createMemo(() => props.projection);
+  const projection = createMemo<PluginInventoryProjection>(() => props.projection ?? { items: [] });
   const model = createMemo(() => buildPluginCenterModel(projection(), activeTab()));
   const allItems = createMemo(() => projection().items);
   const unlistedInstalls = createMemo(() => (props.installOperations ?? []).filter((operation) =>
@@ -329,7 +326,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
     return projection().marketUnavailable ? i18n.t('uiCopy.plugin.marketUnavailable') : undefined;
   });
   const canManage = createMemo(() => props.canManagePlugins);
-  const showAddCard = () => canManage() && !loading() && !errorMessage() && activeTab() !== 'updates' && !filtersActive();
+  const showAddCard = () => Boolean(props.projection) && canManage() && !loading() && !errorMessage() && activeTab() !== 'updates' && !filtersActive();
   const canOpenSurfaces = createMemo(() => props.canOpenPluginSurfaces);
   const tabSelection = createUIFirstSelection<PluginCenterTab>({
     committed: activeTab,
@@ -365,9 +362,6 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
   });
 
   createEffect(() => {
-    // The shell exposes an empty fallback before the inventory resource has
-    // actually started. Do not let that transient value permanently select
-    // Discover when persisted navigation opens Plugin Center on page load.
     if (initialTabResolved() || loading() || projection().items.length === 0) return;
     tabSelection.commitNow(initialTabForProjection(projection()));
     setInitialTabResolved(true);
@@ -611,9 +605,9 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
       loading={loading()}
       refreshing={refreshPending()}
       activeTab={tabSelection.visual()}
-      installedCount={model().installed.length}
-      discoverCount={model().discover.length}
-      updatesCount={model().updates.length}
+      installedCount={props.projection ? model().installed.length : undefined}
+      discoverCount={props.projection ? model().discover.length : undefined}
+      updatesCount={props.projection ? model().updates.length : undefined}
       onQueryInput={updateQuery}
       sorting={<div hidden={activeTab() !== 'discover'} class="plugin-center-sort-control"><MarketSortControl value={marketSort()} onChange={setMarketSort} active={activeTab() === 'discover'} /></div>}
       searchRef={(element) => { pluginCenterSearchRef = element; }}
@@ -770,7 +764,7 @@ export function PluginCenterView(props: PluginCenterViewProps): JSX.Element {
             <Show when={showAddCard()}>
               <PluginAddCard progress={downloadProgress['external-source']} onCreate={props.onCreatePlugin} onMarket={() => { clearAllFilters(); selectTab('discover'); }} onInstall={() => openExternalDialog()} />
             </Show>
-            <Show when={!loading() && !errorMessage() && visibleItems().length === 0 && !showAddCard()}>
+            <Show when={props.projection && !loading() && !errorMessage() && visibleItems().length === 0 && !showAddCard()}>
               <div class={cn('col-span-full flex min-h-52 flex-col items-center justify-center px-4 py-10 text-center text-[length:var(--floe-type-body)] text-muted-foreground', PLUGIN_ENTER_MOTION_CLASS)}>
                 <Show when={activeTab() === 'updates' && updateSuccess()} fallback={<Search class="h-6 w-6" />}>
                   <CheckCircle class="h-6 w-6 text-[var(--redeven-status-success-foreground)]" />
@@ -954,9 +948,9 @@ function PluginCenterShell(props: {
   refreshing: boolean;
   feedback?: readonly FeedbackIndicatorEntry[];
   activeTab: PluginCenterTab;
-  installedCount: number;
-  discoverCount: number;
-  updatesCount: number;
+  installedCount?: number;
+  discoverCount?: number;
+  updatesCount?: number;
   onQueryInput: (query: string) => void;
   onCategorySelect: (category: PluginPresentationCategory | 'all') => void;
   onSourceFilter: (source: PluginSourceFilter) => void;
@@ -1138,9 +1132,9 @@ function PluginCenterShell(props: {
           <Tabs
             ariaLabel={i18n.t('uiCopy.plugin.centerTitle')}
             items={[
-              { id: 'discover', label: i18n.t('uiCopy.plugin.discoverCount', { count: props.discoverCount }) },
-              { id: 'installed', label: i18n.t('uiCopy.plugin.installedCount', { count: props.installedCount }) },
-              { id: 'updates', label: i18n.t('uiCopy.plugin.updatesCount', { count: props.updatesCount }) },
+              { id: 'discover', label: i18n.t('uiCopy.plugin.discoverCount', { count: props.discoverCount ?? '—' }) },
+              { id: 'installed', label: i18n.t('uiCopy.plugin.installedCount', { count: props.installedCount ?? '—' }) },
+              { id: 'updates', label: i18n.t('uiCopy.plugin.updatesCount', { count: props.updatesCount ?? '—' }) },
             ].map(tab => ({ ...tab, domId: idPrefix() + '-tab-' + tab.id, panelId: idPrefix() + '-panel' }))}
             activeId={props.activeTab}
             onChange={id => props.onTabSelect(id as PluginCenterTab)}

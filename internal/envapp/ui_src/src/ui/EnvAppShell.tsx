@@ -1658,8 +1658,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
 
   const pluginInventorySource = (): object | false => {
-    if (protocol.status() !== 'connected' || (isLocalMode() && !pluginSessionReady())) return false;
-    const session = protocol.session();
+    if (isLocalMode() && !pluginSessionReady()) return false;
+    const session = authorizedSession();
     return session && typeof session === 'object' ? session : false;
   };
   const [pluginInventoryFailure, setPluginInventoryFailure] = createSignal<Readonly<{ owner: object; error: unknown }> | null>(null);
@@ -4470,7 +4470,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         <PluginCenterView
           visible={pluginCenterOpen() && !settingsSession.present() && !recoveryBlocking()}
           pluginWidgetCounts={pluginWidgetCounts()}
-          projection={pluginInventoryProjection() ?? { items: [] }}
+          projection={pluginInventoryProjection()}
           activityPinnedInventoryKeys={pluginPlacementPins().activityInventoryKeys}
           onSetActivityPin={(inventoryKey, pinned) => setPluginPin('activity', inventoryKey, pinned)}
           loading={pluginInventoryInitialPending()}
@@ -4479,7 +4479,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           selectedInventoryKey={pluginCenterSelectedInventoryKey()}
           focusRequest={pluginCenterFocusRequest()}
           entryRequest={pluginCenterEntryRequest()}
-          canManagePlugins={protocol.status() === 'connected' && (!isLocalMode() || pluginSessionReady()) && canAdmin()}
+          canManagePlugins={Boolean(pluginInventorySource() && canAdmin())}
           canRecoverPluginData={Boolean(pluginInventorySource() && env()?.permissions?.can_read && env()?.permissions?.can_write)}
           pluginOwnerScope={pluginInventorySource()}
           retainedDataAPI={pluginLifecycle}
@@ -5683,7 +5683,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         trigger={pluginsPanelTrigger()}
         placement={pluginsPanelPlacement()}
         model={pluginPanelModel()}
-        canManagePlugins={protocol.status() === 'connected' && (!isLocalMode() || pluginSessionReady()) && canAdmin()}
+        canManagePlugins={Boolean(pluginInventorySource() && canAdmin())}
         onCreatePlugin={() => activateFromPluginPanel(() => openPluginCreation())}
         onOpenDrafts={() => activateFromPluginPanel(() => openPluginDraft('library'))}
         onOpenMarketplace={() => activateFromPluginPanel(() => openPluginCenter(undefined, 'market').catch(reportPluginNavigationFailure))}

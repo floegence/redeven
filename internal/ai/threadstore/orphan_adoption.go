@@ -28,12 +28,22 @@ func (s *Store) GetThreadSettingsByCanonicalThreadID(ctx context.Context, thread
 }
 
 func (s *Store) AdoptCanonicalRootSettings(ctx context.Context, settings ThreadSettings) error {
-	return s.AdoptCanonicalRootWithUploads(ctx, settings, nil)
+	return s.adoptCanonicalRoot(ctx, settings, "", nil)
 }
 
-// AdoptCanonicalRootWithUploads publishes product ownership and retained upload
-// claims together. Callers must supply only canonical fork attachments.
-func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings ThreadSettings, uploadIDs []string) error {
+type ForkUpload struct {
+	ID, Name, MediaType, Digest string
+	SizeBytes                   int64
+}
+
+func (s *Store) AdoptCanonicalFork(ctx context.Context, settings ThreadSettings, source string, uploads []ForkUpload) error {
+	if source == "" || source == settings.ThreadID {
+		return ErrCanonicalThreadSettingsConflict
+	}
+	return s.adoptCanonicalRoot(ctx, settings, source, uploads)
+}
+
+func (s *Store) adoptCanonicalRoot(ctx context.Context, settings ThreadSettings, source string, uploads []ForkUpload) error {
 	if s == nil || s.db == nil {
 		return errors.New("store not initialized")
 	}
@@ -59,6 +69,15 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if source != "" {
+		var namespace string
+		if err := tx.QueryRowContext(ctx, `SELECT namespace_public_id FROM ai_thread_settings WHERE thread_id = ? AND endpoint_id = ? AND NOT EXISTS (SELECT 1 FROM ai_thread_settings WHERE thread_id = ? AND endpoint_id <> ?)`, source, settings.EndpointID, source, settings.EndpointID).Scan(&namespace); err != nil {
+			return err
+		}
+		if namespace != settings.NamespacePublicID {
+			return ErrCanonicalThreadSettingsConflict
+		}
+	}
 	var existing ThreadSettings
 	err = scanThreadRow(tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT %s FROM ai_thread_settings WHERE thread_id = ? ORDER BY endpoint_id LIMIT 1`, threadSelectColumnsSQL), settings.ThreadID), &existing)
 	switch {
@@ -66,10 +85,7 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 		if existing.ThreadID == settings.ThreadID && existing.ParentThreadID == settings.ParentThreadID && existing.EndpointID == settings.EndpointID && existing.NamespacePublicID == settings.NamespacePublicID &&
 			existing.ModelID == settings.ModelID && existing.ReasoningSelectionJSON == settings.ReasoningSelectionJSON &&
 			existing.PermissionType == settings.PermissionType && existing.WorkingDir == settings.WorkingDir && existing.WorkingDirBound == settings.WorkingDirBound {
-			if err := bindUploadsToRefTx(ctx, tx, settings.EndpointID, settings.ThreadID, UploadRefKindThread, settings.ThreadID, uploadIDs, "", "", ""); err != nil {
-				return err
-			}
-			return tx.Commit()
+			return publishForkUploads(ctx, tx, settings, source, uploads)
 		}
 		return ErrCanonicalThreadSettingsConflict
 	case !errors.Is(err, sql.ErrNoRows):
@@ -89,8 +105,23 @@ func (s *Store) AdoptCanonicalRootWithUploads(ctx context.Context, settings Thre
 	if err != nil {
 		return err
 	}
-	if err := bindUploadsToRefTx(ctx, tx, settings.EndpointID, settings.ThreadID, UploadRefKindThread, settings.ThreadID, uploadIDs, "", "", ""); err != nil {
-		return err
+	return publishForkUploads(ctx, tx, settings, source, uploads)
+}
+
+func publishForkUploads(ctx context.Context, tx *sql.Tx, settings ThreadSettings, source string, uploads []ForkUpload) error {
+	for _, upload := range uploads {
+		var endpoint string
+		var stored ForkUpload
+		if err := tx.QueryRowContext(ctx, `SELECT u.endpoint_id, u.upload_id, u.name, u.detected_media_type, u.size_bytes, u.content_sha256 FROM ai_upload_refs r JOIN ai_uploads u ON u.upload_id = r.upload_id AND u.endpoint_id = r.endpoint_id
+WHERE r.target_id = ? AND r.ref_id = ? AND r.ref_kind = ? AND u.upload_id = ? AND u.state = ?`, source, source, UploadRefKindThread, upload.ID, UploadStateLive).Scan(&endpoint, &stored.ID, &stored.Name, &stored.MediaType, &stored.SizeBytes, &stored.Digest); err != nil {
+			return err
+		}
+		if stored != upload {
+			return errors.New("fork attachment descriptor does not match its source")
+		}
+		if err := bindUploadsInCatalogTx(ctx, tx, settings.EndpointID, endpoint, settings.ThreadID, UploadRefKindThread, settings.ThreadID, []string{upload.ID}, "", "", ""); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

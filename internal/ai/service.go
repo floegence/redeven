@@ -55,22 +55,25 @@ const (
 )
 
 type Options struct {
-	ResolveExtensionSession func(string) (*session.Meta, bool)
-	Automation              *automation.Store
-	AutomationAuthorize     func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
-	ChatGPT                 *chatgpt.Client
-	PlatformHTTPTransport   func() (http.RoundTripper, error)
-	PluginCreation          *plugincreation.Service
-	PluginFlower            *pluginflower.Store
-	PluginFlowerHost        PluginFlowerHost
-	Tessiven                *tessiven.Service
-	TessivenResources       *tessiven.ResourceBackend
-	Logger                  *slog.Logger
-	StateDir                string
-	ModelCatalogDir         string
-	BuildVersion            string
-	DeferExecution          bool
-	temporaryParent         *Service
+	WorkspaceRuntimeID            func() (string, error)
+	CanReadLocalFlowerHistory     func(*session.Meta) bool
+	CanWriteSharedFlowerWorkspace func(*session.Meta) bool
+	ResolveExtensionSession       func(string) (*session.Meta, bool)
+	Automation                    *automation.Store
+	AutomationAuthorize           func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	ChatGPT                       *chatgpt.Client
+	PlatformHTTPTransport         func() (http.RoundTripper, error)
+	PluginCreation                *plugincreation.Service
+	PluginFlower                  *pluginflower.Store
+	PluginFlowerHost              PluginFlowerHost
+	Tessiven                      *tessiven.Service
+	TessivenResources             *tessiven.ResourceBackend
+	Logger                        *slog.Logger
+	StateDir                      string
+	ModelCatalogDir               string
+	BuildVersion                  string
+	DeferExecution                bool
+	temporaryParent               *Service
 
 	AgentHomeDir                  string
 	Shell                         string
@@ -120,51 +123,54 @@ type Options struct {
 }
 
 type Service struct {
-	sidebarPages            map[string]sidebarPageSnapshot
-	computerSettingsMu      sync.Mutex
-	computerOperations      map[chan struct{}]context.CancelFunc
-	globalRulesMu           sync.Mutex
-	automation              *automation.Store
-	automationAuthorize     func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
-	resolveExtensionSession func(string) (*session.Meta, bool)
-	openAIConnections       *openAIResponsesPool
-	deepSeekImageFiles      *deepSeekImageFileOwners
-	chatGPT                 *chatgpt.Client
-	accountMu               sync.Mutex
-	accountTasks            map[string]accountTaskWatch
-	accountUnsubscribe      func()
-	platformHTTPTransport   func() (http.RoundTripper, error)
-	pluginCreation          *plugincreation.Service
-	pluginFlower            *pluginflower.Store
-	temporaryParent         *Service
-	temporaryMu             sync.Mutex
-	temporaryWindows        map[temporaryWindowKey]*temporaryWindow
-	pluginFlowerHost        PluginFlowerHost
-	pluginSelections        map[selectionReviewKey]preparedSelection // guarded by mu
-	pluginExecutionWatches  map[string]*pluginExecutionWatch         // guarded by mu
-	pluginApprovalsMu       sync.Mutex
-	pluginApprovals         map[pluginApprovalKey]*pluginApprovalEvidence
-	pluginApprovalReviews   map[string]*pluginApprovalReview
-	pluginUploadsMu         sync.Mutex
-	pluginUploads           map[string]*pluginUploadTransport
-	pluginUploadsClosed     bool
-	tessiven                *tessiven.Service
-	tessivenResources       *tessiven.ResourceBackend
-	buildVersion            string
-	serviceClosing          bool // guarded by mu; fences background worker admission
-	storageGeneration       string
-	log                     *slog.Logger
-	activationMu            sync.Mutex
-	activated               bool
-	serviceClosed           bool
-	closeOnce               sync.Once
-	closeResult             error
-	serviceWorkers          sync.WaitGroup
-	activateFloret          func(context.Context) error
-	suspendFloret           func(context.Context) error
-	floretThreadReadiness   func(context.Context, identity.ThreadID) (flruntime.ThreadReadiness, error)
-	prepareFloretThread     func(context.Context, identity.ThreadID) error
-	readState               *threadreadstate.Store
+	canReadLocalFlowerHistory     func(*session.Meta) bool
+	workspaceRuntimeID            string
+	canWriteSharedFlowerWorkspace func(*session.Meta) bool
+	sidebarPages                  map[string]sidebarPageSnapshot
+	computerSettingsMu            sync.Mutex
+	computerOperations            map[chan struct{}]context.CancelFunc
+	globalRulesMu                 sync.Mutex
+	automation                    *automation.Store
+	automationAuthorize           func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	resolveExtensionSession       func(string) (*session.Meta, bool)
+	openAIConnections             *openAIResponsesPool
+	deepSeekImageFiles            *deepSeekImageFileOwners
+	chatGPT                       *chatgpt.Client
+	accountMu                     sync.Mutex
+	accountTasks                  map[string]accountTaskWatch
+	accountUnsubscribe            func()
+	platformHTTPTransport         func() (http.RoundTripper, error)
+	pluginCreation                *plugincreation.Service
+	pluginFlower                  *pluginflower.Store
+	temporaryParent               *Service
+	temporaryMu                   sync.Mutex
+	temporaryWindows              map[temporaryWindowKey]*temporaryWindow
+	pluginFlowerHost              PluginFlowerHost
+	pluginSelections              map[selectionReviewKey]preparedSelection // guarded by mu
+	pluginExecutionWatches        map[string]*pluginExecutionWatch         // guarded by mu
+	pluginApprovalsMu             sync.Mutex
+	pluginApprovals               map[pluginApprovalKey]*pluginApprovalEvidence
+	pluginApprovalReviews         map[string]*pluginApprovalReview
+	pluginUploadsMu               sync.Mutex
+	pluginUploads                 map[string]*pluginUploadTransport
+	pluginUploadsClosed           bool
+	tessiven                      *tessiven.Service
+	tessivenResources             *tessiven.ResourceBackend
+	buildVersion                  string
+	serviceClosing                bool // guarded by mu; fences background worker admission
+	storageGeneration             string
+	log                           *slog.Logger
+	activationMu                  sync.Mutex
+	activated                     bool
+	serviceClosed                 bool
+	closeOnce                     sync.Once
+	closeResult                   error
+	serviceWorkers                sync.WaitGroup
+	activateFloret                func(context.Context) error
+	suspendFloret                 func(context.Context) error
+	floretThreadReadiness         func(context.Context, identity.ThreadID) (flruntime.ThreadReadiness, error)
+	prepareFloretThread           func(context.Context, identity.ThreadID) error
+	readState                     *threadreadstate.Store
 
 	taskFiles                     taskFileManager
 	stateDir                      string
@@ -473,6 +479,17 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	if err != nil {
 		return nil, errors.Join(flowerStorageError("product", "migrating", err), flowerGenerationCloseError(floretBootstrap.close()))
 	}
+	var workspaceRuntimeID string
+	if opts.temporaryParent == nil && opts.WorkspaceRuntimeID != nil {
+		runtimeID, identityErr := opts.WorkspaceRuntimeID()
+		if identityErr == nil {
+			identityErr = ts.BindWorkspaceOwner(ctx, threadstore.WorkspaceOwner{RuntimePublicID: runtimeID, EndpointID: session.LocalEnvironmentEndpoint, NamespacePublicID: session.LocalEnvironmentNamespace})
+		}
+		if identityErr != nil {
+			return nil, errors.Join(flowerStorageError("product", "binding", identityErr), flowerGenerationCloseError(errors.Join(ts.Close(), floretBootstrap.close())))
+		}
+		workspaceRuntimeID = runtimeID
+	}
 	var reads *threadreadstate.Store
 	if opts.temporaryParent != nil {
 		reads, err = threadreadstate.OpenMemory()
@@ -513,7 +530,10 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 
 	lifecycleCtx, lifecycleCancel := context.WithCancel(context.Background())
 	svc := &Service{
-		automation: opts.Automation, automationAuthorize: opts.AutomationAuthorize,
+		workspaceRuntimeID:            workspaceRuntimeID,
+		canReadLocalFlowerHistory:     opts.CanReadLocalFlowerHistory,
+		canWriteSharedFlowerWorkspace: opts.CanWriteSharedFlowerWorkspace,
+		automation:                    opts.Automation, automationAuthorize: opts.AutomationAuthorize,
 		resolveExtensionSession: opts.ResolveExtensionSession,
 		platformHTTPTransport:   opts.PlatformHTTPTransport,
 		buildVersion:            strings.TrimSpace(opts.BuildVersion),
@@ -1625,13 +1645,16 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		return nil, ErrNotConfigured
 	}
 	pctx, cancel := context.WithTimeout(context.Background(), persistTO)
-	err = db.RequireThreadSettingsWritable(pctx, endpointID, threadID)
+	storageEndpoint, err := s.writableThreadStorage(pctx, meta, threadID)
+	if err == nil {
+		err = db.RequireThreadSettingsWritable(pctx, storageEndpoint, threadID)
+	}
 	cancel()
 	if err != nil {
 		return nil, err
 	}
 	pctx, cancel = context.WithTimeout(context.Background(), persistTO)
-	settings, err := db.GetThreadSettings(pctx, endpointID, threadID)
+	settings, err := db.GetThreadSettings(pctx, storageEndpoint, threadID)
 	cancel()
 	if err != nil {
 		return nil, err
@@ -1666,9 +1689,40 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 	if err != nil {
 		return nil, err
 	}
-	productCapabilities, err := bindRootRunProductCapabilities(db, endpointID, threadID)
+	hostCapabilities.catalogEndpointID = storageEndpoint
+	productCapabilities, err := bindRootRunProductCapabilities(db, storageEndpoint, threadID)
 	if err != nil {
 		return nil, err
+	}
+	if storageEndpoint != endpointID {
+		hostCapabilities.requestThreadSummary = func() { s.requestCanonicalThreadSummary(storageEndpoint, threadID) }
+		productCapabilities.requireAuthorityWritable = func(ctx context.Context) error {
+			if _, err := s.currentSharedWorkspaceSession(ctx, metaRef); err != nil {
+				return err
+			}
+			return db.RequireThreadSettingsWritable(ctx, storageEndpoint, threadID)
+		}
+	}
+	if storageEndpoint != endpointID || meta.LocalAppSession && storageEndpoint == session.LocalEnvironmentEndpoint && settings.NamespacePublicID == session.LocalEnvironmentNamespace {
+		originalOpen := hostCapabilities.openLiveAttachment
+		hostCapabilities.openLiveAttachment = func(ctx context.Context, owner UploadOwner, id string) (openedCanonicalAttachment, error) {
+			if owner.EndpointID != metaRef.EndpointID || owner.UserPublicID != metaRef.UserPublicID || owner.ChannelID != metaRef.ChannelID {
+				return openedCanonicalAttachment{}, errReadPermissionDenied
+			}
+			root, err := s.ordinaryLocalRoot(ctx, threadID)
+			if err != nil {
+				return openedCanonicalAttachment{}, err
+			}
+			if root == nil {
+				return originalOpen(ctx, owner, id)
+			}
+			if storageEndpoint != endpointID {
+				if _, err := s.currentSharedWorkspaceSession(ctx, metaRef); err != nil {
+					return openedCanonicalAttachment{}, err
+				}
+			}
+			return s.openSharedThreadAttachment(ctx, metaRef, threadID, "", id)
+		}
 	}
 	skills, mcp, err := s.threadExtensionManagers(context.Background(), meta, hostCapabilities.authorityThreadID, settings.ParentThreadID)
 	if err != nil {
@@ -1722,6 +1776,9 @@ func (s *Service) buildThreadEffectAgent(ctx context.Context, effect *threadEffe
 		ctx = context.Background()
 	}
 	r := effect.builder
+	if err := r.checkSharedExecution(ctx); err != nil {
+		return nil, err
+	}
 	if effect.turnKind == flruntime.TurnKindResume || r.pluginFlower != nil && r.pluginFlower.authority.Selection != nil {
 		// Admission already froze both options; a queued turn must not adopt
 		// another model's reasoning defaults when it eventually starts.

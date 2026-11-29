@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,6 +14,8 @@ func TestMetaJSONContract(t *testing.T) {
 		"DesktopSource":                "-",
 		"LocalHostAccess":              "-",
 		"LocalEntry":                   "-",
+		"LocalAppSession":              "-",
+		"CloudBinding":                 "-",
 		"ChannelID":                    "channel_id",
 		"EndpointID":                   "endpoint_id",
 		"FloeApp":                      "floe_app",
@@ -58,5 +61,15 @@ func TestMetaJSONContract(t *testing.T) {
 		if _, ok := seen[name]; !ok {
 			t.Fatalf("missing field in Meta: %s", name)
 		}
+	}
+}
+
+func TestWireMetaCannotAssertRuntimeOrigin(t *testing.T) {
+	var meta Meta
+	if err := json.Unmarshal([]byte(`{"channel_id":"remote","LocalAppSession":true,"CloudBinding":{"generation":1},"local_app_session":true,"cloud_binding":{"generation":1}}`), &meta); err != nil {
+		t.Fatal(err)
+	}
+	if meta.ChannelID != "remote" || meta.LocalAppSession || meta.CloudBinding.Generation != 0 {
+		t.Fatal("wire JSON changed Runtime-only origin metadata")
 	}
 }

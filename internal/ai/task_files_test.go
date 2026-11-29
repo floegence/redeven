@@ -207,11 +207,14 @@ func TestTaskFilesBackgroundProcessPreventsCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	process, err := svc.terminalProcessManager().Start(terminalProcessStartRequest{ProcessID: "tp-task-files-test", EndpointID: meta.EndpointID, ThreadID: thread.ThreadID, RunID: "run-background", TurnID: "turn-background", ToolID: "terminal", ToolName: "terminal_exec", Command: "sleep 30", CwdAbs: svc.agentHomeDir, Shell: "/bin/sh", Env: os.Environ()})
+	process, err := svc.terminalProcessManager().Start(terminalProcessStartRequest{ProcessID: "tp-task-files-test", EndpointID: "collaborating-route", CatalogEndpointID: meta.EndpointID, ThreadID: thread.ThreadID, RunID: "run-background", TurnID: "turn-background", ToolID: "terminal", ToolName: "terminal_exec", Command: "sleep 30", CwdAbs: svc.agentHomeDir, Shell: "/bin/sh", Env: os.Environ()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = process.Terminate(context.Background()) })
+	if process.endpointID == meta.EndpointID {
+		t.Fatal("storage ownership changed terminal access authority")
+	}
 	files, err := svc.GetTaskFiles(t.Context(), meta, thread.ThreadID, "")
 	if err != nil {
 		t.Fatal(err)

@@ -639,6 +639,26 @@ describe('PluginCenterView', () => {
     expect(findDocumentButton('Retry')).not.toBeNull();
   });
 
+  it('shows a zero count only after an inventory snapshot is available', () => {
+    const [snapshot, setSnapshot] = createSignal<PluginInventoryProjection>();
+    const [failure, setFailure] = createSignal<Error>();
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    dispose = render(() => <PluginCenterView projection={snapshot()} loading={!snapshot() && !failure()}
+      error={failure()} onCommand={vi.fn()} onRefresh={vi.fn()} canManagePlugins canOpenPluginSurfaces={false} />, mount);
+
+    const tabs = () => Array.from(mount.querySelectorAll('[role="tab"]'), controlText).join(' ');
+    expect(tabs()).toContain('Installed');
+    expect(tabs()).not.toMatch(/\(0\)/);
+    setFailure(new Error('Inventory unavailable'));
+    expect(tabs()).not.toMatch(/\(0\)/);
+    setFailure(undefined);
+    setSnapshot({ items: [] });
+    expect(tabs()).toContain('Installed (0)');
+    setSnapshot(undefined);
+    expect(tabs()).not.toMatch(/\(0\)/);
+  });
+
   it('keeps refresh status outside the card grid', () => {
     const [loading, setLoading] = createSignal(false);
     const mount = document.createElement('div');

@@ -267,7 +267,7 @@ describe('Flower thread references', () => {
   it.each(['approval', 'readonly'] as const)('explains why reference editing is disabled in %s state', async kind => {
     await page.viewport(1280, 900);
     const source = referenceAdapter();
-    const selected = kind === 'readonly' ? thread({ read_only_reason: 'View only' }) : thread({ status: 'waiting_approval', approval_actions: [{
+    const selected = kind === 'readonly' ? thread({ read_only_reason: 'workspace_history_only' }) : thread({ status: 'waiting_approval', approval_actions: [{
       action_id: 'approval-entry', origin: 'main_tool', run_id: 'run-entry', tool_id: 'tool-entry', tool_name: 'terminal_exec', state: 'requested', status: 'pending', requested_at_ms: 1, can_approve: true, surface_role: 'primary_action', summary: { label: 'Review command', command: 'pwd' },
     }] });
     vi.mocked(source.listThreads).mockResolvedValue([selected, thread({ thread_id: 'thread-2', title: 'Review branch', updated_at_ms: 3 })]);
@@ -275,6 +275,10 @@ describe('Flower thread references', () => {
     await waitFor(() => Boolean(surface.querySelector('[data-thread-id="thread-1"]')));
     await userEvent.click(surface.querySelector<HTMLButtonElement>('[data-thread-id="thread-1"] .flower-thread-card-select-button')!);
     await waitFor(() => kind === 'readonly' ? Boolean(surface.querySelector('textarea:disabled')) : Boolean(surface.querySelector('.flower-composer-approval-decision')));
+    if (kind === 'readonly') {
+      expect(surface.textContent).not.toContain('workspace_history_only');
+      expect(surface.querySelector('[data-flower-composer-control="read_only"]')?.textContent).toContain('This composer is read-only.');
+    }
     const item = await reference(surface, 'thread-2');
     expect(item.getAttribute('aria-disabled')).toBe('true');
     expect(item.title).toBe(kind === 'readonly' ? 'This composer is read-only.' : 'Resolve the approval before adding references.');

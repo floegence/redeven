@@ -180,12 +180,38 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 	if authority == nil {
 		return floretEffectRequest{}, errors.New("flower execution authority is unavailable after restart")
 	}
+	if authority.ThreadID != settings.ThreadID {
+		return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
+	}
 	if _, err := parsePermissionType(authority.PermissionType); err != nil {
 		return floretEffectRequest{}, err
 	}
 	// Admission requires RWX session authority. Tool policy is resolved at each
 	// authorization boundary independently of this durable identity.
 	meta := sessionMetaFromExecutionAuthority(authority)
+	var execution frozenExecutionConfig
+	if authority.ExecutionConfigJSON != "" {
+		if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &execution); err != nil {
+			return floretEffectRequest{}, err
+		}
+	}
+	if workspace := execution.Workspace; workspace != nil {
+		if workspace.StorageEndpoint != settings.EndpointID || workspace.StorageNamespace != settings.NamespacePublicID || settings.EndpointID != session.LocalEnvironmentEndpoint || settings.NamespacePublicID != session.LocalEnvironmentNamespace || !workspace.Binding.Valid() || authority.EndpointID != workspace.Binding.EnvPublicID || authority.NamespacePublicID != workspace.Binding.NamespacePublicID {
+			return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
+		}
+		meta.CloudBinding, meta.FloeApp, meta.CodeSpaceID, meta.SessionKind = workspace.Binding, workspace.FloeApp, workspace.CodeSpaceID, workspace.SessionKind
+		live, err := s.currentSharedWorkspaceSession(ctx, &meta)
+		if err != nil {
+			return floretEffectRequest{}, err
+		}
+		row, err := s.ordinaryLocalRoot(ctx, settings.ThreadID)
+		if err != nil || row == nil {
+			return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
+		}
+		meta = *live
+	} else if authority.EndpointID != settings.EndpointID || authority.NamespacePublicID != settings.NamespacePublicID {
+		return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
+	}
 	if s.automation != nil {
 		owner, b, lookupErr := s.automation.AnyThread(ctx, request.ThreadID.String())
 		if lookupErr == nil && b.RunID != "" {
@@ -206,10 +232,6 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 	modelID := settings.ModelID
 	submissionMode := ""
 	if authority.ExecutionConfigJSON != "" {
-		var execution frozenExecutionConfig
-		if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &execution); err != nil {
-			return floretEffectRequest{}, err
-		}
 		options = execution.Options
 		submissionMode = execution.SubmissionMode
 		if execution.Model != "" {

@@ -1828,7 +1828,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       : selectedThread()?.status ?? 'idle'
   ));
   const surfaceReadOnly = createMemo(() => props.adapter.canMutate === false);
-  const selectedThreadReadOnlyReason = createMemo(() => trimString(selectedThread()?.read_only_reason));
+  const selectedThreadReadOnlyReason = createMemo(() => {
+    const reason = trimString(selectedThread()?.read_only_reason);
+    return reason === 'workspace_history_only' ? copy().chat.threadReference.readOnly : reason;
+  });
   const selectedThreadReadOnly = createMemo(() => Boolean(selectedThreadSummary()?.summary_unavailable) || surfaceReadOnly() || selectedThreadLiveStatus() === 'read_only' || Boolean(selectedThreadReadOnlyReason()));
   const selectedThreadReadOnlyDisplay = createMemo(() => (
     selectedThreadReadOnlyReason()

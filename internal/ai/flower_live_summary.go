@@ -43,7 +43,7 @@ func (s *Service) publishCanonicalThreadSummary(ctx context.Context, endpointID,
 	} else if audience.BindingID != "" {
 		ctx = context.WithValue(ctx, pluginConversationScopeKey{}, audience.pluginConversationScope)
 	}
-	page, err := s.threadListFromSettings(ctx, []threadstore.ThreadSettings{*settings}, "")
+	page, err := s.threadListFromSettings(ctx, []threadstore.ThreadSettings{*settings}, "", nil)
 	if err != nil {
 		return err
 	}

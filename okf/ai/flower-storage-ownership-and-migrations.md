@@ -3,7 +3,7 @@ type: Storage Contract
 title: Flower storage ownership and migrations
 tags: [ai, storage, sqlite, migrations, floret]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-11-29"
 ---
 # Summary
 
@@ -23,6 +23,8 @@ Stop freezes exact displayed `turn_id`, `run_id` and `client_request_id` through
 
 ## Thread directories
 
+Product 18→19 adds a singleton workspace owner without rekeying any threads or uploads. The 17→18 migration still records each thread's ownership root. Before the durable Flower service becomes ready, its local settings partition is bound transactionally to the persistent Runtime identity from host configuration. Reopening verifies the same tuple; a different Runtime or partition fails closed. Binding does not grant Cloud access or infer ownership of old Cloud namespaces. Ephemeral sessions use a separate in-memory store.
+
 Product 14→15 removed the per-command directory mode. Product 15→16 binds the selected cwd for new ordinary conversations only; existing rows retain their directory and execution options. [Working files](flower-task-files.md) owns scratch preparation; no Floret change.
 
 ## Execution configuration
@@ -30,6 +32,12 @@ Product 14→15 removed the per-command directory mode. Product 15→16 binds th
 Product 11→12 adds bounded provider/model/RunOptions to admission authority for continuation, not lifecycle. Historical rows remain valid without invented config. Floret owns host-work/results/notices and unknown recovery.
 
 ## Readonly checks and owner transactions
+
+Use `redeven env flower-scopes --state-root PATH` on a stopped Runtime to inspect a verified v17 or newer supported product settings store without upgrading it. The JSON report identifies the configured persistent Runtime and counts settings and root candidates per original endpoint and namespace. Dedicated threads can contribute to the candidate count. Inspection uses the Runtime lock and the product schema verifier. Missing or unsupported stores report an error.
+
+`redeven env flower-history-access --state-root PATH` shows the Cloud binding and audiences for ordinary local roots. On a stopped Runtime, `--grant BINDING_ID --generation N` grants read access for that exact binding. With `--workspace`, members who also have read, write and execute permissions may create and continue ordinary workspace conversations. A new read grant downgrades a workspace grant; `--revoke` removes both. Rebinding or expiry invalidates either grant. Historical Cloud namespaces retain their ownership. Neither grant maps personal identities or includes automation, plugin-managed or canvas conversations.
+
+Workspace collaboration uses the local catalog partition, not the acting endpoint, for settings and disposable files. Each turn retains its submitting user, endpoint and channel. Restoring shared execution requires the matching live channel and current workspace authority. Committed attachments require canonical item membership and a retained thread reference; staged uploads and their capabilities remain private. A fork retains the source's authenticated references before publishing its settings. Read access alone exposes neither pending inputs, approvals, live tool previews nor the working directory. Cursors and history observers are bound to the viewing channel.
 
 `sqliteutil` owns WAL-aware read-only preflight, integrity and complete product/read-state snapshots; no creation/migration on inspection. Owners migrate transactionally without full startup snapshots. [Recovery](flower-backup-and-recovery.md) handles admitted replacements and retired backups.
 

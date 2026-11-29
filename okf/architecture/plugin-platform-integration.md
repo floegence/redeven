@@ -19,6 +19,8 @@ Pure Web storage/settings use released APIs. Product forwards binary requests wi
 
 # Boundaries
 
+The Env App requests inventory after the current channel completes access authorization. Local entries also await plugin session registration. Counts belong to a returned session snapshot. Plugin Center displays a dash while it has no snapshot, including after a failed initial read.
+
 The [host boundary](redevplugin-boundary.md) owns platform separation. Activity, Workbench, windows/widgets, inventory keys and product layout/settings are not manifest fields.
 
 # Evidence

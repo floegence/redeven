@@ -166,21 +166,37 @@ func (s *Service) flowerHistoryScope(ctx context.Context, meta *session.Meta, th
 }
 
 func (s *Service) flowerHistoryAccess(ctx context.Context, meta *session.Meta, threadID string) (threadquery.Scope, *threadstore.ThreadSettings, error) {
-	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
+	settings, err := s.historySettingsForRead(ctx, meta, threadID)
 	if err != nil {
 		return threadquery.Scope{}, nil, err
 	}
 	if settings == nil {
 		return threadquery.Scope{}, nil, flruntime.ErrThreadNotFound
 	}
-	if strings.TrimSpace(meta.UserPublicID) == "" {
-		return threadquery.Scope{}, nil, errReadPermissionDenied
-	}
-	authority, err := json.Marshal([]string{meta.UserPublicID, meta.EndpointID, meta.NamespacePublicID})
+	scope, err := flowerQueryScope(meta, settings.ThreadID)
+	return scope, settings, err
+}
+
+func (s *Service) ownedThreadQueryScope(ctx context.Context, meta *session.Meta, threadID string) (threadquery.Scope, error) {
+	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
 	if err != nil {
-		return threadquery.Scope{}, nil, err
+		return threadquery.Scope{}, err
 	}
-	return threadquery.Scope{Authority: string(authority), ThreadIDs: []identity.ThreadID{identity.ThreadID(settings.ThreadID)}}, settings, nil
+	if settings == nil {
+		return threadquery.Scope{}, flruntime.ErrThreadNotFound
+	}
+	return flowerQueryScope(meta, settings.ThreadID)
+}
+
+func flowerQueryScope(meta *session.Meta, threadID string) (threadquery.Scope, error) {
+	if strings.TrimSpace(meta.UserPublicID) == "" {
+		return threadquery.Scope{}, errReadPermissionDenied
+	}
+	authority, err := json.Marshal([]string{meta.UserPublicID, meta.EndpointID, meta.NamespacePublicID, meta.ChannelID})
+	if err != nil {
+		return threadquery.Scope{}, err
+	}
+	return threadquery.Scope{Authority: string(authority), ThreadIDs: []identity.ThreadID{identity.ThreadID(threadID)}}, nil
 }
 
 // Read the baseline from the subscription on which SetWindow publishes it.
@@ -275,6 +291,10 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	if window == nil || window.Summary == nil || window.Summary.ID != current.ThreadID {
 		return nil, errors.New("canonical history baseline has no matching summary")
 	}
+	shared := settings.EndpointID != meta.EndpointID
+	if shared {
+		limitSharedHistoryView(&current)
+	}
 	if !input.ReadingTail {
 		current.Items, err = s.hydrateActivityTargets(ctx, meta, threadID, current.Items)
 		if err != nil {
@@ -286,7 +306,7 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 		return nil, err
 	}
 	var thread ThreadView
-	if input.ReadingTail {
+	if input.ReadingTail && !shared {
 		thread, err = s.threadViewFromRuntimeCurrent(ctx, settings, current, window.Summary)
 		if err == nil {
 			thread.WaitingPrompt = requestUserInputPromptFromCurrent(current)
@@ -301,13 +321,16 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 				}
 			}
 		}
-	} else if len(window.FoldedRanges) > 0 {
+	} else if shared || len(window.FoldedRanges) > 0 {
 		thread, err = s.threadViewFromRuntimeCurrent(ctx, settings, current, window.Summary)
 	} else {
 		thread, err = s.threadViewFromRecord(ctx, meta, settings, current, window.Summary)
 	}
 	if err != nil {
 		return nil, err
+	}
+	if shared {
+		limitSharedThreadMetadata(&thread, s.writesSharedWorkspace(ctx, meta))
 	}
 	projection, err := flowerCurrentContextProjection(current)
 	if err != nil {

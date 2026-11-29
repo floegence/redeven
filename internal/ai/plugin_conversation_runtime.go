@@ -11,6 +11,7 @@ import (
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/pluginflower"
+	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 )
@@ -52,10 +53,20 @@ type pluginSendSelection struct{ Model, Effort string }
 type pluginFlowerInvocationKey struct{}
 type pluginMCPAuthorityKey struct{}
 type frozenExecutionConfig struct {
+	Workspace      *sharedWorkspaceExecution `json:",omitempty"`
 	Model          string
 	Options        RunOptions
 	SubmissionMode string                 `json:",omitempty"`
 	Plugin         *pluginFlowerAuthority `json:",omitempty"`
+}
+
+type sharedWorkspaceExecution struct {
+	StorageEndpoint  string
+	StorageNamespace string
+	Binding          rc.BindingFence
+	FloeApp          string
+	SessionKind      string
+	CodeSpaceID      string
 }
 type pluginFlowerRun struct {
 	hostAgent       bool

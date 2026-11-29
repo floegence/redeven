@@ -381,6 +381,21 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	}
 
 	aiReady := newAIReadinessController(ctx, ai.Options{
+		WorkspaceRuntimeID: func() (string, error) {
+			cfg, err := config.Load(opts.ConfigPath)
+			if err != nil {
+				return "", err
+			}
+			return cfg.LocalEnvironmentPublicID, nil
+		},
+		CanWriteSharedFlowerWorkspace: func(meta *session.Meta) bool {
+			cfg, err := config.Load(opts.ConfigPath)
+			return err == nil && cfg.CanWriteSharedFlowerWorkspace(meta)
+		},
+		CanReadLocalFlowerHistory: func(meta *session.Meta) bool {
+			cfg, err := config.Load(opts.ConfigPath)
+			return err == nil && cfg.CanReadLocalFlowerHistory(meta)
+		},
 		ResolveExtensionSession: func(channel string) (*session.Meta, bool) {
 			if channel == appserver.LocalUIChannelID {
 				if !opts.LocalUIEnabled || ctx.Err() != nil {

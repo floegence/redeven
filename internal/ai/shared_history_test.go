@@ -1,0 +1,385 @@
+package ai
+
+import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/floegence/floret/v7/identity"
+	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/tessiven"
+	"github.com/floegence/redeven/internal/testutil/cloudfixture"
+)
+
+func TestFlowerRecoveryRejectsAuthorityFromAnotherResource(t *testing.T) {
+	svc := newSendTurnTestService(t)
+	meta := testSendTurnMeta()
+	first, err := svc.CreateThread(t.Context(), meta, "First", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.CreateThread(t.Context(), meta, "Second", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, candidate := range []struct{ name, thread, endpoint, namespace string }{
+		{"thread", second.ThreadID, meta.EndpointID, meta.NamespacePublicID},
+		{"endpoint", first.ThreadID, "another-environment", meta.NamespacePublicID},
+		{"namespace", first.ThreadID, meta.EndpointID, "another-namespace"},
+	} {
+		t.Run(candidate.name, func(t *testing.T) {
+			key := "recovery-" + candidate.name
+			if err := svc.threadsDB.PutExecutionAuthority(t.Context(), threadstore.ExecutionAuthority{ThreadID: candidate.thread, RequestKey: key, EndpointID: candidate.endpoint, NamespacePublicID: candidate.namespace, UserPublicID: meta.UserPublicID, PermissionType: "approval_required"}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := svc.restoreFloretEffectRequest(t.Context(), flruntime.AgentRequest{ThreadID: identity.ThreadID(first.ThreadID), RequestKey: key, TurnKind: "qualification"})
+			if !errors.Is(err, threadstore.ErrExecutionAuthorityConflict) {
+				t.Fatalf("unrelated authority: %v", err)
+			}
+		})
+	}
+}
+
+func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
+	var replies atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		number := replies.Add(1)
+		writeDeepSeekIntegrationTextResponse(writer, writer.(http.Flusher), fmt.Sprintf("reply-%d", number), fmt.Sprintf("workspace-confirmation-%d", number))
+	}))
+	defer provider.Close()
+	library, err := tessiven.Open(filepath.Join(t.TempDir(), "canvases.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = library.Close() })
+	svc := newSendTurnTestServiceWithActivation(t, false, func(opts *Options) {
+		opts.WorkspaceRuntimeID = func() (string, error) { return "runtime-a", nil }
+		opts.Tessiven = library
+		opts.Config = &config.AIConfig{CurrentModelID: "deepseek/deepseek-flash", Providers: []config.AIProvider{{ID: "deepseek", Name: "DeepSeek", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}}}
+		opts.ResolveProviderAPIKey = func(string) (string, bool, error) { return "fixture", true, nil }
+	})
+	association := cloudfixture.Association("runtime-a", "cloud-a")
+	cfg := &config.Config{LocalEnvironmentPublicID: "runtime-a", CloudAssociation: association, CloudID: association.CloudID, CloudOrigin: association.CloudOrigin, AccessPointOrigin: association.RegionOrigin, EnvironmentID: "cloud-a", BindingGeneration: 1}
+	local, cloud := *testSendTurnMeta(), *testSendTurnMeta()
+	local.EndpointID, local.NamespacePublicID, local.LocalAppSession = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace, true
+	cloud.EndpointID, cloud.NamespacePublicID, cloud.CloudBinding = cfg.EnvironmentID, association.NamespacePublicID, association.Binding.BindingFence
+	cloud.UserPublicID, cloud.ChannelID = "cloud-member", "cloud-channel"
+	svc.canReadLocalFlowerHistory = cfg.CanReadLocalFlowerHistory
+	svc.canWriteSharedFlowerWorkspace = cfg.CanWriteSharedFlowerWorkspace
+	svc.resolveExtensionSession = func(channel string) (*session.Meta, bool) { return &cloud, channel == cloud.ChannelID }
+	if err := cfg.SetFlowerWorkspaceAudience(cloud.CloudBinding.PublicID, 1); err != nil {
+		t.Fatal(err)
+	}
+	owner, err := NewUploadOwner(cloud.EndpointID, cloud.UserPublicID, cloud.ChannelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged, err := svc.CreateUploadStagingScope(t.Context(), owner, "cloud-create")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name, text = "workspace.txt", "from Cloud"
+	upload, err := svc.SaveUpload(t.Context(), SaveUploadRequest{Owner: owner, StagingScopeID: staged.StagingScopeID, StagingCapability: staged.Capability, UploadRequestID: "cloud-file", Reader: strings.NewReader(text), DisplayName: name, ExpectedContentSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(text))), ExpectedSizeBytes: int64(len(text)), DisplayNameSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(name)))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := svc.SendUserTurn(t.Context(), &cloud, SendUserTurnRequest{Create: &CreateThreadRequest{ClientRequestID: "cloud-create"}, Input: RunInput{Text: "From Cloud", Attachments: []RunAttachmentIn{{AttachmentID: upload.AttachmentID}}}, StagingScopeID: staged.StagingScopeID, StagingCapability: staged.Capability})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, meta := range []*session.Meta{&local, &cloud} {
+		list, err := svc.ListThreads(t.Context(), meta, 2, "")
+		if err != nil || len(list.Threads) != 1 || list.Threads[0].ThreadID != created.ThreadID {
+			t.Fatalf("%s list: %+v %v", meta.ChannelID, list, err)
+		}
+		opened, err := svc.OpenHistoryAttachment(t.Context(), meta, created.ThreadID, created.TurnID, upload.AttachmentID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(opened.FilePath); err != nil || string(data) != text {
+			t.Fatalf("attachment data differs: %v", err)
+		}
+	}
+	waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(created.ThreadID))
+	if _, err := svc.SendUserTurn(t.Context(), &local, SendUserTurnRequest{ThreadID: created.ThreadID, ClientRequestID: "local-reply", Input: RunInput{Text: "From direct"}}); err != nil {
+		t.Fatal(err)
+	}
+	for key, meta := range map[string]*session.Meta{"cloud-create": &cloud, "local-reply": &local} {
+		authority, err := svc.threadsDB.GetExecutionAuthority(t.Context(), key)
+		if err != nil || authority == nil || authority.EndpointID != meta.EndpointID || authority.UserPublicID != meta.UserPublicID || authority.ChannelID != meta.ChannelID {
+			t.Fatalf("execution attribution for %s: %+v %v", key, authority, err)
+		}
+	}
+	waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(created.ThreadID))
+	for _, meta := range []*session.Meta{&local, &cloud} {
+		history, err := svc.GetFlowerThreadHistory(t.Context(), meta, created.ThreadID, FlowerHistoryRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var transcripts []string
+		for _, item := range history.Current.Items {
+			if item.Kind == flruntime.ThreadItemAssistant && strings.HasPrefix(item.Text, "workspace-confirmation-") {
+				transcripts = append(transcripts, item.Text)
+			}
+		}
+		if len(transcripts) != 2 || transcripts[0] == transcripts[1] {
+			t.Fatalf("expected two distinct model replies on %s; got %v (failure: %+v)", meta.ChannelID, transcripts, history.Current.Failure)
+		}
+	}
+	request := flruntime.AgentRequest{ThreadID: identity.ThreadID(created.ThreadID), RequestKey: "cloud-create", TurnKind: "qualification"}
+	if _, err := svc.restoreFloretEffectRequest(t.Context(), request); err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := svc.prepareThreadEffect(&cloud, "cloud-create", RunStartRequest{ThreadID: created.ThreadID, Options: RunOptions{PermissionType: "approval_required"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	forked, err := svc.ForkThreadWithOptions(t.Context(), &cloud, created.ThreadID, ForkThreadRequest{ClientRequestID: "cloud-fork"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.RenameThread(t.Context(), &cloud, forked.ThreadID, "Shared fork"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{created.ThreadID, forked.ThreadID} {
+		if _, err := svc.SetThreadPinned(t.Context(), &cloud, id, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := svc.MovePinnedThread(t.Context(), &cloud, forked.ThreadID, created.ThreadID, "before"); err != nil {
+		t.Fatal(err)
+	}
+	for _, meta := range []*session.Meta{&cloud, &local} {
+		list, err := svc.ListThreads(t.Context(), meta, 5, "")
+		if err != nil || len(list.Threads) != 2 || list.Threads[0].ThreadID != forked.ThreadID || list.Threads[0].Title != "Shared fork" || list.Threads[0].PinRank <= list.Threads[1].PinRank {
+			t.Fatalf("pin order or title differs for %s: %+v %v", meta.ChannelID, list, err)
+		}
+	}
+	if err := cfg.SetFlowerHistoryAudience(cloud.CloudBinding.PublicID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.restoreFloretEffectRequest(t.Context(), request); err == nil {
+		t.Fatal("recovery executed against a downgraded audience")
+	}
+	if _, err := svc.buildThreadEffectAgent(t.Context(), prepared); !errors.Is(err, errRWXPermissionDenied) {
+		t.Fatalf("prepared model execution after downgrade: %v", err)
+	}
+	if _, _, err := prepared.builder.authorizeToolExecutionFromSnapshot(t.Context(), "call", "file_read"); !errors.Is(err, errRWXPermissionDenied) {
+		t.Fatalf("tool dispatch after downgrade: %v", err)
+	}
+	if _, err := svc.SendUserTurn(t.Context(), &cloud, SendUserTurnRequest{ThreadID: created.ThreadID, ClientRequestID: "revoked-reply", Input: RunInput{Text: "Denied"}}); err == nil {
+		t.Fatal("history-only audience continued a workspace turn")
+	}
+	if err := svc.RenameThread(t.Context(), &cloud, forked.ThreadID, "Denied"); err == nil {
+		t.Fatal("history-only audience changed the fork title")
+	}
+	if err := svc.DeleteThread(t.Context(), &cloud, forked.ThreadID, true); err == nil {
+		t.Fatal("history-only audience deleted the fork")
+	}
+	if err := svc.DeleteThread(t.Context(), &local, created.ThreadID, true); err != nil {
+		t.Fatal(err)
+	}
+	if authority, err := svc.threadsDB.GetExecutionAuthority(t.Context(), "cloud-create"); err != nil || authority != nil {
+		t.Fatalf("deleted thread retained Cloud execution authority: %v", err)
+	}
+	if _, err := svc.threadsDB.GetThreadOwnedUpload(t.Context(), cloud.EndpointID, created.ThreadID, upload.AttachmentID); err == nil {
+		t.Fatal("deleted thread retained its Cloud upload")
+	}
+	history, err := svc.GetFlowerThreadHistory(t.Context(), &cloud, forked.ThreadID, FlowerHistoryRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var turn string
+	for _, item := range history.Current.Items {
+		if len(item.Attachments) != 0 {
+			turn = item.TurnID.String()
+			break
+		}
+	}
+	opened, err := svc.OpenHistoryAttachment(t.Context(), &local, forked.ThreadID, turn, upload.AttachmentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(opened.FilePath); err != nil || string(data) != text {
+		t.Fatalf("fork did not retain original attachment: %v", err)
+	}
+	if err := cfg.SetFlowerWorkspaceAudience(cloud.CloudBinding.PublicID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteThread(t.Context(), &cloud, forked.ThreadID, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.threadsDB.GetThreadOwnedUpload(t.Context(), cloud.EndpointID, forked.ThreadID, upload.AttachmentID); err == nil {
+		t.Fatal("last fork deletion retained a reference")
+	}
+}
+
+func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
+	svc := newSendTurnTestServiceWithActivation(t, false, func(opts *Options) {
+		opts.WorkspaceRuntimeID = func() (string, error) { return "runtime-a", nil }
+	})
+	association := cloudfixture.Association("runtime-a", "cloud-a")
+	cfg := &config.Config{LocalEnvironmentPublicID: "runtime-a", CloudAssociation: association, CloudID: association.CloudID, CloudOrigin: association.CloudOrigin, AccessPointOrigin: association.RegionOrigin, EnvironmentID: "cloud-a", BindingGeneration: 1}
+	svc.canReadLocalFlowerHistory = cfg.CanReadLocalFlowerHistory
+	local := *testSendTurnMeta()
+	local.LocalAppSession = true
+	local.EndpointID, local.NamespacePublicID = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
+	cloud := *testSendTurnMeta()
+	cloud.EndpointID, cloud.NamespacePublicID = cfg.EnvironmentID, association.NamespacePublicID
+	cloud.ChannelID, cloud.UserPublicID = "cloud-channel", "cloud-viewer"
+	cloud.CloudBinding = association.Binding.BindingFence
+	for _, fixture := range []struct {
+		meta *session.Meta
+		name string
+	}{{&local, "local history"}, {&cloud, "Cloud history"}} {
+		if _, err := svc.CreateThread(t.Context(), fixture.meta, fixture.name, "", "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cloud.CanWrite, cloud.CanExecute = false, false
+	before, err := svc.ListThreads(t.Context(), &cloud, 20, "")
+	if err != nil || len(before.Threads) != 1 {
+		t.Fatalf("before grant: %+v, %v", before, err)
+	}
+	if err := cfg.SetFlowerHistoryAudience(association.Binding.PublicID, 1); err != nil {
+		t.Fatal(err)
+	}
+	shared, err := svc.ListThreads(t.Context(), &cloud, 20, "")
+	if err != nil || len(shared.Threads) != 2 {
+		t.Fatalf("after grant: %+v, %v", shared, err)
+	}
+	localList, err := svc.ListThreads(t.Context(), &local, 20, "")
+	if err != nil || len(localList.Threads) != 1 {
+		t.Fatalf("local history: %+v, %v", localList, err)
+	}
+	id := localList.Threads[0].ThreadID
+	readOnly, err := svc.GetThreadSummary(t.Context(), &cloud, id)
+	if err != nil || readOnly == nil || readOnly.ReadOnlyReason != "workspace_history_only" || readOnly.WorkingDir != "" || readOnly.ProjectDir != "" {
+		t.Fatalf("shared history presentation: %+v %v", readOnly, err)
+	}
+	if detail, err := svc.GetFlowerThreadDetail(t.Context(), &cloud, id); err != nil || detail != nil {
+		t.Fatalf("history-only audience received the internal execution view: %v", err)
+	}
+	if _, err := svc.GetTaskFiles(t.Context(), &cloud, id, ""); err == nil {
+		t.Fatal("history audience enumerated the thread's working files")
+	}
+	stream, err := svc.SubscribeFlowerLiveStream(t.Context(), &cloud, FlowerLiveStreamRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	seen := map[string]bool{}
+	for len(seen) < len(shared.Threads) {
+		frame := flowerBackpressureEnvelope(t, stream)
+		for _, row := range frame.Summaries {
+			seen[row.ThreadID] = true
+		}
+	}
+	if !seen[id] || !seen[before.Threads[0].ThreadID] {
+		t.Fatalf("wrong live baseline: %v", seen)
+	}
+	if err := svc.RenameThread(t.Context(), &local, id, "updated locally"); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		frame := flowerBackpressureEnvelope(t, stream)
+		if len(frame.Summaries) == 1 && frame.Summaries[0].ThreadID == id && frame.Summaries[0].Title == "updated locally" {
+			if frame.Summaries[0].ReadOnlyReason != "workspace_history_only" || frame.Summaries[0].WorkingDir != "" {
+				t.Fatal("live summary discarded the viewer's access scope")
+			}
+			break
+		}
+	}
+	owner, err := NewUploadOwner(local.EndpointID, local.UserPublicID, local.ChannelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staging, err := svc.CreateUploadStagingScope(t.Context(), owner, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const body, name = "shared after admission\n", "notes.txt"
+	upload, err := svc.SaveUpload(t.Context(), SaveUploadRequest{Owner: owner, StagingScopeID: staging.StagingScopeID, StagingCapability: staging.Capability, Reader: strings.NewReader(body), DisplayName: name, UploadRequestID: "attachment-evidence", ExpectedContentSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(body))), ExpectedSizeBytes: int64(len(body)), DisplayNameSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(name)))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.OpenHistoryAttachment(t.Context(), &cloud, id, "not-admitted", upload.AttachmentID); err == nil {
+		t.Fatal("history grant opened a staged upload")
+	}
+	receipt, err := svc.SendUserTurn(t.Context(), &local, SendUserTurnRequest{ThreadID: id, ClientRequestID: "local-shared-update", StagingScopeID: staging.StagingScopeID, StagingCapability: staging.Capability, Input: RunInput{Text: "test activity", Attachments: []RunAttachmentIn{{AttachmentID: upload.AttachmentID}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		frame := flowerBackpressureEnvelope(t, stream)
+		if frame.ThreadID == id && frame.FactsOnly && frame.Update != nil && frame.Update.TurnID.String() == receipt.TurnID {
+			break
+		}
+	}
+	if history, err := svc.GetFlowerThreadHistory(t.Context(), &cloud, id, FlowerHistoryRequest{}); err != nil || history.Thread.ThreadID != id || history.Thread.ReadOnlyReason != "workspace_history_only" {
+		t.Fatalf("open local history: %v", err)
+	}
+	controls, err := svc.GetFlowerThreadHistory(t.Context(), &cloud, id, FlowerHistoryRequest{ReadingTail: true})
+	if err != nil || controls.Thread.ReadOnlyReason != "workspace_history_only" || controls.Thread.StopScope != nil || controls.Thread.WaitingPrompt != nil || len(controls.Current.RestoredInputs) != 0 || len(controls.Current.Queue) != 0 || controls.Window.QueuedCount != nil || controls.Window.ChildCount != nil || controls.Window.ControlContinuations != nil {
+		t.Fatalf("shared reading controls exposed execution state: %v", err)
+	}
+	if _, err := svc.GetFlowerControlPage(t.Context(), &cloud, id, flruntime.ThreadReadingControlCursor{}); !errors.Is(err, flruntime.ErrThreadNotFound) {
+		t.Fatalf("shared controls did not enforce ownership: %v", err)
+	}
+	if _, err := svc.GetFlowerChildPage(t.Context(), &cloud, id, FlowerChildPageInput{}); !errors.Is(err, flruntime.ErrThreadNotFound) {
+		t.Fatalf("shared child page did not enforce ownership: %v", err)
+	}
+	pageInput := FlowerNodePageInput{Direction: flruntime.ThreadWindowBefore, Limit: 40}
+	page, err := svc.GetFlowerNodePage(t.Context(), &cloud, id, pageInput)
+	if err != nil || page.ThreadID.String() != id || len(page.Nodes) == 0 {
+		t.Fatalf("shared reading page unavailable: %v", err)
+	}
+	opened, err := svc.OpenHistoryAttachment(t.Context(), &cloud, id, receipt.TurnID, upload.AttachmentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(opened.FilePath); err != nil || string(data) != body {
+		t.Fatalf("downloaded attachment differs: %v", err)
+	}
+	if _, err := svc.OpenHistoryAttachment(t.Context(), &cloud, id, "another-turn", upload.AttachmentID); err == nil {
+		t.Fatal("attachment opened for another turn")
+	}
+	if _, err := svc.SendUserTurn(t.Context(), &cloud, SendUserTurnRequest{ThreadID: id, ClientRequestID: "read-only", Input: RunInput{Text: "continue"}}); err == nil {
+		t.Fatal("reader sent a turn")
+	}
+	first, err := svc.ListThreads(t.Context(), &cloud, 1, "")
+	if err != nil || first.NextCursor == "" {
+		t.Fatalf("page 1: %+v, %v", first, err)
+	}
+	other := cloud
+	other.ChannelID += "-new"
+	if _, err := svc.ListThreads(t.Context(), &other, 1, first.NextCursor); err == nil {
+		t.Fatal("cursor survived reconnect")
+	}
+	cfg.FlowerHistoryAudience = nil
+	if _, err := svc.GetFlowerNodePage(t.Context(), &cloud, id, pageInput); err == nil {
+		t.Fatal("reading page survived revocation")
+	}
+	if _, err := svc.OpenHistoryAttachment(t.Context(), &cloud, id, receipt.TurnID, upload.AttachmentID); err == nil {
+		t.Fatal("attachment survived revocation")
+	}
+	if _, err := stream.Next(t.Context()); err == nil {
+		t.Fatal("stream survived revocation")
+	}
+	if _, err := svc.ListThreads(t.Context(), &cloud, 1, first.NextCursor); err == nil {
+		t.Fatal("cursor survived revocation")
+	}
+	if row, err := svc.GetThreadSummary(t.Context(), &cloud, id); err != nil || row != nil {
+		t.Fatalf("revoked summary: %+v, %v", row, err)
+	}
+}

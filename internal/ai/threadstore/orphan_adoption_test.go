@@ -48,14 +48,19 @@ func TestCanonicalForkPublicationRollsBackWithoutUploadRetention(t *testing.T) {
 	}
 	defer store.Close()
 	settings := ThreadSettings{ThreadID: "thread_fork", EndpointID: "env_a", NamespacePublicID: "ns_a", ModelID: "provider/model", PermissionType: "full_access", WorkingDir: t.TempDir()}
-	if err := store.AdoptCanonicalRootWithUploads(t.Context(), settings, []string{"upl_missing"}); err == nil {
+	source := settings
+	source.ThreadID = "thread_source"
+	if err := store.AdoptCanonicalRootSettings(t.Context(), source); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AdoptCanonicalFork(t.Context(), settings, source.ThreadID, []ForkUpload{{ID: "upl_missing"}}); err == nil {
 		t.Fatal("published incomplete fork")
 	}
 	got, err := store.GetThreadSettingsByCanonicalThreadID(t.Context(), settings.ThreadID)
 	if err != nil || got != nil {
 		t.Fatalf("failed publication retained settings: %+v %v", got, err)
 	}
-	if err := store.AdoptCanonicalRootWithUploads(t.Context(), settings, nil); err != nil {
+	if err := store.AdoptCanonicalFork(t.Context(), settings, source.ThreadID, nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -25,6 +25,10 @@ func (c *cli) envCmd(args []string) int {
 		return c.envStatusCmd(args[1:], false)
 	case "diagnose":
 		return c.envStatusCmd(args[1:], true)
+	case "flower-scopes":
+		return c.envFlowerScopesCmd(args[1:])
+	case "flower-history-access":
+		return c.envFlowerHistoryAccessCmd(args[1:])
 	case "start", "stop", "restart", "update":
 		return c.envOperationCmd(strings.TrimSpace(strings.ToLower(args[0])), args[1:])
 	default:

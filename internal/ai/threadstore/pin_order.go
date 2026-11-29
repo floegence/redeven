@@ -149,14 +149,15 @@ func (s *Store) MovePinnedThreadInScope(ctx context.Context, endpointID, threadI
 }
 
 func readPinnedThreadOrderTx(ctx context.Context, tx *sql.Tx, endpointID string) ([]ThreadSettings, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT thread_id, pinned_at_unix_ms, pin_rank, settings_updated_at_unix_ms FROM ai_thread_settings WHERE endpoint_id = ? AND parent_thread_id = '' AND pinned_at_unix_ms > 0 ORDER BY pin_rank DESC, settings_created_at_unix_ms DESC, thread_id ASC`, endpointID)
+	rows, err := tx.QueryContext(ctx, `SELECT thread_id, namespace_public_id, pinned_at_unix_ms, pin_rank, settings_updated_at_unix_ms FROM ai_thread_settings WHERE endpoint_id = ? AND parent_thread_id = '' AND pinned_at_unix_ms > 0 ORDER BY pin_rank DESC, settings_created_at_unix_ms DESC, thread_id ASC`, endpointID)
 	if err != nil {
 		return nil, err
 	}
 	var ordered []ThreadSettings
 	for rows.Next() {
 		var item ThreadSettings
-		if err := rows.Scan(&item.ThreadID, &item.PinnedAtUnixMs, &item.PinRank, &item.SettingsUpdatedAtUnixMs); err != nil {
+		item.EndpointID = endpointID
+		if err := rows.Scan(&item.ThreadID, &item.NamespacePublicID, &item.PinnedAtUnixMs, &item.PinRank, &item.SettingsUpdatedAtUnixMs); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}

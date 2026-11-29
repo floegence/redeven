@@ -7072,8 +7072,10 @@ describe('EnvAppShell remote access gate', () => {
       expect(protocolSnapshot.state).toBe('connected');
       expect(host.textContent).toContain('Preparing secure session');
       expect(fetchLocalApiJSONMock).not.toHaveBeenCalled();
+      expect(pluginLifecycleMocks.loadInventoryProjection).not.toHaveBeenCalled();
       firstResume.resolve();
       await flushUntil(() => fetchLocalApiJSONMock.mock.calls.length === 1);
+      await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1);
       expect(fetchLocalApiJSONMock).toHaveBeenLastCalledWith(
         '/_redeven_proxy/api/ai/readiness',
         expect.objectContaining({ method: 'GET', signal: expect.any(AbortSignal) }),
@@ -7087,6 +7089,7 @@ describe('EnvAppShell remote access gate', () => {
       expect(fetchLocalApiJSONMock).toHaveBeenCalledTimes(1);
       replacementResume.resolve();
       await flushUntil(() => fetchLocalApiJSONMock.mock.calls.length === 2);
+      await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 2);
       retiredRead.resolve({ state: 'inspecting', retryable: false, safe_to_retry: false });
       await flushAsync();
       expect(fetchLocalApiJSONMock).toHaveBeenCalledTimes(2);

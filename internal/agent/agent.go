@@ -1164,6 +1164,7 @@ func (a *Agent) handleGrantNotifyForConfig(ctx context.Context, payload json.Raw
 	}
 
 	meta := n.SessionMeta
+	meta.CloudBinding = cloudBinding(cfg)
 	channelID := strings.TrimSpace(meta.ChannelID)
 	endpointID := strings.TrimSpace(meta.EndpointID)
 	floeApp := strings.TrimSpace(meta.FloeApp)

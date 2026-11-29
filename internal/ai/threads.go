@@ -445,7 +445,7 @@ func (s *Service) threadReasoningDefaults(ctx context.Context, meta *session.Met
 
 // GetThreadSummary reads canonical activity without loading conversation bodies.
 func (s *Service) GetThreadSummary(ctx context.Context, meta *session.Meta, threadID string) (*ThreadView, error) {
-	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
+	settings, err := s.historySettingsForRead(ctx, meta, threadID)
 	if err != nil || settings == nil {
 		return nil, err
 	}
@@ -456,6 +456,9 @@ func (s *Service) GetThreadSummary(ctx context.Context, meta *session.Meta, thre
 	view, err := s.threadViewFromSummary(ctx, settings, summary)
 	if err != nil {
 		return nil, err
+	}
+	if settings.EndpointID != meta.EndpointID {
+		limitSharedThreadMetadata(&view, s.writesSharedWorkspace(ctx, meta))
 	}
 	return &view, nil
 }
@@ -630,7 +633,7 @@ func (s *Service) unavailableThreadSummary(ctx context.Context, settings *thread
 	return view, nil
 }
 
-func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore.ThreadSettings, next string) (*ListThreadsResponse, error) {
+func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore.ThreadSettings, next string, viewer *session.Meta) (*ListThreadsResponse, error) {
 	typed, err := s.typedFloretRuntime()
 	if err != nil {
 		return nil, err
@@ -665,6 +668,7 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 		return nil, err
 	}
 	out := &ListThreadsResponse{Threads: make([]ThreadView, 0, len(list)), NextCursor: strings.TrimSpace(next)}
+	sharedWritable := viewer != nil && s.writesSharedWorkspace(ctx, viewer)
 	for _, row := range rows {
 		t := settings[row.ThreadID]
 		threadID := t.ThreadID
@@ -678,6 +682,9 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 				if settingsErr != nil {
 					return nil, settingsErr
 				}
+				if viewer != nil && t.EndpointID != viewer.EndpointID {
+					limitSharedThreadMetadata(&view, sharedWritable)
+				}
 				out.Threads = append(out.Threads, view)
 				continue
 			}
@@ -686,6 +693,9 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 		view, err := s.threadViewFromSummary(ctx, t, summary)
 		if err != nil {
 			return nil, fmt.Errorf("build thread %s summary: %w", threadID, err)
+		}
+		if viewer != nil && t.EndpointID != viewer.EndpointID {
+			limitSharedThreadMetadata(&view, sharedWritable)
 		}
 		out.Threads = append(out.Threads, view)
 	}
@@ -824,8 +834,12 @@ func (s *Service) buildThreadCreateSettings(ctx context.Context, meta *session.M
 		}
 	}
 	now := time.Now().UnixMilli()
+	endpoint, namespace := strings.TrimSpace(meta.EndpointID), strings.TrimSpace(meta.NamespacePublicID)
+	if req.pluginConversationID == "" && req.automationWork == nil && req.TessivenCanvasID == "" && req.managedSource == nil && req.pluginDraftID == "" && s.writesSharedWorkspace(ctx, meta) {
+		endpoint, namespace = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
+	}
 	return threadstore.ThreadSettings{
-		EndpointID: strings.TrimSpace(meta.EndpointID), NamespacePublicID: strings.TrimSpace(meta.NamespacePublicID),
+		EndpointID: endpoint, NamespacePublicID: namespace,
 		ModelID: modelID, ReasoningSelectionJSON: reasoningSelectionJSON, PermissionType: permissionTypeString(permissionType), WorkingDir: workingDir,
 		WorkingDirBound:         workingDir != "" && req.automationWork == nil && req.pluginDraftID == "" && req.managedSource == nil && req.pluginConversationID == "",
 		SettingsCreatedAtUnixMs: now, SettingsUpdatedAtUnixMs: now,
@@ -1056,7 +1070,10 @@ func (s *Service) RenameThread(ctx context.Context, meta *session.Meta, threadID
 		return err
 	}
 	threadID = strings.TrimSpace(threadID)
-	endpointID := strings.TrimSpace(meta.EndpointID)
+	endpointID, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return err
+	}
 	if threadID == "" {
 		return errors.New("missing thread_id")
 	}
@@ -1097,7 +1114,10 @@ func (s *Service) SetThreadPinned(ctx context.Context, meta *session.Meta, threa
 	if threadID == "" {
 		return nil, errors.New("missing thread_id")
 	}
-	endpointID := strings.TrimSpace(meta.EndpointID)
+	endpointID, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	db := s.threadsDB
 	s.mu.Unlock()
@@ -1107,7 +1127,7 @@ func (s *Service) SetThreadPinned(ctx context.Context, meta *session.Meta, threa
 	if err := s.requireEndpointThreadAuthority(ctx, endpointID, threadID); err != nil {
 		return nil, err
 	}
-	pinnedState, err := db.SetThreadPinnedInScope(ctx, endpointID, threadID, pinned, s.pluginPinScopeFilter(ctx))
+	pinnedState, err := db.SetThreadPinnedInScope(ctx, endpointID, threadID, pinned, s.workspacePinFilter(ctx, meta, endpointID))
 	if err != nil {
 		return nil, err
 	}
@@ -1133,8 +1153,15 @@ func (s *Service) MovePinnedThread(ctx context.Context, meta *session.Meta, thre
 	if threadID == "" || anchorID == "" || threadID == anchorID || (placement != "before" && placement != "after") {
 		return nil, errors.New("invalid pinned conversation position")
 	}
-	endpointID := strings.TrimSpace(meta.EndpointID)
+	endpointID, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return nil, err
+	}
 	for _, id := range []string{threadID, anchorID} {
+		other, err := s.writableThreadStorage(ctx, meta, id)
+		if err != nil || other != endpointID {
+			return nil, threadstore.ErrPinPositionConflict
+		}
 		if err := s.requireEndpointThreadAuthority(ctx, endpointID, id); err != nil {
 			return nil, err
 		}
@@ -1145,7 +1172,7 @@ func (s *Service) MovePinnedThread(ctx context.Context, meta *session.Meta, thre
 	if db == nil {
 		return nil, errors.New("threads store not ready")
 	}
-	changes, err := db.MovePinnedThreadInScope(ctx, endpointID, threadID, anchorID, placement, s.pluginPinScopeFilter(ctx))
+	changes, err := db.MovePinnedThreadInScope(ctx, endpointID, threadID, anchorID, placement, s.workspacePinFilter(ctx, meta, endpointID))
 	if err != nil {
 		return nil, err
 	}
@@ -1190,7 +1217,10 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	if sourceThreadID == "" {
 		return nil, errors.New("missing thread_id")
 	}
-	endpointID := strings.TrimSpace(meta.EndpointID)
+	endpointID, err := s.writableThreadStorage(ctx, meta, sourceThreadID)
+	if err != nil {
+		return nil, err
+	}
 	if endpointID == "" {
 		return nil, errors.New("invalid request")
 	}
@@ -1215,6 +1245,15 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	}
 	if source == nil {
 		return nil, sql.ErrNoRows
+	}
+	if endpointID != meta.EndpointID {
+		view, err := s.readCanonicalThreadState(ctx, sourceThreadID)
+		if err != nil {
+			return nil, err
+		}
+		if canonicalThreadBusy(view) || len(view.RestoredInputs) != 0 {
+			return nil, ErrThreadBusy
+		}
 	}
 	canvasID, err := s.tessivenThreadCanvas(ctxOrBackground(ctx), sourceThreadID)
 	if err != nil {
@@ -1318,7 +1357,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	forked.PinRank = 0
 	forked.SettingsCreatedAtUnixMs = now
 	forked.SettingsUpdatedAtUnixMs = now
-	uploadIDs, err := s.canonicalUploadIDs(ctxOrBackground(ctx), endpointID, current.ThreadID.String(), canonicalViewAttachments(current))
+	uploads, err := forkUploadDescriptors(canonicalViewAttachments(current))
 	if err != nil {
 		return nil, err
 	}
@@ -1328,7 +1367,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	if err := s.admitPluginFork(ctxOrBackground(ctx), meta, req, forked.ThreadID); err != nil {
 		return nil, err
 	}
-	if err := db.AdoptCanonicalRootWithUploads(ctxOrBackground(ctx), forked, uploadIDs); err != nil {
+	if err := db.AdoptCanonicalFork(ctxOrBackground(ctx), forked, sourceThreadID, uploads); err != nil {
 		return nil, err
 	}
 	if title != "" {
@@ -1743,7 +1782,10 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 			return pluginflower.ErrConflict
 		}
 	}
-	endpointID := strings.TrimSpace(meta.EndpointID)
+	endpointID, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return err
+	}
 	if endpointID == "" {
 		return errors.New("invalid request")
 	}
@@ -1807,6 +1849,9 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 		return err
 	}
 	if !canonicalDeleted && view.Activity == flruntime.ThreadActivityActive && !force {
+		return ErrThreadBusy
+	}
+	if !canonicalDeleted && meta.EndpointID != endpointID && canonicalThreadBusy(view) {
 		return ErrThreadBusy
 	}
 	requestKey := flruntime.RequestKey("delete:" + threadID)

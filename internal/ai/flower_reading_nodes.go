@@ -34,7 +34,7 @@ type flowerControlPage struct {
 }
 
 func (s *Service) GetFlowerControlPage(ctx context.Context, meta *session.Meta, thread string, cursor flruntime.ThreadReadingControlCursor) (flowerControlPage, error) {
-	_, scope, err := s.flowerNodeReader(ctx, meta, thread)
+	scope, err := s.ownedFlowerReadingScope(ctx, meta, thread)
 	if err != nil {
 		return flowerControlPage{}, err
 	}
@@ -64,7 +64,7 @@ type flowerChildPage struct {
 }
 
 func (s *Service) GetFlowerChildPage(ctx context.Context, meta *session.Meta, id string, input FlowerChildPageInput) (flowerChildPage, error) {
-	_, scope, err := s.flowerNodeReader(ctx, meta, id)
+	scope, err := s.ownedFlowerReadingScope(ctx, meta, id)
 	if err != nil {
 		return flowerChildPage{}, err
 	}
@@ -192,6 +192,14 @@ func flowerReadingScope(ctx context.Context, scope threadquery.Scope, threadID s
 		scope.Authority = pluginFlowerRequestKey(plugin.BindingID, threadID, string(encoded), scope.Authority)
 	}
 	return scope, nil
+}
+
+func (s *Service) ownedFlowerReadingScope(ctx context.Context, meta *session.Meta, threadID string) (threadquery.Scope, error) {
+	scope, err := s.ownedThreadQueryScope(ctx, meta, threadID)
+	if err != nil {
+		return scope, err
+	}
+	return flowerReadingScope(ctx, scope, threadID)
 }
 
 func (s *Service) GetFlowerNodePage(ctx context.Context, meta *session.Meta, threadID string, request FlowerNodePageInput) (flowerNodePage, error) {

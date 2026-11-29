@@ -367,10 +367,17 @@ LIMIT ?
 // ListRootThreadIDs freezes only product membership and navigation order.
 // Canonical summaries are read separately in bounded pages by the observer.
 func (s *Store) ListRootThreadIDs(ctx context.Context, endpointID, namespace string, maxBytes int) ([]string, error) {
+	return s.ListRootThreadIDsInScopes(ctx, endpointID, namespace, "", "", maxBytes)
+}
+
+func (s *Store) ListRootThreadIDsInScopes(ctx context.Context, endpointID, namespace, sharedEndpoint, sharedNamespace string, maxBytes int) ([]string, error) {
 	if s == nil || s.db == nil || ctx == nil || strings.TrimSpace(endpointID) == "" || strings.TrimSpace(namespace) == "" || maxBytes < 1 {
 		return nil, errors.New("invalid root identity inventory request")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM ai_thread_settings WHERE endpoint_id = ? AND namespace_public_id = ? AND parent_thread_id = '' ORDER BY pin_rank DESC, MAX(interaction_at_unix_ms, settings_created_at_unix_ms) DESC, thread_id ASC`, endpointID, namespace)
+	if (sharedEndpoint == "") != (sharedNamespace == "") {
+		return nil, errors.New("incomplete secondary root scope")
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM ai_thread_settings WHERE ((endpoint_id = ? AND namespace_public_id = ?) OR (? <> '' AND endpoint_id = ? AND namespace_public_id = ?)) AND parent_thread_id = '' ORDER BY pin_rank DESC, MAX(interaction_at_unix_ms, settings_created_at_unix_ms) DESC, thread_id ASC`, endpointID, namespace, sharedEndpoint, sharedEndpoint, sharedNamespace)
 	if err != nil {
 		return nil, err
 	}

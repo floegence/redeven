@@ -686,6 +686,21 @@ func (s *Store) GetThreadOwnedUpload(ctx context.Context, endpointID string, thr
 	return s.getOwnedUpload(ctx, endpointID, threadID, UploadRefKindThread, threadID, uploadID)
 }
 
+func (s *Store) GetCatalogThreadUpload(ctx context.Context, catalogEndpoint, threadID, uploadID string) (*UploadRecord, error) {
+	if s == nil || s.db == nil {
+		return nil, errors.New("store not initialized")
+	}
+	var endpoint string
+	err := s.db.QueryRowContext(ctxOrBackground(ctx), `SELECT r.endpoint_id FROM ai_upload_refs r
+JOIN ai_thread_settings t ON t.thread_id = r.target_id
+WHERE t.endpoint_id = ? AND t.thread_id = ? AND r.upload_id = ? AND r.ref_kind = ? AND r.ref_id = t.thread_id
+AND NOT EXISTS (SELECT 1 FROM ai_thread_settings other WHERE other.thread_id = t.thread_id AND other.endpoint_id <> t.endpoint_id)`, catalogEndpoint, threadID, uploadID, UploadRefKindThread).Scan(&endpoint)
+	if err != nil {
+		return nil, err
+	}
+	return s.GetThreadOwnedUpload(ctx, endpoint, threadID, uploadID)
+}
+
 func (s *Store) getOwnedUpload(ctx context.Context, endpointID string, threadID string, refKind string, refID string, uploadID string) (*UploadRecord, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("store not initialized")
@@ -760,6 +775,10 @@ WHERE endpoint_id = ? AND upload_id = ? AND owner_user_hash = ? AND state IN (?,
 }
 
 func bindUploadsToRefTx(ctx context.Context, tx *sql.Tx, endpointID string, targetID string, refKind string, refID string, uploadIDs []string, sourceRefKind string, sourceRefID string, expectedOwnerUserHash string) error {
+	return bindUploadsInCatalogTx(ctx, tx, endpointID, endpointID, targetID, refKind, refID, uploadIDs, sourceRefKind, sourceRefID, expectedOwnerUserHash)
+}
+
+func bindUploadsInCatalogTx(ctx context.Context, tx *sql.Tx, catalogEndpoint, endpointID string, targetID string, refKind string, refID string, uploadIDs []string, sourceRefKind string, sourceRefID string, expectedOwnerUserHash string) error {
 	endpointID = strings.TrimSpace(endpointID)
 	targetID = strings.TrimSpace(targetID)
 	refKind = normalizeUploadRefKind(refKind)
@@ -774,7 +793,7 @@ func bindUploadsToRefTx(ctx context.Context, tx *sql.Tx, endpointID string, targ
 	if endpointID == "" || targetID == "" || refKind == "" || refID == "" {
 		return errors.New("invalid request")
 	}
-	if err := requireThreadWritableTx(ctx, tx, endpointID, targetID); err != nil {
+	if err := requireThreadWritableTx(ctx, tx, catalogEndpoint, targetID); err != nil {
 		return err
 	}
 	if len(uploadIDs) == 0 {
@@ -879,11 +898,11 @@ WHERE endpoint_id = ? AND owner_user_hash = ? AND state = ?
 		if err := tx.QueryRowContext(ctx, `
 SELECT COUNT(1), COALESCE(SUM(size_bytes), 0)
 FROM ai_uploads u
-WHERE u.endpoint_id = ? AND u.state = ? AND u.upload_id IN (
+WHERE u.state = ? AND u.upload_id IN (
   SELECT DISTINCT r.upload_id FROM ai_upload_refs r
-	  WHERE r.endpoint_id = ? AND r.target_id = ? AND r.ref_kind = ?
+	  WHERE r.endpoint_id = u.endpoint_id AND r.target_id = ? AND r.ref_kind = ?
 	)
-	`, endpointID, UploadStateLive, endpointID, threadID, UploadRefKindThread).Scan(&count, &bytes); err != nil {
+	`, UploadStateLive, threadID, UploadRefKindThread).Scan(&count, &bytes); err != nil {
 			return err
 		}
 	default:

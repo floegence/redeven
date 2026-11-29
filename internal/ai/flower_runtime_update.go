@@ -362,11 +362,14 @@ func (subscriber *flowerLiveSubscriber) coalescesWorkspaceFacts(parentID string,
 func (s *Service) needsFlowerWorkspaceFacts(endpointID, parentID string, threadID identity.ThreadID, status flowerWorkspaceStreamStatus, streaming bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !streaming {
-		return s.flowerLiveSubscribersByEndpoint[endpointID] > 0
+	if !streaming && s.flowerLiveSubscribersByEndpoint[endpointID] > 0 {
+		return true
 	}
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if !subscriber.closed && subscriber.endpointID == endpointID {
+		if !subscriber.closed && (subscriber.endpointID == endpointID || endpointID == session.LocalEnvironmentEndpoint && parentID == "" && subscriber.sharedHistoryMeta != nil) {
+			if !streaming {
+				return true
+			}
 			if previous, ok := subscriber.workspaceFacts[threadID]; !ok || previous != status || !subscriber.coalescesWorkspaceFacts(parentID, threadID) {
 				return true
 			}
@@ -384,6 +387,7 @@ func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, upda
 	if !ok {
 		return
 	}
+	sharedRoot := parentID == "" && s.sharedHistoryEvent(endpointID, update.ThreadID.String(), audience)
 	// Global observation carries facts only. Reading subscriptions own all
 	// presentation and pending controls, including the open child panel.
 	facts := update
@@ -395,7 +399,7 @@ func (s *Service) broadcastFlowerRuntimeUpdate(endpointID, parentID string, upda
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if !subscriber.closed && subscriber.endpointID == endpointID && subscriber.acceptsPluginAudience(audience) {
+		if subscriber.receivesThreadEvent(endpointID, audience, sharedRoot) {
 			if streaming && subscriber.coalescesWorkspaceFacts(parentID, update.ThreadID) {
 				if previous, ok := subscriber.workspaceFacts[update.ThreadID]; ok && previous == status {
 					continue

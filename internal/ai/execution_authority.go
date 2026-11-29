@@ -36,7 +36,11 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 	if db == nil {
 		return errors.New("threads store not ready")
 	}
-	settings, err := db.GetThreadSettings(ctx, meta.EndpointID, threadID)
+	storageEndpoint, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return err
+	}
+	settings, err := db.GetThreadSettings(ctx, storageEndpoint, threadID)
 	if err != nil {
 		return err
 	}
@@ -44,8 +48,14 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 		return err
 	}
 	_, pluginInvocation := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
-	if len(requests) > 0 || pluginInvocation {
+	if len(requests) > 0 || pluginInvocation || storageEndpoint != meta.EndpointID {
 		frozen := frozenExecutionConfig{Options: RunOptions{PermissionType: permissionType}}
+		if storageEndpoint != meta.EndpointID {
+			if _, err := s.currentSharedWorkspaceSession(ctx, meta); err != nil {
+				return err
+			}
+			frozen.Workspace = &sharedWorkspaceExecution{StorageEndpoint: storageEndpoint, StorageNamespace: settings.NamespacePublicID, Binding: meta.CloudBinding, FloeApp: meta.FloeApp, CodeSpaceID: meta.CodeSpaceID, SessionKind: meta.SessionKind}
+		}
 		if len(requests) > 0 {
 			frozen.Model = requests[0].Model
 			frozen.Options = requests[0].Options

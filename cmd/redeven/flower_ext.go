@@ -14,7 +14,7 @@ import (
 )
 
 const flowerExtHelp = `Usage: redeven flower ext <query|change> --origin <Env App URL> --target <environment ID> [--session-file <path>]
-Use the stable Local Environment public ID for a Local UI entry (not env_local), or the admitted endpoint ID for a remote entry.
+Use the Runtime's persistent Local Environment public ID across direct, Gateway and Cloud entries.
 Read one JSON action from stdin. Print the versioned JSON response. Use HTTPS or explicit HTTP loopback.
 query: list (kind: plugin|skill|mcp), status (operation_id), skill_read (name).
 change: prepare, commit, catalog_fetch, plugin_set_enabled, mcp_save, mcp_check, skill_create, skill_edit, skill_import.
@@ -34,7 +34,7 @@ func (c *cli) flowerExtCmd(args []string) int {
 	}
 	fs := newCLIFlagSet("flower ext " + args[1])
 	origin := fs.String("origin", "", "Exact Env App origin")
-	target := fs.String("target", "", "Expected endpoint ID")
+	target := fs.String("target", "", "Expected persistent Runtime ID")
 	file := fs.String("session-file", "", "Origin-bound session credential file")
 	if e := parseCommandFlags(fs, args[2:]); e != nil || fs.NArg() != 0 {
 		writeText(c.stderr, flowerExtHelp)

@@ -189,6 +189,10 @@ func (s *Service) SendUserTurn(ctx context.Context, meta *session.Meta, req Send
 	if threadID == "" {
 		return SendUserTurnResponse{}, errors.New("invalid request")
 	}
+	endpointID, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return SendUserTurnResponse{}, err
+	}
 	if err := s.requireEndpointThreadAuthority(ctx, endpointID, threadID); err != nil {
 		return SendUserTurnResponse{}, err
 	}
@@ -233,8 +237,15 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		return SendUserTurnResponse{}, true, err
 	}
 	defer unlockCanvas()
+	storageEndpoint, err := s.writableThreadStorage(ctx, meta, req.ThreadID)
+	if err != nil {
+		return SendUserTurnResponse{}, true, err
+	}
+	if storageEndpoint != meta.EndpointID && (req.SubmissionMode == "steer" || req.Input.StructuredResponse != nil || len(req.Input.SecretAnswers) != 0) {
+		return SendUserTurnResponse{}, true, errRWXPermissionDenied
+	}
 	executionKey := strings.TrimSpace(req.ClientRequestID)
-	opKey := runThreadKey(strings.TrimSpace(meta.EndpointID), strings.TrimSpace(req.ThreadID)) + "\x00" + executionKey
+	opKey := runThreadKey(storageEndpoint, strings.TrimSpace(req.ThreadID)) + "\x00" + executionKey
 	operation := &typedSendOperation{done: make(chan struct{})}
 	for {
 		s.typedSendMu.Lock()
@@ -255,7 +266,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	}
 	finish := func(resp SendUserTurnResponse, err error) (SendUserTurnResponse, bool, error) {
 		if err == nil && !req.automationInternal {
-			s.recordSidebarInteraction(ctx, meta.EndpointID, resp.ThreadID, executionKey, 0)
+			s.recordSidebarInteraction(ctx, storageEndpoint, resp.ThreadID, executionKey, 0)
 		}
 		s.typedSendMu.Lock()
 		close(operation.done)
@@ -268,7 +279,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	} else if found {
 		return finish(existing, nil)
 	}
-	_, settings, unlockSettings, err := s.lockCanonicalThreadSettingsMutation(ctx, strings.TrimSpace(meta.EndpointID), req.ThreadID)
+	_, settings, unlockSettings, err := s.lockCanonicalThreadSettingsMutation(ctx, storageEndpoint, req.ThreadID)
 	if err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
@@ -300,7 +311,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		if db == nil {
 			return finish(SendUserTurnResponse{}, errors.New("threads store not ready"))
 		}
-		if err := db.ClaimStagedUploadsToThread(ctx, meta.EndpointID, req.ThreadID, prepared.UploadIDs, prepared.AttachmentClaimPolicy, *prepared.StagingScope, false); err != nil {
+		if err := db.ClaimStagedUploadsToThread(ctx, storageEndpoint, req.ThreadID, prepared.UploadIDs, prepared.AttachmentClaimPolicy, *prepared.StagingScope, false); err != nil {
 			return finish(SendUserTurnResponse{}, err)
 		}
 	}
@@ -474,7 +485,16 @@ func simpleTypedTurnInput(input RunInput) (flruntime.TurnInput, bool, error) {
 }
 
 func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (*run, error) {
-	settings, err := s.threadSettingsForRead(ctx, meta, req.ThreadID)
+	endpoint, err := s.writableThreadStorage(ctx, meta, req.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	var settings *threadstore.ThreadSettings
+	if endpoint == meta.EndpointID {
+		settings, err = s.threadSettingsForRead(ctx, meta, req.ThreadID)
+	} else {
+		settings, err = s.ordinaryLocalRoot(ctx, req.ThreadID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -498,6 +518,7 @@ func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta,
 	if err != nil {
 		return nil, err
 	}
+	hostCapabilities.catalogEndpointID = endpoint
 	skills, mcp, err := s.threadExtensionManagers(ctx, meta, hostCapabilities.authorityThreadID, settings.ParentThreadID)
 	if err != nil {
 		return nil, err
@@ -535,6 +556,9 @@ func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req S
 			return SendUserTurnResponse{}, false, readErr
 		}
 		if authority != nil {
+			if authority.ThreadID != threadID || authority.EndpointID != meta.EndpointID || authority.NamespacePublicID != meta.NamespacePublicID || authority.UserPublicID != meta.UserPublicID {
+				return SendUserTurnResponse{}, true, ErrTurnIdempotencyConflict
+			}
 			var frozen frozenExecutionConfig
 			if authority.ExecutionConfigJSON != "" {
 				if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen); err != nil {

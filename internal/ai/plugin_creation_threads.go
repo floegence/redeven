@@ -22,7 +22,7 @@ func (s *Service) executionWorkingDir(ctx context.Context, meta *session.Meta, s
 			return "", err
 		}
 		if authority != nil {
-			if authority.ThreadID != settings.ThreadID || authority.EndpointID != settings.EndpointID {
+			if authority.ThreadID != settings.ThreadID || meta == nil || authority.EndpointID != meta.EndpointID || authority.NamespacePublicID != meta.NamespacePublicID || authority.UserPublicID != meta.UserPublicID {
 				return "", threadstore.ErrExecutionAuthorityConflict
 			}
 		}
@@ -97,7 +97,15 @@ func (s *Service) ordinaryThreadSettings(ctx context.Context, list []threadstore
 	}
 	out := make([]threadstore.ThreadSettings, 0, len(list))
 	for _, item := range list {
-		canvasID, err := s.tessivenThreadCanvas(ctx, item.ThreadID)
+		var canvasID string
+		var err error
+		if s.tessiven != nil {
+			if item.ParentThreadID == "" {
+				canvasID, err = s.tessiven.FlowerThreadCanvas(ctx, item.ThreadID)
+			} else {
+				canvasID, err = s.tessivenThreadCanvas(ctx, item.ThreadID)
+			}
+		}
 		if err != nil {
 			return nil, err
 		}

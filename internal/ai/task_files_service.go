@@ -49,7 +49,7 @@ func (s *Service) GetTaskFiles(ctx context.Context, meta *session.Meta, threadID
 
 func (s *Service) deliveredTaskFiles(ctx context.Context, meta *session.Meta, threadID, cursor string) (FlowerTaskFiles, error) {
 	out := FlowerTaskFiles{Files: []FlowerDeliveredFile{}, Working: []FlowerWorkingFile{}}
-	scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+	scope, err := s.ownedThreadQueryScope(ctx, meta, threadID)
 	if err != nil {
 		return out, err
 	}
@@ -65,7 +65,7 @@ func (s *Service) deliveredTaskFiles(ctx context.Context, meta *session.Meta, th
 		var content strings.Builder
 		input := threadquery.ReadInput{Ref: record.Ref}
 		for {
-			scope, err = s.flowerHistoryScope(ctx, meta, threadID)
+			scope, err = s.ownedThreadQueryScope(ctx, meta, threadID)
 			if err != nil {
 				return out, err
 			}
@@ -128,7 +128,7 @@ func (s *Service) deliveredTaskFiles(ctx context.Context, meta *session.Meta, th
 }
 
 func (s *Service) withWorkingFiles(ctx context.Context, meta *session.Meta, threadID string, out FlowerTaskFiles) (FlowerTaskFiles, error) {
-	scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+	scope, err := s.ownedThreadQueryScope(ctx, meta, threadID)
 	if err != nil {
 		return out, err
 	}
@@ -156,12 +156,12 @@ func (s *Service) withWorkingFiles(ctx context.Context, meta *session.Meta, thre
 	if err != nil {
 		return out, err
 	}
-	out.CanClean = meta.CanWrite && meta.CanExecute && !canonicalThreadBusy(current) && !s.taskFilesBusy(meta.EndpointID, threadID)
 	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
 	if err != nil {
 		return out, err
 	}
 	if settings != nil {
+		out.CanClean = meta.CanWrite && meta.CanExecute && !canonicalThreadBusy(current) && !s.taskFilesBusy(meta.EndpointID, threadID)
 		cwd, e := s.executionProjectDir(ctx, meta, settings)
 		if e == nil {
 			if realCwd, e := filepath.EvalSymlinks(cwd); e == nil {
@@ -260,7 +260,7 @@ func (s *Service) taskFilesProcessesBusy(endpoint, thread string) bool {
 	defer manager.mu.Unlock()
 	for _, p := range manager.processes {
 		p.mu.Lock()
-		busy := p.endpointID == endpoint && p.threadID == thread && !p.reaped
+		busy := p.catalogEndpointID == endpoint && p.threadID == thread && !p.reaped
 		p.mu.Unlock()
 		if busy {
 			return true
@@ -272,8 +272,12 @@ func (s *Service) CleanTaskFiles(ctx context.Context, meta *session.Meta, thread
 	if err := requireRWX(meta); err != nil {
 		return err
 	}
-	if _, err := s.flowerHistoryScope(ctx, meta, threadID); err != nil {
+	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
+	if err != nil {
 		return err
+	}
+	if settings == nil {
+		return flruntime.ErrThreadNotFound
 	}
 	s.taskFiles.mu.Lock()
 	defer s.taskFiles.mu.Unlock()
@@ -304,7 +308,7 @@ func (s *Service) CleanTaskFiles(ctx context.Context, meta *session.Meta, thread
 
 // OpenTaskFile reauthorizes each read and pins the owned root before opening bytes.
 func (s *Service) OpenTaskFile(ctx context.Context, meta *session.Meta, threadID, path string, working bool) (*os.File, error) {
-	if _, err := s.flowerHistoryScope(ctx, meta, threadID); err != nil {
+	if _, err := s.ownedThreadQueryScope(ctx, meta, threadID); err != nil {
 		return nil, err
 	}
 	if !filepath.IsAbs(path) {
@@ -382,7 +386,7 @@ func (s *Service) deleteTaskFiles(ctx context.Context, endpoint, thread string) 
 		var processes []*terminalProcess
 		for _, p := range manager.processes {
 			p.mu.Lock()
-			match := p.endpointID == endpoint && p.threadID == thread
+			match := p.catalogEndpointID == endpoint && p.threadID == thread
 			p.mu.Unlock()
 			if match {
 				processes = append(processes, p)

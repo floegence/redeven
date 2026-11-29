@@ -290,43 +290,46 @@ type flowerLiveCurrentEncodingDiagnostics struct {
 }
 
 type flowerLiveSubscriber struct {
-	canStop            bool
-	workspaceFacts     map[identity.ThreadID]flowerWorkspaceStreamStatus
-	reader             *FlowerLiveStreamSubscription
-	parkedEvents       *temporaryEventCursor // guarded by Service.mu
-	namespacePublicID  string
-	history            flowerHistoryInterest
-	subagentHistory    flowerHistoryInterest
-	observerID         string
-	observerContext    context.Context
-	observerCancel     context.CancelFunc
-	observerStop       func() bool
-	pluginValidate     func(context.Context) error
-	baselineThreadIDs  []string
-	baselineArrayBytes int
-	viewerMu           sync.Mutex
-	viewerRevision     uint64
-	viewerRequest      ComputerViewerRequest
-	viewerCancel       context.CancelFunc
-	viewerStop         func()
-	id                 uint64
-	endpointID         string
-	userPublicID       string
-	queue              []*flowerLiveEncodedBatch
-	media              chan *flowerLiveEncodedBatch
-	queuedBytes        int
-	mediaBytes         int
-	initializing       bool
-	baselineReading    bool
-	initial            []*flowerLiveEncodedBatch
-	covered            map[flowerLiveRoute]uint64
-	pressureLoggedAt   time.Time
-	active             *flowerLiveEncodedBatch
-	activeIndex        int
-	activeAccounted    bool
-	wake               chan struct{}
-	closeErr           error
-	closed             bool
+	sharedHistoryMeta    *session.Meta
+	sharedWorkspaceWrite bool
+	channelID            string
+	canStop              bool
+	workspaceFacts       map[identity.ThreadID]flowerWorkspaceStreamStatus
+	reader               *FlowerLiveStreamSubscription
+	parkedEvents         *temporaryEventCursor // guarded by Service.mu
+	namespacePublicID    string
+	history              flowerHistoryInterest
+	subagentHistory      flowerHistoryInterest
+	observerID           string
+	observerContext      context.Context
+	observerCancel       context.CancelFunc
+	observerStop         func() bool
+	pluginValidate       func(context.Context) error
+	baselineThreadIDs    []string
+	baselineArrayBytes   int
+	viewerMu             sync.Mutex
+	viewerRevision       uint64
+	viewerRequest        ComputerViewerRequest
+	viewerCancel         context.CancelFunc
+	viewerStop           func()
+	id                   uint64
+	endpointID           string
+	userPublicID         string
+	queue                []*flowerLiveEncodedBatch
+	media                chan *flowerLiveEncodedBatch
+	queuedBytes          int
+	mediaBytes           int
+	initializing         bool
+	baselineReading      bool
+	initial              []*flowerLiveEncodedBatch
+	covered              map[flowerLiveRoute]uint64
+	pressureLoggedAt     time.Time
+	active               *flowerLiveEncodedBatch
+	activeIndex          int
+	activeAccounted      bool
+	wake                 chan struct{}
+	closeErr             error
+	closed               bool
 }
 
 // Only immutable public bytes and bounded routing metadata survive encoding.
@@ -391,6 +394,12 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 		}
 	}
 
+	var sharedMeta *session.Meta
+	if s.readsSharedLocalRoots(ctx, meta) {
+		copy := *meta
+		sharedMeta = &copy
+	}
+	sharedWrite := sharedMeta != nil && s.writesSharedWorkspace(ctx, meta)
 	s.mu.Lock()
 	if s.flowerRuntimeUpdatesUnavailable {
 		s.mu.Unlock()
@@ -409,6 +418,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	s.flowerLiveSubscriberSeq++
 	observerContext, observerCancel := context.WithCancel(ctxOrBackground(ctx))
 	subscriber := &flowerLiveSubscriber{
+		sharedHistoryMeta: sharedMeta, sharedWorkspaceWrite: sharedWrite, channelID: meta.ChannelID,
 		canStop:    requireRWX(meta) == nil,
 		observerID: rand.Text(), observerContext: observerContext, observerCancel: observerCancel,
 		id: s.flowerLiveSubscriberSeq, endpointID: endpointID, userPublicID: userPublicID, namespacePublicID: meta.NamespacePublicID,
@@ -426,7 +436,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	s.mu.Unlock()
 
 	if s.threadsDB != nil {
-		ids, err := s.flowerLiveBaselineThreadIDs(observerContext, endpointID, meta.NamespacePublicID)
+		ids, err := s.flowerLiveBaselineThreadIDs(observerContext, endpointID, meta.NamespacePublicID, sharedMeta != nil)
 		if err == nil && s.pluginCreation != nil {
 			managed, lookupErr := s.pluginCreation.Store.ManagedThreadIDs(observerContext, endpointID, ids)
 			err = lookupErr
@@ -507,11 +517,19 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 			if err != nil {
 				return err
 			}
-			if item != nil && item.ParentThreadID == "" && item.NamespacePublicID == subscriber.namespacePublicID {
+			expectedNamespace := subscriber.namespacePublicID
+			if item == nil && subscriber.sharedHistoryMeta != nil {
+				item, err = s.sharedLocalRootForRead(ctx, subscriber.sharedHistoryMeta, id)
+				if err != nil {
+					return err
+				}
+				expectedNamespace = session.LocalEnvironmentNamespace
+			}
+			if item != nil && item.ParentThreadID == "" && item.NamespacePublicID == expectedNamespace {
 				settings = append(settings, *item)
 			}
 		}
-		page, err := s.threadListFromSettings(ctx, settings, "")
+		page, err := s.threadListFromSettings(ctx, settings, "", subscriber.sharedHistoryMeta)
 		if err != nil {
 			return err
 		}
@@ -667,13 +685,28 @@ func (s *Service) publishFlowerLiveSummary(endpointID string, summary ThreadView
 	s.flowerLiveMetrics.encodeNanoseconds.Add(uint64(time.Since(encodeStartedAt)))
 	s.flowerLiveMetrics.batchEncoded(1, len(batch.data))
 	fanoutStartedAt := time.Now()
+	sharedRoot := s.sharedHistoryEvent(endpointID, summary.ThreadID, audience)
+	var sharedReadBatch, sharedWriteBatch *flowerLiveEncodedBatch
+	if sharedRoot {
+		limitSharedThreadMetadata(&summary, true)
+		sharedWriteBatch = newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: []ThreadView{summary}})
+		limitSharedThreadMetadata(&summary, false)
+		sharedReadBatch = newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: []ThreadView{summary}})
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.endpointID != endpointID || subscriber.closed || !subscriber.acceptsPluginAudience(audience) {
+		if !subscriber.receivesThreadEvent(endpointID, audience, sharedRoot) {
 			continue
 		}
-		enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
+		selected := batch
+		if subscriber.endpointID != endpointID {
+			selected = sharedReadBatch
+			if subscriber.sharedWorkspaceWrite {
+				selected = sharedWriteBatch
+			}
+		}
+		enqueueFlowerLiveSubscriberLocked(s, subscriber, selected)
 	}
 	s.flowerLiveMetrics.fanoutNanoseconds.Add(uint64(time.Since(fanoutStartedAt)))
 }
@@ -1144,6 +1177,15 @@ func (s *FlowerLiveStreamSubscription) resolveFlowerLiveRefresh(ctx context.Cont
 	if err != nil {
 		return errors.Join(ErrFlowerLiveSync, err)
 	}
+	if meta := s.subscriber.sharedHistoryMeta; meta != nil {
+		settings, err := s.service.historySettingsForRead(s.subscriber.observerContext, meta, marker.route.threadID)
+		if err != nil || settings == nil {
+			return ErrFlowerLiveSync
+		}
+		if settings.EndpointID != meta.EndpointID {
+			limitSharedHistoryView(&current)
+		}
+	}
 	envelope := FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, ThreadID: marker.route.wireID}
 	if marker.route.subagent {
 		envelope.SubagentCurrent = &current
@@ -1296,7 +1338,7 @@ func (service *Service) fenceFlowerLiveEndpoint(endpointID string) {
 	service.mu.Lock()
 	defer service.mu.Unlock()
 	for _, subscriber := range service.flowerLiveSubscribers {
-		if subscriber.endpointID == endpointID {
+		if subscriber.endpointID == endpointID || endpointID == session.LocalEnvironmentEndpoint && subscriber.sharedHistoryMeta != nil {
 			closeFlowerLiveSubscriberLocked(service, subscriber, flowerLiveSubscriberCloseSummaryRefresh)
 		}
 	}
@@ -1334,6 +1376,10 @@ func (s *FlowerLiveStreamSubscription) Next(ctx context.Context) (*FlowerLiveStr
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		if meta := s.subscriber.sharedHistoryMeta; meta != nil && (!s.service.readsSharedLocalRoots(s.subscriber.observerContext, meta) || s.subscriber.sharedWorkspaceWrite != s.service.writesSharedWorkspace(s.subscriber.observerContext, meta)) {
+			s.Close()
+			return nil, errReadPermissionDenied
 		}
 		s.service.mu.Lock()
 		subscriber := s.subscriber

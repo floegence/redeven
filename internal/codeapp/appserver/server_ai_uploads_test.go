@@ -66,6 +66,37 @@ type uploadRouteStagingScope struct {
 	Capability     string
 }
 
+func TestReadOnlyUploadRouteAdmitsOnlyHistoricalDownloads(t *testing.T) {
+	srv, origin, _ := newUploadRouteServer(t)
+	resolve := srv.resolveSessionMeta
+	srv.resolveSessionMeta = func(id string) (*session.Meta, bool) {
+		meta, ok := resolve(id)
+		if !ok {
+			return nil, false
+		}
+		reader := *meta
+		reader.CanWrite, reader.CanExecute = false, false
+		return &reader, true
+	}
+	const base = "/_redeven_proxy/api/ai/uploads/upl_sample"
+	for _, tc := range []struct {
+		method, query string
+		status        int
+	}{
+		{http.MethodGet, "?thread_id=thread&turn_id=turn", http.StatusNotFound},
+		{http.MethodHead, "?thread_id=thread&turn_id=turn", http.StatusNotFound},
+		{http.MethodGet, "", http.StatusForbidden},
+		{http.MethodGet, "?thread_id=thread&queue_id=queue", http.StatusForbidden},
+		{http.MethodGet, "/long_text?thread_id=thread&turn_id=turn", http.StatusForbidden},
+		{http.MethodDelete, "?thread_id=thread&turn_id=turn", http.StatusForbidden},
+	} {
+		response := performServerRequest(srv, tc.method, base+tc.query, origin, "")
+		if response.Code != tc.status {
+			t.Errorf("%s %s: status %d, want %d", tc.method, tc.query, response.Code, tc.status)
+		}
+	}
+}
+
 func createUploadRouteStagingScope(t *testing.T, srv *Server, origin, threadID string) uploadRouteStagingScope {
 	t.Helper()
 	response := performServerRequest(srv, http.MethodPost, "/_redeven_proxy/api/ai/upload-staging-scopes", origin, `{"target_id":"`+threadID+`"}`)

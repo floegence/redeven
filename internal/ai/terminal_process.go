@@ -55,24 +55,25 @@ type terminalProcessManager struct {
 }
 
 type terminalProcessStartRequest struct {
-	ReadOverview  func(context.Context, int) (string, *threadquery.ContentRange, error)
-	CaptureOutput func(string) (flruntime.ToolOutputRetention, error)
-	ReadOutput    func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
-	OutputRef     string
-	Complete      func(*terminalProcess) error
-	ProcessID     string
-	EndpointID    string
-	ThreadID      string
-	RunID         string
-	TurnID        string
-	ToolID        string
-	ToolName      string
-	Command       string
-	Description   string
-	Stdin         string
-	CwdAbs        string
-	Shell         string
-	Env           []string
+	ReadOverview      func(context.Context, int) (string, *threadquery.ContentRange, error)
+	CaptureOutput     func(string) (flruntime.ToolOutputRetention, error)
+	ReadOutput        func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
+	OutputRef         string
+	Complete          func(*terminalProcess) error
+	ProcessID         string
+	EndpointID        string
+	CatalogEndpointID string
+	ThreadID          string
+	RunID             string
+	TurnID            string
+	ToolID            string
+	ToolName          string
+	Command           string
+	Description       string
+	Stdin             string
+	CwdAbs            string
+	Shell             string
+	Env               []string
 }
 
 type terminalProcessReadRequest struct {
@@ -143,6 +144,7 @@ type terminalProcess struct {
 	manager              *terminalProcessManager
 	id                   string
 	endpointID           string
+	catalogEndpointID    string
 	threadID             string
 	runID                string
 	turnID               string
@@ -253,26 +255,27 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 	proc := &terminalProcess{
 		captureOutput: req.CaptureOutput, readOutput: req.ReadOutput, readOverview: req.ReadOverview, outputRef: req.OutputRef,
 		complete: req.Complete, initialResultReady: make(chan struct{}), completionDone: make(chan struct{}),
-		manager:         m,
-		id:              processID,
-		endpointID:      strings.TrimSpace(req.EndpointID),
-		threadID:        strings.TrimSpace(req.ThreadID),
-		runID:           strings.TrimSpace(req.RunID),
-		turnID:          strings.TrimSpace(req.TurnID),
-		toolID:          strings.TrimSpace(req.ToolID),
-		toolName:        firstNonEmptyString(req.ToolName, "terminal_exec"),
-		command:         command,
-		description:     strings.TrimSpace(req.Description),
-		cwd:             cwd,
-		cmd:             cmd,
-		waitForExit:     terminalExecExitWaiter(cmd),
-		tty:             tty,
-		readDone:        make(chan struct{}),
-		reapedDone:      make(chan struct{}),
-		workloadRelease: release,
-		startedAt:       time.Now(),
-		status:          terminalProcessStatusRunning,
-		exitCode:        0,
+		manager:           m,
+		id:                processID,
+		endpointID:        strings.TrimSpace(req.EndpointID),
+		catalogEndpointID: firstNonEmptyString(req.CatalogEndpointID, req.EndpointID),
+		threadID:          strings.TrimSpace(req.ThreadID),
+		runID:             strings.TrimSpace(req.RunID),
+		turnID:            strings.TrimSpace(req.TurnID),
+		toolID:            strings.TrimSpace(req.ToolID),
+		toolName:          firstNonEmptyString(req.ToolName, "terminal_exec"),
+		command:           command,
+		description:       strings.TrimSpace(req.Description),
+		cwd:               cwd,
+		cmd:               cmd,
+		waitForExit:       terminalExecExitWaiter(cmd),
+		tty:               tty,
+		readDone:          make(chan struct{}),
+		reapedDone:        make(chan struct{}),
+		workloadRelease:   release,
+		startedAt:         time.Now(),
+		status:            terminalProcessStatusRunning,
+		exitCode:          0,
 	}
 	proc.cond = sync.NewCond(&proc.mu)
 

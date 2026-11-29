@@ -12,8 +12,9 @@ import (
 )
 
 type sidebarPageScope struct {
-	endpoint, namespace, user string
-	plugin                    pluginConversationScope
+	endpoint, namespace, user, channel string
+	sharedLocal                        bool
+	plugin                             pluginConversationScope
 }
 
 type sidebarPageSnapshot struct {
@@ -62,12 +63,16 @@ func (s *Service) rememberSidebarPage(page sidebarPageSnapshot) (string, error) 
 
 func (s *Service) sidebarPage(ctx context.Context, meta *session.Meta, limit int, cursor string) (*ListThreadsResponse, error) {
 	plugin, _ := pluginScope(ctx)
-	scope := sidebarPageScope{meta.EndpointID, meta.NamespacePublicID, meta.UserPublicID, plugin}
+	scope := sidebarPageScope{endpoint: meta.EndpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, sharedLocal: s.readsSharedLocalRoots(ctx, meta)}
 	var page sidebarPageSnapshot
 	var position int
 	var key string
 	if cursor == "" {
-		ids, err := s.threadsDB.ListRootThreadIDs(ctx, scope.endpoint, scope.namespace, flowerLiveEnvelopeByteLimit)
+		sharedEndpoint, sharedNamespace := "", ""
+		if scope.sharedLocal {
+			sharedEndpoint, sharedNamespace = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
+		}
+		ids, err := s.threadsDB.ListRootThreadIDsInScopes(ctx, scope.endpoint, scope.namespace, sharedEndpoint, sharedNamespace, flowerLiveEnvelopeByteLimit)
 		if err != nil {
 			return nil, err
 		}
@@ -94,7 +99,15 @@ func (s *Service) sidebarPage(ctx context.Context, meta *session.Meta, limit int
 			if err != nil {
 				return nil, err
 			}
-			if item != nil && item.ParentThreadID == "" && item.NamespacePublicID == scope.namespace {
+			expectedNamespace := scope.namespace
+			if item == nil && scope.sharedLocal {
+				item, err = s.threadsDB.GetThreadSettings(ctx, session.LocalEnvironmentEndpoint, id)
+				if err != nil {
+					return nil, err
+				}
+				expectedNamespace = session.LocalEnvironmentNamespace
+			}
+			if item != nil && item.ParentThreadID == "" && item.NamespacePublicID == expectedNamespace {
 				batch = append(batch, *item)
 			}
 		}
@@ -125,5 +138,5 @@ func (s *Service) sidebarPage(ctx context.Context, meta *session.Meta, limit int
 		}
 		nextCursor = key + "." + strconv.Itoa(next)
 	}
-	return s.threadListFromSettings(ctx, visible, nextCursor)
+	return s.threadListFromSettings(ctx, visible, nextCursor, meta)
 }

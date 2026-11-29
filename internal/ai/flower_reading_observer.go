@@ -79,10 +79,6 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 			view.RestoredInputs = controls.Restored
 		}
 	}
-	window.computerEvidence, err = s.flowerHistoryComputerEvidence(ctx, scope, view, window)
-	if err != nil {
-		return empty, nil, nil, err
-	}
 	summary.Attention, summary.Cancellation, summary.Failure, summary.RunProgress = view.Attention, view.Cancellation, view.Failure, view.RunProgress
 	_, settings, err := s.flowerHistoryAccess(ctx, meta, id.String())
 	if err != nil {
@@ -90,6 +86,16 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 	}
 	if parent != "" && settings.ParentThreadID != parent {
 		return empty, nil, nil, sql.ErrNoRows
+	}
+	if settings.EndpointID != meta.EndpointID {
+		limitSharedHistoryView(&view)
+		window.ChildCount, window.QueuedCount, window.ControlContinuations = nil, nil, nil
+		window.hasStopCandidate, summary.QueueCount = false, 0
+	} else {
+		window.computerEvidence, err = s.flowerHistoryComputerEvidence(ctx, scope, view, window)
+		if err != nil {
+			return empty, nil, nil, err
+		}
 	}
 	accepted = true
 	return view, window, sub, nil

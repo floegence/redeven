@@ -1,6 +1,10 @@
 package session
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
+)
 
 // LocalEntryLease is process-local and has no wire or durable representation.
 type LocalEntryLease struct{ Current func() bool }
@@ -9,6 +13,8 @@ type LocalEntryLease struct{ Current func() bool }
 //
 // Agents must NOT trust any permissions or app identifiers claimed by the browser on the data plane.
 type Meta struct {
+	LocalAppSession bool            `json:"-"`
+	CloudBinding    rc.BindingFence `json:"-"`
 	// DesktopSource is server-confirmed, ephemeral private-channel attribution.
 	// It is never accepted from a session DTO or persisted as execution authority.
 	DesktopSource string `json:"-"`

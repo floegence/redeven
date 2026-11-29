@@ -11,6 +11,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/session"
 )
 
 type openedCanonicalAttachment struct {
@@ -40,6 +41,21 @@ func (service *Service) retainCanonicalUploadDescriptors(ctx context.Context, en
 	return service.threadsDB.RetainCanonicalUploads(ctx, endpointID, threadID, ids)
 }
 
+func forkUploadDescriptors(attachments []flruntime.MessageAttachment) ([]threadstore.ForkUpload, error) {
+	var result []threadstore.ForkUpload
+	for _, attachment := range attachments {
+		if isToolMediaRef(attachment.ResourceRef) {
+			continue
+		}
+		id, digest, err := immutableUploadIdentityFromFloretResourceRef(attachment.ResourceRef)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, threadstore.ForkUpload{ID: id, Digest: strings.ToLower(digest), Name: attachment.Name, MediaType: normalizeMediaType(attachment.MIMEType), SizeBytes: attachment.SizeBytes})
+	}
+	return result, nil
+}
+
 func (service *Service) canonicalUploadIDs(ctx context.Context, endpointID, threadID string, attachments []flruntime.MessageAttachment) ([]string, error) {
 	var ids []string
 	for _, attachment := range attachments {
@@ -50,17 +66,19 @@ func (service *Service) canonicalUploadIDs(ctx context.Context, endpointID, thre
 		if err != nil {
 			return nil, err
 		}
-		record, err := service.threadsDB.GetUpload(ctx, endpointID, id)
+		record, err := service.threadsDB.GetCatalogThreadUpload(ctx, endpointID, threadID, id)
+		retained := err == nil
+		if errors.Is(err, sql.ErrNoRows) {
+			record, err = service.threadsDB.GetUpload(ctx, endpointID, id)
+		}
 		if err != nil {
 			return nil, err
 		}
 		if record == nil || record.State != threadstore.UploadStateLive || record.Name != attachment.Name || normalizeMediaType(record.DetectedMediaType) != normalizeMediaType(attachment.MIMEType) || record.SizeBytes != attachment.SizeBytes || !strings.EqualFold(record.ContentSHA256, digest) {
 			return nil, errors.New("canonical attachment does not match the retained upload")
 		}
-		if _, err := service.threadsDB.GetThreadOwnedUpload(ctx, endpointID, threadID, id); errors.Is(err, sql.ErrNoRows) {
+		if !retained {
 			ids = appendUniqueString(ids, id)
-		} else if err != nil {
-			return nil, err
 		}
 	}
 	return ids, nil
@@ -141,6 +159,10 @@ func (s *Service) findCanonicalUpload(ctx context.Context, owner UploadOwner, th
 		return CanonicalAttachmentMembership{}, sql.ErrNoRows
 	}
 	scope := threadquery.Scope{Authority: "attachment:" + owner.EndpointID + ":" + owner.OwnerUserHash, ThreadIDs: []identity.ThreadID{identity.ThreadID(threadID)}}
+	return s.findCanonicalUploadInScope(ctx, scope, threadID, exactTurnID, attachmentID)
+}
+
+func (s *Service) findCanonicalUploadInScope(ctx context.Context, scope threadquery.Scope, threadID, exactTurnID, attachmentID string) (CanonicalAttachmentMembership, error) {
 	attachment, turn, err := s.findCanonicalAttachment(ctx, scope, threadID, exactTurnID, func(a flruntime.MessageAttachment) bool {
 		id, _, err := immutableUploadIdentityFromFloretResourceRef(a.ResourceRef)
 		return err == nil && id == attachmentID
@@ -149,6 +171,61 @@ func (s *Service) findCanonicalUpload(ctx context.Context, owner UploadOwner, th
 		return CanonicalAttachmentMembership{}, err
 	}
 	return canonicalUploadMembership(threadID, turn, attachment)
+}
+
+func (s *Service) OpenHistoryAttachment(ctx context.Context, meta *session.Meta, threadID, turnID, uploadID string) (*OpenUploadResult, error) {
+	notFound := NewUploadError(UploadErrorNotFound, false, errors.New("attachment not found"))
+	if requireRead(meta) != nil || threadID == "" || turnID == "" || !validUploadID(uploadID) {
+		return nil, notFound
+	}
+	settings, err := s.historySettingsForRead(ctx, meta, threadID)
+	if err != nil || settings == nil {
+		return nil, notFound
+	}
+	shared := settings.EndpointID != meta.EndpointID
+	if !shared && meta.LocalAppSession && meta.EndpointID == session.LocalEnvironmentEndpoint && meta.NamespacePublicID == session.LocalEnvironmentNamespace {
+		root, err := s.ordinaryLocalRoot(ctx, threadID)
+		if err != nil {
+			return nil, NewUploadError(UploadErrorStoreUnavailable, true, err)
+		}
+		shared = root != nil
+	}
+	if !shared {
+		owner, err := NewUploadOwner(meta.EndpointID, meta.UserPublicID, meta.ChannelID)
+		if err != nil {
+			return nil, notFound
+		}
+		return s.OpenCanonicalLiveAttachmentForTurn(ctx, owner, threadID, turnID, uploadID)
+	}
+	opened, err := s.openSharedThreadAttachment(ctx, meta, threadID, turnID, uploadID)
+	if err != nil {
+		return nil, err
+	}
+	return verifyOpenedLiveUpload(ctx, opened.Upload)
+}
+
+func (s *Service) openSharedThreadAttachment(ctx context.Context, meta *session.Meta, threadID, turnID, uploadID string) (openedCanonicalAttachment, error) {
+	notFound := NewUploadError(UploadErrorNotFound, false, errors.New("attachment not found"))
+	scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+	if err != nil {
+		return openedCanonicalAttachment{}, notFound
+	}
+	membership, err := s.findCanonicalUploadInScope(ctx, scope, threadID, turnID, uploadID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, flruntime.ErrThreadNotFound) || errors.Is(err, flruntime.ErrThreadDeleted) {
+			return openedCanonicalAttachment{}, notFound
+		}
+		return openedCanonicalAttachment{}, NewUploadError(UploadErrorStoreUnavailable, true, err)
+	}
+	row, err := s.ordinaryLocalRoot(ctx, threadID)
+	if err != nil || row == nil {
+		return openedCanonicalAttachment{}, notFound
+	}
+	upload, err := s.resolveThreadOwnedAttachment(ctx, row.EndpointID, "", threadID, membership.TurnID, uploadID, membership)
+	if err != nil {
+		return openedCanonicalAttachment{}, err
+	}
+	return openedCanonicalAttachment{Membership: membership, Upload: upload}, nil
 }
 
 // This internal handle authenticates metadata only. Each bytes consumer verifies

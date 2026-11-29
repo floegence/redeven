@@ -2233,6 +2233,9 @@ func (r *run) authorizeToolExecutionFromSnapshot(ctx context.Context, toolID str
 	if r == nil {
 		return PermissionSnapshot{}, floretToolExecutionAuthorization{}, errors.New("permission snapshot runtime is unavailable")
 	}
+	if err := r.checkSharedExecution(ctx); err != nil {
+		return PermissionSnapshot{}, floretToolExecutionAuthorization{}, err
+	}
 	authorization, ok := floretToolExecutionAuthorizationFromContext(ctx, toolID, toolName)
 	if !ok || strings.TrimSpace(authorization.effectAttemptID) == "" || strings.TrimSpace(authorization.snapshotID) == "" || strings.TrimSpace(authorization.epoch) == "" || authorization.decision == "" {
 		return PermissionSnapshot{}, floretToolExecutionAuthorization{}, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "permission denied: Floret tool authorization proof is unavailable"}
@@ -3707,19 +3710,20 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error()}
 	}
 	startRequest := terminalProcessStartRequest{
-		ProcessID:   processID,
-		EndpointID:  strings.TrimSpace(r.endpointID),
-		ThreadID:    canonicalThreadID,
-		RunID:       canonicalRunID,
-		TurnID:      canonicalTurnID,
-		ToolID:      strings.TrimSpace(toolID),
-		ToolName:    "terminal_exec",
-		Command:     parsed.Command,
-		Description: strings.TrimSpace(anyToString(terminalActivityInput(args)["description"])),
-		Stdin:       parsed.Stdin,
-		CwdAbs:      cwdAbs,
-		Shell:       shell,
-		Env:         taskEnv,
+		CatalogEndpointID: r.host.catalogEndpointID,
+		ProcessID:         processID,
+		EndpointID:        strings.TrimSpace(r.endpointID),
+		ThreadID:          canonicalThreadID,
+		RunID:             canonicalRunID,
+		TurnID:            canonicalTurnID,
+		ToolID:            strings.TrimSpace(toolID),
+		ToolName:          "terminal_exec",
+		Command:           parsed.Command,
+		Description:       strings.TrimSpace(anyToString(terminalActivityInput(args)["description"])),
+		Stdin:             parsed.Stdin,
+		CwdAbs:            cwdAbs,
+		Shell:             shell,
+		Env:               taskEnv,
 	}
 	r.muExecution.Lock()
 	if r.executionClosed {

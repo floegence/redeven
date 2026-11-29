@@ -286,6 +286,8 @@ type Config struct {
 	ConfigVersion            int                                 `json:"runtime_config_version"`
 	CloudRouteOperations     []rc.RouteOperation                 `json:"cloud_route_operations,omitempty"`
 	CloudAssociation         *CloudAssociation                   `json:"cloud_association,omitempty"`
+	FlowerHistoryAudience    *rc.BindingFence                    `json:"flower_history_audience,omitempty"`
+	FlowerWorkspaceAudience  *rc.BindingFence                    `json:"flower_workspace_audience,omitempty"`
 	CloudRoute               *CloudRoute                         `json:"cloud_route,omitempty"`
 	GatewayRemovalOutbox     []gatewaymembership.RemovalDelivery `json:"gateway_removal_outbox,omitempty"`
 	Gateways                 []*gatewaymembership.RuntimeConfig  `json:"gateways,omitempty"`

@@ -33,7 +33,7 @@ func bindRootRunProductCapabilities(store *threadstore.Store, endpointID string,
 			return store.RequireThreadSettingsWritable(ctx, endpointID, threadID)
 		},
 		getThreadOwnedUpload: func(ctx context.Context, uploadID string) (*threadstore.UploadRecord, error) {
-			return store.GetThreadOwnedUpload(ctx, endpointID, threadID, strings.TrimSpace(uploadID))
+			return store.GetCatalogThreadUpload(ctx, endpointID, threadID, strings.TrimSpace(uploadID))
 		},
 	}, nil
 }
