@@ -14,6 +14,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/threadstore"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -149,21 +150,26 @@ func (s *Service) GetFlowerHistoryBody(ctx context.Context, meta *session.Meta, 
 }
 
 func (s *Service) flowerHistoryScope(ctx context.Context, meta *session.Meta, threadID string) (threadquery.Scope, error) {
+	scope, _, err := s.flowerHistoryAccess(ctx, meta, threadID)
+	return scope, err
+}
+
+func (s *Service) flowerHistoryAccess(ctx context.Context, meta *session.Meta, threadID string) (threadquery.Scope, *threadstore.ThreadSettings, error) {
 	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
 	if err != nil {
-		return threadquery.Scope{}, err
+		return threadquery.Scope{}, nil, err
 	}
 	if settings == nil {
-		return threadquery.Scope{}, flruntime.ErrThreadNotFound
+		return threadquery.Scope{}, nil, flruntime.ErrThreadNotFound
 	}
 	if strings.TrimSpace(meta.UserPublicID) == "" {
-		return threadquery.Scope{}, errReadPermissionDenied
+		return threadquery.Scope{}, nil, errReadPermissionDenied
 	}
 	authority, err := json.Marshal([]string{meta.UserPublicID, meta.EndpointID, meta.NamespacePublicID})
 	if err != nil {
-		return threadquery.Scope{}, err
+		return threadquery.Scope{}, nil, err
 	}
-	return threadquery.Scope{Authority: string(authority), ThreadIDs: []identity.ThreadID{identity.ThreadID(threadID)}}, nil
+	return threadquery.Scope{Authority: string(authority), ThreadIDs: []identity.ThreadID{identity.ThreadID(settings.ThreadID)}}, settings, nil
 }
 
 // Read the baseline from the subscription on which SetWindow publishes it.
@@ -245,11 +251,7 @@ func flowerHistoryCurrent(update flruntime.ThreadUpdate) (flruntime.ThreadView, 
 }
 
 func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta, threadID string, input FlowerHistoryRequest) (*FlowerThreadDetail, error) {
-	scope, err := s.flowerHistoryScope(ctx, meta, threadID)
-	if err != nil {
-		return nil, err
-	}
-	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
+	scope, settings, err := s.flowerHistoryAccess(ctx, meta, threadID)
 	if err != nil {
 		return nil, err
 	}
