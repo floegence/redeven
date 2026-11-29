@@ -11,7 +11,7 @@ import { createDesktopTestSession } from '../../scripts/desktop_test_session.mjs
 
 const require = createRequire(import.meta.url);
 const { mixedEnvironmentFixture } = require('../dist/testSupport/mixedEnvironmentFixture.js');
-const { DESKTOP_LAUNCHER_SNAPSHOT_UPDATED_CHANNEL } = require('../dist/shared/desktopLauncherIPC.js');
+const { DESKTOP_LAUNCHER_GET_SNAPSHOT_CHANNEL, DESKTOP_LAUNCHER_SNAPSHOT_UPDATED_CHANNEL } = require('../dist/shared/desktopLauncherIPC.js');
 const desktop = fileURLToPath(new URL('../', import.meta.url));
 const output = process.env.FLOEGENCE_TEST_REPORTS ?? path.join(desktop, 'dist/cloud-drawer-acceptance');
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 150000 });
@@ -42,15 +42,19 @@ await session.run(async () => {
   const runtime = snapshot.environments.find(entry => entry.kind === 'local_environment');
   const binding = runtime.runtime_service.bindings.cloud_link;
   binding.cloud = { association_revision: 1, enabled: true, approval_state: 'approved', connection_state: 'connected', route_revision: 0, route: { kind: 'direct' } };
-  const sendSnapshot = () => application.evaluate(({ BrowserWindow }, { snapshot, channel }) => {
-    const welcome = BrowserWindow.getAllWindows().find(win => win.webContents.getURL().includes('/welcome/'));
-    welcome.webContents.send(channel, snapshot);
-  }, { snapshot, channel: DESKTOP_LAUNCHER_SNAPSHOT_UPDATED_CHANNEL });
-  await sendSnapshot();
+  await application.evaluate(({ BrowserWindow, ipcMain }, { snapshot, updateChannel, readChannel }) => {
+    const contents = BrowserWindow.getAllWindows().find(win => win.webContents.getURL().includes('/welcome/')).webContents;
+    ipcMain.removeHandler(readChannel);
+    ipcMain.handle(readChannel, event => event.sender === contents ? snapshot : undefined);
+    const send = contents.send.bind(contents);
+    contents.send = (channel, ...args) => channel === updateChannel ? send(channel, snapshot) : send(channel, ...args);
+    contents.send(updateChannel, snapshot);
+  }, { snapshot, updateChannel: DESKTOP_LAUNCHER_SNAPSHOT_UPDATED_CHANNEL, readChannel: DESKTOP_LAUNCHER_GET_SNAPSHOT_CHANNEL });
   const card = page.locator(`[data-environment-group="${runtime.id}"]`);
   const tabs = card.getByRole('tab');
-  const row = card.locator('[data-runtime-cloud-row]:visible');
   const report = [];
+  page.setDefaultTimeout(12000);
+  try {
   for (const [width, theme] of [[1440, 'light'], [720, 'dark']]) {
     await application.evaluate(({ BrowserWindow, nativeTheme }, { width, theme }) => {
       nativeTheme.themeSource = theme;
@@ -59,6 +63,7 @@ await session.run(async () => {
     let firstHeight;
     for (const tabIndex of [0, 1]) {
       await tabs.nth(tabIndex).click();
+      const row = card.getByRole('tabpanel').locator('[data-runtime-cloud-row]');
       await row.waitFor();
       assert.match(await row.innerText(), /已连接/u);
       assert.equal(await card.getByRole('button', { name: '更换通路' }).count(), 0);
@@ -93,6 +98,11 @@ await session.run(async () => {
     assert.equal(await page.getByRole('dialog').count(), 0);
     await page.keyboard.press('Escape');
     await page.getByRole('menu').waitFor({ state: 'hidden' });
+  }
+  } catch (error) {
+    await page.screenshot({ path: path.join(output, 'cloud-drawer-failure.png') });
+    await writeFile(path.join(output, 'cloud-drawer-failure.txt'), `${error}\n${await page.locator('body').ariaSnapshot()}`);
+    throw error;
   }
   await writeFile(path.join(output, 'cloud-drawer.json'), JSON.stringify({ cases: report, source: 'production Welcome with a fixture Runtime snapshot' }, null, 2));
 });
