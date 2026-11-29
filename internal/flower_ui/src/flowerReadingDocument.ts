@@ -274,19 +274,41 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     finally { if (refreshing === controller) refreshing = undefined; }
   }
 
-  async function latest() {
+  async function latest(active?: ReadingExecution) {
     const rootID = readingIdentity(readingRoot), root = opened.get(rootID);
-    if (disposed || !root?.after) return;
+    if (disposed || !root) return;
+    const activeNode = active && root.rows.find(row => row.key.kind === 'process' && row.turn_id === active.turn_id && row.run_id === active.run_id);
+    const activeList = activeNode && opened.get(readingIdentity(activeNode.key));
+    if (!root.after && !(activeList?.after && activeNode)) return;
     interruptNavigation();
-    root.pending?.controller.abort(); root.pending = undefined;
+    const target = !root.after && activeList && activeNode ? { key: activeNode.key, list: activeList } : { key: readingRoot, list: root };
+    target.list.pending?.controller.abort(); target.list.pending = undefined;
     const control = new AbortController(); navigation = control;
     try {
-      const request: ReadingRequest = { parent: readingRoot, direction: 'before', limit: 40 };
+      const request: ReadingRequest = { parent: target.key, direction: 'before', limit: 40, generation };
       const page = await load(request, control.signal);
       control.signal.throwIfAborted();
-      const next = siblings();
-      receive(next, request, page, 0);
+      const next = siblings(target.list.owner);
+      receive(next, request, page);
       beforePublish();
+      if (target.list !== root) {
+        const previous = new Map(target.list.rows.map(row => [readingIdentity(row.key), row]));
+        target.list.rows = next.rows.map(row => {
+          const retained = previous.get(readingIdentity(row.key));
+          return retained?.revision === row.revision ? retained : row;
+        });
+        target.list.before = next.before;
+        target.list.after = next.after;
+        target.list.turns = next.turns;
+        for (const row of next.rows) {
+          if (row.item?.kind === 'assistant' && row.item.canonical_ordinal > 0 && !row.item.body && row.item.text?.trim()) {
+            const revision = Date.parse(row.created_at);
+            if (revision > loadedTailRevision) loadedTailRevision = revision;
+          }
+        }
+        changed();
+        return;
+      }
       for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
       automaticallyOpened.clear();
       opened = new Map([[rootID, next]]); generation = page.generation; leaf = page.leaf_id;

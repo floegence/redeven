@@ -2,8 +2,8 @@ import '../index.css';
 import './flower-feature.css';
 import { commands, page } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
-import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
+import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import { fixtureChunk, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 it('keeps a newly discovered tool sequence folded when paging past a visible standalone tool', async () => {
@@ -11,18 +11,13 @@ it('keeps a newly discovered tool sequence folded when paging past a visible sta
   const tool = (id: string, ordinal: number): FlowerRuntimeCurrentItem => ({ id, ordinal, canonical_ordinal: ordinal, kind: 'tool',
     turn_id: 'finished', run_id: 'past', activity: { item_id: id, tool_id: id, kind: 'tool', tool_name: 'terminal_exec', status: 'success',
       severity: 'quiet', needs_attention: false, requires_approval: false, presentation: { label: id, renderer: 'terminal', payload: { command: 'pwd' } } } });
-  const tools = [tool('older', 1), tool('edge', 2)];
+  const tools = [tool('older', 1), tool('member', 2)];
   const answer: FlowerRuntimeCurrentItem = { id: 'answer', kind: 'assistant', ordinal: 3, canonical_ordinal: 3, turn_id: 'finished', run_id: 'past', text: 'Final answer.\n\n'.repeat(80) };
   const held = deferred<void>();
-  const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
-    const paging = Boolean(request.anchor_id || request.item_ids);
-    if (paging) await held.promise;
-    const items = [...(paging ? tools : tools.slice(1)), answer];
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, view_version: 1, activity: 'idle', last_outcome: 'completed', items,
-      window: { leaf_id: 'leaf', first_item_id: items[0].id, last_item_id: answer.id, has_before: !paging, has_after: false } };
-    return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
-  });
-  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history,
+  const group = { key: { kind: 'sequence' as const, id: 'sequence' }, tool_count: 2, revision: 1, created_at: '2026-10-01T00:00:00Z' };
+  const history = publishedTranscript(seed, [group, publishedItem(tool('edge', 4)), publishedItem(answer)], 1,
+    { beforeRead: () => held.promise, children: new Map([[group.key.id, tools.map(item => publishedItem(item))]]) });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed],
     async *connectLiveStream({ signal }) {
       yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'tool-reader', summaries: [seed] };
       await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -34,19 +29,22 @@ it('keeps a newly discovered tool sequence folded when paging past a visible sta
     const edge = root.querySelector<HTMLElement>('[data-flower-activity-item-id="edge"]')!;
     viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
     viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
-    await waitFor(() => history.mock.calls.some(([, request]) => Boolean(request.anchor_id || request.item_ids)));
+    await waitFor(() => history.reading.page.mock.calls.some(([, request]) => !request.parent.kind && request.direction === 'before'));
     expect(edge.getBoundingClientRect().bottom).toBeGreaterThan(viewport.getBoundingClientRect().top);
     expect(edge.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().bottom);
     expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
     held.resolve();
     const header = () => root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle');
-    await waitFor(() => header()?.dataset.flowerLoadedMembers === '2');
+    await waitFor(() => Boolean(header()));
     expect(header()!.getAttribute('aria-expanded')).toBe('false');
     expect(header()!.hasAttribute('data-flower-manual-open')).toBe(false);
-    expect(edge.closest('[inert]')).not.toBeNull();
+    expect(root.querySelector('[data-flower-activity-item-id="older"]')).toBeNull();
+    expect(history.reading.page.mock.calls.filter(([, request]) => request.parent.kind)).toHaveLength(0);
     header()!.click();
     await waitFor(() => header()?.getAttribute('aria-expanded') === 'true');
     expect(edge.closest('[inert]')).toBeNull();
+    await waitFor(() => Boolean(root.querySelector('[data-flower-activity-item-id="older"]')));
+    expect(history.reading.page.mock.calls.filter(([, request]) => request.parent.id === group.key.id)).toHaveLength(1);
   } finally { held.resolve(); }
 });
 
@@ -61,16 +59,13 @@ it('keeps the focused final answer toolbar and following message spacing when sc
   const live = { id: 'draft', kind: 'assistant' as const, ordinal: 4, turn_id: 'next', run_id: 'running', live: true, text: 'In progress.' };
   const turns = [{ turn_id: 'finished', run_id: 'past', outcome: 'completed' as const, final_boundary_complete: true, final_item_ids: ['answer'],
     started_at: '2026-10-01T00:00:00Z', ended_at: '2026-10-01T00:01:00Z', elapsed_ms: 60000, waiting_ms: 0, work_duration_ms: 60000 }];
-  const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
-    const paging = Boolean(request.anchor_id || request.item_ids);
-    const selected = paging ? [previous, { ...answer, text: text.slice(0, 1024), body: { source_id: answer.id, field: 'content', bytes: text.length, preview_bytes: 1024 } }, following, live] : [answer, following, live];
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, view_version: 1, activity: 'active', turn_id: 'next', run_id: 'running', run_progress: { phase: 'streaming' },
-      turns, items: selected, window: { leaf_id: 'leaf', first_item_id: selected[0].id, last_item_id: live.id, has_before: !paging, has_after: false } };
-    return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
-  });
   const held = deferred<void>();
-  const body = vi.fn(async () => { await held.promise; return answer; });
-  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [seed], loadHistory: history, loadHistoryItem: body,
+  const history = publishedTranscript(seed, [publishedItem(previous), publishedItem(answer, true), publishedItem(following)], 1, {
+    current: { activity: 'active', turn_id: 'next', run_id: 'running', run_progress: { phase: 'streaming' }, items: [live] },
+    turns: { finished: turns[0] }, beforeRead: () => held.promise,
+  });
+  const body = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async () => { throw new Error('Unexpected body read'); });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), ...history, listThreads: async () => [seed], loadHistoryBody: body,
     async *connectLiveStream({ signal }) {
       yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'reader', summaries: [seed] };
       await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -89,6 +84,8 @@ it('keeps the focused final answer toolbar and following message spacing when sc
     const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
     viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
     viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
+    await waitFor(() => history.reading.page.mock.calls.length === 1);
+    held.resolve();
     await waitFor(() => Boolean(root.querySelector('[data-flower-message-id=earlier]')));
     for (let frame = 0; frame < 3; frame++) {
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
@@ -97,7 +94,7 @@ it('keeps the focused final answer toolbar and following message spacing when sc
       expect(copy.disabled).toBe(false);
       expect(Math.abs(spacing() - before)).toBeLessThanOrEqual(1);
     }
-    expect(history.mock.calls.some(([, request]) => request.item_ids?.includes(answer.id))).toBe(true);
+    expect(history.reading.page.mock.calls[0][1].cursor?.anchor.id).toBe(answer.id);
     expect(body).not.toHaveBeenCalled();
   } finally { held.resolve(); }
 });
@@ -114,19 +111,15 @@ it.each([false, true])('never paints a clipped answer on either side of a histor
     ...(index % 2 === 0 ? { body: { field: 'content' as const, source_id: id, bytes: size(complete), preview_bytes: size(prefix) } } : {}),
   }));
   const held = { first: deferred<void>(), second: deferred<void>() };
-  const history = async (_id: string, request: FlowerHistoryRequest) => {
-    const selected = cold || request.anchor_id || request.item_ids ? items : items.slice(-1);
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, last_outcome: 'completed', items: selected,
-      window: { leaf_id: 'leaf', first_item_id: selected[0].id, last_item_id: 'tail', has_before: selected.length === 1, has_after: false } };
-    return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
-  };
+  const history = publishedTranscript(seed, items.map(item => publishedItem(item)), cold ? 0 : items.length - 1);
   let retry = !cold;
-  const body = vi.fn(async (_tid: string, id: string) => {
+  const body = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (threadID, input) => {
+    const id = input.item_id;
     await held[id as keyof typeof held].promise;
     if (retry && id === 'first') { retry = false; throw new Error('Document unavailable'); }
-    return { ...items.find(item => item.id === id)!, text: complete, body: undefined };
+    return fixtureChunk(threadID, input, complete);
   });
-  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [seed], loadHistory: history, loadHistoryItem: body,
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), ...history, listThreads: async () => [seed], loadHistoryBody: body,
     async *connectLiveStream({ signal }) {
       yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'two-answers', summaries: [seed] };
       await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -143,10 +136,10 @@ it.each([false, true])('never paints a clipped answer on either side of a histor
     await waitFor(() => Boolean(root.querySelector('[data-flower-message-id=tail]')) && !root.querySelector('[data-flower-tail-preparing=true]'));
     const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
     viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
-    await waitFor(() => body.mock.calls.some(([, id]) => id === 'second'));
+    await waitFor(() => body.mock.calls.some(([, input]) => input.item_id === 'second'));
     expect(prose('second')).toBeNull();
     held.second.resolve();
-    await waitFor(() => body.mock.calls.some(([, id]) => id === 'first'));
+    await waitFor(() => body.mock.calls.some(([, input]) => input.item_id === 'first'));
     const second = prose('second')!, between = root.querySelector<HTMLElement>('[data-flower-message-id=between]')!;
     const distance = () => second.getBoundingClientRect().top - between.getBoundingClientRect().top;
     const before = distance();
@@ -181,19 +174,13 @@ it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offs
     { id: 'following-user', kind: 'assistant', ordinal: 3, canonical_ordinal: 3, turn_id: 'following-turn', run_id: 'following-run', text: heading + rows.slice(0, 12).join('\n') },
     { id: 'following-answer', kind: 'assistant', ordinal: 4, canonical_ordinal: 4, turn_id: 'following-turn', run_id: 'following-run', text: 'Later answer.\n\n'.repeat(16) },
   ];
-  const history = async (_id: string, request: FlowerHistoryRequest) => {
-    const selected = request.anchor_id || request.item_ids ? items : items.slice(2);
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, view_version: 1, activity: 'idle', last_outcome: 'completed', items: selected,
-      window: { first_item_id: selected[0].id, last_item_id: selected.at(-1)!.id, has_before: selected[0].id !== 'table-user', has_after: false } };
-    return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
-  };
-  const body = vi.fn(async () => { await held.promise; return { ...old, body: undefined, text }; });
-  const chunks = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (_tid, input) => {
+  const history = publishedTranscript(seed, items.map(item => publishedItem(item)), 2);
+  const chunks = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (threadID, input) => {
     await held.promise;
-    return { ...input, thread_id: seed.thread_id, bytes: text.length, text: text.slice(input.offset_bytes) };
+    return fixtureChunk(threadID, input, text, chunked ? Math.ceil(text.length / 2) : text.length);
   });
   const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed],
-    loadHistory: history, loadHistoryItem: body, ...(chunked ? { loadHistoryBody: chunks } : {}),
+    ...history, loadHistoryBody: chunks,
     async *connectLiveStream({ signal }) {
       yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'visible-table-reader', summaries: [seed] };
       await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -210,7 +197,7 @@ it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offs
   viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -80, bubbles: true }));
   viewport.scrollTop += row().getBoundingClientRect().top - targetTop;
   viewport.dispatchEvent(new Event('scroll'));
-  await waitFor(() => chunked ? chunks.mock.calls.length > 0 : body.mock.calls.length > 0);
+  await waitFor(() => chunks.mock.calls.length > 0);
   await new Promise(resolve => setTimeout(resolve, 150));
   const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
   await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: -20, preserveScroll: true });
@@ -241,8 +228,7 @@ it.each([{ offset: 40, chunked: false }, { offset: -28, chunked: false }, { offs
     expect(Math.max(...frames.map(frame => Math.abs(frame.top - top)))).toBeLessThanOrEqual(1);
     expect(root.querySelector('.flower-history-text-loading')).toBeNull();
     expect(root.querySelectorAll('[data-flower-message-id=visible-table] tbody tr')).toHaveLength(36);
-    if (chunked) { expect(chunks).toHaveBeenCalledOnce(); expect(body).not.toHaveBeenCalled(); }
-    else expect(body).toHaveBeenCalledOnce();
+    expect(chunks).toHaveBeenCalledTimes(chunked ? 2 : 1);
   } finally { sampling = false; held.resolve(); }
 });
 
@@ -281,23 +267,16 @@ it.each([
   ];
   let version = 1;
   const events: FlowerLiveStreamEnvelope[] = []; let wake: (() => void) | undefined;
-  const history = vi.fn(async (_id: string, request: FlowerHistoryRequest) => {
-    const selected = request.anchor_id || request.item_ids ? items : items.slice(3);
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, view_version: version, activity: 'active',
-      turn_id: 'active-turn', run_id: 'active-run', run_progress: { phase: 'streaming' }, items: selected, interactions: [], queue: [],
-      turns: [{ turn_id: 'old-turn', run_id: 'old-run', outcome: 'completed' as const, final_boundary_complete: true, final_item_ids: ['old-answer'],
-        started_at: '2026-10-01T00:00:00Z', ended_at: '2026-10-01T00:01:00Z', elapsed_ms: 60000, waiting_ms: 0, work_duration_ms: 60000 }].filter(() => selected.some(item => item.id === 'old-answer')),
-      window: { first_item_id: selected[0].id, last_item_id: selected.at(-1)!.id, has_before: selected[0].id !== 'old-user', has_after: false } };
-    return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
+  const history = publishedTranscript(seed, items.filter(item => item.canonical_ordinal).map(item => publishedItem(item, item.id === old.id)), 3, {
+    current: { activity: 'active', turn_id: 'active-turn', run_id: 'active-run', run_progress: { phase: 'streaming' }, items: items.filter(item => !item.canonical_ordinal) },
+    turns: { 'old-turn': { run_id: 'old-run', outcome: 'completed', final_boundary_complete: true,
+      started_at: '2026-10-01T00:00:00Z', ended_at: '2026-10-01T00:01:00Z', elapsed_ms: 60000, waiting_ms: 0, work_duration_ms: 60000 } },
   });
-  const body = vi.fn(async () => { await held.promise; return { ...old, body: undefined, text }; });
-  const chunks = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (_tid, input) => {
-    const first = input.offset_bytes === preview.length;
-    if (!first) await held.promise;
-    const end = first ? preview.length + 200 : text.length;
-    return { ...input, thread_id: seed.thread_id, bytes: text.length, text: text.slice(input.offset_bytes, end) };
+  const chunks = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (threadID, input) => {
+    await held.promise;
+    return fixtureChunk(threadID, input, text, chunked ? Math.ceil(text.length / 2) : text.length);
   });
-  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadHistory: history, loadHistoryItem: body, forkThread: vi.fn(), ...(chunked ? { loadHistoryBody: chunks } : {}),
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed], loadHistoryBody: chunks, forkThread: vi.fn(),
     async *connectLiveStream({ signal }) {
       yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'cold-observer', summaries: [seed] };
       const abort = () => wake?.(); signal.addEventListener('abort', abort, { once: true });
@@ -334,11 +313,11 @@ it.each([
   };
   requestAnimationFrame(sample);
   try {
-    await waitFor(() => chunked ? chunks.mock.calls.length === 2 : body.mock.calls.length > 0);
+    await waitFor(() => chunks.mock.calls.length === 1);
     expect(root.querySelector('[data-flower-message-id=old-answer]')).toBeNull();
     expect(root.querySelector('[data-flower-prose-boundary=before]')).not.toBeNull();
     const answer = items.at(-1)!; const suffix = 'Live updates continue.\n\n';
-    events.push({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: history.mock.calls.at(-1)![1].reading_revision,
+    events.push({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: history.loadHistory.mock.calls.at(-1)![1].reading_revision,
       update: { thread_id: seed.thread_id, turn_id: 'active-turn', run_id: 'active-run', base_version: version++, view_version: version,
         facts: { activity: 'active', queue_count: 0, run_progress: { phase: 'streaming' } },
         items: [{ kind: 'append', item_id: answer.id, append: { offset_bytes: answer.text!.length, text: suffix } }] } }); wake?.();
@@ -374,7 +353,6 @@ it.each([
     expect(root.querySelector('textarea')).toBe(editor);
     expect(editor.value).toBe('Preserve the next request');
     expect(document.activeElement).toBe(editor);
-    if (chunked) { expect(chunks).toHaveBeenCalledTimes(2); expect(body).not.toHaveBeenCalled(); }
-    else expect(body).toHaveBeenCalledOnce();
+    expect(chunks).toHaveBeenCalledTimes(chunked ? 2 : 1);
   } finally { sampling = false; held.resolve(); media.mockRestore(); }
 });

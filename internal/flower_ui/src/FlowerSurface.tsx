@@ -8208,7 +8208,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const session = child ? childReading : mainReading, owner = session.current();
     const moved = scroll.userInterruptionRevision();
     try {
-      if (owner) await owner.document.latest();
+      if (owner) await owner.document.latest(activeReadingExecution(owner.threadID));
       if (session.current() === owner && moved === scroll.userInterruptionRevision()) scroll.scrollToBottom({ smooth: true });
     } catch (error) { if (session.current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) notifyThreadActionError(getErrorMessage(error)); }
   };

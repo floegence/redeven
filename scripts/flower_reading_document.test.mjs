@@ -28,6 +28,14 @@ test('following a growing active process reads its latest bounded page while a p
     await model.read(readingRoot, 'before');
     await model.open(readingRoot, current.key);
     await model.open(readingRoot, history.key);
+    count = 70;
+    await model.refresh(false, active);
+    assert.equal(model.rows(current.key).at(-1).item.text, '40');
+    assert.equal(model.loadedTailRevision(), 0);
+    await model.latest(active);
+    assert.equal(model.rows(current.key).at(-1).item.text, '70');
+    assert.equal(model.loadedTailRevision(), 70);
+    assert.equal(model.rows(history.key)[0].item.text, '1');
     for (count of [70, 100, 200]) {
       requests.length = 0;
       await model.refresh(true, active);
