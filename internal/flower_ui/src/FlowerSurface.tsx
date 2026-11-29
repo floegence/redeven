@@ -1525,7 +1525,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const readPresentationVisible = () => foregroundEngagementRequested() && sidePanel() === 'chat'
     && !companionCollapsed() && !settingsDialogPresent() && !settingsHost?.present();
-  const schedulePresentedSelection = (threadID: string, sequence: number, contentRevision = threadCache().views.get(threadID)?.contentRevision ?? 0) => {
+  const schedulePresentedSelection = (threadID: string, sequence: number, contentRevision = selectedContentRevision()) => {
     const tid = trimString(threadID);
     cancelPresentedSelectionSchedule();
     setPresentedSelection(null);
@@ -1535,9 +1535,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       presentedSelectionTimer = window.setTimeout(() => {
         presentedSelectionTimer = undefined;
         if (!readPresentationVisible()) return;
-			if (sequence !== threadLoadSequence || selectedThreadID() !== tid || !threadCache().views.has(tid)) return;
+        if (sequence !== threadLoadSequence || selectedThreadID() !== tid || !threadCache().views.has(tid)) return;
         if (threadLoadError() || threadDetailLoadingIDs().has(tid) || pendingThreadSelection() || selectedThreadTailReveal()) return;
-        if (threadCache().views.get(tid)?.contentRevision !== contentRevision) return;
+        if (selectedContentRevision() !== contentRevision) return;
         setPresentedSelection({ threadID: tid, sequence, contentRevision });
       }, 0);
     });
@@ -1548,25 +1548,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     cancelSelectionCommit?.();
     cancelSelectionCommit = undefined;
   };
-  createEffect(on(
-    () => [
-      selectedThreadID(),
-			threadCache().views.get(selectedThreadID())?.contentRevision,
-      threadLoadError(),
-      sidePanel(),
-      readPresentationVisible(),
-      threadDetailLoadingIDs().has(selectedThreadID()),
-      pendingThreadSelection(),
-      selectedThreadTailReveal(),
-    ] as const,
-			([threadID, detailReady, error, , engaged, loading, pending]) => {
-      cancelPresentedSelectionSchedule();
-      setPresentedSelection(null);
-				if (!engaged || !threadID || !detailReady || error || loading || pending) return;
-      schedulePresentedSelection(threadID, threadLoadSequence, detailReady);
-    },
-    { defer: false },
-  ));
   const turnDisclosureChoices = createFlowerTurnDisclosureStore();
   const [expandedDetails, setExpandedDetails] = createStore<Record<string, boolean>>({});
   const detailDisclosureKey = (threadID: string, kind: string, id: string) =>
@@ -1628,6 +1609,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const readingAuthorized = createMemo(() => ![401, 403, 423].includes(Number((liveSyncState().error as { status?: number } | undefined)?.status)));
   const readingTransport = () => readingAuthorized() ? props.adapter.reading : undefined;
   const mainReading = createFlowerReadingSession(selectedThreadID, readingTransport, transcriptScroll, () => props.adapter.runtime.runtime_id);
+  const selectedContentRevision = createMemo(() => {
+    mainReading.revision();
+    const view = threadCache().views.get(selectedThreadID());
+    return view ? Math.max(view.contentRevision ?? 0, mainReading.current()?.document.loadedTailRevision() ?? 0) : 0;
+  });
+  createEffect(on(
+    () => [selectedThreadID(), selectedContentRevision(), threadLoadError(), readPresentationVisible(),
+      threadDetailLoadingIDs().has(selectedThreadID()), pendingThreadSelection(), selectedThreadTailReveal()] as const,
+    ([threadID, contentRevision, error, engaged, loading, pending, preparing]) => {
+      cancelPresentedSelectionSchedule();
+      setPresentedSelection(null);
+      if (engaged && threadID && contentRevision && !error && !loading && !pending && !preparing) {
+        schedulePresentedSelection(threadID, threadLoadSequence, contentRevision);
+      }
+    },
+  ));
   const childReading = createFlowerReadingSession(activeSubagentID, readingTransport, subagentDetailScroll, () => props.adapter.runtime.runtime_id);
   const observeReading = (child: boolean, id: string, leaf: string | undefined) => (child ? childReading : mainReading).observe(id, leaf);
   const closeSubagentOverlays = () => {
@@ -5355,7 +5352,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || threadLoadError() || pendingThreadSelection()
       || threadDetailLoadingIDs().has(thread.thread_id) || presented.threadID !== selectedThreadID()
       || presented.sequence !== threadLoadSequence
-      || presented.contentRevision !== threadCache().views.get(thread.thread_id)?.contentRevision) return;
+      || presented.contentRevision !== selectedContentRevision()) return;
     readSync.present(thread.thread_id, presented.contentRevision, thread.read_status.read_state.last_seen_activity_revision);
   });
 

@@ -78,6 +78,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   let opened = new Map<string, Siblings>([[readingIdentity(readingRoot), siblings()]]);
   let generation = 0, disposed = false;
   let leaf = '';
+  let loadedTailRevision = 0;
   const collapsed = new Set<string>();
   let navigation: AbortController | undefined;
   let refreshing: AbortController | undefined;
@@ -247,7 +248,17 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           continue;
         }
         const prior = new Map(list.rows.map(row => [readingIdentity(row.key), row]));
-        list.rows = result.rows.map(row => { const previous = prior.get(readingIdentity(row.key)); return previous?.revision === row.revision ? previous : row; });
+        list.rows = result.rows.map(row => {
+          const previous = prior.get(readingIdentity(row.key));
+          if (previous?.revision === row.revision) return previous;
+          const item = row.item;
+          if (followLatest && !previous && leaf !== sampledLeaf && !result.after && item?.kind === 'assistant'
+            && item.canonical_ordinal > 0 && !item.body && item.text?.trim()) {
+            const revision = Date.parse(row.created_at);
+            if (revision > loadedTailRevision) loadedTailRevision = revision;
+          }
+          return row;
+        });
         list.before = result.before; list.after = result.after; list.turns = result.turns;
       }
       leaf = sampledLeaf ?? leaf;
@@ -366,6 +377,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     },
     generation: () => generation,
     leaf: () => leaf,
+    loadedTailRevision: () => loadedTailRevision,
     ready: () => opened.get(readingIdentity(readingRoot))?.initialized === true,
     rows: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.rows ?? [],
     turn: (parent: ReadingKey, id: string) => opened.get(readingIdentity(parent))?.turns.get(id),

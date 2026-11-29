@@ -503,6 +503,19 @@ func TestFlowerCPUQualification(t *testing.T) {
 				err = json.NewDecoder(r.Body).Decode(&input)
 				if err == nil {
 					value, err = service.GetFlowerHistoryBody(r.Context(), meta, id, input)
+					if err != nil {
+						failedAt := time.Now().UnixMicro()
+						requestErr := r.Context().Err()
+						lookup, cancel := context.WithTimeout(t.Context(), time.Second)
+						scope, lookupErr := service.flowerHistoryScope(lookup, meta, id)
+						var current flruntime.ThreadItemBody
+						if lookupErr == nil {
+							current, lookupErr = service.threadRuntime.(flruntime.ThreadItemBodyReader).ItemBody(lookup, scope, flruntime.ThreadItemBodyInput{ThreadID: identity.ThreadID(id), ItemID: input.ItemID})
+						}
+						cancel()
+						record, _ := json.Marshal(map[string]any{"at_us": failedAt, "connection": r.RemoteAddr, "request": input, "error": err.Error(), "client_context": fmt.Sprint(requestErr), "observed_body": current, "lookup_error": fmt.Sprint(lookupErr)})
+						t.Logf("qualification body evidence %s", record)
+					}
 				}
 			case "history_item":
 				var input map[string]string

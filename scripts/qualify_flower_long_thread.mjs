@@ -199,7 +199,6 @@ await session.run(async () => {
     await page.locator('[data-floe-floating-window-titlebar]').filter({ hasText: 'Long-thread preview' }).getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('[data-floe-floating-window-titlebar]').filter({ hasText: 'Synthetic build output' }).getByRole('button', { name: 'Close', exact: true }).click();
     report.rendered = await verifyFlowerRendered({ page, visible: canonical, ui, output: path.join(output, 'content') });
-    assert.ok(samples.some(sample => sample.name !== 'idle' && sample.readConfirmations > 0), 'active foreground samples must exercise viewer acknowledgments');
     report.acceptance = evaluateLongThread(report);
     await page.screenshot({ path: path.join(output, 'completed.png') });
     await session.closeElectron(application);

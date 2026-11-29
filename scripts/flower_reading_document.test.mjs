@@ -5,6 +5,28 @@ import { createFlowerReadingDocument, readingRoot } from '../internal/flower_ui/
 const node = (kind, id) => ({ key: { kind, id }, revision: 1, created_at: '2026-01-01T00:00:00Z' });
 const page = (parent, nodes) => ({ thread_id: 'thread', generation: 3, leaf_id: 'leaf', parent, nodes });
 
+test('a followed publication advances read coverage only for newly admitted complete assistant prose', async () => {
+  const prose = (id, time, extra = {}) => ({ ...node('item', id), created_at: new Date(time).toISOString(), item: { kind: 'assistant', text: 'Complete reply', canonical_ordinal: time, ...extra } });
+  const group = node('process', 'active');
+  let rows = [prose('old', 100)];
+  let leaf = 'initial';
+  const model = createFlowerReadingDocument('thread', async ({ parent }) => ({ ...page(parent, parent.kind ? rows : [group]), leaf_id: leaf }), () => {});
+  try {
+    await model.read(readingRoot, 'before');
+    await model.open(readingRoot, group.key);
+    leaf = 'history'; rows = [...rows, prose('history', 200)];
+    await model.refresh(false);
+    assert.equal(model.loadedTailRevision(), 0);
+    leaf = 'published'; rows = [...rows, prose('new', 300), prose('partial', 400, { body: { field: 'content', bytes: 110, preview_bytes: 12 } })];
+    await model.refresh(true);
+    assert.equal(model.loadedTailRevision(), 300);
+    model.close(group.key);
+    leaf = 'hidden'; rows = [...rows, prose('hidden', 500)];
+    await model.refresh(true);
+    assert.equal(model.loadedTailRevision(), 300);
+  } finally { model.dispose(); }
+});
+
 test('a burst of new replies cannot evict the visible historical turn or its open child', async () => {
   const turn = node('process', 'selected'), child = node('item', 'selected-child');
   const rows = [turn, ...Array.from({ length: 39 }, (_, index) => node('item', String(index)))];

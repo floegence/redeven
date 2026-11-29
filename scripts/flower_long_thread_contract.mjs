@@ -79,6 +79,7 @@ export function evaluateLongThread(report) {
   check(Array.isArray(ids) && ids.length >= minimumTools * 2 && new Set(ids).size === ids.length && report.rendered?.length === ids.length && new Set(report.rendered.map(item => item.id)).size === ids.length && report.rendered.every(item => ids.includes(item.id) && item.exact === true), 'every generated prose/reasoning item remains accessible and exact');
   check(Array.isArray(report.errors) && report.errors.length === 0, 'no renderer or synchronization errors');
   const names = ['idle', 'early', 'long', 'repeat'];
+  check(report.samples?.some(sample => names.includes(sample.name) && sample.name !== 'idle' && Number.isSafeInteger(sample.readConfirmations) && sample.readConfirmations > 0), 'active foreground samples must exercise viewer acknowledgments');
   check(report.samples?.length === names.length && names.every(name => report.samples.filter(item => item.name === name).length === 1), 'complete unique idle/early/long/repeat samples');
   const idle = report.samples?.find(item => item.name === 'idle');
   for (const sample of report.samples ?? []) {

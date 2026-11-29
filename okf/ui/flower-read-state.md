@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower read state
 tags: [ui, flower, threads, read-state]
 lifecycle: contract
-reviewed_at: "2026-11-27"
+reviewed_at: "2026-11-29"
 ---
 # Summary
 
@@ -20,6 +20,9 @@ growing tail also proves a lower bound on activity: its canonical creation time
 is the last nonempty item's time, even if the same batch adds an adjacent empty
 tool row. Neither a tool timestamp, a partial body, a history page, nor an actor
 version is a read watermark. The normal presentation check still precedes a write.
+In the indexed reader, an accepted refresh of a followed tail can establish the
+same lower bound from complete new assistant prose in its loaded siblings.
+The selected thread's presentation check consumes this revision after layout.
 While that same running tail is observed, a newer viewer receipt alone does not
 request another history window. Shared activity, settings, run changes and loss
 of observation retain their normal refresh behavior. Duplicate receipts are inert.
