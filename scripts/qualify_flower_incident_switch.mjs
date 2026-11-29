@@ -6,6 +6,7 @@ import { distribution } from './flower_long_thread_contract.mjs';
 import { switchBudget } from './flower_thread_switch_contract.mjs';
 import { measureFlowerSelection } from './flower_thread_switch_collector.mjs';
 import { assertStableTraversal, measureClosedHistory } from './flower_closed_history_qualification.mjs';
+import { inspectFlowerDisclosures } from './flower_reading_disclosure_qualification.mjs';
 
 const option = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3);
 const fixture = JSON.parse(await readFile(option('fixture'), 'utf8'));
@@ -39,6 +40,8 @@ try {
     const audit = await measureClosedHistory(page);
     report.traversal.push({ id, ...audit });
   }
+  report.disclosures = { steps: [] };
+  await inspectFlowerDisclosures(browser, fixture.url, ids[0], report.disclosures);
   for (const audit of report.traversal) {
     assert.ok(audit.turns >= 20 || audit.reachedStart, 'Shorter real histories must reach the start');
     assertStableTraversal(audit);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { distribution } from './flower_long_thread_contract.mjs';
 
 export function assertClosedHistory(audit) {
   assert.ok(audit.turns >= 20, 'Fixed history traversal must cross twenty distinct collapsed turns');
@@ -16,18 +17,28 @@ export function assertStableTraversal(audit) {
   assert.ok(audit.proseFrames > 0, 'Traversal never held a visible text range across frames');
   assert.equal(audit.lostText, 0, 'Visible characters disappeared or changed without user action');
   assert.ok(audit.settledFrames > 0 && audit.maxSettledDrift <= 1, 'Settled reading anchor moved');
+  assert.ok(audit.pages?.count === audit.rootPages && audit.pages.p95 <= 250 && audit.responseBytes > 0, 'Reading page transfer or latency budget failed');
 }
 
 export async function measureClosedHistory(page) {
   const viewport = page.locator('.flower-chat-transcript');
   const network = { rootPages: 0, children: 0, details: 0, flatReads: 0 };
+  const transfers = new Map();
   const observe = request => {
     const url = new URL(request.url());
     if (url.pathname !== '/fixture') return;
     switch (url.searchParams.get('op')) {
       case 'reading_page': {
         const parent = request.postDataJSON()?.parent;
-        if (parent?.kind === '' && parent.id === '') network.rootPages++;
+        if (parent?.kind === '' && parent.id === '') {
+          network.rootPages++;
+          transfers.set(request, request.response().then(async response => {
+            assert.ok(response?.ok());
+            await response.finished();
+            const timing = request.timing();
+            return { ms: timing.responseEnd, bytes: (await request.sizes()).responseBodySize };
+          }).catch(error => ({ error: error.message })));
+        }
         else network.children++;
         break;
       }
@@ -128,7 +139,9 @@ export async function measureClosedHistory(page) {
     await page.waitForTimeout(300);
     await page.evaluate(() => { window.flowerClosedTraversal.sampleIdle = true; window.flowerClosedTraversal.remainingInput = 0; });
     await page.waitForTimeout(500);
-    return { ...network, reachedStart: await viewport.evaluate(element => element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]')), ...await page.evaluate(() => {
+    const pages = await Promise.all(transfers.values());
+    for (const page of pages) assert.ok(!page.error && page.bytes > 0 && page.ms >= 0, 'Incomplete reading page');
+    return { ...network, pages: distribution(pages.map(page => page.ms)), responseBytes: pages.reduce((sum, page) => sum + page.bytes, 0), reachedStart: await viewport.evaluate(element => element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]')), ...await page.evaluate(() => {
       const { turns, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
       return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift };
     }) };
