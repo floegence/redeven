@@ -12626,6 +12626,7 @@ button.flower-attachment-preview-trigger:disabled {
 
 .flower-turn-timeline { --flower-sequence-row-height: 2rem; }
 .flower-reading-timeline > [data-flower-reading-node] + [data-flower-reading-node] { margin-block-start: 1rem; }
+.flower-reading-timeline > [data-flower-reading-node]:not(.flower-tool-sequence-slot) { display: flow-root; }
 .flower-reading-timeline .flower-turn-summary-chevron,
 .flower-reading-timeline .flower-tool-sequence-chevron { transition: transform 120ms ease-out; }
 .flower-reading-timeline button[aria-expanded='true'] > :is(.flower-turn-summary-chevron, .flower-tool-sequence-chevron) { transform: rotate(90deg); }

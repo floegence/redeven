@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
+import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import { readingIdentity, readingRoot, type createFlowerReadingDocument, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
@@ -74,6 +74,28 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
     return id ? byKey().get(id) : undefined;
   };
   const more = (direction: 'before' | 'after') => { props.revision(); return props.document.hasMore(props.parent, direction); };
+  const deferredRows = new Map<Element, () => void>();
+  let observer: IntersectionObserver | undefined;
+  const observe = (element: Element, mount: () => void) => {
+    deferredRows.set(element, mount);
+    observer ??= new IntersectionObserver(records => {
+      const visible = records.filter(record => record.isIntersecting && deferredRows.has(record.target));
+      if (!visible.length) return;
+      props.scroll.preserveLayoutAnchor();
+      batch(() => {
+        for (const record of visible) {
+          const show = deferredRows.get(record.target);
+          observer?.unobserve(record.target);
+          deferredRows.delete(record.target);
+          show?.();
+        }
+      });
+      props.scroll.flushLayout(false);
+    }, { root: props.scroll.viewport(), rootMargin: '400px 0px' });
+    observer.observe(element);
+    onCleanup(() => { observer?.unobserve(element); deferredRows.delete(element); });
+  };
+  onCleanup(() => observer?.disconnect());
   return <>
     <Show when={edge('before')} keyed fallback={<Show when={more('before')}><PageBoundary {...props} direction="before" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'before')}</Show>
     <For each={keys()}>{id => {
@@ -82,16 +104,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
       if (height) {
         const [visible, setVisible] = createSignal(false);
         let slot!: HTMLDivElement;
-        onMount(() => {
-          const observer = new IntersectionObserver(records => {
-            if (!records.some(record => record.isIntersecting)) return;
-            observer.disconnect();
-            props.scroll.preserveLayoutAnchor();
-            setVisible(true);
-          }, { root: props.scroll.viewport(), rootMargin: '400px 0px' });
-          observer.observe(slot);
-          onCleanup(() => observer.disconnect());
-        });
+        onMount(() => observe(slot, () => setVisible(true)));
         return <Show when={visible()} fallback={<div ref={slot} data-flower-reading-node={id} aria-hidden="true" style={{ height: `${height}px` }} />}>{renderRow(id, row)}</Show>;
       }
       return renderRow(id, row);
