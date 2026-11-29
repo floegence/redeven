@@ -157,9 +157,8 @@ await session.run(async () => {
     finally { await cdp.send('IO.close', { handle: stream }); }
     await writeFile(path.join(output, name + '-trace.json'), raw);
     const clockEnd = await sampleFixtureClock(page);
-    const traceEvents = dragTraceEvents(raw);
     const result = { name, seconds, sent, inputErrors, interruptions: state.interruptions, active: state.hot, visible: state.visible, draftPreserved: state.draftPreserved, focusPreserved: state.focusPreserved, selectionPreserved: state.selectionPreserved,
-      startedAt: state.started, endedAt: state.ended, clockStart, clockEnd, outputs: state.outputs, commits: state.commits.length, nodes: state.nodes, presented: presentedWindowDrag(traceEvents), nativeInputSpans: presentedMouseLatency(traceEvents), frames: distribution(state.frames.map(item => item.delta).filter(value => value > 0)),
+      startedAt: state.started, endedAt: state.ended, clockStart, clockEnd, outputs: state.outputs, commits: state.commits.length, nodes: state.nodes, frames: distribution(state.frames.map(item => item.delta).filter(value => value > 0)),
       longTasks: distribution(state.tasks.map(item => item.duration)), queue: distribution(state.queues.map(item => item.durationMs)), updates: after.produced - before.produced,
       producedBefore: before.produced, generationSeconds: generationStarted ? (monotonicStart - generationStarted) / 1000 : 0 };
     result.readConfirmations = after.readConfirmations - before.readConfirmations;
@@ -179,6 +178,11 @@ await session.run(async () => {
     await sample('long'); await sample('repeat');
     await api('stop');
     await api('evidence');
+    for (const measured of samples) {
+      const traceEvents = dragTraceEvents(await readFile(path.join(output, measured.name + '-trace.json'), 'utf8'));
+      measured.presented = presentedWindowDrag(traceEvents);
+      measured.nativeInputSpans = presentedMouseLatency(traceEvents);
+    }
     const canonical = JSON.parse(await readFile(path.join(output, 'canonical.json'), 'utf8'));
     report.canonical = { outcome: canonical.outcome, failure: canonical.failure };
     assert.equal(canonical.failure, null, 'Canonical terminal failure: ' + JSON.stringify(canonical.failure));

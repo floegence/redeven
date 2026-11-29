@@ -166,6 +166,10 @@ test('long-thread qualification stays explicit and retains complete native-input
   }
   const runner = read('scripts/qualify_flower_long_thread.mjs');
   assert.match(runner, /assertLongThread\(report\)/u);
+  const lastDrag = runner.indexOf("await sample('repeat')");
+  const stopGeneration = runner.indexOf("await api('stop')", lastDrag);
+  assert.ok(lastDrag >= 0 && stopGeneration > lastDrag && runner.indexOf('dragTraceEvents(') > stopGeneration,
+    'Decode compositor traces only after all input samples and generation have ended');
   assert.match(runner, /nativeWindow[.]evaluate[(]window => window[.]setIgnoreMouseEvents[(]true[)][)]/u);
   assert.ok(runner.indexOf("const before = await api('stats')") < runner.indexOf("type: 'mousePressed'"));
   assert.doesNotMatch(runner, /page[.]mouse[.](?:down|up)/u);
