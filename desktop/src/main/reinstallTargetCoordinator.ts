@@ -170,6 +170,7 @@ export type ReinstallTargetCoordinatorDependencies = Readonly<{
     descriptor: ReinstallTargetDescriptor,
     targetRoot: string,
     executor: RuntimeHostAccessExecutor,
+    mode: ReinstallTargetMode,
     signal?: AbortSignal,
   ) => Promise<StartupReport>;
   finalize_install?: (
@@ -192,6 +193,7 @@ export type ReinstallTargetCoordinatorDependencies = Readonly<{
     preparedPackage: PreparedReinstallRuntimePackage,
     startup: StartupReport,
     executor: RuntimeHostAccessExecutor,
+    mode: ReinstallTargetMode,
     signal?: AbortSignal,
   ) => Promise<void>;
   verify_catalog_and_local_ui: (descriptor: ReinstallTargetDescriptor, targetRoot: string, signal?: AbortSignal) => Promise<void>;
@@ -812,7 +814,7 @@ export class ReinstallTargetCoordinator {
       );
       await persistPhase('runtime_installed', undefined, undefined, false);
       onProgress?.('runtime_started');
-      const startup = await this.dependencies.start_runtime(currentResolved, repeated.root, executor, signal);
+      const startup = await this.dependencies.start_runtime(currentResolved, repeated.root, executor, cached.preview.mode, signal);
       await persistPhase('runtime_started', undefined, undefined, false);
 
       onProgress?.('runtime_verified');
@@ -822,6 +824,7 @@ export class ReinstallTargetCoordinator {
         preparedPackage,
         startup,
         executor,
+        cached.preview.mode,
         signal,
       );
       await persistPhase('runtime_verified', undefined, undefined, false);
@@ -901,7 +904,7 @@ export class ReinstallTargetCoordinator {
             rollbackSucceeded = true;
             preserveRollbackSucceeded = true;
             try {
-              await this.dependencies.start_runtime(activeDescriptor, activeTargetRoot, executor, signal);
+              await this.dependencies.start_runtime(activeDescriptor, activeTargetRoot, executor, 'preserve_data', signal);
             } catch (restartError) {
               recoveryError = new AggregateError(
                 [recoveryError, restartError],

@@ -275,6 +275,39 @@ describe('reinstall Runtime package', () => {
     expect(calls[0]?.argv.join(' ')).toContain('redeven-linux-amd64.tar.gz');
   });
 
+  it.each(['wipe_data', 'preserve_data'] as const)('scopes startup and verification after %s reinstall', async mode => {
+    const root = '/home/ops/.redeven';
+    const current = JSON.parse(inventory(root, true)).instances[0];
+    const survivors = [
+      { ...current, pid: 12, executable_path: '/opt/legacy/redeven' },
+      { ...current, pid: 13, executable_path: `${root}.redeven-quarantine-op/runtime/bin/redeven` },
+      { ...current, pid: 14, executable_deleted: true, identity_status: 'incomplete', stop_authority: 'blocked' },
+    ];
+    let started = false;
+    const executor: RuntimeHostAccessExecutor = {
+      host_access: { kind: 'local_host' },
+      run: async argv => {
+        if (argv.includes('redeven-reinstall-runtime-inventory')) return { stdout: JSON.stringify({
+          ...JSON.parse(inventory(root, started)), instances: [...survivors, ...(started ? [current] : [])],
+          summary: { automatic: started ? 3 : 2, blocked: 1 },
+        }), stderr: '' };
+        if (argv.includes('redeven-reinstall-runtime-start')) { started = true; return { stdout: '', stderr: '' }; }
+        if (argv.includes('redeven-reinstall-runtime-startup-report')) return { stdout: readyStatus(), stderr: '' };
+        throw new Error('Unexpected command');
+      },
+      release: async () => undefined,
+    };
+    const args = { executor, target_root: root, state_root: root, placement: { kind: 'host_process' as const, runtime_root: root }, mode };
+    if (mode === 'preserve_data') {
+      await expect(startReinstallRuntime(args)).rejects.toThrow('conflicting Runtime processes');
+      expect(started).toBe(false);
+      return;
+    }
+    const startup = await startReinstallRuntime(args);
+    expect(started).toBe(true);
+    await expect(verifyReinstallRuntimeReady({ ...args, startup, prepared: preparedRuntime(root) })).resolves.toMatchObject({ process_count: 1 });
+  });
+
   it('starts an installed Runtime exactly once and verifies one current process', async () => {
     const targetRoot = '/home/ops/.redeven';
     let statusAttempts = 0;
@@ -315,6 +348,7 @@ describe('reinstall Runtime package', () => {
     };
 
     const firstStartup = await startReinstallRuntime({
+      mode: 'wipe_data',
       executor,
       placement: { kind: 'host_process', runtime_root: targetRoot },
       target_root: targetRoot,
@@ -322,6 +356,7 @@ describe('reinstall Runtime package', () => {
     });
     expect(processRunning).toBe(true);
     const first = await verifyReinstallRuntimeReady({
+      mode: 'wipe_data',
       executor,
       placement: { kind: 'host_process', runtime_root: targetRoot },
       target_root: targetRoot,
@@ -330,12 +365,14 @@ describe('reinstall Runtime package', () => {
       startup: firstStartup,
     });
     const secondStartup = await startReinstallRuntime({
+      mode: 'wipe_data',
       executor,
       placement: { kind: 'host_process', runtime_root: targetRoot },
       target_root: targetRoot,
       state_root: targetRoot,
     });
     const second = await verifyReinstallRuntimeReady({
+      mode: 'wipe_data',
       executor,
       placement: { kind: 'host_process', runtime_root: targetRoot },
       target_root: targetRoot,
@@ -381,6 +418,7 @@ describe('reinstall Runtime package', () => {
     };
 
     await expect(startReinstallRuntime({
+      mode: 'wipe_data',
       executor,
       placement: { kind: 'host_process', runtime_root: targetRoot },
       target_root: targetRoot,
@@ -435,6 +473,7 @@ describe('reinstall Runtime package', () => {
     }
 
     await expect(verifyReinstallRuntimeReady({
+      mode: 'wipe_data',
       executor,
       placement: { kind: 'host_process', runtime_root: targetRoot },
       target_root: targetRoot,
@@ -475,6 +514,7 @@ describe('reinstall Runtime package', () => {
     }
 
     await expect(verifyReinstallRuntimeReady({
+      mode: 'wipe_data',
       executor,
       placement: { kind: 'host_process', runtime_root: targetRoot },
       target_root: targetRoot,

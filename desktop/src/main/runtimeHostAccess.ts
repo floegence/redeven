@@ -8,6 +8,7 @@ import type { DesktopFailureCode, DesktopFailureDiagnostic } from '../shared/des
 import {
   DesktopOperationFailureError,
   desktopOperationFailurePresentation,
+  operationFailureFromUnknown,
 } from './desktopOperationFailure';
 import {
   DesktopHostCommandNotFoundError,
@@ -20,7 +21,7 @@ import type {
   DesktopSSHTransportLease,
   DesktopSSHTransportManager,
 } from './sshTransportManager';
-import { DesktopSSHCommandTimeoutError } from './sshTransportManager';
+import { DesktopSSHCommandTimeoutError, DesktopSSHTransportAuthenticationError, DesktopSSHTransportUnavailableError } from './sshTransportManager';
 
 export type RuntimeHostCommandResult = Readonly<{
   stdout: string;
@@ -542,6 +543,23 @@ export function createSSHRuntimeHostExecutor(
         sshPassword: options.sshPassword,
         sshBinary: options.sshBinary,
         signal,
+      }).catch((error: unknown) => {
+        if (signal?.aborted) throw error;
+        const targetLabel = desktopSSHAuthority(ssh);
+        const stderr = error instanceof DesktopSSHTransportUnavailableError || error instanceof DesktopSSHCommandTimeoutError
+          ? compact(error.stderr) : '';
+        const failure = desktopOperationFailurePresentation({
+          code: 'ssh_connection_failed',
+          title: 'SSH Connection Failed', titleKey: 'progress.sshConnectionFailedTitle',
+          summary: `SSH connection to "${targetLabel}" failed.`, summaryKey: 'progress.sshConnectionFailedSummary',
+          recoveryHintKey: 'progress.sshConnectionInterruptedRecoveryHint',
+          targetLabel,
+          diagnostics: stderr ? [{ channel: 'ssh_stderr', label: 'SSH stderr', text: stderr }] : [{
+            channel: 'ssh_transport', label: 'SSH transport', text: error instanceof Error ? error.message : String(error),
+          }],
+        });
+        throw new DesktopOperationFailureError(error instanceof DesktopSSHTransportAuthenticationError
+          ? operationFailureFromUnknown(error, failure) : failure, { cause: error });
       });
     }
     return leaseTask;

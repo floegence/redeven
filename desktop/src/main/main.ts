@@ -94,6 +94,7 @@ import {
   ReinstallTargetCoordinatorError,
   reinstallTargetDescriptorFingerprint,
   type ReinstallTargetDescriptor,
+  type ReinstallTargetMode,
   type ReinstallTargetJournal,
   type ReinstallTargetPreview,
 } from './reinstallTargetCoordinator';
@@ -3733,12 +3734,14 @@ async function startFreshReinstallRuntime(
   descriptor: ReinstallTargetDescriptor,
   targetRoot: string,
   executor: ReturnType<typeof runtimeHostExecutor>,
+  mode: ReinstallTargetMode,
   signal?: AbortSignal,
 ): Promise<StartupReport> {
   const placement = resolvedReinstallRuntimePlacement(descriptor, targetRoot);
   return startReinstallRuntime({
     executor,
     placement,
+    mode,
     target_root: targetRoot,
     state_root: desktopRuntimePlacementStateRoot(placement),
     signal,
@@ -3771,12 +3774,14 @@ async function verifyFreshDirectReinstallTarget(
   preparedPackage: PreparedReinstallRuntimePackage,
   startup: StartupReport,
   executor: ReturnType<typeof runtimeHostExecutor>,
+  mode: ReinstallTargetMode,
   signal?: AbortSignal,
 ): Promise<void> {
   const placement = resolvedReinstallRuntimePlacement(descriptor, targetRoot);
   const ready = await verifyReinstallRuntimeReady({
     executor,
     placement,
+    mode,
     target_root: targetRoot,
     state_root: desktopRuntimePlacementStateRoot(placement),
     prepared: preparedPackage,

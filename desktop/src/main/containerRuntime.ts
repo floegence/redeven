@@ -1,5 +1,6 @@
 import type { DesktopContainerEngine } from '../shared/desktopRuntimePlacement';
 import { DesktopSSHTransportAuthenticationError } from './sshTransportManager';
+import { isDesktopOperationFailureError } from './desktopOperationFailure';
 import {
   desktopRuntimeContainerReference,
   type DesktopRuntimePlacement,
@@ -308,7 +309,8 @@ export function containerRuntimeUnavailableMessage(
 export function containerRuntimeCommandFailureStatus(
   error: unknown,
 ): Exclude<DesktopRuntimeContainerUnavailableStatus, 'stopped' | 'ambiguous'> {
-  if (error instanceof DesktopSSHTransportAuthenticationError) return 'auth_required';
+  if (error instanceof DesktopSSHTransportAuthenticationError ||
+    (isDesktopOperationFailureError(error) && error.presentation.code === 'ssh_authentication_failed')) return 'auth_required';
   if (isDesktopHostCommandNotFoundError(error)) {
     return 'command_not_found';
   }

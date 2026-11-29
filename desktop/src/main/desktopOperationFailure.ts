@@ -138,8 +138,11 @@ export function operationFailureFromUnknown(
     return desktopOperationFailurePresentation({
       code: 'ssh_authentication_failed',
       title: 'SSH Authentication Failed',
+      titleKey: 'progress.sshAuthenticationFailedTitle',
       summary: `SSH login credentials were rejected by "${fallback.target_label ?? 'Runtime'}".`,
+      summaryKey: 'progress.sshAuthenticationFailedSummary',
       recoveryHint: 'Edit this environment to check the SSH username and password or key, then retry.',
+      recoveryHintKey: 'progress.sshAuthenticationFailedRecoveryHint',
       targetLabel: fallback.target_label,
       diagnostics: fallback.diagnostics ?? [{ channel: 'ssh_stderr', label: 'SSH stderr', text: error.stderr }],
     });

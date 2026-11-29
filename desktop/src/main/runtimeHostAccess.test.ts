@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
+import { createDesktopI18n } from '../shared/i18n';
+import { buildWelcomeOperationFailureDisplay } from '../welcome/operationFailureDisplay';
 
 import {
   createLocalRuntimeHostExecutor,
@@ -10,7 +12,7 @@ import {
   createWSLRuntimeHostExecutor,
 } from './runtimeHostAccess';
 import { DesktopOperationFailureError } from './desktopOperationFailure';
-import type { DesktopSSHTransportManager } from './sshTransportManager';
+import { DesktopSSHTransportAuthenticationError, DesktopSSHTransportUnavailableError, type DesktopSSHTransportManager } from './sshTransportManager';
 
 function fakeTransportManager(
   run: (command: string, options?: Readonly<{ stdinData?: Buffer }>) => Promise<Readonly<{
@@ -255,6 +257,33 @@ describe('runtimeHostAccess', () => {
     });
     expect(sshArchive).toBe('ssh-archive');
     await executor.release();
+  });
+
+  it.each([
+    [new DesktopSSHTransportUnavailableError('Control socket not ready.', 'ssh: connect to host devbox port 22: Operation timed out'), 'ssh_connection_failed'],
+    [new DesktopSSHTransportAuthenticationError('Control socket not ready.', 'Permission denied (publickey).'), 'ssh_authentication_failed'],
+  ] as const)('reports the SSH cause without presenting an unexecuted command: %s', async (error, code) => {
+    const transport = fakeTransportManager();
+    transport.acquire.mockRejectedValueOnce(error);
+    const executor = createSSHRuntimeHostExecutor(transport.manager, {
+      ssh_destination: 'devbox', ssh_port: null, auth_mode: 'key_agent', connect_timeout_seconds: 15,
+    }, { credentialScope: 'environment-a' });
+    try {
+      const failure = await executor.run(['sh', '-c', 'never-executed']).catch((cause: unknown) => {
+        if (!(cause instanceof DesktopOperationFailureError)) throw cause;
+        return cause.presentation;
+      });
+      if (!('code' in failure)) throw new Error('Expected an SSH failure');
+      expect(failure).toMatchObject({ code, target_label: 'devbox' });
+      const display = buildWelcomeOperationFailureDisplay({ i18n: createDesktopI18n('zh-CN'), failure, fallback_title: 'Failure' });
+      expect(display.summary).toContain('devbox');
+      expect(display.recovery_hint).toBeTruthy();
+      expect(display.diagnostics).toEqual([expect.objectContaining({ channel: 'ssh_stderr', text: error.stderr })]);
+      expect(JSON.stringify(display)).not.toContain('never-executed');
+      expect(transport.run).not.toHaveBeenCalled();
+    } finally {
+      await executor.release();
+    }
   });
 
   it('keeps SSH host command stderr as diagnostics instead of the visible summary', async () => {

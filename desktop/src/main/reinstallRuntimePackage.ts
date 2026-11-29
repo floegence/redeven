@@ -15,6 +15,7 @@ import {
   type LaunchReport,
 } from './launchReport';
 import type { StartupReport } from './startup';
+import type { ReinstallTargetMode } from './reinstallTargetCoordinator';
 import {
   DesktopOperationFailureError,
   desktopOperationFailurePresentation,
@@ -195,12 +196,15 @@ function parseProcessInventory(raw: string): ProcessInventory {
       || instance.process_started_at_unix_ms <= 0
       || typeof instance.role !== 'string'
       || typeof instance.executable_path !== 'string'
+      || (instance.executable_deleted !== undefined && typeof instance.executable_deleted !== 'boolean')
       || (instance.identity_status !== 'verified' && instance.identity_status !== 'incomplete')
       || (instance.stop_authority !== 'automatic' && instance.stop_authority !== 'blocked')
     ))
     || !value.summary
     || typeof value.summary.automatic !== 'number'
     || typeof value.summary.blocked !== 'number'
+    || value.summary.automatic !== value.instances.filter(instance => instance.stop_authority === 'automatic').length
+    || value.summary.blocked !== value.instances.filter(instance => instance.stop_authority === 'blocked').length
   ) {
     throw new Error('Installed Runtime returned an invalid process inventory.');
   }
@@ -246,15 +250,26 @@ async function inspectInstalledRuntime(args: Readonly<{
   executor: RuntimeHostAccessExecutor;
   placement: DesktopRuntimePlacement;
   target_root: string;
+  mode: ReinstallTargetMode;
   signal?: AbortSignal;
-}>): Promise<ProcessInventory> {
+}>) {
   const result = await args.executor.run(commandForPlacement(args.placement, inventoryScript, 'redeven-reinstall-runtime-inventory', [
     args.target_root,
   ]), {
     ...(args.signal ? { signal: args.signal } : {}),
     timeout_ms: DEFAULT_RUNTIME_HOST_COMMAND_TIMEOUT_MS,
   });
-  return parseProcessInventory(result.stdout);
+  const inventory = parseProcessInventory(result.stdout);
+  if (inventory.target_root !== args.target_root) {
+    throw new Error('Installed Runtime returned a process inventory for a different target root.');
+  }
+  const rootPrefix = `${args.target_root.replace(/\/$/u, '')}/`;
+  const instances = args.mode === 'wipe_data'
+    ? inventory.instances.filter(instance => !instance.executable_deleted && (
+      !instance.executable_path?.startsWith('/') || instance.executable_path.startsWith(rootPrefix)
+    ))
+    : inventory.instances;
+  return { inventory, instances };
 }
 
 function blockedStartupError(report: Extract<LaunchReport, Readonly<{ status: 'blocked' }>>): DesktopOperationFailureError {
@@ -506,11 +521,12 @@ export async function startReinstallRuntime(args: Readonly<{
   placement: DesktopRuntimePlacement;
   target_root: string;
   state_root: string;
+  mode: ReinstallTargetMode;
   startup_timeout_ms?: number;
   signal?: AbortSignal;
 }>): Promise<StartupReport> {
   const before = await inspectInstalledRuntime(args);
-  if (before.summary.blocked !== 0 || before.instances.length > 1) {
+  if (before.instances.some(instance => instance.stop_authority === 'blocked') || before.instances.length > 1) {
     throw new Error('Desktop found conflicting Runtime processes before reinstall startup.');
   }
   if (before.instances.length === 1) {
@@ -540,20 +556,22 @@ export async function verifyReinstallRuntimeReady(args: Readonly<{
   placement: DesktopRuntimePlacement;
   target_root: string;
   state_root: string;
+  mode: ReinstallTargetMode;
   prepared: PreparedReinstallRuntimePackage;
   startup: StartupReport;
   signal?: AbortSignal;
 }>): Promise<ReinstallRuntimeReady> {
-  const finalInventory = await inspectInstalledRuntime(args);
+  const { inventory, instances } = await inspectInstalledRuntime(args);
   const binary = `${args.target_root.replace(/\/$/u, '')}/runtime/managed/bin/redeven`;
-  const finalInstance = finalInventory.instances[0];
+  const finalInstance = instances[0];
+  const blocked = instances.filter(instance => instance.stop_authority === 'blocked').length;
+  const automatic = instances.length - blocked;
   const runtimeVersion = String(args.startup.runtime_service?.runtime_version ?? '').trim();
   const runtimeCommit = String(args.startup.runtime_service?.runtime_commit ?? '').trim();
   const mismatches = [
-    ...(finalInventory.target_root !== args.target_root ? [`target_root=${finalInventory.target_root}, expected=${args.target_root}`] : []),
-    ...(finalInventory.summary.blocked !== 0 ? [`blocked_processes=${finalInventory.summary.blocked}`] : []),
-    ...(finalInventory.summary.automatic !== 1 ? [`automatic_processes=${finalInventory.summary.automatic}, expected=1`] : []),
-    ...(finalInventory.instances.length !== 1 ? [`process_count=${finalInventory.instances.length}, expected=1`] : []),
+    ...(blocked !== 0 ? [`blocked_processes=${blocked}`] : []),
+    ...(automatic !== 1 ? [`automatic_processes=${automatic}, expected=1`] : []),
+    ...(instances.length !== 1 ? [`process_count=${instances.length}, expected=1`] : []),
     ...(finalInstance?.pid !== args.startup.pid ? [`pid=${finalInstance?.pid ?? 'missing'}, startup_pid=${args.startup.pid ?? 'missing'}`] : []),
     ...(finalInstance && finalInstance.role !== 'runtime' && finalInstance.role !== 'target_root_process' ? [`role=${finalInstance.role}`] : []),
     ...(finalInstance?.identity_status !== 'verified' ? [`identity=${finalInstance?.identity_status ?? 'missing'}`] : []),
@@ -582,7 +600,7 @@ export async function verifyReinstallRuntimeReady(args: Readonly<{
             commit: args.prepared.commit,
             startup_pid: args.startup.pid,
           },
-          inventory: finalInventory,
+          inventory,
           runtime_service: args.startup.runtime_service,
         }, null, 2),
       }],

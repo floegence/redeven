@@ -16678,7 +16678,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-28",
         "tags": [
           "containers",
           "desktop",
@@ -16689,15 +16689,15 @@
         "title": "Desktop managed Environment reinstall",
         "type": "Desktop Contract"
       },
-      "body_length": 1286,
+      "body_length": 1889,
       "summary": "Wipe reinstall confirms exact target/root, verifies package, attempts stop, replaces root, verifies startup and cleans old data. Unknown process or broken state cannot block filesystem recovery. Both modes are named Reinstall. [Interaction continuity](desktop-interaction-continuity.md) owns confirmation sessions; timeout/cancellation preserve journal and diagnostics.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "- The sequence is confirmation, direct channel, target resolution, verified package, stop attempt, old-root isolation, install, start, Runtime verification, catalog/Local UI verification and old-data cleanup. See the exact phase constants below. Only Runtime is prepared, installed, started and verified.\n- One minimal journal lives outside the target root. It stores no package identity: current package-cache validation is authoritative on incomplete recovery. Preserve the actual failing phase rather than rewriting later failures as filesystem failures.",
-          "char_count": 557
+          "body": "- The sequence is confirmation, direct channel, target resolution, verified package, stop attempt, old-root isolation, install, start, Runtime verification, catalog/Local UI verification and old-data cleanup. See the exact phase constants below. Only Runtime is prepared, installed, started and verified.\n- SSH connection failures before command dispatch identify the SSH host and retain the transport diagnostic, not the unexecuted script. No remote wipe has begun at this boundary on a new attempt.\n- After wipe replaces the confirmed root, deleted executables and executables located outside the fresh root do not count as fresh processes. This does not authorize stopping them. Unresolved executable paths remain in the check. Require a single verified current binary with the startup PID, package version and commit, then verify access. Preserve-data reinstall still checks the entire target inventory.\n- One minimal journal lives outside the target root. It stores no package identity: current package-cache validation is authoritative on incomplete recovery. Preserve the actual failing phase rather than rewriting later failures as filesystem failures.",
+          "char_count": 1160
         },
         {
           "id": "boundaries",
@@ -26305,5 +26305,5 @@
       ]
     }
   ],
-  "source_sha256": "49d8ddb4645018ab030330ed7f99b3669bdc26d1bdadc887de0c13351453c963"
+  "source_sha256": "4f309889a453c905cd79e7c80ec0964a11b59c57e4ba475cb401dd88796f66df"
 }

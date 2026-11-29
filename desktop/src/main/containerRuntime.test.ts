@@ -22,12 +22,18 @@ import {
   type DesktopRuntimeContainerResolver,
 } from './containerRuntime';
 import { DesktopHostCommandNotFoundError } from './desktopHostCommand';
+import { DesktopOperationFailureError, desktopOperationFailurePresentation } from './desktopOperationFailure';
 import { DesktopSSHTransportAuthenticationError } from './sshTransportManager';
 import { DEFAULT_DESKTOP_SSH_RUNTIME_ROOT } from '../shared/desktopSSH';
 
 describe('containerRuntime', () => {
-  it('preserves SSH authentication failures without reporting a missing container or unavailable engine', async () => {
-    const resolver = { inspect: async () => { throw new DesktopSSHTransportAuthenticationError('Permission denied'); },
+  it.each([
+    new DesktopSSHTransportAuthenticationError('Permission denied'),
+    new DesktopOperationFailureError(desktopOperationFailurePresentation({
+      code: 'ssh_authentication_failed', title: 'Authentication failed', summary: 'SSH login credentials were rejected.',
+    })),
+  ])('preserves SSH authentication failures without reporting a missing container or unavailable engine', async error => {
+    const resolver = { inspect: async () => { throw error; },
       listRunning: async () => { throw new Error('Authentication must not trigger container discovery'); } };
     await expect(resolveRuntimeContainerPlacement(resolver, { kind: 'container_process', container_engine: 'docker',
       container_id: 'chosen', container_ref: 'chosen', container_label: 'Chosen', bridge_strategy: 'exec_stream', runtime_root: '/runtime',
