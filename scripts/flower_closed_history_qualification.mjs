@@ -52,8 +52,18 @@ export async function measureClosedHistory(page) {
       const disclosures = '.flower-turn-summary-button[aria-expanded="true"],.flower-tool-sequence-toggle[aria-expanded="true"]';
       const audit = window.flowerClosedTraversal = { frames: 0, turns: new Set(), expanded: 0, pairedFrames: 0, proseFrames: 0, lostText: 0, lostSamples: [], maxSpacingDrift: 0, maxInputDrift: 0, inputSample: null, remainingInput: 0, settledFrames: 0, maxSettledDrift: 0, sampleIdle: false, stopped: false };
       let previous = new Map(), text = [], wasIdle = false, lastScroll = element.scrollTop;
+      let frameInput = 0, latestInput = 0;
+      audit.receivedInput = 0;
+      const wheel = event => {
+        if (!event.isTrusted || event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL || event.deltaY >= 0) return;
+        latestInput = -event.deltaY;
+        frameInput += latestInput;
+        audit.receivedInput += latestInput;
+      };
+      element.addEventListener('wheel', wheel, { capture: true, passive: true });
       const sample = () => {
-        if (audit.stopped) return;
+        if (audit.stopped) { element.removeEventListener('wheel', wheel, true); return; }
+        const available = audit.remainingInput + frameInput;
         const bounds = element.getBoundingClientRect();
         const current = new Map();
         for (const title of element.querySelectorAll('[data-flower-turn-header]')) {
@@ -70,7 +80,7 @@ export async function measureClosedHistory(page) {
         for (const anchor of text) {
           const rect = anchor.range.getBoundingClientRect();
           if (!anchor.node.isConnected || !rect.height || anchor.range.toString() !== anchor.value) {
-            const expected = anchor.top + audit.remainingInput;
+            const expected = anchor.top + available;
             if (anchor.top > 0 && expected < bounds.height - anchor.height) {
               audit.lostText++;
               if (audit.lostSamples.length < 12) {
@@ -108,13 +118,15 @@ export async function measureClosedHistory(page) {
         }
         if (deltas.length) {
           const minimum = Math.min(...deltas), maximum = Math.max(...deltas);
-          const excess = Math.max(-minimum, maximum - audit.remainingInput);
+          const excess = Math.max(-minimum, maximum - available);
           if (excess > audit.maxInputDrift) {
             audit.maxInputDrift = excess;
-            audit.inputSample = { frame: audit.frames, available: audit.remainingInput, minimum, maximum, scrollDelta, scrollTop: element.scrollTop, height: element.scrollHeight, anchors: anchors.filter((value, index) => !anchors.slice(0, index).some(other => other.key === value.key)).slice(0, 8) };
+            audit.inputSample = { frame: audit.frames, available, frameInput, minimum, maximum, scrollDelta, scrollTop: element.scrollTop, height: element.scrollHeight, anchors: anchors.filter((value, index) => !anchors.slice(0, index).some(other => other.key === value.key)).slice(0, 8) };
           }
-          audit.remainingInput = Math.max(0, audit.remainingInput - Math.max(0, maximum));
         }
+        const consumed = deltas.length ? Math.max(0, ...deltas) : Math.max(0, -scrollDelta);
+        audit.remainingInput = Math.min(latestInput, Math.max(0, available - consumed));
+        frameInput = 0;
         if (deltas.length > 1) {
           audit.pairedFrames++;
           audit.maxSpacingDrift = Math.max(audit.maxSpacingDrift, Math.max(...deltas) - Math.min(...deltas));
@@ -133,8 +145,8 @@ export async function measureClosedHistory(page) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let step = 0; step < 360; step++) {
       const pixels = 300;
-      await page.evaluate(distance => { window.flowerClosedTraversal.remainingInput = distance; }, pixels);
       await page.mouse.wheel(0, -pixels);
+      await page.waitForFunction(distance => window.flowerClosedTraversal.receivedInput === distance, (step + 1) * pixels);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (network.rootPages && await viewport.evaluate(element => window.flowerClosedTraversal.turns.size >= 20 || element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]'))) break;
     }
