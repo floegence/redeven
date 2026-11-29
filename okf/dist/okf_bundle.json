@@ -754,7 +754,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.3.0. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
+            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.3.0. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
             "section_count": 3
           },
           {
@@ -11185,7 +11185,7 @@
         "type": "Frontend Contract"
       },
       "body_length": 4183,
-      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.3.0. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
+      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.3.0. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
       "sections": [
         {
           "id": "contract",
@@ -11221,7 +11221,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.3.0. Fl",
+      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.3.0. Fl",
       "links": [
         {
           "label": "Citations",
@@ -26305,5 +26305,5 @@
       ]
     }
   ],
-  "source_sha256": "fbe2d2b79da804af72c4f6e7051aeda6817c159c108794186c50a546a8aee509"
+  "source_sha256": "4decbe93624c2b3aaca7606d9d0a1a50f0e4f771f23db03811c3366a75307e85"
 }
