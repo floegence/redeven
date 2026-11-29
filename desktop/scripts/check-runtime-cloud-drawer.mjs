@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import electron from 'electron';
 import { _electron } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
+import { expect } from '../../internal/envapp/ui_src/node_modules/playwright/test.mjs';
 import { createDesktopTestSession } from '../../scripts/desktop_test_session.mjs';
 
 const require = createRequire(import.meta.url);
@@ -52,6 +53,12 @@ await session.run(async () => {
   }, { snapshot, updateChannel: DESKTOP_LAUNCHER_SNAPSHOT_UPDATED_CHANNEL, readChannel: DESKTOP_LAUNCHER_GET_SNAPSHOT_CHANNEL });
   const card = page.locator(`[data-environment-group="${runtime.id}"]`);
   const tabs = card.getByRole('tab');
+  const browserHandoffs = await application.evaluateHandle(({ shell }) => {
+    const urls = [];
+    shell.openExternal = async url => { urls.push(url); };
+    return urls;
+  });
+  const approvalURL = `${binding.cloud_origin}/environments/env_0_0/access`;
   const report = [];
   page.setDefaultTimeout(12000);
   try {
@@ -76,6 +83,8 @@ await session.run(async () => {
       assert.equal(await drawer.getAttribute('data-floe-drawer-side'), 'right');
       assert.ok(await drawer.getByText('已批准', { exact: true }).isVisible());
       assert.ok(await drawer.getByText('直连', { exact: true }).isVisible());
+      await drawer.getByRole('button', { name: '管理批准' }).click();
+      await expect.poll(() => browserHandoffs.evaluate(urls => urls.slice())).toEqual(Array(report.length + 1).fill(approvalURL));
       if (tabIndex === 0) {
         await drawer.evaluate(async element => {
           await document.fonts.ready;
@@ -89,7 +98,7 @@ await session.run(async () => {
       await drawer.waitFor({ state: 'hidden' });
       assert.equal(await tabs.nth(tabIndex).getAttribute('aria-selected'), 'true');
       assert.ok(Math.abs((await card.boundingBox()).height - bounds.height) < 1);
-      report.push({ width, theme, tab: await tabs.nth(tabIndex).innerText(), height: bounds.height });
+      report.push({ width, theme, tab: await tabs.nth(tabIndex).innerText(), height: bounds.height, approvalURL });
     }
     await tabs.first().click();
     await card.screenshot({ path: path.join(output, `cloud-card-${theme}.png`) });

@@ -4,6 +4,7 @@ import {Button, Select} from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, Cloud, ExternalLink, Monitor } from '@floegence/floe-webapp-core/icons';
 import {createEffect, createMemo, createSignal, on, onCleanup, Show} from 'solid-js';
 import type {DesktopI18n} from '../shared/i18n';
+import { normalizeControlPlaneOrigin } from '../shared/cloud';
 
 import type {RuntimeGatewayAttachment, RuntimeServiceCloudLinkBinding} from '../shared/runtimeService';
 import type {CloudRouteOperation, RuntimeCloudOperation} from '../shared/runtimeCloud';
@@ -21,6 +22,14 @@ export function RuntimeCloudConnections(props: Readonly<{
  const [operation,setOperation] = createSignal<CloudRouteOperation>(), [pending,setPending] = createSignal('');
  const [error,setError] = createSignal(''), [busy,setBusy] = createSignal(false), [corrupt,setCorrupt] = createSignal(false);
  const cloud = () => props.binding.cloud;
+ const approvalURL = createMemo(() => {
+  const { cloud_origin, env_public_id } = props.binding;
+  const environmentID = env_public_id?.trim();
+  if (!cloud_origin || !environmentID || environmentID === '.' || environmentID === '..') return;
+  try {
+   return `${normalizeControlPlaneOrigin(cloud_origin)}/environments/${encodeURIComponent(environmentID)}/access`;
+  } catch { return undefined; }
+ });
  const [page, setPage] = createSignal<'overview' | 'route' | 'disconnect'>('overview');
  const [sessionKey, setSessionKey] = createSignal('');
  const [authorityRevoked, setAuthorityRevoked] = createSignal(false);
@@ -172,7 +181,7 @@ export function RuntimeCloudConnections(props: Readonly<{
      </section>
      <Show when={cloud()} fallback={<Show when={props.connect}>{action => <Button disabled={!action().enabled || invalid()} title={action().reason} onClick={() => { if (!invalid() && action().enabled) { changeOpen(false); action().run(); } }}>{action().label}</Button>}</Show>}>{status => <>
       <div class="redeven-runtime-cloud-detail"><span>{t('cloudRoute.approval')}</span><div class="flex flex-wrap items-center justify-end gap-1"><strong>{t(`cloudRoute.${status().approval_state}`)}</strong>
-       <Show when={props.binding.cloud_origin}>{origin => <Button size="sm" variant="ghost" disabled={invalid()} title={origin()} onClick={() => { if (!invalid()) props.openInBrowser(origin()); }}>{t('cloudRoute.manageApproval')}<ExternalLink class="size-3.5" aria-hidden="true"/></Button>}</Show>
+       <Show when={approvalURL()}>{url => <Button size="sm" variant="ghost" disabled={invalid()} title={url()} onClick={() => { if (!invalid()) props.openInBrowser(url()); }}>{t('cloudRoute.manageApproval')}<ExternalLink class="size-3.5" aria-hidden="true"/></Button>}</Show>
       </div></div>
       <Show when={status().reason_code}><p class="break-all text-xs text-muted-foreground">{status().reason_code}</p></Show>
       <Show when={status().next_attempt_at_unix_ms}>{time => <p class="text-xs text-muted-foreground">{t('cloudRoute.nextAttempt', {time:props.i18n.formatDateTime(time(), {timeStyle:'medium'})})}</p>}</Show>

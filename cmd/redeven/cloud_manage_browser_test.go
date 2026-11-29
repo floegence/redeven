@@ -22,12 +22,12 @@ func TestCloudManagementBrowserRecoveryExits(t *testing.T) {
 	if os.Getenv("REDEVEN_CLOUD_MANAGE_BROWSER") != "1" {
 		t.Skip("set REDEVEN_CLOUD_MANAGE_BROWSER=1 for browser qualification")
 	}
-	dir, err := os.MkdirTemp("/tmp", "rdv-cloud-browser-*")
+	module, err := filepath.Abs("../../internal/envapp/ui_src/node_modules/playwright/index.mjs")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.RemoveAll(dir)
-	socket := filepath.Join(dir, "owner.sock")
+	t.Chdir(t.TempDir())
+	socket := "owner.sock"
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func TestCloudManagementBrowserRecoveryExits(t *testing.T) {
 				return
 			}
 
-			_, _ = io.WriteString(w, `{"ok":true,"data":{"binding":{"cloud_origin":"https://cloud.example","cloud":{"association_revision":1,"enabled":true,"approval_state":"revoked","reason_code":"AUTHORIZATION_REVOKED","connection_state":"retrying","route":{"kind":"gateway","attachment_id":"missing"},"route_revision":3,"next_attempt_at_unix_ms":2000000000000}},"runtime_service":{"gateway_memberships":[]}}}`)
+			_, _ = io.WriteString(w, `{"ok":true,"data":{"binding":{"cloud_origin":"https://cloud.example","env_public_id":"env_studio","access_point_origin":"https://region.example","local_environment_public_id":"local_studio","cloud":{"association_revision":1,"enabled":true,"approval_state":"revoked","reason_code":"AUTHORIZATION_REVOKED","connection_state":"retrying","route":{"kind":"gateway","attachment_id":"missing"},"route_revision":3,"next_attempt_at_unix_ms":2000000000000}},"runtime_service":{"gateway_memberships":[]}}}`)
 			return
 		}
 		if r.URL.Path == "/v2/cloud/route/preflight" {
@@ -77,10 +77,6 @@ func TestCloudManagementBrowserRecoveryExits(t *testing.T) {
 	server.Config.Handler = cloudManagementHandler(socket, origin, "browser-owner-token")
 	server.Start()
 	defer server.Close()
-	module, err := filepath.Abs("../../internal/envapp/ui_src/node_modules/playwright/index.mjs")
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, "node", "--input-type=module")
@@ -94,7 +90,7 @@ try {
  await page.goto(process.env.CLOUD_MANAGE_URL);
  await page.getByText(/Approval: revoked/).waitFor();
  assert.equal(new URL(page.url()).hash,'');
- assert.equal(await page.getByRole('link',{name:'Manage approval'}).getAttribute('href'),'https://cloud.example');
+ assert.equal(await page.getByRole('link',{name:'Manage approval'}).getAttribute('href'),'https://cloud.example/environments/env_studio/access');
  assert.equal(await page.getByRole('button',{name:'Retry connection'}).isEnabled(),true);
  assert.equal(await page.getByRole('button',{name:'Disconnect Cloud'}).isEnabled(),true);
  assert.match(await page.locator('#next').innerText(),/Next attempt/);
@@ -133,6 +129,7 @@ const browser=await chromium.launch({headless:true});
 try {
  const page=await browser.newPage();await page.goto(process.env.CLOUD_MANAGE_URL);
  await page.getByText('This Runtime is not enrolled. Use a Cloud setup ticket.').waitFor();
+ assert.equal(await page.getByRole('link',{name:'Manage approval'}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Retry connection'}).isEnabled(),false);
  assert.equal(await page.getByRole('button',{name:'Verify route',exact:true}).isEnabled(),true);
  await page.locator('#route').selectOption('offline');

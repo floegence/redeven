@@ -29,6 +29,8 @@ Header batch refresh ends when all probes settle; each card owns its own probe. 
 
 A reported Runtime Cloud association occupies one actionable fact row. The row opens a right-side drawer for the exact Runtime, with connection, selected route and approval shown separately. Disconnect requires confirmation. Route changes retain their verification and operation receipt. The top Local/Cloud tabs own the active perspective, and the split-button arrow opens its anchored action menu. Closing the drawer preserves the selected tab.
 
+Manage approval opens the bound Environment’s Access tab at `/environments/{env_public_id}/access` on its Cloud origin. The action requires both the Cloud origin and the Cloud Environment ID.
+
 ## Platform presentation
 
 Use only trusted startup/attach/health/management/hello `runtime_platform` and `runtime_linux_distribution`. Match bundled mark by exact distribution ID, never ID_LIKE, name, WSL or image. Unknown Linux uses Tux, other unknowns device mark. Main persists last facts by stable Environment identity; renderer cannot write them or infer health/access. Keep the same icon slot/accessible localized name across disconnect and restart.

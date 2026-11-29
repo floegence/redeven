@@ -19,10 +19,10 @@ async function openRoute() {
  await openDrawer();
  if (!document.querySelector('[role="dialog"] select')) { button('cloudRoute.change').click(); await settle(); }
 }
-function mount(perform:ReturnType<typeof vi.fn>,enabled=true) {
+function mount(perform:ReturnType<typeof vi.fn>,enabled=true,envPublicID?:string) {
  vi.stubGlobal('redevenDesktopLauncher',{performAction:perform});
  const changed=vi.fn(),browser=vi.fn(),root=document.createElement('div');document.body.append(root);
- dispose=render(()=><RuntimeCloudConnections runtimeLabel="Studio" targetID="ssh:runtime" binding={{state:'linked',remote_enabled:enabled,cloud_origin:'https://cloud.example',cloud:{...cloud,enabled}}} memberships={[]} i18n={i18n} onChanged={changed} openInBrowser={browser}/>,root);
+ dispose=render(()=><RuntimeCloudConnections runtimeLabel="Studio" targetID="ssh:runtime" binding={{state:'linked',remote_enabled:enabled,cloud_origin:'https://cloud.example',env_public_id:envPublicID,access_point_origin:'https://region.example',local_environment_public_id:'local_studio',cloud:{...cloud,enabled}}} memberships={[]} i18n={i18n} onChanged={changed} openInBrowser={browser}/>,root);
  return {changed,browser};
 }
 beforeEach(()=>{const entries=new Map<string,string>();Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:(k:string)=>entries.get(k)??null,setItem:(k:string,v:string)=>entries.set(k,v),removeItem:(k:string)=>entries.delete(k)}});vi.stubGlobal('CSS',{escape:(v:string)=>v});HTMLElement.prototype.scrollIntoView=vi.fn();});
@@ -36,14 +36,15 @@ it('keeps Cloud management off the card and opens the bound runtime in a side dr
  expect(dialog?.closest('[data-floe-dialog-presentation]')?.getAttribute('data-floe-dialog-presentation')).toBe('side-drawer');
  expect(dialog?.getAttribute('data-floe-drawer-side')).toBe('right');
  expect(dialog?.textContent).toContain(i18n.t('cloudRoute.revoked'));
+ expect(dialog?.textContent).not.toContain(i18n.t('cloudRoute.manageApproval'));
  expect(perform).not.toHaveBeenCalled();
 });
 it('keeps recoverable exits for revoked approval and a missing Gateway without inferring authorization',async()=>{
- const perform=vi.fn().mockResolvedValue({ok:true}),f=mount(perform);await settle();
+ const perform=vi.fn().mockResolvedValue({ok:true}),f=mount(perform,true,'env_studio');await settle();
  await openDrawer();
  expect(document.body.textContent).toContain(i18n.t('cloudRoute.revoked'));
  expect(document.body.textContent).toContain(i18n.t('cloudRoute.gatewayUnavailable'));
- button('cloudRoute.manageApproval').click();expect(f.browser).toHaveBeenCalledWith('https://cloud.example');
+ button('cloudRoute.manageApproval').click();expect(f.browser).toHaveBeenCalledExactlyOnceWith('https://cloud.example/environments/env_studio/access');
  button('cloudRoute.cancelIntent').click();await settle();
  expect(perform).not.toHaveBeenCalled();button('common.cancel').click();
  button('cloudRoute.cancelIntent').click();button('cloudRoute.cancelIntent').click();await settle();
@@ -53,6 +54,21 @@ it('can resume explicit intent after disconnect',async()=>{
  const perform=vi.fn().mockResolvedValue({ok:true});mount(perform,false);await settle();
  await openDrawer();expect(button('environmentAction.connectCloud').disabled).toBe(false);button('environmentAction.connectCloud').click();await settle();
  expect(perform).toHaveBeenCalledWith({kind:'manage_runtime_cloud',runtime_target_id:'ssh:runtime',operation:'retry',expected_association_revision:1});
+});
+it('requires review before opening approval for a replacement environment', async () => {
+ const browser = vi.fn();
+ const [environmentID, setEnvironmentID] = createSignal('env_studio');
+ dispose = render(() => <RuntimeCloudConnections runtimeLabel="Studio" targetID="ssh:runtime"
+  binding={{state:'linked', remote_enabled:true, cloud_origin:'https://cloud.example', env_public_id:environmentID(), cloud}}
+  memberships={[]} i18n={i18n} onChanged={() => {}} openInBrowser={browser}/>, document.body);
+ await openDrawer();
+ setEnvironmentID('env_build');
+ expect(button('cloudRoute.manageApproval').disabled).toBe(true);
+ button('cloudRoute.manageApproval').click();
+ expect(browser).not.toHaveBeenCalled();
+ button('interactionContinuity.revalidate').click();
+ button('cloudRoute.manageApproval').click();
+ expect(browser).toHaveBeenCalledExactlyOnceWith('https://cloud.example/environments/env_build/access');
 });
 it('queries the original unknown result, confirms once, and never displays a committed cancellation as undone',async()=>{
  window.localStorage.setItem('redeven-cloud-route:' + JSON.stringify(['ssh:runtime','https://cloud.example',null,null,1]),id);

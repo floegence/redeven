@@ -121,7 +121,7 @@ func cloudManagementHandler(socket, origin, token string) http.Handler {
 const cloudManagementHTML = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Runtime Cloud connection</title>
 <style nonce="NONCE">:root{font:15px system-ui;color:#20242c;background:#f5f6f8}body{max-width:760px;margin:48px auto;padding:0 20px}section{background:white;border:1px solid #e2e5eb;border-radius:14px;padding:24px;margin:20px 0}h1{font-size:24px}h2{font-size:17px}p{line-height:1.6;color:#566071}.actions{display:flex;gap:10px;flex-wrap:wrap}button,select,input{font:inherit;border:1px solid #c9ced9;border-radius:7px;padding:9px 12px}button,select{cursor:pointer;background:white}button:disabled{cursor:not-allowed;opacity:.5}button.primary{background:#245cdc;color:white;border-color:#245cdc}label{display:block;margin:16px 0 8px}input{width:90%}#result{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#245cdc;cursor:pointer}button{white-space:nowrap}</style>
 <h1>Runtime Cloud connection</h1><p>Cloud approval, connection and network route are independent. Background tasks continue while you manage the connection.</p>
-<section><h2>Current state</h2><p id="facts">Loading current Runtime state…</p><p id="next"></p><div class="actions"><button id="refresh">Refresh</button><button id="retry">Retry connection</button><button id="disconnect">Disconnect Cloud</button><a id="approval" target="_blank" rel="noreferrer">Manage approval</a></div></section>
+<section><h2>Current state</h2><p id="facts">Loading current Runtime state…</p><p id="next"></p><div class="actions"><button id="refresh">Refresh</button><button id="retry">Retry connection</button><button id="disconnect">Disconnect Cloud</button><a id="approval" hidden target="_blank" rel="noreferrer">Manage approval</a></div></section>
 <section><h2>Change route</h2><p>Verify the destination first, then confirm reconnection. Cloud identity and ownership remain. A failed preflight keeps the current route.</p><label for="route">Selected route</label><select id="route"><option value="direct">Direct</option></select><div class="actions"><button id="verify">Verify route</button><button id="confirm" class="primary" disabled>Confirm reconnection</button><button id="cancel" disabled>Cancel pending change</button></div><label for="operation">Original operation ID</label><input id="operation" autocomplete="off" spellcheck="false"><p>After an unknown result, query this ID before starting another change. Cancel only affects changes that have not committed.</p><button id="query">Query result</button><button id="review">Review current route</button></section>
 <section><h2>Operation result</h2><p id="result" role="status" aria-live="polite">No operation in progress.</p></section>
 <script nonce="NONCE">
@@ -129,7 +129,40 @@ const token=location.hash.slice(1);history.replaceState(null,'',location.pathnam
 const by=id=>document.getElementById(id),message=text=>by('result').textContent=text;
 function controls(){for(const id of ['refresh','retry','disconnect','verify','query','cancel','confirm','review'])by(id).disabled=busy;by('retry').disabled=busy||!current?.binding?.cloud;by('disconnect').disabled=busy||!current?.binding?.cloud;by('verify').disabled=busy||!!pending||!current?.binding;by('confirm').disabled=busy||pending?.state!=='awaiting_confirmation';by('cancel').disabled=busy||!pending;by('route').disabled=busy||!!pending;}
 async function request(path,method='GET',body){const r=await fetch(path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw Error(await r.text());return r.json();}
-async function refresh(){current=await request('/v2/cloud-link');const c=current.binding.cloud;by('facts').textContent=c?'Approval: '+c.approval_state+' · Connection: '+c.connection_state+' · Route: '+c.route.kind+(c.route.attachment_id?' ('+c.route.attachment_id+')':''):'This Runtime is not enrolled. Use a Cloud setup ticket.';by('next').textContent=c?.next_attempt_at_unix_ms?'Next attempt: '+new Date(c.next_attempt_at_unix_ms).toLocaleString():'';by('approval').hidden=!current.binding.cloud_origin;if(current.binding.cloud_origin)by('approval').href=current.binding.cloud_origin;by('route').replaceChildren(new Option('Direct','direct'));for(const m of current.runtime_service.gateway_memberships||[])by('route').add(new Option(m.gateway_name+' · '+m.phase,m.attachment_id));const route=c?.route||current.binding.route;if(route)by('route').value=route.kind==='direct'?'direct':route.attachment_id;controls();}
+function approvalURL(binding) {
+  const environmentID = binding.env_public_id?.trim();
+  if (!environmentID || environmentID === '.' || environmentID === '..') return;
+  try {
+    const url = new URL(binding.cloud_origin);
+    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
+      return url.origin + '/environments/' + encodeURIComponent(environmentID) + '/access';
+    }
+  } catch { return; }
+}
+async function refresh() {
+  const approval = by('approval');
+  approval.hidden = true;
+  approval.removeAttribute('href');
+  current = await request('/v2/cloud-link');
+  const cloud = current.binding.cloud;
+  by('facts').textContent = cloud
+    ? 'Approval: ' + cloud.approval_state + ' · Connection: ' + cloud.connection_state + ' · Route: ' + cloud.route.kind + (cloud.route.attachment_id ? ' (' + cloud.route.attachment_id + ')' : '')
+    : 'This Runtime is not enrolled. Use a Cloud setup ticket.';
+  by('next').textContent = cloud?.next_attempt_at_unix_ms ? 'Next attempt: ' + new Date(cloud.next_attempt_at_unix_ms).toLocaleString() : '';
+  const url = approvalURL(current.binding);
+  if (url) {
+    approval.href = url;
+    approval.hidden = false;
+  }
+  const select = by('route');
+  select.replaceChildren(new Option('Direct', 'direct'));
+  for (const member of current.runtime_service.gateway_memberships || []) {
+    select.add(new Option(member.gateway_name + ' · ' + member.phase, member.attachment_id));
+  }
+  const route = cloud?.route || current.binding.route;
+  if (route) select.value = route.kind === 'direct' ? 'direct' : route.attachment_id;
+  controls();
+}
 async function run(fn){if(busy)return;busy=true;controls();try{await fn();}catch(e){message(e.message);}finally{busy=false;controls();}}
 function remember(op){pending=op;by('operation').value=op.operation_id;message('Operation '+op.operation_id+'\n'+op.state+(op.state==='committed'?' · New route saved. Reconnection may still be in progress.':''));controls();}
 by('refresh').onclick=()=>run(refresh);
