@@ -69,7 +69,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
   const keys = createMemo(() => prose().entries.map(row => row.key));
   const edge = (direction: 'before' | 'after') => {
     const id = prose()[direction];
-    return id && byKey().get(id);
+    return id ? byKey().get(id) : undefined;
   };
   const more = (direction: 'before' | 'after') => { props.revision(); return props.document.hasMore(props.parent, direction); };
   return <>
