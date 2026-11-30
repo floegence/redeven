@@ -143,7 +143,8 @@ export function RuntimeGatewaySetupDialog(props: Readonly<{
         runtimeStartedAtUnixMS={props.environment?.runtime_started_at_unix_ms}
         managementCoordinates={managementCoordinates()}
         authorityKey={JSON.stringify([props.available !== false, props.environment && environmentInteractionIdentity(props.environment)])}
-        preparation={<> <Show when={props.available === false}><p role="alert">{props.i18n.t('interactionContinuity.unavailable')}</p></Show> <Show when={!canConnect()}><section class="redeven-gateway-join-section" data-gateway-preparation={presentation()?.phase}>
+        targetUnavailable={props.available === false} preparationError={error()}
+        preparation={<><Show when={!canConnect()}><section class="redeven-gateway-join-section" data-gateway-preparation={presentation()?.phase}>
           <p class="text-sm text-muted-foreground">{detail()}</p>
           <Show when={technicalDetail()}><details class="mt-2 text-sm text-muted-foreground"><summary class="cursor-pointer">{props.i18n.t('windowStatus.technicalDetails')}</summary><p class="mt-2 whitespace-pre-wrap break-words">{technicalDetail()}</p></details></Show>
           <Show when={recovery() === 'restart' || recovery() === 'update'}><p class="text-sm text-muted-foreground">{props.i18n.t('gatewayJoin.recoveryImpact')}</p></Show>
@@ -154,7 +155,6 @@ export function RuntimeGatewaySetupDialog(props: Readonly<{
               : pending() === 'restart' ? 'progress.restartingRuntime' : pending() === 'update' ? 'progress.updatingRuntime'
                 : pending() === 'refresh' ? 'environmentAction.refreshRuntimeStatus' : 'gatewayJoin.operationInProgress')}</span>
           </div>
-          <Show when={error()}><p role="alert" class="text-sm text-error">{error()}</p></Show>
         </>}
         settingsAction={<Show when={props.environment?.can_edit}><Button class="cursor-pointer whitespace-nowrap" variant="outline"
             onClick={() => { if (props.environment) props.edit(props.environment); }}>{props.i18n.t('common.settings')}</Button></Show>}

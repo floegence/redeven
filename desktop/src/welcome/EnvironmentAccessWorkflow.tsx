@@ -157,7 +157,7 @@ export function EnvironmentAccessWorkflow(props: Props) {
   createEffect(() => {
     if (props.focusTwoFactor && security.status() && !focusHandled) {
       focusHandled = true; go('security');
-      queueMicrotask(() => root?.querySelector<HTMLButtonElement>('.two-factor-setting button')?.focus({ preventScroll: true }));
+      queueMicrotask(() => root?.querySelector<HTMLButtonElement>('[data-two-factor-setup]')?.focus({ preventScroll: true }));
     }
   });
   createEffect(() => {

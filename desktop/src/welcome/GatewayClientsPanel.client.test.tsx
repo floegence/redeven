@@ -4,6 +4,7 @@ import { render } from 'solid-js/web';
 import { GatewayClientsPanel } from './GatewayClientsPanel';
 import { createDesktopI18n } from '../shared/i18n';
 import { controlText } from '../testSupport/controlText';
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 
 const i18n = createDesktopI18n('en-US');
 let dispose: (() => void) | undefined;
@@ -30,7 +31,7 @@ describe('Gateway client enrollment', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(i18n.t('gatewayMembers.failed'));
     button('common.refresh').click(); await settle();
-    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(document.body.textContent).not.toContain(i18n.t('gatewayMembers.failed'));
     expect(perform).toHaveBeenCalledTimes(2);
   });
 
@@ -42,10 +43,11 @@ describe('Gateway client enrollment', () => {
     perform.mockResolvedValueOnce({ ok: false, gateway_error_code: 'OPERATION_RESULT_UNKNOWN', gateway_operation_id: 'uncertain-revocation' });
     button('gatewayClients.confirmRevoke').click(); await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect([...document.querySelectorAll('[role="alert"]')].some(element => element.textContent?.includes('uncertain-revocation'))).toBe(true);
+    const review = openTargetFeedback(document, 'uncertain-revocation');
     expect(button('gatewayMembers.operationReviewed')).toBeDefined();
+    review.querySelector('button')!.click(); await settle();
     button('common.refresh').click(); await settle();
-    expect([...document.querySelectorAll('[role="alert"]')].some(element => element.textContent?.includes('uncertain-revocation'))).toBe(true);
+    expect(openTargetFeedback(document, 'uncertain-revocation').textContent).toContain('uncertain-revocation');
     expect(button('gatewayClients.revoke').disabled).toBe(true);
     button('gatewayMembers.operationReviewed').click(); await settle();
     expect(perform.mock.calls.at(-1)?.[0]).toEqual({ kind: 'acknowledge_gateway_operation', connection_id: 'gateway-one', operation_id: 'uncertain-revocation' });
@@ -79,9 +81,9 @@ describe('Gateway client enrollment', () => {
     button('gatewayClients.createCode').click(); await settle();
     expect(document.querySelector('.redeven-gateway-access-code')?.textContent).toContain('invalidated-code');
     setAvailable(false); await settle();
-    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    expect(openTargetFeedback(document, i18n.t('gatewayWorkspace.accessChanged')).textContent).toContain(i18n.t('gatewayWorkspace.accessChanged'));
     setAvailable(true); await settle();
-    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(document.body.textContent).not.toContain(i18n.t('gatewayWorkspace.accessChanged'));
     expect(document.querySelector('.redeven-gateway-access-code')).toBeNull();
     expect(perform.mock.calls.filter(([request]) => request.kind === 'issue_gateway_access_code')).toHaveLength(1);
     expect(perform.mock.calls.at(-1)?.[0].kind).toBe('list_gateway_clients');
@@ -92,6 +94,7 @@ describe('Gateway client enrollment', () => {
     perform.mockResolvedValueOnce({ ok: false, gateway_error_code: 'OPERATION_RESULT_UNKNOWN', gateway_operation_id: 'unknown_operation_123' });
     button('gatewayClients.createCode').click(); await settle();
     expect(document.body.textContent).toContain('unknown_operation_123');
+    openTargetFeedback(document.querySelector('[role="dialog"]')!, 'unknown_operation_123');
     button('gatewayMembers.operationReviewed').click(); await settle();
     expect(perform.mock.calls.at(-1)?.[0]).toEqual({ kind: 'acknowledge_gateway_operation', connection_id: 'gateway-one', operation_id: 'unknown_operation_123' });
     expect(perform.mock.calls.filter(([request]) => request.kind === 'issue_gateway_access_code')).toHaveLength(1);
@@ -134,7 +137,7 @@ describe('Gateway client enrollment', () => {
     expect(perform).toHaveBeenCalledExactlyOnceWith({ kind: 'list_gateway_clients', connection_id: 'gateway-one' });
     button('gatewayClients.revoke').click(); await settle();
     expect(perform).toHaveBeenCalledOnce();
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain(i18n.t('gatewayClients.revokeHelp'));
+    expect(document.querySelector('.redeven-gateway-client-confirmation [role="alert"]')?.textContent).toContain(i18n.t('gatewayClients.revokeHelp'));
     perform.mockResolvedValueOnce({ ok: true, gateway_clients: [{ ...client, revoked_at_unix_ms: 3 }] });
     button('gatewayClients.confirmRevoke').click(); await settle();
     expect(perform.mock.calls[1]?.[0]).toEqual({ kind: 'revoke_gateway_client', connection_id: 'gateway-one', client_key_id: 'client-one' });

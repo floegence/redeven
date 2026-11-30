@@ -4,6 +4,7 @@ import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import { TwoFactorSettings } from './TwoFactorSettings';
 import { createDesktopI18n } from '../shared/i18n';
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import type {
   SecurityRequest,
   SecurityResult,
@@ -133,7 +134,7 @@ it('keeps unavailable status distinct from Off', async () => {
   );
   await settle();
   expect(document.body.textContent).toContain('Unavailable');
-  expect(document.querySelector('button')?.disabled).toBe(true);
+  expect(document.querySelector<HTMLButtonElement>('[data-two-factor-setup]')?.disabled).toBe(true);
 });
 
 it('reconciles a lost commit response without repeating the security write', async () => {
@@ -183,7 +184,7 @@ it('preserves enrollment while the same environment status refreshes', async () 
   setSnapshot({ environmentID: 'other-environment', revision: 1 });
   await settle();
   expect(document.querySelector('.two-factor-qr img')).toBeNull();
-  expect(document.body.textContent).toContain('Verify current target');
+  expect(openTargetFeedback(document).textContent).toContain('Verify current target');
   expect(document.querySelector('.two-factor-flow')).not.toBeNull();
 });
 
@@ -203,7 +204,7 @@ it('invalidates enrollment once after a Runtime restart and offers inline retry'
   expect(manage.mock.calls.filter(([request]) => request.action === 'status')).toHaveLength(1);
   setStarted(2); await settle();
   expect(manage.mock.calls.filter(([request]) => request.action === 'status')).toHaveLength(1);
-  click('Verify current target'); await settle();
+  openTargetFeedback(document); click('Verify current target'); await settle();
   expect(document.querySelector('#two-factor-owner')).not.toBeNull();
 });
 
@@ -213,6 +214,7 @@ it('does not repeat failed status queries until the user retries', async () => {
   dispose = render(() => <TwoFactorSettings configureHTTPS={() => {}} environmentID="environment" i18n={createDesktopI18n('en-US')} manage={manage} />, document.body);
   await settle(); await settle();
   expect(manage).toHaveBeenCalledTimes(1);
+  openTargetFeedback(document, document.querySelector('[role="alert"]')!.textContent!);
   click('Retry'); await settle();
   expect(manage).toHaveBeenCalledTimes(2);
   expect(document.body.textContent).toContain('On');
@@ -252,7 +254,7 @@ it('keeps the authenticator step and gives code-specific feedback after an inval
   expect(document.querySelector('[role="alert"]')?.textContent).toBe('This code is invalid or has already been used. Try a new code.');
   expect(document.querySelector('.two-factor-qr')).not.toBeNull();
   expect(input.value).toBe('000000');
-  expect(document.querySelector('[role="alert"] svg')).not.toBeNull();
+  expect(openTargetFeedback(document, 'This code is invalid').textContent).toContain('Try a new code.');
 });
 
 it('requires six authenticator digits for owner verification and keeps recovery codes separate', async () => {

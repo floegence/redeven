@@ -1,6 +1,7 @@
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
 import { KeyedFor, Button, Input } from '@floegence/floe-webapp-core/ui';
-import { AlertTriangle, Copy, Monitor, Plus, Refresh, Trash } from '@floegence/floe-webapp-core/icons';
+import { Copy, Monitor, Plus, Refresh, Trash } from '@floegence/floe-webapp-core/icons';
+import { GatewayOperationFeedback } from './GatewayOperationFeedback';
 import { createEffect, createMemo, createSignal, on, onCleanup, Show, untrack } from 'solid-js';
 import { gatewayConnectionOrigin } from '../shared/gatewayNetworkSettings';
 import type { DesktopI18n } from '../shared/i18n';
@@ -92,14 +93,14 @@ export function GatewayClientsPanel(props: Readonly<{ available?: boolean; showA
       if (current === generation) setCopied(kind);
     } catch { if (current === generation) setError(props.i18n.t('gatewayMembers.failed')); }
   }
-  const feedback = () => <>
-    <Show when={uncertainOperation()}>{id => <div class="space-y-2"><p role="alert" class="text-sm text-warning">{props.i18n.t('gatewayMembers.operationUnknown', { id: id() })}</p><Button variant="outline" size="sm" disabled={busy() || props.available === false} onClick={() => void acknowledgeOperation()}>{props.i18n.t('gatewayMembers.operationReviewed')}</Button></div>}</Show>
-    <Show when={error()}><p role="alert" class="text-sm text-error">{error()}</p></Show>
-  </>;
+  const feedback = (dialog: boolean) => <GatewayOperationFeedback i18n={props.i18n}
+    accessChanged={props.available === false && (dialog || props.showAvailabilityNotice !== false)}
+    error={error()} operationID={uncertainOperation()} reviewDisabled={busy() || props.available === false}
+    onReview={() => void acknowledgeOperation()} restoreFocus={() => dialog ? addressInput : enrollmentTrigger} />;
   return <div class="redeven-gateway-clients-panel">
-    <div class="redeven-gateway-section-heading"><h3>{props.i18n.t('gatewayExperience.clients')}<span class="redeven-gateway-count">{clients().length}</span></h3><div class="redeven-gateway-toolbar-actions"><Button variant="ghost" size="icon" icon={Refresh} aria-label={props.i18n.t('common.refresh')} title={props.i18n.t('common.refresh')} disabled={props.available === false || busy()} onClick={() => void perform({ kind: 'list_gateway_clients', connection_id: props.connectionID })} /><Button ref={enrollmentTrigger} size="sm" icon={Monitor} disabled={props.available === false} onClick={() => setEnrollment(true)}>{props.i18n.t('gatewayExperience.connectClient')}</Button></div></div>
+    <div class="redeven-gateway-section-heading"><h3>{props.i18n.t('gatewayExperience.clients')}<span class="redeven-gateway-count">{clients().length}</span></h3><div class="redeven-gateway-toolbar-actions"><Show when={!enrolling()}>{feedback(false)}</Show><Button variant="ghost" size="icon" icon={Refresh} aria-label={props.i18n.t('common.refresh')} title={props.i18n.t('common.refresh')} disabled={props.available === false || busy()} onClick={() => void perform({ kind: 'list_gateway_clients', connection_id: props.connectionID })} /><Button ref={enrollmentTrigger} size="sm" icon={Monitor} disabled={props.available === false} onClick={() => setEnrollment(true)}>{props.i18n.t('gatewayExperience.connectClient')}</Button></div></div>
     <Dialog open={enrolling() && !props.suspended} onOpenChange={setEnrollment} onPresenceChange={props.onPresenceChange} title={props.i18n.t('gatewayExperience.connectClient')} closeLabel={props.i18n.t('common.close')} class="redeven-gateway-dialog redeven-gateway-task-dialog"><section class="redeven-gateway-client-access" data-gateway-client-enrollment>
-      <div class="flex justify-end">
+      <div class="flex items-center justify-end gap-2">{feedback(true)}
         <Button size="sm" icon={Plus} disabled={mutationBlocked() || !validAddress()} onClick={() => void perform({ kind: 'issue_gateway_access_code', connection_id: props.connectionID })}>{props.i18n.t('gatewayClients.createCode')}</Button>
       </div>
       <label class="redeven-gateway-field"><span>{props.i18n.t('gatewayJoin.address')}</span><Input ref={addressInput} value={address()} placeholder={props.i18n.t('gatewayNetwork.addressPlaceholder')} aria-invalid={address() !== '' && !validAddress() || undefined} disabled={props.available === false || busy()} onInput={event => { setAddress(event.currentTarget.value); setCopied(undefined); }} /></label>
@@ -111,8 +112,7 @@ export function GatewayClientsPanel(props: Readonly<{ available?: boolean; showA
         <Button variant="outline" size="sm" disabled={!remaining() || !validAddress() || props.available === false} onClick={() => void copyCode('all')}>{props.i18n.t(copied() === 'all' ? 'gatewayJoin.copied' : 'gatewayExperience.copyConnection')}</Button>
         <p class="basis-full text-xs text-muted-foreground" role="status">{remaining() ? props.i18n.t('gatewayClients.codeExpires', { time: `${Math.floor(remaining() / 60)}:${String(remaining() % 60).padStart(2, '0')}` }) : props.i18n.t('gatewayClients.codeExpired')}</p>
       </div>}</Show>
-    </section>{feedback()}
-      <Show when={props.available === false}><p role="alert" class="redeven-gateway-access-notice"><AlertTriangle aria-hidden="true" />{props.i18n.t('gatewayWorkspace.accessChanged')}</p></Show>
+    </section>
     </Dialog>
     <section class="redeven-gateway-settings-section">
       <Show when={clients().length} fallback={<div class="redeven-gateway-quiet-empty"><Monitor aria-hidden="true" /><span>{props.i18n.t('gatewayWorkspace.emptyClients')}</span></div>}>
@@ -132,7 +132,5 @@ export function GatewayClientsPanel(props: Readonly<{ available?: boolean; showA
         </li>}</KeyedFor></ul>
       </Show>
     </section>
-    <Show when={props.available === false && props.showAvailabilityNotice !== false && !enrolling()}><p role="alert" class="redeven-gateway-access-notice"><AlertTriangle aria-hidden="true" />{props.i18n.t('gatewayWorkspace.accessChanged')}</p></Show>
-    <Show when={!enrolling()}>{feedback()}</Show>
   </div>;
 }

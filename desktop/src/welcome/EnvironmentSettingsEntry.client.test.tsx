@@ -1,4 +1,5 @@
 import { controlText } from '../testSupport/controlText';
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import { DesktopWelcomeShell, type DesktopWelcomeRuntime } from './App';
@@ -109,6 +110,7 @@ describe('environment card settings entry', () => {
     expect(document.getElementById('ssh-settings-label')).toBe(name);
     expect((name as HTMLInputElement).value).toBe('Unsubmitted draft');
     expect((button('Save changes') as HTMLButtonElement).disabled).toBe(true);
+    openTargetFeedback(document.querySelector('[role=dialog]')!);
     button('Verify current target').click(); await settle();
     expect((button('Save changes') as HTMLButtonElement).disabled).toBe(false);
     expect((name as HTMLInputElement).value).toBe('Unsubmitted draft');
@@ -565,7 +567,7 @@ describe('settings entry asynchronous isolation', () => {
     await new Promise(resolve => setTimeout(resolve, 250));
     old.resolve(success); await settle();
     expect(document.querySelector('[role=dialog]')).toBe(dialog);
-    expect(dialog.textContent).toContain('Verify current target');
+    expect(openTargetFeedback(dialog).textContent).toContain('Verify current target');
     button('Connection').click(); await settle();
     expect((document.getElementById('ssh-settings-label') as HTMLInputElement).value).toBe('Retained deleted connection');
     expect((button('Save changes') as HTMLButtonElement).disabled).toBe(true);
@@ -649,7 +651,7 @@ describe('settings entry asynchronous isolation', () => {
       button('Connection').click(); await settle(); input('wsl-settings-name', 'Renamed WSL');
       h.performAction.mockResolvedValue({ ok: false, code: 'action_invalid', scope: 'dialog', message: 'WSL name save failed' } as DesktopLauncherActionResult);
       button('Save changes').click(); await settle();
-      expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toBe('WSL name save failed');
+      expect([...document.querySelectorAll('[role="dialog"] [role="alert"]')].map(el => el.textContent)).toContain('WSL name save failed');
       expect((document.getElementById('wsl-settings-name') as HTMLInputElement).value).toBe('Renamed WSL');
     }
 
@@ -713,7 +715,7 @@ describe('environment card refresh continuity', () => {
     const card = button('Settings for Fixture SSH').closest('.redeven-environment-card')!;
     const factBlock = card.querySelector('.redeven-card-facts-block');
     const factRow = factBlock!.firstElementChild;
-    const trigger = card.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!;
+    const trigger = factBlock!.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!;
     trigger.click(); await settle();
     button('Share connection').click(); await settle();
     const panel = document.querySelector('.redeven-endpoints-popover');
@@ -733,7 +735,7 @@ describe('environment card refresh continuity', () => {
       expect(card.querySelector('.redeven-card-facts-block')).toBe(factBlock);
       expect(factBlock!.firstElementChild).toBe(factRow);
       expect(document.querySelector('.redeven-endpoints-popover')).toBe(panel);
-      expect(card.querySelector('[aria-haspopup="dialog"]')).toBe(trigger);
+      expect(factBlock!.querySelector('[aria-haspopup="dialog"]')).toBe(trigger);
       expect(panel!.querySelector('[data-endpoint-id="host"]')).toBe(host);
       expect(document.activeElement).toBe(copy);
       expect(selection.toString()).toBe('fixture-host:22');

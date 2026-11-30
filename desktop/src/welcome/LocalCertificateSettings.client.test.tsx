@@ -3,6 +3,7 @@ import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { LocalCertificateSettings } from './LocalCertificateSettings';
 import { createDesktopI18n } from '../shared/i18n';
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import type { DesktopCertificateReport, DesktopCertificateRequest } from '../shared/desktopCertificate';
 
 const disposers: Array<() => void> = [];
@@ -43,7 +44,7 @@ describe('HTTPS certificate configuration', () => {
     mount(manage); await settle();
     button('Create certificate').click(); await settle();
     expect(manage).toHaveBeenCalledWith({ environment_id: 'local', operation: 'generate' });
-    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent || '').toBe('');
     expect(button('Trust on this device').disabled).toBe(false);
   });
   it('retains the certificate and a usable retry when system authorization is canceled', async () => {
@@ -54,7 +55,7 @@ describe('HTTPS certificate configuration', () => {
     expect(document.body.textContent).toContain('authorization was canceled');
     expect(document.body.textContent).not.toContain('Invalid certificate');
     expect(button('Trust on this device').disabled).toBe(false);
-    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent || '').toBe('');
     expect(document.querySelector('[role="status"]')?.textContent).toContain('authorization was canceled');
     expect(test.onReadiness).toHaveBeenLastCalledWith(true);
   });
@@ -130,7 +131,7 @@ describe('HTTPS certificate configuration', () => {
     expect(button('Copy certificate details').disabled).toBe(false);
     expect(test.onReadiness).toHaveBeenLastCalledWith(true);
     button('Copy certificate details').click(); await settle();
-    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent || '').toBe('');
   });
   it('ignores old environment results and results after closing', async () => {
     let finish!: (report: DesktopCertificateReport) => void;
@@ -158,13 +159,13 @@ describe('HTTPS certificate configuration', () => {
     const test = mount(async () => ({ status: 'failed', code: `local_ui_device_ca_${identity}`, identity, can_install: true }));
     await settle();
     expect(test.onReadiness).toHaveBeenLastCalledWith(false);
-    expect([...document.querySelectorAll('button')].map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim())).toEqual(['Refresh certificate status']);
+    expect([...document.querySelectorAll('button')].filter(el => !el.closest('[data-floe-status-indicator]')).map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim())).toEqual(['Refresh certificate status']);
   });
   it('never presents server trust as local client trust or installs it on unsupported platforms', async () => {
     mount(async () => ({ ...ready, trust: 'trusted', can_install: false }), true); await settle();
     expect(document.body.textContent).not.toContain('System trust on this device');
     expect(document.body.textContent).not.toContain('Trusted');
-    expect([...document.querySelectorAll('button')].map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim())).toEqual(['Refresh certificate status', 'Manage certificate', 'Copy certificate details']);
+    expect([...document.querySelectorAll('button')].filter(el => !el.closest('[data-floe-status-indicator]')).map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim())).toEqual(['Refresh certificate status', 'Manage certificate', 'Copy certificate details']);
   });
 });
 
@@ -190,7 +191,7 @@ describe('explicit certificate management', () => {
     expect(document.body.textContent).toContain('matching unencrypted private key');
     button('Choose PEM files…').click(); await settle();
     expect(manage).toHaveBeenLastCalledWith({ environment_id: 'local', operation: 'import', confirmed: true });
-    expect(document.querySelector('[role="alert"]')).toBeNull(); expect(test.onReadiness).toHaveBeenLastCalledWith(true);
+    expect(document.querySelector('[role="alert"]')?.textContent || '').toBe(''); expect(test.onReadiness).toHaveBeenLastCalledWith(true);
   });
   it('does not label imported server certificates as installable roots', async () => {
     mount(async () => ({ ...ready, certificate_kind: 'server' })); await settle();
@@ -225,7 +226,7 @@ it('retains certificate confirmation after authority loss and requires a fresh c
   test.setAvailable(false); await settle(); test.setAvailable(true); await settle();
   expect(button('Remove certificate').disabled).toBe(true);
   button('Remove certificate').click(); expect(manage).toHaveBeenCalledTimes(1);
-  button('Verify current target').click(); await settle();
+  openTargetFeedback(document); button('Verify current target').click(); await settle();
   expect(manage).toHaveBeenCalledTimes(2); expect(button('Remove certificate').disabled).toBe(false);
   button('Remove certificate').click(); expect(manage).toHaveBeenCalledTimes(2);
   button('Remove certificate').click(); await settle(); expect(manage).toHaveBeenCalledTimes(3);

@@ -2,7 +2,9 @@ import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/F
 import { GatewayPicker } from './GatewayPicker';
 import { gatewayAllowedHost, gatewayConnectionOrigin, gatewayListenAddress } from '../shared/gatewayNetworkSettings';
 import { KeyedFor, Button, Checkbox, Input, StableText } from '@floegence/floe-webapp-core/ui';
-import { AlertTriangle, ChevronDown, Globe, HelpIcon, Plus, Refresh, Save, Shield, Terminal, Trash, Copy } from '@floegence/floe-webapp-core/icons';
+import { ChevronDown, Globe, HelpIcon, Plus, Refresh, Save, Shield, Terminal, Trash, Copy } from '@floegence/floe-webapp-core/icons';
+import { DesktopTargetFeedback } from './DesktopTargetFeedback';
+import { GatewayOperationFeedback } from './GatewayOperationFeedback';
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from 'solid-js';
 import type { DesktopGatewaySource } from '../shared/desktopGateway';
 import type { DesktopLauncherActionRequest, DesktopLauncherActionSuccess } from '../shared/desktopLauncherIPC';
@@ -241,11 +243,29 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
       removalTimer = undefined;
     }, 180);
   }
+  let sectionAnchor: HTMLElement | undefined, enrollmentBack: HTMLButtonElement | undefined;
+  const feedback = (dialog = false) => <GatewayOperationFeedback i18n={props.i18n}
+    accessChanged={props.available === false && (dialog || props.showAvailabilityNotice !== false)}
+    error={error()} operationID={uncertainOperation()} reviewDisabled={busy() || props.available === false}
+    onReview={() => void acknowledgeOperation()} restoreFocus={() => dialog ? enrollmentBack : sectionAnchor}
+    entries={props.section === 'connection' && (networkSaved() || restartRequired()) ? [{
+      id: 'saved', severity: 'info', summary: props.i18n.t(restartRequired() ? 'gatewayNetwork.restartRequired' : 'gatewayNetwork.saved'),
+      actions: restartRequired() && props.onRestart && <Button variant="outline" size="sm" icon={Refresh} onClick={props.onRestart}>{props.i18n.t('gatewayExperience.reviewRestart')}</Button>,
+    }] : []} />;
+  const memberResult = (id: string) => {
+    const result = results()?.find(item => item.attachment_id === id);
+    if (!result) return [];
+    const code = result.error_code;
+    return [{ id: 'result', severity: code ? 'error' as const : 'info' as const, detail: code && <details>
+      <summary>{props.i18n.t('gatewayJoin.technicalDetails')}</summary><code class="break-all">{code}</code></details>,
+      summary: props.i18n.t(!code ? 'gatewayMembers.saved' : code === 'ATTACHMENT_VERSION_CONFLICT' ? 'gatewayMembers.memberChanged'
+        : code === 'ATTACHMENT_DENIED' ? 'gatewayMembers.memberDenied' : code === 'ATTACHMENT_CAPACITY' ? 'gatewayMembers.memberCapacity' : 'gatewayMembers.failed') }];
+  };
   return (
     <div class="redeven-gateway-members-panel" data-gateway-panel={props.section}>
       <Show when={props.section === 'connection'}>
       <section class="redeven-gateway-settings-section redeven-gateway-setting-row">
-        <div class="redeven-gateway-setting-label"><Globe aria-hidden="true" /><h3>{props.i18n.t('gatewayWorkspace.addresses')}</h3><DesktopTooltip content={props.i18n.t('gatewayMembers.connectionAddressesHelp')}><button type="button" class="redeven-gateway-help-trigger" aria-label={props.i18n.t('gatewayMembers.connectionAddressesHelp')}><HelpIcon aria-hidden="true" /></button></DesktopTooltip></div>
+        <div class="redeven-gateway-setting-label"><Globe aria-hidden="true" /><h3 ref={el => { sectionAnchor = el; }} tabIndex={-1}>{props.i18n.t('gatewayWorkspace.addresses')}</h3><DesktopTooltip content={props.i18n.t('gatewayMembers.connectionAddressesHelp')}><button type="button" class="redeven-gateway-help-trigger" aria-label={props.i18n.t('gatewayMembers.connectionAddressesHelp')}><HelpIcon aria-hidden="true" /></button></DesktopTooltip></div>
         <div class="redeven-gateway-setting-value">
         <div class="redeven-gateway-endpoint-list">
           <KeyedFor each={endpointDraft()} by={endpoint => endpoint.endpoint_id}>{endpoint => <div class="redeven-gateway-endpoint-shell" data-endpoint-id={endpoint().endpoint_id} classList={{ 'redeven-gateway-endpoint-shell--removing': removingEndpointID() === endpoint().endpoint_id }} inert={removingEndpointID() === endpoint().endpoint_id}>
@@ -287,11 +307,11 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
           <Input ref={hostsInput} aria-invalid={networkFieldError() === 'hosts' || undefined} id="gateway-allowed-hosts" class="redeven-gateway-network-input" value={hostsDraft()} placeholder={props.i18n.t('gatewayNetwork.allowedHostsPlaceholder')} size="sm" spellcheck={false} disabled={props.available === false || busy() || !props.gateway?.permissions?.manage_network} onInput={event => { setHostsDraft(event.currentTarget.value); setNetworkSaved(false); setNetworkFieldError(undefined); setError(''); }} />
         </div>
       </details>
-      <div class="redeven-gateway-network-actions"><Show when={networkSaved() || restartRequired()}><p role="status" class="redeven-gateway-help">{props.i18n.t(restartRequired() ? 'gatewayNetwork.restartRequired' : 'gatewayNetwork.saved')}</p></Show><Show when={restartRequired() && props.onRestart}><Button variant="outline" size="sm" icon={Refresh} onClick={() => props.onRestart?.()}>{props.i18n.t('gatewayExperience.reviewRestart')}</Button></Show><Button class="ml-auto cursor-pointer whitespace-nowrap" size="sm" icon={Save} aria-label={props.i18n.t('gatewayNetwork.save')} disabled={props.available === false || busy() || Boolean(removingEndpointID()) || !props.gateway?.permissions?.manage_network || !networkDirty()} onClick={() => void saveEndpoints()}><StableText reserve={[props.i18n.t('common.save'),props.i18n.t('gatewayNetwork.saving')]}>{props.i18n.t(busy() ? 'gatewayNetwork.saving' : 'common.save')}</StableText></Button></div>
+      <div class="redeven-gateway-network-actions">{feedback()}<Button class="ml-auto cursor-pointer whitespace-nowrap" size="sm" icon={Save} aria-label={props.i18n.t('gatewayNetwork.save')} disabled={props.available === false || busy() || Boolean(removingEndpointID()) || !props.gateway?.permissions?.manage_network || !networkDirty()} onClick={() => void saveEndpoints()}><StableText reserve={[props.i18n.t('common.save'),props.i18n.t('gatewayNetwork.saving')]}>{props.i18n.t(busy() ? 'gatewayNetwork.saving' : 'common.save')}</StableText></Button></div>
       </Show>
       <Show when={props.section === 'runtimes'}>
       <Dialog open={enrolling() && !props.suspended} onOpenChange={open => props.onEnrollmentChange?.(open)} onPresenceChange={present => { props.onPresenceChange?.(present); if (present) requestAnimationFrame(() => (enrollmentStep() === 'invite' ? invitationHeading : ownedRuntimeChoice)?.focus()); }} title={props.i18n.t('gatewayExperience.connectRuntime')} closeLabel={props.i18n.t('common.close')} class="redeven-gateway-dialog redeven-gateway-task-dialog"><div data-gateway-runtime-enrollment>
-        <Button class="self-start" variant="ghost" size="sm" onClick={leaveEnrollment}>{props.i18n.t('gatewayJoin.back')}</Button>
+        <div class="flex items-center justify-between"><Button ref={enrollmentBack} variant="ghost" size="sm" onClick={leaveEnrollment}>{props.i18n.t('gatewayJoin.back')}</Button>{feedback(true)}</div>
         <div class="redeven-gateway-onboarding-choices mt-3" hidden={enrollmentStep() !== 'choice'}>
           <Button ref={ownedRuntimeChoice} variant="outline" aria-label={props.i18n.t('gatewayExperience.ownedRuntime')} disabled={!canEnroll() || busy()} onClick={() => props.onEnroll?.()}><span><strong>{props.i18n.t('gatewayExperience.ownedRuntime')}</strong><span class="block text-xs text-muted-foreground">{props.i18n.t('gatewayExperience.ownedRuntimeHelp')}</span></span></Button>
           <Button ref={otherRuntimeChoice} variant="outline" aria-label={props.i18n.t('gatewayExperience.otherRuntime')} disabled={!canEnroll() || busy()} onClick={() => { setEnrollmentStep('invite'); queueMicrotask(() => invitationHeading?.focus()); }}><span><strong>{props.i18n.t('gatewayExperience.otherRuntime')}</strong><span class="block text-xs text-muted-foreground">{props.i18n.t('gatewayExperience.otherRuntimeHelp')}</span></span></Button>
@@ -323,16 +343,15 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
           </div>
         </Show>
       </div></section>
-      <Show when={uncertainOperation()}><Button variant="outline" size="sm" disabled={busy() || props.available === false} onClick={() => void acknowledgeOperation()}>{props.i18n.t('gatewayMembers.operationReviewed')}</Button></Show>
-      <Show when={props.available === false}><p role="alert" class="redeven-gateway-access-notice"><AlertTriangle aria-hidden="true" />{props.i18n.t('gatewayWorkspace.accessChanged')}</p></Show>
-      <Show when={error()}><p role="alert" class="text-sm text-error">{error()}</p></Show></Dialog>
+      </Dialog>
       <div>
       <section class="redeven-gateway-settings-section">
-        <div class="redeven-gateway-section-heading"><h3 class="redeven-gateway-section-title">{props.i18n.t('gatewayMembers.members')}</h3><Show when={props.onEnroll}><Button ref={enrollmentTrigger} data-gateway-add-environment size="sm" icon={Plus} disabled={!canEnroll() || busy()} onClick={openEnrollment}>{props.i18n.t('gatewayExperience.connectRuntime')}</Button></Show></div>
+        <div class="redeven-gateway-section-heading"><h3 ref={el => { sectionAnchor = el; }} tabIndex={-1} class="redeven-gateway-section-title">{props.i18n.t('gatewayMembers.members')}</h3><div class="flex items-center gap-2"><Show when={!enrolling()}>{feedback()}</Show><Show when={props.onEnroll}><Button ref={enrollmentTrigger} data-gateway-add-environment size="sm" icon={Plus} disabled={!canEnroll() || busy()} onClick={openEnrollment}>{props.i18n.t('gatewayExperience.connectRuntime')}</Button></Show></div></div>
         <Show when={members().length} fallback={<p class="redeven-gateway-empty-state redeven-gateway-member-empty">{props.i18n.t('gatewayMembers.empty')}</p>}>
           <ul class="redeven-gateway-member-list"><KeyedFor each={members()} by={member => member.attachment_id}>{member => <li class="redeven-gateway-member-row">
-            <div class="flex flex-wrap items-center justify-between gap-2"><strong class="break-all text-sm">{member().display_name}</strong>
-              <span class="text-xs">{props.i18n.t(member().connected ? 'gatewayMembers.connected' : 'gatewayMembers.offline')}</span></div>
+            <div class="flex items-center justify-between gap-2"><strong class="min-w-0 break-all text-sm">{member().display_name}</strong>
+              <div class="flex shrink-0 items-center gap-2"><DesktopTargetFeedback i18n={props.i18n} unavailable={!currentMember(member().attachment_id)}
+                entries={memberResult(member().attachment_id)} restoreFocus={() => sectionAnchor} /><span class="text-xs">{props.i18n.t(member().connected ? 'gatewayMembers.connected' : 'gatewayMembers.offline')}</span></div></div>
             <p class="break-all text-xs text-muted-foreground">{member().attachment_id}</p>
             <p class="text-xs text-muted-foreground" title={props.i18n.t('gatewayMembers.egressPolicyHelp')}>{props.i18n.t(member().effective_egress_allowed ? 'gatewayMembers.egressAllowed' : 'gatewayMembers.egressDenied')}</p>
             <GatewayPicker label={props.i18n.t('gatewayMembers.egressPermission')} placeholder=""
@@ -343,17 +362,6 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
             <Button class="cursor-pointer" size="xs" variant="outline" disabled={props.available === false || busy() || !currentMember(member().attachment_id) || !props.gateway?.permissions?.manage_network}
               onClick={() => props.gateway && void perform({ kind: 'reevaluate_gateway_egress', connection_id: props.gateway.connection_id,
                 attachment_id: member().attachment_id, attachment_version: member().attachment_version })}>{props.i18n.t('gatewayMembers.reevaluate')}</Button>
-            <Show when={results()?.find(result => result.attachment_id === member().attachment_id)}>{result => <>
-              <p role="status" class="text-xs">{props.i18n.t(!result().error_code ? 'gatewayMembers.saved'
-                : result().error_code === 'ATTACHMENT_VERSION_CONFLICT' ? 'gatewayMembers.memberChanged'
-                  : result().error_code === 'ATTACHMENT_DENIED' ? 'gatewayMembers.memberDenied'
-                    : result().error_code === 'ATTACHMENT_CAPACITY' ? 'gatewayMembers.memberCapacity' : 'gatewayMembers.failed')}</p>
-              <Show when={result().error_code}>{code => <details class="redeven-gateway-disclosure text-xs text-muted-foreground">
-                <summary class="cursor-pointer">{props.i18n.t('gatewayJoin.technicalDetails')}</summary>
-                <code class="block break-all pt-2">{code()}</code>
-              </details>}</Show>
-            </>}</Show>
-            <Show when={!currentMember(member().attachment_id)}><p role="alert">{props.i18n.t('interactionContinuity.unavailable')}</p></Show>
             <Show when={removing() === member().attachment_id}><p role="alert" class="text-xs text-warning">{props.i18n.t('gatewayMembers.leaveImpact')}</p><Button variant="ghost" size="xs" onClick={() => setRemoving('')}>{props.i18n.t('common.cancel')}</Button></Show>
             <Button class="cursor-pointer" size="xs" variant="outline" disabled={props.available === false || busy() || !currentMember(member().attachment_id) || !props.gateway?.permissions?.manage_attachments}
               onClick={() => {
@@ -371,8 +379,9 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
 
       </Show>
       <Show when={props.section === 'policy'}>
+      <div class="relative"><div class="absolute right-8 top-0 z-10">{feedback()}</div>
       <Show when={policy()}>{current => <details class="redeven-gateway-disclosure redeven-gateway-policy group">
-        <summary class="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden"><span class="redeven-gateway-item-name"><Globe aria-hidden="true" />{props.i18n.t('gatewayMembers.policy')}</span><ChevronDown class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" /></summary>
+        <summary ref={el => { sectionAnchor = el; }} class="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden"><span class="redeven-gateway-item-name pr-8"><Globe aria-hidden="true" />{props.i18n.t('gatewayMembers.policy')}</span><ChevronDown class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" /></summary>
         <div class="redeven-gateway-policy-content">
         <Checkbox label={props.i18n.t('gatewayMembers.defaultAllow')} checked={current().default_egress_allowed}
           disabled={props.available === false || busy() || !props.gateway?.permissions?.manage_network}
@@ -396,12 +405,8 @@ export function RuntimeAttachmentsPanel(props: Readonly<{
           </div>
         </Show>
         </div>
-      </details>}</Show>
-
+      </details>}</Show></div>
       </Show>
-      <Show when={uncertainOperation()}><Button variant="outline" size="sm" disabled={busy() || props.available === false} onClick={() => void acknowledgeOperation()}>{props.i18n.t('gatewayMembers.operationReviewed')}</Button></Show>
-      <Show when={props.available === false && props.showAvailabilityNotice !== false}><p role="alert" class="redeven-gateway-access-notice"><AlertTriangle aria-hidden="true" />{props.i18n.t('gatewayWorkspace.accessChanged')}</p></Show>
-      <Show when={error()}><p role="alert" class="redeven-gateway-content-enter text-sm text-error">{error()}</p></Show>
     </div>
   );
 }

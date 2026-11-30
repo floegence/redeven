@@ -55,7 +55,7 @@ try {
       await page.evaluate(value => window.settingsFixture.publish(value), structuredClone(snapshot));
       assert.equal(await progress.count(), 1);
       await page.evaluate(() => window.releaseAdmission());
-      await progress.getByRole('alert').waitFor();
+      await progress.getByRole('alert').filter({ hasText: i18n.t('interactionContinuity.rejected') }).waitFor();
       await progress.getByRole('button', { name: i18n.t('common.retry'), exact: true }).click();
       await page.waitForFunction(() => window.settingsFixture.requests.length === 2);
       await progress.getByRole('button', { name: i18n.t('common.close'), exact: true }).click();
@@ -64,8 +64,9 @@ try {
       await page.evaluate(value => window.settingsFixture.publish(value), structuredClone(snapshot));
       assert.equal(await progress.count(), 0, 'late failure cannot reopen a closed operation');
       await (await openAction()).click(); await progress.waitFor();
-      assert.equal(await progress.getByRole('alert').count(), 0, 'new attempt does not inherit the old failure');
-      await page.evaluate(() => window.releaseAdmission()); await progress.getByRole('alert').waitFor();
+      const rejected = progress.getByRole('alert').filter({ hasText: i18n.t('interactionContinuity.rejected') });
+      assert.equal(await rejected.count(), 0, 'new attempt does not inherit the old failure');
+      await page.evaluate(() => window.releaseAdmission()); await rejected.waitFor();
       await page.keyboard.press('Escape'); await progress.waitFor({ state: 'detached' });
       await page.evaluate(() => {
         window.settingsFixture.beforeAction = undefined;

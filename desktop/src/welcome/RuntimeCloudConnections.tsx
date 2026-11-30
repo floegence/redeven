@@ -1,4 +1,5 @@
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
+import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import { type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import {Button, Select} from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, Cloud, ExternalLink, Monitor } from '@floegence/floe-webapp-core/icons';
@@ -37,6 +38,13 @@ export function RuntimeCloudConnections(props: Readonly<{
  const available = createMemo(() => props.available !== false);
  const invalid = () => props.available === false || authorityRevoked() || (open() && sessionKey() !== storageKey());
  const selectionInvalid = () => selected() !== 'direct' && !props.memberships.some(member => member.attachment_id === selected());
+ let targetLabel: HTMLSpanElement | undefined;
+ function revalidate() {
+  if (props.available === false || busy()) return;
+  generation++; setAuthorityRevoked(false); setSessionTarget(props.targetID);
+  setSessionKey(storageKey()); loadStored(storageKey());
+  if (page() === 'disconnect') setPage('overview');
+ }
  const storageKey = createMemo(() => `redeven-cloud-route:${JSON.stringify([props.targetID, props.binding.cloud_origin, props.binding.cloud_id, props.binding.env_public_id, cloud()?.association_revision])}`);
  let generation = 0;
  onCleanup(() => { generation++; });
@@ -169,8 +177,12 @@ export function RuntimeCloudConnections(props: Readonly<{
   <Dialog open={open()} onOpenChange={changeOpen} presentation="side-drawer" drawerSide="right" class="redeven-runtime-cloud-drawer"
    title={page() === 'route' ? t('cloudRoute.change') : page() === 'disconnect' ? t('cloudRoute.cancelIntent') : t('environmentCenter.providerFilter')} closeLabel={t('common.close')}>
    <div class="space-y-4">
-    <p class="flex items-center gap-2 break-all text-sm text-muted-foreground"><Monitor class="size-4 shrink-0" aria-hidden="true"/>{props.runtimeLabel}</p>
-    <Show when={invalid()}><p role="alert" class="text-warning">{t('interactionContinuity.unavailable')}</p><Button variant="outline" disabled={props.available === false || busy()} onClick={() => { if (props.available !== false && !busy()) { generation++; setAuthorityRevoked(false); setSessionTarget(props.targetID); setSessionKey(storageKey()); loadStored(storageKey()); if (page() === 'disconnect') setPage('overview'); } }}>{t('interactionContinuity.revalidate')}</Button></Show>
+    <div class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+     <Monitor class="size-4 shrink-0" aria-hidden="true"/><span ref={targetLabel} tabindex="-1" class="min-w-0 flex-1 break-all">{props.runtimeLabel}</span>
+     <DesktopTargetFeedback i18n={props.i18n} unavailable={invalid()} error={error()} onRevalidate={revalidate}
+      disabled={props.available === false || busy()} restoreFocus={() => targetLabel}
+      info={page() === 'route' && operation() ? t(operation()?.state === 'awaiting_confirmation' ? 'cloudRoute.ready' : 'cloudRoute.committed') : undefined} />
+    </div>
     <Show when={page() === 'overview'}>
      <Show when={cloud()}>{status => <div class="redeven-runtime-cloud-detail"><span>{t('cloudRoute.connection')}</span><strong>{status().enabled ? connectionLabel() : t('cloudRoute.disconnected')}</strong></div>}</Show>
      <section aria-label={t('cloudRoute.selected')}>
@@ -195,7 +207,6 @@ export function RuntimeCloudConnections(props: Readonly<{
     <Show when={page() === 'disconnect'}><p>{t('environmentCenter.disconnectProviderQuestion',{label:props.runtimeLabel})}</p><p class="text-muted-foreground">{t('environmentCenter.disconnectProviderRuntimeNote')}</p>
      <div class="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={busy()} onClick={() => setPage('overview')}>{t('common.cancel')}</Button><Button variant="destructive" disabled={busy() || invalid() || !cloud()?.enabled} onClick={() => void disconnect()}>{t('cloudRoute.cancelIntent')}</Button></div>
     </Show>
-    <Show when={error()}><p role="alert" class="text-error">{error()}</p></Show>
     <Show when={page() === 'route'}>
     <p>{t('cloudRoute.impact')}</p>
     <label class="block space-y-2"><span>{t('cloudRoute.selected')}</span>
@@ -206,7 +217,6 @@ export function RuntimeCloudConnections(props: Readonly<{
        ...props.memberships.map(member => ({ value: member.attachment_id, label: member.gateway_name || member.gateway_id })),
       ]} />
     </label>
-    <Show when={operation()}><p role="status">{t(operation()?.state === 'awaiting_confirmation' ? 'cloudRoute.ready' : 'cloudRoute.committed')}</p></Show>
     <div class="flex flex-wrap justify-end gap-2">
      <Button class="cursor-pointer" variant="ghost" onClick={() => setPage('overview')} disabled={busy()}>{t('common.back')}</Button>
      <Show when={corrupt()}><Button class="cursor-pointer" variant="outline" onClick={() => {try {window.localStorage.removeItem(sessionKey());setSelected('direct');setCorrupt(false);setError('');} catch {setError(t('cloudRoute.storageFailed'));}}}>{t('cloudRoute.reviewCurrent')}</Button></Show>

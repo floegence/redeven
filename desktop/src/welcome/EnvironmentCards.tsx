@@ -1,6 +1,7 @@
 import { type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import { environmentInteractionIdentity } from './environmentInteractionIdentity';
 import {RuntimeCloudConnections} from './RuntimeCloudConnections';
+import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import { runtimeGatewayAccessPresentation } from '../shared/runtimeGatewayAccessPresentation';
 import { RuntimeGatewayConnectionsDialog } from './RuntimeGatewayConnectionsDialog';
 
@@ -972,7 +973,6 @@ function EnvironmentOwnerSurface(
       data-owner-role={props.relationshipRole ?? 'standalone'}
       aria-label={ownerLabel()}
     >
-      <Show when={!props.ownerAvailable}><p role="alert" class="px-4 text-sm text-warning">{props.i18n.t('interactionContinuity.unavailable')}</p></Show>
       <CardHeader class="redeven-environment-owner-heading">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0 flex-1">
@@ -986,6 +986,7 @@ function EnvironmentOwnerSurface(
               </CardTitle>
             </div>
           </div>
+          <DesktopTargetFeedback i18n={props.i18n} unavailable={!props.ownerAvailable} restoreFocus={() => ownerElement} />
           <DesktopTooltip content={refreshLabel()} placement="top">
             <span>
               <ConsoleActionIconButton

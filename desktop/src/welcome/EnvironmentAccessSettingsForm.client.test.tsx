@@ -1,3 +1,4 @@
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import { controlText } from '../testSupport/controlText';
 import { EnvironmentSettingsDialog } from './EnvironmentSettingsDialog';
 import type { DesktopEnvironmentEntry } from '../shared/desktopLauncherIPC';
@@ -292,6 +293,8 @@ describe('Environment access workflows', () => {
     rejectStatus(new Error('SECURITY_UNAVAILABLE')); await settle();
     expect(button('Change password').disabled).toBe(true);
     expect(button('Remove password').disabled).toBe(true);
+    const security = document.querySelector('.two-factor-setting')!;
+    openTargetFeedback(security, security.querySelector('[role="alert"]')!.textContent!);
     expect(button('Retry')).toBeDefined();
     expect(test.draft().local_ui_password_mode).toBe('keep');
     button('Retry').click(); await settle();

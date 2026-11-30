@@ -145,7 +145,7 @@ describe('Runtime Gateway address and code interaction',()=>{
   const {setTarget}=mount(perform);await settle();button(i18n.t('gatewayJoin.verify')).click();await settle();
   setTarget('ssh:other');await settle();completeStatus(status(gatewaySnapshot([gatewayAttachment()])));completePreview(verified());await settle();
   expect(document.querySelector('.redeven-gateway-join-summary')).toBeNull();expect(button(i18n.t('gatewayJoin.verify')).disabled).toBe(false);
-  expect(document.querySelector('[role="status"]')).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent || '').toBe('');
  });
  it('keeps verification pending through a parent refresh and accepts its current response',async()=>{
   let complete!:(value:DesktopLauncherActionResult)=>void;

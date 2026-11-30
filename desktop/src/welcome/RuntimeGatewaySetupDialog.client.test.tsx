@@ -1,3 +1,4 @@
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import { gatewayAttachment, gatewaySnapshot } from '../testSupport/gatewayAttachments';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createSignal } from 'solid-js';
@@ -159,7 +160,7 @@ it.each(['ssh', 'ssh_container'] as const)('tries the current %s connection befo
   await settle();
   expect(document.querySelector('input[type="password"]')).toBeNull();
   expect(refresh).not.toHaveBeenCalled(); expect(perform).not.toHaveBeenCalled();
-  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(document.querySelector('[role="alert"]')?.textContent || '').toBe('');
   expect(button('gatewayJoin.connectAndContinue').hasAttribute('disabled')).toBe(false);
   setCurrent({ ...entry, runtime_health: { ...entry.runtime_health, freshness: 'checking',
     observed_runtime_control_status: entry.runtime_connection_target!.runtime_control_status } }); await settle();
@@ -350,7 +351,7 @@ it('keeps connection failure in the first step with Retry and settings, then con
   dispose = render(() => <RuntimeGatewaySetupDialog environment={selected} i18n={i18n} refresh={refresh} recover={vi.fn()} edit={edit} close={() => {}} />, root);
   await settle(); button('gatewayJoin.connectAndContinue').click(); await settle();
   expect(document.querySelector('[role="alert"]')?.textContent).toBe(i18n.t('gatewayJoin.connectFailed'));
-  expect(document.querySelector('[role="alert"]')?.closest('.redeven-gateway-connect-stage')).not.toBeNull();
+  expect(openTargetFeedback(document.querySelector('[role="dialog"]')!, i18n.t('gatewayJoin.connectFailed')).textContent).toContain(i18n.t('gatewayJoin.connectFailed'));
   expect(button('common.retry').closest('.redeven-gateway-connect-stage')).not.toBeNull();
   expect(document.querySelector('[data-gateway-step]')?.getAttribute('data-gateway-step')).toBe('0');
   expect(button('common.settings').hasAttribute('disabled')).toBe(false);

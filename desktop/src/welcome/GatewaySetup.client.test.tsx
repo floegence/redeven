@@ -4,6 +4,7 @@ import { DesktopWelcomeShell, type DesktopWelcomeRuntime } from './App';
 import { buildDesktopWelcomeSnapshot } from '../main/desktopWelcomeState';
 import { testDesktopPreferences } from '../testSupport/desktopTestHelpers';
 import { controlText } from '../testSupport/controlText';
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import type { DesktopGatewaySource } from '../shared/desktopGateway';
 import type { DesktopLauncherActionRequest, DesktopLauncherActionResult, DesktopWelcomeSnapshot } from '../shared/desktopLauncherIPC';
 import { normalizeDesktopLauncherActionRequest } from '../shared/desktopLauncherIPC';
@@ -491,7 +492,7 @@ describe('Gateway setup and own-service actions', () => {
     expect(document.getElementById('gateway-name')).toBe(field);
     expect((field as HTMLInputElement).value).toBe('Retained Gateway draft');
     expect(button('Save Gateway').disabled).toBe(true);
-    button('Verify current target').click(); await settle();
+    openTargetFeedback(dialog!, 'Access changed'); button('Verify current target').click(); await settle();
     expect(button('Save Gateway').disabled).toBe(false);
     expect((field as HTMLInputElement).value).toBe('Retained Gateway draft');
     expect(perform).not.toHaveBeenCalled();
@@ -571,8 +572,7 @@ describe('Gateway setup and own-service actions', () => {
         diagnostics: [{ channel: 'stderr', label: 'Command stderr', text: 'Fixture diagnostic' }] } });
     button('Save Gateway').click(); await settle();
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Gateway setup could not finish.');
-    const technicalDetails = Array.from(document.querySelectorAll('details')).find(element =>
-      element.querySelector('summary')?.textContent?.includes('Technical error details'));
+    const technicalDetails = openTargetFeedback(document.querySelector('[role="dialog"]')!, 'Technical error details');
     expect(technicalDetails?.textContent).toContain('Gateway URL must use HTTP or HTTPS.');
     expect(technicalDetails?.textContent).toContain('Fixture diagnostic');
   });
@@ -628,6 +628,7 @@ describe('Gateway setup and own-service actions', () => {
     expect(perform.mock.calls[0]?.[0]).toMatchObject({ kind: 'upsert_gateway' });
     expect((document.getElementById('gateway-name') as HTMLInputElement).value).toBe('Draft Gateway');
     perform.mockResolvedValueOnce({ ok: true, outcome: 'started_gateway' });
+    openTargetFeedback(document.querySelector('[role="dialog"]')!, 'Connection saved');
     button('Start Gateway').click(); await settle();
     expect(perform.mock.calls.map(([request]) => request.kind)).toEqual(['upsert_gateway', 'start_gateway']);
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Review your changes, then retry.');
@@ -662,6 +663,7 @@ describe('Gateway setup and own-service actions', () => {
       should_refresh_snapshot: true, connection_id: 'saved-fixture', continuation_action: { kind: 'start_gateway', connection_id: 'saved-fixture' } });
     button('Save Gateway').click(); await settle();
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Original authorization failure');
+    openTargetFeedback(document.querySelector('[role="dialog"]')!, 'Original authorization failure');
     expect(button('Start Gateway')).toBeTruthy();
   });
 

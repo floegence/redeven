@@ -26,6 +26,7 @@ export default defineConfig({
       babel: { compact: true }, dev: false, hot: false })],
   test: {
     environment: 'jsdom',
+    setupFiles: ['./src/testSupport/browserLayout.ts'],
     server: { deps: { inline: [/\.css$/] } },
     include: ['src/welcome/**/*.client.test.tsx', '../internal/flower_ui/src/**/*.client.test.ts', '../internal/flower_ui/src/FlowerTurnLauncherPanel.test.tsx'],
     maxWorkers: 1,

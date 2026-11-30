@@ -56,7 +56,7 @@
 .environment-settings-panel {
   display: flex; flex-direction: column; min-height: 0; flex: 1;
 }
-.environment-settings-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; overflow-anchor: none; padding: 24px 28px; }
+.environment-settings-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; overflow-anchor: none; padding: 24px 28px; }
 
 /* One theme-owned material for settings groups, facts and workflow cards. */
 :is(.redeven-environment-settings-dialog, .redeven-environment-settings-content) :is(.environment-access-overview, .access-flow-summary,

@@ -6,6 +6,7 @@ import { buildDesktopWelcomeSnapshot } from '../main/desktopWelcomeState';
 import { mixedEnvironmentFixture } from '../testSupport/mixedEnvironmentFixture';
 import { controlText } from '../testSupport/controlText';
 import { createDesktopI18n } from '../shared/i18n';
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import { DesktopWelcomeShell, type DesktopWelcomeRuntime } from './App';
@@ -287,8 +288,9 @@ describe('linked environment owner interactions', () => {
     confirm.click(); expect(h.performAction).not.toHaveBeenCalled();
     h.publish(snapshot); await settle();
     expect(confirm.disabled).toBe(true);
-    expect(button(document, 'Verify current target').disabled).toBe(false);
-    button(document, 'Verify current target').click(); await settle();
+    const verify = button(openTargetFeedback(panel!), 'Verify current target');
+    expect(verify.disabled).toBe(false);
+    verify.click(); await settle();
     expect(h.performAction).toHaveBeenCalledExactlyOnceWith({ kind: 'preview_reinstall_target', environment_id: runtime.id, mode: 'preserve_data' });
     expect(document.querySelector('.redeven-action-popover-surface')).not.toBeNull();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -932,7 +934,7 @@ describe('linked environment owner interactions', () => {
     button(dialog, 'Remove').click(); expect(h.performAction).not.toHaveBeenCalled();
     h.publish({ ...h.snapshot, environments: [runtime, h.cloud] }); await settle();
     expect(button(dialog, 'Remove').disabled).toBe(true);
-    button(dialog, 'Verify current target').click(); await settle();
+    button(openTargetFeedback(dialog), 'Verify current target').click(); await settle();
     expect(button(dialog, 'Remove').disabled).toBe(false);
     expect(button(dialog, 'Cancel').disabled).toBe(false);
   });
@@ -1106,7 +1108,7 @@ describe('Redeven Cloud account overview', () => {
     expect(confirmation.querySelector('[role=alert]')).not.toBeNull();
     h.publish(structuredClone(snapshot)); await settle();
     expect(button(confirmation, 'Sign out').disabled).toBe(true);
-    button(confirmation, 'Verify current target').click(); await settle();
+    button(openTargetFeedback(confirmation), 'Verify current target').click(); await settle();
     expect(button(confirmation, 'Sign out').disabled).toBe(false);
     button(confirmation, 'Cancel').click(); await new Promise(resolve => setTimeout(resolve, 250));
     expect(document.querySelector('[role=dialog]')).toBeNull();
@@ -1253,7 +1255,7 @@ describe('background interaction continuity', () => {
     h.publish(ready); await settle();
     const panel = document.querySelector('.redeven-environment-progress')!;
     expect(button(panel, 'Open window').disabled).toBe(true);
-    expect(button(document, 'Verify current target').disabled).toBe(false);
+    expect(button(openTargetFeedback(panel), 'Verify current target').disabled).toBe(false);
     button(card, 'Open window').click(); await settle();
     expect(h.performAction).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(document.querySelector('.redeven-action-popover-surface')).toBeNull());

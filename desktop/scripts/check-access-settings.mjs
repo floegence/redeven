@@ -23,6 +23,16 @@ try {
   const button = key => dialog.getByRole('button', { name: t(key), exact: true });
   const body = () => dialog.locator('.environment-settings-scroll:visible');
   const footer = () => dialog.locator('.environment-settings-actions:visible');
+  async function inspectFeedback(key, screenshot) {
+    const message = t(key);
+    const trigger = dialog.getByRole('button', { name: `${t('toast.notice')}: ${message}`, exact: true });
+    await trigger.click();
+    const details = page.locator('[data-floe-status-details]');
+    await details.getByText(message, { exact: true }).waitFor();
+    if (screenshot) await capture(screenshot);
+    await page.keyboard.press('Escape');
+    await details.waitFor({ state: 'detached' });
+  }
   async function open(locale = 'en-US', preset = 'classic-light', target = 'Local Environment', suffix = '') {
     t = createDesktopI18n(locale).t;
     await page.goto(`${report.url}environment-endpoints.html?locale=${locale}&preset=${preset}${suffix}`);
@@ -205,7 +215,7 @@ try {
   await capture('protected-change-plan'); await button('accessFlow.verifyContinue').click();
   assert.equal(await dialog.count(), 1, 'owner verification is part of the same dialog');
   await dialog.getByLabel(t('security.password'), { exact: true }).fill('wrong'); await dialog.getByLabel(t('security.code'), { exact: true }).fill('123456'); await button('security.continue').click();
-  await body().getByRole('alert').waitFor(); await capture('verification-error-with-fields');
+  await inspectFeedback('security.invalidCredentials', 'verification-error-with-fields');
   await dialog.getByLabel(t('security.password'), { exact: true }).fill('test-only-owner'); await button('security.continue').click();
   await button('security.disable').click(); await dialog.locator('.access-flow-review').waitFor();
   assert.equal(await page.evaluate(() => window.accessFixture.security.enabled), false);
@@ -257,7 +267,7 @@ try {
   const ownerCode = dialog.getByLabel(t('security.code'), { exact: true });
   await page.evaluate(() => navigator.clipboard.writeText('123 456'));
   await ownerCode.press('ControlOrMeta+V'); assert.equal(await ownerCode.inputValue(), '123456');
-  await ownerCode.fill('000000'); await button('security.continue').click(); await body().getByRole('alert').waitFor();
+  await ownerCode.fill('000000'); await button('security.continue').click(); await inspectFeedback('security.invalidCode');
   assert.equal(await ownerCode.getAttribute('aria-invalid'), 'true');
   await ownerCode.fill('123456'); await button('security.continue').click();
   await dialog.getByText(t('security.disableHelp'), { exact: true }).waitFor();
@@ -303,14 +313,14 @@ try {
   await button('settings.generateCertificate').click();
   assert.equal(await page.evaluate(() => window.accessFixture.requests.filter(r => r.operation === 'install').length), 0, 'creation never installs trust');
   await button('settings.trustCertificate').click(); await dialog.getByText(t('settings.certificateTrusted'), { exact: true }).waitFor();
-  await button('accessFlow.exportCertificate').click(); await dialog.getByText(t('accessFlow.certificateExported'), { exact: true }).waitFor();
+  await button('accessFlow.exportCertificate').click(); await inspectFeedback('accessFlow.certificateExported');
   await capture('https-prepared'); await assertA11y();
   report.cases.push('https-prerequisite-tooltip-create-trust-export');
 
   await open('en-US', 'classic-light', 'Local Environment', '&missing-certificate=1&certificate-error=1');
   await button('accessFlow.manageProtection').click(); await button('security.configureHTTPS').click(); await button('settings.generateCertificate').click();
-  await dialog.getByRole('alert').waitFor(); assert.equal(await button('settings.saveAndRestart').isEnabled(), false);
-  await capture('certificate-failure'); report.cases.push('certificate-failure-blocks-restart');
+  await inspectFeedback('settings.certificateOperationFailed', 'certificate-failure');
+  assert.equal(await button('settings.saveAndRestart').isEnabled(), false); report.cases.push('certificate-failure-blocks-restart');
   await open('en-US', 'classic-light', 'Local Environment', '&save-error=1'); await editAccess(); await page.locator('#local-ui-port').fill('25100'); await button('accessFlow.checkChanges').click();
   const reviewGeometry = () => dialog.locator('.access-flow-review, .environment-settings-actions:visible, .environment-access-actions:visible > button').evaluateAll(elements => elements.map(element => {
     const { x, y, width, height } = element.getBoundingClientRect(); return { x, y, width, height };

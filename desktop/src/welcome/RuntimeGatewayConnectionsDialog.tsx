@@ -1,6 +1,7 @@
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
 import { type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import { Button, StableText, Select } from '@floegence/floe-webapp-core/ui';
+import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from 'solid-js';
 
 import type { GatewayAttachmentSnapshot } from '../shared/gatewayJoin';
@@ -31,6 +32,7 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
   const text = props.i18n.t;
   let generation = 0;
   let confirm: HTMLButtonElement | undefined;
+  let cancel: HTMLButtonElement | undefined;
 
   const close = () => {
     generation++;
@@ -136,10 +138,10 @@ export function RuntimeGatewayConnectionsDialog(props: Readonly<{
         <Show when={status() && gatewayID() && !member() && members().length}>
           <p class="text-sm text-muted-foreground">{text('gatewayConnections.empty')}</p>
         </Show>
-        <Show when={unavailable() || invalidated()}><p role="alert" class="text-sm text-warning">{text('interactionContinuity.unavailable')}</p><Button variant="outline" disabled={unavailable() || busy()} onClick={() => void revalidate()}>{text('interactionContinuity.revalidate')}</Button></Show>
-        <Show when={error()}><p role="alert" class="text-sm text-error">{error()}</p></Show>
-        <div class="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" class="cursor-pointer whitespace-nowrap" onClick={close}>{text('common.cancel')}</Button>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <DesktopTargetFeedback i18n={props.i18n} unavailable={unavailable() || invalidated()} error={error()}
+            disabled={unavailable() || busy()} onRevalidate={() => void revalidate()} restoreFocus={() => cancel} />
+          <Button ref={cancel} variant="ghost" class="cursor-pointer whitespace-nowrap" onClick={close}>{text('common.cancel')}</Button>
           <Button ref={confirm} variant="destructive" class="cursor-pointer whitespace-nowrap"
             disabled={submitDisabled()} onClick={() => void submit()}>
             <StableText reserve={[text('gatewayConnections.unpair')]}>

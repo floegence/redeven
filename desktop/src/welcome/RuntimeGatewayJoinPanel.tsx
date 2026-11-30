@@ -1,6 +1,7 @@
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
 import { type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import { GatewayPicker } from './GatewayPicker';
+import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import type { DesktopGatewaySource } from '../shared/desktopGateway';
 import { gatewayRuntimeAddress, savedGatewaySuggestions } from './savedGatewaySuggestions';
 import { Monitor, ArrowRight } from '@floegence/floe-webapp-core/icons';
@@ -25,6 +26,7 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
   purpose?: GatewayEnrollmentPurpose; embedded?: boolean; onClose?: () => void; openRequest?: number; hideTrigger?: boolean;
   connectionRequest?: number; wizard?: boolean; canConnect?: boolean; submissionBlocked?: boolean; runtimeStartedAtUnixMS?: number;
   managementCoordinates?: string; settingsAction?: JSX.Element; preparation?: JSX.Element; preparationActions?: JSX.Element;
+  targetUnavailable?: boolean; preparationError?: string;
   preparationAction?: Readonly<{ label: string; disabled: boolean; run: (sshPassword?: string) => Promise<RuntimeGatewayPreparationResult> }>;
   authorityKey?: string;
   suspended?: boolean;
@@ -393,6 +395,11 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
     }
   }
   onMount(() => { if (props.embedded) openDialog(); });
+  let feedbackOwner: HTMLElement | undefined;
+  const feedback = () => <DesktopTargetFeedback i18n={props.i18n} unavailable={props.targetUnavailable}
+    error={error() || statusError()} restoreFocus={() => feedbackOwner}
+    entries={props.preparationError && props.preparationError !== error() && props.preparationError !== statusError() && !(props.targetUnavailable && props.preparationError === text('interactionContinuity.unavailable'))
+      ? [{ id: 'preparation', severity: 'error', summary: props.preparationError }] : []} />;
   const formBody = () => <div class="redeven-gateway-join-layout" data-gateway-step={props.wizard ? currentStep() : undefined}>
     <Show when={props.wizard}><div class="redeven-gateway-wizard-steps" aria-label={text('gatewayJoin.title')}>
       <Stepper orientation="horizontal" variant="minimal" size="sm" currentStep={currentStep()} allowClickCompleted={false}
@@ -409,7 +416,6 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
             </div>
             <Show when={canConnect()}><p class="text-sm text-muted-foreground">{text('gatewayJoin.connectHelp')}</p></Show>
             {props.preparation}
-            <Show when={statusError()}><p role="alert" class="text-sm text-error">{statusError()}</p></Show>
             {passwordField()}
             <div class="redeven-gateway-step-actions">
               <Show when={canConnect()} fallback={<>
@@ -492,17 +498,17 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
         </section>
         <Show when={preview()}>{value => <section class="redeven-gateway-join-section" hidden={currentStep() !== 2}>
           <Show when={props.wizard}><h3 ref={confirmationHeading} tabIndex={-1}>{text('gatewayJoin.confirmAccess')}</h3></Show>
-          <p class="font-medium text-primary">{text('gatewayJoin.verified')}</p>
+          <p role="status" class="font-medium" classList={{ 'text-primary': value().expires_at_unix_ms > now(), 'text-warning': value().expires_at_unix_ms <= now() }}>
+            {text(value().expires_at_unix_ms <= now() ? 'gatewayJoin.expired' : 'gatewayJoin.verified')}
+          </p>
           <dl class="redeven-gateway-join-summary"><div><span>{text('gatewayJoin.gateway')}</span><strong>{value().gateway_name}</strong></div><div><span>{text('gatewayJoin.targetRuntime')}</span><strong>{props.targetLabel ?? value().target_runtime_id}</strong></div><div><span>{text('gatewayJoin.expiry')}</span><strong>{new Date(value().expires_at_unix_ms).toLocaleTimeString(props.i18n.locale)}</strong></div></dl>
           <p class="text-sm text-muted-foreground">{text(purpose() === 'update-endpoints' ? 'gatewayJoin.endpointsHelp' : 'gatewayJoin.accessImpact')}</p>
           <Show when={purpose() === 'replace'}><p role="alert" class="text-sm text-warning">{text('gatewayJoin.replaceHelp')}</p></Show>
-          <Show when={value().expires_at_unix_ms <= now()}><p role="alert" class="text-sm text-warning">{text('gatewayJoin.expired')}</p></Show>
         </section>}</Show>
       <Show when={props.wizard && currentStep() > 0 && blocked()}><div class="redeven-gateway-connection-notice" data-gateway-connection-blocked>
         {props.preparation}
         <Button class="cursor-pointer whitespace-nowrap" variant="outline" disabled={busy()} onClick={() => { setStep(0); setStatusError(''); }}>{text('gatewayJoin.restoreConnection')}</Button>
       </div></Show>
-      <Show when={error() || (currentStep() !== 0 && statusError())}><p role="alert" class="text-sm text-error">{error() || statusError()}</p></Show>
       <Show when={currentStep() > 0 && connectionLost() && !blocked()}><section class="redeven-gateway-join-section">
         {passwordField()}
         <Button class="cursor-pointer whitespace-nowrap" disabled={busy() || blocked() || authenticationRequired() && !password()} onClick={() => void connect()}>{text('gatewayJoin.restoreConnection')}</Button>
@@ -515,17 +521,17 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
       </div></Show>
     </div>
     <div class="redeven-gateway-join-actions">
+      {feedback()}
       <Show when={props.wizard && currentStep() > 0}><Button class="cursor-pointer whitespace-nowrap" variant="outline" disabled={busy()}
         onClick={() => { setStep(currentStep() - 1); setError(''); setStatusError(''); queueMicrotask(() => { if (currentStep() === 1) focusAddress(); else connectionHeading?.focus({ preventScroll: true }); }); }}>{text('gatewayJoin.back')}</Button></Show>
-      <Button class="cursor-pointer whitespace-nowrap" variant="ghost" onClick={close}>{text('common.cancel')}</Button>
+      <Button ref={el => { feedbackOwner = el; }} class="cursor-pointer whitespace-nowrap" variant="ghost" onClick={close}>{text('common.cancel')}</Button>
     </div>
   </div>;
   const body = () => <Show when={joined() || uncertainGateway()} fallback={formBody()}>
     <div class="redeven-gateway-settings-section" data-gateway-enrollment-result>
-      <h3 role="status">{text(uncertainGateway() ? 'gatewayExperience.confirming' : joined()?.phase === 'joined' ? 'gatewayExperience.joined' : `gatewayMembership.${joined()?.phase ?? 'unknown'}`)}</h3>
+      <h3 ref={el => { feedbackOwner = el; }} tabindex="-1" role="status">{text(uncertainGateway() ? 'gatewayExperience.confirming' : joined()?.phase === 'joined' ? 'gatewayExperience.joined' : `gatewayMembership.${joined()?.phase ?? 'unknown'}`)}</h3>
       <p class="redeven-gateway-help">{text(uncertainGateway() ? 'gatewayExperience.confirmingHelp' : 'gatewayExperience.joinedHelp')}</p>
       <p class="font-medium">{joined()?.gateway_name ?? preview()?.gateway_name ?? props.targetLabel}</p>
-      <Show when={statusError()}><p role="alert">{statusError()}</p></Show>
       {passwordField()}
       <Show when={!canConnect() || blocked()}>{props.preparation}</Show>
       <Show when={!canConnect()}>
@@ -535,6 +541,7 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
         {props.settingsAction}
       </Show>
       <div class="redeven-gateway-dialog-actions">
+        {feedback()}
         <Show when={joined()?.phase !== 'joined' || connectionLost()}><Button variant="outline" disabled={busy() || blocked() || authenticationRequired() && !password()} onClick={() => void (connectionLost() ? connect() : refresh())}>{text('common.refresh')}</Button></Show>
         <Button disabled={!!uncertainGateway()} onClick={close}>{text('gatewayExperience.done')}</Button>
       </div>

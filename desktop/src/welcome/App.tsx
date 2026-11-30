@@ -3,6 +3,7 @@ import { SettingsList, SettingRow, SettingsSection } from '@floegence/floe-webap
 import { SettingsPanelContext, type SettingsPanelRegistration } from '../../../internal/settings_ui/src/SettingsPanelHost';
 import { createSettingsSession } from '../../../internal/settings_ui/src/settingsSession';
 import { DesktopSettingsDialog } from './DesktopSettingsDialog';
+import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
 import { createFlowerContextSources, FlowerContextSource, FlowerContextSources } from '../../../internal/flower_ui/src/FlowerContextSource';
 import { flowerPageContextSnapshot } from '../../../internal/flower_ui/src/flowerPageContext';
@@ -2390,6 +2391,9 @@ function DesktopCommandRegistrar(props: Readonly<{
 }
 
 function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
+  let removeCancel: HTMLButtonElement | undefined, signOutCancel: HTMLButtonElement | undefined;
+  let gatewayCancel: HTMLButtonElement | undefined, linkCancel: HTMLButtonElement | undefined;
+  let connectionClose: HTMLButtonElement | undefined;
   const theme = useTheme();
   const shellTheme = desktopThemeBridge();
   const shellLanguage = desktopLanguageBridge();
@@ -6802,7 +6806,8 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
           <Show when={settingsPresentation()?.opening_id} keyed>{(_token) => (
             <Show when={settingsPresentation()?.connection} fallback={(
               <EnvironmentSettingsPanel footer={<>
-                <Button variant="ghost" onClick={cancelSettings}>{i18n().t('common.close')}</Button>
+                <DesktopTargetFeedback i18n={i18n()} error={connectionDialogError()} restoreFocus={() => connectionClose} />
+                <Button ref={connectionClose} variant="ghost" onClick={cancelSettings}>{i18n().t('common.close')}</Button>
                 <Show when={connectionSettingsDirty()}><Button variant="ghost" disabled={Boolean(settingsSession()?.saving)} onClick={settingsController.resetConnection}>{i18n().t('settings.discardConnectionChanges')}</Button></Show>
                 <Show when={settingsPresentation()?.environment.managed_runtime_host_access?.kind === 'wsl_host'}>
                   <Button disabled={!settingsOwnerAvailable() || !settingsSession() || Boolean(settingsSession()?.saving) || !settingsSession()?.metadata_label.trim()
@@ -6812,7 +6817,6 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
                 </Show>
               </>}>
                 {accessSettings()}
-                <Show when={connectionDialogError()}><p role="alert" class="text-xs text-destructive">{connectionDialogError()}</p></Show>
                 <Show when={settingsPresentation()?.environment.kind === 'gateway_environment'}>
                   <div class="environment-settings-information"><p>{i18n().t('gatewayMembers.permissionBoundary')}</p></div>
                 </Show>
@@ -6837,8 +6841,6 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
                       <div><dt>{i18n().t('settings.linuxUser')}</dt><dd>{wslSettingsFacts().user}</dd></div>
                       <div><dt>{i18n().t('connectionDialog.runtimeRoot')}</dt><dd><code>{wslSettingsFacts().root}</code></dd></div>
                     </dl>
-                    <Show when={connectionDialogError()}><p role="alert" class="text-xs text-destructive">{connectionDialogError()}</p></Show>
-
                   </div>
                 </Show>
                 </Show>
@@ -6990,7 +6992,9 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
           });
         }}
         footer={<>
-          <Button variant="ghost" disabled={busyStateMatchesAction(busyState(), 'delete_environment')}
+          <DesktopTargetFeedback i18n={i18n()} unavailable={!deleteOwnerAvailable()} disabled={!currentDeleteTarget()?.can_delete}
+            onRevalidate={() => { const current = currentDeleteTarget(); if (current?.can_delete) { setDeleteTarget(current); setDeleteAuthorityRevoked(false); } }} restoreFocus={() => removeCancel} />
+          <Button ref={removeCancel} variant="ghost" disabled={busyStateMatchesAction(busyState(), 'delete_environment')}
             onClick={() => { setDeleteTarget(null); }}>{i18n().t('common.cancel')}</Button>
           <Button variant="destructive" loading={busyStateMatchesAction(busyState(), 'delete_environment')}
             disabled={!deleteOwnerAvailable() || busyState().action !== IDLE_LAUNCHER_BUSY_STATE.action || deleteNeedsReplacement() && !deleteReplacementRoutes().some(route => route.id === deleteReplacement())}
@@ -7000,7 +7004,6 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         </>}
       >
         <div class="space-y-2">
-          <Show when={!deleteOwnerAvailable()}><p role="alert">{i18n().t('interactionContinuity.unavailable')}</p><Button variant="outline" disabled={!currentDeleteTarget()?.can_delete} onClick={() => { const current = currentDeleteTarget(); if (current?.can_delete) { setDeleteTarget(current); setDeleteAuthorityRevoked(false); } }}>{i18n().t('interactionContinuity.revalidate')}</Button></Show>
           <Show when={deleteNeedsReplacement()}>
             <fieldset class="redeven-access-settings" disabled={busyStateMatchesAction(busyState(), 'delete_environment')}>
               <legend>{i18n().t('gatewayAccess.chooseReplacement')}</legend>
@@ -7043,12 +7046,14 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         title={i18n().t('confirm.cloudSignOutTitle')}
         closeLabel={i18n().t('common.close')}
         footer={<>
-          <Button variant="ghost" onClick={() => setSignOutControlPlaneTarget(null)}>{i18n().t('common.cancel')}</Button>
+          <DesktopTargetFeedback i18n={i18n()} unavailable={!signOutOwnerAvailable()} disabled={!signOutIdentityAvailable()}
+            onRevalidate={() => { if (signOutIdentityAvailable()) setSignOutAuthorityRevoked(false); }} restoreFocus={() => signOutCancel} />
+          <Button ref={signOutCancel} variant="ghost" onClick={() => setSignOutControlPlaneTarget(null)}>{i18n().t('common.cancel')}</Button>
           <Button disabled={!signOutOwnerAvailable() || busyStateMatchesAction(busyState(), 'sign_out_control_plane')}
             loading={busyStateMatchesAction(busyState(), 'sign_out_control_plane')} onClick={() => void signOutControlPlane()}>{i18n().t('environmentCenter.cloudSignOut')}</Button>
         </>}
       >
-        <div class="space-y-2"><Show when={!signOutOwnerAvailable()}><p role="alert">{i18n().t('interactionContinuity.unavailable')}</p><Button variant="outline" disabled={!signOutIdentityAvailable()} onClick={() => { if (signOutIdentityAvailable()) setSignOutAuthorityRevoked(false); }}>{i18n().t('interactionContinuity.revalidate')}</Button></Show>
+        <div class="space-y-2">
           <p class="text-[length:var(--floe-type-body)]">
             {i18n().t('confirm.cloudSignOutQuestion', { label: signOutControlPlaneTarget()?.account.user_display_name || signOutControlPlaneTarget()?.display_label || 'Redeven Cloud' })}
           </p>
@@ -7065,13 +7070,14 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         }}
         title={i18n().t('confirm.deleteGatewayTitle')}
         closeLabel={i18n().t('common.close')}
-        footer={<><Button variant="ghost" onClick={() => setDeleteGatewayTarget(null)}>{i18n().t('common.cancel')}</Button>
+        footer={<><DesktopTargetFeedback i18n={i18n()} unavailable={!deleteGatewayOwnerAvailable()} disabled={!currentDeleteGateway()}
+            onRevalidate={() => { const current = currentDeleteGateway(); if (current) { setDeleteGatewayTarget(current); setDeleteGatewayAuthorityRevoked(false); } }} restoreFocus={() => gatewayCancel} />
+          <Button ref={gatewayCancel} variant="ghost" onClick={() => setDeleteGatewayTarget(null)}>{i18n().t('common.cancel')}</Button>
           <Button variant="destructive" loading={busyStateMatchesAction(busyState(), 'delete_gateway')}
             disabled={!deleteGatewayOwnerAvailable() || busyState().action !== IDLE_LAUNCHER_BUSY_STATE.action}
             onClick={() => void deleteGateway()}>{i18n().t('confirm.deleteGatewayConfirm')}</Button></>}
       >
         <div class="space-y-2">
-          <Show when={!deleteGatewayOwnerAvailable()}><p role="alert">{i18n().t('interactionContinuity.unavailable')}</p><Button variant="outline" disabled={!currentDeleteGateway()} onClick={() => { const current = currentDeleteGateway(); if (current) { setDeleteGatewayTarget(current); setDeleteGatewayAuthorityRevoked(false); } }}>{i18n().t('interactionContinuity.revalidate')}</Button></Show>
           <p class="text-[length:var(--floe-type-body)]">
             {i18n().t('confirm.deleteGatewayQuestion', {
               label: deleteGatewayTarget()?.display_name ?? '',
@@ -7092,8 +7098,13 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         }}
         title={providerRuntimeLinkActionLabel()}
         footer={(
-          <div class="flex justify-end gap-2">
-            <Button
+          <div class="flex items-center justify-end gap-2">
+            <DesktopTargetFeedback i18n={i18n()} unavailable={!linkConfirmationCurrent()} restoreFocus={() => linkCancel}
+              disabled={!currentLinkEnvironment()} onRevalidate={() => {
+                const environment = currentLinkEnvironment(); const current = providerRuntimeLinkConfirmation();
+                if (environment && current) setCloudRuntimeLinkConfirmation({ ...current, environment });
+              }} />
+            <Button ref={linkCancel}
               variant="ghost"
               onClick={() => closeCloudRuntimeLinkConfirmation()}
               disabled={providerRuntimeLinkBusy()}
@@ -7112,10 +7123,6 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         )}
       >
         <div class="space-y-2">
-          <Show when={!linkConfirmationCurrent()}><p role="alert" class="text-warning">{i18n().t('interactionContinuity.unavailable')}</p><Button variant="outline" onClick={() => {
-            const environment = currentLinkEnvironment(); const current = providerRuntimeLinkConfirmation();
-            if (environment && current) setCloudRuntimeLinkConfirmation({ ...current, environment });
-          }}>{i18n().t('interactionContinuity.revalidate')}</Button></Show>
           <p class="text-[length:var(--floe-type-body)]">
             <Show
               when={providerRuntimeLinkConfirmation()?.action === 'disconnect'}
@@ -8881,6 +8888,7 @@ export function EnvironmentProgressPanel(props: Readonly<{
   settingsRestart?: EnvironmentSettingsRestartSource;
   primaryActionBusy?: boolean;
   authorityRevoked?: boolean;
+  targetFeedback?: JSX.Element;
   cancelOperation: (progress: DesktopLauncherActionProgress) => void;
   dismissOperation: (progress: DesktopLauncherActionProgress) => void;
   copyOperationDiagnostics: (progress: DesktopLauncherActionProgress) => void;
@@ -9159,6 +9167,7 @@ export function EnvironmentProgressPanel(props: Readonly<{
             <div class="redeven-action-popover__title">{localizedProgressTitle(props.i18n, props.progress)}</div>
             <div class="redeven-environment-progress__target">{environmentProgressLabel(props.i18n, props.progress)}</div>
           </div>
+          {props.targetFeedback}
           <Show when={props.close}>
             <button type="button" class="redeven-gateway-action-panel__close" aria-label={props.i18n.t('common.close')} onClick={() => props.close?.()}>
               <X aria-hidden="true" />
@@ -9836,6 +9845,9 @@ export function EnvironmentSplitActionButton(
       <AlertTriangle class="redeven-split-action-trigger__icon h-3.5 w-3.5" />
     );
   let rootRef: HTMLDivElement | undefined;
+  const targetFeedback = () => <DesktopTargetFeedback i18n={props.i18n} unavailable={props.lifecycleDisclosure?.authority_revoked}
+    disabled={props.ownerAvailable === false || !revalidationAction()?.enabled} onRevalidate={revalidateOperation}
+    restoreFocus={() => rootRef?.querySelector<HTMLButtonElement>('button') ?? undefined} />;
   let menuRef: HTMLDivElement | undefined;
   let menuFocusFrame = 0;
 
@@ -9949,6 +9961,7 @@ export function EnvironmentSplitActionButton(
                           <p class="redeven-action-popover__detail" role={props.lifecycleDisclosure?.submission === 'failed' ? 'alert' : 'status'}>{props.i18n.t(props.lifecycleDisclosure?.submission === 'failed' ? 'interactionContinuity.rejected' : 'interactionContinuity.pending')}</p>
                         </div>
                         <div class="redeven-action-popover__action-footer redeven-action-popover__actions">
+                          {targetFeedback()}
                           <Show when={props.lifecycleDisclosure?.submission === 'failed'}><Button size="sm" disabled={props.ownerAvailable === false || !revalidationAction()?.enabled} onClick={revalidateOperation}>{props.i18n.t('common.retry')}</Button></Show>
                           <Button size="sm" variant="outline" onClick={() => props.onProgressOpenChange(false)}>{props.i18n.t('common.close')}</Button>
                         </div>
@@ -9970,12 +9983,6 @@ export function EnvironmentSplitActionButton(
                         </Show>
                       </div>
                     </Show>
-                    <Show when={props.lifecycleDisclosure?.authority_revoked}>
-                      <div class="redeven-action-popover__notice" data-tone="warning">
-                        <p role="alert">{props.i18n.t('interactionContinuity.unavailable')}</p>
-                        <Button size="sm" variant="outline" disabled={props.ownerAvailable === false || !revalidationAction()?.enabled} onClick={revalidateOperation}>{props.i18n.t('interactionContinuity.revalidate')}</Button>
-                      </div>
-                    </Show>
                     <Show when={panelProgress()}>
                       {(p) => (
                         <EnvironmentProgressPanel
@@ -9985,6 +9992,7 @@ export function EnvironmentSplitActionButton(
                           primaryAction={props.presentation.primary_action}
                           primaryActionBusy={props.operationState.actionsDisabled}
                           authorityRevoked={props.lifecycleDisclosure?.authority_revoked}
+                          targetFeedback={targetFeedback()}
                           cancelOperation={props.cancelOperation}
                           dismissOperation={(progress) => {
                             props.dismissOperation(progress);
@@ -13004,6 +13012,7 @@ function ConnectionDialog(props: ConnectionDialogProps) {
 }
 
 function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JSX.Element }) {
+  let cancel: HTMLButtonElement | undefined;
   const connectionKind = createMemo(() => props.state?.connection_kind ?? 'external_local_ui');
   const isSSHBackedKind = createMemo(() => connectionKind() === 'ssh_container_runtime');
   const isContainerKind = createMemo(() => connectionKind() === 'local_container_runtime' || connectionKind() === 'ssh_container_runtime');
@@ -13011,7 +13020,8 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
     <EnvironmentSettingsPanel
       footer={(
         <div class="environment-access-actions">
-          <Button size="sm" variant="ghost" onClick={() => props.onOpenChange(false)}>
+          <DesktopTargetFeedback i18n={props.i18n} error={props.error} restoreFocus={() => cancel} />
+          <Button ref={cancel} size="sm" variant="ghost" onClick={() => props.onOpenChange(false)}>
             {props.i18n.t('common.cancel')}
           </Button>
 
@@ -13300,27 +13310,9 @@ function ConnectionDialogForm(props: ConnectionDialogProps & { beforeFields?: JS
 
 
 
-        <Show when={props.error}>
-          <div role="alert" class="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-            {props.error}
-          </div>
-        </Show>
       </div>
     </EnvironmentSettingsPanel>
   );
-}
-
-function GatewayActionRecoveryNotice(props: Readonly<{
-  i18n: DesktopI18n; recovery: GatewayActionRecovery; busy: boolean; onStart: () => void;
-}>) {
-  return <div role="status" class="space-y-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
-    <p>{props.recovery.message}</p>
-    <Show when={props.recovery.start_action}>
-      <Button size="sm" variant="outline" disabled={props.busy} loading={props.busy} onClick={props.onStart}>
-        {props.i18n.t('environmentCenter.gatewayActionStart')}
-      </Button>
-    </Show>
-  </div>;
 }
 
 function GatewayWorkspace(props: Readonly<{
@@ -13389,18 +13381,23 @@ function GatewayWorkspace(props: Readonly<{
   const connectClient = () => { selectTab('clients'); props.updateField('client_enrollment', true); };
   const connectRuntime = () => { selectTab('runtimes'); props.updateField('runtime_enrollment', true); };
   const serviceAction = (operation: string): GatewaySourceActionModel => ({ intent: (operation + '_gateway') as GatewaySourceActionModel['intent'], label: operation[0].toUpperCase() + operation.slice(1) + ' Gateway', variant: 'outline', enabled: props.available });
-  const notices = () => <>
-    <Show when={!props.available}><div role="alert" class="redeven-gateway-workspace-notice"><p><AlertTriangle aria-hidden="true" />{props.i18n.t('gatewayWorkspace.accessChanged')}</p><Button variant="outline" size="sm" icon={Refresh} disabled={!props.canRevalidate} onClick={props.onRevalidate}>{props.i18n.t('interactionContinuity.revalidate')}</Button></div></Show>
-    <Show when={props.recovery}>{recovery => <GatewayActionRecoveryNotice i18n={props.i18n} recovery={recovery()} busy={props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action} onStart={props.onStart} />}</Show>
-    <Show when={props.error && !props.recovery}><p role="alert" class="text-sm text-destructive">{props.error}</p></Show>
-    <Show when={props.technicalDetail && props.technicalDetail !== props.error}><details class="text-xs"><summary>{props.i18n.t('progress.technicalErrorDetails')}</summary><pre class="whitespace-pre-wrap break-words">{props.technicalDetail}</pre></details></Show>
-  </>;
+  let workspaceBack: HTMLButtonElement | undefined, editCancel: HTMLButtonElement | undefined;
+  const notices = (restoreFocus: () => HTMLElement | undefined) => <DesktopTargetFeedback i18n={props.i18n}
+    warning={!props.available ? props.i18n.t('gatewayWorkspace.accessChanged') : undefined} onRevalidate={props.onRevalidate}
+    disabled={!props.canRevalidate} restoreFocus={restoreFocus} error={props.recovery ? undefined : props.error}
+    entries={[
+      ...(props.recovery ? [{ id: 'recovery', severity: 'info' as const, summary: props.recovery.message,
+        actions: props.recovery.start_action && <Button size="sm" variant="outline" disabled={props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action} onClick={props.onStart}>{props.i18n.t('environmentCenter.gatewayActionStart')}</Button> }] : []),
+      ...(props.technicalDetail && props.technicalDetail !== props.error ? [{ id: 'diagnostics', severity: 'info' as const,
+        summary: props.i18n.t('progress.technicalErrorDetails'), detail: <pre class="whitespace-pre-wrap break-words">{props.technicalDetail}</pre> }] : []),
+    ]} />;
   return <>
     <Show when={managedSession()}>
       <section data-gateway-management-page hidden={!props.pageVisible} inert={!props.pageVisible} class="redeven-gateway-workspace" aria-label={props.gateway?.display_name ?? props.state?.display_name}>
         <header class="redeven-gateway-workspace-header">
-          <Button variant="ghost" size="icon" icon={ArrowLeft} class="redeven-gateway-workspace-back" aria-label={props.i18n.t('gatewayExperience.allGateways')} title={props.i18n.t('gatewayExperience.allGateways')} onClick={props.onBack} />
+          <Button ref={workspaceBack} variant="ghost" size="icon" icon={ArrowLeft} class="redeven-gateway-workspace-back" aria-label={props.i18n.t('gatewayExperience.allGateways')} title={props.i18n.t('gatewayExperience.allGateways')} onClick={props.onBack} />
           <div class="redeven-gateway-workspace-title"><span class="redeven-gateway-card__mark" aria-hidden="true"><GatewayMark /></span><div><h2>{props.gateway?.display_name ?? props.state?.display_name}</h2><EnvironmentStatusIndicator tone={row()?.status_tone ?? 'neutral'}>{localizedGatewaySourceStatusLabel(props.i18n, row()?.status_label ?? '')}</EnvironmentStatusIndicator></div>
+            {notices(() => workspaceBack)}
             <Dropdown align="end" triggerClass="redeven-gateway-more-trigger" trigger={<MoreHorizontal class="h-3.5 w-3.5" />} triggerAriaLabel={props.i18n.t('gatewayExperience.moreActions')} items={() => [
               { id: 'edit', label: props.i18n.t('gatewayExperience.editConnection'), icon: Settings },
               { id: 'toggle', label: props.i18n.t(props.gateway?.local_enabled === false ? 'gatewayExperience.enableConnection' : 'gatewayExperience.disableConnection'), disabled: !props.available },
@@ -13413,7 +13410,6 @@ function GatewayWorkspace(props: Readonly<{
             <For each={tabs}>{tab => <button type="button" aria-current={activeTab() === tab ? 'page' : undefined} aria-controls={'gateway-management-' + tab} aria-label={sectionLabel(tab)} onClick={() => selectTab(tab)}><Dynamic component={sectionIcons[tab]} aria-hidden="true" /><span>{tab === 'maintenance' ? props.i18n.t('gatewayWorkspace.maintenanceNav') : sectionLabel(tab)}</span></button>}</For>
           </nav>
           <div class="redeven-gateway-workspace-content">
-            {notices()}
             <Show when={props.available && hostManaged() && ['clients', 'runtimes', 'network'].includes(activeTab()) && !(activeTab() === 'network' ? canManageNetwork() : canManage())}><div role="status" class="redeven-gateway-access-notice"><Shield aria-hidden="true" /><span>{props.i18n.t('gatewayWorkspace.hostRequired')}</span><Button size="sm" variant="ghost" icon={Refresh} onClick={() => void props.refresh()}>{props.i18n.t('common.refresh')}</Button></div></Show>
             <For each={tabs}>{tab => <section id={'gateway-management-' + tab} aria-label={sectionLabel(tab)} hidden={activeTab() !== tab} inert={activeTab() !== tab} class="redeven-gateway-workspace-section">
               <Show when={tab === 'overview'}>
@@ -13432,8 +13428,8 @@ function GatewayWorkspace(props: Readonly<{
         </div>
       </section>
     </Show>
-    <Dialog closeLabel={props.i18n.t('common.close')} open={connectionOpen()} onOpenChange={open => { if (!open) closeConnection(); }} onPresenceChange={present => dialogPresence('connection', present)} title={props.i18n.t(managedSession() ? 'gatewayExperience.editConnection' : 'connectionDialog.addGatewayTitle')} class={cn(CONNECTION_DIALOG_CLASS, 'redeven-gateway-dialog')} footer={<div class="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={closeConnection}>{props.i18n.t('common.cancel')}</Button><Show when={!choosingIntent()}><Button size="sm" icon={Save} loading={busyStateMatchesAction(props.busyState, 'upsert_gateway')} disabled={!props.available || props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action} onClick={() => void props.onSave()}>{props.i18n.t('connectionDialog.saveGateway')}</Button></Show></div>}>
-      <div class="redeven-gateway-connection-form">{notices()}<Show when={choosingIntent()}><div class="redeven-gateway-onboarding-choices" data-gateway-onboarding-intent><Button variant="outline" onClick={() => { props.updateField('onboarding_intent', 'connect'); props.updateField('connection_kind', 'url'); }}><span><strong>{props.i18n.t('gatewayExperience.connectExisting')}</strong><span class="block text-xs text-muted-foreground">{props.i18n.t('gatewayExperience.connectExistingHelp')}</span></span></Button><Button variant="outline" onClick={() => { props.updateField('onboarding_intent', 'deploy'); props.updateField('connection_kind', props.nativeHostSupported ? 'local_host' : 'ssh_host'); }}><span><strong>{props.i18n.t('gatewayExperience.deployNew')}</strong><span class="block text-xs text-muted-foreground">{props.i18n.t('gatewayExperience.deployNewHelp')}</span></span></Button></div></Show><Show when={!choosingIntent()}>
+    <Dialog closeLabel={props.i18n.t('common.close')} open={connectionOpen()} onOpenChange={open => { if (!open) closeConnection(); }} onPresenceChange={present => dialogPresence('connection', present)} title={props.i18n.t(managedSession() ? 'gatewayExperience.editConnection' : 'connectionDialog.addGatewayTitle')} class={cn(CONNECTION_DIALOG_CLASS, 'redeven-gateway-dialog')} footer={<div class="flex items-center justify-end gap-2">{notices(() => editCancel)}<Button ref={editCancel} size="sm" variant="outline" onClick={closeConnection}>{props.i18n.t('common.cancel')}</Button><Show when={!choosingIntent()}><Button size="sm" icon={Save} loading={busyStateMatchesAction(props.busyState, 'upsert_gateway')} disabled={!props.available || props.busyState.action !== IDLE_LAUNCHER_BUSY_STATE.action} onClick={() => void props.onSave()}>{props.i18n.t('connectionDialog.saveGateway')}</Button></Show></div>}>
+      <div class="redeven-gateway-connection-form"><Show when={choosingIntent()}><div class="redeven-gateway-onboarding-choices" data-gateway-onboarding-intent><Button variant="outline" onClick={() => { props.updateField('onboarding_intent', 'connect'); props.updateField('connection_kind', 'url'); }}><span><strong>{props.i18n.t('gatewayExperience.connectExisting')}</strong><span class="block text-xs text-muted-foreground">{props.i18n.t('gatewayExperience.connectExistingHelp')}</span></span></Button><Button variant="outline" onClick={() => { props.updateField('onboarding_intent', 'deploy'); props.updateField('connection_kind', props.nativeHostSupported ? 'local_host' : 'ssh_host'); }}><span><strong>{props.i18n.t('gatewayExperience.deployNew')}</strong><span class="block text-xs text-muted-foreground">{props.i18n.t('gatewayExperience.deployNewHelp')}</span></span></Button></div></Show><Show when={!choosingIntent()}>
         <Show when={props.state?.mode === 'create'}><Button variant="ghost" size="sm" onClick={() => { props.updateField('onboarding_intent', ''); props.updateField('ssh_password', ''); props.updateField('access_code', ''); }}>{props.i18n.t('gatewayJoin.back')}</Button></Show>
         <div class="redeven-gateway-settings-section redeven-gateway-connection-kind">
           <div class="redeven-gateway-eyebrow">
@@ -14052,6 +14048,7 @@ function ControlPlaneDialog(props: Readonly<{
   // `props.state` never re-triggers the overlay-mask focus trap mid-typing.
   const isOpen = createMemo(() => props.state !== null);
   const canContinue = createMemo(() => trimString(props.state?.cloud_origin) !== '');
+  let providerContinue: HTMLButtonElement | undefined;
   return (
     <Dialog
       open={isOpen()}
@@ -14085,13 +14082,10 @@ function ControlPlaneDialog(props: Readonly<{
             {props.i18n.t('connectionDialog.providerAuthorizationHelp')}
           </p>
         </div>
-        <Show when={props.error}>
-          <div role="alert" class="mt-4 rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-left text-xs text-destructive">
-            {props.error}
-          </div>
-        </Show>
-        <div class="mt-6 grid gap-1.5">
+        <div class="mt-6 flex items-center gap-1.5">
+          <DesktopTargetFeedback i18n={props.i18n} error={props.error} restoreFocus={() => providerContinue} />
           <Button
+            ref={providerContinue}
             size="sm"
             variant="default"
             class="w-full justify-center"

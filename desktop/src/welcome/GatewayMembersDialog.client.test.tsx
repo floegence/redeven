@@ -4,6 +4,7 @@ import { createSignal } from 'solid-js';
 import { RuntimeAttachmentsPanel } from './GatewayMembersDialog';
 import { createDesktopI18n, REDEVEN_SUPPORTED_LOCALES } from '../shared/i18n';
 import { controlText } from '../testSupport/controlText';
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import { catalogFixture, invitationFixture, memberFixture } from '../testSupport/gatewayMembershipFixture';
 import type { DesktopGatewaySource } from '../shared/desktopGateway';
 import type { DesktopLauncherActionResult } from '../shared/desktopLauncherIPC';
@@ -55,9 +56,9 @@ describe('Gateway member management', () => {
     const field = document.getElementById('gateway-listen-addresses') as HTMLInputElement;
     field.value = '127.0.0.1:7555'; field.dispatchEvent(new Event('input', { bubbles: true }));
     setAvailable(false); await settle();
-    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(openTargetFeedback(document, i18n.t('gatewayWorkspace.accessChanged')).textContent).toContain(i18n.t('gatewayWorkspace.accessChanged'));
     setAvailable(true); await settle();
-    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0);
+    expect(document.body.textContent).not.toContain(i18n.t('gatewayWorkspace.accessChanged'));
     expect(field.value).toBe('127.0.0.1:7555');
   });
   it('uses network capability for listener settings independently of attachment capability', async () => {
@@ -98,9 +99,10 @@ describe('Gateway member management', () => {
     await settle();
     await select(document.querySelector<HTMLElement>('li [data-floe-dropdown-trigger]')!, 'allow');
     button(i18n.t('gatewayMembers.confirmSave')).click(); await settle();
-    expect(document.querySelector('li [role="status"]')?.textContent).toBe(i18n.t(key));
-    expect(document.querySelector('li details code')?.textContent).toBe(code);
-    expect(document.querySelector('li details')?.hasAttribute('open')).toBe(false);
+    expect(document.querySelector('li')?.textContent).not.toContain(code);
+    const details = openTargetFeedback(document.querySelector('li')!, i18n.t(key));
+    expect(details.querySelector('code')?.textContent).toBe(code);
+    expect(details.querySelector('details')?.open).toBe(false);
   });
   it.each(REDEVEN_SUPPORTED_LOCALES)('localizes policy actions, member failures, and invitation expiry in %s', async locale => {
     const localized = createDesktopI18n(locale);
@@ -121,10 +123,10 @@ describe('Gateway member management', () => {
     const option = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(item => item.textContent?.trim() === localized.t('gatewayMembers.allow'));
     expect(option).toBeTruthy(); option!.click(); await settle();
     button(localized.t('gatewayMembers.confirmSave')).click(); await settle();
-    const result = document.querySelector('li [role="status"]')!;
+    const result = document.querySelector('li [role="alert"]')!;
     expect(result.textContent).toBe(localized.t('gatewayMembers.memberChanged'));
     expect(result.textContent).not.toContain('ATTACHMENT_VERSION_CONFLICT');
-    const diagnostic = document.querySelector('li details')!;
+    const diagnostic = openTargetFeedback(document.querySelector('li')!, localized.t('gatewayMembers.memberChanged')).querySelector('details')!;
     expect(diagnostic.hasAttribute('open')).toBe(false);
     expect(diagnostic.querySelector('summary')?.textContent).toBe(localized.t('gatewayJoin.technicalDetails'));
     expect(diagnostic.querySelector('code')?.textContent).toBe('ATTACHMENT_VERSION_CONFLICT');
@@ -227,7 +229,7 @@ describe('Gateway member management', () => {
     mount(perform, vi.fn(async () => { throw new Error('unavailable'); })); await settle();
     button(i18n.t('gatewayMembers.createInvitation')).click(); await settle();
     expect(button(i18n.t('gatewayJoin.copyCode')).disabled).toBe(false);
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(i18n.t('gatewayMembers.refreshFailed'));
+    expect(openTargetFeedback(document.querySelector('[role="dialog"]')!, i18n.t('gatewayMembers.refreshFailed')).textContent).toContain(i18n.t('gatewayMembers.refreshFailed'));
     expect(document.body.textContent).toContain(memberFixture.display_name);
     expect(perform).toHaveBeenCalledExactlyOnceWith({ kind: 'invite_gateway_runtime', connection_id: gateway.connection_id });
   });

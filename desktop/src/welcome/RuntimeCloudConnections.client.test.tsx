@@ -4,6 +4,7 @@ import {createSignal} from 'solid-js';
 import {RuntimeCloudConnections} from './RuntimeCloudConnections';
 import {createDesktopI18n} from '../shared/i18n';
 import {controlText} from '../testSupport/controlText';
+import {openTargetFeedback} from '../testSupport/openTargetFeedback';
 const i18n=createDesktopI18n('en-US');
 const settle=()=>new Promise(resolve=>setTimeout(resolve,30));
 let dispose:(()=>void)|undefined;
@@ -74,6 +75,7 @@ it('requires review before opening approval for a replacement environment', asyn
  expect(button('cloudRoute.manageApproval').disabled).toBe(true);
  button('cloudRoute.manageApproval').click();
  expect(browser).not.toHaveBeenCalled();
+ openTargetFeedback(document, i18n.t('interactionContinuity.unavailable'));
  button('interactionContinuity.revalidate').click();
  button('cloudRoute.manageApproval').click();
  expect(browser).toHaveBeenCalledExactlyOnceWith('https://cloud.example/environments/env_build/access');
@@ -117,7 +119,9 @@ it('keeps selection after identity replacement and ignores a closed opening comp
  button('cloudRoute.verify').click();await settle();
  setBinding({...binding(),cloud_id:'replacement'});await settle();
  expect(document.querySelector('[role="dialog"]')).toBe(dialog);expect(select.value).toBe('direct');
- expect(button('interactionContinuity.revalidate')).toBeTruthy();
+ expect(dialog.textContent).not.toContain(i18n.t('interactionContinuity.revalidate'));
+ const feedback = dialog.querySelector<HTMLButtonElement>('[data-floe-status-indicator] button')!;
+ expect(feedback.getAttribute('aria-label')).toContain(i18n.t('interactionContinuity.unavailable'));
  document.querySelector<HTMLButtonElement>(`[role="dialog"] button[aria-label="${i18n.t('common.close')}"]`)!.click();await settle();await openRoute();
  complete({ok:true,cloud_route_operation:{...operation,state:'committed'}});await settle();
  expect(document.querySelector('[role="dialog"]')).toBeTruthy();
@@ -136,7 +140,8 @@ it('never revives route consent when authority disappears and returns', async ()
  button('cloudRoute.verify').click();await settle();expect(button('cloudRoute.confirm').disabled).toBe(false);
  setAvailable(false);await settle();setAvailable(true);await settle();
  expect(button('cloudRoute.confirm').disabled).toBe(true);button('cloudRoute.confirm').click();expect(perform).toHaveBeenCalledTimes(1);
- expect(select.value).toBe('direct');button('interactionContinuity.revalidate').click();await settle();
+ expect(select.value).toBe('direct');openTargetFeedback(document, i18n.t('interactionContinuity.unavailable'));
+ button('interactionContinuity.revalidate').click();await settle();
  expect(document.body.textContent).not.toContain(i18n.t('cloudRoute.ready'));expect(button('cloudRoute.query').disabled).toBe(false);
 });
 

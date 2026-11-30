@@ -1,3 +1,4 @@
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import { gatewaySnapshot } from '../testSupport/gatewayAttachments';
 import type { GatewayAttachmentStatus } from '../shared/gatewayJoin';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -32,7 +33,7 @@ it('revokes consent without losing selection and ignores a late revoked completi
  complete({ok:true,gateway_membership:gatewaySnapshot()});await settle();
  expect(f.close).not.toHaveBeenCalled();expect(f.changed).not.toHaveBeenCalled();
  f.setAvailable(true);await settle();expect(button(i18n.t('gatewayConnections.unpair')).disabled).toBe(true);
- button(i18n.t('interactionContinuity.revalidate')).click();await settle();
+ openTargetFeedback(document); button(i18n.t('interactionContinuity.revalidate')).click();await settle();
  expect(select.value).toBe('two');expect(button(i18n.t('gatewayConnections.unpair')).disabled).toBe(false);
 });
 afterEach(()=>{dispose?.();document.body.replaceChildren();vi.unstubAllGlobals();vi.restoreAllMocks();});
@@ -93,6 +94,6 @@ it('requires revalidation after membership identity changes without replacing th
  expect(document.body.textContent).toContain('Lab');
  expect(button(i18n.t('gatewayConnections.unpair')).disabled).toBe(true);
  button(i18n.t('gatewayConnections.unpair')).click();expect(f.perform).toHaveBeenCalledOnce();
- button(i18n.t('interactionContinuity.revalidate')).click();await settle();
+ openTargetFeedback(document); button(i18n.t('interactionContinuity.revalidate')).click();await settle();
  expect(button(i18n.t('gatewayConnections.unpair')).disabled).toBe(false);
 });

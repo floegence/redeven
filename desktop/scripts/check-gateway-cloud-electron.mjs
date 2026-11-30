@@ -110,7 +110,7 @@ await session.run(async () => {
   await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent?.includes('Cloud accessible'), null, {
     timeout: 180_000,
   });
-  assert.equal(await dialog.getByRole('alert').count(), 0);
+  assert.equal(await dialog.getByRole('alert').filter({ hasText: /\S/ }).count(), 0);
   await page.screenshot({
     path: path.resolve('dist/gateway-cloud-acceptance/electron-connected.png'),
   });

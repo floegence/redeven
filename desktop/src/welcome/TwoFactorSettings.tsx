@@ -1,4 +1,5 @@
 import { StableText, Button, Checkbox, Input } from '@floegence/floe-webapp-core/ui';
+import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import { Show, For, createSignal, createEffect, createMemo, createUniqueId, on, onCleanup } from 'solid-js';
 import {
   Shield,
@@ -9,7 +10,6 @@ import {
   Check,
   ChevronRight,
   Lock,
-  AlertCircle,
 } from '@floegence/floe-webapp-core/icons';
 import './TwoFactorSettings.css';
 import { EnvironmentSettingsPanel } from './EnvironmentSettingsDialog';
@@ -306,6 +306,8 @@ export function TwoFactorSettings(props: TwoFactorSettingsProps & {
     needsPassword, code, setCode, useRecovery, setUseRecovery, copied, keyCopied, saved, setSaved, busy, error,
     requiresHTTPS, text, close, run, begin, confirmOwner, codeValid, ownerReady, copy, download, copyKey, isEnrollment } = controller;
   let flow: HTMLDivElement | undefined;
+  let cancelButton: HTMLButtonElement | undefined;
+  let heading: HTMLHeadingElement | undefined;
   createEffect(on(view, () => {
     queueMicrotask(() => flow?.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true }));
   }));
@@ -354,11 +356,13 @@ export function TwoFactorSettings(props: TwoFactorSettingsProps & {
             <Shield size={19} />
           </span>
           <div class="two-factor-setting-copy">
-            <h3 tabindex="-1">{text('title')}</h3>
+            <h3 ref={heading} tabindex="-1">{text('title')}</h3>
             <p>{text('scope')}</p>
           </div>
         </div>
         <div class="environment-access-control two-factor-setting-actions">
+          <DesktopTargetFeedback i18n={props.i18n} error={error()} restoreFocus={() => heading}
+            errorActions={<Button size="sm" variant="outline" disabled={busy()} onClick={() => void run({ action: 'status' })}>{props.i18n.t('common.retry')}</Button>} />
           <span
             class="two-factor-status"
             data-enabled={status()?.enabled && !status()?.recovery_pending}
@@ -376,6 +380,7 @@ export function TwoFactorSettings(props: TwoFactorSettingsProps & {
           </span>
           <Show when={!requiresHTTPS()}>
             <Button
+              data-two-factor-setup
               size="sm"
               variant="outline"
               disabled={props.available === false || !status() || busy()}
@@ -404,23 +409,18 @@ export function TwoFactorSettings(props: TwoFactorSettingsProps & {
               <h4>{props.i18n.t('security.httpsTitle')}</h4>
               <p>{props.i18n.t('security.httpsHelp')}</p>
             </div>
-            <Button size="sm" variant="outline" class="two-factor-notice-action" onClick={() => begin('setup')}>
+            <Button data-two-factor-setup size="sm" variant="outline" class="two-factor-notice-action" onClick={() => begin('setup')}>
               {props.i18n.t('security.configureHTTPS')}<ChevronRight size={14} aria-hidden="true" />
             </Button>
-          </div>
-        </Show>
-        <Show when={view() === 'closed' && error()}>
-          <div role="alert" class="two-factor-notice two-factor-error">
-            <AlertCircle size={18} aria-hidden="true" />
-            <p class="two-factor-notice-copy">{error()}</p>
-            <Button size="sm" variant="ghost" disabled={busy()} onClick={() => void run({ action: 'status' })}>{props.i18n.t('common.retry')}</Button>
           </div>
         </Show>
       </section></Show>
       <Show when={view() !== 'closed'}>
       <EnvironmentSettingsPanel footer={<>
         <div class="environment-access-actions">
-        <Button size="sm" variant="ghost" class="environment-access-close" disabled={busy()} onClick={cancel}>{text('cancel')}</Button>
+        <DesktopTargetFeedback i18n={props.i18n} unavailable={!operation() && (view() === 'scan' || view() === 'recovery')}
+          error={error()} disabled={props.available === false || busy()} restoreFocus={() => cancelButton} onRevalidate={() => setView('verifyOwner')} />
+        <Button ref={cancelButton} size="sm" variant="ghost" class="environment-access-close" disabled={busy()} onClick={cancel}>{text('cancel')}</Button>
         <Show when={view() === 'verifyOwner'}><Button size="sm" type="submit" form="two-factor-owner" disabled={props.available === false || busy() || !ownerReady()} loading={busy()}>{text('continue')}</Button></Show>
         <Show when={view() === 'scan' && operation()}><Button size="sm" type="submit" form="two-factor-verify" disabled={props.available === false || busy() || !operation() || !codeValid()} loading={busy()}>{text('continue')}</Button></Show>
         <Show when={view() === 'recovery' && operation()}><Button size="sm" disabled={props.available === false || busy() || !operation() || (action() !== 'disable' && !saved())} loading={busy()} onClick={commit}>
@@ -428,8 +428,6 @@ export function TwoFactorSettings(props: TwoFactorSettingsProps & {
         </Button></Show>
       </div></>}>
         <div ref={flow} class="two-factor-flow">
-          <Show when={!operation() && (view() === 'scan' || view() === 'recovery')}><Button size="sm" disabled={props.available === false || busy()} onClick={() => { setView('verifyOwner'); }}>{props.i18n.t('interactionContinuity.revalidate')}</Button></Show>
-          <Show when={error()}><div role="alert" class="environment-access-save-error"><AlertCircle size={18} aria-hidden="true" /><span>{error()}</span></div></Show>
           <Show
             when={
               isEnrollment() && (view() === 'scan' || view() === 'recovery')
