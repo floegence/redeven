@@ -99,7 +99,7 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, err := svc.SendUserTurn(t.Context(), &cloud, SendUserTurnRequest{Create: &CreateThreadRequest{ClientRequestID: "cloud-create"}, Input: RunInput{Text: "From Cloud", Attachments: []RunAttachmentIn{{AttachmentID: upload.AttachmentID}}}, StagingScopeID: staged.StagingScopeID, StagingCapability: staged.Capability})
+	created, err := svc.SendUserTurn(t.Context(), &cloud, SendUserTurnRequest{Create: &CreateThreadRequest{ClientRequestID: "cloud-create", Title: "Shared workspace"}, Input: RunInput{Text: "From Cloud", Attachments: []RunAttachmentIn{{AttachmentID: upload.AttachmentID}}}, StagingScopeID: staged.StagingScopeID, StagingCapability: staged.Capability})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,22 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 			t.Fatalf("attachment data differs: %v", err)
 		}
 	}
-	waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(created.ThreadID))
+	waitForReply := func(reader *session.Meta, count int32) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			view, err := svc.GetThreadSummary(t.Context(), reader, created.ThreadID)
+			if err != nil || view == nil {
+				t.Fatalf("shared summary on %s: %+v %v", reader.ChannelID, view, err)
+			}
+			if view.RunStatus == "success" && view.LastMessagePreview == fmt.Sprintf("workspace-confirmation-%d", count) {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("missing completed reply %d on %s", count, reader.ChannelID)
+	}
+	waitForReply(&local, 1)
 	if _, err := svc.SendUserTurn(t.Context(), &local, SendUserTurnRequest{ThreadID: created.ThreadID, ClientRequestID: "local-reply", Input: RunInput{Text: "From direct"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +141,7 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 			t.Fatalf("execution attribution for %s: %+v %v", key, authority, err)
 		}
 	}
-	waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(created.ThreadID))
+	waitForReply(&cloud, 2)
 	for _, meta := range []*session.Meta{&local, &cloud} {
 		history, err := svc.GetFlowerThreadHistory(t.Context(), meta, created.ThreadID, FlowerHistoryRequest{})
 		if err != nil {

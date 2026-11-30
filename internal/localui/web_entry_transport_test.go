@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"math/big"
@@ -21,6 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,6 +32,7 @@ import (
 	"github.com/floegence/redeven/internal/gatewayflow"
 	"github.com/floegence/redeven/internal/gatewaymembership"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
+	"github.com/floegence/redeven/internal/settings"
 	"github.com/floegence/redeven/internal/testutil/gatewayfixture"
 	"github.com/floegence/redeven/internal/webbinding"
 	"github.com/floegence/redeven/internal/webconnector"
@@ -363,7 +366,28 @@ func TestWebEntryBrowserQualification(t *testing.T) {
 		t.Skip("set REDEVEN_WEB_ENTRY_BROWSER=1 with mkcert trust installed")
 	}
 	gateway := newWebGatewayFixture(t)
-	first := newWebEntryFixture(t, webFixtureOptions{browser: true, gateway: gateway, runtimeID: "runtime-browser-a", aiConfig: newBrowserUploadConfig(t)})
+	var replies atomic.Int32
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/responses" {
+			http.NotFound(w, r)
+			return
+		}
+		id := replies.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprintf(w, `data: {"type":"response.completed","response":{"id":"fixture-%d","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Verified reply %d"}]}]}}`+"\n\n", id, id)
+	}))
+	t.Cleanup(model.Close)
+	modelConfig := &config.AIConfig{
+		CurrentModelID: "fixture/deepseek-flash",
+		Providers: []config.AIProvider{{
+			ID: "fixture", Type: "deepseek", BaseURL: model.URL + "/v1",
+			Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}},
+		}},
+	}
+	first := newWebEntryFixture(t, webFixtureOptions{browser: true, gateway: gateway, runtimeID: "runtime-browser-a", aiConfig: modelConfig})
+	if err := settings.NewSecretsStore(filepath.Join(filepath.Dir(first.runtime.configPath), "secrets.json")).SetAIProviderAPIKey("fixture", "local-fixture"); err != nil {
+		t.Fatal(err)
+	}
 	second := newWebEntryFixture(t, webFixtureOptions{browser: true, gateway: gateway, runtimeID: "runtime-browser-b", aiConfig: newBrowserUploadConfig(t)})
 	direct, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {

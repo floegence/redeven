@@ -124,13 +124,20 @@ try {
     assert.deepEqual(localList.map(thread => thread.thread_id).sort(), [firstID, secondID].sort());
     assert.deepEqual(await list(gateway), localList);
     assert.deepEqual(await list(independent), []);
+    await local.evaluate((client, id) => client.send(id, 'First message from direct HTTPS'), firstID);
+    const replies = catalog => catalog.evaluate((client, id) => client.replies(id), firstID);
+    await until(async () => (await replies(gateway)).includes('Verified reply 1'), 'Gateway did not receive the direct turn');
+    await gateway.evaluate((client, id) => client.send(id, 'Second message from Gateway'), firstID);
+    await until(async () => (await replies(local)).includes('Verified reply 2'), 'Direct client did not receive the Gateway turn');
+    assert.deepEqual(await replies(gateway), ['Verified reply 1', 'Verified reply 2']);
+    assert.deepEqual(await replies(local), await replies(gateway));
     await gateway.evaluate((client, id) => client.rename(id, 'Renamed through Gateway'), firstID);
     assert.equal((await list(local)).find(thread => thread.thread_id === firstID)?.title, 'Renamed through Gateway');
     await local.evaluate((client, id) => client.delete(id), secondID);
     assert.deepEqual(await list(gateway), [{ thread_id: firstID, title: 'Renamed through Gateway' }]);
     await gateway.evaluate((client, id) => client.delete(id), firstID);
     assert.deepEqual(await list(local), []);
-    report.cases.push({ assertions: ['Direct and Gateway each create a Flower chat on the same Runtime', 'complete paginated IDs, titles and order agree', 'cross-route rename and deletion', 'second Runtime catalog stays empty'] });
+    report.cases.push({ assertions: ['Direct and Gateway each create a Flower chat on the same Runtime', 'complete paginated IDs, titles and order agree', 'both clients submit a turn and read the same two ordered fixture model replies', 'cross-route rename and deletion', 'second Runtime catalog stays empty'] });
   } finally {
     await Promise.all(catalogs.map(catalog => catalog.evaluate(client => client.close())));
   }

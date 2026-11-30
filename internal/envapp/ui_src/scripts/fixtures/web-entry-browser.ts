@@ -34,6 +34,19 @@ export async function openFlowerCatalog() {
       return threads;
     },
     async rename(threadID: string, title: string) { await call('/' + encodeURIComponent(threadID), 'PATCH', { title }); },
+    async send(threadID: string, text: string) {
+      const version = await readApiJSONResponse<{ storage_generation: string }>(await fetch('/_redeven_proxy/api/ai/storage-generation', { headers }));
+      const result = await call<{ run_id: string }>('/' + encodeURIComponent(threadID) + '/turns', 'POST', {
+        client_request_id: crypto.randomUUID(), storage_generation: version.data.storage_generation,
+        input: { text, attachments: [] }, options: { permission_type: 'readonly', reasoning_only: true },
+      });
+      if (!result.run_id) throw new Error('Accepted Flower turn has no run ID');
+    },
+    async replies(threadID: string) {
+      const detail = await call<{ current: { items?: {kind: string; text?: string; live?: boolean}[]; failure?: {message?: string} } }>('/' + encodeURIComponent(threadID) + '/history', 'POST', {});
+      if (detail.current.failure) throw new Error('Flower turn failed: ' + detail.current.failure.message);
+      return (detail.current.items ?? []).filter(item => item.kind === 'assistant' && !item.live).map(item => item.text);
+    },
     async delete(threadID: string) { await call('/' + encodeURIComponent(threadID), 'DELETE'); },
     close: () => current.close(),
   };
