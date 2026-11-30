@@ -1927,6 +1927,11 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 		})
 	}
 	s.scheduleThreadstoreCompaction("thread_delete")
+	if settings.ParentThreadID != "" {
+		if err := s.publishFlowerChildChange(ctxOrBackground(ctx), endpointID, settings.ParentThreadID, threadID); err != nil {
+			s.handleCanonicalThreadSummaryFailure(endpointID, settings.ParentThreadID, err)
+		}
+	}
 	s.requestMediaSweep("thread_delete")
 	return nil
 }

@@ -165,7 +165,11 @@ func TestPluginConversationLiveBoundary(t *testing.T) {
 	svc.publishFlowerLiveSummary(meta.EndpointID, *managed)
 	svc.broadcastFlowerRuntimeUpdate(meta.EndpointID, "", flruntime.ThreadUpdate{ThreadID: identity.ThreadID(managed.ThreadID), ViewVersion: 1})
 	svc.broadcastFlowerComputerStatus(meta.EndpointID, FlowerComputerStatus{ThreadID: managed.ThreadID, TargetID: "target", State: "available"})
-	svc.broadcastFlowerSubagentsPatch(meta.EndpointID, managed.ThreadID, nil)
+	audience, ok := svc.pluginEventAudience(managed.ThreadID)
+	if !ok {
+		t.Fatal("missing plugin event audience")
+	}
+	svc.broadcastFlowerChildChange(meta.EndpointID, managed.ThreadID, audience, FlowerChildChange{ThreadID: "child"})
 	if err := svc.publishFlowerReadState(meta.EndpointID, managed.ThreadID, FlowerThreadReadView{}); err != nil {
 		t.Fatal(err)
 	}

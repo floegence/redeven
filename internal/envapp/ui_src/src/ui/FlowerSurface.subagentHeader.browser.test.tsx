@@ -110,10 +110,13 @@ for (const theme of ['light', 'dark'] as const) {
     expect(document.querySelector('[data-floe-surface-floating-layer]')).not.toBeNull();
     expect(stack.getAnimations({ subtree: true })).toHaveLength(0);
     const push = async (completed: number) => {
-      await waitFor(() => emit !== undefined);
-      emit!({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id,
-        subagents: children.map((child, index) => ({ ...child, status: index < completed ? 'completed' : 'running' })),
-      });
+      for (const [index, child] of children.entries()) {
+        await waitFor(() => emit !== undefined);
+        const send = emit!;
+        emit = undefined;
+        send({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id,
+          child_change: { thread_id: child.thread_id, count: children.length, summary: { ...child, status: index < completed ? 'completed' : 'running' } } });
+      }
       await waitFor(() => stack.dataset.flowerSubagentStack === (completed === 6 ? 'settled' : 'running')
         && stack.querySelector('[data-flower-subagent-overflow]')?.textContent === (completed === 6 ? '+3' : completed < 3 ? '+' + (3 - completed) : undefined));
     };

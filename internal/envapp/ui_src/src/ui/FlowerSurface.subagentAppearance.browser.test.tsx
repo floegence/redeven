@@ -122,9 +122,16 @@ it('preserves disclosure choice during live updates and keeps keyboard focus on 
     },
   }, { focusThreadRequest: { request_id: 'focus-disclosure', thread_id: parent.thread_id } });
   runtime.style.height = '800px';
+  let previous = children.slice(0, 1);
   const push = async (subagents: typeof children) => {
-    await waitFor(() => emit !== undefined);
-    emit!({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, subagents });
+    const changes = [...previous.filter(child => !subagents.some(next => next.thread_id === child.thread_id)).map(child => ({ thread_id: child.thread_id, summary: null })), ...subagents.map(summary => ({ thread_id: summary.thread_id, summary }))];
+    for (const change of changes) {
+      await waitFor(() => emit !== undefined);
+      const send = emit!;
+      emit = undefined;
+      send({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, child_change: { ...change, count: subagents.length } });
+    }
+    previous = subagents;
     await waitFor(() => Number(runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') ?? 0) === subagents.length);
   };
   await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
@@ -165,7 +172,7 @@ it('preserves disclosure choice during live updates and keeps keyboard focus on 
   expect(disclosure.querySelector('.flower-subagents-dropdown-overflow')?.textContent).toBe('+2');
   await userEvent.keyboard('{Enter}');
   await userEvent.keyboard('{Escape}');
-  expect(document.querySelector('[data-flower-subagent-disclosure]')).toBeNull();
+  await waitFor(() => document.querySelector('[data-flower-subagent-disclosure]') === null);
   expect(document.activeElement).toBe(trigger);
   trigger.click();
   await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-disclosure]')));

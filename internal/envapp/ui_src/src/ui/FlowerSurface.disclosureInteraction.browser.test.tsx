@@ -335,7 +335,7 @@ describe('Activity disclosure interaction', () => {
     await waitFor(() => Boolean(runtime.querySelector(`[data-thread-id="${parent.thread_id}"] button`)));
     (runtime.querySelector(`[data-thread-id="${parent.thread_id}"] button`) as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('[data-flower-activity-item-id="write"]')));
-    live.push({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, subagents: [child] });
+    live.push({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, child_change: { thread_id: child.thread_id, summary: child, count: 1 } });
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
     runtime.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));

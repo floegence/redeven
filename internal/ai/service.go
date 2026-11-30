@@ -221,6 +221,7 @@ type Service struct {
 	flowerRuntimeUpdatesUnavailable bool
 	flowerRuntimePumpRunning        bool
 	flowerSubagentRefreshPending    map[string]string
+	flowerChildPublishMu            sync.Mutex
 	flowerSubagentRefreshWake       chan struct{}
 	flowerLiveQueuedBytes           int
 	flowerLiveMetrics               flowerLiveMetrics

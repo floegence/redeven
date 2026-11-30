@@ -364,7 +364,7 @@ it.each(['normal-child', 'failed-child'] as const)('uses the child thread facts 
   await waitFor(() => Boolean(root.querySelector('[data-thread-id="parent"] button')));
   root.querySelector<HTMLButtonElement>('[data-thread-id="parent"] button')!.click();
   await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="user"]')));
-  live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: 'parent', subagents: [child] });
+  live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: 'parent', child_change: { thread_id: child.thread_id, summary: child, count: 1 } });
   await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-count="1"]')));
   root.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
   await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));

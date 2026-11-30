@@ -428,7 +428,7 @@ describe('Flower final thread cache and workspace transport', () => {
       schema_version: 3,
       kind: 'thread.batch',
       thread_id: parent.thread_id,
-      subagents: [child],
+      child_change: { thread_id: child.thread_id, summary: child, count: 1 },
     });
 
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
@@ -475,7 +475,7 @@ describe('Flower final thread cache and workspace transport', () => {
       schema_version: 3,
       kind: 'thread.batch',
       thread_id: parent.thread_id,
-      subagents: [],
+      child_change: { thread_id: child.thread_id, summary: null, count: 0 },
     });
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]') === null);
     expect(document.querySelector('[data-flower-subagent-detail="open"]')).not.toBeNull();
@@ -735,7 +735,7 @@ describe('Flower final thread cache and workspace transport', () => {
       schema_version: 3,
       kind: 'thread.batch',
       thread_id: parent.thread_id,
-      subagents: [child],
+      child_change: { thread_id: child.thread_id, summary: child, count: 1 },
     });
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
     (runtime.querySelector('button[aria-controls="flower-subagents-dropdown"]') as HTMLButtonElement).click();

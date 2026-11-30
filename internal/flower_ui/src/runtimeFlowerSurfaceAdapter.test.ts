@@ -620,7 +620,7 @@ describe('runtime Flower surface adapter read state', () => {
 					schema_version: 3,
 					kind: 'thread.batch',
 					thread_id: 'thread_stream',
-					subagents: [{
+					child_change: { thread_id: 'thread_child', count: 1000, summary: {
 						parent_thread_id: 'thread_stream',
 						thread_id: 'thread_child',
 						task_name: 'Research models', title: 'Research models', title_status: 'ready' as const, title_generation: 1,
@@ -628,7 +628,7 @@ describe('runtime Flower surface adapter read state', () => {
 						can_send_input: true,
 						can_interrupt: true,
 						can_close: true,
-					}],
+					} },
 				};
 				yield {
 					schema_version: 3,
@@ -669,7 +669,7 @@ describe('runtime Flower surface adapter read state', () => {
 			expect(frames[3]).toMatchObject({
 				kind: 'thread.batch',
 				thread_id: 'thread_stream',
-				subagents: [{ thread_id: 'thread_child', task_name: 'Research models', title: 'Research models', title_status: 'ready' as const, title_generation: 1, status: 'running' }],
+				child_change: { thread_id: 'thread_child', count: 1000, summary: { thread_id: 'thread_child', task_name: 'Research models', title: 'Research models', title_status: 'ready' as const, title_generation: 1, status: 'running' } },
 			});
 			expect(frames[4]).toMatchObject({
 				kind: 'thread.batch',

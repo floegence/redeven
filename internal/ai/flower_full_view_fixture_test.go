@@ -52,7 +52,9 @@ func (s *Service) broadcastFlowerRuntimeProjection(endpointID string, current fl
 	}
 	s.flowerSubagentBoundaryByThread[threadID] = boundary
 	s.mu.Unlock()
-	s.publishFlowerSubagentsPatch(context.Background(), endpointID, parentThreadID)
+	if err := s.publishFlowerChildChange(context.Background(), endpointID, parentThreadID, threadID); err != nil {
+		s.handleCanonicalThreadSummaryFailure(endpointID, parentThreadID, err)
+	}
 }
 
 func flowerSubagentInventoryBoundary(current flruntime.ThreadView) string {

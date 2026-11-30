@@ -475,7 +475,16 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
   if (invalidated && (kind !== 'thread.batch' || typeof invalidated.thread_id !== 'string' || invalidated.parent_thread_id !== undefined && (typeof invalidated.parent_thread_id !== 'string' || !trim(invalidated.parent_thread_id)) || !trim(invalidated.thread_id) || invalidated.thread_id !== value.thread_id || !Number.isSafeInteger(value.reading_revision) || Number(value.reading_revision) <= 0 || update || subagentUpdate || current || subagentCurrent)) {
     throw Object.assign(new Error('Flower history invalidation is invalid.'), { code: 'flower_live_contract_error' });
   }
-  const subagents = mapFlowerSubagents(value.subagents, 'live.subagents');
+  let childChange: FlowerLiveStreamEnvelope['child_change'];
+  if (value.child_change !== undefined) {
+    const change = value.child_change as Record<string, unknown> | null;
+    const summary = change?.summary === null ? null : mapFlowerSubagents([change?.summary], 'live.child_change.summary')?.[0];
+    if (kind !== 'thread.batch' || !trim(value.thread_id) || !trim(change?.thread_id) || !Number.isSafeInteger(change?.count) || Number(change?.count) < 0
+      || summary === undefined || summary && (summary.thread_id !== change?.thread_id || summary.parent_thread_id !== value.thread_id)) {
+      throw new Error('Flower contract error: invalid live child change.');
+    }
+    childChange = { thread_id: trim(change!.thread_id), count: Number(change!.count), summary };
+  }
   return {
     schema_version: Math.floor(Number(value.schema_version)),
     ...(invalidated ? { history_invalidated: { thread_id: trim(invalidated.thread_id), ...(trim(invalidated.parent_thread_id) ? { parent_thread_id: trim(invalidated.parent_thread_id) } : {}) } } : {}),
@@ -492,7 +501,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
     ...(update ? { update } : {}),
     ...(subagentCurrent ? { subagent_current: subagentCurrent } : {}),
     ...(subagentUpdate ? { subagent_update: subagentUpdate } : {}),
-    ...(subagents !== undefined ? { subagents } : {}),
+    ...(childChange ? { child_change: childChange } : {}),
     ...(value.stop_scope !== undefined ? { stop_scope: mapFlowerStopScope(value.stop_scope, trim(value.thread_id)) } : {}),
     ...(value.model_context !== undefined ? { model_context: modelContext ?? null } : {}),
     ...(value.context_usage !== undefined ? { context_usage: contextUsage } : {}),

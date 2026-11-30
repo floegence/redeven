@@ -97,7 +97,7 @@ type FlowerLiveStreamEnvelope struct {
 	updateEvidence         *FlowerComputerEvidence
 	Current                *flruntime.ThreadView         `json:"current,omitempty"`
 	SubagentCurrent        *flruntime.ThreadView         `json:"subagent_current,omitempty"`
-	Subagents              *[]FlowerSubagentSummary      `json:"subagents,omitempty"`
+	ChildChange            *FlowerChildChange            `json:"child_change,omitempty"`
 	StopScope              *FlowerStopScope              `json:"stop_scope,omitempty"`
 	ModelContext           *flruntime.ThreadModelContext `json:"model_context,omitempty"`
 	ContextUsage           *FlowerContextUsage           `json:"context_usage,omitempty"`
@@ -635,28 +635,27 @@ func finalizeFlowerLiveSubscriberInitializationLocked(service *Service, subscrib
 	wakeFlowerLiveSubscriberLocked(subscriber)
 }
 
-func (s *Service) broadcastFlowerSubagentsPatch(endpointID, parentThreadID string, subagents []FlowerSubagentSummary) {
-	endpointID = strings.TrimSpace(endpointID)
-	parentThreadID = strings.TrimSpace(parentThreadID)
-	if s == nil || endpointID == "" || parentThreadID == "" {
-		return
-	}
-	audience, ok := s.pluginEventAudience(parentThreadID)
-	if !ok {
-		return
-	}
-	itemsCopy := make([]FlowerSubagentSummary, len(subagents))
-	copy(itemsCopy, subagents)
+func (subscriber *flowerLiveSubscriber) readsFlowerParent(endpointID, parentThreadID string) bool {
+	return parentThreadID != "" && subscriber.endpointID == endpointID && !subscriber.closed && subscriber.history.threadID == parentThreadID
+}
+
+type FlowerChildChange struct {
+	ThreadID string                 `json:"thread_id"`
+	Count    uint64                 `json:"count"`
+	Summary  *FlowerSubagentSummary `json:"summary"`
+}
+
+func (s *Service) broadcastFlowerChildChange(endpointID, parentThreadID string, audience flowerEventAudience, change FlowerChildChange) {
 	batch := newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{
 		SchemaVersion: FlowerLiveSchemaVersion,
 		Kind:          FlowerLiveStreamThreadBatch,
 		ThreadID:      parentThreadID,
-		Subagents:     &itemsCopy,
+		ChildChange:   &change,
 	})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.endpointID != endpointID || subscriber.closed || !subscriber.acceptsPluginAudience(audience) {
+		if !subscriber.readsFlowerParent(endpointID, parentThreadID) || !subscriber.acceptsPluginAudience(audience) {
 			continue
 		}
 		enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)
@@ -775,8 +774,8 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 		if envelope.StopScope != nil {
 			batch.mailbox = "stop_scope:" + envelope.ThreadID
 		}
-		if envelope.Subagents != nil {
-			batch.mailbox = "subagents:" + envelope.ThreadID
+		if envelope.ChildChange != nil {
+			batch.mailbox = "child:" + envelope.ThreadID + "\x00" + envelope.ChildChange.ThreadID
 		}
 		update, current := envelope.Update, envelope.Current
 		subagent := envelope.SubagentUpdate != nil || envelope.SubagentCurrent != nil
@@ -986,7 +985,14 @@ func enqueueFlowerLiveSubscriberLocked(service *Service, subscriber *flowerLiveS
 						batch = newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState, ThreadID: strings.TrimPrefix(batch.mailbox, "read:"), ReadStatus: &status})
 					}
 				}
-				return replaceFlowerLiveQueuedBatchLocked(service, subscriber, index, batch)
+				if !replaceFlowerLiveQueuedBatchLocked(service, subscriber, index, batch) {
+					return false
+				}
+				if strings.HasPrefix(batch.mailbox, "child:") {
+					copy(subscriber.queue[index:], subscriber.queue[index+1:])
+					subscriber.queue[len(subscriber.queue)-1] = batch
+				}
+				return true
 			}
 		}
 	}

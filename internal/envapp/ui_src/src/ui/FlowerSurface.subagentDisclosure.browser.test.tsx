@@ -493,7 +493,7 @@ describe('Subagent inline capsules', () => {
       second.click();
       await waitFor(() => second.getAttribute('aria-pressed') === 'true');
       expect(header.textContent).toContain(targets[1]!.task_description);
-      expect(loadDetail).toHaveBeenLastCalledWith(parentID, 'capsule-child-1', undefined, expect.any(AbortSignal));
+      expect(loadDetail).toHaveBeenLastCalledWith(parentID, 'capsule-child-1', { reading_tail: true }, expect.any(AbortSignal));
       expect(document.querySelectorAll('[data-flower-subagent-detail="open"]')).toHaveLength(1);
       expect(document.querySelector('.flower-subagent-detail-window')).toBe(window);
       await page.screenshot({ path: '__screenshots__/subagent-capsules/window-' + theme + '.png' });
@@ -603,7 +603,15 @@ describe('Subagent inline capsules', () => {
     const creationOrder = [summaries[3]!, summaries[1]!, ...summaries.filter((_, index) => index !== 3 && index !== 1)];
     const createdAt = summaries[0]!.created_at_ms!;
     const inventory = creationOrder.map((summary, index) => ({ ...summary, created_at_ms: createdAt + Math.floor(index / 2) }));
-    emit!({ schema_version: 3, kind: 'thread.batch', thread_id: parentID, subagents: inventory });
+    const push = async (members: typeof inventory) => {
+      for (const summary of members) {
+        await waitFor(() => Boolean(emit));
+        const send = emit!;
+        emit = undefined;
+        send({ schema_version: 3, kind: 'thread.batch', thread_id: parentID, child_change: { thread_id: summary.thread_id, summary, count: members.length } });
+      }
+    };
+    await push(inventory);
     await waitFor(() => Boolean(emit));
     row(runtime, 'spawn').querySelector<HTMLButtonElement>('[data-flower-subagent-capsule]')!.click();
     await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-transcript')));
@@ -614,8 +622,7 @@ describe('Subagent inline capsules', () => {
     const positions = buttons.map(button => button.getBoundingClientRect().x);
     const focused = buttons.find(button => button.dataset.flowerSubagentSwitch === summaries[0]!.thread_id)!;
     focused.focus();
-    emit!({ schema_version: 3, kind: 'thread.batch', thread_id: parentID,
-      subagents: [...inventory].reverse().map((summary, index) => ({ ...summary, status: index === 0 ? 'running' : 'completed', task_name: 'Renamed task ' + index, updated_at_ms: Date.now() + index * 100 })) });
+    await push([...inventory].reverse().map((summary, index) => ({ ...summary, status: index === 0 ? 'running' : 'completed', task_name: 'Renamed task ' + index, updated_at_ms: Date.now() + index * 100 })));
     await waitFor(() => Boolean(emit) && focused.title.includes('Completed'));
     expect([...switcher.querySelectorAll<HTMLButtonElement>('button')].map(button => button.dataset.flowerSubagentSwitch))
       .toEqual(buttons.map(button => button.dataset.flowerSubagentSwitch));
@@ -646,7 +653,12 @@ describe('Subagent inline capsules', () => {
     const title = activity.querySelector('.flower-activity-inline-title')!.textContent;
     const capsule = activity.querySelector<HTMLButtonElement>('[data-flower-subagent-capsule="capsule-child-0"]')!;
     capsule.focus();
-    emit!({ schema_version: 3, kind: 'thread.batch', thread_id: parentID, subagents: summaries.map(summary => ({ ...summary, status: 'completed' })) });
+    for (const summary of summaries) {
+      await waitFor(() => Boolean(emit));
+      const send = emit!;
+      emit = undefined;
+      send({ schema_version: 3, kind: 'thread.batch', thread_id: parentID, child_change: { thread_id: summary.thread_id, summary: { ...summary, status: 'completed' }, count: summaries.length } });
+    }
     await waitFor(() => Boolean(emit));
     expect(capsule.dataset.flowerSubagentStatus).toBe('running');
     expect(capsule.querySelector('.flower-subagent-status-indicator-running')!.getAnimations()).toHaveLength(0);

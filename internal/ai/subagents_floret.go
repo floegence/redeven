@@ -971,22 +971,61 @@ func flowerSubagentSummaryFromSnapshot(snapshot subagentSnapshot) FlowerSubagent
 	}
 }
 
-func (service *Service) publishFlowerSubagentsPatch(ctx context.Context, endpointID, parentThreadID string) {
-	if service == nil {
-		return
+func (service *Service) publishFlowerChildChange(ctx context.Context, endpointID, parentThreadID, childThreadID string) error {
+	audience, ok := service.pluginEventAudience(parentThreadID)
+	if !ok {
+		return nil
 	}
-	endpointID, parentThreadID = strings.TrimSpace(endpointID), strings.TrimSpace(parentThreadID)
-	if endpointID == "" || parentThreadID == "" {
-		return
-	}
-	items, err := service.listFlowerSubagentsForParent(ctxOrBackground(ctx), identity.ThreadID(parentThreadID))
-	if err != nil {
-		if service.log != nil && !errors.Is(err, context.Canceled) {
-			service.log.Warn("ai: publish Flower Subagent inventory", "parent_thread_id", parentThreadID, "error", err)
+	service.flowerChildPublishMu.Lock()
+	defer service.flowerChildPublishMu.Unlock()
+	service.mu.Lock()
+	var reader *flowerLiveSubscriber
+	for _, subscriber := range service.flowerLiveSubscribers {
+		if subscriber.readsFlowerParent(endpointID, parentThreadID) && subscriber.acceptsPluginAudience(audience) {
+			reader = subscriber
+			break
 		}
-		return
 	}
-	service.broadcastFlowerSubagentsPatch(endpointID, parentThreadID, items)
+	service.mu.Unlock()
+	if reader == nil {
+		return nil
+	}
+	parent := identity.ThreadID(parentThreadID)
+	child := identity.ThreadID(childThreadID)
+	summaries, ok := service.threadRuntime.(flruntime.ThreadScopedSummaryReader)
+	if !ok {
+		return flruntime.ErrUnsupportedStoreCapability
+	}
+	counter, ok := service.threadRuntime.(flruntime.ThreadReadingChildCountReader)
+	if !ok {
+		return flruntime.ErrUnsupportedStoreCapability
+	}
+	meta := session.Meta{UserPublicID: reader.userPublicID, EndpointID: endpointID, NamespacePublicID: reader.namespacePublicID, ChannelID: reader.channelID}
+	scope, err := flowerQueryScope(&meta, parentThreadID)
+	if err != nil {
+		return err
+	}
+	scope, err = flowerReadingScope(reader.observerContext, scope, parentThreadID)
+	if err != nil {
+		return err
+	}
+	change := FlowerChildChange{ThreadID: childThreadID}
+	summary, err := summaries.ScopedSummary(ctx, flruntime.ThreadScope{ParentID: &parent}, child)
+	if err == nil {
+		if summary.ID != child || summary.ParentThreadID != parent {
+			return flruntime.ErrAuthorityCorrupt
+		}
+		item := flowerSubagentSummaryFromSnapshot(subagentSnapshotFromSummary(summary))
+		change.Summary = &item
+	} else if !errors.Is(err, flruntime.ErrThreadNotFound) {
+		return err
+	}
+	change.Count, err = counter.ReadPublishedChildCount(ctx, scope, parent)
+	if err != nil {
+		return err
+	}
+	service.broadcastFlowerChildChange(endpointID, parentThreadID, audience, change)
+	return nil
 }
 
 func (service *Service) GetFlowerSubagentDetail(ctx context.Context, meta *session.Meta, parentThreadID, childThreadID string) (*FlowerSubagentDetailResponse, error) {

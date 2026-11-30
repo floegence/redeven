@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/floegence/floret/v7/identity"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/logsafe"
 )
@@ -31,12 +30,7 @@ func (s *Service) publishCanonicalThreadSummary(ctx context.Context, endpointID,
 		return nil
 	}
 	if parentThreadID := strings.TrimSpace(settings.ParentThreadID); parentThreadID != "" {
-		items, listErr := s.listFlowerSubagentsForParent(ctx, identity.ThreadID(parentThreadID))
-		if listErr != nil {
-			return listErr
-		}
-		s.broadcastFlowerSubagentsPatch(endpointID, parentThreadID, items)
-		return nil
+		return s.publishFlowerChildChange(ctx, endpointID, parentThreadID, threadID)
 	}
 	if audience, valid := s.pluginEventAudience(threadID); !valid {
 		return nil

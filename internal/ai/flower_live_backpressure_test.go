@@ -390,11 +390,11 @@ func TestFlowerLiveBackpressureCoalescesMetadataWithoutCrossingOwners(t *testing
 	svc, sub := subscribeFlowerFragmentTest(t)
 	for revision := int64(1); revision <= 100; revision++ {
 		for _, thread := range []string{"thread1", "thread2"} {
-			subagents := []FlowerSubagentSummary{{ThreadID: fmt.Sprintf("child-%d", revision)}}
+			change := FlowerChildChange{ThreadID: "child", Count: 1, Summary: &FlowerSubagentSummary{ThreadID: "child", Title: fmt.Sprint(revision)}}
 			for _, envelope := range []FlowerLiveStreamEnvelope{
 				{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: []ThreadView{{ThreadID: thread, Title: fmt.Sprint(revision)}}},
 				{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState, ThreadID: thread, ReadStatus: &FlowerThreadReadView{ReadState: FlowerThreadReadRecord{LastSeenActivityRevision: revision}}},
-				{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, ThreadID: thread, Subagents: &subagents},
+				{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, ThreadID: thread, ChildChange: &change},
 			} {
 				enqueueFlowerFragmentTest(t, svc, sub, newFlowerLiveEncodedBatch(envelope))
 			}
@@ -404,11 +404,16 @@ func TestFlowerLiveBackpressureCoalescesMetadataWithoutCrossingOwners(t *testing
 		t.Fatalf("metadata retained %d batches, want one per kind and thread", len(sub.subscriber.queue))
 	}
 	for _, thread := range []string{"thread1", "thread2"} {
-		summary, read, children := flowerBackpressureEnvelope(t, sub), flowerBackpressureEnvelope(t, sub), flowerBackpressureEnvelope(t, sub)
+		summary, read := flowerBackpressureEnvelope(t, sub), flowerBackpressureEnvelope(t, sub)
 		if len(summary.Summaries) != 1 || summary.Summaries[0].ThreadID != thread || summary.Summaries[0].Title != "100" ||
-			read.ThreadID != thread || read.ReadStatus == nil || read.ReadStatus.ReadState.LastSeenActivityRevision != 100 ||
-			children.ThreadID != thread || children.Subagents == nil || len(*children.Subagents) != 1 || (*children.Subagents)[0].ThreadID != "child-100" {
+			read.ThreadID != thread || read.ReadStatus == nil || read.ReadStatus.ReadState.LastSeenActivityRevision != 100 {
 			t.Fatal("metadata did not retain the latest value for its thread")
+		}
+	}
+	for _, thread := range []string{"thread1", "thread2"} {
+		children := flowerBackpressureEnvelope(t, sub)
+		if children.ThreadID != thread || children.ChildChange == nil || children.ChildChange.Summary == nil || children.ChildChange.Summary.Title != "100" {
+			t.Fatalf("lost latest child change: %+v", children)
 		}
 	}
 	if svc.flowerLiveQueuedBytes != 0 {

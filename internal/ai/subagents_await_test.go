@@ -24,6 +24,10 @@ type observedDependencyWait struct {
 	calls   atomic.Int32
 }
 
+func (w *observedDependencyWait) ScopedSummary(ctx context.Context, scope flruntime.ThreadScope, id identity.ThreadID) (flruntime.ThreadSummary, error) {
+	return w.ThreadService.(flruntime.ThreadScopedSummaryReader).ScopedSummary(ctx, scope, id)
+}
+
 func (w *observedDependencyWait) WaitThreads(ctx context.Context, in flruntime.WaitThreadsInput) (flruntime.ThreadWaitResult, error) {
 	if w.calls.Add(1) == 1 {
 		close(w.entered)

@@ -379,21 +379,21 @@ func TestFlowerWorkspaceStreamRoutesChildCurrentAndInventoryToParent(t *testing.
 	const parentThreadID = "parent-thread"
 	const childThreadID = "child-thread"
 	now := time.Now().UTC()
-	var listCalls atomic.Int64
+	var childReads atomic.Int64
 	runtime := &authorityContinuityRuntime{}
-	runtime.list = func(_ context.Context, scope flruntime.ThreadScope) ([]flruntime.ThreadSummary, error) {
-		listCalls.Add(1)
-		if scope.ParentID == nil || scope.ParentID.String() != parentThreadID {
+	runtime.scopedSummary = func(_ context.Context, scope flruntime.ThreadScope, child identity.ThreadID) (flruntime.ThreadSummary, error) {
+		childReads.Add(1)
+		if scope.ParentID == nil || scope.ParentID.String() != parentThreadID || child.String() != childThreadID {
 			t.Fatalf("child inventory scope=%#v, want parent %q", scope, parentThreadID)
 		}
-		return []flruntime.ThreadSummary{{
+		return flruntime.ThreadSummary{
 			ID: identity.ThreadID(childThreadID), ParentThreadID: identity.ThreadID(parentThreadID),
 			TaskName: "Research models", TaskDescription: "Review model releases", HostProfileRef: "explore",
 			ForkMode: subagentContextModeMissionOnly, Activity: flruntime.ThreadActivityActive,
 			CreatedAt: now, UpdatedAt: now,
-		}}, nil
+		}, nil
 	}
-	svc.threadRuntime = runtime
+	svc.threadRuntime = &flowerChildDirectoryRuntime{runtime, 1000}
 	svc.rememberFlowerRuntimeParent(childThreadID, parentThreadID)
 	subscription, err := svc.SubscribeFlowerLiveStream(context.Background(), &meta, FlowerLiveStreamRequest{})
 	if err != nil {
@@ -401,6 +401,7 @@ func TestFlowerWorkspaceStreamRoutesChildCurrentAndInventoryToParent(t *testing.
 	}
 	defer subscription.Close()
 	_ = nextFlowerLiveStreamFrame(t, subscription)
+	subscription.subscriber.history.threadID = parentThreadID
 
 	svc.publishFlowerRuntimeCurrent(meta.EndpointID, flruntime.ThreadView{
 		ThreadID: identity.ThreadID(childThreadID), ViewVersion: 1, Activity: flruntime.ThreadActivityActive,
@@ -418,10 +419,10 @@ func TestFlowerWorkspaceStreamRoutesChildCurrentAndInventoryToParent(t *testing.
 	if err := json.Unmarshal(frame.Data, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	if envelope.ThreadID != parentThreadID || envelope.Current != nil || envelope.SubagentCurrent != nil || envelope.Subagents == nil || len(*envelope.Subagents) != 1 {
-		t.Fatalf("child inventory projection=%#v, want independent parent inventory replacement", envelope)
+	if envelope.ThreadID != parentThreadID || envelope.Current != nil || envelope.SubagentCurrent != nil || envelope.ChildChange == nil || envelope.ChildChange.Summary == nil || envelope.ChildChange.Count != 1000 || len(frame.Data) > 1024 {
+		t.Fatalf("invalid child point update: %s", frame.Data)
 	}
-	item := (*envelope.Subagents)[0]
+	item := envelope.ChildChange.Summary
 	if item.ThreadID != childThreadID || item.TaskName != "Research models" || item.Status != subagentStatusRunning {
 		t.Fatalf("subagent patch item=%#v", item)
 	}
@@ -439,8 +440,8 @@ func TestFlowerWorkspaceStreamRoutesChildCurrentAndInventoryToParent(t *testing.
 	if envelope.SubagentCurrent == nil || envelope.SubagentCurrent.ViewVersion != 2 || len(envelope.SubagentCurrent.Items) != 1 || envelope.SubagentCurrent.Items[0].Text != "streamed child content" {
 		t.Fatalf("text-only child projection=%#v, want complete current view", envelope.SubagentCurrent)
 	}
-	if got := listCalls.Load(); got != 1 {
-		t.Fatalf("text-only child updates loaded parent inventory %d times, want 1", got)
+	if got := childReads.Load(); got != 1 {
+		t.Fatalf("text-only updates caused %d child reads, want 1", got)
 	}
 	svc.publishFlowerRuntimeCurrent(meta.EndpointID, flruntime.ThreadView{
 		ThreadID: identity.ThreadID(childThreadID), ViewVersion: 3, Activity: flruntime.ThreadActivityActive,
@@ -448,12 +449,12 @@ func TestFlowerWorkspaceStreamRoutesChildCurrentAndInventoryToParent(t *testing.
 	})
 	_ = nextFlowerLiveStreamFrame(t, subscription)
 	_ = nextFlowerLiveStreamFrame(t, subscription)
-	if got := listCalls.Load(); got != 2 {
-		t.Fatalf("child lifecycle updates loaded parent inventory %d times, want 2", got)
+	if got := childReads.Load(); got != 2 {
+		t.Fatalf("lifecycle updates caused %d child reads, want 2", got)
 	}
 }
 
-func TestFlowerWorkspaceStreamSubagentPatchPreservesExplicitEmptyInventory(t *testing.T) {
+func TestFlowerWorkspaceStreamChildRemovalCarriesIdentityAndCount(t *testing.T) {
 	t.Parallel()
 	svc := newFlowerLiveMemoryTestService()
 	meta := flowerLiveMemoryTestMeta("env_live_empty_subagents")
@@ -463,10 +464,16 @@ func TestFlowerWorkspaceStreamSubagentPatchPreservesExplicitEmptyInventory(t *te
 	}
 	defer subscription.Close()
 	_ = nextFlowerLiveStreamFrame(t, subscription)
-	svc.broadcastFlowerSubagentsPatch(meta.EndpointID, "parent-thread", nil)
+	subscription.subscriber.history.threadID = "parent-thread"
+	svc.threadRuntime = &flowerChildDirectoryRuntime{&authorityContinuityRuntime{scopedSummary: func(context.Context, flruntime.ThreadScope, identity.ThreadID) (flruntime.ThreadSummary, error) {
+		return flruntime.ThreadSummary{}, flruntime.ErrThreadNotFound
+	}}, 0}
+	if err := svc.publishFlowerChildChange(t.Context(), meta.EndpointID, "parent-thread", "retired-child"); err != nil {
+		t.Fatal(err)
+	}
 	frame := nextFlowerLiveStreamFrame(t, subscription)
-	if !strings.Contains(string(frame.Data), `"subagents":[]`) {
-		t.Fatalf("empty inventory patch=%s, want explicit empty replacement", frame.Data)
+	if !strings.Contains(string(frame.Data), `"child_change":{"thread_id":"retired-child","count":0,"summary":null}`) {
+		t.Fatalf("missing child removal: %s", frame.Data)
 	}
 }
 

@@ -484,7 +484,10 @@ func (s *Service) refreshFlowerTreeBoundary(ctx context.Context, endpoint, chang
 			return
 		}
 		if id == changed && parent != "" {
-			s.publishFlowerSubagentsPatch(ctx, endpoint, parent)
+			if err := s.publishFlowerChildChange(ctx, endpoint, parent, changed); err != nil {
+				s.handleCanonicalThreadSummaryFailure(endpoint, parent, err)
+				return
+			}
 		}
 		s.publishFlowerStopScope(ctx, endpoint, id)
 		id = parent

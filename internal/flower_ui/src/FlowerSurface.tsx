@@ -1,4 +1,5 @@
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
+import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDirectory';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
 import { FlowerReadingMessage, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
 import { readingMessage } from './flowerReadingMessageProjection';
@@ -6566,13 +6567,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
       return;
     }
-    if (envelope.kind === 'thread.batch' && (envelope.subagents !== undefined || envelope.stop_scope !== undefined)) {
+    if (envelope.kind === 'thread.batch' && (envelope.child_change || envelope.stop_scope !== undefined)) {
       const parentThreadID = trimString(envelope.thread_id);
       if (parentThreadID && !retiredThreadIDs.has(parentThreadID)) {
-        const subagents = envelope.subagents;
+        const change = envelope.child_change;
+        if (change && parentThreadID === selectedThreadID()) {
+          pendingChildChanges?.set(change.thread_id, change);
+          setChildDirectory(directory => directory?.parent === parentThreadID
+            ? { ...directory, items: applyFlowerChildChange(directory.items, change, directory.next?.after) } : directory);
+        }
         setThreadCache((cache) => cache.updateDetailAdjuncts(parentThreadID, (thread) => ({
           ...thread,
-          ...(subagents !== undefined ? { subagents } : {}),
+          ...(change && thread.history_window?.child_count !== undefined
+            ? { history_window: { ...thread.history_window, child_count: change.count } }
+            : change ? { subagents: applyFlowerChildChange(thread.subagents ?? [], change) } : {}),
           ...(envelope.stop_scope !== undefined ? { stop_scope: envelope.stop_scope } : {}),
         })));
       }
@@ -6899,6 +6907,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const [childDirectory, setChildDirectory] = createSignal<{ parent: string; items: readonly FlowerSubagentSummary[]; next?: import('./flowerReadingDocument').ReadingChildCursor; busy: boolean; failed?: boolean }>();
   let childDirectoryRead: AbortController | undefined;
+  let pendingChildChanges: Map<string, FlowerChildChange> | undefined;
   const readChildDirectory = async (parent: string, append: boolean) => {
     const read = props.adapter.reading?.children;
     if (!read || !parent) return;
@@ -6907,6 +6916,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     childDirectoryRead?.abort();
     const controller = new AbortController();
     childDirectoryRead = controller;
+    const changes = new Map<string, FlowerChildChange>();
+    pendingChildChanges = changes;
     const items = prior?.items ?? [];
     setChildDirectory({ parent, items, next: prior?.next, busy: true });
     try {
@@ -6914,11 +6925,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (controller.signal.aborted || parent !== selectedThreadID()) return;
       const merged = new Map(items.map(child => [child.thread_id, child]));
       for (const child of page.children) merged.set(child.thread_id, child);
-      setChildDirectory({ parent, items: [...merged.values()], next: page.next, busy: false });
+      let current: readonly FlowerSubagentSummary[] = [...merged.values()];
+      for (const change of changes.values()) current = applyFlowerChildChange(current, change, page.next?.after);
+      setChildDirectory({ parent, items: current, next: page.next, busy: false });
     } catch (error) {
       if (controller.signal.aborted || parent !== selectedThreadID()) return;
-      setChildDirectory({ parent, items, next: prior?.next, busy: false, failed: true });
+      setChildDirectory(directory => ({ parent, items: directory?.items ?? items, next: prior?.next, busy: false, failed: true }));
       notifyThreadActionError(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (changes === pendingChildChanges) pendingChildChanges = undefined;
     }
   };
   createEffect(on(() => subagentDropdownOpen() ? selectedThreadID() : '', parent => {
@@ -6933,7 +6948,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const subagentSummaryFromItem = (parentThreadID: string, item: FlowerSubagentPanelItem): FlowerSubagentSummary => {
     const childThreadID = trimString(item.threadID);
-    const canonical = selectedThread()?.subagents?.find((summary) => (
+    const canonical = selectedSubagentSummaries()?.find((summary) => (
       trimString(summary.parent_thread_id) === parentThreadID
       && trimString(summary.thread_id) === childThreadID
     ));
@@ -8666,7 +8681,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const live = selectedThread()?.subagents?.filter(summary => trimString(summary.parent_thread_id) === selectedThreadID());
     return directory?.parent === selectedThreadID() ? directory.items : live;
   });
-  const selectedChildCount = () => selectedThread()?.subagents?.length ?? selectedThread()?.history_window?.child_count ?? selectedSubagentItems().length;
+  const selectedChildCount = () => selectedThread()?.history_window?.child_count ?? selectedThread()?.subagents?.length ?? selectedSubagentItems().length;
   const selectedSubagentItems = createMemo<readonly FlowerSubagentPanelItem[]>((previous) => {
     const threadID = selectedThreadID();
     const subagents = selectedSubagentSummaries();
@@ -14455,12 +14470,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} renderNode={render} renderBodyBoundary={bodyBoundary}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
-      <Show when={tail().length}><FlowerTurnTimeline entries={tail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
+      <FlowerTurnTimeline entries={tail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
         runtimeID={props.adapter.runtime.runtime_id} choices={turnDisclosureChoices} reducedMotion={reducedMotionPreferred} scroll={scroll} clock={activityClockNow}
         copy={copy().chat.turnProcess} visible={visible} liveConfirmed={livePresentationConfirmed} failureNoticeVisible={runErrorNoticeVisible(thread())}
         receipt={child ? subagentTimelineReceipt() : selectedTimelineReceipt()} errorStatusLabel={copy().chat.toolStatuses.error}
         renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(thread()!.thread_id, turnID, runID, label))}
-        renderEntry={(entry, shown) => timelineEntry(entry, scroll, thread, media, shown, events)} /></Show>
+        renderEntry={(entry, shown) => timelineEntry(entry, scroll, thread, media, shown, events)} />
     </>;
   };
 

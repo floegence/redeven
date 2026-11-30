@@ -524,7 +524,8 @@ describe('Flower complete interaction subtree stability', () => {
     if (mode !== 'subagents') fixture.replace({ ...current, interactions: [{ id: mode === 'input' ? request.prompt_id : 'approval-stability', turn_id: current.turn_id!, run_id: current.run_id!, kind: mode === 'input' ? 'input' : 'approval', ...(mode === 'input' ? { input: { summary: 'Choose a channel', questions: [{ id: 'channel', prompt: 'Choose a channel', kind: 'select_or_write', options: ['Stable', 'Beta'], write_label: 'Custom' }] } } : { approval: { label: 'Inspect directory', command: 'ls', tool_name: 'terminal_exec', tool_call_id: 'approve-tool' } }) }] });
     const runtime = await mountFixture(fixture);
     if (mode === 'subagents') {
-      fixture.emit({ schema_version: 3, kind: 'thread.batch', thread_id: fixture.thread.thread_id, subagents: [subagentSummary({ parent_thread_id: fixture.thread.thread_id, thread_id: 'child-stability', status: 'completed' })] });
+      const summary = subagentSummary({ parent_thread_id: fixture.thread.thread_id, thread_id: 'child-stability', status: 'completed' });
+      fixture.emit({ schema_version: 3, kind: 'thread.batch', thread_id: fixture.thread.thread_id, child_change: { thread_id: summary.thread_id, summary, count: 1 } });
       await waitFor(() => Boolean(runtime.querySelector('[aria-controls="flower-subagents-dropdown"]')));
       runtime.querySelector<HTMLButtonElement>('[aria-controls="flower-subagents-dropdown"]')!.click();
     }

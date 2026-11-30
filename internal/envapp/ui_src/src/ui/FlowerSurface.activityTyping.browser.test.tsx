@@ -60,7 +60,7 @@ async function mount(initial = [tool('history', 'success')], child = false, body
   let surface: HTMLElement = root;
   if (child) {
     await waitFor(() => root.textContent?.includes('Plan deploy') === true);
-    values.push({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, subagents: [summary] }); wake?.();
+    values.push({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, child_change: { thread_id: summary.thread_id, summary, count: 1 } }); wake?.();
     await waitFor(() => Boolean(root.querySelector('button[aria-controls="flower-subagents-dropdown"]')));
     root.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
@@ -71,7 +71,8 @@ async function mount(initial = [tool('history', 'success')], child = false, body
     await waitFor(() => window.dataset.floatingPresence === 'open');
     await Promise.all(window.getAnimations().map(animation => animation.finished));
   }
-  await waitFor(() => Boolean(surface.querySelector(initial.length ? '[data-flower-activity-item-id], .flower-tool-sequence-toggle' : '.flower-turn-timeline')));
+  await waitFor(() => initial.length ? Boolean(surface.querySelector('[data-flower-activity-item-id], .flower-tool-sequence-toggle'))
+    : root.querySelector('main')?.getAttribute('data-flower-selected-thread-id') === selected.thread_id && root.querySelector('main')?.getAttribute('data-flower-selected-thread-loading') === 'false');
   await waitFor(() => root.querySelector('.flower-chat-transcript')?.getAttribute('data-flower-tail-preparing') !== 'true');
   return { root: surface, parentRoot: root, loadChild, delayChildRead(items: FlowerRuntimeCurrentItem[]) {
     latest = current(items, latest.view_version + 1);

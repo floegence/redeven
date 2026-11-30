@@ -1253,8 +1253,7 @@ export type FlowerLiveStreamEnvelope = Readonly<{
   /** Parent-scoped typed current-state replacement for one SubAgent thread. */
   subagent_current?: FlowerRuntimeCurrentView;
   subagent_update?: FlowerRuntimeUpdate;
-  /** Full replacement of the parent thread's canonical Subagent inventory. */
-  subagents?: readonly FlowerSubagentSummary[];
+  child_change?: Readonly<{ thread_id: string; count: number; summary: FlowerSubagentSummary | null }>;
   stop_scope?: FlowerStopScope;
   model_context?: FlowerModelContext | null;
   context_usage?: FlowerContextUsage | null;
