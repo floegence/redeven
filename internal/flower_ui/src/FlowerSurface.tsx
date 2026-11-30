@@ -1560,6 +1560,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let pendingTranscriptGutter: number | undefined;
   const transcriptScroll = createFlowerScrollTailController({
     smoothContentGrowth: true,
+    liveContentGrowing: () => selectedThreadLiveStatus() === 'running',
     preparing: () => selectedThreadTailPreparing(),
     canFollowLatest: () => !mainReading.current()?.document.hasMore(readingRoot, 'after')
       && (selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0),
@@ -1594,6 +1595,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const subagentDetailScroll = createFlowerScrollTailController({
     smoothContentGrowth: true,
+    liveContentGrowing: () => subagentDetailActiveStatus() === 'running',
     preparing: () => subagentTailPreparing(),
     canFollowLatest: () => !childReading.current()?.document.hasMore(readingRoot, 'after'),
     onUserInteraction: () => cancelSubagentTailReveal(),

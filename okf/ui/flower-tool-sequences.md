@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-28"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
@@ -31,9 +31,9 @@ Explicit opening alone completes boundaries. Transfer anchor/focus/detail before
 
 ## Geometry and input
 
-The same full-width keyboard-accessible button opens and closes the group. A folded, settled label uses ordinary tool weight and secondary ink, including its icon. Live titles and durations share that row with a trailing chevron. On expansion the tinted row emphasizes the total, separates secondary status counts and introduces one level of indentation. The expanded guide runs from the summary icon column to a final elbow; its 1.5 rem hit area (2.75 rem on touch) never overlaps row controls. Folding from deep in a list brings the button back into view. Opening fades the body once and rotates the chevron without animating row geometry; reduced motion uses immediate states.
+The full-width keyboard-accessible button uses a transparent resting surface. Its icon and label share the leading columns of peer thinking, standalone tool, Goal update and Goal check rows. Settled labels use ordinary weight and secondary ink. The chevron follows the visible text, including failure counts or live titles and durations. Opening emphasizes the total and indents the members one level. The guide follows the summary icon center to a final elbow. Its 1.5 rem hit area (2.75 rem on touch) stays clear of member controls. Folding from deep in a list brings the button back into view. Opening fades the body once and rotates the chevron without animating row geometry. Reduced motion uses immediate states.
 
-Standalone tools share the group's full-width tinted row, icon and title alignment, and trailing chevron when their own details are available. Use 13 px/18 px row labels and 2 rem rows (2.75 rem for coarse pointers). Expanded sequences have no height, item or nested scrolling limit. Thinking bodies remain independently bounded at 20 rem/45% viewport. Native detail scrolling chains to the transcript at its edges. Both hosts support narrow/touch/focus/reduced-motion/forced-colors.
+Standalone tools with details keep their chevron beside the description and timing. Use 13 px/18 px row labels and 2 rem rows (2.75 rem for coarse pointers). Expanded sequences have no height, item or nested scrolling limit. Thinking bodies remain independently bounded at 20 rem/45% viewport. Native detail scrolling chains to the transcript at its edges. Both hosts support narrow/touch/focus/reduced-motion/forced-colors.
 
 # Boundaries
 

@@ -109,6 +109,18 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it('keeps the settled tail pinned when historical prose acquires its final height', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ smoothContentGrowth: true, liveContentGrowing: () => false,
+      reducedMotionPreferred: () => false, requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport); controller.flushLayout();
+    metrics.setScrollHeight(765);
+    controller.flushLayout();
+    expect(metrics.scrollTop()).toBe(665);
+    controller.dispose();
+  });
+
   it('follows a new text line over several frames without repeating layout work', () => {
     const raf = createRafHarness();
     let notifications = 0;
@@ -757,7 +769,7 @@ it('reacquires the same table row after Markdown completion replaces its DOM', (
   let connected = true;
   let rows: HTMLElement[] = [];
   const message = { dataset: { flowerMessageId: 'table-message' }, querySelectorAll: () => rows } as unknown as HTMLElement;
-  const createRow = () => ({ tagName: 'TR', get isConnected() { return connected; },
+  const createRow = () => ({ tagName: 'TR', dataset: {}, get isConnected() { return connected; },
     closest: (selector: string) => selector === '[data-flower-message-id]' ? message : null,
     getBoundingClientRect: () => ({ top: documentTop - metrics.scrollTop(), height: 30 }) }) as unknown as HTMLElement;
   const original = createRow(); rows = [original];

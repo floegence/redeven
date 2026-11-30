@@ -43,6 +43,7 @@ export type FlowerScrollTailControllerOptions = Readonly<{
   nearBottomThreshold?: number;
   observeChildren?: boolean;
   smoothContentGrowth?: boolean;
+  liveContentGrowing?: () => boolean;
   canFollowLatest?: () => boolean;
   canReadBefore?: () => boolean;
   preparing?: () => boolean;
@@ -381,7 +382,7 @@ export function createFlowerScrollTailController(
         if (progress >= 1) smoothScroll = undefined;
       } else {
         smoothScroll = undefined;
-        const animateGrowth = options.smoothContentGrowth && !automaticFold && !immediateTail && !presentationHidden && !options.preparing?.()
+        const animateGrowth = options.smoothContentGrowth && (options.liveContentGrowing?.() ?? true) && !automaticFold && !immediateTail && !presentationHidden && !options.preparing?.()
           && !options.reducedMotionPreferred() && viewportHeight === knownViewportHeight
           && scrollHeight >= knownScrollHeight && bottom > scrollTop
           && (growthScroll || scrollHeight > knownScrollHeight);

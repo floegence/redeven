@@ -500,6 +500,10 @@ it.each([['en-US', 1100, 'light'], ['zh-CN', 390, 'light'], ['en-US', 1100, 'dar
     expect(Math.abs(summary.querySelector('[data-flower-goal-icon]')!.getBoundingClientRect().left - prose.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
     const goalLabel = summary.querySelector('.flower-goal-history-label')!;
     const preview = summary.querySelector('.flower-goal-history-preview')!;
+    expect(goalLabel.getBoundingClientRect().left).toBeCloseTo(toolTitle.getBoundingClientRect().left, 0);
+    const arrowGap = summary.querySelector('.flower-goal-history-chevron')!.getBoundingClientRect().left - preview.getBoundingClientRect().right;
+    expect(arrowGap).toBeGreaterThanOrEqual(0);
+    expect(arrowGap).toBeLessThanOrEqual(8);
     expect(goalLabel.textContent).toBe(label);
     expect(preview.textContent).toBe(text);
     expect(getComputedStyle(goalLabel).fontSize).toBe(toolFontSize);

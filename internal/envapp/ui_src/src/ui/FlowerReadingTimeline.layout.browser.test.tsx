@@ -85,6 +85,11 @@ it.each([320, 1280])('keeps paged turn and tool disclosures aligned through each
     const angle = () => { const matrix = turnArrow.getScreenCTM()!; return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI; };
     await vi.waitFor(() => expect(angle()).toBeCloseTo(90, 0));
     const label = button.querySelector('.flower-tool-sequence-label')!.getBoundingClientRect();
+    const text = button.querySelector('.flower-tool-sequence-label > span')!.getBoundingClientRect();
+    const gap = button.querySelector('.flower-tool-sequence-chevron')!.getBoundingClientRect().left - text.right;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(8);
+    expect(button.querySelector('.flower-tool-sequence-icon')!.getBoundingClientRect().left).toBeCloseTo(button.getBoundingClientRect().left, 0);
     for (const icon of button.querySelectorAll('svg')) {
       const rect = icon.getBoundingClientRect();
       expect(Math.abs(rect.top + rect.height / 2 - label.top - label.height / 2)).toBeLessThanOrEqual(1);

@@ -169,22 +169,29 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
   });
 
-  it('aligns standalone tool headers with folded groups without adding a group disclosure', async () => {
-    const { root } = await mount([tool('first'), tool('second'), item('break', 'assistant', 'Checking the server.'), tool('alone')]);
+  it('aligns quiet group, tool and thinking headers at the same transcript depth', async () => {
+    const { root } = await mount([tool('first'), tool('second', 'error'), item('break', 'assistant', 'Checking the server.'),
+      item('thought', 'thinking'), item('next', 'assistant'), tool('alone')]);
     const grouped = toggle(root, 'first');
     const single = row(root, 'alone').querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    const thinking = root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
     expect(toggle(root, 'alone')).toBeNull();
     for (const width of [1280, 390]) {
       await page.viewport(width, 900);
-      const style = getComputedStyle(grouped);
-      expect(getComputedStyle(single).backgroundColor).toBe(style.backgroundColor);
-      expect(getComputedStyle(single).borderRadius).toBe(style.borderRadius);
+      expect(getComputedStyle(grouped).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      expect(getComputedStyle(single).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       expect(single.offsetHeight).toBe(grouped.offsetHeight);
-      for (const [individual, sequence] of [['icon', 'icon'], ['title', 'label'], ['chevron', 'chevron']]) {
-        const left = single.querySelector(`.flower-activity-inline-${individual}`)!.getBoundingClientRect().left;
-        const expected = grouped.querySelector(`.flower-tool-sequence-${sequence}`)!.getBoundingClientRect().left;
-        expect(Math.abs(left - expected)).toBeLessThanOrEqual(1);
+      for (const [individual, sequence] of [['icon', 'icon'], ['title', 'label']]) {
+        const expected = thinking.querySelector(`.flower-activity-inline-${individual}`)!.getBoundingClientRect().left;
+        for (const peer of [single.querySelector(`.flower-activity-inline-${individual}`), grouped.querySelector(`.flower-tool-sequence-${sequence}`)]) {
+          expect(Math.abs(peer!.getBoundingClientRect().left - expected)).toBeLessThanOrEqual(1);
+        }
       }
+      const failures = grouped.querySelector('.flower-tool-sequence-failures')!;
+      expect(failures.textContent).toBe('1 failed');
+      const gap = grouped.querySelector('.flower-tool-sequence-chevron')!.getBoundingClientRect().left - failures.getBoundingClientRect().right;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(8);
       await page.screenshot({ element: root.querySelector<HTMLElement>('.flower-chat-transcript')!, path: `__screenshots__/flower-standalone-and-group-${width}.png` });
     }
     single.focus();
@@ -403,7 +410,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: '__screenshots__/flower-browser-clean-' + locale + '.png' });
   });
 
-  it.each([{ width: 1280, touch: false }, { width: 360, touch: false }, { width: 360, touch: true }])('keeps standalone chevrons trailing and grouped detail controls beside the content at $width pixels, touch=$touch', async ({ width, touch }) => {
+  it.each([{ width: 1280, touch: false }, { width: 360, touch: false }, { width: 360, touch: true }])('keeps standalone and grouped detail controls beside the content at $width pixels, touch=$touch', async ({ width, touch }) => {
     await media.emulateTouchInput(touch);
     const shortSource = tool('inline-short');
     const short = { ...shortSource, activity: { ...shortSource.activity!, started_at_unix_ms: 1000, ended_at_unix_ms: 1890,
@@ -417,7 +424,6 @@ describe('consecutive tools in the shared Flower surface', () => {
     const button = row(root, short.id).querySelector<HTMLElement>('.flower-activity-inline-button')!;
     const chevron = button.querySelector('.flower-activity-inline-chevron')!;
     const chevronCenter = () => { const bounds = chevron.getBoundingClientRect(); return bounds.left + bounds.width / 2; };
-    expect(button.getBoundingClientRect().right - chevron.getBoundingClientRect().right).toBeCloseTo(10, 0);
     expect(button.querySelector('.flower-activity-inline-title')!.textContent).toBe('Run command');
     expect(button.querySelector('.flower-activity-inline-duration')).not.toBeNull();
     const expectAdjacent = (target: HTMLElement) => {
@@ -442,6 +448,7 @@ describe('consecutive tools in the shared Flower surface', () => {
       expect(arrow.getBoundingClientRect().right).toBeLessThanOrEqual(target.getBoundingClientRect().right);
       expect(target.scrollWidth).toBeLessThanOrEqual(target.clientWidth + 1);
     };
+    expectAdjacent(button);
     push([short, thought, long, tool('inline-running', 'running'), tool('parallel', 'running')]);
     await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle')));
     openGroup(root);
@@ -1158,7 +1165,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(bounds.top).toBeCloseTo(first.getBoundingClientRect().bottom, 0);
     const icon = first.querySelector('.flower-tool-sequence-icon')!.getBoundingClientRect();
     expect(bounds.left + bounds.width / 2).toBeCloseTo(icon.left + icon.width / 2, 0);
-    expect(last.left).toBeCloseTo(first.querySelector('.flower-tool-sequence-label')!.getBoundingClientRect().left, 0);
+    expect(last.left - icon.left).toBeCloseTo(input === 'touch' ? 44 : 32, 0);
     expect(bounds.bottom).toBeGreaterThanOrEqual(last.bottom - 1);
     expect(getComputedStyle(rail, '::before').borderInlineStartStyle).toBe('solid');
     for (const y of [bounds.top + 8, (bounds.top + bounds.bottom) / 2, last.bottom - 8]) {
