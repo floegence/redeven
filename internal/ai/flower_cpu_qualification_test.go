@@ -28,6 +28,7 @@ import (
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/runtimeservice"
 )
@@ -106,6 +107,10 @@ func TestFlowerCPUQualification(t *testing.T) {
 		}
 		coldHistoryBytes = seedQualificationColdStore(t, state, int64(mib)<<20)
 	}
+	prefix, err := copyQualificationHistoryPrefix(os.Getenv("REDEVEN_CPU_HISTORY_PREFIX"), state)
+	if err != nil {
+		t.Fatal(err)
+	}
 	configValue := &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Type: "openai", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}}
 	service, err := NewServiceContext(t.Context(), Options{StateDir: state, AgentHomeDir: state, Shell: "/bin/sh", Config: configValue, DeferExecution: true, Logger: slog.New(slog.NewTextHandler(os.Stderr, nil))})
 	if err != nil {
@@ -180,14 +185,30 @@ func TestFlowerCPUQualification(t *testing.T) {
 		}
 		return e
 	}
-	created, err := service.CreateThread(t.Context(), meta, "CPU qualification", "", "", "")
-	if err != nil {
-		t.Fatal(err)
+	rootID := prefix.Thread
+	if rootID == "" {
+		created, err := service.CreateThread(t.Context(), meta, "CPU qualification", "", "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		rootID = created.ThreadID
+	} else {
+		view, err := service.threadRuntime.View(t.Context(), identity.ThreadID(rootID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := verifyQualificationHistory(view, prefix.Turns); err != nil {
+			t.Fatal(err)
+		}
+		if err := service.prepareThreadWorkspace(&threadstore.ThreadSettings{ThreadID: rootID}); err != nil {
+			t.Fatal(err)
+		}
+		seededTurns = prefix.Turns
+		t.Logf("verified %d existing canonical history turns", seededTurns)
 	}
 	if err = service.Activate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	rootID := created.ThreadID
 	var ids = []string{rootID}
 	childDetail := os.Getenv("REDEVEN_CPU_CHILD_DETAIL") == "1"
 	var visitedRoots []string
@@ -257,7 +278,10 @@ func TestFlowerCPUQualification(t *testing.T) {
 	if value, parseErr := strconv.Atoi(os.Getenv("REDEVEN_CPU_HISTORY_TURNS")); parseErr == nil && value > 0 {
 		historyTurns = value
 	}
-	if err = seed(historyTurns); err != nil {
+	if seededTurns > historyTurns {
+		t.Fatalf("prepared %d turns exceed requested %d", seededTurns, historyTurns)
+	}
+	if err = seed(historyTurns - seededTurns); err != nil {
 		t.Fatal(err)
 	}
 	ready.Store(true)
@@ -430,6 +454,9 @@ func TestFlowerCPUQualification(t *testing.T) {
 			encode(w, len(files))
 		case "setup":
 			value := map[string]any{"threads": ids, "pid": os.Getpid(), "state": state, "ready": ready.Load(), "generation": generations.Load(), "history_turns": historyTurns, "history_messages": 2 * historyTurns, "history_completed_activities": 2 * historyTurns, "history_verified": true, "retained_seed_scope": retainSeedScope, "system_prompt_bytes": len(systemPrompt), "tool_every": toolEvery}
+			if prefix.Turns > 0 {
+				value["prepared_history_turns"] = prefix.Turns
+			}
 			if coldHistoryBytes != 0 {
 				value["cold_store_bytes"] = coldHistoryBytes
 			}
