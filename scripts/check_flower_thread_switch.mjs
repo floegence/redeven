@@ -82,22 +82,25 @@ await session.run(async () => {
    const disclosure = turn.locator('.flower-turn-summary-button').first();
    await disclosure.waitFor({ state: 'visible' });
    assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+   const final = turn.locator('xpath=following-sibling::*[1]').locator('[data-flower-message-role="assistant"] .flower-chat-md-content');
+   assert.match(await final.innerText(), /Synthetic evidence/u);
    await disclosure.click();
-   const message = turn.locator('[data-flower-message-role="assistant"]').last();
-   const prose = message.locator('.flower-chat-md-content');
-   await prose.scrollIntoViewIfNeeded();
-   assert.match(await prose.innerText(), /Synthetic evidence/u);
-   return { disclosure, message };
+   const sequence = turn.locator('.flower-tool-sequence-toggle').first();
+   assert.equal(await sequence.getAttribute('aria-expanded'), 'false');
+   await sequence.click();
+   const tool = turn.locator('.flower-activity-inline-button').first();
+   await tool.waitFor({ state: 'visible' });
+   return { disclosure, tool: tool.locator('xpath=ancestor::*[@data-flower-reading-node][1]') };
  };
  if (!external || info.synthetic === true) {
-   assert.equal(report.samples[0].presentation, 'closed-process');
+   assert.equal(report.samples[0].presentation, 'assistant');
    assert.ok(Number.isFinite(report.samples[0].firstContentMs));
    await page.locator('[data-thread-id=' + JSON.stringify(ids[0]) + '] .flower-thread-card-select-button').click();
    const viewport = page.locator('.flower-chat-transcript');
    await page.waitForFunction(id => document.querySelector('main')?.dataset.flowerSelectedThreadId === id && !document.querySelector('[data-flower-tail-preparing="true"]') && document.querySelector('[data-flower-turn-header]'), ids[0]);
-   const { disclosure, message } = await openSyntheticReply(page);
-   report.expandedReply = await message.getAttribute('data-flower-message-id');
-   assert.ok(report.expandedReply);
+   const { disclosure, tool } = await openSyntheticReply(page);
+   report.expandedTool = await tool.getAttribute('data-flower-reading-node');
+   assert.ok(report.expandedTool);
    await disclosure.click();
    assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
    const requests = new Map(), transfers = [];
@@ -141,11 +144,11 @@ await session.run(async () => {
    await page.waitForFunction(() => { const viewport = document.querySelector('.flower-chat-transcript'); return viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2; });
    await page.waitForTimeout(300);
    report.fling = await page.evaluate(() => { const audit = window.readingAudit; audit.active = false; return { frames: audit.frames, blankFrames: audit.blank, loadingFrames: audit.loading, distinct: audit.ids.size, returnAt: audit.returnAt, missingTail: audit.missingTail }; });
-   const tail = viewport.locator('[data-flower-turn-header="turn-000900"] .flower-turn-header-label');
+   const tail = viewport.locator('.flower-reading-timeline > [data-flower-reading-node]').last().locator('[data-flower-message-role="assistant"] .flower-chat-md-content');
    assert.ok(await tail.evaluate(label => {
      const bounds = label.closest('.flower-chat-transcript').getBoundingClientRect(), box = label.getBoundingClientRect();
-     return label.textContent.trim() && box.height > 0 && box.top >= bounds.top && box.bottom <= bounds.bottom + 1;
-   }), 'Return to latest must show the final canonical heading');
+     return label.textContent.includes('Synthetic evidence') && box.height > 0 && box.bottom > bounds.top && box.bottom <= bounds.bottom + 1;
+   }), 'Return to latest must show the end of the final reply');
    report.fling.gapCoverage = historyGapCoverage(await page.evaluate(() => window.readingAudit.geometry));
    const sizes = await Promise.all(transfers);
    const returnRequests = [...requests.values()].filter(request => request.at >= report.fling.returnAt).map(request => request.input);
@@ -177,14 +180,14 @@ await session.run(async () => {
      for (const id of [info.control, info.thread]) {
        await Promise.all([history(id, false), client.locator('[data-thread-id=' + JSON.stringify(id) + '] .flower-thread-card-select-button').click()]);
      }
-     const { message } = await openSyntheticReply(client);
-     const last = await message.getAttribute('data-flower-message-id');
+     const { tool } = await openSyntheticReply(client);
+     const last = await tool.getAttribute('data-flower-reading-node');
      assert.ok(last);
      if (failures < 2) await client.waitForResponse(response => stream(new URL(response.url())) && response.status() === 503);
      assert.ok(failures >= 2);
      await Promise.all([history(info.thread, true), client.unroute(stream)]);
-     await client.locator('[data-flower-message-id=' + JSON.stringify(last) + ']').waitFor({ state: 'visible' });
-     return { failedHandshakes: failures, observedHandoff: true, sameMessage: true };
+     await client.locator('[data-flower-reading-node=' + JSON.stringify(last) + '] .flower-activity-inline-button').waitFor({ state: 'visible' });
+     return { failedHandshakes: failures, observedHandoff: true, sameTool: true };
    };
    report.outage = { electron: await verifyOutage(page) };
    const browser = await session.launchBrowser(chromium, { chromiumSandbox: true });

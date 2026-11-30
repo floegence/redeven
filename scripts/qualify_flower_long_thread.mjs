@@ -103,10 +103,15 @@ await session.run(async () => {
   const disclosure = lastTurn.locator('.flower-turn-summary-button').first();
   await disclosure.waitFor({ state: 'visible' });
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+  const finalReply = lastTurn.locator('xpath=following-sibling::*[1]').locator('[data-flower-message-role="assistant"] .flower-chat-md-content');
+  await finalReply.waitFor({ state: 'visible' });
   await disclosure.click();
-  await lastTurn.locator('[data-flower-message-role="assistant"] .flower-chat-md-content').last().waitFor({ state: 'visible' });
+  const tools = lastTurn.locator('.flower-tool-sequence-toggle');
+  await tools.waitFor({ state: 'visible' });
+  assert.equal(await tools.getAttribute('aria-expanded'), 'false');
   await disclosure.click();
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+  await finalReply.waitFor({ state: 'visible' });
   const transcript = page.locator('.flower-chat-transcript');
   await transcript.hover();
   await page.mouse.wheel(0, -420);
