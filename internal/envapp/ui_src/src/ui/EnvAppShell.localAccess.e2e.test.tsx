@@ -5992,8 +5992,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
 
       expect(bootAppReadyMock).not.toHaveBeenCalled();
-      expect(host.textContent).toContain('Preparing secure access');
-      expect(host.textContent).toContain('Checking secure access...');
+      expect(host.querySelector('[data-testid="environment-access-gate"] [role="status"]')?.textContent).toBe('Preparing secure access');
       expect(host.textContent).not.toContain('Unlock local runtime');
       expect(host.querySelector('input[type="password"]')).toBeFalsy();
       expect(connectMock).not.toHaveBeenCalled();
@@ -6894,8 +6893,7 @@ describe('EnvAppShell remote access gate', () => {
     try {
       await flushAsync();
 
-      expect(host.textContent).toContain('Preparing secure access');
-      expect(host.textContent).toContain('Checking secure access...');
+      expect(host.querySelector('[data-testid="environment-access-gate"] [role="status"]')?.textContent).toBe('Preparing secure access');
       expect(host.textContent).not.toContain('Unlock runtime');
       expect(host.querySelector('input[type="password"]')).toBeFalsy();
       expect(connectMock).not.toHaveBeenCalled();
@@ -7189,13 +7187,16 @@ describe('EnvAppShell remote access gate', () => {
       await vi.advanceTimersByTimeAsync(0);
 
       expect(host.textContent).toContain('Preparing secure session');
-      expect(findButtonByText(host, 'Preparing secure session...')).toBeTruthy();
+      const accessGate = host.querySelector('[data-testid="environment-access-gate"]')!;
+      expect(accessGate.querySelector('[role="status"]')?.textContent).toBe('Preparing secure session');
+      expect(accessGate.querySelectorAll('section button')).toHaveLength(1);
       expect(findButtonByText(host, 'Reload page')).toBeTruthy();
 
       await vi.advanceTimersByTimeAsync(15_000);
       await flushAsync();
 
-      expect(host.textContent).toContain('Failed to prepare the secure session');
+      expect(accessGate.querySelector('[role="alert"]')?.textContent).toBe('Failed to prepare the secure session.');
+      expect(accessGate.querySelector('section p[id]')).toBeNull();
       const retryButton = findButtonByText(host, 'Retry connection');
       expect(retryButton).toBeTruthy();
       expect(retryButton?.disabled).toBe(false);

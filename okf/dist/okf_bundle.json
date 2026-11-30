@@ -26067,15 +26067,15 @@
         "title": "Whole-window status surfaces",
         "type": "UI Contract"
       },
-      "body_length": 1798,
+      "body_length": 2027,
       "summary": "Floe owns the shared window layout, retry controls and status artwork; Redeven maps access and connection state. The document never receives Runtime credentials or user draft contents. Status styling is never injected into third-party application documents. Published shimmer supports reduced motion and forced colors; long translated copy and technical details must remain readable without horizontal scrolling.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Placement and state ownership\nEnvironment recovery mounts outside the Workbench canvas and its transformed widgets.\n\n## Visual and accessibility behavior\nUse the published `window-status.css` slots and the `window-status` artwork entry for connection recovery. The access gate pairs Floe's closed padlock icon with the environment name. Its password step shows one labeled field and one unlock action, without explanatory prose. Factor instructions, errors and the retry countdown appear only when applicable.\n\nThe [Web Service browser](../desktop/web-service-browser-window.md) composes these slots and the published refresh and shimmer assets with Redeven's product-specific route figure. The browser projects the Runtime's compact terminal mark into a wider cell aspect with a lighter bottom edge, without changing the CLI artwork or exposing transport addresses.\n\nA whole-window layout must not become a shared fallback for components that can be moved onto a canvas.",
-          "char_count": 974
+          "body": "## Placement and state ownership\nEnvironment recovery mounts outside the Workbench canvas and its transformed widgets.\n\n## Visual and accessibility behavior\nUse the published `window-status.css` slots and the `window-status` artwork entry for connection recovery. The access gate uses the shared opaque backdrop and a compact card with Floe's padlock, environment identity and a single state heading. Checking and resuming announce progress through the heading. Reload stays available during resume and retry appears when resume is blocked. Show the relevant failure once alongside the recovery actions. The password step shows one labeled field and one unlock action. Factor instructions and the retry countdown appear only when applicable.\n\nThe [Web Service browser](../desktop/web-service-browser-window.md) composes these slots and the published refresh and shimmer assets with Redeven's product-specific route figure. The browser projects the Runtime's compact terminal mark into a wider cell aspect with a lighter bottom edge, without changing the CLI artwork or exposing transport addresses.\n\nA whole-window layout must not become a shared fallback for components that can be moved onto a canvas.",
+          "char_count": 1203
         },
         {
           "id": "boundaries",
@@ -26310,5 +26310,5 @@
       ]
     }
   ],
-  "source_sha256": "672b7c6b7fb54101847daa51195f1ac3512e757e4da341eb55f6b78af4abe47e"
+  "source_sha256": "bab7a4728ff25ab4151e3e8f37330bcc3d91cf793ed366b0bbd44bb124b1fef0"
 }

@@ -1,8 +1,9 @@
 import '../index.css';
+import axe from 'axe-core';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { expect, it } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import {
   EnvironmentAccessGate,
   type AccessGatePhase,
@@ -74,18 +75,27 @@ it('keeps access gates opaque, readable and keyboard-operable across locales and
               const root = host.querySelector<HTMLElement>(
                 '[data-testid="environment-access-gate"]',
               )!;
+              const panel = root.querySelector('section')!;
               expect(getComputedStyle(root).backdropFilter).toBe('none');
               expect(getComputedStyle(root).backgroundColor).not.toBe(
                 'rgba(0, 0, 0, 0)',
               );
               expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
+              expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+              expect(panel.getBoundingClientRect().width).toBeLessThanOrEqual(360);
               expect(
                 host.querySelector('h1')!.getBoundingClientRect().top,
               ).toBeGreaterThanOrEqual(0);
               expect(host.querySelector('[role="progressbar"]')).toBeNull();
-              expect(
-                host.querySelector('[data-floe-progress-shimmer]') !== null,
-              ).toBe(phase === 'checking' || phase === 'resuming');
+              expect(host.querySelector('[data-floe-progress-shimmer]')).toBeNull();
+              const busy = phase === 'checking' || phase === 'resuming';
+              expect(host.querySelector('[role="status"]')?.textContent).toBe(
+                busy ? host.querySelector('h1')!.textContent : undefined,
+              );
+              if (busy) expect(panel.querySelectorAll('p')).toHaveLength(1);
+              expect(panel.querySelectorAll('button').length).toBe(
+                phase === 'checking' ? 0 : phase === 'resume_blocked' ? 2 : 1,
+              );
               if (phase === 'unlock_required') {
                 const input = host.querySelector('input')!;
                 const before = input.getBoundingClientRect();
@@ -104,6 +114,12 @@ it('keeps access gates opaque, readable and keyboard-operable across locales and
                   .fill('local-acceptance-password');
                 await userEvent.keyboard('{Enter}');
                 expect(submitted).toBe('local-acceptance-password');
+              }
+              if (locale === 'en-US' && width === 390) {
+                const transitions = Array.from(panel.querySelectorAll('button')).flatMap((button) => button.getAnimations());
+                await Promise.all(transitions.map((transition) => transition.finished));
+                const { violations } = await axe.run(panel);
+                expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
               }
               if (
                 import.meta.env.VITE_CONNECTION_RECOVERY_SCREENSHOTS === '1' &&
@@ -128,6 +144,70 @@ it('keeps access gates opaque, readable and keyboard-operable across locales and
     writeStoredLanguagePreference('en-US');
   }
 }, 120_000);
+
+it('keeps a short remote recovery panel usable with reduced motion', async () => {
+  writeStoredLanguagePreference('en-US');
+  await page.viewport(320, 360);
+  const media = commands as unknown as {
+    emulateMediaPreferences: (preferences: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void>;
+  };
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  const host = document.createElement('div');
+  document.body.append(host);
+  let changePhase!: (phase: AccessGatePhase) => void;
+  let retries = 0;
+  let reloads = 0;
+  const dispose = render(() => {
+    const [phase, setPhase] = createSignal<AccessGatePhase>('resuming');
+    changePhase = setPhase;
+    return (
+      <I18nProvider>
+        <EnvironmentAccessGate
+          phase={phase()}
+          local={false}
+          environmentName="Remote development environment"
+          pending={false}
+          unlocking={false}
+          recoveryBusy={phase() === 'resuming'}
+          retryActive={false}
+          retryDuration=""
+          password=""
+          feedback={phase() === 'resume_blocked' ? { message: 'The secure session expired.', invalidInput: false } : null}
+          languageMenu={null}
+          inputRef={() => undefined}
+          onPasswordInput={() => undefined}
+          onSubmit={async () => undefined}
+          onRetry={async () => {
+            retries++;
+            setPhase('resuming');
+          }}
+          onReload={() => reloads++}
+        />
+      </I18nProvider>
+    );
+  }, host);
+  try {
+    const spinner = host.querySelector('header > svg')!;
+    expect(getComputedStyle(spinner).animationName).toBe('none');
+    const reload = page.getByRole('button', { name: 'Reload page' });
+    await reload.click();
+    expect(reloads).toBe(1);
+
+    changePhase('resume_blocked');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('The secure session expired.');
+    const retry = page.getByRole('button', { name: 'Retry connection' });
+    await expect.element(retry).toBeEnabled();
+    await retry.click();
+    await expect.element(page.getByRole('status')).toHaveTextContent('Preparing secure session');
+    await expect.element(retry).not.toBeInTheDocument();
+    await expect.element(reload).toBeEnabled();
+    expect(retries).toBe(1);
+  } finally {
+    dispose();
+    host.remove();
+    await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+  }
+});
 
 it('keeps the authenticator step simple at 320px and preserves pasted leading zeroes', async () => {
   writeStoredLanguagePreference('en-US');
