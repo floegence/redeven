@@ -45,12 +45,21 @@ export async function inspectFlowerDisclosures(browser, url, thread, evidence) {
     const current = opening.current;
     const interrupted = ['cancelled', 'interrupted', 'failed'].includes(current?.last_outcome) && opening.window.turn_content?.has_final_text === false;
     assert.ok(requests.every(request => request.op === 'reading_page' && (!request.parent.kind || interrupted && request.parent.kind === 'process' && request.parent.id === current.turn_id)));
-    return { page, requests, openingRequests: requests.length, nodes: opening.window.reading_page.nodes };
+    return { page, requests, openingRequests: requests.length, nodes: opening.window.reading_page.nodes, interruptedTurn: interrupted && current.turn_id };
   }
   try {
     const reader = await openClient(), other = await openClient();
+    if (reader.interruptedTurn) {
+      const selector = `[data-flower-turn-header=${JSON.stringify(reader.interruptedTurn)}] .flower-turn-summary-button`;
+      assert.equal(other.interruptedTurn, reader.interruptedTurn);
+      const button = reader.page.locator(selector);
+      assert.equal(await button.getAttribute('aria-expanded'), 'true');
+      await button.click();
+      assert.equal(await button.getAttribute('aria-expanded'), 'false');
+      assert.equal(await other.page.locator(selector).getAttribute('aria-expanded'), 'true');
+    }
     const candidates = reader.nodes.filter(node => node.key.kind === 'process' && node.tool_count > 1
-      && other.nodes.some(item => item.key.kind === 'process' && item.key.id === node.key.id)).sort((left, right) => right.tool_count - left.tool_count);
+      && node.turn_id !== other.interruptedTurn && other.nodes.some(item => item.key.kind === 'process' && item.key.id === node.key.id)).sort((left, right) => right.tool_count - left.tool_count);
     assert.ok(candidates.length, 'Both clients must own the same closed process');
     const openPage = async (key, button) => {
       const response = reader.page.waitForResponse(response => {
