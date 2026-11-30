@@ -86,6 +86,40 @@ it.each([
   expect(fullRead).not.toHaveBeenCalled();
 });
 
+it('previews and browses published files with the Desktop read-only filesystem adapter', async () => {
+  const seed = thread({ thread_id: 'desktop-files', messages: [] });
+  const id = 'tool:turn:file';
+  const target = { kind: 'file', path: '/workspace/output/report.txt', label: 'report.txt' };
+  const history = publishedTranscript(seed, [{ key: { kind: 'item', id }, revision: 1, created_at: '2026-11-30T00:00:00Z',
+    turn_id: 'turn', run_id: 'run', tool: { name: 'file_read', renderer: 'file', label: target.label, status: 'success', operation: 'read' } }], 0);
+  const loadMessageFile = vi.fn(async ({ path }: { path: string }) => new Blob([path], { type: 'text/plain' }));
+  const listWorkingDirectoryEntries = vi.fn(async ({ path }: { path: string }) => [{ name: 'second.txt', path: path + '/second.txt', isDirectory: false }]);
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, openMessageFile: undefined, listThreads: async () => [seed],
+    loadMessageFile, listWorkingDirectoryEntries,
+    getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: '/workspace', homePathAbs: '/workspace', defaultRootId: 'home',
+      roots: [{ id: 'home', label: 'Home', pathAbs: '/workspace', kind: 'home', permissions: { read: true, write: false } }] }),
+    loadActivityValue: async (_thread, input) => ({ thread_id: seed.thread_id, item_id: id, turn_id: 'turn', run_id: 'run', path: input.path, value: { target_refs: [target] } }),
+  }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id }, layout: true });
+  const row = () => root.querySelector<HTMLElement>(`[data-flower-activity-item-id="${id}"]`);
+  await waitFor(() => !!row());
+  await userEvent.click(root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!);
+  row()!.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!.focus();
+  const button = (title: string) => row()!.querySelector<HTMLButtonElement>(`button[title="${title}"]`);
+  await waitFor(() => !!button('Preview file') && !!button('Browse folder'));
+  expect(loadMessageFile).not.toHaveBeenCalled();
+  expect(listWorkingDirectoryEntries.mock.calls.some(([input]) => input.path === '/workspace/output')).toBe(false);
+  const previewText = () => document.querySelector('.flower-attachment-preview-text')?.textContent;
+  button('Preview file')!.click();
+  await waitFor(() => previewText() === target.path);
+  document.querySelector<HTMLButtonElement>('.flower-attachment-preview-window button[aria-label*="Close"]')!.click();
+  button('Browse folder')!.click();
+  const sibling = () => document.querySelector<HTMLButtonElement>('[role="dialog"] [role="option"][title="second.txt"]');
+  await waitFor(() => !!sibling());
+  await userEvent.dblClick(sibling()!);
+  await waitFor(() => previewText() === '/workspace/output/second.txt');
+  expect(loadMessageFile).toHaveBeenCalledTimes(2);
+});
+
 it('recovers from the read deadline, late responses, forbidden, missing, and corrupt images', async () => {
   const fixture = streamingFixture(3, 0);
   const current = fixture.current();

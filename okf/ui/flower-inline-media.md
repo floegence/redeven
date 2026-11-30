@@ -21,6 +21,8 @@ Assistant HTML, images and video use the reading column, including table preview
 ## Request lifecycle and thread ownership
 Published tool headings carry lightweight display facts. Pointer or keyboard interest and disclosure can request the selected revision's file targets. Expanding an image tool asynchronously loads its admitted snapshot. Selecting the thumbnail opens a floating preview. Its containing-folder action uses the separately confirmed filesystem target. Published media authorization checks the exact tool item in one bounded lookup. Multi-file edits expose actions beside each confirmed file.
 
+The file button previews the current filesystem version. Desktop uses the shared preview window and opens the containing directory in a read-only file picker where the reader can navigate and preview another file. Hover and keyboard focus fetch only target references. File contents and directory listings load on activation.
+
 One entry per rendered thread serves Markdown/Activity images. Children without trusted working directory cannot resolve against their parent's directory. Close/Escape restores only closing-window focus to a connected trigger, preserving navigation/composer focus.
 
 ## Resource and document boundaries

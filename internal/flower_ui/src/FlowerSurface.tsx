@@ -59,6 +59,7 @@ import {
   Button,
   ConfirmDialog,
   Dialog,
+  FileOpenPicker,
   DialogPlacementProvider,
   SurfaceFloatingLayer,
   SurfaceAnchoredLayer,
@@ -1041,6 +1042,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   let consumedSettingsFocusRequest = 0;
   const [contextSnapshotPreview, setContextSnapshotPreview] = createSignal<FlowerChatContextSnapshotPreview | null>(null);
   const [attachmentPreview, setAttachmentPreview] = createSignal<FlowerAttachmentPreviewSource | null>(null);
+  const [activityFolder, setActivityFolder] = createSignal<{ path: string; threadID: string; scope: string }>();
   const [workingDirectoryPickerOpen, setWorkingDirectoryPickerOpen] = createSignal(false);
   const [composerMoreOpen, setComposerMoreOpen] = createSignal(false);
   const [attachmentStateRevision, setAttachmentStateRevision] = createSignal(0);
@@ -9399,16 +9401,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     : entry.deliveryErrorCode === 'PLUGIN_WORKSPACE_UNAVAILABLE' ? copy().chat.pluginWorkspaceUnavailable
     : entry.deliveryError;
   const canonicalReferencePreviewAvailable = () => Boolean(props.adapter.openCanonicalReference || props.adapter.resolveCanonicalReference);
+  const openFilesystemFilePreview = (path: string, name: string, id: string) => {
+    const loadFile = props.adapter.loadMessageFile;
+    if (!loadFile) return;
+    captureSnapshotPreviewFocus();
+    setAttachmentPreview({ id, name, mimeType: '', load: signal => loadFile({ path, signal }) });
+  };
   const openQueuedPathPreview = async (
     target: Readonly<{ kind: 'file' | 'directory'; label: string; path: string }>,
     source: Omit<FlowerChatContextSnapshotPreview, 'title' | 'action'>,
   ) => {
     const selection = threadLoadSequence;
-    captureSnapshotPreviewFocus();
     if (target.kind === 'file' && props.adapter.loadMessageFile) {
-      setAttachmentPreview({ id: `reference:${source.thread_id}:${source.message_id}:${target.path}`, name: target.label,
-        mimeType: '', load: signal => props.adapter.loadMessageFile!({ path: target.path, signal }) });
+      openFilesystemFilePreview(target.path, target.label, `reference:${source.thread_id}:${source.message_id}:${target.path}`);
     } else if (target.kind === 'directory' && props.adapter.listWorkingDirectoryEntries) {
+      captureSnapshotPreviewFocus();
       const entries = await props.adapter.listWorkingDirectoryEntries({ path: target.path, showHidden: true });
       if (surfaceDisposed || selection !== threadLoadSequence) return;
       setContextSnapshotPreview({ ...source, title: target.label,
@@ -12113,8 +12120,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const pendingActivityFileOpens = new Set<string>();
+  const activityFolderCurrent = (folder: { threadID: string; scope: string }) => !surfaceDisposed && props.engaged !== false
+    && folder.threadID === selectedThreadID() && folder.scope === filesystemScopeKey();
+  createEffect(() => {
+    const folder = activityFolder();
+    if (folder && !activityFolderCurrent(folder)) setActivityFolder(undefined);
+  });
+  const previewActivityPath = (path: string) => openFilesystemFilePreview(path, basenameFromAbsolutePath(path),
+    JSON.stringify(['activity-file', filesystemScopeKey(), selectedThreadID(), path]));
   const openActivityFile = (action: FlowerActivityFileAction, preview: boolean) => {
-    if (selectedThreadDetailPending() || !action.path || !props.adapter.openMessageFile) return;
+    const path = normalizeAbsolutePath(action.path);
+    if (selectedThreadDetailPending() || !path) return;
+    if (!props.adapter.openMessageFile) {
+      if (preview) previewActivityPath(path);
+      else if (workingDirectoryPickerAvailable()) setActivityFolder({ path: action.target_kind === 'directory' ? path : path.slice(0, path.lastIndexOf('/')) || '/',
+        threadID: selectedThreadID(), scope: filesystemScopeKey() });
+      return;
+    }
     const key = JSON.stringify([action.path, preview, action.target_kind]);
     if (pendingActivityFileOpens.has(key)) return;
     pendingActivityFileOpens.add(key);
@@ -12130,15 +12152,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     action: Accessor<FlowerActivityFileAction | null>,
     attachmentTarget: Accessor<FlowerMessageAttachmentPreviewTarget | null> = () => null,
   ) => {
-    const targetPath = () => trimString(action()?.path);
+    const targetPath = () => normalizeAbsolutePath(action()?.path ?? '');
     const canPreview = () => Boolean(
       attachmentTarget()
-      || (action()?.can_preview && targetPath() && props.adapter.openMessageFile),
+      || (action()?.can_preview && targetPath() && (props.adapter.openMessageFile || props.adapter.loadMessageFile)),
     );
     const canBrowseDirectory = () => Boolean(
       action()?.can_browse_directory
       && targetPath()
-      && props.adapter.openMessageFile,
+      && (props.adapter.openMessageFile || (props.adapter.loadMessageFile && workingDirectoryPickerAvailable())),
     );
     const displayName = () => trimString(attachmentTarget()?.name) || trimString(action()?.display_name) || copy().chat.toolActivity.file;
     return (
@@ -16752,6 +16774,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         unavailableLabel={copy().chat.media.unavailable}
         onClose={() => setAttachmentPreview(null)}
       />
+      <Show when={activityFolder()} keyed>{folder => <FileOpenPicker open
+        initialPath={folder.path} scopeKey={folder.scope} copy={copy().filesystemPicker}
+        scrollViewportProps={props.filesystemScrollViewportProps}
+        title={copy().chat.toolActivity.browseFolder} confirmText={copy().chat.toolActivity.previewFile}
+        loadPathContext={async () => mapFilesystemPickerContext(await props.adapter.getWorkingDirectoryPathContext!(), () => copy().filesystemPicker)}
+        loadDirectory={async (path, options) => mapFilesystemPickerEntries(await props.adapter.listWorkingDirectoryEntries!({ path, showHidden: options.showHidden }))}
+        formatError={error => formatFilesystemPickerError(error, copy().filesystemPicker)}
+        onOpenChange={open => { if (!open) setActivityFolder(undefined); }}
+        onSelect={paths => { if (paths[0] && activityFolderCurrent(folder)) previewActivityPath(paths[0]); }}
+      />}</Show>
       <div ref={setIslandChatBody} class="flower-chat-main" data-flower-action-layout={bottomActionMode()} data-setup-welcome={showSetupWelcome() && !companionCollapsed() ? 'true' : undefined}>
         <div class="flower-chat-notices">
           <Show when={!selectedThreadLoadFailed() || unconfirmedStops().size > 0}>{workspaceSyncNotice()}</Show>
