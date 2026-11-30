@@ -1287,7 +1287,7 @@ func (a *Agent) handleGrantNotifyForConfig(ctx context.Context, payload json.Raw
 		parent = ctx
 	}
 	sessCtx, cancel := context.WithCancel(parent)
-	metaCopy.CloudSession = &session.CloudSessionLease{Lifetime: sessCtx}
+	metaCopy.CloudSession = &session.CloudSessionLease{Lifetime: sessCtx, Issuer: cfg.CloudOrigin}
 	a.sessions[channelID] = &activeSession{
 		cancel:         cancel,
 		meta:           metaCopy,

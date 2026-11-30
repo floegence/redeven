@@ -10,7 +10,10 @@ import (
 // LocalEntryLease is process-local and has no wire or durable representation.
 type LocalEntryLease struct{ Current func() bool }
 
-type CloudSessionLease struct{ Lifetime context.Context }
+type CloudSessionLease struct {
+	Lifetime context.Context
+	Issuer   string
+}
 
 // Meta is the authoritative session metadata delivered by the Redeven control plane over the direct control channel.
 //

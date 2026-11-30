@@ -20287,15 +20287,15 @@
         "title": "Runtime access sessions",
         "type": "Security Contract"
       },
-      "body_length": 2795,
+      "body_length": 3072,
       "summary": "Runtime accessgate alone owns validity/revocation. EnvAppShell binds remote access readiness to the exact connected client after access.status/access.resume succeeds. Each replacement channel must confirm access independently; late success or failure from a retired channel cannot authorize or disconnect its replacement.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Session authority and lifetime\nThe gate alone decides channel authorization when registering the channel and its lifetime cancellation callback under one lock. Callers supply verified private-management identity or an ordinary login session ID, never an `unlocked` assertion.\n\nRuntime restart clears in-memory sessions and incomplete operations; it preserves committed authentication state.\n\nRemote Terminal catalogs consume the shell's channel-specific readiness. On local direct connections, the carrier can accept an RPC before Runtime finishes registering the channel. Local Env RPCs wait for that channel's successful host activation, independently of plugin readiness, then run the usual per-request access and permission checks. A canceled handler or failed activation does not dispatch business work. The first catalog read completes on the same connection without user refresh or replay.\n\n## Browser Cookie scope and continuity\nLocal UI alone issues, reads and clears `redeven_local_access_\u003chttp|https\u003e_\u003cport\u003e`. Forwarded headers cannot select the scope.\n\nOnly an incorrect password or factor produces input validation feedback; transport failures and cooldowns retain their own messages.\n\n## Desktop consumption and forwarding\nDesktop Flower retains the complete Runtime-issued access-cookie `name=value` pair and returns it unchanged. It never derives the name from a bridge or forwarded client port.\n\nNo upstream platform capability changes are required for this product authentication policy.",
-          "char_count": 1508
+          "body": "## Session authority and lifetime\nThe gate alone decides channel authorization when registering the channel and its lifetime cancellation callback under one lock. Callers supply verified private-management identity or an ordinary login session ID, never an `unlocked` assertion.\n\nRuntime restart clears in-memory sessions and incomplete operations; it preserves committed authentication state.\n\nLocal application admission restores the local route marker after validating the stored lease. Private host attribution still comes from the live acquisition. Cloud session leases and their issuing origin belong to the Runtime process and are excluded from the wire contract.\n\nRemote Terminal catalogs consume the shell's channel-specific readiness. On local direct connections, the carrier can accept an RPC before Runtime finishes registering the channel. Local Env RPCs wait for that channel's successful host activation, independently of plugin readiness, then run the usual per-request access and permission checks. A canceled handler or failed activation does not dispatch business work. The first catalog read completes on the same connection without user refresh or replay.\n\n## Browser Cookie scope and continuity\nLocal UI alone issues, reads and clears `redeven_local_access_\u003chttp|https\u003e_\u003cport\u003e`. Forwarded headers cannot select the scope.\n\nOnly an incorrect password or factor produces input validation feedback; transport failures and cooldowns retain their own messages.\n\n## Desktop consumption and forwarding\nDesktop Flower retains the complete Runtime-issued access-cookie `name=value` pair and returns it unchanged. It never derives the name from a bridge or forwarded client port.\n\nNo upstream platform capability changes are required for this product authentication policy.",
+          "char_count": 1785
         },
         {
           "id": "boundaries",
@@ -26310,5 +26310,5 @@
       ]
     }
   ],
-  "source_sha256": "53b868b64665bcb8612309f7afc011a7fe01b7662f1a317a3fab3794399b5fe1"
+  "source_sha256": "af39d2c3e2ceaf121b24334459113723e21ba1185380d364d9f4e403f9352d33"
 }

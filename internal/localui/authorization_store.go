@@ -935,6 +935,7 @@ func (store *localAuthorizationStore) bindingByQuery(predicate string, arg strin
 	}
 	var hash [sha256.Size]byte
 	copy(hash[:], hashBytes)
+	secret.Binding.Meta.LocalAppSession = true
 	return pendingDirect{entryScope: secret.Binding.EntryScope, externalOrigin: externalOrigin, pluginCredentialHash: hash, accessSessionID: secret.Binding.AccessSessionID, initExpireAtUnixS: secret.Binding.InitExpireAtUnixS, meta: secret.Binding.Meta, traceID: secret.Binding.TraceID, connectArtifactIssuedAtMs: secret.Binding.ConnectArtifactIssuedAtMs}, storedChannel, true
 }
 

@@ -16,6 +16,8 @@ The gate alone decides channel authorization when registering the channel and it
 
 Runtime restart clears in-memory sessions and incomplete operations; it preserves committed authentication state.
 
+Local application admission restores the local route marker after validating the stored lease. Private host attribution still comes from the live acquisition. Cloud session leases and their issuing origin belong to the Runtime process and are excluded from the wire contract.
+
 Remote Terminal catalogs consume the shell's channel-specific readiness. On local direct connections, the carrier can accept an RPC before Runtime finishes registering the channel. Local Env RPCs wait for that channel's successful host activation, independently of plugin readiness, then run the usual per-request access and permission checks. A canceled handler or failed activation does not dispatch business work. The first catalog read completes on the same connection without user refresh or replay.
 
 ## Browser Cookie scope and continuity
