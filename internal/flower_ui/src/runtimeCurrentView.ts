@@ -46,11 +46,12 @@ function runtimeInteractionIdentity(interaction: FlowerRuntimeInteraction): Runt
   return { turnID, runID };
 }
 
-function runtimeItemIdentity(item: PresentationItem): RuntimeExecutionIdentity {
+function runtimeItemIdentity(item: PresentationItem, origin: 'live' | 'reading'): RuntimeExecutionIdentity {
   const itemID = trim(item.id);
   const turnID = trim(item.turn_id);
   const runID = trim(item.run_id);
-  if (!itemID || (item.kind !== 'goal' && (!turnID || !runID))) {
+  const threadOwned = item.kind === 'goal' || origin === 'reading' && (item.kind === 'user' || item.kind === 'assistant');
+  if (!itemID || Boolean(turnID) !== Boolean(runID) || !turnID && !threadOwned) {
     throw new Error('Flower contract error: current item requires exact id, turn_id, and run_id.');
   }
   if (item.interaction) {
@@ -242,16 +243,16 @@ function activityBlock(base: MessageOwner, view: MessageControls, item: Presenta
 
 export function runtimeMessages(base: FlowerThreadSnapshot, view: FlowerRuntimeCurrentView): readonly FlowerChatMessage[] {
   const previews = flowerCurrentToolCallPreviews(view);
-  return projectFlowerMessageItems(base, view.items ?? [], { interactions: view.interactions, tool_call_previews: previews });
+  return projectFlowerMessageItems(base, view.items ?? [], 'live', { interactions: view.interactions, tool_call_previews: previews });
 }
 
-export function projectFlowerMessageItems(base: MessageOwner, items: readonly PresentationItem[], view: MessageControls = {}): readonly FlowerChatMessage[] {
+export function projectFlowerMessageItems(base: MessageOwner, items: readonly PresentationItem[], origin: 'live' | 'reading', view: MessageControls = {}): readonly FlowerChatMessage[] {
   const previews = view.tool_call_previews ?? [];
   const matchedCalls = new Set<string>();
   const messages: FlowerChatMessage[] = [];
   const seenItemIDs = new Set<string>();
   for (const item of items) {
-    const identity = runtimeItemIdentity(item);
+    const identity = runtimeItemIdentity(item, origin);
     const itemID = trim(item.id);
     if (!itemID || seenItemIDs.has(itemID)) continue;
     seenItemIDs.add(itemID);
@@ -302,7 +303,7 @@ export function projectFlowerMessageItems(base: MessageOwner, items: readonly Pr
       continue;
     }
     messages.push({
-      id: itemID, thread_id: base.thread_id, turn_id: identity.turnID, run_id: identity.runID,
+      id: itemID, thread_id: base.thread_id, ...(identity.turnID ? { turn_id: identity.turnID, run_id: identity.runID } : {}),
       role: item.kind === 'user' || item.kind === 'steering' ? 'user' : 'assistant',
       ...(item.rule_sources?.length ? { rule_sources: item.rule_sources } : {}),
       ...(item.steering ? { steering: item.steering } : {}), content: String(item.text ?? ''),

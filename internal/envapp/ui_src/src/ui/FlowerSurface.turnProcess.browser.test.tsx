@@ -7,6 +7,7 @@ import type { FlowerLiveStreamEnvelope, FlowerParentEvent, FlowerRuntimeCurrentV
 import { canonicalProcessFixture } from '../../../../flower_ui/src/flowerCanonicalProcess.testFixture';
 import { readingIdentity, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { openPublishedProcess } from './FlowerSurface.publishedProcess.testFixture';
+import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import { parentProcessEvents, parentProcessPage } from '../../../../flower_ui/src/flowerParentEventProcess.testFixture';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
@@ -14,6 +15,84 @@ import type { FlowerSurfaceCopy } from '../../../../flower_ui/src/copy';
 import { SUPPORTED_LOCALES } from './i18n/localeMeta';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import { adapter, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+
+it('opens the latest stopped turn at its last progress while older stops and tool groups stay closed', async () => {
+  await page.viewport(1280, 800);
+  const seed = thread({ thread_id: 'interrupted-tail', messages: [] });
+  const timestamp = '2026-11-29T10:00:00Z';
+  const outline = (id: string): ReadingNode => ({ key: { kind: 'process', id }, turn_id: id, run_id: `${id}-run`, revision: 1, created_at: timestamp });
+  const earlier = outline('earlier');
+  const latest = outline('latest');
+  const progress: ReadingNode[] = Array.from({ length: 45 }, (_, index) => ({ ...latest, key: { kind: 'item', id: `progress-${index}` },
+    item: { kind: 'assistant', text: `Recorded progress step ${index + 1}.`, canonical_ordinal: index + 1 } }));
+  const group: ReadingNode = { ...latest, key: { kind: 'sequence', id: 'latest-tools' }, tool_count: 3500 };
+  const stopped = (run_id: string) => ({ run_id, started_at: timestamp, ended_at: timestamp, outcome: 'cancelled' as const,
+    cancellation_source: 'runtime_shutdown', elapsed_ms: 0, work_duration_ms: 0, waiting_ms: 0 });
+  const history = publishedTranscript(seed, [earlier, latest], 0, { turnContent: { latest_assistant_item_id: 'progress-44', has_final_text: false }, current: { turn_id: latest.turn_id, run_id: latest.run_id, activity: 'idle', last_outcome: 'cancelled' },
+    turns: { earlier: stopped('earlier-run'), latest: stopped('latest-run') }, children: new Map([['latest', [...progress, group]]]) });
+  const peer = thread({ thread_id: 'peer', messages: [] });
+  const other = publishedTranscript(peer, [], 0);
+  const surface = { ...adapter(), ...history, listThreads: async () => [seed, peer], loadHistory: (...args: Parameters<typeof history.loadHistory>) =>
+    (args[0] === peer.thread_id ? other : history).loadHistory(...args) };
+  const focus = { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } };
+  const root = renderSurfaceWithAdapterProps(surface, focus);
+  root.style.height = '780px';
+  const toggle = (id: string) => root.querySelector<HTMLButtonElement>(`[data-flower-turn-header="${id}"] button`);
+  await waitFor(() => !!toggle('latest'));
+  await expect.poll(() => toggle('latest')?.getAttribute('aria-expanded')).toBe('true');
+  await waitFor(() => root.innerText.includes('Recorded progress step 45.'));
+  const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const lastProgress = root.querySelector<HTMLElement>('[data-flower-message-id="progress-44"]')!;
+  await expect.poll(() => {
+    const bounds = viewport.getBoundingClientRect(), message = lastProgress.getBoundingClientRect();
+    return message.height > 0 && message.top >= bounds.top && message.bottom <= bounds.bottom;
+  }).toBe(true);
+  expect(toggle('earlier')?.getAttribute('aria-expanded')).toBe('false');
+  expect(root.querySelector('.flower-tool-sequence-toggle')?.getAttribute('aria-expanded')).toBe('false');
+  expect(history.reading.page.mock.calls.map(([, request]) => [request.parent, request.direction, request.cursor?.anchor.id])).toEqual([[latest.key, 'before', undefined]]);
+  toggle('latest')!.click();
+  expect(toggle('latest')?.getAttribute('aria-expanded')).toBe('false');
+  expect(root.innerText).not.toContain('Recorded progress step 45.');
+  root.querySelector<HTMLButtonElement>('[data-thread-id="peer"] button')!.click();
+  await waitFor(() => other.loadHistory.mock.calls.length > 0 && !toggle('latest'));
+  root.querySelector<HTMLButtonElement>('[data-thread-id="interrupted-tail"] button')!.click();
+  await waitFor(() => !!toggle('latest'));
+  expect(toggle('latest')?.getAttribute('aria-expanded')).toBe('false');
+  expect(history.reading.page).toHaveBeenCalledTimes(1);
+  const reader = renderSurfaceWithAdapterProps(surface, focus);
+  reader.style.height = '780px';
+  await waitFor(() => reader.innerText.includes('Recorded progress step 45.'));
+  expect(reader.querySelector('[data-flower-turn-header="latest"] button')?.getAttribute('aria-expanded')).toBe('true');
+  expect(toggle('latest')?.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('seeks directly to stopped progress across a root boundary and hundreds of later tool groups', async () => {
+  await page.viewport(1280, 800);
+  const seed = thread({ thread_id: 'stopped-behind-receipts', messages: [] });
+  const base = { turn_id: 'stopped', run_id: 'run', revision: 1, created_at: '2026-11-29T10:00:00Z' };
+  const turn: ReadingNode = { ...base, key: { kind: 'process', id: 'stopped' } };
+  const progress: ReadingNode = { ...base, key: { kind: 'item', id: 'last-text' }, item: { kind: 'assistant', canonical_ordinal: 2, text: 'Found the source of the missing message.' } };
+  const trailing: ReadingNode[] = Array.from({ length: 400 }, (_, index) => ({ ...base, key: { kind: 'sequence', id: `group-${index}` }, tool_count: 8 }));
+  const unowned: ReadingNode[] = Array.from({ length: 200 }, (_, index) => ({ revision: 1, created_at: base.created_at, key: { kind: 'item', id: `note-${index}` },
+    item: { kind: 'user', canonical_ordinal: 405 + index, text: `Note ${index}` } }));
+  const history = publishedTranscript(seed, [turn, ...unowned], 161, { turnContent: { latest_assistant_item_id: progress.key.id, has_final_text: false },
+    current: { activity: 'idle', last_outcome: 'interrupted', turn_id: 'stopped', run_id: 'run' },
+    turns: { stopped: { run_id: 'run', started_at: base.created_at, ended_at: base.created_at, outcome: 'interrupted', elapsed_ms: 0, work_duration_ms: 0, waiting_ms: 0 } },
+    children: new Map([['stopped', [progress, ...trailing]]]) });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), ...history, listThreads: async () => [seed] }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '780px';
+  const viewport = () => root.querySelector<HTMLElement>('.flower-chat-transcript');
+  await expect.poll(() => {
+    const content = root.querySelector<HTMLElement>('[data-flower-message-id="last-text"]');
+    const bounds = viewport()?.getBoundingClientRect(), message = content?.getBoundingClientRect();
+    return !!bounds && !!message?.height && message.top >= bounds.top - 1 && message.bottom <= bounds.bottom + 1 && content?.innerText.includes(progress.item!.text!);
+  }).toBe(true);
+  expect(root.querySelector('[data-flower-turn-header="stopped"] button')?.getAttribute('aria-expanded')).toBe('true');
+  const requests = history.reading.page.mock.calls.map(([, request]) => request);
+  expect(requests.some(request => !request.parent.kind && request.start_at?.id === turn.key.id)).toBe(true);
+  expect(requests.some(request => request.parent.id === turn.key.id && request.start_at?.id === progress.key.id)).toBe(true);
+  expect(requests.every(request => request.parent.kind !== 'sequence' && !request.cursor)).toBe(true);
+});
 
 const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none' }) => Promise<void> };
 const turn = (changes: Partial<FlowerRuntimeTurn> = {}): FlowerRuntimeTurn => ({

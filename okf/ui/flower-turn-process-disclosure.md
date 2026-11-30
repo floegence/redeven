@@ -13,13 +13,13 @@ Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, interme
 
 ## Facts and eligibility
 
-[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions; retain answer, identity and timing through reads. Unknown prose stays visible. Total elapsed includes waiting; terminal tooltip gives work/wait with at most two nonzero units. Thinking-only work has its own toggle. Historical process starts folded, including turns with interleaved user responses. Paging and viewport visibility are not disclosure choices. The request and final output stay visible. Count only complete membership/events/boundaries; [sequences](flower-tool-sequences.md) fold independently.
+[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions. Each published turn owns a single disclosure covering its request, subsequent user input, assistant output, tool groups, compactions and terminal status. Messages owned by the thread itself stay in journal order at the root. The elapsed time includes waiting and appears once. Its tooltip gives work and wait time with at most two nonzero units. [Tool sequences](flower-tool-sequences.md) and thinking retain their own disclosure controls.
 
 After continuation the original outcome itself opens available historical details in the same quiet style as [active recovery](flower-failure-recovery.md#contract), without a second warning or stale retry. Open reads only the exact authorized execution without changing timeline geometry. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors. A new running turn does not mean the failed turn completed.
 
 ## Ownership
 
-Admission displays noninteractive preparing/running/retrying/finalizing/waiting header before output. Announce status, not ticks. Exact terminal end/outcome enables toggle and one automatic process/intermediate fold, including failure/cancel/interruption; preserve final/trailing output. Focus/selection/gesture/details/open thinking/away-tail inspection permanently protects automatic fold. Capture unaffected anchor. Explicit choices persist through paging/reconnect/regrouping; only disclosure/navigation reopens. Retain inert folded content/offsets. Hosts share rendering, not scroll owners.
+On a fresh open, historical turns start collapsed. When the latest run stops, fails or is interrupted before delivering final text, open that turn and show its last readable progress. Floret's opening supplies the run's final-text status and last readable item key. Fetch bounded sibling pages by key even when the turn lies outside the initial root page. When progress consists solely of tools, show the direct-child titles. A returning client restores its reading anchor and manual choices. Publishing a final reply preserves the open turn and its visible answer. Each client owns disclosure, scroll and selection. The read receipt is global.
 
 ## Placement and motion
 
@@ -29,9 +29,9 @@ Each historical turn has one disclosure and one elapsed time. Its children retai
 
 Following Latest inside the current execution reads the newest page of its open process on publication. Match both the turn and the run. A paused reader keeps their page. Manual expansion of a historical process starts at its first page. Each client owns those choices. Presented, complete assistant prose advances the global read receipt.
 
-Place after loaded request or before first response regardless of membership; prepend moves the same header with focus/choice. Engine owns cross-run supersession; Goals are turn-owned, finals run-owned. Preserve confirmed prefix and replace overlapping classification without history reads. Order by canonical Path, not timestamps.
+Place the published turn at its first member in journal order. Prepending pages preserves its identity, focus and disclosure. Floret owns supersession across runs. Goals belong to the turn and final text belongs to its run.
 
-Fixed one-line status/time/details with tabular digits. Followed 260 ms folds keep finals mounted and align real bottom before paint, no stale/synthetic offset; paused/manual folds preserve anchor/temporary room outside Latest distance. User input cancels follow. Outer fold adopts interrupted nested geometry/opacity and owns prose release; reversal preserves preferences.
+Use a single line for status, time and counts with tabular digits. A manual fold preserves the reader's anchor. Upward scrolling or a text selection pauses following. Returning to Latest restores the real tail and resumes following new content.
 
 Fresh label fades 0.68→1 in 180 ms, later 0.88→1 in 160 ms. One readable JSX node/opacity animation through wrapper/button; fast completion joins it. No clipping/blank/overlap; controls/geometry immediate. Ticks never replay. History/reconnect/restoration/urgent/reduced motion immediate; hide/input settles.
 
@@ -45,7 +45,7 @@ Use 13 px/20 px labels and quiet color. A historical failure with readable detai
 
 # Boundaries
 
-Disclosure is ephemeral. User/final rows keep order/mounts; settled answers retain ownership across runs and reopen fully. Summaries/events cannot hide pending controls.
+Disclosure is local presentation state. Expanding a turn reads its direct children in pages. Expanding a tool group reads its members. Opening a tool reads that call's selected details. Pending controls keep their own action surface.
 
 # Evidence
 

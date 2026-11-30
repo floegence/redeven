@@ -12,7 +12,7 @@ export type ReadingNode = Readonly<{
     canonical_ordinal: number; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
     final?: boolean; deferred?: Readonly<{ sha256: string; sources?: number; attachments?: number; references?: number; context?: number; interaction?: boolean; goal?: boolean; steering?: boolean }>;
   }>;
-  tool?: Readonly<{ name: string; label?: string; description?: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string; operation?: string;
+  tool?: Readonly<{ name: string; label?: string; description?: string; target_url?: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string; operation?: string;
     goal?: Readonly<{ operation: 'review' | 'set' | 'delete'; applied: boolean; version: number; outcome?: 'continue' | 'blocked' | 'completed' }> }>;
   receipt?: FlowerParentEvent;
   compaction?: Readonly<{ step?: number; phase: string; status: 'running' | 'compacted' | 'failed' | 'cancelled' | 'noop'; tokens_before?: number; tokens_after_estimate?: number }>;
@@ -223,6 +223,39 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     } finally { if (navigation === control) navigation = undefined; }
   }
 
+  async function openInterrupted(page: ReadingPage, execution: ReadingExecution, assistantID?: string) {
+    interruptNavigation();
+    const control = new AbortController();
+    navigation = control;
+    const process: ReadingKey = { kind: 'process', id: execution.turn_id };
+    const text: ReadingKey | undefined = assistantID ? { kind: 'item', id: assistantID } : undefined;
+    const pageAt = async (parent: ReadingKey, direction: Direction, owner?: Siblings, start?: ReadingKey, initial?: ReadingPage) => {
+      const request: ReadingRequest = { parent, direction, generation: page.generation, limit: 40, start_at: start };
+      const result = initial ?? await load(request, control.signal);
+      control.signal.throwIfAborted();
+      const list = siblings(owner);
+      receive(list, request, result, page.generation);
+      if (start) list[direction === 'before' ? 'after' : 'before'] = { start_at: start };
+      return list;
+    };
+    try {
+      let root = await pageAt(readingRoot, 'before', undefined, undefined, page);
+      if (!root.rows.some(row => sameKey(row.key, process))) root = await pageAt(readingRoot, 'before', undefined, process);
+      if (!root.rows.some(row => sameKey(row.key, process) && row.turn_id === execution.turn_id && row.run_id === execution.run_id)) throw new Error('Invalid interrupted turn.');
+      let children = await pageAt(process, 'before', root);
+      if (text && !children.rows.some(row => sameKey(row.key, text))) children = await pageAt(process, 'after', root, text);
+      if (text && !children.rows.some(row => sameKey(row.key, text) && row.run_id === execution.run_id && row.turn_id === execution.turn_id && row.item?.kind === 'assistant')) throw new Error('Invalid interrupted text.');
+      control.signal.throwIfAborted();
+      beforePublish();
+      for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); }
+      opened = new Map([[readingIdentity(readingRoot), root], [readingIdentity(process), children]]);
+      automaticallyOpened.add(readingIdentity(process));
+      generation = page.generation;
+      leaf = page.leaf_id;
+      changed();
+    } finally { if (navigation === control) navigation = undefined; }
+  }
+
   async function refresh(followLatest = false, active?: ReadingExecution, tailPage?: ReadingPage) {
     if (disposed || !generation || navigation || [...opened.values()].some(list => list.pending)) return false;
     refreshing?.abort();
@@ -377,6 +410,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     refresh,
     latest,
     reveal,
+    openInterrupted,
     formatText(parent: ReadingKey, node: ReadingNode) {
       const list = opened.get(readingIdentity(parent));
       const range = node.textRange;
@@ -455,6 +489,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     loadedTailRevision: () => loadedTailRevision,
     ready: () => opened.get(readingIdentity(readingRoot))?.initialized === true,
     rows: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.rows ?? [],
+    publishedInputs: () => Array.from(opened.values()).flatMap(list => list.rows.filter(row => row.item?.kind === 'user' || row.item?.kind === 'steering')),
     turn: (parent: ReadingKey, id: string) => opened.get(readingIdentity(parent))?.turns.get(id),
     loading: (parent: ReadingKey) => Boolean(opened.get(readingIdentity(parent))?.pending),
     expanded: (key: ReadingKey) => container(key) && opened.has(readingIdentity(key)),
@@ -494,9 +529,6 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       return list.initialized ? Promise.resolve() : read(key, direction);
     },
     close,
-    settle(key: ReadingKey, protectedContent: () => boolean) {
-      if (automaticallyOpened.delete(readingIdentity(key)) && !protectedContent()) close(key, false);
-    },
     dispose() {
       disposed = true;
       interruptNavigation();

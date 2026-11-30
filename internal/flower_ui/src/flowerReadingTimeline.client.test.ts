@@ -1,4 +1,4 @@
-import { createComponent, createSignal } from 'solid-js';
+import { createComponent, createEffect, createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { expect, it, vi } from 'vitest';
 import { DEFAULT_FLOWER_SURFACE_COPY } from './copy';
@@ -6,19 +6,24 @@ import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { createFlowerReadingDocument, readingRoot, type ReadingKey, type ReadingNode, type ReadingPage } from './flowerReadingDocument';
 import { createFlowerScrollTailController } from './flowerScrollTail';
 
-it.each(['following', 'reading', 'focus', 'manual'] as const)('settles an automatically opened process once while protecting %s', async mode => {
+it.each(['following', 'reading', 'focus', 'manual'] as const)('keeps the delivered final reply visible through completion while %s', async mode => {
   const mount = document.body.appendChild(document.createElement('div'));
   const [revision, notify] = createSignal(0);
   const execution = { turn_id: 'turn', run_id: 'run' };
   const row = { key: { kind: 'process' as const, id: 'process' }, ...execution, created_at: '2026-01-01T00:00:00Z', revision: 1 };
   let finished = false;
   const model = createFlowerReadingDocument('test', async ({ parent }) => ({ thread_id: 'test', parent, generation: 1, leaf_id: finished ? 'done' : 'work', nodes: parent.kind ? [
-    { key: { kind: 'item' as const, id: 'detail' }, created_at: row.created_at, revision: 1 }] : [row],
+    { key: { kind: 'item' as const, id: 'detail' }, created_at: row.created_at, revision: finished ? 2 : 1,
+      item: { kind: 'assistant', canonical_ordinal: 2, text: finished ? 'Delivered final reply' : 'Progress', final: finished } }] : [row],
     turns: parent.kind ? undefined : { turn: { ...execution, started_at: row.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
       ...(finished ? { ended_at: row.created_at, outcome: 'completed' as const } : {}) } } }), () => notify(value => value + 1));
   const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
   const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll, activeExecution: execution, copy: DEFAULT_FLOWER_SURFACE_COPY.chat,
-    renderNode: () => document.createElement('button') }), mount);
+    renderNode: (_parent, node) => {
+      const button = document.createElement('button');
+      createEffect(() => { button.textContent = node().item?.text ?? ''; });
+      return button;
+    } }), mount);
   try {
     await model.read(readingRoot, 'before');
     await vi.waitFor(() => expect(model.rows(row.key)).toHaveLength(1));
@@ -28,36 +33,44 @@ it.each(['following', 'reading', 'focus', 'manual'] as const)('settles an automa
     if (mode === 'manual') { header.click(); header.click(); await vi.waitFor(() => expect(model.rows(row.key)).toHaveLength(1)); }
     finished = true;
     await model.refresh(scroll.followingLatest(), execution);
-    expect(model.expanded(row.key)).toBe(mode !== 'following');
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(mount.textContent).toContain('Delivered final reply');
     scroll.startFollowing(); header.blur();
     await model.refresh(true);
-    expect(model.expanded(row.key)).toBe(mode !== 'following');
+    expect(mount.textContent).toContain('Delivered final reply');
   } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
 });
 
-it('shows terminal timing and offers failure details without fetching a folded process', async () => {
+it('only mounts turn contents and failure details inside the open disclosure', async () => {
   const mount = document.body.appendChild(document.createElement('div'));
   const [revision, notify] = createSignal(0);
   const calls: ReadingKey[] = [];
-  const key: ReadingKey = { kind: 'process', id: 'process' };
+  const key: ReadingKey = { kind: 'process', id: 'turn' };
   const copy = DEFAULT_FLOWER_SURFACE_COPY.chat;
   const model = createFlowerReadingDocument('test', async request => {
     calls.push(request.parent);
     return { thread_id: 'test', generation: 1, leaf_id: 'leaf', parent: request.parent,
-      nodes: [{ key, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T00:00:00Z' }],
+      nodes: (request.parent.kind ? ['question', 'compression', 'command', 'reply'].map(id => ({ kind: 'item' as const, id })) : [key]).map(key => ({ key, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T00:00:00Z' })),
       turns: { turn: { run_id: 'run', started_at: '2026-11-29T00:00:00Z', ended_at: '2026-11-29T00:02:38Z', outcome: 'failed', has_failure: true, elapsed_ms: 158000, waiting_ms: 20000, work_duration_ms: 138000 } } };
   }, () => notify(value => value + 1));
   const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
   const diagnose = vi.fn((turn: string, run: string) => `${turn}/${run}`);
-  const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll, copy, renderNode: () => null, renderFailure: diagnose }), mount);
+  const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll, copy, renderNode: (_, node) => node().key.id, renderFailure: diagnose }), mount);
   try {
     await model.read(readingRoot, 'before');
     const button = mount.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
     expect(button.textContent).toContain(copy.turnProcess.total([copy.turnProcess.minute(2), copy.turnProcess.second(38)].join(' ')));
     expect(button.title).toContain(copy.turnProcess.second(20));
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(mount.textContent).toContain('turn/run');
+    expect(diagnose).not.toHaveBeenCalled();
     expect(calls).toEqual([readingRoot]);
+    button.click();
+    await vi.waitFor(() => expect(mount.textContent).toContain('questioncompressioncommandreply'));
+    expect(mount.textContent).toContain('turn/run');
+    button.click();
+    expect(mount.querySelectorAll('[data-flower-turn-header]')).toHaveLength(1);
+    expect(mount.textContent).not.toMatch(/turn\/run|question|compression|command|reply/);
+    expect(calls).toEqual([readingRoot, key]);
   } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
 });
 
@@ -118,6 +131,7 @@ it('continues on the same visible root boundary after a short page without openi
   const root = mount.appendChild(document.createElement('div'));
   const rect = { top: 0, bottom: 500, height: 500, left: 0, right: 800, width: 800, x: 0, y: 0, toJSON: () => ({}) };
   const geometry = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect);
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('IntersectionObserver', class {
     constructor(private callback: IntersectionObserverCallback) {}
     observe(target: Element) { this.callback([{ target, isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver); }

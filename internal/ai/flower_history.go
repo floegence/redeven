@@ -68,6 +68,7 @@ type FlowerHistoryWindow struct {
 	FoldedRanges         []flruntime.ThreadItemRange                                                 `json:"folded_ranges,omitempty"`
 	OpeningPage          *flowerOpeningPage                                                          `json:"opening_page,omitempty"`
 	ReadingPage          *flowerNodePage                                                             `json:"reading_page,omitempty"`
+	TurnContent          *flruntime.ThreadReadingTurnContent                                         `json:"turn_content,omitempty"`
 	ReadingGeneration    int64                                                                       `json:"reading_generation,omitempty"`
 	PublicationRevision  int64                                                                       `json:"publication_revision,omitempty"`
 	ControlContinuations map[flruntime.ThreadReadingControlSet]*flruntime.ThreadReadingControlCursor `json:"control_continuations,omitempty"`

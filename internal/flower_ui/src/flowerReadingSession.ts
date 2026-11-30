@@ -1,6 +1,15 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { readingIdentity, createFlowerReadingDocument, type FlowerReadingTransport, type ReadingChoices, type ReadingExecution, type ReadingKey, type ReadingPage } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
+import type { FlowerRuntimeCurrentView } from './contracts/flowerSurfaceContracts';
+
+function interruptedOpeningTurn(page: ReadingPage, current: FlowerRuntimeCurrentView) {
+  const { thread_id, turn_id, run_id, activity, last_outcome } = current;
+  if (thread_id !== page.thread_id || !turn_id || !run_id || activity === 'active') return;
+  if (last_outcome !== 'cancelled' && last_outcome !== 'interrupted' && last_outcome !== 'failed') return;
+  const content = current.window?.turn_content;
+  if (content && !content.has_final_text) return { execution: { turn_id, run_id }, assistantID: content.latest_assistant_item_id };
+}
 
 function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
   if (!viewport) return false;
@@ -32,7 +41,8 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved);
     onCleanup(() => { retired = true; document.dispose(); });
     setFailure(undefined);
-    return { threadID, document, api, opening: undefined as ReadingPage | undefined, preparing: false, observed: '', pending: '', refreshing: false, restored: false, prepared: Boolean(saved) };
+    return { threadID, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
+      preparing: false, observed: '', pending: '', refreshing: false, restored: false, prepared: Boolean(saved) };
   });
   const remember = () => {
     const owner = current(), viewport = scroll.viewport();
@@ -53,12 +63,12 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     if (bookmarks.size > 12) bookmarks.delete(bookmarks.keys().next().value!);
   };
   const restorePosition = () => {
-    const owner = current(), viewport = scroll.viewport(), anchor = owner && bookmarks.get(owner.threadID)?.anchor;
+    const owner = current(), viewport = scroll.viewport(), anchor = owner && (bookmarks.get(owner.threadID)?.anchor ?? (owner.initialAnchor && { key: owner.initialAnchor, offset: 16 }));
     if (!owner?.prepared || owner.restored || !viewport || !anchor) return false;
     const row = viewport.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(anchor.key))}"]`);
     if (!row || !row.getBoundingClientRect().height) return false;
-    scroll.stopFollowing(); scroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + anchor.offset);
     owner.restored = true;
+    scroll.stopFollowing(); scroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + anchor.offset);
     return true;
   };
   const open = async () => {
@@ -67,7 +77,15 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const bookmark = bookmarks.get(owner.threadID);
     owner.preparing = true;
     try {
-      if (!owner.document.ready() && owner.opening) owner.document.acceptOpening(owner.opening);
+      const interrupted = owner.interruptedTurn;
+      if (!owner.document.ready() && owner.opening) {
+        const process = interrupted && { kind: 'process' as const, id: interrupted.execution.turn_id };
+        if (interrupted && process && !bookmark?.anchor && !bookmark?.choices.collapsed.includes(readingIdentity(process))) {
+          await owner.document.openInterrupted(owner.opening, interrupted.execution, interrupted.assistantID);
+          if (current() !== owner) return;
+          if (interrupted.assistantID) owner.initialAnchor = { kind: 'item', id: interrupted.assistantID };
+        } else owner.document.acceptOpening(owner.opening);
+      }
       owner.opening = undefined;
       if (bookmark?.anchor) await owner.document.reveal(bookmark.anchor.key, owner.api.locate);
       if (current() !== owner) return;
@@ -78,7 +96,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     catch (error) { if (current() === owner) setFailure(error); }
     finally { owner.preparing = false; }
   };
-  const acceptOpening = (page: ReadingPage) => {
+  const acceptOpening = (page: ReadingPage, snapshot: FlowerRuntimeCurrentView) => {
     const owner = current();
     if (!owner || owner.threadID !== page.thread_id) return;
     if (owner.prepared) {
@@ -91,6 +109,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       return;
     }
     owner.opening = page;
+    owner.interruptedTurn = interruptedOpeningTurn(page, snapshot);
     if (!owner.prepared) void open();
   };
   async function synchronize(owner: NonNullable<ReturnType<typeof current>>) {

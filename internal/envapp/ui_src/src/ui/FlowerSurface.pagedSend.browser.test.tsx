@@ -18,7 +18,18 @@ it.each(['receipt-first', 'page-first', 'separate-page', 'new-thread', 'reconnec
   const rows = newThread ? [] : [user('previous', 1)];
   let readingRevision: number | undefined;
   let connections = 0;
-  const history = () => publishedTranscript(seed, rows, 0, { leaf: `leaf-${rows.length}`, current: { view_version: rows.length } });
+  const history = () => {
+    const latest = rows.at(-1);
+    const admitted = latest && latest.key.id !== 'user:previous' ? latest : undefined;
+    const turnID = admitted?.turn_id;
+    const runID = admitted?.run_id;
+    const roots: ReadingNode[] = rows.filter(row => row !== admitted).map(({ turn_id, run_id, ...row }) => row);
+    if (admitted && turnID && runID) roots.push({ key: { kind: 'process', id: turnID }, turn_id: turnID, run_id: runID, created_at: admitted.created_at, revision: 1 });
+    return publishedTranscript(seed, roots, 0, { leaf: `leaf-${rows.length}`, current: { view_version: rows.length,
+      ...(admitted ? { activity: 'active', turn_id: turnID, run_id: runID, run_progress: { phase: 'preparing' } } : {}) },
+      turns: admitted && turnID && runID ? { [turnID]: { run_id: runID, started_at: admitted.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } : {},
+      children: admitted && turnID ? new Map([[turnID, [admitted]]]) : undefined });
+  };
   const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history(), listThreads: async () => newThread && !rows.length ? [] : [seed], launchTurn: send,
     resolveStorageGeneration: async () => 'a'.repeat(32), loadHistory: (id, request, signal) => {
       if (request.observer_id) readingRevision = request.reading_revision;

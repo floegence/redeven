@@ -4191,7 +4191,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       session.revision();
       const owner = session.current();
       if (!owner?.document.ready()) continue;
-      const publishedRows = owner.document.rows(readingRoot);
+      const publishedRows = owner.document.publishedInputs();
       untrack(() => setThreadCache(cache => reconcileRuntimeObservation({ thread_id: owner.threadID, publishedRows }, cache, owner.threadID)));
     }
   });
@@ -4306,7 +4306,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       settingsState,
     } = result;
     if (runtimeState !== 'stale' && current?.window?.reading_page) {
-      (threadID === activeSubagentID() ? childReading : mainReading).acceptOpening(current.window.reading_page);
+      (threadID === activeSubagentID() ? childReading : mainReading).acceptOpening(current.window.reading_page, current);
     }
     if (runtimeState === 'accepted') {
       observeReading(threadID === activeSubagentID(), threadID, current?.window?.leaf_id);

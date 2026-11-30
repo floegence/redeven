@@ -44,7 +44,7 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 		Activity: head.Activity, LastOutcome: head.LastOutcome, TurnID: head.TurnID, RunID: head.RunID, TurnKind: head.TurnKind, QueueCount: head.Queued}
 	view := flruntime.ThreadView{ThreadID: id, ViewVersion: observation.ViewVersion, Activity: head.Activity, LastOutcome: head.LastOutcome, TurnID: head.TurnID, RunID: head.RunID, TurnKind: head.TurnKind,
 		Items: observation.Drafts, Attention: head.Attention, Failure: head.Failure, Cancellation: head.Cancellation, RunProgress: head.RunProgress, Context: &flruntime.ThreadContextSnapshot{Policy: head.Policy, UsageTotals: head.UsageTotals}}
-	window := &FlowerHistoryWindow{LeafID: page.LeafID, Summary: &summary, ReadingPage: &page, ReadingGeneration: page.Generation, PublicationRevision: head.Revision}
+	window := &FlowerHistoryWindow{LeafID: page.LeafID, Summary: &summary, ReadingPage: &page, ReadingGeneration: page.Generation, PublicationRevision: head.Revision, TurnContent: head.TurnContent}
 	window.ChildCount, window.hasStopCandidate = &head.ChildCount, head.HasStopCandidate
 	window.QueuedCount = &head.Queued
 	if facts := observation.Execution; facts != nil {

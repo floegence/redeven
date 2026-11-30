@@ -1,6 +1,10 @@
 // Production Flower and actual HTTP fixture. No provider calls or edit commands.
-export function canonicalTailTarget(page) {
+export function canonicalTailTarget(page, current, turnContent) {
   if (page?.parent?.kind !== '' || page.parent.id !== '' || !Array.isArray(page.nodes)) throw new Error('Missing root sibling baseline');
+  if (current?.turn_id && current.run_id && current.activity !== 'active' && ['cancelled', 'interrupted', 'failed'].includes(current.last_outcome) && turnContent && !turnContent.has_final_text) {
+    if (turnContent.latest_assistant_item_id) return { key: { kind: 'item', id: turnContent.latest_assistant_item_id }, kind: 'assistant' };
+    return { key: { kind: 'process', id: current.turn_id }, kind: 'open-process' };
+  }
   for (const node of page.nodes.toReversed()) {
     if (node.key.kind === 'process' && page.turns?.[node.turn_id]?.outcome) return { key: node.key, kind: 'closed-process' };
     if (node.item?.kind === 'assistant' || node.item?.kind === 'user') return { key: node.key, kind: node.item.kind };
@@ -34,7 +38,8 @@ export async function measureFlowerSelection(page, id, expectReply) {
           const expected = window.switchTarget;
           const row = expected && transcript && transcript.querySelector(`[data-flower-reading-node="${CSS.escape(JSON.stringify([expected.key.kind, expected.key.id]))}"]`);
           const candidates = expectReply === 'canonical-tail' ? row?.querySelectorAll(expected.kind === 'closed-process'
-            ? 'button[aria-expanded="false"] .flower-turn-header-label' : `[data-flower-message-role="${expected.kind}"] .flower-chat-md-content`) : transcript && transcript.querySelectorAll('[data-flower-message-role="assistant"] .flower-chat-md-content');
+            ? 'button[aria-expanded="false"] .flower-turn-header-label' : expected.kind === 'open-process'
+              ? '[data-flower-reading-node] .flower-chat-md-content, [data-flower-reading-node] button' : `[data-flower-message-role="${expected.kind}"] .flower-chat-md-content`) : transcript && transcript.querySelectorAll('[data-flower-message-role="assistant"] .flower-chat-md-content');
           const visible = expectReply && viewport && [...(candidates || [])].some(body => {
             const box = body.getBoundingClientRect();
             if (box.top >= viewport.bottom || box.bottom <= viewport.top || !body.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
@@ -64,9 +69,10 @@ export async function measureFlowerSelection(page, id, expectReply) {
     try {
       const [, response] = await Promise.all([target.click(), baseline]);
       if (response) {
-        const source = (await response.json()).window?.reading_page;
+        const opening = await response.json();
+        const source = opening.window?.reading_page;
         if (source?.thread_id !== id) throw new Error('Wrong canonical destination');
-        const target = canonicalTailTarget(source);
+        const target = canonicalTailTarget(source, opening.current, opening.window.turn_content);
         openingComplete = !source.next;
         if (!baselines.has(page)) baselines.set(page, new Map());
         baselines.get(page).set(id, target);

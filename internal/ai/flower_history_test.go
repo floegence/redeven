@@ -397,6 +397,10 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 		if err != nil || controls.Window == nil || controls.Window.LeafID == "" || controls.Window.ReadingPage == nil || len(controls.Window.ReadingPage.Nodes) == 0 || controls.Window.ReadingPage.LeafID != controls.Window.LeafID || len(controls.Current.Items) != 0 || controls.Window.OpeningPage != nil || len(controls.Window.SequenceGaps) != 0 || controls.Current.ViewVersion == 0 {
 			t.Fatalf("reading controls hydrated committed members or lost authority: %v", err)
 		}
+		content := controls.Window.TurnContent
+		if content == nil || !content.HasFinalText || content.LatestAssistantItemID != full.Current.Items[len(full.Current.Items)-1].ID {
+			t.Fatalf("reading opening lost the delivered reply: %+v", content)
+		}
 		if _, err := svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, FlowerHistoryRequest{ReadingTail: true, SkipFolded: "turn"}); !errors.Is(err, threadquery.ErrInvalidQuery) {
 			t.Fatalf("accepted conflicting reading selection: %v", err)
 		}

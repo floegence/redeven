@@ -6,7 +6,7 @@ import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView, FlowerSurfaceA
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { adapter, disposeRenderedSurface, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
-import { readingRoot } from '../../../../flower_ui/src/flowerReadingDocument';
+import { readingRoot, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 let warningSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   warningSpy = vi.spyOn(console, 'warn');
@@ -18,6 +18,41 @@ afterEach(() => {
 });
 
 describe('field-backed activity in the product surface', () => {
+  it.each([320, 1280])('shows the weather invocation headings after opening the tool group at %ipx', async width => {
+    await page.viewport(width, 850);
+    const seed = thread({ thread_id: 'weather', messages: [] });
+    const common = { turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-30T06:09:00Z' };
+    const turn: ReadingNode = { ...common, key: { kind: 'process', id: 'turn' }, tool_count: 2 };
+    const group: ReadingNode = { ...common, key: { kind: 'sequence', id: 'calls' }, tool_count: 2 };
+    const command = '确认长沙当地日期和时间';
+    const url = 'https://api.open-meteo.com/v1/forecast';
+    const rows: ReadingNode[] = [
+      { ...common, key: { kind: 'item', id: 'clock' }, tool: { name: 'terminal_exec', status: 'success', renderer: 'terminal', label: command, operation: 'exec' } },
+      { ...common, key: { kind: 'item', id: 'forecast' }, tool: { name: 'web_fetch', status: 'success', renderer: 'web_fetch', label: `Web fetch · ${url}`, target_url: url } },
+    ];
+    const history = publishedTranscript(seed, [turn], 0, { children: new Map([['turn', [group]], ['calls', rows]]) });
+    const details = vi.fn(async (): Promise<never> => { throw new Error('Unexpected tool detail request'); });
+    const root = renderSurfaceWithAdapterProps({ ...adapter(), ...history, listThreads: async () => [seed], loadActivityStructure: details,
+      loadActivityValue: details, loadActivityField: details }, { focusThreadRequest: { request_id: 'open', thread_id: 'weather' } });
+    const button = (selector: string) => root.querySelector<HTMLButtonElement>(selector);
+    await waitFor(() => !!button('.flower-turn-summary-button'));
+    expect(root.querySelector('[data-flower-activity-item-id]')).toBeNull();
+    button('.flower-turn-summary-button')!.click();
+    await waitFor(() => !!button('.flower-tool-sequence-toggle'));
+    expect(root.querySelector('[data-flower-activity-item-id]')).toBeNull();
+    for (let cycle = 0; cycle < 2; cycle++) {
+      button('.flower-tool-sequence-toggle')!.click();
+      for (const [id, title] of [['clock', command], ['forecast', url]]) {
+        const row = () => root.querySelector<HTMLElement>(`[data-flower-activity-item-id="${id}"] .flower-activity-inline-title`);
+        await waitFor(() => row()?.checkVisibility() === true && row()!.innerText.includes(title));
+        expect(row()!.getBoundingClientRect().width).toBeGreaterThan(0);
+      }
+      button('.flower-tool-sequence-toggle')!.click();
+      await waitFor(() => !root.querySelector('[data-flower-activity-item-id]'));
+    }
+    expect(details).not.toHaveBeenCalled();
+  });
+
   it.each(['', 'old output'])('keeps terminal bytes atomic across live summaries and a failed detail read: %j', async initial => {
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'atomic-terminal', messages: [] });

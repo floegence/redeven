@@ -902,7 +902,7 @@ export function createFlowerScrollTailController(
     restoreReadingAnchor: (title, screenTop) => {
       if (!node?.contains(title) || followingLatest()) return;
       anchor = { title, top: screenTop, activated: true, finished: true };
-      flushLayout();
+      flushLayout(false);
     },
     transferReadingAnchor: (previous, next, screenTop) => {
       if (!node?.contains(next) || followingLatest() || !anchor || anchor.title !== previous) return;

@@ -40,6 +40,12 @@ test('canonical presentation distinguishes final reply text from an ended proces
  assert.throws(() => canonicalTailTarget({ ...root, turns: {}, nodes: [process] }));
  assert.throws(() => canonicalTailTarget({ ...root, parent: process.key, nodes: [reply] }));
 });
+test('a reader opening an interrupted turn must see its actual progress even beyond the root page', () => {
+ const progress = { kind: 'item', id: 'last-readable-progress' };
+ const root = { parent: { kind: '', id: '' }, nodes: [{ key: { kind: 'process', id: 'another-turn' }, turn_id: 'another-turn' }], turns: { 'another-turn': { outcome: 'completed' } } };
+ const current = { activity: 'idle', last_outcome: 'interrupted', turn_id: 'stopped', run_id: 'run' };
+ assert.deepEqual(canonicalTailTarget(root, current, { latest_assistant_item_id: progress.id, has_final_text: false }), { key: progress, kind: 'assistant' });
+});
 test('a child prefetch, a transient disclosure or a one-frame layout jump fails closed history', () => {
  const sample = { frames: 260, turns: 22, rootPages: 2, pages: {count: 2, p95: 30}, responseBytes: 20480, expanded: 0, children: 0, details: 0, flatReads: 0, pairedFrames: 240, proseFrames: 130, lostText: 0, maxSpacingDrift: 0.5, maxInputDrift: 0, settledFrames: 25, maxSettledDrift: 0 };
  assert.doesNotThrow(() => assertClosedHistory(sample));

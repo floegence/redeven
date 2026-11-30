@@ -979,6 +979,7 @@ export type FlowerHistoryWindow = Readonly<{ skipped_range?: Readonly<{ leaf_id:
   outline_supported?: boolean;
   opening_page?: FlowerHistoryPage;
   reading_page?: import('../flowerReadingDocument').ReadingPage;
+  turn_content?: Readonly<{ latest_assistant_item_id?: string; has_final_text: boolean }>;
   reading_generation?: number;
   child_count?: number;
   queued_count?: number;

@@ -23,7 +23,7 @@ export function fixtureChunk(threadID: string, request: FlowerHistoryBodyRequest
 }
 
 export function publishedTranscript(seed: FlowerThreadSnapshot, roots: readonly ReadingNode[], openingStart: number,
-  options: { leaf?: string; current?: Partial<FlowerRuntimeCurrentView>; turns?: ReadingPage['turns']; children?: ReadonlyMap<string, readonly ReadingNode[]>; beforeRead?: () => Promise<void> } = {}) {
+  options: { leaf?: string; current?: Partial<FlowerRuntimeCurrentView>; turnContent?: NonNullable<FlowerRuntimeCurrentView['window']>['turn_content']; turns?: ReadingPage['turns']; children?: ReadonlyMap<string, readonly ReadingNode[]>; beforeRead?: () => Promise<void> } = {}) {
   const threadID = seed.thread_id;
   const page = (parent: ReadingKey, nodes: readonly ReadingNode[], next?: ReadingKey): ReadingPage => ({
     parent, nodes, thread_id: threadID, generation: 1, leaf_id: options.leaf ?? 'published',
@@ -34,6 +34,7 @@ export function publishedTranscript(seed: FlowerThreadSnapshot, roots: readonly 
     if (!request.reading_tail) throw new Error('Expected the reading baseline');
     const current: FlowerRuntimeCurrentView = { view_version: 1, activity: 'idle', items: [], thread_id: threadID, ...options.current,
       window: { has_before: false, has_after: false, leaf_id: options.leaf ?? 'published', reading_generation: 1,
+        turn_content: options.turnContent,
         reading_page: page(readingRoot, roots.slice(openingStart), openingStart ? roots[openingStart].key : undefined) } };
     return { current, thread: applyFlowerRuntimeCurrentView(seed, current) };
   });
