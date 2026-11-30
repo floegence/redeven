@@ -29,6 +29,8 @@ Product 14→15 removed the per-command directory mode. Product 15→16 binds th
 
 ## Execution configuration
 
+A terminal started from a shared workspace turn retains the originating Cloud session lifetime. Closing that session stops its process group and settles its workload. Concurrent local sessions keep their own processes.
+
 Product 11→12 adds bounded provider/model/RunOptions to admission authority for continuation, not lifecycle. Historical rows remain valid without invented config. Floret owns host-work/results/notices and unknown recovery.
 
 ## Readonly checks and owner transactions

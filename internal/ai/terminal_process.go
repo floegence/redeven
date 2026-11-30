@@ -55,6 +55,7 @@ type terminalProcessManager struct {
 }
 
 type terminalProcessStartRequest struct {
+	WorkspaceLifetime context.Context
 	ReadOverview      func(context.Context, int) (string, *threadquery.ContentRange, error)
 	CaptureOutput     func(string) (flruntime.ToolOutputRetention, error)
 	ReadOutput        func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
@@ -135,6 +136,7 @@ type terminalProcess struct {
 	captureReason        string
 	complete             func(*terminalProcess) error
 	initialResultReady   chan struct{}
+	workspaceDone        <-chan struct{}
 	completionDone       chan struct{}
 	completionErr        error
 	outputInvalid        bool
@@ -234,6 +236,15 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 		}
 	}
 	m.mu.Lock()
+	var workspaceDone <-chan struct{}
+	if lifetime := req.WorkspaceLifetime; lifetime != nil {
+		if err := lifetime.Err(); err != nil {
+			m.mu.Unlock()
+			release()
+			return nil, err
+		}
+		workspaceDone = lifetime.Done()
+	}
 	if m.closing || m.active >= terminalProcessMaxActive {
 		m.mu.Unlock()
 		release()
@@ -253,6 +264,7 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 		return nil, err
 	}
 	proc := &terminalProcess{
+		workspaceDone: workspaceDone,
 		captureOutput: req.CaptureOutput, readOutput: req.ReadOutput, readOverview: req.ReadOverview, outputRef: req.OutputRef,
 		complete: req.Complete, initialResultReady: make(chan struct{}), completionDone: make(chan struct{}),
 		manager:           m,
@@ -892,6 +904,7 @@ func (p *terminalProcess) maxRuntimeLoop(maxRuntime time.Duration) {
 	select {
 	case <-p.reapedDone:
 		return
+	case <-p.workspaceDone:
 	case <-timer.C:
 	}
 	p.mu.Lock()
@@ -900,7 +913,7 @@ func (p *terminalProcess) maxRuntimeLoop(maxRuntime time.Duration) {
 	if running {
 		if _, err := p.Terminate(context.Background()); err != nil {
 			p.mu.Lock()
-			p.err = &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal runtime limit could not terminate the process: " + err.Error(), Retryable: false}
+			p.err = &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal process could not be terminated: " + err.Error(), Retryable: false}
 			p.mu.Unlock()
 		}
 	}

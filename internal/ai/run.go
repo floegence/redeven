@@ -3732,6 +3732,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error()}
 	}
 	startRequest := terminalProcessStartRequest{
+		WorkspaceLifetime: r.product.workspaceLifetime,
 		CatalogEndpointID: r.host.catalogEndpointID,
 		ProcessID:         processID,
 		EndpointID:        strings.TrimSpace(r.endpointID),

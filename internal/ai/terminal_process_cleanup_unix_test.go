@@ -172,6 +172,42 @@ func TestTerminalWatchdogExitsAfterSettlement(t *testing.T) {
 	}
 }
 
+func TestTerminalWorkspaceRevocationReapsOnlyBoundProcess(t *testing.T) {
+	manager := newTerminalProcessManager()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := manager.Close(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	lifetime, revoke := context.WithCancel(t.Context())
+	defer revoke()
+	request := terminalProcessStartRequest{ProcessID: "local", CwdAbs: t.TempDir(), Shell: "/bin/sh", Command: "exec sleep 60"}
+	local, err := manager.Start(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.ProcessID, request.WorkspaceLifetime = "shared", lifetime
+	shared, err := manager.Start(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revoke()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := shared.waitForReap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if shared.Snapshot().Status != terminalProcessStatusCanceled || local.Snapshot().Status != terminalProcessStatusRunning {
+		t.Fatal("revocation did not stop just the bound process")
+	}
+	request.ProcessID = "late"
+	if _, err := manager.Start(request); !errors.Is(err, context.Canceled) {
+		t.Fatalf("start after revocation: %v", err)
+	}
+}
+
 func terminalTestWaitGone(t *testing.T, pid int) {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
