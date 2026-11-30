@@ -221,6 +221,7 @@ export const flowerSurfaceEnUS = {
     goalActive: "In progress",
     goalCompleted: "Goal completed",
     goalSet: "Goal set",
+    goalSetByAgent: "Agent set a goal",
     goalDeleted: "Goal deleted",
     commandGoal: "Set a goal to start or update work",
     commandPlugin: 'Create a plugin',

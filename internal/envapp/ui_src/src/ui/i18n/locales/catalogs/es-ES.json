@@ -6042,6 +6042,7 @@
       "goalActive": "En curso",
       "goalCompleted": "Objetivo completado",
       "goalSet": "Objetivo establecido",
+      "goalSetByAgent": "El agente estableció un objetivo",
       "goalDeleted": "Objetivo eliminado",
       "commandGoal": "Establecer un objetivo e iniciar o actualizar el trabajo",
       "commandPlugin": "Crear un complemento",

@@ -135,6 +135,7 @@ import { SubagentAvatar } from './SubagentAvatar';
 import { SubagentAvatarStack } from './SubagentAvatarStack';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
+import { FlowerThinkingIcon } from './icons/FlowerThinkingIcon';
 import { FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
@@ -921,7 +922,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
   const stopThreadRequests = new Map<string, Promise<void>>();
   const stopThreadTargets = new Map<string, FlowerStopThreadInput>();
-  const [stopReview, setStopReview] = createSignal<NonNullable<FlowerStopThreadInput['subtree']>>();
   const updateThreadIDMembership = (
     setter: typeof setStoppingThreadIDs,
     threadID: string,
@@ -7699,22 +7699,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!clicked?.stop_scope && flowerThreadIsStopping(clicked)) return Promise.resolve();
     const clickedRunID = clicked?.active_run_id ?? clicked?.current_execution?.run_id;
     let target = stopThreadTargets.get(stoppingThreadID);
-    if (!target && clicked?.stop_scope?.review && props.adapter.reading?.reviewStop) {
-      const signal = navigationReadController.signal;
-      const request = props.adapter.reading.reviewStop(stoppingThreadID, signal).then(scope => {
-        if (signal.aborted || surfaceDisposed || selectedThreadID() !== stoppingThreadID) return;
-        if (scope.snapshot) setStopReview(scope.snapshot);
-        else setThreadCache(cache => cache.updateDetailAdjuncts(stoppingThreadID, thread => ({ ...thread, stop_scope: scope })));
-      }).catch(error => { if (!signal.aborted) notifyThreadActionError(getErrorMessage(error)); }).finally(() => stopThreadRequests.delete(stoppingThreadID));
-      stopThreadRequests.set(stoppingThreadID, request);
-      return request;
-    }
-    if (!target && clicked?.stop_scope) {
+    const resolveScope = !target && clicked?.stop_scope?.review;
+    if (resolveScope && !props.adapter.reading?.reviewStop) return Promise.resolve();
+    if (!target && clicked?.stop_scope && !resolveScope) {
       if (!clicked.stop_scope.snapshot) return Promise.resolve();
       target = { subtree: clicked.stop_scope.snapshot, client_request_id: createFlowerClientRequestID() };
       stopThreadTargets.set(stoppingThreadID, target);
     }
-    if (!target && clicked?.current_execution?.turn_id && clicked.current_execution.run_id) {
+    if (!target && !resolveScope && clicked?.current_execution?.turn_id && clicked.current_execution.run_id) {
       target = { expected_turn_id: clicked.current_execution.turn_id, expected_run_id: clicked.current_execution.run_id,
         client_request_id: createFlowerClientRequestID() };
       stopThreadTargets.set(stoppingThreadID, target);
@@ -7724,6 +7716,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const requestEpoch = liveTransport.connectionEpoch();
       let awaitingTreeObservation = false;
       try {
+        if (resolveScope) {
+          const signal = navigationReadController.signal;
+          const selection = threadLoadSequence;
+          const scope = await props.adapter.reading!.reviewStop!(stoppingThreadID, signal);
+          if (signal.aborted || surfaceDisposed || selectedThreadID() !== stoppingThreadID || selection !== threadLoadSequence || requestEpoch !== liveTransport.connectionEpoch()) return;
+          const current = threadCache().views.get(stoppingThreadID)?.thread;
+          if (!current || clickedRunID !== (current.active_run_id ?? current.current_execution?.run_id)) return;
+          if (!scope.snapshot) {
+            setThreadCache(cache => cache.updateDetailAdjuncts(stoppingThreadID, thread => ({ ...thread, stop_scope: scope })));
+            return;
+          }
+          if (!current.stop_scope?.review && (!current.stop_scope || !frozenStopStillApplies(scope.snapshot, current.stop_scope))) return;
+          target = { subtree: scope.snapshot, client_request_id: createFlowerClientRequestID() };
+          stopThreadTargets.set(stoppingThreadID, target);
+        }
         if (target?.subtree) {
           const frozen = target;
           const receipt = await withFlowerRequestDeadline(() => props.adapter.stopThread(stoppingThreadID, frozen), copy().chat.stopUnconfirmed);
@@ -14069,7 +14076,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Show when={!message().goal} fallback={<details class="flower-goal-history" data-flower-goal-change={message().goal?.operation} onToggle={() => viewportScope.measureAfterLayout()}>
           <summary>
             <FlowerGoalIcon class="flower-goal-history-icon" size={16} strokeWidth={1.65} aria-hidden="true" />
-            <span class="flower-goal-history-label">{message().goal?.operation === 'completed' ? copy().chat.goalCompleted : message().goal?.operation === 'delete' ? copy().chat.goalDeleted : copy().chat.goalSet}</span>
+            <span class="flower-goal-history-label">{message().goal?.operation === 'completed' ? copy().chat.goalCompleted : message().goal?.operation === 'delete' ? copy().chat.goalDeleted : message().goal?.actor === 'model' ? copy().chat.goalSetByAgent : copy().chat.goalSet}</span>
             <span class="flower-goal-history-preview">{message().goal?.goal.text || message().goal?.reason}</span>
             <ChevronRight class="flower-goal-history-chevron" aria-hidden="true" />
           </summary>
@@ -14430,6 +14437,43 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return session.current()?.document.rows(readingRoot);
     });
     const publishedRuns = createMemo(() => new Set(rootRows()?.flatMap(node => node.key.kind === 'process' && node.run_id ? [node.run_id] : [])));
+    const thinkingOwner = createMemo(() => {
+      session.revision();
+      const owner = session.current();
+      const process = rootRows()?.at(-1);
+      if (!owner || process?.key.kind !== 'process' || owner.document.hasMore(readingRoot, 'after')) return;
+      const active = activeReadingExecution(owner.threadID);
+      if (!active || process.turn_id !== active.turn_id || process.run_id !== active.run_id) return;
+      const entries: Extract<FlowerTimelineEntry, { type: 'message' }>[] = [];
+      for (const entry of tail()) {
+        if (entry.type !== 'message' || entry.message.thread_id !== owner.threadID || entry.message.turn_id !== active.turn_id || entry.message.run_id !== active.run_id
+          || !entry.blocks.length || !entry.blocks.every(block => block.type === 'content' && block.block_type === 'thinking')) break;
+        entries.push(entry);
+      }
+      if (!entries.length) return;
+      const last = owner.document.rows(process.key).at(-1);
+      const parent = last?.key.kind === 'sequence' && !owner.document.hasMore(process.key, 'after') ? last.key : process.key;
+      return { entries, parent };
+    });
+    const latestThinking = () => thinkingOwner()?.entries.at(-1)?.message;
+    const thinkingHeading = () => {
+        const active = () => latestThinking()?.live && livePresentationConfirmed();
+        const duration = () => {
+          const timing = latestThinking()?.thinking_timing;
+          if (timing && (timing.ended_at_ms || active())) return formatActivityDuration((timing.ended_at_ms ?? activityClockNow()) - timing.started_at_ms);
+        };
+        return <><span class="flower-activity-inline-icon" data-flower-thinking-active={active()}><FlowerThinkingIcon /></span>
+          <span class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{active() ? copy().chat.thinkingActiveLabel : copy().chat.thinkingLabel}</span>
+          <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
+    };
+    const thinkingBody = () => <FlowerKeyedList scope={thread()?.thread_id} each={thinkingOwner()?.entries ?? []} identity={entry => entry.message.id}>{entry =>
+      <div data-flower-reading-activity="" data-flower-reading-draft={entry().message.id}>{timelineEntry(entry, scroll, thread, media, visible, events)}</div>}
+    </FlowerKeyedList>;
+    const thinkingTail = createMemo(() => {
+      const owner = thinkingOwner(), latest = latestThinking();
+      if (owner && latest) return { parent: owner.parent, previewID: latest.id, heading: thinkingHeading, body: thinkingBody };
+    });
+    const remainingTail = createMemo(() => thinkingOwner() ? tail().slice(thinkingOwner()!.entries.length) : tail());
     return <>
       <Show when={session.failure()}><button type="button" class="flower-history-gap-button" onClick={() => void session.open()}>{copy().chat.history.failed}</button></Show>
       <Show when={session.current()} keyed>{owner => {
@@ -14472,10 +14516,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <span ref={element => bindTitle(element, () => heading().item_id)} class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{activityTitle(presented().title, presented().fileVerbLabel)}</span>
             <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
         };
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} thinkingTail={thinkingTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
-      <FlowerTurnTimeline entries={tail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
+      <FlowerTurnTimeline entries={remainingTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
         runtimeID={props.adapter.runtime.runtime_id} choices={turnDisclosureChoices} reducedMotion={reducedMotionPreferred} scroll={scroll} clock={activityClockNow}
         copy={copy().chat.turnProcess} visible={visible} liveConfirmed={livePresentationConfirmed} failureNoticeVisible={runErrorNoticeVisible(thread())}
         receipt={child ? subagentTimelineReceipt() : selectedTimelineReceipt()} errorStatusLabel={copy().chat.toolStatuses.error}
@@ -17007,16 +17051,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           }}>{copy().chat.goalDiscardDraft}</button>
         </Show>
       </FlowerContextMenu>}</Show>
-      <ConfirmDialog open={Boolean(stopReview() && stopReview()?.thread_id === selectedThreadID())} onOpenChange={open => { if (!open) setStopReview(undefined); }}
-        variant="destructive" title={copy().chat.stop} confirmText={copy().chat.stop} onConfirm={() => {
-          const snapshot = stopReview();
-          setStopReview(undefined);
-          if (!snapshot || snapshot.thread_id !== selectedThreadID()) return;
-          stopThreadTargets.set(snapshot.thread_id, { subtree: snapshot, client_request_id: createFlowerClientRequestID() });
-          void requestThreadStop(snapshot.thread_id);
-        }}>
-        <ul><For each={stopReview()?.targets}>{target => <li>{threadCache().summaries.get(target.thread_id)?.title || target.thread_id} · {target.turn_id}</li>}</For></ul>
-      </ConfirmDialog>
       <ConfirmDialog open={Boolean(discardCandidate())} onOpenChange={open => { if (!open) setDiscardCandidate(undefined); }}
         variant="destructive" title={copy().chat.goalDiscardDraft} confirmText={copy().chat.goalDiscardDraft} onConfirm={confirmDiscardDraft}>
         <Show when={discardCandidate()}>{target => <p>{draftSummary(target().value)}</p>}</Show>

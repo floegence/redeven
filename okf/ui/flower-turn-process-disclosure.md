@@ -31,6 +31,8 @@ Each historical turn has one disclosure and one elapsed time. Its children retai
 
 Following Latest inside the current execution reads the newest page of its open process on publication. Match both the turn and the run. A paused reader keeps their page. Manual expansion of a historical process starts at its first page. Each client owns those choices. Presented, complete assistant prose advances the global read receipt.
 
+Live reasoning uses the same turn inset as its published item. A trailing folded tool sequence shows its current thought in the heading. Opening the sequence reveals the thought with the individual calls. A single Stop click resolves the authorized execution scope and submits the frozen target. Changing selection or execution while resolving retires that click.
+
 Place the published turn at its first member in journal order. Prepending pages preserves its identity, focus and disclosure. Floret owns supersession across runs. Goals belong to the turn and final text belongs to its run.
 
 Use a single line for status, time and counts with tabular digits. A manual fold preserves the reader's anchor. Upward scrolling or a text selection pauses following. Returning to Latest restores the real tail and resumes following new content.

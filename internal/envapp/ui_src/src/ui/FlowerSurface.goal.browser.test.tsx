@@ -486,13 +486,17 @@ it.each([['en-US', 1100, 'light'], ['zh-CN', 390, 'light'], ['en-US', 1100, 'dar
   ] };
   const surface = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [snapshot], loadThread: async () => ({ thread: applyFlowerRuntimeCurrentView(snapshot, current), current }) }, { copy, focusThreadRequest: focus });
   surface.style.cssText = 'width:100%;height:800px;position:relative;';
-  await waitFor(() => surface.querySelectorAll('.flower-goal-history').length === 3, 10000);
+  await waitFor(() => surface.querySelectorAll('.flower-goal-history').length === 2, 10000);
   expect(surface.querySelector('.flower-goal-tag')).toBeNull();
-  expect(surface.querySelector('[data-flower-tool-call-id="goal-call"]')).toBeNull();
+  const agent = surface.querySelector<HTMLElement>('.flower-activity-inline-row-goal')!;
+  expect(agent.querySelector('.flower-activity-inline-title')?.textContent).toBe(copy.chat.goalSetByAgent);
+  await userEvent.click(agent.querySelector('button')!);
+  await expect.poll(() => agent.querySelector('.flower-goal-review-text')?.textContent).toBe(text);
+  await userEvent.click(agent.querySelector('button')!);
   const toolTitle = surface.querySelector('[data-flower-activity-item-id="workspace-call"] .flower-activity-inline-title')!;
   const toolFontSize = getComputedStyle(toolTitle).fontSize;
   if (import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: surface, path: '__screenshots__/flower-goal-history-' + locale + '-' + theme + '.png' });
-  for (const [index, label] of [copy.chat.goalSet, copy.chat.goalSet, copy.chat.goalCompleted].entries()) {
+  for (const [index, label] of [copy.chat.goalSet, copy.chat.goalCompleted].entries()) {
     const row = surface.querySelectorAll<HTMLDetailsElement>('.flower-goal-history')[index]!;
     const summary = row.querySelector('summary')!;
     expect(summary.querySelector('[data-flower-goal-icon]')).not.toBeNull();

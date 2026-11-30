@@ -1116,6 +1116,7 @@
       "goalActive": "In Bearbeitung",
       "goalCompleted": "Ziel erreicht",
       "goalSet": "Ziel gesetzt",
+      "goalSetByAgent": "Agent hat ein Ziel gesetzt",
       "goalDeleted": "Ziel gelöscht",
       "commandGoal": "Ziel setzen und Arbeit starten oder aktualisieren",
       "commandPlugin": "Plugin erstellen",

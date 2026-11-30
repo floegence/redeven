@@ -6042,6 +6042,7 @@
       "goalActive": "進行中",
       "goalCompleted": "目標を達成",
       "goalSet": "目標を設定",
+      "goalSetByAgent": "エージェントが目標を設定",
       "goalDeleted": "目標を削除",
       "commandGoal": "目標を設定して作業を開始・更新",
       "commandPlugin": "プラグインを作成",

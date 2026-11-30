@@ -609,6 +609,7 @@ export type FlowerSurfaceCopy = Readonly<{
     goalActive: string;
     goalCompleted: string;
     goalSet: string;
+    goalSetByAgent: string;
     goalDeleted: string;
     commandGoal: string;
     commandPlugin: string;
@@ -1162,6 +1163,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     goalActive: "In progress",
     goalCompleted: "Goal completed",
     goalSet: "Goal set",
+    goalSetByAgent: "Agent set a goal",
     goalDeleted: "Goal deleted",
     commandGoal: "Set a goal to start or update work",
     commandPlugin: 'Create a plugin',

@@ -12,7 +12,7 @@ export type ReadingNode = Readonly<{
   textRange?: ReadingTextRange;
   tool_count?: number; failure_count?: number;
   item?: Pick<FlowerRuntimeCurrentItem, 'kind' | 'body' | 'text' | 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'output_started_at' | 'output_ended_at'> & Readonly<{
-    canonical_ordinal: number; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
+    canonical_ordinal: number; source_tool_item_id?: string; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
     final?: boolean; deferred?: Readonly<{ sha256: string; sources?: number; attachments?: number; references?: number; context?: number; interaction?: boolean; goal?: boolean; steering?: boolean }>;
   }>;
   tool?: ReadingTool;
@@ -49,7 +49,7 @@ export const readingIdentity = (key: ReadingKey) => JSON.stringify([key.kind, ke
 export type ReadingChoices = { expanded: readonly string[]; collapsed: readonly string[] };
 const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kind && left.id === right.id;
 const retainReadingNode = (previous: ReadingNode | undefined, next: ReadingNode) =>
-  previous?.revision === next.revision && !previous.sequence_preview && !next.sequence_preview ? previous : next;
+  previous?.revision === next.revision && previous.item?.source_tool_item_id === next.item?.source_tool_item_id && !previous.sequence_preview && !next.sequence_preview ? previous : next;
 const container = (node: ReadingKey) => node.kind === 'sequence' || node.kind === 'process';
 
 type Direction = ReadingRequest['direction'];

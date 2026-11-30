@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import flowerFeatureStyles from './flower-feature.css?inline';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
+import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import decisionFixtures from '../../../../flower_ui/src/testdata/decisionCurrentViews.json';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
@@ -1168,6 +1169,27 @@ describe('Flower bottom decision surface', () => {
     await waitFor(() => stopThread.mock.calls.length === 2);
     expect(stopThread.mock.calls[1][1]).toEqual(expect.objectContaining({ expected_run_id: 'run-new' }));
     expect(stopThread.mock.calls[1][1].client_request_id).not.toBe(stopThread.mock.calls[0][1].client_request_id);
+  });
+
+  it('stops the resolved execution scope with one click and no confirmation dialog', async () => {
+    const target = { thread_id: 'active', turn_id: 'turn', run_id: 'run' };
+    const snapshot = { thread_id: target.thread_id, request_key: 'frozen', targets: [target] };
+    const seed = thread({ thread_id: target.thread_id, stop_scope: { review: true } });
+    const history = publishedTranscript(seed, [], 0, { current: { ...target, activity: 'active', run_progress: { phase: 'streaming' } } });
+    const resolved = deferred<{ snapshot: typeof snapshot }>();
+    const reviewStop = vi.fn(() => resolved.promise);
+    const stopThread = vi.fn(async () => ({ ok: true, status: 'ended' as const, result: { admitted: [], suppressed: [], already_ended: [target] } }));
+    const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], ...history,
+      reading: { ...history.reading, reviewStop }, stopThread }, { focusThreadRequest: { request_id: 'open', thread_id: target.thread_id } });
+    const button = () => root.querySelector<HTMLButtonElement>('[data-flower-primary-action="stop"]');
+    await waitFor(() => Boolean(button() && !button()!.disabled));
+    await userEvent.click(button()!);
+    button()?.click();
+    expect(reviewStop).toHaveBeenCalledTimes(1);
+    resolved.resolve({ snapshot });
+    await expect.poll(() => stopThread.mock.calls.length).toBe(1);
+    expect(stopThread.mock.calls[0]).toEqual([target.thread_id, { subtree: snapshot, client_request_id: expect.any(String) }]);
+    expect(document.querySelector('[role="alertdialog"], [role="dialog"]')).toBeNull();
   });
 
   it.each(['lost', 'partial'])('retries an idle-root Stop after a %s acknowledgment without reading history', async (first) => {

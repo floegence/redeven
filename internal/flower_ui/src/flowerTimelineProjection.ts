@@ -437,7 +437,7 @@ const emptyParentEvents: readonly FlowerParentEvent[] = [];
 // Join only loaded facts, before tool grouping. Neither arrival order nor
 // a review of the same version identifies the invocation that changed a Goal.
 function coalesceGoalActivity(entries: readonly FlowerTimelineEntry[]): readonly FlowerTimelineEntry[] {
-  const receipts = new Map<string, { operation: string; ambiguous: boolean; item?: FlowerActivityItem }>();
+  const receipts = new Map<string, { entry: FlowerTimelineEntry; text: string; operation: string; ambiguous: boolean; item?: FlowerActivityItem }>();
   const identity = (message: FlowerChatMessage, call: string) => JSON.stringify([message.thread_id, message.turn_id, message.run_id, call]);
   for (const entry of entries) {
     if (entry.type !== 'message') continue;
@@ -446,7 +446,7 @@ function coalesceGoalActivity(entries: readonly FlowerTimelineEntry[]): readonly
     if (!message.thread_id || !message.turn_id || !message.run_id || goal?.actor !== 'model' || goal.goal.actor !== 'model'
       || (goal.operation !== 'set' && goal.operation !== 'delete') || typeof goal.source_tool_call_id !== 'string' || !goal.source_tool_call_id.trim()) continue;
     const key = identity(message, goal.source_tool_call_id);
-    receipts.set(key, { operation: goal.operation, ambiguous: receipts.has(key) });
+    receipts.set(key, { entry, text: goal.goal.text ?? '', operation: goal.operation, ambiguous: receipts.has(key) });
   }
   if (!receipts.size) return entries;
   const matches = new Set<FlowerActivityItem>();
@@ -471,13 +471,21 @@ function coalesceGoalActivity(entries: readonly FlowerTimelineEntry[]): readonly
     }
   }
   if (!matches.size) return entries;
+  const paired = new Map([...receipts.values()].filter(receipt => receipt.operation === 'set' && receipt.item && matches.has(receipt.item)).map(receipt => [receipt.item!, receipt]));
+  const represented = new Set([...paired.values()].map(receipt => receipt.entry));
   return entries.flatMap((entry): readonly FlowerTimelineEntry[] => {
+    if (represented.has(entry)) return [];
     if (entry.type !== 'message' || !entry.blocks.some(block => block.type === 'activity' && readPresentationValue(block.block).items.some(item => matches.has(item)))) return [entry];
     const blocks = entry.blocks.flatMap((block): readonly FlowerRenderableMessageBlock[] => {
       if (block.type !== 'activity') return [block];
       const source = readPresentationValue(block.block);
-      const items = source.items.filter(item => !matches.has(item));
-      if (items.length === source.items.length) return [block];
+      const items = source.items.flatMap(item => {
+        const receipt = paired.get(item);
+        if (!receipt) return matches.has(item) ? [] : [item];
+        const goal = item.payload?.goal ?? item.field_summary?.values?.['/payload/goal'];
+        return [{ ...item, payload: { ...item.payload, goal: { ...(goal as object), text: receipt.text } } }];
+      });
+      if (items.every((item, index) => item === source.items[index]) && items.length === source.items.length) return [block];
       return items.length ? [{ ...block, block: { ...source, items, summary: { ...source.summary, total_items: items.length, counts: activityCounts(items) } } }] : [];
     });
     const message = readPresentationValue(entry.message);

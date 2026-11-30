@@ -293,7 +293,7 @@ type FlowerActivityPresentationCopy = Readonly<{
   statuses?: Readonly<Record<FlowerActivityItem['status'], string>>;
   subagents?: FlowerSubagentsCopy;
   subagentSummaries?: readonly FlowerSubagentSummary[];
-  goal?: Pick<typeof DEFAULT_FLOWER_SURFACE_COPY.chat, 'goalReviewing' | 'goalReviewIncomplete' | 'goalReviewBlocked' | 'goalReviewChecked' | 'goalReviewFailed' | 'goalReviewUnavailable' | 'goalReviewCanceled' | 'goalSet' | 'goalDeleted'>;
+  goal?: Pick<typeof DEFAULT_FLOWER_SURFACE_COPY.chat, 'goalReviewing' | 'goalReviewIncomplete' | 'goalReviewBlocked' | 'goalReviewChecked' | 'goalReviewFailed' | 'goalReviewUnavailable' | 'goalReviewCanceled' | 'goalSetByAgent' | 'goalDeleted'>;
   terminal?: Readonly<{
     runCommand: string;
     readCommandOutput: string;
@@ -1709,11 +1709,12 @@ function presentationForGoal(item: FlowerActivityItem, copy?: FlowerActivityPres
   const active = item.status === 'pending' || item.status === 'running' || item.status === 'waiting';
   const label = item.status === 'error' || item.status === 'declined' ? words.goalReviewFailed
     : item.status === 'canceled' ? words.goalReviewCanceled
+    : active && (goal?.operation === 'set' || item.payload?.operation === 'set') ? words.goalSetByAgent
     : active ? words.goalReviewing
     : goal?.operation === 'review' && goal.outcome === 'continue' ? words.goalReviewIncomplete
     : goal?.operation === 'review' && goal.outcome === 'blocked' ? words.goalReviewBlocked
     : goal?.operation === 'review' && goal.outcome === 'completed' ? words.goalReviewChecked
-    : goal?.operation === 'set' && goal.applied === true && item.status === 'success' ? words.goalSet
+    : goal?.operation === 'set' && goal.applied === true && item.status === 'success' ? words.goalSetByAgent
     : goal?.operation === 'delete' && goal.applied === true && item.status === 'success' ? words.goalDeleted
     : words.goalReviewUnavailable;
   const reason = error?.kind === 'error' ? error.error.message : evidence;

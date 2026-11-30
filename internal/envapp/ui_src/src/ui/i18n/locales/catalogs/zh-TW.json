@@ -6042,6 +6042,7 @@
       "goalActive": "進行中",
       "goalCompleted": "已完成目標",
       "goalSet": "已設定目標",
+      "goalSetByAgent": "主動設定目標",
       "goalDeleted": "已刪除目標",
       "commandGoal": "設定目標，開始或更新任務",
       "commandPlugin": "建立外掛程式",

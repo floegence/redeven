@@ -6042,6 +6042,7 @@
       "goalActive": "进行中",
       "goalCompleted": "已完成目标",
       "goalSet": "已设置目标",
+      "goalSetByAgent": "主动设置目标",
       "goalDeleted": "已删除目标",
       "commandGoal": "设置目标，开始或更新任务",
       "commandPlugin": "创建插件",

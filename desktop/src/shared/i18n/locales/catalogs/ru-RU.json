@@ -1141,6 +1141,7 @@
       "goalActive": "В работе",
       "goalCompleted": "Цель достигнута",
       "goalSet": "Цель задана",
+      "goalSetByAgent": "Агент поставил цель",
       "goalDeleted": "Цель удалена",
       "commandGoal": "Задать цель и начать или обновить работу",
       "commandPlugin": "Создать плагин",

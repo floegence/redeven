@@ -73,6 +73,69 @@ it('shows the current tool heading on a folded published sequence until the turn
   expect(current.getAttribute('aria-expanded')).toBe('false');
 });
 
+it('keeps thinking at the process edge and uses the folded sequence heading for its next live thought', async () => {
+  const seed = thread({ thread_id: 'thinking-owner', messages: [] });
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
+  const thought = (id: string) => ({ id, ordinal: 1, turn_id: 'turn', run_id: 'run', kind: 'thinking' as const, live: true, text: `Thought ${id}`, created_at: process.created_at });
+  const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first' }, item: { kind: 'thinking', text: 'Thought first', canonical_ordinal: 1 } };
+  const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'first' }, tool_count: 4 };
+  let stage = 0, revision: number | undefined;
+  const history = () => publishedTranscript(seed, [process], 0, { leaf: `leaf-${Math.min(stage, 2)}`, current: { view_version: stage + 1, activity: 'active', turn_id: 'turn', run_id: 'run', run_progress: { phase: 'streaming' },
+    items: stage === 0 ? [thought('first')] : stage >= 3 ? [thought('second')] : [] }, turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } },
+    children: new Map([['turn', stage === 0 ? [] : stage === 1 ? [first] : [group]], ['first', [first]]]) });
+  const current = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
+  const live = liveStream(await current());
+  live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'thinking', baseline_complete: true, summaries: [seed] });
+  const read = vi.fn<NonNullable<FlowerSurfaceAdapter['reading']>['page']>((...args) => history().reading.page(...args));
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: live.connect,
+    loadHistory: (id, request, signal) => { if (request.observer_id) revision = request.reading_revision; return history().loadHistory(id, request, signal); },
+    reading: { ...history().reading, page: read } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '720px';
+  const publish = async () => { stage++; const snapshot = await current(); live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current: snapshot, window: snapshot.window, reading_revision: revision }); };
+  const button = () => root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
+  const gap = (element: HTMLElement) => element.getBoundingClientRect().top - root.querySelector('[data-flower-turn-header]')!.getBoundingClientRect().bottom;
+  await waitFor(() => Boolean(button() && revision && root.querySelector('[data-flower-turn-header]')));
+  const initial = gap(button());
+  await publish();
+  await waitFor(() => Boolean(root.querySelector('[data-flower-reading-item="first"] .flower-thinking-toggle')));
+  expect(Math.abs(gap(button()) - initial)).toBeLessThanOrEqual(1);
+  await publish();
+  const groupButton = () => root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+  await waitFor(() => Boolean(groupButton()));
+  expect(Math.abs(gap(groupButton()) - initial)).toBeLessThanOrEqual(1);
+  await publish();
+  await expect.poll(() => groupButton().innerText).toContain('Thinking');
+  expect(button()).toBeNull();
+  expect(read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence')).toHaveLength(0);
+  await userEvent.click(groupButton());
+  await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-body [data-flower-message-id="second"] .flower-thinking-toggle')));
+});
+
+it('folds the agent goal and both adjacent sequences into one six-call disclosure', async () => {
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
+  const tool = (id: string): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name: 'terminal_exec', status: 'success', description: id } });
+  const goal: ReadingNode = { ...tool('goal-item'), tool: { name: 'goal_manage', status: 'success', facts: 8, goal: { operation: 'set', version: 0, applied: true } } };
+  const sequence = (id: string, count: number): ReadingNode => ({ ...process, key: { kind: 'sequence', id }, tool_count: count });
+  const first = sequence('first', 3), second = sequence('second', 2);
+  const receipt: ReadingNode = { ...process, key: { kind: 'item', id: 'receipt' }, item: { kind: 'goal', source_tool_item_id: 'goal-item', canonical_ordinal: 5, deferred: { sha256: 'goal', goal: true } } };
+  const user: ReadingNode = { ...process, key: { kind: 'item', id: 'user-goal' }, item: { kind: 'goal', canonical_ordinal: 9, goal: { operation: 'set', actor: 'user', at: process.created_at, goal: { version: 2, status: 'active', actor: 'user', text: 'A user goal' } } } };
+  const children = new Map([[readingIdentity(process.key), [goal, first, receipt, second, user]], [readingIdentity(first.key), ['one', 'two', 'three'].map(tool)], [readingIdentity(second.key), ['four', 'five'].map(tool)]]);
+  const { root } = await openPublishedProcess([process], children, { turn: turn() });
+  await userEvent.click(root.querySelector<HTMLButtonElement>('[data-flower-turn-header] button')!);
+  await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-toggle')));
+  const toggle = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+  expect(root.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(1);
+  expect(toggle.innerText).toContain('6');
+  expect(root.querySelector('.flower-goal-history')?.textContent).toContain('A user goal');
+  expect(root.querySelector('.flower-activity-inline-row-goal')).toBeNull();
+  await userEvent.click(toggle);
+  await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body .flower-activity-inline-row').length).toBe(6);
+  expect(root.querySelector('.flower-tool-sequence-body .flower-activity-inline-row-goal')?.textContent).toContain('Agent set a goal');
+  expect(root.querySelectorAll('.flower-goal-history')).toHaveLength(1);
+  await userEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+});
+
 it('separates single and grouped tools from surrounding prose with quiet titles', async () => {
   const base: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
   const prose = (id: string): ReadingNode => ({ ...base, key: { kind: 'item', id }, item: { kind: 'assistant', text: id, canonical_ordinal: 1 } });

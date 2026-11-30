@@ -111,6 +111,7 @@ type flowerNodeDetails struct {
 
 type flowerNodeMessage struct {
 	flowerNodeDetails
+	SourceToolItemID string                             `json:"source_tool_item_id,omitempty"`
 	Kind             flruntime.ThreadItemKind           `json:"kind"`
 	CanonicalOrdinal uint64                             `json:"canonical_ordinal"`
 	Final            bool                               `json:"final,omitempty"`
@@ -161,7 +162,7 @@ func projectFlowerNodePage(source flruntime.ThreadReadingPage) flowerNodePage {
 	for index, row := range source.Nodes {
 		node := flowerNode{Key: row.Key, Revision: row.Revision, CreatedAt: row.CreatedAt, TurnID: row.TurnID, RunID: row.RunID, ToolCount: row.ToolCount, FailureCount: row.FailureCount, Tool: row.Tool, SequencePreview: row.SequencePreview, Receipt: row.Receipt, Compaction: row.Compaction}
 		if message := row.Item; message != nil {
-			node.Item = &flowerNodeMessage{flowerNodeDetails: projectFlowerNodeDetails(message.ThreadReadingMessageDetails, source.ThreadID, row.TurnID), Kind: message.Kind, CanonicalOrdinal: message.CanonicalOrdinal, Final: message.Final, Text: message.Text, Body: message.Body, Deferred: message.Deferred, OutputStartedAt: message.OutputStartedAt, OutputEndedAt: message.OutputEndedAt}
+			node.Item = &flowerNodeMessage{flowerNodeDetails: projectFlowerNodeDetails(message.ThreadReadingMessageDetails, source.ThreadID, row.TurnID), SourceToolItemID: message.SourceToolItemID, Kind: message.Kind, CanonicalOrdinal: message.CanonicalOrdinal, Final: message.Final, Text: message.Text, Body: message.Body, Deferred: message.Deferred, OutputStartedAt: message.OutputStartedAt, OutputEndedAt: message.OutputEndedAt}
 		}
 		out.Nodes[index] = node
 	}
