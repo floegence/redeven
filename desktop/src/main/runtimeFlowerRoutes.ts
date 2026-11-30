@@ -122,7 +122,7 @@ const RUNTIME_FLOWER_ROUTES: readonly RuntimeFlowerRoute[] = [
       && /^\d+$/u.test(parsed.searchParams.get('viewer_revision')!) && /^\d+$/u.test(parsed.searchParams.get('frame_id')!);
   } },
   { path: RUNTIME_FLOWER_COMPUTER_MEDIA_PATH, methods: ['GET'] },
-  { path: RUNTIME_FLOWER_TOOL_IMAGE_PATH, methods: ['GET'] },
+  { path: RUNTIME_FLOWER_TOOL_IMAGE_PATH, methods: ['GET'], allowsQuery: parsed => !parsed.search || runtimeFlowerIdentifierQuery('item_id')(parsed) },
   { path: /^\/_redeven_proxy\/api\/ai\/auth\/chatgpt\/(start|status|cancel|sign-out|remove|acknowledge|retry)$/u, methods: ['POST'] },
   { path: '/_redeven_proxy/api/ai/provider_bundle', methods: ['PUT'] },
   { path: '/_redeven_proxy/api/ai/model-profile', methods: ['POST'] },

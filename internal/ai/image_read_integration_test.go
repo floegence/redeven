@@ -201,14 +201,14 @@ func TestImageReadReachesNativeProviderAndSurvivesRestartForkAndFileDeletion(t *
 			if err != nil {
 				t.Fatal(err)
 			}
-			ref := ""
+			ref, itemID := "", ""
 			for _, item := range detail.Current.Items {
 				if item.Activity == nil || item.Activity.Presentation == nil {
 					continue
 				}
 				for _, target := range item.Activity.Presentation.TargetRefs {
 					if target.Kind == "tool_image" {
-						ref = target.ResourceRef
+						ref, itemID = target.ResourceRef, item.ID
 					}
 				}
 			}
@@ -227,6 +227,35 @@ func TestImageReadReachesNativeProviderAndSurvivesRestartForkAndFileDeletion(t *
 			}
 			if historicalLocator == "" {
 				t.Fatal("confirmed tool image absent from canonical attachments")
+			}
+			key := flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingItem, ID: itemID}
+			location, err := svc.LocateFlowerNode(t.Context(), meta, thread.ThreadID, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			version := flruntime.ThreadReadingVersion{Generation: location.Generation}
+			if count := len(location.Ancestors); count != 0 {
+				version.Parent = location.Ancestors[count-1]
+			}
+			page, err := svc.GetFlowerNodePage(t.Context(), meta, thread.ThreadID, FlowerNodePageInput{Generation: version.Generation, Parent: version.Parent, Direction: flruntime.ThreadWindowAfter, StartAt: &key, Limit: 1})
+			if err != nil || len(page.Nodes) != 1 || page.Nodes[0].Key != key {
+				t.Fatalf("image reading node: %v %v", page, err)
+			}
+			raw, err := json.Marshal(page)
+			if err != nil || bytes.Contains(raw, []byte(ref)) || bytes.Contains(raw, []byte("base64")) || len(raw) > 8<<10 {
+				t.Fatalf("unexpected image page: %d bytes", len(raw))
+			}
+			version.Revision = page.Nodes[0].Revision
+			targets, err := svc.GetFlowerActivityValue(t.Context(), meta, thread.ThreadID, flruntime.ThreadActivityValueInput{Reading: &version, ItemID: itemID, Fields: []string{"target_refs"}, MaximumBytes: 32 << 10, MaximumNodes: 256})
+			if err != nil || !bytes.Contains(targets.Value, []byte(ref)) || !bytes.Contains(targets.Value, []byte(`"kind":"file"`)) {
+				t.Fatalf("image navigation facts: %s %v", targets.Value, err)
+			}
+			preview, _, err := svc.ResolveToolImageForItem(t.Context(), meta, thread.ThreadID, itemID, ref)
+			if err != nil || !bytes.Equal(preview, encoded.Bytes()) {
+				t.Fatalf("selected item preview: %v", err)
+			}
+			if _, _, err := svc.ResolveToolImageForItem(t.Context(), meta, thread.ThreadID, "missing-item", ref); err == nil {
+				t.Fatal("wrong item authorized the image")
 			}
 			original, err := svc.readCanonicalThreadImage(t.Context(), meta, thread.ThreadID, historicalLocator, "")
 			if err != nil || !bytes.Equal(original.Body, encoded.Bytes()) {

@@ -3,10 +3,86 @@ import './flower-feature.css';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { streamingFixture } from '../../../../flower_ui/testing/streamingFixture';
+import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import type { FlowerSubagentDetail } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { activityItem, activityTimeline, adapter, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, settingsSnapshot, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 beforeEach(() => page.viewport(1280, 900));
+
+it('opens an asynchronously loaded published image snapshot and reveals its confirmed file', async () => {
+  const seed = thread({ thread_id: 'published-image', messages: [] });
+  const id = 'tool:turn:image';
+  const name = 'feedback-640.png';
+  const resource = 'image://' + 'a'.repeat(64) + '/png';
+  const path = '/workspace/output/' + name;
+  const history = publishedTranscript(seed, [{ key: { kind: 'item', id }, revision: 3, created_at: '2026-11-30T00:00:00Z',
+    turn_id: 'turn', run_id: 'run', tool: { name: 'image_read', renderer: 'structured', label: name, status: 'success' } }], 0);
+  let deliver!: (blob: Blob) => void;
+  const loadToolImage = vi.fn(() => new Promise<Blob>(resolve => { deliver = resolve; }));
+  const openMessageFile = vi.fn(async () => {});
+  const targets = [{ kind: 'file', label: name, path }, { kind: 'tool_image', label: name, resource_ref: resource }];
+  const identity = { thread_id: seed.thread_id, item_id: id, run_id: 'run', turn_id: 'turn' };
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed], openMessageFile, loadToolImage,
+    loadActivityStructure: async () => ({ ...identity, version: 'v3', field: { path: '/payload', kind: 'object', count: 1 },
+      children: [{ path: '/payload/rows_provided', kind: 'scalar', value: true }], next: 1, has_more: false }),
+    loadActivityValue: async (_thread, input) => {
+      expect(input.reading).toEqual({ parent: { kind: '', id: '' }, revision: 3, generation: 1 });
+      return { ...identity, path: input.path, value: input.path === '/payload' ? { rows_provided: true } : { target_refs: targets } };
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id }, layout: true });
+  const row = () => root.querySelector<HTMLElement>(`[data-flower-activity-item-id="${id}"]`);
+  await waitFor(() => !!row());
+  expect(loadToolImage).not.toHaveBeenCalled();
+  row()!.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!.click();
+  await waitFor(() => loadToolImage.mock.calls.length === 1);
+  const folder = row()!.querySelector<HTMLButtonElement>('.flower-activity-inline-line button[title="Browse folder"]')!;
+  folder.click();
+  expect(openMessageFile).toHaveBeenCalledWith({ path, action: 'reveal', kind: 'file' });
+  const canvas = document.createElement('canvas');
+  deliver(await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!), 'image/png')));
+  await waitFor(() => !!row()!.querySelector<HTMLImageElement>('.chat-media-image')?.naturalWidth);
+  expect(row()!.textContent).not.toContain('No output');
+  row()!.querySelector<HTMLButtonElement>('.chat-media-image-button')!.click();
+  await waitFor(() => !!document.querySelector('.chat-media-full-image'));
+  document.querySelector<HTMLButtonElement>('[aria-label="Close preview"]')!.click();
+  await waitFor(() => !document.querySelector('.chat-media-full-image'));
+});
+
+it.each([
+  { name: 'file_read', renderer: 'file', path: '/workspace/report.md', kind: 'file' },
+  { name: 'file_apply_patch', renderer: 'patch', path: '/workspace/removed', kind: 'directory' },
+])('offers confirmed $name actions on keyboard focus without loading file contents', async ({ name, renderer, path, kind }) => {
+  await page.viewport(390, 800);
+  const seed = thread({ thread_id: 'file-targets', messages: [] });
+  const id = 'tool:turn:file';
+  const target = { kind, path, label: 'report.md' };
+  const history = publishedTranscript(seed, [{ key: { kind: 'item', id }, revision: 2, created_at: '2026-11-30T00:00:00Z',
+    turn_id: 'turn', run_id: 'run', tool: { name, renderer, label: target.label, status: 'success', operation: renderer === 'file' ? 'read' : 'file_apply_patch', ...(renderer === 'patch' && { edit: { files: 1, display_name: target.label } }) } }], 0);
+  const openMessageFile = vi.fn(async () => {});
+  const fullRead = vi.fn(async (): Promise<never> => { throw new Error('Unexpected document read'); });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed], openMessageFile,
+    loadActivityStructure: fullRead, loadActivityField: fullRead, loadMessageFile: fullRead,
+    loadActivityValue: async (_thread, input) => {
+      expect(input.path).toBe(renderer === 'patch' ? '/payload/mutations/0' : '');
+      expect(input.fields).toEqual([renderer === 'patch' ? 'target' : 'target_refs']);
+      return { thread_id: seed.thread_id, item_id: id, turn_id: 'turn', run_id: 'run', path: input.path,
+        value: renderer === 'patch' ? { target } : { target_refs: [target] } };
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id }, layout: true });
+  const row = () => root.querySelector<HTMLElement>(`[data-flower-activity-item-id="${id}"]`);
+  await waitFor(() => !!row() && root.querySelector('main')?.getAttribute('data-flower-selected-thread-loading') === 'false');
+  const heading = row()!.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
+  heading.focus();
+  const action = (title: string) => row()!.querySelector<HTMLButtonElement>(`button[title="${title}"]`);
+  await waitFor(() => !!action('Browse folder'));
+  expect(action('Browse folder')!.getBoundingClientRect().left).toBeGreaterThanOrEqual(heading.getBoundingClientRect().right);
+  expect(heading.getAttribute('aria-expanded')).toBe('false');
+  expect(!!action('Preview file')).toBe(kind === 'file');
+  action('Preview file')?.click();
+  action('Browse folder')!.click();
+  expect(openMessageFile.mock.calls).toEqual([...(kind === 'file' ? [[{ path, kind, action: 'preview' }]] : []), [{ path, kind, action: 'reveal' }]]);
+  expect(fullRead).not.toHaveBeenCalled();
+});
 
 it('recovers from the read deadline, late responses, forbidden, missing, and corrupt images', async () => {
   const fixture = streamingFixture(3, 0);

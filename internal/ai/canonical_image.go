@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -24,7 +25,11 @@ type canonicalImageSnapshot struct {
 
 // Product authorization and canonical membership are checked before any bytes
 // are opened. Preview and model rereads share this single authority boundary.
-func (s *Service) readCanonicalThreadImage(ctx context.Context, meta *session.Meta, threadID, locator, resourceRef string) (snapshot canonicalImageSnapshot, err error) {
+func (s *Service) readCanonicalThreadImage(ctx context.Context, meta *session.Meta, threadID, locator, resourceRef string) (canonicalImageSnapshot, error) {
+	return s.readCanonicalItemImage(ctx, meta, threadID, "", locator, resourceRef)
+}
+
+func (s *Service) readCanonicalItemImage(ctx context.Context, meta *session.Meta, threadID, itemID, locator, resourceRef string) (snapshot canonicalImageSnapshot, err error) {
 	defer func() {
 		var pathError *os.PathError
 		if errors.As(err, &pathError) {
@@ -35,13 +40,28 @@ func (s *Service) readCanonicalThreadImage(ctx context.Context, meta *session.Me
 	if err != nil {
 		return canonicalImageSnapshot{}, err
 	}
-	attachment, turnID, err := s.findCanonicalAttachment(ctx, scope, threadID, "", func(a flruntime.MessageAttachment) bool {
+	matches := func(a flruntime.MessageAttachment) bool {
 		if locator != "" {
 			candidate, err := a.Locator()
 			return err == nil && candidate == locator
 		}
 		return a.ResourceRef == resourceRef
-	})
+	}
+	var attachment flruntime.MessageAttachment
+	var turnID string
+	if itemID == "" {
+		attachment, turnID, err = s.findCanonicalAttachment(ctx, scope, threadID, "", matches)
+	} else {
+		reader, ok := s.threadRuntime.(flruntime.ThreadItemPageReader)
+		if !ok {
+			return canonicalImageSnapshot{}, flruntime.ErrUnsupportedStoreCapability
+		}
+		page, pageErr := reader.ItemPage(ctx, scope, flruntime.ThreadItemPageInput{ThreadID: identity.ThreadID(threadID), AnchorID: itemID, Direction: flruntime.ThreadWindowAround, Limit: 1, PreviewBytes: 128})
+		if pageErr != nil || len(page.Items) != 1 || page.Items[0].ID != itemID || page.Items[0].Kind != flruntime.ThreadItemTool {
+			return canonicalImageSnapshot{}, errors.New("image source item is unavailable")
+		}
+		attachment, turnID, err = findCanonicalThreadAttachment(flruntime.ThreadView{Items: page.Items}, "", matches)
+	}
 	if err != nil {
 		return canonicalImageSnapshot{}, errors.New("image snapshot is not admitted in this thread")
 	}

@@ -51,6 +51,22 @@ func (s *Service) GetFlowerActivityValue(ctx context.Context, meta *session.Meta
 	}
 	input.ThreadID = identity.ThreadID(threadID)
 	value, err := reader.ReadActivityValue(ctx, scope, input)
+	if err == nil && input.Path == "" && slices.Contains(input.Fields, "target_refs") {
+		var members map[string]json.RawMessage
+		if err := json.Unmarshal(value.Value, &members); err != nil {
+			return flruntime.ThreadActivityValue{}, err
+		}
+		if raw, ok := members["target_refs"]; ok {
+			var refs []any
+			if err := json.Unmarshal(raw, &refs); err != nil {
+				return flruntime.ThreadActivityValue{}, err
+			}
+			members["target_refs"], err = json.Marshal(sanitizeActivityTargetRefsValue(refs))
+			if err == nil {
+				value.Value, err = json.Marshal(members)
+			}
+		}
+	}
 	if err != nil || input.Path != "/payload" {
 		return value, err
 	}

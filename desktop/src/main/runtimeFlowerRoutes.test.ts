@@ -4,6 +4,17 @@ import { isRuntimeFlowerReadinessPath, runtimeFlowerMethodAllowed, runtimeFlower
 
 const base = '/_redeven_proxy/api/ai/computer';
 
+it('opens either immutable image reference scoped to one published item', () => {
+  for (const resource of [`${'a'.repeat(64)}/png`, `locator/${'b'.repeat(64)}`]) {
+    const path = `/_redeven_proxy/api/ai/threads/thread-1/tool-media/${resource}`;
+    const scoped = path + '?item_id=tool%3Aturn%3Acall';
+    expect(runtimeFlowerPath(scoped)).toBe(scoped);
+    expect(runtimeFlowerMethodAllowed(scoped, 'GET')).toBe(true);
+    expect(runtimeFlowerMethodAllowed(scoped, 'POST')).toBe(false);
+    for (const suffix of ['?item_id=', '?item_id=one&item_id=two', '?thread_id=another']) expect(() => runtimeFlowerPath(path + suffix)).toThrow();
+  }
+});
+
 it('routes model profile transfers only to the exact POST endpoint', () => {
   const path = '/_redeven_proxy/api/ai/model-profile';
   expect(runtimeFlowerPath(path)).toBe(path);

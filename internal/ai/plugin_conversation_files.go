@@ -105,9 +105,10 @@ func init() {
 	})
 	pluginFlowerClientOperations["image.read"] = pluginThreadOperation("read", func(s *Service, ctx context.Context, m *session.Meta, id string, in struct {
 		ResourceRef string `json:"resource_ref"`
+		ItemID      string `json:"item_id"`
 		Offset      int64  `json:"offset"`
 	}) (FlowerFileChunk, error) {
-		body, media, err := s.ResolveToolImageForThread(ctx, m, id, in.ResourceRef)
+		body, media, err := s.ResolveToolImageForItem(ctx, m, id, in.ItemID, in.ResourceRef)
 		if err != nil {
 			return FlowerFileChunk{}, err
 		}

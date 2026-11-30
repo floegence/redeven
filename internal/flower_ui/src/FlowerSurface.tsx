@@ -21,7 +21,7 @@ import type { FlowerTaskFilePreviewContentProps } from './FlowerTaskFilePreview'
 import { FlowerTaskFiles } from './FlowerTaskFiles';
 import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
-import { readingToolHeading, readingToolTitle, readingToolBlock, readToolFields } from './flowerReadingTool';
+import { readingToolHeading, readingToolTitle, readingToolBlock, readToolFields, readingToolTargetSelection, readToolTargets } from './flowerReadingTool';
 import type { ReadingNode, ReadingKey, ReadingToolPreview } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
@@ -2780,10 +2780,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         signal.throwIfAborted();
         if (!available || owner !== threadID() || !valid()) throw new DOMException('Conversation changed', 'AbortError');
       };
-      const resolve: NonNullable<MarkdownMediaProps['resolve']> = (source, signal) => {
+      const resolve = (source: Parameters<NonNullable<MarkdownMediaProps['resolve']>>[0], signal: AbortSignal, itemID?: string) => {
         assertCurrent(signal);
         return resolveFlowerMarkdownMedia(source, signal, {
-          adapter, threadID: owner, workingDirectory: directory, get copy() { return copy().chat.media; },
+          adapter, threadID: owner, itemID, workingDirectory: directory, get copy() { return copy().chat.media; },
           onActionError: error => notifyThreadActionError(getErrorMessage(error)),
         });
       };
@@ -12816,10 +12816,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     );
   };
 
-  const fileDiffBlock = (block: Accessor<Extract<FlowerActivityDetailBlock, { kind: 'file_diff' }>>) => (
+  const fileDiffBlock = (block: Accessor<Extract<FlowerActivityDetailBlock, { kind: 'file_diff' }>>, showHeader: Accessor<boolean>) => (
     <div class="flower-activity-file-diff-list">
       <FlowerKeyedList scope={selectedThreadID()} focusFallback={focusComposerIfConnected} each={block().files} identity={(file) => file.action.path || file}>
-        {(file) => fileDiffFile(file, () => block().files.length > 1)}
+        {(file) => fileDiffFile(file, () => showHeader() || block().files.length > 1)}
       </FlowerKeyedList>
     </div>
   );
@@ -12946,8 +12946,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const ActivityDetailBlock: Component<{
     media: ReturnType<ReturnType<typeof createThreadMedia>>;
+    itemID?: string;
+    fileHeader?: boolean;
     block: FlowerNonTerminalDetailBlock;
   }> = (detailProps) => {
+    const imageResolver = createMemo(() => {
+      const { resolve } = detailProps.media;
+      const id = detailProps.itemID;
+      return id ? (source: Parameters<typeof resolve>[0], signal: AbortSignal) => resolve(source, signal, id) : resolve;
+    });
     const blockOfKind = <K extends FlowerNonTerminalDetailBlock['kind']>(_kind: K) =>
       () => detailProps.block as Extract<FlowerNonTerminalDetailBlock, { kind: K }>;
     return <Switch>
@@ -12989,14 +12996,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <FlowerActivityPreview block={blockOfKind('structured_rows')()} copy={copy().chat} />
         </Show>
       </Match>
-      <Match when={detailProps.block.kind === 'image'}><MarkdownMedia class="flower-activity-image-thumbnail" source={{ kind: 'image', src: blockOfKind('image')().resource_ref, title: blockOfKind('image')().name }} labels={{ ...copy().chat.media, unavailable: blockOfKind('image')().resource_ref.startsWith('computer://') ? copy().chat.computerScreenshotLoadFailed : copy().chat.media.unavailable }} resolve={detailProps.media.resolve} loadTimeoutMs={15_000} /></Match>
+      <Match when={detailProps.block.kind === 'image'}><MarkdownMedia class="flower-activity-image-thumbnail" source={{ kind: 'image', src: blockOfKind('image')().resource_ref, title: blockOfKind('image')().name }} labels={{ ...copy().chat.media, unavailable: blockOfKind('image')().resource_ref.startsWith('computer://') ? copy().chat.computerScreenshotLoadFailed : copy().chat.media.unavailable }} resolve={imageResolver()} loadTimeoutMs={15_000} /></Match>
       <Match when={detailProps.block.kind === 'subagents'}>{subagentsDetailBlock(blockOfKind('subagents'))}</Match>
       <Match when={detailProps.block.kind === 'web_search'}>{webSearchBlock(blockOfKind('web_search'))}</Match>
       <Match when={detailProps.block.kind === 'web_fetch'}>{webFetchBlock(blockOfKind('web_fetch'))}</Match>
       <Match when={detailProps.block.kind === 'question'}>{questionBlock(blockOfKind('question'))}</Match>
       <Match when={detailProps.block.kind === 'structured'}>{detailLinesBlock(blockOfKind('structured'))}</Match>
       <Match when={detailProps.block.kind === 'file_read'}>{fileReadBlock(blockOfKind('file_read'))}</Match>
-      <Match when={detailProps.block.kind === 'file_diff'}>{fileDiffBlock(blockOfKind('file_diff'))}</Match>
+      <Match when={detailProps.block.kind === 'file_diff'}>{fileDiffBlock(blockOfKind('file_diff'), () => Boolean(detailProps.fileHeader))}</Match>
       <Match when={detailProps.block.kind === 'web_operation'}><WebSearchActivity search={(detailProps.block as Extract<FlowerActivityDetailBlock, { kind: 'web_operation' }>).search} copy={copy().chat.webSearch} openLabel={copy().chat.toolActivityOpenWebPage} /></Match>
       <Match when={detailProps.block.kind === 'todos'}>
         <div class="flower-activity-todo-list" role="list" aria-label={copy().chat.toolActivity.todos}>
@@ -13045,7 +13052,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         : key === 'results' && item.renderer === 'web_search' ? historicalToolName(item.tool_name ?? '').startsWith('okf_') ? 'web_search' : 'web_operation' : '';
       return presented.detailBlocks.filter(block => block.kind === kind) as FlowerNonTerminalDetailBlock[];
     });
-    return <For each={blocks()}>{block => <ActivityDetailBlock block={block} media={fieldProps.media} />}</For>;
+    return <For each={blocks()}>{block => <ActivityDetailBlock block={block} media={fieldProps.media} fileHeader={block.kind === 'file_diff'} />}</For>;
   };
 
   const changeStats = (stats: Accessor<FlowerArgumentPreview | undefined>, preview: Accessor<boolean>) => (
@@ -13124,7 +13131,32 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (!controller.signal.aborted) setSelectedTool(value);
       }, () => { if (!controller.signal.aborted) setToolReadError(true); });
     });
-    item = () => selectedTool() ?? title();
+    const [targetHover, setTargetHover] = createSignal(false);
+    const [targetFocus, setTargetFocus] = createSignal(false);
+    const [toolTargets, setToolTargets] = createSignal<FlowerActivityItem['target_refs']>();
+    const [targetsFailed, setTargetsFailed] = createSignal(false);
+    const targetRequested = createMemo(() => targetFocus() || disclosureControl.open() ? 'now' : targetHover() ? 'hover' : undefined);
+    createEffect(() => {
+      if (!committed || !targetRequested() || untrack(toolTargets)) return;
+      const node = committed.node();
+      const selection = node.tool && readingToolTargetSelection(node.tool);
+      const thread = timeline().thread_id;
+      if (!thread || !selection) return;
+      toolRetry();
+      setTargetsFailed(false);
+      const controller = new AbortController();
+      const load = () => void readToolTargets(activityFields, thread, node, selection, controller.signal).then(targets => {
+        if (!controller.signal.aborted) setToolTargets(targets);
+      }, () => { if (!controller.signal.aborted) setTargetsFailed(true); });
+      const timer = targetRequested() === 'hover' ? setTimeout(load, 180) : undefined;
+      if (!timer) load();
+      onCleanup(() => { clearTimeout(timer); controller.abort(); });
+    });
+    item = createMemo(() => {
+      const source = selectedTool() ?? title();
+      const targets = toolTargets();
+      return targets?.length ? { ...source, target_refs: targets } : source;
+    });
     const subagentOperation = () => item().renderer === 'subagent' || item().renderer === 'subagent_operation';
     const compactReports = () => historicalToolName(item().tool_name ?? '') === 'subagent_read_events';
     const needsVisibility = createMemo(() => disclosureControl.open() || !committed && Boolean(item().field_summary && (subagentOperation() || compactReports())));
@@ -13155,7 +13187,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         : presentation().title;
     });
     const terminalDisclosure = createMemo(() => presentation().detailBlocks.some((block) => block.kind === 'terminal_output'));
-    const detailKeys = createMemo(() => presentation().detailBlocks.map((block) => `${disclosureKey()}:${block.kind}:${block.kind === 'structured_rows' ? block.section ?? '' : ''}`));
+    const awaitingImageTarget = createMemo(() => committed && historicalToolName(title().tool_name ?? '') === 'image_read' && !toolTargets());
+    const detailKeys = createMemo(() => presentation().detailBlocks.filter(block => !(awaitingImageTarget() && block.kind === 'structured_rows'
+      && block.section === 'results' && !block.rows.length && !item().field_summary?.has_error)).map((block) => `${disclosureKey()}:${block.kind}:${block.kind === 'structured_rows' ? block.section ?? '' : ''}`));
     const detailsByKey = createMemo(() => {
       const blocks = presentation().detailBlocks;
       return new Map<string, FlowerActivityDetailBlock>(blocks.map((block) => [`${disclosureKey()}:${block.kind}:${block.kind === 'structured_rows' ? block.section ?? '' : ''}`, block]));
@@ -13338,7 +13372,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         data-state={disclosure.state()}
         aria-label={subagentOperation() ? presentation().label : historicalToolName(item().tool_name ?? '') === 'goal_manage' ? presentation().label + (presentation().meta ? ': ' + presentation().meta : '') : compactReports() ? presentation().label + ': ' + copy().chat.toolStatuses[displayStatus()] : activityItemAriaLabel(item())}
       >
-        <div class="flower-activity-inline-line">
+        <div class="flower-activity-inline-line" onPointerEnter={() => setTargetHover(true)} onPointerLeave={() => setTargetHover(false)}
+          onFocusIn={() => setTargetFocus(true)} onFocusOut={() => setTargetFocus(false)}>
           <Show
             when={expandable()}
             fallback={<div ref={staticActivityRef} tabindex={-1} class="flower-activity-inline-button flower-activity-inline-button-static">{activityRowContent}</div>}
@@ -13386,6 +13421,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               >
                 <Show when={committed && !selectedTool()}><Show when={toolReadError()} fallback={<HistoryReadPending />}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.handlerRetry}</Button></Show></Show>
                 <Show when={item().body_pending}>{historyBodyControl(() => timeline().thread_id ?? '', messageID)}</Show>
+                <Show when={targetsFailed()}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.toolActivity.reloadDetails}</Button></Show>
+                <Show when={selectedTool() && awaitingImageTarget() && !targetsFailed()}><HistoryReadPending /></Show>
                 <Show when={fieldPresentation.failed()}><div class="flower-activity-detail-recovery" role="status">
                   <span>{item().renderer === 'file' ? copy().chat.toolActivity.detailUnavailable : copy().chat.history.failed}</span>
                   <Show when={fieldPresentation.failed() === 'retryable'}><Button size="sm" variant="ghost" disabled={fieldPresentation.loading()} onClick={fieldPresentation.retry}>{item().renderer === 'file' ? copy().chat.toolActivity.reloadDetails : copy().chat.handlerRetry}</Button></Show>
@@ -13477,7 +13514,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             )}
                           </Show>
                           <Show when={!terminalBlock()}>
-                            <ActivityDetailBlock media={media()} block={block() as FlowerNonTerminalDetailBlock} />
+                            <ActivityDetailBlock media={media()} itemID={committed?.node().key.id} block={block() as FlowerNonTerminalDetailBlock} />
                           </Show>
                         </>
                       );

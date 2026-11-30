@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower inline media
 tags: [flower, media, preview, security]
 lifecycle: contract
-reviewed_at: "2026-11-26"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
@@ -19,6 +19,8 @@ Remote media links in prose stay links; a completed link-only paragraph also gai
 Assistant HTML, images and video use the reading column, including table previews and image blocks. Markdown images display directly at their intrinsic proportions within the column width and available screen height. Small images retain their natural size. The caption, containing-folder action and preview action sit beneath the image. Audio, tool/user/queue thumbnails and task icons stay compact. Readers keep independent window bounds.
 
 ## Request lifecycle and thread ownership
+Published tool headings carry lightweight display facts. Pointer or keyboard interest and disclosure can request the selected revision's file targets. Expanding an image tool asynchronously loads its admitted snapshot. Selecting the thumbnail opens a floating preview. Its containing-folder action uses the separately confirmed filesystem target. Published media authorization checks the exact tool item in one bounded lookup. Multi-file edits expose actions beside each confirmed file.
+
 One entry per rendered thread serves Markdown/Activity images. Children without trusted working directory cannot resolve against their parent's directory. Close/Escape restores only closing-window focus to a connected trigger, preserving navigation/composer focus.
 
 ## Resource and document boundaries

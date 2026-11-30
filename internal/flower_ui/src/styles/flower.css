@@ -8389,14 +8389,6 @@ button.flower-chat-md-link {
     flex-wrap: wrap;
   }
 
-  .flower-activity-inline-line {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .flower-activity-inline-line > .flower-activity-file-actions {
-    justify-self: end;
-  }
-
   .flower-thinking-disclosure .flower-activity-inline-duration { display: inline; }
 }
 

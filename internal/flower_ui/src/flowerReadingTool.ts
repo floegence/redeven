@@ -1,6 +1,7 @@
 import type { FlowerActivityField, FlowerActivityItem, FlowerActivityTimelineBlock } from './contracts/flowerSurfaceContracts';
 import type { createActivityFieldReader } from './activityFieldReader';
-import { mapFlowerActivityItem } from './flowerLiveMapper';
+import { mapActivityTargetRefs, mapFlowerActivityItem } from './flowerLiveMapper';
+import { historicalToolName } from './historicalToolName';
 import type { ReadingNode, ReadingTool } from './flowerReadingDocument';
 
 export function readingToolTitle(node: ReadingNode) {
@@ -21,6 +22,22 @@ export function readingToolHeading(id: string, tool: ReadingTool) {
 export function readingToolBlock(threadID: string, node: ReadingNode, item: FlowerActivityItem): FlowerActivityTimelineBlock {
   return { type: 'activity-timeline', schema_version: 1, thread_id: threadID, turn_id: node.turn_id, run_id: node.run_id,
     summary: { status: item.status, severity: item.severity, needs_attention: item.needs_attention, total_items: 1, counts: { [item.status]: 1 } }, items: [item] };
+}
+
+export function readingToolTargetSelection(tool: ReadingTool) {
+  const name = historicalToolName(tool.name);
+  if (tool.renderer === 'patch') return tool.edit?.files === 1 ? { path: '/payload/mutations/0', field: 'target' } : undefined;
+  if (tool.renderer === 'file' || ['image_read', 'file_present'].includes(name) || name.startsWith('mcp_')) {
+    return { path: '', field: 'target_refs' };
+  }
+}
+
+export async function readToolTargets(reader: ReturnType<typeof createActivityFieldReader>, thread: string, node: ReadingNode,
+  selection: { path: string; field: string }, signal: AbortSignal) {
+  const result = await reader.snapshot(thread, node.key.id, selection.path, signal, 32 << 10, 256, [selection.field], undefined, 'manual');
+  if (result.turn_id !== node.turn_id || result.run_id !== node.run_id) throw new Error('Tool execution changed.');
+  const value = (result.value as Record<string, unknown>)[selection.field];
+  return mapActivityTargetRefs(selection.field === 'target' ? [value] : value) ?? [];
 }
 
 export async function readToolFields(reader: ReturnType<typeof createActivityFieldReader>, threadID: string, node: ReadingNode, signal: AbortSignal): Promise<FlowerActivityItem> {

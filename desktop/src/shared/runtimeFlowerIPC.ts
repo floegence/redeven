@@ -7,7 +7,7 @@ export const RUNTIME_FLOWER_STREAM_EVENT_CHANNEL = 'redeven-desktop:runtime-flow
 export const RUNTIME_FLOWER_COMPUTER_MEDIA_PATH = /^\/_redeven_proxy\/api\/ai\/threads\/[A-Za-z0-9_-]+\/computer-media\/[A-Za-z0-9_-]+\/[a-f0-9]{64}$/u;
 
 export type RuntimeFlowerMedia = Readonly<{ bytes: Uint8Array; mime_type: string }>;
-export const RUNTIME_FLOWER_TOOL_IMAGE_PATH = /^\/_redeven_proxy\/api\/ai\/threads\/[A-Za-z0-9_-]+\/tool-media\/[a-f0-9]{64}\/(png|jpeg|webp)$/u;
+export const RUNTIME_FLOWER_TOOL_IMAGE_PATH = /^\/_redeven_proxy\/api\/ai\/threads\/[A-Za-z0-9_-]+\/tool-media\/(?:[a-f0-9]{64}\/(?:png|jpeg|webp)|locator\/[a-f0-9]{64})$/u;
 export const RUNTIME_FLOWER_THREAD_READ_PATH = /^\/_redeven_proxy\/api\/ai\/threads\/[^/?#]+\/(history|history-page|history-item|history-body|turn-error|reading-page|reading-controls|reading-children|reading-locate|reading-details|reading-stop-scope|activity-value|activity-field|activity-structure|subagent-events)$/u;
 
 export type RuntimeFlowerRequestMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

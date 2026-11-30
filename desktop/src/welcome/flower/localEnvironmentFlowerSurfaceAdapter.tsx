@@ -1005,7 +1005,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     },
     loadToolImage: async (input) => {
       input.signal.throwIfAborted();
-      const image = await runtimeJSON<RuntimeFlowerMedia>(bridge, 'GET', toolImagePath(input));
+      const image = await runtimeJSON<RuntimeFlowerMedia>(bridge, 'GET', toolImagePath(input), undefined, undefined, options.runtimeEnvironmentID, input.signal);
       input.signal.throwIfAborted();
       if (!(image.bytes instanceof Uint8Array) || !['image/png', 'image/jpeg', 'image/webp'].includes(image.mime_type) || image.bytes.length > (10 << 20)) {
         throw new Error('Image preview is unavailable.');

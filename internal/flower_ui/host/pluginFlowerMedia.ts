@@ -117,7 +117,7 @@ export function createPluginFlowerMedia(bridge: PluginFlowerTransport, lifetime:
     },
     loadToolImage: async input => {
       toolImagePath(input);
-      const result = await blob(offset => thread('read', 'image.read', input.thread_id, { resource_ref: input.resource_ref, offset }, input.signal), AbortSignal.any([lifetime, input.signal]), 10 << 20);
+      const result = await blob(offset => thread('read', 'image.read', input.thread_id, { resource_ref: input.resource_ref, item_id: input.item_id, offset }, input.signal), AbortSignal.any([lifetime, input.signal]), 10 << 20);
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(result.type)) throw new Error('Invalid tool image.');
       return result;
     },

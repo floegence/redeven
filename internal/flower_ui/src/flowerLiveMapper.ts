@@ -918,7 +918,7 @@ function mapActivityTargetRef(raw: unknown, index: number): FlowerActivityTarget
   };
 }
 
-function mapActivityTargetRefs(raw: unknown): readonly FlowerActivityTargetRef[] | undefined {
+export function mapActivityTargetRefs(raw: unknown): readonly FlowerActivityTargetRef[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const refs = raw.map(mapActivityTargetRef).filter(isPresent);
   return refs.length > 0 ? refs : undefined;

@@ -11939,7 +11939,7 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
   if ((RUNTIME_FLOWER_COMPUTER_MEDIA_PATH.test(path) || path.startsWith('/_redeven_proxy/api/ai/computer/private-frame?')) && response.status === 200) {
     return { ok: true, data: runtimeFlowerComputerFrame(response) };
   }
-  if (RUNTIME_FLOWER_TOOL_IMAGE_PATH.test(path) && response.status === 200) {
+  if (RUNTIME_FLOWER_TOOL_IMAGE_PATH.test(requestPathname) && response.status === 200) {
     return { ok: true, data: runtimeFlowerToolImage(response) };
   }
   if (path.startsWith('/_redeven_proxy/api/fs/file?') && response.status === 200) {

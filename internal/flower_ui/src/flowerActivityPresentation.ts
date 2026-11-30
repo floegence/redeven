@@ -1116,13 +1116,14 @@ function presentationForPatch(item: FlowerActivityItem): FlowerActivityPresentat
     || payloadValue(item.field_summary?.values, '/payload/mutations/0/change_type') === 'noop';
   const changeStats = hasPatchTotals
     ? { additions: numericValue(payload.additions), deletions: numericValue(payload.deletions) } : diffStats(files);
+  const target = item.edit?.files === 1 ? item.target_refs?.find(ref => ref.path) : undefined;
   if (errorBlock) detailBlocks.push(errorBlock);
   return {
     label: titleText(title),
     title,
     meta: metaForItem(item, FILE_TITLE_CHIP_KINDS),
     ...(changeStats ? { changeStats } : {}),
-    ...(files.length === 1 ? { primaryAction: files[0].action } : {}),
+    primaryAction: files.length === 1 ? files[0].action : target ? actionFromPayload({ target }, 'Edit', item.edit?.display_name || target.label) : undefined,
     detailLines: statusLines,
     detailBlocks,
   };

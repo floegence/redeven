@@ -38,6 +38,10 @@ func (s *Service) authorizeToolMediaThread(ctx context.Context, meta *session.Me
 }
 
 func (s *Service) ResolveToolImageForThread(ctx context.Context, meta *session.Meta, threadID, ref string) ([]byte, string, error) {
+	return s.ResolveToolImageForItem(ctx, meta, threadID, "", ref)
+}
+
+func (s *Service) ResolveToolImageForItem(ctx context.Context, meta *session.Meta, threadID, itemID, ref string) ([]byte, string, error) {
 	if !imageSnapshotResourcePattern.MatchString(ref) && !canonicalMediaLocatorPattern.MatchString(ref) {
 		return nil, "", errors.New("invalid tool image reference")
 	}
@@ -45,7 +49,7 @@ func (s *Service) ResolveToolImageForThread(ctx context.Context, meta *session.M
 	if canonicalMediaLocatorPattern.MatchString(ref) {
 		locator, resource = ref, ""
 	}
-	snapshot, err := s.readCanonicalThreadImage(ctx, meta, strings.TrimSpace(threadID), locator, resource)
+	snapshot, err := s.readCanonicalItemImage(ctx, meta, strings.TrimSpace(threadID), itemID, locator, resource)
 	if err != nil {
 		return nil, "", err
 	}
