@@ -307,7 +307,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           const previous = prior.get(readingIdentity(row.key));
           if (previous?.revision === row.revision) return previous;
           const item = row.item;
-          if (followLatest && !previous && leaf !== sampledLeaf && !result.after && item?.kind === 'assistant'
+          if (followLatest && !previous?.item?.canonical_ordinal && leaf !== sampledLeaf && !result.after && item?.kind === 'assistant'
             && item.canonical_ordinal > 0 && !item.body && item.text?.trim()) {
             const revision = Date.parse(row.created_at);
             if (revision > loadedTailRevision) loadedTailRevision = revision;

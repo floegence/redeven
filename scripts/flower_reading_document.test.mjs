@@ -88,6 +88,23 @@ test('a followed publication advances read coverage only for newly admitted comp
   } finally { model.dispose(); }
 });
 
+test('a followed live row becoming published prose advances the read receipt under its existing identity', async () => {
+  const active = { turn_id: 'turn', run_id: 'run' };
+  const turn = { ...node('process', 'turn'), ...active };
+  const reply = { ...node('item', 'reply'), ...active, created_at: new Date(100).toISOString() };
+  let published = false;
+  const model = createFlowerReadingDocument('thread', async ({ parent }) => ({ ...page(parent, parent.kind ? [{ ...reply, revision: published ? 2 : 1,
+    item: { kind: 'assistant', canonical_ordinal: Number(published), text: published ? 'Published words' : 'Writing' } }] : [turn]), leaf_id: published ? 'committed' : 'live' }), () => {});
+  try {
+    await model.read(readingRoot, 'before');
+    await model.open(readingRoot, turn.key);
+    assert.equal(model.loadedTailRevision(), 0);
+    published = true;
+    await model.refresh(true, active);
+    assert.equal(model.loadedTailRevision(), 100);
+  } finally { model.dispose(); }
+});
+
 test('a burst of new replies cannot evict the visible historical turn or its open child', async () => {
   const turn = node('process', 'selected'), child = node('item', 'selected-child');
   const rows = [turn, ...Array.from({ length: 39 }, (_, index) => node('item', String(index)))];

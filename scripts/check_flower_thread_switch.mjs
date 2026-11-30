@@ -100,17 +100,20 @@ await session.run(async () => {
    assert.ok(report.expandedReply);
    await disclosure.click();
    assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
-   const requests = [], transfers = [];
+   const requests = new Map(), transfers = [];
    await page.route(url => url.pathname === '/fixture' && url.searchParams.get('op') === 'reading_page', async route => {
-     requests.push(route.request());
+     requests.set(route.request(), { at: Date.now(), input: route.request().postDataJSON() });
      await new Promise(resolve => setTimeout(resolve, 150));
      await route.continue();
    });
-   page.on('requestfinished', request => { if (requests.includes(request)) transfers.push(request.sizes()); });
+   page.on('requestfinished', request => { if (requests.has(request)) transfers.push(request.sizes()); });
    await viewport.evaluate(element => {
      const audit = window.readingAudit = { active: true, frames: 0, blank: 0, loading: 0, ids: new Set(), geometry: [] };
      document.addEventListener('click', event => {
-       if (event.isTrusted && event.target.closest('[data-flower-scroll-to-latest]')) audit.returnAt = performance.timeOrigin + event.timeStamp;
+       if (event.isTrusted && event.target.closest('[data-flower-scroll-to-latest]')) {
+         audit.returnAt = performance.timeOrigin + event.timeStamp;
+         audit.missingTail = !!element.querySelector('[data-flower-reading-boundary="after"]');
+       }
      }, { capture: true, once: true });
      const sample = () => {
        if (!audit.active) return;
@@ -137,10 +140,16 @@ await session.run(async () => {
    await page.locator('[data-flower-scroll-to-latest]').click();
    await page.waitForFunction(() => { const viewport = document.querySelector('.flower-chat-transcript'); return viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 2; });
    await page.waitForTimeout(300);
-   report.fling = await page.evaluate(() => { const audit = window.readingAudit; audit.active = false; return { frames: audit.frames, blankFrames: audit.blank, loadingFrames: audit.loading, distinct: audit.ids.size, returnAt: audit.returnAt }; });
+   report.fling = await page.evaluate(() => { const audit = window.readingAudit; audit.active = false; return { frames: audit.frames, blankFrames: audit.blank, loadingFrames: audit.loading, distinct: audit.ids.size, returnAt: audit.returnAt, missingTail: audit.missingTail }; });
+   const tail = viewport.locator('[data-flower-turn-header="turn-000900"] .flower-turn-header-label');
+   assert.ok(await tail.evaluate(label => {
+     const bounds = label.closest('.flower-chat-transcript').getBoundingClientRect(), box = label.getBoundingClientRect();
+     return label.textContent.trim() && box.height > 0 && box.top >= bounds.top && box.bottom <= bounds.bottom + 1;
+   }), 'Return to latest must show the final canonical heading');
    report.fling.gapCoverage = historyGapCoverage(await page.evaluate(() => window.readingAudit.geometry));
    const sizes = await Promise.all(transfers);
-   Object.assign(report.fling, { reads: requests.length, returnReads: requests.filter(request => request.timing().startTime >= report.fling.returnAt).length,
+   const returnRequests = [...requests.values()].filter(request => request.at >= report.fling.returnAt).map(request => request.input);
+   Object.assign(report.fling, { reads: requests.size, returnReads: returnRequests.length, returnRequests,
      completedReads: sizes.length, requestBodyBytes: sizes.reduce((sum, value) => sum + value.requestBodySize, 0), responseBodyBytes: sizes.reduce((sum, value) => sum + value.responseBodySize, 0) });
  }
  await writeFile(output, JSON.stringify(report, null, 2));
@@ -149,7 +158,11 @@ await session.run(async () => {
    await writeFile(output, JSON.stringify(report, null, 2));
    assertClosedHistory(report.closedHistory);
  }
- if (report.fling) assert.ok(Number.isFinite(report.fling.returnAt) && report.fling.completedReads > 0 && report.fling.reads > 0 && !report.fling.blankFrames && !report.fling.loadingFrames && !report.fling.returnReads && report.fling.gapCoverage.longestMs < 150, JSON.stringify(report.fling));
+ if (report.fling) {
+   const fling = report.fling;
+   assert.ok(Number.isFinite(fling.returnAt) && fling.completedReads > 0 && fling.reads > 0 && !fling.blankFrames && !fling.loadingFrames && fling.gapCoverage.longestMs < 150, JSON.stringify(fling));
+   assert.ok(fling.returnReads <= Number(fling.missingTail) && fling.returnRequests.every(input => input.parent?.kind === '' && input.parent.id === '' && input.direction === 'before' && !input.cursor && !input.start_at && input.limit === 40), JSON.stringify(fling));
+ }
  if (info.synthetic) {
    const verifyOutage = async client => {
      let failures = 0;
