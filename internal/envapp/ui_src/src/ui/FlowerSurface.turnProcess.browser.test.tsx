@@ -1453,14 +1453,28 @@ describe('completed turn process disclosure', () => {
   });
   it('loads successful history collapsed without an initial animation', async () => {
     const common = { turn_id: 'turn', run_id: 'run', revision: 1, created_at: turn().started_at };
-    const process: ReadingNode = { ...common, key: { kind: 'process', id: 'work' } };
+    const question: ReadingNode = { ...common, key: { kind: 'item', id: 'question' }, item: { kind: 'user', text: 'Original request', canonical_ordinal: 1 } };
+    const process: ReadingNode = { ...common, key: { kind: 'process', id: 'turn' } };
+    const intermediate: ReadingNode = { ...common, key: { kind: 'item', id: 'progress' }, item: { kind: 'assistant', text: 'Working on it', canonical_ordinal: 2 } };
     const final: ReadingNode = { ...common, key: { kind: 'item', id: 'final-a' }, item: { kind: 'assistant', text: 'Final answer', canonical_ordinal: 3, final: true } };
-    const { root, requests } = await openPublishedProcess([process, final], new Map(), { turn: turn() });
+    const finalTail: ReadingNode = { ...common, key: { kind: 'item', id: 'final-b' }, item: { kind: 'assistant', text: 'Second part', canonical_ordinal: 4, final: true } };
+    const { root, requests } = await openPublishedProcess([question, process, final, finalTail], new Map([[readingIdentity(process.key), [intermediate]]]), { turn: turn() });
+    const visibleOrder = () => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id],.flower-turn-summary-button')]
+      .filter(element => element.checkVisibility()).map(element => element.dataset.flowerMessageId ?? 'disclosure');
+    const collapsed = ['question', 'disclosure', 'final-a', 'final-b'];
     expect(summary(root)?.getAttribute('aria-expanded')).toBe('false');
     expect(message(root, 'progress')).toBeNull();
     expect(message(root, 'final-a').checkVisibility()).toBe(true);
     expect(summary(root)!.getAnimations({ subtree: true })).toHaveLength(0);
     expect(requests).toHaveLength(0);
+    expect(visibleOrder()).toEqual(collapsed);
+    summary(root)!.click();
+    await waitFor(() => Boolean(message(root, 'progress')?.checkVisibility()));
+    expect(visibleOrder()).toEqual(['question', 'disclosure', 'progress', 'final-a', 'final-b']);
+    expect(requests.map(request => request.parent)).toEqual([process.key]);
+    summary(root)!.click();
+    await waitFor(() => summary(root)?.getAttribute('aria-expanded') === 'false');
+    expect(visibleOrder()).toEqual(collapsed);
   });
   it('collapses typed legacy process while retaining every assistant reply and manual choice', async () => {
     const legacy = current(true, { turns: [turn({ intermediate_item_ids: [], final_item_ids: [], final_boundary_complete: false })] });

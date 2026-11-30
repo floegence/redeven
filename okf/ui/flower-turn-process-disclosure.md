@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-29"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, interme
 
 ## Facts and eligibility
 
-[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions. Each published turn owns a single disclosure covering its request, subsequent user input, assistant output, tool groups, compactions and terminal status. Messages owned by the thread itself stay in journal order at the root. The elapsed time includes waiting and appears once. Its tooltip gives work and wait time with at most two nonzero units. [Tool sequences](flower-tool-sequences.md) and thinking retain their own disclosure controls.
+[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions. Read a completed turn in this order: opening user message, one disclosure for intermediate work, then every confirmed final reply. The disclosure contains subsequent user input, progress, tool groups and compactions. A direct question and answer with no intermediate work need no disclosure. Messages owned by the thread itself stay in journal order at the root. The elapsed time includes waiting and appears once. Its tooltip gives work and wait time with at most two nonzero units. [Tool sequences](flower-tool-sequences.md) and thinking retain their own disclosure controls.
 
 After continuation the original outcome itself opens available historical details in the same quiet style as [active recovery](flower-failure-recovery.md#contract), without a second warning or stale retry. Open reads only the exact authorized execution without changing timeline geometry. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors. A new running turn does not mean the failed turn completed.
 
