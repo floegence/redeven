@@ -159,6 +159,7 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	options.storageOwner = &storage
+	cfg.PermissionPolicy = options.PermissionPolicy
 	options.loadConfig = func() (*config.Config, error) { return cfg, nil }
 	integration, err = New(context.Background(), options)
 	if err != nil {

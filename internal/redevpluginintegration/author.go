@@ -74,7 +74,7 @@ func (a *authorBackend) context(ctx context.Context, meta *session.Meta) (contex
 	if err != nil {
 		return ctx, authoring.Owner{}, err
 	}
-	expected, err := a.sessions.resolver.sessionContext(meta.ChannelID, meta)
+	expected, _, err := a.sessions.resolver.sessionPolicy(meta.ChannelID, meta)
 	if err != nil || resolved.OwnerUserHash != expected.OwnerUserHash || resolved.OwnerEnvHash != expected.OwnerEnvHash || resolved.OwnerSessionHash != expected.OwnerSessionHash || resolved.SessionChannelIDHash != expected.SessionChannelIDHash {
 		return ctx, authoring.Owner{}, sessionctx.ErrSessionRequired
 	}

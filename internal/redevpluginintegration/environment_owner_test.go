@@ -74,3 +74,32 @@ func TestPluginStorageOwnerSelectsOnlyProvenPartitions(t *testing.T) {
 		})
 	}
 }
+
+func TestBoundPluginSessionRechecksCurrentHostPolicy(t *testing.T) {
+	meta := &session.Meta{LocalAppSession: true, LocalLoginID: "login", ChannelID: "direct", EndpointID: session.LocalEnvironmentEndpoint, NamespacePublicID: session.LocalEnvironmentNamespace, UserPublicID: "member", CanRead: true, CanWrite: true, CanExecute: true}
+	policy := &config.PermissionPolicy{SchemaVersion: 1, LocalMax: &config.PermissionSet{Read: true, Write: true, Execute: true}}
+	adapter, err := newSessionAdapter(func(channel string) (*session.Meta, bool) { return meta, channel == meta.ChannelID }, policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := adapter.resolver
+	cfg := &config.Config{LocalEnvironmentPublicID: "runtime-a", PermissionPolicy: policy}
+	resolver.loadConfig = func() (*config.Config, error) { return cfg, nil }
+	owner, err := selectPluginStorageOwner(cfg.LocalEnvironmentPublicID, "", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver.storageOwner = &owner
+	issued, err := resolver.ResolveSession(t.Context(), meta.ChannelID)
+	if err != nil || !issued.CanWrite {
+		t.Fatalf("initial access: %+v, %v", issued, err)
+	}
+	policy.LocalMax = &config.PermissionSet{Read: true}
+	if _, ok := resolver.cache.Get(issued); ok {
+		t.Fatal("old writable plugin session survived a host policy change")
+	}
+	renewed, err := resolver.ResolveSession(t.Context(), meta.ChannelID)
+	if err != nil || !renewed.CanRead || renewed.CanWrite {
+		t.Fatalf("updated host policy: %+v, %v", renewed, err)
+	}
+}

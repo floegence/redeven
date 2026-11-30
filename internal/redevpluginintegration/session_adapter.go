@@ -293,12 +293,12 @@ func (r *sessionResolver) resolvedSessionFromMeta(expectedChannelID string, meta
 	if r == nil || r.permissionPolicy == nil || meta == nil {
 		return resolvedSession{}, sessionctx.ErrSessionRequired
 	}
-	sessionContext, err := r.sessionContext(expectedChannelID, meta)
+	sessionContext, policy, err := r.sessionPolicy(expectedChannelID, meta)
 	if err != nil {
 		return resolvedSession{}, err
 	}
 	userID := strings.TrimSpace(meta.UserPublicID)
-	cap := r.permissionPolicy.ResolveCap(userID, meta.FloeApp)
+	cap := policy.ResolveCap(userID, meta.FloeApp)
 	return resolvedSession{
 		channelID: expectedChannelID,
 		context: func() sessionctx.Context {
@@ -317,18 +317,20 @@ func (r *sessionResolver) resolvedSessionFromMeta(expectedChannelID string, meta
 	}, nil
 }
 
-func (r *sessionResolver) sessionContext(channel string, meta *session.Meta) (sessionctx.Context, error) {
+func (r *sessionResolver) sessionPolicy(channel string, meta *session.Meta) (sessionctx.Context, *config.PermissionPolicy, error) {
 	if r.storageOwner == nil {
-		return canonicalPluginSessionContextFromMeta(channel, meta)
+		identity, err := canonicalPluginSessionContextFromMeta(channel, meta)
+		return identity, r.permissionPolicy, err
 	}
 	if r.loadConfig == nil {
-		return sessionctx.Context{}, sessionctx.ErrSessionRequired
+		return sessionctx.Context{}, nil, sessionctx.ErrSessionRequired
 	}
 	cfg, err := r.loadConfig()
-	if err != nil {
-		return sessionctx.Context{}, err
+	if err != nil || cfg == nil || cfg.PermissionPolicy == nil || cfg.PermissionPolicy.Validate() != nil {
+		return sessionctx.Context{}, nil, sessionctx.ErrSessionRequired
 	}
-	return r.storageOwner.sessionContext(channel, meta, cfg)
+	identity, err := r.storageOwner.sessionContext(channel, meta, cfg)
+	return identity, cfg.PermissionPolicy, err
 }
 
 func canonicalPluginSessionContextFromMeta(expectedChannelID string, meta *session.Meta) (sessionctx.Context, error) {
