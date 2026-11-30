@@ -32,7 +32,12 @@ func OwnerFromSession(meta *session.Meta) (Owner, error) {
 	if meta == nil || !meta.CanRead || meta.UserPublicID == "" || meta.EndpointID == "" {
 		return Owner{}, ErrNotFound
 	}
-	return Owner{meta.UserPublicID, meta.EndpointID}, nil
+	personal := meta.PersonalOwner()
+	owner := Owner{User: personal.User, Environment: personal.Environment}
+	if !owner.valid() {
+		return Owner{}, ErrNotFound
+	}
+	return owner, nil
 }
 func (o Owner) valid() bool {
 	return o.User != "" && o.Environment != "" && len(o.User) <= 256 && len(o.Environment) <= 256
@@ -302,11 +307,12 @@ type Published struct {
 // GrantAuthority contains only the explicit durable delegation minted by an
 // authenticated full-permission publish action. Browser credentials are excluded.
 type GrantAuthority struct {
-	Namespace string `json:"namespace"`
-	App       string `json:"app"`
-	Read      bool   `json:"read"`
-	Write     bool   `json:"write"`
-	Execute   bool   `json:"execute"`
+	Publisher *Publisher `json:"publisher,omitempty"`
+	Namespace string     `json:"namespace"`
+	App       string     `json:"app"`
+	Read      bool       `json:"read"`
+	Write     bool       `json:"write"`
+	Execute   bool       `json:"execute"`
 }
 type Grant struct {
 	ExportDirectory string         `json:"export_directory,omitempty"`

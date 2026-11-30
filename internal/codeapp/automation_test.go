@@ -61,7 +61,7 @@ func TestAutomationFixedToolsReauthorizeAndDoNotRedirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	principal, err := automationAuthority(store, path)(t.Context(), owner, run)
+	principal, err := automationAuthority(store, path, nil)(t.Context(), owner, run)
 	if err != nil || principal == nil || principal.ChannelID != "" || principal.SessionKind != "automation" || principal.CanAdmin || principal.UserPublicID != owner.User || principal.EndpointID != owner.Environment {
 		t.Fatalf("invalid background delegation: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestAutomationAuthorityAcceptsExactLocalUIGrantAndRechecksCaps(t *testing.T
 			if e != nil {
 				t.Fatal(e)
 			}
-			principal, e := automationAuthority(store, configPath)(t.Context(), owner, r)
+			principal, e := automationAuthority(store, configPath, nil)(t.Context(), owner, r)
 			if variant != "exact" {
 				if !errors.Is(e, automation.ErrUnauthorized) {
 					t.Fatal("mismatched local identity admitted", principal, e)
@@ -145,7 +145,7 @@ func TestAutomationAuthorityAcceptsExactLocalUIGrantAndRechecksCaps(t *testing.T
 			if e = config.Save(configPath, cfg); e != nil {
 				t.Fatal(e)
 			}
-			if _, e = automationAuthority(store, configPath)(t.Context(), owner, r); !errors.Is(e, automation.ErrUnauthorized) {
+			if _, e = automationAuthority(store, configPath, nil)(t.Context(), owner, r); !errors.Is(e, automation.ErrUnauthorized) {
 				t.Fatal("current cap ignored", e)
 			}
 			cfg.PermissionPolicy.LocalMax.Execute = true
@@ -155,7 +155,7 @@ func TestAutomationAuthorityAcceptsExactLocalUIGrantAndRechecksCaps(t *testing.T
 			if e = store.Revoke(t.Context(), owner, w.ID); e != nil {
 				t.Fatal(e)
 			}
-			if _, e = automationAuthority(store, configPath)(t.Context(), owner, r); !errors.Is(e, automation.ErrUnauthorized) {
+			if _, e = automationAuthority(store, configPath, nil)(t.Context(), owner, r); !errors.Is(e, automation.ErrUnauthorized) {
 				t.Fatal("revocation ignored", e)
 			}
 		})

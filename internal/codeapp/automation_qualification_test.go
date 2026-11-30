@@ -105,7 +105,7 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		authority := automationAuthority(store, configPath)
+		authority := automationAuthority(store, configPath, nil)
 		opts := ai.Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), StateDir: filepath.Join(root, "ai"), AgentHomeDir: home, Shell: "/bin/sh", Config: &config.AIConfig{CurrentModelID: modelID, Providers: []config.AIProvider{provider}}, ProviderRequestTimeoutPolicy: flruntime.ProviderRequestTimeoutPolicy{MaxAttemptDuration: 2 * time.Minute, FirstOutputTimeout: time.Minute, IdleTimeout: time.Minute}, ResolveProviderAPIKey: func(id string) (string, bool, error) { return key, id == provider.ID, nil }, Automation: store, AutomationAuthorize: authority}
 		ready = newAIReadinessController(context.Background(), opts, nil, nil)
 		ready.Start()
@@ -160,7 +160,7 @@ func TestE2E_AutomationScheduledHTTPReportsAndRestart(t *testing.T) {
 						if leaseErr != nil {
 							t.Fatal(leaseErr)
 						}
-						meta, authorityErr := automationAuthority(store, configPath)(leaseCtx, owner, r)
+						meta, authorityErr := automationAuthority(store, configPath, nil)(leaseCtx, owner, r)
 						if authorityErr != nil {
 							release()
 							t.Fatal(authorityErr)

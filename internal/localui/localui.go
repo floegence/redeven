@@ -576,6 +576,7 @@ func (s *Server) configureAcceptor() error {
 			// an ephemeral attribution from this exact fresh acquisition only.
 			pending.meta.DesktopSource = livePending.meta.DesktopSource
 			pending.meta.LocalHostAccess = livePending.meta.LocalHostAccess
+			pending.meta.NativePersonalProfile = livePending.meta.NativePersonalProfile
 			if ready == nil || livePending.activation == nil {
 				return nil, errors.New("local session lifecycle is unavailable")
 			}
@@ -2371,6 +2372,7 @@ func (s *Server) handleConnectArtifactWithMeta(w http.ResponseWriter, r *http.Re
 		meta.LocalHostAccess = appserver.VerifiedLocalHost(r)
 	}
 	if windowMeta == nil && privateLoopback && s.appServer != nil {
+		meta.NativePersonalProfile = true
 		meta.DesktopSource = s.appServer.TessivenDesktopSource(r)
 		meta.LocalHostAccess = appserver.VerifiedLocalHost(r)
 	}

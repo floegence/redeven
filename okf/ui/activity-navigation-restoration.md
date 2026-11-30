@@ -12,6 +12,8 @@ One Redeven Activity record selects the saved target before mounting and commits
 # Contract
 
 ## Local record and migration
+The Runtime keys personal navigation and appearance by the verified personal owner. A renewed login reopens its pins and preferences. Independent public logins keep separate records. The authenticated native Environment transport selects the existing host profile. This selection grants no management permissions.
+
 `activityNavigation` stores version 1 with a current target and `recentBuiltins`. Module placeholders read that same binding for view mode and layout; temporary lack of runtime metadata must not select a different preference store.
 
 ## Dynamic Activity pages

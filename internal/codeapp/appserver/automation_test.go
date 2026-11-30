@@ -65,6 +65,18 @@ func TestAutomationBlankWorkflowWireContract(t *testing.T) {
 	check(list[0])
 }
 
+func automationPublishingSession(t *testing.T) (string, session.Meta) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := config.Save(path, &config.Config{LocalEnvironmentPublicID: "runtime_fixture"}); err != nil {
+		t.Fatal(err)
+	}
+	meta := *LocalEnvSessionMeta(path)
+	meta.LocalHostAccess = "verified"
+	meta.CanRead, meta.CanWrite, meta.CanExecute = true, true, true
+	return path, meta
+}
+
 func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
 	if err != nil {
@@ -76,8 +88,12 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer plans.Close()
-	meta := session.Meta{EndpointID: "env", UserPublicID: "user", NamespacePublicID: "namespace", FloeApp: "app", CanRead: true, CanWrite: true, CanExecute: true}
-	server := &Server{automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) {
+	configPath, meta := automationPublishingSession(t)
+	owner, err := automation.OwnerFromSession(&meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{configPath: configPath, automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) {
 		copy := meta
 		copy.ChannelID = id
 		return &copy, id == "automation-channel"
@@ -112,7 +128,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	flow := env.Data
-	if _, err := store.Grant(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID); err == nil {
+	if _, err := store.Grant(t.Context(), owner, flow.ID); err == nil {
 		t.Fatal("draft granted execution")
 	}
 	meta.CanWrite = false
@@ -146,8 +162,8 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 		t.Fatal("readonly comparison", got.Code)
 	}
 	meta.CanWrite = true
-	grant, err := store.Grant(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID)
-	if err != nil || grant.Authority.Namespace != "namespace" || grant.Authority.App != "app" {
+	grant, err := store.Grant(t.Context(), owner, flow.ID)
+	if err != nil || grant.Authority.Namespace != meta.NamespacePublicID || grant.Authority.App != meta.FloeApp || grant.Authority.Publisher == nil {
 		t.Fatal(grant, err)
 	}
 	for _, field := range []*string{&meta.UserPublicID, &meta.EndpointID} {
@@ -192,7 +208,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	if got := call("POST", "/workflows/"+flow.ID+"/schedule-preview", map[string]any{"cadence": cadence}); got.Code != 200 {
 		t.Fatal(got.Code, got.Body.String())
 	}
-	if current, err := server.automationSchedules.Get(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID, "start"); err != nil || current != nil {
+	if current, err := server.automationSchedules.Get(t.Context(), owner, flow.ID, "start"); err != nil || current != nil {
 		t.Fatal("preview created plan", current, err)
 	}
 	if got := call("POST", "/workflows/"+flow.ID+"/schedule", map[string]any{"trigger_id": "start", "revision": 0, "version": 1, "enabled": true, "cadence": cadence, "overlap": "skip", "missed": "latest", "queue_limit": 1}); got.Code != 200 {
@@ -205,7 +221,7 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	if got := call("POST", "/workflows/"+flow.ID+"/schedule-pause", map[string]any{}); got.Code != 200 {
 		t.Fatal(got.Code, got.Body.String())
 	}
-	if paused, err := server.automationSchedules.Get(t.Context(), automation.Owner{User: "user", Environment: "env"}, flow.ID, "start"); err != nil || paused == nil || paused.Enabled || paused.Version != 1 {
+	if paused, err := server.automationSchedules.Get(t.Context(), owner, flow.ID, "start"); err != nil || paused == nil || paused.Enabled || paused.Version != 1 {
 		t.Fatal("pause did not retain pinned publication", paused, err)
 	}
 	if got := call("POST", "/workflows/"+flow.ID+"/revoke", map[string]any{}); got.Code != 200 {
@@ -378,14 +394,14 @@ func TestAutomationPublishWithInheritedDeepSeekReasoning(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	meta := session.Meta{EndpointID: "env", UserPublicID: "owner", NamespacePublicID: "namespace", FloeApp: "app", CanRead: true, CanWrite: true, CanExecute: true}
+	configPath, meta := automationPublishingSession(t)
 	owner, _ := automation.OwnerFromSession(&meta)
 	definition := automation.Definition{Format: 2, Title: "Delivery", Goal: "Prepare manifest", Model: "ds/deepseek-flash", ReasoningLevel: "high", MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "finish", Kind: "task", Title: "Finalize delivery", Instruction: "Prepare manifest", ReasoningLevel: "medium"}}}
 	flow, err := store.Create(t.Context(), owner, "draft", definition)
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &Server{automation: store, aiProvider: newStaticAIServiceProvider(svc), resolveSessionMeta: func(id string) (*session.Meta, bool) { value := meta; value.ChannelID = id; return &value, true }}
+	server := &Server{configPath: configPath, automation: store, aiProvider: newStaticAIServiceProvider(svc), resolveSessionMeta: func(id string) (*session.Meta, bool) { value := meta; value.ChannelID = id; return &value, true }}
 	call := func(path string, body any, status int) []byte {
 		t.Helper()
 		raw, err := json.Marshal(body)

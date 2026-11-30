@@ -13,6 +13,8 @@ Automation owns definitions, graphs, shared context and run files; ReDevPlugin o
 
 ## Definition and authorization
 
+Private workflows use the verified personal owner. Independent public logins have separate drafts and schedules. The verified native host retains its original local workflows. Routed publications retain the publisher's user, app and Runtime separately from the workflow owner. Cloud effects require the original live member, permission level, issuer, key and binding generation. Local versioned grants can continue after disconnection under current host caps. A restored owner locates data and cannot publish a grant.
+
 Authenticate user/Environment owner. Draft save uses revision CAS, even zero nodes; normalize omitted/null nodes to `[]` but hash original create request. Publication needs nonempty valid DAG, supported effective model/reasoning (independent nested overrides), authorized tools/result schema and explicit expiring grant. Attachments are untrusted fixed snapshots by ID. See [definition editing](automation-definition-editing.md) for scoped revisions/undo.
 
 Bind publication/purpose/time/request ID. Exact retry returns receipt, changed payload conflicts. Publish changed drafts before editor Run/enable. Restore edits draft only; archive stops admission, preserves history. Republish preserves old grants; revoke disables all versions and cancels exact work. Recheck current caps/grant before effects. Channel-free work needs retained owner/delegation, never labels/admin; Local UI synthetic principal differs from public Runtime ID. Interactive effects need channel. No persisted bearer, admin, Desktop or platform-model authority; exclude interactive-only background models.

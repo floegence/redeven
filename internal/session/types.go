@@ -20,6 +20,7 @@ type CloudSessionLease struct {
 // Agents must NOT trust any permissions or app identifiers claimed by the browser on the data plane.
 type Meta struct {
 	LocalAppSession       bool               `json:"-"`
+	NativePersonalProfile bool               `json:"-"`
 	LocalLoginID          string             `json:"-"`
 	RestoredPersonalOwner *PersonalDataOwner `json:"-"`
 	CloudBinding          rc.BindingFence    `json:"-"`

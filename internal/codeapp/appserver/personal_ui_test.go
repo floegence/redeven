@@ -131,4 +131,14 @@ func TestPersonalUIStorage(t *testing.T) {
 	if bytes.Contains([]byte(request("GET", "", 200)), []byte("instance:one")) {
 		t.Fatal("foreign pin")
 	}
+	meta = session.Meta{NamespacePublicID: session.LocalEnvironmentNamespace, EndpointID: session.LocalEnvironmentEndpoint, UserPublicID: "user_local", LocalAppSession: true, LocalLoginID: "first-login", CanRead: true, CanWrite: true}
+	request("PUT", update, 200)
+	meta.LocalLoginID = "other-login"
+	if bytes.Contains([]byte(request("GET", "", 200)), []byte("instance:one")) {
+		t.Fatal("independent login inherited private activity pins")
+	}
+	meta.LocalLoginID = "first-login"
+	if !bytes.Contains([]byte(request("GET", "", 200)), []byte("instance:one")) {
+		t.Fatal("original login lost private activity pins")
+	}
 }

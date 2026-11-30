@@ -299,7 +299,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 			_ = automationStore.Close()
 		}
 	}()
-	authorizeAutomation := automationAuthority(automationStore, opts.ConfigPath)
+	authorizeAutomation := automationAuthority(automationStore, opts.ConfigPath, opts.ResolveSessionMeta)
 	scheduleStore, err := schedule.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "schedules.sqlite"))
 	if err != nil {
 		return nil, err
@@ -522,7 +522,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 			_ = hostApps.Close()
 		}
 	}()
-	automationController := &automation.Controller{Engine: &automation.Engine{Store: automationStore, Executor: &automationExecutor{provider: aiReady, store: automationStore, configPath: opts.ConfigPath, containers: containerResourceSvc}}, Report: func(err error) { logger.Warn("automation reconciliation failed", "error", err) }}
+	automationController := &automation.Controller{Engine: &automation.Engine{Store: automationStore, Executor: &automationExecutor{provider: aiReady, store: automationStore, configPath: opts.ConfigPath, containers: containerResourceSvc, resolveSession: opts.ResolveSessionMeta}}, Report: func(err error) { logger.Warn("automation reconciliation failed", "error", err) }}
 	browserRuntime, _ := opts.ComputerUseExecutor.(*ai.ComputerUseRuntime)
 	appSrv, err := appserver.New(appserver.Options{
 		ThemeCommandRuntime:           opts.ThemeCommandRuntime,

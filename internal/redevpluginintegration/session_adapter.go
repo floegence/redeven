@@ -299,6 +299,7 @@ func (r *sessionResolver) resolvedSessionFromMeta(expectedChannelID string, meta
 	}
 	userID := strings.TrimSpace(meta.UserPublicID)
 	cap := policy.ResolveCap(userID, meta.FloeApp)
+	personal := meta.PersonalOwner()
 	return resolvedSession{
 		channelID: expectedChannelID,
 		context: func() sessionctx.Context {
@@ -313,7 +314,7 @@ func (r *sessionResolver) resolvedSessionFromMeta(expectedChannelID string, meta
 			admin:   meta.CanAdmin,
 		},
 		codeSpaceID: strings.TrimSpace(meta.CodeSpaceID),
-		ownerUser:   meta.UserPublicID, ownerEnvironment: meta.EndpointID,
+		ownerUser:   personal.User, ownerEnvironment: personal.Environment,
 	}, nil
 }
 

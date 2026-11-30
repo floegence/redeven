@@ -105,7 +105,8 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	identity := []string{meta.NamespacePublicID, meta.EndpointID, meta.UserPublicID}
+	owner := meta.PersonalOwner()
+	identity := []string{owner.Namespace, owner.Environment, owner.User}
 	for _, part := range identity {
 		if strings.TrimSpace(part) == "" {
 			http.Error(w, "missing authenticated identity", 403)

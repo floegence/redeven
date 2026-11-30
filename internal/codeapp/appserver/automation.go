@@ -420,7 +420,12 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 						return true
 					}
 				}
-				grant := automation.Grant{Enabled: true, Tools: req.Tools, ExpiresAt: req.ExpiresAt, Model: flow.Definition.Model, WorkingDirectory: flow.Definition.WorkingDirectory, Authority: automation.GrantAuthority{Namespace: meta.NamespacePublicID, App: meta.FloeApp, Read: meta.CanRead, Write: meta.CanWrite, Execute: meta.CanExecute}}
+				authority, err := automation.PublicationAuthority(meta, g.configPath)
+				if err != nil {
+					writeAutomation(w, nil, err)
+					return true
+				}
+				grant := automation.Grant{Enabled: true, Tools: req.Tools, ExpiresAt: req.ExpiresAt, Model: flow.Definition.Model, WorkingDirectory: flow.Definition.WorkingDirectory, Authority: authority}
 				grant.ExportDirectory = req.ExportDirectory
 				v, e := g.automation.Publish(r.Context(), o, id, req.Revision, grant)
 				writeAutomation(w, v, e)

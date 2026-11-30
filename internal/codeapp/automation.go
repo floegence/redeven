@@ -20,13 +20,14 @@ import (
 )
 
 type automationExecutor struct {
-	provider   *aiReadinessController
-	store      *automation.Store
-	configPath string
-	containers *containerresource.Service
+	provider       *aiReadinessController
+	store          *automation.Store
+	configPath     string
+	containers     *containerresource.Service
+	resolveSession func(string) (*session.Meta, bool)
 }
 
-func automationAuthority(store *automation.Store, configPath string) func(context.Context, automation.Owner, automation.Run) (*session.Meta, error) {
+func automationAuthority(store *automation.Store, configPath string, resolve func(string) (*session.Meta, bool)) func(context.Context, automation.Owner, automation.Run) (*session.Meta, error) {
 	return func(ctx context.Context, o automation.Owner, r automation.Run) (*session.Meta, error) {
 		if err := store.ValidatePluginAuthority(ctx, o, r.WorkflowID); err != nil {
 			return nil, err
@@ -42,25 +43,28 @@ func automationAuthority(store *automation.Store, configPath string) func(contex
 		if err != nil || cfg == nil {
 			return nil, automation.ErrUnauthorized
 		}
-		// Local UI uses a synthetic owner, distinct from the Runtime identity.
-		// Accept only the exact principal that minted the stored delegation.
 		local := appserver.LocalEnvSessionMeta(configPath)
-		localOwner := o.Environment == local.EndpointID && o.User == local.UserPublicID &&
-			g.Authority.Namespace == local.NamespacePublicID && g.Authority.App == local.FloeApp
-		if !localOwner && (o.Environment == local.EndpointID || cfg.LocalEnvironmentPublicID != o.Environment) {
+		principal := &session.Meta{UserPublicID: o.User, EndpointID: o.Environment, NamespacePublicID: g.Authority.Namespace, FloeApp: g.Authority.App, SessionKind: "automation", CanRead: true, CanWrite: true, CanExecute: true}
+		if publisher := g.Authority.Publisher; publisher != nil {
+			if !publisher.Current(cfg, o, g.Authority, local, resolve) {
+				return nil, automation.ErrUnauthorized
+			}
+			principal.UserPublicID, principal.EndpointID = publisher.User, publisher.Environment
+			principal.RestoredPersonalOwner = &session.PersonalDataOwner{User: o.User, Environment: o.Environment, Namespace: session.LocalEnvironmentNamespace}
+		} else if !automation.StandaloneOwner(cfg, o) && (o.Environment != local.EndpointID || o.User != local.UserPublicID || g.Authority.Namespace != local.NamespacePublicID || g.Authority.App != local.FloeApp) {
 			return nil, automation.ErrUnauthorized
 		}
-		cap := cfg.PermissionPolicy.ResolveCap(o.User, g.Authority.App)
+		cap := cfg.PermissionPolicy.ResolveCap(principal.UserPublicID, g.Authority.App)
 		if !g.Authority.Read || !g.Authority.Write || !g.Authority.Execute || !cap.Read || !cap.Write || !cap.Execute || g.Authority.Namespace == "" {
 			return nil, automation.ErrUnauthorized
 		}
 		// This principal is minted from an explicit scoped delegation. No browser
 		// bearer, admin bit, desktop authority, or platform model token is retained.
-		return &session.Meta{UserPublicID: o.User, EndpointID: o.Environment, NamespacePublicID: g.Authority.Namespace, FloeApp: g.Authority.App, SessionKind: "automation", CanRead: true, CanWrite: true, CanExecute: true}, nil
+		return principal, nil
 	}
 }
 func (x *automationExecutor) Authorize(ctx context.Context, o automation.Owner, r automation.Run) error {
-	_, err := automationAuthority(x.store, x.configPath)(ctx, o, r)
+	_, err := automationAuthority(x.store, x.configPath, x.resolveSession)(ctx, o, r)
 	if err != nil || r.Definition.Format != automation.FlowFormat {
 		return err
 	}

@@ -32,7 +32,7 @@ func (meta *Meta) PersonalOwner() PersonalDataOwner {
 		if meta.CloudBinding != (rc.BindingFence{}) || meta.CloudSession != nil || meta.EndpointID != LocalEnvironmentEndpoint || meta.NamespacePublicID != LocalEnvironmentNamespace {
 			return PersonalDataOwner{}
 		}
-		if meta.LocalHostAccess == "" {
+		if meta.LocalHostAccess == "" && !meta.NativePersonalProfile {
 			switch {
 			case meta.LocalLoginID != "" && meta.LocalLoginID != "trusted-desktop":
 				owner.User = personalSubject("local-login", meta.LocalLoginID)
