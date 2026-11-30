@@ -6,14 +6,14 @@ import (
 	"errors"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/runtimecloud"
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 )
 
 func (a *Agent) registerCloudClosureHandler(handlers *flowersec.RPCHandlers, owner *config.Config) error {
-	return handlers.HandleRPC(rc.ControlRPCClosure, func(ctx context.Context, payload json.RawMessage) (any, *flowersec.RPCError) {
+	return handlers.HandleRequest(rc.ControlRPCClosure, func(ctx context.Context, payload json.RawMessage) (any, *flowersec.RPCError) {
 		var delivery rc.ClosureDelivery
 		if err := decodeExactControlJSON(payload, &delivery); err != nil || !delivery.Valid() || delivery.Binding.EnvPublicID != owner.EnvironmentID || delivery.Binding.PublicID != cloudBinding(owner).PublicID || delivery.Binding.RuntimePublicID != owner.CloudAssociation.RuntimePublicID || delivery.Binding.NamespacePublicID != owner.CloudAssociation.NamespacePublicID || delivery.Binding.CloudID != owner.CloudAssociation.CloudID {
 			return nil, &flowersec.RPCError{Code: 400, Message: "invalid Cloud closure"}

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/auditlog"
 	"github.com/floegence/redeven/internal/diagnostics"
@@ -35,8 +35,8 @@ type localRPCRegistrar struct {
 	activation *session.LocalActivation
 }
 
-func (registrar localRPCRegistrar) HandleRPC(typeID uint32, handler flowersec.RPCHandler) error {
-	return registrar.SessionHandlers.HandleRPC(typeID, func(ctx context.Context, payload json.RawMessage) (any, *flowersec.RPCError) {
+func (registrar localRPCRegistrar) HandleRequest(typeID uint32, handler flowersec.RPCHandler) error {
+	return registrar.SessionHandlers.HandleRequest(typeID, func(ctx context.Context, payload json.RawMessage) (any, *flowersec.RPCError) {
 		if !registrar.activation.Wait(ctx) {
 			return nil, &flowersec.RPCError{Code: 503, Message: "local session unavailable"}
 		}

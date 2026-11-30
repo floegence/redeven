@@ -20,14 +20,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/floegence/flowersec/flowersec-go/v7/controlplane"
+	"github.com/floegence/flowersec/flowersec-go/v8/controlplane"
 	"github.com/floegence/redeven/internal/persistence/sqliteutil"
 	"github.com/floegence/redeven/internal/runtimeproxy"
 	"github.com/floegence/redeven/internal/session"
 )
 
 const (
-	localAuthorizationDBKind          = "redeven.localui.flowersec_v7_authority"
+	localAuthorizationDBKind          = "redeven.localui.flowersec_v8_authority"
 	localAuthorizationDBVersion       = 1
 	localAuthorizationKeyVersion      = 1
 	localAuthorizationPageSize        = 4096
@@ -153,7 +153,7 @@ func (e *localSpendError) Error() string {
 }
 
 func localAuthorizationDatabasePath(stateRoot string) string {
-	return filepath.Join(stateRoot, "local-ui", "flowersec-v7", "authority.sqlite")
+	return filepath.Join(stateRoot, "local-ui", "flowersec-v8", "authority.sqlite")
 }
 
 func openLocalAuthorizationStore(path string) (*localAuthorizationStore, error) {

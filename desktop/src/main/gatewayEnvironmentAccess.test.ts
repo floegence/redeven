@@ -17,7 +17,8 @@ beforeEach(() => {
 });
 describe('member access owner', () => {
   it('keeps the signed logical origin and probes through the member SDK agent', async () => {
-    const access = await prepareGatewayEnvironmentAccess(gatewayRecordFixture, memberFixture, catalogFixture, client);
+    const access = await prepareGatewayEnvironmentAccess(gatewayRecordFixture, memberFixture, catalogFixture, client, '/private/fixture');
+    expect(mocks.transport).toHaveBeenCalledWith(expect.objectContaining({ userDataDir: '/private/fixture' }));
     expect(mocks.probe).toHaveBeenCalledWith(transport.origin, expect.objectContaining({ agent, gatewayEndpoint: true }));
     expect(access.startup.local_ui_url).toBe(transport.origin);
     expect(access.startup.local_ui_urls).toEqual([transport.origin]);
@@ -26,12 +27,12 @@ describe('member access owner', () => {
   it.each(['removed', 'offline', 'denied'])('rejects %s before opening a transport', async state => {
     const member = { ...memberFixture, ...(state === 'removed' ? { state: 'removed' as const } : state === 'offline' ? { connected: false } : {}) };
     const catalog = state === 'denied' ? { ...catalogFixture, gateway: { ...catalogFixture.gateway, permissions: { ...catalogFixture.gateway.permissions, access: false } } } : catalogFixture;
-    await expect(prepareGatewayEnvironmentAccess(gatewayRecordFixture, member, catalog, client)).rejects.toMatchObject({ code: 'ATTACHMENT_OFFLINE' });
+    await expect(prepareGatewayEnvironmentAccess(gatewayRecordFixture, member, catalog, client, '/private/fixture')).rejects.toMatchObject({ code: 'ATTACHMENT_OFFLINE' });
     expect(mocks.transport).not.toHaveBeenCalled();
   });
   it('closes the owned transport after an unsuccessful application probe without trying another route', async () => {
     mocks.probe.mockResolvedValue({ ok: false, failure: { kind: 'network_error', stage: 'runtime_health' } });
-    await expect(prepareGatewayEnvironmentAccess(gatewayRecordFixture, memberFixture, catalogFixture, client)).rejects.toMatchObject({ code: 'GATEWAY_TARGET_UNAVAILABLE' });
+    await expect(prepareGatewayEnvironmentAccess(gatewayRecordFixture, memberFixture, catalogFixture, client, '/private/fixture')).rejects.toMatchObject({ code: 'GATEWAY_TARGET_UNAVAILABLE' });
     expect(mocks.transport).toHaveBeenCalledOnce(); expect(close).toHaveBeenCalledOnce();
   });
 });

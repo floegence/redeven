@@ -109,7 +109,7 @@ try {
   assert.notEqual(workerPID, '0');
   assert.equal(ssh('ps -o user= -p ' + workerPID).trim(), 'nobody');
   assert.equal(ssh('sudo -n -u nobody test -r ' + quote(stagedRoot + '/state/center.key') + ' && echo readable || echo denied'), 'denied');
-  assert.equal(ssh('sudo -n -u nobody curl --silent --unix-socket ' + quote(connectorSocket) + " -H 'Content-Type: application/json' -d '{}' -o /dev/null -w '%{http_code}' http://connector/v1/leases"), '403');
+  assert.equal(ssh('sudo -n -u nobody curl --silent --unix-socket ' + quote(connectorSocket) + " -H 'Content-Type: application/json' -d '{}' -o /dev/null -w '%{http_code}' http://connector/v2/leases"), '403');
   ssh('sudo -n systemctl restart ' + quote(connectorUnit));
   assert.equal(ssh('systemctl show ' + quote(unit) + ' --property=MainPID --value'), centerPID);
   await page.reload();

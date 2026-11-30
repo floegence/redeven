@@ -18,6 +18,7 @@ export async function prepareGatewayEnvironmentAccess(
   member: RuntimeAttachment,
   catalog: GatewayCatalogResponse,
   client: GatewayClient,
+  userDataDir: string,
   signal?: AbortSignal,
 ): Promise<GatewayEnvironmentAccess> {
   if (!catalog.gateway.permissions.access || member.state !== 'active' || !member.connected) {
@@ -27,6 +28,7 @@ export async function prepareGatewayEnvironmentAccess(
     memberID: member.attachment_id, memberVersion: member.attachment_version,
     runtimeID: member.runtime_public_id, gatewayID: gatewayProtocolID(record),
     gatewayEndpoints: catalog.gateway.endpoints, gatewayTLSRootPEM: catalog.gateway.tls_root_pem,
+    userDataDir,
     gatewayConnectionPath: client.memberConnectionPath(catalog),
     refreshService: signal => client.memberService(record, member.attachment_id, member.attachment_version, { signal }),
     acquire: signal => client.openMember(record, member.attachment_id, { signal }), signal,

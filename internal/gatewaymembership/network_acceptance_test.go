@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/gatewayflow"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 	"golang.org/x/net/dns/dnsmessage"
@@ -367,7 +367,7 @@ func TestRuntimeReconnectsWhenDomainIPChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitGatewayCondition(t, ctx, func() bool {
-		return runtime.Snapshot().State == flowersec.ConnectionConnected && current().LastSpentChannelID != original.LastSpentChannelID
+		return runtime.Snapshot().State == flowersec.ConnectionConnected && len(current().Spends.Entries) > len(original.Spends.Entries)
 	})
 	updated := current()
 	if updated.AttachmentID != original.AttachmentID || updated.ClientCertificatePEM != original.ClientCertificatePEM || updated.GatewayEndpoints[0] != original.GatewayEndpoints[0] {

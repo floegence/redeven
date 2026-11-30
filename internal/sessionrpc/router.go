@@ -11,7 +11,7 @@ import (
 	"errors"
 	"sync"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 )
 
 // Error is a bounded Redeven application error returned to a peer.
@@ -43,7 +43,7 @@ type Handler func(context.Context, json.RawMessage) (json.RawMessage, *Error)
 // this interface role-neutral prevents client code from borrowing the
 // accepted-server stream facade.
 type RPCRegistrar interface {
-	HandleRPC(uint32, flowersec.RPCHandler) error
+	HandleRequest(uint32, flowersec.RPCHandler) error
 }
 
 // Router collects immutable product handlers before Flowersec freezes the
@@ -107,8 +107,8 @@ func (router *Router) Bind(handlers RPCRegistrar) error {
 	router.mu.RUnlock()
 	for typeID, handler := range registrations {
 		typeID, handler := typeID, handler
-		if err := handlers.HandleRPC(typeID, func(ctx context.Context, payload json.RawMessage) (any, *flowersec.RPCError) {
-			response, callErr := handler(ctx, append(json.RawMessage(nil), payload...))
+		if err := handlers.HandleRequest(typeID, func(ctx context.Context, payload json.RawMessage) (any, *flowersec.RPCError) {
+			response, callErr := handler(ctx, payload)
 			if callErr != nil {
 				return nil, &flowersec.RPCError{Code: callErr.Code, Message: callErr.Message}
 			}

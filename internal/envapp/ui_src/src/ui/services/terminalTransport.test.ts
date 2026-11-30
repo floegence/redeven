@@ -18,7 +18,6 @@ import {
   encodeAttached,
   encodeControllerChanged,
   encodeResizeApplied,
-  type TerminalByteStream,
 } from '@floegence/floeterm-terminal-web/live';
 
 import {
@@ -32,7 +31,7 @@ import {
 const retentionHTTP = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('./localApi', () => ({ fetchLocalApiJSON: retentionHTTP.request }));
 
-class FakeStream implements TerminalByteStream {
+class FakeStream {
   readonly writes: Uint8Array[] = [];
   private readonly reads: Array<Uint8Array | null> = [];
   private readonly waiters: Array<(value: Uint8Array | null) => void> = [];
@@ -42,8 +41,9 @@ class FakeStream implements TerminalByteStream {
     return await new Promise(resolve => this.waiters.push(resolve));
   }
 
-  async write(data: Uint8Array): Promise<void> {
+  async write(data: Uint8Array): Promise<number> {
     this.writes.push(data.slice());
+    return data.byteLength;
   }
 
   async close(): Promise<void> { this.push(null); }
@@ -161,6 +161,25 @@ async function attach(bundle: ReturnType<typeof createRedevenTerminalLiveBundle>
 }
 
 describe('terminal semantic live transport', () => {
+  it('completes a partial input write before reporting it sent', async () => {
+    const { rpc } = createRpcMock();
+    const stream = new FakeStream();
+    const bundle = createRedevenTerminalLiveBundle(rpc, () => ({ openStream: async () => stream } as any), 'connection-1');
+    await attach(bundle, stream);
+    const accepted: number[] = [];
+    vi.spyOn(stream, 'write').mockImplementation(async bytes => {
+      const part = bytes.subarray(0, 3);
+      accepted.push(...part);
+      return part.byteLength;
+    });
+    try {
+      await bundle.transport.sendInput('session-1', 'partial input');
+      const input = decodeInput(decodeSingleWrite(Uint8Array.from(accepted)));
+      expect(new TextDecoder().decode(input.data)).toBe('partial input');
+      expect(input.sequence).toBe(1n);
+    } finally { bundle.transport.dispose(); }
+  });
+
   it('sends only opaque RGB default colors as optional application metadata', async () => {
     expect(terminalQueryColors({ foreground: '#fefeff', background: 'invalid' })).toBeUndefined();
     const stream = new FakeStream();

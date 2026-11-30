@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
 
@@ -69,6 +69,19 @@ func (s *runtimeSource) Acquire(ctx context.Context) (flowersec.ArtifactLease, *
 			return flowersec.ArtifactLease{}, memberSourceError(err)
 		}
 	}
+	if r.retiredSpend {
+		r.retiredSpend = false
+		if err := s.persist(r); err != nil {
+			return flowersec.ArtifactLease{}, memberSourceError(err)
+		}
+	}
+	if r.Spends.LastCheckUnixMS > time.Now().UnixMilli() {
+		failure, err := flowersec.NewRetryAfterArtifactSourceError(ErrDenied, r.Spends.LastCheckUnixMS)
+		if err != nil {
+			return flowersec.ArtifactLease{}, flowersec.NewTerminalArtifactSourceError(err)
+		}
+		return flowersec.ArtifactLease{}, failure
+	}
 	if runtimeServiceNeedsRotation(r) {
 		if err := r.Rotate(ctx, s.persist); err != nil {
 			return flowersec.ArtifactLease{}, memberSourceError(err)
@@ -96,7 +109,7 @@ func (s *runtimeSource) Acquire(ctx context.Context) (flowersec.ArtifactLease, *
 		return flowersec.ArtifactLease{}, memberSourceError(err)
 	}
 	s.attemptedEndpointID = r.LastEndpointID
-	if offer.ProtocolVersion != gp.Version || offer.AttachmentID != r.AttachmentID || offer.AttachmentVersion != r.AttachmentVersion || offer.ChannelID == "" || offer.ChannelID == r.LastSpentChannelID || offer.Generation == 0 {
+	if offer.ProtocolVersion != gp.Version || offer.AttachmentID != r.AttachmentID || offer.AttachmentVersion != r.AttachmentVersion || offer.ChannelID == "" || offer.Generation == 0 {
 		return flowersec.ArtifactLease{}, flowersec.NewTerminalArtifactSourceError(ErrInvalidProof)
 	}
 	artifact, err := flowersec.ParseArtifact(offer.Artifact)
@@ -107,10 +120,14 @@ func (s *runtimeSource) Acquire(ctx context.Context) (flowersec.ArtifactLease, *
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		next := s.current().Clone()
-		if next == nil || next.AttachmentID != r.AttachmentID || next.AttachmentVersion != r.AttachmentVersion || next.LastSpentChannelID == offer.ChannelID {
+		if next == nil || next.AttachmentID != r.AttachmentID || next.AttachmentVersion != r.AttachmentVersion {
 			return ErrDenied
 		}
-		next.LastSpentChannelID = offer.ChannelID
+		spends, err := next.Spends.WithSpend(artifact.LookupKey(), offer.ExpiresAtUnixMS, time.Now())
+		if err != nil {
+			return err
+		}
+		next.Spends = spends
 		return s.persist(next)
 	})
 	if err != nil {

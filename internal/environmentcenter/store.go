@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/floegence/redeven/internal/gatewaymembership"
 	"github.com/floegence/redeven/internal/lockfile"
 	"github.com/floegence/redeven/internal/persistence/sqliteutil"
 	"github.com/floegence/redeven/internal/webbinding"
@@ -66,6 +67,7 @@ type persistentState struct {
 	Gateways          []GatewayRecord
 	Bookmarks         []Bookmark
 	Routes            []Route
+	ConnectorSpends   gatewaymembership.SpendHistory `json:",omitzero"`
 }
 
 // GatewayRecord persists only explicitly paired sources. Secret fields never
@@ -234,7 +236,10 @@ func Open(dir, origin string) (*Center, error) {
 	if err = file.Close(); err != nil {
 		return nil, err
 	}
-	c.db, err = sqliteutil.Open(dbPath, sqliteutil.Spec{Kind: "environment-center-v1", CurrentVersion: 2, MinimumVersion: 1, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: c.migratePrivateAudit}}, Initialize: func(tx *sql.Tx) error {
+	c.db, err = sqliteutil.Open(dbPath, sqliteutil.Spec{Kind: "environment-center-v1", CurrentVersion: 3, MinimumVersion: 1, Migrations: []sqliteutil.Migration{
+		{FromVersion: 1, ToVersion: 2, Apply: c.migratePrivateAudit},
+		{FromVersion: 2, ToVersion: 3, Apply: c.verifyPrivateAudit},
+	}, Initialize: func(tx *sql.Tx) error {
 		if key.Initialized {
 			return errors.New("Center authentication authority is missing")
 		}

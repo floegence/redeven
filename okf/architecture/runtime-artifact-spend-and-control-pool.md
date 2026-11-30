@@ -3,15 +3,15 @@ type: Runtime Security Contract
 title: Runtime artifact spend and control pool
 tags: [architecture, runtime, security, artifacts]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
-Opaque single-spend control/data artifacts bind each Lease to a digest-global tombstone. Persist idempotent bootstrap/top-up identities; reject stale, duplicate, malformed, expired or cross-environment responses. Replenishment/relink are explicit terminal transitions, never silent fallback.
+Each control or data credential can be spent once, even if it arrives in several differently serialized grants. Persist idempotent bootstrap/top-up identities; reject stale, duplicate, malformed, expired or cross-environment responses. Replenishment and relinking are explicit.
 
 # Contract
 
-Before any remote data or control artifact can be spent, its Lease callback creates and fsyncs one no-overwrite ledger tombstone keyed only by the artifact's SHA-256 digest. Product channel, generation, sequence, and wrapper labels cannot create a second burn identity for the same opaque artifact.
+The Portal delivery digest verifies the exact artifact bytes. It is not the credential identity. Before either a data or a control connection can proceed, the lease callback atomically records and fsyncs a tombstone derived from Flowersec's opaque `Artifact.LookupKey()`. A change in channel, generation, sequence, label or JSON encoding cannot grant another use. The tombstone outlives the longest accepted credential even if the envelope expires earlier. Old records without a lookup key cannot be translated: wait until both the recorded expiry (if readable) and the five-minute credential window since the record was written have elapsed.
 
 A legacy local `Direct` config has no matching Portal-side durable sequence authority, so Redeven erases it into a revoked digest tombstone and requires relinking instead of importing it as usable capacity.
 

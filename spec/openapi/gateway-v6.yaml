@@ -2659,7 +2659,7 @@
           },
           "artifact": {
             "type": "object",
-            "description": "Opaque connect artifact from the Flowersec v7 SDK; consumed by the public SDK."
+            "description": "Opaque connect artifact from the Flowersec v8 SDK; consumed by the public SDK."
           },
           "service": {
             "$ref": "#/components/schemas/MemberService"

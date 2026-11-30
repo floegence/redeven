@@ -21,8 +21,8 @@ import (
 
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
-	flowercontrol "github.com/floegence/flowersec/flowersec-go/v7/controlplane"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
+	flowercontrol "github.com/floegence/flowersec/flowersec-go/v8/controlplane"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/gatewaymembership"
 	"github.com/floegence/redeven/internal/runtimeservice"

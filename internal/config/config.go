@@ -14,7 +14,7 @@ import (
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 
 	termgo "github.com/floegence/floeterm/terminal-go"
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 )
 
 const (
@@ -95,7 +95,7 @@ func NewControlArtifactPool(generation int64) *ControlArtifactPool {
 }
 
 // NormalizeControlArtifactJSON returns the stable compact representation used
-// by artifact digests and the durable spend ledger.
+// by control-plane delivery digests.
 func NormalizeControlArtifactJSON(raw json.RawMessage) (json.RawMessage, error) {
 	normalized, err := json.Marshal(raw)
 	if err != nil || len(normalized) == 0 || bytes.Equal(normalized, []byte("null")) {

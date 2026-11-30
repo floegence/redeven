@@ -5,6 +5,8 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { createRuntimeAttachmentTransport, verifyMemberServiceProof } from './gatewayMemberTransport';
 import type { GatewayEndpoint, RuntimeAttachmentOffer, RuntimeAttachmentServiceResponse } from '../shared/gatewayMembership';
@@ -13,7 +15,7 @@ describe('Gateway member endpoint configuration', () => {
   it('reports missing addresses before acquiring a member capability', async () => {
     await expect(createRuntimeAttachmentTransport({
       memberID: 'member', memberVersion: 1, runtimeID: 'runtime', gatewayID: 'gateway',
-      gatewayEndpoints: [], gatewayTLSRootPEM: '',
+      gatewayEndpoints: [], gatewayTLSRootPEM: '', userDataDir: '/private/fixture',
       acquire: async () => { throw new Error('must not acquire'); },
       refreshService: async () => { throw new Error('must not refresh'); },
     })).rejects.toThrow('no reachable connection addresses');
@@ -23,6 +25,7 @@ describe('Gateway member endpoint configuration', () => {
 /** This suite exercises the published Node SDK against a real Go member owner. */
 describe.runIf(process.env.REDEVEN_GATEWAY_INTEROP === '1')('Gateway Go/Node reverse access', () => {
   it('carries TLS through outbound membership, confines targets, closes on removal and cancels its listener', async () => {
+    const userDataDir = await mkdtemp(path.join(tmpdir(), 'gateway-member-'));
     const peer = spawn('go', ['run', './internal/gatewaymembership/testpeer'], {
       cwd: path.resolve(__dirname, '../../..'), env: { ...process.env, GOWORK: 'off' }, stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -62,7 +65,7 @@ describe.runIf(process.env.REDEVEN_GATEWAY_INTEROP === '1')('Gateway Go/Node rev
       expect(() => verifyMemberServiceProof({ ...offer.service, certificate_sha256: '0'.repeat(64) }, offer.delegation, String(data.gateway_id), String(data.attachment_id), String(data.runtime_id))).toThrow();
       transport = await createRuntimeAttachmentTransport({
         memberID: String(data.attachment_id), memberVersion: Number(data.attachment_version), runtimeID: String(data.runtime_id),
-        gatewayID: String(data.gateway_id), gatewayEndpoints: data.endpoints as GatewayEndpoint[], gatewayTLSRootPEM: String(data.gateway_tls_root_pem),
+        gatewayID: String(data.gateway_id), gatewayEndpoints: data.endpoints as GatewayEndpoint[], gatewayTLSRootPEM: String(data.gateway_tls_root_pem), userDataDir,
         signal: lifetime.signal, refreshService: async () => await command('service') as RuntimeAttachmentServiceResponse, acquire: async () => await command('offer') as RuntimeAttachmentOffer,
       });
       const owner = transport;
@@ -115,6 +118,7 @@ describe.runIf(process.env.REDEVEN_GATEWAY_INTEROP === '1')('Gateway Go/Node rev
     } finally {
       lifetime.abort(); await transport?.close(); peer.stdin.end();
       peer.kill('SIGTERM'); await exit; lines.close();
+      await rm(userDataDir, { recursive: true, force: true });
     }
   }, 60_000);
 });

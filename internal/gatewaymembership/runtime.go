@@ -13,12 +13,13 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"sort"
 	"time"
 
-	"github.com/floegence/flowersec/flowersec-go/v7/egress"
+	"github.com/floegence/flowersec/flowersec-go/v8/egress"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
 
@@ -47,7 +48,27 @@ type RuntimeConfig struct {
 	PendingJoin           *gp.MemberJoinRequest           `json:"pending_join,omitempty"`
 	PendingEndpointUpdate *gp.MemberEndpointUpdateRequest `json:"pending_endpoint_update,omitempty"`
 	PendingRotation       *RuntimeRotation                `json:"pending_rotation,omitempty"`
-	LastSpentChannelID    string                          `json:"last_spent_channel_id,omitempty"`
+	Spends                SpendHistory                    `json:"credential_spends,omitzero"`
+	retiredSpend          bool
+}
+
+func (r *RuntimeConfig) UnmarshalJSON(raw []byte) error {
+	type stored RuntimeConfig
+	var envelope struct {
+		stored
+		RetiredChannel string `json:"last_spent_channel_id"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&envelope); err != nil {
+		return err
+	}
+	*r = RuntimeConfig(envelope.stored)
+	if envelope.RetiredChannel != "" {
+		r.Spends.LastCheckUnixMS = max(r.Spends.LastCheckUnixMS, time.Now().Add(gatewaySpendWindow).UnixMilli())
+		r.retiredSpend = true
+	}
+	return nil
 }
 
 type RuntimeRotation struct {
@@ -66,6 +87,7 @@ func (r *RuntimeConfig) Clone() *RuntimeConfig {
 		return nil
 	}
 	next := *r
+	next.Spends.Entries = maps.Clone(r.Spends.Entries)
 	next.GatewayEndpoints = append([]gp.GatewayEndpoint(nil), r.GatewayEndpoints...)
 	if r.PendingJoin != nil {
 		copy := *r.PendingJoin

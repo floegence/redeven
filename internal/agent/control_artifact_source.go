@@ -19,7 +19,7 @@ import (
 	"github.com/floegence/redeven/internal/runtimecloud"
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/config"
 )
 
@@ -51,6 +51,8 @@ const (
 	artifactSpendLedgerDirectory  = "flowersec-spend"
 	artifactSpendLedgerMaxEntries = 65_536
 	artifactSpendLedgerRetention  = time.Hour
+	cloudCredentialWindow         = 5 * time.Minute
+	spendPrunedThroughFile        = "pruned-through.json"
 )
 
 type artifactSpendLedgerRecord struct {
@@ -113,6 +115,17 @@ func (source *controlArtifactSource) Acquire(ctx context.Context) (flowersec.Art
 	if err != nil {
 		return flowersec.ArtifactLease{}, flowersec.NewTerminalArtifactSourceError(err)
 	}
+	after, err := source.agent.artifactSpendCutover()
+	if err != nil {
+		return flowersec.ArtifactLease{}, flowersec.NewTerminalArtifactSourceError(err)
+	}
+	if after > time.Now().Unix() {
+		failure, err := flowersec.NewRetryAfterArtifactSourceError(errors.New("waiting for retired credentials to expire"), time.Unix(after, 0).UnixMilli())
+		if err != nil {
+			return flowersec.ArtifactLease{}, flowersec.NewTerminalArtifactSourceError(err)
+		}
+		return flowersec.ArtifactLease{}, failure
+	}
 	lease, err := flowersec.NewArtifactLease(artifact, func(spendCtx context.Context) error {
 		return source.agent.commitControlArtifactPoolSpend(spendCtx, generation, entry.Sequence, entry.ArtifactDigest, entry.ArtifactJSON, entry.ExpiresAtUnixS)
 	})
@@ -143,6 +156,7 @@ func (source *controlArtifactSource) retryRecovery(err error, interval time.Dura
 }
 
 var (
+	errInvalidArtifactSpendRecord        = errors.New("invalid artifact spend record")
 	errControlArtifactPoolDegraded       = errors.New("control artifact pool is degraded")
 	errControlArtifactPoolEmpty          = errors.New("control artifact pool is exhausted")
 	errControlArtifactPoolRelinkRequired = errors.New("control artifact pool requires relink")
@@ -288,15 +302,6 @@ func bytesEqual(left, right []byte) bool {
 	return true
 }
 
-// commitDataArtifactSpend is the remote data-plane durable one-shot boundary.
-// The ledger is create-new and fsynced before Connect can send any bytes.
-func (a *Agent) commitDataArtifactSpend(_ context.Context, digest [32]byte, expiresAtUnixS int64) error {
-	if a == nil {
-		return errors.New("missing agent")
-	}
-	return a.createSpendLedgerEntry(digest, expiresAtUnixS)
-}
-
 func (a *Agent) commitSpendLedger(digest string, artifactJSON []byte, expiresAtUnixS int64) error {
 	if len(artifactJSON) == 0 || len(artifactJSON) > config.ControlArtifactMaxJSONBytes {
 		return errors.New("invalid artifact spend ledger input")
@@ -305,33 +310,93 @@ func (a *Agent) commitSpendLedger(digest string, artifactJSON []byte, expiresAtU
 	if digest == "" || digest != base64.RawURLEncoding.EncodeToString(computed[:]) {
 		return errors.New("artifact spend digest mismatch")
 	}
-	return a.createSpendLedgerEntry(computed, expiresAtUnixS)
+	artifact, err := flowersec.ParseArtifact(artifactJSON)
+	if err != nil {
+		return err
+	}
+	return a.commitArtifactSpend(artifact, expiresAtUnixS)
+}
+
+func (a *Agent) commitArtifactSpend(artifact flowersec.Artifact, expiresAtUnixS int64) error {
+	lookupKey := artifact.LookupKey()
+	if lookupKey == "" {
+		return flowersec.ErrInvalidArtifact
+	}
+	return a.createSpendLedgerEntry(sha256.Sum256([]byte(lookupKey)), expiresAtUnixS)
+}
+
+func (a *Agent) artifactSpendCutover() (int64, error) {
+	a.spendLedgerMu.Lock()
+	defer a.spendLedgerMu.Unlock()
+	return a.artifactSpendCutoverLocked()
+}
+
+func (a *Agent) artifactSpendCutoverLocked() (int64, error) {
+	if a.spendCutoverChecked {
+		return a.spendCutoverUnixS, nil
+	}
+	dir, err := a.artifactSpendLedgerDir()
+	if err != nil {
+		return 0, err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return 0, err
+	}
+	var deadline int64
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".spent") {
+			continue
+		}
+		until, err := retiredSpendDeadline(dir, entry)
+		if err != nil {
+			return 0, err
+		}
+		deadline = max(deadline, until)
+	}
+	a.spendCutoverChecked, a.spendCutoverUnixS = true, deadline
+	return deadline, nil
 }
 
 func (a *Agent) createSpendLedgerEntry(digest [sha256.Size]byte, expiresAtUnixS int64) error {
+	return a.createSpendLedgerEntryAt(digest, expiresAtUnixS, time.Now())
+}
+
+func (a *Agent) createSpendLedgerEntryAt(digest [sha256.Size]byte, expiresAtUnixS int64, now time.Time) error {
 	if a == nil {
 		return errors.New("missing agent")
 	}
-	if expiresAtUnixS <= 0 {
-		return errors.New("missing artifact expiry for spend ledger")
+	if expiresAtUnixS <= now.Unix() || expiresAtUnixS > now.Add(cloudCredentialWindow).Unix() {
+		return errors.New("invalid Cloud credential expiry")
 	}
 	a.spendLedgerMu.Lock()
 	defer a.spendLedgerMu.Unlock()
+	deadline, err := a.artifactSpendCutoverLocked()
+	if err != nil {
+		return err
+	}
+	if now.Unix() < deadline {
+		return errors.New("waiting for retired credentials to expire")
+	}
 	dir, err := a.artifactSpendLedgerDir()
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.Mkdir(dir, 0o700); err == nil {
+		if err := syncSpendDirectory(filepath.Dir(dir)); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrExist) {
 		return err
 	}
-	remaining, removed, err := pruneArtifactSpendLedger(dir, time.Now().Unix())
+	remaining, removed, err := pruneArtifactSpendLedger(dir, now.Unix())
 	if err != nil {
 		return err
 	}
 	if removed > 0 && a.log != nil {
 		a.log.Info("pruned expired Flowersec spend ledger tombstones", "count", removed)
 	}
-	path := filepath.Join(dir, hex.EncodeToString(digest[:])+".spent")
+	path := filepath.Join(dir, hex.EncodeToString(digest[:])+".credential")
 	if _, err := os.Lstat(path); err == nil {
 		return errors.New("artifact spend already committed")
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -340,30 +405,43 @@ func (a *Agent) createSpendLedgerEntry(digest [sha256.Size]byte, expiresAtUnixS 
 	if remaining >= artifactSpendLedgerMaxEntries {
 		return errors.New("artifact spend ledger reached its fail-closed entry limit")
 	}
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
+	record := artifactSpendLedgerRecord{
+		Version:          artifactSpendLedgerVersion,
+		ExpiresAtUnixS:   expiresAtUnixS,
+		RetainUntilUnixS: now.Add(cloudCredentialWindow + artifactSpendLedgerRetention).Unix(),
+	}
+	if err := publishSpendValue(dir, path, record, os.Link); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return errors.New("artifact spend already committed")
 		}
 		return err
 	}
-	defer func() { _ = file.Close() }()
-	record := artifactSpendLedgerRecord{
-		Version:          artifactSpendLedgerVersion,
-		ExpiresAtUnixS:   expiresAtUnixS,
-		RetainUntilUnixS: expiresAtUnixS + int64(artifactSpendLedgerRetention/time.Second),
-	}
-	encoded, err := json.Marshal(record)
+	return nil
+}
+
+func publishSpendValue(dir, path string, value any, publish func(string, string) error) error {
+	file, err := os.CreateTemp(dir, ".spend-pending-*")
 	if err != nil {
 		return err
 	}
-	encoded = append(encoded, '\n')
-	if _, err := file.Write(encoded); err != nil {
+	defer os.Remove(file.Name())
+	defer file.Close()
+	if err := json.NewEncoder(file).Encode(value); err != nil {
 		return err
 	}
 	if err := file.Sync(); err != nil {
 		return err
 	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	if err := publish(file.Name(), path); err != nil {
+		return err
+	}
+	return syncSpendDirectory(dir)
+}
+
+func syncSpendDirectory(dir string) error {
 	directory, err := os.Open(dir)
 	if err != nil {
 		return err
@@ -383,16 +461,17 @@ func (a *Agent) artifactSpendLedgerDir() (string, error) {
 	return filepath.Join(root, artifactSpendLedgerDirectory), nil
 }
 
-func (a *Agent) hasArtifactSpendLedgerEntry(digest string) (bool, error) {
-	digestBytes, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(digest))
-	if err != nil || len(digestBytes) != sha256.Size || base64.RawURLEncoding.EncodeToString(digestBytes) != digest {
-		return false, errors.New("invalid artifact spend digest")
+func (a *Agent) hasArtifactSpendLedgerEntry(raw []byte) (bool, error) {
+	artifact, err := flowersec.ParseArtifact(raw)
+	if err != nil {
+		return false, err
 	}
+	digest := sha256.Sum256([]byte(artifact.LookupKey()))
 	dir, err := a.artifactSpendLedgerDir()
 	if err != nil {
 		return false, err
 	}
-	path := filepath.Join(dir, hex.EncodeToString(digestBytes)+".spent")
+	path := filepath.Join(dir, hex.EncodeToString(digest[:])+".credential")
 	if _, err := os.Lstat(path); err == nil {
 		return true, nil
 	} else if errors.Is(err, os.ErrNotExist) {
@@ -407,12 +486,13 @@ func (a *Agent) reconcileControlArtifactPoolSpendLedger(pool *config.ControlArti
 		return false, nil
 	}
 	changed := false
+	now := time.Now().Unix()
 	for index := range pool.Entries {
 		entry := &pool.Entries[index]
-		if entry.Spent || entry.Revoked {
+		if entry.Spent || entry.Revoked || entry.ExpiresAtUnixS <= now {
 			continue
 		}
-		spent, err := a.hasArtifactSpendLedgerEntry(entry.ArtifactDigest)
+		spent, err := a.hasArtifactSpendLedgerEntry(entry.ArtifactJSON)
 		if err != nil {
 			return false, err
 		}
@@ -425,36 +505,91 @@ func (a *Agent) reconcileControlArtifactPoolSpendLedger(pool *config.ControlArti
 	return changed, nil
 }
 
+func readArtifactSpendRecord(path string) (artifactSpendLedgerRecord, error) {
+	var record artifactSpendLedgerRecord
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return record, err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&record) != nil || record.Version != artifactSpendLedgerVersion || record.ExpiresAtUnixS <= 0 || record.RetainUntilUnixS <= record.ExpiresAtUnixS || !errors.Is(decoder.Decode(new(any)), io.EOF) {
+		return record, errInvalidArtifactSpendRecord
+	}
+	return record, nil
+}
+
+func retiredSpendDeadline(dir string, entry os.DirEntry) (int64, error) {
+	info, err := entry.Info()
+	if err != nil {
+		return 0, err
+	}
+	if !info.Mode().IsRegular() {
+		return 0, errors.New("unexpected non-regular retired credential marker")
+	}
+	deadline := info.ModTime().Add(cloudCredentialWindow).Unix()
+	record, err := readArtifactSpendRecord(filepath.Join(dir, entry.Name()))
+	if err != nil {
+		if errors.Is(err, errInvalidArtifactSpendRecord) {
+			return deadline, nil
+		}
+		return 0, err
+	}
+	return max(deadline, record.ExpiresAtUnixS), nil
+}
+
 func pruneArtifactSpendLedger(dir string, nowUnixS int64) (remaining, removed int, err error) {
+	clock := filepath.Join(dir, spendPrunedThroughFile)
+	raw, err := os.ReadFile(clock)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return 0, 0, err
+	}
+	if err == nil {
+		var prunedThrough int64
+		if json.Unmarshal(raw, &prunedThrough) != nil || prunedThrough <= 0 || nowUnixS < prunedThrough {
+			return 0, 0, errors.New("invalid credential ledger pruning clock")
+		}
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return 0, 0, err
 	}
 	for _, entry := range entries {
 		path := filepath.Join(dir, entry.Name())
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".spent") {
+		var retainUntil int64
+		switch {
+		case entry.Name() == spendPrunedThroughFile:
+			continue
+		case strings.HasSuffix(entry.Name(), ".spent"):
+			deadline, err := retiredSpendDeadline(dir, entry)
+			if err != nil {
+				return 0, 0, err
+			}
+			retainUntil = deadline + int64(artifactSpendLedgerRetention/time.Second)
+		case entry.Type().IsRegular() && strings.HasPrefix(entry.Name(), ".spend-pending-"):
+			info, err := entry.Info()
+			if err != nil {
+				return 0, 0, err
+			}
+			retainUntil = info.ModTime().Add(artifactSpendLedgerRetention).Unix()
+		case entry.Type().IsRegular() && strings.HasSuffix(entry.Name(), ".credential"):
+			record, err := readArtifactSpendRecord(path)
+			if err != nil {
+				return 0, 0, err
+			}
+			retainUntil = record.RetainUntilUnixS
+		default:
 			remaining++
 			continue
 		}
-		raw, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return 0, 0, readErr
-		}
-		var record artifactSpendLedgerRecord
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.DisallowUnknownFields()
-		if decodeErr := decoder.Decode(&record); decodeErr != nil || record.Version != artifactSpendLedgerVersion || record.RetainUntilUnixS <= record.ExpiresAtUnixS {
+		if nowUnixS < retainUntil {
 			remaining++
 			continue
 		}
-		var extra any
-		if decodeErr := decoder.Decode(&extra); !errors.Is(decodeErr, io.EOF) {
-			remaining++
-			continue
-		}
-		if nowUnixS < record.RetainUntilUnixS {
-			remaining++
-			continue
+		if removed == 0 {
+			if err := publishSpendValue(dir, clock, nowUnixS, os.Rename); err != nil {
+				return 0, 0, err
+			}
 		}
 		if removeErr := os.Remove(path); removeErr != nil {
 			return 0, 0, removeErr
@@ -464,12 +599,7 @@ func pruneArtifactSpendLedger(dir string, nowUnixS int64) (remaining, removed in
 	if removed == 0 {
 		return remaining, 0, nil
 	}
-	directory, err := os.Open(dir)
-	if err != nil {
-		return 0, 0, err
-	}
-	defer directory.Close()
-	if err := directory.Sync(); err != nil {
+	if err := syncSpendDirectory(dir); err != nil {
 		return 0, 0, err
 	}
 	return remaining, removed, nil

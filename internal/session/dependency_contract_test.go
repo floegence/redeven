@@ -22,11 +22,11 @@ import (
 )
 
 const (
-	flowersecGoModule    = "github.com/floegence/flowersec/flowersec-go/v7"
-	flowersecGoVersion   = "v7.4.0"
+	flowersecGoModule    = "github.com/floegence/flowersec/flowersec-go/v8"
+	flowersecGoVersion   = "v8.3.0"
 	flowersecCorePackage = "@floegence/flowersec-core"
-	flowersecCoreVersion = "7.4.0"
-	floeWebappVersion    = "0.106.1"
+	flowersecCoreVersion = "8.3.0"
+	floeWebappVersion    = "0.107.0"
 	floeEnvCoreVersion   = floeWebappVersion
 	floretVersion        = "v7.156.0"
 )
@@ -1732,28 +1732,7 @@ func assertOnlyCurrentNPMDependency(t *testing.T, root string, file string, pack
 		t.Fatalf("parse %s: %v", file, err)
 	}
 	found := 0
-	if filepath.Base(file) == "package-lock.json" {
-		// npm retains published transitive declarations even when an override
-		// changes their resolution. Check root declarations and every installed
-		// copy, including nested copies, against the required release instead.
-		lock, ok := document.(map[string]any)
-		if !ok {
-			t.Fatalf("%s must contain an npm lock object", file)
-		}
-		entries, ok := lock["packages"].(map[string]any)
-		if !ok {
-			t.Fatalf("%s must contain npm package entries", file)
-		}
-		validateExactNPMNode(t, file, packageName, packageVersion, entries[""], &found)
-		for packagePath, entry := range entries {
-			if packagePath == "node_modules/"+packageName || strings.HasSuffix(packagePath, "/node_modules/"+packageName) {
-				validateExactNPMNode(t, file, packageName, packageVersion,
-					map[string]any{"node_modules/" + packageName: entry}, &found)
-			}
-		}
-	} else {
-		validateExactNPMNode(t, file, packageName, packageVersion, document, &found)
-	}
+	validateExactNPMNode(t, file, packageName, packageVersion, document, &found)
 	if found == 0 {
 		t.Fatalf("%s does not declare or resolve %s", file, packageName)
 	}
@@ -1769,7 +1748,7 @@ func validateExactNPMNode(t *testing.T, file string, packageName string, package
 			case key == packageName:
 				*found++
 				assertExactNPMReference(t, file, key, packageVersion, child)
-			case key == "node_modules/"+packageName:
+			case key == "node_modules/"+packageName || strings.HasSuffix(key, "/node_modules/"+packageName):
 				*found++
 				resolved, ok := child.(map[string]any)
 				if !ok || resolved["version"] != packageVersion {

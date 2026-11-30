@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/config"
 )
 

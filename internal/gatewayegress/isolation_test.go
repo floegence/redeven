@@ -20,8 +20,8 @@ import (
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/gatewaystate"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
-	"github.com/floegence/flowersec/flowersec-go/v7/controlplane"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
+	"github.com/floegence/flowersec/flowersec-go/v8/controlplane"
 	"github.com/floegence/redeven/internal/gatewayegress"
 	"github.com/floegence/redeven/internal/gatewayflow"
 	"github.com/floegence/redeven/internal/gatewaymembership"
@@ -103,7 +103,7 @@ func runIsolationCloud(t *testing.T, root string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := handlers.HandleRPC(7001, func(_ context.Context, raw json.RawMessage) (any, *flowersec.RPCError) {
+	if err := handlers.HandleRequest(7001, func(_ context.Context, raw json.RawMessage) (any, *flowersec.RPCError) {
 		return json.RawMessage(raw), nil
 	}); err != nil {
 		t.Fatal(err)

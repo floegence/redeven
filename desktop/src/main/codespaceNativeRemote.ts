@@ -84,19 +84,21 @@ export async function createRemoteNativeCodeSpaceRoute(
       if (!response.ok)
         return {
           kind: 'failure',
-          code: 'entry_ticket_denied',
-          disposition: { kind: 'terminal' },
+          code: 'connection_failed',
+          disposition: boot.classifyControlplaneFailure({
+            status: response.status, code: 'entry_ticket_denied', retryAfter: response.headers.get('retry-after'),
+          }).disposition,
         };
-      const reply = (await response.json()) as {
+      const reply = (await response.json().catch(() => null)) as {
         success?: boolean;
         data?: { entry_ticket?: string };
-      };
+      } | null;
       const ticket =
-        reply.success === true ? reply.data?.entry_ticket : undefined;
-      if (!ticket)
+        reply?.success === true ? reply.data?.entry_ticket : undefined;
+      if (typeof ticket !== 'string' || !ticket.trim())
         return {
           kind: 'failure',
-          code: 'entry_ticket_invalid',
+          code: 'artifact_invalid',
           disposition: { kind: 'terminal' },
         };
       const acquisition = boot.createIsolatedControlplaneArtifactSource({

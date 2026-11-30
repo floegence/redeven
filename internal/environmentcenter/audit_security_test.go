@@ -92,7 +92,7 @@ func TestAuditMigrationPreservesAuthorityAndEventFacts(t *testing.T) {
 			t.Fatal("migration changed credentials, directory, or audit event facts")
 		}
 		var version int
-		if err = c.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 2 {
+		if err = c.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 3 {
 			t.Fatalf("migration version: %d, %v", version, err)
 		}
 		tx, err = c.db.Begin()
@@ -120,7 +120,7 @@ func TestAuditMigrationRejectsDamagedAndFutureStateUnchanged(t *testing.T) {
 	for _, fixture := range []string{"damaged", "future"} {
 		t.Run(fixture, func(t *testing.T) {
 			c, dir, _, _ := configuredCenter(t)
-			statement := "PRAGMA user_version=3"
+			statement := "PRAGMA user_version=4"
 			if fixture == "damaged" {
 				if _, err := c.db.Exec("UPDATE center_state SET sealed=x'00'"); err != nil {
 					t.Fatal(err)

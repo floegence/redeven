@@ -20,8 +20,8 @@ import (
 	"syscall"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
-	"github.com/floegence/flowersec/flowersec-go/v7/controlplane"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
+	"github.com/floegence/flowersec/flowersec-go/v8/controlplane"
 )
 
 type outputWriter struct {
@@ -129,13 +129,12 @@ func run(certificatePath, privateKeyPath, allowedOrigin, httpUpstream string, na
 		AllowedOrigins:    []string{allowedOrigin},
 		MaxInboundStreams: 64,
 		Authorize: func(_ context.Context, request controlplane.RuntimeAuthorizationRequest) (controlplane.AuthorizationResponse, error) {
+			response, authorizeErr := controlplane.AuthorizeRuntime(request, issued.AuthorizationRecord(), "built-dist-lease")
+			if authorizeErr != nil || !response.Allowed() {
+				return response, authorizeErr
+			}
 			if !authorized.CompareAndSwap(false, true) {
 				return controlplane.RejectRuntime("permission_denied", false)
-			}
-			response, authorizeErr := controlplane.AuthorizeRuntime(request, issued.AuthorizationRecord(), "built-dist-lease")
-			if authorizeErr != nil {
-				authorized.Store(false)
-				return controlplane.AuthorizationResponse{}, authorizeErr
 			}
 			writer.write(map[string]string{"type": "event", "event": "websocket_authorized"})
 			return response, nil
@@ -405,7 +404,7 @@ func newHandlers(nativeCode, visualGit, fileContinuity, visualWorkspace bool, ht
 	}
 
 	for typeID, handler := range registrations {
-		if err := handlers.HandleRPC(typeID, handler); err != nil {
+		if err := handlers.HandleRequest(typeID, handler); err != nil {
 			return nil, err
 		}
 	}

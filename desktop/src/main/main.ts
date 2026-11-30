@@ -15081,7 +15081,7 @@ async function openGatewayEnvironmentFromLauncher(
     }
     launcherOperations.update(operationKey, { phase: 'checking_env_app_readiness', title: 'Checking Runtime access',
       detail: 'Desktop is checking the selected access route.', open_progress: progress('checking_env_app_readiness') });
-    access = await prepareGatewayEnvironmentAccess(record, environment, catalog, client, signal);
+    access = await prepareGatewayEnvironmentAccess(record, environment, catalog, client, app.getPath('userData'), signal);
     if (!runtimeServiceIsOpenable(access.startup.runtime_service)) {
       throw new GatewayClientError('GATEWAY_RUNTIME_NOT_READY', 'The target Runtime is not ready to open.');
     }

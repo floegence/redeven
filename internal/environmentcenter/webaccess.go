@@ -165,9 +165,9 @@ func (a *webAccess) open(token, routeID, requestID string) (openOperation, error
 		var owner routeConnection
 		var err error
 		if a.connectorSocket != "" {
-			owner, err = connectWorker(ctx, a.connectorSocket, a.connectorUID, record, route, deviceReference)
+			owner, err = connectWorker(ctx, a.connectorSocket, a.connectorUID, record, route, deviceReference, c.commitConnectorSpend)
 		} else {
-			owner, err = connect(ctx, record, route, deviceReference)
+			owner, err = connect(ctx, record, route, deviceReference, c.commitConnectorSpend)
 		}
 		if err == nil {
 			probe, cancel := context.WithTimeout(ctx, 30*time.Second)

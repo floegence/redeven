@@ -47,12 +47,12 @@
   },
   "dependencies": {
     "@chenglou/pretext": "^0.0.5",
-    "@floegence/floe-webapp-boot": "0.106.1",
-    "@floegence/floe-webapp-core": "0.106.1",
-    "@floegence/floe-webapp-protocol": "0.106.1",
+    "@floegence/floe-webapp-boot": "0.107.0",
+    "@floegence/floe-webapp-core": "0.107.0",
+    "@floegence/floe-webapp-protocol": "0.107.0",
     "@floegence/floebrowser": "0.1.28",
     "@floegence/floeterm-terminal-web": "0.28.2",
-    "@floegence/flowersec-core": "7.4.0",
+    "@floegence/flowersec-core": "8.3.0",
     "@floegence/redeven-service-templates": "https://github.com/floegence/redeven-service-templates/releases/download/v0.8.2/floegence-redeven-service-templates-0.8.2.tgz",
     "@floegence/redevplugin-contracts": "3.45.0",
     "@floegence/redevplugin-ui": "3.45.0",
@@ -81,7 +81,6 @@
     "thinking-orbs": "0.3.1"
   },
   "overrides": {
-    "@floegence/flowersec-core": "7.4.0",
     "@rrweb/utils": "2.1.7",
     "rrdom": "2.1.7",
     "rrweb": "2.1.7",
@@ -114,7 +113,6 @@
   },
   "pnpm": {
     "overrides": {
-      "@floegence/flowersec-core": "7.4.0",
       "@rrweb/utils": "2.1.7",
       "rrdom": "2.1.7",
       "rrweb": "2.1.7",

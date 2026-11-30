@@ -698,7 +698,7 @@
               "runtime",
               "security"
             ],
-            "summary": "Opaque single-spend control/data artifacts bind each Lease to a digest-global tombstone. Persist idempotent bootstrap/top-up identities; reject stale, duplicate, malformed, expired or cross-environment responses. Replenishment/relink are explicit terminal transitions, never silent fallback.",
+            "summary": "Each control or data credential can be spent once, even if it arrives in several differently serialized grants. Persist idempotent bootstrap/top-up identities; reject stale, duplicate, malformed, expired or cross-environment responses. Replenishment and relinking are explicit.",
             "section_count": 3
           },
           {
@@ -754,7 +754,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.4.0. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
+            "summary": "Env App uses Floe Boot/Core/Protocol v0.107.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.0. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
             "section_count": 3
           },
           {
@@ -11174,7 +11174,7 @@
       "frontmatter": {
         "lifecycle": "contract",
         "quality_exception": "Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.",
-        "reviewed_at": "2026-11-26",
+        "reviewed_at": "2026-11-30",
         "tags": [
           "architecture",
           "dependencies",
@@ -11184,8 +11184,8 @@
         "title": "Env App upstream web dependencies",
         "type": "Frontend Contract"
       },
-      "body_length": 4183,
-      "summary": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.4.0. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry; Redeven owns the island's contents and disclosure states.",
+      "body_length": 4133,
+      "summary": "Env App uses Floe Boot/Core/Protocol v0.107.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.0. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
       "sections": [
         {
           "id": "contract",
@@ -11221,7 +11221,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App adapts published Floe UI/runtime/protocol, FloeBrowser projection, Floeterm terminal-web and Flowersec helpers. Pins: Floe Boot/Core/Protocol v0.106.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v7.4.0. Fl",
+      "snippet": "Env App uses Floe Boot/Core/Protocol v0.107.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.0. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe",
       "links": [
         {
           "label": "Citations",
@@ -14670,7 +14670,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-30",
         "tags": [
           "architecture",
           "artifacts",
@@ -14680,15 +14680,15 @@
         "title": "Runtime artifact spend and control pool",
         "type": "Runtime Security Contract"
       },
-      "body_length": 1143,
-      "summary": "Opaque single-spend control/data artifacts bind each Lease to a digest-global tombstone. Persist idempotent bootstrap/top-up identities; reject stale, duplicate, malformed, expired or cross-environment responses. Replenishment/relink are explicit terminal transitions, never silent fallback.",
+      "body_length": 1473,
+      "summary": "Each control or data credential can be spent once, even if it arrives in several differently serialized grants. Persist idempotent bootstrap/top-up identities; reject stale, duplicate, malformed, expired or cross-environment responses. Replenishment and relinking are explicit.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Before any remote data or control artifact can be spent, its Lease callback creates and fsyncs one no-overwrite ledger tombstone keyed only by the artifact's SHA-256 digest. Product channel, generation, sequence, and wrapper labels cannot create a second burn identity for the same opaque artifact.\n\nA legacy local `Direct` config has no matching Portal-side durable sequence authority, so Redeven erases it into a revoked digest tombstone and requires relinking instead of importing it as usable capacity.",
-          "char_count": 506
+          "body": "The Portal delivery digest verifies the exact artifact bytes. It is not the credential identity. Before either a data or a control connection can proceed, the lease callback atomically records and fsyncs a tombstone derived from Flowersec's opaque `Artifact.LookupKey()`. A change in channel, generation, sequence, label or JSON encoding cannot grant another use. The tombstone outlives the longest accepted credential even if the envelope expires earlier. Old records without a lookup key cannot be translated: wait until both the recorded expiry (if readable) and the five-minute credential window since the record was written have elapsed.\n\nA legacy local `Direct` config has no matching Portal-side durable sequence authority, so Redeven erases it into a revoked digest tombstone and requires relinking instead of importing it as usable capacity.",
+          "char_count": 850
         },
         {
           "id": "boundaries",
@@ -14713,7 +14713,7 @@
           "description": "Source."
         }
       ],
-      "snippet": "Opaque single-spend control/data artifacts bind each Lease to a digest-global tombstone. Persist idempotent bootstrap/top-up identities; reject stale, duplicate, malformed, expired or cross-environment responses. Replenishment/relink are ex",
+      "snippet": "Each control or data credential can be spent once, even if it arrives in several differently serialized grants. Persist idempotent bootstrap/top-up identities; reject stale, duplicate, malformed, expired or cross-environment responses. Repl",
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -15192,7 +15192,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-24",
+        "reviewed_at": "2026-11-30",
         "tags": [
           "architecture",
           "dependencies",
@@ -15201,15 +15201,15 @@
         "title": "Runtime transport composition and Env App recovery",
         "type": "Runtime Contract"
       },
-      "body_length": 4312,
+      "body_length": 4364,
       "summary": "Flowersec owns acquisition, framing, retries, connection replacement, RPC and streams. Redeven maps product authorization onto one current Env App session; Floeterm owns the terminal lifecycle. Reconnecting restores access to the workspace but does not authorize replaying a user command whose outcome is unknown.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Runtime uses terminal-go v0.28.2 and Flowersec Go v7.4.0. Env App and Desktop use Flowersec TypeScript v7.4.0. Public sessions require Transport v5 on both peers and the issuing control plane; there is no wire negotiation. Each Env App shares one current protocol session; switching thread/Activity/Workbench/terminal/file cannot reconnect it. Register complete AI inventory in direct/remote profiles before session freeze; declared methods cannot become router404. Stop is one RPC lifecycle command,no fallback.\n\nDesktop and Runtime require compatibility epoch 74 for this transport. Local UI opens only `StateRoot/local-ui/flowersec-v7/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Within it, invalid retained records or a missing decryption key still prevent startup; a valid restart retires outstanding one-shot grants.\n\nPublished WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nEnv App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.\n\nRedeven coordinates its SSH bridge owner with the published acquisition source: wait for Desktop readiness before requesting local credentials and bound the product fetch/body to 15 seconds. Flowersec remains the only protocol retry authority. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Existing published `SessionError` codes supply terminal-disconnect classification without interpreting message text or changing upstream wire contracts.\n\nFlower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.",
-          "char_count": 2987
+          "body": "Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.0. Env App and Desktop use Flowersec TypeScript v8.3.0. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.\n\nDesktop and Runtime require compatibility epoch 75. Local UI opens only `StateRoot/local-ui/flowersec-v8/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Invalid retained records or a missing key prevent startup; a valid restart retires outstanding grants. Dialers durably consume the opaque SDK lookup key before using a Cloud or Gateway grant. A later offer or a different JSON encoding never makes a spent credential usable again.\n\nPublished WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nEnv App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.\n\nRedeven waits for Desktop SSH bridge readiness before requesting local credentials and bounds the product fetch/body to 15 seconds. Flowersec owns protocol retries. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Terminal and file adapters consume the byte count returned by each stream write before advancing; a failed write never triggers replay of an uncertain prefix.\n\nFlower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.",
+          "char_count": 3039
         },
         {
           "id": "boundaries",
@@ -15480,7 +15480,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-17",
+        "reviewed_at": "2026-11-30",
         "tags": [
           "desktop",
           "plugins",
@@ -15491,15 +15491,15 @@
         "title": "Product storage placement and lifecycle",
         "type": "Storage Contract"
       },
-      "body_length": 8786,
+      "body_length": 9105,
       "summary": "Redeven allocates feature roots; published upstream owners retain opaque formats. Inspection publishes completed location measurements separately from OS disk capacity. Environment, Desktop and external projects have distinct backup ownership. Relocation is explicit and offline with verified recovery; inspection grants neither deletion nor backup-success authority.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Resolve `StateRoot` from explicit input, `REDEVEN_STATE_ROOT`, then `~/.redeven`; `StateDir = StateRoot/local-environment`. Device registrations live in `StateRoot/catalog`; Gateway override precedes `StateRoot/gateways/default/state`. Center needs an explicit root. Electron userData owns credentials/preferences; only the cache owner can reacquire/evict `REDEVEN_DESKTOP_CACHE_ROOT` or `StateRoot/cache/desktop`. Environment backups exclude Desktop and external projects. Sanitize portable exports: atomic config carries identity, bindings, outbox and one-shot controls; `secrets.json` holds credentials.\n\n`storagecontract` assigns locations, not formats. Leave retired `apps/notes/notes.sqlite` untouched; Workbench notes live in layout. `apps/personal-ui` includes client-scoped shell libraries and Environment-user terminal/navigation records in backup. Desktop's snapshot is startup cache, never alternate writer. See [appearance migration](../desktop/desktop-shell-theme-state.md); `scripts/migrate_local_personal_ui.mjs` preserves input and omits SSH/provider placement.\n\n- ReDevPlugin owns opaque `apps/plugins/platform`, author workspaces and migrations. Retired roots block admission. Redeven owns `apps/plugin-creation`, market snapshots/adoption outbox outside platform and `ai/agent-plugins`.\n- Keep managed skills under `apps/skills/{packages,state.json,sources.json}`. Reject linked/non-directory ancestors and linked metadata; retired metadata blocks Flower. Keep source/disabled decisions with files and explicit `.agents/skills` without Home fallback.\n- Open product workflows and upstream schedules SQLite stores under `apps/automation` before admission; see [workflows](automation-workflows.md). Account `apps/automation/runs` once, separate from projects and exports.\n- Templates own no workspace/data. Read-only install review allocates service ID; `instances/\u003cservice-id\u003e/workspace`, plus Host `install`, `data`, `logs`, belong to the instance. Only pending install initializes admitted workspace with `.service-owner`. Missing ready paths or symlink replacements fail. Rooted removal protects StateDir/other services. External workspaces stay user-owned; old family data is relocation input only.\n- Flower uses `task-files/\u003cThreadID\u003e/scratch` for every profile. Project/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/\u003cMCPID\u003e/work` or authorized external directory; placement is not a sandbox.\n- Terminal requires absolute cache; Floeterm owns `cache/terminal/shell-init`. Desktop launch logs under `diagnostics/desktop-runtime/launch-*` are not handshakes. Install defaults to `StateRoot/bin` including Ripgrep; Flower extends PATH only from explicit `REDEVEN_CLI_PATH`. Browser extensions in Home/Snap and Native Messaging OS registration are external.\n\n## Storage inspection\n\nAdmin/no-store reads immediately return memory and share one scan, fresh five minutes. Hide stops polling, not work. Shutdown cancels/joins; new listener resets. No startup traversal, durable scan cache or upstream DB inspection. Count completed directory-relative batches, including nested links themselves; linked roots/ancestors and read errors are unavailable. Distinguish pending, missing and unavailable. Report time/count/top 12 immediate children and remainder. OS capacity is separate, not inferred allocation.\n\nExclude independently owned subtrees. Flower groups `ai`, `computer/keyframes` and `task-files`; count `flower_media` once outside `computer`. Missing media is zero; pending/unreadable suppresses only Flower aggregate. Page task directories 20 lexically, with scoped summary titles, no history or actions on absent/deleted/foreign threads. Open exact Tessiven bindings without losing drafts; failed pages retain rows/coverage.\n\nSeparate Environment backup (including identity/auth/TLS/web/container/Gateway), device excluding nested Environment, and external bound paths. Enumerate owners, never scan Home/external data: page owner-filtered Automation records by 50 and service bindings; read MCP/skills/browser registrations, authenticated Desktop and executing binary. Paths may have several owners and add no bytes. Missing owners fail visibly. Show disk then locations; numbers only for complete counts. Open routes to owner. Hide fences replies; access loss clears.\n\nCleanup needs confirmed admin/RWX and live owner. Task files honor work/input/queue/process/download gates; preserve history, attachments and projects. Browser locks require a known stopped profile; remove declared Chromium web/code/GPU/shader caches only, never session/site data, history, downloads, helpers or packages. Keep referenced keyframes. Icon owner coordinates readers and clears memory/disk. Rooted removal rejects client paths, links and special files, preserving roots. Report confirmed counts or unknown; invalidate even partial removal/older scans. No inferred retry safety.",
-          "char_count": 4939
+          "body": "Resolve `StateRoot` from explicit input, `REDEVEN_STATE_ROOT`, then `~/.redeven`; `StateDir = StateRoot/local-environment`. Device registrations live in `StateRoot/catalog`; Gateway override precedes `StateRoot/gateways/default/state`. Center needs an explicit root. Electron userData owns credentials/preferences; only the cache owner can reacquire/evict `REDEVEN_DESKTOP_CACHE_ROOT` or `StateRoot/cache/desktop`. Environment backups exclude Desktop and external projects. Sanitize portable exports: atomic config carries identity, bindings, outbox and one-shot controls; `secrets.json` holds credentials.\n\nDesktop stores spent Gateway credential lookup keys and expiry in `userData/gateway-access-spends.sqlite`, never the bearer credential. The Runtime stores its own Gateway spend history with its attachment; [Center](web-environment-center.md) owns its worker's history. Clearing a cache cannot reset replay protection.\n\n`storagecontract` assigns locations, not formats. Leave retired `apps/notes/notes.sqlite` untouched; Workbench notes live in layout. `apps/personal-ui` includes client-scoped shell libraries and Environment-user terminal/navigation records in backup. Desktop's snapshot is startup cache, never alternate writer. See [appearance migration](../desktop/desktop-shell-theme-state.md); `scripts/migrate_local_personal_ui.mjs` preserves input and omits SSH/provider placement.\n\n- ReDevPlugin owns opaque `apps/plugins/platform`, author workspaces and migrations. Retired roots block admission. Redeven owns `apps/plugin-creation`, market snapshots/adoption outbox outside platform and `ai/agent-plugins`.\n- Keep managed skills under `apps/skills/{packages,state.json,sources.json}`. Reject linked/non-directory ancestors and linked metadata; retired metadata blocks Flower. Keep source/disabled decisions with files and explicit `.agents/skills` without Home fallback.\n- Open product workflows and upstream schedules SQLite stores under `apps/automation` before admission; see [workflows](automation-workflows.md). Account `apps/automation/runs` once, separate from projects and exports.\n- Templates own no workspace/data. Read-only install review allocates service ID; `instances/\u003cservice-id\u003e/workspace`, plus Host `install`, `data`, `logs`, belong to the instance. Only pending install initializes admitted workspace with `.service-owner`. Missing ready paths or symlink replacements fail. Rooted removal protects StateDir/other services. External workspaces stay user-owned; old family data is relocation input only.\n- Flower uses `task-files/\u003cThreadID\u003e/scratch` for every profile. Project/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/\u003cMCPID\u003e/work` or authorized external directory; placement is not a sandbox.\n- Terminal requires absolute cache; Floeterm owns `cache/terminal/shell-init`. Desktop launch logs under `diagnostics/desktop-runtime/launch-*` are not handshakes. Install defaults to `StateRoot/bin` including Ripgrep; Flower extends PATH only from explicit `REDEVEN_CLI_PATH`. Browser extensions in Home/Snap and Native Messaging OS registration are external.\n\n## Storage inspection\n\nAdmin/no-store reads immediately return memory and share one scan, fresh five minutes. Hide stops polling, not work. Shutdown cancels/joins; new listener resets. No startup traversal, durable scan cache or upstream DB inspection. Count completed directory-relative batches, including nested links themselves; linked roots/ancestors and read errors are unavailable. Distinguish pending, missing and unavailable. Report time/count/top 12 immediate children and remainder. OS capacity is separate, not inferred allocation.\n\nExclude independently owned subtrees. Flower groups `ai`, `computer/keyframes` and `task-files`; count `flower_media` once outside `computer`. Missing media is zero; pending/unreadable suppresses only Flower aggregate. Page task directories 20 lexically, with scoped summary titles, no history or actions on absent/deleted/foreign threads. Open exact Tessiven bindings without losing drafts; failed pages retain rows/coverage.\n\nSeparate Environment backup (including identity/auth/TLS/web/container/Gateway), device excluding nested Environment, and external bound paths. Enumerate owners, never scan Home/external data: page owner-filtered Automation records by 50 and service bindings; read MCP/skills/browser registrations, authenticated Desktop and executing binary. Paths may have several owners and add no bytes. Missing owners fail visibly. Show disk then locations; numbers only for complete counts. Open routes to owner. Hide fences replies; access loss clears.\n\nCleanup needs confirmed admin/RWX and live owner. Task files honor work/input/queue/process/download gates; preserve history, attachments and projects. Browser locks require a known stopped profile; remove declared Chromium web/code/GPU/shader caches only, never session/site data, history, downloads, helpers or packages. Keep referenced keyframes. Icon owner coordinates readers and clears memory/disk. Rooted removal rejects client paths, links and special files, preserving roots. Report confirmed counts or unknown; invalidate even partial removal/older scans. No inferred retry safety.",
+          "char_count": 5258
         },
         {
           "id": "pre-release-relocation",
@@ -15536,6 +15536,12 @@
           "path": "architecture/automation-workflows.md",
           "concept_id": "architecture.automation-workflows",
           "title": "Scheduled workflows and shared Flower work"
+        },
+        {
+          "label": "Center",
+          "path": "architecture/web-environment-center.md",
+          "concept_id": "architecture.web-environment-center",
+          "title": "Independent Web Environment Center"
         },
         {
           "label": "appearance migration",
@@ -15664,7 +15670,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-30",
         "tags": [
           "architecture",
           "desktop",
@@ -15674,15 +15680,15 @@
         "title": "Independent Web Environment Center",
         "type": "Architecture Contract"
       },
-      "body_length": 4958,
+      "body_length": 5103,
       "summary": "Desktop combines an environment center with its existing local Runtime lifecycle. Web Center has one administrator, with no registration, users, roles, organizations or user ACL service. Labels/hostnames grant no trust. Revisions/sequences fence observations; late completion cannot navigate canceled pending tabs or cancel open route owners.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Shared behavior and host ownership\nShared desktop/src/envcenter owns routes/search/filter/recovery/order/cancellation/Gateway lists. Desktop adapter calls existing lifecycle/windows; Web calls Center HTTP/browser tabs. Shared code imports neither Electron/Node filesystem nor Web auth. Desktop never contacts Center or changes Welcome/navigation/preparation/shutdown. Config/secrets do not sync. cmd/center-contracts generates exact DTO/TS/schema bounds.\n\nRefresh reads authority, not new intent.\n\n## Server entry\nPortal, Env and each child use distinct HTTPS origins under one registrable domain/port with matching TLS. Bookmarks are direct. Clipboard denial/absence retains descriptor/manual localized selection; announce success only after actual write.\n\nCenter pairs as access-only Gateway after fingerprint confirmation. Runtime independently persists consent through redeven web-binding apply --stdin --yes, binding RuntimeID/origin/clientSPKI/scope/revision. Published Flowersec mutually authenticated TLS1.3 pins signed Runtime service; no inbound app TCP listener.\n\nFor a browser WSS upgrade, the Connector opens a fresh stream to that signed service. The Runtime issues a short-lived TLS leaf for the exact pending browser origin and its internal SNI name. The Connector verifies both names against the member trust root. Runtime admission binds the live Web binding, device, Runtime login and resource before Flowersec verifies Origin and authorizes the artifact. Revocation cancels the bound session.\n\nOperations bind device/route. Browser nonce/exact origins/bounded redemption/single-use code complete handoff; response-loss same-request retry recovers one outcome. Host-only cookies never replace Runtime password/MFA. Logout/security/source/route revocation cancels derived admissions/streams.\n\n## Runtime and child applications\nwebbinding owns consent, webconnector pinned TLS, environmentcenter admin/directory/proxy. Deployment requires separate stateless Connector via Unix socket with exact peer UID before credentials. Worker holds admitted route credentials only; Center retains admin/factors/master key. Direct adapter is test-only, never deployment fallback.\n\nControl connection owns worker lease; Center loss/logout/revocation closes all streams. Connector restart loses leases; next request requires fresh valid admission. Never replay business HTTP. Systemd/Compose use distinct unprivileged identities; Connector cannot read Center state/TLS keys. IPC preserves bounded permission/capacity/compatibility/offline codes; Runtime payloads cannot invent worker errors. Published controller retries only explicit transient Gateway admission conflicts; invalid/denied/revoked proofs terminate.\n\nServices/editor/graphical viewers use resource origins; trusted proxy retains parent credentials. Editor pins running instance. Graphical access requires scoped Flowersec. Child framing follows authenticated Runtime policy for editor workers; Portal denies framing.\n\n## Plugin application origins\nAuthenticated parent operations prepare/revoke origins under shared pending/active capacity. Duplicate pending origin is busy; failed/canceled probes release reservation. DELETE fences pending work so late probes cannot revive/replace generations. Each child binds parent route/Runtime admission and cannot call management APIs. Gateway certificates/CONNECT enforce exact namespace/target. Desktop credentials attach only to trusted parent frame.",
-          "char_count": 3464
+          "body": "## Shared behavior and host ownership\nShared desktop/src/envcenter owns routes/search/filter/recovery/order/cancellation/Gateway lists. Desktop adapter calls existing lifecycle/windows; Web calls Center HTTP/browser tabs. Shared code imports neither Electron/Node filesystem nor Web auth. Desktop never contacts Center or changes Welcome/navigation/preparation/shutdown. Config/secrets do not sync. cmd/center-contracts generates exact DTO/TS/schema bounds.\n\nRefresh reads authority, not new intent.\n\n## Server entry\nPortal, Env and each child use distinct HTTPS origins under one registrable domain/port with matching TLS. Bookmarks are direct. Clipboard denial/absence retains descriptor/manual localized selection; announce success only after actual write.\n\nCenter pairs as access-only Gateway after fingerprint confirmation. Runtime independently persists consent through redeven web-binding apply --stdin --yes, binding RuntimeID/origin/clientSPKI/scope/revision. Published Flowersec mutually authenticated TLS1.3 pins signed Runtime service; no inbound app TCP listener.\n\nFor a browser WSS upgrade, the Connector opens a fresh stream to that signed service. The Runtime issues a short-lived TLS leaf for the exact pending browser origin and its internal SNI name. The Connector verifies both names against the member trust root. Runtime admission binds the live Web binding, device, Runtime login and resource before Flowersec verifies Origin and authorizes the artifact. Revocation cancels the bound session.\n\nOperations bind device/route. Browser nonce/exact origins/bounded redemption/single-use code complete handoff; response-loss same-request retry recovers one outcome. Host-only cookies never replace Runtime password/MFA. Logout/security/source/route revocation cancels derived admissions/streams.\n\n## Runtime and child applications\nwebbinding owns consent, webconnector pinned TLS, environmentcenter admin/directory/proxy. Deployment requires separate stateless Connector via Unix socket with exact peer UID before credentials. Worker holds admitted route credentials only; Center retains admin/factors/master key. Direct adapter is test-only, never deployment fallback.\n\nThe v2 private control connection owns the worker lease. The worker submits each SDK lookup key to Center and waits for a matching receipt before connecting. Only Center writes the encrypted spend history; its database migrates from schema 2 to 3 without replacing credentials or audit records. Loss of confirmation never authorizes reuse. Center loss, logout or revocation closes streams. A restarted worker needs fresh admission. Never replay business HTTP. Systemd/Compose use distinct unprivileged identities; the worker cannot read Center state/TLS keys. IPC preserves bounded permission/capacity/compatibility/offline codes; Runtime payloads cannot invent worker errors.\n\nServices/editor/graphical viewers use resource origins; trusted proxy retains parent credentials. Editor pins running instance. Graphical access requires scoped Flowersec. Child framing follows authenticated Runtime policy for editor workers; Portal denies framing.\n\n## Plugin application origins\nAuthenticated parent operations prepare/revoke origins under shared pending/active capacity. Duplicate pending origin is busy; failed/canceled probes release reservation. DELETE fences pending work so late probes cannot revive/replace generations. Each child binds parent route/Runtime admission and cannot call management APIs. Gateway certificates/CONNECT enforce exact namespace/target. Desktop credentials attach only to trusted parent frame.",
+          "char_count": 3609
         },
         {
           "id": "boundaries",
@@ -15712,6 +15718,12 @@
           "path": "architecture/runtime-transport-dependencies.md",
           "concept_id": "architecture.runtime-transport-dependencies",
           "title": "Runtime transport composition and Env App recovery"
+        },
+        {
+          "label": "Product storage placement and lifecycle",
+          "path": "architecture/storage-ownership.md",
+          "concept_id": "architecture.storage-ownership",
+          "title": "Product storage placement and lifecycle"
         },
         {
           "label": "Web service browser routing and authorization",
@@ -26310,5 +26322,5 @@
       ]
     }
   ],
-  "source_sha256": "7f09bd00a91c79c0156ec70cf9ed048c1f2a6d786c31bf3a1f02184d3ad49e6f"
+  "source_sha256": "9ca064885ef56ce7dd5beba4c1ebec213fd179d933d7bc4dc646602ddd2ee11b"
 }

@@ -99,13 +99,13 @@ func TestConnectorPreservesLeaseFailureClassification(t *testing.T) {
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		_ = json.NewEncoder(w).Encode(map[string]any{"Protocol": 1, "Error": "ATTACHMENT_OFFLINE"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"Protocol": connectorProtocol, "Error": "ATTACHMENT_OFFLINE"})
 	})}
 	defer server.Close()
 	go func() { _ = server.Serve(listener) }()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	owner := &workerConnection{ctx: ctx, cancel: cancel, socket: socket, uid: os.Geteuid(), input: connectorLeaseRequest{Protocol: 1}}
+	owner := &workerConnection{ctx: ctx, cancel: cancel, socket: socket, uid: os.Geteuid(), input: connectorLeaseRequest{Protocol: connectorProtocol}}
 	_, err = owner.generation(ctx)
 	if err == nil || connectionCode(err) != "ATTACHMENT_OFFLINE" {
 		t.Fatalf("worker lost actionable failure: %v", err)
@@ -143,7 +143,7 @@ func TestConnectorChecksActualPeerBeforeAcceptingSecrets(t *testing.T) {
 	client := &http.Client{Transport: transport, Timeout: time.Second}
 	var response *http.Response
 	for range 100 {
-		response, err = client.Post("http://connector/v1/leases", "application/json", strings.NewReader("{}"))
+		response, err = client.Post("http://connector/v2/leases", "application/json", strings.NewReader("{}"))
 		if err == nil {
 			break
 		}
@@ -168,9 +168,9 @@ func TestConnectorRejectsUnknownProtocolAndExpiredLease(t *testing.T) {
 		method, path, body string
 		status             int
 	}{
-		{"POST", "/v1/leases", `{"Protocol":2}`, 400},
-		{"POST", "/v1/leases", `{"Protocol":1,"arbitrary_command":"id"}`, 400},
-		{"GET", "/v1/proxy/replayed-after-restart", "", 503},
+		{"POST", "/v2/leases", `{"Protocol":1}`, 400},
+		{"POST", "/v2/leases", `{"Protocol":2,"arbitrary_command":"id"}`, 400},
+		{"GET", "/v2/proxy/replayed-after-restart", "", 503},
 	} {
 		request := httptest.NewRequest(input.method, "http://connector"+input.path, strings.NewReader(input.body))
 		request.Header.Set("Content-Type", "application/json")
@@ -218,7 +218,7 @@ func TestConnectorClientVerifiesServerUIDBeforeSendingRouteSecrets(t *testing.T)
 	}()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	owner := &workerConnection{ctx: ctx, cancel: cancel, socket: socket, uid: os.Geteuid() + 1, input: connectorLeaseRequest{Protocol: 1, Gateway: GatewayRecord{ClientPrivateKey: "must-not-be-sent"}}}
+	owner := &workerConnection{ctx: ctx, cancel: cancel, socket: socket, uid: os.Geteuid() + 1, input: connectorLeaseRequest{Protocol: connectorProtocol, Gateway: GatewayRecord{ClientPrivateKey: "must-not-be-sent"}}}
 	if _, err := owner.generation(ctx); err == nil {
 		t.Fatal("untrusted worker accepted")
 	}

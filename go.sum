@@ -115,8 +115,8 @@ github.com/chzyer/logex v1.1.10/go.mod h1:+Ywpsq7O8HXn0nuIou7OrIPyXbp3wmkHB+jjWR
 github.com/chzyer/readline v0.0.0-20180603132655-2972be24d48e/go.mod h1:nSuG5e5PlCu98SY8svDHJxuZscDgtXS6KTTbou5AhLI=
 github.com/chzyer/test v0.0.0-20180213035817-a1ea475d72b1/go.mod h1:Q3SI9o4m/ZMnBNeIyt5eFwwo7qiLfzFZmjNmxjkiQlU=
 github.com/client9/misspell v0.3.4/go.mod h1:qj6jICC3Q7zFZvVWo7KLAzC3yx5G7kyvSDkc90ppPyw=
-github.com/cloudflare/circl v1.6.3 h1:9GPOhQGF9MCYUeXyMYlqTR6a5gTrgR/fBLXvUgtVcg8=
-github.com/cloudflare/circl v1.6.3/go.mod h1:2eXP6Qfat4O/Yhh8BznvKnJ+uzEoTQ6jVKJRn81BiS4=
+github.com/cloudflare/circl v1.6.5 h1:O64F26HEqNhznd/hrC5KZXVKYuKM2rx4deZDTc4ihQA=
+github.com/cloudflare/circl v1.6.5/go.mod h1:h5LNyxAc5nTue9DS5jT+48en2PSDYt3zdGnz5OstK6c=
 github.com/codahale/rfc6979 v0.0.0-20141003034818-6a90f24967eb h1:EDmT6Q9Zs+SbUoc7Ik9EfrFqcylYqgPZ9ANSbTAntnE=
 github.com/codahale/rfc6979 v0.0.0-20141003034818-6a90f24967eb/go.mod h1:ZjrT6AXHbDs86ZSdt/osfBi5qfexBrKUdONk989Wnk4=
 github.com/coder/websocket v1.8.15 h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNUA=
@@ -162,8 +162,8 @@ github.com/floegence/floeterm/terminal-go v0.28.2 h1:xxe5h8RanPDVulASyOi9jf4Hqtu
 github.com/floegence/floeterm/terminal-go v0.28.2/go.mod h1:p0zdeIZJuNCcT+lN4UOdexMx822HOdOr7IZs0iM0voE=
 github.com/floegence/floret/v7 v7.156.0 h1:0qFIqlNTz6dgprU4t4rXBVMVynZnBKQPwqVkobf53Fs=
 github.com/floegence/floret/v7 v7.156.0/go.mod h1:4qXxyPyVvrIU7K/9F1L+YK4x8V0tFnoirqBwtBS1qtw=
-github.com/floegence/flowersec/flowersec-go/v7 v7.4.0 h1:fG32SdbRUdvK4a11IEEMcrcUNiBegbJyNe/TMeqrZQQ=
-github.com/floegence/flowersec/flowersec-go/v7 v7.4.0/go.mod h1:SWWfdwb/N2pPWhuYBk33iZke1Jokj3pzzqUIXqg96qA=
+github.com/floegence/flowersec/flowersec-go/v8 v8.3.0 h1:2TEr0Cg3YefCVHH/gN7OWdp4Jz1ZbpceN99pnEGhqeY=
+github.com/floegence/flowersec/flowersec-go/v8 v8.3.0/go.mod h1:pK7dmkyPmPNQYvMcBHhdbrMPWGrp1jHuwnLJYSURQEI=
 github.com/floegence/redeven-service-templates v0.8.2 h1:/qvalMrSiMpEl4pTDwK9NXxsDnB2dnrBiq+40Obp4Oc=
 github.com/floegence/redeven-service-templates v0.8.2/go.mod h1:aEDVtML4eX6rTXe1DY5tsEUzl/vIw/qJcR6GWo1nK+c=
 github.com/floegence/redevplugin/v3 v3.45.0 h1:b08MOEpiXoQIz+In/TwsP42BV9sAMV4xl6UALtUbAzs=

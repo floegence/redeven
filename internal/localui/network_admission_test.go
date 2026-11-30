@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 )
 
 func TestHTTPSWebSocketRejectsUnknownHostBeforeUpgrade(t *testing.T) {

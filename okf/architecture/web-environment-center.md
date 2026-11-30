@@ -3,7 +3,7 @@ type: Architecture Contract
 title: Independent Web Environment Center
 tags: [architecture, desktop, gateway, web]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
@@ -28,7 +28,7 @@ Operations bind device/route. Browser nonce/exact origins/bounded redemption/sin
 ## Runtime and child applications
 webbinding owns consent, webconnector pinned TLS, environmentcenter admin/directory/proxy. Deployment requires separate stateless Connector via Unix socket with exact peer UID before credentials. Worker holds admitted route credentials only; Center retains admin/factors/master key. Direct adapter is test-only, never deployment fallback.
 
-Control connection owns worker lease; Center loss/logout/revocation closes all streams. Connector restart loses leases; next request requires fresh valid admission. Never replay business HTTP. Systemd/Compose use distinct unprivileged identities; Connector cannot read Center state/TLS keys. IPC preserves bounded permission/capacity/compatibility/offline codes; Runtime payloads cannot invent worker errors. Published controller retries only explicit transient Gateway admission conflicts; invalid/denied/revoked proofs terminate.
+The v2 private control connection owns the worker lease. The worker submits each SDK lookup key to Center and waits for a matching receipt before connecting. Only Center writes the encrypted spend history; its database migrates from schema 2 to 3 without replacing credentials or audit records. Loss of confirmation never authorizes reuse. Center loss, logout or revocation closes streams. A restarted worker needs fresh admission. Never replay business HTTP. Systemd/Compose use distinct unprivileged identities; the worker cannot read Center state/TLS keys. IPC preserves bounded permission/capacity/compatibility/offline codes; Runtime payloads cannot invent worker errors.
 
 Services/editor/graphical viewers use resource origins; trusted proxy retains parent credentials. Editor pins running instance. Graphical access requires scoped Flowersec. Child framing follows authenticated Runtime policy for editor workers; Portal denies framing.
 

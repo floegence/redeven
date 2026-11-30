@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/gatewaymembership"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 	"github.com/floegence/redeven/internal/webconnector"
@@ -21,6 +21,7 @@ type connectorSource struct {
 	route   Route
 	version int64
 	offer   gatewaymembership.ConnectionOffer
+	spend   connectorSpendFunc
 }
 
 func (s *connectorSource) Acquire(ctx context.Context) (flowersec.ArtifactLease, *flowersec.ArtifactSourceError) {
@@ -41,7 +42,9 @@ func (s *connectorSource) Acquire(ctx context.Context) (flowersec.ArtifactLease,
 		return flowersec.ArtifactLease{}, flowersec.NewTerminalArtifactSourceError(err)
 	}
 	s.offer = offer
-	lease, err := flowersec.NewArtifactLease(artifact, func(context.Context) error { return nil })
+	lease, err := flowersec.NewArtifactLease(artifact, func(ctx context.Context) error {
+		return s.spend(ctx, connectorSpend{LookupKey: artifact.LookupKey(), ExpiresAtUnixMS: offer.ExpiresAtUnixMS})
+	})
 	if err != nil {
 		return flowersec.ArtifactLease{}, flowersec.NewTerminalArtifactSourceError(err)
 	}
@@ -65,7 +68,10 @@ type connection struct {
 	egress      *endpointEgress
 }
 
-func connect(ctx context.Context, record GatewayRecord, route Route, device string) (*connection, error) {
+func connect(ctx context.Context, record GatewayRecord, route Route, device string, spend connectorSpendFunc) (*connection, error) {
+	if spend == nil {
+		return nil, ErrDenied
+	}
 	client := newGatewayClient(record)
 	catalog, err := client.catalog(ctx)
 	if err != nil {
@@ -107,7 +113,7 @@ func connect(ctx context.Context, record GatewayRecord, route Route, device stri
 		client.close()
 		return nil, err
 	}
-	source := &connectorSource{client: client, route: route, version: member.AttachmentVersion}
+	source := &connectorSource{client: client, route: route, version: member.AttachmentVersion, spend: spend}
 	controller, err := flowersec.NewConnectionController(source, flowersec.ConnectionControllerOptions{Connector: flowersec.ConnectorOptions{HTTPSProxy: proxy, TrustRoots: roots, Origin: catalog.Gateway.Endpoints[0].Address}, MaximumAttempts: 12})
 	if err != nil {
 		network.Close()

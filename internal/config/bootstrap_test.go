@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	flowercontrol "github.com/floegence/flowersec/flowersec-go/v7/controlplane"
+	flowercontrol "github.com/floegence/flowersec/flowersec-go/v8/controlplane"
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"
 )
 

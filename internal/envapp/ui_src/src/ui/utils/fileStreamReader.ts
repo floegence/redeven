@@ -2,6 +2,7 @@
 
 import type { ByteStream, Session } from '@floegence/flowersec-core';
 import { redevenV1StreamKinds } from '../protocol/redeven_v1/streamKinds';
+import { writeStreamBytes } from './writeStreamBytes';
 
 export type FsReadFileStreamMeta = {
   path: string;
@@ -74,9 +75,7 @@ async function openReadFileChannel(session: Session): Promise<ReadFileStreamChan
   return {
     stream,
     reader,
-    writeFrame: async (value) => {
-      await stream.write(new TextEncoder().encode(`${JSON.stringify(value)}\n`));
-    },
+    writeFrame: (value) => writeStreamBytes(stream, new TextEncoder().encode(`${JSON.stringify(value)}\n`)),
     readFrame: async <T>(options: Readonly<{ assert(value: unknown): T }>) => options.assert(await reader.readJSONLine()),
     close: () => stream.close(),
   };

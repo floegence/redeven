@@ -3,7 +3,7 @@ type: Storage Contract
 title: Product storage placement and lifecycle
 tags: [storage, desktop, plugins, skills, recovery]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Redeven allocates feature roots; published upstream owners retain opaque formats
 # Contract
 
 Resolve `StateRoot` from explicit input, `REDEVEN_STATE_ROOT`, then `~/.redeven`; `StateDir = StateRoot/local-environment`. Device registrations live in `StateRoot/catalog`; Gateway override precedes `StateRoot/gateways/default/state`. Center needs an explicit root. Electron userData owns credentials/preferences; only the cache owner can reacquire/evict `REDEVEN_DESKTOP_CACHE_ROOT` or `StateRoot/cache/desktop`. Environment backups exclude Desktop and external projects. Sanitize portable exports: atomic config carries identity, bindings, outbox and one-shot controls; `secrets.json` holds credentials.
+
+Desktop stores spent Gateway credential lookup keys and expiry in `userData/gateway-access-spends.sqlite`, never the bearer credential. The Runtime stores its own Gateway spend history with its attachment; [Center](web-environment-center.md) owns its worker's history. Clearing a cache cannot reset replay protection.
 
 `storagecontract` assigns locations, not formats. Leave retired `apps/notes/notes.sqlite` untouched; Workbench notes live in layout. `apps/personal-ui` includes client-scoped shell libraries and Environment-user terminal/navigation records in backup. Desktop's snapshot is startup cache, never alternate writer. See [appearance migration](../desktop/desktop-shell-theme-state.md); `scripts/migrate_local_personal_ui.mjs` preserves input and omits SSH/provider placement.
 

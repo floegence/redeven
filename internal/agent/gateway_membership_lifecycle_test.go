@@ -69,7 +69,7 @@ func TestGatewayConnectionChangesInvalidateOnlyTheControlOwner(t *testing.T) {
 				case "trust":
 					next.GatewayTLSRootPEM += "\n"
 				case "bookkeeping":
-					next.LastSpentChannelID = "channel_next"
+					next.Spends.LastCheckUnixMS = 100
 				}
 				if err := a.persistRuntimeAttachment(next); err != nil {
 					t.Fatal(err)
@@ -102,7 +102,7 @@ func TestGatewayMaintenancePreservesSavedChatGPTBindingAfterRestart(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved.AI = &config.AIConfig{CurrentModelID: "openai/gpt-6.1-sol", Providers: []config.AIProvider{{
+	saved.AI = &config.AIConfig{ModelSources: config.SourcesConnected, CurrentModelID: "openai/gpt-6.1-sol", Providers: []config.AIProvider{{
 		ID: "openai", Type: "openai", AuthMethod: config.AIAuthChatGPT, AccountID: "saved-account",
 		ModelSelection: &config.AIModelSelection{SelectedModels: []string{"gpt-6.1-sol"}},
 	}}}
@@ -112,7 +112,7 @@ func TestGatewayMaintenancePreservesSavedChatGPTBindingAfterRestart(t *testing.T
 		t.Fatal(err)
 	}
 	refreshed := member.Clone()
-	refreshed.LastSpentChannelID = "next-channel"
+	refreshed.Spends.LastCheckUnixMS = 100
 	if err := a.persistRuntimeAttachment(refreshed); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestGatewayMaintenancePreservesSavedChatGPTBindingAfterRestart(t *testing.T
 	if !reflect.DeepEqual(restarted.AI, saved.AI) || restarted.Shell != saved.Shell || restarted.CodeServerPortMin != saved.CodeServerPortMin || restarted.CodeServerPortMax != saved.CodeServerPortMax {
 		t.Fatal("connection maintenance overwrote saved local settings or ChatGPT binding")
 	}
-	if restarted.RuntimeAttachment(member.GatewayID).LastSpentChannelID != "next-channel" {
+	if restarted.RuntimeAttachment(member.GatewayID).Spends.LastCheckUnixMS != 100 {
 		t.Fatal("connection maintenance was not persisted")
 	}
 }

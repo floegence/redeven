@@ -4,15 +4,17 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/config"
 )
 
@@ -114,24 +116,28 @@ func TestControlArtifactSpendRejectsStaleBinding(t *testing.T) {
 	}
 }
 
-func TestArtifactSpendLedgerUsesOneDigestAcrossDataAndControl(t *testing.T) {
-	artifact := []byte(controlArtifactFixture)
-	digest := sha256.Sum256(artifact)
-	expiresAt := time.Now().Add(5 * time.Minute).Unix()
-	first := &Agent{stateDir: t.TempDir()}
-	if err := first.commitDataArtifactSpend(context.Background(), digest, expiresAt); err != nil {
+func TestArtifactSpendLedgerUsesOneCredentialAcrossDataAndControl(t *testing.T) {
+	artifact, err := flowersec.ParseArtifact([]byte(controlArtifactFixture))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := first.commitSpendLedger(base64.RawURLEncoding.EncodeToString(digest[:]), artifact, expiresAt); err == nil {
-		t.Fatal("control wrapper reused a data-plane artifact digest")
+	raw := []byte(strings.Replace(controlArtifactFixture, `"tags":[]`, `"tags":[{"key":"delivery","value":"control"}]`, 1))
+	digest := sha256.Sum256(raw)
+	expiresAt := time.Now().Add(5 * time.Minute).Unix()
+	first := &Agent{stateDir: t.TempDir()}
+	if err := first.commitArtifactSpend(artifact, expiresAt); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.commitSpendLedger(base64.RawURLEncoding.EncodeToString(digest[:]), raw, expiresAt); err == nil {
+		t.Fatal("control wrapper reused a data-plane credential")
 	}
 
 	second := &Agent{stateDir: t.TempDir()}
-	if err := second.commitSpendLedger(base64.RawURLEncoding.EncodeToString(digest[:]), artifact, expiresAt); err != nil {
+	if err := second.commitSpendLedger(base64.RawURLEncoding.EncodeToString(digest[:]), raw, expiresAt); err != nil {
 		t.Fatal(err)
 	}
-	if err := second.commitDataArtifactSpend(context.Background(), digest, expiresAt); err == nil {
-		t.Fatal("data wrapper reused a control-plane artifact digest")
+	if err := second.commitArtifactSpend(artifact, expiresAt); err == nil {
+		t.Fatal("data wrapper reused a control-plane credential")
 	}
 }
 
@@ -144,10 +150,14 @@ func TestArtifactSpendCallbacksBurnAfterContextCancellation(t *testing.T) {
 
 	t.Run("data", func(t *testing.T) {
 		a := &Agent{stateDir: t.TempDir()}
-		if err := a.commitDataArtifactSpend(ctx, digest, expiresAt); err != nil {
-			t.Fatalf("commitDataArtifactSpend() error = %v", err)
+		parsed, err := flowersec.ParseArtifact(artifact)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if err := a.commitDataArtifactSpend(context.Background(), digest, expiresAt); err == nil {
+		if err := a.commitArtifactSpend(parsed, expiresAt); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.commitArtifactSpend(parsed, expiresAt); err == nil {
 			t.Fatal("canceled callback did not leave a durable data spend tombstone")
 		}
 	})
@@ -231,7 +241,8 @@ func TestArtifactSpendLedgerPrunesOnlyPastRetention(t *testing.T) {
 	root := t.TempDir()
 	a := &Agent{stateDir: root}
 	oldDigest := sha256.Sum256([]byte("expired-artifact"))
-	if err := a.createSpendLedgerEntry(oldDigest, time.Now().Add(-2*artifactSpendLedgerRetention).Unix()); err != nil {
+	old := time.Now().Add(-2 * artifactSpendLedgerRetention)
+	if err := a.createSpendLedgerEntryAt(oldDigest, old.Add(time.Minute).Unix(), old); err != nil {
 		t.Fatal(err)
 	}
 	liveDigest := sha256.Sum256([]byte("live-artifact"))
@@ -242,7 +253,90 @@ func TestArtifactSpendLedgerPrunesOnlyPastRetention(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Name() != fmt.Sprintf("%x.spent", liveDigest) {
+	if len(entries) != 2 || entries[0].Name() != fmt.Sprintf("%x.credential", liveDigest) || entries[1].Name() != spendPrunedThroughFile {
 		t.Fatalf("spend ledger entries = %#v, want only live digest", entries)
+	}
+}
+
+func TestUnexpiredRetiredCloudMarkFencesCredentialSpend(t *testing.T) {
+	agent := &Agent{stateDir: t.TempDir()}
+	dir, err := agent.artifactSpendLedgerDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	expires := time.Now().Add(time.Minute).Unix()
+	raw, err := json.Marshal(artifactSpendLedgerRecord{Version: 1, ExpiresAtUnixS: expires, RetainUntilUnixS: expires + 3600})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "retired.spent"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if deadline, err := agent.artifactSpendCutover(); err != nil || deadline < expires {
+		t.Fatalf("retirement deadline = %d, %v", deadline, err)
+	}
+	artifact, err := flowersec.ParseArtifact([]byte(controlArtifactFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := agent.commitArtifactSpend(artifact, expires); err == nil {
+		t.Fatal("pre-upgrade credential uncertainty did not block spend")
+	}
+}
+
+func TestCloudSpendHoldsShortEnvelopeUntilIssuerWindow(t *testing.T) {
+	agent := &Agent{stateDir: t.TempDir()}
+	now := time.Now().Truncate(time.Second)
+	digest := sha256.Sum256([]byte("one credential"))
+	if err := agent.createSpendLedgerEntryAt(digest, now.Add(time.Second).Unix(), now); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := agent.artifactSpendLedgerDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := readArtifactSpendRecord(filepath.Join(dir, fmt.Sprintf("%x.credential", digest)))
+	if err != nil || record.RetainUntilUnixS < now.Add(cloudCredentialWindow+artifactSpendLedgerRetention).Unix() {
+		t.Fatal("envelope shortened local credential retention", err)
+	}
+}
+
+func TestPartialRetiredCloudMarkExpiresWithoutDiscardingCurrentCredential(t *testing.T) {
+	agent := &Agent{stateDir: t.TempDir()}
+	dir, err := agent.artifactSpendLedgerDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "retired.spent")
+	if err := os.WriteFile(path, []byte(`{"version":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	written := time.Now().Truncate(time.Second)
+	if err := os.Chtimes(path, written, written); err != nil {
+		t.Fatal(err)
+	}
+	deadline := written.Add(cloudCredentialWindow)
+	if got, err := agent.artifactSpendCutover(); err != nil || got != deadline.Unix() {
+		t.Fatalf("partial marker cutover = %d, %v", got, err)
+	}
+	digest := sha256.Sum256([]byte("another-credential"))
+	if err := agent.createSpendLedgerEntryAt(digest, deadline.Add(time.Minute).Unix(), deadline); err != nil {
+		t.Fatal(err)
+	}
+	if err := agent.createSpendLedgerEntryAt(digest, deadline.Add(time.Minute).Unix(), deadline); err == nil {
+		t.Fatal("a current credential was reused after legacy cutover")
+	}
+	if _, removed, err := pruneArtifactSpendLedger(dir, deadline.Add(artifactSpendLedgerRetention).Unix()); err != nil || removed != 1 {
+		t.Fatalf("retired marker cleanup = %d, %v", removed, err)
+	}
+	restarted := &Agent{stateDir: agent.stateDir}
+	if err := restarted.createSpendLedgerEntryAt(sha256.Sum256([]byte("fresh")), written.Add(time.Minute).Unix(), written); err == nil {
+		t.Fatal("clock rollback reopened the retired issuance window after restart")
 	}
 }

@@ -44,7 +44,7 @@ void app.whenReady().then(async () => {
   cases.push('v6 client enrollment and automatic directory from two outbound Runtime members without Cloud');
   const open = async (memberID: string) => {
     const member = catalog.attachments.find(member => member.attachment_id === memberID)!;
-    const access = await prepareGatewayEnvironmentAccess(record, member, catalog, client);
+    const access = await prepareGatewayEnvironmentAccess(record, member, catalog, client, app.getPath('userData'));
     transports.push(access.transport);
     const webSession = session.fromPartition(`gateway-qualification:${randomUUID()}`);
     await prepareRuntimeAttachmentPartition(webSession, access.transport);
@@ -163,7 +163,7 @@ void app.whenReady().then(async () => {
         response.resume();response.once('end',()=>response.statusCode===200?resolve():reject(new Error('Host removal failed: '+response.statusCode)));
       });request.once('error',reject);request.end(JSON.stringify({protocol_version:'redeven-gateway-v6',attachment_id:member.attachment_id,expected_attachment_version:member.attachment_version}));
     });
-    await assert.rejects(prepareGatewayEnvironmentAccess(record, member, catalog, client));
+    await assert.rejects(prepareGatewayEnvironmentAccess(record, member, catalog, client, app.getPath('userData')));
     assert.equal((await client.catalog(record)).attachments.length, 1);
     assert.equal(await unlocked(secure), true);
     cases.push('member removal rejects new access while other members keep serving');

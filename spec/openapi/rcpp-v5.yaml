@@ -1485,7 +1485,7 @@ components:
       properties:
         artifact_json:
           type: object
-          description: Opaque connect artifact JSON from the Flowersec v7 SDK; its exact serialized form
+          description: Opaque connect artifact JSON from the Flowersec v8 SDK; its exact serialized form
             is limited to 65,536 bytes and consumers must pass it only to the published
             SDK parser.
         artifact_channel_id:

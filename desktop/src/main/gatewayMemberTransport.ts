@@ -3,10 +3,11 @@ import type net from 'node:net';
 import { randomBytes, timingSafeEqual, createHash, X509Certificate, createPublicKey, verify } from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import { isGatewayApplicationHostname } from './pluginOrigin';
+import { commitGatewayMemberSpend } from './gatewayMemberSpend';
 import {
   createArtifactLease, parseArtifact, createByteStreamDuplex,
   createConnectionController, createConnectionPathAgent,
-  type NodeConnectionPath, type ConnectionSnapshot,
+  connectionDiagnostic, type NodeConnectionPath, type ConnectionDiagnostic,
 } from '@floegence/flowersec-core/node';
 import { GATEWAY_ACCESS_STREAM, GATEWAY_PROTOCOL_VERSION, type GatewayEndpoint, type RuntimeAttachmentOffer, type RuntimeAttachmentService, type RuntimeAttachmentDelegation, type RuntimeAttachmentServiceResponse } from '../shared/gatewayMembership';
 
@@ -17,7 +18,7 @@ export type RuntimeAttachmentTransport = Readonly<{
   agent: ReturnType<typeof createConnectionPathAgent>;
   proxyURL: string;
   token: string;
-  subscribe: (listener: (snapshot: ConnectionSnapshot) => void) => () => void;
+  subscribe: (listener: (snapshot: ConnectionDiagnostic) => void) => () => void;
   close: () => Promise<void>;
 }>;
 
@@ -72,6 +73,7 @@ export async function createRuntimeAttachmentTransport(options: Readonly<{
   gatewayID: string;
   gatewayEndpoints: readonly GatewayEndpoint[];
   gatewayTLSRootPEM: string;
+  userDataDir: string;
   gatewayConnectionPath?: NodeConnectionPath;
   refreshService: (signal: AbortSignal) => Promise<RuntimeAttachmentServiceResponse>;
   acquire: (signal: AbortSignal) => Promise<RuntimeAttachmentOffer>;
@@ -103,7 +105,8 @@ export async function createRuntimeAttachmentTransport(options: Readonly<{
       try {
         acceptService(offer);
         const artifact = parseArtifact(JSON.stringify(offer.artifact));
-        return { kind: 'lease', lease: createArtifactLease(artifact, async () => {}) };
+        const key = artifact.lookupKey();
+        return { kind: 'lease', lease: createArtifactLease(artifact, signal => commitGatewayMemberSpend(options.userDataDir, key, offer.expires_at_unix_ms, signal)) };
       } catch {
         return { kind: 'failure', code: 'artifact_invalid', disposition: { kind: 'terminal' } };
       }
@@ -183,6 +186,6 @@ export async function createRuntimeAttachmentTransport(options: Readonly<{
     if (signal.aborted) throw new Error('Gateway member access canceled.');
     const address = proxy.address() as net.AddressInfo;
     return { origin: trustedService.origin, get service() { return service!; }, connectionPath, agent,
-      proxyURL: `http://127.0.0.1:${address.port}`, token, subscribe: listener => controller.subscribe(listener), close };
+      proxyURL: `http://127.0.0.1:${address.port}`, token, subscribe: listener => controller.subscribe(snapshot => listener(connectionDiagnostic(snapshot))), close };
   } catch (error) { await close(); throw error; }
 }

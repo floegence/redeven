@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "release_review": {
-    "release_version": "v0.13.13",
+    "release_version": "unreleased",
     "previous_release": "v0.13.12",
-    "reviewed_at": "2026-11-25",
-    "review_id": "v0.13.13-runtime-epoch-74",
-    "summary": "Desktop and Runtime advance from epoch 34 to 74 and require Flowersec v7. Local UI stores one-shot authorizations and keys in a dedicated namespace.",
-    "same_window_rationale": "Epoch 74 requires matching Desktop and Runtime transport implementations. Runtime Service retains its existing management protocol for updates.",
+    "reviewed_at": "2026-11-30",
+    "review_id": "flowersec-v8-runtime-epoch-75",
+    "summary": "Desktop and Runtime require Flowersec 8.3.0 for single-use grant consumption and request-only RPC handlers.",
+    "same_window_rationale": "Epoch 75 requires matching Desktop and Runtime transports. Older runtimes are reachable only for upgrade through the existing management protocol.",
     "checked_surfaces": [
-      "Epoch 74: Desktop and Runtime use Flowersec v7 without wire negotiation. Public HTTPS, explicit HTTP and private loopback use the published SDK profiles. Local UI startup and key rotation open only the v7 authorization store.",
+      "Epoch 75: Desktop and Runtime use Flowersec 8.3.0, retaining Transport v5 for public sessions and the dedicated local profiles. Local UI startup and key rotation share the v8 authorization store. Request handlers cannot be invoked by notifications.",
       "Epoch 73: Welcome and Desktop Env Apps apply the same confirmed local Runtime shell appearance. Browser clients address separate shell records under the authenticated owner. Shared terminal and navigation sections and legacy theme libraries remain available.",
       "Runtime Gateway status and CLI share attachment relationship, observed connection and count projection. Desktop rejects retired recursive status and consumes the current collection. Gateway device trust schema 4 removes host classification without changing device identities, grants or revocations.",
       "Epoch 70: Desktop and Env App directory pickers consume published Floe creation controls. POST fs/mkdir requires write admission, resolves filesystem scope and shares the agent Git mutation coordinator with RPC. Existing names are rejected, parents are not synthesized, and no mutation is retried. Selected Runtime identity and failed-request status survive IPC. Keyboard cancellation, stale completion, localized errors and draft confirmation remain explicit.",
@@ -122,7 +122,7 @@
     ]
   },
   "runtime_protocol_version": "redeven-runtime-v2",
-  "compatibility_epoch": 74,
+  "compatibility_epoch": 75,
   "upgrade_from_runtime_epochs": [
     9,
     10,
@@ -188,7 +188,8 @@
     70,
     71,
     72,
-    73
+    73,
+    74
   ],
   "minimum_desktop_version": "v0.13.0",
   "minimum_runtime_version": "v0.13.0"

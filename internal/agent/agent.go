@@ -21,7 +21,7 @@ import (
 	"time"
 
 	livev1 "github.com/floegence/floeterm/terminal-go/livev1"
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/accessproxy"
 	"github.com/floegence/redeven/internal/accessrpc"
@@ -296,16 +296,18 @@ type Agent struct {
 	maintenanceState       maintenanceSnapshotStore
 	maintenanceMarkerStore *runtimeMaintenanceMarkerStore
 
-	cloudLinkMu     sync.Mutex
-	mu              sync.Mutex
-	spendLedgerMu   sync.Mutex
-	sessions        map[string]*activeSession // channel_id -> session
-	sessionStopping bool
-	pluginSessions  *authenticatedPluginSessionRegistry
-	sessionWG       sync.WaitGroup
-	pluginCloseMu   sync.Mutex
-	pluginClosing   bool
-	pluginCloseWG   sync.WaitGroup
+	cloudLinkMu         sync.Mutex
+	mu                  sync.Mutex
+	spendLedgerMu       sync.Mutex
+	spendCutoverChecked bool
+	spendCutoverUnixS   int64
+	sessions            map[string]*activeSession // channel_id -> session
+	sessionStopping     bool
+	pluginSessions      *authenticatedPluginSessionRegistry
+	sessionWG           sync.WaitGroup
+	pluginCloseMu       sync.Mutex
+	pluginClosing       bool
+	pluginCloseWG       sync.WaitGroup
 
 	controlConnectedOnce          sync.Once
 	controlRegistered             bool
@@ -1427,9 +1429,8 @@ func (a *Agent) runDataSession(ctx context.Context, grant *session.ChannelInitGr
 	if err != nil {
 		return err
 	}
-	artifactDigest := sha256.Sum256(grant.ArtifactJSON)
-	lease, err := flowersec.NewArtifactLease(artifact, func(spendCtx context.Context) error {
-		return a.commitDataArtifactSpend(spendCtx, artifactDigest, grant.ArtifactExpiresAtUnixS)
+	lease, err := flowersec.NewArtifactLease(artifact, func(context.Context) error {
+		return a.commitArtifactSpend(artifact, grant.ArtifactExpiresAtUnixS)
 	})
 	if err != nil {
 		return err

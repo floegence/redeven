@@ -2403,7 +2403,7 @@ describe('main routing', () => {
     expect(openStart).toBeGreaterThanOrEqual(0);
     expect(openEnd).toBeGreaterThan(openStart);
     const openSrc = mainSrc.slice(openStart, openEnd);
-    expect(openSrc).toContain('prepareGatewayEnvironmentAccess(record, environment, catalog, client, signal)');
+    expect(openSrc).toContain("prepareGatewayEnvironmentAccess(record, environment, catalog, client, app.getPath('userData'), signal)");
     expect(openSrc).toContain('createSessionRecord(target, access.startup');
     expect(openSrc).toContain('buildGatewayDesktopTarget');
     expect(openSrc).not.toContain('openRemoteEnvironmentFromLauncher({');

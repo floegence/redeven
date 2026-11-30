@@ -1,6 +1,7 @@
 package environmentcenter
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -36,12 +37,13 @@ type connectorLeaseResponse struct {
 }
 
 const connectorErrorHeader = "X-Redeven-Connector-Error"
+const connectorProtocol = 2
 
 func connectorFailure(w http.ResponseWriter, status int, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(connectorLeaseResponse{Protocol: 1, Error: connectionCode(err)})
+	_ = json.NewEncoder(w).Encode(connectorLeaseResponse{Protocol: connectorProtocol, Error: connectionCode(err)})
 }
 
 func connectorProxyFailure(w http.ResponseWriter, status int, err error) {
@@ -51,6 +53,7 @@ func connectorProxyFailure(w http.ResponseWriter, status int, err error) {
 
 type connectorLease struct {
 	owner  routeConnection
+	spends *leaseSpends
 	cancel context.CancelFunc
 	active int
 }
@@ -66,9 +69,9 @@ func (s *connectorWorker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Connector peer denied", 403)
 		return
 	}
-	if r.URL.Path == "/v1/leases" && r.Method == "POST" {
+	if r.URL.Path == "/v2/leases" && r.Method == "POST" {
 		var input connectorLeaseRequest
-		if err := readJSON(w, r, &input); err != nil || input.Protocol != 1 || r.Header.Get("Origin") != "" {
+		if err := readJSON(w, r, &input); err != nil || input.Protocol != connectorProtocol || r.Header.Get("Origin") != "" {
 			http.Error(w, "Connector protocol unsupported", 400)
 			return
 		}
@@ -82,34 +85,59 @@ func (s *connectorWorker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		id := randomID()
-		lease := &connectorLease{cancel: cancel}
+		lease := &connectorLease{cancel: cancel, spends: newLeaseSpends(ctx)}
 		s.leases[id] = lease
 		s.mu.Unlock()
 		defer func() { s.mu.Lock(); delete(s.leases, id); s.mu.Unlock() }()
-		owner, err := connect(ctx, input.Gateway, input.Route.Route, input.Device)
+		owner, err := connect(ctx, input.Gateway, input.Route.Route, input.Device, lease.spends.commit)
 		if err != nil {
 			connectorFailure(w, 502, err)
 			return
 		}
-		defer owner.Close()
+		defer func() { cancel(); owner.Close() }()
 		s.mu.Lock()
 		lease.owner = owner
 		s.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		if json.NewEncoder(w).Encode(connectorLeaseResponse{Protocol: 1, Lease: id}) != nil {
+		encoder := json.NewEncoder(w)
+		if encoder.Encode(connectorLeaseResponse{Protocol: connectorProtocol, Lease: id}) != nil {
 			return
 		}
 		if http.NewResponseController(w).Flush() != nil {
 			return
 		}
-		<-ctx.Done()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case event := <-lease.spends.events:
+				if encoder.Encode(event) != nil || http.NewResponseController(w).Flush() != nil {
+					return
+				}
+			}
+		}
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/v2/spent/"); ok && r.Method == http.MethodPost {
+		var receipt connectorSpendReceipt
+		if r.Header.Get("Origin") != "" || readJSON(w, r, &receipt) != nil || !validControlID(receipt.ID) {
+			connectorFailure(w, http.StatusBadRequest, ErrDenied)
+			return
+		}
+		s.mu.Lock()
+		lease := s.leases[id]
+		s.mu.Unlock()
+		if lease == nil || !lease.spends.acknowledge(receipt.ID) {
+			connectorFailure(w, http.StatusConflict, ErrConflict)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	id := strings.TrimPrefix(r.URL.Path, "/v1/proxy/")
+	id := strings.TrimPrefix(r.URL.Path, "/v2/proxy/")
 	s.mu.Lock()
 	lease := s.leases[id]
-	if !strings.HasPrefix(r.URL.Path, "/v1/proxy/") || lease == nil || lease.owner == nil {
+	if !strings.HasPrefix(r.URL.Path, "/v2/proxy/") || lease == nil || lease.owner == nil {
 		s.mu.Unlock()
 		connectorProxyFailure(w, 503, &gatewayError{Code: "CENTER_CONNECTOR_UNREACHABLE"})
 		return
@@ -202,6 +230,7 @@ type workerGeneration struct {
 }
 type workerConnection struct {
 	mu      sync.Mutex
+	spend   connectorSpendFunc
 	ctx     context.Context
 	cancel  context.CancelFunc
 	socket  string
@@ -211,9 +240,12 @@ type workerConnection struct {
 	closed  bool
 }
 
-func connectWorker(ctx context.Context, socket string, uid int, gateway GatewayRecord, route Route, device string) (*workerConnection, error) {
+func connectWorker(ctx context.Context, socket string, uid int, gateway GatewayRecord, route Route, device string, spend connectorSpendFunc) (*workerConnection, error) {
+	if spend == nil {
+		return nil, ErrDenied
+	}
 	life, cancel := context.WithCancel(ctx)
-	c := &workerConnection{ctx: life, cancel: cancel, socket: socket, uid: uid, input: connectorLeaseRequest{Protocol: 1, Gateway: gateway, Route: storedRoute{Route: route, Certificate: route.Certificate, PrivateKey: route.PrivateKey}, Device: device}}
+	c := &workerConnection{ctx: life, cancel: cancel, socket: socket, uid: uid, spend: spend, input: connectorLeaseRequest{Protocol: connectorProtocol, Gateway: gateway, Route: storedRoute{Route: route, Certificate: route.Certificate, PrivateKey: route.PrivateKey}, Device: device}}
 	context.AfterFunc(life, c.Close)
 	if _, err := c.generation(ctx); err != nil {
 		c.Close()
@@ -249,7 +281,7 @@ func (c *workerConnection) generation(parent context.Context) (*workerGeneration
 		cancel()
 		return nil, err
 	}
-	request, _ := http.NewRequestWithContext(life, "POST", "http://connector/v1/leases", strings.NewReader(string(raw)))
+	request, _ := http.NewRequestWithContext(life, "POST", "http://connector/v2/leases", strings.NewReader(string(raw)))
 	request.Header.Set("Content-Type", "application/json")
 	detach := context.AfterFunc(parent, cancel)
 	deadline := time.AfterFunc(30*time.Second, cancel)
@@ -268,10 +300,11 @@ func (c *workerConnection) generation(parent context.Context) (*workerGeneration
 		return nil, &gatewayError{Code: "CENTER_CONNECTOR_UNREACHABLE", Retryable: true}
 	}
 	var result connectorLeaseResponse
-	err = json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&result)
+	frames := bufio.NewReaderSize(response.Body, 4096)
+	err = readConnectorFrame(frames, &result)
 	detach()
 	deadline.Stop()
-	if err != nil || result.Protocol != 1 || response.StatusCode != 200 || result.Error != "" || result.Lease == "" || life.Err() != nil {
+	if err != nil || result.Protocol != connectorProtocol || response.StatusCode != 200 || result.Error != "" || !validControlID(result.Lease) || life.Err() != nil {
 		cancel()
 		response.Body.Close()
 		transport.CloseIdleConnections()
@@ -281,7 +314,7 @@ func (c *workerConnection) generation(parent context.Context) (*workerGeneration
 		if c.ctx.Err() != nil {
 			return nil, c.ctx.Err()
 		}
-		if err == nil && result.Protocol == 1 && response.StatusCode != 200 && result.Error != "" {
+		if err == nil && result.Protocol == connectorProtocol && response.StatusCode != 200 && result.Error != "" {
 			return nil, &gatewayError{Code: connectionCode(&gatewayError{Code: result.Error}), Retryable: response.StatusCode >= 500 || response.StatusCode == 429}
 		}
 		return nil, &gatewayError{Code: "CENTER_CONNECTOR_UNSUPPORTED"}
@@ -289,7 +322,7 @@ func (c *workerConnection) generation(parent context.Context) (*workerGeneration
 	generation := &workerGeneration{lease: result.Lease, transport: transport, control: response.Body, cancel: cancel, ctx: life}
 	c.current = generation
 	go func() {
-		_, _ = io.Copy(io.Discard, response.Body)
+		c.processSpends(life, transport, frames, result.Lease)
 		cancel()
 		response.Body.Close()
 		transport.CloseIdleConnections()
@@ -308,7 +341,7 @@ func (c *workerConnection) RoundTrip(request *http.Request) (*http.Response, err
 	detach := context.AfterFunc(generation.ctx, cancel)
 	out := request.Clone(ctx)
 	target := request.URL.String()
-	out.URL.Scheme, out.URL.Host, out.URL.Path, out.URL.RawPath, out.URL.RawQuery = "http", "connector", "/v1/proxy/"+generation.lease, "", ""
+	out.URL.Scheme, out.URL.Host, out.URL.Path, out.URL.RawPath, out.URL.RawQuery = "http", "connector", "/v2/proxy/"+generation.lease, "", ""
 	out.Header.Set("X-Redeven-Connector-Target", target)
 	// Never replay business requests across generations; the caller owns retries.
 	response, err := generation.transport.RoundTrip(out)

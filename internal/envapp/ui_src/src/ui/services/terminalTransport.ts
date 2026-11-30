@@ -17,6 +17,7 @@ import { createStreamMetadata, SessionError, type Session } from '@floegence/flo
 import { ProtocolNotConnectedError, RpcError } from '@floegence/floe-webapp-protocol';
 import type { RedevenV1Rpc } from '../protocol/redeven_v1';
 import type { TerminalNameUpdateEvent } from '../protocol/redeven_v1/sdk/terminal';
+import { writeStreamBytes } from '../utils/writeStreamBytes';
 
 export function createTerminalConnId(): string {
   return `web_${secureRandomUUID()}`;
@@ -85,7 +86,7 @@ export function createRedevenTerminalLiveBundle(
       const stream = await current.openStream(kind, streamOptions);
       return {
         read: () => stream.read(),
-        write: async (data: Uint8Array) => { await stream.write(data); },
+        write: (data: Uint8Array) => writeStreamBytes(stream, data),
         close: () => stream.close(),
         reset: () => stream.reset(),
       };

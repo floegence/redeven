@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
-	flowercontrol "github.com/floegence/flowersec/flowersec-go/v7/controlplane"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
+	flowercontrol "github.com/floegence/flowersec/flowersec-go/v8/controlplane"
 	"github.com/floegence/redeven/internal/config"
 )
 

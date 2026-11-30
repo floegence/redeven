@@ -53,7 +53,7 @@ func (c *Config) UnmarshalJSON(data []byte) error {
 		}
 	}
 	// Indented configuration envelopes must not change opaque canonical artifact
-	// bytes used by Flowersec or by the durable spend digest.
+	// bytes used to verify the control plane's delivery digest.
 	if decoded.ControlArtifactPool != nil {
 		for index := range decoded.ControlArtifactPool.Entries {
 			entry := &decoded.ControlArtifactPool.Entries[index]

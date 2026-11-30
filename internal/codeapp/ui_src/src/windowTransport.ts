@@ -96,7 +96,6 @@ export function create(config: WindowTransportConfig): WindowTransport {
     if (bridge) return bridge.runtime;
     controller ??= startController();
     const owner = await controller;
-    if (owner.state === 'failed') owner.retryNow();
     const session = await owner.waitForSession({ signal });
     if (closed) throw new Error('Window transport closed');
     if (cached?.session !== session) {

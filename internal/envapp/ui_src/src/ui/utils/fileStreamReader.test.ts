@@ -23,6 +23,27 @@ function createSession(meta: Record<string, unknown>, bytes: Uint8Array) {
 }
 
 describe('fileStreamReader', () => {
+  it('sends one complete request across short SDK writes', async () => {
+    const { session, stream } = createSession({ ok: true, content_len: 0 }, new Uint8Array());
+    const accepted: number[] = [];
+    stream.write.mockImplementation(async bytes => {
+      const part = bytes.subarray(0, 3);
+      accepted.push(...part);
+      return part.byteLength;
+    });
+    const file = await openFileByteStream({ client: session as any, path: '/preview' });
+    await file.chunks.next();
+    expect(new TextDecoder().decode(Uint8Array.from(accepted))).toBe('{"path":"/preview","offset":0,"max_bytes":0}\n');
+  });
+
+  it('closes on a failed partial write without retrying the frame', async () => {
+    const { session, stream } = createSession({ ok: true, content_len: 0 }, new Uint8Array());
+    stream.write.mockResolvedValueOnce(3).mockRejectedValueOnce(new Error('write failed'));
+    await expect(openFileByteStream({ client: session as any, path: '/preview' })).rejects.toThrow('write failed');
+    expect(stream.write).toHaveBeenCalledTimes(2);
+    expect(stream.close).toHaveBeenCalledOnce();
+  });
+
   it('streams file bytes in configured chunks and closes the channel', async () => {
 	const { session, stream } = createSession({ ok: true, content_len: 5, file_size: 5 }, new Uint8Array(5));
 

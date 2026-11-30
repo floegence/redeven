@@ -9,7 +9,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/floegence/flowersec/flowersec-go/v7/egress"
+	"github.com/floegence/flowersec/flowersec-go/v8/egress"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/runtimecloud"
 	rc "github.com/floegence/redeven/internal/runtimecloud/protocol"

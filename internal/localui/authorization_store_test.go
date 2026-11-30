@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	flowercontrol "github.com/floegence/flowersec/flowersec-go/v7/controlplane"
+	flowercontrol "github.com/floegence/flowersec/flowersec-go/v8/controlplane"
 )
 
 func TestLocalAuthorizationStoreBootGenerationRevokesOldRows(t *testing.T) {

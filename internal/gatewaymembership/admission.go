@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
-	"github.com/floegence/flowersec/flowersec-go/v7/controlplane"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
+	"github.com/floegence/flowersec/flowersec-go/v8/controlplane"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
 
@@ -112,7 +112,7 @@ func (s *Store) offerLocked(member MemberRecord, desktopKeyID string, endpointDe
 	if err != nil {
 		return ConnectionOffer{}, err
 	}
-	expires := now.Add(2 * time.Minute).Truncate(time.Second)
+	expires := now.Add(gatewayOfferLifetime).Truncate(time.Second)
 	issued, err := controlplane.NewIssuer().IssueDirect(controlplane.DirectIssueOptions{Session: controlplane.SessionOptions{ChannelID: channelID, ExpiresAt: expires, MaxInboundStreams: gp.MaxAttachmentConnections}, Endpoints: endpoints, RendezvousGroupID: s.identity.ID, ListenerAudience: s.identity.ID, UpstreamAddress: "127.0.0.1:1"})
 	if err != nil {
 		return ConnectionOffer{}, err

@@ -20,7 +20,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
+	flowersec "github.com/floegence/flowersec/flowersec-go/v8"
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/agent"
 	appserverpkg "github.com/floegence/redeven/internal/codeapp/appserver"
@@ -1355,8 +1355,11 @@ func TestServer_Start_UsesActualDynamicPortForDisplayURLs(t *testing.T) {
 func TestNewIsolatesFlowersecAuthority(t *testing.T) {
 	root := t.TempDir()
 	const sentinel = "not a current authorization store"
-	unscoped := []string{"redeven-localui-authority.sqlite", "flowersec-authority.key"}
+	unscoped := []string{"redeven-localui-authority.sqlite", "flowersec-authority.key", filepath.Join("local-ui", "flowersec-v7", "authority.sqlite"), filepath.Join("local-ui", "flowersec-v7", "authority.key")}
 	for _, name := range unscoped {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(root, name), []byte(sentinel), 0o600); err != nil {
 			t.Fatal(err)
 		}

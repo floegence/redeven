@@ -21,6 +21,8 @@ await session.run(async () => {
   const bundle = path.join(output, 'bundle');
   const gatewayBinary = path.join(bundle, 'redeven-gateway');
   const compatibility = JSON.parse(await readFile(path.join(desktop, '../internal/runtimeservice/compatibility_contract.json'), 'utf8'));
+  const desktopPackage = JSON.parse(await readFile(path.join(desktop, 'package.json'), 'utf8'));
+  const expectedFlowersec = `v${desktopPackage.dependencies['@floegence/flowersec-core']}`;
   const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: desktop, encoding: 'utf8' }).trim();
   const sourceDirty = Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: desktop, encoding: 'utf8' }).trim());
   const binaryIdentity = (binary) => {
@@ -28,7 +30,7 @@ await session.run(async () => {
     return {
       commit: /vcs.revision=([^\s]+)/u.exec(metadata)?.[1],
       dirty: /vcs.modified=([^\s]+)/u.exec(metadata)?.[1],
-      flowersec: /github.com\/floegence\/flowersec\/flowersec-go\/v5\s+([^\s]+)/u.exec(metadata)?.[1],
+      flowersec: /^\s*dep\s+github\.com\/floegence\/flowersec\/flowersec-go\/v8\s+(\S+)/mu.exec(metadata)?.[1],
     };
   };
   const runtimeBuild = binaryIdentity(path.join(bundle, 'redeven')),
@@ -36,8 +38,10 @@ await session.run(async () => {
   assert.equal(sourceDirty, false);
   assert.equal(runtimeBuild.commit, sourceCommit);
   assert.equal(runtimeBuild.dirty, 'false');
+  assert.equal(runtimeBuild.flowersec, expectedFlowersec);
   assert.equal(gatewayBuild.commit, sourceCommit);
   assert.equal(gatewayBuild.dirty, 'false');
+  assert.equal(gatewayBuild.flowersec, expectedFlowersec);
   const state = await mkdtemp(path.join(tmpdir(), 'redeven-connection-cards-'));
   await session.directory(state);
   const fixture = JSON.parse(await readFile(path.join(output, 'cloud-config.json'), 'utf8'));
