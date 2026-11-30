@@ -982,7 +982,10 @@ func floretToolResultProgressToken(result ToolResult, structured map[string]any)
 
 func pendingToolActivityFromFlower(result ToolResult, structured map[string]any) *fltools.ActivityPresentation {
 	toolName := strings.TrimSpace(result.ToolName)
-	label := activityPresentationLabel(anyToString(structured["command"]))
+	label := activityPresentationLabel(anyToString(terminalActivityInput(result.activityInput)["description"]))
+	if label == "" {
+		label = activityPresentationLabel(anyToString(structured["command"]))
+	}
 	if label == "" {
 		label = activityPresentationLabel(result.Summary)
 	}
@@ -1011,6 +1014,25 @@ func floretActivityForToolCall(toolName string, args map[string]any) *fltools.Ac
 	if renderer == fltools.ActivityRendererTerminal {
 		args = terminalActivityInput(args)
 	}
+	var patchTarget string
+	if toolName == "file_apply_patch" {
+		if parsed, err := parsePatchText(anyToString(args["input"])); err == nil {
+			count, hunks, added, deleted, files := summarizePatchFiles(parsed.files)
+			args = map[string]any{"files_changed": count, "hunks": hunks, "additions": added, "deletions": deleted}
+			if len(files) > 0 {
+				patchTarget = previewFileName(files[0].Path)
+				if first := parsed.files[0].hunks; len(first) > 0 && first[0].hasRange && patchTarget != "" {
+					line := first[0].newStart
+					if line == 0 {
+						line = first[0].oldStart
+					}
+					if line > 0 {
+						patchTarget = fmt.Sprintf("%s:%d", patchTarget, line)
+					}
+				}
+			}
+		}
+	}
 	payload := activityPayloadFromFieldList(spec.CallPayloadFields, args)
 	payload = activityPayloadWithSpecOperation(payload, spec, hasSpec)
 	payload = activityPayloadWithHostDisplayFields(payload, args, spec, hasSpec)
@@ -1023,6 +1045,9 @@ func floretActivityForToolCall(toolName string, args map[string]any) *fltools.Ac
 		Label:    activityCallLabel(toolName, spec, hasSpec, renderer, args, payload),
 		Renderer: renderer,
 		Payload:  activityPayloadForRenderer(renderer, payload),
+	}
+	if patchTarget != "" {
+		activity.Label = activityPresentationLabel(patchTarget)
 	}
 	// A folded wait can resolve one selected child against the parent's visible
 	// summaries without fetching the field-backed target list. Not authority.
@@ -1195,20 +1220,6 @@ func activityPayloadFieldValue(r *run, field string, source map[string]any) (any
 		return value, true
 	}
 	switch field {
-	case "files_changed", "hunks", "additions", "deletions":
-		if patch := strings.TrimSpace(anyToString(source["input"])); patch != "" {
-			filesChanged, hunks, additions, deletions := summarizeUnifiedDiff(patch)
-			switch field {
-			case "files_changed":
-				return filesChanged, true
-			case "hunks":
-				return hunks, true
-			case "additions":
-				return additions, true
-			case "deletions":
-				return deletions, true
-			}
-		}
 	case "display_name":
 		path := firstNonEmptyString(anyToString(source["file_path"]), anyToString(source["new_path"]), anyToString(source["old_path"]))
 		if displayName := displayNameForFilePath(path); displayName != "" {

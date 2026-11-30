@@ -653,8 +653,17 @@ describe('presentFlowerActivityItem', () => {
       payload: { command },
     }));
 
-    expect(presentation.title).toEqual({ kind: 'plain', text: `运行 ${command}` });
+    expect(presentation.title).toEqual({ kind: 'plain', text: `Run command: 运行 ${command}` });
     expect(presentation.meta).not.toContain(command);
+  });
+
+  it('prefers invocation intent over a stored command heading and preserves the command in details', () => {
+    const terminal = item({ tool_name: 'terminal_exec', renderer: 'terminal', label: 'Run command: npm test', description: 'Verify changes', payload: { operation: 'exec', command: 'npm test' } });
+    const presented = presentFlowerActivityItem(terminal);
+    expect(presented.label).toBe('Run command: Verify changes');
+    expect(presented.detailBlocks[0]).toMatchObject({ terminal: { command: 'npm test' } });
+    expect(presentFlowerActivityItem({ ...terminal, description: undefined }).label).toBe('Run command: npm test');
+    expect(presentFlowerActivityItem({ ...terminal, label: 'Verify changes', description: undefined }).label).toBe('Run command: Verify changes');
   });
 
   it('does not expose an internal terminal label when only a command is available', () => {
@@ -789,7 +798,7 @@ describe('presentFlowerActivityItem', () => {
       },
     }));
 
-    expect(presentation.title).toEqual({ kind: 'plain', text: 'Compiling the workspace' });
+    expect(presentation.title).toEqual({ kind: 'plain', text: 'Run command: Compiling the workspace' });
     expect(presentation.meta).toBe('');
     expect(presentation.meta).not.toContain('512ms');
   });
@@ -821,7 +830,7 @@ describe('presentFlowerActivityItem', () => {
       tool_name: 'terminal_exec',
     }));
 
-    expect(presentation.label).toBe('Resolve workspace status');
+    expect(presentation.label).toBe('Run command: Resolve workspace status');
   });
 
   it('renders subagent tool activity as delegation instead of raw structured payload', () => {

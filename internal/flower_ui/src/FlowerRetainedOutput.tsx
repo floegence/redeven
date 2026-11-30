@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack, type Component } from 'solid-js';
 import type { FlowerToolPreview, FlowerToolPreviewRequest } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
+import { editTextStart, retainedEditText, type EditTextCursor } from './retainedEditText';
 
 type Props = {
   request: FlowerToolPreviewRequest;
@@ -27,6 +28,7 @@ const OutputReader: Component<Props> = props => {
   const [firstOffset, setFirstOffset] = createSignal(0);
   const [failure, setFailure] = createSignal<'temporary' | 'unavailable'>();
   const [backOffsets, setBackOffsets] = createSignal<number[]>([]);
+  const editCursors = new Map<number, EditTextCursor>();
   let retry: (() => void) | undefined;
   let current = true;
   onCleanup(() => { current = false; });
@@ -49,12 +51,17 @@ const OutputReader: Component<Props> = props => {
     setFailure(undefined);
     retry = undefined;
     try {
-      const { output } = await props.load({ ...props.request, retained_output: true, offset });
+      const { output, tool_name } = await props.load({ ...props.request, retained_output: true, offset });
       if (!current) return;
       if (!output || output.offset !== offset || output.next_offset < offset || output.has_more && output.next_offset === offset) {
         setPage(undefined); setFailure('unavailable'); return;
       }
-      setPage(output);
+      const editCursor = offset === 0 && /^\s*\{/u.test(output.text) ? editTextStart : editCursors.get(offset);
+      if ((tool_name === 'file_apply_patch' || tool_name === 'file_write') && editCursor) {
+        const formatted = retainedEditText(output.text, editCursor);
+        if (output.has_more) editCursors.set(output.next_offset, formatted.cursor);
+        setPage({ ...output, text: formatted.text });
+      } else setPage(output);
       setBackOffsets(previous);
     } catch (error) {
       if (!current) return;

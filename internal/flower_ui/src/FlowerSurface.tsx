@@ -13074,7 +13074,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
             <span class="flower-activity-inline-copy">
               <FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
-              {changeStats(() => block().call.preview ?? undefined, () => true)}
+              <FlowerSequenceHeadingPart>{changeStats(() => block().call.preview ?? undefined, () => true)}</FlowerSequenceHeadingPart>
             </span>
           </div>
         </div>
@@ -13314,7 +13314,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show when={displayStatus() === 'unknown'}>
             <span class="flower-activity-inline-detail">{copy().chat.toolStatuses.unknown}</span>
           </Show>
-          {changeStats(() => item().argument_preview ?? presentation().changeStats, () => item().argument_preview !== undefined)}
+          <FlowerSequenceHeadingPart>{changeStats(() => item().argument_preview ?? presentation().changeStats, () => item().argument_preview !== undefined)}</FlowerSequenceHeadingPart>
         </div>
         <FlowerSequenceHeadingPart><Duration /></FlowerSequenceHeadingPart>
         <Show when={expandable()}>
@@ -14514,6 +14514,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           };
           return <><span class="flower-activity-inline-icon"><FlowerToolIcon toolName={heading().name} webOperation={webOperation()} running={active()} reducedMotion={reducedMotionPreferred()} /></span>
             <span ref={element => bindTitle(element, () => heading().item_id)} class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{activityTitle(presented().title, presented().fileVerbLabel)}</span>
+            {changeStats(() => presented().changeStats, active)}
             <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
         };
         return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} thinkingTail={thinkingTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}

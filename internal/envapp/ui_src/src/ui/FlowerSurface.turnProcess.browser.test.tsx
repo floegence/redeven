@@ -22,7 +22,10 @@ it('shows the current tool heading on a folded published sequence until the turn
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
   const older: ReadingNode = { ...process, key: { kind: 'sequence', id: 'older' }, tool_count: 12 };
   let version = 1, settled = false;
-  const heading = (id: number) => ({ item_id: `tool-${id}`, name: 'terminal_exec', renderer: 'terminal', description: `Inspect build ${id}`, status: 'running' });
+  const heading = (id: number) => id === 3
+    ? { item_id: 'tool-3', name: 'terminal_read', renderer: 'terminal', description: 'Check command output', status: 'running' }
+    : id === 4 ? { item_id: 'tool-4', name: 'file_apply_patch', renderer: 'patch', status: 'running', edit: { display_name: 'App.tsx', line: 13322, files: 1, additions: 13, deletions: 22 } }
+    : { item_id: `tool-${id}`, name: 'terminal_exec', renderer: 'terminal', description: `Inspect build ${id}`, status: 'running' };
   const group = (): ReadingNode => ({ ...process, key: { kind: 'sequence', id: 'current' }, tool_count: 320, sequence_previews: settled ? undefined : version === 2 ? [heading(2), heading(1)] : [heading(version)] });
   const example = (): ReadingNode => ({ ...process, key: { kind: 'item', id: `tool-${version}` }, tool: heading(version) });
   const standalone = (): ReadingNode => ({ ...process, key: { kind: 'item', id: `single-${version}` }, tool: { ...heading(version), description: `Verify result ${version}` } });
@@ -53,7 +56,7 @@ it('shows the current tool heading on a folded published sequence until the turn
   await publish();
   await expect.poll(() => current.innerText).toContain('Inspect build 2');
   const concurrent = [...current.querySelectorAll<HTMLElement>('[data-flower-sequence-preview]')];
-  expect(concurrent.map(tool => tool.innerText.trim())).toEqual(['Inspect build 2', 'Inspect build 1']);
+  expect(concurrent.map(tool => tool.innerText.trim())).toEqual(['Run command: Inspect build 2', 'Run command: Inspect build 1']);
   expect(Math.abs(concurrent[0].getBoundingClientRect().top - concurrent[1].getBoundingClientRect().top)).toBeLessThanOrEqual(1);
   expect(typewriter(concurrent[0])).toBeDefined();
   expect(typewriter(concurrent[1])).toBeUndefined();
@@ -67,10 +70,16 @@ it('shows the current tool heading on a folded published sequence until the turn
   expect(typewriter(current)).toBeUndefined();
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
   await publish();
-  await expect.poll(() => current.innerText).toContain('Inspect build 3');
+  await expect.poll(() => current.innerText).toContain('Check command output');
   expect(current.querySelectorAll('[data-flower-sequence-preview]')).toHaveLength(1);
   expect(typewriter(current)).toBeUndefined();
   expect(typewriter(single())).toBeUndefined();
+  const childReads = read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence').length;
+  await publish();
+  await expect.poll(() => current.innerText).toContain('App.tsx:13322');
+  expect(current.innerText).toMatch(/\+13\s*\/\s*[−-]22/);
+  expect(current.getAttribute('aria-expanded')).toBe('false');
+  expect(read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence')).toHaveLength(childReads);
   settled = true;
   await publish();
   await expect.poll(() => current.innerText).toContain('320');
@@ -118,6 +127,46 @@ it.each(['single', 'agent-goal'])('keeps thinking at the process edge and inside
   expect(read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence')).toHaveLength(0);
   await userEvent.click(groupButton());
   await waitFor(() => Boolean(root.querySelector('.flower-tool-sequence-body [data-flower-message-id="second"] .flower-thinking-toggle')));
+});
+
+it('keeps the reply paragraphs and table stationary as the active draft is published', async () => {
+  await page.viewport(1200, 900);
+  const seed = thread({ thread_id: 'weather', messages: [] });
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
+  const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'tools' }, tool_count: 2 };
+  const text = '**Weather**\n\nFirst paragraph.\n\n| Date | Forecast |\n| --- | --- |\n| Friday | Sunny |\n\nSource.';
+  const reply = { id: 'forecast', kind: 'assistant' as const, ordinal: 4, turn_id: 'turn', run_id: 'run', created_at: process.created_at, text };
+  let published = false, subscription: number | undefined;
+  const answer: ReadingNode = { ...process, key: { kind: 'item', id: reply.id }, item: { text, kind: 'assistant', canonical_ordinal: 4 } };
+  const history = () => publishedTranscript(seed, [process], 0, { leaf: published ? 'published' : 'generating', current: { view_version: published ? 2 : 1, activity: 'active', turn_id: 'turn', run_id: 'run', run_progress: { phase: published ? 'finalizing' : 'streaming' },
+    items: published ? [] : [{ ...reply, id: 'latest-thought', kind: 'thinking', ordinal: 3, text: 'Validate forecast.' }, { ...reply, live: true }] },
+    turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } }, children: new Map([['turn', published ? [group, answer] : [group]]]) });
+  const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
+  const live = liveStream(await snapshot());
+  live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'weather', baseline_complete: true, summaries: [seed] });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: live.connect,
+    loadHistory: (id, request, signal) => { if (request.observer_id) subscription = request.reading_revision; return history().loadHistory(id, request, signal); },
+    reading: { ...history().reading, page: (...args) => history().reading.page(...args) } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '850px';
+  const positions = () => {
+    const message = root.querySelector('[data-flower-message-id="forecast"] .flower-chat-md-content');
+    return [message?.querySelector('strong'), [...message?.querySelectorAll('p') ?? []].find(paragraph => paragraph.textContent === 'First paragraph.'), message?.querySelector('table')].map(element => element?.getBoundingClientRect().top);
+  };
+  await expect.poll(() => positions().every(value => value !== undefined)).toBe(true);
+  await expect.poll(() => root.querySelector('.flower-tool-sequence-toggle')?.textContent).toMatch(/Thought process|Thinking/);
+  const initial = positions(), frames = [initial];
+  let sampling = true;
+  const sample = () => { if (sampling) { frames.push(positions()); requestAnimationFrame(sample); } };
+  requestAnimationFrame(sample);
+  try {
+    published = true;
+    const current = await snapshot();
+    live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: subscription });
+    await waitFor(() => Boolean(root.querySelector('[data-flower-reading-item="forecast"] table')));
+    await new Promise(resolve => setTimeout(resolve, 200));
+    expect(frames.every(frame => frame.every(value => value !== undefined))).toBe(true);
+    expect(Math.max(...frames.flatMap(frame => frame.map((value, index) => Math.abs(value! - initial[index]!))))).toBeLessThanOrEqual(1);
+  } finally { sampling = false; }
 });
 
 it('folds the agent goal and both adjacent sequences into one six-call disclosure', async () => {

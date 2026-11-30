@@ -12638,6 +12638,7 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-reading-process-body > [data-flower-reading-node] { display: flow-root; }
 .flower-reading-process-body > [data-flower-reading-node] + [data-flower-reading-activity],
 .flower-reading-process-body > [data-flower-reading-activity] + [data-flower-reading-node] { margin-block-start: 0.625rem; }
+.flower-reading-process-body > [data-flower-reading-activity] + [data-flower-reading-node]:not([data-flower-reading-activity]) { margin-block-start: 1rem; }
 .flower-turn-timeline, .flower-turn-row { min-width: 0; }
 /* Measured section shells own offscreen geometry; rows never use estimates. */
 .flower-turn-row-viewport { overflow: clip; min-width: 0; }

@@ -604,6 +604,7 @@ export type FlowerActivityTargetRef = Readonly<{
 }>;
 
 export type FlowerActivityItem = Readonly<{
+  edit?: FlowerArgumentPreview & Readonly<{ files?: number; line?: number }>;
   field_summary?: FlowerActivitySummary;
   body_pending?: boolean;
   item_id: string;

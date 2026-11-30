@@ -84,3 +84,22 @@ it('rejects stale invocation results and retries an exact failed page without ol
     expect(host.querySelector('button')).toBeNull();
   } finally { dispose(); host.remove(); }
 });
+
+it('presents saved edit output with readable patch lines across page boundaries', async () => {
+  const host = document.createElement('div'); document.body.append(host);
+  const parts = ['{"data":{"mutations":[{"display_name":"App.tsx","unified_diff":"@@ -12 +12 @@\\n-old\\n+\\u0', '03cApp /\\u003e\\n"}]},"details":"Edited App.tsx"}'];
+  const load = async (input: FlowerToolPreviewRequest) => input.describe_output
+    ? { tool_name: 'file_apply_patch', can_read_output: true, inputs: [], rows: [], has_more: false }
+    : { ...response(input.offset ?? 0, parts[input.offset ? 1 : 0], !input.offset), tool_name: 'file_apply_patch' };
+  const dispose = render(() => <FlowerRetainedOutput request={request} active copy={copy} load={load} />, host);
+  try {
+    await waitFor(() => !!host.querySelector('button'));
+    click(host, copy.toolActivity.savedOutput);
+    await expect.poll(() => host.querySelector('pre')?.textContent).toMatch(/App\.tsx[\s\S]*@@ -12 \+12 @@\n\s*-old\n/);
+    click(host, copy.toolActivity.outputNext);
+    await expect.poll(() => host.querySelector('pre')?.textContent).toContain('<App />');
+    expect(host.querySelector('pre')?.textContent).toContain('Edited App.tsx');
+    click(host, copy.toolActivity.outputPrevious);
+    await expect.poll(() => host.querySelector('pre')?.textContent).toContain('-old');
+  } finally { dispose(); host.remove(); }
+});

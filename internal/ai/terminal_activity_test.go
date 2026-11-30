@@ -93,6 +93,26 @@ func TestTerminalActivityRedactsInputRepeatedInDescription(t *testing.T) {
 	}
 }
 
+func TestTerminalBackgroundActivityKeepsCommandPurpose(t *testing.T) {
+	args := map[string]any{"command": "go test ./...", "description": "Verify the workspace"}
+	pending := pendingToolActivityFromFlower(ToolResult{ToolName: "terminal_exec", activityInput: args}, args)
+	if pending.Label != args["description"] {
+		t.Errorf("pending heading: %q", pending.Label)
+	}
+	activity := terminalProcessActivity(terminalProcessSnapshot{Command: "go test ./...", Description: "Verify the workspace", ProcessID: "proc-1", Status: terminalProcessStatusRunning})
+	if activity.Description != args["description"] {
+		t.Errorf("background description: %q", activity.Description)
+	}
+}
+
+func TestRunningPatchShowsTargetAndLineCounts(t *testing.T) {
+	activity := floretActivityForToolCall("file_apply_patch", map[string]any{"input": "*** Begin Patch\n*** Update File: src/App.tsx\n@@\n-old\n+first\n+second\n*** End Patch"})
+	patch := activity.Payload.(fltools.PatchActivityPayload)
+	if activity.Label != "App.tsx" || patch.FilesChanged != 1 || patch.Additions != 2 || patch.Deletions != 1 {
+		t.Fatalf("running edit: %#v, %q", patch, activity.Label)
+	}
+}
+
 func TestTerminalActivityUsesActualResultTargetAndLocation(t *testing.T) {
 	for _, op := range []string{"exec", "read", "write", "terminate"} {
 		t.Run(op, func(t *testing.T) {

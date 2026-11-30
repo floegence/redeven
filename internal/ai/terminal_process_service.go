@@ -183,7 +183,8 @@ func terminalProcessActivity(snapshot terminalProcessSnapshot) *fltools.Activity
 	snapshot.Command, _ = contractSafeString(snapshot.Command, activityPayloadStringLimit)
 	payload := terminalProcessResultPayload(snapshot)
 	return contractSafeActivityPresentationForTool("terminal_exec", &fltools.ActivityPresentation{
-		Renderer: fltools.ActivityRendererTerminal,
+		Description: activityPresentationDescription(snapshot.Description),
+		Renderer:    fltools.ActivityRendererTerminal,
 		Chips: []fltools.ActivityChip{
 			{Kind: "tool", Label: "shell", Tone: "neutral"},
 			{Kind: "process", Label: "process", Value: snapshot.ProcessID, Tone: "quiet"},

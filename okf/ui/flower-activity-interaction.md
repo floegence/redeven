@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower activity disclosure interaction
 tags: [ai, flower, activity, interaction, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
@@ -17,13 +17,13 @@ Align prose, Activity, progress and Goal with composer. Full-row Details keeps i
 
 Keep Thread Query/Read technical labels and localized intent; [query contract](../ai/flower-thread-queries.md) owns privacy/limits. Search shows actual per-call results/errors including URL-only. Batch reads preserve file/type/range order and confirmed outcome; no invented ranges, code controls or extra access. Keep exact name/path/error reachable, including truncation and touch. Model keeps complete content and continuation.
 
-Use Floret's bounded redacted edit summaries/diffs across restart/Fork. If metadata is missing, show observed totals; never reconstruct names or diffs from patches/current files. Distinguish redaction, invalid UTF-8 replacement and truncation. Observe inline size only, so row growth cannot trigger width measurement. Computer Activity retains typed failures, blank/unavailable and frame/wait/index/read identity. `completed_reads` records scope, not continuing authority or retry safety.
+Use Floret's bounded redacted edit summaries/diffs across restart/Fork. Edit headings show the published file name, first known hunk line and whole-call change counts. During execution, show available input counts as a preview. Command headings pair the localized Run command action with the invocation description when supplied. Opening Details reveals the command. Distinguish redaction, invalid UTF-8 replacement and truncation. Observe inline size only, so row growth cannot trigger width measurement. Computer Activity retains typed failures, blank/unavailable and frame/wait/index/read identity. `completed_reads` records scope, not continuing authority or retry safety.
 
 ## Saved output and interruptions
 
 Full cards and selected details use the same public file payload. Only confirmed target refs navigate. Failed read shows saved diagnosis and any partial text; zero lines requires confirmed empty window. Only transient detail-read failure offers reload. Never reread today's file to fill history.
 
-Expand clipped local text without fetching. Opening Details may read authorized metadata only; explicit More reads one 8,000-byte canonical page for the exact thread/turn/run/call. Offer only for known omissions, reauthorize each contiguous next/back. Keep current page on transient failure; clear stale/unauthorized pages. Capture completeness and command outcome are independent. No execution replay.
+Expand clipped local text without fetching. Opening Details may read authorized metadata only. Explicit More reads one 8,000-byte canonical page for the exact thread/turn/run/call. Present saved edit output with decoded line breaks and source characters across page boundaries. Offer only for known omissions, reauthorize each contiguous next/back. Keep current page on transient failure and clear stale/unauthorized pages. Capture completeness and command outcome are independent. No execution replay.
 
 `TARGET_OBSERVATION_UNAVAILABLE` retains diagnostic/actions, not a failure count. Report confirmed time/operation exhaustion neutrally, permission/unknown effects as attention and other errors as failures. Keep keyboard-accessible original diagnostics; never classify from legacy prose.
 

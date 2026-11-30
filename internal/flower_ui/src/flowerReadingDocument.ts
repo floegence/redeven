@@ -1,10 +1,10 @@
-import type { FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEvent, FlowerRuntimeCurrentItem, FlowerRuntimeTurn, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
+import type { FlowerActivityItem, FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEvent, FlowerRuntimeCurrentItem, FlowerRuntimeTurn, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
 
 export type ReadingKey = Readonly<{ kind: '' | 'item' | 'process' | 'sequence' | 'receipt' | 'compaction'; id: string }>;
 export type ReadingExecution = Readonly<{ turn_id: string; run_id: string }>;
 export type ReadingVersion = Readonly<{ parent: ReadingKey; generation: number; revision: number }>;
 export type ReadingTextRange = Readonly<{ start: number; end: number; extent: number; parts: readonly Readonly<{ start: number; text: string }>[] }>;
-export type ReadingTool = Readonly<{ name: string; label?: string; description?: string; target_url?: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string; operation?: string;
+export type ReadingTool = Readonly<{ name: string; label?: string; description?: string; target_url?: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string; operation?: string; edit?: FlowerActivityItem['edit'];
   goal?: Readonly<{ operation: 'review' | 'set' | 'delete'; applied: boolean; version: number; outcome?: 'continue' | 'blocked' | 'completed' }> }>;
 export type ReadingToolPreview = ReadingTool & Readonly<{ item_id: string; started_at_unix_ms?: number; ended_at_unix_ms?: number }>;
 export type ReadingNode = Readonly<{

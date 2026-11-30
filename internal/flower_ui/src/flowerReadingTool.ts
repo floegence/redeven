@@ -15,7 +15,7 @@ export function readingToolHeading(id: string, tool: ReadingTool) {
   const item = mapFlowerActivityItem({ item_id: id, kind: 'tool', tool_name: tool.name, status: tool.status || 'unknown',
     requires_approval: Boolean((tool.facts ?? 0) & 64), presentation: { renderer: tool.renderer, label: tool.label, description: tool.description, target_refs: targets, payload: Object.keys(payload).length ? payload : undefined } });
   if (!item) throw new Error('Missing tool identity.');
-  return tool.goal ? { ...item, payload: { ...item.payload, goal: tool.goal } } : item;
+  return { ...item, ...(tool.goal && { payload: { ...item.payload, goal: tool.goal } }), ...(tool.edit && { edit: tool.edit }) };
 }
 
 export function readingToolBlock(threadID: string, node: ReadingNode, item: FlowerActivityItem): FlowerActivityTimelineBlock {

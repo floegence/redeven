@@ -1178,6 +1178,14 @@ function terminalTitleForItem(item: FlowerActivityItem, copy?: FlowerActivityPre
   const label = trimString(item.label);
   const description = trimString(item.description);
   const generic = new Set<string>([...Object.values(DEFAULT_TERMINAL_ACTIVITY_COPY), trimString(item.tool_name), payloadValue(item.payload, 'command')]);
+  if (['exec', 'terminal_exec'].includes(payloadValue(item.payload, 'operation') || item.tool_name || '')) {
+    const prefix = `${DEFAULT_TERMINAL_ACTIVITY_COPY.runCommand}: `;
+    const purpose = description && !repeatsItemError(item, description) && !generic.has(description) ? description : '';
+    if (purpose || label && !generic.has(label) && !label.startsWith(prefix)) {
+      const text = purpose || label;
+      return { kind: 'plain', text: text.startsWith(prefix) ? text : `${operation}: ${text}` };
+    }
+  }
   if (label && !generic.has(label)) return { kind: 'plain', text: label };
   return { kind: 'plain', text: description && !repeatsItemError(item, description) ? description : operation };
 }
@@ -1733,14 +1741,17 @@ export function presentFlowerActivityItem(item: FlowerActivityItem, copy?: Flowe
 
   const words = copy?.tools ?? toolActivityEnUS;
   if (result.title.kind === 'file') {
-    const count = renderer === 'patch' ? patchFileCount(item) : result.detailBlocks.find(block => block.kind === 'file_diff')?.files.length;
+    const count = item.edit?.files ?? (renderer === 'patch' ? patchFileCount(item) : result.detailBlocks.find(block => block.kind === 'file_diff')?.files.length);
     const firstMutation = asRecord(asArray(item.payload?.mutations)[0]);
-    const firstName = payloadValue(item.field_summary?.values, '/payload/mutations/0/display_name') || payloadValue(firstMutation, 'display_name');
+    const runningPatchName = renderer === 'patch' && item.status === 'running' && item.label !== item.tool_name ? trimString(item.label) : '';
+    const firstName = item.edit?.display_name || payloadValue(item.field_summary?.values, '/payload/mutations/0/display_name') || payloadValue(firstMutation, 'display_name') || runningPatchName;
     const changeType = renderer === 'patch' && count === 1 ? payloadValue(item.field_summary?.values, '/payload/mutations/0/change_type') || payloadValue(firstMutation, 'change_type') : payloadValue(item.payload, 'change_type');
-    const edited = item.status === 'success' && changeType !== 'noop' && (result.changeStats?.additions || result.changeStats?.deletions || ['update', 'create', 'rename'].includes(changeType));
+    const changeStats = item.edit && (item.edit.additions !== undefined || item.edit.deletions !== undefined) ? { additions: item.edit.additions ?? 0, deletions: item.edit.deletions ?? 0 } : result.changeStats;
+    const edited = item.status === 'success' && changeType !== 'noop' && (changeStats?.additions || changeStats?.deletions || ['update', 'create', 'rename'].includes(changeType));
     const verb = words[result.title.verb === 'Read' ? 'read' : result.title.verb === 'Delete' ? 'delete' : edited ? 'edited' : 'edit'];
-    const name = count && count > 1 ? firstName ? `${firstName} (+${count - 1})` : words.fileCount.replace('{count}', String(count)) : result.title.display_name === 'files' ? words.files : result.title.display_name;
-    return { ...result, title: { ...result.title, display_name: name }, fileVerbLabel: verb, label: [verb, name].filter(Boolean).join(' ') };
+    const target = firstName && item.edit?.line ? `${firstName}:${item.edit.line}` : firstName;
+    const name = count && count > 1 ? target ? `${target} (+${count - 1})` : words.fileCount.replace('{count}', String(count)) : target || (result.title.display_name === 'files' ? words.files : result.title.display_name);
+    return { ...result, changeStats, title: { ...result.title, display_name: name }, fileVerbLabel: verb, label: [verb, name].filter(Boolean).join(' ') };
   }
   if (renderer === 'todos' || renderer === 'question' || renderer === 'web_fetch' || item.tool_name === 'source_list') {
     const action = renderer === 'todos' ? words.todos : renderer === 'question' ? words.question : item.tool_name === 'source_list' ? words.sources : words.fetch;
