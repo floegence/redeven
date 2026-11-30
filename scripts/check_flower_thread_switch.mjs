@@ -76,11 +76,30 @@ await session.run(async () => {
  const report = { source, sourceDirty, upstream: execFileSync('go', ['list', '-m', '-f', '{{.Version}}', 'github.com/floegence/floret/v7'], { cwd: root, env: { ...process.env, GOWORK: 'off' }, encoding: 'utf8' }).trim(), manifest, ...await collectThreadSwitch(page, ids, info.synthetic ? info.control : undefined) };
  report.acceptance = evaluateThreadSwitch(report);
  report.electronToSidebarMs = electronToSidebarMs;
+ await writeFile(output, JSON.stringify(report, null, 2));
+ const openSyntheticReply = async client => {
+   const turn = client.locator('.flower-reading-timeline > [data-flower-turn-id]').last();
+   const disclosure = turn.locator('.flower-turn-summary-button').first();
+   await disclosure.waitFor({ state: 'visible' });
+   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+   await disclosure.click();
+   const message = turn.locator('[data-flower-message-role="assistant"]').last();
+   const prose = message.locator('.flower-chat-md-content');
+   await prose.scrollIntoViewIfNeeded();
+   assert.match(await prose.innerText(), /Synthetic evidence/u);
+   return { disclosure, message };
+ };
  if (!external || info.synthetic === true) {
-   assert.ok(Number.isFinite(report.samples[0].firstReplyMs), 'Cold synthetic long thread must present an actual visible reply');
+   assert.equal(report.samples[0].presentation, 'closed-process');
+   assert.ok(Number.isFinite(report.samples[0].firstContentMs));
    await page.locator('[data-thread-id=' + JSON.stringify(ids[0]) + '] .flower-thread-card-select-button').click();
    const viewport = page.locator('.flower-chat-transcript');
-   await page.waitForFunction(id => document.querySelector('main')?.dataset.flowerSelectedThreadId === id && !document.querySelector('[data-flower-tail-preparing="true"]') && document.querySelector('[data-flower-message-role="assistant"]'), ids[0]);
+   await page.waitForFunction(id => document.querySelector('main')?.dataset.flowerSelectedThreadId === id && !document.querySelector('[data-flower-tail-preparing="true"]') && document.querySelector('[data-flower-turn-header]'), ids[0]);
+   const { disclosure, message } = await openSyntheticReply(page);
+   report.expandedReply = await message.getAttribute('data-flower-message-id');
+   assert.ok(report.expandedReply);
+   await disclosure.click();
+   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
    const requests = [], transfers = [];
    await page.route(url => url.pathname === '/fixture' && url.searchParams.get('op') === 'reading_page', async route => {
      requests.push(route.request());
@@ -100,12 +119,12 @@ await session.run(async () => {
          const rect = node.getBoundingClientRect();
          return [rect.top - bounds.top, rect.bottom - bounds.top];
        }) });
-       const rows = [...element.querySelectorAll('[data-flower-message-id]')].filter(row => {
+       const rows = [...element.querySelectorAll('[data-flower-message-id], [data-flower-turn-header]')].filter(row => {
          const box = row.getBoundingClientRect();
          return box.height > 0 && box.top < bounds.bottom && box.bottom > bounds.top && row.checkVisibility({ visibilityProperty: true });
        });
        audit.frames++; if (!rows.length) audit.blank++;
-       for (const row of rows) audit.ids.add(row.dataset.flowerMessageId);
+       for (const row of rows) audit.ids.add(row.dataset.flowerMessageId ?? row.dataset.flowerTurnHeader);
        if (element.closest('main')?.querySelector('.flower-history-loading-notice')?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) audit.loading++;
        requestAnimationFrame(sample);
      };
@@ -131,7 +150,7 @@ await session.run(async () => {
    assertClosedHistory(report.closedHistory);
  }
  if (report.fling) assert.ok(Number.isFinite(report.fling.returnAt) && report.fling.completedReads > 0 && report.fling.reads > 0 && !report.fling.blankFrames && !report.fling.loadingFrames && !report.fling.returnReads && report.fling.gapCoverage.longestMs < 150, JSON.stringify(report.fling));
- if (!external && info.synthetic) {
+ if (info.synthetic) {
    const verifyOutage = async client => {
      let failures = 0;
      const stream = url => url.pathname === '/live';
@@ -145,8 +164,7 @@ await session.run(async () => {
      for (const id of [info.control, info.thread]) {
        await Promise.all([history(id, false), client.locator('[data-thread-id=' + JSON.stringify(id) + '] .flower-thread-card-select-button').click()]);
      }
-     const message = client.locator('[data-flower-message-role="assistant"]').last();
-     await message.waitFor({ state: 'visible' });
+     const { message } = await openSyntheticReply(client);
      const last = await message.getAttribute('data-flower-message-id');
      assert.ok(last);
      if (failures < 2) await client.waitForResponse(response => stream(new URL(response.url())) && response.status() === 503);

@@ -68,6 +68,15 @@ test('a ready composer without visible reply text cannot qualify a history switc
    assert.equal(evaluateThreadSwitch(report).passed, false);
  }
 });
+test('a closed canonical turn requires its visible heading and keeps reply timing exclusive to prose', () => {
+ const report = valid();
+ report.samples[1] = { ...report.samples[1], presentation: 'closed-process', firstContentMs: 24, firstReplyMs: undefined };
+ assert.equal(evaluateThreadSwitch(report).passed, true);
+ for (const value of [undefined, 26, NaN]) {
+   report.samples[1].firstContentMs = value;
+   assert.equal(evaluateThreadSwitch(report).passed, false);
+ }
+});
 test('navigating to the empty fixture control cannot replace a warm history sample', () => {
  const report = valid(); report.emptyControlID = 'control'; report.samples[1].id = 'control'; delete report.samples[1].firstReplyMs;
  assert.equal(evaluateThreadSwitch(report).passed, false);
