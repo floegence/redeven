@@ -58,7 +58,7 @@ function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' |
   </button>;
 }
 
-function SiblingList(props: Props & { parent: ReadingKey }) {
+function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLElement) => void }) {
   const rows = createMemo(() => { props.revision(); return props.document.rows(props.parent); });
   const byKey = createMemo(() => new Map(rows().map(row => [readingIdentity(row.key), row])));
   type Edge = { key: string; node: ReadingNode };
@@ -106,12 +106,12 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
     <Show when={edge('before')} keyed fallback={<Show when={more('before')}><PageBoundary {...props} direction="before" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'before')}</Show>
     <For each={keys()}>{id => {
       const row = createMemo(() => byKey().get(id)!);
-      const height = !props.parent.kind && props.document.retainedRowHeights?.get(id);
+      const height = props.document.retainedRowHeights?.get(id);
       if (height) {
         const [visible, setVisible] = createSignal(false);
         let slot!: HTMLDivElement;
         onMount(() => observe(slot, () => setVisible(true)));
-        return <Show when={visible()} fallback={<div ref={slot} data-flower-reading-node={id} aria-hidden="true" style={{ height: `${height}px` }} />}>{renderRow(id, row)}</Show>;
+        return <Show when={visible()} fallback={<div ref={element => { slot = element; props.trackRow(element); }} data-flower-reading-node={id} aria-hidden="true" style={{ height: `${height}px` }} />}>{renderRow(id, row)}</Show>;
       }
       return renderRow(id, row);
     }}</For>
@@ -122,7 +122,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
       const key = row().key;
       if (key.kind !== 'sequence' && key.kind !== 'process') {
         const content = untrack(() => props.renderNode(props.parent, row));
-        return <div data-flower-reading-node={id}>{content}</div>;
+        return <div ref={props.trackRow} data-flower-reading-node={id}>{content}</div>;
       }
       const controls = createUniqueId();
       const sequence = key.kind === 'sequence';
@@ -173,7 +173,7 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
       };
       const action = () => sequence ? (expanded() ? props.copy.turnProcess.collapseTools : props.copy.turnProcess.expandTools)
         : (expanded() ? props.copy.turnProcess.collapse : props.copy.turnProcess.expand);
-      return <div data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
+      return <div ref={props.trackRow} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
         <div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
             aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={`${action()}: ${label()}`}
@@ -203,48 +203,47 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
 }
 
 export function FlowerReadingTimeline(props: Props) {
-  let timeline!: HTMLDivElement;
+  const rows = new Set<HTMLElement>();
+  const outside = new Set<HTMLElement>();
+  const sizes = new WeakMap<Element, number>();
+  let visibility: IntersectionObserver | undefined, sizing: ResizeObserver | undefined;
+  const trackRow = (node: HTMLElement) => {
+    rows.add(node);
+    sizing?.observe(node);
+    visibility?.observe(node);
+    onCleanup(() => {
+      rows.delete(node);
+      outside.delete(node);
+      visibility?.unobserve(node);
+      sizing?.unobserve(node);
+    });
+  };
   onMount(() => {
     const owner = props.document;
     const viewport = props.scroll.viewport();
     if (!viewport) return;
-    const outside = new Set<HTMLElement>();
-    const sizes = new WeakMap<Element, number>();
     const update = (records: IntersectionObserverEntry[]) => {
       for (const record of records) {
         const node = record.target as HTMLElement;
-        if (record.isIntersecting || node.parentElement !== timeline) outside.delete(node);
+        if (record.isIntersecting || !rows.has(node)) outside.delete(node);
         else outside.add(node);
       }
     };
-    const visibility = new IntersectionObserver(update, { root: viewport, rootMargin: '320px 0px' });
-    const sizing = new ResizeObserver(records => {
+    visibility = new IntersectionObserver(update, { root: viewport, rootMargin: '320px 0px' });
+    sizing = new ResizeObserver(records => {
       for (const record of records) sizes.set(record.target, record.borderBoxSize[0]?.blockSize ?? 0);
     });
-    const track = (node: Node) => {
-      if (!(node instanceof HTMLElement) || !node.dataset.flowerReadingNode) return;
-      sizing.observe(node); visibility.observe(node);
-    };
-    const changes = new MutationObserver(records => {
-      for (const record of records) {
-        for (const node of record.removedNodes) if (node instanceof HTMLElement) {
-          visibility.unobserve(node); sizing.unobserve(node); outside.delete(node);
-        }
-        record.addedNodes.forEach(track);
-      }
-    });
-    changes.observe(timeline, { childList: true });
-    Array.from(timeline.children).forEach(track);
+    for (const node of rows) { visibility.observe(node); sizing.observe(node); }
     owner.trackRows(() => {
-      update(visibility.takeRecords());
+      update(visibility!.takeRecords());
       const heights = new Map<string, number>();
       for (const node of outside) {
         const height = sizes.get(node);
-        if (height && node.parentElement === timeline) heights.set(node.dataset.flowerReadingNode!, height);
+        if (height) heights.set(node.dataset.flowerReadingNode!, height);
       }
       return heights;
     });
-    onCleanup(() => { owner.trackRows(); changes.disconnect(); sizing.disconnect(); visibility.disconnect(); });
+    onCleanup(() => { owner.trackRows(); sizing?.disconnect(); visibility?.disconnect(); });
   });
-  return <div ref={timeline} class="flower-turn-timeline flower-reading-timeline"><SiblingList {...props} parent={readingRoot} /></div>;
+  return <div class="flower-turn-timeline flower-reading-timeline"><SiblingList {...props} parent={readingRoot} trackRow={trackRow} /></div>;
 }

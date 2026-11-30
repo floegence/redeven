@@ -41,6 +41,38 @@ it.each(['following', 'reading', 'focus', 'manual'] as const)('keeps the deliver
   } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
 });
 
+it('restores a measured offscreen reply inside an open turn without rendering its body until it approaches', async () => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const process = { key: { kind: 'process' as const, id: 'turn' }, revision: 1, created_at: '2026-11-29T00:00:00Z' };
+  const reply = { ...process, key: { kind: 'item' as const, id: 'previous' } };
+  const id = JSON.stringify(['item', 'previous']);
+  const load = async ({ parent }: { parent: ReadingKey }) => ({ thread_id: 'test', parent, generation: 1, leaf_id: 'leaf', nodes: parent.kind ? [reply] : [process] });
+  const previous = createFlowerReadingDocument('test', load, () => {});
+  await previous.read(readingRoot, 'before');
+  await previous.open(readingRoot, process.key);
+  previous.trackRows(() => new Map([[id, 56]]));
+  const model = createFlowerReadingDocument('test', load, () => {}, undefined, undefined, previous.retain());
+  previous.dispose();
+  const observe = new Map<Element, () => void>();
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private callback: IntersectionObserverCallback) {}
+    observe(element: Element) { observe.set(element, () => this.callback([{ target: element, isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver)); }
+    unobserve(element: Element) { observe.delete(element); }
+    disconnect() {}
+  });
+  const renderReply = vi.fn(() => 'Previous reply');
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
+  const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision: () => 0, scroll, copy: DEFAULT_FLOWER_SURFACE_COPY.chat, renderNode: renderReply }), mount);
+  try {
+    expect(renderReply).not.toHaveBeenCalled();
+    const slot = mount.querySelector<HTMLElement>('[data-flower-reading-node][aria-hidden="true"]')!;
+    expect(slot.style.height).toBe('56px');
+    observe.get(slot)!();
+    expect(mount.textContent).toContain('Previous reply');
+    expect(renderReply).toHaveBeenCalledTimes(1);
+  } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); vi.unstubAllGlobals(); }
+});
+
 it('only mounts turn contents and failure details inside the open disclosure', async () => {
   const mount = document.body.appendChild(document.createElement('div'));
   const [revision, notify] = createSignal(0);
