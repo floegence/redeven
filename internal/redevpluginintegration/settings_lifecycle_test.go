@@ -143,14 +143,11 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 	integration = nil
 	association := cloudfixture.Association("runtime-a", "cloud-a")
 	cfg := &config.Config{LocalEnvironmentPublicID: "runtime-a", CloudAssociation: association, CloudID: association.CloudID, CloudOrigin: association.CloudOrigin, AccessPointOrigin: association.RegionOrigin, EnvironmentID: "cloud-a", BindingGeneration: 1}
-	if err := cfg.SetPluginAudience(association.Binding.PublicID, association.Binding.Generation); err != nil {
-		t.Fatal(err)
-	}
 	cloud := *meta
 	cloud.LocalAppSession, cloud.ChannelID, cloud.EndpointID, cloud.NamespacePublicID = false, "cloud", cfg.EnvironmentID, association.NamespacePublicID
 	cloud.LocalHostAccess = ""
 	cloud.CloudBinding = association.Binding.BindingFence
-	cloud.CloudSession = &session.CloudSessionLease{Lifetime: t.Context(), Issuer: cfg.CloudOrigin}
+	cloud.CloudSession = &session.CloudSessionLease{Lifetime: t.Context(), Issuer: cfg.CloudOrigin, BindingPublicKey: cfg.CloudAssociation.PublicKeyB64u}
 	gateway := *meta
 	gateway.ChannelID = "gateway"
 	gateway.LocalHostAccess, gateway.LocalLoginID = "", "gateway-login"
@@ -207,7 +204,7 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 	if enabled["enable_state"] != "enabled" {
 		t.Fatalf("Gateway enable returned %#v", enabled)
 	}
-	cfg.ClearPluginAudience()
+	cfg.CloudAssociation.Enabled = false
 	if err := config.Save(configPath, cfg); err != nil {
 		t.Fatal(err)
 	}

@@ -28,13 +28,22 @@ func (c *Config) UnmarshalJSON(data []byte) error {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	var decoded configJSON
-	if err := decoder.Decode(&decoded); err != nil {
+	var envelope struct {
+		configJSON
+		History   json.RawMessage `json:"flower_history_audience"`
+		Workspace json.RawMessage `json:"flower_workspace_audience"`
+		Origin    json.RawMessage `json:"flower_audience_origin"`
+		Key       json.RawMessage `json:"flower_audience_public_key"`
+		Version   json.RawMessage `json:"flower_audience_version"`
+		Plugins   json.RawMessage `json:"plugin_audience"`
+	}
+	if err := decoder.Decode(&envelope); err != nil {
 		return fmt.Errorf("unsupported Runtime configuration; create a new state root: %w", err)
 	}
 	if decoder.Decode(new(any)) != io.EOF {
 		return errors.New("invalid Runtime configuration document")
 	}
+	decoded := envelope.configJSON
 	if decoded.CloudAssociation == nil && (decoded.CloudOrigin != "" || decoded.EnvironmentID != "" || decoded.ControlArtifactPool != nil) {
 		return errors.New("cloud configuration requires an independent Runtime identity; create a new state root and enroll again")
 	}

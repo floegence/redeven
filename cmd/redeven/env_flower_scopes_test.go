@@ -11,7 +11,6 @@ import (
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/lockfile"
 	"github.com/floegence/redeven/internal/storagecontract"
-	"github.com/floegence/redeven/internal/testutil/cloudfixture"
 )
 
 func TestEnvFlowerScopeInventoryRequiresStoppedRuntime(t *testing.T) {
@@ -60,104 +59,12 @@ func TestEnvFlowerScopeInventoryRequiresStoppedRuntime(t *testing.T) {
 	}
 }
 
-func TestFlowerHistoryAccessBindsExactStoppedRuntimeGeneration(t *testing.T) {
-	root := t.TempDir()
-	layout, err := config.LocalEnvironmentStateLayout(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	association := cloudfixture.Association("runtime", "cloud-env")
-	cfg := config.Config{LocalEnvironmentPublicID: "runtime", AgentInstanceID: "agent", CloudOrigin: association.CloudOrigin, CloudID: association.CloudID, AccessPointOrigin: association.RegionOrigin, EnvironmentID: "cloud-env", BindingGeneration: 1, CloudAssociation: association}
-	if err := config.Save(layout.ConfigPath, &cfg); err != nil {
-		t.Fatal(err)
-	}
-	var stdout, stderr bytes.Buffer
-	command := &cli{stdout: &stdout, stderr: &stderr}
-	run := func(status int, args ...string) {
-		t.Helper()
-		stdout.Reset()
-		stderr.Reset()
-		if got := command.run(append([]string{"env", "flower-history-access", "--state-root", root}, args...)); got != status {
-			t.Fatalf("exit %d, want %d: %s", got, status, stderr.String())
+func TestEnvHasNoFeatureSharingCommands(t *testing.T) {
+	for _, name := range []string{"flower-history-access", "plugin-access"} {
+		var stdout, stderr bytes.Buffer
+		command := &cli{stdout: &stdout, stderr: &stderr}
+		if status := command.run([]string{"env", name}); status != 2 || !bytes.Contains(stderr.Bytes(), []byte("unknown env command")) {
+			t.Fatalf("unexpected %s result: %d %s", name, status, stderr.String())
 		}
-		if bytes.Contains(stdout.Bytes(), []byte(association.PrivateKeyB64u)) {
-			t.Fatal("credential in command output")
-		}
-	}
-	run(0)
-	run(2, "--workspace")
-	run(2, "--workspace", "--revoke")
-	run(1, "--grant", association.Binding.PublicID, "--generation", "2")
-	lock, err := lockfile.Acquire(layout.LockPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	run(1, "--grant", association.Binding.PublicID, "--generation", "1")
-	if err := lock.Release(); err != nil {
-		t.Fatal(err)
-	}
-	run(0, "--grant", association.Binding.PublicID, "--generation", "1", "--workspace")
-	granted, err := config.Load(layout.ConfigPath)
-	if err != nil || granted.FlowerHistoryAudience == nil || *granted.FlowerHistoryAudience != association.Binding.BindingFence || granted.FlowerWorkspaceAudience == nil || *granted.FlowerWorkspaceAudience != association.Binding.BindingFence {
-		t.Fatalf("grant not persisted: %v", err)
-	}
-	run(0, "--grant", association.Binding.PublicID, "--generation", "1")
-	granted, err = config.Load(layout.ConfigPath)
-	if err != nil || granted.FlowerHistoryAudience == nil || granted.FlowerWorkspaceAudience != nil {
-		t.Fatalf("downgrade not persisted: %v", err)
-	}
-	run(0, "--grant", association.Binding.PublicID, "--generation", "1", "--workspace")
-	run(0, "--revoke")
-	granted, err = config.Load(layout.ConfigPath)
-	if err != nil || granted.FlowerHistoryAudience != nil || granted.FlowerWorkspaceAudience != nil {
-		t.Fatalf("revocation not persisted: %v", err)
-	}
-}
-func TestPluginAccessIsIndependentAndBoundToCurrentEnvironment(t *testing.T) {
-	root := t.TempDir()
-	layout, err := config.LocalEnvironmentStateLayout(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	association := cloudfixture.Association("runtime", "cloud-env")
-	cfg := config.Config{LocalEnvironmentPublicID: "runtime", AgentInstanceID: "agent", CloudOrigin: association.CloudOrigin, CloudID: association.CloudID, AccessPointOrigin: association.RegionOrigin, EnvironmentID: "cloud-env", BindingGeneration: 1, CloudAssociation: association}
-	if err := config.Save(layout.ConfigPath, &cfg); err != nil {
-		t.Fatal(err)
-	}
-	var stdout, stderr bytes.Buffer
-	command := &cli{stdout: &stdout, stderr: &stderr}
-	run := func(status int, args ...string) {
-		t.Helper()
-		stdout.Reset()
-		stderr.Reset()
-		if got := command.run(append([]string{"env", "plugin-access", "--state-root", root}, args...)); got != status {
-			t.Fatalf("exit %d, want %d: %s", got, status, stderr.String())
-		}
-		if bytes.Contains(stdout.Bytes(), []byte(association.PrivateKeyB64u)) {
-			t.Fatal("credential in output")
-		}
-	}
-	run(0)
-	run(1, "--grant", association.Binding.PublicID, "--generation", "2")
-	run(2, "--grant", association.Binding.PublicID, "--generation", "1", "--workspace")
-	lock, err := lockfile.Acquire(layout.LockPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	run(1, "--grant", association.Binding.PublicID, "--generation", "1")
-	if err := lock.Release(); err != nil {
-		t.Fatal(err)
-	}
-	run(0, "--grant", association.Binding.PublicID, "--generation", "1")
-	if !bytes.Contains(stdout.Bytes(), []byte(`"plugin_audience":{"public_id":`)) {
-		t.Fatal("missing plugin grant")
-	}
-	granted, err := config.Load(layout.ConfigPath)
-	if err != nil || granted.FlowerHistoryAudience != nil || granted.FlowerWorkspaceAudience != nil {
-		t.Fatalf("plugin grant changed Flower access: %v", err)
-	}
-	run(0, "--revoke")
-	if !bytes.Contains(stdout.Bytes(), []byte(`"plugin_audience":null`)) {
-		t.Fatal("plugin access was not revoked")
 	}
 }

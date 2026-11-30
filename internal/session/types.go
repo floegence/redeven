@@ -11,8 +11,9 @@ import (
 type LocalEntryLease struct{ Current func() bool }
 
 type CloudSessionLease struct {
-	Lifetime context.Context
-	Issuer   string
+	Lifetime         context.Context
+	Issuer           string
+	BindingPublicKey string
 }
 
 // Meta is the authoritative session metadata delivered by the Redeven control plane over the direct control channel.

@@ -79,13 +79,10 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	cloud.UserPublicID, cloud.ChannelID = "cloud-member", "cloud-channel"
 	channelLifetime, closeChannel := context.WithCancel(t.Context())
 	defer closeChannel()
-	cloud.CloudSession = &session.CloudSessionLease{Lifetime: channelLifetime}
+	cloud.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: cfg.CloudAssociation.PublicKeyB64u, Lifetime: channelLifetime}
 	svc.canReadLocalFlowerHistory = cfg.CanReadLocalFlowerHistory
 	svc.canWriteSharedFlowerWorkspace = cfg.CanWriteSharedFlowerWorkspace
 	svc.resolveExtensionSession = func(channel string) (*session.Meta, bool) { return &cloud, channel == cloud.ChannelID }
-	if err := cfg.SetFlowerWorkspaceAudience(cloud.CloudBinding.PublicID, 1); err != nil {
-		t.Fatal(err)
-	}
 	owner, err := NewUploadOwner(cloud.EndpointID, cloud.UserPublicID, cloud.ChannelID)
 	if err != nil {
 		t.Fatal(err)
@@ -186,9 +183,7 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 			t.Fatalf("pin order or title differs for %s: %+v %v", meta.ChannelID, list, err)
 		}
 	}
-	if err := cfg.SetFlowerHistoryAudience(cloud.CloudBinding.PublicID, 1); err != nil {
-		t.Fatal(err)
-	}
+	cloud.CanWrite = false
 	if _, err := svc.restoreFloretEffectRequest(t.Context(), request); err == nil {
 		t.Fatal("recovery executed against a downgraded audience")
 	}
@@ -240,9 +235,7 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	if data, err := os.ReadFile(opened.FilePath); err != nil || string(data) != text {
 		t.Fatalf("fork did not retain original attachment: %v", err)
 	}
-	if err := cfg.SetFlowerWorkspaceAudience(cloud.CloudBinding.PublicID, 1); err != nil {
-		t.Fatal(err)
-	}
+	cloud.CanWrite = true
 	if _, _, err := prepared.builder.admitFloretProviderRequest(t.Context(), flprovider.Request{}); err == nil {
 		t.Fatal("deleted chat admitted another request")
 	}
@@ -268,7 +261,7 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 		t.Fatalf("closed channel admitted another request: %v", err)
 	}
 	release()
-	cloud.CloudSession = &session.CloudSessionLease{Lifetime: t.Context()}
+	cloud.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: cfg.CloudAssociation.PublicKeyB64u, Lifetime: t.Context()}
 	if _, _, err := forkEffect.builder.admitFloretProviderRequest(t.Context(), flprovider.Request{}); !errors.Is(err, errRWXPermissionDenied) {
 		t.Fatalf("replacement session revived an old admission: %v", err)
 	}
@@ -280,7 +273,72 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	}
 }
 
-func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
+func TestOrdinaryWorkspaceCatalogAcrossEntrySessions(t *testing.T) {
+	association := cloudfixture.Association("runtime-a", "cloud-a")
+	cfg := &config.Config{LocalEnvironmentPublicID: association.RuntimePublicID, CloudAssociation: association, CloudID: association.CloudID, CloudOrigin: association.CloudOrigin, AccessPointOrigin: association.RegionOrigin, EnvironmentID: association.Binding.EnvPublicID, BindingGeneration: association.Binding.Generation}
+	svc := newSendTurnTestServiceWithActivation(t, false, func(opts *Options) {
+		opts.WorkspaceRuntimeID = func() (string, error) { return cfg.LocalEnvironmentPublicID, nil }
+		opts.CanReadLocalFlowerHistory = cfg.CanReadLocalFlowerHistory
+		opts.CanWriteSharedFlowerWorkspace = cfg.CanWriteSharedFlowerWorkspace
+	})
+	direct := *testSendTurnMeta()
+	direct.EndpointID, direct.NamespacePublicID, direct.LocalAppSession = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace, true
+	direct.ChannelID, direct.LocalHostAccess = "direct", "verified"
+	gateway := direct
+	gateway.ChannelID, gateway.LocalHostAccess, gateway.LocalLoginID = "gateway", "", "gateway-login"
+	cloud := *testSendTurnMeta()
+	cloud.ChannelID, cloud.UserPublicID = "cloud", "cloud-member"
+	cloud.EndpointID, cloud.NamespacePublicID, cloud.CloudBinding = cfg.EnvironmentID, association.NamespacePublicID, association.Binding.BindingFence
+	cloud.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: association.PublicKeyB64u, Lifetime: t.Context()}
+	members := []*session.Meta{&direct, &gateway, &cloud}
+	ids := make([]string, 0, len(members))
+	want := map[string]string{}
+	check := func() {
+		t.Helper()
+		for _, member := range members {
+			list, err := svc.ListThreads(t.Context(), member, 10, "")
+			if err != nil || len(list.Threads) != len(want) {
+				t.Fatalf("%s catalog: %+v, %v", member.ChannelID, list, err)
+			}
+			seen := map[string]bool{}
+			for _, row := range list.Threads {
+				if title, ok := want[row.ThreadID]; !ok || title != row.Title || seen[row.ThreadID] {
+					t.Fatalf("%s: unexpected conversation %s %q", member.ChannelID, row.ThreadID, row.Title)
+				}
+				seen[row.ThreadID] = true
+			}
+		}
+	}
+	check()
+	for _, member := range members {
+		row, err := svc.CreateThread(t.Context(), member, member.ChannelID, "", "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, row.ThreadID)
+		want[row.ThreadID] = member.ChannelID
+		check()
+	}
+	for index, member := range members {
+		id := ids[(index+1)%len(ids)]
+		title := "Renamed from " + member.ChannelID
+		if err := svc.RenameThread(t.Context(), member, id, title); err != nil {
+			t.Fatal(err)
+		}
+		want[id] = title
+		check()
+	}
+	for index, member := range members {
+		id := ids[(index+2)%len(ids)]
+		if err := svc.DeleteThread(t.Context(), member, id, true); err != nil {
+			t.Fatal(err)
+		}
+		delete(want, id)
+		check()
+	}
+}
+
+func TestMemberCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 	svc := newSendTurnTestServiceWithActivation(t, false, func(opts *Options) {
 		opts.WorkspaceRuntimeID = func() (string, error) { return "runtime-a", nil }
 	})
@@ -294,25 +352,24 @@ func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 	cloud.EndpointID, cloud.NamespacePublicID = cfg.EnvironmentID, association.NamespacePublicID
 	cloud.ChannelID, cloud.UserPublicID = "cloud-channel", "cloud-viewer"
 	cloud.CloudBinding = association.Binding.BindingFence
+	cloud.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: cfg.CloudAssociation.PublicKeyB64u, Lifetime: t.Context()}
+	var historicalID string
 	for _, fixture := range []struct {
 		meta *session.Meta
 		name string
 	}{{&local, "local history"}, {&cloud, "Cloud history"}} {
-		if _, err := svc.CreateThread(t.Context(), fixture.meta, fixture.name, "", "", ""); err != nil {
+		created, err := svc.CreateThread(t.Context(), fixture.meta, fixture.name, "", "", "")
+		if err != nil {
 			t.Fatal(err)
+		}
+		if fixture.meta == &cloud {
+			historicalID = created.ThreadID
 		}
 	}
 	cloud.CanWrite, cloud.CanExecute = false, false
-	before, err := svc.ListThreads(t.Context(), &cloud, 20, "")
-	if err != nil || len(before.Threads) != 1 {
-		t.Fatalf("before grant: %+v, %v", before, err)
-	}
-	if err := cfg.SetFlowerHistoryAudience(association.Binding.PublicID, 1); err != nil {
-		t.Fatal(err)
-	}
 	shared, err := svc.ListThreads(t.Context(), &cloud, 20, "")
 	if err != nil || len(shared.Threads) != 2 {
-		t.Fatalf("after grant: %+v, %v", shared, err)
+		t.Fatalf("member history: %+v, %v", shared, err)
 	}
 	localList, err := svc.ListThreads(t.Context(), &local, 20, "")
 	if err != nil || len(localList.Threads) != 1 {
@@ -356,7 +413,7 @@ func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 			seen[row.ThreadID] = true
 		}
 	}
-	if !seen[id] || !seen[before.Threads[0].ThreadID] {
+	if !seen[id] || !seen[historicalID] {
 		t.Fatalf("wrong live baseline: %v", seen)
 	}
 	if err := svc.RenameThread(t.Context(), &local, id, "updated locally"); err != nil {
@@ -454,7 +511,7 @@ func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 	if _, err := svc.ListThreads(t.Context(), &other, 1, first.NextCursor); err == nil {
 		t.Fatal("cursor survived reconnect")
 	}
-	cfg.FlowerHistoryAudience = nil
+	cfg.CloudAssociation.Enabled = false
 	if _, err := svc.FlowerReadRecords(t.Context(), &cloud, localList.Threads); !errors.Is(err, ErrFlowerReadThreadNotFound) {
 		t.Fatalf("stale projection after revocation: %v", err)
 	}

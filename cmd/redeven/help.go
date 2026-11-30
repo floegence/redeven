@@ -532,8 +532,6 @@ Commands:
   status     Inspect sanitized runtime status and available operation plans.
   diagnose   Inspect status plus runtime attach diagnostics.
   flower-scopes   Inspect a stopped Runtime's Flower settings ownership and counts.
-  flower-history-access   Manage the Cloud audience for local Flower history.
-  plugin-access   Manage the Cloud audience for installed Runtime plugins.
   stop       Stop a supported Local Environment Runtime.
   start      Return the structured start plan for an environment target.
   restart    Return the structured restart plan for an environment target.
@@ -857,10 +855,6 @@ func lookupHelpText(args []string) (string, bool) {
 		return envDiagnoseHelpText(), true
 	case "env flower-scopes":
 		return flowerScopeInventoryHelp, true
-	case "env flower-history-access":
-		return flowerHistoryAccessHelp, true
-	case "env plugin-access":
-		return pluginAccessHelp, true
 	case "env stop":
 		return envStopHelpText(), true
 	case "env start":

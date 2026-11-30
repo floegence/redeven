@@ -13,6 +13,7 @@ import (
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/testutil/cloudfixture"
 )
 
 func TestSupportedFloeAppsExcludeLegacyFlowerControlPlaneApp(t *testing.T) {
@@ -40,6 +41,7 @@ func TestSupportedFloeAppsExcludeLegacyFlowerControlPlaneApp(t *testing.T) {
 
 func TestGrantNotifyAcceptsValidRemoteSessionAndRegistersAccessGate(t *testing.T) {
 	gate := accessgate.New(accessgate.Options{Password: "secret"})
+	association := cloudfixture.Association("runtime-a", "env_test")
 
 	notify := session.GrantServerNotify{
 		GrantServer: &session.ChannelInitGrant{
@@ -55,7 +57,7 @@ func TestGrantNotifyAcceptsValidRemoteSessionAndRegistersAccessGate(t *testing.T
 			SessionKind:       "envapp_proxy",
 			UserPublicID:      "u_remote",
 			UserEmail:         "u_remote@example.test",
-			NamespacePublicID: "ns_remote",
+			NamespacePublicID: association.NamespacePublicID,
 			CanRead:           true,
 			CanWrite:          true,
 			CanExecute:        true,
@@ -71,9 +73,15 @@ func TestGrantNotifyAcceptsValidRemoteSessionAndRegistersAccessGate(t *testing.T
 	t.Cleanup(cancel)
 	a := &Agent{
 		cfg: &config.Config{
-			EnvironmentID:     "env_test",
-			AccessPointOrigin: "https://control.example.test",
-			PermissionPolicy:  defaultPermissionPolicyForAgentTest(t),
+			LocalEnvironmentPublicID: association.RuntimePublicID,
+			EnvironmentID:            association.Binding.EnvPublicID,
+			AccessPointOrigin:        association.RegionOrigin,
+			CloudID:                  association.CloudID,
+			CloudOrigin:              association.CloudOrigin,
+			CloudAssociation:         association,
+			CloudRoute:               &config.CloudRoute{Kind: config.CloudRouteDirect, Revision: 1},
+			BindingGeneration:        association.Binding.Generation,
+			PermissionPolicy:         defaultPermissionPolicyForAgentTest(t),
 		},
 		log:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 		sessions:   map[string]*activeSession{},
@@ -96,7 +104,7 @@ func TestGrantNotifyAcceptsValidRemoteSessionAndRegistersAccessGate(t *testing.T
 	if accepted == nil {
 		t.Fatalf("valid remote grant_server notify did not create an active session")
 	}
-	if accepted.meta.UserPublicID != "u_remote" || accepted.meta.NamespacePublicID != "ns_remote" {
+	if accepted.meta.UserPublicID != "u_remote" || accepted.meta.NamespacePublicID != association.NamespacePublicID {
 		t.Fatalf("remote session identity was not preserved: %#v", accepted.meta)
 	}
 	if accepted.meta.FloeApp != FloeAppRedevenAgent || accepted.meta.EndpointID != "env_test" {
@@ -104,6 +112,9 @@ func TestGrantNotifyAcceptsValidRemoteSessionAndRegistersAccessGate(t *testing.T
 	}
 	if status := gate.Status("ch_remote"); !status.PasswordRequired || status.Unlocked {
 		t.Fatalf("remote session should be registered in a locked access gate state: %#v", status)
+	}
+	if !a.cfg.CanReadRuntimeWorkspace(&accepted.meta) {
+		t.Fatal("registered member missing Runtime workspace identity")
 	}
 
 	// Exact duplicates are idempotent. A conflicting artifact for the same

@@ -137,14 +137,6 @@ export const enUS = {
   "pending": "Waiting for operation acceptance…",
   "rejected": "The operation could not be accepted. Review the connection and retry."
 },
-  flowerWorkspace: {
-    plugins: 'Share installed plugins with this namespace, subject to each member’s permissions',
-    title: 'Flower workspace access', audience: 'Cloud namespace: {namespace}',
-    scope: 'Applies to existing and future ordinary workspace chats. Private and dedicated chats are not shared.',
-    off: 'No shared access', read: 'Read chats', collaborate: 'Create and continue chats with write and execute permissions',
-    inactive: 'This binding is inactive. Existing access can only be removed.', checking: 'Checking workspace access…', saved: 'Access saved.',
-    changed: 'The binding or its access changed. Refresh before making another change.', unverified: 'Current access could not be verified. Refresh to check it.'
-  },
   cloudRoute: {
   "approval": "Cloud approval",
   "connection": "Cloud connection",

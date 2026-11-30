@@ -11,33 +11,12 @@ export type CloudRouteOperation = Readonly<{
   selection: CloudRouteSelection; state: 'awaiting_confirmation' | 'committed' | 'cancelled';
   expires_at_unix_ms: number; committed_route_revision?: number; reason_code?: string;
 }>;
-export type FlowerAccessMode = 'off' | 'read' | 'collaborate';
-export type FlowerWorkspaceAccess = Readonly<{
-  mode: FlowerAccessMode; plugins: boolean; version: string; can_grant: boolean; cloud_origin: string;
-  binding: Readonly<{public_id: string; generation: number; runtime_public_id: string; env_public_id: string; cloud_id: string; namespace_public_id: string; owner_kind: 'user' | 'namespace'; owner_public_id: string}>;
-}>;
 export type RuntimeCloudOperation =
-  | Readonly<{operation: 'get_workspace_access'}>
-  | Readonly<{operation: 'set_workspace_access'; expected_version: string; mode: FlowerAccessMode; plugins: boolean}>
   | Readonly<{operation: 'preflight'; operation_id: string; expected_route_revision: number; selection: CloudRouteSelection}>
   | Readonly<{operation: 'commit' | 'query' | 'cancel'; operation_id: string}>
   | Readonly<{operation: 'retry'; expected_association_revision: number}>;
 const record = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const positive = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
-const accessMode = (mode: unknown): mode is FlowerAccessMode => mode === 'off' || mode === 'read' || mode === 'collaborate';
-const accessVersion = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
-export function normalizeFlowerWorkspaceAccess(value: unknown): FlowerWorkspaceAccess | null {
-  const data = record(value), binding = record(data?.binding);
-  if (!data || !binding || Object.keys(data).some(key => !['binding','mode','plugins','version','can_grant','cloud_origin'].includes(key))
-    || Object.keys(binding).some(key => !['public_id','generation','runtime_public_id','env_public_id','cloud_id','namespace_public_id','owner_kind','owner_public_id'].includes(key))
-    || !accessMode(data.mode) || !accessVersion(data.version) || typeof data.can_grant !== 'boolean' || typeof data.plugins !== 'boolean'
-    || typeof data.cloud_origin !== 'string' || !positive(binding.generation)
-    || !['public_id','runtime_public_id','env_public_id','cloud_id','namespace_public_id','owner_public_id'].every(key => {
-      const id = binding[key]; return typeof id === 'string' && id.length > 0 && id.length <= 128 && id === id.trim();
-    }) || !(binding.owner_kind === 'user' || binding.owner_kind === 'namespace' && binding.owner_public_id === binding.namespace_public_id)) return null;
-  try { const url = new URL(data.cloud_origin); if (url.protocol !== 'https:' || url.origin !== data.cloud_origin) return null; } catch { return null; }
-  return data as FlowerWorkspaceAccess;
-}
 export function normalizeCloudRouteSelection(value: unknown): CloudRouteSelection | null {
   const v = record(value);
   if (!v || Object.keys(v).some(key => !['kind','attachment_id'].includes(key))) return null;
@@ -65,8 +44,6 @@ export function normalizeCloudRouteOperation(value: unknown): CloudRouteOperatio
 export function normalizeRuntimeCloudOperation(value: unknown): RuntimeCloudOperation | null {
   const v = record(value);
   if (!v) return null;
-  if (v.operation === 'get_workspace_access' && Object.keys(v).length === 1) return {operation: v.operation};
-  if (v.operation === 'set_workspace_access' && accessVersion(v.expected_version) && accessMode(v.mode) && typeof v.plugins === 'boolean' && Object.keys(v).length === 4) return {operation: v.operation, expected_version: v.expected_version, mode: v.mode, plugins: v.plugins};
   if (v.operation === 'retry' && positive(v.expected_association_revision) && Object.keys(v).every(key => ['operation','expected_association_revision'].includes(key))) return v as RuntimeCloudOperation;
   if (!/^[A-Za-z0-9_-]{43}$/u.test(String(v.operation_id))) return null;
   if (['commit','query','cancel'].includes(String(v.operation)) && Object.keys(v).every(key => ['operation','operation_id'].includes(key))) return v as RuntimeCloudOperation;

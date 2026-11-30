@@ -1,4 +1,4 @@
-import {normalizeRuntimeCloudStatus, normalizeCloudRouteOperation, normalizeFlowerWorkspaceAccess, type RuntimeCloudOperation} from '../shared/runtimeCloud';
+import {normalizeRuntimeCloudStatus, normalizeCloudRouteOperation, type RuntimeCloudOperation} from '../shared/runtimeCloud';
 import { normalizeGatewayJoinPreview, type GatewayJoinPreview, type GatewayPreviewInput, type GatewayAttachmentStatus, type GatewayAttachmentSnapshot, type GatewayAttachmentOperation } from '../shared/gatewayJoin';
 import { parseSecurityResult, type SecurityRequest, type SecurityResult } from '../shared/runtimeSecurity';
 import http from 'node:http';
@@ -33,7 +33,6 @@ type RuntimeControlEnvelope = Readonly<{
 }>;
 
 type RuntimeControlServiceRoute =
-  | 'v2/cloud/flower-workspace'
   | 'v2/cloud/retry' | 'v2/cloud/route/preflight' | 'v2/cloud/route/commit' | `v2/cloud/route/operations/${string}`
   | 'v2/gateway/preview'
   | 'v2/gateway/join'
@@ -370,13 +369,6 @@ export async function preflightTessivenSource(endpoint: DesktopRuntimeControlEnd
 }
 
 export async function manageRuntimeCloud(endpoint: DesktopRuntimeControlEndpoint, request: RuntimeCloudOperation) {
- if (request.operation === 'get_workspace_access' || request.operation === 'set_workspace_access') {
-  const response = await requestRuntimeControl(endpoint, 'v2/cloud/flower-workspace', request.operation === 'get_workspace_access'
-    ? {method: 'GET'} : {method: 'POST', body: {expected_version: request.expected_version, mode: request.mode, plugins: request.plugins}});
-  const access = normalizeFlowerWorkspaceAccess(response.data);
-  if (!access || request.operation === 'set_workspace_access' && (access.mode !== request.mode || access.plugins !== request.plugins)) throw new RuntimeControlError('FLOWER_ACCESS_INVALID_RESPONSE', 'Refresh to verify the current workspace access.');
-  return {flower_workspace_access: access};
- }
  const path: RuntimeControlServiceRoute = request.operation === 'query' || request.operation === 'cancel' ? `v2/cloud/route/operations/${request.operation_id}` : request.operation === 'retry' ? 'v2/cloud/retry' : `v2/cloud/route/${request.operation}`;
  const body = request.operation === 'preflight' ? {operation_id: request.operation_id, expected_route_revision: request.expected_route_revision, selection: request.selection} : request.operation === 'commit' ? {operation_id: request.operation_id, confirmed: true} : request.operation === 'retry' ? {expected_association_revision: request.expected_association_revision} : undefined;
  const response = await requestRuntimeControl(endpoint, path, {method: request.operation === 'query' ? 'GET' : request.operation === 'cancel' ? 'DELETE' : 'POST', ...(body ? {body} : {}), timeoutMs: 30000});

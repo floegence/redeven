@@ -173,7 +173,6 @@ func (s *runtimeControlServer) routes() http.Handler {
 	mux.HandleFunc("/v2/tessiven/resources", s.handleTessivenTarget)
 	mux.HandleFunc("/v2/cloud-link", s.handleCloudLink)
 	mux.HandleFunc("/v2/cloud/retry", s.handleCloudRetry)
-	mux.HandleFunc("/v2/cloud/flower-workspace", s.handleFlowerWorkspaceAccess)
 	mux.HandleFunc("/v2/cloud/route/preflight", s.handleCloudRoutePreflight)
 	mux.HandleFunc("/v2/cloud/route/commit", s.handleCloudRouteCommit)
 	mux.HandleFunc("/v2/cloud/route/operations/{operationId}", s.handleCloudRouteOperation)

@@ -39,10 +39,7 @@ func selectPluginStorageOwner(runtimeID, recordedRuntime, recordedHash string, p
 }
 
 func (owner pluginStorageOwner) sessionContext(channel string, meta *session.Meta, cfg *config.Config) (sessionctx.Context, error) {
-	if cfg == nil || cfg.LocalEnvironmentPublicID != owner.runtimeID || owner.ownerHash == "" || !cfg.CanAccessRuntimePlugins(meta) {
-		return sessionctx.Context{}, sessionctx.ErrSessionRequired
-	}
-	if !meta.LocalAppSession && (meta.CloudSession == nil || meta.CloudSession.Issuer != cfg.CloudOrigin || meta.CloudSession.Lifetime == nil || meta.CloudSession.Lifetime.Err() != nil) {
+	if cfg == nil || cfg.LocalEnvironmentPublicID != owner.runtimeID || owner.ownerHash == "" || !cfg.CanReadRuntimeWorkspace(meta) {
 		return sessionctx.Context{}, sessionctx.ErrSessionRequired
 	}
 	return owner.sessionIdentity(channel, meta)

@@ -7,6 +7,7 @@ import { requestRuntimeFlowerHTTP } from './runtimeFlowerHTTP';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DesktopRuntimeControlEndpoint } from '../shared/runtimeControl';
+import { normalizeRuntimeCloudOperation } from '../shared/runtimeCloud';
 import {
   connectCloudLink,
   manageRuntimeGateway,
@@ -163,24 +164,9 @@ describe('runtimeControlClient', () => {
     expect(JSON.parse(server.bodies[2]!)).toEqual({operation_id:operationID,confirmed:true});
   });
 
-  it('reads workspace access on the owner channel and writes only against its preview', async () => {
-    const preview = {version: 'a'.repeat(64), mode: 'read', plugins: false, can_grant: true, cloud_origin: 'https://cloud.example', binding: {
-      public_id: 'binding', namespace_public_id: 'team', owner_kind: 'namespace', owner_public_id: 'team', cloud_id: 'cloud', runtime_public_id: 'runtime', env_public_id: 'env', generation: 7}};
-    let reply: unknown = preview;
-    const server = await startServer((_request, _body, response) => { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ok: true, data: reply})); });
-    const control = endpoint(server.origin);
-    expect(await manageRuntimeCloud(control, {operation: 'get_workspace_access'})).toEqual({flower_workspace_access: preview});
-    const write = {operation: 'set_workspace_access', mode: 'off', plugins: true, expected_version: preview.version} as const;
-    await expect(manageRuntimeCloud(control, write)).rejects.toMatchObject({code: 'FLOWER_ACCESS_INVALID_RESPONSE'});
-    reply = {...preview, mode: 'off', plugins: true, version: 'b'.repeat(64)};
-    expect(await manageRuntimeCloud(control, write)).toEqual({flower_workspace_access: reply});
-    expect(JSON.parse(server.bodies[2]!)).toEqual({mode: 'off', plugins: true, expected_version: preview.version});
-    expect(server.requests.map(entry => entry.method)).toEqual(['GET', 'POST', 'POST']);
-    expect(server.requests.every(entry => entry.url === '/v2/cloud/flower-workspace' && entry.headers.authorization === 'Bearer runtime-control-token')).toBe(true);
-    for (const invalid of [{...preview, version: ''}, {...preview, private_key: 'unexpected'}, {...preview, binding: {...preview.binding, generation: 0}}]) {
-      reply = invalid;
-      await expect(manageRuntimeCloud(control, {operation: 'get_workspace_access'})).rejects.toMatchObject({code: 'FLOWER_ACCESS_INVALID_RESPONSE'});
-    }
+  it('rejects removed workspace sharing operations', () => {
+    expect(normalizeRuntimeCloudOperation({operation:'get_workspace_access'})).toBeNull();
+    expect(normalizeRuntimeCloudOperation({operation:'set_workspace_access',mode:'collaborate',plugins:true,expected_version:'a'.repeat(64)})).toBeNull();
   });
 
   it('reads and saves server access only with the private control credential', async () => {

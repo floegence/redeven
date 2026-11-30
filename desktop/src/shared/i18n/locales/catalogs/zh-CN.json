@@ -4153,11 +4153,6 @@
     "restart": "重启",
     "update": "升级"
   },
-  "flowerWorkspace": {
-    "plugins": "与此命名空间共享已安装的插件。成员只能按各自的权限使用和管理插件。",
-    "title": "Flower 工作区访问权限", "audience": "Cloud 命名空间：{namespace}", "scope": "适用于已有及今后创建的普通工作区聊天。私人聊天和专用聊天不共享。",
-    "off": "不共享", "read": "允许阅读聊天", "collaborate": "有写入和执行权限的成员可创建和继续聊天", "inactive": "此绑定未生效，只能撤销已有授权。", "checking": "正在核实工作区权限…", "saved": "访问权限已保存。", "changed": "绑定或授权已更改。请刷新后再修改。", "unverified": "无法确认当前权限，请刷新核实。"
-  },
   "cloudRoute": {
     "approval": "云端批准",
     "connection": "云端连接",

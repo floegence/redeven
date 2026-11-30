@@ -21,7 +21,7 @@ func TestPluginOwnerUsesVerifiedRuntimeAndPreservesPrivateSubjects(t *testing.T)
 	cloud := &session.Meta{ChannelID: "cloud", EndpointID: cfg.EnvironmentID, NamespacePublicID: association.NamespacePublicID, CloudBinding: association.Binding.BindingFence, UserPublicID: "member", CanRead: true}
 	lifetime, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	cloud.CloudSession = &session.CloudSessionLease{Lifetime: lifetime, Issuer: association.CloudOrigin}
+	cloud.CloudSession = &session.CloudSessionLease{Lifetime: lifetime, Issuer: association.CloudOrigin, BindingPublicKey: association.PublicKeyB64u}
 	legacy := hashID("env", local.EndpointID)
 	storage, err := selectPluginStorageOwner(cfg.LocalEnvironmentPublicID, "", "", []string{legacy})
 	if err != nil || storage.ownerHash != legacy {
@@ -31,19 +31,13 @@ func TestPluginOwnerUsesVerifiedRuntimeAndPreservesPrivateSubjects(t *testing.T)
 	if err != nil || first.OwnerUserHash != hashID("user", local.UserPublicID) {
 		t.Fatalf("local subject: %+v, %v", first, err)
 	}
-	if _, err := storage.sessionContext(cloud.ChannelID, cloud, cfg); !errors.Is(err, sessionctx.ErrSessionRequired) {
-		t.Fatalf("ungranted binding: %v", err)
-	}
-	if err := cfg.SetPluginAudience(cloud.CloudBinding.PublicID, cloud.CloudBinding.Generation); err != nil {
-		t.Fatal(err)
-	}
 	second, err := storage.sessionContext(cloud.ChannelID, cloud, cfg)
 	if err != nil || second.OwnerEnvHash != first.OwnerEnvHash || second.OwnerUserHash == first.OwnerUserHash || second.SessionChannelIDHash == first.SessionChannelIDHash || second.OwnerSessionHash == first.OwnerSessionHash {
 		t.Fatalf("Cloud owner scope: %+v, %v", second, err)
 	}
-	cfg.PluginAudience = nil
+	cloud.CanRead = false
 	if _, err := storage.sessionContext(cloud.ChannelID, cloud, cfg); !errors.Is(err, sessionctx.ErrSessionRequired) {
-		t.Fatalf("withdrawn audience: %v", err)
+		t.Fatalf("withdrawn read permission: %v", err)
 	}
 	cancel()
 	closed, err := storage.sessionIdentity(cloud.ChannelID, cloud)

@@ -3,7 +3,7 @@ type: Storage Contract
 title: Flower storage ownership and migrations
 tags: [ai, storage, sqlite, migrations, floret]
 lifecycle: contract
-reviewed_at: "2026-11-29"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
@@ -37,13 +37,11 @@ Product 11→12 adds bounded provider/model/RunOptions to admission authority fo
 
 Use `redeven env flower-scopes --state-root PATH` on a stopped Runtime to inspect a verified v17 or newer supported product settings store without upgrading it. The JSON report identifies the configured persistent Runtime and counts settings and root candidates per original endpoint and namespace. Dedicated threads can contribute to the candidate count. Inspection uses the Runtime lock and the product schema verifier. Missing or unsupported stores report an error.
 
-`redeven env flower-history-access --state-root PATH` shows the Cloud binding and audiences for ordinary local roots. On a stopped Runtime, `--grant BINDING_ID --generation N` grants read access for that exact binding. With `--workspace`, members who also have read, write and execute permissions may create and continue ordinary workspace conversations. A new read grant downgrades a workspace grant; `--revoke` removes both. Rebinding or expiry invalidates either grant. Historical Cloud namespaces retain their ownership. Neither grant maps personal identities or includes automation, plugin-managed or canvas conversations.
+Ordinary workspace chats belong to the Runtime, not its entry route. Members of its current approved Cloud binding can read the same ordinary roots as direct and Gateway users with effective read permission. Creating or continuing one also requires write and execute. Membership is verified against the live channel, binding generation, issuer and identity key. Historical Cloud namespaces retain their ownership; automation, plugin-managed and canvas conversations keep their scopes. This does not link personal identities.
 
 Workspace collaboration uses the local catalog partition, not the acting endpoint, for settings and disposable files. Each turn retains its submitting user, endpoint and channel. Restoring shared execution requires the matching live channel and current workspace authority. Committed attachments require canonical item membership and a retained thread reference; staged uploads and their capabilities remain private. A fork retains the source's authenticated references before publishing its settings. Read access alone exposes neither pending inputs, approvals, live tool previews nor the working directory. Cursors and history observers are bound to the viewing channel.
 
 `sqliteutil` owns WAL-aware read-only preflight, integrity and complete product/read-state snapshots; no creation/migration on inspection. Owners migrate transactionally without full startup snapshots. [Recovery](flower-backup-and-recovery.md) handles admitted replacements and retired backups.
-
-In Desktop, the host manages the same grant on a running Runtime under its Cloud connection. The private control channel returns the verified binding and an opaque settings version. Saving compares that version inside the configuration transaction; an old preview cannot update a replacement binding or overwrite a later decision, even if the mode has since returned to the same value. An inactive binding cannot gain access. Changing access closes that binding's existing Cloud sessions, leaving local and Gateway access intact. Refresh after an unknown result; never automatically replay the write.
 
 Every shared model request and authorized tool effect requires current workspace authority at execution admission. In-flight admissions inherit cancellation from the exact authenticated Cloud session as well as their caller and host run; a replacement channel cannot revive them. The session lifetime is process-local, never a serialized grant.
 

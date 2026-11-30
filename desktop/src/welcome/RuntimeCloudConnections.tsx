@@ -1,5 +1,4 @@
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
-import { FlowerWorkspaceAccessSettings } from './FlowerWorkspaceAccessSettings';
 import { type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import {Button, Select} from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, Cloud, ExternalLink, Monitor } from '@floegence/floe-webapp-core/icons';
@@ -31,7 +30,7 @@ export function RuntimeCloudConnections(props: Readonly<{
    return `${normalizeControlPlaneOrigin(cloud_origin)}/environments/${encodeURIComponent(environmentID)}/access`;
   } catch { return undefined; }
  });
- const [page, setPage] = createSignal<'overview' | 'route' | 'disconnect' | 'workspace'>('overview');
+ const [page, setPage] = createSignal<'overview' | 'route' | 'disconnect'>('overview');
  const [sessionKey, setSessionKey] = createSignal('');
  const [authorityRevoked, setAuthorityRevoked] = createSignal(false);
  const [sessionTarget, setSessionTarget] = createSignal(props.targetID);
@@ -72,9 +71,6 @@ export function RuntimeCloudConnections(props: Readonly<{
   if (open()) { setAuthorityRevoked(true); setBusy(false); return; }
   setSessionTarget(props.targetID); setSessionKey(key); loadStored(key);
  }));
- createEffect(on([() => props.binding.binding_generation, () => props.binding.local_environment_public_id], () => {
-  if (open() && page() === 'workspace') setAuthorityRevoked(true);
- }, {defer: true}));
  function remember(id: string) {
   window.localStorage.setItem(sessionKey(),id);
   setPending(id);
@@ -171,7 +167,7 @@ export function RuntimeCloudConnections(props: Readonly<{
    <span class="redeven-cloud-connection-trigger"><span>{summary()}</span><ChevronRight aria-hidden="true"/></span>
   </button>
   <Dialog open={open()} onOpenChange={changeOpen} presentation="side-drawer" drawerSide="right" class="redeven-runtime-cloud-drawer"
-   title={page() === 'workspace' ? t('flowerWorkspace.title') : page() === 'route' ? t('cloudRoute.change') : page() === 'disconnect' ? t('cloudRoute.cancelIntent') : t('environmentCenter.providerFilter')} closeLabel={t('common.close')}>
+   title={page() === 'route' ? t('cloudRoute.change') : page() === 'disconnect' ? t('cloudRoute.cancelIntent') : t('environmentCenter.providerFilter')} closeLabel={t('common.close')}>
    <div class="space-y-4">
     <p class="flex items-center gap-2 break-all text-sm text-muted-foreground"><Monitor class="size-4 shrink-0" aria-hidden="true"/>{props.runtimeLabel}</p>
     <Show when={invalid()}><p role="alert" class="text-warning">{t('interactionContinuity.unavailable')}</p><Button variant="outline" disabled={props.available === false || busy()} onClick={() => { if (props.available !== false && !busy()) { generation++; setAuthorityRevoked(false); setSessionTarget(props.targetID); setSessionKey(storageKey()); loadStored(storageKey()); if (page() === 'disconnect') setPage('overview'); } }}>{t('interactionContinuity.revalidate')}</Button></Show>
@@ -188,9 +184,6 @@ export function RuntimeCloudConnections(props: Readonly<{
        <Show when={approvalURL()}>{url => <Button size="sm" variant="ghost" disabled={invalid()} title={url()} onClick={() => { if (!invalid()) props.openInBrowser(url()); }}>{t('cloudRoute.manageApproval')}<ExternalLink class="size-3.5" aria-hidden="true"/></Button>}</Show>
       </div></div>
       <Show when={status().reason_code}><p class="break-all text-xs text-muted-foreground">{status().reason_code}</p></Show>
-      <Show when={props.binding.binding_generation && props.binding.local_environment_public_id && props.binding.env_public_id && props.binding.cloud_id}>
-       <Button variant="outline" disabled={invalid() || busy()} onClick={() => setPage('workspace')}>{t('flowerWorkspace.title')}<ChevronRight class="size-3.5" aria-hidden="true"/></Button>
-      </Show>
       <Show when={status().next_attempt_at_unix_ms}>{time => <p class="text-xs text-muted-foreground">{t('cloudRoute.nextAttempt', {time:props.i18n.formatDateTime(time(), {timeStyle:'medium'})})}</p>}</Show>
       <Show when={!['approved','pending','revoked'].includes(status().approval_state)}><p class="text-sm text-muted-foreground">{t('cloudRoute.reauthorizeHelp')}</p></Show>
       <div class="flex flex-wrap justify-between gap-2 border-t border-border pt-3">
@@ -203,7 +196,6 @@ export function RuntimeCloudConnections(props: Readonly<{
      <div class="flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={busy()} onClick={() => setPage('overview')}>{t('common.cancel')}</Button><Button variant="destructive" disabled={busy() || invalid() || !cloud()?.enabled} onClick={() => void disconnect()}>{t('cloudRoute.cancelIntent')}</Button></div>
     </Show>
     <Show when={error()}><p role="alert" class="text-error">{error()}</p></Show>
-    <Show when={open() && page() === 'workspace' && !invalid()}><FlowerWorkspaceAccessSettings targetID={sessionTarget()} binding={props.binding} i18n={props.i18n} onBack={() => setPage('overview')}/></Show>
     <Show when={page() === 'route'}>
     <p>{t('cloudRoute.impact')}</p>
     <label class="block space-y-2"><span>{t('cloudRoute.selected')}</span>
