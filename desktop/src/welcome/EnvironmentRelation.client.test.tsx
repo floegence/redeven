@@ -468,7 +468,8 @@ describe('linked environment owner interactions', () => {
     expect(perform.mock.calls.filter(([request]) => request.kind === 'manage_runtime_gateway' && request.operation === 'status')).toHaveLength(1);
     button(resumed, 'Connect and continue').click(); await settle();
     expect(resumed.querySelector('[data-gateway-step]')?.getAttribute('data-gateway-step')).toBe('2');
-    expect(button(resumed, 'Verify').disabled).toBe(false);
+    const notice = openTargetFeedback(resumed, createDesktopI18n('en-US').t('gatewayJoin.changed'));
+    expect(button(notice, 'Verify').disabled).toBe(false);
     expect(button(resumed, 'Confirm and enable').disabled).toBe(true);
   });
   it.each([0, 1])('disables Gateway submission for busy Runtime owner from perspective %s while keeping settings available', async perspective => {

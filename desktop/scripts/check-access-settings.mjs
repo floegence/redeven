@@ -301,8 +301,11 @@ try {
   await button('security.copy').click();
   await button('security.copied').waitFor();
   assert.equal((await page.evaluate(() => navigator.clipboard.readText())).split('\n').length, 8);
-  await capture('recovery-codes-ocean'); await dialog.getByText(t('security.saved'), { exact: true }).click();
-  assert.equal(await dialog.getByRole('checkbox', { name: t('security.saved'), exact: true }).isChecked(), true); await button('security.enable').click();
+  await capture('recovery-codes-ocean');
+  const savedCodes = dialog.getByRole('checkbox', { name: t('security.saved'), exact: true });
+  await dialog.locator('label').filter({ hasText: t('security.saved') }).click();
+  assert.equal(await savedCodes.isChecked(), true);
+  await button('security.enable').click();
   assert.equal(await page.evaluate(() => window.accessFixture.security.enabled), true);
   report.cases.push('inline-enrollment-and-explicit-recovery-confirmation');
 

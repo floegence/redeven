@@ -396,8 +396,11 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
   }
   onMount(() => { if (props.embedded) openDialog(); });
   let feedbackOwner: HTMLElement | undefined;
+  const stalePreview = () => currentStep() === 2 && !joined() && !uncertainGateway() && preview() && (previewInvalidated() || preview()!.expires_at_unix_ms <= now());
+  const feedbackError = () => error() || statusError() || (stalePreview() ? text(preview()!.expires_at_unix_ms <= now() ? 'gatewayJoin.expired' : 'gatewayJoin.changed') : '');
   const feedback = () => <DesktopTargetFeedback i18n={props.i18n} unavailable={props.targetUnavailable}
-    error={error() || statusError()} restoreFocus={() => feedbackOwner}
+    error={feedbackError()} restoreFocus={() => feedbackOwner}
+    errorActions={stalePreview() && <Button variant="outline" size="sm" disabled={busy() || blocked() || connectionLost()} onClick={() => void verify()}>{text('gatewayJoin.verify')}</Button>}
     entries={props.preparationError && props.preparationError !== error() && props.preparationError !== statusError() && !(props.targetUnavailable && props.preparationError === text('interactionContinuity.unavailable'))
       ? [{ id: 'preparation', severity: 'error', summary: props.preparationError }] : []} />;
   const formBody = () => <div class="redeven-gateway-join-layout" data-gateway-step={props.wizard ? currentStep() : undefined}>
@@ -517,7 +520,6 @@ export function RuntimeGatewayJoinPanel(props: Readonly<{
         <Show when={preview() && (!props.wizard || currentStep() === 2)} fallback={<Button class="cursor-pointer whitespace-nowrap" disabled={busy() || blocked() || connectionLost() || !effectiveAddress() || !code().trim()} onClick={() => void verify()}><StableText reserve={[text('gatewayJoin.verify'),text('gatewayJoin.verifying')]}>{text(pending() === 'verifying' ? 'gatewayJoin.verifying' : 'gatewayJoin.verify')}</StableText></Button>}>
           <Button ref={confirmButton} class="cursor-pointer whitespace-nowrap" disabled={busy() || blocked() || connectionLost() || previewInvalidated() || preview()!.expires_at_unix_ms <= now()} onClick={() => void act(purpose())}>{text('gatewayJoin.confirmEnable')}</Button>
         </Show>
-        <Show when={preview() && (previewInvalidated() || preview()!.expires_at_unix_ms <= now())}><Button variant="outline" disabled={busy() || blocked() || connectionLost()} onClick={() => void verify()}>{text('gatewayJoin.verify')}</Button></Show>
       </div></Show>
     </div>
     <div class="redeven-gateway-join-actions">

@@ -6,6 +6,7 @@ import { render } from 'solid-js/web';
 import { RuntimeGatewayJoinPanel } from './RuntimeGatewayJoinPanel';
 import { createDesktopI18n } from '../shared/i18n';
 import { controlText } from '../testSupport/controlText';
+import { openTargetFeedback } from '../testSupport/openTargetFeedback';
 import type { GatewayJoinPreview, GatewayAttachmentSnapshot } from '../shared/gatewayJoin';
 import type { DesktopLauncherActionResult } from '../shared/desktopLauncherIPC';
 import type { DesktopGatewaySource } from '../shared/desktopGateway';
@@ -191,7 +192,19 @@ describe('Runtime Gateway address and code interaction',()=>{
   expect(document.body.textContent).not.toContain(preview.gateway_name);expect(button(i18n.t('gatewayJoin.verify'))).toBeDefined();
  });
  it('invalidates verification when the target changes',async()=>{
-  const perform=vi.fn().mockResolvedValue({ok:true}).mockResolvedValueOnce(status(gatewaySnapshot())).mockResolvedValueOnce(verified()).mockResolvedValue(status(gatewaySnapshot()));const {setTarget}=mount(perform);await settle();button(i18n.t('gatewayJoin.verify')).click();await settle();setTarget('ssh:other');await settle();expect(document.body.textContent).toContain(preview.gateway_name);expect(button(i18n.t('gatewayJoin.confirmEnable')).disabled).toBe(true);expect(button(i18n.t('gatewayJoin.verify')).disabled).toBe(false);
+  const perform=vi.fn().mockResolvedValueOnce(status(gatewaySnapshot())).mockResolvedValue(verified());
+  const {setTarget}=mount(perform); await settle(); button(i18n.t('gatewayJoin.verify')).click(); await settle();
+  const confirm = button(i18n.t('gatewayJoin.confirmEnable'));
+  setTarget('ssh:other'); await settle();
+  expect(document.body.textContent).toContain(preview.gateway_name); expect(confirm.disabled).toBe(true);
+  expect(confirm.parentElement!.querySelectorAll('button')).toHaveLength(1);
+  const details = openTargetFeedback(document, i18n.t('gatewayJoin.changed'));
+  const verify = button(i18n.t('gatewayJoin.verify'));
+  expect(details.contains(verify)).toBe(true); expect(verify.disabled).toBe(false);
+  const operations = () => perform.mock.calls.map(([request]) => request.operation ?? request.kind);
+  expect(operations()).toEqual(['status', 'preview', 'close_runtime_gateway']);
+  verify.click(); await settle();
+  expect(operations()).toEqual(['status', 'preview', 'close_runtime_gateway', 'preview']);
  });
  it.each([['GATEWAY_INVITATION_EXPIRED','expired'],['GATEWAY_INVITATION_USED','used'],['GATEWAY_UNREACHABLE','unreachable'],['GATEWAY_IDENTITY_FAILED','identityFailed'],['INVITATION_AUTHENTICATION_FAILED','invalid']] as const)('preserves input and explains %s',async(error,key)=>{
   const perform=vi.fn().mockResolvedValue({ok:true}).mockResolvedValueOnce(status(gatewaySnapshot())).mockResolvedValue({ok:false,code:'gateway_attachment_failed',gateway_error_code:error});mount(perform);await settle();button(i18n.t('gatewayJoin.verify')).click();await settle();expect(document.querySelector('[role="alert"]')?.textContent).toBe(i18n.t(`gatewayJoin.${key}`));expect(document.querySelectorAll('input')[1]?.value).toBe('123456789ABCDEFGHJKMNPQRSTV');

@@ -263,6 +263,16 @@ try {
      assert.equal(await entry.isDisabled(),false);await entry.click();
      const dialog=page.getByRole('dialog');await dialog.waitFor();
      await dialog.locator('[data-gateway-preparation="not_started"]').waitFor();
+     async function inspectFeedback(key, action) {
+      const message=i18n.t(key);
+      const trigger=dialog.getByRole('button',{name:message});
+      await trigger.click();
+      const details=page.locator(`[id=${JSON.stringify(await trigger.getAttribute('aria-controls'))}]`);
+      await details.getByText(message,{exact:true}).waitFor();
+      if(action) await details.getByRole('button',{name:i18n.t(action),exact:true}).click();
+      else await page.keyboard.press('Escape');
+      await details.waitFor({state:'detached'});
+     }
      assert.equal(await dialog.getByRole('button',{name:i18n.t('gatewayJoin.startAndContinue'),exact:true})
       .evaluate(button=>!!button.closest('.redeven-gateway-connect-stage')),true,'preparation stays with its guidance');
      const initialLayout=await wizardLayout(dialog);
@@ -354,15 +364,14 @@ try {
       await dialog.getByRole('status').first().waitFor();
       await assertStableWizard(dialog,initialLayout,`${state} pending`);
       await releaseAction(page);
-      await dialog.getByText(i18n.t('gatewayJoin.recoveryFailed'),{exact:true}).waitFor();
+      await inspectFeedback('gatewayJoin.recoveryFailed');
       await assertStableWizard(dialog,initialLayout,`${state} failure`);
       assert.equal(await inputs.nth(0).inputValue(),'https://office.example:7443');
       assert.equal(await inputs.nth(1).inputValue(),'DRAFT-CODE');
       assert.equal(await dialog.locator('.redeven-gateway-join-summary').textContent().then(text=>text.includes('Office')),true);
       await page.evaluate(()=>{window.gatewayAcceptanceFailRecovery=false;});
       await dialog.getByRole('button',{name:i18n.t(key),exact:true}).click();
-      await dialog.getByRole('button',{name:i18n.t('gatewayJoin.verify'),exact:true}).waitFor();
-      await dialog.getByRole('button',{name:i18n.t('gatewayJoin.verify'),exact:true}).click();
+      await inspectFeedback('gatewayJoin.changed','gatewayJoin.verify');
       await dialog.getByRole('button',{name:i18n.t('gatewayJoin.confirmEnable'),exact:true}).waitFor();
       await assertStableWizard(dialog,initialLayout,`${state} recovery`);
      }
@@ -400,7 +409,7 @@ try {
      await page.screenshot({path:`${output}/${locale}-${width}-${kind}-connect.png`});
      await page.evaluate(()=>{window.gatewayAcceptanceFailConnection=true;});
      await dialog.getByRole('button',{name:i18n.t('gatewayJoin.connectAndContinue'),exact:true}).click();
-     await dialog.getByText(i18n.t('gatewayJoin.connectFailed'),{exact:true}).waitFor();
+     await inspectFeedback('gatewayJoin.connectFailed');
      await assertStableWizard(dialog,initialLayout,'connection failure');
      assert.equal(await dialog.locator('[data-gateway-step]').getAttribute('data-gateway-step'),'0');
      assert.equal(await inputs.nth(0).isVisible(),false);
