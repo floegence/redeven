@@ -107,6 +107,23 @@ it('keeps transient pointer visits off the full-title layout path when selecting
   }
 });
 
+it('skips offscreen conversation cards and restores their geometry and controls on scroll', async () => {
+  const rows = Array.from({length: 200}, (_, index) => item(`history-${index}`, '/', index));
+  const {host} = mount(undefined, undefined, undefined, copy, true, rows);
+  const cards = host.querySelectorAll<HTMLElement>('[data-flower-thread-card]');
+  expect(cards.length).toBe(rows.length);
+  const last = cards[cards.length - 1];
+  const button = last.querySelector<HTMLButtonElement>('.flower-thread-card-select-button')!;
+  await expect.poll(() => button.checkVisibility({contentVisibilityAuto: true})).toBe(false);
+  const height = last.getBoundingClientRect().height;
+  expect(height).toBeGreaterThan(0);
+  last.scrollIntoView({block: 'center'});
+  await expect.poll(() => button.checkVisibility({contentVisibilityAuto: true})).toBe(true);
+  expect(last.getBoundingClientRect().height).toBeCloseTo(height, 0);
+  button.focus();
+  expect(document.activeElement).toBe(button);
+});
+
 it('reveals only overflowing titles for pointer and keyboard without changing row geometry', async () => {
   const title = 'Search filters and removable labels interaction prototype';
   const {host} = mount(undefined, undefined, undefined, copy, false, [{...item('single', '/', 1, true), title}]);

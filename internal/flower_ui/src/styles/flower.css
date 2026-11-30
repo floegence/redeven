@@ -8444,6 +8444,11 @@ button.flower-chat-md-link {
   color: var(--flower-thread-rail-foreground);
 }
 
+.flower-thread-card:not([data-flower-thread-drop], [data-flower-thread-dragging], [data-flower-thread-exiting]) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(--floe-row-height);
+}
+
 .flower-thread-card:hover {
   transition: background-color 120ms ease;
   background: color-mix(in srgb, var(--flower-thread-rail-accent) 72%, transparent);
