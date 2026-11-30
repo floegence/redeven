@@ -999,7 +999,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     outboxOperations.clear();
 		transportOutbox().dispose();
 	});
-	const threads = createMemo<readonly FlowerThreadSnapshot[]>((previous) => retainEqualValue(previous, [...threadCache().summaries.values()].filter(thread => !thread.tessiven_canvas_id)));
+	const threadSummaries = createMemo(() => threadCache().summaries);
+	const threads = createMemo<readonly FlowerThreadSnapshot[]>((previous) => retainEqualValue(previous, [...threadSummaries().values()].filter(thread => !thread.tessiven_canvas_id)));
   // The rail may acknowledge navigation before committing the expensive conversation projection.
   const [pendingThreadSelection, setPendingThreadSelection] = createSignal('');
   const activeThreadID = () => pendingThreadSelection() || selectedThreadID();

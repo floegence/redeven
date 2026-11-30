@@ -435,11 +435,11 @@ function createCache(
     // the displayed thread or outrank previously visited conversations.
     next.set(id, { view: initializedView, runtime, invalidated: invalidated && runtimeState !== 'accepted', observation: runtimeState === 'accepted' && options?.observation || views.get(id)?.observation, retainedBytes: undefined, usedAt: views.get(id)?.usedAt ?? (id === selectedId || retainedIDs.has(id) ? clock + 1 : 0) });
     pruneDetails(next, selectedId, retainedIDs, reads);
-    const summary = new Map(summaries);
     const metadata = options?.preserveSummary && currentSummary
       ? mergeNewerSummaryMetadata(currentSummary, mergedView.thread)
       : mergeNewerSummaryMetadata(mergedView.thread, currentSummary ?? mergedView.thread);
-    summary.set(id, retainEqualValue(currentSummary, summaryOnly({ ...metadata, ...acceptedTitle })));
+    const updatedSummary = retainEqualValue(currentSummary, summaryOnly({ ...metadata, ...acceptedTitle }));
+    const summary = updatedSummary === currentSummary ? summaries : new Map(summaries).set(id, updatedSummary);
     let acceptedCache = createCache(selectedId, summary, next, clock + 1, reads, retainedIDs);
     const observations: FlowerRuntimeCurrentView[] = [];
     if (runtimeState === 'accepted' && options?.current) {

@@ -33,6 +33,16 @@ function receive(
 }
 
 describe('ThreadCache', () => {
+  it('preserves the rail snapshot on a newer detail-only publication', () => {
+    const initial = view('selected', 1, 'progress');
+    const cache = receive(createThreadCache(), initial).select('selected');
+    const detail = { ...initial, version: 2, thread: { ...initial.thread, messages: [{ ...initial.thread.messages[0], content: 'delivered' }] } };
+    const next = receive(cache, detail);
+    expect(next.views.get('selected')?.thread.messages[0].content).toBe('delivered');
+    expect(next.summaries.get('selected')).toBe(cache.summaries.get('selected'));
+    expect(next.summaries).toBe(cache.summaries);
+  });
+
   it('accepts the first live change at watermark zero and fences that same watermark after reconnect', () => {
     const observation = { observerID: 'reader', epoch: 1, revision: 1, slot: 'root' as const };
     const current: FlowerRuntimeCurrentView = { thread_id: 'root', view_version: 0, activity: 'idle', items: [],
