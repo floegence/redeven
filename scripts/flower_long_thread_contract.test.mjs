@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { qualificationItemPositions } from './qualify_flower_content.mjs';
+
+test('locates the turn outline and its nested sequence using their respective identities', () => {
+  const position = qualificationItemPositions(['user','assistant','thinking','assistant','tool','thinking'].map((kind, index) => ({ id: `item-${index}`, kind, turn_id: 'turn-1' })));
+  assert.equal(position('process', 'turn-1'), 1);
+  assert.equal(position('sequence', 'item-4'), 4);
+  assert.equal(position('item', 'item-5'), 5);
+  assert.equal(position('process', 'item-4'), undefined);
+});
 import vm from 'node:vm';
 import { readFileSync, existsSync } from 'node:fs';
 import { workload, evaluateLongThread, distribution, presentedMouseLatency, longThreadAffected, fastTests, browserTests, offerDragInput } from './flower_long_thread_contract.mjs';

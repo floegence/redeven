@@ -4,6 +4,16 @@ import path from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
+export function qualificationItemPositions(items) {
+  const positions = new Map();
+  const turnStarts = new Map();
+  for (const [index, item] of items.entries()) {
+    positions.set(item.id, index);
+    if (item.turn_id && item.kind !== 'user' && !turnStarts.has(item.turn_id)) turnStarts.set(item.turn_id, index);
+  }
+  return (kind, id) => kind === 'process' ? turnStarts.get(id) : positions.get(id);
+}
+
 // One content oracle shared by CPU and explicit long-thread qualification.
 export async function verifyFlowerRendered({ page, visible, ui, output, bodySelector = '' }) {
   const require = createRequire(path.join(ui, 'package.json'));
@@ -40,19 +50,19 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
   const { JSDOM } = require('jsdom');
   const markdown = createMarkdownParser({ gfm: true, breaks: false, pedantic: false });
   const rendered = [];
-  const positions = new Map(visible.items.map((item, index) => [item.id, index]));
+  const positionOf = qualificationItemPositions(visible.items);
   const reading = viewport.locator('.flower-reading-timeline').first();
   const indexed = Boolean(await reading.count());
   const revealReadingItem = async item => {
     let list = reading;
-    const position = positions.get(item.id);
+    const position = positionOf('item', item.id);
     const row = reading.locator('[data-flower-reading-item=' + JSON.stringify(item.id) + ']').first();
     const deadline = Date.now() + 60000;
     while (!await row.count()) {
       if (Date.now() >= deadline) throw new Error(`Missing published reading item ${item.id}`);
       const direct = list.locator(':scope > [data-flower-reading-node]');
       const keys = await direct.evaluateAll(nodes => nodes.map(node => JSON.parse(node.dataset.flowerReadingNode)));
-      const known = keys.map(([kind, id], index) => ({kind, id, index, start: positions.get(id)})).filter(key => key.start !== undefined);
+      const known = keys.map(([kind, id], index) => ({kind, id, index, start: positionOf(kind, id)})).filter(key => key.start !== undefined);
       const owner = known.findLast(key => key.start <= position);
       if (owner && (owner.kind === 'sequence' || owner.kind === 'process') && (owner.start === position || known.some(key => key.start > position) || !await list.locator(':scope > [data-flower-reading-boundary="after"]').count())) {
         const group = direct.nth(owner.index);
@@ -84,8 +94,8 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       if (await wrapper.count()) return true;
       const buttons = locate(turnSelector + ' .flower-tool-sequence-toggle[aria-expanded="false"]');
       const groups = await buttons.evaluateAll(nodes => nodes.map(node => [node.dataset.flowerFirstMessage, node.dataset.flowerLastMessage, node.getAttribute('aria-controls')]));
-      const index = positions.get(item.id);
-      const owner = groups.find(([first, last]) => positions.get(first) <= index && index <= positions.get(last));
+      const index = positionOf('item', item.id);
+      const owner = groups.find(([first, last]) => positionOf('item', first) <= index && index <= positionOf('item', last));
       if (!owner) return false;
       const button = locate(turnSelector + ' .flower-tool-sequence-toggle[aria-controls=' + JSON.stringify(owner[2]) + ']');
       await revealSection(button);
