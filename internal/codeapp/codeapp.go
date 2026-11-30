@@ -473,7 +473,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 			return nil, err
 		}
 
-		return redevpluginintegration.New(pluginCtx, redevpluginintegration.Options{
+		return redevpluginintegration.OpenRuntime(pluginCtx, redevpluginintegration.Options{
 			Flower:         aiReady,
 			FlowerStore:    pluginFlower,
 			PluginCreation: pluginCreation,
@@ -495,7 +495,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 			RuntimeAuthority:     opts.PluginRuntimeAuthority,
 			PluginMarket:         pluginMarket,
 			ResolveProcessSecret: opts.ResolveProcessSecret,
-		})
+		}, opts.ConfigPath)
 	})
 	if pluginErr != nil {
 		logger.Error("plugin subsystem unavailable; core runtime remains available", "error", pluginErr)

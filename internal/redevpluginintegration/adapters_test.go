@@ -603,6 +603,10 @@ func TestNewKeepsPackageInspectionAvailableWhileMarketIsOffline(t *testing.T) {
 	t.Fatalf("external package platform module is missing: %v", payload.Data)
 }
 
+func New(ctx context.Context, options Options) (*Integration, error) {
+	return openIntegration(ctx, options)
+}
+
 func ownerScopeTestOptions(t *testing.T, stateDir string) Options {
 	t.Helper()
 	return Options{

@@ -87,7 +87,12 @@ type Integration struct {
 	closers                []func() error
 }
 
-func New(ctx context.Context, opts Options) (opened *Integration, err error) {
+func OpenRuntime(ctx context.Context, opts Options, configPath string) (*Integration, error) {
+	opts.loadConfig = func() (*config.Config, error) { return config.Load(configPath) }
+	return openIntegration(ctx, opts)
+}
+
+func openIntegration(ctx context.Context, opts Options) (opened *Integration, err error) {
 	var closers []func() error
 	if opts.PluginMarket != nil {
 		closers = append(closers, opts.PluginMarket.Close)
@@ -139,6 +144,27 @@ func New(ctx context.Context, opts Options) (opened *Integration, err error) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return nil, err
 	}
+	var binding *host.EnvironmentStorageBinding
+	if opts.loadConfig != nil {
+		cfg, err := opts.loadConfig()
+		if err != nil {
+			return nil, err
+		}
+		inventory, err := host.InspectEnvironmentStorage(ctx, root)
+		if err != nil {
+			return nil, err
+		}
+		var recorded host.EnvironmentStorageBinding
+		if inventory.Binding != nil {
+			recorded = *inventory.Binding
+		}
+		owner, err := selectPluginStorageOwner(cfg.LocalEnvironmentPublicID, recorded.EnvironmentID, recorded.OwnerEnvHash, inventory.Partitions)
+		if err != nil {
+			return nil, err
+		}
+		opts.storageOwner = &owner
+		binding = &host.EnvironmentStorageBinding{EnvironmentID: owner.runtimeID, OwnerEnvHash: owner.ownerHash}
+	}
 
 	var marketSnapshot *pluginmarket.Snapshot
 	if opts.PluginMarket != nil {
@@ -161,6 +187,7 @@ func New(ctx context.Context, opts Options) (opened *Integration, err error) {
 		return nil, err
 	}
 	closers = append(closers, cleanup)
+	hostConfig.StorageBinding = binding
 	h, err := host.Open(ctx, hostConfig)
 	if err != nil {
 		return nil, err

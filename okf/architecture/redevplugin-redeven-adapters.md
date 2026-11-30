@@ -12,6 +12,8 @@ Redeven binds authenticated sessions, source policy, business capabilities and p
 # Contract
 
 ## Host modules
+
+At startup the Runtime inspects the upstream Host inventory and opens it with a binding to its persistent environment ID. New stores use an environment digest derived from that ID. A single verified historical local partition keeps its original digest, instance IDs and data. A mismatched binding, unknown partition or mixed ownership makes the plugin subsystem unavailable until ownership is resolved. Direct, Gateway and authorized Cloud sessions address the bound partition and retain their own user, permissions and channel.
 Construct the released Host with Core, Runtime, IO, Web, Connectivity, Secrets, Process, Background and ExternalPackage modules. Product adapters supply authenticated identity, policy and resources. All sources share package inspection and durable installation; platform state stays opaque.
 
 The Runtime owner can authorize its current Cloud namespace for installed plugins independently of Flower chat sharing. Desktop workspace settings use one versioned preview for both choices. For a stopped Runtime, `redeven env plugin-access --state-root PATH` reports the binding and grant. `--grant BINDING_ID --generation N` selects that binding, and `--revoke` clears its plugin audience. Permission checks for the requested plugin action still apply.

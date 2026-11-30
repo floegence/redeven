@@ -37,7 +37,7 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 			_ = integration.Close()
 		}
 	})
-	requestAs := func(caller, method, path string, body any) map[string]any {
+	perform := func(caller, method, path string, body any) *httptest.ResponseRecorder {
 		t.Helper()
 		raw, err := json.Marshal(body)
 		if err != nil {
@@ -56,6 +56,11 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 		}
 		response := httptest.NewRecorder()
 		integration.Handler().ServeHTTP(response, req)
+		return response
+	}
+	requestAs := func(caller, method, path string, body any) map[string]any {
+		t.Helper()
+		response := perform(caller, method, path, body)
 		if response.Code != http.StatusOK {
 			t.Fatalf("%s %s: %d %s", method, path, response.Code, response.Body.String())
 		}
@@ -154,14 +159,12 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 		caller, ok := sessions[id]
 		return caller, ok
 	}
-	storage, err := selectPluginStorageOwner(cfg.LocalEnvironmentPublicID, "", "", []string{resolved.OwnerEnvHash})
-	if err != nil {
+	cfg.PermissionPolicy = options.PermissionPolicy
+	configPath := filepath.Join(stateDir, "config.json")
+	if err := config.Save(configPath, cfg); err != nil {
 		t.Fatal(err)
 	}
-	options.storageOwner = &storage
-	cfg.PermissionPolicy = options.PermissionPolicy
-	options.loadConfig = func() (*config.Config, error) { return cfg, nil }
-	integration, err = New(context.Background(), options)
+	integration, err = OpenRuntime(context.Background(), options, configPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,4 +187,45 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 	}
 	assertValue(requestAs(cloud.ChannelID, http.MethodPost, path+"/query", map[string]any{"scope": "user"}), true)
 	assertValue(requestAs(gateway.ChannelID, http.MethodPost, path+"/query", map[string]any{"scope": "user"}), true)
+	management := func(revision any) map[string]any {
+		return map[string]any{"plugin_instance_id": installed.PluginInstanceID, "expected_management_revision": revision}
+	}
+	reader := cloud
+	reader.ChannelID = "cloud-reader"
+	reader.CanAdmin, reader.CanWrite, reader.CanExecute = false, false, false
+	sessions[reader.ChannelID] = &reader
+	catalog := requestAs(reader.ChannelID, http.MethodPost, "/catalog/query", map[string]any{})
+	revision := catalog["plugins"].([]any)[0].(map[string]any)["management_revision"]
+	if response := perform(reader.ChannelID, http.MethodPost, "/disable", management(revision)); response.Code != http.StatusForbidden {
+		t.Fatalf("read-only member received HTTP %d for disable", response.Code)
+	}
+	disabled := requestAs(cloud.ChannelID, http.MethodPost, "/disable", management(revision))
+	if disabled["enable_state"] != "disabled_by_user" {
+		t.Fatalf("Cloud disable returned %#v", disabled)
+	}
+	enabled := requestAs(gateway.ChannelID, http.MethodPost, "/enable", management(disabled["management_revision"]))
+	if enabled["enable_state"] != "enabled" {
+		t.Fatalf("Gateway enable returned %#v", enabled)
+	}
+	cfg.ClearPluginAudience()
+	if err := config.Save(configPath, cfg); err != nil {
+		t.Fatal(err)
+	}
+	denied := perform(cloud.ChannelID, http.MethodPost, "/catalog/query", map[string]any{})
+	if denied.Code != http.StatusForbidden && denied.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked Cloud catalog returned %d", denied.Code)
+	}
+	for _, caller := range []string{channel, gateway.ChannelID} {
+		catalog := requestAs(caller, http.MethodPost, "/catalog/query", map[string]any{})
+		if len(catalog["plugins"].([]any)) != 1 {
+			t.Fatalf("%s lost its installation after Cloud revocation", caller)
+		}
+	}
+	uninstall := management(enabled["management_revision"])
+	uninstall["delete_data"] = false
+	request(http.MethodPost, "/uninstall", uninstall)
+	remaining := requestAs(gateway.ChannelID, http.MethodPost, "/catalog/query", map[string]any{})
+	if len(remaining["plugins"].([]any)) != 0 {
+		t.Fatal("Gateway still lists the uninstalled instance")
+	}
 }

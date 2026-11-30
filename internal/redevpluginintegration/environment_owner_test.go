@@ -3,11 +3,14 @@ package redevpluginintegration
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/storagecontract"
 	"github.com/floegence/redeven/internal/testutil/cloudfixture"
+	"github.com/floegence/redevplugin/v3/pkg/host"
 	"github.com/floegence/redevplugin/v3/pkg/sessionctx"
 )
 
@@ -72,6 +75,37 @@ func TestPluginStorageOwnerSelectsOnlyProvenPartitions(t *testing.T) {
 				t.Fatalf("storage owner: %+v, %v", storage, err)
 			}
 		})
+	}
+}
+
+func TestRuntimePluginStorageOpensOnceForTheConfiguredEnvironment(t *testing.T) {
+	state := t.TempDir()
+	options := ownerScopeTestOptions(t, state)
+	path := filepath.Join(state, "config.json")
+	cfg := &config.Config{LocalEnvironmentPublicID: "runtime-a", PermissionPolicy: options.PermissionPolicy}
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		integration, err := OpenRuntime(t.Context(), options, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := integration.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg.LocalEnvironmentPublicID = "runtime-b"
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if unexpected, err := OpenRuntime(t.Context(), options, path); err == nil {
+		_ = unexpected.Close()
+		t.Fatal("another Runtime adopted the bound store")
+	}
+	inventory, err := host.InspectEnvironmentStorage(t.Context(), storagecontract.PluginRoot(state))
+	if err != nil || inventory.Binding == nil || inventory.Binding.EnvironmentID != "runtime-a" || inventory.Binding.OwnerEnvHash != hashID("env", "runtime-a") {
+		t.Fatalf("unexpected binding after rejected open: %+v, %v", inventory, err)
 	}
 }
 
