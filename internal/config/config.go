@@ -288,6 +288,7 @@ type Config struct {
 	CloudAssociation         *CloudAssociation                   `json:"cloud_association,omitempty"`
 	FlowerHistoryAudience    *rc.BindingFence                    `json:"flower_history_audience,omitempty"`
 	PluginAudience           *PluginAccessGrant                  `json:"plugin_audience,omitempty"`
+	ProfileLinks             map[string]ProfileLink              `json:"preference_profile_links,omitempty"`
 	FlowerWorkspaceAudience  *rc.BindingFence                    `json:"flower_workspace_audience,omitempty"`
 	FlowerAudienceOrigin     string                              `json:"flower_audience_origin,omitempty"`
 	FlowerAudienceKey        string                              `json:"flower_audience_public_key,omitempty"`

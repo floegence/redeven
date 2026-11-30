@@ -251,6 +251,7 @@ type Server struct {
 	automation             *automation.Store
 	automationSchedules    *automation.Schedules
 	hostAccessMu           sync.RWMutex
+	profileLinks           preferenceLinkService
 	log                    *slog.Logger
 	lifecycleMu            sync.Mutex
 	storageMu              sync.Mutex
@@ -2840,6 +2841,10 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g.handleDirectoryFavoritesAPI(w, r) {
+		return
+	}
+	if r.URL.Path == preferenceLinkPath {
+		g.handlePreferenceLink(w, r)
 		return
 	}
 	if r.URL.Path == personalUIPath || strings.HasPrefix(r.URL.Path, personalUIPath+"/client/") {

@@ -1,4 +1,5 @@
 {
+  "profileLink": {"title":"個人設定の連携","detail":"このログインをデスクトップ版と連携すると、お気に入りのフォルダーとナビゲーション設定を共有できます。連携を解除すると元の設定に戻ります。","request":"デスクトップ版と連携","code":"ペアリングコード","linked":"デスクトップ版の設定を使用中","unlink":"連携を解除","review":"ログイン情報を確認","approve":"設定を共有","expires":"{time} までにデスクトップ版でこのコードを入力してください。","failed":"連携を更新できませんでした。コードを確認して再読み込みしてください。"},
   "terminalLayoutLimit": "ターミナルのレイアウトが上限に達しました。既存のペインを使用してください。",
   "terminalPlacement": {"unavailable":"ターミナルを利用できません","move":"別のターミナルウィンドウに移動","detach":"ビューから外す","find":"既存のターミナルを検索","remove":"「{title}」を削除しますか？","end":"セッションを終了して削除","consequence":"終了するセッション数：{count}"},
   "flowerIsland": {"unreadResults":"未読の結果","viewAll":"すべての会話を表示","all":"すべて","active":"進行中","waiting":"応答待ち","resume":"会話を続ける"},

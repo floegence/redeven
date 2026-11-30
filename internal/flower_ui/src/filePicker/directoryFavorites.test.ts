@@ -2,6 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { createDirectoryFavoritesClient, directoryFavoriteAction, type DirectoryFavoritesSnapshot } from './directoryFavorites';
 
 describe('directory favorite client', () => {
+  it('restores the original lower-revision favorites when a preference link ends', async () => {
+    const request = vi.fn().mockResolvedValueOnce({paths:['/shared'], revision:25, profile:'link'})
+      .mockResolvedValueOnce({paths:['/mine'], revision:2, profile:''});
+    const client = createDirectoryFavoritesClient(request);
+    const view = client.view(() => 'Failed');
+    await client.refresh();
+    expect(view.paths).toEqual(['/shared']);
+    await client.refresh();
+    expect(view.paths).toEqual(['/mine']);
+    client.dispose();
+  });
   it('shares successful item mutations and rejects older read snapshots', async () => {
     let resolveRead!: (snapshot: DirectoryFavoritesSnapshot) => void;
     const request = vi.fn(async (method: string) => method === 'GET'

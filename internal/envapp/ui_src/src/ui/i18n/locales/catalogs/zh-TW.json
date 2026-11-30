@@ -1,4 +1,5 @@
 {
+  "profileLink": {"title":"連結個人偏好","detail":"將這次登入與桌面版連結，共用資料夾收藏與導覽偏好。解除連結後會恢復這次登入原有的偏好。","request":"與桌面版配對","code":"配對碼","linked":"目前使用桌面版偏好","unlink":"解除連結","review":"核對登入身分","approve":"共用偏好","expires":"請於 {time} 前在桌面版輸入此碼。","failed":"無法更新連結。請檢查配對碼並重新整理。"},
   "terminalLayoutLimit": "終端機版面配置已達上限，請使用現有窗格。",
   "terminalPlacement": {"unavailable":"終端機暫時無法使用","move":"移動到終端機視窗","detach":"從檢視中移除","find":"尋找現有終端機","remove":"移除「{title}」？","end":"結束工作階段並移除","consequence":"即將結束的工作階段數：{count}"},
   "flowerIsland": {"unreadResults":"未讀結果","viewAll":"查看所有對話","all":"全部","active":"進行中","waiting":"待回應","resume":"繼續對話"},

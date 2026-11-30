@@ -1,7 +1,7 @@
 import { batch, createSignal } from 'solid-js';
 import type { DirectoryFavorites } from '@floegence/floe-webapp-core/ui';
 
-export type DirectoryFavoritesSnapshot = Readonly<{ paths: readonly string[]; revision: number }>;
+export type DirectoryFavoritesSnapshot = Readonly<{ paths: readonly string[]; revision: number; profile?: string }>;
 export type DirectoryFavoritesRequest = (method: 'GET' | 'PUT' | 'DELETE', path: string | undefined, signal: AbortSignal) => Promise<DirectoryFavoritesSnapshot>;
 
 /** Capture both the scoped client and logical path when a menu opens. */
@@ -27,7 +27,7 @@ export function createDirectoryFavoritesClient(request: DirectoryFavoritesReques
   const accept = (next: DirectoryFavoritesSnapshot) => {
     if (lifetime.signal.aborted) return;
     if (!Number.isSafeInteger(next.revision) || next.revision < 0 || !Array.isArray(next.paths) || next.paths.some(path => typeof path !== 'string' || !path.startsWith('/'))) throw new Error('Invalid directory favorites snapshot');
-    if (next.revision >= snapshot().revision) setSnapshot({ paths: [...next.paths], revision: next.revision });
+    if (next.profile !== snapshot().profile || next.revision >= snapshot().revision) setSnapshot({ ...next, paths: [...next.paths] });
   };
   const refresh = (): Promise<void> => {
     if (lifetime.signal.aborted) return Promise.resolve();

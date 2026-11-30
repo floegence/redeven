@@ -8,6 +8,7 @@ import { EnvAppThemePicker } from '../../EnvAppThemePicker';
 import { useMarkdownPreviewPreferences, MIN_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT, MAX_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT, MARKDOWN_PREVIEW_TEXT_SCALE_STEP_PERCENT } from '../../services/markdownPreviewPreferences';
 import { SettingsSection, SettingsList, SettingRow } from './SettingsPrimitives';
 import { WorkbenchAppearanceSettings } from './WorkbenchAppearanceSettings';
+import { PreferenceProfileSettings } from './PreferenceProfileSettings';
 import { Show, createEffect, createSignal, lazy } from 'solid-js';
 import { themeDesignIntent } from '../../flower/themeDesignIntent';
 import { themeStudioLabel } from '../../../../../../settings_ui/src/themeStudioLocale';
@@ -39,6 +40,7 @@ export function AppearanceSettings(props: {
     <Show when={presented() && intent()} keyed>{request => <ThemeDesignDialog intent={request} close={() => setIntent(undefined)} openThread={thread => { setIntent(undefined); props.onOpenDesignThread?.(thread); }} />}</Show>
     <InterfaceTypographySettings locale={i18n.locale()} active={presented()} />
     <WorkbenchAppearanceSettings />
+    <Show when={presented()}><PreferenceProfileSettings /></Show>
     <SettingsSection title={i18n.t('uiCopy.preview.markdownControls')}><SettingsList>
       <SettingRow title={i18n.t('uiCopy.preview.textSize')} control={<div class="redeven-settings-number-unit">
         <Input type="number" aria-label={i18n.t('uiCopy.preview.textSize')} min={MIN_MARKDOWN_PREVIEW_TEXT_SCALE_PERCENT}

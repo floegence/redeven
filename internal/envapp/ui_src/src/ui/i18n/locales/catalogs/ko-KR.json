@@ -1,4 +1,5 @@
 {
+  "profileLink": {"title":"연결된 개인 설정","detail":"이 로그인을 데스크톱 앱에 연결하여 즐겨찾는 폴더와 탐색 설정을 공유할 수 있습니다. 연결을 해제하면 원래 설정으로 돌아갑니다.","request":"데스크톱 앱과 연결","code":"페어링 코드","linked":"데스크톱 설정 사용 중","unlink":"연결 해제","review":"로그인 정보 확인","approve":"설정 공유","expires":"{time} 전까지 데스크톱 앱에 이 코드를 입력하세요.","failed":"연결을 업데이트하지 못했습니다. 코드를 확인하고 새로 고침하세요."},
   "terminalLayoutLimit": "터미널 레이아웃 한도에 도달했습니다. 기존 창을 사용하세요.",
   "terminalPlacement": {"unavailable":"터미널을 사용할 수 없습니다","move":"터미널 창으로 이동","detach":"보기에서 제거","find":"기존 터미널 찾기","remove":"‘{title}’을(를) 제거할까요?","end":"세션 종료 후 제거","consequence":"종료할 세션 수: {count}"},
   "flowerIsland": {"unreadResults":"읽지 않은 결과","viewAll":"모든 대화 보기","all":"전체","active":"진행 중","waiting":"응답 대기","resume":"대화 계속하기"},

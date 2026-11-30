@@ -1,4 +1,5 @@
 {
+  "profileLink": {"title":"关联个人偏好","detail":"将此登录与桌面端关联，共用目录收藏和导航偏好。解除关联后恢复此登录原有的偏好。","request":"与桌面端配对","code":"配对码","linked":"正在使用桌面端偏好","unlink":"解除关联","review":"核对登录身份","approve":"共享偏好","expires":"请在 {time} 前到桌面端输入此码。","failed":"关联更新失败。请检查配对码并刷新。"},
   "terminalLayoutLimit": "终端布局已达上限，请使用现有窗格。",
   "terminalPlacement": {"unavailable":"终端暂不可用","move":"移动到终端窗口","detach":"从视图移除","find":"查找已有终端","remove":"移除“{title}”？","end":"结束会话并移除","consequence":"将结束的会话数：{count}"},
   "flowerIsland": {"unreadResults":"未读结果","viewAll":"查看全部会话","all":"全部","active":"进行中","waiting":"待交互","resume":"继续对话"},

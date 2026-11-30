@@ -20,6 +20,10 @@ Local application admission restores the local route marker after validating the
 
 Remote Terminal catalogs consume the shell's channel-specific readiness. On local direct connections, the carrier can accept an RPC before Runtime finishes registering the channel. Local Env RPCs wait for that channel's successful host activation, independently of plugin readiness, then run the usual per-request access and permission checks. A canceled handler or failed activation does not dispatch business work. The first catalog read completes on the same connection without user refresh or replay.
 
+## Personal preference links
+
+In Appearance settings, an authenticated Env sign-in can request a five-minute, single-use code. The private Desktop host reviews the sign-in and approves access to its navigation preferences and directory favorites. Both sessions can unlink. The Runtime preserves both original profiles. Links identify the Runtime and live login or the verified Cloud member, issuer key and binding generation. The Runtime resolves shared preferences per request. Writes carry the observed link revision so an outstanding edit cannot cross an unlink. The browser holds linked values in memory. Execution authority, plugin grants, workflows and the environment-wide Flower unread watermark retain their existing owners.
+
 ## Browser Cookie scope and continuity
 Local UI alone issues, reads and clears `redeven_local_access_<http|https>_<port>`. Forwarded headers cannot select the scope.
 

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -105,8 +106,14 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	owner := meta.PersonalOwner()
-	identity := []string{owner.Namespace, owner.Environment, owner.User}
+	g.profileLinks.mu.RLock()
+	defer g.profileLinks.mu.RUnlock()
+	owner, ok := g.preferenceOwner(w, r, meta)
+	if !ok {
+		return
+	}
+	actor := meta.PersonalOwner()
+	identity := []string{actor.Namespace, actor.Environment, actor.User}
 	for _, part := range identity {
 		if strings.TrimSpace(part) == "" {
 			http.Error(w, "missing authenticated identity", 403)
@@ -195,6 +202,25 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stored := state
+	state = maps.Clone(stored)
+	if owner != actor {
+		linkedKey, _ := json.Marshal([]string{owner.Namespace, owner.Environment, owner.User})
+		linkedPath := filepath.Join(root, fmt.Sprintf("%x.json", sha256.Sum256(linkedKey)))
+		navigation, err := readPersonalUI(linkedPath)
+		if err != nil {
+			http.Error(w, "linked navigation unavailable", 500)
+			return
+		}
+		for _, section := range []string{"activity", "workbench"} {
+			delete(state, section)
+			if entry, exists := navigation[section]; exists {
+				state[section] = entry
+			}
+			if patch.Section == section {
+				path, stored = linkedPath, navigation
+			}
+		}
+	}
 	if client != "" && client != "environment" {
 		clientKey, _ := json.Marshal(append(identity, client))
 		clientPath := filepath.Join(root, fmt.Sprintf("%x.json", sha256.Sum256(clientKey)))
@@ -202,10 +228,6 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			http.Error(w, "client appearance unavailable", 500)
 			return
-		}
-		stored = make(map[string]personalUIEntry, len(state))
-		for section, entry := range state {
-			stored[section] = entry
 		}
 		if entry, ok := appearance["shell"]; ok {
 			state["shell"] = entry
@@ -251,7 +273,7 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	raw, _ = json.Marshal(state)
-	etag := fmt.Sprintf(`"%x"`, sha256.Sum256(raw))
+	etag := fmt.Sprintf(`"%x"`, sha256.Sum256(append([]byte(w.Header().Get(preferenceRevisionHeader)), raw...)))
 	w.Header().Set("ETag", etag)
 	if r.Method == http.MethodGet && r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(304)

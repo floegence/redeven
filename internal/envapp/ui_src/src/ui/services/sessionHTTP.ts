@@ -16,11 +16,20 @@ let current: SessionHTTP | undefined;
 
 export function bindSessionHTTP(transport: SessionHTTP): () => void {
   directoryFavorites()?.dispose();
+  let preferenceLink = '';
+  let lastRequest = 0;
+  let profileChangedAt = 0;
   const favorites = createDirectoryFavoritesClient(async (method, path, signal) => {
+    const sequence = ++lastRequest;
     const response = await transport.fetch('/_redeven_proxy/api/fs/directory_favorites', {
-      method, signal, ...(path === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) }),
+      method, signal, ...(path === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...(preferenceLink ? {'X-Redeven-Preference-Link':preferenceLink} : {}) }, body: JSON.stringify({ path }) }),
     });
-    return (await readApiJSONResponse<DirectoryFavoritesSnapshot>(response)).data;
+    const snapshot = (await readApiJSONResponse<DirectoryFavoritesSnapshot>(response)).data;
+    const profile = response.headers.get('X-Redeven-Preference-Link') ?? '';
+    if (sequence < profileChangedAt && profile !== preferenceLink) throw new Error('Preference profile changed');
+    if (profile !== preferenceLink) profileChangedAt = sequence;
+    preferenceLink = profile;
+    return {...snapshot, profile};
   });
   setDirectoryFavorites(favorites);
   current = transport;

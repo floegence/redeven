@@ -39,7 +39,7 @@ const [snapshot, setSnapshot] = createSignal<Snapshot>({});
 const [pendingBars, setPendingBars] = createSignal<Partial<Record<'activity'|'workbench',Bar>>>({});
 const [available, setAvailable] = createSignal(false);
 export const personalUIAvailable = available;
-let owner: { controller: AbortController; key:string; path:string; ready:boolean; etag:string; generation:number; request:typeof fetchSessionHTTP; refresh:(fresh?:boolean)=>Promise<void> } | undefined;
+let owner: { controller: AbortController; key:string; path:string; ready:boolean; etag:string; link:string; generation:number; request:typeof fetchSessionHTTP; refresh:(fresh?:boolean)=>Promise<void> } | undefined;
 
 export function personalWriteOwner() { return owner?.ready ? owner.controller.signal : undefined; }
 
@@ -61,7 +61,7 @@ export function bindPersonalUI(scope:string, report:(error:unknown)=>void, reque
   const controller = new AbortController();
   let reading:Promise<void> | undefined;
   let reported = false;
-  const session = {controller, key:'', path:'', ready:false, etag:'', generation:0, request, refresh};
+  const session = {controller, key:'', path:'', ready:false, etag:'', link:'', generation:0, request, refresh};
   owner = session;
   async function refresh(fresh = false):Promise<void> {
     if (fresh && reading) await reading.catch(() => {});
@@ -82,15 +82,19 @@ export function bindPersonalUI(scope:string, report:(error:unknown)=>void, reque
     const generation = session.generation;
     const response = await request(session.path,{method:'GET',signal:controller.signal,headers:prior ? {'If-None-Match':prior} : {}});
     if (owner !== session || session.generation !== generation) return;
-    if (prior && response.status === 304) { session.ready = true; reported = false; return; }
+    const link = response.headers.get('X-Redeven-Preference-Link') ?? '';
+    if (prior && response.status === 304) { session.link = link; session.ready = true; reported = false; return; }
     const {data} = await readApiJSONResponse<Snapshot>(response);
     if (owner !== session || session.generation !== generation) return;
+    session.link = link;
     session.etag = response.headers.get('ETag') ?? ''; session.ready = true; reported = false;
-    setSnapshot(data); setAvailable(true); writeUIStorageJSON(session.key,data);
+    setSnapshot(data); setAvailable(true);
+    if (!session.link) writeUIStorageJSON(session.key,data);
   }
   const update = () => { if (!document.hidden) void refresh().catch(error => {
     if (controller.signal.aborted) return;
     session.ready = false;
+    if (session.link) batch(() => { setPendingBars({}); setSnapshot({}); setAvailable(false); session.etag = ''; });
     if (!reported) report(error);
     reported = true;
   }); };
@@ -124,7 +128,7 @@ async function writePersonalUI<Key extends Section>(section:Key, update:((curren
   if (bar) setPendingBars(current => ({...current,[bar]:value}));
   try {
     const response = await session.request(session.path, {
-      method: 'PUT', signal: session.controller.signal, headers: {'Content-Type':'application/json'},
+      method: 'PUT', signal: session.controller.signal, headers: {'Content-Type':'application/json', ...(session.link ? {'X-Redeven-Preference-Link':session.link} : {})},
       body: JSON.stringify({section, revision: prior?.revision ?? 0, value, selection:choice}),
     });
     if (!response.ok) {
@@ -140,7 +144,7 @@ async function writePersonalUI<Key extends Section>(section:Key, update:((curren
       session.generation++;
       session.etag = '';
       setSnapshot(next);
-      writeUIStorageJSON(session.key,next);
+      if (!session.link) writeUIStorageJSON(session.key,next);
     }
     if (choice && personalValue('shell')[choice.field] !== choice.name) throw new AppearanceError('changed');
   } catch (error) {
