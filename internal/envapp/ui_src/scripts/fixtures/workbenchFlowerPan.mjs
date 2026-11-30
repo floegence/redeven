@@ -41,14 +41,14 @@ function streamingModel(markdownPan) {
   return { server, stream: () => { flowing = true; }, finish: () => finish(), count: () => count, text: () => text };
 }
 
-export async function qualifyFlowerPan({ open, origin, fixtureHome, report, measure, pan, markdownPan = false }) {
+export async function qualifyFlowerPan({ page, problems, origin, fixtureHome, report, measure, pan, markdownPan = false }) {
   const provider = streamingModel(markdownPan);
   provider.server.listen(0, '127.0.0.1');
   await once(provider.server, 'listening');
   const api = async (route, method = 'GET', body) => {
-    const response = await fetch(new URL('/_redeven_proxy/api/' + route, origin), { method, headers: { 'Content-Type': 'application/json', Origin: new URL(origin).origin }, body: JSON.stringify(body) });
+    const response = await page.request.fetch(new URL('/_redeven_proxy/api/' + route, origin).href, { method, headers: { Origin: new URL(origin).origin }, data: body });
     const result = await response.json();
-    assert(response.ok && result.ok, `${method} ${route}: ${JSON.stringify(result)}`);
+    assert(response.ok() && result.ok, `${method} ${route}: ${JSON.stringify(result)}`);
     return result.data;
   };
   try {
@@ -61,7 +61,7 @@ export async function qualifyFlowerPan({ open, origin, fixtureHome, report, meas
       { widget_id: 'pan-flower', widget_type: 'redeven.ai', x: 180, y: 150, width: 1040, height: 720, z_index: 2 },
       { widget_id: 'pan-files', widget_type: 'redeven.files', x: 1280, y: 180, width: 580, height: 590, z_index: 1 },
     ] });
-    const { page, problems } = await open();
+    await page.reload();
     await page.locator('nav button[data-floe-bar-key="ai"]:visible').first().click();
     await page.locator(`[data-thread-id="${thread}"]:visible button`).first().click();
     const editor = `[data-flower-selected-thread-id="${thread}"] .flower-composer textarea:visible`;

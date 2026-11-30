@@ -107,7 +107,8 @@ async function qualify() {
     await symlink(state, alias);
     stateAlias = alias;
   }
-  runtime = await startRuntime(dir, { binary: args[1], stateRoot: stateAlias ?? state, protocol: pressure ? 'http' : 'https' });
+  const accessPassword = randomBytes(24).toString('hex');
+  runtime = await startRuntime(dir, { binary: args[1], stateRoot: stateAlias ?? state, protocol: pressure ? 'http' : 'https', accessPassword });
   const fixtureHome = path.join(dir, 'home');
   const origin = runtime.startup.local_ui_url;
   const browserEnv = { ...process.env };
@@ -127,13 +128,16 @@ async function qualify() {
   report.browser = browser.version();
   const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: report.dpr, locale: 'en-US', colorScheme: 'dark' });
   await context.addInitScript(() => localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity'));
-  const open = () => openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
+  const { page, problems } = await openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
+  const passwordInput = page.locator('input[type="password"]');
+  await passwordInput.fill(accessPassword);
+  await passwordInput.press('Enter');
+  await passwordInput.waitFor({ state: 'detached' });
   if (flowerPan) {
-    await qualifyFlowerPan({ open, origin, fixtureHome, report, markdownPan, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan: panUnderPressure });
+    await qualifyFlowerPan({ page, problems, origin, fixtureHome, report, markdownPan, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan: panUnderPressure });
     assert(report.samples.every(result => result.passed), 'Flower pan frame budget exceeded');
     return;
   }
-  const { page, problems } = await open();
   await Promise.all(Array.from({length: 120}, (_, index) => writeFile(path.join(fixtureHome, `bench-${String(index).padStart(3, '0')}.txt`), 'fixture')));
   await Promise.all(Array.from({length: 180}, (_, index) => mkdir(path.join(fixtureHome, `project-${String(index).padStart(3, '0')}`))));
   const previewName = 'qualification.md';
