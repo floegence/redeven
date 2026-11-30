@@ -120,3 +120,38 @@ func TestFlowerWorkspaceAccessReplacementAndInactiveBinding(t *testing.T) {
 		t.Fatalf("stale issuer: %v", err)
 	}
 }
+
+func TestPluginAudienceUpdateUsesOwnerPreviewAndIndependentRevocation(t *testing.T) {
+	agent := flowerAccessFixture(t)
+	preview, err := agent.FlowerWorkspaceAccess()
+	if err != nil || preview.Plugins {
+		t.Fatalf("initial plugin access: %+v %v", preview, err)
+	}
+	enabled := true
+	request := config.FlowerAccessUpdate{Mode: config.FlowerAccessRead, Plugins: &enabled, ExpectedVersion: preview.Version}
+	granted, err := agent.UpdateFlowerWorkspaceAccess(request)
+	if err != nil || !granted.Plugins || granted.Mode != config.FlowerAccessRead {
+		t.Fatalf("grant: %+v %v", granted, err)
+	}
+	if _, err := agent.UpdateFlowerWorkspaceAccess(request); !errors.Is(err, config.ErrFlowerAccessConflict) {
+		t.Fatalf("stale writer: %v", err)
+	}
+	if _, err := config.Update(agent.configPath, func(cfg *config.Config) error { cfg.CloudAssociation.Enabled = false; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	inactive, err := agent.FlowerWorkspaceAccess()
+	if err != nil || inactive.CanGrant || !inactive.Plugins {
+		t.Fatalf("inactive: %+v %v", inactive, err)
+	}
+	enabled = false
+	request.ExpectedVersion = inactive.Version
+	revoked, err := agent.UpdateFlowerWorkspaceAccess(request)
+	if err != nil || revoked.Plugins || revoked.Mode != config.FlowerAccessRead || revoked.Version == inactive.Version {
+		t.Fatalf("revoke: %+v %v", revoked, err)
+	}
+	enabled = true
+	request.ExpectedVersion = revoked.Version
+	if _, err := agent.UpdateFlowerWorkspaceAccess(request); !errors.Is(err, config.ErrFlowerBindingUnavailable) {
+		t.Fatalf("inactive grant: %v", err)
+	}
+}

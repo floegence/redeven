@@ -19,9 +19,11 @@ type CloudSessionLease struct {
 //
 // Agents must NOT trust any permissions or app identifiers claimed by the browser on the data plane.
 type Meta struct {
-	LocalAppSession bool               `json:"-"`
-	CloudBinding    rc.BindingFence    `json:"-"`
-	CloudSession    *CloudSessionLease `json:"-"`
+	LocalAppSession       bool               `json:"-"`
+	LocalLoginID          string             `json:"-"`
+	RestoredPersonalOwner *PersonalDataOwner `json:"-"`
+	CloudBinding          rc.BindingFence    `json:"-"`
+	CloudSession          *CloudSessionLease `json:"-"`
 	// DesktopSource is server-confirmed, ephemeral private-channel attribution.
 	// It is never accepted from a session DTO or persisted as execution authority.
 	DesktopSource string `json:"-"`

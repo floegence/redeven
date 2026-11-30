@@ -11,6 +11,7 @@ export function FlowerWorkspaceAccessSettings(props: Readonly<{
   const t = props.i18n.t;
   const [preview, setPreview] = createSignal<FlowerWorkspaceAccess>();
   const [selection, setSelection] = createSignal<FlowerAccessMode>();
+  const [plugins, setPlugins] = createSignal(false);
   const [busy, setBusy] = createSignal(false), [error, setError] = createSignal(''), [saved, setSaved] = createSignal(false);
   let disposed = false;
   onCleanup(() => { disposed = true; });
@@ -21,21 +22,28 @@ export function FlowerWorkspaceAccessSettings(props: Readonly<{
       && expected.env_public_id === actual.env_public_id && expected.cloud_id === actual.cloud_id && expected.binding_generation === actual.generation;
   }
 
-  async function request(save: boolean) {
+  function canSave() {
     const previous = preview(), mode = selection();
-    if (busy() || save && (!previous || !matches(previous) || !mode || mode === previous.mode || mode !== 'off' && !previous.can_grant)) return;
+    if (!previous || !mode || !matches(previous) || busy()) return false;
+    if (!previous.can_grant && ((mode !== previous.mode && mode !== 'off') || (plugins() && !previous.plugins))) return false;
+    return mode !== previous.mode || plugins() !== previous.plugins;
+  }
+
+  async function request(save: boolean) {
+    const previous = preview(), mode = selection(), sharePlugins = plugins();
+    if (busy() || save && !canSave()) return;
     setBusy(true); setError(''); setSaved(false);
     try {
       const result = await window.redevenDesktopLauncher?.performAction({kind: 'manage_runtime_cloud', runtime_target_id: props.targetID,
-        ...(save && previous && mode ? {operation: 'set_workspace_access', expected_version: previous.version, mode} as const : {operation: 'get_workspace_access'} as const)});
+        ...(save && previous && mode ? {operation: 'set_workspace_access', expected_version: previous.version, mode, plugins: sharePlugins} as const : {operation: 'get_workspace_access'} as const)});
       if (disposed) return;
       const access = result?.ok ? result.flower_workspace_access : undefined;
-      if (!result?.ok || !access || !matches(access) || save && (access.mode !== mode || access.version === previous?.version)) {
+      if (!result?.ok || !access || !matches(access) || save && (access.mode !== mode || access.plugins !== sharePlugins || access.version === previous?.version)) {
         setPreview(undefined); setSelection(undefined);
         setError(t(result?.cloud_error_code === 'FLOWER_ACCESS_CHANGED' ? 'flowerWorkspace.changed' : 'flowerWorkspace.unverified'));
         return;
       }
-      setPreview(access); setSelection(access.mode); setSaved(save);
+      setPreview(access); setSelection(access.mode); setPlugins(access.plugins); setSaved(save);
     } catch {
       if (!disposed) { setPreview(undefined); setSelection(undefined); setError(t('flowerWorkspace.unverified')); }
     } finally { if (!disposed) setBusy(false); }
@@ -54,6 +62,10 @@ export function FlowerWorkspaceAccessSettings(props: Readonly<{
             onChange={() => { setSelection(mode); setSaved(false); }}/>{t(`flowerWorkspace.${mode}`)}
         </label>}</For>
       </fieldset>
+      <label class={`flex items-center gap-2 ${busy() || !access().can_grant && !access().plugins ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+        <input type="checkbox" checked={plugins()} disabled={busy() || !access().can_grant && !access().plugins}
+          onChange={event => { setPlugins(event.currentTarget.checked); setSaved(false); }}/>{t('flowerWorkspace.plugins')}
+      </label>
       <Show when={!access().can_grant}><p role="status" class="text-sm text-warning">{t('flowerWorkspace.inactive')}</p></Show>
     </>}</Show>
     <Show when={busy()}><p role="status">{t('flowerWorkspace.checking')}</p></Show>
@@ -61,7 +73,7 @@ export function FlowerWorkspaceAccessSettings(props: Readonly<{
     <Show when={error()}><p role="alert" class="text-error">{error()}</p></Show>
     <div class="flex flex-wrap justify-end gap-2"><Button variant="ghost" onClick={props.onBack}>{t('common.back')}</Button>
       <Button variant="outline" disabled={busy()} onClick={() => void request(false)}>{t('common.refresh')}</Button>
-      <Button disabled={busy() || !preview() || selection() === preview()?.mode} onClick={() => void request(true)}>{t('common.save')}</Button>
+      <Button disabled={!canSave()} onClick={() => void request(true)}>{t('common.save')}</Button>
     </div>
   </section>;
 }

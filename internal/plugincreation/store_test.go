@@ -49,10 +49,10 @@ func TestManagedThreadIDsRetainsOwnershipAcrossCleanup(t *testing.T) {
 				}
 			}
 			ids = append(ids, id)
-			want[id] = owner.Environment == "env"
+			want[id] = true
 		}
 	}
-	managed, err := s.ManagedThreadIDs(t.Context(), "env", ids)
+	managed, err := s.ManagedThreadIDs(t.Context(), ids)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,9 +60,6 @@ func TestManagedThreadIDsRetainsOwnershipAcrossCleanup(t *testing.T) {
 		if managed[id] != want[id] {
 			t.Fatalf("membership for %q: got %v, want %v", id, managed[id], want[id])
 		}
-	}
-	if _, err := s.ManagedThreadIDs(t.Context(), "", ids); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("missing environment: %v", err)
 	}
 }
 

@@ -133,7 +133,8 @@ func (s *Service) SendUserTurn(ctx context.Context, meta *session.Meta, req Send
 	if threadID != "" && s.pluginCreation != nil {
 		d, owner, e := s.pluginCreation.Store.ForAnyThread(ctx, threadID)
 		if e == nil {
-			if owner.Environment != meta.EndpointID || owner.User != meta.UserPublicID {
+			expected, ownerErr := plugincreation.OwnerFromSession(meta)
+			if ownerErr != nil || owner != expected {
 				return SendUserTurnResponse{}, plugincreation.ErrNotFound
 			}
 			if draftID != "" && draftID != d.ID {

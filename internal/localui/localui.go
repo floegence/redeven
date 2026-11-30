@@ -1298,7 +1298,11 @@ func (s *Server) handleEnvAppProxy(w http.ResponseWriter, r *http.Request) {
 	id, expires, admitted := s.resolveLocalAccessSession(r)
 	entryScope, native, lease := webEntryScope(r), nativeRuntimeRequest(r), webEntry(r)
 	protected, trusted := s.accessEnabled(), isTrustedLocalUIBridge(r)
-	request := appserver.WithLiveLocalUIEnvRoute(r, func() bool {
+	loginID := id
+	if native != nil && admitted {
+		loginID = native.bindAccess(id)
+	}
+	request := appserver.WithLiveLocalUIEnvRoute(r, loginID, func() bool {
 		if !admitted || protected != s.accessEnabled() || (!expires.IsZero() && !time.Now().Before(expires)) {
 			return false
 		}
@@ -2139,6 +2143,7 @@ func (s *Server) mintPending(meta session.Meta, wsURL, spendOrigin, traceID, acc
 	if accessSessionID == "" {
 		accessSessionID = "direct:" + channelID
 	}
+	meta.LocalLoginID = accessSessionID
 	pending := pendingDirect{
 		entryScope:                entryScope,
 		pluginCredentialHash:      pluginCredentialHash,

@@ -372,9 +372,9 @@ export async function preflightTessivenSource(endpoint: DesktopRuntimeControlEnd
 export async function manageRuntimeCloud(endpoint: DesktopRuntimeControlEndpoint, request: RuntimeCloudOperation) {
  if (request.operation === 'get_workspace_access' || request.operation === 'set_workspace_access') {
   const response = await requestRuntimeControl(endpoint, 'v2/cloud/flower-workspace', request.operation === 'get_workspace_access'
-    ? {method: 'GET'} : {method: 'POST', body: {expected_version: request.expected_version, mode: request.mode}});
+    ? {method: 'GET'} : {method: 'POST', body: {expected_version: request.expected_version, mode: request.mode, plugins: request.plugins}});
   const access = normalizeFlowerWorkspaceAccess(response.data);
-  if (!access || request.operation === 'set_workspace_access' && access.mode !== request.mode) throw new RuntimeControlError('FLOWER_ACCESS_INVALID_RESPONSE', 'Refresh to verify the current workspace access.');
+  if (!access || request.operation === 'set_workspace_access' && (access.mode !== request.mode || access.plugins !== request.plugins)) throw new RuntimeControlError('FLOWER_ACCESS_INVALID_RESPONSE', 'Refresh to verify the current workspace access.');
   return {flower_workspace_access: access};
  }
  const path: RuntimeControlServiceRoute = request.operation === 'query' || request.operation === 'cancel' ? `v2/cloud/route/operations/${request.operation_id}` : request.operation === 'retry' ? 'v2/cloud/retry' : `v2/cloud/route/${request.operation}`;

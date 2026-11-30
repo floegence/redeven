@@ -76,18 +76,31 @@ create and continue ordinary workspace conversations with their own authority.
 A read-only grant replaces an existing workspace grant; --revoke removes both.
 `
 
-func (c *cli) envFlowerHistoryAccessCmd(args []string) int {
-	flags := newCLIFlagSet("env flower-history-access")
+const pluginAccessHelp = `Usage: redeven env plugin-access --state-root PATH [--grant BINDING_ID --generation N | --revoke]
+Show or change which Cloud binding can access this Runtime's installed plugins.
+Stop the Runtime before changing access. Operations still require the member's
+own permissions. Revoking access preserves the installation and its data.
+`
+
+func (c *cli) envResourceAccessCmd(command string, args []string) int {
+	flags := newCLIFlagSet("env " + command)
+	plugin := command == "plugin-access"
+	help := flowerHistoryAccessHelp
+	var workspace bool
+	if plugin {
+		help = pluginAccessHelp
+	} else {
+		flags.BoolVar(&workspace, "workspace", false, "Share ordinary conversations for collaboration")
+	}
 	root := flags.String("state-root", "", "Existing Runtime state root")
 	grant := flags.String("grant", "", "Exact Cloud binding public ID")
 	generation := flags.Int64("generation", 0, "Exact Cloud binding generation")
-	revoke := flags.Bool("revoke", false, "Remove history access")
-	workspace := flags.Bool("workspace", false, "Share ordinary conversations for collaboration")
+	revoke := flags.Bool("revoke", false, "Remove the Cloud access grant")
 	if err := parseCommandFlags(flags, args); errors.Is(err, flag.ErrHelp) {
-		writeText(c.stdout, flowerHistoryAccessHelp)
+		writeText(c.stdout, help)
 		return 0
-	} else if err != nil || *root == "" || flags.NArg() != 0 || (*grant != "") != (*generation > 0) || *generation < 0 || (*revoke && *grant != "") || *workspace && *grant == "" {
-		writeText(c.stderr, flowerHistoryAccessHelp)
+	} else if err != nil || *root == "" || flags.NArg() != 0 || (*grant != "") != (*generation > 0) || *generation < 0 || (*revoke && *grant != "") || workspace && *grant == "" {
+		writeText(c.stderr, help)
 		return 2
 	}
 	layout, err := config.LocalEnvironmentStateLayout(*root)
@@ -105,11 +118,18 @@ func (c *cli) envFlowerHistoryAccessCmd(args []string) int {
 		}
 		defer lock.Release()
 		cfg, err = config.Update(layout.ConfigPath, func(current *config.Config) error {
+			if plugin {
+				if *revoke {
+					current.ClearPluginAudience()
+					return nil
+				}
+				return current.SetPluginAudience(*grant, *generation)
+			}
 			if *revoke {
 				current.ClearFlowerAudience()
 				return nil
 			}
-			if *workspace {
+			if workspace {
 				return current.SetFlowerWorkspaceAudience(*grant, *generation)
 			}
 			return current.SetFlowerHistoryAudience(*grant, *generation)
@@ -122,6 +142,22 @@ func (c *cli) envFlowerHistoryAccessCmd(args []string) int {
 	var candidate *rc.BindingFence
 	if cfg.ValidateRemoteBinding() == nil {
 		candidate = &cfg.CloudAssociation.Binding.BindingFence
+	}
+	if plugin {
+		var audience *rc.BindingFence
+		if cfg.PluginAudience != nil {
+			audience = &cfg.PluginAudience.BindingFence
+		}
+		err := json.NewEncoder(c.stdout).Encode(struct {
+			RuntimeID string           `json:"runtime_public_id"`
+			Binding   *rc.BindingFence `json:"current_binding"`
+			Audience  *rc.BindingFence `json:"plugin_audience"`
+		}{cfg.LocalEnvironmentPublicID, candidate, audience})
+		if err != nil {
+			fmt.Fprintln(c.stderr, err)
+			return 1
+		}
+		return 0
 	}
 	err = json.NewEncoder(c.stdout).Encode(struct {
 		RuntimeID string           `json:"runtime_public_id"`

@@ -40,13 +40,24 @@ func TestSessionRuntimeIDAndHistoryAudienceFollowCurrentBinding(t *testing.T) {
 			if err := cfg.SetFlowerWorkspaceAudience(meta.CloudBinding.PublicID, meta.CloudBinding.Generation); err != nil || !cfg.CanWriteSharedFlowerWorkspace(&meta) {
 				t.Fatalf("workspace audience: %v", err)
 			}
+			if cfg.CanAccessRuntimePlugins(&meta) {
+				t.Fatal("Flower collaboration opened the installed plugins")
+			}
+			if err := cfg.SetPluginAudience(meta.CloudBinding.PublicID, meta.CloudBinding.Generation); err != nil || !cfg.CanAccessRuntimePlugins(&meta) {
+				t.Fatalf("plugin audience: %v", err)
+			}
+			noRead := meta
+			noRead.CanRead = false
+			if cfg.CanAccessRuntimePlugins(&noRead) {
+				t.Fatal("plugin grant replaced the channel read permission")
+			}
 			readOnly := meta
 			readOnly.CanWrite = false
 			if !cfg.CanReadLocalFlowerHistory(&readOnly) || cfg.CanWriteSharedFlowerWorkspace(&readOnly) {
 				t.Fatal("workspace grant changed the reader's effective permissions")
 			}
 			tc.change(&cfg, &meta)
-			if _, ok := cfg.SessionRuntimeID(&meta); ok || cfg.CanReadLocalFlowerHistory(&meta) || cfg.CanWriteSharedFlowerWorkspace(&meta) {
+			if _, ok := cfg.SessionRuntimeID(&meta); ok || cfg.CanReadLocalFlowerHistory(&meta) || cfg.CanWriteSharedFlowerWorkspace(&meta) || cfg.CanAccessRuntimePlugins(&meta) {
 				t.Fatal("stale or mismatched identity admitted")
 			}
 		})

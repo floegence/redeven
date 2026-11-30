@@ -48,8 +48,12 @@ func (authority *RuntimeProcessAuthority) valid() bool {
 		validSessionGenerationValue(authority.processGeneration)
 }
 
-func PluginSessionGenerationFromMeta(meta *session.Meta, processGeneration, sessionGeneration string) (PluginSessionGeneration, error) {
-	sessionContext, err := canonicalPluginSessionContextFromMeta(strings.TrimSpace(metaChannelID(meta)), meta)
+func (i *Integration) SessionGeneration(meta *session.Meta, processGeneration, sessionGeneration string) (PluginSessionGeneration, error) {
+	resolve := canonicalPluginSessionContextFromMeta
+	if i != nil && i.sessions != nil && i.sessions.storageOwner != nil {
+		resolve = i.sessions.storageOwner.sessionIdentity
+	}
+	sessionContext, err := resolve(strings.TrimSpace(metaChannelID(meta)), meta)
 	if err != nil {
 		return PluginSessionGeneration{}, err
 	}

@@ -1798,7 +1798,7 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 		}
 	}
 	if s.pluginCreation != nil && !draftCleanup {
-		if d, owner, e := s.pluginCreation.Store.ForAnyThread(ctx, threadID); e == nil && owner.Environment == meta.EndpointID && d.Lifecycle != "deleted" {
+		if d, _, e := s.pluginCreation.Store.ForAnyThread(ctx, threadID); e == nil && d.Lifecycle != "deleted" {
 			return plugincreation.ErrThreadReferenced
 		} else if e != nil && !errors.Is(e, plugincreation.ErrNotFound) {
 			return e

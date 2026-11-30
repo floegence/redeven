@@ -14,6 +14,8 @@ Redeven binds authenticated sessions, source policy, business capabilities and p
 ## Host modules
 Construct the released Host with Core, Runtime, IO, Web, Connectivity, Secrets, Process, Background and ExternalPackage modules. Product adapters supply authenticated identity, policy and resources. All sources share package inspection and durable installation; platform state stays opaque.
 
+The Runtime owner can authorize its current Cloud namespace for installed plugins independently of Flower chat sharing. Desktop workspace settings use one versioned preview for both choices. For a stopped Runtime, `redeven env plugin-access --state-root PATH` reports the binding and grant. `--grant BINDING_ID --generation N` selects that binding, and `--revoke` clears its plugin audience. Permission checks for the requested plugin action still apply.
+
 ## Network
 hostnetwork constructs without I/O. Explicit HTTP_PROXY/HTTPS_PROXY/ALL_PROXY either case,including empty/direct,plus standard NO_PROXY hostname/IP/CIDR. Otherwise macOS uses CFNetwork/bounded cancellable PAC,Linux normal OS routing;remote Runtime its own environment. Preserve configured route order. Only bodyless GET/HEAD may advance after pre-connection dial failure;no invented direct fallback,TLS/protocol/unknown retry or write replay even with idempotency header. Writes use freshHTTP1;transport cap8requests/read pool2idle per origin/30s.
 

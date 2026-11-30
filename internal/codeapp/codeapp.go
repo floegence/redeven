@@ -735,7 +735,7 @@ func (s *Service) BindPluginSessionGeneration(ctx context.Context, meta *session
 		// The unavailable handler rejects every plugin operation.
 		return nil
 	}
-	generation, err := redevpluginintegration.PluginSessionGenerationFromMeta(meta, processGeneration, sessionGeneration)
+	generation, err := s.pluginIntegration.SessionGeneration(meta, processGeneration, sessionGeneration)
 	if err != nil {
 		return err
 	}
@@ -749,7 +749,7 @@ func (s *Service) RecordPluginSessionTerminalIntent(ctx context.Context, meta *s
 	if s.pluginIntegration == nil {
 		return nil
 	}
-	generation, err := redevpluginintegration.PluginSessionGenerationFromMeta(meta, processGeneration, sessionGeneration)
+	generation, err := s.pluginIntegration.SessionGeneration(meta, processGeneration, sessionGeneration)
 	if err != nil {
 		return err
 	}
@@ -763,7 +763,7 @@ func (s *Service) MaintainTerminalPluginSession(ctx context.Context, meta *sessi
 	if s.pluginIntegration == nil {
 		return nil
 	}
-	generation, err := redevpluginintegration.PluginSessionGenerationFromMeta(meta, processGeneration, sessionGeneration)
+	generation, err := s.pluginIntegration.SessionGeneration(meta, processGeneration, sessionGeneration)
 	if err != nil {
 		return err
 	}

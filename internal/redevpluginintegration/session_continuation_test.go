@@ -24,16 +24,25 @@ func TestPluginContinuationResolvesCurrentChannelAuthority(t *testing.T) {
 		t.Fatalf("local policy must cap a fresh copy: %+v %v", current, err)
 	}
 	meta.CanExecute = false
+	if resolved, ok := adapter.resolver.cache.Get(identity); !ok || resolved.permissions.execute {
+		t.Fatal("existing plugin effects must observe execution permission changes")
+	}
 	current, err = adapter.resolver.ResolveCurrentMeta(t.Context(), identity)
 	if err != nil || current.CanExecute {
 		t.Fatalf("execute revocation was not observed: %+v %v", current, err)
 	}
 	meta.UserPublicID = "replacement"
+	if _, ok := adapter.resolver.cache.Get(identity); ok {
+		t.Fatal("cached effects retained the replaced owner")
+	}
 	if _, err := adapter.resolver.ResolveCurrentMeta(t.Context(), identity); err == nil {
 		t.Fatal("channel replacement must reject original continuation")
 	}
 	meta.UserPublicID = "owner"
 	available = false
+	if _, ok := adapter.resolver.cache.Get(identity); ok {
+		t.Fatal("cached effects retained a closed session")
+	}
 	if _, err := adapter.resolver.ResolveCurrentMeta(t.Context(), identity); err == nil {
 		t.Fatal("closed channel must not be recreated from cached identity")
 	}

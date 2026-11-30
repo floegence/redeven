@@ -4158,6 +4158,7 @@
     "update": "Upgrade"
   },
   "flowerWorkspace": {
+    "plugins": "Installierte Plugins für diesen Namensraum freigeben. Es gelten die Berechtigungen des jeweiligen Mitglieds.",
     "title": "Zugriff auf den Flower-Arbeitsbereich", "audience": "Cloud-Namensraum: {namespace}", "scope": "Gilt für bestehende und künftige reguläre Chats im Arbeitsbereich. Private und zweckgebundene Chats werden nicht geteilt.",
     "off": "Nicht freigeben", "read": "Chats lesen", "collaborate": "Mit Schreib- und Ausführungsrechten Chats erstellen und fortsetzen", "inactive": "Diese Bindung ist inaktiv. Bestehende Freigaben können nur entzogen werden.", "checking": "Zugriff wird geprüft…", "saved": "Zugriffsrechte gespeichert.", "changed": "Die Bindung oder die Freigabe hat sich geändert. Bitte zuerst aktualisieren.", "unverified": "Die Zugriffsrechte konnten nicht bestätigt werden. Bitte aktualisieren."
   },

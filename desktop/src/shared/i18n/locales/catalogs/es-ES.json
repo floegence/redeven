@@ -4160,6 +4160,7 @@
     "update": "actualización"
   },
   "flowerWorkspace": {
+    "plugins": "Compartir los complementos instalados con este espacio de nombres según los permisos de cada miembro.",
     "title": "Acceso al espacio de trabajo de Flower", "audience": "Espacio de nombres de Cloud: {namespace}", "scope": "Se aplica a los chats normales del espacio de trabajo, actuales y futuros. Los chats privados y dedicados no se comparten.",
     "off": "No compartir", "read": "Leer chats", "collaborate": "Crear y continuar chats con permisos de escritura y ejecución", "inactive": "Este vínculo está inactivo. Solo se puede retirar el acceso existente.", "checking": "Comprobando el acceso…", "saved": "Acceso guardado.", "changed": "El vínculo o el acceso ha cambiado. Actualiza antes de modificarlo.", "unverified": "No se ha podido verificar el acceso actual. Actualiza para comprobarlo."
   },

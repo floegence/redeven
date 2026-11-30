@@ -33,10 +33,8 @@ type ConversationReasoningPreference struct {
 }
 
 func conversationPreferenceScope(meta *session.Meta) threadstore.ConversationPreferenceScope {
-	if meta == nil {
-		return threadstore.ConversationPreferenceScope{}
-	}
-	return threadstore.ConversationPreferenceScope{NamespacePublicID: strings.TrimSpace(meta.NamespacePublicID), EndpointID: strings.TrimSpace(meta.EndpointID), UserPublicID: strings.TrimSpace(meta.UserPublicID)}
+	owner := meta.PersonalOwner()
+	return threadstore.ConversationPreferenceScope{NamespacePublicID: owner.Namespace, EndpointID: owner.Environment, UserPublicID: owner.User}
 }
 
 func conversationPreferencesView(stored threadstore.ConversationPreferences) (ConversationPreferences, error) {

@@ -50,6 +50,7 @@ func newSessionAdapter(resolve func(channelID string) (*session.Meta, bool), per
 		permissionPolicy: permissionPolicy,
 		cache:            cache,
 	}
+	cache.refresh = resolver.resolveCurrent
 	return &sessionAdapter{
 		resolver:      resolver,
 		policy:        policyAdapter{sessions: cache},
@@ -133,7 +134,7 @@ func (r *sessionResolver) ResolveCurrentMeta(ctx context.Context, expected sessi
 	if r == nil || r.resolve == nil || r.cache == nil {
 		return nil, sessionctx.ErrSessionRequired
 	}
-	previous, ok := r.cache.Get(expected)
+	previous, ok := r.cache.lookup(expected)
 	if !ok || previous.channelID == "" {
 		return nil, sessionctx.ErrSessionRequired
 	}
@@ -159,6 +160,7 @@ func (r *sessionResolver) ResolveCurrentMeta(ctx context.Context, expected sessi
 
 type sessionPermissionCache struct {
 	mu       sync.Mutex
+	refresh  func(resolvedSession) (resolvedSession, bool)
 	sessions map[string]*list.Element
 	recency  *list.List
 	max      int
@@ -205,6 +207,26 @@ func (c *sessionPermissionCache) Put(value resolvedSession) {
 }
 
 func (c *sessionPermissionCache) Get(session sessionctx.Context) (resolvedSession, bool) {
+	resolved, ok := c.lookup(session)
+	if !ok || c.refresh == nil {
+		return resolved, ok
+	}
+	return c.refresh(resolved)
+}
+
+func (r *sessionResolver) resolveCurrent(previous resolvedSession) (resolvedSession, bool) {
+	meta, ok := r.resolve(previous.channelID)
+	if !ok || meta == nil {
+		return resolvedSession{}, false
+	}
+	current, err := r.resolvedSessionFromMeta(previous.channelID, meta)
+	if err != nil || current.context != previous.context {
+		return resolvedSession{}, false
+	}
+	return current, true
+}
+
+func (c *sessionPermissionCache) lookup(session sessionctx.Context) (resolvedSession, bool) {
 	if c == nil || !session.Valid() {
 		return resolvedSession{}, false
 	}
@@ -226,6 +248,8 @@ func (c *sessionPermissionCache) Get(session sessionctx.Context) (resolvedSessio
 }
 
 type sessionResolver struct {
+	storageOwner     *pluginStorageOwner
+	loadConfig       func() (*config.Config, error)
 	resolve          func(channelID string) (*session.Meta, bool)
 	permissionPolicy *config.PermissionPolicy
 	cache            *sessionPermissionCache
@@ -269,7 +293,7 @@ func (r *sessionResolver) resolvedSessionFromMeta(expectedChannelID string, meta
 	if r == nil || r.permissionPolicy == nil || meta == nil {
 		return resolvedSession{}, sessionctx.ErrSessionRequired
 	}
-	sessionContext, err := canonicalPluginSessionContextFromMeta(expectedChannelID, meta)
+	sessionContext, err := r.sessionContext(expectedChannelID, meta)
 	if err != nil {
 		return resolvedSession{}, err
 	}
@@ -291,6 +315,20 @@ func (r *sessionResolver) resolvedSessionFromMeta(expectedChannelID string, meta
 		codeSpaceID: strings.TrimSpace(meta.CodeSpaceID),
 		ownerUser:   meta.UserPublicID, ownerEnvironment: meta.EndpointID,
 	}, nil
+}
+
+func (r *sessionResolver) sessionContext(channel string, meta *session.Meta) (sessionctx.Context, error) {
+	if r.storageOwner == nil {
+		return canonicalPluginSessionContextFromMeta(channel, meta)
+	}
+	if r.loadConfig == nil {
+		return sessionctx.Context{}, sessionctx.ErrSessionRequired
+	}
+	cfg, err := r.loadConfig()
+	if err != nil {
+		return sessionctx.Context{}, err
+	}
+	return r.storageOwner.sessionContext(channel, meta, cfg)
 }
 
 func canonicalPluginSessionContextFromMeta(expectedChannelID string, meta *session.Meta) (sessionctx.Context, error) {

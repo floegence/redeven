@@ -31,7 +31,12 @@ func OwnerFromSession(meta *session.Meta) (Owner, error) {
 	if meta == nil || !meta.CanRead || strings.TrimSpace(meta.UserPublicID) == "" || strings.TrimSpace(meta.EndpointID) == "" {
 		return Owner{}, ErrNotFound
 	}
-	return Owner{meta.UserPublicID, meta.EndpointID}, nil
+	personal := meta.PersonalOwner()
+	owner := Owner{User: personal.User, Environment: personal.Environment}
+	if !owner.valid() {
+		return Owner{}, ErrNotFound
+	}
+	return owner, nil
 }
 func (o Owner) valid() bool {
 	return o.User != "" && o.Environment != "" && len(o.User) <= 256 && len(o.Environment) <= 256
@@ -222,18 +227,15 @@ func (s *Store) ForThread(ctx context.Context, o Owner, thread string) (Draft, e
 // ManagedThreadIDs projects navigation ownership, including deleting and retained
 // deleted drafts. It does not grant read or execution authority. Bound batches
 // keep list/observer admission independent of the size of the project library.
-func (s *Store) ManagedThreadIDs(ctx context.Context, environment string, ids []string) (map[string]bool, error) {
+func (s *Store) ManagedThreadIDs(ctx context.Context, ids []string) (map[string]bool, error) {
 	out := make(map[string]bool)
-	if environment == "" {
-		return nil, ErrInvalid
-	}
 	for start := 0; start < len(ids); start += 200 {
 		batch := ids[start:min(start+200, len(ids))]
-		args := []any{environment}
+		args := make([]any, 0, len(batch))
 		for _, id := range batch {
 			args = append(args, id)
 		}
-		rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM drafts WHERE owner_env=? AND thread_id<>'' AND thread_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",")+`)`, args...)
+		rows, err := s.db.QueryContext(ctx, `SELECT thread_id FROM drafts WHERE thread_id<>'' AND thread_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",")+`)`, args...)
 		if err != nil {
 			return nil, err
 		}

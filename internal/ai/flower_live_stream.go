@@ -438,7 +438,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	if s.threadsDB != nil {
 		ids, err := s.flowerLiveBaselineThreadIDs(observerContext, endpointID, meta.NamespacePublicID, sharedMeta != nil)
 		if err == nil && s.pluginCreation != nil {
-			managed, lookupErr := s.pluginCreation.Store.ManagedThreadIDs(observerContext, endpointID, ids)
+			managed, lookupErr := s.pluginCreation.Store.ManagedThreadIDs(observerContext, ids)
 			err = lookupErr
 			if err == nil {
 				ordinary := make([]string, 0, len(ids)-len(managed))

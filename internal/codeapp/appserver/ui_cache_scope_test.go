@@ -54,5 +54,21 @@ func TestUICacheScopeUsesAuthenticatedIdentity(t *testing.T) {
 			t.Fatal("incomplete authenticated identities cannot share a cache scope")
 		}
 	}
+}
 
+func TestUICacheScopeRequiresResolvedPersonalOwner(t *testing.T) {
+	meta := &session.Meta{LocalAppSession: true, EndpointID: session.LocalEnvironmentEndpoint, NamespacePublicID: session.LocalEnvironmentNamespace, UserPublicID: "user_local", ChannelID: "local-ui"}
+	if scope := uiCacheScope(meta); scope != "" {
+		t.Fatalf("unidentified local login received a reusable scope %q", scope)
+	}
+	meta.LocalLoginID = "login-one"
+	first := uiCacheScope(meta)
+	meta.ChannelID = "renewed-channel"
+	if first == "" || uiCacheScope(meta) != first {
+		t.Fatal("renewing the same login changed the scope")
+	}
+	meta.LocalLoginID = "login-two"
+	if scope := uiCacheScope(meta); scope == "" || scope == first {
+		t.Fatal("independent logins must use separate presentation caches")
+	}
 }

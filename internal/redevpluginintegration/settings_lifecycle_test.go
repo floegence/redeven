@@ -10,8 +10,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionhop"
+	"github.com/floegence/redeven/internal/testutil/cloudfixture"
 	"github.com/floegence/redevplugin/v3/pkg/host"
 	"github.com/floegence/redevplugin/v3/pkg/pluginpkg"
 	"github.com/floegence/redevplugin/v3/pkg/sessionctx"
@@ -21,7 +23,7 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 	const channel = "settings_product_channel"
 	const origin = "https://env.example.test"
 	stateDir := t.TempDir()
-	meta := &session.Meta{ChannelID: channel, EndpointID: "settings_env", UserPublicID: "settings_user",
+	meta := &session.Meta{ChannelID: channel, LocalAppSession: true, LocalHostAccess: "verified", EndpointID: session.LocalEnvironmentEndpoint, NamespacePublicID: session.LocalEnvironmentNamespace, UserPublicID: "settings_user",
 		CodeSpaceID: "env-ui", FloeApp: "com.floegence.redeven.agent", CanRead: true, CanWrite: true, CanExecute: true, CanAdmin: true}
 	options := ownerScopeTestOptions(t, stateDir)
 	options.PermissionPolicy = testPermissionPolicy(t, "execute_read_write")
@@ -35,7 +37,7 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 			_ = integration.Close()
 		}
 	})
-	request := func(method, path string, body any) map[string]any {
+	requestAs := func(caller, method, path string, body any) map[string]any {
 		t.Helper()
 		raw, err := json.Marshal(body)
 		if err != nil {
@@ -46,7 +48,7 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", origin)
 		req.Header.Set(csrfHeader, csrfProof)
-		req.Header.Set(sessionhop.HeaderChannelID, channel)
+		req.Header.Set(sessionhop.HeaderChannelID, caller)
 		req = WithRouteRole(req, RouteRoleEnvTrusted)
 		req, err = WithTrustedOrigin(req, origin)
 		if err != nil {
@@ -68,6 +70,10 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 			t.Fatalf("request failed: %s", response.Body.String())
 		}
 		return envelope.Data
+	}
+	request := func(method, path string, body any) map[string]any {
+		t.Helper()
+		return requestAs(channel, method, path, body)
 	}
 	request(http.MethodPost, "/catalog/query", map[string]any{})
 	resolved, err := canonicalPluginSessionContextFromMeta(channel, meta)
@@ -130,6 +136,30 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	integration = nil
+	association := cloudfixture.Association("runtime-a", "cloud-a")
+	cfg := &config.Config{LocalEnvironmentPublicID: "runtime-a", CloudAssociation: association, CloudID: association.CloudID, CloudOrigin: association.CloudOrigin, AccessPointOrigin: association.RegionOrigin, EnvironmentID: "cloud-a", BindingGeneration: 1}
+	if err := cfg.SetPluginAudience(association.Binding.PublicID, association.Binding.Generation); err != nil {
+		t.Fatal(err)
+	}
+	cloud := *meta
+	cloud.LocalAppSession, cloud.ChannelID, cloud.EndpointID, cloud.NamespacePublicID = false, "cloud", cfg.EnvironmentID, association.NamespacePublicID
+	cloud.LocalHostAccess = ""
+	cloud.CloudBinding = association.Binding.BindingFence
+	cloud.CloudSession = &session.CloudSessionLease{Lifetime: t.Context(), Issuer: cfg.CloudOrigin}
+	gateway := *meta
+	gateway.ChannelID = "gateway"
+	gateway.LocalHostAccess, gateway.LocalLoginID = "", "gateway-login"
+	sessions := map[string]*session.Meta{channel: meta, cloud.ChannelID: &cloud, gateway.ChannelID: &gateway}
+	options.ResolveSessionMeta = func(id string) (*session.Meta, bool) {
+		caller, ok := sessions[id]
+		return caller, ok
+	}
+	storage, err := selectPluginStorageOwner(cfg.LocalEnvironmentPublicID, "", "", []string{resolved.OwnerEnvHash})
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.storageOwner = &storage
+	options.loadConfig = func() (*config.Config, error) { return cfg, nil }
 	integration, err = New(context.Background(), options)
 	if err != nil {
 		t.Fatal(err)
@@ -140,4 +170,17 @@ func TestOrdinaryPluginSettingsPersistThroughProductRestart(t *testing.T) {
 	if reopened["values_revision"] != after["values_revision"] {
 		t.Fatal("restart changed persisted settings revision")
 	}
+	for _, caller := range []string{channel, gateway.ChannelID, cloud.ChannelID} {
+		catalog := requestAs(caller, http.MethodPost, "/catalog/query", map[string]any{})
+		plugins, ok := catalog["plugins"].([]any)
+		if !ok || len(plugins) != 1 {
+			t.Fatalf("%s installation count: %#v", caller, plugins)
+		}
+		record, ok := plugins[0].(map[string]any)
+		if !ok || record["plugin_instance_id"] != installed.PluginInstanceID || record["version"] != "1.0.0" || record["active_fingerprint"] != installed.ActiveFingerprint {
+			t.Fatalf("%s catalog does not match the original installation: %#v", caller, record)
+		}
+	}
+	assertValue(requestAs(cloud.ChannelID, http.MethodPost, path+"/query", map[string]any{"scope": "user"}), true)
+	assertValue(requestAs(gateway.ChannelID, http.MethodPost, path+"/query", map[string]any{"scope": "user"}), true)
 }

@@ -28,6 +28,7 @@ type FlowerWorkspaceAccess struct {
 	Binding     rc.BindingFence  `json:"binding"`
 	CloudOrigin string           `json:"cloud_origin"`
 	Mode        FlowerAccessMode `json:"mode"`
+	Plugins     bool             `json:"plugins"`
 	CanGrant    bool             `json:"can_grant"`
 	Version     string           `json:"version"`
 }
@@ -39,6 +40,7 @@ func (c *Config) FlowerAccess() (FlowerWorkspaceAccess, error) {
 	association := c.CloudAssociation
 	binding := association.Binding
 	access := FlowerWorkspaceAccess{Binding: binding.BindingFence, CloudOrigin: association.CloudOrigin, Mode: FlowerAccessOff,
+		Plugins: c.matchesPluginAudience(binding.BindingFence),
 		CanGrant: association.Enabled && association.ApprovalState == rc.ApprovalApproved && binding.IdentityExpiresAtUnixMS > time.Now().UnixMilli()}
 	if c.matchesFlowerAudience(binding.BindingFence) {
 		access.Mode = FlowerAccessRead
@@ -58,6 +60,7 @@ func (c *Config) FlowerAccess() (FlowerWorkspaceAccess, error) {
 type FlowerAccessUpdate struct {
 	ExpectedVersion string           `json:"expected_version"`
 	Mode            FlowerAccessMode `json:"mode"`
+	Plugins         *bool            `json:"plugins,omitempty"`
 }
 
 func (c *Config) ApplyFlowerAccess(request FlowerAccessUpdate) error {
@@ -68,21 +71,31 @@ func (c *Config) ApplyFlowerAccess(request FlowerAccessUpdate) error {
 	if request.ExpectedVersion != current.Version {
 		return ErrFlowerAccessConflict
 	}
-	if request.Mode != FlowerAccessOff && !current.CanGrant {
+	if !current.CanGrant && (request.Mode != current.Mode && request.Mode != FlowerAccessOff || request.Plugins != nil && *request.Plugins && !current.Plugins) {
 		return ErrFlowerBindingUnavailable
 	}
-	if request.Mode == current.Mode {
-		return nil
-	}
 	switch request.Mode {
-	case FlowerAccessOff:
-		c.ClearFlowerAudience()
-		return nil
-	case FlowerAccessRead:
-		return c.SetFlowerHistoryAudience(current.Binding.PublicID, current.Binding.Generation)
-	case FlowerAccessCollaborate:
-		return c.SetFlowerWorkspaceAudience(current.Binding.PublicID, current.Binding.Generation)
+	case FlowerAccessOff, FlowerAccessRead, FlowerAccessCollaborate:
 	default:
 		return ErrFlowerAccessInvalid
 	}
+	next := *c
+	if request.Mode != current.Mode {
+		if request.Mode == FlowerAccessOff {
+			next.ClearFlowerAudience()
+		} else if err := next.setFlowerAudience(current.Binding.PublicID, current.Binding.Generation, request.Mode == FlowerAccessCollaborate); err != nil {
+			return err
+		}
+	}
+	if request.Plugins != nil && *request.Plugins != current.Plugins {
+		if *request.Plugins {
+			if err := next.SetPluginAudience(current.Binding.PublicID, current.Binding.Generation); err != nil {
+				return err
+			}
+		} else {
+			next.ClearPluginAudience()
+		}
+	}
+	*c = next
+	return nil
 }

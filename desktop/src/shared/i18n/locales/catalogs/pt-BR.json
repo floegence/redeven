@@ -4160,6 +4160,7 @@
     "update": "atualização"
   },
   "flowerWorkspace": {
+    "plugins": "Compartilhar os plugins instalados com este namespace de acordo com as permissões de cada membro.",
     "title": "Acesso ao espaço de trabalho do Flower", "audience": "Namespace da Cloud: {namespace}", "scope": "Aplica-se às conversas comuns do espaço de trabalho, atuais e futuras. Conversas privadas e dedicadas não são compartilhadas.",
     "off": "Não compartilhar", "read": "Ler conversas", "collaborate": "Criar e continuar conversas com permissões de gravação e execução", "inactive": "Este vínculo está inativo. Só é possível revogar o acesso existente.", "checking": "Verificando o acesso…", "saved": "Acesso salvo.", "changed": "O vínculo ou o acesso mudou. Atualize antes de fazer outra alteração.", "unverified": "Não foi possível verificar o acesso atual. Atualize para conferir."
   },

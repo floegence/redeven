@@ -48,6 +48,8 @@ type Options struct {
 	PermissionPolicy     *config.PermissionPolicy
 	RuntimePath          string
 	ResolveSessionMeta   func(channelID string) (*session.Meta, bool)
+	loadConfig           func() (*config.Config, error)
+	storageOwner         *pluginStorageOwner
 	Audit                *auditlog.Store
 	Diagnostics          *diagnostics.Store
 	RuntimeAuthority     *RuntimeProcessAuthority
@@ -63,6 +65,7 @@ type pluginMarketService interface {
 }
 
 type Integration struct {
+	sessions               *sessionResolver
 	flower                 *agentConversationAdapter
 	automation             *automation.Store
 	author                 *authorBackend
@@ -188,6 +191,7 @@ func New(ctx context.Context, opts Options) (opened *Integration, err error) {
 		return nil, err
 	}
 	integration := &Integration{
+		sessions:         sessions.resolver,
 		flower:           opts.flowerAdapter,
 		handler:          handler,
 		automation:       opts.Automation,
@@ -431,6 +435,8 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 	if err != nil {
 		return host.Config{}, nil, nil, err
 	}
+	sessions.resolver.loadConfig = opts.loadConfig
+	sessions.resolver.storageOwner = opts.storageOwner
 	var ioModule *host.IOModule
 	if withAssets {
 		ioModule, err = newIOModule(opts.AgentHomeDir, sessions.resolver.cache, opts.ResolveWorkspacePath)

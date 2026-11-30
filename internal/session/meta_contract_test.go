@@ -15,6 +15,8 @@ func TestMetaJSONContract(t *testing.T) {
 		"LocalHostAccess":              "-",
 		"LocalEntry":                   "-",
 		"LocalAppSession":              "-",
+		"LocalLoginID":                 "-",
+		"RestoredPersonalOwner":        "-",
 		"CloudBinding":                 "-",
 		"CloudSession":                 "-",
 		"ChannelID":                    "channel_id",
@@ -67,10 +69,10 @@ func TestMetaJSONContract(t *testing.T) {
 
 func TestWireMetaCannotAssertRuntimeOrigin(t *testing.T) {
 	var meta Meta
-	if err := json.Unmarshal([]byte(`{"channel_id":"remote","LocalAppSession":true,"CloudBinding":{"generation":1},"CloudSession":{"Issuer":"client"},"local_app_session":true,"cloud_binding":{"generation":1},"cloud_session":{"issuer":"client"}}`), &meta); err != nil {
+	if err := json.Unmarshal([]byte(`{"channel_id":"remote","LocalAppSession":true,"LocalLoginID":"native","local_login_id":"native","CloudBinding":{"generation":1},"CloudSession":{"Issuer":"client"},"local_app_session":true,"cloud_binding":{"generation":1},"cloud_session":{"issuer":"client"}}`), &meta); err != nil {
 		t.Fatal(err)
 	}
-	if meta.ChannelID != "remote" || meta.LocalAppSession || meta.CloudBinding.Generation != 0 || meta.CloudSession != nil {
+	if meta.ChannelID != "remote" || meta.LocalAppSession || meta.LocalLoginID != "" || meta.CloudBinding.Generation != 0 || meta.CloudSession != nil {
 		t.Fatal("wire JSON changed Runtime-only origin metadata")
 	}
 }

@@ -1,0 +1,76 @@
+package redevpluginintegration
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/testutil/cloudfixture"
+	"github.com/floegence/redevplugin/v3/pkg/sessionctx"
+)
+
+func TestPluginOwnerUsesVerifiedRuntimeAndPreservesPrivateSubjects(t *testing.T) {
+	association := cloudfixture.Association("runtime-a", "cloud-a")
+	cfg := &config.Config{LocalEnvironmentPublicID: "runtime-a", CloudAssociation: association, CloudID: association.CloudID, CloudOrigin: association.CloudOrigin, AccessPointOrigin: association.RegionOrigin, EnvironmentID: "cloud-a", BindingGeneration: 1}
+	local := &session.Meta{LocalAppSession: true, LocalHostAccess: "verified", ChannelID: "direct", EndpointID: session.LocalEnvironmentEndpoint, NamespacePublicID: session.LocalEnvironmentNamespace, UserPublicID: "member", CanRead: true}
+	cloud := &session.Meta{ChannelID: "cloud", EndpointID: cfg.EnvironmentID, NamespacePublicID: association.NamespacePublicID, CloudBinding: association.Binding.BindingFence, UserPublicID: "member", CanRead: true}
+	lifetime, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	cloud.CloudSession = &session.CloudSessionLease{Lifetime: lifetime, Issuer: association.CloudOrigin}
+	legacy := hashID("env", local.EndpointID)
+	storage, err := selectPluginStorageOwner(cfg.LocalEnvironmentPublicID, "", "", []string{legacy})
+	if err != nil || storage.ownerHash != legacy {
+		t.Fatalf("local installation owner: %+v, %v", storage, err)
+	}
+	first, err := storage.sessionContext(local.ChannelID, local, cfg)
+	if err != nil || first.OwnerUserHash != hashID("user", local.UserPublicID) {
+		t.Fatalf("local subject: %+v, %v", first, err)
+	}
+	if _, err := storage.sessionContext(cloud.ChannelID, cloud, cfg); !errors.Is(err, sessionctx.ErrSessionRequired) {
+		t.Fatalf("ungranted binding: %v", err)
+	}
+	if err := cfg.SetPluginAudience(cloud.CloudBinding.PublicID, cloud.CloudBinding.Generation); err != nil {
+		t.Fatal(err)
+	}
+	second, err := storage.sessionContext(cloud.ChannelID, cloud, cfg)
+	if err != nil || second.OwnerEnvHash != first.OwnerEnvHash || second.OwnerUserHash == first.OwnerUserHash || second.SessionChannelIDHash == first.SessionChannelIDHash || second.OwnerSessionHash == first.OwnerSessionHash {
+		t.Fatalf("Cloud owner scope: %+v, %v", second, err)
+	}
+	cfg.PluginAudience = nil
+	if _, err := storage.sessionContext(cloud.ChannelID, cloud, cfg); !errors.Is(err, sessionctx.ErrSessionRequired) {
+		t.Fatalf("withdrawn audience: %v", err)
+	}
+	cancel()
+	closed, err := storage.sessionIdentity(cloud.ChannelID, cloud)
+	if err != nil || closed != second {
+		t.Fatalf("terminal cleanup lost the original subject after revocation: %+v, %v", closed, err)
+	}
+}
+
+func TestPluginStorageOwnerSelectsOnlyProvenPartitions(t *testing.T) {
+	local := hashID("env", session.LocalEnvironmentEndpoint)
+	durable := hashID("env", "runtime-a")
+	for _, tc := range []struct {
+		name, bound, hash string
+		partitions        []string
+		want              string
+	}{
+		{"new", "", "", nil, durable},
+		{"local upgrade", "", "", []string{local}, local},
+		{"local reopen", "runtime-a", local, []string{local}, local},
+		{"new reopen", "runtime-a", durable, nil, durable},
+		{"other runtime", "runtime-b", local, []string{local}, ""},
+		{"unverified cloud history", "", "", []string{hashID("env", "cloud-a")}, ""},
+		{"conflicting owners", "", "", []string{local, hashID("env", "cloud-a")}, ""},
+		{"binding conflicts with inventory", "runtime-a", durable, []string{local}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			storage, err := selectPluginStorageOwner("runtime-a", tc.bound, tc.hash, tc.partitions)
+			if tc.want == "" && err == nil || tc.want != "" && (err != nil || storage.ownerHash != tc.want) {
+				t.Fatalf("storage owner: %+v, %v", storage, err)
+			}
+		})
+	}
+}

@@ -138,6 +138,7 @@ export const enUS = {
   "rejected": "The operation could not be accepted. Review the connection and retry."
 },
   flowerWorkspace: {
+    plugins: 'Share installed plugins with this namespace, subject to each member’s permissions',
     title: 'Flower workspace access', audience: 'Cloud namespace: {namespace}',
     scope: 'Applies to existing and future ordinary workspace chats. Private and dedicated chats are not shared.',
     off: 'No shared access', read: 'Read chats', collaborate: 'Create and continue chats with write and execute permissions',

@@ -74,7 +74,7 @@ func (a *authorBackend) context(ctx context.Context, meta *session.Meta) (contex
 	if err != nil {
 		return ctx, authoring.Owner{}, err
 	}
-	expected, err := canonicalPluginSessionContextFromMeta(meta.ChannelID, meta)
+	expected, err := a.sessions.resolver.sessionContext(meta.ChannelID, meta)
 	if err != nil || resolved.OwnerUserHash != expected.OwnerUserHash || resolved.OwnerEnvHash != expected.OwnerEnvHash || resolved.OwnerSessionHash != expected.OwnerSessionHash || resolved.SessionChannelIDHash != expected.SessionChannelIDHash {
 		return ctx, authoring.Owner{}, sessionctx.ErrSessionRequired
 	}
@@ -119,9 +119,12 @@ func (a *authorBackend) sourceOwner(meta *session.Meta, mutating bool) (authorin
 	}
 	// Managed source work always belongs to the Redeven agent application,
 	// including persisted execution authority restored without a browser app field.
-	cap := a.sessions.resolver.permissionPolicy.ResolveCap(owner.User, "com.floegence.redeven.agent")
+	cap := a.sessions.resolver.permissionPolicy.ResolveCap(meta.UserPublicID, "com.floegence.redeven.agent")
 	if !cap.Read || mutating && (!meta.CanWrite || !meta.CanExecute || !cap.Write || !cap.Execute) {
 		return authoring.Owner{}, errAuthorPermission
+	}
+	if a.sessions.resolver.storageOwner != nil {
+		return authoring.Owner{User: hashID("user", owner.User), Environment: a.sessions.resolver.storageOwner.ownerHash}, nil
 	}
 	return authoring.Owner{User: hashID("user", owner.User), Environment: hashID("env", owner.Environment)}, nil
 }

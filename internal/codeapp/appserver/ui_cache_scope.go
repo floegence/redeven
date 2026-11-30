@@ -12,7 +12,11 @@ import (
 
 // uiCacheScope identifies presentation data only. It never grants request authority.
 func uiCacheScope(meta *session.Meta) string {
-	identity, _ := json.Marshal([]string{"redeven-ui-cache-v1", meta.EndpointID, meta.NamespacePublicID, meta.UserPublicID})
+	owner := meta.PersonalOwner()
+	if strings.TrimSpace(owner.User) == "" || strings.TrimSpace(owner.Environment) == "" {
+		return ""
+	}
+	identity, _ := json.Marshal([]string{"redeven-ui-cache-v2", owner.Environment, owner.Namespace, owner.User})
 	digest := sha256.Sum256(identity)
 	return hex.EncodeToString(digest[:])
 }
@@ -22,10 +26,11 @@ func (g *Server) handleUICacheScope(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if strings.TrimSpace(meta.EndpointID) == "" || strings.TrimSpace(meta.UserPublicID) == "" {
+	w.Header().Set("Cache-Control", "no-store")
+	scope := uiCacheScope(meta)
+	if scope == "" {
 		writeJSON(w, http.StatusUnauthorized, apiResp{OK: false, Error: "cache identity unavailable"})
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]string{"scope_id": uiCacheScope(meta)}})
+	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]string{"scope_id": scope}})
 }

@@ -287,6 +287,7 @@ type Config struct {
 	CloudRouteOperations     []rc.RouteOperation                 `json:"cloud_route_operations,omitempty"`
 	CloudAssociation         *CloudAssociation                   `json:"cloud_association,omitempty"`
 	FlowerHistoryAudience    *rc.BindingFence                    `json:"flower_history_audience,omitempty"`
+	PluginAudience           *PluginAccessGrant                  `json:"plugin_audience,omitempty"`
 	FlowerWorkspaceAudience  *rc.BindingFence                    `json:"flower_workspace_audience,omitempty"`
 	FlowerAudienceOrigin     string                              `json:"flower_audience_origin,omitempty"`
 	FlowerAudienceKey        string                              `json:"flower_audience_public_key,omitempty"`

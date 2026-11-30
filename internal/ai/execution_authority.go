@@ -48,8 +48,13 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 		return err
 	}
 	_, pluginInvocation := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
-	if len(requests) > 0 || pluginInvocation || storageEndpoint != meta.EndpointID {
+	hasPersonalScope := meta.LocalAppSession || meta.CloudSession != nil || meta.RestoredPersonalOwner != nil
+	if len(requests) > 0 || pluginInvocation || storageEndpoint != meta.EndpointID || hasPersonalScope {
 		frozen := frozenExecutionConfig{Options: RunOptions{PermissionType: permissionType}}
+		if hasPersonalScope {
+			owner := meta.PersonalOwner()
+			frozen.PersonalOwner = &owner
+		}
 		if storageEndpoint != meta.EndpointID {
 			if _, err := s.currentSharedWorkspaceSession(ctx, meta); err != nil {
 				return err
@@ -102,9 +107,16 @@ func (s *Service) persistExecutionAuthorityRecord(ctx context.Context, authority
 }
 
 func sessionMetaFromExecutionAuthority(authority *threadstore.ExecutionAuthority) session.Meta {
-	return session.Meta{
+	meta := session.Meta{
 		ChannelID: strings.TrimSpace(authority.ChannelID), EndpointID: strings.TrimSpace(authority.EndpointID),
 		NamespacePublicID: strings.TrimSpace(authority.NamespacePublicID), UserPublicID: strings.TrimSpace(authority.UserPublicID),
 		UserEmail: strings.TrimSpace(authority.UserEmail), CanRead: true, CanWrite: true, CanExecute: true,
 	}
+	if authority.ExecutionConfigJSON != "" {
+		var frozen frozenExecutionConfig
+		if json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen) == nil {
+			meta.RestoredPersonalOwner = frozen.PersonalOwner
+		}
+	}
+	return meta
 }

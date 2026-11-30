@@ -332,6 +332,7 @@ const (
 
 type localUIRoute struct {
 	entry                  *session.LocalEntryLease
+	loginID                string
 	privateWindowTransport bool
 	kind                   localUIRouteKind
 	codeSpaceID            string
@@ -350,8 +351,8 @@ func WithLocalUIEnvRoute(r *http.Request) *http.Request {
 	return withLocalUIRoute(r, localUIRoute{kind: localUIRouteEnv})
 }
 
-func WithLiveLocalUIEnvRoute(r *http.Request, current func() bool) *http.Request {
-	return withLocalUIRoute(r, localUIRoute{kind: localUIRouteEnv, entry: &session.LocalEntryLease{Current: current}})
+func WithLiveLocalUIEnvRoute(r *http.Request, loginID string, current func() bool) *http.Request {
+	return withLocalUIRoute(r, localUIRoute{kind: localUIRouteEnv, loginID: loginID, entry: &session.LocalEntryLease{Current: current}})
 }
 
 func WithLocalUIPluginRoute(r *http.Request, channelID string) *http.Request {
@@ -2473,6 +2474,7 @@ func localSessionMetaForRoute(route localUIRoute, cap config.PermissionSet) *ses
 	return &session.Meta{
 		ChannelID:         LocalUIChannelID,
 		LocalAppSession:   true,
+		LocalLoginID:      route.loginID,
 		LocalEntry:        route.entry,
 		EndpointID:        localEnvPublicID,
 		FloeApp:           floeApp,

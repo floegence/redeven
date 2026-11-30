@@ -139,7 +139,7 @@ func TestLocalAuthorizationStoreHandlerFailureBurnsLeasedRow(t *testing.T) {
 	if !ok || binding.externalOrigin != "https://local.example" {
 		t.Fatalf("handler origin = %q, available = %v", binding.externalOrigin, ok)
 	}
-	if !binding.meta.LocalAppSession || binding.meta.LocalHostAccess != "" || binding.meta.DesktopSource != "" || binding.meta.CloudSession != nil {
+	if !binding.meta.LocalAppSession || binding.meta.LocalLoginID != "access-handler-failure" || binding.meta.LocalHostAccess != "" || binding.meta.DesktopSource != "" || binding.meta.CloudSession != nil {
 		t.Fatal("leased local application session lost its route identity or gained private host authority")
 	}
 	if err := store.burnLeased(reserved.LookupKey); err != nil {
