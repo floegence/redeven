@@ -126,8 +126,9 @@ it('never opens historical processes from an absent outcome, including a previou
   } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
 });
 
-it('continues on the same visible root boundary after a short page without opening children', async () => {
+it.each([false, true])('fills a short page or waits for upward intent when a full tail is already visible (%s)', async fullTail => {
   const mount = document.body.appendChild(document.createElement('div'));
+  Object.defineProperties(mount, { scrollHeight: { value: fullTail ? 3500 : 460 }, clientHeight: { value: 500 } });
   const root = mount.appendChild(document.createElement('div'));
   const rect = { top: 0, bottom: 500, height: 500, left: 0, right: 800, width: 800, x: 0, y: 0, toJSON: () => ({}) };
   const geometry = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect);
@@ -150,6 +151,11 @@ it('continues on the same visible root boundary after a short page without openi
   const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll: { ...scroll, viewport: () => mount }, copy: DEFAULT_FLOWER_SURFACE_COPY.chat, renderNode: () => null }), root);
   try {
     await model.read(readingRoot, 'before');
+    if (fullTail) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(calls).toEqual([readingRoot]);
+      scroll.stopFollowing();
+    }
     await vi.waitFor(() => expect(calls).toHaveLength(3));
     expect(calls).toEqual([readingRoot, readingRoot, readingRoot]);
     expect(root.querySelectorAll('[aria-expanded="false"]')).toHaveLength(3);

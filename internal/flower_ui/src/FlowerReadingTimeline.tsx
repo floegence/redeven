@@ -41,9 +41,15 @@ function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' |
     const viewport = props.scroll.viewport();
     if (!viewport) return;
     observer = new IntersectionObserver(records => {
-      if (!failed() && records.some(record => record.isIntersecting)) void read();
+      if (failed() || !records.some(record => record.isIntersecting)) return;
+      if (props.direction === 'before' && props.scroll.followingLatest() && viewport.scrollHeight > viewport.clientHeight + 1) return;
+      void read();
     }, { root: viewport, rootMargin: '320px 0px' });
-    observer.observe(marker);
+    createEffect(() => {
+      props.scroll.followingLatest();
+      observer?.unobserve(marker);
+      observer?.observe(marker);
+    });
     onCleanup(() => { observer?.disconnect(); observer = undefined; });
   });
   return <button ref={marker} type="button" class="flower-history-gap-button" onClick={() => void read()}
