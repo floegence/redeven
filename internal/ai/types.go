@@ -163,6 +163,7 @@ type ThreadSummaryUnavailable struct {
 }
 
 type ThreadView struct {
+	catalogEndpointID    string
 	ReadStatus           *FlowerThreadReadView         `json:"read_status,omitempty"`
 	TessivenCanvasID     string                        `json:"tessiven_canvas_id,omitempty"`
 	SummaryUnavailable   *ThreadSummaryUnavailable     `json:"summary_unavailable,omitempty"`

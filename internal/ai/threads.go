@@ -102,6 +102,7 @@ func (s *Service) threadSettingsView(ctx context.Context, th *threadstore.Thread
 		return ThreadView{}, err
 	}
 	return ThreadView{
+		catalogEndpointID:  th.EndpointID,
 		TessivenCanvasID:   canvasID,
 		ThreadID:           strings.TrimSpace(th.ThreadID),
 		ModelID:            strings.TrimSpace(th.ModelID),

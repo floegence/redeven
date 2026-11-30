@@ -15,6 +15,8 @@ Only actual presentation confirms the displayed activity revision. Listing, load
 
 Schema 5 merges confirmed revisions by maximum within each endpoint and thread. Retirement wins. Repeated or lower confirmations do not write or fan out; future versions are rejected. A higher revision notifies authorized subscribers in the thread namespace and binding, without a reader identity. This changes no Floret data.
 
+For shared workspace history, the thread's catalog row owns this watermark. A Cloud reader with an active history grant receives the same receipt in list, detail, reconnect and live updates as a direct or Gateway reader. Cloud-only history retains its own catalog scope. Personal scroll position and draft state have separate lifetimes.
+
 For the selected observation, newly committed, fully loaded assistant text at the
 growing tail also proves a lower bound on activity: its canonical creation time
 is the last nonempty item's time, even if the same batch adds an adjacent empty

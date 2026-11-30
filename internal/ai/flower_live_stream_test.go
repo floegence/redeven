@@ -1170,10 +1170,10 @@ func TestFlowerLiveReadStateIsSharedWithinAuthorizedAudience(t *testing.T) {
 		Snapshot:  FlowerThreadReadSnapshot{ActivityRevision: 7},
 		ReadState: FlowerThreadReadRecord{LastSeenActivityRevision: 7},
 	}
-	if err := svc.publishFlowerReadState(&firstMeta, threadID, readStatus); err != nil {
+	if err := svc.publishFlowerReadState(firstMeta.EndpointID, threadID, readStatus); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.publishFlowerReadState(&otherMeta, threadID, FlowerReadStatus(9, 5)); err != nil {
+	if err := svc.publishFlowerReadState(otherMeta.EndpointID, threadID, FlowerReadStatus(9, 5)); err != nil {
 		t.Fatal(err)
 	}
 	firstFrame := nextFlowerLiveStreamFrame(t, first)

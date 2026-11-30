@@ -540,11 +540,7 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: summaries, ObserverID: subscriber.observerID, BaselineComplete: &complete, ViewerBaselineComplete: complete && (len(summaries) == 0 || readState == nil),
 	})}
 	if readState != nil {
-		ids := make([]string, 0, len(summaries))
-		for _, summary := range summaries {
-			ids = append(ids, summary.ThreadID)
-		}
-		records, err := readState.ReadFlower(ctx, subscriber.endpointID, ids)
+		records, err := readFlowerCatalogRecords(ctx, readState, summaries)
 		if err != nil {
 			return err
 		}
@@ -711,17 +707,13 @@ func (s *Service) publishFlowerLiveSummary(endpointID string, summary ThreadView
 	s.flowerLiveMetrics.fanoutNanoseconds.Add(uint64(time.Since(fanoutStartedAt)))
 }
 
-func (s *Service) publishFlowerReadState(meta *session.Meta, threadID string, readStatus FlowerThreadReadView) error {
+func (s *Service) publishFlowerReadState(endpointID, threadID string, readStatus FlowerThreadReadView) error {
 	if s == nil {
 		return errors.New("nil service")
 	}
-	if err := requireRead(meta); err != nil {
-		return err
-	}
-	endpointID := strings.TrimSpace(meta.EndpointID)
-	userPublicID := strings.TrimSpace(meta.UserPublicID)
+	endpointID = strings.TrimSpace(endpointID)
 	threadID = strings.TrimSpace(threadID)
-	if endpointID == "" || userPublicID == "" || threadID == "" {
+	if endpointID == "" || threadID == "" {
 		return errors.New("invalid Flower viewer read state identity")
 	}
 	audience, ok := s.pluginEventAudience(threadID)
@@ -732,10 +724,11 @@ func (s *Service) publishFlowerReadState(meta *session.Meta, threadID string, re
 		SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamViewerReadState,
 		ThreadID: threadID, ReadStatus: &readStatus,
 	})
+	sharedRoot := s.sharedHistoryEvent(endpointID, threadID, audience)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, subscriber := range s.flowerLiveSubscribers {
-		if subscriber.closed || subscriber.endpointID != endpointID || !subscriber.acceptsPluginAudience(audience) {
+		if !subscriber.receivesThreadEvent(endpointID, audience, sharedRoot) {
 			continue
 		}
 		enqueueFlowerLiveSubscriberLocked(s, subscriber, batch)

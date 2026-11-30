@@ -319,6 +319,14 @@ func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 		t.Fatalf("local history: %+v, %v", localList, err)
 	}
 	id := localList.Threads[0].ThreadID
+	seenRevision := localList.Threads[0].FlowerActivity.ActivityRevision
+	if _, err := svc.MarkFlowerRead(t.Context(), &cloud, id, FlowerMarkReadRequest{Snapshot: &FlowerReadRequestSnapshot{ActivityRevision: &seenRevision}}); err != nil {
+		t.Fatal(err)
+	}
+	records, err := svc.FlowerReadRecords(t.Context(), &local, localList.Threads)
+	if err != nil || seenRevision <= 0 || records[id].LastSeenActivityRevision != seenRevision {
+		t.Fatalf("local reader after Cloud acknowledgement: got %v want %d: %v", records[id], seenRevision, err)
+	}
 	readOnly, err := svc.GetThreadSummary(t.Context(), &cloud, id)
 	if err != nil || readOnly == nil || readOnly.ReadOnlyReason != "workspace_history_only" || readOnly.WorkingDir != "" || readOnly.ProjectDir != "" {
 		t.Fatalf("shared history presentation: %+v %v", readOnly, err)
@@ -335,8 +343,15 @@ func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 	}
 	defer stream.Close()
 	seen := map[string]bool{}
-	for len(seen) < len(shared.Threads) {
+	baselineReceipt := false
+	for len(seen) < len(shared.Threads) || !baselineReceipt {
 		frame := flowerBackpressureEnvelope(t, stream)
+		if frame.Kind == FlowerLiveStreamViewerReadState && frame.ThreadID == id {
+			if frame.ReadStatus == nil || frame.ReadStatus.ReadState.LastSeenActivityRevision != seenRevision {
+				t.Fatalf("Cloud receipt on reconnect: %+v", frame.ReadStatus)
+			}
+			baselineReceipt = true
+		}
 		for _, row := range frame.Summaries {
 			seen[row.ThreadID] = true
 		}
@@ -382,6 +397,23 @@ func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 			break
 		}
 	}
+	updated, err := svc.GetThreadSummary(t.Context(), &local, id)
+	if err != nil || updated == nil || updated.FlowerActivity.ActivityRevision <= seenRevision {
+		t.Fatalf("missing new activity for shared receipt: %+v %v", updated, err)
+	}
+	confirmed, err := svc.MarkFlowerRead(t.Context(), &local, id, FlowerMarkReadRequest{Snapshot: &FlowerReadRequestSnapshot{ActivityRevision: &updated.FlowerActivity.ActivityRevision}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		frame := flowerBackpressureEnvelope(t, stream)
+		if frame.Kind == FlowerLiveStreamViewerReadState && frame.ThreadID == id {
+			if frame.ReadStatus == nil || frame.ReadStatus.ReadState != confirmed.ReadStatus.ReadState {
+				t.Fatalf("live receipt on Cloud: %+v", frame.ReadStatus)
+			}
+			break
+		}
+	}
 	if history, err := svc.GetFlowerThreadHistory(t.Context(), &cloud, id, FlowerHistoryRequest{}); err != nil || history.Thread.ThreadID != id || history.Thread.ReadOnlyReason != "workspace_history_only" {
 		t.Fatalf("open local history: %v", err)
 	}
@@ -423,6 +455,9 @@ func TestGrantedCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 		t.Fatal("cursor survived reconnect")
 	}
 	cfg.FlowerHistoryAudience = nil
+	if _, err := svc.FlowerReadRecords(t.Context(), &cloud, localList.Threads); !errors.Is(err, ErrFlowerReadThreadNotFound) {
+		t.Fatalf("stale projection after revocation: %v", err)
+	}
 	if _, err := svc.GetFlowerNodePage(t.Context(), &cloud, id, pageInput); err == nil {
 		t.Fatal("reading page survived revocation")
 	}

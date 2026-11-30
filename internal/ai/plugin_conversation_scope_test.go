@@ -166,7 +166,7 @@ func TestPluginConversationLiveBoundary(t *testing.T) {
 	svc.broadcastFlowerRuntimeUpdate(meta.EndpointID, "", flruntime.ThreadUpdate{ThreadID: identity.ThreadID(managed.ThreadID), ViewVersion: 1})
 	svc.broadcastFlowerComputerStatus(meta.EndpointID, FlowerComputerStatus{ThreadID: managed.ThreadID, TargetID: "target", State: "available"})
 	svc.broadcastFlowerSubagentsPatch(meta.EndpointID, managed.ThreadID, nil)
-	if err := svc.publishFlowerReadState(meta, managed.ThreadID, FlowerThreadReadView{}); err != nil {
+	if err := svc.publishFlowerReadState(meta.EndpointID, managed.ThreadID, FlowerThreadReadView{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.PublishFlowerComputerFrame(meta, FlowerComputerFrame{ThreadID: managed.ThreadID, MIMEType: "image/png"}); err != nil {

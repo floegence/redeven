@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"maps"
 
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/threadreadstate"
@@ -29,14 +30,31 @@ func (s *Service) FlowerReadRecords(ctx context.Context, meta *session.Meta, thr
 	if s.ThreadReadState() == nil {
 		return nil, errors.New("Flower read state is unavailable")
 	}
-	ids := make([]string, 0, len(threads))
 	for _, thread := range threads {
 		if err := s.requirePluginThreadScope(ctx, thread.ThreadID); err != nil {
 			return nil, err
 		}
-		ids = append(ids, thread.ThreadID)
+		if thread.catalogEndpointID != meta.EndpointID && (thread.catalogEndpointID != session.LocalEnvironmentEndpoint || !s.readsSharedLocalRoots(ctx, meta)) {
+			return nil, ErrFlowerReadThreadNotFound
+		}
 	}
-	return s.ThreadReadState().ReadFlower(ctx, meta.EndpointID, ids)
+	return readFlowerCatalogRecords(ctx, s.ThreadReadState(), threads)
+}
+
+func readFlowerCatalogRecords(ctx context.Context, store *threadreadstate.Store, threads []ThreadView) (map[string]threadreadstate.Record, error) {
+	groups := make(map[string][]string)
+	for _, thread := range threads {
+		groups[thread.catalogEndpointID] = append(groups[thread.catalogEndpointID], thread.ThreadID)
+	}
+	records := make(map[string]threadreadstate.Record, len(threads))
+	for endpoint, ids := range groups {
+		rows, err := store.ReadFlower(ctx, endpoint, ids)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(records, rows)
+	}
+	return records, nil
 }
 
 func (s *Service) MarkFlowerRead(ctx context.Context, meta *session.Meta, threadID string, req FlowerMarkReadRequest) (FlowerMarkReadResponse, error) {
@@ -53,13 +71,13 @@ func (s *Service) MarkFlowerRead(ctx context.Context, meta *session.Meta, thread
 	if *req.Snapshot.ActivityRevision > thread.FlowerActivity.ActivityRevision {
 		return FlowerMarkReadResponse{}, ErrFlowerReadSnapshotAhead
 	}
-	record, advanced, err := s.ThreadReadState().AdvanceFlower(ctx, meta.EndpointID, threadID, threadreadstate.FlowerSnapshot{ActivityRevision: *req.Snapshot.ActivityRevision})
+	record, advanced, err := s.ThreadReadState().AdvanceFlower(ctx, thread.catalogEndpointID, threadID, threadreadstate.FlowerSnapshot{ActivityRevision: *req.Snapshot.ActivityRevision})
 	if err != nil {
 		return FlowerMarkReadResponse{}, err
 	}
 	view := FlowerReadStatus(thread.FlowerActivity.ActivityRevision, record.LastSeenActivityRevision)
 	if advanced {
-		if err := s.publishFlowerReadState(meta, threadID, view); err != nil {
+		if err := s.publishFlowerReadState(thread.catalogEndpointID, threadID, view); err != nil {
 			return FlowerMarkReadResponse{}, err
 		}
 	}
