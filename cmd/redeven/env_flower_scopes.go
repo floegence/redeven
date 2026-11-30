@@ -106,8 +106,7 @@ func (c *cli) envFlowerHistoryAccessCmd(args []string) int {
 		defer lock.Release()
 		cfg, err = config.Update(layout.ConfigPath, func(current *config.Config) error {
 			if *revoke {
-				current.FlowerHistoryAudience = nil
-				current.FlowerWorkspaceAudience = nil
+				current.ClearFlowerAudience()
 				return nil
 			}
 			if *workspace {

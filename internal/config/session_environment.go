@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/rand"
 	"errors"
 	"time"
 
@@ -9,6 +10,14 @@ import (
 )
 
 func (c *Config) SetFlowerHistoryAudience(bindingID string, generation int64) error {
+	return c.setFlowerAudience(bindingID, generation, false)
+}
+
+func (c *Config) SetFlowerWorkspaceAudience(bindingID string, generation int64) error {
+	return c.setFlowerAudience(bindingID, generation, true)
+}
+
+func (c *Config) setFlowerAudience(bindingID string, generation int64, collaborate bool) error {
 	if c.ValidateRemoteBinding() != nil || !c.CloudAssociation.Enabled || c.CloudAssociation.ApprovalState != rc.ApprovalApproved {
 		return errors.New("an active Cloud binding is required")
 	}
@@ -19,16 +28,24 @@ func (c *Config) SetFlowerHistoryAudience(bindingID string, generation int64) er
 	fence := binding.BindingFence
 	c.FlowerHistoryAudience = &fence
 	c.FlowerWorkspaceAudience = nil
+	if collaborate {
+		c.FlowerWorkspaceAudience = &fence
+	}
+	c.FlowerAudienceOrigin = c.CloudAssociation.CloudOrigin
+	c.FlowerAudienceKey = c.CloudAssociation.PublicKeyB64u
+	c.FlowerAudienceVersion = rand.Text()
 	return nil
 }
 
-func (c *Config) SetFlowerWorkspaceAudience(bindingID string, generation int64) error {
-	if err := c.SetFlowerHistoryAudience(bindingID, generation); err != nil {
-		return err
-	}
-	fence := *c.FlowerHistoryAudience
-	c.FlowerWorkspaceAudience = &fence
-	return nil
+func (c *Config) ClearFlowerAudience() {
+	c.FlowerHistoryAudience, c.FlowerWorkspaceAudience = nil, nil
+	c.FlowerAudienceOrigin, c.FlowerAudienceKey = "", ""
+	c.FlowerAudienceVersion = rand.Text()
+}
+
+func (c *Config) matchesFlowerAudience(fence rc.BindingFence) bool {
+	return c.CloudAssociation != nil && c.FlowerHistoryAudience != nil && *c.FlowerHistoryAudience == fence &&
+		c.FlowerAudienceOrigin == c.CloudAssociation.CloudOrigin && c.FlowerAudienceKey == c.CloudAssociation.PublicKeyB64u
 }
 
 func (c *Config) CanWriteSharedFlowerWorkspace(meta *session.Meta) bool {
@@ -36,7 +53,7 @@ func (c *Config) CanWriteSharedFlowerWorkspace(meta *session.Meta) bool {
 }
 
 func (c *Config) CanReadLocalFlowerHistory(meta *session.Meta) bool {
-	if c == nil || c.FlowerHistoryAudience == nil || meta == nil || !meta.CanRead || meta.LocalAppSession || *c.FlowerHistoryAudience != meta.CloudBinding {
+	if c == nil || meta == nil || !meta.CanRead || meta.LocalAppSession || !c.matchesFlowerAudience(meta.CloudBinding) {
 		return false
 	}
 	_, current := c.SessionRuntimeID(meta)

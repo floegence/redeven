@@ -1,5 +1,5 @@
 import { selectEnvironmentSnapshot } from '../envcenter/core';
-import {normalizeRuntimeCloudOperation, type RuntimeCloudOperation, type CloudRouteOperation} from './runtimeCloud';
+import {normalizeRuntimeCloudOperation, type RuntimeCloudOperation, type CloudRouteOperation, type FlowerWorkspaceAccess} from './runtimeCloud';
 import { normalizeGatewayListenAddresses, normalizeGatewayNetworkSettings } from './gatewayNetworkSettings';
 import type { GatewayNetworkSettings } from './gatewayMembership';
 import type { GatewayEndpoint, RuntimeAttachment, GatewayClientAccessCode, GatewayAuthorizedClient, GatewayPolicy, GatewayInvitationCodeDelivery, RuntimeAttachmentOperationResult, GatewayEgressPermission } from './gatewayMembership';
@@ -917,6 +917,7 @@ export type DesktopLauncherActionSuccess = Readonly<{
   gateway_invitation_code?: GatewayInvitationCodeDelivery;
  cloud_error_code?: string;
  cloud_route_operation?: CloudRouteOperation;
+ flower_workspace_access?: FlowerWorkspaceAccess;
  gateway_preview?: GatewayJoinPreview;
   gateway_member_results?: readonly RuntimeAttachmentOperationResult[];
   gateway_membership?: GatewayAttachmentSnapshot;

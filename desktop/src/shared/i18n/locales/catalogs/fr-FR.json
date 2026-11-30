@@ -4159,6 +4159,10 @@
     "restart": "redémarrage",
     "update": "mise à niveau"
   },
+  "flowerWorkspace": {
+    "title": "Accès à l’espace de travail Flower", "audience": "Espace de noms Cloud : {namespace}", "scope": "Concerne les discussions ordinaires de l’espace de travail, actuelles et futures. Les discussions privées et dédiées ne sont pas partagées.",
+    "off": "Ne pas partager", "read": "Lire les discussions", "collaborate": "Créer et poursuivre des discussions avec les droits d’écriture et d’exécution", "inactive": "Cette liaison est inactive. Seule la révocation d’un accès existant est possible.", "checking": "Vérification de l’accès…", "saved": "Accès enregistré.", "changed": "La liaison ou l’accès a changé. Actualisez avant toute modification.", "unverified": "Impossible de vérifier l’accès actuel. Actualisez pour le vérifier."
+  },
   "cloudRoute": {
     "approval": "Approbation Cloud",
     "connection": "Connexion Cloud",

@@ -288,6 +288,9 @@ type Config struct {
 	CloudAssociation         *CloudAssociation                   `json:"cloud_association,omitempty"`
 	FlowerHistoryAudience    *rc.BindingFence                    `json:"flower_history_audience,omitempty"`
 	FlowerWorkspaceAudience  *rc.BindingFence                    `json:"flower_workspace_audience,omitempty"`
+	FlowerAudienceOrigin     string                              `json:"flower_audience_origin,omitempty"`
+	FlowerAudienceKey        string                              `json:"flower_audience_public_key,omitempty"`
+	FlowerAudienceVersion    string                              `json:"flower_audience_version,omitempty"`
 	CloudRoute               *CloudRoute                         `json:"cloud_route,omitempty"`
 	GatewayRemovalOutbox     []gatewaymembership.RemovalDelivery `json:"gateway_removal_outbox,omitempty"`
 	Gateways                 []*gatewaymembership.RuntimeConfig  `json:"gateways,omitempty"`

@@ -27,6 +27,37 @@ function mount(perform:ReturnType<typeof vi.fn>,enabled=true,envPublicID?:string
 }
 beforeEach(()=>{const entries=new Map<string,string>();Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:(k:string)=>entries.get(k)??null,setItem:(k:string,v:string)=>entries.set(k,v),removeItem:(k:string)=>entries.delete(k)}});vi.stubGlobal('CSS',{escape:(v:string)=>v});HTMLElement.prototype.scrollIntoView=vi.fn();});
 afterEach(()=>{dispose?.();document.body.replaceChildren();vi.unstubAllGlobals();vi.restoreAllMocks();});
+const workspaceBinding = {state:'linked' as const, remote_enabled:true, cloud_id:'cloud', cloud_origin:'https://cloud.example', env_public_id:'env', binding_generation:7, local_environment_public_id:'runtime',cloud:{...cloud,approval_state:'approved' as const}};
+const workspaceAccess = {version:'a'.repeat(64),mode:'read' as const,can_grant:true,cloud_origin:'https://cloud.example',binding:{public_id:'binding',cloud_id:'cloud',env_public_id:'env',namespace_public_id:'team',owner_kind:'namespace',owner_public_id:'team',runtime_public_id:'runtime',generation:7}};
+function workspaceDrawer(perform: ReturnType<typeof vi.fn>) {
+ vi.stubGlobal('redevenDesktopLauncher',{performAction:perform});
+ const [binding,setBinding]=createSignal(workspaceBinding);
+ dispose=render(()=><RuntimeCloudConnections runtimeLabel="Studio" targetID="local:runtime" binding={binding()} memberships={[]} i18n={i18n} onChanged={()=>{}} openInBrowser={()=>{}}/>,document.body);
+ return setBinding;
+}
+it('shows the verified workspace audience and requires an explicit save; unknown outcomes require a fresh preview',async()=>{
+ const perform=vi.fn().mockResolvedValueOnce({ok:true,flower_workspace_access:workspaceAccess}).mockRejectedValueOnce(new Error('lost reply'))
+  .mockResolvedValueOnce({ok:true,flower_workspace_access:{...workspaceAccess,mode:'collaborate',version:'b'.repeat(64)}})
+  .mockResolvedValueOnce({ok:true,flower_workspace_access:{...workspaceAccess,mode:'off',version:'c'.repeat(64)}});
+ workspaceDrawer(perform);await settle();await openDrawer();button('flowerWorkspace.title').click();await settle();
+ expect(document.body.textContent).toContain(i18n.t('flowerWorkspace.audience',{namespace:'team'}));
+ const radio=(mode:string)=>document.querySelector<HTMLInputElement>(`input[type="radio"][value="${mode}"]`)!;
+ expect(radio('read').checked).toBe(true);expect(button('common.save').disabled).toBe(true);
+ radio('collaborate').click();expect(perform).toHaveBeenCalledTimes(1);button('common.save').click();await settle();
+ expect(perform.mock.calls[1]?.[0]).toEqual({kind:'manage_runtime_cloud',runtime_target_id:'local:runtime',operation:'set_workspace_access',expected_version:workspaceAccess.version,mode:'collaborate'});
+ expect(document.body.textContent).toContain(i18n.t('flowerWorkspace.unverified'));expect(radio('off')).toBeNull();expect(button('common.save').disabled).toBe(true);
+ button('common.refresh').click();await settle();expect(radio('collaborate').checked).toBe(true);
+ radio('off').click();button('common.save').click();await settle();expect(document.body.textContent).toContain(i18n.t('flowerWorkspace.saved'));
+ expect(perform.mock.calls.map(call=>call[0].operation)).toEqual(['get_workspace_access','set_workspace_access','get_workspace_access','set_workspace_access']);
+});
+it('discards a late workspace preview after binding replacement',async()=>{
+ let deliver!:(result:unknown)=>void;
+ const perform=vi.fn(()=>new Promise(resolve=>{deliver=resolve;}));const change=workspaceDrawer(perform);
+ await settle();await openDrawer();button('flowerWorkspace.title').click();await settle();change({...workspaceBinding,binding_generation:8});
+ deliver({ok:true,flower_workspace_access:workspaceAccess});await settle();
+ expect(document.querySelector('input[name="flower-workspace-access"]')).toBeNull();
+ expect(document.body.textContent).toContain(i18n.t('interactionContinuity.unavailable'));expect(perform).toHaveBeenCalledOnce();
+});
 it('keeps Cloud management off the card and opens the bound runtime in a side drawer',async()=>{
  const perform=vi.fn();mount(perform);await settle();
  const row=document.querySelector<HTMLButtonElement>('button[data-runtime-cloud-row]');

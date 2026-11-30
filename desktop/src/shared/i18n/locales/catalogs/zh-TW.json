@@ -4151,6 +4151,10 @@
     "restart": "重新啟動",
     "update": "升級"
   },
+  "flowerWorkspace": {
+    "title": "Flower 工作區存取權限", "audience": "Cloud 命名空間：{namespace}", "scope": "適用於既有及日後建立的一般工作區對話。私人與專用對話不會共用。",
+    "off": "不共用", "read": "允許閱讀對話", "collaborate": "具備寫入與執行權限的成員可建立及接續對話", "inactive": "此繫結未生效，只能撤銷既有授權。", "checking": "正在確認工作區權限…", "saved": "已儲存存取權限。", "changed": "繫結或授權已變更。請重新整理後再修改。", "unverified": "無法確認目前權限，請重新整理。"
+  },
   "cloudRoute": {
     "approval": "雲端核准",
     "connection": "雲端連線",
