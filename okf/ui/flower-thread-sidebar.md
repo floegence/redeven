@@ -11,6 +11,8 @@ Shared Desktop/Env rows are ThreadID-owned, pins endpoint-owned and details cano
 
 # Contract
 
+Root pages seek the pin rank, last interaction and thread ID within each authorized endpoint and namespace. A continuation binds the reader, workspace and plugin scope to the connection epoch and ordering revision. The settings connection records the previous position of up to 4,096 root changes. A restart, external writer or expired revision requires a fresh page. Membership is authorized again before summaries are sent. Each observer retains at most one page of root IDs during workspace initialization.
+
 ## Resizing
 
 Desktop prefers 272 CSS px (220–512), reserving 480px for content; below 700px use drawer capped at 380px. Temporary clamping never overwrites preference. Mobile/embedded/companion independent. Coalesce pointer resize to one frame and save on settle; keyboard saves immediately. Storage failure cannot disrupt input or reparse history. Only overflowing hovered/focused titles reveal full text; never rewrite canonical or manual names.

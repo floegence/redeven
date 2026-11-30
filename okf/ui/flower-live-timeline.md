@@ -11,6 +11,8 @@ Floret owns canonical history/versions; Redeven authorizes one workspace stream 
 
 # Contract
 
+A browser target connection change refreshes pending Computer controls for open root, child and private viewer interests in the authorized namespace. Read the current evidence for the target, check read authority and interest again before queueing, and deliver it to the observer that owns the control.
+
 ## Baseline and windows
 
 Send each subscriber the first authorized active child status and lifecycle changes. Readers of the direct parent also receive `child_change` with the changed child ID, its scoped summary (null on removal), and the published direct-child count. Coalesce by parent and child in publication order. The child directory opens in pages of 24 and reconciles concurrent changes with pages already requested. For roots, suppress duplicate progress only with an established reading window carrying text/tokens. Unobserved roots and pending handoffs keep workspace delivery. Publish changed attention, attempts, cancellation and settlement. Reconnect resets baseline and status.

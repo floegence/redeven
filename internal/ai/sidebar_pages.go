@@ -2,9 +2,6 @@ package ai
 
 import (
 	"context"
-	"errors"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/floegence/redeven/internal/ai/threadstore"
@@ -19,9 +16,9 @@ type sidebarPageScope struct {
 
 type sidebarPageSnapshot struct {
 	scope   sidebarPageScope
-	ids     []string
+	clock   threadstore.RootClock
+	after   threadstore.RootPosition
 	expires time.Time
-	bytes   int
 }
 
 func (s *Service) rememberSidebarPage(page sidebarPageSnapshot) (string, error) {
@@ -31,30 +28,20 @@ func (s *Service) rememberSidebarPage(page sidebarPageSnapshot) (string, error) 
 	}
 	now := time.Now()
 	page.expires = now.Add(5 * time.Minute)
-	for _, id := range page.ids {
-		page.bytes += len(id) + 16
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.sidebarPages == nil {
 		s.sidebarPages = make(map[string]sidebarPageSnapshot)
 	}
-	bytes := page.bytes
-	for key, old := range s.sidebarPages {
-		if old.expires.Before(now) {
-			delete(s.sidebarPages, key)
-		} else {
-			bytes += old.bytes
+	var oldest string
+	for token, saved := range s.sidebarPages {
+		if !now.Before(saved.expires) {
+			delete(s.sidebarPages, token)
+		} else if oldest == "" || saved.expires.Before(s.sidebarPages[oldest].expires) {
+			oldest = token
 		}
 	}
-	for len(s.sidebarPages) > 0 && (len(s.sidebarPages) >= 32 || bytes > flowerLiveEnvelopeByteLimit) {
-		var oldest string
-		for key, old := range s.sidebarPages {
-			if oldest == "" || old.expires.Before(s.sidebarPages[oldest].expires) {
-				oldest = key
-			}
-		}
-		bytes -= s.sidebarPages[oldest].bytes
+	if len(s.sidebarPages) >= 4096 {
 		delete(s.sidebarPages, oldest)
 	}
 	s.sidebarPages[key] = page
@@ -64,79 +51,74 @@ func (s *Service) rememberSidebarPage(page sidebarPageSnapshot) (string, error) 
 func (s *Service) sidebarPage(ctx context.Context, meta *session.Meta, limit int, cursor string) (*ListThreadsResponse, error) {
 	plugin, _ := pluginScope(ctx)
 	scope := sidebarPageScope{endpoint: meta.EndpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, sharedLocal: s.readsSharedLocalRoots(ctx, meta)}
-	var page sidebarPageSnapshot
-	var position int
-	var key string
-	if cursor == "" {
-		sharedEndpoint, sharedNamespace := "", ""
-		if scope.sharedLocal {
-			sharedEndpoint, sharedNamespace = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
+	page := sidebarPageSnapshot{scope: scope}
+	if cursor != "" {
+		s.mu.Lock()
+		page = s.sidebarPages[cursor]
+		s.mu.Unlock()
+		if page.scope != scope || !time.Now().Before(page.expires) {
+			return nil, threadstore.ErrRootWindowExpired
 		}
-		ids, err := s.threadsDB.ListRootThreadIDsInScopes(ctx, scope.endpoint, scope.namespace, sharedEndpoint, sharedNamespace, flowerLiveEnvelopeByteLimit)
+	}
+	visible, next, err := s.sidebarSettingsPage(ctx, page, limit)
+	if err != nil {
+		return nil, err
+	}
+	token := ""
+	if next != nil {
+		token, err = s.rememberSidebarPage(*next)
 		if err != nil {
 			return nil, err
 		}
-		page = sidebarPageSnapshot{scope: scope, ids: ids}
-	} else {
-		var raw string
-		key, raw, _ = strings.Cut(cursor, ".")
-		s.mu.Lock()
-		page = s.sidebarPages[key]
-		s.mu.Unlock()
-		var err error
-		position, err = strconv.Atoi(raw)
-		if page.scope != scope || !time.Now().Before(page.expires) || err != nil || position < 0 || position >= len(page.ids) {
-			return nil, errors.New("conversation cursor expired; refresh the conversation list")
-		}
+	}
+	return s.threadListFromSettings(ctx, visible, token, meta)
+}
+
+func (s *Service) sidebarSettingsPage(ctx context.Context, page sidebarPageSnapshot, limit int) ([]threadstore.ThreadSettings, *sidebarPageSnapshot, error) {
+	scope := page.scope
+	scopes := []threadstore.RootScope{{Endpoint: scope.endpoint, Namespace: scope.namespace}}
+	if scope.sharedLocal {
+		scopes = append(scopes, threadstore.RootScope{Endpoint: session.LocalEnvironmentEndpoint, Namespace: session.LocalEnvironmentNamespace})
 	}
 	visible := make([]threadstore.ThreadSettings, 0, limit)
-	next := -1
-	for position < len(page.ids) && next < 0 {
-		end := min(position+max(limit+1, 32), len(page.ids))
-		batch := make([]threadstore.ThreadSettings, 0, end-position)
-		for _, id := range page.ids[position:end] {
-			item, err := s.threadsDB.GetThreadSettings(ctx, scope.endpoint, id)
-			if err != nil {
-				return nil, err
-			}
-			expectedNamespace := scope.namespace
-			if item == nil && scope.sharedLocal {
-				item, err = s.threadsDB.GetThreadSettings(ctx, session.LocalEnvironmentEndpoint, id)
-				if err != nil {
-					return nil, err
-				}
-				expectedNamespace = session.LocalEnvironmentNamespace
-			}
-			if item != nil && item.ParentThreadID == "" && item.NamespacePublicID == expectedNamespace {
-				batch = append(batch, *item)
-			}
-		}
-		items, err := s.visibleThreadSettings(ctx, batch)
+	var last threadstore.RootPosition
+	for {
+		batchSize := max(limit+1, 32)
+		keys, clock, err := s.threadsDB.RootWindow(ctx, scopes, page.clock, page.after, batchSize)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		for _, item := range items {
-			if len(visible) == limit {
-				for page.ids[position] != item.ThreadID {
-					position++
+		page.clock = clock
+		batch := make([]threadstore.ThreadSettings, 0, len(keys))
+		positions := make(map[string]threadstore.RootPosition, len(keys))
+		for _, key := range keys {
+			for _, owner := range scopes {
+				row, err := s.threadsDB.GetThreadSettings(ctx, owner.Endpoint, key.ThreadID)
+				if err != nil {
+					return nil, nil, err
 				}
-				next = position
-				break
-			}
-			visible = append(visible, item)
-		}
-		position = end
-	}
-	nextCursor := ""
-	if next >= 0 {
-		if key == "" {
-			var err error
-			key, err = s.rememberSidebarPage(page)
-			if err != nil {
-				return nil, err
+				if row != nil && row.ParentThreadID == "" && row.NamespacePublicID == owner.Namespace {
+					batch = append(batch, *row)
+					positions[row.ThreadID] = key
+					break
+				}
 			}
 		}
-		nextCursor = key + "." + strconv.Itoa(next)
+		rows, err := s.visibleThreadSettings(ctx, batch)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, row := range rows {
+			if len(visible) == limit {
+				page.after = last
+				return visible, &page, nil
+			}
+			visible = append(visible, row)
+			last = positions[row.ThreadID]
+		}
+		if len(keys) < batchSize {
+			return visible, nil, nil
+		}
+		page.after = keys[len(keys)-1]
 	}
-	return s.threadListFromSettings(ctx, visible, nextCursor, meta)
 }

@@ -988,8 +988,11 @@ func selectorLeafName(expression ast.Expr) string {
 	}
 }
 
+var triggerUpdateHeader = regexp.MustCompile(`(?i)\b(?:after|before|instead\s+of)\s+update\s+of\s+\w+(?:\s*,\s*\w+)*\s+on\s+(?:(?:main|temp)\.)?(\w+)`)
+
 func extractSQLTables(source []byte) []string {
 	var tables []string
+	source = triggerUpdateHeader.ReplaceAll(source, []byte("FROM $1"))
 	for _, match := range sqlTablePattern.FindAllSubmatch(source, -1) {
 		if len(match) > 1 {
 			tables = append(tables, strings.ToLower(string(match[1])))

@@ -4,7 +4,7 @@ import { qualificationItemPositions } from './qualify_flower_content.mjs';
 
 test('locates the turn outline and its nested sequence using their respective identities', () => {
   const position = qualificationItemPositions(['user','assistant','thinking','assistant','tool','thinking'].map((kind, index) => ({ id: `item-${index}`, kind, turn_id: 'turn-1' })));
-  assert.equal(position('process', 'turn-1'), 1);
+  assert.equal(position('process', 'turn-1'), 0);
   assert.equal(position('sequence', 'item-4'), 4);
   assert.equal(position('item', 'item-5'), 5);
   assert.equal(position('process', 'item-4'), undefined);
@@ -44,7 +44,9 @@ test('only the long-thread host isolates native input before showing its visible
         env: { FLOWER_PERF_PROFILE: '/test-profile', FLOWER_PERF_URL: 'http://127.0.0.1:12345' } },
     });
     await ready();
-    assert.deepEqual(startup, [['userData', '/test-profile'], ['use-mock-keychain'], ['password-store', 'basic'], ['ready']], 'Disposable qualification profiles never open the host credential store');
+    const desktopBudget = read('desktop/src/main/main.ts').match(/const DESKTOP_GPU_TILE_MEMORY_BUDGET_MB = (\d+);/u)?.[1];
+    assert.ok(desktopBudget);
+    assert.deepEqual(startup, [['userData', '/test-profile'], ['use-mock-keychain'], ['password-store', 'basic'], ['force-gpu-mem-available-mb', desktopBudget], ['ready']]);
     assert.equal(options.show, !isolated);
     assert.equal(options.focusable, isolated ? false : undefined);
     assert.equal(options.x, isolated ? 10 : undefined);
@@ -126,9 +128,17 @@ test('credits only the final drag transform submitted and presented by its own f
     event('ProxyMain::BeginMainFrame::commit', 'X', 45, main, { dur: 4 }),
     event('MainFrame.Draw', 'X', 51, { main_frame_pipeline: { main_frame_id: mainID, last_begin_frame_id_during_first_draw: frameID } }, { dur: 8, tid: 5 }),
     event('Graphics.Pipeline', 'X', 54, { chrome_graphics_pipeline: { step: 'STEP_SUBMIT_COMPOSITOR_FRAME', surface_frame_trace_id: surfaceID } }, { dur: 2, tid: 5 }),
-    ...pair('PipelineReporter', 6, 80, 'compositor', { frame_reporter: { frame_source: 3, frame_sequence: 18, surface_frame_trace_id: surfaceID, state: 'STATE_PRESENTED_ALL' } }, 5),
+    event('Graphics.Pipeline', 'X', 60, { chrome_graphics_pipeline: { step: 'STEP_SURFACE_AGGREGATION', aggregated_surface_frame_trace_ids: [surfaceID], display_trace_id: '71' } }, { pid: 2, tid: 9, dur: 1 }),
+    event('Display::FrameDisplayed', 'I', 80, {}, { pid: 2, tid: 9 }),
+    ...pair('PipelineReporter', 6, 80, 'compositor', { frame_reporter: { frame_source: 3, frame_sequence: 18, surface_frame_trace_id: surfaceID, display_trace_id: '71', state: 'STATE_PRESENTED_ALL' } }, 5),
     ...pair('SubmitCompositorFrameToPresentationCompositorFrame', 54, 80, 'compositor', {}, 5)];
   assert.deepEqual(presentedWindowDrag(trace), { all: 2, unpresented: 1, count: 1, p95: .057, max: .057 });
+  const forked = trace.map(entry => entry.args.frame_reporter ? { ...entry, args: { frame_reporter: { ...entry.args.frame_reporter, state: 'STATE_PRESENTED_PARTIAL' } } } : entry);
+  const nextDisplay = [...pair('PipelineReporter', 6, 120, 'later', { frame_reporter: { frame_source: 3, frame_sequence: 18, surface_frame_trace_id: surfaceID, display_trace_id: '72', state: 'STATE_PRESENTED_ALL' } }, 5), ...pair('SubmitCompositorFrameToPresentationCompositorFrame', 90, 120, 'later', {}, 5)];
+  assert.equal(presentedWindowDrag([...forked, ...nextDisplay]).count, 0, 'a later display did not aggregate this surface');
+  const completedDisplay = [...pair('PipelineReporter', 4, 80, 'prior', { frame_reporter: { frame_source: 3, frame_sequence: 16, surface_frame_trace_id: 'older', display_trace_id: '71', state: 'STATE_PRESENTED_ALL' } }, 5), ...pair('SubmitCompositorFrameToPresentationCompositorFrame', 54, 80, 'prior', {}, 5)];
+  assert.deepEqual(presentedWindowDrag([...forked, ...nextDisplay, ...completedDisplay]), presentedWindowDrag(trace));
+  assert.equal(presentedWindowDrag(trace.filter(entry => entry.name !== 'Display::FrameDisplayed')).count, 0);
   for (const name of ['EventDispatch', 'flower.drag.input.2', 'Graphics.Pipeline', 'ProxyMain::BeginMainFrame::commit', 'SubmitCompositorFrameToPresentationCompositorFrame']) {
     assert.equal(presentedWindowDrag(trace.filter(entry => entry.name !== name)).count, 0, name);
   }

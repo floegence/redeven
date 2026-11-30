@@ -132,41 +132,6 @@ func (s *Service) visibleThreadSettings(ctx context.Context, list []threadstore.
 	return out, nil
 }
 
-func (s *Service) flowerLiveBaselineThreadIDs(ctx context.Context, endpointID, namespace string, shared bool) ([]string, error) {
-	if scope, scoped := pluginScope(ctx); scoped {
-		conversations, err := s.pluginFlower.Conversations(ctx, scope.Owner, scope.BindingID)
-		if err != nil {
-			return nil, err
-		}
-		ids := make([]string, 0, len(conversations))
-		for _, c := range conversations {
-			if c.ThreadID != "" && c.Lifecycle != "deleting" && (scope.ConversationID == "" || scope.ConversationID == c.ID) {
-				ids = append(ids, c.ThreadID)
-			}
-		}
-		return ids, nil
-	}
-	sharedEndpoint, sharedNamespace := "", ""
-	if shared {
-		sharedEndpoint, sharedNamespace = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
-	}
-	ids, err := s.threadsDB.ListRootThreadIDsInScopes(ctx, endpointID, namespace, sharedEndpoint, sharedNamespace, flowerLiveEnvelopeByteLimit)
-	if err != nil || s.pluginFlower == nil {
-		return ids, err
-	}
-	managed, err := s.pluginFlower.ManagedThreadIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(ids)-len(managed))
-	for _, id := range ids {
-		if !managed[id] {
-			out = append(out, id)
-		}
-	}
-	return out, nil
-}
-
 func (s *Service) pluginThreadOwner(ctx context.Context, threadID string) (pluginflower.Binding, pluginflower.Conversation, error) {
 	if s.pluginFlower == nil {
 		return pluginflower.Binding{}, pluginflower.Conversation{}, pluginflower.ErrUnavailable

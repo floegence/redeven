@@ -132,10 +132,6 @@ func TestTessivenThreadOwnershipIsolatesInventoryAndRuntime(t *testing.T) {
 	if err != nil || len(page.Threads) != 1 || page.Threads[0].ThreadID != ordinary.ThreadID || page.NextCursor != "" {
 		t.Fatalf("ordinary list: %+v %v", page, err)
 	}
-	baseline, err := svc.listFlowerLiveBaseline(t.Context(), meta)
-	if err != nil || len(baseline) != 1 || baseline[0].ThreadID != ordinary.ThreadID {
-		t.Fatalf("live baseline: %+v %v", baseline, err)
-	}
 	subscription, err := svc.SubscribeFlowerLiveStream(t.Context(), meta, FlowerLiveStreamRequest{})
 	if err != nil {
 		t.Fatal(err)

@@ -14,6 +14,23 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+func collectRootBaseline(t *testing.T, service *Service, meta *session.Meta) []ThreadView {
+	t.Helper()
+	stream, err := service.SubscribeFlowerLiveStream(t.Context(), meta, FlowerLiveStreamRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	var roots []ThreadView
+	for {
+		frame := flowerBackpressureEnvelope(t, stream)
+		roots = append(roots, frame.Summaries...)
+		if frame.BaselineComplete != nil && *frame.BaselineComplete {
+			return roots
+		}
+	}
+}
+
 func TestFlowerLiveNamespaceFiltersBaselineAndLaterSummaries(t *testing.T) {
 	svc := newSendTurnTestServiceWithActivation(t, true)
 	first := testSendTurnMeta()
@@ -75,9 +92,13 @@ func TestFlowerLiveBaselineFreezesMembershipAndQueuesConcurrentChanges(t *testin
 			t.Fatal(err)
 		}
 	}
-	ids, err := svc.threadsDB.ListRootThreadIDs(t.Context(), meta.EndpointID, meta.NamespacePublicID, flowerLiveEnvelopeByteLimit)
+	keys, _, err := svc.threadsDB.RootWindow(t.Context(), []threadstore.RootScope{{Endpoint: meta.EndpointID, Namespace: meta.NamespacePublicID}}, threadstore.RootClock{}, threadstore.RootPosition{}, flowerLiveBaselinePageLimit+6)
 	if err != nil {
 		t.Fatal(err)
+	}
+	ids := make([]string, len(keys))
+	for index, key := range keys {
+		ids[index] = key.ThreadID
 	}
 	counter := &countingListThreadRuntime{ThreadService: svc.threadRuntime}
 	svc.threadRuntime = counter
@@ -96,10 +117,13 @@ func TestFlowerLiveBaselineFreezesMembershipAndQueuesConcurrentChanges(t *testin
 		initialBytes += batch.bytes()
 	}
 	remainingIDBytes := 0
-	for _, id := range ids {
+	if len(sub.subscriber.baselineThreadIDs) != flowerLiveBaselinePageLimit || sub.subscriber.baselineNext == nil {
+		t.Fatal("observer must retain only its first page and a continuation")
+	}
+	for _, id := range sub.subscriber.baselineThreadIDs {
 		remainingIDBytes += len(id)
 	}
-	if retained := sub.subscriber.queuedBytes - initialBytes; retained < remainingIDBytes+16*len(ids) {
+	if retained := sub.subscriber.queuedBytes - initialBytes; retained != remainingIDBytes+16*flowerLiveBaselinePageLimit {
 		t.Fatalf("inventory retains its backing array but accounts for only %d bytes", retained)
 	}
 	first := flowerBackpressureEnvelope(t, sub)

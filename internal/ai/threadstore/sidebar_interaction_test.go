@@ -23,8 +23,8 @@ func TestSidebarInteractionSurvivesUpgradeAndRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ids, err := store.ListRootThreadIDs(t.Context(), "env", "ns", 1024)
-		if err != nil || len(ids) != 2 || ids[0] != first {
+		ids, _, err := store.RootWindow(t.Context(), []RootScope{{"env", "ns"}}, RootClock{}, RootPosition{}, 2)
+		if err != nil || len(ids) != 2 || ids[0].ThreadID != first {
 			t.Fatalf("inventory after open: %v %v", ids, err)
 		}
 		if changed, err := store.AdvanceSidebarInteraction(t.Context(), "env", "older", 10-int64(iteration)); err != nil || changed != (iteration == 0) {

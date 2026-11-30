@@ -55,8 +55,8 @@ func TestWorkspaceOwnerUpgradeAndReopen(t *testing.T) {
 			}
 		}
 		for _, row := range []struct{ endpoint, namespace, thread string }{{"env_local", "ns_local", "original"}, {"env_cloud", "ns_cloud", "cloud"}, {"env_old", "ns_old", "old"}} {
-			ids, err := store.ListRootThreadIDs(t.Context(), row.endpoint, row.namespace, 1024)
-			if err != nil || !reflect.DeepEqual(ids, []string{row.thread}) {
+			ids, _, err := store.RootWindow(t.Context(), []RootScope{{row.endpoint, row.namespace}}, RootClock{}, RootPosition{}, 2)
+			if err != nil || len(ids) != 1 || ids[0].ThreadID != row.thread {
 				t.Fatalf("legacy partition changed: %v, %v", ids, err)
 			}
 		}

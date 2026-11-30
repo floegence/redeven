@@ -540,8 +540,8 @@ func compareThreadstoreQueries(reviewed, scanned []ThreadstoreQueryContract, tab
 			issues = append(issues, fmt.Sprintf("dynamic threadstore query %s is not bound to the reviewed builder closure", query.ID))
 		}
 		for _, table := range query.Tables {
-			_, _, migrationTable := reviewedMigrationTable(query, table)
-			if _, ok := tables[table]; !ok && table != "sqlite_master" && !strings.HasPrefix(table, "pragma_") && !migrationTable {
+			_, _, scopedTable := reviewedScopedTable(query, table)
+			if _, ok := tables[table]; !ok && table != "sqlite_master" && !strings.HasPrefix(table, "pragma_") && !scopedTable {
 				issues = append(issues, fmt.Sprintf("threadstore query %s references unowned table %s", query.ID, table))
 			}
 		}
@@ -553,7 +553,7 @@ func compareThreadstoreQueries(reviewed, scanned []ThreadstoreQueryContract, tab
 				}
 				continue
 			}
-			if columns, _, ok := reviewedMigrationTable(query, table); ok {
+			if columns, _, ok := reviewedScopedTable(query, table); ok {
 				for _, column := range columns {
 					availableColumns[column] = struct{}{}
 				}
@@ -576,7 +576,7 @@ func compareThreadstoreQueries(reviewed, scanned []ThreadstoreQueryContract, tab
 					allowed["tbl_name"] = struct{}{}
 					continue
 				}
-				if _, keys, ok := reviewedMigrationTable(query, table); ok {
+				if _, keys, ok := reviewedScopedTable(query, table); ok {
 					for _, key := range keys {
 						allowed[key] = struct{}{}
 					}
@@ -607,6 +607,26 @@ func compareThreadstoreQueries(reviewed, scanned []ThreadstoreQueryContract, tab
 		issues = append(issues, fmt.Sprintf("stale threadstore SQL query contract %s", id))
 	}
 	return issues
+}
+
+func reviewedScopedTable(query ThreadstoreQueryContract, table string) (columns, lookupKeys []string, ok bool) {
+	if query.Path == "internal/ai/threadstore/root_window.go" {
+		switch table {
+		case "sqlite_temp_schema":
+			if query.ID == "threadstore.46882f021458e2aa" {
+				return []string{"name"}, []string{"name"}, true
+			}
+		case "root_clock":
+			if query.ID == "threadstore.4c1d2a3d8a362454" || query.ID == "threadstore.b9a398d746be1886" {
+				return []string{"epoch"}, nil, true
+			}
+		case "root_edits":
+			if query.ID == "threadstore.4c1d2a3d8a362454" || query.ID == "threadstore.b9a398d746be1886" || query.ID == "threadstore.c3fc9aee52affcb7" {
+				return []string{"seq", "thread", "endpoint", "namespace", "rank", "activity"}, []string{"seq", "thread", "endpoint", "namespace", "rank", "activity"}, true
+			}
+		}
+	}
+	return reviewedMigrationTable(query, table)
 }
 
 func reviewedMigrationTable(query ThreadstoreQueryContract, table string) (columns, lookupKeys []string, ok bool) {
@@ -781,6 +801,7 @@ func reviewedDynamicThreadstoreQuery(query ThreadstoreQueryContract) string {
 	// This is an explicit closed set. A new or semantically changed expression
 	// receives a different ID and remains unreviewed until added here.
 	reviews := map[string]string{
+		"threadstore.c3fc9aee52affcb7": "root directory keyset reads use constant predicates, bound scope and position, and at most 4096 transaction-local edits",
 		"threadstore.056535db2815e7bf": "reviewed shared sqliteutil pragma execution; threadstore supplies only the three package-constant PRAGMA statements in threadstoreSchemaSpec",
 		"threadstore.06a04faca957c1fb": "reviewed fixed-table ai_uploads UPDATE; dynamic fragment is a validated placeholder list only",
 		"threadstore.af134c278d3b3eeb": "reviewed root settings page; namespace and keyset predicates use fixed SQL and bound parameters; cursor anchors are checked against the same scope",
@@ -835,6 +856,10 @@ func applyReviewedDynamicInventory(query *ThreadstoreQueryContract) {
 		write  []string
 	}
 	inventories := map[string]inventory{
+		"threadstore.c3fc9aee52affcb7": {
+			[]string{"ai_thread_settings", "root_edits"}, []string{"endpoint_id", "namespace_public_id", "parent_thread_id", "pin_rank", "thread_id", "seq", "rank", "activity", "thread", "endpoint", "namespace"},
+			[]string{"thread_id", "pin_rank", "interaction_at_unix_ms", "settings_created_at_unix_ms", "parent_thread_id", "endpoint_id", "namespace_public_id", "seq", "thread", "endpoint", "namespace", "rank", "activity"}, nil,
+		},
 		"threadstore.af134c278d3b3eeb": {[]string{"ai_thread_settings"}, []string{"endpoint_id", "namespace_public_id", "parent_thread_id", "pin_rank", "settings_created_at_unix_ms", "thread_id"}, []string{"endpoint_id", "model_id", "namespace_public_id", "parent_thread_id", "permission_type", "pin_rank", "pinned_at_unix_ms", "reasoning_selection_json", "settings_created_at_unix_ms", "settings_updated_at_unix_ms", "thread_id", "working_dir"}, nil},
 		"threadstore.2c98775a07b4d6a1": {[]string{"ai_thread_settings"}, []string{"endpoint_id", "thread_id"}, []string{"endpoint_id", "model_id", "namespace_public_id", "parent_thread_id", "permission_type", "pin_rank", "pinned_at_unix_ms", "reasoning_selection_json", "settings_created_at_unix_ms", "settings_updated_at_unix_ms", "thread_id", "working_dir"}, nil},
 		"threadstore.d0f67f8765bb2a81": {[]string{"ai_uploads"}, []string{"endpoint_id", "upload_id"}, []string{"endpoint_id", "upload_id"}, []string{"delete_after_unix_ms", "state"}},

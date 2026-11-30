@@ -436,6 +436,13 @@ func TestExtractSQLTablesSupportsSQLiteInsertConflictActions(t *testing.T) {
 	}
 }
 
+func TestExtractSQLTablesUnderstandsTriggerColumns(t *testing.T) {
+	tables := extractSQLTables([]byte(`CREATE TEMP TRIGGER reordered AFTER UPDATE OF pin_rank, endpoint_id ON main.ai_thread_settings BEGIN INSERT INTO root_edits(thread) VALUES(OLD.thread_id); END;`))
+	if !reflect.DeepEqual(tables, []string{"ai_thread_settings", "root_edits"}) {
+		t.Fatal(tables)
+	}
+}
+
 func issuesContain(issues []string, fragment string) bool {
 	for _, issue := range issues {
 		if strings.Contains(issue, fragment) {

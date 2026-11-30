@@ -230,9 +230,9 @@ func TestPluginDraftManagedSourceAdmissionRecoveryAndScope(t *testing.T) {
 	if _, err := svc.GetThread(t.Context(), meta, resumed.ThreadID); err != nil {
 		t.Fatal(err)
 	}
-	baseline, err := svc.listFlowerLiveBaseline(t.Context(), meta)
-	if err != nil || len(baseline) != 1 || baseline[0].ThreadID != ordinary.ThreadID {
-		t.Fatalf("baseline: %+v %v", baseline, err)
+	baseline := collectRootBaseline(t, svc, meta)
+	if len(baseline) != 1 || baseline[0].ThreadID != ordinary.ThreadID {
+		t.Fatalf("baseline: %+v", baseline)
 	}
 	host, err := svc.bindRunHostCapabilities(meta.EndpointID, resumed.ThreadID)
 	if err != nil {

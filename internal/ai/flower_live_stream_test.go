@@ -271,6 +271,22 @@ func TestFlowerWorkspaceStreamAcceptsEmptySelectionAndReceivesBackgroundThreadUp
 	}
 }
 
+func TestComputerTargetRefreshSkipsClosedConversations(t *testing.T) {
+	svc := newSendTurnTestService(t)
+	meta := testSendTurnMeta()
+	if _, err := svc.CreateThread(t.Context(), meta, "Unobserved conversation", "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	svc.flowerThreadSummaryPublisher.Close()
+	runtime := &authorityContinuityRuntime{ThreadService: svc.threadRuntime}
+	runtime.view = func(context.Context, identity.ThreadID) (flruntime.ThreadView, error) {
+		t.Error("browser connection loaded an unobserved conversation")
+		return flruntime.ThreadView{}, flruntime.ErrThreadNotFound
+	}
+	svc.threadRuntime = runtime
+	svc.refreshPendingComputerStatus(t.Context(), meta, "browser-main")
+}
+
 func TestFlowerWorkspaceStreamBaselinesAndBroadcastsCanonicalComputerStatus(t *testing.T) {
 	ctx := context.Background()
 	svc := newSendTurnTestService(t)

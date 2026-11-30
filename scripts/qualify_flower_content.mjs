@@ -9,7 +9,7 @@ export function qualificationItemPositions(items) {
   const turnStarts = new Map();
   for (const [index, item] of items.entries()) {
     positions.set(item.id, index);
-    if (item.turn_id && item.kind !== 'user' && !turnStarts.has(item.turn_id)) turnStarts.set(item.turn_id, index);
+    if (item.turn_id && !turnStarts.has(item.turn_id)) turnStarts.set(item.turn_id, index);
   }
   return (kind, id) => kind === 'process' ? turnStarts.get(id) : positions.get(id);
 }
@@ -62,10 +62,14 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       if (Date.now() >= deadline) throw new Error(`Missing published reading item ${item.id}`);
       const direct = list.locator(':scope > [data-flower-reading-node]');
       const keys = await direct.evaluateAll(nodes => nodes.map(node => JSON.parse(node.dataset.flowerReadingNode)));
-      const known = keys.map(([kind, id], index) => ({kind, id, index, start: positionOf(kind, id)})).filter(key => key.start !== undefined);
-      const owner = known.findLast(key => key.start <= position);
-      if (owner && (owner.kind === 'sequence' || owner.kind === 'process') && (owner.start === position || known.some(key => key.start > position) || !await list.locator(':scope > [data-flower-reading-boundary="after"]').count())) {
-        const group = direct.nth(owner.index);
+      const known = keys.map(([kind, id]) => ({kind, id, start: positionOf(kind, id)})).filter(key => key.start !== undefined);
+      const turn = known.find(key => key.kind === 'process' && key.id === item.turn_id);
+      const owner = turn ?? known.findLast(key => key.start <= position);
+      if (turn || owner?.kind === 'sequence' && (owner.start === position || known.some(key => key.start > position) || !await list.locator(':scope > [data-flower-reading-boundary="after"]').count())) {
+        const identity = JSON.stringify([owner.kind, owner.id]);
+        const selector = await page.evaluate(value => `[data-flower-reading-node="${CSS.escape(value)}"]`, identity);
+        const group = list.locator(':scope > ' + selector);
+        await group.evaluateAll(nodes => { if (nodes[0]?.getAttribute('aria-hidden') === 'true') nodes[0].scrollIntoView({block: 'nearest', behavior: 'instant'}); });
         const toggle = group.locator(':scope > div > button[data-flower-disclosure-trigger]');
         if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
         list = group.locator(':scope > div[id]');
@@ -73,9 +77,7 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       }
       const direction = !known.length || position < known[0].start ? 'before' : 'after';
       const edge = list.locator(':scope > [data-flower-reading-boundary=' + JSON.stringify(direction) + ']');
-      if (await edge.count()) {
-        await edge.evaluate(marker => marker.scrollIntoView({block: 'center', behavior: 'instant'}));
-      }
+      await edge.evaluateAll(nodes => nodes[0]?.scrollIntoView({block: 'center', behavior: 'instant'}));
       await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
     }
     await revealSection(row);
@@ -173,10 +175,8 @@ export async function verifyFlowerRendered({ page, visible, ui, output, bodySele
       while (!await row.locator(contentSelector).count()) {
         if (Date.now() >= deadline) throw new Error(`Unformatted published prose ${item.id}`);
         const format = row.locator('.flower-reading-text-range > button.flower-history-body-control');
-        const boundary = row.locator('[data-flower-prose-boundary]').first();
         if (await format.count()) await format.click();
-        else if (await boundary.count()) await boundary.evaluate(marker => marker.scrollIntoView({block:'center', behavior:'instant'}));
-        else await row.scrollIntoViewIfNeeded();
+        else await row.evaluate(node => (node.querySelector('[data-flower-prose-boundary]') ?? node).scrollIntoView({block:'nearest', behavior:'instant'}));
         await page.waitForFunction(() => new Promise(resolve => requestAnimationFrame(() => resolve(true))));
       }
     }

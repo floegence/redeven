@@ -290,6 +290,7 @@ type flowerLiveCurrentEncodingDiagnostics struct {
 }
 
 type flowerLiveSubscriber struct {
+	readMeta             session.Meta
 	sharedHistoryMeta    *session.Meta
 	sharedWorkspaceWrite bool
 	channelID            string
@@ -306,6 +307,7 @@ type flowerLiveSubscriber struct {
 	observerStop         func() bool
 	pluginValidate       func(context.Context) error
 	baselineThreadIDs    []string
+	baselineNext         *sidebarPageSnapshot
 	baselineArrayBytes   int
 	viewerMu             sync.Mutex
 	viewerRevision       uint64
@@ -418,6 +420,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	s.flowerLiveSubscriberSeq++
 	observerContext, observerCancel := context.WithCancel(ctxOrBackground(ctx))
 	subscriber := &flowerLiveSubscriber{
+		readMeta:          *meta,
 		sharedHistoryMeta: sharedMeta, sharedWorkspaceWrite: sharedWrite, channelID: meta.ChannelID,
 		canStop:    requireRWX(meta) == nil,
 		observerID: rand.Text(), observerContext: observerContext, observerCancel: observerCancel,
@@ -436,23 +439,16 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	s.mu.Unlock()
 
 	if s.threadsDB != nil {
-		ids, err := s.flowerLiveBaselineThreadIDs(observerContext, endpointID, meta.NamespacePublicID, sharedMeta != nil)
-		if err == nil && s.pluginCreation != nil {
-			managed, lookupErr := s.pluginCreation.Store.ManagedThreadIDs(observerContext, ids)
-			err = lookupErr
-			if err == nil {
-				ordinary := make([]string, 0, len(ids)-len(managed))
-				for _, id := range ids {
-					if !managed[id] {
-						ordinary = append(ordinary, id)
-					}
-				}
-				ids = ordinary
-			}
-		}
+		plugin, _ := pluginScope(observerContext)
+		scope := sidebarPageScope{endpoint: endpointID, namespace: meta.NamespacePublicID, user: meta.UserPublicID, channel: meta.ChannelID, plugin: plugin, sharedLocal: sharedMeta != nil}
+		settings, next, err := s.sidebarSettingsPage(observerContext, sidebarPageSnapshot{scope: scope}, flowerLiveBaselinePageLimit)
 		if err != nil {
 			closeFlowerLiveSubscription(s, subscriber)
 			return nil, err
+		}
+		ids := make([]string, len(settings))
+		for index, row := range settings {
+			ids[index] = row.ThreadID
 		}
 		s.mu.Lock()
 		arrayBytes := cap(ids) * 16
@@ -468,6 +464,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 		subscriber.queuedBytes += cost
 		s.flowerLiveQueuedBytes += cost
 		subscriber.baselineThreadIDs = ids
+		subscriber.baselineNext = next
 		subscriber.baselineArrayBytes = arrayBytes
 		s.mu.Unlock()
 	}
@@ -508,7 +505,8 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 	}
 	count := min(len(subscriber.baselineThreadIDs), flowerLiveBaselinePageLimit)
 	ids := append([]string(nil), subscriber.baselineThreadIDs[:count]...)
-	complete := count == len(subscriber.baselineThreadIDs)
+	next := subscriber.baselineNext
+	complete := next == nil
 	s.mu.Unlock()
 	if s.threadsDB != nil {
 		settings := make([]threadstore.ThreadSettings, 0, count)
@@ -528,6 +526,17 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 			if item != nil && item.ParentThreadID == "" && item.NamespacePublicID == expectedNamespace {
 				settings = append(settings, *item)
 			}
+		}
+		settings, err := s.visibleThreadSettings(ctx, settings)
+		if err != nil {
+			return err
+		}
+		if count == 0 && next != nil {
+			settings, next, err = s.sidebarSettingsPage(ctx, *next, flowerLiveBaselinePageLimit)
+			if err != nil {
+				return err
+			}
+			complete = next == nil
 		}
 		page, err := s.threadListFromSettings(ctx, settings, "", subscriber.sharedHistoryMeta)
 		if err != nil {
@@ -570,58 +579,85 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 		s.flowerLiveQueuedBytes -= cost
 		subscriber.baselineThreadIDs[index] = ""
 	}
-	subscriber.baselineThreadIDs = subscriber.baselineThreadIDs[count:]
+	subscriber.queuedBytes -= subscriber.baselineArrayBytes
+	s.flowerLiveQueuedBytes -= subscriber.baselineArrayBytes
+	subscriber.baselineArrayBytes = 0
+	subscriber.baselineThreadIDs = nil
+	subscriber.baselineNext = next
 	if complete {
-		subscriber.queuedBytes -= subscriber.baselineArrayBytes
-		s.flowerLiveQueuedBytes -= subscriber.baselineArrayBytes
-		subscriber.baselineArrayBytes = 0
-		subscriber.baselineThreadIDs = nil
 		finalizeFlowerLiveSubscriberInitializationLocked(s, subscriber)
 	}
 	return nil
 }
 
 func (s *Service) refreshPendingComputerStatus(ctx context.Context, meta *session.Meta, targetID string) {
-	if s == nil || meta == nil || s.threadRuntime == nil {
+	if s == nil || meta == nil || s.threadRuntime == nil || targetID == "" {
 		return
 	}
-	summaries, err := s.listFlowerLiveBaseline(ctxOrBackground(ctx), meta)
-	if err != nil {
-		return
+	type reading struct {
+		observer *flowerLiveSubscriber
+		thread   string
 	}
-	for _, summary := range summaries {
-		current, err := s.threadRuntime.View(ctxOrBackground(ctx), identity.ThreadID(summary.ThreadID))
-		if err != nil {
+	reads := make(map[reading]bool)
+	s.mu.Lock()
+	for _, observer := range s.flowerLiveSubscribers {
+		if observer.closed || observer.endpointID != meta.EndpointID || observer.namespacePublicID != meta.NamespacePublicID {
 			continue
 		}
-		for _, status := range s.flowerComputerStatusesForCurrent(ctxOrBackground(ctx), current, targetID) {
-			s.publishFlowerComputerStatus(meta.EndpointID, status)
+		for _, interest := range []*flowerHistoryInterest{&observer.history, &observer.subagentHistory} {
+			if interest.subscription != nil && interest.threadID != "" {
+				reads[reading{observer, interest.threadID}] = true
+			}
 		}
+		if viewer := observer.viewerRequest; viewer.ThreadID != "" && viewer.TargetID == targetID && viewer.InteractionID != "" {
+			reads[reading{observer, viewer.ThreadID}] = true
+		}
+	}
+	s.mu.Unlock()
+	ctx = ctxOrBackground(ctx)
+	for request := range reads {
+		if ctx.Err() != nil {
+			return
+		}
+		readContext, cancel := context.WithCancel(request.observer.observerContext)
+		stop := context.AfterFunc(ctx, cancel)
+		s.refreshObservedComputerStatus(readContext, request.observer, request.thread, targetID)
+		stop()
+		cancel()
 	}
 }
 
-func (s *Service) listFlowerLiveBaseline(ctx context.Context, meta *session.Meta) ([]ThreadView, error) {
-	var summaries []ThreadView
-	cursor := ""
-	seenCursors := make(map[string]struct{})
-	for {
-		page, err := s.ListThreads(ctx, meta, flowerLiveBaselinePageLimit, cursor)
-		if err != nil {
-			return nil, err
+func (s *Service) refreshObservedComputerStatus(ctx context.Context, observer *flowerLiveSubscriber, threadID, targetID string) {
+	scope, err := s.ownedThreadQueryScope(ctx, &observer.readMeta, threadID)
+	if err != nil {
+		return
+	}
+	current, window, err := readFlowerHistorySelection(ctx, s.threadRuntime, scope, flruntime.ThreadWindowInput{ThreadID: identity.ThreadID(threadID), Limit: 1, PreviewBytes: 128, ActivityFields: true}, false)
+	if err != nil {
+		return
+	}
+	evidence, err := s.flowerHistoryComputerEvidence(ctx, scope, current, window)
+	if err != nil || evidence == nil {
+		return
+	}
+	statuses := s.flowerComputerStatuses(ctx, evidence, targetID)
+	if len(statuses) == 0 {
+		return
+	}
+	if _, err := s.ownedThreadQueryScope(ctx, &observer.readMeta, threadID); err != nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if observer.closed || ctx.Err() != nil {
+		return
+	}
+	for _, status := range statuses {
+		viewer := observer.viewerRequest
+		if !(observer.history.subscription != nil && observer.history.threadID == threadID || observer.subagentHistory.subscription != nil && observer.subagentHistory.threadID == threadID || viewer.ThreadID == threadID && viewer.TargetID == targetID && viewer.InteractionID == status.InteractionID) {
+			continue
 		}
-		summaries = append(summaries, page.Threads...)
-		next := strings.TrimSpace(page.NextCursor)
-		if next == "" {
-			return summaries, nil
-		}
-		if next == cursor {
-			return nil, errors.New("flower live baseline cursor did not advance")
-		}
-		if _, repeated := seenCursors[next]; repeated {
-			return nil, errors.New("flower live baseline cursor repeated")
-		}
-		seenCursors[next] = struct{}{}
-		cursor = next
+		enqueueFlowerLiveSubscriberLocked(s, observer, newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamComputerStatus, ThreadID: threadID, ComputerStatus: &status}))
 	}
 }
 
@@ -1259,6 +1295,7 @@ func closeFlowerLiveSubscriberLocked(service *Service, subscriber *flowerLiveSub
 	}
 	subscriber.baselineThreadIDs = nil
 	subscriber.baselineArrayBytes = 0
+	subscriber.baselineNext = nil
 	if subscriber.history.cancel != nil {
 		subscriber.history.cancel()
 	}
@@ -1397,7 +1434,7 @@ func (s *FlowerLiveStreamSubscription) Next(ctx context.Context) (*FlowerLiveStr
 				subscriber.initial[0] = nil
 				subscriber.initial = subscriber.initial[1:]
 				subscriber.activeAccounted = true
-			} else if subscriber.initializing && len(subscriber.baselineThreadIDs) > 0 {
+			} else if subscriber.initializing && (len(subscriber.baselineThreadIDs) > 0 || subscriber.baselineNext != nil) {
 				// Detail baselines are delivered over their request. Their matching live
 				// updates must not wait for unrelated sidebar histories to finish.
 				for index, candidate := range subscriber.queue {
