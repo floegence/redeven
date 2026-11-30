@@ -107,6 +107,14 @@ await session.run(async () => {
   await lastTurn.locator('[data-flower-message-role="assistant"] .flower-chat-md-content').last().waitFor({ state: 'visible' });
   await disclosure.click();
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+  const transcript = page.locator('.flower-chat-transcript');
+  await transcript.hover();
+  await page.mouse.wheel(0, -420);
+  await page.locator('.flower-chat-bottom-dock [data-flower-scroll-to-latest]').click();
+  await page.waitForFunction(() => {
+    const element = document.querySelector('.flower-chat-transcript');
+    return element && element.scrollHeight - element.scrollTop - element.clientHeight <= 1 && !document.querySelector('.flower-chat-bottom-dock [data-flower-scroll-to-latest]');
+  });
   await page.locator('.flower-composer textarea').fill('Keep the Flower draft');
   await page.locator('#open-output').click(); await page.locator('#open-preview').click();
   await page.locator('[aria-label="Preview draft"]').fill('Keep the preview draft');

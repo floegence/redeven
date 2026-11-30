@@ -14,7 +14,74 @@ import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '
 import type { FlowerSurfaceCopy } from '../../../../flower_ui/src/copy';
 import { SUPPORTED_LOCALES } from './i18n/localeMeta';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
-import { adapter, liveBootstrap, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, liveBootstrap, readStatus, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+
+it('follows a growing turn past its first sibling page, protects selected text and resumes read receipts at Latest', async () => {
+  await page.viewport(1280, 800);
+  const seed = thread({ thread_id: 'growing', messages: [], read_status: readStatus(false, 1) });
+  const baseTime = Date.parse('2026-11-29T16:00:00Z');
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: new Date(baseTime).toISOString() };
+  const children: ReadingNode[] = [];
+  const append = () => {
+    const ordinal = children.length + 1;
+    children.push({ ...process, key: { kind: 'item', id: `reply-${ordinal}` }, created_at: new Date(baseTime + ordinal).toISOString(),
+      item: { kind: 'assistant', text: `Progress ${ordinal}.`, canonical_ordinal: ordinal } });
+  };
+  append();
+  const history = () => publishedTranscript(seed, [process], 0, { leaf: `leaf-${children.length}`, current: { activity: 'active', view_version: children.length,
+    turn_id: 'turn', run_id: 'run', run_progress: { phase: 'streaming' } }, turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } }, children: new Map([['turn', children]]) });
+  const snapshot = () => history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000));
+  const stream = liveStream((await snapshot()).current);
+  stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'growing-reader', baseline_complete: true, summaries: [seed] });
+  let revision: number | undefined;
+  const read = vi.fn<FlowerSurfaceAdapter['markThreadRead']>(async (_id, receipt) => readStatus(false, receipt.activity_revision));
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: stream.connect, markThreadRead: read,
+    loadHistory: (id, request, signal) => { if (request.observer_id) revision = request.reading_revision; return history().loadHistory(id, request, signal); },
+    reading: { ...history().reading, page: (...args) => history().reading.page(...args) } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '620px';
+  await waitFor(() => Boolean(root.querySelector('.flower-chat-transcript')));
+  const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const publish = async (amount: number) => {
+    for (let index = 0; index < amount; index++) append();
+    const { current } = await snapshot();
+    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: revision });
+  };
+  const acknowledged = () => read.mock.calls.at(-1)?.[1].activity_revision;
+  const shown = (id: number) => {
+    const row = root.querySelector(`[data-flower-message-id="reply-${id}"] .flower-chat-md-content`);
+    const rect = row?.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
+    return !!rect?.height && rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+  };
+  await waitFor(() => !!revision && shown(1));
+  for (const amount of [18, 19, 9]) {
+    await publish(amount);
+    await expect.poll(() => shown(children.length)).toBe(true);
+    await expect.poll(acknowledged).toBe(baseTime + children.length);
+  }
+  viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -290, bubbles: true }));
+  viewport.scrollTop -= 290;
+  viewport.dispatchEvent(new Event('scroll'));
+  const paragraph = [...viewport.querySelectorAll<HTMLElement>('.flower-chat-md-content p')].find(element => {
+    const rect = element.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
+    return rect.top > bounds.top + 25 && rect.bottom < bounds.bottom - 25;
+  })!;
+  const range = document.createRange(); range.selectNodeContents(paragraph);
+  const selection = document.getSelection()!;
+  selection.removeAllRanges(); selection.addRange(range);
+  const selected = selection.toString(), top = range.getBoundingClientRect().top;
+  await publish(4);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  expect(selection.toString()).toBe(selected);
+  expect(Math.abs(range.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
+  expect(acknowledged()).toBe(baseTime + 47);
+  selection.removeAllRanges();
+  const latest = root.querySelector<HTMLButtonElement>('[data-flower-scroll-to-latest]')!;
+  await userEvent.click(latest);
+  await expect.poll(() => shown(51)).toBe(true);
+  await publish(1);
+  await expect.poll(() => shown(52)).toBe(true);
+  await expect.poll(acknowledged).toBe(baseTime + 52);
+});
 
 it('opens the latest stopped turn at its last progress while older stops and tool groups stay closed', async () => {
   await page.viewport(1280, 800);
