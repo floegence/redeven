@@ -247,7 +247,7 @@ describe('Flower bottom decision surface', () => {
     expect(other.textContent).toContain('Something else');
     expect(other.querySelector('.flower-input-request-choice-custom-icon')).not.toBeNull();
     expect(surface.querySelector('[data-flower-input-custom-answer]')).toBeNull();
-    expect(surface.querySelector('.flower-composer-continue')?.textContent?.trim()).toBe('Continue');
+    expect(surface.querySelector('.flower-composer-continue')?.getAttribute('aria-label')).toBe('Continue');
     radios[0]!.focus();
     radios[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement).toBe(radios[1]);
@@ -1452,7 +1452,11 @@ describe('Flower bottom decision surface', () => {
     expect(surface.querySelector('.flower-composer-footer')).toBeNull();
     expect(surface.querySelector('.flower-composer-controls-viewport')).toBeNull();
     expect(surface.querySelector('.flower-input-request-choice')).not.toBeNull();
-    expect(surface.querySelector('.flower-composer-continue')?.textContent?.trim()).toBe('Continue');
+    const submit = surface.querySelector<HTMLButtonElement>('.flower-composer-continue')!;
+    expect(submit.getAttribute('aria-label')).toBe('Continue');
+    expect(submit.textContent?.trim()).toBe('');
+    expect(submit.querySelector('svg')).not.toBeNull();
+    expect(submit.offsetWidth).toBe(submit.offsetHeight);
   });
 
   it('uses the compact approval-only surface in companion presentation', async () => {

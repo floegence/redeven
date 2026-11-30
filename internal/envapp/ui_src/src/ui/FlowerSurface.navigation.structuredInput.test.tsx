@@ -102,7 +102,7 @@ describe('FlowerSurface navigation structured input', () => {
     expect(runtime.querySelector('[role="radiogroup"]')).not.toBeNull();
     expect(runtime.querySelector('.flower-input-request-choice')).not.toBeNull();
     expect((Array.from(runtime.querySelectorAll('.flower-composer button')) as HTMLButtonElement[])
-      .some((button) => button.textContent?.includes('Continue') && button.disabled)).toBe(true);
+      .some((button) => button.getAttribute('aria-label') === 'Continue' && button.disabled)).toBe(true);
   });
 
   it('uses the bottom composer password field for secret structured input', async () => {
@@ -343,7 +343,7 @@ describe('FlowerSurface navigation structured input', () => {
       message: 'Flower is no longer waiting for that input.',
     }));
     expect(runtime.querySelector('.flower-composer-error')).toBeNull();
-    expect(runtime.querySelector('.flower-composer-continue')?.textContent).toContain('Continue');
+    expect(runtime.querySelector('.flower-composer-continue')?.getAttribute('aria-label')).toBe('Continue');
     expect(runtime.querySelector('.flower-input-request-choice-selected')?.textContent).toContain('Production');
   });
 

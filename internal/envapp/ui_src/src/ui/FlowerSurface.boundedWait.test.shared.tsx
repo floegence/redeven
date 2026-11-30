@@ -154,7 +154,7 @@ it.each(['input', 'approval'] as const)('handles child %s in the shared composer
   if (kind === 'input') {
     await waitFor(() => surface.querySelector('.flower-input-request-choice') !== null);
     surface.querySelector<HTMLButtonElement>('.flower-input-request-choice')!.click();
-    const submit = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-composer button')].find(button => button.textContent?.trim() === 'Continue')!;
+    const submit = () => surface.querySelector<HTMLButtonElement>('.flower-composer button[aria-label="Continue"]')!;
     await waitFor(() => Boolean(submit() && !submit().disabled));
     submit().click();
     await waitFor(() => (base.submitInput as ReturnType<typeof vi.fn>).mock.calls.length === 1);
@@ -174,7 +174,7 @@ it.each(['input', 'approval'] as const)('handles child %s in the shared composer
   const choiceButton = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-input-request-choice')].find(button => button.textContent?.includes(choice));
   await waitFor(() => Boolean(choiceButton()));
   choiceButton()!.click();
-  const submit = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-composer button')].find(button => button.textContent?.trim() === 'Continue')!;
+  const submit = () => surface.querySelector<HTMLButtonElement>('.flower-composer button[aria-label="Continue"]')!;
   await waitFor(() => Boolean(submit() && !submit().disabled));
   submit().click();
   await waitFor(() => (base.submitInput as ReturnType<typeof vi.fn>).mock.calls.some(call => call[0].thread_id === parent.thread_id));

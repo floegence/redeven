@@ -16079,13 +16079,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       <Button
                         variant="primary"
                         icon={ArrowUp}
-                        class="flower-composer-continue rounded-full"
+                        size="icon"
+                        class="flower-composer-continue flower-input-request-submit rounded-full"
+                        aria-label={chatCopyValue('inputRequestSubmit', 'Continue')}
+                        title={chatCopyValue('inputRequestSubmit', 'Continue')}
                         disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting() || !inputRequestReadyToSubmit()}
                         loading={inputRequestIsSubmitting()}
                         onClick={() => void submitChat()}
-                      >
-                        {chatCopyValue('inputRequestSubmit', 'Continue')}
-                      </Button>
+                      />
                     </div></Show>
                   </Match>
                   <Match when={bottomActionMode() === 'chat'}>

@@ -9636,6 +9636,14 @@ button.flower-chat-md-link {
   margin-right: auto;
 }
 
+.flower-input-request-actions .flower-input-request-submit {
+  width: auto;
+  aspect-ratio: 1;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+}
+
 .flower-decision-readonly-status {
   min-width: 0;
   margin-right: auto;
