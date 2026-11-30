@@ -3,11 +3,13 @@ import { distribution } from './flower_long_thread_contract.mjs';
 
 export function assertClosedHistory(audit) {
   assert.ok(audit.turns >= 20, 'Fixed history traversal must cross twenty distinct collapsed turns');
+  assert.ok(audit.rootPages > 0, 'Fixed history must cross a root page boundary');
   assertStableTraversal(audit);
 }
 
 export function assertStableTraversal(audit) {
-  assert.ok(audit.frames > 1 && audit.turns > 1 && audit.rootPages > 0, 'Native traversal must cross distinct collapsed turns and a root page boundary');
+  const complete = audit.openingComplete === true && audit.reachedStart === true;
+  assert.ok(audit.frames > 1 && audit.turns > 1 && (complete || audit.rootPages > 0), 'Native traversal must cross distinct collapsed turns and exhaust or page the root');
   assert.equal(audit.expanded, 0, 'Historical process or sequence expanded without a user action');
   assert.equal(audit.children, 0, 'Hidden sibling page fetched');
   assert.equal(audit.details, 0, 'Unopened tool or message detail fetched');
@@ -17,10 +19,12 @@ export function assertStableTraversal(audit) {
   assert.ok(audit.proseFrames > 0, 'Traversal never held a visible text range across frames');
   assert.equal(audit.lostText, 0, 'Visible characters disappeared or changed without user action');
   assert.ok(audit.settledFrames > 0 && audit.maxSettledDrift <= 1, 'Settled reading anchor moved');
-  assert.ok(audit.pages?.count === audit.rootPages && audit.pages.p95 <= 250 && audit.responseBytes > 0, 'Reading page transfer or latency budget failed');
+  assert.equal(audit.pages?.count, audit.rootPages);
+  if (complete) assert.ok(audit.rootPages === 0 && audit.responseBytes === 0, 'A complete root page fetched extra history');
+  else assert.ok(audit.pages.p95 <= 250 && audit.responseBytes > 0, 'Reading page transfer or latency budget failed');
 }
 
-export async function measureClosedHistory(page) {
+export async function measureClosedHistory(page, openingComplete = false) {
   const viewport = page.locator('.flower-chat-transcript');
   const network = { rootPages: 0, children: 0, details: 0, flatReads: 0 };
   const transfers = new Map();
@@ -148,14 +152,14 @@ export async function measureClosedHistory(page) {
       await page.mouse.wheel(0, -pixels);
       await page.waitForFunction(distance => window.flowerClosedTraversal.receivedInput === distance, (step + 1) * pixels);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      if (network.rootPages && await viewport.evaluate(element => window.flowerClosedTraversal.turns.size >= 20 || element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]'))) break;
+      if ((openingComplete || network.rootPages) && await viewport.evaluate((element, complete) => (!complete && window.flowerClosedTraversal.turns.size >= 20) || element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]'), openingComplete)) break;
     }
     await page.waitForTimeout(300);
     await page.evaluate(() => { window.flowerClosedTraversal.sampleIdle = true; window.flowerClosedTraversal.remainingInput = 0; });
     await page.waitForTimeout(500);
     const pages = await Promise.all(transfers.values());
     for (const page of pages) assert.ok(!page.error && page.bytes > 0 && page.ms >= 0, 'Incomplete reading page');
-    return { ...network, pages: distribution(pages.map(page => page.ms)), responseBytes: pages.reduce((sum, page) => sum + page.bytes, 0), reachedStart: await viewport.evaluate(element => element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]')), ...await page.evaluate(() => {
+    return { ...network, openingComplete, pages: distribution(pages.map(page => page.ms)), responseBytes: pages.reduce((sum, page) => sum + page.bytes, 0), reachedStart: await viewport.evaluate(element => element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]')), ...await page.evaluate(() => {
       const { turns, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
       return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift };
     }) };

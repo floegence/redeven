@@ -15,6 +15,7 @@ export async function measureFlowerSelection(page, id, expectReply) {
     await target.scrollIntoViewIfNeeded();
     const canonical = expectReply === 'canonical-tail';
     const previous = baselines.get(page)?.get(id);
+    let openingComplete;
     await page.evaluate(({ id, expectReply, previous }) => {
       window.switchSample = undefined;
       window.switchTarget = previous;
@@ -66,6 +67,7 @@ export async function measureFlowerSelection(page, id, expectReply) {
         const source = (await response.json()).window?.reading_page;
         if (source?.thread_id !== id) throw new Error('Wrong canonical destination');
         const target = canonicalTailTarget(source);
+        openingComplete = !source.next;
         if (!baselines.has(page)) baselines.set(page, new Map());
         baselines.get(page).set(id, target);
         if (!previous) await page.evaluate(target => { window.switchTarget = target; }, target);
@@ -95,7 +97,7 @@ export async function measureFlowerSelection(page, id, expectReply) {
       });
       throw new Error(`Selection did not present: ${JSON.stringify(state)}`, { cause });
     }
-    return page.evaluate(() => window.switchSample);
+    return { ...await page.evaluate(() => window.switchSample), openingComplete };
 }
 
 export async function collectThreadSwitch(page, ids, emptyControlID) {

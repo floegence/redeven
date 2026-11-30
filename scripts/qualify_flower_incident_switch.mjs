@@ -41,7 +41,7 @@ try {
   for (const id of ids) {
     if (id !== selected) await measureFlowerSelection(page, id, 'canonical-tail');
     selected = id;
-    const audit = await measureClosedHistory(page);
+    const audit = await measureClosedHistory(page, report.samples.find(sample => sample.id === id).openingComplete);
     report.traversal.push({ id, ...audit });
   }
   report.disclosures = { steps: [] };
