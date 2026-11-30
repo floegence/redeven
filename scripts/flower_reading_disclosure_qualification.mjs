@@ -57,6 +57,10 @@ export async function inspectFlowerDisclosures(browser, url, thread, evidence) {
       await button.click();
       assert.equal(await button.getAttribute('aria-expanded'), 'false');
       assert.equal(await other.page.locator(selector).getAttribute('aria-expanded'), 'true');
+      const setup = reader.requests.slice(reader.openingRequests);
+      assert.ok(setup.every(request => request.op === 'reading_page' && request.thread === thread && (request.parent.kind === '' || request.parent.kind === 'process' && request.parent.id === reader.interruptedTurn)), JSON.stringify(setup));
+      evidence.interruptedCollapseRequests = setup;
+      reader.openingRequests = reader.requests.length;
     }
     const candidates = reader.nodes.filter(node => node.key.kind === 'process' && node.tool_count > 1
       && node.turn_id !== other.interruptedTurn && other.nodes.some(item => item.key.kind === 'process' && item.key.id === node.key.id)).sort((left, right) => right.tool_count - left.tool_count);
