@@ -90,6 +90,23 @@ it.each(['en-US', 'zh-CN'] as const)('keeps compact model titles readable across
   }
 });
 
+it('keeps transient pointer visits off the full-title layout path when selecting a thread', async () => {
+  const title = 'Search filters and removable labels interaction prototype';
+  const {host} = mount(undefined, undefined, undefined, copy, false, [{...item('single', '/', 1, true), title}]);
+  host.style.width = '220px';
+  const button = host.querySelector<HTMLButtonElement>('.flower-thread-card-select-button')!;
+  const slot = button.querySelector<HTMLElement>('.flower-thread-card-title')!;
+  const measure = vi.spyOn(slot, 'getBoundingClientRect');
+  try {
+    button.dispatchEvent(new PointerEvent('pointerenter', {pointerType: 'mouse'}));
+    button.dispatchEvent(new PointerEvent('pointerdown', {pointerType: 'mouse', bubbles: true}));
+    expect(measure).not.toHaveBeenCalled();
+    expect(document.querySelector('.flower-thread-full-title')).toBeNull();
+  } finally {
+    measure.mockRestore();
+  }
+});
+
 it('reveals only overflowing titles for pointer and keyboard without changing row geometry', async () => {
   const title = 'Search filters and removable labels interaction prototype';
   const {host} = mount(undefined, undefined, undefined, copy, false, [{...item('single', '/', 1, true), title}]);

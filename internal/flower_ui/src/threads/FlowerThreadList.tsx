@@ -90,7 +90,18 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
   let titleSlot: HTMLSpanElement | undefined;
   const [hoveredTitle, hoverTitle] = createSignal(false);
   const [focusedTitle, focusTitle] = createSignal(false);
-  const closeTitle = () => { hoverTitle(false); focusTitle(false); };
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  const cancelHover = () => {
+    clearTimeout(hoverTimer);
+    hoverTimer = undefined;
+    hoverTitle(false);
+  };
+  const enterTitle = (event: PointerEvent) => {
+    cancelHover();
+    if (event.pointerType === 'mouse') hoverTimer = setTimeout(() => hoverTitle(true), 300);
+  };
+  const closeTitle = () => { cancelHover(); focusTitle(false); };
+  onCleanup(() => clearTimeout(hoverTimer));
   const activeTitle = () => hoveredTitle() || focusedTitle() ? titleSlot : undefined;
   const titleSize = useResizeObserver(activeTitle);
   const showFullTitle = createMemo(() => {
@@ -143,8 +154,8 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
         class="flower-thread-card-select-button cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-inset"
         aria-label={ariaLabel()}
         aria-current={props.active ? 'true' : undefined}
-        onPointerEnter={event => hoverTitle(event.pointerType === 'mouse')}
-        onPointerLeave={() => hoverTitle(false)}
+        onPointerEnter={enterTitle}
+        onPointerLeave={cancelHover}
         onFocus={event => focusTitle(event.currentTarget.matches(':focus-visible'))}
         onBlur={() => focusTitle(false)}
         onPointerDown={closeTitle}
