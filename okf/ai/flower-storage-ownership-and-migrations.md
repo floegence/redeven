@@ -43,6 +43,8 @@ Workspace collaboration uses the local catalog partition, not the acting endpoin
 
 In Desktop, the host manages the same grant on a running Runtime under its Cloud connection. The private control channel returns the verified binding and an opaque settings version. Saving compares that version inside the configuration transaction; an old preview cannot update a replacement binding or overwrite a later decision, even if the mode has since returned to the same value. An inactive binding cannot gain access. Changing access closes that binding's existing Cloud sessions, leaving local and Gateway access intact. Refresh after an unknown result; never automatically replay the write.
 
+Every shared model request and authorized tool effect requires current workspace authority at execution admission. In-flight admissions inherit cancellation from the exact authenticated Cloud session as well as their caller and host run; a replacement channel cannot revive them. The session lifetime is process-local, never a serialized grant.
+
 ## Frozen historical queue conversion
 
 Migration-only `pendinginputlegacy` decodes historical session/options/context/defaults/resources and limits. Product 4→5 uses public idempotent pending-input import, records product authority and drops old tables in the transaction. Progress uses owner versions/canonical records, not a build journal.

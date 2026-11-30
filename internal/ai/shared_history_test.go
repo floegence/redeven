@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -11,8 +12,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/floegence/floret/v7/identity"
+	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/config"
@@ -74,6 +77,9 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	local.EndpointID, local.NamespacePublicID, local.LocalAppSession = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace, true
 	cloud.EndpointID, cloud.NamespacePublicID, cloud.CloudBinding = cfg.EnvironmentID, association.NamespacePublicID, association.Binding.BindingFence
 	cloud.UserPublicID, cloud.ChannelID = "cloud-member", "cloud-channel"
+	channelLifetime, closeChannel := context.WithCancel(t.Context())
+	defer closeChannel()
+	cloud.CloudSession = &session.CloudSessionLease{Lifetime: channelLifetime}
 	svc.canReadLocalFlowerHistory = cfg.CanReadLocalFlowerHistory
 	svc.canWriteSharedFlowerWorkspace = cfg.CanWriteSharedFlowerWorkspace
 	svc.resolveExtensionSession = func(channel string) (*session.Meta, bool) { return &cloud, channel == cloud.ChannelID }
@@ -174,6 +180,12 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	if _, err := svc.buildThreadEffectAgent(t.Context(), prepared); !errors.Is(err, errRWXPermissionDenied) {
 		t.Fatalf("prepared model execution after downgrade: %v", err)
 	}
+	if _, release, err := prepared.builder.admitFloretProviderRequest(t.Context(), flprovider.Request{}); !errors.Is(err, errRWXPermissionDenied) {
+		if release != nil {
+			release()
+		}
+		t.Fatalf("model request admission after downgrade: %v", err)
+	}
 	if _, _, err := prepared.builder.authorizeToolExecutionFromSnapshot(t.Context(), "call", "file_read"); !errors.Is(err, errRWXPermissionDenied) {
 		t.Fatalf("tool dispatch after downgrade: %v", err)
 	}
@@ -215,6 +227,35 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	}
 	if err := cfg.SetFlowerWorkspaceAudience(cloud.CloudBinding.PublicID, 1); err != nil {
 		t.Fatal(err)
+	}
+	if _, _, err := prepared.builder.admitFloretProviderRequest(t.Context(), flprovider.Request{}); err == nil {
+		t.Fatal("deleted chat admitted another request")
+	}
+	forkEffect, err := svc.prepareThreadEffect(&cloud, "fork-request", RunStartRequest{ThreadID: forked.ThreadID, Options: RunOptions{PermissionType: "approval_required"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, release, err := forkEffect.builder.admitFloretProviderRequest(t.Context(), flprovider.Request{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	closeChannel()
+	select {
+	case <-active.Done():
+		if !errors.Is(context.Cause(active), errRWXPermissionDenied) {
+			t.Fatalf("active request cancellation: %v", context.Cause(active))
+		}
+	case <-time.After(time.Second):
+		t.Fatal("revoked channel retained its active model request")
+	}
+	if _, _, err := forkEffect.builder.admitFloretProviderRequest(t.Context(), flprovider.Request{}); !errors.Is(err, errRWXPermissionDenied) {
+		t.Fatalf("closed channel admitted another request: %v", err)
+	}
+	release()
+	cloud.CloudSession = &session.CloudSessionLease{Lifetime: t.Context()}
+	if _, _, err := forkEffect.builder.admitFloretProviderRequest(t.Context(), flprovider.Request{}); !errors.Is(err, errRWXPermissionDenied) {
+		t.Fatalf("replacement session revived an old admission: %v", err)
 	}
 	if err := svc.DeleteThread(t.Context(), &cloud, forked.ThreadID, true); err != nil {
 		t.Fatal(err)

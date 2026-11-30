@@ -444,13 +444,36 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	releaseFiles, err := r.taskFiles.acquire(ctx, r.threadID)
+	if err := r.checkSharedExecution(ctx); err != nil {
+		return nil, nil, err
+	}
+	workspace := r.product.workspaceLifetime
+	if r.host.catalogEndpointID != "" && r.host.catalogEndpointID != r.endpointID && (workspace == nil || workspace.Err() != nil) {
+		return nil, nil, errRWXPermissionDenied
+	}
+	admittedContext, cancel := context.WithCancelCause(ctx)
+	var stopWorkspaceCancellation func() bool
+	if workspace != nil {
+		stopWorkspaceCancellation = context.AfterFunc(workspace, func() { cancel(errRWXPermissionDenied) })
+		if workspace.Err() != nil {
+			cancel(errRWXPermissionDenied)
+		}
+	}
+	finishAdmission := func() {
+		if stopWorkspaceCancellation != nil {
+			stopWorkspaceCancellation()
+		}
+		cancel(context.Canceled)
+	}
+	releaseFiles, err := r.taskFiles.acquire(admittedContext, r.threadID)
 	if err != nil {
+		finishAdmission()
 		return nil, nil, err
 	}
 	r.muExecution.Lock()
 	if r.executionClosed {
 		releaseFiles()
+		finishAdmission()
 		r.muExecution.Unlock()
 		return nil, nil, ErrRunExecutionClosed
 	}
@@ -460,7 +483,6 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 	executionContext := r.executionContext
 	// Keep Floret's invocation values (including cooperative yield) and deadline.
 	// The host run can independently revoke this admission.
-	admittedContext, cancel := context.WithCancelCause(ctx)
 	stopRunCancellation := context.AfterFunc(executionContext, func() { cancel(context.Cause(executionContext)) })
 	if cause := context.Cause(executionContext); cause != nil {
 		cancel(cause)
@@ -480,7 +502,7 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 			r.muExecution.Lock()
 			delete(r.executionAdmissions, admissionID)
 			r.muExecution.Unlock()
-			cancel(context.Canceled)
+			finishAdmission()
 		})
 	}
 	return admittedContext, release, nil

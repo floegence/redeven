@@ -11,6 +11,7 @@ import (
 // runProductCapabilities contains product-owned catalog and resource access
 // only. Floret owns turn, interaction, effect and child-thread lifecycle.
 type runProductCapabilities struct {
+	workspaceLifetime        context.Context
 	currentSettings          func(context.Context) (*threadstore.ThreadSettings, error)
 	requireAuthorityWritable func(context.Context) error
 	getThreadOwnedUpload     func(context.Context, string) (*threadstore.UploadRecord, error)

@@ -86,7 +86,7 @@ func (s *Service) currentSharedWorkspaceSession(ctx context.Context, admitted *s
 		return nil, errRWXPermissionDenied
 	}
 	live, ok := s.resolveExtensionSession(admitted.ChannelID)
-	if !ok || live == nil || live.ChannelID != admitted.ChannelID || live.UserPublicID != admitted.UserPublicID || live.EndpointID != admitted.EndpointID || live.NamespacePublicID != admitted.NamespacePublicID || live.CloudBinding != admitted.CloudBinding || live.FloeApp != admitted.FloeApp || live.CodeSpaceID != admitted.CodeSpaceID || live.SessionKind != admitted.SessionKind || !s.writesSharedWorkspace(ctx, live) {
+	if !ok || live == nil || live.CloudSession == nil || live.CloudSession.Lifetime == nil || live.CloudSession.Lifetime.Err() != nil || admitted.CloudSession != nil && admitted.CloudSession != live.CloudSession || live.ChannelID != admitted.ChannelID || live.UserPublicID != admitted.UserPublicID || live.EndpointID != admitted.EndpointID || live.NamespacePublicID != admitted.NamespacePublicID || live.CloudBinding != admitted.CloudBinding || live.FloeApp != admitted.FloeApp || live.CodeSpaceID != admitted.CodeSpaceID || live.SessionKind != admitted.SessionKind || !s.writesSharedWorkspace(ctx, live) {
 		return nil, errRWXPermissionDenied
 	}
 	current := *live

@@ -1695,6 +1695,14 @@ func (s *Service) prepareThreadEffect(meta *session.Meta, executionKey string, r
 		return nil, err
 	}
 	if storageEndpoint != endpointID {
+		pctx, cancel = context.WithTimeout(context.Background(), persistTO)
+		live, err := s.currentSharedWorkspaceSession(pctx, metaRef)
+		cancel()
+		if err != nil {
+			return nil, err
+		}
+		metaRef.CloudSession = live.CloudSession
+		productCapabilities.workspaceLifetime = live.CloudSession.Lifetime
 		hostCapabilities.requestThreadSummary = func() { s.requestCanonicalThreadSummary(storageEndpoint, threadID) }
 		productCapabilities.requireAuthorityWritable = func(ctx context.Context) error {
 			if _, err := s.currentSharedWorkspaceSession(ctx, metaRef); err != nil {
