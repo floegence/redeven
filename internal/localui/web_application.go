@@ -132,17 +132,11 @@ func bindWebApplicationCarrier(r *http.Request) bool {
 		return false
 	}
 	origin, err := webbinding.ApplicationOrigin(lease.Binding.Origin, "pf", id)
-	if err != nil || origin != suppliedOrigin {
+	if err != nil || origin != suppliedOrigin || origin != "https://"+r.Host || r.Header.Get("Origin") != origin {
 		return false
 	}
-	parsed, _ := url.Parse(origin)
 	ctx := context.WithValue(r.Context(), gatewayMemberOriginKey{}, origin)
 	ctx = context.WithValue(ctx, webApplicationKey{}, "pf:"+id)
 	*r = *r.WithContext(ctx)
-	r.Host = parsed.Host
-	r.Header.Set("Origin", origin)
-	r.Header.Del("X-Redeven-Web-App-ID")
-	r.Header.Del("X-Redeven-Web-App-Origin")
-	r.Header.Del("X-Redeven-Web-App-Instance")
 	return true
 }

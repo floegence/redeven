@@ -1,18 +1,70 @@
 import { readFileBytesOnce, openFileByteStream } from '../../src/ui/utils/fileStreamReader';
-import { openRuntimeSession, verifyRuntimeServices } from '../../../../../desktop/scripts/fixtures/gateway-runtime-browser';
+import { openRuntimeAttachmentSession, openRuntimeSession, verifyRuntimeServices } from '../../../../../desktop/scripts/fixtures/gateway-runtime-browser';
 import { connectTerminalLive } from '@floegence/floeterm-terminal-web/live';
 import type { JsonValue } from '@floegence/flowersec-core/browser';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { fetchLocalApi, fetchLocalApiJSONResponse, uploadLocalApiAttachment } from '../../src/ui/services/localApi';
+import { fetchLocalApiJSONResponse, readApiJSONResponse, type LocalStagedAttachmentResponse } from '../../src/ui/services/localApi';
+import { uploadEnvFlowerAttachment } from '../../src/ui/flower/uploadEnvFlowerAttachment';
+
+export async function openFlowerCatalog() {
+  const { current, acquisition } = await openRuntimeSession();
+  const headers = { 'Content-Type': 'application/json', 'X-Redeven-Plugin-Session': acquisition.plugin_session_credential };
+  type Thread = { thread_id: string; title: string };
+  async function call<Result>(path: string, method = 'GET', body?: unknown): Promise<Result> {
+    const response = await fetch('/_redeven_proxy/api/ai/threads' + path, { method, headers, signal: AbortSignal.timeout(10000), body: JSON.stringify(body) });
+    return (await readApiJSONResponse<Result>(response)).data;
+  }
+  return {
+    async create(title: string) {
+      const result = await call<{ thread: Thread }>('', 'POST', { client_request_id: crypto.randomUUID(), title });
+      if (!result.thread.thread_id) throw new Error('Created thread ID missing');
+      return result.thread.thread_id;
+    },
+    async list() {
+      const threads: Thread[] = [];
+      const seen = new Set<string>();
+      let cursor = '';
+      do {
+        if (seen.has(cursor)) throw new Error('Flower catalog cursor repeated');
+        seen.add(cursor);
+        const page = await call<{threads: Thread[]; next_cursor?: string}>('?' + new URLSearchParams({ limit: '1', cursor }));
+        threads.push(...page.threads.map(({ thread_id, title }) => ({ thread_id, title })));
+        cursor = page.next_cursor ?? '';
+      } while (cursor);
+      return threads;
+    },
+    async rename(threadID: string, title: string) { await call('/' + encodeURIComponent(threadID), 'PATCH', { title }); },
+    async delete(threadID: string) { await call('/' + encodeURIComponent(threadID), 'DELETE'); },
+    close: () => current.close(),
+  };
+}
 
 export async function verifyAttachmentUpload() {
-  const scope = await fetchLocalApiJSONResponse<{ staging_scope_id: string }>(
+  const proxy = await openRuntimeAttachmentSession();
+  let operation = 0;
+  try {
+    return await verifySessionAttachment(async (url, init) => {
+      const index = ++operation;
+      try {
+        return await proxy.runtime.fetch(url, { ...init, sessionBound: true });
+      } catch (error) {
+        throw new Error(`Attachment request ${index} (${init.method ?? 'GET'}) failed: ${String(error)}`);
+      }
+    });
+  } finally {
+    await proxy.dispose();
+  }
+}
+
+async function verifySessionAttachment(fetchLocalApi: (path: string, init: RequestInit) => Promise<Response>) {
+  const targetID = 'qualification-' + crypto.randomUUID();
+  const scope = await readApiJSONResponse<{ staging_scope_id: string; expires_at_unix_ms: number; target_id: string }>(await fetchLocalApi(
     '/_redeven_proxy/api/ai/upload-staging-scopes',
-    { method: 'POST', body: JSON.stringify({ target_id: 'center-upload-' + crypto.randomUUID() }) },
-  );
+    { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ target_id: targetID }) },
+  ));
   const scopeID = scope.data.staging_scope_id;
   const capability = scope.headers.get('Upload-Staging-Capability');
-  if (!scopeID || !capability) throw new Error('Upload staging authorization missing');
+  if (!scopeID || !capability || scope.data.target_id !== targetID) throw new Error('Upload staging authorization missing');
   const headers = { 'Upload-Staging-Scope-ID': scopeID, 'Upload-Staging-Capability': capability };
   const hex = (bytes: Uint8Array) => [...sha256(bytes)].map(value => value.toString(16).padStart(2, '0')).join('');
   const content = 'Center attachment integrity λ 中\n'.repeat(65536);
@@ -20,16 +72,16 @@ export async function verifyAttachmentUpload() {
   const digest = hex(new Uint8Array(await file.arrayBuffer()));
   const progress: number[] = [];
   const request = {
-    file, source: 'uploaded_file' as const, requestID: crypto.randomUUID(),
-    stagingScopeID: scopeID, stagingCapability: capability, contentSHA256: digest,
-    displayNameSHA256: hex(new TextEncoder().encode(file.name)), signal: AbortSignal.timeout(30000),
-    onProgress: (loaded: number) => { progress.push(loaded); },
+    file, source: 'file' as const, request_id: crypto.randomUUID(), attempt_id: crypto.randomUUID(),
+    staging_scope: {...scope.data, capability}, model_id: '', capability_revision: '', signal: AbortSignal.timeout(30000),
+    on_progress: (event: {loaded: number}) => { progress.push(event.loaded); },
   };
+  const send = async (path: string, init: RequestInit) => (await readApiJSONResponse<LocalStagedAttachmentResponse>(await fetchLocalApi(path, init))).data;
   let released = false;
   try {
-    const uploaded = await uploadLocalApiAttachment(request);
-    if (!uploaded.attachment_id || uploaded.content_sha256 !== digest || uploaded.size_bytes !== file.size) throw new Error('Uploaded metadata differs from browser File');
-    const repeated = await uploadLocalApiAttachment(request);
+    const uploaded = await uploadEnvFlowerAttachment(request, send);
+    if (!uploaded.attachment_id || uploaded.digest_sha256 !== digest || uploaded.size_bytes !== file.size) throw new Error('Uploaded metadata differs from browser File');
+    const repeated = await uploadEnvFlowerAttachment({...request, attempt_id: crypto.randomUUID()}, send);
     if (repeated.attachment_id !== uploaded.attachment_id) throw new Error('Upload retry created another attachment');
     const url = '/_redeven_proxy/api/ai/uploads/' + encodeURIComponent(uploaded.attachment_id);
     const bytes = await fetchLocalApi(url, { headers, signal: AbortSignal.timeout(30000) });
@@ -42,7 +94,7 @@ export async function verifyAttachmentUpload() {
     const stale = await fetchLocalApi(url, { headers });
     if (stale.status !== 404) throw new Error('Released upload remained readable');
     if (!progress.some(loaded => loaded >= file.size)) throw new Error('Browser upload progress was not observed');
-    return { scope: 'Production browser XHR multipart attachment upload through Center, byte digest, idempotent retry, invalid capability and staging cleanup', bytes: file.size, sha256: digest, progressEvents: progress.length, retryReusedAttachment: true, invalidCapabilityStatus: denied.status, releasedReadStatus: stale.status };
+    return { scope: 'Session-bound browser multipart attachment upload, byte digest, idempotent retry, invalid capability and staging cleanup', bytes: file.size, sha256: digest, progressEvents: progress.length, retryReusedAttachment: true, invalidCapabilityStatus: denied.status, releasedReadStatus: stale.status };
   } finally {
     if (!released) {
       const cleanup = await fetchLocalApi('/_redeven_proxy/api/ai/upload-staging-scopes/' + encodeURIComponent(scopeID), { method: 'DELETE', headers });
@@ -181,6 +233,7 @@ export async function verifyLargeFile(path: string, expectedBytes: number, expec
 
 export async function verifyWebEntryServices(): Promise<string[]> {
   const assertions = await verifyRuntimeServices();
+  assertions.push((await verifyAttachmentUpload()).scope);
   const { current, acquisition } = await openRuntimeSession();
   await current.probeLiveness({ signal: AbortSignal.timeout(5000) });
   const rpc = async (type: number, payload: JsonValue) => {

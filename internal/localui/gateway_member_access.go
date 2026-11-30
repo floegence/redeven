@@ -4,9 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/floegence/redeven/internal/gatewaymembership"
 	"github.com/floegence/redeven/internal/pluginorigin"
+	"github.com/floegence/redeven/internal/webbinding"
 )
 
 type gatewayMemberOriginKey struct{}
@@ -56,30 +58,44 @@ func (s *Server) gatewayMemberApplication(origin string) gatewaymembership.Runti
 			return false
 		}
 		if r.Host != parsed.Host {
+			if strings.HasPrefix(r.TLS.ServerName, "web-") {
+				issued, binding := s.issuedWebCarrier(origin, r.TLS.ServerName)
+				return issued == "https://"+r.Host && s.bindWebEntryHost(r, origin, strings.TrimPrefix(binding.Origin, "https://"))
+			}
 			return s.bindWebEntry(r, origin)
 		}
 		*r = *r.WithContext(context.WithValue(r.Context(), gatewayMemberOriginKey{}, origin))
 		return true
 	}
 	return gatewaymembership.RuntimeApplication{
+		WebCarrierOrigin: func(name string) string {
+			issued, _ := s.issuedWebCarrier(origin, name)
+			return issued
+		},
 		RequestClientCertificate: s.webBindings != nil,
 		WebSocketHandler:         s.acceptor.Handler(),
-		AuthorizeWebSocketRequest: func(r *http.Request) bool {
-			if !bindOrigin(r) || !bindWebApplicationCarrier(r) || !s.authorizePublicWebSocketRequest(r) {
-				if lease := webEntry(r); lease != nil {
-					lease.Close()
-				}
-				return false
+		BindDirectRequest: func(admission context.Context, request *http.Request) (context.Context, func(), error) {
+			if err := admission.Err(); err != nil {
+				return nil, nil, err
 			}
-			if webEntry(r) != nil {
-				id, _, ok := s.activeLocalAccessSession(r)
-				if !ok {
-					webEntry(r).Close()
-					return false
-				}
-				*r = *r.WithContext(context.WithValue(r.Context(), webAdmissionKey{}, id))
+			r := request.Clone(request.Context())
+			if !bindOrigin(r) {
+				return nil, nil, webbinding.ErrDenied
 			}
-			return true
+			lease := webEntry(r)
+			if !bindWebApplicationCarrier(r) {
+				lease.Close()
+				return nil, nil, webbinding.ErrDenied
+			}
+			if lease == nil {
+				return r.Context(), nil, nil
+			}
+			id, _, active := s.activeLocalAccessSession(r)
+			if !active || id == "" {
+				lease.Close()
+				return nil, nil, webbinding.ErrDenied
+			}
+			return context.WithValue(r.Context(), webAdmissionKey{}, id), lease.Close, nil
 		},
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.TLS != nil && pluginorigin.IsChild(origin, "https://"+r.Host) {

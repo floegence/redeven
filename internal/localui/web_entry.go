@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/gatewaymembership"
@@ -15,6 +16,31 @@ type webEntryKey struct{}
 type webAdmissionKey struct{}
 type webDeviceKey struct{}
 type webApplicationKey struct{}
+
+func (s *Server) issuedWebCarrier(service, name string) (string, webbinding.Binding) {
+	if s.webBindings == nil || s.a == nil {
+		return "", webbinding.Binding{}
+	}
+	runtimeID := s.a.RuntimePublicID()
+	if service != gatewaymembership.ServiceOrigin(runtimeID) {
+		return "", webbinding.Binding{}
+	}
+	now := time.Now().Unix()
+	var origin string
+	var binding webbinding.Binding
+	s.pendingMu.Lock()
+	for _, pending := range s.pending {
+		candidate := pending.webCarrierBinding
+		if candidate.Enabled && candidate.RuntimeID == runtimeID && now < pending.initExpireAtUnixS && gatewaymembership.WebCarrierServerName(service, pending.externalOrigin) == name && candidate.Revision > binding.Revision {
+			origin, binding = pending.externalOrigin, candidate
+		}
+	}
+	s.pendingMu.Unlock()
+	if origin == "" || s.webBindings.WithCurrent(binding, func() error { return nil }) != nil {
+		return "", webbinding.Binding{}
+	}
+	return origin, binding
+}
 
 // A child application may use the parent Runtime login, but can spend and
 // attach only artifacts issued for this exact resource origin.
@@ -65,10 +91,14 @@ func webAuthorizationMatches(ctx context.Context, scope, accessID string) bool {
 // The only caller is the Gateway member TLS application. Neither a public
 // TCP request nor a forwarded header can create this context.
 func (s *Server) bindWebEntry(r *http.Request, serviceOrigin string) bool {
+	return s.bindWebEntryHost(r, serviceOrigin, r.Host)
+}
+
+func (s *Server) bindWebEntryHost(r *http.Request, serviceOrigin, host string) bool {
 	if s.webBindings == nil || !s.accessEnabled() {
 		return false
 	}
-	lease, err := s.webBindings.Admit(r.Context(), r.TLS, r.Host)
+	lease, err := s.webBindings.Admit(r.Context(), r.TLS, host)
 	if err != nil {
 		return false
 	}

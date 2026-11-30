@@ -58,6 +58,25 @@ func newPluginSessionReadyHTTPRequest(credential string) *http.Request {
 	return request
 }
 
+func TestInFlightIssuanceSurvivesChannelReleaseButHonorsLogout(t *testing.T) {
+	server := newPendingPluginSessionReadyTestServer("credential", time.Second)
+	access := server.pluginAccess["access"]
+	access.issuing++
+	server.releaseAcceptedSession("channel")
+	if server.pluginAccess["access"] != access || access.state != pluginAccessActive {
+		t.Fatal("closing the previous channel interrupted an in-flight acquisition")
+	}
+	server.closePluginAccessSession("access")
+	if server.pluginAccess["access"] != access || access.state != pluginAccessClosing {
+		t.Fatal("logout did not invalidate the in-flight acquisition")
+	}
+	access.issuing--
+	server.removePluginAccessIfUnusedLocked("access")
+	if server.pluginAccess["access"] != nil {
+		t.Fatal("finished acquisition retained the logged-out access session")
+	}
+}
+
 func TestHostActivationWaitersReleaseWhenBindingsEnd(t *testing.T) {
 	for _, outcome := range []string{"pending_release", "active_release", "shutdown", "expired"} {
 		t.Run(outcome, func(t *testing.T) {

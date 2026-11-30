@@ -21,6 +21,8 @@ Portal, Env and each child use distinct HTTPS origins under one registrable doma
 
 Center pairs as access-only Gateway after fingerprint confirmation. Runtime independently persists consent through redeven web-binding apply --stdin --yes, binding RuntimeID/origin/clientSPKI/scope/revision. Published Flowersec mutually authenticated TLS1.3 pins signed Runtime service; no inbound app TCP listener.
 
+For a browser WSS upgrade, the Connector opens a fresh stream to that signed service. The Runtime issues a short-lived TLS leaf for the exact pending browser origin and its internal SNI name. The Connector verifies both names against the member trust root. Runtime admission binds the live Web binding, device, Runtime login and resource before Flowersec verifies Origin and authorizes the artifact. Revocation cancels the bound session.
+
 Operations bind device/route. Browser nonce/exact origins/bounded redemption/single-use code complete handoff; response-loss same-request retry recovers one outcome. Host-only cookies never replace Runtime password/MFA. Logout/security/source/route revocation cancels derived admissions/streams.
 
 ## Runtime and child applications
@@ -42,5 +44,5 @@ Web v1 does not implement Desktop SSH/WSL/local preparation, Cloud aggregation o
 # Evidence
 
 - `desktop/tests/envCenterContract.test.ts`: host contracts, ordering, cancellation and dependency boundaries.
-- `internal/localui/web_entry_transport_test.go`: actual Gateway, no target TCP listener and scoped Runtime admission.
+- `internal/localui/web_entry_transport_test.go`: Gateway-only admission without a target listener; authenticated browser coverage also opens direct HTTPS on the same Runtime, compares paginated Flower catalogs across routes, edits and deletes by stable ID, and checks isolation and revocation with a second Runtime.
 - `internal/localui/center_browser_test.go` and `scripts/check_center_browser.mjs`: actual browser and optional physical/capacity qualification.

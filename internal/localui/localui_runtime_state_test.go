@@ -53,7 +53,7 @@ func TestServerStartPublishesRuntimeControlStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseBind() error = %v", err)
 	}
-	socketDir, err := os.MkdirTemp("/tmp", "rdv-localui-*")
+	socketDir, err := os.MkdirTemp("", "rdv-localui-*")
 	if err != nil {
 		t.Fatalf("MkdirTemp() error = %v", err)
 	}
@@ -200,7 +200,7 @@ func TestServerStartDesktopModePublishesHTTPAndPrivateBridgeWithoutDeviceCA(t *t
 		t.Fatalf("ParseBind() error = %v", err)
 	}
 	stateRoot := t.TempDir()
-	socketDir, err := os.MkdirTemp("/tmp", "rdv-localui-private-*")
+	socketDir, err := os.MkdirTemp("", "rdv-*")
 	if err != nil {
 		t.Fatalf("MkdirTemp() error = %v", err)
 	}
@@ -271,7 +271,7 @@ func TestServerRuntimeControlUsesStructuredAuthErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseBind() error = %v", err)
 	}
-	socketDir, err := os.MkdirTemp("/tmp", "rdv-localui-*")
+	socketDir, err := os.MkdirTemp("", "rdv-localui-*")
 	if err != nil {
 		t.Fatalf("MkdirTemp() error = %v", err)
 	}

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -19,6 +20,39 @@ import (
 	"github.com/floegence/redeven/internal/gatewayflow"
 	gp "github.com/floegence/redeven/internal/runtimegateway/protocol"
 )
+
+func TestMemberDirectEndpointUsesSignedService(t *testing.T) {
+	store, _ := membershipStore(t)
+	invitation, err := store.Invite("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := PrepareRuntime(invitation, "endpoint-fixture", gp.MemberMetadata{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := config.memberDirectEndpoint(time.Now())
+	want := "wss://" + strings.TrimPrefix(ServiceOrigin(config.RuntimePublicID), "https://") + flowersec.WebSocketDirectPath
+	if err != nil || got != want {
+		t.Fatalf("member endpoint = %q, %v; want %q", got, err, want)
+	}
+	if _, err := config.memberDirectEndpoint(time.UnixMilli(config.Service.ExpiresAtUnixMS)); err == nil {
+		t.Fatal("expired service retained an ingress")
+	}
+	for _, change := range []func(*RuntimeConfig){
+		func(copy *RuntimeConfig) { copy.RuntimePublicID = "other" },
+		func(copy *RuntimeConfig) { copy.GatewayID = "other" },
+		func(copy *RuntimeConfig) { copy.AttachmentID = "other" },
+		func(copy *RuntimeConfig) { copy.Service.Signature = "" },
+		func(copy *RuntimeConfig) { copy.Service.Origin = "https://other.example" },
+	} {
+		copy := config.Clone()
+		change(copy)
+		if _, err := copy.memberDirectEndpoint(time.Now()); err == nil {
+			t.Fatal("unverified service retained an ingress")
+		}
+	}
+}
 
 // The Runtime in this fixture has no TCP listener. Only its outbound connection
 // can carry requests, including the nested TLS handshake and streaming response.

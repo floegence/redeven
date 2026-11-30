@@ -1,4 +1,4 @@
-import { normalizeFlowerUploadedAttachment } from '../../../../../flower_host_ui/src/flowerUploadedAttachment';
+import { uploadEnvFlowerAttachment } from './uploadEnvFlowerAttachment';
 import { pluginDraftForThread, deletePluginDraft } from '../plugins/pluginCreationApi';
 import { createWorkspaceEffectRpc } from '../services/workspaceEffects';
 import { createFlowerDownloads } from '../downloads/flowerDownloads';
@@ -16,8 +16,6 @@ import { messageFilePath } from '../../../../../flower_ui/host/messageFilePath';
 import { messageAttachmentPath } from '../../../../../flower_ui/host/messageAttachmentPath';
 import { envComputerViewerFrameRate } from '../services/computerViewerPreferences';
 import type { FlowerComputerFrameSource } from '../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
 import { createFlowerModelReadResource, readFlowerModelDirectory, withFlowerModelDirectory, type FlowerModelReadResource } from '../../../../../flower_ui/src/modelDirectory';
 import type { RedevenV1Rpc } from '../protocol/redeven_v1';
 import { readSessionEvents, envDirectoryFavorites, fetchSessionHTTP } from '../services/sessionHTTP';
@@ -41,7 +39,6 @@ async function fetchFlowerJSON<T>(input: string, init: RequestInit): Promise<T> 
 import type { AgentSettingsResponse, AIConfig, AIModelProfile } from '../pages/settings/types';
 import type {
   FlowerApprovalCommandResult,
-  FlowerAttachmentUploadInput,
   FlowerAttachmentCapability,
   FlowerAttachmentStagingScope,
   FlowerCanonicalReferenceOpenRequest,
@@ -162,45 +159,6 @@ type FlowerSecretPatch = Readonly<{ provider_id: string; api_key: string | null 
 
 function trim(value: unknown): string {
   return String(value ?? '').trim();
-}
-
-async function sha256Hex(bytes: BufferSource): Promise<string> {
-  const view = ArrayBuffer.isView(bytes)
-    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-    : new Uint8Array(bytes);
-  return bytesToHex(sha256(view));
-}
-
-async function uploadEnvLocalFlowerAttachment(input: FlowerAttachmentUploadInput): Promise<FlowerStagedAttachment> {
-  if (input.signal.aborted) {
-    const error = new Error('Attachment upload was cancelled.');
-    error.name = 'AbortError';
-    throw error;
-  }
-  const canonicalName = input.file.name.normalize('NFC');
-  const [contentSHA256, displayNameSHA256] = await Promise.all([
-    input.file.arrayBuffer().then(sha256Hex),
-    sha256Hex(new TextEncoder().encode(canonicalName)),
-  ]);
-  const file = new File([input.file], canonicalName, { type: input.file.type });
-  const form = new FormData();
-  form.append('source', input.source === 'long_text' ? 'long_text' : 'uploaded_file');
-  form.append('file', file, file.name);
-  // The encrypted fetch exposes completion, not socket upload progress.
-  input.on_progress({ attempt_id: input.attempt_id, loaded: 0, indeterminate: true });
-  const response = await fetchFlowerJSON<LocalStagedAttachmentResponse>('/_redeven_proxy/api/ai/uploads', {
-    method: 'POST', body: form, signal: input.signal,
-    headers: {
-      'Idempotency-Key': input.request_id,
-      'Upload-Staging-Scope-ID': input.staging_scope.staging_scope_id,
-      'Upload-Staging-Capability': input.staging_scope.capability,
-      'Upload-Content-SHA256': contentSHA256,
-      'Upload-Content-Length': String(file.size),
-      'Upload-Display-Name-SHA256': displayNameSHA256,
-    },
-  });
-  input.on_progress({ attempt_id: input.attempt_id, loaded: file.size, total: file.size, indeterminate: false });
-  return normalizeFlowerUploadedAttachment(response, input);
 }
 
 async function loadEnvComputerFrame(input: FlowerComputerFrameSource & Readonly<{ signal: AbortSignal }>): Promise<Blob> {
@@ -877,7 +835,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       return { ...bound, capability: scope.capability };
     },
     releaseAttachmentStagingScope: releaseEnvAttachmentStagingScope,
-    uploadAttachment: options.uploadAttachment ?? uploadEnvLocalFlowerAttachment,
+    uploadAttachment: options.uploadAttachment ?? (input => uploadEnvFlowerAttachment(input, fetchFlowerJSON<LocalStagedAttachmentResponse>)),
     deleteStagedAttachment: async (attachmentID, scope) => {
       await fetchFlowerJSON<unknown>(
         `/_redeven_proxy/api/ai/uploads/${encodeURIComponent(trim(attachmentID))}`,

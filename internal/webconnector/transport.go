@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
@@ -97,6 +98,33 @@ func (t *Transport) RoundTrip(request *http.Request) (*http.Response, error) {
 	}
 	out := request.Clone(request.Context())
 	out.Header.Set("X-Redeven-Web-Device", t.device)
+	if out.URL.Path == flowersec.WebSocketDirectPath && strings.EqualFold(out.Header.Get("Upgrade"), "websocket") {
+		origin := t.browser
+		if out.Header.Get("Origin") != origin {
+			return nil, ErrDenied
+		}
+		if id, child := out.Header.Get("X-Redeven-Web-App-ID"), out.Header.Get("X-Redeven-Web-App-Origin"); id != "" || child != "" {
+			verified, err := webbinding.ApplicationOrigin(origin, "pf", id)
+			if err != nil || verified != child {
+				return nil, ErrDenied
+			}
+			origin = verified
+		}
+		parsed, _ := url.Parse(origin)
+		out.Host = parsed.Host
+		out.Header.Set("Origin", origin)
+		carrier := t.transport.Clone()
+		carrier.DisableKeepAlives = true
+		carrier.TLSClientConfig.ServerName = gatewaymembership.WebCarrierServerName(t.origin, origin)
+		carrier.TLSClientConfig.VerifyConnection = func(state tls.ConnectionState) error {
+			if len(state.VerifiedChains) == 0 || len(state.PeerCertificates) == 0 {
+				return ErrDenied
+			}
+			return state.PeerCertificates[0].VerifyHostname(parsed.Hostname())
+		}
+		defer carrier.CloseIdleConnections()
+		return carrier.RoundTrip(out)
+	}
 	return t.transport.RoundTrip(out)
 }
 

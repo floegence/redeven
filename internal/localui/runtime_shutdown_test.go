@@ -11,7 +11,7 @@ import (
 )
 
 func TestRuntimeChildrenCloseConcurrentlyWithCancellation(t *testing.T) {
-	root, err := os.MkdirTemp("/tmp", "rdv-shutdown-*")
+	root, err := os.MkdirTemp("", "rdv-shutdown-*")
 	if err != nil {
 		t.Fatal(err)
 	}

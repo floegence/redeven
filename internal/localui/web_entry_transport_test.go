@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
@@ -188,6 +189,9 @@ func newWebEntryFixture(t *testing.T, options ...webFixtureOptions) *webEntryFix
 		secret, recoveryCodes = setup.Secret, verified.RecoveryCodes
 	}
 	runtime := newTestServer(t, gate)
+	if opts.browser {
+		runtime.log = slog.New(slog.NewTextHandler(t.Output(), &slog.HandlerOptions{Level: slog.LevelError}))
+	}
 	runtime.localPermissionCap = &config.PermissionSet{Read: true, Write: true, Execute: true}
 	runtime.a = newRuntimeHealthTestAgentWithAI(t, runtime.configPath, gate, opts.aiConfig, opts.runtimeID)
 	runtime.appServer = runtime.a.CodeAppServer()
@@ -333,9 +337,17 @@ func TestWebEntryOverRealGateway(t *testing.T) {
 	if envelope.SpendScope.RuntimeOrigin != f.proxy.URL || len(envelope.ConnectArtifact) == 0 {
 		t.Fatal("artifact did not retain browser origin")
 	}
+	service := gatewaymembership.ServiceOrigin(f.binding.RuntimeID)
+	selector := gatewaymembership.WebCarrierServerName(service, f.proxy.URL)
+	if origin, binding := f.runtime.issuedWebCarrier(service, selector); origin != f.proxy.URL || binding != f.binding {
+		t.Fatal("issued credential did not bind its exact browser authority")
+	}
 	f.binding.Enabled = false
 	if _, err := f.bindings.Put(f.binding, f.binding.Revision); err != nil {
 		t.Fatal(err)
+	}
+	if origin, _ := f.runtime.issuedWebCarrier(service, selector); origin != "" {
+		t.Fatal("revoked route retained its carrier certificate authority")
 	}
 	r = f.request(t, "GET", "/api/local/runtime", "")
 	if r.StatusCode != http.StatusMisdirectedRequest {
@@ -351,8 +363,20 @@ func TestWebEntryBrowserQualification(t *testing.T) {
 		t.Skip("set REDEVEN_WEB_ENTRY_BROWSER=1 with mkcert trust installed")
 	}
 	gateway := newWebGatewayFixture(t)
-	first := newWebEntryFixture(t, webFixtureOptions{browser: true, gateway: gateway, runtimeID: "runtime-browser-a"})
-	second := newWebEntryFixture(t, webFixtureOptions{browser: true, gateway: gateway, runtimeID: "runtime-browser-b"})
+	first := newWebEntryFixture(t, webFixtureOptions{browser: true, gateway: gateway, runtimeID: "runtime-browser-a", aiConfig: newBrowserUploadConfig(t)})
+	second := newWebEntryFixture(t, webFixtureOptions{browser: true, gateway: gateway, runtimeID: "runtime-browser-b", aiConfig: newBrowserUploadConfig(t)})
+	direct, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = direct.Close() })
+	first.runtime.listeners = []net.Listener{direct}
+	first.runtime.publishPublicAccess(publicAccessSnapshot{authorities: map[string]struct{}{direct.Addr().String(): {}}})
+	first.runtime.tlsConfig = &tls.Config{Certificates: first.proxy.TLS.Certificates, MinVersion: tls.VersionTLS13}
+	if err := first.runtime.createNetworkServers(); err != nil {
+		t.Fatal(err)
+	}
+	first.runtime.serveNetwork()
 	control := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" || r.URL.Path != "/revoke-first" {
 			http.NotFound(w, r)
@@ -366,7 +390,7 @@ func TestWebEntryBrowserQualification(t *testing.T) {
 		w.WriteHeader(204)
 	}))
 	defer control.Close()
-	fixture := map[string]any{"targets": []map[string]any{{"origin": first.proxy.URL, "secret": first.secret, "recoveryCodes": first.recoveryCodes}, {"origin": second.proxy.URL, "secret": second.secret, "recoveryCodes": second.recoveryCodes}}, "password": "web-runtime-password", "control": control.URL}
+	fixture := map[string]any{"targets": []map[string]any{{"origin": first.proxy.URL, "secret": first.secret, "recoveryCodes": first.recoveryCodes}, {"origin": second.proxy.URL, "secret": second.secret, "recoveryCodes": second.recoveryCodes}}, "password": "web-runtime-password", "control": control.URL, "direct": "https://" + direct.Addr().String()}
 	raw, err := json.Marshal(fixture)
 	if err != nil {
 		t.Fatal(err)

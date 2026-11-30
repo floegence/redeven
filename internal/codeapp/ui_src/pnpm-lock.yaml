@@ -14,7 +14,7 @@ overrides:
   postcss@>=8.0.0 <9.0.0: ^8.5.22
   vite: 8.3.5
   esbuild: ^0.28.1
-  '@floegence/flowersec-core': 7.3.0
+  '@floegence/flowersec-core': 7.4.0
 
 importers:
 
@@ -24,8 +24,8 @@ importers:
         specifier: 0.106.1
         version: 0.106.1
       '@floegence/flowersec-core':
-        specifier: 7.3.0
-        version: 7.3.0
+        specifier: 7.4.0
+        version: 7.4.0
     devDependencies:
       '@eslint/js':
         specifier: ^9.39.4
@@ -254,39 +254,39 @@ packages:
     resolution: {integrity: sha512-L35CVTlEp0lyTY40CgLh4Dl/Wpn3eDWHoGpJMDU/7a4DecaoHtPCsPPTY0sJUzIw7ue9GS4FlxBw3FBO3iczxw==}
     engines: {node: '>=24.20.0'}
 
-  '@floegence/flowersec-core@7.3.0':
-    resolution: {integrity: sha512-ADyDdLmQLX08P2TNkRbe+lwp2e+O+fNQX+XWaCG5WfurQ6wVWt+/uQeB8kRbFQXWwnzOUbEpZ1Be2JVpC+l3Eg==}
+  '@floegence/flowersec-core@7.4.0':
+    resolution: {integrity: sha512-cNW8jEMPX301d1YZeCg46ard2W3VEGEUm7QPXb1dThPZvSJ71OTai8tMSdGkA/qADgqkCz5xfU5DOiElGKbKEQ==}
     engines: {node: '>=24.20.0'}
     hasBin: true
 
-  '@floegence/flowersec-node-native-darwin-arm64@7.3.0':
-    resolution: {integrity: sha512-nXo0WOXLfxVEenUgp8fOmaKopItpL6kctcwaKQTpDnbqxkmrmrJruyAc9u0HebW1U3Fkr3BQi0uQgG4x/gzwfQ==}
+  '@floegence/flowersec-node-native-darwin-arm64@7.4.0':
+    resolution: {integrity: sha512-ROr3U1x5h0ucphjmgMSGV7+gajKQMLEnMPskNOYM5v1XVvjJMRCwvX3JW+HDu4PP3YXdYq35DaLbOzA7ZQ+9JQ==}
     engines: {node: '>=24.20.0'}
     cpu: [arm64]
     os: [darwin]
 
-  '@floegence/flowersec-node-native-darwin-x64@7.3.0':
-    resolution: {integrity: sha512-iW8lP5eR0sOqfz/w1/MsoOM7SgANugb81WcAUzb2VNQJ3s2CYzTRt+nt19aeTIZPmeN1nP4fmCdP+9ItYoG06Q==}
+  '@floegence/flowersec-node-native-darwin-x64@7.4.0':
+    resolution: {integrity: sha512-BGuTfBjAe++9lE1oZdfzcJKjJrRFNNB5ZeIadeYGKd/6XF9Y8EFfTOV0jhuGCC+jmhZHjJAQtPFLnPTPXoBtkA==}
     engines: {node: '>=24.20.0'}
     cpu: [x64]
     os: [darwin]
 
-  '@floegence/flowersec-node-native-linux-arm64-gnu@7.3.0':
-    resolution: {integrity: sha512-v8OocdIaaFmB854KywO75JehIMfKJyp+Dj7mqAvP/e7uYLAFSOKvOwDBT5aS74Fv+7nkD95ofSfEStTrZcNElA==}
+  '@floegence/flowersec-node-native-linux-arm64-gnu@7.4.0':
+    resolution: {integrity: sha512-D3OEumWjjIBKmpIwYpQU+ry07vIQP3FiGLAiU1y5x0kNDkR8OOriMJTahXW/NiFinZDGFxTE/fsTP8eo42hz/Q==}
     engines: {node: '>=24.20.0'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@floegence/flowersec-node-native-linux-x64-gnu@7.3.0':
-    resolution: {integrity: sha512-uuN9K075VvGcsBbvvzuqwEOclLumqwuH8kn9OR2He756ofWifLl5mOxHrOtUYBaRKw6SirGvozOH1OOUex0bpQ==}
+  '@floegence/flowersec-node-native-linux-x64-gnu@7.4.0':
+    resolution: {integrity: sha512-Yz4bJuE6W/WZdqEkQ9ubMrjp9W3UJIHDJE9xksv9IkYgb7Vp1arkwFVywk7rjXCYemk8+5JZlPfVtI78Bo/f6g==}
     engines: {node: '>=24.20.0'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@floegence/flowersec-node-native@7.3.0':
-    resolution: {integrity: sha512-qvJ7ieJEw0UMdIwxTCKCfbPbF9bxv7h7k49WHxDQcETnx1NZC2icb8stjHtUm6NWyymnsIKHiELLqNkDgUKyQQ==}
+  '@floegence/flowersec-node-native@7.4.0':
+    resolution: {integrity: sha512-dxLSvaPyycJuKnRKolcmVoN0+XTHaUkQUXuL7AnJ1auTfhDOU2zCuBArb0j4vxdtwqaFRBmWCikTJvYoaNSeBQ==}
     engines: {node: '>=24.20.0'}
 
   '@humanfs/core@0.19.2':
@@ -1207,13 +1207,13 @@ snapshots:
 
   '@floegence/floe-webapp-boot@0.106.1':
     dependencies:
-      '@floegence/flowersec-core': 7.3.0
+      '@floegence/flowersec-core': 7.4.0
       '@noble/hashes': 2.4.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/flowersec-core@7.3.0':
+  '@floegence/flowersec-core@7.4.0':
     dependencies:
       '@noble/ciphers': 2.4.0
       '@noble/curves': 2.4.0
@@ -1222,29 +1222,29 @@ snapshots:
       tr46: 7.0.0
       ws: 8.22.0
     optionalDependencies:
-      '@floegence/flowersec-node-native': 7.3.0
+      '@floegence/flowersec-node-native': 7.4.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/flowersec-node-native-darwin-arm64@7.3.0':
+  '@floegence/flowersec-node-native-darwin-arm64@7.4.0':
     optional: true
 
-  '@floegence/flowersec-node-native-darwin-x64@7.3.0':
+  '@floegence/flowersec-node-native-darwin-x64@7.4.0':
     optional: true
 
-  '@floegence/flowersec-node-native-linux-arm64-gnu@7.3.0':
+  '@floegence/flowersec-node-native-linux-arm64-gnu@7.4.0':
     optional: true
 
-  '@floegence/flowersec-node-native-linux-x64-gnu@7.3.0':
+  '@floegence/flowersec-node-native-linux-x64-gnu@7.4.0':
     optional: true
 
-  '@floegence/flowersec-node-native@7.3.0':
+  '@floegence/flowersec-node-native@7.4.0':
     optionalDependencies:
-      '@floegence/flowersec-node-native-darwin-arm64': 7.3.0
-      '@floegence/flowersec-node-native-darwin-x64': 7.3.0
-      '@floegence/flowersec-node-native-linux-arm64-gnu': 7.3.0
-      '@floegence/flowersec-node-native-linux-x64-gnu': 7.3.0
+      '@floegence/flowersec-node-native-darwin-arm64': 7.4.0
+      '@floegence/flowersec-node-native-darwin-x64': 7.4.0
+      '@floegence/flowersec-node-native-linux-arm64-gnu': 7.4.0
+      '@floegence/flowersec-node-native-linux-x64-gnu': 7.4.0
     optional: true
 
   '@humanfs/core@0.19.2':

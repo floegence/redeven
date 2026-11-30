@@ -1,5 +1,6 @@
 import { readFile, mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
+import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +44,9 @@ try {
   if (reportDir) await mkdir(reportDir, { recursive: true });
   const bundled = path.join(temporary, 'runtime.js');
   await build({ entryPoints: [path.join(root, 'internal/envapp/ui_src/scripts/fixtures/web-entry-browser.ts')], outfile: bundled, bundle: true, platform: 'browser', format: 'iife', globalName: 'GatewayAcceptance' });
-  browser = await browserType.launch({ headless: true });
+  const localBrowser = process.env.REDEVEN_LOCAL_CHROMIUM_WS;
+  if (localBrowser && (engine !== 'chromium' || !/^ws:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/devtools\/browser\/[\da-f-]{36}$/.test(localBrowser))) throw new Error('Expected a local Chromium qualification browser');
+  browser = localBrowser ? await chromium.connectOverCDP(localBrowser) : await browserType.launch({ headless: true, ...(engine === 'chromium' ? { chromiumSandbox: true } : {}) });
   report.version = browser.version();
   const context = await browser.newContext({ locale: 'en-US' });
   const pages = [];
@@ -63,8 +66,15 @@ try {
     if (await status(page) !== 423) throw new Error('Wrong factor granted access');
     await submit(page, totp(target.secret));
     await until(async () => await status(page) === 200, 'MFA did not unlock Runtime');
-    await page.addScriptTag({ path: bundled });
-    const assertions = await page.evaluate(async () => await GatewayAcceptance.verifyWebEntryServices());
+    const client = await context.newPage();
+    let assertions;
+    try {
+      await client.goto(target.origin + '/api/local/runtime');
+      await client.addScriptTag({ path: bundled });
+      assertions = await client.evaluate(async () => await GatewayAcceptance.verifyWebEntryServices());
+    } finally {
+      await client.close();
+    }
     await page.reload({ waitUntil: 'domcontentloaded' });
     await until(async () => await status(page) === 200, 'Reload lost valid Runtime session');
     const registrations = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => r.scope));
@@ -89,10 +99,46 @@ try {
   await until(async () => await status(recovery) === 200, 'Recovery-code login failed');
   await device.close();
   report.cases.push({ assertions: ['independent browser device requires login', 'actual recovery-code form interaction'] });
+  const direct = await context.newPage();
+  await direct.goto(fixture.direct + '/_redeven_proxy/env/');
+  assert.equal(await status(direct), 423);
+  await submit(direct, fixture.password);
+  await direct.getByRole('button', { name: 'Use a recovery code', exact: true }).click();
+  await submit(direct, fixture.targets[0].recoveryCodes[1]);
+  await until(async () => await status(direct) === 200, 'Direct login failed');
+  const catalogs = [];
+  try {
+    for (const origin of [fixture.direct, ...fixture.targets.map(target => target.origin)]) {
+      const page = await context.newPage();
+      await page.goto(origin + '/api/local/runtime');
+      await page.addScriptTag({ path: bundled });
+      catalogs.push(await page.evaluateHandle(() => GatewayAcceptance.openFlowerCatalog()));
+    }
+    const [local, gateway, independent] = catalogs;
+    const list = catalog => catalog.evaluate(client => client.list());
+    for (const catalog of catalogs) assert.deepEqual(await list(catalog), []);
+    const firstID = await local.evaluate(client => client.create('Created directly'));
+    const secondID = await gateway.evaluate(client => client.create('Created through Gateway'));
+    assert.notEqual(firstID, secondID);
+    const localList = await list(local);
+    assert.deepEqual(localList.map(thread => thread.thread_id).sort(), [firstID, secondID].sort());
+    assert.deepEqual(await list(gateway), localList);
+    assert.deepEqual(await list(independent), []);
+    await gateway.evaluate((client, id) => client.rename(id, 'Renamed through Gateway'), firstID);
+    assert.equal((await list(local)).find(thread => thread.thread_id === firstID)?.title, 'Renamed through Gateway');
+    await local.evaluate((client, id) => client.delete(id), secondID);
+    assert.deepEqual(await list(gateway), [{ thread_id: firstID, title: 'Renamed through Gateway' }]);
+    await gateway.evaluate((client, id) => client.delete(id), firstID);
+    assert.deepEqual(await list(local), []);
+    report.cases.push({ assertions: ['Direct and Gateway each create a Flower chat on the same Runtime', 'complete paginated IDs, titles and order agree', 'cross-route rename and deletion', 'second Runtime catalog stays empty'] });
+  } finally {
+    await Promise.all(catalogs.map(catalog => catalog.evaluate(client => client.close())));
+  }
   const revoked = await fetch(controlOrigin + '/revoke-first', { method: 'POST' });
   if (revoked.status !== 204) throw new Error('Fixture revocation failed');
   await until(async () => await status(pages[0]) === 421, 'Revoked binding remained accessible');
   if (await status(pages[1]) !== 200) throw new Error('Revocation crossed into another Runtime');
+  assert.equal(await status(direct), 200);
   report.cases.push({ assertions: ['live Runtime binding revocation', 'second Runtime remains usable'] });
   report.status = 'passed';
   console.log(JSON.stringify(report));

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	flowersec "github.com/floegence/flowersec/flowersec-go/v7"
@@ -28,9 +29,10 @@ type RuntimeConnection struct {
 // RuntimeApplication carries the public HTTP and Flowersec boundaries together.
 // The SDK owns the TLS server, including upgraded connection shutdown.
 type RuntimeApplication struct {
-	Handler                   http.Handler
-	WebSocketHandler          http.Handler
-	AuthorizeWebSocketRequest func(*http.Request) bool
+	Handler           http.Handler
+	WebSocketHandler  http.Handler
+	WebCarrierOrigin  func(string) string
+	BindDirectRequest func(context.Context, *http.Request) (context.Context, func(), error)
 	// RequestClientCertificate collects proof for an explicitly registered Web
 	// connector. Application admission must verify its pinned public key.
 	// Existing clients without a certificate keep their ordinary public path.
@@ -202,6 +204,16 @@ func NewRuntimeConnection(current func() *RuntimeConfig, persist func(*RuntimeCo
 func (r *RuntimeConnection) Snapshot() flowersec.ConnectionSnapshot { return r.controller.Snapshot() }
 func (r *RuntimeConnection) RetryNow() bool                         { return r.controller.RetryNow() }
 
+func (r *RuntimeConfig) memberDirectEndpoint(now time.Time) (string, error) {
+	if r == nil || r.Delegation.AttachmentID != r.AttachmentID || r.Delegation.GatewayID != r.GatewayID || r.Delegation.RuntimePublicID != r.RuntimePublicID {
+		return "", ErrInvalidProof
+	}
+	if err := VerifyMemberService(r.Service, r.Delegation, now); err != nil {
+		return "", err
+	}
+	return "wss://" + strings.TrimPrefix(r.Service.Origin, "https://") + flowersec.WebSocketDirectPath, nil
+}
+
 // Run serves only the original public application chain supplied by Local UI.
 // The callback must not be the trusted Desktop/private management handler.
 func (r *RuntimeConnection) Run(ctx context.Context, application func(string) RuntimeApplication) error {
@@ -284,6 +296,10 @@ func (r *RuntimeConnection) serve(ctx context.Context, session flowersec.Session
 		if config == nil || config.AttachmentID != r.source.memberID {
 			return ErrDenied
 		}
+		endpoint, err := config.memberDirectEndpoint(time.Now())
+		if err != nil {
+			return err
+		}
 		pair, err := tls.X509KeyPair([]byte(config.Service.CertificatePEM), []byte(config.ServicePrivateKeyPEM))
 		if err != nil {
 			return err
@@ -298,11 +314,34 @@ func (r *RuntimeConnection) serve(ctx context.Context, session flowersec.Session
 		if app.RequestClientCertificate {
 			clientAuth = tls.RequestClientCert
 		}
+		serverTLS := &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS13, NextProtos: []string{"http/1.1"}, ClientAuth: clientAuth}
+		var webIngress atomic.Pointer[string]
+		if app.WebCarrierOrigin != nil {
+			serverTLS.GetCertificate = func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+				if !strings.HasPrefix(hello.ServerName, "web-") {
+					return &pair, nil
+				}
+				origin := app.WebCarrierOrigin(hello.ServerName)
+				cert, err := webCarrierCertificate(pair, config.Service.Origin, hello.ServerName, origin, time.Now())
+				if err != nil {
+					return nil, err
+				}
+				alias := "wss://" + strings.TrimPrefix(origin, "https://") + flowersec.WebSocketDirectPath
+				webIngress.Store(&alias)
+				return cert, nil
+			}
+		}
 		server, err := flowersec.NewWebSocketHTTPServer(flowersec.WebSocketHTTPServerOptions{
 			Handler: app.WebSocketHandler, ApplicationHandler: app.Handler,
-			AuthorizeWebSocketRequest: app.AuthorizeWebSocketRequest,
-			ReadHeaderTimeout:         10 * time.Second, IdleTimeout: 2 * time.Minute,
-			TLSConfig: &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS13, NextProtos: []string{"http/1.1"}, ClientAuth: clientAuth},
+			DirectIngressAliases: func() []string {
+				if alias := webIngress.Load(); alias != nil {
+					return []string{*alias}
+				}
+				return []string{endpoint}
+			},
+			BindDirectRequest: app.BindDirectRequest,
+			ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute,
+			TLSConfig: serverTLS,
 		})
 		if err != nil {
 			return err

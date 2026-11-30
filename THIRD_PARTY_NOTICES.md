@@ -2958,7 +2958,7 @@ SOFTWARE.
 | github.com/floegence/floe-native-apps | v0.27.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floe-native-apps@v0.27.1 | Detected from LICENSE. |
 | github.com/floegence/floeterm/terminal-go | v0.28.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.28.2 | Floegence first-party dependency. |
 | github.com/floegence/floret/v7 | v7.147.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.147.0 | Detected from LICENSE. |
-| github.com/floegence/flowersec/flowersec-go/v7 | v7.3.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v7@v7.3.0 | Floegence first-party dependency. |
+| github.com/floegence/flowersec/flowersec-go/v7 | v7.4.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v7@v7.4.0 | Floegence first-party dependency. |
 | github.com/floegence/redeven-service-templates | v0.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redeven-service-templates@v0.8.2 | Floegence first-party versioned Managed Service template catalog. |
 | github.com/floegence/redevplugin/v3 | v3.44.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redevplugin/v3@v3.44.0 | Floegence first-party dependency. |
 | github.com/flynn/noise | v1.1.0 | BSD-style | Runtime | https://pkg.go.dev/github.com/flynn/noise@v1.1.0 | Detected from LICENSE. |
@@ -3234,12 +3234,12 @@ SOFTWARE.
 | @floegence/floe-webapp-protocol | 0.106.1 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-protocol/v/0.106.1 |  |
 | @floegence/floebrowser | 0.1.28 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloebrowser/v/0.1.28 |  |
 | @floegence/floeterm-terminal-web | 0.28.2 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloeterm-terminal-web/v/0.28.2 | Built-in theme attribution and license texts are reproduced below from the verified 0.28.2 package. |
-| @floegence/flowersec-core | 7.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-core/v/7.3.0 |  |
-| @floegence/flowersec-node-native-darwin-arm64 | 7.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-arm64/v/7.3.0 |  |
-| @floegence/flowersec-node-native-darwin-x64 | 7.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-x64/v/7.3.0 |  |
-| @floegence/flowersec-node-native-linux-arm64-gnu | 7.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-arm64-gnu/v/7.3.0 |  |
-| @floegence/flowersec-node-native-linux-x64-gnu | 7.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-x64-gnu/v/7.3.0 |  |
-| @floegence/flowersec-node-native | 7.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native/v/7.3.0 |  |
+| @floegence/flowersec-core | 7.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-core/v/7.4.0 |  |
+| @floegence/flowersec-node-native-darwin-arm64 | 7.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-arm64/v/7.4.0 |  |
+| @floegence/flowersec-node-native-darwin-x64 | 7.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-x64/v/7.4.0 |  |
+| @floegence/flowersec-node-native-linux-arm64-gnu | 7.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-arm64-gnu/v/7.4.0 |  |
+| @floegence/flowersec-node-native-linux-x64-gnu | 7.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-linux-x64-gnu/v/7.4.0 |  |
+| @floegence/flowersec-node-native | 7.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native/v/7.4.0 |  |
 | @floegence/redeven-service-templates | 0.8.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredeven-service-templates/v/0.8.2 | Floegence first-party SDK; the catalog module license policy below also covers this SDK from the same v0.8.2 source release. The SDK manifest omits its license field. |
 | @floegence/redevplugin-contracts | 3.44.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredevplugin-contracts/v/3.44.0 |  |
 | @floegence/redevplugin-ui | 3.44.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fredevplugin-ui/v/3.44.0 | License inherited from floegence/redevplugin root LICENSE. |

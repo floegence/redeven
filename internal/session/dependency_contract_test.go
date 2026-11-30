@@ -23,9 +23,9 @@ import (
 
 const (
 	flowersecGoModule    = "github.com/floegence/flowersec/flowersec-go/v7"
-	flowersecGoVersion   = "v7.3.0"
+	flowersecGoVersion   = "v7.4.0"
 	flowersecCorePackage = "@floegence/flowersec-core"
-	flowersecCoreVersion = "7.3.0"
+	flowersecCoreVersion = "7.4.0"
 	floeWebappVersion    = "0.106.1"
 	floeEnvCoreVersion   = floeWebappVersion
 	floretVersion        = "v7.146.0"

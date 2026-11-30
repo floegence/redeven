@@ -176,6 +176,7 @@ type Server struct {
 }
 
 type pendingDirect struct {
+	webCarrierBinding         webbinding.Binding
 	entryScope                string
 	externalOrigin            string
 	pluginCredentialHash      [sha256.Size]byte
@@ -202,6 +203,7 @@ type pluginAccessSession struct {
 	state     pluginAccessState
 	expiresAt time.Time
 	pending   map[string]struct{}
+	issuing   int
 }
 
 type activePluginSessionBinding struct {
@@ -2107,7 +2109,7 @@ type localIssuedPending struct {
 	ExpiresAt        time.Time
 }
 
-func (s *Server) mintPending(meta session.Meta, wsURL, spendOrigin, traceID, accessSessionID string, accessExpiresAt time.Time, privateLoopback bool, entryScopes ...string) (localIssuedPending, error) {
+func (s *Server) mintPending(meta session.Meta, wsURL, spendOrigin, traceID, accessSessionID string, accessExpiresAt time.Time, privateLoopback bool, entryScope string, lease *webbinding.Lease) (localIssuedPending, error) {
 	if s == nil {
 		return localIssuedPending{}, errors.New("server not ready")
 	}
@@ -2137,10 +2139,6 @@ func (s *Server) mintPending(meta session.Meta, wsURL, spendOrigin, traceID, acc
 	if accessSessionID == "" {
 		accessSessionID = "direct:" + channelID
 	}
-	entryScope := ""
-	if len(entryScopes) > 0 {
-		entryScope = entryScopes[0]
-	}
 	pending := pendingDirect{
 		entryScope:                entryScope,
 		pluginCredentialHash:      pluginCredentialHash,
@@ -2151,6 +2149,10 @@ func (s *Server) mintPending(meta session.Meta, wsURL, spendOrigin, traceID, acc
 		connectArtifactIssuedAtMs: now.UnixMilli(),
 		settled:                   make(chan struct{}),
 		activation:                session.NewLocalActivation(),
+	}
+	if lease != nil {
+		pending.webCarrierBinding = lease.Binding
+		pending.externalOrigin = spendOrigin
 	}
 
 	// Admission state is checked before issuance, then checked again before the
@@ -2185,8 +2187,18 @@ func (s *Server) mintPending(meta session.Meta, wsURL, spendOrigin, traceID, acc
 	if !accessExpiresAt.IsZero() && (access.expiresAt.IsZero() || accessExpiresAt.After(access.expiresAt)) {
 		access.expiresAt = accessExpiresAt
 	}
+	access.issuing++
+	issuingAccess := access
 	s.directMu.Unlock()
 	s.pendingMu.Unlock()
+	defer func() {
+		s.directMu.Lock()
+		defer s.directMu.Unlock()
+		issuingAccess.issuing--
+		if s.pluginAccess[accessSessionID] == issuingAccess {
+			s.removePluginAccessIfUnusedLocked(accessSessionID)
+		}
+	}()
 
 	endpointURL, err := url.Parse(strings.TrimSpace(wsURL))
 	if err != nil || endpointURL == nil || strings.TrimSpace(endpointURL.Host) == "" {
@@ -2272,7 +2284,7 @@ func (s *Server) mintPending(meta session.Meta, wsURL, spendOrigin, traceID, acc
 	s.pendingMu.Lock()
 	s.directMu.Lock()
 	access = s.pluginAccess[accessSessionID]
-	if s.directClosing || access == nil || access.state != pluginAccessActive || (!access.expiresAt.IsZero() && !time.Now().Before(access.expiresAt)) {
+	if s.directClosing || access != issuingAccess || access.state != pluginAccessActive || (!access.expiresAt.IsZero() && !time.Now().Before(access.expiresAt)) {
 		s.directMu.Unlock()
 		s.pendingMu.Unlock()
 		_ = s.authStore.releaseChannel(channelID)
@@ -2367,7 +2379,7 @@ func (s *Server) handleConnectArtifactWithMeta(w http.ResponseWriter, r *http.Re
 	var acquisition localIssuedPending
 	issue := func() error {
 		var issueErr error
-		acquisition, issueErr = s.mintPending(meta, wsURL, spendOrigin, traceID, accessSessionID, accessExpiresAt, privateLoopback, webArtifactScope(r))
+		acquisition, issueErr = s.mintPending(meta, wsURL, spendOrigin, traceID, accessSessionID, accessExpiresAt, privateLoopback, webArtifactScope(r), webEntry(r))
 		return issueErr
 	}
 	if lease := webEntry(r); lease != nil {
@@ -2908,7 +2920,7 @@ func (s *Server) pluginAccessHasActiveLocked(accessSessionID string) bool {
 func (s *Server) removePluginAccessIfUnusedLocked(accessSessionID string) {
 	accessSessionID = strings.TrimSpace(accessSessionID)
 	access := s.pluginAccess[accessSessionID]
-	if access == nil || len(access.pending) != 0 || s.pluginAccessHasActiveLocked(accessSessionID) {
+	if access == nil || access.issuing != 0 || len(access.pending) != 0 || s.pluginAccessHasActiveLocked(accessSessionID) {
 		return
 	}
 	access.state = pluginAccessClosed
