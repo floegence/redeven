@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower timeline ordering
 tags: [ui, flower, timeline, ordering]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-11-29"
 ---
 # Summary
 
@@ -17,9 +17,12 @@ Cancel and Reject update the corresponding turn or tool row without a global fai
 
 # Boundaries
 
-Stable row identity and order come only from the published Floret current view. Pending user presentation derives its stable key from the submitted request ID but does not assert admission. The outbox, cache, transport and renderer cannot invent canonical TurnID, RunID, ordinal, queue membership or terminal state, or lower ViewVersion.
+Stable row identity and order come from Floret. A receipt can mark a submission as received. A matching user or steering item in the published root page (bundled or separately fetched), a matching current item, or a canonical queue entry confirms admission. The client reconciles the scoped request key against its durable outbox as those facts arrive, including after reconnect. The conversation shows one bubble per submission. Distinct submissions with identical text keep their own rows. Reconciliation uses already loaded facts and requires no extra reads.
+
+The outbox, cache, transport and renderer cannot invent canonical TurnID, RunID, ordinal, queue membership or terminal state, or lower ViewVersion.
 
 # Evidence
 
 - `redeven:go.mod` - Source.
 - `redeven:internal/ai/floret_timeline_messages_test.go` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx` - Checks visible bubble identity through sending, acknowledgement, publication and reconnection.

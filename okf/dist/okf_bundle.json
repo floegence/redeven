@@ -24071,7 +24071,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-11-29",
         "tags": [
           "flower",
           "ordering",
@@ -24081,7 +24081,7 @@
         "title": "Flower timeline ordering",
         "type": "UI Contract"
       },
-      "body_length": 1000,
+      "body_length": 1553,
       "summary": "Flower renders Floret ordered facts using stable item, TurnID and RunID identities. Captured ordinary input appears immediately; only that draft is consumed. Queued inputs stay in the dock. Canonical request-key confirmation preserves mounted rows without duplicates, and summaries never author timeline detail.",
       "sections": [
         {
@@ -24095,15 +24095,15 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Stable row identity and order come only from the published Floret current view. Pending user presentation derives its stable key from the submitted request ID but does not assert admission. The outbox, cache, transport and renderer cannot invent canonical TurnID, RunID, ordinal, queue membership or terminal state, or lower ViewVersion.",
-          "char_count": 337
+          "body": "Stable row identity and order come from Floret. A receipt can mark a submission as received. A matching user or steering item in the published root page (bundled or separately fetched), a matching current item, or a canonical queue entry confirms admission. The client reconciles the scoped request key against its durable outbox as those facts arrive, including after reconnect. The conversation shows one bubble per submission. Distinct submissions with identical text keep their own rows. Reconciliation uses already loaded facts and requires no extra reads.\n\nThe outbox, cache, transport and renderer cannot invent canonical TurnID, RunID, ordinal, queue membership or terminal state, or lower ViewVersion.",
+          "char_count": 710
         },
         {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:go.mod` - Source.\n- `redeven:internal/ai/floret_timeline_messages_test.go` - Tests.",
-          "char_count": 94
+          "body": "- `redeven:go.mod` - Source.\n- `redeven:internal/ai/floret_timeline_messages_test.go` - Tests.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx` - Checks visible bubble identity through sending, acknowledgement, publication and reconnection.",
+          "char_count": 274
         }
       ],
       "evidence": [
@@ -24116,6 +24116,11 @@
           "id": "redeven:internal/ai/floret_timeline_messages_test.go:0:tests.",
           "source": "redeven:internal/ai/floret_timeline_messages_test.go",
           "description": "Tests."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx:0:checks visible bubble identity through sending, acknowledgement, publication and reconnection.",
+          "source": "redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx",
+          "description": "Checks visible bubble identity through sending, acknowledgement, publication and reconnection."
         }
       ],
       "snippet": "Flower renders Floret ordered facts using stable item, TurnID and RunID identities. Captured ordinary input appears immediately; only that draft is consumed. Queued inputs stay in the dock. Canonical request-key confirmation preserves mount",
@@ -26305,5 +26310,5 @@
       ]
     }
   ],
-  "source_sha256": "304bb21181f66fb61207873cb45ca49b800e687f6d47a401d7316ccfdf206883"
+  "source_sha256": "90f49ce883609906e0f805c02f7254134e7d97957540830e892585aaae99f888"
 }

@@ -344,7 +344,9 @@ it('keeps an acknowledged send settled when its detail refresh fails and retries
   await open(runtime); sendButton(runtime).click();
   await waitFor(() => sendQueuedTurnNow.mock.calls.length === 1 && Boolean(runtime.querySelector('.flower-thread-sync-error')));
   expect(pendingMessage(runtime)?.textContent).toContain('Received, syncing');
-  runtime.querySelector<HTMLButtonElement>('.flower-thread-sync-error button')!.click();
+  const retry = runtime.querySelector<HTMLButtonElement>('.flower-thread-sync-error .flower-failure-retry')!;
+  expect(retry.textContent).toContain('Retry');
+  retry.click();
   await waitFor(() => !pendingMessage(runtime));
   expect(sendQueuedTurnNow).toHaveBeenCalledTimes(1);
 });

@@ -9,6 +9,22 @@ afterEach(() => {
 });
 
 describe('TransportOutbox', () => {
+  it('settles only the matching paged input after restoring two same-text sends', async () => {
+    const entries = ['first', 'second'].map(requestId => ({ requestId, threadId: 'thread', delivery: 'accepted' as const,
+      input: { client_request_id: requestId, thread_id: 'thread', prompt: 'hi' }, attachmentLabels: [], createdAtMs: Date.now() }));
+    const storage = { read: async () => entries, write: vi.fn(async () => {}) };
+    const outbox = await restoreTransportOutbox({ storage });
+    const node = { key: { kind: 'item' as const, id: 'user:scope:first' }, created_at: '2026-11-29T19:17:00Z', revision: 1,
+      item: { kind: 'user' as const, canonical_ordinal: 1, text: 'hi' } };
+    const options = { requestKey: (entry: { requestId: string }) => `scope:${entry.requestId}` };
+    expect(outbox.matchCurrent({ thread_id: 'other', publishedRows: [node] }, options)).toHaveLength(0);
+    expect(outbox.matchCurrent({ thread_id: 'thread', publishedRows: [{ ...node, item: { ...node.item, kind: 'assistant' } }] }, options)).toHaveLength(0);
+    const recovered = outbox.reconcile({ thread_id: 'thread', publishedRows: [node] }, options).outbox;
+    await recovered.flushPersistence();
+    expect([...recovered.entries.keys()]).toEqual(['second']);
+    expect(storage.write).toHaveBeenCalledWith([], ['first']);
+    recovered.dispose();
+  });
   it('reconciles namespaced user and queued receipts while retaining the original retry identity', () => {
     const entry = { requestId: 'original', threadId: 'thread', input: { client_request_id: 'original', thread_id: 'thread', prompt: 'Do this' }, attachmentLabels: [], createdAtMs: Date.now() };
     const outbox = createTransportOutbox().put(entry);

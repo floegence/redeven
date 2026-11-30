@@ -7,6 +7,7 @@ import type {
   FlowerTurnLaunchInput,
 } from './contracts/flowerSurfaceContracts';
 import type { FlowerComposerDraftAttachment, FlowerComposerDraftReference } from './composer/createFlowerComposerDraftCoordinator';
+import type { ReadingNode } from './flowerReadingDocument';
 
 export type TransportOutboxInput = FlowerTurnLaunchInput;
 
@@ -63,6 +64,8 @@ export type TransportOutboxReconciliationOptions = Readonly<{
   requestKey?: (entry: TransportOutboxEntry, threadID: string) => string;
 }>;
 
+export type TransportAdmissionObservation = Pick<FlowerRuntimeCurrentView, 'thread_id'> & Partial<FlowerRuntimeCurrentView> & { publishedRows?: readonly ReadingNode[] };
+
 export type TransportOutboxStorage = Readonly<{
   read(): Promise<readonly TransportOutboxEntry[]>;
   write(puts: readonly TransportOutboxEntry[], deletes: readonly string[]): Promise<void>;
@@ -79,11 +82,11 @@ export type TransportOutbox = Readonly<{
   drop(requestId: string): TransportOutbox;
   pruneExpired(nowMs?: number): TransportOutbox;
   reconcile(
-    current: FlowerRuntimeCurrentView,
+    current: TransportAdmissionObservation,
     options?: TransportOutboxReconciliationOptions,
   ): TransportOutboxReconciliation;
   matchCurrent(
-    current: FlowerRuntimeCurrentView,
+    current: TransportAdmissionObservation,
     options?: TransportOutboxReconciliationOptions,
   ): readonly TransportOutboxEntry[];
   forThread(threadId: string): readonly TransportOutboxEntry[];
@@ -181,18 +184,21 @@ function pruneEntries(entries: ReadonlyMap<string, TransportOutboxEntry>, nowMs:
 
 function matchingEntries(
   entries: ReadonlyMap<string, TransportOutboxEntry>,
-  current: FlowerRuntimeCurrentView,
+  current: TransportAdmissionObservation,
   options?: TransportOutboxReconciliationOptions,
 ): readonly TransportOutboxEntry[] {
   const threadId = clean(current.thread_id);
   if (!threadId || entries.size === 0) return [];
   const confirmed = new Set<string>();
-  for (const item of current.items ?? []) {
-    if (item.kind !== 'user' && item.kind !== 'steering') continue;
-    const id = clean(item.id);
-    const prefix = item.kind === 'steering' ? 'steer:' : 'user:';
+  const confirm = (kind: string | undefined, id: string) => {
+    if (kind !== 'user' && kind !== 'steering') return;
+    const prefix = kind === 'steering' ? 'steer:' : 'user:';
     if (id.startsWith(prefix)) confirmed.add(id.slice(prefix.length));
-  }
+  };
+  for (const item of current.items ?? []) confirm(item.kind, clean(item.id));
+  const page = current.window?.reading_page;
+  const published = current.publishedRows ?? (page?.thread_id === threadId && !page.parent.kind && !page.parent.id ? page.nodes : []);
+  for (const node of published) if (node.key.kind === 'item') confirm(node.item?.kind, node.key.id);
   for (const queued of current.queue ?? []) confirmed.add(clean(queued.request_key));
   const matched: TransportOutboxEntry[] = [];
   const byCanonicalKey = options?.requestKey

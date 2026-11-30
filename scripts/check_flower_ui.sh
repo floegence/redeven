@@ -222,6 +222,7 @@ main() {
         src/ui/FlowerSurface.historySyncRecovery.browser.test.tsx
         src/ui/FlowerSurface.continuousHistory.browser.test.tsx
         src/ui/FlowerSurface.sendLatest.browser.test.tsx
+        src/ui/FlowerSurface.pagedSend.browser.test.tsx
         src/ui/FlowerSurface.sendFeedback.browser.test.tsx
         src/ui/FlowerSurface.coldHistory.browser.test.tsx
         src/ui/FlowerSurface.activityFields.browser.test.tsx

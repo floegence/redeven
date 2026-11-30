@@ -289,11 +289,17 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     finally { if (refreshing === controller) refreshing = undefined; }
   }
 
-  async function latest(active?: ReadingExecution) {
+  async function latest(active?: ReadingExecution, stillRequested = () => true) {
     const rootID = readingIdentity(readingRoot), root = opened.get(rootID);
     if (disposed || !root) return;
     const activeNode = active && root.rows.find(row => row.key.kind === 'process' && row.turn_id === active.turn_id && row.run_id === active.run_id);
     const activeList = activeNode && opened.get(readingIdentity(activeNode.key));
+    for (const list of [root, activeList]) {
+      if (!list?.pending) continue;
+      list.pending.controller.abort();
+      list.pending = undefined;
+      changed();
+    }
     if (!root.after && !(activeList?.after && activeNode)) return;
     interruptNavigation();
     const target = !root.after && activeList && activeNode ? { key: activeNode.key, list: activeList } : { key: readingRoot, list: root };
@@ -303,6 +309,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       const request: ReadingRequest = { parent: target.key, direction: 'before', limit: 40, generation };
       const page = await load(request, control.signal);
       control.signal.throwIfAborted();
+      if (!stillRequested()) return;
       const next = siblings(target.list.owner);
       receive(next, request, page);
       beforePublish();

@@ -285,6 +285,7 @@ import {
   restoreTransportOutbox,
   type TransportOutbox,
   type TransportOutboxEntry,
+  type TransportAdmissionObservation,
   type TransportOutboxProvisionalThreadSettings,
 } from './transportOutbox';
 import { createLiveTransport, type LiveTransportState } from './liveTransport';
@@ -4123,7 +4124,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       : copy().chat.threadSyncFailed;
   };
 
-  const reconcileRuntimeObservation = (current: FlowerRuntimeCurrentView | undefined, initialCache: ReturnType<typeof createThreadCache>, threadID: string) => {
+  const reconcileRuntimeObservation = (current: TransportAdmissionObservation | undefined, initialCache: ReturnType<typeof createThreadCache>, threadID: string) => {
     let currentOutbox = transportOutbox();
     const repairEntry = current && currentOutbox.matchCurrent(current, { canConfirm: canConfirmOutboxEntry, requestKey: outboxRequestKey })
       .find(entry => entry.desktopRepair && entry.threadId === (selectedThreadID() || pendingDraftKey()) && !pendingThreadSelection());
@@ -4180,6 +4181,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     return nextCache;
   };
+
+  createEffect(() => {
+    if (!transportOutbox().entries.size) return;
+    for (const session of [mainReading, childReading]) {
+      session.revision();
+      const owner = session.current();
+      if (!owner?.document.ready()) continue;
+      const publishedRows = owner.document.rows(readingRoot);
+      untrack(() => setThreadCache(cache => reconcileRuntimeObservation({ thread_id: owner.threadID, publishedRows }, cache, owner.threadID)));
+    }
+  });
 
   type ReadingGaps = { thread: string; leaf?: string; gaps: readonly HistoryReadingGap[] };
   const [mainReadingGaps, setMainReadingGaps] = createSignal<ReadingGaps>({ thread: '', gaps: [] });
@@ -5236,6 +5248,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const followLatestThread = () => {
     const threadID = selectedThreadID();
     const sequence = threadLoadSequence;
+    if (mainReading.current()) {
+      void returnToLatest(false, false);
+      return;
+    }
     const needsWindow = threadID && props.adapter.loadHistory && (selectedThread()?.history_window?.has_after
       || historyReadingInput.anchor_id || historyReadingInput.item_ids || historyBusy());
     if (needsWindow) {
@@ -8209,13 +8225,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     transcriptScroll.onScroll();
   };
   const scrollTranscriptToBottom = (options: Readonly<{ smooth?: boolean }> = {}) => transcriptScroll.scrollToBottom(options);
-  const returnToLatest = async (child = false) => {
+  const returnToLatest = async (child = false, smooth = true) => {
     const scroll = child ? subagentDetailScroll : transcriptScroll;
     const session = child ? childReading : mainReading, owner = session.current();
     const moved = scroll.userInterruptionRevision();
+    const stillRequested = () => session.current() === owner && moved === scroll.userInterruptionRevision();
     try {
-      if (owner) await owner.document.latest(activeReadingExecution(owner.threadID));
-      if (session.current() === owner && moved === scroll.userInterruptionRevision()) scroll.scrollToBottom({ smooth: true });
+      if (owner) await owner.document.latest(activeReadingExecution(owner.threadID), stillRequested);
+      if (stillRequested()) scroll.scrollToBottom({ smooth });
     } catch (error) { if (session.current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) notifyThreadActionError(getErrorMessage(error)); }
   };
 

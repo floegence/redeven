@@ -3,10 +3,10 @@ import './flower-feature.css';
 import { page } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerTurnLaunchReceipt } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
-import { HISTORY_READING_ITEMS } from '../../../../flower_ui/src/historyReadingWindow';
-import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import type { ReadingRequest } from '../../../../flower_ui/src/flowerReadingDocument';
+import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 async function mountSendHistory() {
   await page.viewport(1280, 900);
@@ -24,36 +24,40 @@ async function mountSendHistory() {
   let wake: (() => void) | undefined;
   const push = (event: FlowerLiveStreamEnvelope) => { events.push(event); wake?.(); };
   const receipt = deferred<FlowerTurnLaunchReceipt>();
-  let pendingRead: { hold: ReturnType<typeof deferred<void>>; match: (input: FlowerHistoryRequest) => boolean } | undefined;
+  let pendingRead: { hold: ReturnType<typeof deferred<void>>; kind: 'tail' | 'older' } | undefined;
   let nextError: unknown;
   const launch = vi.fn(async (_input: Parameters<ReturnType<typeof adapter>['launchTurn']>[0]) => receipt.promise);
-  const current = (request: FlowerHistoryRequest): FlowerRuntimeCurrentView => {
-    const anchor = request.anchor_id ? items.findIndex(item => item.id === request.anchor_id) : items.length;
-    const limit = request.limit ?? 150;
-    const selected = request.item_ids ? items.filter(item => request.item_ids!.includes(item.id))
-      : request.direction === 'after' ? items.slice(anchor + 1, anchor + 1 + limit)
-        : items.slice(Math.max(0, anchor - limit), anchor);
-    return { thread_id: seed.thread_id, view_version: version, activity: active ? 'active' : 'idle',
+  const published = () => {
+    const current: Partial<FlowerRuntimeCurrentView> = { view_version: version, activity: active ? 'active' : 'idle',
       ...(active ? { turn_id: 'new-turn', run_id: 'new-run', run_progress: { phase: 'streaming' as const } } : {}),
-      queue: [], interactions: [], turns: [], items: selected.map(item => ({ ...item })),
-      window: { first_item_id: selected[0]?.id, last_item_id: selected.at(-1)?.id,
-        has_before: selected[0]?.id !== items[0]?.id, has_after: selected.at(-1)?.id !== items.at(-1)?.id },
+      queue: [], interactions: [], turns: [], items: [],
     };
+    const rows = items.map(item => publishedItem({ ...item, canonical_ordinal: item.ordinal }));
+    return publishedTranscript(seed, rows, Math.max(0, rows.length - 24), { current, leaf: `leaf-${version}` });
   };
-  const history = vi.fn(async (id: string, input: FlowerHistoryRequest) => {
-    if (id === peer.thread_id) return liveBootstrap(peer);
-    expect(input.item_ids?.length ?? 0).toBeLessThanOrEqual(HISTORY_READING_ITEMS);
-    if (nextError) { const error = nextError; nextError = undefined; throw error; }
-    if (input.observer_id) interest = input;
-    const view = current(input);
-    if (pendingRead?.match(input)) {
+  const pause = async (kind: 'tail' | 'older') => {
+    if (pendingRead?.kind === kind) {
       const { hold } = pendingRead; pendingRead = undefined;
       await hold.promise;
     }
-    return { thread: applyFlowerRuntimeCurrentView(seed, view), current: view };
+  };
+  const history = vi.fn(async (id: string, input: FlowerHistoryRequest, signal: AbortSignal) => {
+    expect(input.reading_tail).toBe(true);
+    if (id === peer.thread_id) return publishedTranscript(peer, [], 0).loadHistory(id, input, signal);
+    if (nextError) { const error = nextError; nextError = undefined; throw error; }
+    if (input.observer_id) interest = input;
+    const response = published().loadHistory(id, input, signal);
+    await pause('tail');
+    return response;
+  });
+  const readPage = vi.fn(async (id: string, input: ReadingRequest, signal: AbortSignal) => {
+    expect(input.limit).toBeLessThanOrEqual(40);
+    const response = published().reading.page(id, input, signal);
+    await pause(input.cursor || input.start_at ? 'older' : 'tail');
+    return response;
   });
   const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed, peer],
-    loadHistory: history, launchTurn: launch, resolveStorageGeneration: async () => 'a'.repeat(32),
+    loadHistory: history, reading: { ...published().reading, page: readPage }, launchTurn: launch, resolveStorageGeneration: async () => 'a'.repeat(32),
     releaseHistory: async () => undefined,
     loadThread: async () => { throw new Error('Use bounded history'); },
     async *connectLiveStream({ signal }) {
@@ -76,12 +80,12 @@ async function mountSendHistory() {
     viewport().scrollTop = top;
     viewport().dispatchEvent(new Event('scroll'));
   };
-  const publish = () => {
-    const view = current(interest);
+  const publish = async () => {
+    const { current: view } = await published().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(3000));
     push({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: interest.reading_revision, current: view, window: view.window });
   };
   const acknowledge = () => receipt.resolve({ client_request_id: launch.mock.calls[0][0].client_request_id, thread_id: seed.thread_id });
-  return { root, viewport, history, launch, scroll, publish, acknowledge, interest: () => interest, connections: () => connections,
+  return { root, viewport, history, readPage, launch, scroll, publish, acknowledge, interest: () => interest, connections: () => connections,
     disconnect: () => { events.push(Object.assign(new Error('Connection lost'), { code: 'transport' })); wake?.(); },
     publishTool: () => {
       version++;
@@ -91,19 +95,19 @@ async function mountSendHistory() {
           presentation: { label: 'Inspect the workspace', renderer: 'terminal', payload: { command: 'pwd' } } } });
       publish();
     },
-    pauseNextRead: (match: (input: FlowerHistoryRequest) => boolean) => {
-      const hold = deferred<void>(); pendingRead = { hold, match }; return hold;
+    pauseNextRead: (kind: 'tail' | 'older') => {
+      const hold = deferred<void>(); pendingRead = { hold, kind }; return hold;
     },
     failNextRead: () => { nextError = { code: 'transport' }; },
     reject: (kind: 'unknown' | 'rejected' = 'unknown') => receipt.reject(flowerTurnAdmissionError(kind, new Error('Send was not confirmed'))),
     shorten: () => {
       const style = document.createElement('style');
-      style.textContent = '[data-flower-row-message-id^="old-"] { display: none !important; }'; root.append(style);
+      style.textContent = '[data-flower-reading-node]:has([data-flower-message-id^="old-"]) { display: none !important; }'; root.append(style);
     },
     browse: async () => {
-      scroll(400, -100);
-      await waitFor(() => Boolean(interest.item_ids), 3000);
-      await waitFor(() => root.querySelector('[data-flower-message-id="old-150"]') !== null, 3000);
+      scroll(0, -400);
+      await waitFor(() => readPage.mock.calls.some(([, input]) => input.direction === 'before' && Boolean(input.cursor)), 3000);
+      await waitFor(() => root.querySelector('[data-flower-message-id="old-305"]') !== null, 3000);
     },
     send: async () => {
       const editor = root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
@@ -157,7 +161,7 @@ it.each(['history', 'latest', 'short', 'completed', 'live-first'] as const)('fol
 it('refreshes after admission when the pre-admission latest response arrives late', async () => {
   const fixture = await mountSendHistory();
   await fixture.browse();
-  const hold = fixture.pauseNextRead(input => !input.anchor_id && !input.item_ids);
+  const hold = fixture.pauseNextRead('tail');
   await fixture.send();
   await waitFor(() => !fixture.interest().item_ids, 3000);
   fixture.admit();
@@ -170,9 +174,9 @@ it('refreshes after admission when the pre-admission latest response arrives lat
 
 it('supersedes a historical page still in flight when sending', async () => {
   const fixture = await mountSendHistory();
-  const hold = fixture.pauseNextRead(input => Boolean(input.anchor_id));
-  fixture.scroll(400, -100);
-  await waitFor(() => fixture.history.mock.calls.some(([, input]) => input.anchor_id !== undefined), 3000);
+  const hold = fixture.pauseNextRead('older');
+  fixture.scroll(0, -400);
+  await waitFor(() => fixture.readPage.mock.calls.some(([, input]) => Boolean(input.cursor)), 3000);
   await fixture.send(); fixture.admit();
   await waitFor(() => Boolean(fixture.root.querySelector('[data-flower-message-id="new-answer"]')), 3000);
   hold.resolve();
@@ -209,7 +213,7 @@ it('keeps a later reading position through send confirmation and subsequent outp
 it('preserves a selected historical paragraph when the latest read finishes after user input', async () => {
   const fixture = await mountSendHistory();
   await fixture.browse();
-  const hold = fixture.pauseNextRead(input => !input.anchor_id && !input.item_ids);
+  const hold = fixture.pauseNextRead('tail');
   await fixture.send();
   fixture.scroll(1600, -100);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -221,7 +225,7 @@ it('preserves a selected historical paragraph when the latest read finishes afte
   const text = selection.toString();
   const top = anchor.getBoundingClientRect().top;
   fixture.admit(); hold.resolve();
-  await waitFor(() => Boolean(fixture.interest().item_ids), 3000);
+  await waitFor(() => Boolean(fixture.root.querySelector('[data-flower-scroll-to-latest]')), 3000);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(anchor.isConnected).toBe(true);
   expect(selection.toString()).toBe(text);
