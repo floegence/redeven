@@ -1,7 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { streamingFixture } from '../../../../flower_ui/testing/streamingFixture';
 import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import type { FlowerSubagentDetail } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
@@ -72,7 +72,9 @@ it.each([
   const row = () => root.querySelector<HTMLElement>(`[data-flower-activity-item-id="${id}"]`);
   await waitFor(() => !!row() && root.querySelector('main')?.getAttribute('data-flower-selected-thread-loading') === 'false');
   const heading = row()!.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
+  await userEvent.click(root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!);
   heading.focus();
+  expect(document.activeElement).toBe(heading);
   const action = (title: string) => row()!.querySelector<HTMLButtonElement>(`button[title="${title}"]`);
   await waitFor(() => !!action('Browse folder'));
   expect(action('Browse folder')!.getBoundingClientRect().left).toBeGreaterThanOrEqual(heading.getBoundingClientRect().right);
