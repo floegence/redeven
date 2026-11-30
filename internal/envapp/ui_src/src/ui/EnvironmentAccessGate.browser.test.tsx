@@ -75,14 +75,20 @@ it('keeps access gates opaque, readable and keyboard-operable across locales and
               const root = host.querySelector<HTMLElement>(
                 '[data-testid="environment-access-gate"]',
               )!;
-              const panel = root.querySelector('section')!;
+              const content = root.querySelector('section')!;
               expect(getComputedStyle(root).backdropFilter).toBe('none');
               expect(getComputedStyle(root).backgroundColor).not.toBe(
                 'rgba(0, 0, 0, 0)',
               );
               expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
-              expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
-              expect(panel.getBoundingClientRect().width).toBeLessThanOrEqual(360);
+              expect(content.scrollWidth).toBeLessThanOrEqual(content.clientWidth);
+              expect(getComputedStyle(content)).toMatchObject({
+                backgroundColor: 'rgba(0, 0, 0, 0)',
+                backgroundImage: 'none',
+                borderWidth: '0px',
+                borderRadius: '0px',
+                boxShadow: 'none',
+              });
               expect(
                 host.querySelector('h1')!.getBoundingClientRect().top,
               ).toBeGreaterThanOrEqual(0);
@@ -92,8 +98,8 @@ it('keeps access gates opaque, readable and keyboard-operable across locales and
               expect(host.querySelector('[role="status"]')?.textContent).toBe(
                 busy ? host.querySelector('h1')!.textContent : undefined,
               );
-              if (busy) expect(panel.querySelectorAll('p')).toHaveLength(1);
-              expect(panel.querySelectorAll('button').length).toBe(
+              if (busy) expect(content.querySelectorAll('p')).toHaveLength(1);
+              expect(content.querySelectorAll('button').length).toBe(
                 phase === 'checking' ? 0 : phase === 'resume_blocked' ? 2 : 1,
               );
               if (phase === 'unlock_required') {
@@ -116,9 +122,9 @@ it('keeps access gates opaque, readable and keyboard-operable across locales and
                 expect(submitted).toBe('local-acceptance-password');
               }
               if (locale === 'en-US' && width === 390) {
-                const transitions = Array.from(panel.querySelectorAll('button')).flatMap((button) => button.getAnimations());
+                const transitions = Array.from(content.querySelectorAll('button')).flatMap((button) => button.getAnimations());
                 await Promise.all(transitions.map((transition) => transition.finished));
-                const { violations } = await axe.run(panel);
+                const { violations } = await axe.run(content);
                 expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
               }
               if (

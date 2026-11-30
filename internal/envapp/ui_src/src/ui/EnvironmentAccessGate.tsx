@@ -96,28 +96,25 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
     <div class="floe-window-status z-20 pt-16" data-testid="environment-access-gate">
       <div class="absolute end-4 top-4">{props.languageMenu}</div>
       <section
-        class="m-auto w-full max-w-[22.5rem] rounded-xl border border-border bg-card p-5 text-start shadow-sm sm:p-6 [overflow-wrap:anywhere]"
+        class="floe-window-status__content max-w-[22.5rem] px-2 py-0"
         aria-labelledby={ACCESS_GATE_IDS.title}
       >
-        <header class="flex items-center gap-3">
-          <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-muted text-foreground">
-            <Lock class="size-[1.125rem]" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-medium leading-4 text-muted-foreground">{props.environmentName}</p>
-            <div role={busy() ? 'status' : undefined} aria-live="polite" aria-atomic="true">
-              <h1 id={ACCESS_GATE_IDS.title} class="mt-0.5 text-lg font-semibold leading-tight tracking-tight">
-                {title()}
-              </h1>
-            </div>
-          </div>
-          <Show when={busy()}>
-            <Loader2 class="size-4 shrink-0 text-muted-foreground motion-safe:animate-spin" aria-hidden="true" />
+        <header>
+          <Show when={busy()} fallback={
+            <Lock class="mx-auto mb-4 size-6 text-muted-foreground" aria-hidden="true" />
+          }>
+            <Loader2 class="mx-auto mb-4 size-6 text-muted-foreground motion-safe:animate-spin" aria-hidden="true" />
           </Show>
+          <p class="floe-window-status__identity mb-1.5">{props.environmentName}</p>
+          <div role={busy() ? 'status' : undefined} aria-live="polite" aria-atomic="true">
+            <h1 id={ACCESS_GATE_IDS.title} class="floe-window-status__title text-balance">
+              {title()}
+            </h1>
+          </div>
         </header>
 
         <Show when={props.phase === 'unlock_required'}>
-          <form class="mt-5 grid gap-3" aria-busy={props.unlocking} onSubmit={(event) => void props.onSubmit(event)}>
+          <form class="mt-6 grid gap-3 text-start" aria-busy={props.unlocking} onSubmit={(event) => void props.onSubmit(event)}>
             <div class="grid gap-1.5">
               <label for={ACCESS_GATE_IDS.passwordInput} class="text-sm font-medium leading-5">
                 {passwordLabel()}
@@ -169,7 +166,7 @@ export function EnvironmentAccessGate(props: EnvironmentAccessGateProps) {
             <Show when={recoveryBlocked()}>
               {feedback()}
             </Show>
-            <div class="flex flex-wrap items-center justify-end gap-2">
+            <div class="flex flex-wrap items-center justify-center gap-2">
               <Show when={recoveryBlocked()}>
                 <Button
                   type="button"

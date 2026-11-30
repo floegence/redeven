@@ -15,7 +15,7 @@ Floe owns the shared window layout, retry controls and status artwork; Redeven m
 Environment recovery mounts outside the Workbench canvas and its transformed widgets.
 
 ## Visual and accessibility behavior
-Use the published `window-status.css` slots and the `window-status` artwork entry for connection recovery. The access gate uses the shared opaque backdrop and a compact card with Floe's padlock, environment identity and a single state heading. Checking and resuming announce progress through the heading. Reload stays available during resume and retry appears when resume is blocked. Show the relevant failure once alongside the recovery actions. The password step shows one labeled field and one unlock action. Factor instructions and the retry countdown appear only when applicable.
+Use the published `window-status.css` slots and the `window-status` artwork entry for connection recovery. Center the access gate directly on the shared opaque backdrop, with a single glyph above the environment identity and state heading. Checking and resuming announce progress through the heading. Reload stays available during resume and retry appears when resume is blocked. Show the relevant failure once alongside the recovery actions. The password step shows one labeled field and one unlock action. Factor instructions and the retry countdown appear only when applicable.
 
 The [Web Service browser](../desktop/web-service-browser-window.md) composes these slots and the published refresh and shimmer assets with Redeven's product-specific route figure. The browser projects the Runtime's compact terminal mark into a wider cell aspect with a lighter bottom edge, without changing the CLI artwork or exposing transport addresses.
 
