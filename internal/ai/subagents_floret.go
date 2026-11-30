@@ -366,16 +366,15 @@ func (runtime *floretSubagentRuntime) childSummary(ctx context.Context, childID 
 		return flruntime.ThreadSummary{}, false, err
 	}
 	parentID := identity.ThreadID(strings.TrimSpace(parent.threadID))
-	items, err := threads.List(ctxOrBackground(ctx), flruntime.ThreadScope{ParentID: &parentID})
-	if err != nil {
-		return flruntime.ThreadSummary{}, false, err
+	reader, ok := threads.(flruntime.ThreadScopedSummaryReader)
+	if !ok {
+		return flruntime.ThreadSummary{}, false, flruntime.ErrUnsupportedStoreCapability
 	}
-	for _, item := range items {
-		if item.ID.String() == strings.TrimSpace(childID) {
-			return item, true, nil
-		}
+	summary, err := reader.ScopedSummary(ctxOrBackground(ctx), flruntime.ThreadScope{ParentID: &parentID}, identity.ThreadID(strings.TrimSpace(childID)))
+	if errors.Is(err, flruntime.ErrThreadNotFound) {
+		return flruntime.ThreadSummary{}, false, nil
 	}
-	return flruntime.ThreadSummary{}, false, nil
+	return summary, err == nil, err
 }
 
 func (runtime *floretSubagentRuntime) sendInput(ctx context.Context, toolCallID string, args map[string]any) (map[string]any, error) {
@@ -656,21 +655,18 @@ func (runtime *floretSubagentRuntime) wait(ctx context.Context, args map[string]
 	return out, nil
 }
 
-func selectSubagentSnapshots(items []subagentSnapshot, targets []string) []subagentSnapshot {
-	if len(targets) == 0 {
-		return items
-	}
-	byThreadID := make(map[string]subagentSnapshot, len(items))
-	for _, item := range items {
-		byThreadID[strings.TrimSpace(item.ThreadID)] = item
-	}
+func (runtime *floretSubagentRuntime) selectedSnapshots(ctx context.Context, targets []string) ([]subagentSnapshot, error) {
 	out := make([]subagentSnapshot, 0, len(targets))
 	for _, target := range targets {
-		if item, ok := byThreadID[strings.TrimSpace(target)]; ok {
-			out = append(out, item)
+		summary, found, err := runtime.childSummary(ctx, target)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			out = append(out, subagentSnapshotFromSummary(summary))
 		}
 	}
-	return out
+	return out, nil
 }
 
 func (runtime *floretSubagentRuntime) list(ctx context.Context, args map[string]any) (map[string]any, error) {
@@ -706,11 +702,10 @@ func (runtime *floretSubagentRuntime) status(ctx context.Context, args map[strin
 		return nil, err
 	}
 	targets := collectInspectTargets(args)
-	snapshots, err := runtime.snapshots(ctx)
+	selected, err := runtime.selectedSnapshots(ctx, targets)
 	if err != nil {
 		return nil, err
 	}
-	selected := selectSubagentSnapshots(snapshots, targets)
 	items := make([]map[string]any, 0, len(selected))
 	found := make(map[string]bool, len(selected))
 	for _, snapshot := range selected {
@@ -751,11 +746,10 @@ func (runtime *floretSubagentRuntime) inspect(ctx context.Context, args map[stri
 		return nil, err
 	}
 	targets := collectInspectTargets(args)
-	snapshots, err := runtime.snapshots(ctx)
+	selected, err := runtime.selectedSnapshots(ctx, targets)
 	if err != nil {
 		return nil, err
 	}
-	selected := selectSubagentSnapshots(snapshots, targets)
 	items := make([]map[string]any, 0, len(selected))
 	for _, snapshot := range selected {
 		items = append(items, boundedSubagentItem(subagentSnapshotPayload(snapshot)))

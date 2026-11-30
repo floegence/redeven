@@ -18,6 +18,7 @@ type authorityContinuityRuntime struct {
 	create              func(context.Context, flruntime.CreateThreadInput) (flruntime.ThreadView, error)
 	setTitle            func(context.Context, flruntime.SetTitleInput) (flruntime.ThreadView, error)
 	list                func(context.Context, flruntime.ThreadScope) ([]flruntime.ThreadSummary, error)
+	scopedSummary       func(context.Context, flruntime.ThreadScope, identity.ThreadID) (flruntime.ThreadSummary, error)
 	view                func(context.Context, identity.ThreadID) (flruntime.ThreadView, error)
 	steer               func(context.Context, flruntime.SteerInput) (flruntime.ThreadView, error)
 	lookupSend          func(context.Context, flruntime.LookupSendInput) (flruntime.UserInput, bool, error)
@@ -40,6 +41,10 @@ func (runtime *authorityContinuityRuntime) SetTitle(ctx context.Context, input f
 
 func (runtime *authorityContinuityRuntime) List(ctx context.Context, scope flruntime.ThreadScope) ([]flruntime.ThreadSummary, error) {
 	return runtime.list(ctx, scope)
+}
+
+func (runtime *authorityContinuityRuntime) ScopedSummary(ctx context.Context, scope flruntime.ThreadScope, id identity.ThreadID) (flruntime.ThreadSummary, error) {
+	return runtime.scopedSummary(ctx, scope, id)
 }
 
 func (runtime *authorityContinuityRuntime) Summary(ctx context.Context, threadID identity.ThreadID) (flruntime.ThreadSummary, error) {
@@ -218,6 +223,7 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 	sendKeys := make([]string, 0, 2)
 	sendCount := 0
 	listCount := 0
+	scopedReads := 0
 	viewCount := 0
 	setTitleCount := 0
 	var cancelAcceptedSend context.CancelFunc
@@ -237,6 +243,13 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 			return []flruntime.ThreadSummary{childSummary}, nil
 		}
 		return []flruntime.ThreadSummary{parentSummary}, nil
+	}
+	runtime.scopedSummary = func(_ context.Context, scope flruntime.ThreadScope, id identity.ThreadID) (flruntime.ThreadSummary, error) {
+		scopedReads++
+		if scope.ParentID == nil || *scope.ParentID != parentSummary.ID || id != childSummary.ID {
+			return flruntime.ThreadSummary{}, flruntime.ErrThreadNotFound
+		}
+		return childSummary, nil
 	}
 	runtime.view = func(_ context.Context, threadID identity.ThreadID) (flruntime.ThreadView, error) {
 		viewCount++
@@ -347,8 +360,8 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if listCount != 1 || viewCount != 1 {
-		t.Fatalf("send_input reads: list=%d view=%d, want one pre-effect list and view", listCount, viewCount)
+	if listCount != 0 || scopedReads != 1 || viewCount != 1 {
+		t.Fatalf("send_input reads: list=%d scoped=%d view=%d, want one pre-effect scoped read and view", listCount, scopedReads, viewCount)
 	}
 	sendAuthority, err := store.GetExecutionAuthority(ctx, sendKeys[1])
 	if err != nil {
@@ -567,6 +580,12 @@ func TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority(t *testing.T
 			attempts := 0
 			var requestKey string
 			threadRuntime := &authorityContinuityRuntime{}
+			threadRuntime.scopedSummary = func(_ context.Context, scope flruntime.ThreadScope, id identity.ThreadID) (flruntime.ThreadSummary, error) {
+				if scope.ParentID == nil || scope.ParentID.String() != parentID || id.String() != childID {
+					return flruntime.ThreadSummary{}, flruntime.ErrThreadNotFound
+				}
+				return flruntime.ThreadSummary{ID: id, ParentThreadID: *scope.ParentID}, nil
+			}
 			threadRuntime.create = func(context.Context, flruntime.CreateThreadInput) (flruntime.ThreadView, error) { return view, nil }
 			threadRuntime.list = func(context.Context, flruntime.ThreadScope) ([]flruntime.ThreadSummary, error) {
 				return []flruntime.ThreadSummary{{ID: identity.ThreadID(childID), ParentThreadID: identity.ThreadID(parentID)}}, nil

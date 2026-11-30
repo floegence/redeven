@@ -16,7 +16,7 @@ import (
 
 type subagentScopeTestRuntime struct {
 	flruntime.ThreadService
-	listErr error
+	readErr error
 	writes  int
 }
 
@@ -24,11 +24,11 @@ func (s *subagentScopeTestRuntime) Summary(ctx context.Context, id identity.Thre
 	return s.ThreadService.(flruntime.ThreadSummaryReader).Summary(ctx, id)
 }
 
-func (s *subagentScopeTestRuntime) List(ctx context.Context, scope flruntime.ThreadScope) ([]flruntime.ThreadSummary, error) {
-	if s.listErr != nil {
-		return nil, s.listErr
+func (s *subagentScopeTestRuntime) ScopedSummary(ctx context.Context, scope flruntime.ThreadScope, target identity.ThreadID) (flruntime.ThreadSummary, error) {
+	if s.readErr != nil {
+		return flruntime.ThreadSummary{}, s.readErr
 	}
-	return s.ThreadService.List(ctx, scope)
+	return s.ThreadService.(flruntime.ThreadScopedSummaryReader).ScopedSummary(ctx, scope, target)
 }
 
 func (s *subagentScopeTestRuntime) Steer(context.Context, flruntime.SteerInput) (flruntime.ThreadView, error) {
@@ -72,7 +72,7 @@ func TestFlowerSubagentMissingTargetsRecoverWithoutMutation(t *testing.T) {
 func TestFlowerSubagentScopeReadFailuresRemainErrors(t *testing.T) {
 	for _, failure := range []error{errors.New("canonical inventory unavailable"), sql.ErrNoRows, context.Canceled} {
 		adapter, _ := newSubagentHandoffTestAdapter(t, nil, nil)
-		adapter.service.threadRuntime = &subagentScopeTestRuntime{listErr: failure}
+		adapter.service.threadRuntime = &subagentScopeTestRuntime{readErr: failure}
 		for _, action := range []string{subagentActionSendInput, subagentActionClose} {
 			_, err := adapter.manage(t.Context(), "read-failure", map[string]any{"action": action, "target": "child", "message": "guidance"})
 			if !errors.Is(err, failure) {

@@ -16,15 +16,28 @@ import (
 
 type subagentHandoffTestRuntime struct {
 	flruntime.ThreadService
-	viewCalls  int
-	summaries  []flruntime.ThreadSummary
-	views      map[identity.ThreadID]flruntime.ThreadView
-	viewErrs   map[identity.ThreadID]error
-	waitResult *flruntime.ThreadWaitResult
+	viewCalls   int
+	listCalls   int
+	scopedReads []identity.ThreadID
+	summaries   []flruntime.ThreadSummary
+	views       map[identity.ThreadID]flruntime.ThreadView
+	viewErrs    map[identity.ThreadID]error
+	waitResult  *flruntime.ThreadWaitResult
 }
 
 func (runtime *subagentHandoffTestRuntime) List(context.Context, flruntime.ThreadScope) ([]flruntime.ThreadSummary, error) {
+	runtime.listCalls++
 	return append([]flruntime.ThreadSummary(nil), runtime.summaries...), nil
+}
+
+func (runtime *subagentHandoffTestRuntime) ScopedSummary(ctx context.Context, scope flruntime.ThreadScope, id identity.ThreadID) (flruntime.ThreadSummary, error) {
+	runtime.scopedReads = append(runtime.scopedReads, id)
+	for _, summary := range runtime.summaries {
+		if summary.ID == id && scope.ParentID != nil && summary.ParentThreadID == *scope.ParentID {
+			return summary, ctx.Err()
+		}
+	}
+	return flruntime.ThreadSummary{}, flruntime.ErrThreadNotFound
 }
 
 func (runtime *subagentHandoffTestRuntime) WaitThreads(ctx context.Context, in flruntime.WaitThreadsInput) (flruntime.ThreadWaitResult, error) {

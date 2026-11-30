@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: Flower child runtime and parent event boundary
 tags: [ai, floret, subagent_manage, permissions]
 lifecycle: contract
-reviewed_at: "2026-11-26"
+reviewed_at: "2026-11-29"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Floret owns child execution, reports and parent events. Redeven projects them wi
 # Contract
 
 ## Child runtime
+Named operations check each target in its direct-parent scope using Floret's indexed summary lookup. Missing and foreign children are indistinguishable. Explicit waits observe only the requested group; unfiltered discovery and explicit whole-group operations may enumerate siblings.
+
 `subagent_manage`: spawn(task_name,task_description,message), send_input(target,message), close(target), close_all, await(ids), wait(ids), list, status, inspect. Status/inspect deduplicate target then ids. Before resource checks, reject foreign non-null fields, even empty filters; strict-provider null means omitted. Bounded correction keeps valid values. Rejections are not actionable Activity. Execution checks scope, stale targets, storage and permissions.
 
 `await` freezes executions on first scoped read (Floret v7.128.0). `until` defaults to `all`; `any` returns the ready batch. No timer or idle-parent wake. Attention, failure, replacement, deletion or steer may return early. Preserve invocation context: steer yields without cancelling children; Stop/host cancellation bound admitted work. Read the final assistant handoff for the exact thread/turn/run. Activity localizes selected targets. Use bounded `wait` for timed decisions.

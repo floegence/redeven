@@ -122,12 +122,16 @@ func TestFloretSubagentFailureActivityPreservesCallActionAndTargets(t *testing.T
 func TestSelectSubagentSnapshotsPreservesRequestedOrder(t *testing.T) {
 	t.Parallel()
 
-	items := []subagentSnapshot{
-		{ThreadID: "thread-policy", TaskName: "Policy"},
-		{ThreadID: "thread-big-tech", TaskName: "Big Tech"},
-		{ThreadID: "thread-models", TaskName: "Models"},
+	summaries := []flruntime.ThreadSummary{
+		{ID: "thread-policy", ParentThreadID: "thread-parent", TaskName: "Policy"},
+		{ID: "thread-big-tech", ParentThreadID: "thread-parent", TaskName: "Big Tech"},
+		{ID: "thread-models", ParentThreadID: "thread-parent", TaskName: "Models"},
 	}
-	selected := selectSubagentSnapshots(items, []string{"thread-big-tech", "thread-models", "thread-policy"})
+	adapter, _ := newSubagentHandoffTestAdapter(t, summaries, nil)
+	selected, err := adapter.selectedSnapshots(t.Context(), []string{"thread-big-tech", "thread-models", "thread-policy"})
+	if err != nil || len(selected) != 3 {
+		t.Fatalf("selected: %v, %v", selected, err)
+	}
 	got := []string{selected[0].ThreadID, selected[1].ThreadID, selected[2].ThreadID}
 	want := []string{"thread-big-tech", "thread-models", "thread-policy"}
 	if !reflect.DeepEqual(got, want) {

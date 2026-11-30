@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-28"
+reviewed_at: "2026-11-29"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ After continuation the original outcome itself opens available historical detail
 Admission displays noninteractive preparing/running/retrying/finalizing/waiting header before output. Announce status, not ticks. Exact terminal end/outcome enables toggle and one automatic process/intermediate fold, including failure/cancel/interruption; preserve final/trailing output. Focus/selection/gesture/details/open thinking/away-tail inspection permanently protects automatic fold. Capture unaffected anchor. Explicit choices persist through paging/reconnect/regrouping; only disclosure/navigation reopens. Retain inert folded content/offsets. Hosts share rendering, not scroll owners.
 
 ## Placement and motion
+
+Paged history uses the same disclosure geometry as the live timeline. Opening a turn rotates its chevron from right to down once. A closed tool sequence shows one heading row; opening it indents its members without indenting the conclusion. Check both narrow and wide layouts through expansion and collapse.
 
 Following Latest inside the current execution reads the newest page of its open process on publication. Match both the turn and the run. A paused reader keeps their page. Manual expansion of a historical process starts at its first page. Each client owns those choices. Presented, complete assistant prose advances the global read receipt.
 

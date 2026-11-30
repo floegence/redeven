@@ -8,9 +8,25 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
 )
+
+func TestSubagentStatusReadsOnlySelectedChildren(t *testing.T) {
+	var summaries []flruntime.ThreadSummary
+	for index := range 1000 {
+		summaries = append(summaries, completedSubagentTestSummary(fmt.Sprintf("child-%04d", index), "task", "", time.Unix(0, 0)))
+	}
+	adapter, runtime := newSubagentHandoffTestAdapter(t, summaries, nil)
+	result, err := adapter.status(t.Context(), map[string]any{"action": "status", "ids": []any{"child-0999", "child-0001"}})
+	if err != nil || result["found_count"] != 2 {
+		t.Fatalf("status=%v err=%v", result, err)
+	}
+	if runtime.listCalls != 0 || runtime.viewCalls != 0 || !reflect.DeepEqual(runtime.scopedReads, []identity.ThreadID{"child-0999", "child-0001"}) {
+		t.Fatalf("lists=%d, views=%d, scoped reads=%v", runtime.listCalls, runtime.viewCalls, runtime.scopedReads)
+	}
+}
 
 func TestSubagentStatusReturnsOnlyBoundedMetadataWithoutView(t *testing.T) {
 	now := time.Now()
