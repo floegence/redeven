@@ -41,7 +41,11 @@ export async function inspectFlowerDisclosures(browser, url, thread, evidence) {
     const root = page.waitForResponse(response => new URL(response.url()).searchParams.get('op') === 'history'
       && new URL(response.url()).searchParams.get('id') === thread && response.request().postDataJSON()?.reading_tail === true && response.ok());
     const [, response] = await Promise.all([measureFlowerSelection(page, thread, 'canonical-tail'), root]);
-    return { page, requests, nodes: (await response.json()).window.reading_page.nodes };
+    const opening = await response.json();
+    const current = opening.current;
+    const interrupted = ['cancelled', 'interrupted', 'failed'].includes(current?.last_outcome) && opening.window.turn_content?.has_final_text === false;
+    assert.ok(requests.every(request => request.op === 'reading_page' && (!request.parent.kind || interrupted && request.parent.kind === 'process' && request.parent.id === current.turn_id)));
+    return { page, requests, openingRequests: requests.length, nodes: opening.window.reading_page.nodes };
   }
   try {
     const reader = await openClient(), other = await openClient();
@@ -87,8 +91,8 @@ export async function inspectFlowerDisclosures(browser, url, thread, evidence) {
     }
     evidence.requests = reader.requests;
     evidence.otherRequests = other.requests;
-    assert.ok(other.requests.every(request => request.op === 'reading_page' && request.parent.kind === ''));
-    assert.ok(reader.requests.every(request => request.thread === thread && (request.op === 'reading_page'
+    assert.ok(other.requests.slice(other.openingRequests).every(request => request.op === 'reading_page' && request.parent.kind === ''));
+    assert.ok(reader.requests.slice(reader.openingRequests).every(request => request.thread === thread && (request.op === 'reading_page'
       ? request.parent.kind === '' || [process, sequence].some(key => key.kind === request.parent.kind && key.id === request.parent.id)
       : request.item === selected.key.id && request.reading?.generation === tools.generation && request.reading.revision === selected.revision
         && request.reading.parent.kind === sequence.kind && request.reading.parent.id === sequence.id)));

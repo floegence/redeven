@@ -41,7 +41,14 @@ try {
   for (const id of ids) {
     if (id !== selected) await measureFlowerSelection(page, id, 'canonical-tail');
     selected = id;
-    const audit = await measureClosedHistory(page, report.samples.find(sample => sample.id === id).openingComplete);
+    const opening = report.samples.find(sample => sample.id === id);
+    if (opening.interruptedTurn) {
+      const latest = page.locator(`[data-flower-turn-header=${JSON.stringify(opening.interruptedTurn)}] .flower-turn-summary-button`);
+      assert.equal(await latest.getAttribute('aria-expanded'), 'true');
+      await latest.click();
+      assert.equal(await latest.getAttribute('aria-expanded'), 'false');
+    }
+    const audit = await measureClosedHistory(page, opening.openingComplete);
     report.traversal.push({ id, ...audit });
   }
   report.disclosures = { steps: [] };

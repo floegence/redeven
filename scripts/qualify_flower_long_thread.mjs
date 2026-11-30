@@ -99,7 +99,14 @@ await session.run(async () => {
     if (response.status() >= 400) errors.push({ status: response.status(), url: response.url(), at: Date.now() });
   });
   await page.locator('.flower-composer textarea').waitFor({ timeout: 60000 });
-  await page.locator('[data-flower-message-id]').first().waitFor({ state: 'attached' });
+  const lastTurn = page.locator('.flower-reading-timeline > [data-flower-turn-id]').last();
+  const disclosure = lastTurn.locator('.flower-turn-summary-button').first();
+  await disclosure.waitFor({ state: 'visible' });
+  assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+  await disclosure.click();
+  await lastTurn.locator('[data-flower-message-role="assistant"] .flower-chat-md-content').last().waitFor({ state: 'visible' });
+  await disclosure.click();
+  assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
   await page.locator('.flower-composer textarea').fill('Keep the Flower draft');
   await page.locator('#open-output').click(); await page.locator('#open-preview').click();
   await page.locator('[aria-label="Preview draft"]').fill('Keep the preview draft');

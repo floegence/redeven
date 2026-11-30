@@ -16,7 +16,7 @@ export function assertStableTraversal(audit) {
   assert.equal(audit.flatReads, 0, 'Flat history read during sibling traversal');
   assert.ok(audit.pairedFrames > 0 && audit.maxSpacingDrift <= 1, 'Common on-screen reading anchors changed their relative distance');
   assert.ok(audit.maxInputDrift <= 1, 'Reading anchors moved beyond the native wheel input');
-  assert.ok(audit.proseFrames > 0, 'Traversal never held a visible text range across frames');
+  assert.ok(audit.proseFrames > 0 || audit.outlineOnly && audit.headingFrames > 0, 'Traversal never held a visible text range across frames');
   assert.equal(audit.lostText, 0, 'Visible characters disappeared or changed without user action');
   assert.ok(audit.settledFrames > 0 && audit.maxSettledDrift <= 1, 'Settled reading anchor moved');
   assert.equal(audit.pages?.count, audit.rootPages);
@@ -55,6 +55,8 @@ export async function measureClosedHistory(page, openingComplete = false) {
     await viewport.evaluate(element => {
       const disclosures = '.flower-turn-summary-button[aria-expanded="true"],.flower-tool-sequence-toggle[aria-expanded="true"]';
       const audit = window.flowerClosedTraversal = { frames: 0, turns: new Set(), expanded: 0, pairedFrames: 0, proseFrames: 0, lostText: 0, lostSamples: [], maxSpacingDrift: 0, maxInputDrift: 0, inputSample: null, remainingInput: 0, settledFrames: 0, maxSettledDrift: 0, sampleIdle: false, stopped: false };
+      audit.headingFrames = 0;
+      audit.outlineOnly = true;
       let previous = new Map(), text = [], wasIdle = false, lastScroll = element.scrollTop;
       let frameInput = 0, latestInput = 0;
       audit.receivedInput = 0;
@@ -81,6 +83,7 @@ export async function measureClosedHistory(page, openingComplete = false) {
         const deltas = [], anchors = [];
         const scrollDelta = element.scrollTop - lastScroll;
         let visibleText = false;
+        let visibleHeading = false;
         for (const anchor of text) {
           const rect = anchor.range.getBoundingClientRect();
           if (!anchor.node.isConnected || !rect.height || anchor.range.toString() !== anchor.value) {
@@ -96,14 +99,30 @@ export async function measureClosedHistory(page, openingComplete = false) {
               }
             }
           } else {
-            visibleText ||= rect.bottom > bounds.top && rect.top < bounds.bottom;
+            if (rect.bottom > bounds.top && rect.top < bounds.bottom) {
+              if (anchor.heading) visibleHeading = true; else visibleText = true;
+            }
             deltas.push(rect.top - bounds.top - anchor.top);
             const row = anchor.row.getBoundingClientRect();
             anchors.push({ key: anchor.key, before: anchor.top, after: rect.top - bounds.top, rowBefore: anchor.rowTop, rowAfter: row.top - bounds.top, priorHeight: anchor.rowHeight, height: row.height });
           }
         }
         if (visibleText) audit.proseFrames++;
+        if (visibleHeading) audit.headingFrames++;
         text = [];
+        if (element.querySelector('.flower-chat-md-content')) audit.outlineOnly = false;
+        for (const title of current.keys()) {
+          const label = title.querySelector('.flower-turn-header-details');
+          const walker = label && document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+          const node = walker?.nextNode();
+          if (!node?.length) continue;
+          const range = document.createRange();
+          range.setStart(node, 0); range.setEnd(node, 1);
+          const rect = range.getBoundingClientRect();
+          if (!rect.width || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
+          const row = title.closest('[data-flower-reading-node]');
+          text.push({ range, node, value: range.toString(), top: rect.top - bounds.top, height: rect.height, key: row.dataset.flowerReadingNode, row, rowTop: row.getBoundingClientRect().top - bounds.top, rowHeight: row.offsetHeight, heading: true });
+        }
         for (const vertical of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const horizontal of [0.27, 0.47, 0.65]) {
           const x = bounds.left + bounds.width * horizontal, y = bounds.top + bounds.height * vertical;
           const caret = document.caretPositionFromPoint(x, y);
@@ -161,7 +180,7 @@ export async function measureClosedHistory(page, openingComplete = false) {
     for (const page of pages) assert.ok(!page.error && page.bytes > 0 && page.ms >= 0, 'Incomplete reading page');
     return { ...network, openingComplete, pages: distribution(pages.map(page => page.ms)), responseBytes: pages.reduce((sum, page) => sum + page.bytes, 0), reachedStart: await viewport.evaluate(element => element.scrollTop <= 1 && !element.querySelector('[data-flower-reading-boundary="before"]')), ...await page.evaluate(() => {
       const { turns, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift } = window.flowerClosedTraversal;
-      return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift };
+      return { turns: turns.size, frames, expanded, pairedFrames, proseFrames, headingFrames: window.flowerClosedTraversal.headingFrames, outlineOnly: window.flowerClosedTraversal.outlineOnly, lostText, lostSamples, maxSpacingDrift, maxInputDrift, inputSample, settledFrames, maxSettledDrift };
     }) };
   } finally {
     page.off('request', observe);
