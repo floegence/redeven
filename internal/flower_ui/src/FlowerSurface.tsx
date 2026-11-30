@@ -21,8 +21,8 @@ import type { FlowerTaskFilePreviewContentProps } from './FlowerTaskFilePreview'
 import { FlowerTaskFiles } from './FlowerTaskFiles';
 import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
-import { readingToolTitle, readingToolBlock, readToolFields } from './flowerReadingTool';
-import type { ReadingNode, ReadingKey } from './flowerReadingDocument';
+import { readingToolHeading, readingToolTitle, readingToolBlock, readToolFields } from './flowerReadingTool';
+import type { ReadingNode, ReadingKey, ReadingToolPreview } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
 import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_CONCURRENCY, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
@@ -139,7 +139,7 @@ import { FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
 import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
-import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
+import { bindReadingTitle, useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
 import { createFlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import type { FlowerComputerStageSessionState, FlowerComputerStageSnapshot } from './FlowerComputerStage';
 import { createFlowerComputerActivities } from './flowerComputerActivities';
@@ -1636,7 +1636,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     },
   ));
   const childReading = createFlowerReadingSession(activeSubagentID, readingTransport, subagentDetailScroll, () => props.adapter.runtime.runtime_id, activeReadingExecution);
-  const observeReading = (child: boolean, id: string, leaf: string | undefined) => (child ? childReading : mainReading).observe(id, leaf);
+  const observeReading = (child: boolean, id: string, leaf: string | undefined, live: boolean) => (child ? childReading : mainReading).observe(id, leaf, live);
   const closeSubagentOverlays = () => {
     childReading.remember();
     setSubagentDropdownOpen(false);
@@ -4313,7 +4313,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       (threadID === activeSubagentID() ? childReading : mainReading).acceptOpening(current.window.reading_page, current);
     }
     if (runtimeState === 'accepted') {
-      observeReading(threadID === activeSubagentID(), threadID, current?.window?.leaf_id);
+      observeReading(threadID === activeSubagentID(), threadID, current?.window?.leaf_id, liveReceipt);
       const page = current?.window?.opening_page;
       const edge = current?.items?.[0];
       const anchor = edge && result.cache.runtimeItem(threadID, edge.id);
@@ -6473,7 +6473,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           turns: update.turns?.value ?? [], goal: update.goal?.value ?? undefined,
         };
         if (received.accepted) {
-          observeReading(childReading, update.thread_id, update.reading_leaf);
+          observeReading(childReading, update.thread_id, update.reading_leaf, !restoring);
           if (update.reading_changed) refreshReadingObservation(update.thread_id, childReading, false);
           recordTimelineReceipt(update.thread_id, !restoring);
           (childReading ? childObservationRecovery : rootObservationRecovery).healthy();
@@ -12026,22 +12026,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return true;
   };
 
+  const presentTool = (item: FlowerActivityItem, summaries = selectedSubagentSummaries() ?? []) => presentFlowerActivityItem(item, {
+    tools: copy().chat.toolActivity,
+    webSearch: copy().chat.webSearch,
+    statuses: copy().chat.toolStatuses,
+    subagents: subagentsCopy(),
+    goal: copy().chat,
+    subagentSummaries: summaries,
+    terminal: {
+      runCommand: copy().chat.toolActivityRunCommand,
+      readCommandOutput: copy().chat.toolActivityReadCommandOutput,
+      writeCommandInput: copy().chat.toolActivityWriteCommandInput,
+      terminateCommand: copy().chat.toolActivityTerminateCommand,
+    },
+  });
   const activityItemAriaLabel = (item: FlowerActivityItem): string => (
     [
-      presentFlowerActivityItem(item, {
-        tools: copy().chat.toolActivity,
-      webSearch: copy().chat.webSearch,
-        statuses: copy().chat.toolStatuses,
-        subagents: subagentsCopy(),
-        goal: copy().chat,
-        subagentSummaries: selectedSubagentSummaries() ?? [],
-        terminal: {
-          runCommand: copy().chat.toolActivityRunCommand,
-          readCommandOutput: copy().chat.toolActivityReadCommandOutput,
-          writeCommandInput: copy().chat.toolActivityWriteCommandInput,
-          terminateCommand: copy().chat.toolActivityTerminateCommand,
-        },
-      }).label,
+      presentTool(item).label,
       computerObservationInterruption(item) ? ({not_dispatched:copy().chat.toolActivity.computerNotDispatched,output:copy().chat.toolActivity.computerOutputLimitReached,budget:copy().chat.toolActivity.computerBudgetExhausted,read_failed:copy().chat.toolActivity.computerActionReadFailed,effect_confirmed:copy().chat.toolActivity.computerActionObservedUnavailable,prepared:copy().chat.toolActivity.computerPreparedOnly,partial_input:copy().chat.toolActivity.computerInputIncomplete,unavailable:copy().chat.toolActivity.computerObservationUnavailable}[computerObservationInterruption(item)!]) : copy().chat.toolStatuses[item.status],
     ].filter(Boolean).join('. ')
   );
@@ -13085,7 +13086,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     item: Accessor<FlowerActivityItem>,
     viewportScope: FlowerScrollTailController,
     media: ReturnType<typeof createThreadMedia>,
-    committed?: { identity: string; reader: typeof surfaceActivityFields; node: Accessor<ReadingNode> },
+    committed?: { identity: string; reader: typeof surfaceActivityFields; node: Accessor<ReadingNode>; bindTitle: (element: HTMLElement) => void },
   ) => {
     const title = item;
     const activityFields = committed?.reader ?? surfaceActivityFields;
@@ -13138,20 +13139,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       active: visible,
       connection: () => liveSyncState().connectionEpoch,
     });
-    const presentation = createMemo<FlowerActivityPresentation>((previous) => retainEqualValue(previous, presentFlowerActivityItem(fieldPresentation.item(), {
-      tools: copy().chat.toolActivity,
-      webSearch: copy().chat.webSearch,
-      statuses: copy().chat.toolStatuses,
-      subagents: subagentsCopy(),
-      goal: copy().chat,
-      subagentSummaries: timeline().thread_id === selectedThreadID() ? selectedSubagentSummaries() ?? [] : [],
-      terminal: {
-        runCommand: copy().chat.toolActivityRunCommand,
-        readCommandOutput: copy().chat.toolActivityReadCommandOutput,
-        writeCommandInput: copy().chat.toolActivityWriteCommandInput,
-        terminateCommand: copy().chat.toolActivityTerminateCommand,
-      },
-    })));
+    const presentation = createMemo<FlowerActivityPresentation>((previous) => retainEqualValue(previous, presentTool(fieldPresentation.item(), timeline().thread_id === selectedThreadID() ? selectedSubagentSummaries() ?? [] : [])));
     const pendingApprovalCommand = createMemo(() => pendingApprovalCommandForActivityItem(item(), selectedApprovalActions()));
     const displayTitle = createMemo<FlowerActivityTitle>(() => {
       const command = pendingApprovalCommand();
@@ -13291,7 +13279,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={item().tool_name} source={item().metadata?.source} webOperation={webOperation()} running={livePresentationConfirmed() && displayStatus() === 'running'} reducedMotion={reducedMotionPreferred()} /></span>;
     const Title = () => {
       const reveal = useFlowerActivityTitleReveal(disclosureKey, () => !['pending', 'running', 'success'].includes(item().status) || Boolean(item().requires_approval || item().approval_state));
-      return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle(), presentation().fileVerbLabel)}</span>;
+      return <span ref={element => { reveal.bind(element); committed?.bindTitle(element); }} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle(), presentation().fileVerbLabel)}</span>;
     };
     const Duration = () => <Show when={duration()}>{value => <span class="flower-activity-inline-duration">{value()}</span>}</Show>;
     const activityRowContent = (
@@ -14445,6 +14433,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return <>
       <Show when={session.failure()}><button type="button" class="flower-history-gap-button" onClick={() => void session.open()}>{copy().chat.history.failed}</button></Show>
       <Show when={session.current()} keyed>{owner => {
+        const bindTitle = (element: HTMLElement, id: Accessor<string>) => bindReadingTitle(element, id, owner.document.claimTitle,
+          () => visible() && livePresentationConfirmed() && !reducedMotionPreferred());
         const render = (parent: ReadingKey, node: Accessor<ReadingNode>) => {
           if (node().receipt) return timelineEntry(() => ({ type: 'parent_event', key: readingIdentity(node().key), event: node().receipt! }), scroll, thread, media, visible, events);
           if (node().compaction) {
@@ -14460,6 +14450,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             const version = createMemo(() => node().revision);
             return <Show when={version()} keyed>{revision => activityRow(() => node().key.id, () => 0, block, title, scroll, media, {
               identity: detailDisclosureKey(owner.threadID, 'tool', node().key.id), node,
+              bindTitle: element => bindTitle(element, () => node().key.id),
               reader: pinnedActivityReader(surfaceActivityFields, { parent, generation: owner.document.generation(), revision }),
             })}</Show>;
           }
@@ -14469,7 +14460,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction, signal => {
           requestReadingText({threadID: owner.threadID, parent, node, document: owner.document}, direction, signal, 'visible');
         });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} renderNode={render} renderBodyBoundary={bodyBoundary}
+        const renderToolPreview = (heading: Accessor<ReadingToolPreview>) => {
+          const presented = createMemo(() => presentTool(readingToolHeading(heading().item_id, heading()), child ? [] : selectedSubagentSummaries() ?? []));
+          const active = () => heading().status === 'running' && livePresentationConfirmed();
+          const webOperation = () => { const title = presented().title; return title.kind === 'web_search' ? title.operation : undefined; };
+          const duration = () => {
+            const { started_at_unix_ms: start, ended_at_unix_ms: end } = heading();
+            if (start && (end || active())) return formatActivityDuration((end || activityClockNow()) - start);
+          };
+          return <><span class="flower-activity-inline-icon"><FlowerToolIcon toolName={heading().name} webOperation={webOperation()} running={active()} reducedMotion={reducedMotionPreferred()} /></span>
+            <span ref={element => bindTitle(element, () => heading().item_id)} class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{activityTitle(presented().title, presented().fileVerbLabel)}</span>
+            <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
+        };
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <FlowerTurnTimeline entries={tail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}

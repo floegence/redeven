@@ -15,6 +15,7 @@ type SequenceNode = Readonly<{
   turnID?: string;
   kind: 'tool' | 'thinking' | 'subagent_event';
   active: boolean;
+  startedAt?: number;
   endedAt?: number;
   failed: boolean;
   readFailure?: string;
@@ -153,6 +154,7 @@ function messageSequenceTokens(entry: MessageEntry,
             itemID: item.kind === 'tool' && item.tool_id ? item.tool_id : item.item_id }),
           entryKey: entry.key, scope, turnID: message.turn_id, kind: 'tool',
           active: item.status === 'pending' || item.status === 'running' || subagentWait,
+          startedAt: item.started_at_unix_ms,
           endedAt: item.ended_at_unix_ms,
           failed: presentedFailure,
           readFailure: failed && !uncertain && item.tool_name === 'automation_read_definition'
@@ -353,6 +355,7 @@ export function projectFlowerToolSequences(
     const sourceEntries = entries.slice(firstEntry, lastEntry + 1);
     const tools = nodes.filter(node => node.kind === 'tool');
     const active = settled ? [] : nodes.filter(node => node.active);
+    const currentTool = active.reduce<SequenceNode | undefined>((latest, node) => node.kind === 'tool' && (!latest || !latest.startedAt || !node.startedAt || node.startedAt >= latest.startedAt) ? node : latest, undefined);
     const subagentEvents = nodes.filter(node => node.kind === 'subagent_event');
     const entryKeys = sourceEntries.map(entry => entry.key);
     const messageEntries = sourceEntries.filter((entry): entry is MessageEntry => entry.type === 'message');
@@ -373,7 +376,7 @@ export function projectFlowerToolSequences(
       failedSubagentEventCount: subagentEvents.filter(node => node.failed).length,
       subagentEventCount: subagentEvents.length,
       runningCount: active.filter(node => node.kind === 'tool').length,
-      activeKeys: active.map(node => node.key),
+      activeKeys: (currentTool ? [currentTool] : active.slice(-1)).map(node => node.key),
       recentToolKey: recentTool?.key,
     };
     if (prior && (Object.keys(group) as (keyof FlowerToolSequence)[]).every(key => {

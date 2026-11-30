@@ -16,7 +16,7 @@ export type FlowerScrollTailController = Readonly<{
   preserveLayoutAnchor: (title?: HTMLElement) => void;
   activateReading: (title: HTMLElement) => void;
   beginAutomaticFold: (moving?: () => boolean) => void;
-  restoreReadingAnchor: (title: HTMLElement, screenTop: number) => void;
+  restoreReadingAnchor: (title: HTMLElement, screenTop: number, range?: 'content') => void;
   transferReadingAnchor: (previous: HTMLElement, next: HTMLElement, screenTop: number) => void;
   showLatest: Accessor<boolean>;
   latestPointerBlocked: Accessor<boolean>;
@@ -98,7 +98,7 @@ export function createFlowerScrollTailController(
   let smoothScroll: { startedAt: number; startTop: number } | undefined;
   const [followingLatest, setFollowingLatest] = createSignal(true);
   let userInterruptionRevision = 0;
-  let anchor: { title: HTMLElement; top: number; activated: boolean; finished?: boolean; reading?: boolean; fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string; bodyTarget?: { messageID: string; tag: string; index: number }; textOffset?: { messageID: string; offset: string } } | undefined;
+  let anchor: { title: HTMLElement; top: number; activated: boolean; finished?: boolean; reading?: boolean; range?: 'content'; fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string; bodyTarget?: { messageID: string; tag: string; index: number }; textOffset?: { messageID: string; offset: string } } | undefined;
   type Gesture = {
     target: Element;
     pointerID?: number;
@@ -368,7 +368,11 @@ export function createFlowerScrollTailController(
       smoothScroll = { startedAt: timestamp, startTop: scrollTop };
     }
     let nextTop = scrollTop + anchorDelta;
-    if (!smoothScroll && (readingTailSpace || anchor && nextTop > Math.max(0, scrollHeight - viewportHeight))) {
+    if (anchor?.range === 'content') {
+      const position = Math.min(Math.max(0, scrollHeight - viewportHeight), Math.max(0, nextTop));
+      anchor.top += nextTop - position;
+      nextTop = position;
+    } else if (!smoothScroll && (readingTailSpace || anchor && nextTop > Math.max(0, scrollHeight - viewportHeight))) {
       if (followingLatest()) setReadingTailSpace(0);
       else preserveReadingRange(nextTop);
       scrollHeight = target.scrollHeight;
@@ -900,9 +904,10 @@ export function createFlowerScrollTailController(
       // range clamping after synchronous rendering but before the next frame.
       queueMicrotask(() => { if (anchor) flushLayout(false); });
     },
-    restoreReadingAnchor: (title, screenTop) => {
+    restoreReadingAnchor: (title, screenTop, range) => {
       if (!node?.contains(title) || followingLatest()) return;
-      anchor = { title, top: screenTop, activated: true, finished: true };
+      if (range === 'content') setReadingTailSpace(0);
+      anchor = { title, top: screenTop, activated: true, finished: true, range };
       flushLayout(false);
     },
     transferReadingAnchor: (previous, next, screenTop) => {

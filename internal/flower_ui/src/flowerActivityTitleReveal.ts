@@ -10,6 +10,26 @@ const MAX_REVEAL_MS = 360;
 const FRESH_WINDOW_MS = 450;
 const titleEntranceSelector = '.flower-tool-sequence-preview, .flower-activity-inline-line, .flower-thinking-toggle';
 
+function animateTitle(node: HTMLElement, width: number) {
+  const steps = Math.max(6, Math.min(32, Math.ceil(width / 9)));
+  return node.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }],
+    { duration: Math.min(MAX_REVEAL_MS, 120 + steps * 8), easing: `steps(${steps}, end)`, fill: 'backwards' });
+}
+
+export function bindReadingTitle(node: HTMLElement, identity: Accessor<string>, claim: (id: string) => boolean, enabled: Accessor<boolean>) {
+  onMount(() => {
+    const key = createMemo(identity);
+    createEffect(() => {
+      const fresh = claim(key());
+      if (!enabled() || !fresh || document.hidden || !node.animate || node.closest('[inert], [hidden]')) return;
+      const width = node.getBoundingClientRect().width;
+      if (!width) return;
+      const animation = animateTitle(node, width);
+      onCleanup(() => animation.cancel());
+    });
+  });
+}
+
 export function createFlowerActivityTitleReveal(options: {
   thread: Accessor<FlowerThreadSnapshot | null | undefined>;
   entries: Accessor<readonly FlowerTimelineEntry[]>;
@@ -156,11 +176,7 @@ export function createFlowerActivityTitleReveal(options: {
       const width = node.getBoundingClientRect().width;
       if (width <= 0) { report(false); return () => {}; }
       report(true);
-      const steps = Math.max(6, Math.min(32, Math.ceil(width / 9)));
-      const animation = node.animate([
-        { clipPath: 'inset(0 100% 0 0)' },
-        { clipPath: 'inset(0 0% 0 0)' },
-      ], { duration: Math.min(MAX_REVEAL_MS, 120 + steps * 8), easing: `steps(${steps}, end)`, fill: 'backwards' });
+      const animation = animateTitle(node, width);
       // Keep the complete row measurable and accessible while placement and
       // both viewport owners make room. Nothing paints at the stale position.
       animation.pause();

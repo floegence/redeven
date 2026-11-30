@@ -42,7 +42,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     onCleanup(() => { retired = true; document.dispose(); });
     setFailure(undefined);
     return { threadID, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
-      preparing: false, observed: '', pending: '', refreshing: false, restored: false, prepared: Boolean(saved) };
+      preparing: false, observed: '', pending: '', live: false, refreshing: false, restored: false, prepared: Boolean(saved) };
   });
   const remember = () => {
     const owner = current(), viewport = scroll.viewport();
@@ -68,7 +68,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const row = viewport.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(anchor.key))}"]`);
     if (!row || !row.getBoundingClientRect().height) return false;
     owner.restored = true;
-    scroll.stopFollowing(); scroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + anchor.offset);
+    scroll.stopFollowing(); scroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + anchor.offset, 'content');
     return true;
   };
   const open = async () => {
@@ -119,7 +119,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     owner.refreshing = true;
     try {
       const opening = owner.opening?.leaf_id === expected ? owner.opening : undefined;
-      if (await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), opening) && owner.pending === expected) {
+      if (await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), opening, owner.live) && owner.pending === expected) {
         owner.pending = ''; owner.opening = undefined;
       }
     } catch (error) { if (current() === owner) { owner.pending = ''; setFailure(error); } }
@@ -128,10 +128,10 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       if (current() === owner && owner.pending && owner.pending !== expected) void synchronize(owner);
     }
   }
-  const observe = (id: string, leaf: string | undefined) => {
+  const observe = (id: string, leaf: string | undefined, live = false) => {
     const owner = current();
     if (!leaf || !owner || owner.threadID !== id || owner.observed === leaf) return;
-    owner.observed = leaf; owner.pending = leaf;
+    owner.observed = leaf; owner.pending = leaf; owner.live = live;
     void synchronize(owner);
   };
   createEffect(() => {

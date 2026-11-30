@@ -16,6 +16,78 @@ import { SUPPORTED_LOCALES } from './i18n/localeMeta';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 import { adapter, liveBootstrap, readStatus, renderSurfaceWithAdapter, renderSurfaceWithAdapterProps, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
+it('shows the current tool heading on a folded published sequence until the turn settles', async () => {
+  await page.viewport(850, 720);
+  const seed = thread({ thread_id: 'working-tools', messages: [] });
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
+  const older: ReadingNode = { ...process, key: { kind: 'sequence', id: 'older' }, tool_count: 12 };
+  let version = 1, settled = false;
+  const heading = (id: number) => ({ item_id: `tool-${id}`, name: 'terminal_exec', renderer: 'terminal', description: `Inspect build ${id}`, status: 'running' });
+  const group = (): ReadingNode => ({ ...process, key: { kind: 'sequence', id: 'current' }, tool_count: 320, sequence_preview: settled ? undefined : heading(version) });
+  const example = (): ReadingNode => ({ ...process, key: { kind: 'item', id: `tool-${version}` }, tool: heading(version) });
+  const standalone = (): ReadingNode => ({ ...process, key: { kind: 'item', id: `single-${version}` }, tool: { ...heading(version), description: `Verify result ${version}` } });
+  const prose: ReadingNode = { ...process, key: { kind: 'item', id: 'report' }, item: { kind: 'assistant', text: 'Checking the result.', canonical_ordinal: 20 } };
+  const history = () => publishedTranscript(seed, [process], 0, { leaf: `leaf-${version}`, current: { activity: settled ? 'idle' : 'active', view_version: version,
+    turn_id: 'turn', run_id: 'run', ...(settled ? { last_outcome: 'completed' as const } : { run_progress: { phase: 'streaming' as const } }) },
+    turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0, ...(settled && { outcome: 'completed' as const, ended_at: process.created_at }) } },
+    children: new Map([['turn', [older, group(), prose, standalone()]], ['current', [example()]]]) });
+  const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
+  const stream = liveStream(await snapshot());
+  stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'tool-reader', baseline_complete: true, summaries: [seed] });
+  let readingRevision: number | undefined;
+  const read = vi.fn<NonNullable<FlowerSurfaceAdapter['reading']>['page']>((...args) => history().reading.page(...args));
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: stream.connect,
+    loadHistory: (id, request, signal) => { if (request.observer_id) readingRevision = request.reading_revision; return history().loadHistory(id, request, signal); },
+    reading: { ...history().reading, page: read } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '675px';
+  const toggles = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
+  await expect.poll(() => toggles()[1]?.innerText).toContain('Inspect build 1');
+  const [previous, current] = toggles();
+  const typewriter = (row: HTMLElement) => row.querySelector('.flower-activity-inline-title')?.getAnimations().find(animation => animation.effect?.getTiming().easing?.startsWith('steps('));
+  const single = () => root.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(standalone().key))}"]`)!;
+  expect(typewriter(current)).toBeUndefined();
+  expect(typewriter(single())).toBeUndefined();
+  expect(previous.innerText).toContain('12');
+  expect(current.getAttribute('aria-expanded')).toBe('false');
+  const publish = async () => { version++; const current = await snapshot(); stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: readingRevision }); };
+  await publish();
+  await expect.poll(() => current.innerText).toContain('Inspect build 2');
+  expect(typewriter(current)).toBeDefined();
+  expect(typewriter(single())).toBeDefined();
+  expect(read.mock.calls.every(([, request]) => request.parent.kind !== 'sequence')).toBe(true);
+  await userEvent.click(current);
+  await expect.poll(() => current.innerText).toContain('320');
+  await expect.poll(() => current.closest('.flower-tool-sequence-node')?.querySelector('.flower-activity-inline-button')?.textContent).toContain('Inspect build 2');
+  await userEvent.click(current);
+  expect(current.innerText).toContain('Inspect build 2');
+  expect(typewriter(current)).toBeUndefined();
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  await publish();
+  await expect.poll(() => current.innerText).toContain('Inspect build 3');
+  expect(typewriter(current)).toBeUndefined();
+  expect(typewriter(single())).toBeUndefined();
+  settled = true;
+  await publish();
+  await expect.poll(() => current.innerText).toContain('320');
+  expect(current.innerText).not.toContain('Inspect build');
+  expect(current.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('separates single and grouped tools from surrounding prose with quiet titles', async () => {
+  const base: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
+  const prose = (id: string): ReadingNode => ({ ...base, key: { kind: 'item', id }, item: { kind: 'assistant', text: id, canonical_ordinal: 1 } });
+  const single: ReadingNode = { ...base, key: { kind: 'item', id: 'tool' }, tool: { name: 'terminal_exec', renderer: 'terminal', description: 'Inspect build', status: 'success' } };
+  const group: ReadingNode = { ...base, key: { kind: 'sequence', id: 'tools' }, tool_count: 99 };
+  const rows = [prose('before'), single, prose('middle'), group, prose('after')];
+  const { root } = await openPublishedProcess([base], new Map([[readingIdentity(base.key), rows]]), { turn: turn() });
+  root.querySelector<HTMLButtonElement>('[data-flower-turn-header] button')!.click();
+  await waitFor(() => !!root.querySelector('.flower-tool-sequence-toggle'));
+  const boxes = rows.map(row => root.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(row.key))}"]`)!);
+  for (let index = 1; index < boxes.length; index++) expect(boxes[index].getBoundingClientRect().top - boxes[index - 1].getBoundingClientRect().bottom).toBeGreaterThanOrEqual(8);
+  const muted = document.createElement('span'); muted.style.color = 'var(--muted-foreground)'; boxes[0].append(muted);
+  for (const selector of ['.flower-activity-inline-title', '.flower-tool-sequence-label']) expect(getComputedStyle(root.querySelector(selector)!).color).toBe(getComputedStyle(muted).color);
+});
+
 it('follows a growing turn past its first sibling page, protects selected text and resumes read receipts at Latest', async () => {
   await page.viewport(1280, 800);
   const seed = thread({ thread_id: 'growing', messages: [], read_status: readStatus(false, 1) });
@@ -115,6 +187,8 @@ it('opens the latest stopped turn at its last progress while older stops and too
     return message.height > 0 && message.top >= bounds.top && message.bottom <= bounds.bottom;
   }).toBe(true);
   expect(toggle('earlier')?.getAttribute('aria-expanded')).toBe('false');
+  expect(parseFloat(getComputedStyle(viewport, '::after').height) || 0).toBe(0);
+  expect(viewport.getBoundingClientRect().bottom - root.querySelector('.flower-tool-sequence-toggle')!.getBoundingClientRect().bottom).toBeLessThan(40);
   expect(root.querySelector('.flower-tool-sequence-toggle')?.getAttribute('aria-expanded')).toBe('false');
   expect(history.reading.page.mock.calls.map(([, request]) => [request.parent, request.direction, request.cursor?.anchor.id])).toEqual([[latest.key, 'before', undefined]]);
   toggle('latest')!.click();

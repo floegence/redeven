@@ -23,6 +23,8 @@ On a fresh open, historical turns start collapsed. When the latest run stops, fa
 
 ## Placement and motion
 
+Opening or restoring a thread positions its reading anchor within the real content extent. Near the end, leave preceding content in view instead of adding empty scroll space below the last row. A manual disclosure can still retain the position of its trigger during layout changes.
+
 Paged history uses the same disclosure geometry as the live timeline. Opening a turn rotates its chevron from right to down once. A closed tool sequence shows one heading row; opening it indents its members without indenting the conclusion. Check both narrow and wide layouts through expansion and collapse.
 
 Each historical turn has one disclosure and one elapsed time. Its children retain journal order across tool sequences, individual stopped calls and compactions. A canceled turn shows the recorded reason for the corresponding run. When the source is missing, the label says so. Tool rows use the recorded label and description. A Goal review shows its recorded disposition in the collapsed row and reads the goal text and evidence on expansion.

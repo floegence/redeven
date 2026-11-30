@@ -4,6 +4,9 @@ export type ReadingKey = Readonly<{ kind: '' | 'item' | 'process' | 'sequence' |
 export type ReadingExecution = Readonly<{ turn_id: string; run_id: string }>;
 export type ReadingVersion = Readonly<{ parent: ReadingKey; generation: number; revision: number }>;
 export type ReadingTextRange = Readonly<{ start: number; end: number; extent: number; parts: readonly Readonly<{ start: number; text: string }>[] }>;
+export type ReadingTool = Readonly<{ name: string; label?: string; description?: string; target_url?: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string; operation?: string;
+  goal?: Readonly<{ operation: 'review' | 'set' | 'delete'; applied: boolean; version: number; outcome?: 'continue' | 'blocked' | 'completed' }> }>;
+export type ReadingToolPreview = ReadingTool & Readonly<{ item_id: string; started_at_unix_ms?: number; ended_at_unix_ms?: number }>;
 export type ReadingNode = Readonly<{
   key: ReadingKey; revision: number; created_at: string; turn_id?: string; run_id?: string;
   textRange?: ReadingTextRange;
@@ -12,8 +15,8 @@ export type ReadingNode = Readonly<{
     canonical_ordinal: number; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
     final?: boolean; deferred?: Readonly<{ sha256: string; sources?: number; attachments?: number; references?: number; context?: number; interaction?: boolean; goal?: boolean; steering?: boolean }>;
   }>;
-  tool?: Readonly<{ name: string; label?: string; description?: string; target_url?: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string; operation?: string;
-    goal?: Readonly<{ operation: 'review' | 'set' | 'delete'; applied: boolean; version: number; outcome?: 'continue' | 'blocked' | 'completed' }> }>;
+  tool?: ReadingTool;
+  sequence_preview?: ReadingToolPreview;
   receipt?: FlowerParentEvent;
   compaction?: Readonly<{ step?: number; phase: string; status: 'running' | 'compacted' | 'failed' | 'cancelled' | 'noop'; tokens_before?: number; tokens_after_estimate?: number }>;
 }>;
@@ -45,6 +48,8 @@ export const readingRoot: ReadingKey = Object.freeze({ kind: '', id: '' });
 export const readingIdentity = (key: ReadingKey) => JSON.stringify([key.kind, key.id]);
 export type ReadingChoices = { expanded: readonly string[]; collapsed: readonly string[] };
 const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kind && left.id === right.id;
+const retainReadingNode = (previous: ReadingNode | undefined, next: ReadingNode) =>
+  previous?.revision === next.revision && !previous.sequence_preview && !next.sequence_preview ? previous : next;
 const container = (node: ReadingKey) => node.kind === 'sequence' || node.kind === 'process';
 
 type Direction = ReadingRequest['direction'];
@@ -87,6 +92,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   let generation = 0, disposed = false;
   let leaf = '';
   let loadedTailRevision = 0;
+  const titleArrivals = new Map<string, number>();
   const collapsed = new Set<string>();
   const automaticallyOpened = new Set<string>();
   let navigation: AbortController | undefined;
@@ -124,7 +130,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       if (!page.nodes.some(row => row.turn_id === id)) throw new Error('Unexpected reading turn.');
       turns.set(id, turn);
     }
-    const replaced = request.start_at ? list.rows.map(row => sameKey(row.key, request.start_at!) && row.revision !== page.nodes[edgeIndex].revision ? page.nodes[edgeIndex] : row) : list.rows;
+    const replaced = request.start_at ? list.rows.map(row => sameKey(row.key, request.start_at!) ? retainReadingNode(row, page.nodes[edgeIndex]) : row) : list.rows;
     const before = request.direction === 'before';
     let rows = before ? [...incoming, ...replaced] : [...replaced, ...incoming];
     const capacity = 160;
@@ -256,7 +262,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     } finally { if (navigation === control) navigation = undefined; }
   }
 
-  async function refresh(followLatest = false, active?: ReadingExecution, tailPage?: ReadingPage) {
+  async function refresh(followLatest = false, active?: ReadingExecution, tailPage?: ReadingPage, live = false) {
     if (disposed || !generation || navigation || [...opened.values()].some(list => list.pending)) return false;
     refreshing?.abort();
     const controller = new AbortController(); refreshing = controller;
@@ -294,6 +300,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       }
       controller.signal.throwIfAborted();
       beforePublish();
+      titleArrivals.clear();
+      const deadline = performance.now() + 450;
       for (const [id, list] of opened) {
         const result = prepared.get(list);
         if (!result) {
@@ -303,9 +311,19 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           continue;
         }
         const prior = new Map(list.rows.map(row => [readingIdentity(row.key), row]));
-        list.rows = result.rows.map(row => {
+        const liveTail = live && active && !list.after && !result.after && leaf !== sampledLeaf;
+        let lastKnown = -1;
+        if (liveTail) for (let index = result.rows.length - 1; index >= 0; index--) {
+          if (prior.has(readingIdentity(result.rows[index].key))) { lastKnown = index; break; }
+        }
+        list.rows = result.rows.map((row, index) => {
           const previous = prior.get(readingIdentity(row.key));
-          if (previous?.revision === row.revision) return previous;
+          if (liveTail && row.turn_id === active.turn_id && row.run_id === active.run_id) {
+            const appended = !previous && (lastKnown >= 0 || !list.rows.length) && index > lastKnown;
+            if (appended && row.tool) titleArrivals.set(row.key.id, deadline);
+            if (row.sequence_preview && !opened.has(readingIdentity(row.key)) && (appended || previous && previous.sequence_preview?.item_id !== row.sequence_preview.item_id)) titleArrivals.set(row.sequence_preview.item_id, deadline);
+          }
+          if (previous?.revision === row.revision) return retainReadingNode(previous, row);
           const item = row.item;
           if (followLatest && !previous?.item?.canonical_ordinal && leaf !== sampledLeaf && !result.after && item?.kind === 'assistant'
             && item.canonical_ordinal > 0 && !item.body && item.text?.trim()) {
@@ -351,7 +369,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         const previous = new Map(target.list.rows.map(row => [readingIdentity(row.key), row]));
         target.list.rows = next.rows.map(row => {
           const retained = previous.get(readingIdentity(row.key));
-          return retained?.revision === row.revision ? retained : row;
+          return retainReadingNode(retained, row);
         });
         target.list.before = next.before;
         target.list.after = next.after;
@@ -374,6 +392,11 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
 
   return {
     retainedRowHeights: retained?.offscreen,
+    claimTitle(id: string) {
+      const deadline = titleArrivals.get(id);
+      titleArrivals.delete(id);
+      return deadline !== undefined && deadline > performance.now();
+    },
     trackRows(reader?: () => ReadonlyMap<string, number>) { offscreenRows = reader; },
     retain(): ReadingWindow | undefined {
       if (disposed || !generation || opened.size > 16) return;

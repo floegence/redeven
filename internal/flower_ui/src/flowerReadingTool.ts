@@ -1,14 +1,18 @@
 import type { FlowerActivityField, FlowerActivityItem, FlowerActivityTimelineBlock } from './contracts/flowerSurfaceContracts';
 import type { createActivityFieldReader } from './activityFieldReader';
 import { mapFlowerActivityItem } from './flowerLiveMapper';
-import type { ReadingNode } from './flowerReadingDocument';
+import type { ReadingNode, ReadingTool } from './flowerReadingDocument';
 
 export function readingToolTitle(node: ReadingNode) {
   const tool = node.tool;
   if (!tool) throw new Error('Missing tool title.');
+  return readingToolHeading(node.key.id, tool);
+}
+
+export function readingToolHeading(id: string, tool: ReadingTool) {
   const payload = { ...(tool.operation && { operation: tool.operation }), ...(tool.action && { action: tool.action }), ...(tool.goal && { goal: tool.goal }) };
   const targets = tool.target_url ? [{ kind: 'url', uri: tool.target_url, label: tool.target_url }] : undefined;
-  const item = mapFlowerActivityItem({ item_id: node.key.id, kind: 'tool', tool_name: tool.name, status: tool.status || 'unknown',
+  const item = mapFlowerActivityItem({ item_id: id, kind: 'tool', tool_name: tool.name, status: tool.status || 'unknown',
     requires_approval: Boolean((tool.facts ?? 0) & 64), presentation: { renderer: tool.renderer, label: tool.label, description: tool.description, target_refs: targets, payload: Object.keys(payload).length ? payload : undefined } });
   if (!item) throw new Error('Missing tool identity.');
   return item;

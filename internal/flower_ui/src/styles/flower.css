@@ -1373,6 +1373,10 @@
 .flower-chat-shell, .flower-subagent-detail-window, .flower-subagents-dropdown {
   --flower-reading-title: color-mix(in srgb, var(--foreground) 82%, var(--muted-foreground) 18%);
   --flower-reading-secondary: color-mix(in srgb, var(--muted-foreground) 82%, var(--foreground) 18%);
+  --flower-activity-tool-row-foreground: var(--flower-reading-title);
+  --flower-activity-tool-row-quiet: var(--muted-foreground);
+  --flower-activity-tool-row-foreground-strong: var(--foreground);
+  --flower-activity-tool-row-soft: color-mix(in srgb, var(--redeven-chat-muted) 6%, transparent);
   --flower-reading-report: color-mix(in srgb, var(--foreground) 92%, var(--muted-foreground) 8%);
   --flower-reading-success: color-mix(in srgb, var(--success) 45%, var(--foreground) 55%);
   --flower-reading-warning: color-mix(in srgb, var(--warning) 45%, var(--foreground) 55%);
@@ -6185,19 +6189,11 @@ button.flower-chat-md-link {
 }
 
 .flower-activity-inline {
-  --flower-activity-tool-row-foreground: var(--flower-reading-title);
-  --flower-activity-tool-row-quiet: var(--flower-reading-secondary);
-  --flower-activity-tool-row-foreground-strong: var(--foreground);
-  --flower-activity-tool-row-soft: color-mix(in srgb, var(--redeven-chat-muted) 6%, transparent);
   display: grid;
   width: 100%;
   min-width: 0;
   gap: 0;
   margin: 0;
-}
-
-:root[data-floe-theme-features~='high-contrast'] .flower-activity-inline {
-  --flower-activity-tool-row-quiet: var(--muted-foreground);
 }
 
 .flower-activity-inline-row {
@@ -6250,7 +6246,6 @@ button.flower-chat-md-link {
 
 .flower-activity-inline-button:is(button):hover,
 .flower-activity-inline-button:is(button):focus-visible {
-  --flower-activity-tool-row-quiet: var(--flower-reading-secondary);
   background: var(--flower-activity-tool-row-soft);
   color: var(--flower-activity-tool-row-quiet);
 }
@@ -12640,6 +12635,9 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-turn-timeline { --flower-sequence-row-height: 2rem; }
 .flower-reading-timeline > [data-flower-reading-node] + [data-flower-reading-node] { margin-block-start: 1rem; }
 .flower-reading-timeline > [data-flower-reading-node] { display: flow-root; }
+.flower-reading-process-body > [data-flower-reading-node] { display: flow-root; }
+.flower-reading-process-body > [data-flower-reading-node] + [data-flower-reading-activity],
+.flower-reading-process-body > [data-flower-reading-activity] + [data-flower-reading-node] { margin-block-start: 0.625rem; }
 .flower-turn-timeline, .flower-turn-row { min-width: 0; }
 /* Measured section shells own offscreen geometry; rows never use estimates. */
 .flower-turn-row-viewport { overflow: clip; min-width: 0; }
@@ -13156,6 +13154,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   .flower-chat-shell, .flower-subagent-detail-window, .flower-subagents-dropdown {
     --flower-reading-title: CanvasText;
     --flower-reading-secondary: CanvasText;
+    --flower-activity-tool-row-quiet: CanvasText;
     --flower-reading-report: CanvasText;
     --flower-reading-success: CanvasText;
     --flower-reading-warning: CanvasText;
@@ -13210,7 +13209,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-tool-sequence-header + .flower-tool-sequence-body { margin-inline-start: var(--flower-sequence-indent); }
 .flower-tool-sequence-toggle {
   box-sizing: border-box; display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; background: transparent;
-  color: var(--flower-activity-tool-row-quiet, var(--flower-reading-secondary)); cursor: pointer; text-align: start; pointer-events: auto;
+  color: var(--flower-activity-tool-row-quiet, var(--muted-foreground)); cursor: pointer; text-align: start; pointer-events: auto;
   font-family: inherit; font-size: 0.8125rem; font-weight: 400; line-height: 1.125rem;
 }
 .flower-tool-sequence-toggle:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--redeven-chat-muted) 6%, transparent); }

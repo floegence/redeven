@@ -206,7 +206,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const groupNode = group(root, first.id);
     const header = toggle(root, first.id);
     expect(header.getAttribute('aria-expanded')).toBe('false');
-    expect(header.textContent).toContain('Execute second');
+    expect(header.textContent).not.toContain('Execute second');
     expect(header.textContent).toContain('Execute last');
     push([first, tool(second.id), last]);
     await waitFor(() => !header.textContent?.includes('Execute second'));
@@ -234,7 +234,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const visibleTools = () => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')]
       .filter(element => element.getBoundingClientRect().height > 0).map(element => element.dataset.flowerActivityItemId);
     expect(visibleTools()).toEqual([]);
-    expect([...header.querySelectorAll('.flower-activity-inline-title')].map(node => node.textContent)).toEqual(['Execute one', 'Execute two', 'Thinking...']);
+    expect([...header.querySelectorAll('.flower-activity-inline-title')].map(node => node.textContent)).toEqual(['Execute two']);
     expect(group(root, 'done-0').getBoundingClientRect().height).toBeCloseTo(header.getBoundingClientRect().height, 0);
     push([...done, tool('one'), tool('two', 'error'), thought]);
     await expect.poll(() => header.querySelector('.flower-tool-sequence-summary')?.getAttribute('data-preview')).toBe('recent');
