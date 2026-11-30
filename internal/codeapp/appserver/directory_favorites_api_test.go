@@ -110,3 +110,39 @@ func TestDirectoryFavoritesAPI(t *testing.T) {
 		t.Fatalf("read permission not enforced: %d", status)
 	}
 }
+
+func TestDirectoryFavoritesFollowPersonalLogin(t *testing.T) {
+	dir := t.TempDir()
+	store, err := directoryfavorites.Open(filepath.Join(t.TempDir(), "favorites.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	const route = "/_redeven_proxy/api/fs/directory_favorites"
+	meta := session.Meta{NamespacePublicID: session.LocalEnvironmentNamespace, EndpointID: session.LocalEnvironmentEndpoint, UserPublicID: "user_local", LocalAppSession: true, LocalLoginID: "first", CanRead: true}
+	request := func(method, body string) directoryfavorites.Snapshot {
+		t.Helper()
+		srv, origin := newFSFileTestServer(t, dir, meta, nil)
+		defer srv.Close()
+		srv.directoryFavorites = store
+		response := decodeFSAPIEnvelope(t, performFSAPIRequest(srv, method, route, origin, body))
+		var snapshot directoryfavorites.Snapshot
+		if err := json.Unmarshal(response.Data, &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		return snapshot
+	}
+	body, err := json.Marshal(map[string]string{"path": dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request(http.MethodPut, string(body))
+	meta.LocalLoginID = "second"
+	if got := request(http.MethodGet, ""); len(got.Paths) != 0 || got.Revision != 0 {
+		t.Fatal("independent login inherited a directory favorite")
+	}
+	meta.LocalLoginID = "first"
+	if got := request(http.MethodGet, ""); len(got.Paths) != 1 || got.Paths[0] != dir || got.Revision != 1 {
+		t.Fatal("same login lost its directory favorite")
+	}
+}

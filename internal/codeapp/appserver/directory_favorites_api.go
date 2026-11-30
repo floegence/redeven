@@ -24,7 +24,12 @@ func (g *Server) handleDirectoryFavoritesAPI(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "unexpected query"})
 		return true
 	}
-	scope := directoryfavorites.Scope{Namespace: meta.NamespacePublicID, Endpoint: meta.EndpointID, User: meta.UserPublicID}
+	owner := meta.PersonalOwner()
+	if owner.User == "" || owner.Environment == "" || owner.Namespace == "" {
+		writeJSON(w, http.StatusForbidden, apiResp{OK: false, Error: "personal identity required"})
+		return true
+	}
+	scope := directoryfavorites.Scope{Namespace: owner.Namespace, Endpoint: owner.Environment, User: owner.User}
 	var out directoryfavorites.Snapshot
 	var err error
 	switch r.Method {

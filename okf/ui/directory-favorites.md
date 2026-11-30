@@ -7,7 +7,7 @@ reviewed_at: "2026-11-22"
 ---
 # Summary
 
-Runtime stores ordered favorites and revisions per authenticated namespace/endpoint/user. Files keeps authoritative roots directly accessible above personal favorites, deduplicated by absolute path. Mounted entries share one client for the authenticated environment, so they see the same order without merging data from different users.
+Runtime stores ordered favorites and revisions under the verified personal owner. Renewed logins retain their favorites. Independent logins have separate lists. The authenticated native host retains its original favorites. Files keeps authoritative roots directly accessible above personal favorites, deduplicated by absolute path. Mounted entries share one client for the authenticated environment.
 
 # Contract
 

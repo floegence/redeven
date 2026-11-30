@@ -1969,7 +1969,7 @@
               "storage",
               "ui"
             ],
-            "summary": "Runtime stores ordered favorites and revisions per authenticated namespace/endpoint/user. Files keeps authoritative roots directly accessible above personal favorites, deduplicated by absolute path. Mounted entries share one client for the authenticated environment, so they see the same order without merging data from different users.",
+            "summary": "Runtime stores ordered favorites and revisions under the verified personal owner. Renewed logins retain their favorites. Independent logins have separate lists. The authenticated native host retains its original favorites. Files keeps authoritative roots directly accessible above personal favorites, deduplicated by absolute path. Mounted entries share one client for the authenticated environment.",
             "section_count": 3
           },
           {
@@ -20884,8 +20884,8 @@
         "title": "Personal directory favorites",
         "type": "Product Contract"
       },
-      "body_length": 3885,
-      "summary": "Runtime stores ordered favorites and revisions per authenticated namespace/endpoint/user. Files keeps authoritative roots directly accessible above personal favorites, deduplicated by absolute path. Mounted entries share one client for the authenticated environment, so they see the same order without merging data from different users.",
+      "body_length": 3948,
+      "summary": "Runtime stores ordered favorites and revisions under the verified personal owner. Renewed logins retain their favorites. Independent logins have separate lists. The authenticated native host retains its original favorites. Files keeps authoritative roots directly accessible above personal favorites, deduplicated by absolute path. Mounted entries share one client for the authenticated environment.",
       "sections": [
         {
           "id": "contract",
@@ -20909,7 +20909,7 @@
           "char_count": 285
         }
       ],
-      "snippet": "Runtime stores ordered favorites and revisions per authenticated namespace/endpoint/user. Files keeps authoritative roots directly accessible above personal favorites, deduplicated by absolute path. Mounted entries share one client for the ",
+      "snippet": "Runtime stores ordered favorites and revisions under the verified personal owner. Renewed logins retain their favorites. Independent logins have separate lists. The authenticated native host retains its original favorites. Files keeps autho",
       "links": [
         {
           "label": "working directory navigation",
@@ -26310,5 +26310,5 @@
       ]
     }
   ],
-  "source_sha256": "aae4960b9d72d1802440c420daecdfa0f3ea464e544dd1d01bfb962e4d628906"
+  "source_sha256": "672b7c6b7fb54101847daa51195f1ac3512e757e4da341eb55f6b78af4abe47e"
 }
