@@ -7,7 +7,61 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/floegence/redeven/internal/config"
 )
+
+func TestFlowerStorageOpensThroughSelectedRootAlias(t *testing.T) {
+	for _, linked := range []string{"", "local-environment", "local-environment/ai"} {
+		t.Run("state/"+linked, func(t *testing.T) {
+			root := t.TempDir()
+			alias := filepath.Join(t.TempDir(), "chosen")
+			if err := os.Symlink(root, alias); err != nil {
+				t.Fatal(err)
+			}
+			layout, err := config.LocalEnvironmentStateLayout(alias)
+			if err != nil {
+				t.Fatal(err)
+			}
+			outside := t.TempDir()
+			if linked != "" {
+				path := filepath.Join(root, linked)
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(outside, path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			opts := fixtureMaintenanceOptions(t, layout.StateDir)
+			opts.StateRoot = layout.StateRoot
+			service, err := NewServiceContext(t.Context(), opts)
+			if service != nil {
+				t.Cleanup(func() {
+					if err := service.Close(); err != nil {
+						t.Error(err)
+					}
+				})
+			}
+			if linked == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := os.Stat(filepath.Join(root, "local-environment", "ai", "floret_threads.sqlite")); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("opened a managed directory replaced by a symlink")
+			}
+			entries, err := os.ReadDir(outside)
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("linked destination contains %v, err=%v", entries, err)
+			}
+		})
+	}
+}
 
 func TestFlowerStorageLayoutDoesNotReplayMaintenance(t *testing.T) {
 	state := t.TempDir()

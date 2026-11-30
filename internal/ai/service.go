@@ -69,6 +69,7 @@ type Options struct {
 	Tessiven                      *tessiven.Service
 	TessivenResources             *tessiven.ResourceBackend
 	Logger                        *slog.Logger
+	StateRoot                     string
 	StateDir                      string
 	ModelCatalogDir               string
 	BuildVersion                  string
@@ -395,6 +396,13 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 	}
 	if !filepath.IsAbs(opts.StateDir) {
 		return nil, errors.New("StateDir must be absolute")
+	}
+	if opts.StateRoot != "" {
+		stateDir, err := flowerStateDir(opts.StateRoot, opts.StateDir)
+		if err != nil {
+			return nil, flowerStorageError("floret", "opening", err)
+		}
+		opts.StateDir = stateDir
 	}
 	if err := os.MkdirAll(opts.StateDir, 0700); err != nil {
 		return nil, err

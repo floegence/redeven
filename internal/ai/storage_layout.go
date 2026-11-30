@@ -16,6 +16,27 @@ const flowerReadStateRelative = "apps/appserver/thread_read_state.sqlite"
 
 var errUnsettledFlowerReplacement = errors.New("Flower storage contains an unsettled pre-baseline replacement; offline maintenance is required")
 
+func flowerStateDir(stateRoot, stateDir string) (string, error) {
+	relative, err := filepath.Rel(stateRoot, stateDir)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsLocal(relative) {
+		return stateDir, nil
+	}
+	if err := os.MkdirAll(stateRoot, 0o700); err != nil {
+		return "", err
+	}
+	root, err := filepath.EvalSymlinks(stateRoot)
+	if err != nil {
+		return "", err
+	}
+	if err := validateFlowerDestination(root, filepath.ToSlash(relative)); err != nil {
+		return "", err
+	}
+	return filepath.Join(root, relative), nil
+}
+
 func checkFlowerStorageLayout(ctx context.Context, state string) error {
 	if err := ctx.Err(); err != nil {
 		return err

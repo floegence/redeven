@@ -50,6 +50,8 @@ For a moved Environment preview `--state-dir <current> --rebind-from-state-dir <
 
 ## Upstream format boundary
 
+Flower resolves a caller-selected `StateRoot` alias before opening persistent storage. Managed directories below that root must pass their existing file identity checks. Runtime control clients can still use the short socket path under the selected root.
+
 Floret owns domain/logical migration. Consume published modules with `GOWORK=off`. Open compatible history before readiness; old readers report too-new, not corrupt. No schema edit, downgrade or cache-deletion repair.
 
 ## Development startup

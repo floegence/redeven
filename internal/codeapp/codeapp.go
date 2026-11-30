@@ -415,6 +415,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		Automation:            automationStore, AutomationAuthorize: authorizeAutomation,
 		Tessiven: tessivenSvc, TessivenResources: tessivenResources,
 		Logger:                        logger,
+		StateRoot:                     stateRootAbs,
 		StateDir:                      stateAbs,
 		ModelCatalogDir:               filepath.Join(filepath.Dir(opts.ConfigPath), "runtime", "model-catalog"),
 		AgentHomeDir:                  agentHomeDir,
