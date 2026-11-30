@@ -24,7 +24,11 @@ it.each([320, 1280])('keeps paged turn and tool disclosures aligned through each
     return { thread_id: 'layout', parent, generation: 1, leaf_id: 'leaf', nodes: keys.map(key => ({ key, created_at: created, revision: 1, turn_id: 'turn', run_id: 'run', tool_count: key.kind === 'item' ? 0 : 1000 })),
       turns: { turn: { run_id: 'run', started_at: created, ended_at: created, outcome: 'completed', elapsed_ms: 120000, waiting_ms: 0, work_duration_ms: 120000 } } };
   }, () => notify(value => value + 1));
-  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true });
+  const scroll = createFlowerScrollTailController({
+    requestAnimationFrame: callback => window.requestAnimationFrame(callback),
+    cancelAnimationFrame: handle => window.cancelAnimationFrame(handle),
+    reducedMotionPreferred: () => true,
+  });
   const dispose = render(() => <FlowerReadingTimeline document={model} revision={revision} scroll={scroll} copy={DEFAULT_FLOWER_SURFACE_COPY.chat}
     renderNode={(_parent, row) => <span>{row().key.id}</span>} />, mount);
   const capture = async (name: string) => {
