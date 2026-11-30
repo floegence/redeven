@@ -355,7 +355,7 @@ export function projectFlowerToolSequences(
     const sourceEntries = entries.slice(firstEntry, lastEntry + 1);
     const tools = nodes.filter(node => node.kind === 'tool');
     const active = settled ? [] : nodes.filter(node => node.active);
-    const currentTool = active.reduce<SequenceNode | undefined>((latest, node) => node.kind === 'tool' && (!latest || !latest.startedAt || !node.startedAt || node.startedAt >= latest.startedAt) ? node : latest, undefined);
+    const runningTools = active.filter(node => node.kind === 'tool');
     const subagentEvents = nodes.filter(node => node.kind === 'subagent_event');
     const entryKeys = sourceEntries.map(entry => entry.key);
     const messageEntries = sourceEntries.filter((entry): entry is MessageEntry => entry.type === 'message');
@@ -376,7 +376,7 @@ export function projectFlowerToolSequences(
       failedSubagentEventCount: subagentEvents.filter(node => node.failed).length,
       subagentEventCount: subagentEvents.length,
       runningCount: active.filter(node => node.kind === 'tool').length,
-      activeKeys: (currentTool ? [currentTool] : active.slice(-1)).map(node => node.key),
+      activeKeys: (runningTools.length ? runningTools : active.slice(-1)).map(node => node.key),
       recentToolKey: recentTool?.key,
     };
     if (prior && (Object.keys(group) as (keyof FlowerToolSequence)[]).every(key => {

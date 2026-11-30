@@ -92,8 +92,8 @@ func TestFlowerNodeDetailsPublicProjection(t *testing.T) {
 
 func TestFlowerNodeProjectsSequenceHeadingWithoutOpeningMembers(t *testing.T) {
 	preview := &flruntime.ThreadReadingToolPreview{ItemID: "tool-2", StartedAtUnixMS: 10, ThreadReadingTool: flruntime.ThreadReadingTool{Name: "inspect", Description: "Inspect output", Status: "running"}}
-	result := projectFlowerNodePage(flruntime.ThreadReadingPage{Nodes: []flruntime.ThreadReadingNode{{SequencePreview: preview}, {ToolCount: 28}}})
-	if len(result.Nodes) != 2 || result.Nodes[0].SequencePreview != preview || result.Nodes[0].Item != nil || result.Nodes[1].SequencePreview != nil {
+	result := projectFlowerNodePage(flruntime.ThreadReadingPage{Nodes: []flruntime.ThreadReadingNode{{SequencePreviews: []flruntime.ThreadReadingToolPreview{*preview, {ItemID: "tool-3"}}}, {ToolCount: 28}}})
+	if len(result.Nodes) != 2 || len(result.Nodes[0].SequencePreviews) != 2 || result.Nodes[0].SequencePreviews[0].Description != preview.Description || result.Nodes[0].Item != nil || result.Nodes[1].SequencePreviews != nil {
 		t.Fatalf("unexpected sequence headings: %+v", result.Nodes)
 	}
 }

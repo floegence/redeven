@@ -16,7 +16,7 @@ export type ReadingNode = Readonly<{
     final?: boolean; deferred?: Readonly<{ sha256: string; sources?: number; attachments?: number; references?: number; context?: number; interaction?: boolean; goal?: boolean; steering?: boolean }>;
   }>;
   tool?: ReadingTool;
-  sequence_preview?: ReadingToolPreview;
+  sequence_previews?: readonly ReadingToolPreview[];
   receipt?: FlowerParentEvent;
   compaction?: Readonly<{ step?: number; phase: string; status: 'running' | 'compacted' | 'failed' | 'cancelled' | 'noop'; tokens_before?: number; tokens_after_estimate?: number }>;
 }>;
@@ -49,7 +49,7 @@ export const readingIdentity = (key: ReadingKey) => JSON.stringify([key.kind, ke
 export type ReadingChoices = { expanded: readonly string[]; collapsed: readonly string[] };
 const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kind && left.id === right.id;
 const retainReadingNode = (previous: ReadingNode | undefined, next: ReadingNode) =>
-  previous?.revision === next.revision && previous.item?.source_tool_item_id === next.item?.source_tool_item_id && !previous.sequence_preview && !next.sequence_preview ? previous : next;
+  previous?.revision === next.revision && previous.item?.source_tool_item_id === next.item?.source_tool_item_id && !previous.sequence_previews && !next.sequence_previews ? previous : next;
 const container = (node: ReadingKey) => node.kind === 'sequence' || node.kind === 'process';
 
 type Direction = ReadingRequest['direction'];
@@ -321,7 +321,10 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           if (liveTail && row.turn_id === active.turn_id && row.run_id === active.run_id) {
             const appended = !previous && (lastKnown >= 0 || !list.rows.length) && index > lastKnown;
             if (appended && row.tool) titleArrivals.set(row.key.id, deadline);
-            if (row.sequence_preview && !opened.has(readingIdentity(row.key)) && (appended || previous && previous.sequence_preview?.item_id !== row.sequence_preview.item_id)) titleArrivals.set(row.sequence_preview.item_id, deadline);
+            if (row.sequence_previews && !opened.has(readingIdentity(row.key))) {
+              const known = new Set(previous?.sequence_previews?.map(tool => tool.item_id));
+              for (const tool of row.sequence_previews) if (appended || previous && !known.has(tool.item_id)) titleArrivals.set(tool.item_id, deadline);
+            }
           }
           if (previous?.revision === row.revision) return retainReadingNode(previous, row);
           const item = row.item;

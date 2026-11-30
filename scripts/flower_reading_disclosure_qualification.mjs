@@ -85,6 +85,13 @@ export async function inspectFlowerDisclosures(browser, url, thread, evidence) {
     const sequence = processPage.nodes.find(node => node.key.kind === 'sequence')?.key;
     assert.ok(sequence, 'Selected real process must contain a tool sequence');
     const sequenceButton = reader.page.locator(rowSelector(sequence)).locator('.flower-tool-sequence-toggle').first();
+    assert.ok(reader.requests.every(request => request.parent?.kind !== 'sequence' && !request.op.startsWith('activity_')));
+    const sequencePages = [];
+    const collect = response => {
+      if (!response.ok() || new URL(response.url()).searchParams.get('op') !== 'reading_page') return;
+      if (response.request().postDataJSON().parent?.kind === 'sequence') sequencePages.push(response.json());
+    };
+    reader.page.on('response', collect);
     const tools = await openPage(sequence, sequenceButton);
     const selected = tools.nodes.find(node => node.tool);
     assert.ok(selected, 'Tool sequence must present a tool title');
@@ -99,6 +106,16 @@ export async function inspectFlowerDisclosures(browser, url, thread, evidence) {
     assert.equal(value.thread_id, thread);
     assert.ok(value.field && Array.isArray(value.children));
     evidence.steps.push({ action: 'open-tool', key: selected.key, ...metric, fields: value.children.length, bytes: (await result.body()).length });
+    reader.page.off('response', collect);
+    const sequenceParents = [];
+    const openedGroup = reader.page.locator(rowSelector(sequence)).locator('.flower-tool-sequence-body').first();
+    for (const member of await Promise.all(sequencePages)) {
+      assert.ok(processPage.nodes.some(node => node.key.kind === 'sequence' && node.key.id === member.parent.id));
+      assert.ok(member.nodes.length);
+      await openedGroup.locator(rowSelector(member.nodes[0].key)).waitFor({ state: 'attached' });
+      sequenceParents.push(member.parent);
+    }
+    evidence.sequenceParents = sequenceParents;
     for (const [action, button] of [['close-tool', tool], ['close-sequence', sequenceButton], ['close-process', processButton(reader)]]) {
       evidence.steps.push({ action, ...await toggle(button, false) });
     }
@@ -106,7 +123,7 @@ export async function inspectFlowerDisclosures(browser, url, thread, evidence) {
     evidence.otherRequests = other.requests;
     assert.ok(other.requests.slice(other.openingRequests).every(request => request.op === 'reading_page' && request.parent.kind === ''));
     assert.ok(reader.requests.slice(reader.openingRequests).every(request => request.thread === thread && (request.op === 'reading_page'
-      ? request.parent.kind === '' || [process, sequence].some(key => key.kind === request.parent.kind && key.id === request.parent.id)
+      ? request.parent.kind === '' || [process, ...sequenceParents].some(key => key.kind === request.parent.kind && key.id === request.parent.id)
       : request.item === selected.key.id && request.reading?.generation === tools.generation && request.reading.revision === selected.revision
         && request.reading.parent.kind === sequence.kind && request.reading.parent.id === sequence.id)));
     assert.ok(evidence.steps.every(step => step.drift <= 1), 'Trusted disclosure displaced its visible title');

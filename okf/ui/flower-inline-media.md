@@ -16,7 +16,7 @@ Shared Flower renders canonical images/video/audio/screenshots/self-contained HT
 
 Remote media links in prose stay links; a completed link-only paragraph also gains a preview. Embeds, local files and table previews retain their placement. Decode failure offers Retry and the authorized source link; failed authorization never grants navigation.
 
-Assistant HTML, images and video fill the reading column, including table previews and image blocks. Images fit without distortion or upscaling. Audio, tool/user/queue thumbnails and task icons stay compact; readers keep independent window bounds.
+Assistant HTML, images and video use the reading column, including table previews and image blocks. Markdown images display directly at their intrinsic proportions within the column width and available screen height. Small images retain their natural size. The caption, containing-folder action and preview action sit beneath the image. Audio, tool/user/queue thumbnails and task icons stay compact. Readers keep independent window bounds.
 
 ## Request lifecycle and thread ownership
 One entry per rendered thread serves Markdown/Activity images. Children without trusted working directory cannot resolve against their parent's directory. Close/Escape restores only closing-window focus to a connected trigger, preserving navigation/composer focus.

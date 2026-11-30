@@ -14484,7 +14484,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           if (node().compaction) {
             const facts = () => node().compaction!;
             const retry = () => latestCompactionRecovery(thread())?.operation_id === node().key.id && props.adapter.canMutate !== false && props.adapter.compactThreadContext && !thread()?.read_only_reason;
-            return <FlowerContextCompactionDivider decoration={{ decoration_id: node().key.id, compaction: { status: facts().status === 'running' ? 'compacting' : facts().status as Exclude<ReturnType<typeof facts>['status'], 'running'> } }}
+            return <FlowerContextCompactionDivider decoration={{ decoration_id: node().key.id, compaction: { ...facts(), status: facts().status === 'running' ? 'compacting' : facts().status as Exclude<ReturnType<typeof facts>['status'], 'running'> } }}
               copy={copy()} visible={visible()} retrying={compactionRecoveryPending(thread())} retryDisabled={threadRecoveryBlocked(thread())}
               onRetry={retry() ? () => void retryThreadContinuation(thread, node().run_id) : undefined} />;
           }

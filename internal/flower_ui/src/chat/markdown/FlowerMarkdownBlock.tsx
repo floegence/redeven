@@ -225,7 +225,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
       else finishers.push(enhance);
     }
     const mountMedia = (node: HTMLElement, source: () => MarkdownMediaProps['source'], state?: () => MarkdownMediaProps['htmlState']) =>
-      render(() => <MarkdownMedia layout="reading-column" loadTimeoutMs={15_000} source={source()} htmlState={state?.()} labels={resolvedMediaLabels()} resolve={props.resolveMedia} onOpenLink={props.onOpenMediaLink} />, node, undefined, { owner });
+      render(() => <MarkdownMedia class={source().kind === 'image' ? 'flower-inline-picture' : undefined} layout="reading-column" loadTimeoutMs={15_000} source={source()} htmlState={state?.()} labels={resolvedMediaLabels()} resolve={props.resolveMedia} onOpenLink={props.onOpenMediaLink} />, node, undefined, { owner });
     for (const node of element.querySelectorAll<HTMLElement>('[data-floe-markdown-media]')) {
       const source = readMarkdownMediaPlaceholder(node);
       if (!source) continue;

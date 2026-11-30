@@ -23,7 +23,7 @@ it('shows the current tool heading on a folded published sequence until the turn
   const older: ReadingNode = { ...process, key: { kind: 'sequence', id: 'older' }, tool_count: 12 };
   let version = 1, settled = false;
   const heading = (id: number) => ({ item_id: `tool-${id}`, name: 'terminal_exec', renderer: 'terminal', description: `Inspect build ${id}`, status: 'running' });
-  const group = (): ReadingNode => ({ ...process, key: { kind: 'sequence', id: 'current' }, tool_count: 320, sequence_preview: settled ? undefined : heading(version) });
+  const group = (): ReadingNode => ({ ...process, key: { kind: 'sequence', id: 'current' }, tool_count: 320, sequence_previews: settled ? undefined : version === 2 ? [heading(2), heading(1)] : [heading(version)] });
   const example = (): ReadingNode => ({ ...process, key: { kind: 'item', id: `tool-${version}` }, tool: heading(version) });
   const standalone = (): ReadingNode => ({ ...process, key: { kind: 'item', id: `single-${version}` }, tool: { ...heading(version), description: `Verify result ${version}` } });
   const prose: ReadingNode = { ...process, key: { kind: 'item', id: 'report' }, item: { kind: 'assistant', text: 'Checking the result.', canonical_ordinal: 20 } };
@@ -52,7 +52,11 @@ it('shows the current tool heading on a folded published sequence until the turn
   const publish = async () => { version++; const current = await snapshot(); stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: readingRevision }); };
   await publish();
   await expect.poll(() => current.innerText).toContain('Inspect build 2');
-  expect(typewriter(current)).toBeDefined();
+  const concurrent = [...current.querySelectorAll<HTMLElement>('[data-flower-sequence-preview]')];
+  expect(concurrent.map(tool => tool.innerText.trim())).toEqual(['Inspect build 2', 'Inspect build 1']);
+  expect(Math.abs(concurrent[0].getBoundingClientRect().top - concurrent[1].getBoundingClientRect().top)).toBeLessThanOrEqual(1);
+  expect(typewriter(concurrent[0])).toBeDefined();
+  expect(typewriter(concurrent[1])).toBeUndefined();
   expect(typewriter(single())).toBeDefined();
   expect(read.mock.calls.every(([, request]) => request.parent.kind !== 'sequence')).toBe(true);
   await userEvent.click(current);
@@ -64,6 +68,7 @@ it('shows the current tool heading on a folded published sequence until the turn
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
   await publish();
   await expect.poll(() => current.innerText).toContain('Inspect build 3');
+  expect(current.querySelectorAll('[data-flower-sequence-preview]')).toHaveLength(1);
   expect(typewriter(current)).toBeUndefined();
   expect(typewriter(single())).toBeUndefined();
   settled = true;
@@ -73,16 +78,20 @@ it('shows the current tool heading on a folded published sequence until the turn
   expect(current.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('keeps thinking at the process edge and uses the folded sequence heading for its next live thought', async () => {
+it.each(['single', 'agent-goal'])('keeps thinking at the process edge and inside the folded %s sequence heading', async shape => {
   const seed = thread({ thread_id: 'thinking-owner', messages: [] });
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
   const thought = (id: string) => ({ id, ordinal: 1, turn_id: 'turn', run_id: 'run', kind: 'thinking' as const, live: true, text: `Thought ${id}`, created_at: process.created_at });
   const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first' }, item: { kind: 'thinking', text: 'Thought first', canonical_ordinal: 1 } };
   const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'first' }, tool_count: 4 };
+  const goal: ReadingNode = { ...process, key: { kind: 'item', id: 'goal-tool' }, tool: { name: 'goal_manage', status: 'success', facts: 8, goal: { operation: 'set', version: 1, applied: true } } };
+  const receipt: ReadingNode = { ...process, key: { kind: 'item', id: 'goal-receipt' }, item: { kind: 'goal', source_tool_item_id: goal.key.id, canonical_ordinal: 5 } };
+  const trailing: ReadingNode = { ...group, key: { kind: 'sequence', id: 'trailing' }, tool_count: 2 };
+  const grouped = shape === 'single' ? [group] : [goal, group, receipt, trailing];
   let stage = 0, revision: number | undefined;
   const history = () => publishedTranscript(seed, [process], 0, { leaf: `leaf-${Math.min(stage, 2)}`, current: { view_version: stage + 1, activity: 'active', turn_id: 'turn', run_id: 'run', run_progress: { phase: 'streaming' },
     items: stage === 0 ? [thought('first')] : stage >= 3 ? [thought('second')] : [] }, turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } },
-    children: new Map([['turn', stage === 0 ? [] : stage === 1 ? [first] : [group]], ['first', [first]]]) });
+    children: new Map([['turn', stage === 0 ? [] : stage === 1 ? [first] : grouped], ['first', [first]], ['trailing', []]]) });
   const current = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
   const live = liveStream(await current());
   live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'thinking', baseline_complete: true, summaries: [seed] });
@@ -148,7 +157,15 @@ it('separates single and grouped tools from surrounding prose with quiet titles'
   const boxes = rows.map(row => root.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(row.key))}"]`)!);
   for (let index = 1; index < boxes.length; index++) expect(boxes[index].getBoundingClientRect().top - boxes[index - 1].getBoundingClientRect().bottom).toBeGreaterThanOrEqual(8);
   const muted = document.createElement('span'); muted.style.color = 'var(--muted-foreground)'; boxes[0].append(muted);
-  for (const selector of ['.flower-activity-inline-title', '.flower-tool-sequence-label']) expect(getComputedStyle(root.querySelector(selector)!).color).toBe(getComputedStyle(muted).color);
+  const quiet = document.createElement('span'); quiet.style.color = 'var(--flower-activity-tool-row-quiet)'; boxes[0].append(quiet);
+  expect(getComputedStyle(quiet).color).not.toBe(getComputedStyle(muted).color);
+  for (const selector of ['.flower-activity-inline-title', '.flower-tool-sequence-label']) expect(getComputedStyle(root.querySelector(selector)!).color).toBe(getComputedStyle(quiet).color);
+});
+
+it('shows the stored token pair for a successful paged compaction', async () => {
+  const row: ReadingNode = { key: { kind: 'compaction', id: 'compressed' }, revision: 1, created_at: '2026-11-29T16:00:00Z', compaction: { phase: 'complete', status: 'compacted', tokens_before: 156000, tokens_after_estimate: 32100 } };
+  const { root } = await openPublishedProcess([row], new Map(), {});
+  await expect.poll(() => root.querySelector('.flower-compaction-divider')?.textContent).toContain('156k -> 32.1k');
 });
 
 it('follows a growing turn past its first sibling page, protects selected text and resumes read receipts at Latest', async () => {

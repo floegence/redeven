@@ -14,9 +14,10 @@ export function readingActivityGroups(rows: readonly ReadingNode[]): readonly Re
     if (connected && parts.length > 1) {
       const first = parts[0];
       const sequence = parts.find(part => part.key.kind === 'sequence');
+      const running = parts.flatMap(part => part.tool?.status === 'running' ? [{ ...part.tool, item_id: part.key.id }] : part.sequence_previews?.filter(tool => tool.status === 'running') ?? []);
       result.push({ ...first, item: undefined, tool: undefined, parts, key: sequence?.key ?? { kind: 'sequence', id: first.key.id },
         tool_count: parts.reduce((sum, part) => sum + (part.tool_count ?? Number(Boolean(part.tool))), 0),
-        failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_preview: parts.at(-1)?.sequence_preview });
+        failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : parts.at(-1)?.sequence_previews });
     } else result.push(...parts);
     parts = []; connected = false;
   }

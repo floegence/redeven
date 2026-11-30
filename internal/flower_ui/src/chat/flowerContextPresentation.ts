@@ -190,12 +190,13 @@ export function buildFlowerComposerContextIndicatorView(
   };
 }
 
-export type CompactionDisplayFacts = Pick<FlowerContextCompaction, 'status' | 'reason' | 'trigger' | 'decision' | 'error'>;
+export type CompactionDisplayFacts = Pick<FlowerContextCompaction, 'status' | 'reason' | 'trigger' | 'decision' | 'error' | 'tokens_before' | 'tokens_after_estimate'>;
 
 function compactedInputRange(compaction: CompactionDisplayFacts) {
   if (compaction.status !== 'compacted') return undefined;
-  const before = formatContextTokenCount(compaction.decision?.pressure.projected_input_tokens);
-  const after = formatContextTokenCount(compaction.decision?.after?.pressure.projected_input_tokens);
+  const decision = compaction.decision;
+  const before = formatContextTokenCount(decision ? decision.pressure.projected_input_tokens : compaction.tokens_before);
+  const after = formatContextTokenCount(decision ? decision.after?.pressure.projected_input_tokens : compaction.tokens_after_estimate);
   return before && after ? { before, after } : undefined;
 }
 

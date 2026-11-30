@@ -21,7 +21,7 @@ export function bindReadingTitle(node: HTMLElement, identity: Accessor<string>, 
     const key = createMemo(identity);
     createEffect(() => {
       const fresh = claim(key());
-      if (!enabled() || !fresh || document.hidden || !node.animate || node.closest('[inert], [hidden]')) return;
+      if (!enabled() || !fresh || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden || !node.animate || node.closest('[inert], [hidden]')) return;
       const width = node.getBoundingClientRect().width;
       if (!width) return;
       const animation = animateTitle(node, width);

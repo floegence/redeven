@@ -490,7 +490,7 @@ describe('Flower inline media', () => {
     expect(preview.title).toBe('Preview image');
     const canvas = media.querySelector<HTMLElement>('.chat-media-viewport')!;
     const actions = folder.parentElement!;
-    expect(getComputedStyle(canvas, '::before').backgroundImage).toContain('radial-gradient');
+    expect(getComputedStyle(canvas, '::before').content).toBe('none');
     expect(getComputedStyle(image).objectFit).toBe('contain');
     expect(getComputedStyle(actions).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(actions).borderWidth).toBe('0px');
@@ -499,7 +499,7 @@ describe('Flower inline media', () => {
       const bounds = button.getBoundingClientRect();
       expect(bounds.width).toBe(bounds.height);
       expect(getComputedStyle(button).borderRadius).toBe('50%');
-      expect(bounds.bottom).toBeLessThanOrEqual(image.getBoundingClientRect().top);
+      expect(bounds.top).toBeGreaterThanOrEqual(image.getBoundingClientRect().bottom - 1);
     }
     await userEvent.hover(trigger);
     await waitFor(() => getComputedStyle(folder.parentElement!).opacity === '1');
@@ -535,7 +535,7 @@ describe('Flower inline media', () => {
     await waitFor(() => image.getBoundingClientRect().width <= 390);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     expect(folder.getBoundingClientRect().right).toBeLessThanOrEqual(media.getBoundingClientRect().right);
-    expect(preview.getBoundingClientRect().bottom).toBeLessThanOrEqual(image.getBoundingClientRect().top);
+    expect(preview.getBoundingClientRect().top).toBeGreaterThanOrEqual(image.getBoundingClientRect().bottom - 1);
   });
 
   it('opens a local HTML file in the existing floating preview and distinguishes expansion states', async () => {
@@ -627,6 +627,9 @@ describe('Flower inline media', () => {
     }
     const expectAligned = () => {
       const column = runtime.querySelector('.flower-composer')!.getBoundingClientRect();
+      const viewport = image.closest<HTMLElement>('.chat-media-viewport')!;
+      expect(getComputedStyle(viewport, '::before').content).toBe('none');
+      expect(Math.abs(viewport.clientHeight - image.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
       for (const frame of [preview, image.closest('.chat-media')!]) {
         const rect = frame.getBoundingClientRect();
         expect(rect.left).toBeCloseTo(column.left, 0);
@@ -637,7 +640,7 @@ describe('Flower inline media', () => {
       const pixels = image.getBoundingClientRect();
       expect(Math.abs(pixels.width - image.naturalWidth * scale)).toBeLessThan(1);
       expect(Math.abs(pixels.height - image.naturalHeight * scale)).toBeLessThan(1);
-      expect(pixels.left + pixels.width / 2).toBeCloseTo(slot.left + slot.width / 2, 0);
+      expect(pixels.left).toBeCloseTo(slot.left, 0);
       expect(pixels.top + pixels.height / 2).toBeCloseTo(slot.top + slot.height / 2, 0);
     };
     expectAligned();

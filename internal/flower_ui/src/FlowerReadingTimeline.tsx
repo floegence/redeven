@@ -6,6 +6,7 @@ import type { FlowerSurfaceCopy } from './copy';
 import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
 import { flowerDurationParts } from './flowerTurnPresentation';
 import { readingActivityGroups, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { FlowerKeyedList } from './FlowerKeyedList';
 
 type Document = ReturnType<typeof createFlowerReadingDocument>;
 const activityRow = (row: ReadingNode) => row.tool || row.key.kind === 'sequence' || row.item?.kind === 'thinking' ? '' : undefined;
@@ -193,24 +194,30 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
         : (expanded() ? props.copy.turnProcess.collapse : props.copy.turnProcess.expand);
       const preview = createMemo(() => {
         const source = row(), active = props.activeExecution;
-        if (!expanded() && sequence && props.renderToolPreview && active && source.turn_id === active.turn_id && source.run_id === active.run_id) return source.sequence_preview;
+        if (!expanded() && sequence && props.renderToolPreview && active && source.turn_id === active.turn_id && source.run_id === active.run_id) return source.sequence_previews;
       });
-      const thinking = () => sequence && !expanded() && props.thinkingTail?.parent.kind === 'sequence' && props.thinkingTail.parent.id === key.id ? props.thinkingTail : undefined;
+      const thinking = () => {
+        const draft = props.thinkingTail;
+        if (!sequence || expanded() || draft?.parent.kind !== 'sequence') return;
+        if (key.id === draft.parent.id || row().parts?.some(part => part.key.kind === 'sequence' && part.key.id === draft.parent.id)) return draft;
+      };
       return <div ref={props.trackRow} data-flower-reading-node={id} data-flower-reading-activity={sequence ? '' : undefined} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
         <div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
-            aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={preview() || thinking() ? undefined : `${action()}: ${label()}`}
+            aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={preview()?.length || thinking() ? undefined : `${action()}: ${label()}`}
             onClick={event => toggle(event.currentTarget)}>
             <Show when={sequence} fallback={<><span class="flower-turn-header-label"><span class="flower-turn-header-details">{label()}</span></span><ChevronRight class="flower-turn-summary-chevron" aria-hidden="true" /></>}>
               <Show when={expanded()}><span class="flower-tool-sequence-rail" aria-hidden="true" /></Show>
-              <span class="flower-tool-sequence-summary" data-preview={thinking() ? 'active' : preview() ? preview()!.status === 'running' ? 'active' : 'recent' : undefined}>
-                <Show when={thinking()} fallback={
-                <Show when={preview()} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
+              <span class="flower-tool-sequence-summary" data-preview={thinking() || preview()?.some(tool => tool.status === 'running') ? 'active' : preview()?.length ? 'recent' : undefined}>
+                <Show when={thinking() || preview()?.length} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
                 <span class="flower-tool-sequence-label"><span>{row().tool_count ? props.copy.turnProcess.toolCalls(row().tool_count!) : props.copy.turnProcess.continuousTools}</span>
                   <Show when={row().failure_count}>{count => <span class="flower-tool-sequence-failures">{props.copy.turnProcess.failedCalls(count())}</span>}</Show>
-                </span></>}>{heading => <><span class="flower-visually-hidden">{action()}: </span>
-                  <span class="flower-tool-sequence-current"><span class="flower-tool-sequence-preview" data-flower-sequence-preview={heading().item_id}>{props.renderToolPreview!(heading)}</span></span>
-                </>}</Show>}>{draft => <><span class="flower-visually-hidden">{action()}: </span><span class="flower-tool-sequence-current"><span class="flower-tool-sequence-preview" data-flower-sequence-preview={draft().previewID}>{draft().heading()}</span></span></>}</Show>
+                </span></>}><span class="flower-visually-hidden">{action()}: </span><span class="flower-tool-sequence-current">
+                  <FlowerKeyedList each={preview()?.filter(tool => !thinking() || tool.status === 'running') ?? []} identity={tool => tool.item_id}>{heading =>
+                    <span class="flower-tool-sequence-preview" data-flower-sequence-preview={heading().item_id}>{props.renderToolPreview!(heading)}</span>}
+                  </FlowerKeyedList>
+                  <Show when={thinking()}>{draft => <span class="flower-tool-sequence-preview" data-flower-sequence-preview={draft().previewID}>{draft().heading()}</span>}</Show>
+                </span></Show>
                 <ChevronRight class="flower-tool-sequence-chevron" aria-hidden="true" />
               </span>
             </Show>

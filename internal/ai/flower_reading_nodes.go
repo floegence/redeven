@@ -123,18 +123,18 @@ type flowerNodeMessage struct {
 }
 
 type flowerNode struct {
-	SequencePreview *flruntime.ThreadReadingToolPreview     `json:"sequence_preview,omitempty"`
-	Key             flruntime.ThreadReadingKey              `json:"key"`
-	Revision        int64                                   `json:"revision"`
-	CreatedAt       time.Time                               `json:"created_at"`
-	TurnID          identity.TurnID                         `json:"turn_id,omitempty"`
-	RunID           identity.RunID                          `json:"run_id,omitempty"`
-	ToolCount       int                                     `json:"tool_count,omitempty"`
-	FailureCount    int                                     `json:"failure_count,omitempty"`
-	Item            *flowerNodeMessage                      `json:"item,omitempty"`
-	Tool            *flruntime.ThreadReadingTool            `json:"tool,omitempty"`
-	Receipt         *flruntime.ParentEvent                  `json:"receipt,omitempty"`
-	Compaction      *flruntime.ThreadReadingCompactionFacts `json:"compaction,omitempty"`
+	SequencePreviews []flruntime.ThreadReadingToolPreview    `json:"sequence_previews,omitempty"`
+	Key              flruntime.ThreadReadingKey              `json:"key"`
+	Revision         int64                                   `json:"revision"`
+	CreatedAt        time.Time                               `json:"created_at"`
+	TurnID           identity.TurnID                         `json:"turn_id,omitempty"`
+	RunID            identity.RunID                          `json:"run_id,omitempty"`
+	ToolCount        int                                     `json:"tool_count,omitempty"`
+	FailureCount     int                                     `json:"failure_count,omitempty"`
+	Item             *flowerNodeMessage                      `json:"item,omitempty"`
+	Tool             *flruntime.ThreadReadingTool            `json:"tool,omitempty"`
+	Receipt          *flruntime.ParentEvent                  `json:"receipt,omitempty"`
+	Compaction       *flruntime.ThreadReadingCompactionFacts `json:"compaction,omitempty"`
 }
 
 type flowerNodePage struct {
@@ -160,7 +160,7 @@ func projectFlowerNodeDetails(value flruntime.ThreadReadingMessageDetails, threa
 func projectFlowerNodePage(source flruntime.ThreadReadingPage) flowerNodePage {
 	out := flowerNodePage{ThreadID: source.ThreadID, LeafID: source.LeafID, Generation: source.Generation, Parent: source.Parent, Turns: source.Turns, Next: source.Next, Nodes: make([]flowerNode, len(source.Nodes))}
 	for index, row := range source.Nodes {
-		node := flowerNode{Key: row.Key, Revision: row.Revision, CreatedAt: row.CreatedAt, TurnID: row.TurnID, RunID: row.RunID, ToolCount: row.ToolCount, FailureCount: row.FailureCount, Tool: row.Tool, SequencePreview: row.SequencePreview, Receipt: row.Receipt, Compaction: row.Compaction}
+		node := flowerNode{Key: row.Key, Revision: row.Revision, CreatedAt: row.CreatedAt, TurnID: row.TurnID, RunID: row.RunID, ToolCount: row.ToolCount, FailureCount: row.FailureCount, Tool: row.Tool, SequencePreviews: row.SequencePreviews, Receipt: row.Receipt, Compaction: row.Compaction}
 		if message := row.Item; message != nil {
 			node.Item = &flowerNodeMessage{flowerNodeDetails: projectFlowerNodeDetails(message.ThreadReadingMessageDetails, source.ThreadID, row.TurnID), SourceToolItemID: message.SourceToolItemID, Kind: message.Kind, CanonicalOrdinal: message.CanonicalOrdinal, Final: message.Final, Text: message.Text, Body: message.Body, Deferred: message.Deferred, OutputStartedAt: message.OutputStartedAt, OutputEndedAt: message.OutputEndedAt}
 		}
