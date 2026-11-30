@@ -6025,6 +6025,7 @@
         "completed": "Завершено",
         "failedShort": "Ошибка",
         "interruptedShort": "Прервано",
+        "stopSource": { "user_stop": "Остановлено пользователем", "runtime_shutdown": "Среда выполнения завершила работу", "execution_context": "Контекст выполнения завершён", "thread_delete": "Чат удалён", "snapshot_restore": "Восстановлена резервная копия", "unknown": "Причина остановки не записана" },
         "elapsed": "Прошло: {duration}",
         "total": "Всего: {duration}",
         "timingDetail": "Обработка: {work} · Ожидание: {waiting}",

@@ -972,6 +972,7 @@
         "completed": "Concluído",
         "failedShort": "Falhou",
         "interruptedShort": "Interrompido",
+        "stopSource": { "user_stop": "Interrompido pelo usuário", "runtime_shutdown": "Ambiente de execução encerrado", "execution_context": "Contexto de execução encerrado", "thread_delete": "Conversa excluída", "snapshot_restore": "Backup restaurado", "unknown": "Motivo da interrupção não registrado" },
         "elapsed": "Decorrido: {duration}",
         "total": "Total: {duration}",
         "timingDetail": "Processamento: {work} · Espera: {waiting}",

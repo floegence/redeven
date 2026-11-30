@@ -972,6 +972,7 @@
         "completed": "已完成",
         "failedShort": "未完成",
         "interruptedShort": "已中断",
+        "stopSource": { "user_stop": "用户已停止本轮", "runtime_shutdown": "运行时关闭", "execution_context": "执行上下文已结束", "thread_delete": "对话已删除", "snapshot_restore": "已恢复备份", "unknown": "未记录停止原因" },
         "elapsed": "已过 {duration}",
         "total": "总计 {duration}",
         "timingDetail": "处理：{work} · 等待：{waiting}",

@@ -14,6 +14,7 @@ import { reasoningControlEnUS, type ReasoningControlCopy } from './i18n/reasonin
 import { modelCatalogCopy, type ModelCatalogCopy } from './settings/modelCatalogCopy';
 import type { FilesystemPickerCopy } from './filePicker/filesystemPicker';
 import { filesystemPickerEnUS } from './i18n/filesystemPickerMessages';
+import { flowerSurfaceEnUS } from './i18n/flowerSurfaceMessages';
 import type { FlowerActivityApprovalState, FlowerContextCategory, FlowerPermissionType, FlowerProviderType, FlowerThreadStatus } from './contracts/flowerSurfaceContracts';
 import type { FlowerProviderModelNoteKey } from './settings/providerModelNotes';
 import { localizedFlowerProviderModelNote } from './settings/providerModelNotes';
@@ -41,6 +42,7 @@ export type FlowerTurnProcessCopy = Readonly<{
   completed: string;
   failedShort: string;
   interruptedShort: string;
+  stopSource: Readonly<Record<keyof typeof flowerSurfaceEnUS.chat.turnProcess.stopSource, string>>;
   elapsed: (duration: string) => string;
   total: (duration: string) => string;
   timingDetail: (work: string, waiting: string) => string;
@@ -1350,6 +1352,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       completed: 'Completed',
       failedShort: 'Failed',
       interruptedShort: 'Interrupted',
+      stopSource: flowerSurfaceEnUS.chat.turnProcess.stopSource,
       elapsed: duration => 'Elapsed ' + duration,
       total: duration => 'Total ' + duration,
       timingDetail: (work, waiting) => 'Processing: ' + work + ' · Waiting: ' + waiting,

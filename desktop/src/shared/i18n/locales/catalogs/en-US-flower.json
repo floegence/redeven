@@ -704,6 +704,7 @@
       "completed": "Completed",
       "failedShort": "Failed",
       "interruptedShort": "Interrupted",
+      "stopSource": { "user_stop": "Stopped by user", "runtime_shutdown": "Runtime shut down", "execution_context": "Execution context ended", "thread_delete": "Conversation deleted", "snapshot_restore": "Backup restored", "unknown": "Stop reason not recorded" },
       "elapsed": "Elapsed {duration}",
       "total": "Total {duration}",
       "timingDetail": "Processing: {work} · Waiting: {waiting}",

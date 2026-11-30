@@ -140,8 +140,11 @@ function SiblingList(props: Props & { parent: ReadingKey }) {
         const source = row();
         const facts = turn();
         const copy = props.copy.turnProcess;
+        const cause = facts?.cancellation_source;
+        const stopped = cause && Object.hasOwn(copy.stopSource, cause)
+          ? copy.stopSource[cause as keyof typeof copy.stopSource] : `${copy.cancelled} · ${copy.stopSource.unknown}`;
         const status = !facts || !facts.outcome ? copy.inProgress : facts.outcome === 'failed' ? copy.failedShort
-          : facts.outcome === 'cancelled' ? copy.cancelled : facts.outcome === 'interrupted' ? copy.interruptedShort : copy.completed;
+          : facts.outcome === 'cancelled' ? stopped : facts.outcome === 'interrupted' ? copy.interruptedShort : copy.completed;
         return [sequence ? copy.continuousTools : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', source.tool_count ? copy.toolCalls(source.tool_count) : '',
           source.failure_count ? copy.failedCalls(source.failure_count) : ''].filter(Boolean).join(' · ');
       });

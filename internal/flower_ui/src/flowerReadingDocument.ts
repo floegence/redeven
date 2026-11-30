@@ -12,7 +12,8 @@ export type ReadingNode = Readonly<{
     canonical_ordinal: number; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
     final?: boolean; deferred?: Readonly<{ sha256: string; sources?: number; attachments?: number; references?: number; context?: number; interaction?: boolean; goal?: boolean; steering?: boolean }>;
   }>;
-  tool?: Readonly<{ name: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string }>;
+  tool?: Readonly<{ name: string; label?: string; description?: string; builtin?: string; status?: string; facts?: number; renderer?: string; action?: string; operation?: string;
+    goal?: Readonly<{ operation: 'review' | 'set' | 'delete'; applied: boolean; version: number; outcome?: 'continue' | 'blocked' | 'completed' }> }>;
   receipt?: FlowerParentEvent;
   compaction?: Readonly<{ step?: number; phase: string; status: 'running' | 'compacted' | 'failed' | 'cancelled' | 'noop'; tokens_before?: number; tokens_after_estimate?: number }>;
 }>;
@@ -20,7 +21,7 @@ export type ReadingCursor = Readonly<{ thread_id: string; generation: number; pa
 export type ReadingRequest = Readonly<{
   parent: ReadingKey; generation?: number; direction: 'before' | 'after'; cursor?: ReadingCursor; start_at?: ReadingKey; limit: number;
 }>;
-export type ReadingTurn = Omit<FlowerRuntimeTurn, 'turn_id' | 'final_item_ids' | 'intermediate_item_ids' | 'final_boundary_complete'> & Readonly<{ final_boundary_complete?: boolean }>;
+export type ReadingTurn = Omit<FlowerRuntimeTurn, 'turn_id' | 'final_item_ids' | 'intermediate_item_ids' | 'final_boundary_complete'> & Readonly<{ final_boundary_complete?: boolean; cancellation_source?: string }>;
 export type ReadingDetailsRequest = Readonly<{ parent: ReadingKey; item_id: string; generation: number; revision: number; sha256: string }>;
 export type ReadingDetails = Pick<NonNullable<ReadingNode['item']>, 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'context'>;
 export type ReadingLocation = Readonly<{ thread_id: string; generation: number; key: ReadingKey; ancestors: readonly ReadingKey[] }>;

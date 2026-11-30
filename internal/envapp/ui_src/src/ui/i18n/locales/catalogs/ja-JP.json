@@ -5922,6 +5922,7 @@
         "completed": "完了",
         "failedShort": "失敗",
         "interruptedShort": "中断",
+        "stopSource": { "user_stop": "ユーザーが停止", "runtime_shutdown": "ランタイムが終了", "execution_context": "実行コンテキストが終了", "thread_delete": "会話を削除", "snapshot_restore": "バックアップを復元", "unknown": "停止理由の記録なし" },
         "elapsed": "経過 {duration}",
         "total": "合計 {duration}",
         "timingDetail": "処理：{work} · 待機：{waiting}",

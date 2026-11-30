@@ -972,6 +972,7 @@
         "completed": "완료",
         "failedShort": "실패",
         "interruptedShort": "중단됨",
+        "stopSource": { "user_stop": "사용자가 중지함", "runtime_shutdown": "런타임 종료", "execution_context": "실행 컨텍스트 종료", "thread_delete": "대화 삭제됨", "snapshot_restore": "백업 복원됨", "unknown": "중지 사유가 기록되지 않음" },
         "elapsed": "경과 {duration}",
         "total": "총 {duration}",
         "timingDetail": "처리: {work} · 대기: {waiting}",

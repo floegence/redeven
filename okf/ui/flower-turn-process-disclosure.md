@@ -25,6 +25,8 @@ Admission displays noninteractive preparing/running/retrying/finalizing/waiting 
 
 Paged history uses the same disclosure geometry as the live timeline. Opening a turn rotates its chevron from right to down once. A closed tool sequence shows one heading row; opening it indents its members without indenting the conclusion. Check both narrow and wide layouts through expansion and collapse.
 
+Each historical turn has one disclosure and one elapsed time. Its children retain journal order across tool sequences, individual stopped calls and compactions. A canceled turn shows the recorded reason for the corresponding run. When the source is missing, the label says so. Tool rows use the recorded label and description. A Goal review shows its recorded disposition in the collapsed row and reads the goal text and evidence on expansion.
+
 Following Latest inside the current execution reads the newest page of its open process on publication. Match both the turn and the run. A paused reader keeps their page. Manual expansion of a historical process starts at its first page. Each client owns those choices. Presented, complete assistant prose advances the global read receipt.
 
 Place after loaded request or before first response regardless of membership; prepend moves the same header with focus/choice. Engine owns cross-run supersession; Goals are turn-owned, finals run-owned. Preserve confirmed prefix and replace overlapping classification without history reads. Order by canonical Path, not timestamps.

@@ -5,6 +5,8 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { adapter, disposeRenderedSurface, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import { readingRoot } from '../../../../flower_ui/src/flowerReadingDocument';
 let warningSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   warningSpy = vi.spyOn(console, 'warn');
@@ -174,16 +176,50 @@ describe('field-backed activity in the product surface', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('shows the correct collapsed Goal disposition and reads text only when expanded', async () => {
+  it('keeps the public description visible on each collapsed published tool', async () => {
+    const seed = thread({ thread_id: 'tool-headings', messages: [] });
+    const tools = [
+      { name: 'terminal_exec', renderer: 'terminal', label: 'Run command', description: 'Check the database format' },
+      { name: 'terminal_exec', renderer: 'terminal', label: 'Run command', description: 'Verify the restored thread' },
+      { name: 'read_file', renderer: 'structured', label: 'settings.json', description: 'Read the selected profile' },
+      { name: 'apply_patch', renderer: 'patch', label: 'Edit settings', description: 'Adjust the default profile' },
+      { name: 'inspect', renderer: 'structured', label: 'Inspect', description: 'Inspect the saved reading position' },
+    ];
+    const history = publishedTranscript(seed, tools.map((tool, index) => ({ key: { kind: 'item', id: `tool:turn:${index}` },
+      turn_id: 'turn', run_id: 'run', created_at: '2026-11-29T00:00:00Z', revision: 1, tool: { ...tool, status: 'success' } })), 0);
+    const loadActivityStructure = vi.fn<NonNullable<FlowerSurfaceAdapter['loadActivityStructure']>>(async () => { throw new Error('Unexpected detail read'); });
+    const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed], loadActivityStructure },
+      { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+    await waitFor(() => root.querySelectorAll('[data-flower-activity-item-id]').length === tools.length);
+    for (const [index, tool] of tools.entries()) {
+      const row = root.querySelector<HTMLElement>(`[data-flower-activity-item-id="tool:turn:${index}"]`)!;
+      row.scrollIntoView({ block: 'nearest' });
+      await waitFor(() => row.innerText.includes(tool.description));
+      expect(row.innerText.split(tool.description), tool.name).toHaveLength(2);
+      expect(row.querySelector('[aria-expanded="true"]')).toBeNull();
+    }
+    expect(loadActivityStructure).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['paged', 'continue', 'Goal not yet complete'], ['paged', 'blocked', 'Goal blocked'], ['paged', 'completed', 'Goal checked'],
+    ['live', 'continue', 'Goal not yet complete'], ['live', 'blocked', 'Goal blocked'], ['live', 'completed', 'Goal checked'],
+  ] as const)('shows the %s %s Goal disposition and reads text only when expanded', async (source, outcome, heading) => {
     await page.viewport(1280, 900);
     const seed = thread({ thread_id: 'goal-fields', title: 'Goal review', messages: [] });
-    const goal = { operation: 'review', applied: false, version: 3, outcome: 'continue' };
-    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, items: [{
+    const goal = { operation: 'review' as const, applied: outcome !== 'continue', version: 3, outcome };
+    const live: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, items: [{
       id: 'tool:turn:goal', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
       activity: { item_id: 'goal', tool_id: 'goal', tool_name: 'goal', kind: 'tool', status: 'success', severity: 'normal' },
-      activity_summary: { version: 'v1', label: 'Goal', renderer: 'structured', values: { '/payload/goal': goal },
-        fields: [{ path: '/payload/goal', kind: 'object', count: 6 }] },
+      activity_summary: { version: 'v1', label: 'Goal', renderer: 'structured', values: { '/payload/goal': goal }, fields: [{ path: '/payload/goal', kind: 'object', count: 6 }] },
     }] };
+    const history = source === 'live' ? { loadHistory: async () => ({ current: live, thread: applyFlowerRuntimeCurrentView(seed, live) }) } : publishedTranscript(seed, [{ key: { kind: 'item', id: 'tool:turn:goal' }, turn_id: 'turn', run_id: 'run', revision: 7,
+      created_at: '2026-11-29T19:00:00Z', tool: { name: 'goal', builtin: 'goal', status: 'success', renderer: 'structured', goal } }], 0);
+    const reading = source === 'paged' ? { generation: 1, revision: 7, parent: readingRoot } : undefined;
+    const loadActivityStructure = vi.fn<NonNullable<FlowerSurfaceAdapter['loadActivityStructure']>>(async (_thread, input) => ({
+      thread_id: seed.thread_id, item_id: input.item_id, turn_id: 'turn', run_id: 'run', tool_call_id: 'goal', version: 'v1',
+      field: { path: '/payload', kind: 'object', count: 1 }, children: [{ path: '/payload/goal', kind: 'object', count: 6 }], next: 1, has_more: false,
+    }));
     const values = { text: 'Complete the bounded reading implementation.', evidence: 'The final qualification remains open.' };
     const loadActivityValue = vi.fn<NonNullable<FlowerSurfaceAdapter['loadActivityValue']>>(async (_thread, input) => ({
       thread_id: seed.thread_id, item_id: input.item_id, turn_id: 'turn', run_id: 'run', path: input.path, value: goal,
@@ -195,19 +231,23 @@ describe('field-backed activity in the product surface', () => {
       return { thread_id: seed.thread_id, path: input.path, source_id: input.source_id, run_id: 'run', bytes: raw.length,
         offset_bytes: input.offset_bytes, text: new TextDecoder().decode(raw.slice(input.offset_bytes, input.offset_bytes + input.limit_bytes!)) };
     });
-    const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], loadActivityValue, loadActivityField,
-      loadHistory: async () => ({ current, thread: applyFlowerRuntimeCurrentView(seed, current) }),
+    const root = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed], loadActivityStructure, loadActivityValue, loadActivityField,
     }, { focusThreadRequest: { request_id: 'open-goal', thread_id: seed.thread_id } });
     root.style.height = '780px';
-    await waitFor(() => root.querySelector('[data-flower-activity-item-id="goal"]')?.textContent?.includes('Goal not yet complete') === true);
+    const row = () => root.querySelector(`[data-flower-activity-item-id="${source === 'paged' ? 'tool:turn:goal' : 'goal'}"]`);
+    await waitFor(() => row()?.textContent?.includes(heading) === true);
+    expect(loadActivityStructure).not.toHaveBeenCalled();
     expect(loadActivityValue).not.toHaveBeenCalled();
     expect(loadActivityField).not.toHaveBeenCalled();
-    const toggle = root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="goal"] [data-flower-disclosure-trigger]')!;
+    const toggle = row()!.querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
     expect(toggle).not.toBeNull();
     toggle.click();
     await waitFor(() => root.querySelector('.flower-goal-review-body')?.textContent?.includes(values.evidence) === true);
     expect(root.querySelector('.flower-goal-review-body')?.textContent).toContain(values.text);
     expect(loadActivityValue).toHaveBeenCalledTimes(1);
+    expect(loadActivityStructure.mock.calls.map(([, request]) => request.reading)).toEqual(source === 'paged' ? [reading] : []);
+    expect(loadActivityValue.mock.calls[0][1].reading).toEqual(reading);
+    expect(loadActivityField.mock.calls.map(([, request]) => request.reading)).toEqual([reading, reading]);
     expect(loadActivityField.mock.calls.every(([, request]) => request.path.startsWith('/payload/goal/'))).toBe(true);
     toggle.click();
     const count = loadActivityField.mock.calls.length;

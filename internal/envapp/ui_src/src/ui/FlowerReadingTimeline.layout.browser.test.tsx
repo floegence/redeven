@@ -9,6 +9,42 @@ import { FlowerReadingTimeline } from '../../../../flower_ui/src/FlowerReadingTi
 import { createFlowerReadingDocument, readingRoot, type ReadingKey } from '../../../../flower_ui/src/flowerReadingDocument';
 import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
 
+it('shows one turn disclosure across compactions and standalone tools in a cancelled execution', async () => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const [revision, notify] = createSignal(0);
+  const created = '2026-11-29T00:00:00Z';
+  const counts = [18, 273, 177, 106, 15];
+  const separators: ReadingKey['kind'][] = ['compaction', 'compaction', 'item', 'item'];
+  const requests: ReadingKey[] = [];
+  const model = createFlowerReadingDocument('segments', async ({ parent }) => {
+    requests.push(parent);
+    const common = { created_at: created, revision: 1, turn_id: 'turn', run_id: 'run' };
+    const nodes = !parent.kind ? [{ ...common, key: { kind: 'process' as const, id: 'turn' }, tool_count: 591 }] : counts.flatMap((count, index) => {
+      return [{ ...common, key: { kind: 'sequence' as const, id: `segment-${index}` }, tool_count: count },
+        ...(index < separators.length ? [{ ...common, key: { kind: separators[index], id: `boundary-${index}` } }] : [])];
+    });
+    return { thread_id: 'segments', parent, generation: 1, leaf_id: 'leaf', nodes,
+      turns: { turn: { run_id: 'run', started_at: created, ended_at: '2026-11-29T00:57:38Z', outcome: 'cancelled', cancellation_source: 'user_stop', elapsed_ms: 3458000, waiting_ms: 0, work_duration_ms: 3458000 } } };
+  }, () => notify(value => value + 1));
+  const scroll = createFlowerScrollTailController({ requestAnimationFrame: callback => window.requestAnimationFrame(callback),
+    cancelAnimationFrame: handle => window.cancelAnimationFrame(handle), reducedMotionPreferred: () => true });
+  const dispose = render(() => <FlowerReadingTimeline document={model} revision={revision} scroll={scroll} copy={DEFAULT_FLOWER_SURFACE_COPY.chat}
+    renderNode={(_parent, row) => <span>{row().key.id}</span>} />, mount);
+  try {
+    await model.read(readingRoot, 'before');
+    expect(mount.querySelectorAll('.flower-turn-summary-button')).toHaveLength(1);
+    expect(mount.textContent!.match(/57 minutes/g)).toHaveLength(1);
+    expect(requests).toEqual([readingRoot]);
+    const button = mount.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+    expect(button.textContent).toContain(DEFAULT_FLOWER_SURFACE_COPY.chat.turnProcess.stopSource.user_stop);
+    button.click();
+    await expect.poll(() => mount.querySelectorAll('.flower-tool-sequence-toggle').length).toBe(5);
+    expect(mount.textContent!.match(/57 minutes/g)).toHaveLength(1);
+    expect([...mount.querySelectorAll('.flower-tool-sequence-toggle')].every(toggle => toggle.getAttribute('aria-expanded') === 'false')).toBe(true);
+    expect(requests).toEqual([readingRoot, { kind: 'process', id: 'turn' }]);
+  } finally { dispose(); scroll.dispose(); model.dispose(); mount.remove(); }
+});
+
 it.each([320, 1280])('keeps paged turn and tool disclosures aligned through each click at %ipx', async width => {
   await page.viewport(width, 720);
   const mount = document.body.appendChild(document.createElement('div'));
