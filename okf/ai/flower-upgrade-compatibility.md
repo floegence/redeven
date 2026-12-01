@@ -11,9 +11,9 @@ Immutable fixtures come from locked released Redeven writers; current tests copy
 
 Floret owns the run that completed a reply. Late tool completion does not change it. Current and historical `final_response_ownership` reasons use the consistency message without the storage retry action; ordinary storage failures remain distinct.
 
-An explicit Retry uses the failed turn's savepoint, even when its parent is another turn's passive receipt. Flower checks source execution authority before Retry, and a successful admission requires a durable new turn. Floret v7.131.2 keeps the original failure visible in the selected history window after Retry. Its details still require authorization for the exact turn and run. Floret logical format 19 fences older runtimes; downgrade only with a consistent pre-upgrade backup.
-
 # Contract
+
+An explicit Retry uses the failed turn's savepoint, even when its parent is another turn's passive receipt. Flower checks source execution authority before Retry, and a successful admission requires a durable new turn. Floret v7.131.2 keeps the original failure visible in the selected history window after Retry. Its details still require authorization for the exact turn and run. Floret logical format 19 fences older runtimes; downgrade only with a consistent pre-upgrade backup.
 
 The compatibility baseline is Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a` with published Floret `v7.5.0`.
 
