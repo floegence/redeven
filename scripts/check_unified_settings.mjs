@@ -57,7 +57,9 @@ assert.match(settings, /<FlowerExtensionsSurface presentation="embedded"/);
 assert.doesNotMatch(settings, /onBack=\{\(\) => props\.session\.close/);
 // IMPORTANT: Plugin management is an independent feature, not configuration.
 // Only exact installed/author connection editors belong in Settings.
-assert.match(shell, /<PluginPageViewport page="center"/);
+const pluginViewport = shell.match(/<PluginPageViewport\b[\s\S]*?<\/PluginPageViewport>/)?.[0] ?? '';
+assert.match(pluginViewport, /data-redeven-plugin-center-page\b[^>]*data-page-visible=\{pluginCenterOpen\(\)\}/);
+assert.match(pluginViewport, /\{renderPluginCenter\(\)\}/);
 assert.doesNotMatch(shell, /PluginCenterDrawer/);
 const pluginCenterOpen = shell.slice(shell.indexOf('const openPluginCenter ='), shell.indexOf('const openPluginCenter =') + 1000);
 assert.doesNotMatch(pluginCenterOpen, /openSettings\(['"]plugins/);
@@ -75,7 +77,7 @@ for (const [file, fragment] of [
  ['internal/envapp/ui_src/src/ui/pages/EnvContainersPage.tsx', "openSettings('containers'"],
  ['internal/envapp/ui_src/src/ui/pages/RemoteDesktopPanel.tsx', "openSettings('applications'"],
  ['internal/envapp/ui_src/src/ui/pages/EnvHostApplicationsPage.tsx', '<ApplicationPictureSettings'],
- ['internal/envapp/ui_src/src/ui/plugins/PluginCreationWorkspace.tsx', 'pluginAuthorSettingsResource'],
+ ['internal/envapp/ui_src/src/ui/plugins/PluginSettingsPanel.tsx', 'choose(pluginAuthorSettingsResource({ draftID: row.draft.id, workspaceID: row.draft.workspace_id!, pluginInstanceID: data()!.pluginInstanceID }))'],
 ]) assert.ok(read(file).includes(fragment), file + ': canonical settings route missing');
 assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/widgets/TerminalPanel.tsx'), /<TerminalSettingsDialog/);
 assert.doesNotMatch(read('internal/envapp/ui_src/src/ui/pages/EnvContainersPage.tsx'), /setServiceConfigurationDrafts/);
