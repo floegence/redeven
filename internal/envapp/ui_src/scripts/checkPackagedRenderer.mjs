@@ -472,7 +472,7 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
       if (accessReady && requestURL.pathname === '/_redeven_proxy/api/ui-cache-scope') {
         jsonResponse(response,{ok:true,data:{scope_id:'c'.repeat(64)}}); return;
       }
-      if (accessReady && requestURL.pathname === '/_redeven_proxy/api/personal-ui') {
+      if (accessReady && /^\/_redeven_proxy\/api\/personal-ui(?:\/client\/(?:environment|[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}))?$/.test(requestURL.pathname)) {
         if (request.method === 'PUT') {
           const {section,revision,value}=await readJSONRequest(request);
           if ((personalUI[section]?.revision ?? 0)!==revision) { response.writeHead(409); response.end(); return; }
