@@ -15,10 +15,10 @@ func limitSharedHistoryView(view *flruntime.ThreadView) {
 }
 
 func limitSharedThreadMetadata(view *ThreadView, writable bool) {
-	view.WorkingDir, view.ProjectDir = "", ""
 	view.QueuedTurns, view.WaitingPrompt, view.StopScope, view.Subagents = nil, nil, nil, nil
 	view.QueuedTurnCount, view.ApprovalPendingCount, view.ApprovalPending = 0, 0, nil
 	if !writable {
+		view.WorkingDir, view.ProjectDir = "", ""
 		view.ReadOnlyReason = "workspace_history_only"
 	}
 }

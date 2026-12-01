@@ -291,6 +291,7 @@ func TestOrdinaryWorkspaceCatalogAcrossEntrySessions(t *testing.T) {
 	cloud.EndpointID, cloud.NamespacePublicID, cloud.CloudBinding = cfg.EnvironmentID, association.NamespacePublicID, association.Binding.BindingFence
 	cloud.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: association.PublicKeyB64u, Lifetime: t.Context()}
 	members := []*session.Meta{&direct, &gateway, &cloud}
+	project := t.TempDir()
 	ids := make([]string, 0, len(members))
 	want := map[string]string{}
 	check := func() {
@@ -302,6 +303,13 @@ func TestOrdinaryWorkspaceCatalogAcrossEntrySessions(t *testing.T) {
 			}
 			seen := map[string]bool{}
 			for _, row := range list.Threads {
+				if row.ProjectDir != project || row.WorkingDir != project {
+					t.Fatalf("%s lost directory grouping: project %q, working %q, want %q", member.ChannelID, row.ProjectDir, row.WorkingDir, project)
+				}
+				history, err := svc.GetFlowerThreadHistory(t.Context(), member, row.ThreadID, FlowerHistoryRequest{})
+				if err != nil || history.Thread.ProjectDir != project || history.Thread.WorkingDir != project {
+					t.Fatalf("%s lost the opened thread directory: %v", member.ChannelID, err)
+				}
 				if title, ok := want[row.ThreadID]; !ok || title != row.Title || seen[row.ThreadID] {
 					t.Fatalf("%s: unexpected conversation %s %q", member.ChannelID, row.ThreadID, row.Title)
 				}
@@ -311,13 +319,52 @@ func TestOrdinaryWorkspaceCatalogAcrossEntrySessions(t *testing.T) {
 	}
 	check()
 	for _, member := range members {
-		row, err := svc.CreateThread(t.Context(), member, member.ChannelID, "", "", "")
+		row, err := svc.CreateThread(t.Context(), member, member.ChannelID, "", "", project)
 		if err != nil {
 			t.Fatal(err)
 		}
 		ids = append(ids, row.ThreadID)
 		want[row.ThreadID] = member.ChannelID
 		check()
+	}
+	viewer := cloud
+	viewer.CanWrite, viewer.CanExecute = false, false
+	readOnly, err := svc.GetThreadSummary(t.Context(), &viewer, ids[0])
+	if err != nil || readOnly == nil || readOnly.WorkingDir != "" || readOnly.ProjectDir != "" || readOnly.ReadOnlyReason != "workspace_history_only" {
+		t.Fatalf("unexpected history-only directory metadata: %+v %v", readOnly, err)
+	}
+	for _, subscriber := range []*session.Meta{&cloud, &viewer} {
+		stream, err := svc.SubscribeFlowerLiveStream(t.Context(), subscriber, FlowerLiveStreamRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		func() {
+			defer stream.Close()
+			wantPath := project
+			if !subscriber.CanWrite {
+				wantPath = ""
+			}
+			await := func(title string) {
+				t.Helper()
+				for {
+					for _, row := range flowerBackpressureEnvelope(t, stream).Summaries {
+						if row.ThreadID == ids[0] && row.Title == title {
+							if row.ProjectDir != wantPath || row.WorkingDir != wantPath {
+								t.Fatalf("live directories for %q: %q, %q", title, row.ProjectDir, row.WorkingDir)
+							}
+							return
+						}
+					}
+				}
+			}
+			await(want[ids[0]])
+			title := want[ids[0]] + " updated"
+			if err := svc.RenameThread(t.Context(), &direct, ids[0], title); err != nil {
+				t.Fatal(err)
+			}
+			await(title)
+			want[ids[0]] = title
+		}()
 	}
 	for index, member := range members {
 		id := ids[(index+1)%len(ids)]

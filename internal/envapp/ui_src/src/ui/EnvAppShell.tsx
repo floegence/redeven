@@ -1483,8 +1483,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     return scope === null ? null : pluginDockPinsStorageKey(scope);
   });
   const pluginPlacementPins = createMemo<PluginPlacementPins>(() => ({
-    activityInventoryKeys: personalValue('activity').pins,
-    workbenchInventoryKeys: personalValue('workbench').pins,
+    activityInventoryKeys: personalValue('plugin_pins').activity,
+    workbenchInventoryKeys: personalValue('plugin_pins').workbench,
   }), {activityInventoryKeys: [], workbenchInventoryKeys: []}, {
     equals: (before, after) => before.activityInventoryKeys.length === after.activityInventoryKeys.length
       && before.workbenchInventoryKeys.length === after.workbenchInventoryKeys.length
@@ -1520,7 +1520,12 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         activateActivitySurface(lastActivitySurface(), { persist: false });
       }
     }
-    try { await changePersonalUI(placement, current => ({...current, pins:pinned ? [...new Set([...current.pins,inventoryKey])] : current.pins.filter(id => id !== inventoryKey)})); }
+    try {
+      await changePersonalUI('plugin_pins', current => ({
+        ...current,
+        [placement]: pinned ? [...new Set([...current[placement], inventoryKey])] : current[placement].filter(id => id !== inventoryKey),
+      }));
+    }
     catch { notify.error(i18n.t('filePreview.saveFailedTitle')); }
   };
   const [pluginCenterSelectedInventoryKey, setPluginCenterSelectedInventoryKey] = createSignal<string | undefined>();

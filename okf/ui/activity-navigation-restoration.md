@@ -3,7 +3,7 @@ type: UI Contract
 title: Activity navigation restoration
 tags: [ui, desktop, navigation, persistence]
 lifecycle: contract
-reviewed_at: "2026-11-19"
+reviewed_at: "2026-11-30"
 ---
 # Summary
 
@@ -12,7 +12,7 @@ One Redeven Activity record selects the saved target before mounting and commits
 # Contract
 
 ## Local record and migration
-The Runtime keys personal navigation and appearance by the verified personal owner. A renewed login reopens its pins and preferences. Independent public logins keep separate records. The authenticated native Environment transport selects the existing host profile. This selection grants no management permissions.
+The Runtime keys personal layout and appearance by the verified owner. The authenticated native Environment transport selects the host profile. Plugin shortcuts belong to the Environment. Every current workspace reader receives the same pinned instance keys through Desktop, Gateway and Cloud. An update requires write permission. Shortcuts grant no execution rights.
 
 `activityNavigation` stores version 1 with a current target and `recentBuiltins`. Module placeholders read that same binding for view mode and layout; temporary lack of runtime metadata must not select a different preference store.
 
@@ -21,7 +21,7 @@ Only plugin instance, plugin, and surface identifiers are persisted. Execution p
 
 ## User-owned Activity and Workbench placement
 
-Activity and Workbench store separate revisioned personal-ui sections: hidden built-ins, mixed order and pinned instance keys. Initially hide Codespaces, Tessiven and Containers in Activity; retain full Workbench Dock. Preserve unavailable IDs and replace only visible slots on reorder. More holds available unpinned built-ins, not the plugin catalog. Utility, mode and composition controls are independent. Unpinning never closes a page/window, changes history or grants execution.
+Activity and Workbench keep hidden built-ins and mixed order in personal sections. The independent `plugin_pins` revision covers two ordered shortcut lists. On first access, seed them from the canonical native profile's existing pins. An explicitly empty saved list survives restart. Initially hide Codespaces, Tessiven and Containers in Activity and retain the full Workbench Dock. Preserve unavailable IDs and replace only visible slots on reorder. More holds available unpinned built-ins. Utility, mode and composition controls are independent.
 
 Reserve rail width before identity/preferences arrive. A confirmed user's cached order may paint without directory readiness. Unverified pins reserve disabled slots only. Resolve exact instances to launchable view or installed details; only confirmed absence removes the visible slot, not membership/order. Initialize the inventory model before resolving Dock pins; never block startup on live directory discovery.
 

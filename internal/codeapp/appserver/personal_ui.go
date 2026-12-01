@@ -160,8 +160,14 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 				Order  []string `json:"order"`
 				Pins   []string `json:"pins"`
 			}
-			if decodeStrictJSON(bytes.NewReader(patch.Value), &bar) != nil || !validBarIDs(bar.Hidden, false) || !validBarIDs(bar.Order, false) || !validBarIDs(bar.Pins, true) {
+			if decodeStrictJSON(bytes.NewReader(patch.Value), &bar) != nil || !validBarIDs(bar.Hidden, false) || !validBarIDs(bar.Order, false) || (bar.Pins != nil && !validBarIDs(bar.Pins, true)) {
 				http.Error(w, "invalid navigation placement", 400)
+				return
+			}
+		case workspacePluginPinsSection:
+			var pins workspacePluginPins
+			if decodeStrictJSON(bytes.NewReader(patch.Value), &pins) != nil || !validBarIDs(pins.Activity, true) || !validBarIDs(pins.Workbench, true) {
+				http.Error(w, "invalid plugin shortcuts", 400)
 				return
 			}
 		case "shell", "terminal":
@@ -236,6 +242,28 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 		}
 		if patch.Section == "shell" {
 			path, stored = clientPath, appearance
+		}
+	}
+	if client != "desktop" {
+		cfg, err := g.loadConfigLocked()
+		if err != nil {
+			http.Error(w, "workspace settings unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		if meta.RestoredPersonalOwner == nil && cfg.CanReadRuntimeWorkspace(meta) {
+			pinsPath := filepath.Join(root, "workspace-plugin-pins.json")
+			pins, err := readWorkspacePluginPins(root, pinsPath)
+			if err != nil {
+				http.Error(w, "plugin shortcuts unavailable", http.StatusInternalServerError)
+				return
+			}
+			state[workspacePluginPinsSection] = pins[workspacePluginPinsSection]
+			if patch.Section == workspacePluginPinsSection {
+				path, stored = pinsPath, pins
+			}
+		} else if patch.Section == workspacePluginPinsSection {
+			http.Error(w, "workspace membership required", http.StatusForbidden)
+			return
 		}
 	}
 	var raw []byte

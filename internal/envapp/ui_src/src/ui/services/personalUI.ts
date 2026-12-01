@@ -9,17 +9,19 @@ import { localStorageBridge, looksLikeElectronRenderer, readUIStorageJSON, write
 import { desktopThemeBridge } from './desktopTheme';
 import { createClientId } from '../utils/clientId';
 
-type Bar = { hidden: readonly string[]; order: readonly string[]; pins: readonly string[] };
+type Bar = { hidden: readonly string[]; order: readonly string[] };
 type Values = {
   shell: {source:'system'|'light'|'dark'; light:string; dark:string; library:ThemeLibrary};
   terminal: {selected:string; library:readonly {id:string; document:TerminalThemeDocument}[]};
   activity: Bar; workbench: Bar;
+  plugin_pins: {activity: readonly string[]; workbench: readonly string[]};
 };
 type Section = keyof Values;
 type Snapshot = { [Key in Section]?: {revision:number; value:Values[Key]} };
 const defaults: Values = {
   shell:{source:'system', ...BUILT_IN_SHELL_THEME_DEFAULTS, library:[]}, terminal:{selected:'dark', library:[]},
-  activity:{hidden:['codespaces','tessiven','containers'], order:[], pins:[]}, workbench:{hidden:[],order:[],pins:[]},
+  activity:{hidden:['codespaces','tessiven','containers'], order:[]}, workbench:{hidden:[],order:[]},
+  plugin_pins:{activity:[],workbench:[]},
 };
 function appearanceClient() {
   if (desktopThemeBridge() || looksLikeElectronRenderer()) return Promise.resolve('environment');

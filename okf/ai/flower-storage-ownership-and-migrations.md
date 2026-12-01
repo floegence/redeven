@@ -39,6 +39,8 @@ Use `redeven env flower-scopes --state-root PATH` on a stopped Runtime to inspec
 
 Ordinary workspace chats belong to the Runtime, not its entry route. Members of its current approved Cloud binding can read the same ordinary roots as direct and Gateway users with effective read permission. Creating or continuing one also requires write and execute. Membership is verified against the live channel, binding generation, issuer and identity key. Historical Cloud namespaces retain their ownership; automation, plugin-managed and canvas conversations keep their scopes. This does not link personal identities.
 
+Writable workspace views preserve the stored project directory and effective working directory in lists, opened conversations and live summaries. History-only projections omit these paths.
+
 Workspace collaboration uses the local catalog partition, not the acting endpoint, for settings and disposable files. Each turn retains its submitting user, endpoint and channel. Restoring shared execution requires the matching live channel and current workspace authority. Committed attachments require canonical item membership and a retained thread reference; staged uploads and their capabilities remain private. A fork retains the source's authenticated references before publishing its settings. Read access alone exposes neither pending inputs, approvals, live tool previews nor the working directory. Cursors and history observers are bound to the viewing channel.
 
 `sqliteutil` owns WAL-aware read-only preflight, integrity and complete product/read-state snapshots; no creation/migration on inspection. Owners migrate transactionally without full startup snapshots. [Recovery](flower-backup-and-recovery.md) handles admitted replacements and retired backups.
