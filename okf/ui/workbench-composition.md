@@ -23,6 +23,8 @@ Exported local-scroll viewport props declare `data-floe-canvas-wheel-interactive
 
 ## Surface lifetime
 
+The dense Workbench keeps its canvas cursor layer allocated between pans. While idle the layer passes pointer input to the underlying controls. The shared canvas owns pointer capture and the active grabbing cursor.
+
 Keep widget identity through selection/loading/recovery. Floe owns Dock focus/sort; [navigation placement](activity-navigation-restoration.md) owns pins and window retention. Selected terminals own wheel without focus; unselected terminals yield to canvas. Shared overlays make retained content inert. Only Activity activation focuses the Web Services address field.
 
 Isolate paint/layout while moving the camera; keep Files and preview documents. Round observed breadcrumb widths to CSS pixels. Offscreen Monitoring keeps authorized sampling/history. Panning never suspends Flower, changes transcript or clears draft. Respect Floe drag motion. Unselected widgets show new text immediately at full contrast; selection restores reveal for future text. Limit styling to affected elements.

@@ -54,8 +54,8 @@ describe('Redeven Env App surface theme contract', () => {
     expect(src).toContain('--redeven-surface-panel: var(--card);');
     expect(src).toContain('--redeven-stroke-control: var(--input);');
     expect(src).toContain('--redeven-stroke-control-strong: var(--ring);');
-    expect(src).toContain('--redeven-stroke-overlay: color-mix(in srgb, var(--foreground) 11.5%, var(--redeven-surface-overlay));');
-    expect(src).toContain('--redeven-stroke-divider: color-mix(in srgb, var(--foreground) 8.5%, var(--redeven-surface-panel));');
+    expect(src).toContain('--redeven-stroke-overlay: var(--theme-part-redeven-stroke-overlay, color-mix(in srgb, var(--foreground) 11.5%, var(--redeven-surface-overlay)));');
+    expect(src).toContain('--redeven-stroke-divider: var(--theme-part-redeven-stroke-divider, color-mix(in srgb, var(--foreground) 8.5%, var(--redeven-surface-panel)));');
   });
 
   it('keeps the main content surface separate from shell chrome while pairing its Classic Dark strokes', () => {
@@ -82,18 +82,11 @@ describe('Redeven Env App surface theme contract', () => {
     const sharedRootStart = src.indexOf(':root {\n  /* Canonical semantic aliases.');
     const sharedRootEnd = src.indexOf('\n}\n\n:root.dark {', sharedRootStart);
     const sharedRoot = src.slice(sharedRootStart, sharedRootEnd);
-    const classicLightStart = src.indexOf(":root[data-floe-shell-theme='classic-light'],");
-    const classicLightEnd = src.indexOf('\n}', classicLightStart);
-    expect(classicLightStart).toBeGreaterThanOrEqual(0);
-    expect(classicLightEnd).toBeGreaterThan(classicLightStart);
-    const classicLightScope = src.slice(classicLightStart, classicLightEnd);
-    const classicDarkStart = src.indexOf(":root[data-floe-shell-theme='classic-dark'],");
-    const classicDarkEnd = src.indexOf('\n}\n\n:root[data-floe-shell-theme=\'hc-light\']', classicDarkStart);
-    const classicDarkScope = src.slice(classicDarkStart, classicDarkEnd);
+    expect(src).not.toMatch(/:root\[data-floe-shell-theme=['"]classic-(?:light|dark)['"]\][^{}]*\{[^}]*--redeven-settings-/);
+    expect(sharedRoot).toContain('--redeven-settings-selection-source: var(--ring, var(--primary));');
+    expect(sharedRoot).toContain('--redeven-settings-contrast-source: var(--redeven-surface-shadow-source);');
 
     for (const token of [
-      '--redeven-settings-selection-source: var(--ring, var(--primary));',
-      '--redeven-settings-contrast-source: var(--redeven-surface-shadow-source);',
       '--redeven-settings-header-bg: var(--redeven-surface-panel);',
       '--redeven-settings-sidebar-bg: color-mix(in srgb, var(--sidebar) 82%, var(--redeven-surface-main) 18%);',
       '--redeven-settings-sidebar-border: color-mix(in srgb, var(--foreground) 14%, var(--redeven-settings-sidebar-bg));',
@@ -117,11 +110,10 @@ describe('Redeven Env App surface theme contract', () => {
       '--redeven-settings-choice-selected-border: var(--redeven-settings-selection-indicator);',
       '--redeven-settings-control-border: color-mix(in srgb, var(--foreground) 24%, var(--redeven-settings-inset-bg));',
     ]) {
-      expect(sharedRoot).toContain(token);
+      const [property, fallback] = token.slice(0, -1).split(': ');
+      expect(sharedRoot).toContain(`${property}: var(--theme-part-${property.slice(2)}, ${fallback});`);
     }
 
-    expect(classicLightScope).not.toContain('--redeven-settings-');
-    expect(classicDarkScope).not.toContain('--redeven-settings-');
     expect(src).toContain('--redeven-settings-contrast-source: var(--redeven-surface-highlight-source);');
     expect(src).toContain('.redeven-settings-table {');
     expect(src).toContain('background: var(--redeven-settings-inset-bg);');
@@ -165,18 +157,18 @@ describe('Redeven Env App surface theme contract', () => {
 
   it('keeps high-contrast settings explicit without adding another ordinary-theme mapping', () => {
     const src = readRedevenCss();
-    const highContrastStart = src.indexOf(":root[data-floe-shell-theme='hc-light'] {");
-    const highContrastEnd = src.indexOf('\n}\n\n@media (max-width: 960px)', highContrastStart);
+    const highContrastStart = src.indexOf(":root[data-floe-theme-features~='high-contrast'] {");
+    const highContrastEnd = src.indexOf('\n}', highContrastStart);
     const highContrastScope = src.slice(highContrastStart, highContrastEnd);
     const forcedColorsStart = src.indexOf('@media (forced-colors: active) {', src.indexOf('.redeven-settings-table__row--interactive:hover'));
     const forcedColorsEnd = src.indexOf('\n}\n\n.redeven-settings-alert--danger', forcedColorsStart);
     const forcedColorsScope = src.slice(forcedColorsStart, forcedColorsEnd);
 
-    expect(highContrastScope).toContain('--redeven-settings-inset-border: var(--border);');
-    expect(highContrastScope).toContain('--redeven-settings-divider: var(--border);');
-    expect(highContrastScope).toContain('--redeven-settings-sidebar-selection-bg: var(--selection-bg);');
-    expect(highContrastScope).toContain('--redeven-settings-sidebar-selection-fg: var(--selection-fg);');
-    expect(src).toContain(":root[data-floe-shell-theme='hc-light'] .redeven-settings-section {");
+    expect(highContrastScope).toContain('--redeven-settings-inset-border: var(--theme-part-redeven-settings-inset-border, var(--border));');
+    expect(highContrastScope).toContain('--redeven-settings-divider: var(--theme-part-redeven-settings-divider, var(--border));');
+    expect(highContrastScope).toContain('--redeven-settings-sidebar-selection-bg: var(--theme-part-redeven-settings-sidebar-selection-bg, var(--selection-bg));');
+    expect(highContrastScope).toContain('--redeven-settings-sidebar-selection-fg: var(--theme-part-redeven-settings-sidebar-selection-fg, var(--selection-fg));');
+    expect(src).toContain(":root[data-floe-theme-features~='high-contrast'] .redeven-settings-section {");
     expect(src).toContain('border: 1px solid var(--redeven-settings-inset-border);');
     expect(forcedColorsScope).toContain('border-color: CanvasText !important;');
     expect(forcedColorsScope).toContain('border: 1px solid CanvasText !important;');

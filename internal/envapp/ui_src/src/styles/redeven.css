@@ -177,6 +177,15 @@
   contain: layout paint;
 }
 
+.redeven-workbench-page .floe-infinite-canvas:not(.is-panning)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  cursor: grabbing;
+}
+
 .redeven-workbench-document {
   contain: layout paint style;
   transform: translateZ(0);
