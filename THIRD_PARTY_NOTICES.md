@@ -3071,9 +3071,10 @@ SOFTWARE.
 | github.com/youmark/pkcs8 | v0.0.0-20240726163527-a2c0da244d78 | MIT | Runtime | https://pkg.go.dev/github.com/youmark/pkcs8@v0.0.0-20240726163527-a2c0da244d78 | Detected from LICENSE. |
 | github.com/yusufpapurcu/wmi | v1.2.4 | MIT | Runtime | https://pkg.go.dev/github.com/yusufpapurcu/wmi@v1.2.4 | Detected from LICENSE. |
 | go.opentelemetry.io/auto/sdk | v1.2.1 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/auto/sdk@v1.2.1 | Detected from LICENSE. |
-| go.opentelemetry.io/otel | v1.46.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel@v1.46.0 | Detected from LICENSE. |
-| go.opentelemetry.io/otel/metric | v1.46.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel/metric@v1.46.0 | Detected from LICENSE. |
-| go.opentelemetry.io/otel/trace | v1.46.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel/trace@v1.46.0 | Detected from LICENSE. |
+| go.opentelemetry.io/otel | v1.47.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel@v1.47.0 | Detected from LICENSE. |
+| go.opentelemetry.io/otel/log | v1.47.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel/log@v1.47.0 | Detected from LICENSE. |
+| go.opentelemetry.io/otel/metric | v1.47.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel/metric@v1.47.0 | Detected from LICENSE. |
+| go.opentelemetry.io/otel/trace | v1.47.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel/trace@v1.47.0 | Detected from LICENSE. |
 | go.uber.org/multierr | v1.11.0 | MIT | Runtime | https://pkg.go.dev/go.uber.org/multierr@v1.11.0 | Detected from LICENSE.txt. |
 | go.uber.org/zap | v1.28.0 | MIT | Runtime | https://pkg.go.dev/go.uber.org/zap@v1.28.0 | Detected from LICENSE. |
 | go.yaml.in/yaml/v3 | v3.0.5 | Apache-2.0 | Runtime | https://pkg.go.dev/go.yaml.in/yaml/v3@v3.0.5 | Detected from LICENSE. |
@@ -3258,6 +3259,7 @@ SOFTWARE.
 | @humanwhocodes/retry | 0.4.3 | Apache-2.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40humanwhocodes%2Fretry/v/0.4.3 |  |
 | @isaacs/fs-minipass | 4.0.1 | ISC | Desktop shell | https://www.npmjs.com/package/%40isaacs%2Ffs-minipass/v/4.0.1 |  |
 | @isaacs/nonrecursive-glob-match | 1.0.3 | BlueOak-1.0.0 | Env App UI | https://www.npmjs.com/package/%40isaacs%2Fnonrecursive-glob-match/v/1.0.3 |  |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | Code App UI, Desktop shell | https://www.npmjs.com/package/%40isaacs%2Fnonrecursive-glob-match/v/1.1.0 |  |
 | @jitl/quickjs-ffi-types | 0.32.0 | MIT | Env App UI | https://www.npmjs.com/package/%40jitl%2Fquickjs-ffi-types/v/0.32.0 |  |
 | @jitl/quickjs-wasmfile-debug-asyncify | 0.32.0 | MIT | Env App UI | https://www.npmjs.com/package/%40jitl%2Fquickjs-wasmfile-debug-asyncify/v/0.32.0 |  |
 | @jitl/quickjs-wasmfile-debug-sync | 0.32.0 | MIT | Env App UI | https://www.npmjs.com/package/%40jitl%2Fquickjs-wasmfile-debug-sync/v/0.32.0 |  |
@@ -3479,6 +3481,7 @@ SOFTWARE.
 | bidi-js | 1.1.0 | MIT | Env App UI | https://www.npmjs.com/package/bidi-js/v/1.1.0 |  |
 | bluebird | 3.7.2 | MIT | Desktop shell | https://www.npmjs.com/package/bluebird/v/3.7.2 |  |
 | brace-expansion | 5.0.12 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/brace-expansion/v/5.0.12 |  |
+| brace-expansion | 5.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/brace-expansion/v/5.1.2 |  |
 | browserslist | 4.29.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/browserslist/v/4.29.2 |  |
 | buffer-from | 1.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/buffer-from/v/1.1.2 |  |
 | builder-util-runtime | 9.7.0 | MIT | Desktop shell | https://www.npmjs.com/package/builder-util-runtime/v/9.7.0 |  |
@@ -3607,7 +3610,7 @@ SOFTWARE.
 | get-proto | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/get-proto/v/1.0.1 |  |
 | get-stream | 5.2.0 | MIT | Desktop shell | https://www.npmjs.com/package/get-stream/v/5.2.0 |  |
 | glob-parent | 6.0.2 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/glob-parent/v/6.0.2 |  |
-| glob | 13.0.6 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/glob/v/13.0.6 |  |
+| glob | 14.0.7 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/glob/v/14.0.7 |  |
 | glob | 7.2.3 | ISC | Desktop shell | https://www.npmjs.com/package/glob/v/7.2.3 |  |
 | global-agent | 4.1.3 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/global-agent/v/4.1.3 |  |
 | globals | 17.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/globals/v/17.4.0 |  |
@@ -3700,8 +3703,9 @@ SOFTWARE.
 | lowercase-keys | 2.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/lowercase-keys/v/2.0.0 |  |
 | lru-cache | 11.2.7 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/lru-cache/v/11.2.7 |  |
 | lru-cache | 11.5.0 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/lru-cache/v/11.5.0 | License verified from the pnpm-installed package manifest. |
-| lru-cache | 11.5.2 | BlueOak-1.0.0 | Desktop shell, Env App UI | https://www.npmjs.com/package/lru-cache/v/11.5.2 |  |
+| lru-cache | 11.5.2 | BlueOak-1.0.0 | Env App UI | https://www.npmjs.com/package/lru-cache/v/11.5.2 |  |
 | lru-cache | 11.5.3 | BlueOak-1.0.0 | Env App UI | https://www.npmjs.com/package/lru-cache/v/11.5.3 |  |
+| lru-cache | 11.5.4 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/lru-cache/v/11.5.4 |  |
 | lru-cache | 5.1.1 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/lru-cache/v/5.1.1 |  |
 | lru-cache | 6.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/lru-cache/v/6.0.0 |  |
 | lucide-solid | 1.17.0 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/lucide-solid/v/1.17.0 |  |
@@ -3726,9 +3730,8 @@ SOFTWARE.
 | mime | 2.6.0 | MIT | Desktop shell | https://www.npmjs.com/package/mime/v/2.6.0 |  |
 | mimic-response | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/mimic-response/v/1.0.1 |  |
 | mimic-response | 3.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/mimic-response/v/3.1.0 |  |
-| minimatch | 10.2.5 | BlueOak-1.0.0 | Code App UI, Desktop shell | https://www.npmjs.com/package/minimatch/v/10.2.5 |  |
-| minimatch | 10.2.6 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/minimatch/v/10.2.6 |  |
 | minimatch | 11.0.1 | BlueOak-1.0.0 | Env App UI | https://www.npmjs.com/package/minimatch/v/11.0.1 |  |
+| minimatch | 11.0.10 | BlueOak-1.0.0 | Code App UI, Desktop shell | https://www.npmjs.com/package/minimatch/v/11.0.10 |  |
 | minimist | 1.2.8 | MIT | Desktop shell | https://www.npmjs.com/package/minimist/v/1.2.8 |  |
 | minipass | 7.1.3 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/minipass/v/7.1.3 |  |
 | minizlib | 3.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/minizlib/v/3.1.0 |  |
@@ -3770,7 +3773,7 @@ SOFTWARE.
 | path-exists | 4.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/path-exists/v/4.0.0 |  |
 | path-is-absolute | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/path-is-absolute/v/1.0.1 |  |
 | path-key | 3.1.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/path-key/v/3.1.1 |  |
-| path-scurry | 2.0.2 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/path-scurry/v/2.0.2 |  |
+| path-scurry | 3.0.3 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/path-scurry/v/3.0.3 |  |
 | pathe | 2.0.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/pathe/v/2.0.3 |  |
 | pdfjs-dist | 6.3.289 | Apache-2.0 | Desktop shell, Env App UI | https://www.npmjs.com/package/pdfjs-dist/v/6.3.289 |  |
 | pe-library | 0.4.1 | MIT | Desktop shell | https://www.npmjs.com/package/pe-library/v/0.4.1 |  |
