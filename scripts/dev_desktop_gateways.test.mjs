@@ -58,6 +58,7 @@ test('rejects unsupported schemas and never substitutes legacy or signed IDs for
 
 test('only manages local host Gateways explicitly saved in the selected profile, including default and symlinked roots', async context => {
   const { root, directory, save, record } = await fixture(context);
+  context.mock.method(os, 'homedir', () => directory);
   const outside = path.join(directory, 'production');
   await mkdir(outside);
   await symlink(outside, path.join(root, 'escape'));
@@ -74,7 +75,7 @@ test('only manages local host Gateways explicitly saved in the selected profile,
   assert.deepEqual(targets.map(target => [target.gatewayID, target.enabled]), [
     ['local', true], ['disabled', false], ['external', true], ['symlink', true], ['default', true],
   ]);
-  assert.equal(targets.at(-1).runtimeRoot, path.join(os.homedir(), '.redeven'));
+  assert.equal(targets.at(-1).runtimeRoot, path.join(directory, '.redeven'));
   assert.equal(targets.find(target => target.gatewayID === 'symlink').runtimeRoot, outside);
   await save([record('../escape')]);
   await assert.rejects(developmentGatewayTargets(root), /Invalid development Gateway identity/u);
