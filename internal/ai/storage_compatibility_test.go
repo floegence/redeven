@@ -3,6 +3,7 @@ package ai
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,7 +60,7 @@ func TestFlowerEveryHistoricalWriterUpgradesAndContinues(t *testing.T) {
 			repairFixtureExecutionDirectory(t, state, opts.AgentHomeDir)
 			svc, err := NewServiceContext(t.Context(), opts)
 			if err != nil {
-				t.Fatal(err)
+				t.Fatalf("startup: %v: %v", err, errors.Unwrap(err))
 			}
 			defer func() { _ = svc.Close() }()
 			meta := fixtureProductMeta()

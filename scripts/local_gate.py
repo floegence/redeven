@@ -89,6 +89,9 @@ def environment(root, definition, memo):
     git_helpers = subprocess.check_output(["git", "--exec-path"], text=True).strip()
     values["PATH"] = os.pathsep.join(p for p in values.get("PATH", "").split(os.pathsep) if p != git_helpers)
     values.pop("CI", None)
+    profile = os.environ.get("REDEVEN_GATE_STORAGE_PROFILE")
+    if profile:
+        values["REDEVEN_GATE_STORAGE_PROFILE_SHA256"] = storage_profile_digest(profile)
     for name in definition.get("ignore_env", []):
         values.pop(name, None)
     probes = []
@@ -172,11 +175,29 @@ class Interrupted(Exception):
     pass
 
 
+def storage_profile_digest(profile):
+    path = Path(profile)
+    if platform.system() != "Darwin" or not path.is_absolute() or path.is_symlink() or not path.is_file():
+        raise RuntimeError("expected an absolute macOS gate storage profile")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def storage_command(command, env):
+    profile = env.pop("REDEVEN_GATE_STORAGE_PROFILE", None)
+    if not profile:
+        return command
+    storage_profile_digest(profile)
+    if command == ["bash", "scripts/check_final_integration.sh", "--group", "desktop-preload"]:
+        return command
+    return ["/usr/bin/sandbox-exec", "-f", profile, *command]
+
+
 def execute(root, command, extra_env):
     env = dict(os.environ)
     for name in git(root, "rev-parse", "--local-env-vars").splitlines():
         env.pop(name, None)
     env.update(extra_env)
+    command = storage_command(command, env)
     process = subprocess.Popen(command, cwd=root, env=env, start_new_session=os.name != "nt")
     try:
         return process.wait()

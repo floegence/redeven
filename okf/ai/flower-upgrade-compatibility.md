@@ -66,6 +66,8 @@ Historical producers are immutable evidence, never production dependencies. CI c
 
 # Evidence
 
+The derived `thread-layout-v2` archives pair with the immutable writer fixtures. The published Floret v7.156.0 offline operator converted member format 10 to 11 using `snapshot.py`, `prepare-conversation` and `install`. Preparation compares each member's canonical records and public projections. Only files matching the sealed candidate were repacked. `verify-window` and `verify-pages` checked the installed copies. The fixture reader pins each resulting archive digest.
+
 - The [released-writer product test](../../internal/ai/late_receipt_retry_test.go) verifies the model input, both replies, the original error and retry authorization before and after reopening. It checks SHA-256 `8d40d9a70a164bc64626d7de7a487fab3640034620776f439d89445691c1985b` before copying the [synthetic database](../../internal/ai/testdata/late-receipt-v7.129.1/history.sqlite). The [frozen producer](https://github.com/floegence/floret/blob/c4153c8af023241c3756a833e46227ef48333801/runtime/testdata/late-work-v7.129.1/producer_test.go.txt) used Go 1.27.4 and published Floret v7.129.1 (`47f4dc7b3f98104406e46bd8426693ea30ec3a8d`, `h1:wPm1QNmvq5jJ1agNweTH/+7pUGFhhINjiStCbKzOWV0=`). Run A dispatched one counting tool, run B answered, and A's receipt arrived during the third turn, before its provider failed. Never regenerate the seed with the reader under test.
 
 - `redeven:internal/ai/tool_correction_history_compatibility_test.go` - Exact v7.69.1 failures through Retry/Send/Fork/restart.

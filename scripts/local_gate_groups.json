@@ -29,6 +29,7 @@
       "integration-releases",
       "integration-workbench",
       "integration-runtime",
+      "integration-desktop-preload",
       "integration-hygiene"
     ]
   },
@@ -141,6 +142,12 @@
           "internal/codeapp/ui/dist"
         ]
       }
+    },
+    {
+      "id": "integration-desktop-preload",
+      "command": ["bash", "scripts/check_final_integration.sh", "--group", "desktop-preload"],
+      "context": ["base"],
+      "environment": {"paths": ["desktop/node_modules"]}
     },
     {
       "id": "integration-hygiene",

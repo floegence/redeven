@@ -11,6 +11,8 @@ Focused checks precede staged pre-commit and exact-tip main admission. Long-thre
 
 # Contract
 
+Desktop preload contracts are a required exact-main group for Desktop changes. A reviewed macOS launcher may supply an additional storage sandbox profile for ordinary child groups; only the fixed preload group runs without that additional wrapper so Electron can initialize its own sandbox. The gate fingerprints the profile contents and still runs the original test command and checks its exit status. An existing OS sandbox is never removed.
+
 ## Checks
 AGENTS owns workflow/100-line cap; quick_ci_policy enforces it. Development checks affected code; pre-commit checks staged locale/hygiene/notices/viewer bytes. Ordinary CI has one bounded source job. check_final_integration.sh runs once per exact clean rebased base/tip: pushed object=main, fast-forward ancestry, no unpublished merges. Earlier evidence cannot certify changed inputs. Fingerprints bind tools/inputs except variable macOS MANPATH; real-hook tests verify identity. Report all formatting faults; generators leave no diff.
 

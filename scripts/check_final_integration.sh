@@ -52,7 +52,7 @@ done
 if [[ -n "$group" ]]; then
   [[ "${LOCAL_GATE_ACTIVE:-}" == 1 ]] || { echo '[ERROR] select groups through scripts/local_gate.py' >&2; exit 2; }
   base="${LOCAL_GATE_BASE:-}"
-  case "$group" in source|dependencies|releases|workbench|runtime|hygiene) ;; *) echo '[ERROR] unknown integration group' >&2; exit 2 ;; esac
+  case "$group" in source|dependencies|releases|workbench|runtime|desktop-preload|hygiene) ;; *) echo '[ERROR] unknown integration group' >&2; exit 2 ;; esac
   tip="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 else
   [ -n "$base" ] && [ -n "$tip" ] || { usage >&2; exit 2; }
@@ -168,7 +168,6 @@ check_focused_changed_tests() {
       cd "$ROOT_DIR/desktop"
       node --test scripts/build-main.test.mjs scripts/package-size.test.mjs
       corepack pnpm exec vitest run \
-        src/build/desktopPreloadRuntime.test.ts \
         src/main/mainRouting.test.ts \
         src/main/runtimeSessionLifecycle.test.ts \
         src/main/sessionRestartDocument.test.ts \
@@ -253,6 +252,13 @@ run_step "checking open-source hygiene" ./scripts/open_source_hygiene_check.sh -
 run_step "checking OKF source integrity" ./scripts/okf/check_source_integrity.sh
 run_step "checking OKF content quality" ./scripts/okf/check_content_quality.sh --strict
 run_step "verifying OKF bundle" ./scripts/build_okf_bundle.sh --verify-only
+fi
+
+if [[ "$group" == desktop-preload ]]; then
+  changed="$(git diff --name-only "${base}...${tip}")"
+  if grep -Eq '^(desktop/|scripts/(local_gate\.py|local_gate_groups\.json|check_final_integration\.sh)$)' <<< "$changed"; then
+    (cd desktop && run_step "testing native Desktop preload contracts" corepack pnpm exec vitest run src/build/desktopPreloadRuntime.test.ts)
+  fi
 fi
 
 if [ -n "$(git status --porcelain)" ]; then

@@ -14,6 +14,30 @@ ENGINE = Path(__file__).resolve().parents[1] / "local_gate.py"
 
 
 class LocalGateTests(unittest.TestCase):
+    def test_native_storage_profile_never_substitutes_a_group_command(self):
+        spec = importlib.util.spec_from_file_location("gate", ENGINE)
+        gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        manifest = json.loads(ENGINE.with_name('local_gate_groups.json').read_text())
+        preload = next(group for group in manifest['groups'] if group['id'] == 'integration-desktop-preload')
+        self.assertIn(preload['id'], manifest['profiles']['full'])
+        self.assertEqual(preload['command'], ['bash', 'scripts/check_final_integration.sh', '--group', 'desktop-preload'])
+        self.assertIn('desktop/node_modules', preload['environment']['paths'])
+        profile = self.root / "storage.sb"
+        profile.write_text("(version 1) (allow default)")
+        with patch.object(gate.platform, "system", return_value="Darwin"):
+            for group in ("runtime", "desktop-preload"):
+                original = ["bash", "scripts/check_final_integration.sh", "--group", group]
+                env = {"REDEVEN_GATE_STORAGE_PROFILE": str(profile)}
+                command = gate.storage_command(original, env)
+                self.assertEqual(command, original if group == "desktop-preload" else ["/usr/bin/sandbox-exec", "-f", str(profile), *original])
+                self.assertFalse(env)
+            digest = gate.storage_profile_digest(str(profile))
+            profile.write_text("(version 1) (deny default)")
+            self.assertNotEqual(digest, gate.storage_profile_digest(str(profile)))
+            with self.assertRaises(RuntimeError):
+                gate.storage_command(["true"], {"REDEVEN_GATE_STORAGE_PROFILE": "missing"})
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="local-gate-test-")
         self.addCleanup(self.temp.cleanup)
