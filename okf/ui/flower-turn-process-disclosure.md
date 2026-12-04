@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-30"
+reviewed_at: "2026-12-04"
 ---
 # Summary
 
@@ -26,6 +26,8 @@ On a fresh open, historical turns start collapsed. When the latest run stops, fa
 Opening or restoring a thread positions its reading anchor within the real content extent. Near the end, leave preceding content in view instead of adding empty scroll space below the last row. A manual disclosure can still retain the position of its trigger during layout changes.
 
 Paged history uses the same disclosure geometry as the live timeline. A folded sequence shows the descriptions of its concurrently executing tools side by side on one line. Each heading comes from the process page. The historical count uses a subdued theme color. Opening the group reveals indented members and keeps the conclusion aligned. Check both narrow and wide layouts through expansion and collapse.
+
+Publishing the first progress paragraph and its tools preserves the turn divider, the paragraph position and the gap to the tool row within one CSS pixel in every painted frame. Keep the displayed draft visible while its process page is in flight. Replacing a single search with concurrent fetch headings uses the same row spacing.
 
 Each historical turn has one disclosure and one elapsed time. Its children retain journal order across tool sequences, individual stopped calls and compactions. A canceled turn shows the recorded reason for the corresponding run. When the source is missing, the label says so. Tool rows use the recorded label and description. A Goal review shows its recorded disposition in the collapsed row and reads the goal text and evidence on expansion.
 

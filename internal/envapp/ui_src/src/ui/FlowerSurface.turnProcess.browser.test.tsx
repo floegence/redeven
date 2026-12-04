@@ -3,11 +3,11 @@ import './flower-feature.css';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { FlowerLiveStreamEnvelope, FlowerParentEvent, FlowerRuntimeCurrentView, FlowerRuntimeTurn, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerParentEvent, FlowerRuntimeCurrentView, FlowerRuntimeTurn, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { canonicalProcessFixture } from '../../../../flower_ui/src/flowerCanonicalProcess.testFixture';
 import { readingIdentity, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { openPublishedProcess } from './FlowerSurface.publishedProcess.testFixture';
-import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import { liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import { parentProcessEvents, parentProcessPage } from '../../../../flower_ui/src/flowerParentEventProcess.testFixture';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
@@ -415,21 +415,6 @@ function continued(stopped: FlowerRuntimeCurrentView): FlowerRuntimeCurrentView 
     run_progress: { phase: 'streaming' },
     turns: [...stopped.turns!, turn({ turn_id: 'next', run_id: 'next-run', ended_at: undefined, outcome: undefined, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0, intermediate_item_ids: [], final_item_ids: [], final_boundary_complete: false })],
     items: [...stopped.items!, { id: 'next-user', turn_id: 'next', run_id: 'next-run', ordinal: 7, kind: 'user', text: 'Continue or retry the task' }],
-  };
-}
-function liveStream(initial: FlowerRuntimeCurrentView) {
-  let latest = initial;
-  const values: FlowerLiveStreamEnvelope[] = [];
-  let wake: (() => void) | undefined;
-  return {
-    current: () => latest,
-    envelope(value: FlowerLiveStreamEnvelope) { values.push(value); wake?.(); },
-    push(value: FlowerRuntimeCurrentView) { latest = value; values.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'process', current: value }); wake?.(); },
-    async *connect({ signal }: { signal: AbortSignal }) {
-      const abort = () => wake?.(); signal.addEventListener('abort', abort, { once: true });
-      try { while (!signal.aborted) { const value = values.shift(); if (value) yield value; else await new Promise<void>((resolve) => { wake = resolve; }); } }
-      finally { signal.removeEventListener('abort', abort); }
-    },
   };
 }
 async function mount(initial = current(), copy?: FlowerSurfaceCopy, overrides: Partial<FlowerSurfaceAdapter> = {}) {

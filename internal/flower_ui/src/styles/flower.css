@@ -12625,17 +12625,19 @@ button.flower-attachment-preview-trigger:disabled {
 }
 
 .flower-turn-timeline { --flower-sequence-row-height: 2rem; }
+.flower-transcript-flow { --flower-transcript-row-gap: 1rem; display: flex; min-width: 0; flex-direction: column; gap: var(--flower-transcript-row-gap); }
+.flower-transcript-flow[data-flower-process-continuation] { gap: 0; }
+.flower-transcript-flow > .flower-turn-timeline:empty { display: none; }
 .flower-reading-timeline > [data-flower-reading-node] + [data-flower-reading-node] { margin-block-start: 1rem; }
 .flower-reading-timeline > [data-flower-reading-node] { display: flow-root; }
 .flower-reading-process-body > [data-flower-reading-node] { display: flow-root; }
-.flower-reading-process-body > [data-flower-reading-node] + [data-flower-reading-activity],
-.flower-reading-process-body > [data-flower-reading-activity] + [data-flower-reading-node] { margin-block-start: 0.625rem; }
-.flower-reading-process-body > [data-flower-reading-activity] + [data-flower-reading-node]:not([data-flower-reading-activity]) { margin-block-start: 1rem; }
+.flower-reading-process-body > [data-flower-reading-node] + [data-flower-reading-node] { margin-block-start: var(--flower-transcript-row-gap, 1rem); }
+.flower-reading-process-body > [data-flower-reading-activity] + [data-flower-reading-activity] { margin-block-start: 0.625rem; }
 .flower-turn-timeline, .flower-turn-row { min-width: 0; }
 /* Measured section shells own offscreen geometry; rows never use estimates. */
 .flower-turn-row-viewport { overflow: clip; min-width: 0; }
 .flower-turn-row-viewport[data-state='open'] { overflow: visible; }
-.flower-turn-row-content { display: flow-root; min-width: 0; padding-bottom: 1rem; }
+.flower-turn-row-content { display: flow-root; min-width: 0; padding-bottom: var(--flower-transcript-row-gap, 1rem); }
 .flower-turn-summary {
   --flower-turn-foreground: oklch(from var(--muted-foreground) min(l, 0.48) c h);
   opacity: 1; transition: opacity 100ms ease-out 140ms;

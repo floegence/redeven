@@ -22,7 +22,7 @@ import { FlowerTaskFiles } from './FlowerTaskFiles';
 import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
 import { readingToolHeading, readingToolTitle, readingToolBlock, readToolFields, readingToolTargetSelection, readToolTargets } from './flowerReadingTool';
-import type { ReadingNode, ReadingKey, ReadingToolPreview } from './flowerReadingDocument';
+import type { ReadingNode, ReadingKey, ReadingToolPreview, createFlowerReadingDocument } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
 import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_CONCURRENCY, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
@@ -14479,7 +14479,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const media = child ? subagentThreadMedia : selectedThreadMedia;
     const events = child ? subagentParentEventReading : parentEventReading;
     const visible = () => documentVisible() && surfaceEngaged() && !companionCollapsed();
-    const tail = createMemo(() => {
+    const liveEntries = createMemo(() => {
       const entries = child ? subagentDetailTimelineEntries() : visibleTimelineEntries();
       if (!props.adapter.reading) return entries;
       return entries.filter(entry => {
@@ -14496,16 +14496,50 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return session.current()?.document.rows(readingRoot);
     });
     const publishedRuns = createMemo(() => new Set(rootRows()?.flatMap(node => node.key.kind === 'process' && node.run_id ? [node.run_id] : [])));
-    const thinkingOwner = createMemo(() => {
+    const activeProcess = createMemo(() => {
       session.revision();
       const owner = session.current();
       const process = rootRows()?.at(-1);
       if (!owner || process?.key.kind !== 'process' || owner.document.hasMore(readingRoot, 'after')) return;
       const active = activeReadingExecution(owner.threadID);
       if (!active || process.turn_id !== active.turn_id || process.run_id !== active.run_id) return;
+      return process;
+    });
+    let priorDraft: { document: ReturnType<typeof createFlowerReadingDocument>; generation: number; leaf: string; runID: string; messages: FlowerTimelineEntry[] } | undefined;
+    const tail = createMemo(() => {
+      const entries = liveEntries();
+      session.revision();
+      const owner = session.current(), process = activeProcess();
+      const leaf = owner?.document.leaf(), expected = thread()?.history_window?.leaf_id;
+      if (!owner || !process?.run_id || !leaf || !expected) {
+        priorDraft = undefined;
+        return entries;
+      }
+      const generation = owner.document.generation();
+      if (leaf === expected) {
+        const messages = entries.filter(entry => entry.type === 'message' && entry.message.role === 'assistant'
+          && entry.message.turn_id === process.turn_id && entry.message.run_id === process.run_id);
+        priorDraft = { document: owner.document, generation, leaf, runID: process.run_id, messages };
+      } else if (priorDraft?.document === owner.document && priorDraft.generation === generation && priorDraft.leaf === leaf && priorDraft.runID === process.run_id) {
+        const incoming = new Map(entries.map(entry => [entry.key, entry]));
+        if (priorDraft.messages.some(entry => !incoming.has(entry.key))) {
+          const displayed = priorDraft.messages.map(entry => {
+            const next = incoming.get(entry.key) ?? entry;
+            incoming.delete(entry.key);
+            return next;
+          });
+          return [...displayed, ...incoming.values()];
+        }
+      } else priorDraft = undefined;
+      return entries;
+    });
+    const thinkingOwner = createMemo(() => {
+      session.revision();
+      const owner = session.current(), process = activeProcess();
+      if (!owner || !process) return;
       const entries: Extract<FlowerTimelineEntry, { type: 'message' }>[] = [];
       for (const entry of tail()) {
-        if (entry.type !== 'message' || entry.message.thread_id !== owner.threadID || entry.message.turn_id !== active.turn_id || entry.message.run_id !== active.run_id
+        if (entry.type !== 'message' || entry.message.thread_id !== owner.threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id
           || !entry.blocks.length || !entry.blocks.every(block => block.type === 'content' && block.block_type === 'thinking')) break;
         entries.push(entry);
       }
@@ -14533,7 +14567,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (owner && latest) return { parent: owner.parent, previewID: latest.id, heading: thinkingHeading, body: thinkingBody };
     });
     const remainingTail = createMemo(() => thinkingOwner() ? tail().slice(thinkingOwner()!.entries.length) : tail());
-    return <>
+    const followsEmptyProcess = createMemo(() => {
+      session.revision();
+      const process = activeProcess(), first = remainingTail()[0], document = session.current()?.document;
+      return process && document?.expanded(process.key) && !document.rows(process.key).length && !thinkingOwner() && first?.type === 'message'
+        && first.message.turn_id === process.turn_id && first.message.run_id === process.run_id;
+    });
+    return <div class="flower-transcript-flow" data-flower-process-continuation={followsEmptyProcess() || undefined}>
       <Show when={session.failure()}><button type="button" class="flower-history-gap-button" onClick={() => void session.open()}>{copy().chat.history.failed}</button></Show>
       <Show when={session.current()} keyed>{owner => {
         const bindTitle = (element: HTMLElement, id: Accessor<string>) => bindReadingTitle(element, id, owner.document.claimTitle,
@@ -14585,7 +14625,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         receipt={child ? subagentTimelineReceipt() : selectedTimelineReceipt()} errorStatusLabel={copy().chat.toolStatuses.error}
         renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(thread()!.thread_id, turnID, runID, label))}
         renderEntry={(entry, shown) => timelineEntry(entry, scroll, thread, media, shown, events)} />
-    </>;
+    </div>;
   };
 
   const subagentStatusLabel = (status: FlowerSubagentPanelStatus): string => subagentsCopy().statusLabels[status] ?? subagentsCopy().statusLabels.unknown;

@@ -1,7 +1,23 @@
 import { vi } from 'vitest';
 import { readingRoot, type ReadingKey, type ReadingNode, type ReadingPage } from '../../../../flower_ui/src/flowerReadingDocument';
-import type { FlowerHistoryBodyRequest, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerSurfaceAdapter, FlowerThreadSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerHistoryBodyRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerSurfaceAdapter, FlowerThreadSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
+
+export function liveStream(initial: FlowerRuntimeCurrentView) {
+  let latest = initial;
+  const values: FlowerLiveStreamEnvelope[] = [];
+  let wake: (() => void) | undefined;
+  return {
+    current: () => latest,
+    envelope(value: FlowerLiveStreamEnvelope) { values.push(value); wake?.(); },
+    push(value: FlowerRuntimeCurrentView) { latest = value; values.push({ schema_version: 3, kind: 'thread.batch', thread_id: value.thread_id, current: value }); wake?.(); },
+    async *connect({ signal }: { signal: AbortSignal }) {
+      const abort = () => wake?.(); signal.addEventListener('abort', abort, { once: true });
+      try { while (!signal.aborted) { const value = values.shift(); if (value) yield value; else await new Promise<void>((resolve) => { wake = resolve; }); } }
+      finally { signal.removeEventListener('abort', abort); }
+    },
+  };
+}
 
 export function publishedItem(row: FlowerRuntimeCurrentItem, final = false): ReadingNode {
   const { id, run_id, turn_id, created_at, kind, canonical_ordinal, text, body } = row;
