@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/floegence/floret/v7/identity"
@@ -222,6 +224,7 @@ func (s *Service) SendUserTurn(ctx context.Context, meta *session.Meta, req Send
 // then Floret owns the thread lifecycle. No Redeven admission/queue row is
 // created for this path.
 func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Meta, req SendUserTurnRequest, uploadTargetID string) (SendUserTurnResponse, bool, error) {
+	started := time.Now()
 	if s == nil || strings.TrimSpace(req.ClientRequestID) == "" || strings.TrimSpace(req.ThreadID) == "" {
 		return SendUserTurnResponse{}, false, nil
 	}
@@ -372,6 +375,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if req.SubmissionMode != "steer" {
 		s.floretEffects.put(identity.ThreadID(req.ThreadID), executionKey, floretEffectRequest{meta: *meta, req: req, effect: effect})
 	}
+	authorityReady := time.Now()
 	result, err := s.admitTypedUserInput(ctx, req, turnInput)
 	if err != nil {
 		s.floretEffects.drop(identity.ThreadID(req.ThreadID), executionKey)
@@ -381,7 +385,10 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	// A second product write after canonical acceptance must not turn an accepted
 	// request into a rejected response, or duplicate that execution-owned write.
 	response := sendUserTurnReceipt(req.ClientRequestID, result)
-	return finish(response, nil)
+	ackAt := time.Now()
+	response, handled, err := finish(response, nil)
+	slog.DebugContext(ctx, "flower send admission", "started_at", started.UTC(), "thread_id", result.ThreadID, "turn_id", result.TurnID, "run_id", result.RunID, "prepare_ms", authorityReady.Sub(started).Milliseconds(), "admission_ms", ackAt.Sub(authorityReady).Milliseconds(), "receipt_ms", time.Since(ackAt).Milliseconds())
+	return response, handled, err
 }
 
 func (s *Service) requireDesktopModelSourceForSend(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) error {

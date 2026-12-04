@@ -52,8 +52,13 @@ func TestOpenAITransportSelectionLifecycle(t *testing.T) {
 	p.chatGPTToken = func(context.Context) (string, error) { return "rotated-token", nil }
 	pool.closeConnections()
 	for range 3 {
-		if _, err := p.StreamTurn(t.Context(), req, nil); err != nil {
+		result, err := p.StreamTurn(t.Context(), req, nil)
+		if err != nil {
 			t.Fatal(err)
+		}
+		attempt, ok := result.RawProviderDiag["attempt"].(*providerAttemptDiagnostic)
+		if !ok || attempt.StartedAt == nil || attempt.FirstWriteMS == nil || attempt.FirstByteMS == nil || attempt.FirstEventMS == nil || *attempt.FirstByteMS > *attempt.FirstEventMS {
+			t.Fatalf("missing HTTP attempt boundaries: %+v", attempt)
 		}
 	}
 	if gets.Load() != 1 || posts.Load() != 3 {
@@ -130,8 +135,13 @@ func TestOpenAITransportCompletionDoesNotDowngrade(t *testing.T) {
 	defer server.Close()
 	p := testOpenAISocketProvider(t, server, pool)
 	req := testOpenAISocketRequest("thread")
-	if _, err := p.StreamTurn(t.Context(), req, nil); err != nil {
+	result, err := p.StreamTurn(t.Context(), req, nil)
+	if err != nil {
 		t.Fatal(err)
+	}
+	attempt := result.RawProviderDiag["attempt"].(*providerAttemptDiagnostic)
+	if attempt.FirstWriteMS == nil || attempt.FirstByteMS != nil || attempt.FirstEventMS == nil || attempt.FirstTextMS == nil || *attempt.FirstWriteMS > *attempt.FirstEventMS || *attempt.FirstEventMS > *attempt.FirstTextMS {
+		t.Fatalf("websocket generation frame boundaries: %+v", attempt)
 	}
 	if pool.selection(openAIRequestRoute(p.transportIdentity, req)) != "" {
 		t.Fatal("EOF after completion downgraded")

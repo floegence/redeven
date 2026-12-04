@@ -95,16 +95,29 @@ func (s *Service) acceptAIUserTurnReceipt(ctx context.Context, key, threadID str
 	}
 	s.workloadMu.Lock()
 	lease := s.workloadLeases[key]
-	if lease != nil {
+	newlyAccepted := lease != nil && !lease.accepted
+	if newlyAccepted {
 		lease.threadID, lease.accepted = strings.TrimSpace(threadID), true
 	}
 	s.workloadMu.Unlock()
-	if lease == nil {
+	if !newlyAccepted {
 		return
 	}
-	if summary, err := threadSummaryFromRuntime(context.WithoutCancel(ctx), s.threadRuntime, identity.ThreadID(threadID)); err == nil {
-		s.reconcileAIWorkloadLeases(threadID, summary.Activity, summary.QueueCount)
-	}
+	s.startServiceWorker(func() {
+		readCtx, cancel := context.WithTimeout(ctxOrBackground(s.lifecycleCtx), s.persistTimeout())
+		defer cancel()
+		summary, err := threadSummaryFromRuntime(readCtx, s.threadRuntime, identity.ThreadID(threadID))
+		if err != nil || summary.ID.String() != threadID || summary.Activity != flruntime.ThreadActivityIdle || summary.QueueCount != 0 {
+			return
+		}
+		s.workloadMu.Lock()
+		if s.workloadLeases[key] == lease {
+			delete(s.workloadLeases, key)
+			s.resumeMediaSweepLocked()
+		}
+		s.workloadMu.Unlock()
+		lease.Release()
+	})
 }
 
 func (s *Service) rejectAIUserTurnLease(key string, newlyAdmitted bool) {

@@ -27,6 +27,7 @@ const (
 	terminalProcessDefaultYieldMS   = 5_000
 	terminalProcessMaxYieldMS       = 30_000
 	terminalProcessOutputChunkBytes = 4_000
+	terminalProcessOverviewBytes    = 4_000
 	terminalProcessModelReadWaitMS  = 60_000
 	terminalProcessModelReadBytes   = 8_000
 	terminalProcessUIReadWaitMS     = 1_000
@@ -624,7 +625,7 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 	}
 	p.mu.Unlock()
 	if p.readOverview != nil && readErr == nil && snapshot.HasMore {
-		snapshot.OutputPreview, snapshot.Read, readErr = p.readOverview(ctx, modelToolPreviewBytes)
+		snapshot.OutputPreview, snapshot.Read, readErr = p.readOverview(ctx, terminalProcessOverviewBytes)
 		snapshot.PreviewOmitted = snapshot.Read != nil
 		if readErr != nil {
 			snapshot.OutputPreview, snapshot.PreviewOmitted = "", false

@@ -184,6 +184,11 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 		}
 	}
 	checkGap(overview, omitted)
+	automatic, err := proc.WaitForYieldContext(ctx, 1)
+	if err != nil || !automatic.PreviewOmitted || automatic.Read == nil || len(automatic.OutputPreview) > terminalProcessOverviewBytes {
+		t.Fatalf("automatic preview bytes=%d omitted=%v err=%v", len(automatic.OutputPreview), automatic.PreviewOmitted, err)
+	}
+	checkGap(automatic.OutputPreview, automatic.Read)
 	works, e := svc.threadRuntime.(flruntime.ThreadHostWorkService).ListHostWork(ctx, identity.ThreadID(thread.ThreadID))
 	if e != nil || len(works) != 1 {
 		t.Fatal("completion receipt unavailable", e)

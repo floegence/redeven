@@ -10,8 +10,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	wire "github.com/coder/websocket"
@@ -30,7 +32,11 @@ type providerAttemptDiagnostic struct {
 	TerminalEvent    string                    `json:"terminal_event,omitempty"`
 	WSCloseCode      int                       `json:"ws_close_code,omitempty"`
 	ConnectMS        *int64                    `json:"connect_ms,omitempty"`
+	StartedAt        *time.Time                `json:"started_at,omitempty"`
 	FirstEventMS     *int64                    `json:"first_event_ms,omitempty"`
+	FirstWriteMS     *int64                    `json:"first_write_ms,omitempty"`
+	FirstByteMS      *int64                    `json:"first_byte_ms,omitempty"`
+	FirstTextMS      *int64                    `json:"first_text_ms,omitempty"`
 	Terminal         bool                      `json:"terminal_received"`
 	RequestBytes     int                       `json:"request_bytes"`
 	ThreadID         string                    `json:"thread_id,omitempty"`
@@ -42,11 +48,42 @@ type providerAttemptDiagnostic struct {
 	AttemptEpoch     int                       `json:"attempt_epoch,omitempty"`
 	PayloadHash      string                    `json:"payload_hash"`
 	started          time.Time
+	wireTiming       *providerWireTiming
 	phase            flprovider.TransportPhase
 	pool             *openAIResponsesPool
 	route            openAIThreadRoute
 	selection        *openAITransportSelection
 	onEvent          func(StreamEvent)
+}
+
+type providerWireTiming struct {
+	written   atomic.Int64
+	firstByte atomic.Int64
+}
+
+func (d *providerAttemptDiagnostic) observeWrite() {
+	d.wireTiming.written.CompareAndSwap(0, max(1, time.Since(d.started).Nanoseconds()))
+}
+
+func (d *providerAttemptDiagnostic) httpTrace(ctx context.Context) context.Context {
+	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		WroteRequest: func(info httptrace.WroteRequestInfo) {
+			if info.Err == nil {
+				d.observeWrite()
+			}
+		},
+		GotFirstResponseByte: func() {
+			d.wireTiming.firstByte.CompareAndSwap(0, max(1, time.Since(d.started).Nanoseconds()))
+		},
+	})
+}
+
+func wireMilliseconds(value int64) *int64 {
+	if value <= 0 {
+		return nil
+	}
+	elapsed := time.Duration(value).Milliseconds()
+	return &elapsed
 }
 
 var errOpenAIStaleResponse = errors.New("previous response is unavailable")
@@ -56,6 +93,7 @@ var diagnosticResponseIDPattern = regexp.MustCompile(`^resp_[A-Za-z0-9_-]{1,120}
 
 func newProviderAttemptDiagnostic(ctx context.Context, req ModelGatewayRequest, payload []byte, p *openAIProvider, onEvent func(StreamEvent)) *providerAttemptDiagnostic {
 	d := &providerAttemptDiagnostic{ThreadID: req.ThreadID.String(), TurnID: req.TurnID.String(), RunID: req.RunID.String(), TraceID: req.TraceID.String(), LogicalRequestID: req.LogicalRequestID.String(), AttemptID: req.AttemptID, AttemptEpoch: req.AttemptEpoch, RequestBytes: len(payload), PayloadHash: fmt.Sprintf("sha256:%x", sha256.Sum256(payload)), started: time.Now(), pool: p.responsesPool, route: openAIRequestRoute(p.transportIdentity, req), onEvent: onEvent}
+	d.wireTiming = &providerWireTiming{}
 	if p.chatGPT && p.officialOpenAI {
 		d.selection = p.responsesPool.routeSelection(ctx, d.route)
 	}
@@ -66,6 +104,15 @@ func (d *providerAttemptDiagnostic) sanitized() *providerAttemptDiagnostic {
 		return nil
 	}
 	copy := *d
+	if !d.started.IsZero() {
+		started := d.started.UTC()
+		copy.StartedAt = &started
+	}
+	if d.wireTiming != nil {
+		copy.FirstWriteMS = wireMilliseconds(d.wireTiming.written.Load())
+		copy.FirstByteMS = wireMilliseconds(d.wireTiming.firstByte.Load())
+		copy.wireTiming = nil
+	}
 	copy.pool = nil
 	copy.selection = nil
 	copy.onEvent = nil
@@ -106,29 +153,31 @@ func (d *providerAttemptDiagnostic) sanitized() *providerAttemptDiagnostic {
 	if !diagnosticHashPattern.MatchString(copy.PayloadHash) {
 		copy.PayloadHash = ""
 	}
-	if copy.ConnectMS != nil {
-		v := *copy.ConnectMS
-		if v < 0 {
-			copy.ConnectMS = nil
-		} else {
-			copy.ConnectMS = &v
-		}
-	}
 	if copy.RequestBytes < 0 {
 		copy.RequestBytes = 0
 	}
 	if copy.AttemptEpoch < 0 {
 		copy.AttemptEpoch = 0
 	}
-	if copy.FirstEventMS != nil {
-		v := *copy.FirstEventMS
-		if v < 0 {
-			copy.FirstEventMS = nil
-		} else {
-			copy.FirstEventMS = &v
+	for _, duration := range []**int64{&copy.ConnectMS, &copy.FirstWriteMS, &copy.FirstByteMS, &copy.FirstEventMS, &copy.FirstTextMS} {
+		if *duration != nil {
+			value := **duration
+			if value < 0 {
+				*duration = nil
+			} else {
+				*duration = &value
+			}
 		}
 	}
 	return &copy
+}
+
+func (d *providerAttemptDiagnostic) emitText(text string) {
+	if d.FirstTextMS == nil {
+		elapsed := time.Since(d.started).Milliseconds()
+		d.FirstTextMS = &elapsed
+	}
+	emitProviderEvent(d.onEvent, StreamEvent{Type: StreamEventTextDelta, Text: text})
 }
 func (d *providerAttemptDiagnostic) observe(transport flprovider.TransportKind, phase flprovider.TransportPhase, next flprovider.TransportKind, reason string) {
 	d.Transport = transport

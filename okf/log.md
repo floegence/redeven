@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-11-30: Document Flower send admission, provider wire timing and automatic terminal previews.
+
 - 2026-11-26: Consolidated overlapping UI, authoring, service and qualification guidance in the documentation-cap review. Kept scoped failure evidence and linked model and test inventories to their maintained sources.
 - 2026-11-25: Reviewed Gemini 4 Neon/Hydrogen and GPT-6.2 Astra/Sol, their tool transports, and selection preservation.
 - 2026-11-19: Documented upstream cold thread recovery and bounded settlement publication in Flower.

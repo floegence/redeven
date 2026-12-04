@@ -499,7 +499,7 @@ func (p *openAIProvider) streamResponsesTurn(ctx context.Context, aliases provid
 				continue
 			}
 			textBuf.WriteString(delta)
-			emitProviderEvent(onEvent, StreamEvent{Type: StreamEventTextDelta, Text: delta})
+			diag.emitText(delta)
 
 		case "response.reasoning_summary_text.delta":
 			delta := event.Delta
@@ -728,7 +728,7 @@ func (p *openAIProvider) streamResponsesTurn(ctx context.Context, aliases provid
 		// Complete only an exact streamed prefix; annotations address finalText.
 		if suffix := finalText[len(result.Text):]; suffix != "" {
 			textBuf.WriteString(suffix)
-			emitProviderEvent(onEvent, StreamEvent{Type: StreamEventTextDelta, Text: suffix})
+			diag.emitText(suffix)
 		}
 		result.Text = finalText
 	} else {

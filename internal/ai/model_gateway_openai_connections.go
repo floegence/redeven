@@ -329,7 +329,11 @@ func (s *openAIWebSocketEvents) send(body map[string]json.RawMessage) error {
 		return err
 	}
 	s.diagnostic.RequestBytes = len(raw)
-	return s.lease.entry.conn.Create(s.lease.ctx, param.Override[responses.ResponsesClientEventResponseCreateParam](json.RawMessage(raw)))
+	err = s.lease.entry.conn.Create(s.lease.ctx, param.Override[responses.ResponsesClientEventResponseCreateParam](json.RawMessage(raw)))
+	if err == nil {
+		s.diagnostic.observeWrite()
+	}
+	return err
 }
 func openAIWebSocketFailure(err error) error {
 	var adviser flprovider.RetryAdviser
@@ -563,7 +567,7 @@ func (p *openAIProvider) responsesStream(ctx context.Context, req ModelGatewayRe
 					lease.finish(false)
 					if errors.Is(err, errOpenAIThreadSSE) {
 						diag.observe(flprovider.TransportHTTPSSE, flprovider.TransportSending, "", "")
-						return p.client.Responses.NewStreaming(ctx, responses.ResponseNewParams{}, options...), nil, "thread_sse", nil
+						return p.client.Responses.NewStreaming(diag.httpTrace(ctx), responses.ResponseNewParams{}, options...), nil, "thread_sse", nil
 					}
 					return nil, nil, "", err
 				}
@@ -572,7 +576,7 @@ func (p *openAIProvider) responsesStream(ctx context.Context, req ModelGatewayRe
 		}
 	}
 	diag.observe(flprovider.TransportHTTPSSE, flprovider.TransportSending, "", "")
-	stream := p.client.Responses.NewStreaming(ctx, responses.ResponseNewParams{}, options...)
+	stream := p.client.Responses.NewStreaming(diag.httpTrace(ctx), responses.ResponseNewParams{}, options...)
 	return stream, nil, fallback, nil
 }
 

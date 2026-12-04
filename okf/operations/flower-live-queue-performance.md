@@ -11,6 +11,8 @@ Qualify published Floret queue, history and rendering together with the producti
 
 # Contract
 
+For ordinary sends, correlate the admission span and OpenAI Responses attempt by thread, turn and run. Debug admission timings cover host preparation, Floret admission and receipt bookkeeping. The generation attempt records its UTC start, successful request write, first HTTP response byte for SSE and first protocol event as elapsed milliseconds. A WebSocket write measures the generation frame. Compare frontend receipt, adapter write and first visible response separately. The workload owner samples idle state after returning the receipt and settles only the sampled lease. Large retained terminal output has a 4,000-byte automatic overview with the exact continuation range. Explicit reads retain their own page budget.
+
 Foreground CPU and sustained tests must use viewer-scoped Service read
 confirmations, not a constant read-status response. Record confirmations during
 the measured workload. A presented revision advances only that viewer's
