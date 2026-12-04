@@ -7,6 +7,10 @@ import './FileMarkdown.css';
 
 export default function ThemeReadingSample(props: { locale: RedevenLocale }) {
   let body!: HTMLDivElement;
-  createEffect(() => body.replaceChildren(DOMPurify.sanitize(parseMarkdown(filePreviewLabels[props.locale][3]), { RETURN_DOM_FRAGMENT: true, FORBID_ATTR: ['id', 'href'] })));
+  createEffect(() => {
+    const fragment = DOMPurify.sanitize(parseMarkdown(filePreviewLabels[props.locale][3]), { RETURN_DOM_FRAGMENT: true, FORBID_ATTR: ['id', 'href'] });
+    if (fragment) body.replaceChildren(fragment);
+    else body.replaceChildren();
+  });
   return <article class="redeven-reading-surface"><div ref={body} class="file-markdown-body" /></article>;
 }
