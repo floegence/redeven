@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/floegence/redeven/internal/filesystemscope"
+	"github.com/floegence/redeven/internal/pathutil"
 	pfregistry "github.com/floegence/redeven/internal/portforward/registry"
 )
 
@@ -190,7 +191,17 @@ func (m *Manager) deleteServiceWorkspace(ctx context.Context, service pfregistry
 		defer root.Close()
 		removeErr = root.RemoveAll(filepath.Join("instances", service.ServiceID, "workspace"))
 	} else {
-		removeErr = os.RemoveAll(path)
+		parent, err := pathutil.OpenCanonicalDirectory(filepath.Dir(path), false)
+		if err != nil {
+			return serviceError("WORKSPACE_DELETE_UNSAFE", "The workspace parent could not be verified.", 409, false, err)
+		}
+		defer parent.Close()
+		name := filepath.Base(path)
+		current, err := parent.Lstat(name)
+		if err != nil || !os.SameFile(info, current) {
+			return serviceError("WORKSPACE_DELETE_UNSAFE", "The workspace identity changed before deletion.", 409, false, err)
+		}
+		removeErr = parent.RemoveAll(name)
 	}
 	if err := removeErr; err != nil {
 		return serviceError("WORKSPACE_DELETE_FAILED", "The workspace directory could not be deleted.", 500, true, err)

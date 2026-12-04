@@ -612,10 +612,7 @@ func (s *Service) ListThreads(ctx context.Context, meta *session.Meta, limit int
 		return nil, errors.New("threads store not ready")
 	}
 
-	if limit <= 0 {
-		limit = 50
-	}
-	return s.sidebarPage(ctx, meta, min(limit, 200), cursor)
+	return s.sidebarPage(ctx, meta, limit, cursor)
 }
 
 // A settings-only placeholder never invents canonical facts. The explicit

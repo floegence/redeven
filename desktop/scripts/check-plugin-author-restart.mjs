@@ -111,7 +111,7 @@ await session.run(async () => {
     await createSession(page, terminal);
     const childScript = path.join(directory, 'surviving-child.cjs');
     const childPID = path.join(directory, 'child.pid');
-    await writeFile(childScript, `process.on('SIGHUP',()=>{});require('fs').writeFileSync(${JSON.stringify(childPID)},String(process.pid));setInterval(()=>{},1000);`);
+    await writeFile(childScript, "process.on('SIGHUP',()=>{});require('fs').writeFileSync(require('path').join(__dirname,'child.pid'),String(process.pid));setInterval(()=>{},1000);");
     const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
     await sendTerminalCommand(page, `nohup ${quote(process.execPath)} ${quote(childScript)} >/dev/null 2>&1 &`, terminal);
     const pid = await waitFor(async () => Number(await readFile(childPID, 'utf8').catch(() => '')) || false, 10000, 'terminal child process');

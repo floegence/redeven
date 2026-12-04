@@ -3257,9 +3257,7 @@ SOFTWARE.
 | @humanfs/types | 0.15.0 | Apache-2.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40humanfs%2Ftypes/v/0.15.0 | License verified from the pnpm-installed package manifest. |
 | @humanwhocodes/module-importer | 1.0.1 | Apache-2.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40humanwhocodes%2Fmodule-importer/v/1.0.1 |  |
 | @humanwhocodes/retry | 0.4.3 | Apache-2.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40humanwhocodes%2Fretry/v/0.4.3 |  |
-| @isaacs/fs-minipass | 4.0.1 | ISC | Desktop shell | https://www.npmjs.com/package/%40isaacs%2Ffs-minipass/v/4.0.1 |  |
-| @isaacs/nonrecursive-glob-match | 1.0.3 | BlueOak-1.0.0 | Env App UI | https://www.npmjs.com/package/%40isaacs%2Fnonrecursive-glob-match/v/1.0.3 |  |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | Code App UI, Desktop shell | https://www.npmjs.com/package/%40isaacs%2Fnonrecursive-glob-match/v/1.1.0 |  |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40isaacs%2Fnonrecursive-glob-match/v/1.1.0 |  |
 | @jitl/quickjs-ffi-types | 0.32.0 | MIT | Env App UI | https://www.npmjs.com/package/%40jitl%2Fquickjs-ffi-types/v/0.32.0 |  |
 | @jitl/quickjs-wasmfile-debug-asyncify | 0.32.0 | MIT | Env App UI | https://www.npmjs.com/package/%40jitl%2Fquickjs-wasmfile-debug-asyncify/v/0.32.0 |  |
 | @jitl/quickjs-wasmfile-debug-sync | 0.32.0 | MIT | Env App UI | https://www.npmjs.com/package/%40jitl%2Fquickjs-wasmfile-debug-sync/v/0.32.0 |  |
@@ -3498,7 +3496,6 @@ SOFTWARE.
 | chalk | 4.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/chalk/v/4.1.2 |  |
 | character-entities-html4 | 2.1.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/character-entities-html4/v/2.1.0 |  |
 | character-entities-legacy | 3.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/character-entities-legacy/v/3.0.0 |  |
-| chownr | 3.0.0 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/chownr/v/3.0.0 |  |
 | chromium-pickle-js | 0.2.0 | MIT | Desktop shell | https://www.npmjs.com/package/chromium-pickle-js/v/0.2.0 |  |
 | ci-info | 4.3.1 | MIT | Desktop shell | https://www.npmjs.com/package/ci-info/v/4.3.1 |  |
 | ci-info | 4.4.0 | MIT | Desktop shell | https://www.npmjs.com/package/ci-info/v/4.4.0 |  |
@@ -3730,11 +3727,9 @@ SOFTWARE.
 | mime | 2.6.0 | MIT | Desktop shell | https://www.npmjs.com/package/mime/v/2.6.0 |  |
 | mimic-response | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/mimic-response/v/1.0.1 |  |
 | mimic-response | 3.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/mimic-response/v/3.1.0 |  |
-| minimatch | 11.0.1 | BlueOak-1.0.0 | Env App UI | https://www.npmjs.com/package/minimatch/v/11.0.1 |  |
-| minimatch | 11.0.10 | BlueOak-1.0.0 | Code App UI, Desktop shell | https://www.npmjs.com/package/minimatch/v/11.0.10 |  |
+| minimatch | 11.0.10 | BlueOak-1.0.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/minimatch/v/11.0.10 |  |
 | minimist | 1.2.8 | MIT | Desktop shell | https://www.npmjs.com/package/minimist/v/1.2.8 |  |
 | minipass | 7.1.3 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/minipass/v/7.1.3 |  |
-| minizlib | 3.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/minizlib/v/3.1.0 |  |
 | mitt | 3.0.1 | MIT | Env App UI | https://www.npmjs.com/package/mitt/v/3.0.1 |  |
 | mkdirp | 0.5.6 | MIT | Desktop shell | https://www.npmjs.com/package/mkdirp/v/0.5.6 |  |
 | monaco-editor | 0.57.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/monaco-editor/v/0.57.0 |  |
@@ -3874,7 +3869,7 @@ SOFTWARE.
 | tailwind-merge | 3.7.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/tailwind-merge/v/3.7.0 |  |
 | tailwindcss | 4.3.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/tailwindcss/v/4.3.3 |  |
 | tapable | 2.3.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/tapable/v/2.3.3 |  |
-| tar | 7.5.22 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/tar/v/7.5.22 |  |
+| tar | 8.1.2 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/tar/v/8.1.2 |  |
 | temp-file | 3.4.0 | MIT | Desktop shell | https://www.npmjs.com/package/temp-file/v/3.4.0 |  |
 | temp | 0.9.4 | MIT | Desktop shell | https://www.npmjs.com/package/temp/v/0.9.4 |  |
 | thinking-orbs | 0.3.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/thinking-orbs/v/0.3.1 |  |
@@ -3954,7 +3949,6 @@ SOFTWARE.
 | y18n | 5.0.8 | ISC | Desktop shell | https://www.npmjs.com/package/y18n/v/5.0.8 |  |
 | yallist | 3.1.1 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/yallist/v/3.1.1 |  |
 | yallist | 4.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/yallist/v/4.0.0 |  |
-| yallist | 5.0.0 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/yallist/v/5.0.0 |  |
 | yargs-parser | 21.1.1 | ISC | Desktop shell | https://www.npmjs.com/package/yargs-parser/v/21.1.1 |  |
 | yargs | 17.7.2 | MIT | Desktop shell | https://www.npmjs.com/package/yargs/v/17.7.2 |  |
 | yocto-queue | 0.1.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/yocto-queue/v/0.1.0 |  |

@@ -10,10 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/gitruntime"
+	"github.com/floegence/redeven/internal/pathutil"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionrpc"
 )
@@ -486,45 +488,24 @@ func (s *Service) mkdirTarget(path string, createParents bool) (string, error) {
 }
 
 func mkdirTargetResolved(targetPath string, createParents bool) (string, error) {
-	if _, err := os.Stat(targetPath); err == nil {
+	if filepath.Dir(targetPath) == targetPath {
 		return "", &sessionrpc.Error{Code: 409, Message: "path already exists"}
-	} else if os.IsPermission(err) {
+	}
+	parent, err := pathutil.OpenCanonicalDirectory(filepath.Dir(targetPath), createParents)
+	if os.IsPermission(err) {
 		return "", &sessionrpc.Error{Code: 403, Message: "host filesystem permission denied"}
-	} else if !os.IsNotExist(err) {
-		return "", &sessionrpc.Error{Code: 500, Message: "failed to stat target"}
 	}
-
-	if !createParents {
-		parentDir := filepath.Dir(targetPath)
-		info, err := os.Stat(parentDir)
-		if os.IsNotExist(err) {
-			return "", &sessionrpc.Error{Code: 404, Message: "parent directory not found"}
-		}
-		if os.IsPermission(err) {
-			return "", &sessionrpc.Error{Code: 403, Message: "host filesystem permission denied"}
-		}
-		if err != nil {
-			return "", &sessionrpc.Error{Code: 500, Message: "failed to stat parent directory"}
-		}
-		if !info.IsDir() {
-			return "", &sessionrpc.Error{Code: 400, Message: "parent is not a directory"}
-		}
+	if os.IsNotExist(err) {
+		return "", &sessionrpc.Error{Code: 404, Message: "parent directory not found"}
 	}
-
-	if createParents {
-		if err := os.MkdirAll(targetPath, 0o755); err != nil {
-			if os.IsPermission(err) {
-				return "", &sessionrpc.Error{Code: 403, Message: "host filesystem permission denied"}
-			}
-			if os.IsExist(err) {
-				return "", &sessionrpc.Error{Code: 409, Message: "path already exists"}
-			}
-			return "", &sessionrpc.Error{Code: 500, Message: "mkdir failed"}
-		}
-		return targetPath, nil
+	if errors.Is(err, syscall.ENOTDIR) {
+		return "", &sessionrpc.Error{Code: 400, Message: "parent is not a directory"}
 	}
-
-	if err := os.Mkdir(targetPath, 0o755); err != nil {
+	if err != nil {
+		return "", &sessionrpc.Error{Code: 500, Message: "failed to open parent directory"}
+	}
+	defer parent.Close()
+	if err := parent.Mkdir(filepath.Base(targetPath), 0o755); err != nil {
 		if os.IsPermission(err) {
 			return "", &sessionrpc.Error{Code: 403, Message: "host filesystem permission denied"}
 		}

@@ -364,7 +364,8 @@ func (r *ComputerUseRuntime) managedProfileLocked(ctx context.Context, profileID
 	if err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(profiles, func(p ComputerManagedProfile) bool { return p.ID == profileID }) {
+	index := slices.IndexFunc(profiles, func(p ComputerManagedProfile) bool { return p.ID == profileID })
+	if index < 0 {
 		return nil, errors.New("select an available managed profile")
 	}
 	if profile := r.managedProfiles[profileID]; profile != nil {
@@ -378,7 +379,7 @@ func (r *ComputerUseRuntime) managedProfileLocked(ctx context.Context, profileID
 	if err != nil {
 		return nil, err
 	}
-	directory := filepath.Join(resources.ProfileDir, profileID)
+	directory := filepath.Join(resources.ProfileDir, profiles[index].ID)
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		return nil, err
 	}

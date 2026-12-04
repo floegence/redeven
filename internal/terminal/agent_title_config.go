@@ -13,18 +13,28 @@ import (
 
 func readTitleConfig(path string) ([]byte, error) {
 	const limit = 1 << 20
-	info, err := os.Stat(path)
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	name := filepath.Base(path)
+	info, err := root.Stat(name)
 	if err != nil {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() || info.Size() > limit {
 		return nil, errors.New("unsupported agent configuration file")
 	}
-	file, err := os.Open(path)
+	file, err := root.Open(name)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return nil, errors.New("agent configuration changed while opening")
+	}
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if len(data) > limit {
 		return nil, errors.New("agent configuration exceeds size limit")

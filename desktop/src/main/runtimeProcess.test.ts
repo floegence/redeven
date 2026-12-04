@@ -384,7 +384,9 @@ describe('runtimeProcess', () => {
       const result = JSON.parse(await fs.readFile(resultPath, 'utf8')) as { pid: number; url: string };
       runtimePID = result.pid;
       await new Promise((resolve) => setTimeout(resolve, 250));
-      expect((await fetch(result.url, { signal: AbortSignal.timeout(2_000) })).status).toBe(200);
+      const port = Number(new URL(result.url).port);
+      expect(result.url).toBe(`http://127.0.0.1:${port}/`);
+      expect((await fetch(`http://127.0.0.1:${port}/`, { redirect: 'error', signal: AbortSignal.timeout(2_000) })).status).toBe(200);
       const diagnostics = path.join(isolatedStateRoot, 'local-environment', 'diagnostics', 'desktop-runtime');
       const launches = await fs.readdir(diagnostics);
       expect(launches).toHaveLength(1);

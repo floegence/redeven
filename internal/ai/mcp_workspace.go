@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/floegence/redeven/internal/pathutil"
 	"github.com/floegence/redeven/internal/storagecontract"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -117,22 +118,39 @@ func (m *mcpManager) connect(ctx context.Context, input MCPServerInput, options 
 		}
 		path := m.workspacePath(input)
 		if input.Workspace.Mode == "managed" {
-			// Check every managed ancestor without following a placement alias.
-			for p := path; ; p = filepath.Dir(p) {
-				info, err := os.Lstat(p)
-				if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-					return nil, errMCPWorkspaceUnavailable
-				}
-				if p == filepath.Dir(m.path) {
-					break
-				}
+			if !mcpIDPattern.MatchString(input.ID) {
+				return nil, errMCPWorkspaceUnavailable
 			}
-			marker := filepath.Join(path, ".mcp-owner")
-			info, err := os.Lstat(marker)
+			base := filepath.Dir(m.path)
+			physicalParent, err := filepath.EvalSymlinks(filepath.Dir(base))
+			if err != nil {
+				return nil, errMCPWorkspaceUnavailable
+			}
+			relative, err := filepath.Rel(base, path)
+			if err != nil || !filepath.IsLocal(relative) || relative == "." {
+				return nil, errMCPWorkspaceUnavailable
+			}
+			path = filepath.Join(physicalParent, filepath.Base(base), relative)
+			root, err := pathutil.OpenCanonicalDirectory(path, false)
+			if err != nil {
+				return nil, errMCPWorkspaceUnavailable
+			}
+			defer root.Close()
+			const marker = ".mcp-owner"
+			info, err := root.Lstat(marker)
 			if err != nil || !info.Mode().IsRegular() || info.Size() != int64(len(input.ID)) {
 				return nil, errMCPWorkspaceUnavailable
 			}
-			data, err := os.ReadFile(marker)
+			file, err := root.Open(marker)
+			if err != nil {
+				return nil, errMCPWorkspaceUnavailable
+			}
+			defer file.Close()
+			opened, err := file.Stat()
+			if err != nil || !os.SameFile(info, opened) {
+				return nil, errMCPWorkspaceUnavailable
+			}
+			data, err := io.ReadAll(io.LimitReader(file, int64(len(input.ID)+1)))
 			if err != nil || string(data) != input.ID {
 				return nil, errMCPWorkspaceUnavailable
 			}
@@ -143,11 +161,7 @@ func (m *mcpManager) connect(ctx context.Context, input MCPServerInput, options 
 			}
 			path = resolved
 		}
-		canonical, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			return nil, errMCPWorkspaceUnavailable
-		}
-		input.cwd = canonical
+		input.cwd = path
 	}
 	return connectMCP(ctx, input, options...)
 }
@@ -168,15 +182,16 @@ func (m *mcpManager) canonicalExternalMCPDirectory(path string) (string, error) 
 		if err != nil {
 			return "", fmt.Errorf("%w: %v", errMCPWorkspaceUnavailable, err)
 		}
-		path = resolved
+		return resolved, nil
 	}
 	canonical, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", errMCPWorkspaceUnavailable
 	}
-	info, err := os.Stat(canonical)
-	if err != nil || !info.IsDir() {
+	root, err := pathutil.OpenCanonicalDirectory(canonical, false)
+	if err != nil {
 		return "", errMCPWorkspaceUnavailable
 	}
+	root.Close()
 	return canonical, nil
 }

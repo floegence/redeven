@@ -16,7 +16,7 @@ const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 240
 const electronMode = args.includes('--electron');
 async function run() {
   const outputIndex = args.indexOf('--output');
-  const output = path.resolve(outputIndex >= 0 ? args[outputIndex + 1] : '/tmp/redeven-terminal-history-acceptance');
+  const output = outputIndex >= 0 ? path.resolve(args[outputIndex + 1]) : await mkdtemp(path.join(process.env.FLOEGENCE_TEST_REPORTS ?? os.tmpdir(), 'redeven-terminal-history-'));
   await mkdir(output, { recursive: true });
   const stateDir = await mkdtemp(path.join(os.tmpdir(), 'redeven-history-runtime-'));
   await session.directory(stateDir);

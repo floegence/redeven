@@ -482,9 +482,9 @@ func (r *ComputerUseRuntime) executeComputerToolLocked(ctx context.Context, call
 	}
 	var navigationFailure *computerNavigationError
 	if errors.As(err, &navigationFailure) {
-		slog.Info("computer navigation failed", "thread_id", call.ThreadID, "turn_id", call.TurnID, "run_id", call.RunID,
-			"tool_call_id", call.ToolCallID, "target_id", call.TargetID, "operation", call.ToolName,
-			"code", navigationFailure.code, "stage", navigationFailure.stage, "network_error", navigationFailure.reason, "action_executed", true)
+		slog.Info("computer navigation failed", "thread_id", logsafe.Text(call.ThreadID, 256), "turn_id", logsafe.Text(call.TurnID, 256), "run_id", logsafe.Text(call.RunID, 256),
+			"tool_call_id", logsafe.Text(call.ToolCallID, 256), "target_id", logsafe.Text(call.TargetID, 256), "operation", logsafe.Text(call.ToolName, 128),
+			"code", navigationFailure.code, "stage", logsafe.Text(navigationFailure.stage, 128), "network_error", logsafe.Text(navigationFailure.reason, 256), "action_executed", true)
 	}
 	if errors.Is(err, errComputerEffectUnknown) {
 		payload, _ := result.Result.(map[string]any)
@@ -499,7 +499,7 @@ func (r *ComputerUseRuntime) executeComputerToolLocked(ctx context.Context, call
 		if call.liveFrame {
 			source = "viewer"
 		}
-		fields := []any{"thread_id", call.ThreadID, "tool_call_id", call.ToolCallID, "target_id", call.TargetID,
+		fields := []any{"thread_id", logsafe.Text(call.ThreadID, 256), "tool_call_id", logsafe.Text(call.ToolCallID, 256), "target_id", logsafe.Text(call.TargetID, 256),
 			"source", source, "stage", computerObservationStage(anyToString(payload["observation_stage"])), "action_executed", payload["action_executed"] == true}
 		if diagnostic := computerOperationDiagnostic(payload["diagnostic"]); diagnostic != nil {
 			for _, key := range []string{"phase", "method", "reason", "code"} {

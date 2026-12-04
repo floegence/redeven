@@ -20,7 +20,8 @@ export type GalleryHost = {
   selectFile?: (dir: string, accept: (path: string) => void) => void;
   selectDirectory?: (dir: string, accept: (path: string) => void, purpose: 'prompt') => void;
 };
-type DraftID = TemplateID | 'single' | 'batch' | 'refine' | 'compare' | 'track' | 'reconcile' | 'triage' | 'handoff';
+const notebookIDs = ['single', 'batch', 'refine', 'compare', 'track', 'reconcile', 'triage', 'handoff'] as const;
+type DraftID = TemplateID | typeof notebookIDs[number];
 const isScenario = (id?: DraftID): id is TemplateID => templateIDs.some(value => value === id);
 type Notebook = { drafts: Partial<Record<DraftID, PromptDraft>> };
 type Binding = { active?: DraftID; free: string; draft?: PromptDraft };
@@ -39,14 +40,17 @@ export function AutomationTemplateGallery(props: GalleryHost & {
   const original = createMemo(() => { const id = active(); return isScenario(id) ? instantiatePrompt(copy(), id) : undefined; });
   const [menu, setMenu] = createSignal<{ slot: PromptSlot; button: HTMLElement; anchor?: HTMLElement; keepFocus?: boolean }>();
   const restored = new Map<DraftID, string>();
-  for (const [id, saved] of Object.entries(book.drafts)) {
+  for (const id of [...notebookIDs, ...templateIDs]) {
+    const saved = book.drafts[id];
+    if (!saved) continue;
     const clean = clearImplicitDirectory(saved, props.directory, copy().source);
-    if (clean !== saved) { restored.set(id as DraftID, saved.text); book.drafts[id as DraftID] = clean; }
+    if (clean !== saved) { restored.set(id, saved.text); book.drafts[id] = clean; }
   }
   if (restored.size) writeUIStorageJSON(notebookKey, book);
   let controls: HTMLDivElement | undefined, values: HTMLDivElement | undefined, revision = 0;
   const persist = (id: DraftID, next: PromptDraft) => {
-    if (!isScenario(id)) { book.drafts[id] = next; writeUIStorageJSON(notebookKey, book); }
+    const notebookID = notebookIDs.find(value => value === id);
+    if (notebookID) { book.drafts[notebookID] = next; writeUIStorageJSON(notebookKey, book); }
     binding.draft = next; writeUIStorageJSON(bindingKey, binding); setDraft(next);
   };
   createEffect(on(() => props.text, text => {

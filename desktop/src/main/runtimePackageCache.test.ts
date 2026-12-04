@@ -961,14 +961,17 @@ describe('runtimePackageCache', () => {
     installFetchMock(new Map([[platform.release_package_name, archive]]));
     const download = path.join(cacheRoot, 'build-toolchains', '.zig-download-active', 'archive.tar.xz');
     await fs.mkdir(path.dirname(download), { recursive: true });
-    const handle = await fs.open(download, 'wx');
+    const handle = await fs.open(download, 'wx+');
     try {
       await handle.write('first download chunk');
       const result = await preparePackage({ cacheRoot, platform });
       expect(result.archiveData).toEqual(archive);
       await handle.write('final download chunk');
-      await handle.close();
-      await expect(fs.readFile(download, 'utf8')).resolves.toBe('first download chunkfinal download chunk');
+      const [openFile, namedFile] = await Promise.all([handle.stat(), fs.stat(download)]);
+      expect([namedFile.dev, namedFile.ino]).toEqual([openFile.dev, openFile.ino]);
+      const contents = Buffer.alloc(openFile.size);
+      const { bytesRead } = await handle.read(contents, 0, contents.length, 0);
+      expect(contents.toString('utf8', 0, bytesRead)).toBe('first download chunkfinal download chunk');
     } finally {
       await handle.close().catch(() => undefined);
       await fs.rm(path.dirname(cacheRoot), { recursive: true, force: true });

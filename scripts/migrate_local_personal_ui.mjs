@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -32,15 +32,27 @@ if (navigation || pins) for (const section of ['activity','workbench']) {
 if (!Object.keys(sections).length) throw new Error('No local personal settings found');
 const owner=createHash('sha256').update(JSON.stringify(['ns_local','env_local','user_local'])).digest('hex');
 const target=join(environment,'apps','personal-ui',`${owner}.json`);
-for (const directory of [join(environment,'apps'),dirname(target)]) if (existsSync(directory) && !lstatSync(directory).isDirectory()) throw new Error('Unsafe destination');
+for (const directory of [join(environment,'apps'),dirname(target)]) {
+  const entry = lstatSync(directory, { throwIfNoEntry: false });
+  if (entry && !entry.isDirectory()) throw new Error('Unsafe destination');
+}
 const bytes=JSON.stringify(Object.fromEntries(Object.entries(sections).map(([section,value])=>[section,{revision:1,value}])));
-const existing = existsSync(target);
-if (existing && (!lstatSync(target).isFile() || readFileSync(target,'utf8') !== bytes)) throw new Error('Existing personal settings differ; not overwritten');
+function matchesTarget() {
+  let handle;
+  try { handle = openSync(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
+  catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  try {
+    const entry = fstatSync(handle);
+    if (!entry.isFile() || entry.size !== Buffer.byteLength(bytes) || readFileSync(handle, 'utf8') !== bytes) throw new Error('Existing personal settings differ; not overwritten');
+    return true;
+  } finally { closeSync(handle); }
+}
+const existing = matchesTarget();
 if (values.apply && !existing) {
   mkdirSync(dirname(target),{recursive:true,mode:0o700});
   const temporary=join(dirname(target),`.import-${randomUUID()}`);
   writeFileSync(temporary,bytes,{flag:'wx',mode:0o600,flush:true});
   try { linkSync(temporary,target); } finally { unlinkSync(temporary); }
-  if (readFileSync(target,'utf8')!==bytes) throw new Error('Migration verification failed');
+  if (!matchesTarget()) throw new Error('Migration verification failed');
 }
 console.log(JSON.stringify({status:existing?'already-migrated':values.apply?'migrated':'preview',shell:sections.shell?.library.length,terminal:sections.terminal?.library.length,activityPins:sections.activity?.pins.length,workbenchPins:sections.workbench?.pins.length}));

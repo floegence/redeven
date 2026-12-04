@@ -60,14 +60,18 @@ await session.run(async () => {
    assert.equal(backend.exitCode, null, 'Fixture must remain alive'); assert.ok(Date.now() < deadline, 'Fixture startup deadline');
    if (!info) await new Promise(resolve => setTimeout(resolve, 200));
   }
-  await session.defer('read-only fixture', async () => { await fetch(info.url + '/fixture?op=quit'); await session.wait(backend, 15000); });
  }
+ const port = Number(new URL(info.url).port);
+ assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
+ const origin = `http://127.0.0.1:${port}`;
+ assert.equal(info.url, origin);
+ if (backend) await session.defer('read-only fixture', async () => { await fetch(origin + '/fixture?op=quit', { redirect: 'error' }); await session.wait(backend, 15000); });
  const require = createRequire(path.join(root, 'internal/envapp/ui_src/package.json'));
  const desktop = createRequire(path.join(root, 'desktop/package.json'));
  const { _electron: electron, chromium } = require('playwright');
  const electronLaunch = performance.now();
  const application = await session.launchElectron(electron, { chromiumSandbox: true, executablePath: desktop('electron'), args: [path.join(root, 'internal/flower_ui/testing/performance/desktop.cjs'), '--redeven-smoke-run=long-thread-gate'],
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'), FLOWER_PERF_URL: info.url + '/?cpu=1&edit-reads=1&thread=' } });
+  env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FLOWER_PERF_PROFILE: path.join(temporary, 'profile'), FLOWER_PERF_URL: origin + '/?cpu=1&edit-reads=1&thread=' } });
  const page = await application.firstWindow();
  const ids = argument('threads')?.split(',') ?? [info.thread, info.control];
  assert.ok(ids.length >= 2 && ids.every(Boolean));
@@ -176,7 +180,7 @@ await session.run(async () => {
        return url.pathname === '/fixture' && url.searchParams.get('op') === 'history' && url.searchParams.get('id') === id
          && response.ok() && Boolean(response.request().postDataJSON()?.observer_id) === observed;
      });
-     await client.goto(info.url + '/?window=1&thread=');
+     await client.goto(origin + '/?window=1&thread=');
      for (const id of [info.control, info.thread]) {
        await Promise.all([history(id, false), client.locator('[data-thread-id=' + JSON.stringify(id) + '] .flower-thread-card-select-button').click()]);
      }

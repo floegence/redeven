@@ -10,4 +10,8 @@ describe('safeLogText', () => {
   it('uses the default bound for invalid limits', () => {
     expect(safeLogText('value', 0)).toBe('value');
   });
+
+  it('keeps Unicode line separators out of a single log entry', () => {
+    expect(safeLogText('one\u0085two\u2028three\u2029four')).toBe('one two three four');
+  });
 });

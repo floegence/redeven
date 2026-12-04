@@ -6040,7 +6040,7 @@ async function syncVisibleGatewaysIfNeeded(options: Readonly<{ force?: boolean }
     }
     await syncGatewayIfNeeded(record, options).catch((error) => {
       const message = error instanceof Error ? error.message : String(error);
-      console.warn(`[redeven:gateway-sync] Gateway sync failed for ${safeLogText(record.connection_id, 128)}: ${safeLogText(message, 512)}`);
+      console.warn('[redeven:gateway-sync] Gateway sync failed', JSON.stringify({ connection_id: safeLogText(record.connection_id, 128), message: safeLogText(message, 512) }));
     });
   }));
 }

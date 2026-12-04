@@ -75,12 +75,17 @@ func (s *Service) sidebarPage(ctx context.Context, meta *session.Meta, limit int
 }
 
 func (s *Service) sidebarSettingsPage(ctx context.Context, page sidebarPageSnapshot, limit int) ([]threadstore.ThreadSettings, *sidebarPageSnapshot, error) {
+	if limit <= 0 {
+		limit = 50
+	} else if limit > 200 {
+		limit = 200
+	}
 	scope := page.scope
 	scopes := []threadstore.RootScope{{Endpoint: scope.endpoint, Namespace: scope.namespace}}
 	if scope.sharedLocal {
 		scopes = append(scopes, threadstore.RootScope{Endpoint: session.LocalEnvironmentEndpoint, Namespace: session.LocalEnvironmentNamespace})
 	}
-	visible := make([]threadstore.ThreadSettings, 0, limit)
+	visible := []threadstore.ThreadSettings{}
 	var last threadstore.RootPosition
 	for {
 		batchSize := max(limit+1, 32)

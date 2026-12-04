@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { pipeline } from 'node:stream/promises';
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, existsSync, renameSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,9 +24,10 @@ class PreparationError extends Error {
 }
 const exec = promisify(execFile);
 const cancellation = new AbortController();
-async function execute(command, args, env = process.env, code = 'probe_failed') {
+async function execute(command, args, env = process.env, code = 'probe_failed', { cwd, input } = {}) {
   try {
-    const result = await exec(command, args, { env, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, signal: cancellation.signal });
+    const running = exec(command, args, { cwd, env, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, signal: cancellation.signal });
+    const [result] = await Promise.all([running, input && pipeline([input], running.child.stdin, { signal: cancellation.signal })]);
     if (result.stderr) process.stderr.write(result.stderr);
     return result.stdout.trim();
   } catch (error) {
@@ -34,6 +36,7 @@ async function execute(command, args, env = process.env, code = 'probe_failed') 
   }
 }
 export async function prepareBuildToolchain({ goos, goarch, cacheRoot, offline = false }) {
+  if (!path.isAbsolute(cacheRoot) || /[\r\n\0]/.test(cacheRoot)) throw new PreparationError('unavailable', 'Toolchain cache must be an absolute path');
   if (!['linux', 'darwin'].includes(goos) || !['amd64', 'arm64'].includes(goarch)) throw new PreparationError('unavailable', `Unsupported Runtime target ${goos}/${goarch}`);
   if (!['darwin', 'linux'].includes(os.platform()) || (goos === 'darwin' && os.platform() !== 'darwin')) throw new PreparationError('unavailable', `Unsupported builder ${os.platform()}/${os.arch()} for ${goos}/${goarch}`);
   const config = JSON.parse(readFileSync(path.join(scripts, 'redevplugin_build_toolchain.json')));
@@ -61,12 +64,13 @@ export async function prepareBuildToolchain({ goos, goarch, cacheRoot, offline =
         renameSync(download, archivePath);
       } finally { rmSync(temporary, { recursive: true, force: true }); }
     }
-    if (hash(readFileSync(archivePath)) !== archive.sha256) throw new PreparationError('integrity_failed', 'Cached Zig archive checksum mismatch; remove the damaged toolchain archive and prepare it again');
+    const archiveBytes = readFileSync(archivePath);
+    if (hash(archiveBytes) !== archive.sha256) throw new PreparationError('integrity_failed', 'Cached Zig archive checksum mismatch; remove the damaged toolchain archive and prepare it again');
     const zig = path.join(destination, 'zig');
     if (!existsSync(zig)) {
       const temporary = mkdtempSync(path.join(cacheRoot, '.zig-extract-'));
       try {
-        await execute('tar', ['-xJf', archivePath, '--strip-components=1', '-C', temporary], process.env, 'unavailable');
+        await execute('tar', ['-xJf', '-', '--strip-components=1'], process.env, 'unavailable', { cwd: temporary, input: archiveBytes });
         try { renameSync(temporary, destination); } catch (error) { if (!existsSync(zig)) throw error; }
       } finally { rmSync(temporary, { recursive: true, force: true }); }
     }
@@ -83,7 +87,12 @@ export async function prepareBuildToolchain({ goos, goarch, cacheRoot, offline =
     ]) {
       const content = `#!/bin/sh\nexec ${command.map(quote).join(' ')} "$@"\n`;
       const target = path.join(wrappers, name);
-      if (!existsSync(target) || readFileSync(target, 'utf8') !== content) writeFileSync(target, content, { mode: 0o755 });
+      const staging = mkdtempSync(path.join(wrappers, '.publish-'));
+      try {
+        const file = path.join(staging, name);
+        writeFileSync(file, content, { mode: 0o755, flag: 'wx' });
+        renameSync(file, target);
+      } finally { rmSync(staging, { recursive: true, force: true }); }
     }
     targetEnv[`CC_${rustTarget.replaceAll('-', '_')}`] = path.join(wrappers, 'cc');
     targetEnv[`AR_${rustTarget.replaceAll('-', '_')}`] = path.join(wrappers, 'ar');

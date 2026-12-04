@@ -530,6 +530,26 @@ func TestServiceMkdirTarget(t *testing.T) {
 	})
 }
 
+func TestMkdirTargetRejectsChangedCanonicalParent(t *testing.T) {
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	alias := filepath.Join(parent, "renamed")
+	if err := os.Symlink(outside, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	for _, createParents := range []bool{false, true} {
+		if _, err := mkdirTargetResolved(filepath.Join(alias, "child"), createParents); err == nil {
+			t.Fatal("created a directory through a changed parent")
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(outside, "child")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected directory outside the canonical parent: %v", err)
+	}
+}
+
 func TestServiceListDirectoryEntriesClassifiesSymlinks(t *testing.T) {
 	root := t.TempDir()
 	svc := NewService(root)

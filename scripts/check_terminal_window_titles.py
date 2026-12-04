@@ -85,9 +85,9 @@ def main():
         env.update(REDEVEN_TEST_TITLE_PROJECT=str(project), ANTHROPIC_BASE_URL=url, ANTHROPIC_API_KEY='sk-ant-local-test', CLAUDE_CODE_MAX_RETRIES='0', DISABLE_AUTOUPDATER='1', OPENCODE_DISABLE_AUTOUPDATE='1', OPENCODE_DISABLE_MODELS_FETCH='1')
         if env.get('REDEVEN_TEST_CLAUDE_NAMING') == '1':
             env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] = '1'
-        write_json(home / '.codex/auth.json', {'OPENAI_API_KEY': 'sk-test-only'})
-        (home / '.codex/config.toml').write_text(f'model="gpt-6-sol"\nmodel_provider="fixture"\n[model_providers.fixture]\nname="Fixture"\nbase_url="{url}/v1"\nwire_api="responses"\n[features]\ndaemon_auto_start=false\n[projects.{json.dumps(str(project))}]\ntrust_level="trusted"\n')
-        write_json(home / '.claude/.claude.json', dict(hasCompletedOnboarding=True, theme='dark', customApiKeyResponses=dict(approved=[env['ANTHROPIC_API_KEY'][-20:]]), projects={str(project): dict(hasTrustDialogAccepted=True)}))
+        env['REDEVEN_FIXTURE_API_KEY'] = 'sk-test-only'
+        (home / '.codex/config.toml').write_text(f'model="gpt-6-sol"\nmodel_provider="fixture"\n[model_providers.fixture]\nname="Fixture"\nbase_url="{url}/v1"\nenv_key="REDEVEN_FIXTURE_API_KEY"\nwire_api="responses"\n[features]\ndaemon_auto_start=false\n[projects.{json.dumps(str(project))}]\ntrust_level="trusted"\n')
+        write_json(home / '.claude/.claude.json', dict(hasCompletedOnboarding=True, theme='dark', customApiKeyResponses=dict(approved=['sk-ant-local-test']), projects={str(project): dict(hasTrustDialogAccepted=True)}))
         driver = project / '.opencode/plugins/title-acceptance'
         if os.environ.get('REDEVEN_TEST_TITLE_LAUNCHER') == 'opencode':
             private_cli = home / 'bin/opencode'

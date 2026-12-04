@@ -660,10 +660,11 @@ func connectMCP(ctx context.Context, input MCPServerInput, options ...*mcp.Clien
 		if !filepath.IsAbs(input.cwd) {
 			return nil, errMCPWorkspaceUnavailable
 		}
-		info, err := os.Stat(input.cwd)
-		if err != nil || !info.IsDir() {
+		workspace, err := os.OpenRoot(input.cwd)
+		if err != nil {
 			return nil, errMCPWorkspaceUnavailable
 		}
+		defer workspace.Close()
 		command := exec.CommandContext(ctx, input.Command, input.Args...)
 		// Credentials from the parent process are not inherited by external tools.
 		command.Dir = input.cwd

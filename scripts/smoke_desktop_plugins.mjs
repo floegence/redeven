@@ -426,9 +426,9 @@ async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config,
   const holdButton = frame.locator('[data-redevplugin-action="hold-smoke"]');
   await holdButton.waitFor({ state: 'visible', timeout: 30_000 });
   await holdButton.click();
-  const stateURL = `http://127.0.0.1:${config.fixturePorts.http}/state`;
+  const stateURL = fixtureStateURL(config.fixturePorts.http);
   const activeBefore = await waitFor(async () => {
-    const response = await fetch(stateURL);
+    const response = await fetch(stateURL, { redirect: 'error' });
     const state = await response.json();
     return state.http_active > 0 && state.ws_active > 0 && state.tcp_active > 0 ? state : null;
   }, 30_000, 'v9 hold resource activation');
@@ -440,7 +440,7 @@ async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config,
   pluginResponses.push({ method: 'POST', pathname: '/_redevplugin/api/plugins/disable', ...disableResponse });
   if (disableResponse.status !== 200) {
     const [fixtureState, diagnostics] = await Promise.all([
-      fetch(stateURL).then((response) => response.json()).catch((error) => ({ error: String(error) })),
+      fetch(stateURL, { redirect: 'error' }).then((response) => response.json()).catch((error) => ({ error: String(error) })),
       requestPluginJSON(page, '/_redevplugin/api/plugins/diagnostics/query', {
         plugin_instance_id: plugin.plugin_instance_id, limit: 100,
       }, sessionHeaders).catch((error) => ({ error: String(error) })),
@@ -451,7 +451,7 @@ async function verifyIOSmokeRevoke(page, frame, sessionHeaders, catalog, config,
     throw new Error(`v9 I/O disable failed: ${JSON.stringify(disableResponse)}`);
   }
   const closed = await waitFor(async () => {
-    const response = await fetch(stateURL);
+    const response = await fetch(stateURL, { redirect: 'error' });
     const state = await response.json();
     return state.http_active === 0 && state.ws_active === 0 && state.tcp_active === 0
       && state.http_closed >= activeBefore.http_closed + activeBefore.http_active
@@ -667,6 +667,12 @@ export function createSmokeTransportGate(config, execute = promisify(execFile)) 
       paused = false;
     },
   };
+}
+
+function fixtureStateURL(value) {
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid fixture port');
+  return `http://127.0.0.1:${port}/state`;
 }
 
 async function runBrowserSmoke(config) {
@@ -1320,7 +1326,7 @@ async function runConnectedBrowserSmoke(config, browser, startedAt, reconnectBro
         && entry.rpc_plugin_instance_id === v9Plugin?.plugin_instance_id
         && entry.rpc_method === 'smoke.run';
       const [fixtureState, diagnosticResponse] = await Promise.all([
-        fetch(`http://127.0.0.1:${config.fixturePorts.http}/state`)
+        fetch(fixtureStateURL(config.fixturePorts.http), { redirect: 'error' })
           .then(async (response) => ({ status: response.status, body: await response.json() }))
           .catch((stateError) => ({ error: String(stateError) })),
         requestPluginJSON(page, '/_redevplugin/api/plugins/diagnostics/query', {

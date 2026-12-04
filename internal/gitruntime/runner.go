@@ -445,8 +445,9 @@ func newGitProcess(repoRoot string, env []string, args ...string) (*exec.Cmd, io
 	if repoRoot == "." || repoRoot == "" || !filepath.IsAbs(repoRoot) {
 		return nil, nil, nil, errors.New("git repository root must be absolute")
 	}
-	cmdArgs := append([]string{"-C", repoRoot, "--no-pager", "-c", "color.ui=never", "-c", "core.quotepath=false"}, args...)
+	cmdArgs := append([]string{"--no-pager", "-c", "color.ui=never", "-c", "core.quotepath=false"}, args...)
 	cmd := exec.Command("git", cmdArgs...)
+	cmd.Dir = repoRoot
 	if err := prepareProcessGroup(cmd); err != nil {
 		return nil, nil, nil, err
 	}

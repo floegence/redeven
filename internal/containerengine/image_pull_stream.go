@@ -40,7 +40,16 @@ func (c *CLIClient) streamImagePull(ctx context.Context, engine Engine, args []s
 		ctx, cancel = context.WithTimeout(ctx, c.StreamTimeout)
 		defer cancel()
 	}
-	return streamer.StreamImagePull(ctx, string(engine), endpointArgs(ctx, engine, args), func(line []byte) error {
+	var command string
+	switch engine {
+	case EngineDocker:
+		command = "docker"
+	case EnginePodman:
+		command = "podman"
+	default:
+		return ErrInvalidEngine
+	}
+	return streamer.StreamImagePull(ctx, command, endpointArgs(ctx, engine, args), func(line []byte) error {
 		return sink(ctx, line)
 	})
 }
