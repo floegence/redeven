@@ -13367,7 +13367,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show when={!subagentOperation() && presentation().meta}>
             {(meta) => <span class="flower-activity-inline-detail">{meta()}</span>}
           </Show>
-          <Show when={displayStatus() === 'unknown'}>
+          <Show when={displayStatus() === 'unknown' && (subagentOperation() || presentation().meta !== copy().chat.toolStatuses.unknown)}>
             <span class="flower-activity-inline-detail">{copy().chat.toolStatuses.unknown}</span>
           </Show>
           <FlowerSequenceHeadingPart>{changeStats(() => item().argument_preview ?? presentation().changeStats, () => item().argument_preview !== undefined)}</FlowerSequenceHeadingPart>

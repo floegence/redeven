@@ -194,6 +194,28 @@ it('folds the agent goal and both adjacent sequences into one six-call disclosur
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
 
+it('keeps the hosted search and both thoughts inside the five-call weather sequence', async () => {
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
+  const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'fetch-1' }, tool_count: 5, failure_count: 2 };
+  const tool = (id: string, name: string, status: string): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name, renderer: name, status } });
+  const thought = (id: string, ordinal: number): ReadingNode => ({ ...process, key: { kind: 'item', id }, item: { kind: 'thinking', text: id, canonical_ordinal: ordinal } });
+  const rows = [...['error', 'success', 'error', 'success'].map((status, index) => tool(`fetch-${index + 1}`, 'web_fetch', status)), thought('first', 6), tool('search', 'web_search', 'success'), thought('last', 8)];
+  const { root, requests } = await openPublishedProcess([process], new Map([[readingIdentity(process.key), [group]], [readingIdentity(group.key), rows]]), { turn: turn() });
+  await userEvent.click(root.querySelector<HTMLButtonElement>('[data-flower-turn-header] button')!);
+  const toggle = () => root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+  await expect.poll(() => toggle()?.getAttribute('aria-expanded')).toBe('false');
+  expect(toggle().innerText).toMatch(/5 tool calls/i);
+  expect(toggle().innerText).toMatch(/2 failed/i);
+  expect(requests.some(request => request.parent.kind === 'sequence')).toBe(false);
+  expect(root.querySelectorAll('.flower-thinking-toggle')).toHaveLength(0);
+  await userEvent.click(toggle());
+  await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body [data-flower-activity-status]').length).toBe(5);
+  expect(root.querySelectorAll('.flower-tool-sequence-body .flower-thinking-toggle')).toHaveLength(2);
+  expect(root.querySelector('.flower-tool-sequence-body')?.textContent).not.toContain('Outcome unknown');
+  await userEvent.click(toggle());
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+});
+
 it('separates single and grouped tools from surrounding prose with quiet titles', async () => {
   const base: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
   const prose = (id: string): ReadingNode => ({ ...base, key: { kind: 'item', id }, item: { kind: 'assistant', text: id, canonical_ordinal: 1 } });

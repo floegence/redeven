@@ -108,7 +108,7 @@ describe('SSH terminal activity', () => {
     const {runtime} = await mount([write(), mapped]);
     const row = rowFor(runtime, mapped.item_id);
     expect(row.getAttribute('data-flower-activity-status')).toBe('unknown');
-    expect(row.textContent).toContain('Outcome unknown');
+    expect(row.textContent?.match(/Outcome unknown/g)).toHaveLength(1);
     expect(runtime.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
   });
 

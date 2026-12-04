@@ -13,6 +13,8 @@ Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/
 
 ## Membership and counts
 
+Provider-hosted searches join adjacent thinking and local tools under the published sequence. A saved result supplies its outcome. Collapsed summaries omit search results, which are read on inspection. Each tool heading displays an unknown outcome only once.
+
 Group at least two same-thread/turn/run nodes including a tool. Preserve canonical order and thinking DOM; first node owns section, loaded anchor retains choice. A singleton may settle prior work, not override inspection. Omit thinking count. Complete coverage enables localized failures/unconfirmed; uncertain parents or invalid success/uncertainty break, as do answered inputs. Empty placeholders transparent, unknown text no continuity. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions) aren't failures.
 
 Exact boundaries/items/events are required for counts; otherwise show the generic label without count-driven reads. Sparse islands use accepted endpoints or up to eight indexed reads per baseline with shared maximal proof; streaming does none. Hidden prose/compaction/interactions, unknown/active/unsafe or scope changes invalidate. Surviving endpoints retain ephemeral proof; expand up to 40 items/page without tail resampling.
