@@ -3,7 +3,7 @@ type: UI Contract
 title: Workbench composition, input and surface lifetime
 tags: [ui, workbench, composition, editing, persistence]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-12-04"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ The dense Workbench keeps its canvas cursor layer allocated between pans. While 
 
 Keep widget identity through selection/loading/recovery. Floe owns Dock focus/sort; [navigation placement](activity-navigation-restoration.md) owns pins and window retention. Selected terminals own wheel without focus; unselected terminals yield to canvas. Shared overlays make retained content inert. Only Activity activation focuses the Web Services address field.
 
-Isolate paint/layout while moving the camera; keep Files and preview documents. Round observed breadcrumb widths to CSS pixels. Offscreen Monitoring keeps authorized sampling/history. Panning never suspends Flower, changes transcript or clears draft. Respect Floe drag motion. Unselected widgets show new text immediately at full contrast; selection restores reveal for future text. Limit styling to affected elements.
+Files and Preview use Floe's compact projection below 100% zoom. Their retained documents keep world-space dimensions while their outer frames follow the displayed size and position. Isolate document paint and layout. Round observed breadcrumb widths to CSS pixels. Offscreen Monitoring keeps authorized sampling/history. Panning never suspends Flower, changes transcript or clears draft. Respect Floe drag motion. Unselected widgets show new text immediately at full contrast; selection restores reveal for future text. Limit styling to affected elements.
 
 [Page loading](page-loading-continuity.md#page-continuity) owns per-widget Suspense; [companion](flower-activity-companion.md#companion) owns Flower placement. Never pre-mount inactive features or eagerly start providers.
 

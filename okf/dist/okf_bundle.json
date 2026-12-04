@@ -754,7 +754,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App uses Floe Boot/Core/Protocol v0.107.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.0. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
+            "summary": "Env App uses Floe Boot/Core/Protocol v0.107.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
             "section_count": 3
           },
           {
@@ -11174,7 +11174,7 @@
       "frontmatter": {
         "lifecycle": "contract",
         "quality_exception": "Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.",
-        "reviewed_at": "2026-11-30",
+        "reviewed_at": "2026-12-04",
         "tags": [
           "architecture",
           "dependencies",
@@ -11185,7 +11185,7 @@
         "type": "Frontend Contract"
       },
       "body_length": 4133,
-      "summary": "Env App uses Floe Boot/Core/Protocol v0.107.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.0. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
+      "summary": "Env App uses Floe Boot/Core/Protocol v0.107.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
       "sections": [
         {
           "id": "contract",
@@ -11221,7 +11221,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App uses Floe Boot/Core/Protocol v0.107.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.0. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe",
+      "snippet": "Env App uses Floe Boot/Core/Protocol v0.107.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe",
       "links": [
         {
           "label": "Citations",
@@ -15192,7 +15192,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-30",
+        "reviewed_at": "2026-12-04",
         "tags": [
           "architecture",
           "dependencies",
@@ -15208,7 +15208,7 @@
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.0. Env App and Desktop use Flowersec TypeScript v8.3.0. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.\n\nDesktop and Runtime require compatibility epoch 75. Local UI opens only `StateRoot/local-ui/flowersec-v8/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Invalid retained records or a missing key prevent startup; a valid restart retires outstanding grants. Dialers durably consume the opaque SDK lookup key before using a Cloud or Gateway grant. A later offer or a different JSON encoding never makes a spent credential usable again.\n\nPublished WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nEnv App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.\n\nRedeven waits for Desktop SSH bridge readiness before requesting local credentials and bounds the product fetch/body to 15 seconds. Flowersec owns protocol retries. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Terminal and file adapters consume the byte count returned by each stream write before advancing; a failed write never triggers replay of an uncertain prefix.\n\nFlower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.",
+          "body": "Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.1. Env App and Desktop use Flowersec TypeScript v8.3.1. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.\n\nDesktop and Runtime require compatibility epoch 75. Local UI opens only `StateRoot/local-ui/flowersec-v8/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Invalid retained records or a missing key prevent startup; a valid restart retires outstanding grants. Dialers durably consume the opaque SDK lookup key before using a Cloud or Gateway grant. A later offer or a different JSON encoding never makes a spent credential usable again.\n\nPublished WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.\n\nEnv App adapts published artifact sources to exact origin/environment across HTTPS,explicit HTTP,Cloud/private loopback,requiring matching Service Worker control. Reconnect uses discriminated source contract. Map Portal uppercase codes to Floe HTTP classifier; emit canonical Flowersec codes retaining terminal/retryable/Retry-After authority. Desktop generation/revision fences stale updates. One immutable diagnostic view,no business-request replay.\n\nRedeven waits for Desktop SSH bridge readiness before requesting local credentials and bounds the product fetch/body to 15 seconds. Flowersec owns protocol retries. Failed session HTTP rejects mutations immediately; a retained view never queues them for reconnect. Terminal and file adapters consume the byte count returned by each stream write before advancing; a failed write never triggers replay of an uncertain prefix.\n\nFlower HTTP uses bound session fetch, including custom turns and uploads with stable idempotency, limits/cancellation and indeterminate progress until completion. Published `ProxyRequestInit.sessionBound` and host-only `ProxyServerOptions.SessionBoundRequests` remove Env elapsed/header/SSE-idle deadlines, not limits, cancellation or session termination. Generic proxies retain finite defaults; request metadata cannot grant server policy. Desktop request ownership interrupts blocked writes. Floe SSE preserves the flag. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. No wire extension; [Floret](../ai/floret-thread-runtime.md) owns historical repair.",
           "char_count": 3039
         },
         {
@@ -26141,7 +26141,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-24",
+        "reviewed_at": "2026-12-04",
         "tags": [
           "composition",
           "editing",
@@ -26152,15 +26152,15 @@
         "title": "Workbench composition, input and surface lifetime",
         "type": "UI Contract"
       },
-      "body_length": 5269,
+      "body_length": 5407,
       "summary": "Published Floe owns canvas composition and generic input mechanics; Redeven supplies permission, persistence and selected-widget adapters. Pristine runtimes receive one English welcome canvas: two editable notes beside Files, Terminal and Monitoring in three unnamed regions.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Composition\nPublished matte palettes own canvas/widget/header/selection colors. Product adapters add no palette, preview or drag engine; adjacent-node changes retain responsive actions. Dark canvas has a 0.21 OKLCH lightness floor: Porcelain Dark uses #181819 around #0C0C0D body, including overview zoom; headers/borders/shadows/grid/light canvases retain palette/geometry.\n\nExisting layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.\n\n`workbench_layout_runtime` schema v6 appends sticky-note title via contiguous 5→6 migration. Handlers use current schema and persist material changes.\n\n## Input ownership\nExported local-scroll viewport props declare `data-floe-canvas-wheel-interactive=\"true\"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.\n\n## Surface lifetime\n\nThe dense Workbench keeps its canvas cursor layer allocated between pans. While idle the layer passes pointer input to the underlying controls. The shared canvas owns pointer capture and the active grabbing cursor.\n\nKeep widget identity through selection/loading/recovery. Floe owns Dock focus/sort; [navigation placement](activity-navigation-restoration.md) owns pins and window retention. Selected terminals own wheel without focus; unselected terminals yield to canvas. Shared overlays make retained content inert. Only Activity activation focuses the Web Services address field.\n\nIsolate paint/layout while moving the camera; keep Files and preview documents. Round observed breadcrumb widths to CSS pixels. Offscreen Monitoring keeps authorized sampling/history. Panning never suspends Flower, changes transcript or clears draft. Respect Floe drag motion. Unselected widgets show new text immediately at full contrast; selection restores reveal for future text. Limit styling to affected elements.\n\n[Page loading](page-loading-continuity.md#page-continuity) owns per-widget Suspense; [companion](flower-activity-companion.md#companion) owns Flower placement. Never pre-mount inactive features or eagerly start providers.\n\n## Integration boundary\nProjected widgets use the shared floating layer, never handmade viewport-to-surface coordinates or incidental DOM to infer canvas/input/recovery/focus/overlay ownership. Published Floeterm and floe-webapp own generic mechanisms.",
-          "char_count": 2580
+          "body": "## Composition\nPublished matte palettes own canvas/widget/header/selection colors. Product adapters add no palette, preview or drag engine; adjacent-node changes retain responsive actions. Dark canvas has a 0.21 OKLCH lightness floor: Porcelain Dark uses #181819 around #0C0C0D body, including overview zoom; headers/borders/shadows/grid/light canvases retain palette/geometry.\n\nExisting layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.\n\n`workbench_layout_runtime` schema v6 appends sticky-note title via contiguous 5→6 migration. Handlers use current schema and persist material changes.\n\n## Input ownership\nExported local-scroll viewport props declare `data-floe-canvas-wheel-interactive=\"true\"` and a local-scroll role. Text-selection markers are separate and grant no wheel ownership unless combined with those props. Selected-widget boundaries guard canvas zoom. Image fit/actual-size reset deterministically; Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` stay image-viewport scoped.\n\n## Surface lifetime\n\nThe dense Workbench keeps its canvas cursor layer allocated between pans. While idle the layer passes pointer input to the underlying controls. The shared canvas owns pointer capture and the active grabbing cursor.\n\nKeep widget identity through selection/loading/recovery. Floe owns Dock focus/sort; [navigation placement](activity-navigation-restoration.md) owns pins and window retention. Selected terminals own wheel without focus; unselected terminals yield to canvas. Shared overlays make retained content inert. Only Activity activation focuses the Web Services address field.\n\nFiles and Preview use Floe's compact projection below 100% zoom. Their retained documents keep world-space dimensions while their outer frames follow the displayed size and position. Isolate document paint and layout. Round observed breadcrumb widths to CSS pixels. Offscreen Monitoring keeps authorized sampling/history. Panning never suspends Flower, changes transcript or clears draft. Respect Floe drag motion. Unselected widgets show new text immediately at full contrast; selection restores reveal for future text. Limit styling to affected elements.\n\n[Page loading](page-loading-continuity.md#page-continuity) owns per-widget Suspense; [companion](flower-activity-companion.md#companion) owns Flower placement. Never pre-mount inactive features or eagerly start providers.\n\n## Integration boundary\nProjected widgets use the shared floating layer, never handmade viewport-to-surface coordinates or incidental DOM to infer canvas/input/recovery/focus/overlay ownership. Published Floeterm and floe-webapp own generic mechanisms.",
+          "char_count": 2718
         },
         {
           "id": "boundaries",
@@ -26322,5 +26322,5 @@
       ]
     }
   ],
-  "source_sha256": "a665dec9b24d968cb5baad6230efea47f8bfedf8a1e3ccff03aa6b1e7eff94c1"
+  "source_sha256": "416663e9a9a334b6d353b5966f97280d2f3c4fcb5df326a4c890791b72ea7abd"
 }

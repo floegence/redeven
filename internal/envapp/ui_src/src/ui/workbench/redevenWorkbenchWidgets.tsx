@@ -312,6 +312,7 @@ export const redevenWorkbenchWidgets: readonly WorkbenchWidgetDefinition[] = [
     group: 'workspace',
     singleton: false,
     renderMode: FRONTABLE_WORKBENCH_RENDER_MODE,
+    projectedSurfaceScaleBehavior: 'compact_zoom',
   },
   {
     type: 'redeven.terminal',
@@ -345,6 +346,7 @@ export const redevenWorkbenchWidgets: readonly WorkbenchWidgetDefinition[] = [
     group: 'workspace',
     singleton: false,
     renderMode: FRONTABLE_WORKBENCH_RENDER_MODE,
+    projectedSurfaceScaleBehavior: 'compact_zoom',
   },
   {
     type: 'redeven.plugin',

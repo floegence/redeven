@@ -188,7 +188,6 @@
 
 .redeven-workbench-document {
   contain: layout paint style;
-  transform: translateZ(0);
 }
 
 .redeven-workbench-page[data-redeven-workbench-render-transaction] .workbench-canvas__projected-layer {

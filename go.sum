@@ -166,8 +166,8 @@ github.com/floegence/floret/v7 v7.156.5 h1:pkdOEztup6jfgxTuIKAqSyH6BKJdYQ5y7d6vS
 github.com/floegence/floret/v7 v7.156.5/go.mod h1:4qXxyPyVvrIU7K/9F1L+YK4x8V0tFnoirqBwtBS1qtw=
 github.com/floegence/floret/v7 v7.156.6 h1:MXTv0yoGt/pe4mU17so1xDCteAHs97uVtH0LoBKmZIs=
 github.com/floegence/floret/v7 v7.156.6/go.mod h1:4qXxyPyVvrIU7K/9F1L+YK4x8V0tFnoirqBwtBS1qtw=
-github.com/floegence/flowersec/flowersec-go/v8 v8.3.0 h1:2TEr0Cg3YefCVHH/gN7OWdp4Jz1ZbpceN99pnEGhqeY=
-github.com/floegence/flowersec/flowersec-go/v8 v8.3.0/go.mod h1:pK7dmkyPmPNQYvMcBHhdbrMPWGrp1jHuwnLJYSURQEI=
+github.com/floegence/flowersec/flowersec-go/v8 v8.3.1 h1:kc9g2JUZhPPY7hdFqjQWQI4pSb7JpP3GKd/LnExyqMU=
+github.com/floegence/flowersec/flowersec-go/v8 v8.3.1/go.mod h1:pK7dmkyPmPNQYvMcBHhdbrMPWGrp1jHuwnLJYSURQEI=
 github.com/floegence/redeven-service-templates v0.8.2 h1:/qvalMrSiMpEl4pTDwK9NXxsDnB2dnrBiq+40Obp4Oc=
 github.com/floegence/redeven-service-templates v0.8.2/go.mod h1:aEDVtML4eX6rTXe1DY5tsEUzl/vIw/qJcR6GWo1nK+c=
 github.com/floegence/redevplugin/v3 v3.45.0 h1:b08MOEpiXoQIz+In/TwsP42BV9sAMV4xl6UALtUbAzs=

@@ -11,7 +11,7 @@ require (
 	github.com/floegence/floe-native-apps v0.27.1
 	github.com/floegence/floeterm/terminal-go v0.28.2
 	github.com/floegence/floret/v7 v7.156.6
-	github.com/floegence/flowersec/flowersec-go/v8 v8.3.0
+	github.com/floegence/flowersec/flowersec-go/v8 v8.3.1
 	github.com/floegence/redeven-service-templates v0.8.2
 	github.com/floegence/redevplugin/v3 v3.45.0
 	github.com/go-openapi/runtime v0.33.3

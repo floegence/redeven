@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Runtime transport composition and Env App recovery
 tags: [architecture, dependencies, terminal]
 lifecycle: contract
-reviewed_at: "2026-11-30"
+reviewed_at: "2026-12-04"
 ---
 # Summary
 
@@ -11,7 +11,7 @@ Flowersec owns acquisition, framing, retries, connection replacement, RPC and st
 
 # Contract
 
-Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.0. Env App and Desktop use Flowersec TypeScript v8.3.0. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.
+Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.1. Env App and Desktop use Flowersec TypeScript v8.3.1. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.
 
 Desktop and Runtime require compatibility epoch 75. Local UI opens only `StateRoot/local-ui/flowersec-v8/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Invalid retained records or a missing key prevent startup; a valid restart retires outstanding grants. Dialers durably consume the opaque SDK lookup key before using a Cloud or Gateway grant. A later offer or a different JSON encoding never makes a spent credential usable again.
 

@@ -2,8 +2,8 @@ github.com/cloudflare/circl v1.6.5 h1:O64F26HEqNhznd/hrC5KZXVKYuKM2rx4deZDTc4ihQ
 github.com/cloudflare/circl v1.6.5/go.mod h1:h5LNyxAc5nTue9DS5jT+48en2PSDYt3zdGnz5OstK6c=
 github.com/dunglas/httpsfv v1.1.1 h1:HoSs101zIE9I23DlqlmljJ/OIi7ILwrH347pXhRZdxI=
 github.com/dunglas/httpsfv v1.1.1/go.mod h1:zID2mqw9mFsnt7YC3vYQ9/cjq30q41W+1AnDwH8TiMg=
-github.com/floegence/flowersec/flowersec-go/v8 v8.3.0 h1:2TEr0Cg3YefCVHH/gN7OWdp4Jz1ZbpceN99pnEGhqeY=
-github.com/floegence/flowersec/flowersec-go/v8 v8.3.0/go.mod h1:pK7dmkyPmPNQYvMcBHhdbrMPWGrp1jHuwnLJYSURQEI=
+github.com/floegence/flowersec/flowersec-go/v8 v8.3.1 h1:kc9g2JUZhPPY7hdFqjQWQI4pSb7JpP3GKd/LnExyqMU=
+github.com/floegence/flowersec/flowersec-go/v8 v8.3.1/go.mod h1:pK7dmkyPmPNQYvMcBHhdbrMPWGrp1jHuwnLJYSURQEI=
 github.com/flynn/noise v1.1.0 h1:KjPQoQCEFdZDiP03phOvGi11+SVVhBG2wOWAorLsstg=
 github.com/flynn/noise v1.1.0/go.mod h1:xbMo+0i6+IGbYdJhF31t2eR1BIU0CYc12+BNAKwUTag=
 github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
