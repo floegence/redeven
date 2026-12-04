@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -49,6 +50,7 @@ type Options struct {
 	RuntimePath          string
 	ResolveSessionMeta   func(channelID string) (*session.Meta, bool)
 	loadConfig           func() (*config.Config, error)
+	cloudIngress         *cloudSurfaceIngress
 	storageOwner         *pluginStorageOwner
 	Audit                *auditlog.Store
 	Diagnostics          *diagnostics.Store
@@ -164,6 +166,14 @@ func openIntegration(ctx context.Context, opts Options) (opened *Integration, er
 		}
 		opts.storageOwner = &owner
 		binding = &host.EnvironmentStorageBinding{EnvironmentID: owner.runtimeID, OwnerEnvHash: owner.ownerHash}
+		if directory := os.Getenv("REDEVEN_CLOUD_PLUGIN_INGRESS_DIR"); directory != "" {
+			opts.cloudIngress, err = openCloudSurfaceIngress(directory)
+			if err != nil {
+				slog.Warn("Cloud plugin resource listener unavailable", "error", err)
+			} else {
+				closers = append(closers, opts.cloudIngress.close)
+			}
+		}
 	}
 
 	var marketSnapshot *pluginmarket.Snapshot
@@ -241,6 +251,9 @@ func openIntegration(ctx context.Context, opts Options) (opened *Integration, er
 	}
 	if opts.Automation != nil {
 		opts.Automation.SetPluginValidator(h.ValidateCapabilityContinuation)
+	}
+	if opts.cloudIngress != nil {
+		opts.cloudIngress.serve(integration.webHandler)
 	}
 	// Product analytics reads released audit evidence asynchronously. Its own
 	// store and network failures can never alter installation/startup results.
@@ -547,7 +560,7 @@ func buildHostAdapters(ctx context.Context, root string, opts Options, withAsset
 		},
 		Runtime: runtimeModule,
 		IO:      ioModule,
-		Web:     &host.WebModule{Origins: surfaceOriginAdapter{}},
+		Web:     &host.WebModule{Origins: surfaceOriginAdapter{cloud: opts.cloudIngress}},
 		Connectivity: &host.ConnectivityModule{
 			Broker:          connectivityBroker,
 			NetworkExecutor: networkExecutor,

@@ -13,7 +13,7 @@ import (
 
 var errOrigin = errors.New("plugin application origin is not routable")
 
-func validLabel(label string) bool {
+func IsKey(label string) bool {
 	return len(label) == 48 && strings.Trim(label, "0123456789abcdef") == ""
 }
 
@@ -21,7 +21,7 @@ func validLabel(label string) bool {
 // route. Center uses its configured wildcard; Gateway uses one Runtime's TLS
 // namespace; Desktop uses loopback localhost on the private listener port.
 func Child(parent, key string) (string, error) {
-	if !validLabel(key) {
+	if !IsKey(key) {
 		return "", errOrigin
 	}
 	u, err := url.Parse(parent)

@@ -9,9 +9,9 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/host"
 )
 
-type surfaceOriginAdapter struct{}
+type surfaceOriginAdapter struct{ cloud *cloudSurfaceIngress }
 
-func (surfaceOriginAdapter) AllocateSurfaceOrigin(ctx context.Context, request host.SurfaceOriginRequest) (host.SurfaceOrigin, error) {
+func (adapter surfaceOriginAdapter) AllocateSurfaceOrigin(ctx context.Context, request host.SurfaceOriginRequest) (host.SurfaceOrigin, error) {
 	parent, ok := ctx.Value(trustedOriginContextKey{}).(string)
 	if !ok || validateTrustedOrigin(parent) != nil {
 		return host.SurfaceOrigin{}, errors.New("trusted parent route is required")
@@ -19,6 +19,9 @@ func (surfaceOriginAdapter) AllocateSurfaceOrigin(ctx context.Context, request h
 	origin, err := pluginorigin.Child(parent, request.OriginKey)
 	if err != nil {
 		return host.SurfaceOrigin{}, err
+	}
+	if adapter.cloud != nil && parent == adapter.cloud.parent {
+		origin = "https://" + request.OriginKey + "." + adapter.cloud.authority
 	}
 	return host.SurfaceOrigin{Origin: origin, ParentOrigin: parent}, nil
 }

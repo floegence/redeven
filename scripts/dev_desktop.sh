@@ -978,6 +978,14 @@ start_desktop() {
   fi
 
   DEVELOPMENT_SERVICES_OWNED=1
+  if [ -z "${REDEVEN_CLOUD_PLUGIN_INGRESS_DIR:-}" ]; then
+    local plugin_ingress
+    if plugin_ingress=$(node "$SCRIPT_DIR/dev_desktop_cloud_plugin_ingress.mjs" "$DEVELOPMENT_STATE_ROOT"); then
+      export REDEVEN_CLOUD_PLUGIN_INGRESS_DIR="$plugin_ingress"
+    else
+      ui_pkg_log "Cloud plugin HTTPS preparation failed. Check the development mkcert CA and restart Desktop."
+    fi
+  fi
   local gateway_start=$SECONDS
   manage_development_gateways start
   ui_pkg_log "Local Gateway preparation: $((SECONDS - gateway_start))s"
