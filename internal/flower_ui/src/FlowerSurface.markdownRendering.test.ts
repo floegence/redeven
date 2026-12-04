@@ -102,7 +102,7 @@ describe('FlowerSurface markdown rendering boundary', () => {
 
   it('renders context usage in standard actions and compact companion More outside timeline entries', () => {
     const src = surfaceSource();
-    const timelineListIndex = src.indexOf('<FlowerTurnTimeline thread={selectedTimelineThread()}');
+    const timelineListIndex = src.indexOf('{readingTimeline(false)}');
     const headerIndex = src.indexOf('class="flower-chat-header ');
     const headerRowIndex = src.indexOf('flower-chat-header-row');
     const dockIndex = src.indexOf('flower-chat-bottom-dock-track', src.indexOf('const composerPanel ='));
@@ -112,7 +112,7 @@ describe('FlowerSurface markdown rendering boundary', () => {
     const composerActionsIndex = src.indexOf('flower-composer-actions');
     const compactContextIndicatorIndex = src.indexOf('<FlowerComposerContextIndicator', composerActionsIndex);
     const contextIndicatorIndex = src.indexOf('<FlowerComposerContextIndicator', compactContextIndicatorIndex + 1);
-    const childContextIndex = src.indexOf('contextIndicator={<Show when={subagentDetailThread()?.model_context}>');
+    const childContextIndex = src.indexOf('contextIndicator={<Show when={subagentDetailThread()?.context_usage ?? subagentDetailThread()?.model_context}>');
     const submitIndex = src.indexOf('flower-composer-submit');
 
     expect(headerIndex).toBeGreaterThanOrEqual(0);
@@ -132,7 +132,7 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(childContextIndex).toBeGreaterThanOrEqual(0);
     const childTimelineIndex = src.indexOf('renderTimeline=', childContextIndex);
     expect(childTimelineIndex).toBeGreaterThan(childContextIndex);
-    expect(src.indexOf('<FlowerTurnTimeline', childTimelineIndex)).toBeGreaterThan(childTimelineIndex);
+    expect(src.indexOf('{readingTimeline(true)}', childTimelineIndex)).toBeGreaterThan(childTimelineIndex);
     expect(submitIndex).toBeGreaterThan(compactContextIndicatorIndex);
     expect(src).toContain('!livePresentationConfirmed() || selectedThreadTerminalSyncing() ? null : flowerRunProgress(selectedThread())');
     expect(src).not.toContain('projectFlowerLiveProgress');
@@ -208,7 +208,9 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(src).toContain('aria-label={copy().chat.scrollToLatest}');
     expect(src).toContain('title={copy().chat.scrollToLatest}');
     expect(src).toContain('transcriptScroll.startFollowing();');
-    expect(src).toContain('scroll.scrollToBottom({ smooth: true });');
+    expect(src.slice(scrollButtonIndex, dockTrackIndex)).toContain('onClick={() => returnToLatest()}');
+    expect(src).toContain('const returnToLatest = async (child = false, smooth = true)');
+    expect(src).toContain('if (stillRequested()) scroll.scrollToBottom({ smooth });');
     expect(scrollTail).toContain('FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS');
     expect(scrollTail).not.toContain('captureWasNearBottom');
   });
