@@ -273,6 +273,153 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 	}
 }
 
+func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T) {
+	ctx := t.Context()
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeDeepSeekIntegrationTextResponse(w, w.(http.Flusher), "side-reply", "private confirmation")
+	}))
+	defer provider.Close()
+	a := cloudfixture.Association("runtime-a", "cloud-a")
+	cfg := &config.Config{LocalEnvironmentPublicID: a.RuntimePublicID, CloudAssociation: a, CloudID: a.CloudID, CloudOrigin: a.CloudOrigin, AccessPointOrigin: a.RegionOrigin, EnvironmentID: a.Binding.EnvPublicID, BindingGeneration: a.Binding.Generation}
+	svc := newSendTurnTestServiceWithActivation(t, false, func(opts *Options) {
+		opts.WorkspaceRuntimeID = func() (string, error) { return cfg.LocalEnvironmentPublicID, nil }
+		opts.CanReadLocalFlowerHistory, opts.CanWriteSharedFlowerWorkspace = cfg.CanReadLocalFlowerHistory, cfg.CanWriteSharedFlowerWorkspace
+		opts.Config = &config.AIConfig{SideThreadCreationEnabled: true, CurrentModelID: "deepseek/deepseek-flash", Providers: []config.AIProvider{{ID: "deepseek", Name: "DeepSeek", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}}}
+		opts.ResolveProviderAPIKey = func(string) (string, bool, error) { return "fixture", true, nil }
+	})
+	local, member := *testSendTurnMeta(), *testSendTurnMeta()
+	local.EndpointID, local.NamespacePublicID, local.LocalAppSession, local.LocalHostAccess = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace, true, "verified"
+	member.EndpointID, member.NamespacePublicID, member.CloudBinding = cfg.EnvironmentID, a.NamespacePublicID, a.Binding.BindingFence
+	member.ChannelID, member.UserPublicID = "cloud-first", "member"
+	lifetime, revoke := context.WithCancel(ctx)
+	defer revoke()
+	member.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: a.PublicKeyB64u, Lifetime: lifetime}
+	second := member
+	second.ChannelID, second.UserPublicID = "cloud-second", "other"
+	svc.resolveExtensionSession = func(channel string) (*session.Meta, bool) {
+		switch channel {
+		case member.ChannelID:
+			return &member, true
+		case second.ChannelID:
+			return &second, true
+		}
+		return nil, false
+	}
+	parent, err := svc.CreateThread(ctx, &local, "Shared parent", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := func(who *session.Meta, nonce string) string {
+		t.Helper()
+		req := StartSideTurnRequest{Nonce: nonce, StorageGeneration: svc.storageGeneration, Question: "Private question"}
+		const name = "private.txt"
+		text := "private file: " + nonce
+		owner, err := NewUploadOwner(who.EndpointID, who.UserPublicID, who.ChannelID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		staging, err := svc.CreateUploadStagingScope(ctx, owner, "side-draft:"+parent.ThreadID+":"+nonce)
+		if err != nil {
+			t.Fatal(err)
+		}
+		upload, err := svc.SaveUpload(ctx, SaveUploadRequest{Owner: owner, StagingScopeID: staging.StagingScopeID, StagingCapability: staging.Capability, UploadRequestID: nonce + "-file", Reader: strings.NewReader(text), DisplayName: name, ExpectedContentSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(text))), ExpectedSizeBytes: int64(len(text)), DisplayNameSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(name)))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.StagingScopeID, req.StagingCapability, req.AttachmentIDs = staging.StagingScopeID, staging.Capability, []string{upload.AttachmentID}
+		req.ClientRequestID = req.boundRequestID(parent.ThreadID)
+		ack, err := svc.StartSideTurn(ctx, who, parent.ThreadID, req)
+		if err != nil {
+			t.Fatalf("start %s: %v", nonce, err)
+		}
+		waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(ack.ThreadID))
+		bound, err := svc.OpenSideThread(ctx, who, parent.ThreadID, ack.ThreadID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		view, err := svc.GetFlowerThreadHistory(bound, who, ack.ThreadID, FlowerHistoryRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		answered := false
+		for _, row := range view.Current.Items {
+			if row.Kind == flruntime.ThreadItemAssistant && row.Text == "private confirmation" {
+				answered = true
+			}
+		}
+		if !answered {
+			t.Fatalf("no fixture answer: %+v", view.Current.Failure)
+		}
+		opened, err := svc.OpenHistoryAttachment(bound, who, ack.ThreadID, ack.TurnID, upload.AttachmentID)
+		if err != nil {
+			t.Fatalf("side attachment: %v", err)
+		}
+		if data, err := os.ReadFile(opened.FilePath); err != nil || string(data) != text {
+			t.Fatalf("side attachment bytes: %v", err)
+		}
+		if _, err := svc.OpenHistoryAttachment(ctx, who, ack.ThreadID, ack.TurnID, upload.AttachmentID); err == nil {
+			t.Fatal("bare side attachment")
+		}
+		if _, err := svc.restoreFloretEffectRequest(ctx, flruntime.AgentRequest{ThreadID: identity.ThreadID(ack.ThreadID), RequestKey: sideRequestKey("send", req.ClientRequestID), TurnKind: "qualification"}); err != nil {
+			t.Fatal(err)
+		}
+		return ack.ThreadID
+	}
+	firstID, secondID := start(&member, "first"), start(&second, "second")
+	for _, entry := range []struct {
+		who          *session.Meta
+		own, foreign string
+	}{{&member, firstID, secondID}, {&second, secondID, firstID}, {&local, "", firstID}} {
+		page, err := svc.ListSideThreads(ctx, entry.who, parent.ThreadID, 1, "")
+		wantCount := 0
+		if entry.own != "" {
+			wantCount = 1
+		}
+		if err != nil || len(page.Threads) != wantCount || wantCount == 1 && page.Threads[0].ThreadID != entry.own || page.NextCursor != "" {
+			t.Fatalf("private catalog: %+v %v", page, err)
+		}
+		if _, err := svc.OpenSideThread(ctx, entry.who, parent.ThreadID, entry.foreign); err == nil {
+			t.Fatal("opened foreign side")
+		}
+		if _, err := svc.ListSideThreads(ctx, entry.who, parent.ThreadID, 1, entry.foreign); err == nil {
+			t.Fatal("accepted foreign cursor")
+		}
+		if _, err := svc.GetFlowerThreadHistory(ctx, entry.who, entry.foreign, FlowerHistoryRequest{}); err == nil {
+			t.Fatal("bare side history")
+		}
+		if r, err := svc.ReviewSideFamilyDeletion(ctx, entry.who, parent.ThreadID); err == nil || r != (SideDeletionReview{}) {
+			t.Fatalf("mixed-owner review: %+v %v", r, err)
+		}
+	}
+	bound, err := svc.OpenSideThread(ctx, &member, parent.ThreadID, firstID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := svc.SubscribeFlowerLiveStream(bound, &member, FlowerLiveStreamRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	for {
+		envelope := flowerBackpressureEnvelope(t, stream)
+		if envelope.BaselineComplete != nil && *envelope.BaselineComplete {
+			if len(envelope.Summaries) != 1 || envelope.Summaries[0].ThreadID != firstID {
+				t.Fatalf("side baseline: %+v", envelope.Summaries)
+			}
+			break
+		}
+	}
+	revoke()
+	if _, err := svc.GetFlowerThreadHistory(bound, &member, firstID, FlowerHistoryRequest{}); err == nil {
+		t.Fatal("revoked history")
+	}
+	deadline, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if frame, err := stream.Next(deadline); err == nil || errors.Is(err, context.DeadlineExceeded) || frame != nil {
+		t.Fatalf("revoked stream: %v %v", frame, err)
+	}
+}
+
 func TestOrdinaryWorkspaceCatalogAcrossEntrySessions(t *testing.T) {
 	association := cloudfixture.Association("runtime-a", "cloud-a")
 	cfg := &config.Config{LocalEnvironmentPublicID: association.RuntimePublicID, CloudAssociation: association, CloudID: association.CloudID, CloudOrigin: association.CloudOrigin, AccessPointOrigin: association.RegionOrigin, EnvironmentID: association.Binding.EnvPublicID, BindingGeneration: association.Binding.Generation}

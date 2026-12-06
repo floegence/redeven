@@ -391,11 +391,11 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 		return nil, errors.New("invalid Flower live stream request")
 	}
 	if side, scoped := sideSessionFromContext(ctx); scoped {
-		if side.endpoint != endpointID || side.creator != sideCreator(meta) || side.user != userPublicID || side.namespace != meta.NamespacePublicID {
+		if !side.matches(meta) {
 			return nil, errReadPermissionDenied
 		}
 		// Register before deletion can retire observers for this destination.
-		unlock, err := s.lockSideThreadFamily(ctx, endpointID, side.parent)
+		unlock, err := s.lockSideThreadFamily(ctx, side.storageEndpoint, side.parent)
 		if err != nil {
 			return nil, err
 		}
@@ -417,6 +417,9 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 		sharedMeta = &copy
 	}
 	sharedWrite := sharedMeta != nil && s.writesSharedWorkspace(ctx, meta)
+	if side, scoped := sideSessionFromContext(ctx); scoped && side.storageEndpoint != endpointID {
+		sharedWrite = s.writesSharedWorkspace(ctx, meta)
+	}
 	s.mu.Lock()
 	if s.flowerRuntimeUpdatesUnavailable {
 		s.mu.Unlock()
@@ -461,8 +464,8 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 		var err error
 		if side, scoped := sideSessionFromContext(observerContext); scoped {
 			var row *threadstore.ThreadSettings
-			row, err = s.threadsDB.GetThreadSettings(observerContext, endpointID, side.child)
-			if err == nil && (row == nil || row.SideOfThreadID != side.parent || side.creator != sideCreator(meta) || side.user != userPublicID || side.namespace != meta.NamespacePublicID || side.endpoint != endpointID) {
+			row, err = s.threadSettingsForRead(observerContext, meta, side.child)
+			if err == nil && (row == nil || row.SideOfThreadID != side.parent || !side.matches(meta)) {
 				err = errReadPermissionDenied
 			}
 			if err == nil {
@@ -547,12 +550,16 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 	s.mu.Unlock()
 	if s.threadsDB != nil {
 		settings := make([]threadstore.ThreadSettings, 0, count)
+		endpoint, namespace, viewer := subscriber.endpointID, subscriber.namespacePublicID, subscriber.sharedHistoryMeta
+		if side, scoped := sideSessionFromContext(ctx); scoped {
+			endpoint, namespace, viewer = side.storageEndpoint, side.storageNamespace, &subscriber.readMeta
+		}
 		for _, id := range ids {
-			item, err := s.threadsDB.GetThreadSettings(ctx, subscriber.endpointID, id)
+			item, err := s.threadsDB.GetThreadSettings(ctx, endpoint, id)
 			if err != nil {
 				return err
 			}
-			expectedNamespace := subscriber.namespacePublicID
+			expectedNamespace := namespace
 			if item == nil && subscriber.sharedHistoryMeta != nil {
 				item, err = s.sharedLocalRootForRead(ctx, subscriber.sharedHistoryMeta, id)
 				if err != nil {
@@ -575,7 +582,7 @@ func (subscription *FlowerLiveStreamSubscription) loadBaselinePage(ctx context.C
 			}
 			complete = next == nil
 		}
-		page, err := s.threadListFromSettings(ctx, settings, "", subscriber.sharedHistoryMeta)
+		page, err := s.threadListFromSettings(ctx, settings, "", viewer)
 		if err != nil {
 			return err
 		}
@@ -755,7 +762,7 @@ func (s *Service) publishFlowerLiveSummary(endpointID string, summary ThreadView
 	fanoutStartedAt := time.Now()
 	sharedRoot := s.sharedHistoryEvent(endpointID, summary.ThreadID, audience)
 	var sharedReadBatch, sharedWriteBatch *flowerLiveEncodedBatch
-	if sharedRoot {
+	if sharedRoot || audience.sideChild != "" && endpointID == session.LocalEnvironmentEndpoint {
 		limitSharedThreadMetadata(&summary, true)
 		sharedWriteBatch = newFlowerLiveEncodedBatch(FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamSummaryBatch, Summaries: []ThreadView{summary}})
 		limitSharedThreadMetadata(&summary, false)
@@ -1411,7 +1418,8 @@ func (service *Service) fenceFlowerLiveEndpoint(endpointID string) {
 	service.mu.Lock()
 	defer service.mu.Unlock()
 	for _, subscriber := range service.flowerLiveSubscribers {
-		if subscriber.endpointID == endpointID || endpointID == session.LocalEnvironmentEndpoint && subscriber.sharedHistoryMeta != nil {
+		side, scoped := sideSessionFromContext(subscriber.observerContext)
+		if subscriber.endpointID == endpointID || endpointID == session.LocalEnvironmentEndpoint && subscriber.sharedHistoryMeta != nil || scoped && side.storageEndpoint == endpointID {
 			closeFlowerLiveSubscriberLocked(service, subscriber, flowerLiveSubscriberCloseSummaryRefresh)
 		}
 	}
@@ -1453,6 +1461,14 @@ func (s *FlowerLiveStreamSubscription) Next(ctx context.Context) (*FlowerLiveStr
 		if meta := s.subscriber.sharedHistoryMeta; meta != nil && (!s.service.readsSharedLocalRoots(s.subscriber.observerContext, meta) || s.subscriber.sharedWorkspaceWrite != s.service.writesSharedWorkspace(s.subscriber.observerContext, meta)) {
 			s.Close()
 			return nil, errReadPermissionDenied
+		}
+		if side, scoped := sideSessionFromContext(s.subscriber.observerContext); scoped && side.storageEndpoint != side.endpoint {
+			meta := &s.subscriber.readMeta
+			live, err := s.service.currentSharedSession(ctx, meta)
+			if err != nil || !side.matches(live) || !s.service.readsSharedLocalRoots(ctx, live) || s.subscriber.sharedWorkspaceWrite && !s.service.writesSharedWorkspace(ctx, live) {
+				s.Close()
+				return nil, errReadPermissionDenied
+			}
 		}
 		s.service.mu.Lock()
 		subscriber := s.subscriber

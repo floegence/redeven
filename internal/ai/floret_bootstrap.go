@@ -208,8 +208,15 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 		if err != nil {
 			return floretEffectRequest{}, err
 		}
-		row, err := s.ordinaryLocalRoot(ctx, settings.ThreadID)
-		if err != nil || row == nil {
+		rootID := settings.ThreadID
+		if settings.SideOfThreadID != "" {
+			if execution.PersonalOwner == nil || *execution.PersonalOwner != live.PersonalOwner() || settings.SideUserPublicID != sideCreator(live) {
+				return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
+			}
+			rootID = settings.SideOfThreadID
+		}
+		row, err := s.ordinaryLocalRoot(ctx, rootID)
+		if err != nil || row == nil || row.EndpointID != settings.EndpointID || row.NamespacePublicID != settings.NamespacePublicID {
 			return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
 		}
 		meta = *live

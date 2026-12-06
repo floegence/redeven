@@ -116,7 +116,7 @@ func (s *Service) pluginEventAudience(threadID string) (flowerEventAudience, boo
 func (subscriber *flowerLiveSubscriber) acceptsPluginAudience(audience flowerEventAudience) bool {
 	side, scoped := sideSessionFromContext(subscriber.observerContext)
 	if scoped || audience.sideParent != "" {
-		return scoped && audience.BindingID == "" && side.parent == audience.sideParent && side.child == audience.sideChild && side.endpoint == subscriber.endpointID && side.user == subscriber.userPublicID && side.namespace == subscriber.namespacePublicID && side.namespace == audience.namespace
+		return scoped && audience.BindingID == "" && side.parent == audience.sideParent && side.child == audience.sideChild && side.matches(&subscriber.readMeta) && side.storageNamespace == audience.namespace
 	}
 	scope, _ := pluginScope(subscriber.observerContext)
 	return subscriber.namespacePublicID == audience.namespace && scope.BindingID == audience.BindingID && scope.Owner == audience.Owner &&

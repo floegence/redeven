@@ -63,6 +63,15 @@ func (s *Service) writableThreadStorage(ctx context.Context, meta *session.Meta,
 	if err := requireRWX(meta); err != nil {
 		return "", err
 	}
+	if side, scoped := sideSessionFromContext(ctx); scoped {
+		if side.child != id || !side.matches(meta) {
+			return "", sql.ErrNoRows
+		}
+		if _, err := s.sideThreadParentForWrite(ctx, meta, side.parent); err != nil {
+			return "", err
+		}
+		return side.storageEndpoint, nil
+	}
 	if s.readsSharedLocalRoots(ctx, meta) {
 		row, err := s.ordinaryLocalRoot(ctx, id)
 		if err != nil {
@@ -82,11 +91,19 @@ func (s *Service) writableThreadStorage(ctx context.Context, meta *session.Meta,
 }
 
 func (s *Service) currentSharedWorkspaceSession(ctx context.Context, admitted *session.Meta) (*session.Meta, error) {
+	live, err := s.currentSharedSession(ctx, admitted)
+	if err != nil || !s.writesSharedWorkspace(ctx, live) {
+		return nil, errRWXPermissionDenied
+	}
+	return live, nil
+}
+
+func (s *Service) currentSharedSession(ctx context.Context, admitted *session.Meta) (*session.Meta, error) {
 	if admitted == nil || s.resolveExtensionSession == nil {
 		return nil, errRWXPermissionDenied
 	}
 	live, ok := s.resolveExtensionSession(admitted.ChannelID)
-	if !ok || live == nil || live.CloudSession == nil || live.CloudSession.Lifetime == nil || live.CloudSession.Lifetime.Err() != nil || admitted.CloudSession != nil && admitted.CloudSession != live.CloudSession || live.ChannelID != admitted.ChannelID || live.UserPublicID != admitted.UserPublicID || live.EndpointID != admitted.EndpointID || live.NamespacePublicID != admitted.NamespacePublicID || live.CloudBinding != admitted.CloudBinding || live.FloeApp != admitted.FloeApp || live.CodeSpaceID != admitted.CodeSpaceID || live.SessionKind != admitted.SessionKind || !s.writesSharedWorkspace(ctx, live) {
+	if !ok || live == nil || live.CloudSession == nil || live.CloudSession.Lifetime == nil || live.CloudSession.Lifetime.Err() != nil || admitted.CloudSession != nil && admitted.CloudSession != live.CloudSession || live.ChannelID != admitted.ChannelID || live.UserPublicID != admitted.UserPublicID || live.EndpointID != admitted.EndpointID || live.NamespacePublicID != admitted.NamespacePublicID || live.CloudBinding != admitted.CloudBinding || live.FloeApp != admitted.FloeApp || live.CodeSpaceID != admitted.CodeSpaceID || live.SessionKind != admitted.SessionKind {
 		return nil, errRWXPermissionDenied
 	}
 	current := *live
@@ -147,5 +164,11 @@ func (s *Service) sharedHistoryEvent(endpoint, id string, audience flowerEventAu
 }
 
 func (subscriber *flowerLiveSubscriber) receivesThreadEvent(endpoint string, audience flowerEventAudience, sharedRoot bool) bool {
+	if side, scoped := sideSessionFromContext(subscriber.observerContext); scoped {
+		return !subscriber.closed && side.storageEndpoint == endpoint && subscriber.acceptsPluginAudience(audience)
+	}
+	if audience.sideParent != "" {
+		return false
+	}
 	return !subscriber.closed && (subscriber.endpointID == endpoint && subscriber.acceptsPluginAudience(audience) || sharedRoot && subscriber.sharedHistoryMeta != nil)
 }

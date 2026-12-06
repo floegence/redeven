@@ -547,6 +547,17 @@ func (s *Service) threadSettingsForRead(ctx context.Context, meta *session.Meta,
 		}
 	}
 	endpointID := strings.TrimSpace(meta.EndpointID)
+	namespace := strings.TrimSpace(meta.NamespacePublicID)
+	if side, scoped := sideSessionFromContext(ctx); scoped && side.child == threadID {
+		if !side.matches(meta) {
+			return nil, sql.ErrNoRows
+		}
+		p, err := s.sideThreadParent(ctx, meta, side.parent)
+		if err != nil || p.EndpointID != side.storageEndpoint || p.NamespacePublicID != side.storageNamespace {
+			return nil, sql.ErrNoRows
+		}
+		endpointID, namespace = p.EndpointID, p.NamespacePublicID
+	}
 	th, err := db.GetThreadSettings(ctx, endpointID, threadID)
 	if err != nil {
 		return nil, err
@@ -554,7 +565,7 @@ func (s *Service) threadSettingsForRead(ctx context.Context, meta *session.Meta,
 	if th == nil {
 		return nil, nil
 	}
-	if strings.TrimSpace(meta.NamespacePublicID) == "" || th.NamespacePublicID != strings.TrimSpace(meta.NamespacePublicID) {
+	if namespace == "" || th.NamespacePublicID != namespace {
 		return nil, sql.ErrNoRows
 	}
 	return th, nil
@@ -1269,7 +1280,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		return nil, sql.ErrNoRows
 	}
 	if req.sideThread {
-		if _, err := s.sideThreadParent(ctx, meta, sourceThreadID); err != nil {
+		if _, err := s.sideThreadParentForWrite(ctx, meta, sourceThreadID); err != nil {
 			return nil, err
 		}
 	}
@@ -1422,7 +1433,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	forked.SettingsCreatedAtUnixMs = now
 	forked.SettingsUpdatedAtUnixMs = now
 	if req.sideThread {
-		uploads, err := s.sideForkUploads(ctx, meta, sourceThreadID, forked.ThreadID)
+		uploads, err := s.sideForkUploads(ctx, meta, source, forked.ThreadID)
 		if err != nil {
 			return nil, err
 		}
@@ -1984,7 +1995,7 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 	pool, desktop := s.openAIConnections, s.desktopModelSource
 	if settings.SideOfThreadID != "" {
 		for _, subscriber := range s.flowerLiveSubscribers {
-			if side, ok := sideSessionFromContext(subscriber.observerContext); ok && side.endpoint == endpointID && side.child == threadID {
+			if side, ok := sideSessionFromContext(subscriber.observerContext); ok && side.storageEndpoint == endpointID && side.child == threadID {
 				closeFlowerLiveSubscriberLocked(s, subscriber, flowerLiveSubscriberCloseClient)
 			}
 		}

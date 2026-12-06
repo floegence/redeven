@@ -217,11 +217,25 @@ func (s *Service) openSharedThreadAttachment(ctx context.Context, meta *session.
 		}
 		return openedCanonicalAttachment{}, NewUploadError(UploadErrorStoreUnavailable, true, err)
 	}
-	row, err := s.ordinaryLocalRoot(ctx, threadID)
+	var row *threadstore.ThreadSettings
+	uploader := ""
+	if side, scoped := sideSessionFromContext(ctx); scoped {
+		if side.child != threadID || !side.matches(meta) {
+			return openedCanonicalAttachment{}, notFound
+		}
+		row, err = s.threadSettingsForRead(ctx, meta, threadID)
+		owner, ownerErr := NewUploadOwner(meta.EndpointID, meta.UserPublicID, meta.ChannelID)
+		if ownerErr != nil {
+			return openedCanonicalAttachment{}, notFound
+		}
+		uploader = owner.OwnerUserHash
+	} else {
+		row, err = s.ordinaryLocalRoot(ctx, threadID)
+	}
 	if err != nil || row == nil {
 		return openedCanonicalAttachment{}, notFound
 	}
-	upload, err := s.resolveThreadOwnedAttachment(ctx, row.EndpointID, "", threadID, membership.TurnID, uploadID, membership)
+	upload, err := s.resolveCatalogAttachment(ctx, row.EndpointID, uploader, threadID, membership.TurnID, uploadID, membership)
 	if err != nil {
 		return openedCanonicalAttachment{}, err
 	}

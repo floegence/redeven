@@ -36,13 +36,14 @@ func sideFamilyLocked(ctx context.Context, s *Service, endpoint, parent string) 
 
 func (s *Service) reviewSideFamilyLocked(ctx context.Context, meta *session.Meta, parent string) (SideDeletionReview, []sideFamilyMember, error) {
 	var review SideDeletionReview
-	if _, err := s.sideThreadParent(ctx, meta, parent); err != nil {
+	p, err := s.sideThreadParentForWrite(ctx, meta, parent)
+	if err != nil {
 		return review, nil, err
 	}
 	var members []sideFamilyMember
-	_, _, err := s.classifyRootInventory(ctx, parent, func(member sideFamilyMember) error {
+	_, _, err = s.classifyRootInventory(ctx, parent, func(member sideFamilyMember) error {
 		if member.unpublishedKey == "" {
-			if _, err := s.bindSidePrincipal(ctx, meta, parent, member.id); err != nil {
+			if _, err := s.bindSidePrincipal(ctx, meta, p, member.id); err != nil {
 				return err
 			}
 		} else {
@@ -84,10 +85,11 @@ func (s *Service) reviewSideFamilyLocked(ctx context.Context, meta *session.Meta
 }
 
 func (s *Service) ReviewSideFamilyDeletion(ctx context.Context, meta *session.Meta, parent string) (SideDeletionReview, error) {
-	if err := requireRWX(meta); err != nil {
+	p, err := s.sideThreadParentForWrite(ctx, meta, parent)
+	if err != nil {
 		return SideDeletionReview{}, err
 	}
-	unlock, err := s.lockSideThreadFamily(ctx, meta.EndpointID, parent)
+	unlock, err := s.lockSideThreadFamily(ctx, p.EndpointID, parent)
 	if err != nil {
 		return SideDeletionReview{}, err
 	}
@@ -97,10 +99,11 @@ func (s *Service) ReviewSideFamilyDeletion(ctx context.Context, meta *session.Me
 }
 
 func (s *Service) DeleteSideFamily(ctx context.Context, meta *session.Meta, parent, scope string) error {
-	if err := requireRWX(meta); err != nil {
+	p, err := s.sideThreadParentForWrite(ctx, meta, parent)
+	if err != nil {
 		return err
 	}
-	unlock, err := s.lockSideThreadFamily(ctx, meta.EndpointID, parent)
+	unlock, err := s.lockSideThreadFamily(ctx, p.EndpointID, parent)
 	if err != nil {
 		return err
 	}
@@ -113,8 +116,11 @@ func (s *Service) DeleteSideFamily(ctx context.Context, meta *session.Meta, pare
 		return ErrSideThreadsRequireConfirmation
 	}
 	for _, m := range members {
+		if _, err := s.sideThreadParentForWrite(ctx, meta, parent); err != nil {
+			return err
+		}
 		if m.unpublishedKey == "" {
-			bound, err := s.bindSidePrincipal(ctx, meta, parent, m.id)
+			bound, err := s.bindSidePrincipal(ctx, meta, p, m.id)
 			if err != nil {
 				return err
 			}
@@ -140,14 +146,15 @@ func (s *Service) DeleteSideFamily(ctx context.Context, meta *session.Meta, pare
 			}
 		}
 	}
-	return s.DeleteThread(context.WithValue(ctx, sideFamilyLockKey{}, sideFamilyLock{s, meta.EndpointID, parent}), meta, parent, true)
+	return s.DeleteThread(context.WithValue(ctx, sideFamilyLockKey{}, sideFamilyLock{s, p.EndpointID, parent}), meta, parent, true)
 }
 
 func (s *Service) DeleteSideConversation(ctx context.Context, meta *session.Meta, parent, child string, force bool) error {
-	if err := requireRWX(meta); err != nil {
+	p, err := s.sideThreadParentForWrite(ctx, meta, parent)
+	if err != nil {
 		return err
 	}
-	unlock, err := s.lockSideThreadFamily(ctx, meta.EndpointID, parent)
+	unlock, err := s.lockSideThreadFamily(ctx, p.EndpointID, parent)
 	if err != nil {
 		return err
 	}

@@ -1721,6 +1721,10 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 			if _, err := s.currentSharedWorkspaceSession(ctx, metaRef); err != nil {
 				return err
 			}
+			ctx, err := bind.apply(ctx)
+			if err != nil {
+				return err
+			}
 			return db.RequireThreadSettingsWritable(ctx, storageEndpoint, threadID)
 		}
 	}
@@ -1729,6 +1733,13 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 		hostCapabilities.openLiveAttachment = func(ctx context.Context, owner UploadOwner, id string) (openedCanonicalAttachment, error) {
 			if owner.EndpointID != metaRef.EndpointID || owner.UserPublicID != metaRef.UserPublicID || owner.ChannelID != metaRef.ChannelID {
 				return openedCanonicalAttachment{}, errReadPermissionDenied
+			}
+			if bind != nil && storageEndpoint != endpointID {
+				bound, err := bind.apply(ctx)
+				if err != nil {
+					return openedCanonicalAttachment{}, err
+				}
+				return s.openSharedThreadAttachment(bound, metaRef, threadID, "", id)
 			}
 			root, err := s.ordinaryLocalRoot(ctx, threadID)
 			if err != nil {

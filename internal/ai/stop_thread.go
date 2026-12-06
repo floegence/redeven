@@ -105,7 +105,15 @@ func (s *Service) StopThread(ctx context.Context, meta *session.Meta, threadID s
 	if strings.TrimSpace(meta.EndpointID) == "" || threadID == "" {
 		return StopThreadResponse{}, errors.New("invalid request")
 	}
-	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, threadID); err != nil {
+	endpoint := meta.EndpointID
+	if _, side := sideSessionFromContext(ctx); side {
+		var err error
+		endpoint, err = s.writableThreadStorage(ctx, meta, threadID)
+		if err != nil {
+			return StopThreadResponse{}, err
+		}
+	}
+	if err := s.requireInteractiveThreadAuthority(ctx, endpoint, threadID); err != nil {
 		return StopThreadResponse{}, err
 	}
 	typed, err := s.typedFloretRuntime()

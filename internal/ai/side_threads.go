@@ -53,7 +53,7 @@ func (s *Service) sideThreadParent(ctx context.Context, meta *session.Meta, pare
 	if _, scoped := pluginScope(ctx); scoped || sideCreator(meta) == "" {
 		return nil, sql.ErrNoRows
 	}
-	p, err := s.threadSettingsForRead(ctx, meta, parent)
+	p, err := s.historySettingsForRead(ctx, meta, parent)
 	if err != nil {
 		return nil, err
 	}
@@ -67,14 +67,37 @@ func (s *Service) sideThreadParent(ctx context.Context, meta *session.Meta, pare
 	if len(ordinary) != 1 {
 		return nil, sql.ErrNoRows
 	}
+	if p.EndpointID != meta.EndpointID {
+		live, err := s.currentSharedSession(ctx, meta)
+		if err != nil || !s.readsSharedLocalRoots(ctx, live) || sideCreator(meta) != sideCreator(live) || s.writesSharedWorkspace(ctx, meta) && !s.writesSharedWorkspace(ctx, live) {
+			return nil, sql.ErrNoRows
+		}
+	}
+	return p, nil
+}
+
+func (s *Service) sideThreadParentForWrite(ctx context.Context, meta *session.Meta, parent string) (*threadstore.ThreadSettings, error) {
+	if err := requireRWX(meta); err != nil {
+		return nil, err
+	}
+	p, err := s.sideThreadParent(ctx, meta, parent)
+	if err != nil {
+		return nil, err
+	}
+	if p.EndpointID != meta.EndpointID {
+		if _, err := s.currentSharedWorkspaceSession(ctx, meta); err != nil {
+			return nil, err
+		}
+	}
 	return p, nil
 }
 
 func (s *Service) sideThreadAccess(ctx context.Context, meta *session.Meta, parent, child string) (context.Context, error) {
-	if _, err := s.sideThreadParent(ctx, meta, parent); err != nil {
+	p, err := s.sideThreadParent(ctx, meta, parent)
+	if err != nil {
 		return nil, err
 	}
-	return s.bindSidePrincipal(ctx, meta, parent, child)
+	return s.bindSidePrincipal(ctx, meta, p, child)
 }
 
 func sideCreator(meta *session.Meta) string {
@@ -90,12 +113,13 @@ func sideUserHash(user string) string {
 	return hex.EncodeToString(digest[:])
 }
 
-func (s *Service) bindSidePrincipal(ctx context.Context, meta *session.Meta, parent, child string) (context.Context, error) {
-	bound, err := s.threadsDB.BindSideThread(ctx, meta.EndpointID, meta.NamespacePublicID, parent, child)
+func (s *Service) bindSidePrincipal(ctx context.Context, meta *session.Meta, p *threadstore.ThreadSettings, child string) (context.Context, error) {
+	parent := p.ThreadID
+	bound, err := s.threadsDB.BindSideThread(ctx, p.EndpointID, p.NamespacePublicID, parent, child)
 	if err != nil {
 		return nil, err
 	}
-	settings, err := s.threadsDB.GetThreadSettings(bound, meta.EndpointID, child)
+	settings, err := s.threadsDB.GetThreadSettings(bound, p.EndpointID, child)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +130,7 @@ func (s *Service) bindSidePrincipal(ctx context.Context, meta *session.Meta, par
 	if settings.SideUserPublicID == "" {
 		// Legacy authority records identify the transport user. A distinct
 		// personal profile cannot use that identity to claim an older row.
-		if creator != meta.UserPublicID {
+		if creator != meta.UserPublicID || meta.EndpointID != p.EndpointID || meta.NamespacePublicID != p.NamespacePublicID {
 			return nil, sql.ErrNoRows
 		}
 		if _, found, err := s.sideFirstInput(bound, parent, child); err != nil || !found {
@@ -129,11 +153,15 @@ func (s *Service) bindSidePrincipal(ctx context.Context, meta *session.Meta, par
 	} else if settings.SideUserPublicID != creator {
 		return nil, sql.ErrNoRows
 	}
-	return context.WithValue(bound, sideSessionKey{}, sideSession{creator: creator, user: meta.UserPublicID, endpoint: meta.EndpointID, namespace: meta.NamespacePublicID, parent: parent, child: child}), nil
+	return context.WithValue(bound, sideSessionKey{}, sideSession{creator: creator, user: meta.UserPublicID, endpoint: meta.EndpointID, namespace: meta.NamespacePublicID, parent: parent, child: child, storageEndpoint: p.EndpointID, storageNamespace: p.NamespacePublicID, channel: meta.ChannelID}), nil
 }
 
 type sideSessionKey struct{}
-type sideSession struct{ creator, user, endpoint, namespace, parent, child string }
+type sideSession struct{ creator, user, endpoint, namespace, parent, child, storageEndpoint, storageNamespace, channel string }
+
+func (side sideSession) matches(meta *session.Meta) bool {
+	return meta != nil && side.creator == sideCreator(meta) && side.user == meta.UserPublicID && side.endpoint == meta.EndpointID && side.namespace == meta.NamespacePublicID && side.channel == meta.ChannelID
+}
 
 func sideSessionFromContext(ctx context.Context) (sideSession, bool) {
 	if ctx == nil {
@@ -157,11 +185,14 @@ func (s *Service) runScopeForThread(ctx context.Context, meta *session.Meta, set
 	if settings.SideOfThreadID == "" && !scoped {
 		return nil, nil
 	}
-	if !scoped || side.child != settings.ThreadID || side.parent != settings.SideOfThreadID || side.creator != sideCreator(meta) || side.user != meta.UserPublicID || side.endpoint != meta.EndpointID || side.namespace != meta.NamespacePublicID {
+	if !scoped || side.child != settings.ThreadID || side.parent != settings.SideOfThreadID || !side.matches(meta) || side.storageEndpoint != settings.EndpointID || side.storageNamespace != settings.NamespacePublicID {
 		return nil, errReadPermissionDenied
 	}
 	principal := *meta
 	return func(ctx context.Context) (context.Context, error) {
+		if _, err := s.sideThreadParentForWrite(ctx, &principal, side.parent); err != nil {
+			return nil, err
+		}
 		return s.sideThreadAccess(ctx, &principal, side.parent, side.child)
 	}, nil
 }
@@ -180,13 +211,17 @@ func (s *Service) bindSideExecution(ctx context.Context, meta *session.Meta, req
 	if err != nil {
 		return nil, err
 	}
-	if a == nil || a.ThreadID != settings.ThreadID || a.UserPublicID != meta.UserPublicID || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.EndpointID != settings.EndpointID || a.NamespacePublicID != settings.NamespacePublicID {
+	if a == nil || a.ThreadID != settings.ThreadID || a.UserPublicID != meta.UserPublicID || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.ChannelID != meta.ChannelID {
 		return nil, threadstore.ErrExecutionAuthorityConflict
 	}
-	return s.sideThreadAccess(ctx, meta, settings.SideOfThreadID, settings.ThreadID)
+	p, err := s.sideThreadParentForWrite(ctx, meta, settings.SideOfThreadID)
+	if err != nil || p.EndpointID != settings.EndpointID || p.NamespacePublicID != settings.NamespacePublicID {
+		return nil, threadstore.ErrExecutionAuthorityConflict
+	}
+	return s.bindSidePrincipal(ctx, meta, p, settings.ThreadID)
 }
 
-func (s *Service) sideForkUploads(ctx context.Context, meta *session.Meta, parent, child string) ([]threadstore.ForkUpload, error) {
+func (s *Service) sideForkUploads(ctx context.Context, meta *session.Meta, source *threadstore.ThreadSettings, child string) ([]threadstore.ForkUpload, error) {
 	reader, ok := s.threadRuntime.(flruntime.ThreadReferenceAttachmentReader)
 	if !ok {
 		return nil, flruntime.ErrUnsupportedStoreCapability
@@ -207,7 +242,7 @@ func (s *Service) sideForkUploads(ctx context.Context, meta *session.Meta, paren
 		if err != nil {
 			return nil, err
 		}
-		rec, err := s.threadsDB.GetCatalogThreadUpload(ctx, owner.EndpointID, parent, id)
+		rec, err := s.threadsDB.GetCatalogThreadUpload(ctx, source.EndpointID, source.ThreadID, id)
 		if err != nil {
 			return nil, err
 		}
@@ -438,7 +473,8 @@ func (s *Service) OpenSideThread(ctx context.Context, meta *session.Meta, parent
 }
 
 func (s *Service) ListSideThreads(ctx context.Context, meta *session.Meta, parent string, limit int, after string) (*ListThreadsResponse, error) {
-	if _, err := s.sideThreadParent(ctx, meta, parent); err != nil {
+	p, err := s.sideThreadParent(ctx, meta, parent)
+	if err != nil {
 		return nil, err
 	}
 	if limit <= 0 {
@@ -451,7 +487,7 @@ func (s *Service) ListSideThreads(ctx context.Context, meta *session.Meta, paren
 		if err != nil {
 			return nil, err
 		}
-		anchor, err := s.threadsDB.GetThreadSettings(bound, meta.EndpointID, after)
+		anchor, err := s.threadsDB.GetThreadSettings(bound, p.EndpointID, after)
 		if err != nil {
 			return nil, err
 		}
@@ -462,13 +498,13 @@ func (s *Service) ListSideThreads(ctx context.Context, meta *session.Meta, paren
 	}
 	out := &ListThreadsResponse{Threads: []ThreadView{}}
 	for {
-		page, err := s.threadsDB.SideSettingsPage(ctx, meta.EndpointID, meta.NamespacePublicID, parent, sideCreator(meta), position, after, limit+1)
+		page, err := s.threadsDB.SideSettingsPage(ctx, p.EndpointID, p.NamespacePublicID, parent, sideCreator(meta), position, after, limit+1)
 		if err != nil {
 			return nil, err
 		}
 		for _, settings := range page {
 			after, position = settings.ThreadID, max(settings.SettingsCreatedAtUnixMs, settings.InteractionAtUnixMs)
-			bound, err := s.bindSidePrincipal(ctx, meta, parent, after)
+			bound, err := s.bindSidePrincipal(ctx, meta, p, after)
 			if errors.Is(err, sql.ErrNoRows) || errors.Is(err, flruntime.ErrThreadDeleted) {
 				continue
 			}
@@ -497,6 +533,9 @@ func (s *Service) ListSideThreads(ctx context.Context, meta *session.Meta, paren
 			if err != nil {
 				return nil, err
 			}
+			if settings.EndpointID != meta.EndpointID {
+				limitSharedThreadMetadata(&view, s.writesSharedWorkspace(ctx, meta))
+			}
 			if strings.TrimSpace(view.Title) == "" {
 				title := []rune(strings.TrimSpace(first.Text))
 				view.Title = string(title[:min(len(title), 80)])
@@ -517,14 +556,15 @@ func (s *Service) StartSideTurn(ctx context.Context, meta *session.Meta, parent 
 	if req.StorageGeneration != s.storageGeneration {
 		return empty, ErrFlowerStorageRestored
 	}
-	if _, err := s.sideThreadParent(ctx, meta, parent); err != nil {
+	p, err := s.sideThreadParentForWrite(ctx, meta, parent)
+	if err != nil {
 		return empty, err
 	}
 	input, err := req.frozenInput(parent)
 	if err != nil {
 		return empty, err
 	}
-	unlock, err := s.lockSideThreadFamily(ctx, meta.EndpointID, parent)
+	unlock, err := s.lockSideThreadFamily(ctx, p.EndpointID, parent)
 	if err != nil {
 		return empty, err
 	}

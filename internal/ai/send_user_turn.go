@@ -86,10 +86,10 @@ func validateInlineTurnText(text string) error {
 
 func (s *Service) SendUserTurn(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (SendUserTurnResponse, error) {
 	if side, bound := sideSessionFromContext(ctx); bound {
-		if s == nil || meta == nil || side.child != req.ThreadID || side.creator != sideCreator(meta) || side.user != meta.UserPublicID || side.endpoint != meta.EndpointID || side.namespace != meta.NamespacePublicID {
+		if s == nil || side.child != req.ThreadID || !side.matches(meta) {
 			return SendUserTurnResponse{}, sql.ErrNoRows
 		}
-		unlock, err := s.lockSideThreadFamily(ctx, side.endpoint, side.parent)
+		unlock, err := s.lockSideThreadFamily(ctx, side.storageEndpoint, side.parent)
 		if err != nil {
 			return SendUserTurnResponse{}, err
 		}
@@ -520,7 +520,7 @@ func (s *Service) workspaceForAdmission(ctx context.Context, meta *session.Meta,
 		return nil, err
 	}
 	var settings *threadstore.ThreadSettings
-	if endpoint == meta.EndpointID {
+	if _, side := sideSessionFromContext(ctx); side || endpoint == meta.EndpointID {
 		settings, err = s.threadSettingsForRead(ctx, meta, req.ThreadID)
 	} else {
 		settings, err = s.ordinaryLocalRoot(ctx, req.ThreadID)

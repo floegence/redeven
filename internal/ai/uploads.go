@@ -689,6 +689,14 @@ func (s *Service) resolveLiveUpload(ctx context.Context, owner UploadOwner, thre
 }
 
 func (s *Service) resolveThreadOwnedAttachment(ctx context.Context, endpointID, uploaderHash, threadID, turnID, uploadID string, membership CanonicalAttachmentMembership) (*OpenUploadResult, error) {
+	return s.resolveOwnedAttachment(ctx, endpointID, uploaderHash, threadID, turnID, uploadID, membership, false)
+}
+
+func (s *Service) resolveCatalogAttachment(ctx context.Context, endpointID, uploaderHash, threadID, turnID, uploadID string, membership CanonicalAttachmentMembership) (*OpenUploadResult, error) {
+	return s.resolveOwnedAttachment(ctx, endpointID, uploaderHash, threadID, turnID, uploadID, membership, true)
+}
+
+func (s *Service) resolveOwnedAttachment(ctx context.Context, endpointID, uploaderHash, threadID, turnID, uploadID string, membership CanonicalAttachmentMembership, catalog bool) (*OpenUploadResult, error) {
 	if strings.TrimSpace(membership.ThreadID) != threadID || strings.TrimSpace(membership.TurnID) != turnID || strings.TrimSpace(membership.AttachmentID) != uploadID || strings.TrimSpace(membership.ResourceRef) == "" {
 		return nil, NewUploadError(UploadErrorIntegrityMismatch, false, errors.New("canonical attachment membership is inconsistent"))
 	}
@@ -708,7 +716,7 @@ func (s *Service) resolveThreadOwnedAttachment(ctx context.Context, endpointID, 
 		return nil, NewUploadError(UploadErrorStoreUnavailable, true, errors.New("attachment store is unavailable"))
 	}
 	var rec *threadstore.UploadRecord
-	if uploaderHash == "" {
+	if catalog || uploaderHash == "" {
 		rec, err = db.GetCatalogThreadUpload(ctxOrBackground(ctx), endpointID, threadID, uploadID)
 	} else {
 		rec, err = db.GetThreadOwnedUpload(ctxOrBackground(ctx), endpointID, threadID, uploadID)

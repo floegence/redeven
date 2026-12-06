@@ -550,6 +550,8 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     },
     ...(options.openMessageFile ? { openMessageFile: options.openMessageFile } : {}),
   };
+  const uploadAttachment: NonNullable<FlowerSurfaceAdapter['uploadAttachment']> = options.uploadAttachment
+    ?? (input => uploadEnvFlowerAttachment(input, fetchFlowerJSON<LocalStagedAttachmentResponse>));
   // Compose host routing before the runtime installs lifetime/authority guards.
   return createRuntimeFlowerSurfaceAdapter({
     signal: options.signal,
@@ -571,7 +573,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     transport: {
       sideRequest: (method, path, body, staging, signal) => fetchFlowerJSON(path, { method, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }), ...(staging ? { headers: flowerAttachmentStagingHeaders(staging) } : {}) }),
       sideAttachments: {loadAttachmentCapability: loadEnvAttachmentCapability, createAttachmentStagingScope: createEnvAttachmentStagingScope,
-        uploadAttachment: options.uploadAttachment ?? uploadEnvLocalFlowerAttachment, releaseAttachmentStagingScope: releaseEnvAttachmentStagingScope},
+        uploadAttachment, releaseAttachmentStagingScope: releaseEnvAttachmentStagingScope},
       connectSideStream: (path, signal) => readSessionEvents(path, {method: 'GET', signal}),
       listThreads: input => fetchFlowerJSON('/_redeven_proxy/api/ai/threads?' + new URLSearchParams({ limit: String(input?.limit ?? 25), ...(input?.cursor ? { cursor: input.cursor } : {}) }), { method: 'GET', signal: input?.signal }),
       loadThread: (threadID, signal) => fetchFlowerJSON<unknown>(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}`, { method: 'GET', signal }),
@@ -839,7 +841,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       return { ...bound, capability: scope.capability };
     },
     releaseAttachmentStagingScope: releaseEnvAttachmentStagingScope,
-    uploadAttachment: options.uploadAttachment ?? (input => uploadEnvFlowerAttachment(input, fetchFlowerJSON<LocalStagedAttachmentResponse>)),
+    uploadAttachment,
     deleteStagedAttachment: async (attachmentID, scope) => {
       await fetchFlowerJSON<unknown>(
         `/_redeven_proxy/api/ai/uploads/${encodeURIComponent(trim(attachmentID))}`,

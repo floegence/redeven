@@ -265,16 +265,19 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 	if !ok {
 		t.Fatal("no audience for admitted side")
 	}
-	sub := flowerLiveSubscriber{endpointID: meta.EndpointID, userPublicID: meta.UserPublicID, namespacePublicID: meta.NamespacePublicID, observerContext: ctx}
-	if sub.acceptsPluginAudience(audience) {
+	global, err := s.SubscribeFlowerLiveStream(ctx, meta, FlowerLiveStreamRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer global.Close()
+	if global.subscriber.acceptsPluginAudience(audience) {
 		t.Fatal("side event reached global subscriber")
 	}
-	sub.observerContext = bound
-	if !sub.acceptsPluginAudience(audience) {
+	if !stream.subscriber.acceptsPluginAudience(audience) {
 		t.Fatal("authorized subscriber lost side event")
 	}
 	ordinary, ok := s.pluginEventAudience(parent.ThreadID)
-	if !ok || sub.acceptsPluginAudience(ordinary) {
+	if !ok || stream.subscriber.acceptsPluginAudience(ordinary) {
 		t.Fatal("parent event reached side subscriber")
 	}
 	if err := s.DeleteThread(ctx, meta, parent.ThreadID, true); !errors.Is(err, ErrSideThreadsRequireConfirmation) {
