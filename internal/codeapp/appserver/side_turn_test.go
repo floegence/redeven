@@ -191,7 +191,9 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	call("GET", child, "otheruser", "", 404)
 	call("POST", child+"/history", "otheruser", `{}`, 404)
 	const rootPage = `{"parent":{"kind":"","id":""},"direction":"before","limit":40}`
-	if out := call("POST", child+"/reading-page", "ro", rootPage, 200); !strings.Contains(out, ack.ChildID) || !strings.Contains(out, question) || strings.Contains(out, parentText) {
+	sendDigest := sha256.Sum256([]byte(ack.FirstTurnAck.ClientRequestID))
+	firstItemID := "user:side-send-" + hex.EncodeToString(sendDigest[:])
+	if out := call("POST", child+"/reading-page", "ro", rootPage, 200); !strings.Contains(out, ack.ChildID) || !strings.Contains(out, `"id":"`+firstItemID+`"`) || !strings.Contains(out, question) || strings.Contains(out, parentText) {
 		t.Fatal("published side page is not the child's direct history", out)
 	}
 	for _, action := range []string{"reading-page", "reading-locate", "reading-details"} {

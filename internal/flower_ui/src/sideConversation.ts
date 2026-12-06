@@ -13,6 +13,13 @@ export type SideTurnReceipt = Readonly<{ parent_id: string; child_id: string; fi
 export type SideFollowUp = Readonly<{ client_request_id: string; storage_generation: string; staging_scope_id?: string; input: {text: string; context_action?: import('./contextActionWire').ContextActionEnvelope; attachments?: readonly {attachment_id: string}[]} }>;
 export type SideAttachmentHost = Required<Pick<FlowerSurfaceAdapter, 'loadAttachmentCapability' | 'createAttachmentStagingScope' | 'uploadAttachment' | 'releaseAttachmentStagingScope'>>;
 
+// The public first-send receipt covers a fork and a send. Published user
+// items carry only the latter's request key, including after a queued start.
+export async function sideFirstMessageKey(publicID: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(publicID));
+  return 'side-send-' + Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 // Copy synchronously, before the digest yields. Changes to the live draft or
 // its attachment order must never change a retry of an uncertain submission.
 export async function freezeSideTurn(parent: string, input: SideFirstInput): Promise<FrozenSideTurn> {

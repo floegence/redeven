@@ -14,7 +14,7 @@ import { writeTextToClipboard } from './clipboard';
 import { flowerDraftContextAction, flowerDraftPrompt } from './composer/flowerDraftReferenceModel';
 import { FlowerPassageQuoteDialog } from './composer/FlowerPassageQuoteDialog';
 import type { FlowerComposerDraftReference } from './composer/createFlowerComposerDraftCoordinator';
-import { freezeSideTurn, type FrozenSideTurn, type SideFollowUp, type SidePassage } from './sideConversation';
+import { freezeSideTurn, sideFirstMessageKey, type FrozenSideTurn, type SideFollowUp, type SidePassage } from './sideConversation';
 
 export type SideSelection = Readonly<{ itemID: string; text: string; sourceSHA256: string; label: string }>;
 type DraftPassage = SideSelection & Readonly<{ reuse?: boolean }>;
@@ -32,6 +32,8 @@ export function createFlowerSideConversations(options: {
   const [detail, setDetail] = createSignal<SideDetail>();
   const [revision, tick] = createSignal(0);
   const [reload, refresh] = createSignal(0);
+  const [listRevision, refreshList] = createSignal(0);
+  const [admitted, setAdmitted] = createSignal<readonly { key: string; text: string }[]>([]);
   const [problem, setProblem] = createSignal('');
   const [moreBusy, setMoreBusy] = createSignal(false);
   const [confirmDelete, setConfirmDelete] = createSignal(false);
@@ -63,7 +65,7 @@ export function createFlowerSideConversations(options: {
   const draft = () => { revision(); const p = place(); return p && p.child !== null ? draftFor(p) : undefined; };
   const changed = () => tick(n => n + 1);
   const refreshAll = () => refresh(n => n + 1);
-  const clear = () => { setProblem(''); setConfirmDelete(false); setIncoming(undefined); setMenu(undefined); setEditor(undefined); };
+  const clear = () => { setProblem(''); setConfirmDelete(false); setIncoming(undefined); setMenu(undefined); setEditor(undefined); setAdmitted([]); };
   const current = (p: Location) => !disposed && options.parent() === p.parent && place() === p;
   const navigate = (p: Location) => { clear(); setDetail(undefined); setPlace(p); };
   const openList = (el: HTMLElement) => { const parent = options.parent(); if (!parent) return; focusReturn = el; navigate({ parent, child: null }); };
@@ -116,11 +118,15 @@ export function createFlowerSideConversations(options: {
     setEditor(undefined); changed(); queueMicrotask(() => {if (current(edit.place)) textarea?.focus({preventScroll:true});});
   };
   let listRead: AbortController | undefined;
+  let hostOwner = options.adapter();
   createEffect(() => {
-    const parent = options.parent(), adapter = options.adapter().sideConversations; reload();
+    const parent = options.parent(), host = options.adapter(), adapter = host.sideConversations; reload(); listRevision();
     listRead?.abort(); const read = new AbortController(); listRead = read;
     const old = untrack(place);
-    if (old && old.parent !== parent) { clear(); setPlace(undefined); setDetail(undefined); }
+    if (hostOwner !== host) {
+      hostOwner = host;
+      drafts.clear(); seen.clear(); clear(); setPlace(undefined); setDetail(undefined);
+    } else if (old && old.parent !== parent) { clear(); setPlace(undefined); setDetail(undefined); }
     setRows([]); setCursor(''); setMoreBusy(false);
     if (parent && adapter) void adapter.list(parent, '', read.signal).then(page => {
       if (!read.signal.aborted) { setRows(page.threads); setCursor(page.next_cursor || ''); }
@@ -141,7 +147,7 @@ export function createFlowerSideConversations(options: {
     setLoading(true);
     const reader = observeSideConversation(adapter, parent, p.child, view => {
       if (current(p)) {setDetail(view); setLoading(false);}
-    }, error => { if (current(p)) { setMenu(undefined); setEditor(undefined); setDetail(undefined); setLoading(false); fail(error); } }, () => {if(current(p)) { setLoading(true); setMenu(undefined); setEditor(undefined); setDetail(undefined); }});
+    }, error => { if (current(p)) { setAdmitted([]); setMenu(undefined); setEditor(undefined); setDetail(undefined); setLoading(false); fail(error); } }, () => {if(current(p)) { setLoading(true); setMenu(undefined); setEditor(undefined); setDetail(undefined); }});
     onCleanup(() => reader.close());
   });
   createEffect(() => {
@@ -215,19 +221,28 @@ export function createFlowerSideConversations(options: {
           const passages: SidePassage[] = selections.map(s => ({ item_id:s.itemID, label:s.label, text:s.text, source_sha256:s.sourceSHA256, reuse_snapshot:s.reuse === true }));
           d.first = await freezeSideTurn(p.parent, { question, passages, storage_generation: await host.resolveStorageGeneration?.() ?? '', nonce, attachment_ids: ids, staging_scope_id: d.scope?.staging_scope_id ?? '' });
         }
+        const key = await sideFirstMessageKey(d.first.client_request_id);
         if (!valid()) return;
         dispatched = true;
         const ack = await api.start(p.parent, d.first, d.scope);
-        drafts.delete(draftKey(p));
-        if (current(p)) navigate({parent:p.parent, child:ack.child_id});
+        if (drafts.get(draftKey(p)) === d) drafts.delete(draftKey(p));
+        if (current(p) && options.adapter() === host) {
+          navigate({parent:p.parent, child:ack.child_id});
+          setAdmitted([{key, text:d.first.question}]);
+        }
       } else {
         d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: nonce, ...(d.scope ? {staging_scope_id:d.scope.staging_scope_id} : {}), input: {text: flowerDraftPrompt(d.question,d.quotes), context_action:flowerDraftContextAction(d.quotes,copy().chat.titleFallback), ...(ids.length ? {attachments:ids.map(attachment_id => ({attachment_id}))} : {})} };
         if (!valid()) return;
         dispatched = true;
-        await api.send(p.parent, p.child, d.next, d.scope); drafts.delete(draftKey(p));
+        await api.send(p.parent, p.child, d.next, d.scope);
+        if (drafts.get(draftKey(p)) === d) drafts.delete(draftKey(p));
+        if (current(p) && options.adapter() === host) {
+          const sent = {key:d.next.client_request_id, text:d.next.input.text};
+          setAdmitted(rows => [...rows,sent]);
+        }
       }
       await releaseScope();
-      if (p.parent === options.parent()) refreshAll();
+      if (p.parent === options.parent() && options.adapter() === host) refreshList(n => n + 1);
     } catch (e) {
       if (dispatched && d.first && e && typeof e === 'object' && 'code' in e && 'status' in e) {
         if (e.status === 403 && e.code === 'SIDE_CREATION_DISABLED') d.first = undefined;
@@ -273,7 +288,9 @@ export function createFlowerSideConversations(options: {
     </div>}>
       <div class="flower-side-transcript" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div class="flower-side-context"><Workflow class="h-4 w-4"/><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
-        <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}/>}</Show>
+        <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}
+          published={key => {if (admitted().some(row => row.key === key)) setAdmitted(rows => rows.filter(row => row.key !== key));}}/>}</Show>
+        <For each={admitted()}>{row => <div class="flower-side-message" data-role="user"><div class="flower-message-plain-text">{row.text}</div></div>}</For>
         <Show when={detail()?.thread.error}>{error => <p role="alert" class="flower-side-notice">{error().message}</p>}</Show>
       </div>
       <div class="flower-side-compose">

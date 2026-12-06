@@ -11,6 +11,7 @@ import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
 import { isSettledPassage } from './chat/transcriptPassage';
 import type { SideConversationAdapter } from './sideConversation';
 import type { SideDetail } from './sideConversationObservation';
+import { admittedMessageRequestKey } from './transportOutbox';
 
 function BodyEdge(props: {direction:'before'|'after'; scroll:FlowerScrollTailController; copy:FlowerSurfaceCopy; load:(signal:AbortSignal)=>Promise<void>}) {
   let marker!: HTMLButtonElement;
@@ -38,7 +39,7 @@ function BodyEdge(props: {direction:'before'|'after'; scroll:FlowerScrollTailCon
 
 export function FlowerSideReading(props: {
   parent: string; child: string; api: SideConversationAdapter; view: SideDetail; copy: FlowerSurfaceCopy;
-  scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void;
+  scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void; published:(requestKey:string)=>void;
 }) {
   const api = createMemo(() => props.api.reading(props.parent,props.child));
   const execution = () => {
@@ -62,7 +63,11 @@ export function FlowerSideReading(props: {
     const complete = () => !node?.().item?.body || range()?.start === 0 && range()?.end === range()?.extent;
     const settled = () => isSettledPassage(message(), node?.());
     const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction)}/>;
-    return <div class="flower-side-message" data-role={message().role} data-flower-selectable-passage={settled() ? '' : undefined}>
+    return <div class="flower-side-message" data-role={message().role} data-flower-selectable-passage={settled() ? '' : undefined}
+      ref={() => { if (node) createEffect(() => {
+        const item = node(), key = admittedMessageRequestKey(item.item?.kind,item.key.id);
+        if (key && (message().content || range()?.parts.some(part => part.text))) props.published(key);
+      }); }}>
       <Show when={message().blocks?.flatMap(block => block.type === 'file' ? [block.name] : block.type === 'image' && block.alt ? [block.alt] : []).length}>
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => (block.type === 'file' || block.type === 'image') && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.type === 'file' ? block.name : block.alt}</li>}</For></ul>
       </Show>

@@ -3,7 +3,7 @@ import './flower-feature.css';
 import { render } from 'solid-js/web';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { TestFlowerSurface, adapter, liveBootstrap, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { TestFlowerSurface, adapter, deferred, liveBootstrap, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import type { SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
@@ -215,4 +215,44 @@ it('freezes the full published source for a keyboard selection in a long answer 
   expect(start.mock.calls[0]![0]).toBe(parent.thread_id);
   expect(start.mock.calls[0]![1].passages).toEqual([{item_id:'long',source_sha256:digest,reuse_snapshot:false,label:labels.threadList.quotedText,text:'harbor marker.'}]);
   expect(launch).not.toHaveBeenCalled();expect(side.send).not.toHaveBeenCalled();
+});
+
+it('keeps the admitted first question in the child until its published user row renders', async () => {
+  await page.viewport(1100, 820);
+  const child = thread({thread_id:'delayed-child'});
+  const question = 'Which dock received this cargo?';
+  const opening = deferred<Awaited<ReturnType<SideConversationAdapter['open']>>>();
+  const start = vi.fn<SideConversationAdapter['start']>(async (parent, turn) => ({parent_id:parent,child_id:child.thread_id,
+    first_turn_ack:{client_request_id:turn.client_request_id,kind:'start',turn_id:'turn-a',run_id:'run-a'}}));
+  const api: SideConversationAdapter = {reading:reader,start,list:async()=>({threads:[]}),open:vi.fn(() => opening.promise),
+    async *connect(_parent, _child, signal) {
+      yield {schema_version:3,kind:'ready',observer_id:'child-observer',baseline_complete:true};
+      if (!signal.aborted) await new Promise<void>(done => signal.addEventListener('abort',() => done(),{once:true}));
+    },markRead:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const parent = thread({thread_id:'ordinary-parent',persistent_side_threads:'create'});
+  const base = adapter(), parentSend = vi.fn(base.launchTurn);
+  const host = {...base,listThreads:async()=>[parent],loadThread:async()=>liveBootstrap(parent),launchTurn:parentSend,sideConversations:api};
+  const root = document.createElement('div'); document.body.append(root);
+  const dispose = render(() => <TestFlowerSurface adapter={host} notify={vi.fn()} focusThreadRequest={{request_id:'parent',thread_id:parent.thread_id}}/>,root);
+  onTestFinished(() => {dispose();root.remove();});
+  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await userEvent.click(root.querySelector('.flower-side-trigger')!);
+  const newSide = [...root.querySelectorAll('button')].find(b => b.textContent?.trim()===labels.threadList.newSideChat)!;
+  await userEvent.click(newSide);
+  const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  field.value = question; field.dispatchEvent(new Event('input',{bubbles:true}));
+  await userEvent.click(root.querySelector('.flower-side-compose-actions button:last-child')!);
+  await waitFor(() => vi.mocked(api.open).mock.calls.length > 0);
+  const transcript = root.querySelector('.flower-side-transcript')!;
+  expect(transcript.textContent).toContain(question);
+  expect(transcript.querySelector('[data-flower-selectable-passage]')).toBeNull();
+  expect(api.markRead).not.toHaveBeenCalled();
+  expect(parentSend).not.toHaveBeenCalled();
+  expect([...root.querySelectorAll('.flower-message-row')].some(row => row.textContent?.includes(question))).toBe(false);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(start.mock.calls[0]![1].client_request_id)));
+  const node = messageNode('user:side-send-'+Array.from(digest,b=>b.toString(16).padStart(2,'0')).join(''),question);
+  opening.resolve(published(child,[{...node,item:{...node.item!,kind:'user'}}]));
+  await waitFor(() => transcript.querySelector('[data-flower-reading-item] [data-flower-selectable-passage]')?.textContent?.includes(question) === true);
+  expect(transcript.textContent?.split(question)).toHaveLength(2);
+  expect(start).toHaveBeenCalledTimes(1);
 });
