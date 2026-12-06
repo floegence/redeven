@@ -13,35 +13,33 @@ Desktop and Env display canonical Floret facts under one transcript viewport own
 
 ## Content and identity
 
-Align prose, Activity, progress and Goal with composer. Full-row Details keeps intent/result visible and chevron keyed to `aria-expanded`. Read exact UTF-8/whitespace on demand in 16 KiB chunks, 128 KiB windows, yielding between reads. Hide/close/navigation cancels demand.
+Align prose/Activity/progress/Goal with composer. Full-row Details retains intent/result; chevron follows `aria-expanded`. Read exact UTF-8/whitespace on demand, 16 KiB chunks/128 KiB windows with yields. Hide/close/navigation cancels demand.
 
-Keep Thread Query/Read technical labels and localized intent; [query contract](../ai/flower-thread-queries.md) owns privacy/limits. Search shows actual per-call results/errors including URL-only. Batch reads preserve file/type/range order and confirmed outcome; no invented ranges, code controls or extra access. Keep exact name/path/error reachable, including truncation and touch. Model keeps complete content and continuation.
+Keep Thread Query/Read technical names + localized intent; [query contract](../ai/flower-thread-queries.md) owns privacy/limits. Search shows actual call result/error, even URL-only. Batch reads retain ordered files/types/ranges and confirmed outcome, no invented range/code control/authority. Exact name/path/error reachable on touch/truncation. Model retains content/continuation.
 
-Use Floret's bounded redacted edit summaries/diffs across restart/Fork. Edit headings show the published file name, first known hunk line and whole-call change counts. During execution, show available input counts as a preview. Command headings pair the localized Run command action with the invocation description when supplied. Opening Details reveals the command. Distinguish redaction, invalid UTF-8 replacement and truncation. Observe inline size only, so row growth cannot trigger width measurement. Computer Activity retains typed failures, blank/unavailable and frame/wait/index/read identity. `completed_reads` records scope, not continuing authority or retry safety.
+Floret's bounded redacted edits survive restart/Fork. Heading: published filename, first known hunk line, whole-call counts; while running show available input counts as preview. Run command + supplied description, command in Details. Distinguish redaction, invalid UTF-8 and truncation. Observe inline size only. Computer retains typed failure/blank/unavailable and frame/wait/index/read identities. `completed_reads` is scope, not retry safety or continuing authority.
 
 ## Saved output and interruptions
 
-Full cards and selected details use the same public file payload. Only confirmed target refs navigate. Failed read shows saved diagnosis and any partial text; zero lines requires confirmed empty window. Only transient detail-read failure offers reload. Never reread today's file to fill history.
+Cards/details share public file payload; only confirmed target refs navigate. Failed read shows saved diagnosis/partial text; zero lines needs confirmed empty. Reload transient detail failure only. Never fill history from today's file. Expand local text without fetch; Details may request authorized metadata. Explicit More reads one 8,000-byte canonical page for exact thread/turn/run/call. Preserve decoded edit lines/characters across pages. Only known omissions; reauthorize contiguous next/back. Keep page on transient failure, clear stale/unauthorized. Capture completeness ≠ execution outcome; no replay.
 
-Expand clipped local text without fetching. Opening Details may read authorized metadata only. Explicit More reads one 8,000-byte canonical page for the exact thread/turn/run/call. Present saved edit output with decoded line breaks and source characters across page boundaries. Offer only for known omissions, reauthorize each contiguous next/back. Keep current page on transient failure and clear stale/unauthorized pages. Capture completeness and command outcome are independent. No execution replay.
-
-`TARGET_OBSERVATION_UNAVAILABLE` retains diagnostic/actions, not a failure count. Report confirmed time/operation exhaustion neutrally, permission/unknown effects as attention and other errors as failures. Keep keyboard-accessible original diagnostics; never classify from legacy prose.
+`TARGET_OBSERVATION_UNAVAILABLE` retains diagnosis/actions, not failure count. Report confirmed time/operation exhaustion neutrally, permission/unknown effects as attention, other errors as failures. Original diagnostics keyboard-accessible; never classify legacy prose.
 
 ## Viewport/input
 
-One scroll owner; [sequences](flower-tool-sequences.md#geometry-and-input), [child tasks](flower-subagent-detail.md#task-presentation) and [edits](flower-message-editing.md#interaction-and-reading-position) own their controls. Native input/selection pauses follow immediately; clearing selection, layout or runtime cannot resume. [Send/Latest](flower-turn-launcher.md#immediate-send-feedback) can restore follow unless newer reading/navigation. Retain anchors before paint; autosize probes hold entry extent.
+One scroll owner. [Sequences](flower-tool-sequences.md#geometry-and-input), [child tasks](flower-subagent-detail.md#task-presentation) and [edits](flower-message-editing.md#interaction-and-reading-position) own controls. Input/selection pauses follow; clearing selection, layout or runtime cannot resume. [Send/Latest](flower-turn-launcher.md#immediate-send-feedback) restores unless newer reading/navigation. Anchor before paint; autosize holds entry extent.
 
-Prose retargets actual bottom without restart/overshoot (one line ~160 ms). Reuse one geometry frame; motion-only frames defer scans. Initial/navigation/resize/shrink immediate; explicit Latest 220 ms excluding temporary room. No polling/delivery delay/synthetic fold space. Reduce motion or cancel on hide/rebind/dispose.
+Retarget actual bottom without restart/overshoot (~160 ms/line). Reuse one geometry frame, defer scans on motion-only frames. Initial/navigation/resize/shrink immediate; Latest 220 ms excludes temporary room. No polling, delivery delay or synthetic fold space. Respect reduced motion; cancel on hide/rebind/dispose.
 
 ## Thinking and motion
 
-Canonical first/last receipt timing survives history/reconnect/restart/Fork; continuation reopens it. Tooltip distinguishes receipt/compute, <1 ms and Not recorded, no inferred totals. CSS petals fill clockwise and fade over 2.4 s; settled/canceled/disconnected static. Reversible disclosure 180 ms open/140 ms close; sequence owns 260 ms handoff.
+First/last canonical receipt timing survives history/reconnect/restart/Fork; continuation reopens. Tooltip distinguishes receipt from compute, <1 ms and Not recorded; never infer totals. CSS petals clockwise/fade over 2.4 s, static on settlement/cancel/disconnect. Reversible open/close 180/140 ms; sequence handoff 260 ms.
 
-Fresh titles reveal once over 168–360 ms, at most 32 width-adapted steps; full geometry, accessibility and actions immediate. Reserve placement room 220 ms without extension. Scroll interrupts, reduced motion skips; delivery never waits. Restore/history/reconnect/hidden/>450 ms mounts consume arrival statically. Track revision/live provenance and stable claim across promotion/remount/settlement; new tools in a final snapshot may qualify. Auto-fold waits for admitted title motion and reading protection; only prose presentation waits for sequence close. Keep title node/time across triggers. Urgent failure/approval immediate; hide/navigation/disposal clears clipping. No character timers or durable animation facts.
+Reveal fresh title once over 168–360 ms (≤32 width-adapted steps). Geometry, accessibility, actions immediate. Reserve room 220 ms, no extension. Scroll interrupts; reduced motion skips. Never delay delivery. Restore/history/reconnect/hidden/>450 ms mounts consume arrival statically. Stable claim and revision/live provenance survive promotion/remount/settlement; new tools in final snapshot may qualify. Auto-fold waits for title motion and reading protection; only prose presentation waits for sequence close. Retain title node/time. Urgent failure/approval immediate. Hide/navigation/dispose clears clipping. No character timers or stored animation facts.
 
 # Boundaries
 
-Presentation creates no canonical lifecycle, reconstructed input or file/process/approval authority. Transport continues during interaction.
+Presentation adds no canonical lifecycle, reconstructed input or file/process/approval authority. Transport stays live.
 
 # Evidence
 

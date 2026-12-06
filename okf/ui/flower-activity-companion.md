@@ -14,47 +14,47 @@ Flower stays live in its authorized Activity or Workbench host while a desktop i
 ## Companion
 ### Companion ownership
 
-Floe anchors the island in the shell overlay, not body. Activity and Workbench use the same downward top-bar disclosure on plugin, Automation and Tessiven pages, including independent canvas windows. Standalone file preview opens upward. No layout shift; running work cannot prevent collapse or destination input.
+Floe anchors island in shell overlay, not body. Activity/Workbench disclose down from top bar on plugin, Automation and Tessiven pages including independent canvases. Standalone file preview opens up. No layout shift; work cannot block collapse or destination input.
 
 ### Desktop header island
 
-The compact 26px anchor can show an actionable, dismissible single-line notice without changing geometry. Disclosure reaches the window edge; titlebar margins still dismiss or activate their controls. Collapse restores native dragging. The island keeps its dark material in either workspace theme, including conversation content and waiting indicators. Back restores list, filter, scroll and focus; Collapse dismisses. Fresh draft fits the editor. Files/refs wrap together with independent preview/retry/remove. Actions reflect current capabilities; reduced motion skips reveal.
+Use 26px anchor with optional single-line dismissible actionable notice. Disclosure reaches edge; titlebar margins still dismiss/activate controls. Collapse restores dragging. Keep island/content/waiting indicators dark in both themes. Back restores list/filter/scroll/focus; Collapse dismisses. Size fresh draft to editor, wrap files/refs with independent preview/retry/remove. Gate actions by capability; skip reveal for reduced motion.
 
-Show valid [CPU/network readings](../architecture/runtime-system-monitoring.md#sampling-and-presentation) even before [viewer baseline](flower-live-timeline.md#baseline-and-windows). Verified conversation counts take priority. Each thread counts once: In progress for running, Needs input for reply/approval, Unread for remaining threads with activity newer than their shared receipt. Queue alone is not running. Filters agree; only Unread rows show a dot. With neither counts nor sample, show actionable glyph. On same-owner reconnect retain last verified rows; baseline announces no transitions. Owner/access loss clears projection.
+Valid [CPU/network samples](../architecture/runtime-system-monitoring.md#sampling-and-presentation) can precede [viewer baseline](flower-live-timeline.md#baseline-and-windows). Verified counts take priority: each thread counts once, running as In progress, reply/approval as Needs input, remaining activity newer than receipt as Unread. Queue alone isn't running. Align filters; dot only on Unread. With neither counts nor sample show actionable glyph. Same-owner reconnect retains verified rows, baseline announces no transitions; owner/access loss clears.
 
-Live notice lasts only while status holds; next run retracts previous outcome. Hover/click/Down previews reply/approval first, then running in list order, otherwise unread results or View all. Show four full rows and a partial fifth with all rows reachable. Full list opens at top; brief pointer exit preserves preview. Sort by canonical activity revision and thread ID, not pin/read changes. Search uses button/command binding. No terminal-footer or mobile header entry.
+Notice ends with status; next run retracts old outcome. Hover/click/Down previews reply/approval, then running in list order, otherwise unread or View all. Show four rows plus partial fifth, all reachable. Full list starts at top; brief pointer exit keeps preview. Sort by canonical activity revision/ID, not pin/read changes. Search via button/command binding. No terminal-footer/mobile header entry.
 
 ### Stable Flower placement
 
-Keep the displayed Flower page/widget mounted with its theme, transcript, reading position and editor. Island owns a separate live selection/window on first use; Back/Collapse retain it without another subscription. If no underlying Flower page, use retained main editor. Only main publishes overview activity and restores persisted sends. No subagent/browser/Desktop management or viewer restore tab in island. Status uses shape and color. Keep hidden/inert/ARIA states aligned. Workbench deselection changes focus, not available placement. [Settings](flower-setup-and-settings.md#retained-panels) owns forms.
+Retain underlying Flower theme/transcript/position/editor. Island owns separate live selection/window on first use, retained across Back/Collapse without resubscribing. With no Flower page use retained main editor. Only main publishes overview activity/restores persisted sends. Island has no subagent/browser/Desktop management or viewer restore tab. Status uses shape and color. Align hidden/inert/ARIA. Workbench deselection changes focus, not placement. [Settings](flower-setup-and-settings.md#retained-panels) owns forms.
 
 ### Contextual Ask Flower
 
-Island Ask, shell shortcut and page menu address the foreground Studio composer, Tessiven canvas or Automation designer. Libraries open their unsent starter. Loading/unavailable/read-only never falls through. Center, creation history and installed plugins use global Ask. Explicit list rows/Continue still address exact global threads without overwriting drafts. Opening Ask does not submit.
+Island Ask, shortcut and page menu target foreground Studio composer, Tessiven canvas or Automation designer. Libraries open unsent starter. Loading/unavailable/read-only never falls through. Center, creation history and installed plugins use global Ask. List rows/Continue address exact global threads without replacing drafts. Opening does not submit.
 
-New companions may capture Activity read-only; [launcher](flower-turn-launcher.md#submission) owns Send. Suppress only floating Activity companion. Keep underlying editor/transcript intact on failure/dismissal and hand off once on success to captured host. Narrow file previews keep their own conversation without activating parent.
+New companions may capture Activity read-only. [Launcher](flower-turn-launcher.md#submission) owns Send. Suppress floating Activity companion only. Keep underlying transcript/editor on failure/dismissal; hand off once to captured host on success. Narrow file preview never activates parent.
 
 ### Presence and summary
 [Presence](flower-companion-presence.md#presence) owns collapsed priority, tails, completion, composer precedence and observation.
 
 ### Dismissal, focus, and reads
-Shell, anchor and classified Flower portals count inside. Trusted cross-origin bridge input participates without consuming destination actions. SSE summaries carry activity only; baseline/read envelopes retain UserPublicID. Direct preview resize retains companion; unrelated windows dismiss it.
+Shell, anchor and classified portals count inside. Trusted cross-origin bridge input preserves destination actions. SSE summaries carry activity only; baseline/read envelopes keep UserPublicID. Direct preview resize retains companion; unrelated windows dismiss.
 
 ## Contextual window
 ### Shared input card
 
-Published PromptCard fits viewport up to 384px. Actual notes, bounded references/editor and errors determine height. Use one plane with distinct contrast boundary and opaque inset reference wells. File/model picks restore insertion. Group models by provider, full ID and availability; reasoning labels are not identities. Stage attachments once; uncertain send retains exact model, attachment IDs and request for explicit retry.
+Published PromptCard fits viewport up to 384px. Size to actual notes, bounded refs/editor and errors. One plane, distinct contrast boundary, opaque inset reference wells. File/model picks restore insertion. Group by provider, full model ID and availability, not reasoning labels. Stage once. Uncertain Send retains exact model, file IDs and request for explicit retry.
 
 ### Host boundary and motion
 
-Anchor to the captured source point before focus moves (File/Git menu, preview control); only source-less opens center high. Measure layout in client coordinates including safe header/keyboard/zoom; Floe clamps/flips. `createFloatingPresence` owns 280ms entrance/140ms exit and 12/6px lift. Input works immediately on open; exit revokes input at once but retains anchor/draft through unmount or reversal. Respect reduced motion.
+Capture File/Git menu or preview control point before focus moves; only source-less opens center high. Measure client coordinates including safe header/keyboard/zoom. Floe clamps/flips. `createFloatingPresence`: 280ms in/140ms out, 12/6px lift. Input immediate; exit revokes input but retains anchor/draft through reversal/unmount. Respect reduced motion.
 
 ### Interaction continuity
-Autofocus unless disabled. Escape/Close restores origin; outside dismissal preserves destination input. IME/nested previews retain Escape ownership; related previews/direct geometry controls count inside. Before admission, paint busy state, prevent duplicate sends/dismissal and make references inert. Shared launcher owns exact retry/uncertainty, removal, localization and footer rules.
+Autofocus unless disabled. Escape/Close restores origin; outside dismissal preserves destination input. IME/nested previews own Escape; related previews/direct geometry controls count inside. Paint busy, block duplicate sends/dismissal and make refs inert before admission. Shared launcher owns retry/uncertainty, removal, i18n and footer.
 
 # Boundaries
 
-Redeven owns content and request identity; Floe owns geometry, focus and presence. Workbench placement, notice or hover cannot start another stream/list read, take focus or open a conversation. Related portals share the viewport; main Flower and other windows remain independent.
+Redeven owns content/request identity; Floe geometry, focus and presence. Placement, notice and hover cannot start a second stream/list read, take focus or open a conversation. Related portals share viewport; main Flower and other windows are independent.
 
 # Evidence
 

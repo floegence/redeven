@@ -13,53 +13,45 @@ Floret owns canonical Agent formats; Redeven owns product facts and uploads. Unk
 
 ## Storage owners
 
-Use the exact published Floret pin in `go.mod` with `GOWORK=off`. v7.112.0 owns segmented sources, hashes/indexes/references and quotas (64 MiB/source, 1 GiB/backend logical text). Quota failure retains committed prefix with incomplete status, never evicts unrelated bodies. No implicit TTL; folding/compaction is not deletion. Fork shares an immutable watermark; last-owner deletion reclaims. Retain old inline readers. Floret owns 38→39/logical 13→14 and preserves released schema-38/logical-13 fingerprint; Redeven adds no body DB, index, lifecycle ledger or upstream migration.
+Pin published Floret via `go.mod`, `GOWORK=off`. v7.112.0 owns segmented bodies, hashes, indexes, refs and quotas (64 MiB/source, 1 GiB/backend logical text). On quota failure keep committed prefix marked incomplete; no unrelated eviction, implicit TTL or deletion by folding/compaction. Fork shares immutable watermark; last owner reclaims. Preserve inline readers and released schema-38/logical-13 fingerprint across 38→39/logical 13→14. No Redeven body DB, index or lifecycle ledger.
 
-Publish each verified dependency closure atomically before retiring sources. v2–v5 reserve historical IDs through resumable scan before creation; segmented stores admit immediately. Use public preparation/status/media, never decode upstream records. Published v7.87.0 avoids hidden Activity preparation on startup and retains metadata, batches explicit locator writes, skips same-value upserts and bounds its in-memory manifest cache. First disclosure may prepare complete selected activity, not field-granular cold reads.
+Publish verified dependency closures atomically before retiring sources. v2–v5 reserve historical IDs by resumable scan before create; segmented stores admit immediately. Use public preparation/status/media only. v7.87.0 retains metadata, avoids hidden startup Activity preparation, batches locator writes, skips same-value upserts and bounds manifest cache. First disclosure may prepare the whole selected Activity.
 
-Stop freezes exact displayed `turn_id`, `run_id` and `client_request_id` through both hosts/HTTP/RPC. Retry unknown Stop after resync with same target/key; replacement is never stopped. Stale returns conflict; only legacy omissions of all optional targets allowed. Interactive Stop uses Floret's `CancelAck` without requesting a full conversation view. Its acknowledgment is not settlement. Floret owns cancel/shutdown/context settlement and projects terminal facts plus partial output into next context; no host history/process inference. Stop preserves queue; [Send now](../ui/flower-turn-launcher.md#submission) is separately owned. Read-state failure cannot block Runtime construction or create a synthetic record.
+Stop freezes displayed `turn_id`, `run_id`, `client_request_id` across both hosts, HTTP and RPC. After unknown outcome resync and retry exact target/key only. Stale conflicts; legacy may omit all targets together. Use `CancelAck`, not full conversation. ACK is not settlement. Floret owns cancel/shutdown, partial output and next context; never infer from processes or history. Stop preserves queue. [Send now](../ui/flower-turn-launcher.md#submission) is separate. Read-state failure neither blocks Runtime construction nor invents a row.
 
-[Agent Plugins](flower-agent-plugins.md) own separate product schema-1 registry/snapshots/installations and SecretsStore schema-4 references, never history.
+[Agent Plugins](flower-agent-plugins.md) own product schema-1 registry/snapshots/installs and schema-4 SecretsStore refs, not history.
 
 ## Thread directories
 
-Product 18→19 adds a singleton workspace owner without rekeying any threads or uploads. The 17→18 migration still records each thread's ownership root. Before the durable Flower service becomes ready, its local settings partition is bound transactionally to the persistent Runtime identity from host configuration. Reopening verifies the same tuple; a different Runtime or partition fails closed. Binding does not grant Cloud access or infer ownership of old Cloud namespaces. Ephemeral sessions use a separate in-memory store.
+17→18 records ownership roots; 18→19 adds singleton workspace owner without rekeying threads/uploads. Before durable readiness, transactionally bind settings partition to configured persistent Runtime identity; reopen verifies tuple. Foreign Runtime/partition fails closed. Binding neither grants Cloud access nor claims old namespaces. Ephemeral storage is separate and in memory. [Side membership migrations](flower-thread-fork-coordination.md#parent-scoped-membership)
 
-Product 14→15 removed the per-command directory mode. Product 15→16 binds the selected cwd for new ordinary conversations only; existing rows retain their directory and execution options. [Working files](flower-task-files.md) owns scratch preparation; no Floret change.
+14→15 removes per-command directory mode. 15→16 binds selected cwd for new ordinary threads only. Preserve existing directory/options. [Working files](flower-task-files.md) owns scratch; no Floret change.
 
 ## Execution configuration
 
-A terminal started from a shared workspace turn retains the originating Cloud session lifetime. Closing that session stops its process group and settles its workload. Concurrent local sessions keep their own processes.
-
-Product 11→12 adds bounded provider/model/RunOptions to admission authority for continuation, not lifecycle. Historical rows remain valid without invented config. Floret owns host-work/results/notices and unknown recovery.
+11→12 records bounded provider/model/RunOptions for continuation authority. No invented historical config. Floret owns host work, results, notices and unknown recovery. Shared-workspace terminals retain the originating Cloud session lifetime: close stops and settles its process group, not other local sessions' processes.
 
 ## Readonly checks and owner transactions
 
-Use `redeven env flower-scopes --state-root PATH` on a stopped Runtime to inspect a verified v17 or newer supported product settings store without upgrading it. The JSON report identifies the configured persistent Runtime and counts settings and root candidates per original endpoint and namespace. Dedicated threads can contribute to the candidate count. Inspection uses the Runtime lock and the product schema verifier. Missing or unsupported stores report an error.
+On stopped Runtime, `redeven env flower-scopes --state-root PATH` locks and verifies supported v17+ settings without upgrade. Report configured persistent Runtime and per-original-endpoint/namespace counts of settings and root candidates (including dedicated threads). Missing/unsupported stores fail.
 
-Ordinary workspace chats belong to the Runtime, not its entry route. Members of its current approved Cloud binding can read the same ordinary roots as direct and Gateway users with effective read permission. Creating or continuing one also requires write and execute. Membership is verified against the live channel, binding generation, issuer and identity key. Historical Cloud namespaces retain their ownership; automation, plugin-managed and canvas conversations keep their scopes. This does not link personal identities.
+Ordinary workspace roots belong to Runtime, independent of direct/Gateway/current approved Cloud route. Check effective read; creation/continuation also need write and execute. Verify live channel, generation, issuer and identity key. Retain historical Cloud, automation, plugin and canvas scopes. No personal identity linking. Writable lists/details/live summaries retain stored and effective directories. Read-only projections omit paths, pending inputs, approvals and live tool previews.
 
-Writable workspace views preserve the stored project directory and effective working directory in lists, opened conversations and live summaries. History-only projections omit these paths.
+Use local catalog partition for workspace settings/files. Preserve submitting user, endpoint and channel per turn. Restore only with matching live channel and current authority. Check authority at each model/tool admission; cancel in-flight admission with exact Cloud session, caller or host run. No serialized lease or revival by replacement channel. Bind cursors/observers to viewing channel. For committed attachments require canonical membership plus retained thread ref; staging/capabilities stay private. Fork retains authenticated refs before settings publication.
 
-Workspace collaboration uses the local catalog partition, not the acting endpoint, for settings and disposable files. Each turn retains its submitting user, endpoint and channel. Restoring shared execution requires the matching live channel and current workspace authority. Committed attachments require canonical item membership and a retained thread reference; staged uploads and their capabilities remain private. A fork retains the source's authenticated references before publishing its settings. Read access alone exposes neither pending inputs, approvals, live tool previews nor the working directory. Cursors and history observers are bound to the viewing channel.
-
-`sqliteutil` owns WAL-aware read-only preflight, integrity and complete product/read-state snapshots; no creation/migration on inspection. Owners migrate transactionally without full startup snapshots. [Recovery](flower-backup-and-recovery.md) handles admitted replacements and retired backups.
-
-Every shared model request and authorized tool effect requires current workspace authority at execution admission. In-flight admissions inherit cancellation from the exact authenticated Cloud session as well as their caller and host run; a replacement channel cannot revive them. The session lifetime is process-local, never a serialized grant.
+`sqliteutil` owns WAL-aware readonly preflight, integrity and complete product/read-state snapshots. No creation/migration on inspection or full snapshot on ordinary migration. [Recovery](flower-backup-and-recovery.md) owns replacement/retired backups.
 
 ## Frozen historical queue conversion
 
-Migration-only `pendinginputlegacy` decodes historical session/options/context/defaults/resources and limits. Product 4→5 uses public idempotent pending-input import, records product authority and drops old tables in the transaction. Progress uses owner versions/canonical records, not a build journal.
+Migration-only `pendinginputlegacy` decodes session/options/context/defaults/resources and limits. 4→5 imports pending input idempotently via public API, records product authority and drops old tables transactionally. Track owner versions/canonical records, not a build journal.
 
 ## Resource and authorization retention
 
-Retain upload claims for all canonical refs including nested Fork and restored input. After activation, page settings with complete descriptors and promote eligible admitted input. Failures keep cleanup gated while other threads recover. Media collection keeps global inventory/write gate/idle requirement. Bounded keyset maintenance and compaction drain with generation.
-
-Execution-authority cleanup reads only canonical scheduling state (current turn, activity, last outcome and queued request keys). It must not activate cold threads or load message bodies. An unavailable read cannot authorize deletion.
+Retain claims for canonical refs including nested Fork/restored input. After activation page settings with complete descriptors; promote eligible admitted input. Failed recovery gates cleanup, not other threads. Media collection requires global inventory/write gate and idle. Bounded keyset maintenance/compaction drain with generation. Execution-authority cleanup reads only canonical scheduling facts (current turn, activity, last outcome, queued keys), never activates cold threads or loads bodies. Unavailable read cannot authorize deletion.
 
 # Boundaries
 
-Floret is the sole authority for canonical history, execution and queue semantics. Historical byte interpretation never grants current execution permission.
+Floret alone owns canonical history, execution, queues and their migrations. Historical bytes grant no current authority.
 
 # Evidence
 

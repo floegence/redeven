@@ -13,39 +13,37 @@ Flower authors through released ReDevPlugin CLI/SDK and matching guidance. Plugi
 
 ## Upstream workflow and authority
 
-Only authenticated active creation threads discover `redeven-plugin-authoring` and `plugin_author_*`; ordinary requests omit both. Settings may browse/disable the skill. Enforce normal tool permissions. Use the imported version's guides and reports without requiring a host checkout. Preserve project identity and data; choose the smallest released template by technical requirements. Pure Web can use declared private resources without a Worker; WASM needs published tools and a verified runtime. Report missing capability, not assumptions about host behavior.
+Only authenticated active creation threads discover `redeven-plugin-authoring` and `plugin_author_*`; ordinary threads see neither. Settings can browse/disable skill. Enforce normal permissions. Use released version's guides and reports, no host checkout. Preserve project identity/data; choose smallest technically suitable template. Pure Web can use declared private resources without Worker; WASM needs published tools and verified runtime. Report missing capability, never guess.
 
-Upstream owns doctor/build/test/package, watch, development roots, candidates and sessions; do not duplicate validation or supervision. Keep good frames and drafts through builds. Roots survive restart; reset is destructive. Standalone CLI Apply is manual; connections require review.
+Upstream owns doctor/build/test/package, watch, roots, candidates and sessions. Preserve valid frames/drafts across builds and roots across restart. Reset is destructive; standalone CLI Apply manual, connections reviewed.
 
-Each draft binds one canonical [conversation](flower-plugin-conversations.md) and opaque workspace. Filter owned, deleting and deleted threads from ordinary inventory, paging past hidden entries. Empty reconnect baselines preserve embedded state. `/plugin` navigates before model setup; ordinary thread references attach only to first new-thread send, never adopt/delete. No synthetic prompt.
+Bind each draft to one [private conversation](flower-plugin-conversations.md) and opaque workspace. Page past owned/deleting/deleted roots in ordinary inventory. Empty reconnect baseline preserves embed. `/plugin` navigates before model setup; ordinary thread ref attaches only on first new-thread send. Never adopt/delete or synthesize prompt.
 
-Resolve authenticated `plugin.author` into `work_binding` ModelContextSnapshot; Floret adopts chronological changes and retains history without duplicate refs. Continuations use authenticated Environment HTTP, not synthetic Local UI. Freeze create command, bind owner/user/Environment before root settings, reconcile interrupted settings with original request and no turn replay. Keep thread [working directory](flower-task-files.md) separate from platform-resolved source. Restrict tools to owned targets. Accepted builds/captures may finish under original owner and current policy after disconnect. Explicit retry preserves failed record/options, uses current authority; re-review session-bound install readiness. Names confer no authority.
+Authenticated `plugin.author` → `work_binding` ModelContextSnapshot. Floret owns chronological context changes/history. Continue via authenticated Environment HTTP, not synthetic Local UI. Freeze create and bind owner/user/Environment before root settings. Reconcile interrupted settings by original request, never turn replay. Separate [thread cwd](flower-task-files.md) from platform source. Tools stay owner-scoped. Admitted build/capture can finish after disconnect under original owner/current policy. Explicit Retry keeps failed record/options, authorizes anew; re-review session-bound install readiness. Names confer no grants.
 
 ## Capability references and preview facts
 
-`plugin_author_get_status` returns released guide catalog and `author_preview`. `plugin_author_read_guide` requires owned thread/read permission and catalog ID. Return version, declarations, upstream reference and host integration notes; docs grant nothing.
-
-Bind inspection to artifact, generation, instance, hash, auth revisions and time. Binding alone declares no method; declared development resources need no installation grant. Separate undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches; retain identity, blockers, counts and complete result behind bounded output. Historical rejections show method/reason/code/time, never private conversation or current authority. Use [preview checks](../ui/plugin-creation-interaction.md) and exercise the actual flow. Inspection has no effects; use released `agent.configure` for trusted configuration.
+`plugin_author_get_status` returns released guide catalog and `author_preview`; `plugin_author_read_guide` requires owned thread/read permission/catalog ID. Report version/declarations/upstream ref/host notes, not grants. Inspection binds artifact/generation/instance/hash/auth revisions/time. Binding does not declare methods; declared development resources need no install grant. Distinguish undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches. Keep identity/blockers/counts and full result behind bounded output. Historical rejections show method/reason/code/time only, no private chat or current authority. [Preview checks](../ui/plugin-creation-interaction.md) exercise actual flow. Inspection is effect-free; use released `agent.configure` for trusted configuration.
 
 ## Candidate and installation lifecycle
 
-Same-version preview iteration is allowed; changed release bytes need higher source SemVer and stable identity. Released Host inspects builds/captures for formal installation. Keep `ready_for_install` and structured `installation_check` even when logs truncate. Distinguish passed/failed/interrupted/not-run; repair rejected packages. Readiness changes no frame or grant. Request useful runnable milestones, not stock demos, invented data or per-edit builds. [Live build visibility](../ui/plugin-build-visibility.md) remains unshipped.
+Preview may iterate at same version; changed release bytes require higher source SemVer and stable identity. Released Host inspects builds/captures. Retain `ready_for_install` and structured `installation_check` even in truncated logs. Passed/failed/interrupted/not-run differ. Repair rejected packages; readiness changes neither frame nor grants. Build useful milestones, not demos, invented data or every edit. [Live build visibility](../ui/plugin-build-visibility.md) remains unshipped.
 
-Deletion freezes admission, reconciles pending create/install, cancels/deletes the owned thread, then removes its workspace. Resume interrupted cleanup by stage; unknown install must reconcile first. Installed instances survive. Legacy deletion uses the same review.
+Delete freezes admission, reconciles pending create/install, cancels/deletes owned thread then removes workspace. Resume by stage; unknown install reconciles first. Preserve installed instances. Same review for legacy deletion.
 
 ## Visual revision
 
-[Visual comments](../ui/plugin-visual-comments.md) owns capture and review; [host boundary](../architecture/redevplugin-boundary.md#frozen-visual-comments) owns trusted selection/coordinates. Freeze original, annotated PNG and text together outside composer. Upload failure sends nothing partial; unknown receipts reuse command/attachment IDs. Treat snapshot as evidence, not a current selector or installation grant.
+[Visual comments](../ui/plugin-visual-comments.md) owns capture/review; [host](../architecture/redevplugin-boundary.md#frozen-visual-comments) owns trusted target/coordinates. Freeze original, annotated PNG and text together outside composer. No partial send on upload failure; unknown ACK retains command and file IDs. Snapshot is not a live selector or grant.
 
 ## Delivery
 
-Before first runnable milestone author a purpose-specific self-contained `ui/assets/plugin-icon.svg`. Locked build packages SVG and 256×256 PNG with `presentation.icon.path=ui/assets/plugin-icon.png`. Reject stock, invalid, active/external or disguised-raster SVG; inspect 16/24/32px in both themes. Preserve icon on unrelated edits. Platform PNG/WebP admission is unchanged.
+Before first runnable milestone create purpose-specific standalone `ui/assets/plugin-icon.svg`. Locked build ships SVG and 256×256 PNG at `presentation.icon.path=ui/assets/plugin-icon.png`. Reject stock, invalid, active/external or disguised raster. Inspect 16/24/32px in both themes. Preserve unrelated icon. Platform PNG/WebP rules unchanged.
 
-Deliver sources/packages to the requested destination. Center reviews exact bytes; install approval, execution grants and auto-update eligibility are separate. Ordinary packages need no publisher signature; platform/runtime releases retain verification. Use canonical Floret approvals and reconcile uncertain effects. Verify actual sandbox content; fixture images qualify geometry only.
+Deliver source/package at requested destination. Center reviews exact bytes; install approval, execution grants and auto-update eligibility are independent. Ordinary packages need no publisher signature; platform/runtime releases remain verified. Use canonical Floret approvals; reconcile uncertainty. Check real sandbox content, not fixture geometry.
 
 # Boundaries
 
-No direct registry writes, minted tokens, product-route asset exposure, inspection/source-policy bypass, broker-external grants or business adapters before platform context. Fix shared mechanics upstream. Development runtime evidence cannot replace release signing/packaging.
+No direct registry writes, minted tokens, product-route assets, inspection/source-policy bypass, broker-external grants or business adapters before platform context. Shared mechanics belong upstream. Development evidence is not release signing/packaging.
 
 # Evidence
 

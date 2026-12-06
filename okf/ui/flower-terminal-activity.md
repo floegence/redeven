@@ -12,51 +12,26 @@ Flower renders canonical Floret Activity with host task labels and safe details 
 # Contract
 
 ## Terminal facts
-Floret owns the nested `ActivityItem.presentation` contract and merges results with their stable call presentation. Labels and descriptions are authoritative; the typed operation supplies localized fallback text.
 
-The five-line independently scrolling output viewport retains its existing owner.
+Floret merges results into stable `ActivityItem.presentation`. Prefer its label/description; fall back by typed operation. Keep the independent five-line viewport. Hydrate small fields before polling/installing sequence. For large fields, read source-bound ranges and acknowledge watermark before adding deltas. Preserve output and selection.
 
-Wait for small-field hydration before polling or installing its sequence; large fields use source-bound ranges, then acknowledge their watermark before adding process deltas. Existing output and selection survive handoff.
+Since v7.95.0 atomic activity reads bind bytes, sequence, process and deferred source. Never combine accepted bytes with a newer summary range. Status updates independently. Check identity/range before publishing; failure retains prior output. Coalesce revisions in one read; retry only on explicit request, visibility reentry or connection change. Hidden/collapsed rows do not read. No extra scan, transcript snapshot or transport.
 
-Published Floret v7.95.0 atomic activity reads own the bytes, sequence range, process identity and deferred source together. Flower never stamps a newer summary's range onto previously accepted bytes. Canonical activity status remains current independently. Check execution identity and range before publishing optional details; retain accepted output on failure. One in-flight read coalesces revisions; failure latches until explicit Retry, visibility reentry or connection change. Collapsed/offscreen rows do not read. No additional backend scan, transcript snapshot or transport contract is introduced.
-
-Malformed process output stops its local poll and exposes a localized read-only Retry without raw diagnostics; other messages and stream observation continue. Canonical stream validation still fails at its existing connection boundary. Write acknowledgements never apply hidden output frames. Equal-watermark snapshots may fill an empty frame or extend its earlier coverage, but duplicate/older snapshots cannot replace a newer live suffix.
-
-Inactive output caches have 200-entry / 8 MiB estimated-byte limits. Mounted outputs remain retained until release; frame metadata coalesces after 128 records without changing sequence checks. These cache limits do not truncate an active process output or its canonical history.
+Malformed process output stops local polling; offer localized read-only Retry, no raw diagnosis. Other streams continue; canonical stream validation still fails at its own boundary. Write ACKs cannot install hidden frames. Equal watermark may fill empty or extend earlier coverage; duplicate/older snapshots cannot replace newer live suffix. Inactive cache ≤200 entries/8 MiB estimated. Pin mounted output until release; coalesce metadata after 128 records without weakening sequence checks. Neither active nor canonical output is truncated by cache limits.
 
 ## Output, completion and restart
-The model keeps four tools: terminal_exec/read/write/terminate. Read/write/terminate
-descriptions are optional; read uses the last returned sequence. Each page is
-bounded without an outer second truncation, and chunk boundaries preserve UTF-8.
-The process retains at most 1 MB; gaps and invalid source encoding remain explicit.
 
-Redeven binds the process identity to Floret before Start. Confirmed completion
-seals bounded output and result facts through Floret, then supplies one bounded
-notice at provider preparation or a natural idle continuation. Explicit final
-reads suppress duplicate delivery. The original execution's model, tool scope,
-reasoning and budgets are retained; cumulative budgets still apply per run.
+Keep terminal_exec/read/write/terminate. Read/write/terminate descriptions are optional. Read after last returned sequence. Bound each page once at UTF-8 boundaries. Retain ≤1 MB/process; report gaps/invalid encoding.
 
-Shutdown suspends new execution, reaps owned processes and persists observed
-results before closing Floret. Abnormal exit preserves unknown outcomes without
-replaying commands, resending stdin or adopting PIDs. Historical output reads
-use authorized thread/process identity. Unknown observations stop UI polling;
-readable sealed output remains paginated. Final Activity updates the original
-item through Floret's canonical presentation sources.
+Bind process identity to Floret before Start. Confirmed completion seals output/result; one bounded notice in provider preparation or natural idle continuation. Explicit final read suppresses duplicate delivery. Keep execution's original model/tool scope/reasoning/budgets, including cumulative run limits. Shutdown bars new execution, reaps owned processes and persists observations before closing Floret. Abnormal exit leaves effects unknown: no replay, stdin resend or PID adoption. Read sealed pages by authorized thread/process. Update original Activity from canonical presentation.
 
 ## Interaction boundary
-[Activity disclosure interaction](flower-activity-interaction.md) owns stable triggers, manual choices, animation, transcript following, and floating controls across all renderers. Approval state is never a row badge, chip, metadata line, title suffix, tooltip, detail, or ordinary activity ARIA label. Completing a decision removes that dock without inserting an approval outcome into history.
 
-Floret v7.103.0 exposes unknown as a terminal Activity status and attention reason.
-Flower preserves its count, keeps the row outside successful/active sequences,
-uses a localized warning label, and retains readable historical output. The row
-does not imply success or authorize command retries. An unknown observation is
-not active polling work; available retained pages may still be read to completion.
+[Disclosure](flower-activity-interaction.md) owns triggers, manual choices, animation, following and floating controls. Approval appears only in its dock, not row badges, title, labels, tooltips, details or history after decision. Since v7.103.0 unknown status keeps its count, localized warning and historical pages, outside successful/active sequences. Unknown stops polling; it neither proves success nor authorizes retry.
 
 # Boundaries
 
-Activity details are designed renderer views, never arbitrary payload inspectors.
-
-Presentation never changes Floret status, ordering, persistence, read acknowledgement, audit state, or terminal settlement.
+Designed details, not a payload inspector. Presentation never changes Floret status/order/persistence, acknowledgements, audit or settlement.
 
 # Evidence
 

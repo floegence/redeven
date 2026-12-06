@@ -12,35 +12,30 @@ Shared Flower retains Skills/MCP/Plugins management through typed authenticated 
 # Contract
 
 ## Navigation
-Interactive Env App root chats can request the same installed state through `extension_query` and `extension_change`; each change needs a Floret call approval, even in full access. The current channel must still grant management. Children, specialized work, embedded plugin conversations and restored identities without fresh entry authority do not get this surface. Check the next model request before claiming a new skill or tool is visible. Settings retains credentials, OAuth and destructive removal.
 
-`redeven flower ext query|change --origin ORIGIN --target RUNTIME_ID` reads one JSON action on stdin and uses the authenticated global Env App route. Direct, Gateway and Cloud entries use the persistent Local Environment public ID. Cloud sessions must match the current active binding and namespace. An optional private `--session-file` binds a cookie to the exact origin. The client requires HTTPS except explicit loopback and rejects redirects. A wrong target is rejected before manager dispatch. The `flower.extensions.v1` receipt identifies target and action. Check the original operation after an unknown result. Plugin Center owns native `.redevplugin` installations.
+Interactive Env App roots may use `extension_query`/`extension_change`. Each change needs call approval, even with full access, plus current channel management authority. Exclude children, specialized work, embedded plugin threads and restored identities without fresh entry authority. Verify the next model request before claiming visibility. Credentials/OAuth/destructive removal stay in Settings.
 
-One title/return header and separate icon tab bar serve Skills/MCP/Plugins. Persistent selected underline and Arrow/Home/End support keyboard use. Panels start with compact filter/actions, not repeated titles. Keep check timestamps in details. Decorative32px row icons preserve names/heights; no untrusted SVG/icon-only actions. [MCP icons](../ai/mcp-runtime.md#presentation-icons) owns discovery/storage.
+`redeven flower ext query|change --origin ORIGIN --target RUNTIME_ID`: one stdin JSON action over authenticated global Env App route. Direct/Gateway/Cloud name persistent Local Environment ID; Cloud must match active binding/namespace. Optional private `--session-file` binds cookie to exact origin. HTTPS except explicit loopback, no redirects. Reject wrong target before dispatch. `flower.extensions.v1` receipt identifies target/action; check original operation after unknown result. Native `.redevplugin` installs belong to Plugin Center.
+
+One title/back header, separate icon tabs, selected underline and Arrow/Home/End. Start panels with filters/actions. Timestamps in details. Decorative 32px icons retain name/height, no untrusted SVG or icon-only actions. [MCP configuration](../ai/mcp-runtime.md#configuration-and-identity) owns icon discovery/storage.
 
 ## Skills and MCP
-Chat/CLI creates in the Environment's managed user root, not shared `~/.agents`. A manual Skill body edit requires its current whole-file digest. Imported, system and plugin-owned Skills are not edited in place. Pinned public GitHub import resolves one exact directory and commit via the bounded distribution snapshot reader; no Git fallback, ambient credential or overwrite.
 
-Usable connections load source/catalog metadata. Serialize reads/mutations against stale refresh; read-only browsing never installs bundled files.
+Chat/CLI writes managed Environment user root, not shared `~/.agents`. Manual edits require whole-file digest. No in-place edits to imported/system/plugin Skills. Public GitHub import binds exact directory/commit via bounded snapshot, without Git fallback, ambient credentials or overwrite. Load metadata for usable connections. Fence reads/mutations against stale refresh; browsing never installs bundled files.
 
-Default form shows connection type and endpoint or executable/arguments. Advanced holds optional name/ID with Automatic; existing IDs are read-only/selectable. Runtime allocates names/IDs, never client slugs. Add server creates; Save edits. Remote needs no introductory prose; enabled local saves explain execution once. Failure keeps drafts; reopening resets disclosure.
+Show type and endpoint or executable/arguments. Advanced optional name/ID defaults to Automatic; Runtime allocates, existing ID selectable/read-only. Add creates; Save edits. Explain enabled local execution once; no remote intro. Failed save retains draft; reopen resets disclosure.
 
 ## Agent Plugins
-Without sources show installed management directly: no Installed/Discover, official placeholders or discovery requests. With sources show distinct high-contrast view control and responsive cards. Keep separate searches/selected source; entering Discover loads it, switching/leaving fences late replies. Primary/local tabs differ visually. Omit raw environment IDs/repeated headings/introductory copy.
 
-Empty Skills/MCP/Plugins use a concise factual title/direct action, without marketing, paragraphs or dashed frames. Installed search needs entries; configured discovery search remains during loading. Misses offer Clear filters. Cards open one detail dialog prioritizing description/enable/components; disclose hashes/configuration. Gallery avoids duplicate management. Keep execution/destruction consequences at the decision. Light/dark/narrow layouts remain readable without horizontal overflow.
+No sources: installed management only, no discovery requests/placeholders/tabs. With sources: distinct accessible Installed/Discover control, responsive cards, separate searches/selected source. Load on Discover; switch/leave fences late replies. Distinguish primary/local tabs. No raw environment IDs or repeated headings. Empty: factual title and action, not marketing/dashed frames. Show installed search only with entries; discovery search persists through loading. Miss offers Clear filters. One detail prioritizes description/enable/components; disclose hashes/config. Gallery does not duplicate management. Show consequences at decision. Readable in both themes and narrow widths.
 
-Preparation/review/commit stay separate. Closing pending preview fences late polls while operation remains resumable. Failed requests keep input. Select components/enable explicitly; preparation executes nothing. Credentials use named password fields/replace/explicit clear, never returned secrets. Uninstall confirms separately, retaining data by default.
+Prepare executes nothing. Separate review/commit, explicit component/enable choice. Close fences late preview polls; operation remains resumable. Preserve failed input. Named password fields support replace/clear, never return secrets. Confirm uninstall separately; retain data by default. Owned Skills/MCP link back to plugin management. Changes invalidate mounted catalogs without resetting tabs/filters or reopening dismissed dialogs. Reader/admin/process permissions independent.
 
-Owned Skills/MCP navigate repeatedly to plugin management rather than standalone mutations. Plugin changes invalidate mounted catalogs without resetting tabs/filters; late replies cannot reopen dismissed dialogs. Reader/admin/process permissions stay independent.
-
-Manage sources is separate: admin-only mutations, retained failed input, Runtime-managed sources cannot be removed. Last removal returns installed view. Failure offers Retry, distinct from successful empty/search-miss. Metadata is inert, never approval. Cards enter existing preparation/review; package manifest owns preview. No official catalog. [Catalogs](../ai/flower-plugin-catalogs.md) owns activation/schema; [plugins](../ai/flower-agent-plugins.md) owns format/storage/update/permission.
+Manage sources separately: admin mutations, keep failed input, cannot remove Runtime-managed sources. Last removal shows installed. Distinguish failure/Retry from empty/miss. Metadata inert; cards use existing preparation/review and package manifest preview, no official catalog. [Catalogs](../ai/flower-plugin-catalogs.md) owns schema/activation; [plugins](../ai/flower-agent-plugins.md) owns format/storage/updates/permissions.
 
 # Boundaries
 
-Nested Skills/MCP/Plugin editors and confirmations follow host presence and the selected supported category/tab. Hidden portals retain drafts; invalid resources cannot leave an active editor above an unavailable state.
-
-Visibility grants no mutation. [MCP runtime](../ai/mcp-runtime.md) owns persistence, protocol, dependency matching and execution authority.
+Nested editors/confirmations follow host presence and valid category/tab. Hidden portals retain drafts, invalid targets lose active editor. Visibility grants no mutation. [MCP runtime](../ai/mcp-runtime.md) owns persistence/wire/dependencies/execution authority.
 
 # Evidence
 

@@ -12,22 +12,22 @@ Flower uses one Floret Host and one SQLite history per active thread. The fixed 
 # Contract
 
 ## Retired automatic snapshots
-The product neither lists, restores nor cleans historical Flower snapshots. It rejects an unsettled pre-baseline replacement before opening either store and does not execute, delete or reinterpret that operation. Pre-baseline data conversion is an explicit offline maintenance task; the running service never reads or writes through the old layout.
 
-The active baseline requires Floret format 12 with format-7 thread members. For stopped formats 6 through 11, retain a complete backup of the catalog, members and Redeven settings. Convert an independent snapshot with the published Floret offline operator for the source format. Verify the members, replace the complete collection under exclusive admission and reopen the chosen thread through the public Host before starting Desktop. Restore the matching application and complete backup together for rollback. Preserve subsequent writes separately before rollback.
+Never list, restore or clean historical Flower snapshots. Reject an unsettled pre-baseline replacement before opening either store; leave it unchanged. No startup conversion or fallback to the old layout.
 
-Floret publishes the reading header and the order, parent and summary of each reading node as the thread changes. `ObserveReading` supplies the root page and the subscription watermark together. Redeven sends up to 40 root nodes within a 64 KiB encoded page. A cold thread can have watermark zero. Reading an older root page uses its generation and neighbor cursor. Expanding a process or tool sequence reads children from the selected parent. Reading a tool body or long message requires its own source identity. Each surface owns its scroll anchor and disclosure choices. The global read receipt follows its separate activity revision.
+The pinned Floret v7.156.6 opens physical catalog format 16 with format-11 members. This physical version is not a logical-format marker. The published offline operator converts stopped layouts 6–15; single-file stores are a separate source. Keep a complete backup including settings. Convert and verify an independent snapshot offline. Under exclusive admission replace the whole collection, verify a selected thread through the public Host, then start Desktop. For rollback preserve intervening writes separately and restore the matching binary and complete backup together.
 
-No cleanup targets live conversations, uploads, read state, extension configuration, or opaque upstream stores. Filesystem statistics do not certify backups.
+[Published reading](../ui/flower-thread-selection.md#continuous-history-and-concurrent-activity) owns node pages, body identities and disclosure. `ObserveReading` couples opening and subscription watermark (zero is valid on cold open); the [read receipt](../ui/flower-read-state.md) uses activity revision, not this watermark.
 
 ## Durable recovery and diagnostics
-Capture or restore the complete quiescent Environment collection, including both `ai/floret_threads.sqlite` and `ai/floret_threads.sqlite.d`, product authorization, read state and managed media. Do not copy a running SQLite main file as a backup. A failed generation close fences recovery. Only Floret verifies its opaque routes, member identities and domain state. Redeven must not guess a replacement thread when a member is missing.
 
-The diagnostic settings category retains actual runtime status, safe retry/stop, sanitized diagnostics and explicit orphan ownership review. Diagnostics omit conversations, credentials, database contents and uploads. There is no generic deletion API or backup-success claim.
+Capture `ai/floret_threads.sqlite` and sibling `.d`, product authorization, receipts and managed media as a quiescent Environment collection. Never copy a running SQLite main file. Failed generation close fences recovery. Only Floret verifies its routes, member identities and domain; missing members cannot be replaced by guessing.
+
+Settings offers actual runtime status, safe retry/stop, sanitized diagnostics and explicit orphan ownership review. Omit conversations, credentials, DB contents and uploads. No generic deletion; cleanup cannot target live history, uploads, receipts, extension config or opaque stores.
 
 # Boundaries
 
-Redeven owns the Environment storage boundary and sanitized diagnostics. Floret owns its opaque files and migrations starting at the per-thread baseline. An inspection, filesystem statistic or single exported thread does not certify a recoverable Environment backup.
+Redeven owns Environment backup scope and diagnostics; Floret owns its formats and migrations. Filesystem statistics, inspections and single-thread exports cannot certify a recoverable Environment backup.
 
 # Evidence
 

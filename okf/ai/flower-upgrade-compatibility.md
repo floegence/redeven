@@ -13,56 +13,25 @@ Floret owns the run that completed a reply. Late tool completion does not change
 
 # Contract
 
-An explicit Retry uses the failed turn's savepoint, even when its parent is another turn's passive receipt. Flower checks source execution authority before Retry, and a successful admission requires a durable new turn. Floret v7.131.2 keeps the original failure visible in the selected history window after Retry. Its details still require authorization for the exact turn and run. Floret logical format 19 fences older runtimes; downgrade only with a consistent pre-upgrade backup.
+Baseline: Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a`, Floret `v7.5.0`. Manifest binds archive, files and producer by SHA-256, with commit, Floret version, Go toolchain, scenarios and canonical IDs. Qualify copied synthetic data with fake providers. Startup never resumes a user's task automatically.
 
-The compatibility baseline is Redeven `10ce4c15212c7f4b6d2a449507b9e47d6bc31d1a` with published Floret `v7.5.0`.
+Retry from failed turn's savepoint, including a different turn's passive receipt as parent. Verify source execution authority; require a durable new turn. v7.131.2 preserves original failure in selected history after Retry; details remain turn/run authorized. Logical format 19 fences older runtimes. Downgrade needs consistent pre-upgrade backup.
 
-The manifest binds the archive, every stored file and producer by SHA-256 and records source commit, Floret version, Go toolchain, scenario names and canonical IDs needed by assertions.
+v7.119.2 publishes background completions to the selected window and uses canonical pending-binding locators for cold recovery. Settled work stays readable; unobserved work from a former executor becomes unknown, without replay. Activity is no execution index. v7.120.0 owns branch-scoped Goal checks and completed-turn confirmation. Repeated storage timeout preserves original request at savepoint. Reopened active runtime or Web/Desktop **Confirm completion** can resolve `awaiting_confirmation`. Require write/execute and original thread/turn/run/acting identity. Never resend, re-execute, change cancelled turns or infer completion from an ordinary savepoint/failure. v7.120.1 delivers complete in-budget live text inline; only partial previews require body reads.
 
-Qualification uses fake providers and copied synthetic data; production startup never resumes a user's task automatically.
-
-Floret v7.119.2 and later publish background completions to the selected reading window and use canonical pending-binding locators for cold recovery. Settled work stays readable; unobserved work from a previous executor becomes unknown without replay. Flower does not infer execution from Activity state or maintain a second work index.
-
-Floret v7.120.0 owns branch-scoped Goal checks and completed-turn confirmation. A repeated storage timeout leaves the original request at its save point. An active runtime can confirm it after reopening; Web and Desktop also expose **Confirm completion** for `awaiting_confirmation`. The host requires write and execution permission and matches the original thread, turn, run and acting identity. Confirmation never resends input, executes a tool or changes a cancelled turn. Ordinary save points and historical failures are not completion evidence; Redeven does not rewrite them.
-
-Floret v7.120.1 streams complete in-budget live text inline; only partial previews require body reads.
-
-Compatibility checks must cover legal
-status values, attention/counts, bounded final presentation, and rendered history;
-API symbol compatibility and database-open success alone are insufficient. The immutable [v7.106.2 completed fixture](../../internal/ai/testdata/host-work-completed-v7.106.2/manifest.json)
-retains its exact published writer, frozen module files and checksums. `TestFlowerReleasedCompletedHostWorkHistory` qualifies completed history, forks,
-nested forks, explicit continuation, rejected completed-turn Retry and restart
-through public product APIs without startup replay.
+Verify legal status, attention/counts, bounded final presentation and rendered history, not just symbols or DB open. The [v7.106.2 completed fixture](../../internal/ai/testdata/host-work-completed-v7.106.2/manifest.json) retains writer/modules/checksums. `TestFlowerReleasedCompletedHostWorkHistory` reads completed work through public product APIs, Fork/nested Fork, explicit continuation, rejected completed-turn Retry and restart without replay.
 
 # Turn-kind consumer contract
 
-The selected published Floret module owns `runtime.TurnKind`. Generate the
-shared TypeScript type and predicate with
-`GOWORK=off go run ./internal/cmd/flower-turn-contract`; `--check` compares the
-committed output with public Go export data. The ordinary Go contract test and dependency
-boundary reject drift, including additive upstream values. Ordinary turns omit
-kind; compaction, Goal continuation and host-work continuation retain theirs.
-Never drop a valid kind or synthesize a user request to make history load.
+Generate shared TS type/predicate from published `runtime.TurnKind` with `GOWORK=off go run ./internal/cmd/flower-turn-contract`. `--check`, Go contract tests and dependency boundary reject drift, including added values. Ordinary turns omit kind; retain compaction, Goal and host-work continuation kinds. Never discard valid turns or synthesize input.
 
-Previously admitted host-work continuation turns remain valid history. The
-reviewed synthetic
-[detail fixture](../../internal/flower_ui/src/testdata/hostWorkCompletedDetail.json)
-retains both final answers and one admitted user message. Its serialized current
-passes the real frontend adapter, indexed cache,
-new-turn live delta/reconnect and browser reopening. Unknown kinds and malformed references remain
-errors. Activity-only checks do not qualify a complete conversation response.
+The [admitted continuation fixture](../../internal/flower_ui/src/testdata/hostWorkCompletedDetail.json) retains both final replies and one user message. Verify serialized current through frontend adapter/cache, new-turn delta/reconnect and browser reopening. Unknown kind/malformed ref fails. Activity alone cannot qualify a complete response.
 
-New terminal completion is [passive](terminal-tool-runtime.md).
-`TestTerminalCompletionStaysPassiveAndRetainsOutput/passive` recreates the
-complete canonical current through the real Service, published Floret, fake
-provider and real PTY, then reads it after restart. Its separate
-[passive fixture](../../internal/flower_ui/src/testdata/hostWorkPassiveDetail.json)
-has one turn and an updated terminal Activity, with no unsolicited answer.
-Regenerate only after review with `UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE=1`.
+New terminal completion is [passive](terminal-tool-runtime.md). `TestTerminalCompletionStaysPassiveAndRetainsOutput/passive` checks canonical current with Service, Floret, fake provider and real PTY, then restart. Its [separate fixture](../../internal/flower_ui/src/testdata/hostWorkPassiveDetail.json) has one turn, updated terminal Activity and no unsolicited answer. Regenerate only after review via `UPDATE_FLOWER_PASSIVE_HOST_WORK_FIXTURE=1`.
 
 # Boundaries
 
-Historical producers are immutable evidence, never production dependencies. CI checks provenance only. The exact-main local pre-push runs [historical continuation and cold-start isolation](../../scripts/check_flower_history_local.sh). An unreadable selected detail cannot block other conversations or New chat; a continuation failure does not invalidate readable history. Never scan conversations to qualify application startup.
+Released producers are immutable evidence, never runtime dependencies. CI checks provenance; exact-main pre-push owns [historical continuation/cold-start isolation](../../scripts/check_flower_history_local.sh). Failed detail cannot block other chats/New; failed continuation does not invalidate readable history. Never scan chats to qualify startup.
 
 # Evidence
 

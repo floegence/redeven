@@ -12,34 +12,28 @@ Welcome projects registration owners into stable Environment cards. Title/descri
 # Contract
 
 ## Library
-Pair Local/SSH/WSL with Cloud only when Runtime ID, Cloud origin/ID and ENV ID agree; access-point origin is routing. Current health outranks old window reports; display grants no control. Search/equal snapshots preserve selection; source defaults apply once. Gateway summaries retain trusted identity/endpoints/attachment/egress. One member needs no selector; refresh cannot restore retired choices or substitute missing members/confirmation. Keep menu order/capabilities.
 
-Cloud groups by signed-in account in a shared grid. Refresh serves normal/sync-failure states; expiry offers Sign in again. Either owner's pin makes the group Pinned; controls affect active owner only and explain another pin.
+Pair Local/SSH/WSL with Cloud only on exact Runtime ID, Cloud origin/ID and ENV ID; access point is routing. Current health outranks stale window reports, not an authority grant. Search/equal snapshots preserve selection, defaults apply once. Gateway summaries retain trusted identity/endpoints/attachment/egress. No selector for one member; refresh cannot revive retired choices or substitute member/confirmation. Preserve menu order/capabilities. Group Cloud by signed-in account in shared grid; Refresh for normal/sync failure, Sign in again on expiry. Either owner's pin groups card in Pinned; controls affect active owner and explain other pin.
 
 ## Registration ownership
-Runtime and Desktop write the local catalog's optional Cloud display snapshot as `current_cloud_binding`. Both readers recognize the previous Go writer's `current_provider_binding` only on its schema-1, agent-owned `local` record with the complete Cloud snapshot. Reads keep the file intact and the next normal catalog write uses the canonical spelling. Conflicting keys and retired provider records remain unsupported. This correction preserves account credentials and confers no enrollment or access authority.
 
-Actions identify Local/Runtime target/URL/Gateway-member storage. Main serializes writes, immediately publishes committed snapshots and fences late probes/Open after removal. Explicit EnvironmentRegistrationRef, never renderer/placement inference, owns create/edit/rename/pin/remove. First WSL fills empty default; selection replaces, deletion clears atomically.
+Local catalog writes optional `current_cloud_binding`. Runtime/Desktop accept legacy `current_provider_binding` only on complete schema-1 agent-owned `local` Cloud snapshot. Leave file on read; next ordinary write canonicalizes. Reject conflicting keys/retired provider records. No credential, enrollment or access change.
 
-Retired SSH-catalog migration matches destination/port/normalized root, transfers credentials/settings, retains target names and removes duplicate built-in Local projections without remote mutation. Remove decoder/journal only when catalog minimum excludes it. Launcher declares active_progress_surface(open/runtime_lifecycle/reinstall/gateway); Main/renderer consume it without another timeline.
+Explicit EnvironmentRegistrationRef owns create/edit/rename/pin/remove across Local/Runtime target/URL/Gateway member; renderer/placement does not. Main serializes writes, publishes committed snapshot, fences late probes/Open after removal. First WSL fills empty default; selection replaces and deletion clears atomically. Retired SSH migration matches destination/port/normalized root, transfers credentials/settings, keeps target names, dedupes built-in Local without remote mutation. Keep decoder/journal until catalog minimum excludes it. Launcher declares `active_progress_surface` (open/runtime_lifecycle/reinstall/gateway); no extra renderer/Main timeline.
 
 ## Card presentation
 
-Open launches a window; Show focuses an existing one. Neither changes admission. Use one stable plane, reversible hover, localized wrapping progress and touch/reduced-motion states. Busy blocks duplicates without shifting primary action; keep log/close reachable in long locales.
+Open launches; Show focuses, neither admits. Stable action plane/reversible hover, localized wrapping progress, touch/reduced motion. Busy blocks duplicates, not access to log/close. Header batch finishes after all probes; card probe independent of pending action. Runtime/Cloud/paired Gateway badges share placement, not readiness. [Navigation](desktop-welcome-navigation.md) owns layout.
 
-Header batch refresh ends when all probes settle; each card owns its own probe. Observation never implies a pending action, and neither completion clears the other. Runtime/Cloud/paired Gateway status share badge placement but independent readiness. [Navigation](desktop-welcome-navigation.md) owns retained layout.
-
-A reported Runtime Cloud association occupies one actionable fact row. The row opens a right-side drawer for the exact Runtime, with connection, selected route and approval shown separately. In the overview and route picker, the info button beside the route label explains on hover or focus that the Environment connects to Redeven Cloud directly or through a Gateway. Disconnect requires confirmation. Route changes retain their verification and operation receipt. The top Local/Cloud tabs own the active perspective, and the split-button arrow opens its anchored action menu. Closing the drawer preserves the selected tab.
-
-Manage approval opens the bound Environment’s Access tab at `/environments/{env_public_id}/access` on its Cloud origin. The action requires both the Cloud origin and the Cloud Environment ID.
+One actionable Cloud association row opens exact Runtime drawer. Separate connection, route and approval. Focus/hover info beside route explains direct vs Gateway in overview and picker. Confirm disconnect; route changes retain verification and operation receipt. Local/Cloud tabs own perspective through drawer close; split arrow opens anchored menu. Manage approval requires Cloud origin + ENV ID; open `/environments/{env_public_id}/access` there.
 
 ## Platform presentation
 
-Use only trusted startup/attach/health/management/hello `runtime_platform` and `runtime_linux_distribution`. Match bundled mark by exact distribution ID, never ID_LIKE, name, WSL or image. Unknown Linux uses Tux, other unknowns device mark. Main persists last facts by stable Environment identity; renderer cannot write them or infer health/access. Keep the same icon slot/accessible localized name across disconnect and restart.
+Only trusted startup/attach/health/management/hello supply `runtime_platform`/`runtime_linux_distribution`. Exact distro ID chooses bundled mark; never infer from ID_LIKE/name/WSL/image. Unknown Linux: Tux; otherwise device mark. Main persists by stable Environment identity. Renderer cannot write facts or infer health/access. Same slot/localized accessible name across disconnect/restart.
 
 # Boundaries
 
-Registration edits never remove Runtime/Gateway/WSL/remote resources or change policy. Diagnostics are transient; platform display grants no capabilities. [Readiness](desktop-runtime-process-lifecycle.md#readiness) owns admission, [continuity](desktop-interaction-continuity.md) drafts/authority/fencing, [SSH settings](desktop-ssh-environment-settings.md)/[WSL operations](desktop-wsl-runtime-operations.md) their fields/lifecycle.
+Registration edits do not delete Runtime/Gateway/WSL/remote resources or change policy. Diagnostics transient. [Readiness](desktop-runtime-process-lifecycle.md#readiness) owns admission, [continuity](desktop-interaction-continuity.md) drafts/authority/fencing, [SSH](desktop-ssh-environment-settings.md)/[WSL](desktop-wsl-runtime-operations.md) their fields/lifecycle.
 
 # Evidence
 

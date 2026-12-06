@@ -13,45 +13,35 @@ Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, interme
 
 ## Facts and eligibility
 
-[Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions. Read a completed turn in this order: opening user message, one disclosure for intermediate work, then every confirmed final reply. The disclosure contains subsequent user input, progress, tool groups and compactions. A direct question and answer with no intermediate work need no disclosure. Messages owned by the thread itself stay in journal order at the root. The elapsed time includes waiting and appears once. Its tooltip gives work and wait time with at most two nonzero units. [Tool sequences](flower-tool-sequences.md) and thinking retain their own disclosure controls.
+Render a completed turn at its first journal member. Show its opening user message, one disclosure for subsequent user input, progress, tool groups and compactions, then every confirmed final reply. Direct question/answer needs no intermediate disclosure. Thread-owned messages retain root order. Goals belong to turns, final text to runs. Floret owns supersession. [Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) · [Tool groups](flower-tool-sequences.md)
 
-After continuation the original outcome keeps a details button in the same row as its status, using the dialog shared with [active recovery](flower-failure-recovery.md#contract). The button stays reachable with the process folded and reads the exact authorized execution on demand. Floret owns the retained failure across navigation, continuation and restart.
+After continuation or restart the original folded outcome retains its details button beside the status. Use the [recovery dialog](flower-failure-recovery.md#contract) to read that exact authorized execution on demand. Floret retains the failure. Later runs settle their own turns.
 
 ## Ownership
 
-On a fresh open, historical turns start collapsed. When the latest run stops, fails or is interrupted before delivering final text, open that turn and show its last readable progress. Floret's opening supplies the run's final-text status and last readable item key. Fetch bounded sibling pages by key even when the turn lies outside the initial root page. When progress consists solely of tools, show the direct-child titles. A returning client restores its reading anchor and manual choices. Publishing a final reply preserves the open turn and its visible answer. Each client owns disclosure, scroll and selection. The read receipt is global.
+Fresh opens collapse history. If the latest run stopped, failed or was interrupted before final text, open that turn at Floret's last readable key, paging bounded siblings even outside the opening page. Tool-only progress shows direct-child titles. Returning clients restore their bookmark and manual choices. Publishing a final reply preserves the open process and visible answer. [Read state](flower-read-state.md)
 
 ## Placement and motion
 
-Opening or restoring a thread positions its reading anchor within the real content extent. Near the end, leave preceding content in view instead of adding empty scroll space below the last row. A manual disclosure can still retain the position of its trigger during layout changes.
+Position anchors within real content extent, retaining preceding rows near the end. Manual disclosure preserves trigger position and focus across layout/prepend. Paged and live groups share geometry. Concurrent tool headings come with the process page, arranged side by side, with muted historical counts, indented members and aligned conclusions on narrow and wide layouts. Preserve canonical child order across sequences, stopped calls and compactions.
 
-Paged history uses the same disclosure geometry as the live timeline. A folded sequence shows the descriptions of its concurrently executing tools side by side on one line. Each heading comes from the process page. The historical count uses a subdued theme color. Opening the group reveals indented members and keeps the conclusion aligned. Check both narrow and wide layouts through expansion and collapse.
+On every painted frame, the first live paragraph and tools preserve divider, paragraph position and tool gap within 1 CSS px. Keep the draft visible while fetching process pages. Replacing one search with concurrent fetches preserves spacing. Show recorded tool labels/descriptions and cancellation reason for that run, identifying missing sources. Goal review shows recorded disposition before fetching goal text and evidence on expansion.
 
-Publishing the first progress paragraph and its tools preserves the turn divider, the paragraph position and the gap to the tool row within one CSS pixel in every painted frame. Keep the displayed draft visible while its process page is in flight. Replacing a single search with concurrent fetch headings uses the same row spacing.
+Latest follows new process pages only for the current turn/run. Paused readers retain their page. Manually opening historical work starts at the first page. Upward scroll or text selection pauses following. Use the published inset for live reasoning. A trailing folded group shows current thought in its heading, expanded beside its calls. Stop resolves and submits one frozen authorized execution, retiring the click on target change.
 
-Each historical turn has one disclosure and one elapsed time. Its children retain journal order across tool sequences, individual stopped calls and compactions. A canceled turn shows the recorded reason for the corresponding run. When the source is missing, the label says so. Tool rows use the recorded label and description. A Goal review shows its recorded disposition in the collapsed row and reads the goal text and evidence on expansion.
-
-Following Latest inside the current execution reads the newest page of its open process on publication. Match both the turn and the run. A paused reader keeps their page. Manual expansion of a historical process starts at its first page. Each client owns those choices. Presented, complete assistant prose advances the global read receipt.
-
-Live reasoning uses the same turn inset as its published item. A trailing folded tool sequence shows its current thought in the heading. Opening the sequence reveals the thought with the individual calls. A single Stop click resolves the authorized execution scope and submits the frozen target. Changing selection or execution while resolving retires that click.
-
-Place the published turn at its first member in journal order. Prepending pages preserves its identity, focus and disclosure. Floret owns supersession across runs. Goals belong to the turn and final text belongs to its run.
-
-Use a single line for status, time and counts with tabular digits. A manual fold preserves the reader's anchor. Upward scrolling or a text selection pauses following. Returning to Latest restores the real tail and resumes following new content.
-
-Fresh label fades 0.68→1 in 180 ms, later 0.88→1 in 160 ms. One readable JSX node/opacity animation through wrapper/button; fast completion joins it. No clipping/blank/overlap; controls/geometry immediate. Ticks never replay. History/reconnect/restoration/urgent/reduced motion immediate; hide/input settles.
+Keep status, time and counts on one line with tabular digits. Fade a fresh label 0.68→1 over 180 ms, later 0.88→1 over 160 ms. Keep one readable JSX node through wrapper/button and fast completion. Controls and geometry are immediate. Ticks do not replay. History, reconnect, restoration, urgency and reduced motion use immediate states. Hide/input settles motion.
 
 ## Elapsed time
 
-Server samples anchor monotonic elapsed through waits/continuations and reanchor after sleep/reconnect; without sample status only. Terminal time wins. Cache bounded detail only. One existing 1 s clock for visible active headers, unsubscribed hidden/offscreen/disconnected/terminal. No projection/network/fold work on ticks; reconnect waits for confirmation.
+Show elapsed including waits once. Tooltip splits work/wait into at most two nonzero units. Server samples anchor monotonic elapsed through waits/continuations. Reanchor after sleep/reconnect. Without a confirmed sample show status only. Terminal time wins. One 1 s clock serves visible active headers, with bounded detail cache and no projection/network/fold work on ticks. Hidden, offscreen, disconnected and terminal owners unsubscribe.
 
 ## Outcome
 
-Use 13 px/20 px labels and quiet color. Keep the outcome, recovery actions and details control together at narrow widths by allowing the row to wrap. Retain standalone outcomes when diagnostic evidence is unavailable.
+Use quiet 13 px/20 px labels. Wrap status, recovery actions and details together at narrow widths. Without diagnostic evidence show a standalone outcome with its 16 px decorative Floe glyph aligned to the first line. Localize accessibility and display one outcome.
 
 # Boundaries
 
-Disclosure is local presentation state. Expanding a turn reads its direct children in pages. Expanding a tool group reads its members. Opening a tool reads that call's selected details. Pending controls keep their own action surface.
+Disclosure and selection are client-local. Process, group and tool each fetch their own children or details. Pending controls retain their action surface.
 
 # Evidence
 
