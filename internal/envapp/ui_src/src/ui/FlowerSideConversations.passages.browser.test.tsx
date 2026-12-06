@@ -179,12 +179,14 @@ it('pages only the selected child and acknowledges its presented terminal tail',
   expect(draft.value).toBe('Unsent');expect(api.send).not.toHaveBeenCalled();
 });
 
-it('freezes the full published source for a keyboard selection in a long answer without sending on open', async () => {
+it.each(['assistant', 'user'] as const)('freezes the full published source for a keyboard selection in a long %s message without sending on open', async role => {
   await page.viewport(1100,820);
   const parent=thread({messages:[],persistent_side_threads:'create'});
-  const text='First line.\n'+'Long line.\n'.repeat(6500)+'The harbor marker.';
+  const prefix = 'First line.\n' + 'Long line.\n'.repeat(6500) + 'The harbor ';
+  // In the user case the final 16 KiB part starts inside the selected phrase.
+  const text = prefix + (role === 'user' ? 'marker.'.padEnd(16384, 'x') : 'marker.');
   const bytes=new TextEncoder().encode(text), answer=messageNode('long','');
-  const views=publishedTranscript(parent,[{...answer,item:{...answer.item!,text:undefined,body:{field:'content',source_id:'long',bytes:bytes.length,preview_bytes:0}}}],0);
+  const views=publishedTranscript(parent,[{...answer,item:{...answer.item!,kind:role,text:undefined,body:{field:'content',source_id:'long',bytes:bytes.length,preview_bytes:0}}}],0);
   const loadBody=vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (id,input) => fixtureChunk(id,input,text));
   const start=vi.fn<SideConversationAdapter['start']>().mockRejectedValue(Object.assign(new Error('Creation disabled'),{status:403,code:'SIDE_CREATION_DISABLED'}));
   const side:SideConversationAdapter={reading:reader,start,list:async()=>({threads:[]}),open:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
@@ -194,10 +196,18 @@ it('freezes the full published source for a keyboard selection in a long answer 
   const notify=vi.fn();
   const dispose=render(()=><TestFlowerSurface adapter={host} notify={notify} focusThreadRequest={{request_id:'long',thread_id:parent.thread_id}}/>,root);
   onTestFinished(()=>{dispose();root.remove();});
-  const rangeTail=()=>[...root.querySelectorAll<HTMLElement>('[data-flower-reading-item="long"] [data-flower-text-offset]')].find(el=>el.textContent?.endsWith('The harbor marker.'));
-  await waitFor(()=>!!rangeTail());
-  const target=rangeTail()!, range=document.createRange(), viewport=target.closest<HTMLElement>('[tabindex="0"]')!;
-  const count=target.textContent!.length;range.setStart(target.firstChild!,count-'harbor marker.'.length);range.setEnd(target.firstChild!,count);
+  const parts = () => [...root.querySelectorAll<HTMLElement>('[data-flower-reading-item="long"] [data-flower-text-offset]')];
+  const tail = () => parts().find(el => role === 'user' ? el.textContent?.startsWith('marker.') : el.textContent?.endsWith('The harbor marker.'));
+  await waitFor(() => !!tail());
+  if (role === 'user') {
+    root.querySelector('[data-flower-reading-item="long"] [data-flower-prose-boundary="before"]')?.scrollIntoView({block:'center'});
+    await waitFor(() => parts().some(el => el.textContent?.endsWith('The harbor ')));
+  }
+  const startPart = role === 'user' ? parts().find(el => el.textContent?.endsWith('The harbor '))! : tail()!;
+  const range = document.createRange(), viewport = startPart.closest<HTMLElement>('[tabindex="0"]')!;
+  range.setStart(startPart.firstChild!, startPart.textContent!.lastIndexOf('harbor '));
+  range.setEnd(tail()!.firstChild!, role === 'user' ? 'marker.'.length : tail()!.textContent!.length);
+  expect(range.toString()).toBe('harbor marker.');
   viewport.focus();const selection=document.getSelection()!;selection.removeAllRanges();selection.addRange(range);
   viewport.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}));
   const menu=(text:string)=>[...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(el=>el.textContent?.trim()===text);

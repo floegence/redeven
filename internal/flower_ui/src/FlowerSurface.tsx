@@ -14217,6 +14217,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <div class="flower-message-block-stack flower-message-block-stack-user">
               <FlowerUserMessageBody
                 blocks={blocks()}
+                pendingText={message().body_pending?.kind === 'text'}
                 originalImageName={visualCommentOriginalName(message().references)}
                 originalImageLabel={copy().chat.originalImage}
                 renderBlock={(block) => messageBlockView(message, block, streamingBlockKey, copyText, footerBlockKey, viewportScope, thread, media)}

@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower references, origin context and canonical admission
 tags: [ui, flower, composer, references, floret]
 lifecycle: contract
-reviewed_at: "2026-11-26"
+reviewed_at: "2026-12-06"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ In regular chats, **Quote in this conversation** pairs a frozen selection from o
 
 Capture only visible authorized text (terminal: current screen), never hidden resources or a replacement editor. Activity captures only explicit New/open without selection, including close reversal. Page changes and existing threads add nothing. Automatic refs never enable empty Send. Share preview presentation, not authority.
 
-**Ask in a side conversation** opens a parent-scoped draft. First Send captures committed parent history. The header reopens child exchanges in an independent window (single column on narrow screens). Page by child anchor and observer revision. Only a visible complete tail confirms read. Close drops observation, not execution; reopen reauthorizes. Child streams never feed root navigation. See [membership and deletion](../ai/flower-thread-fork-coordination.md#parent-scoped-membership).
+**Ask in a side conversation** freezes the selection and SHA-256 of the published message's full UTF-8 text. Selection can span adjacent loaded parts of one body. Read the whole source on this action using its published identity and revision. First Send captures committed parent history. Keep the accepted question visible in the child until its published user row renders. The header reopens exchanges in an independent panel, full width on narrow screens. Closing releases observation. Reopening reauthorizes. [Membership and deletion](../ai/flower-thread-fork-coordination.md#parent-scoped-membership) · [Read confirmation](flower-read-state.md)
 
 In a saved child, Quote stays local; Send freezes ordered passages/comments with its key. Ordinary Ask exports only selected text. No nested child or selection across references, attachments or messages.
 
