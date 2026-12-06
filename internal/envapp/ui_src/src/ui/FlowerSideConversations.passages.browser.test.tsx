@@ -1,5 +1,6 @@
 import '../index.css';
 import './flower-feature.css';
+import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -265,4 +266,95 @@ it('keeps the admitted first question in the child until its published user row 
   await waitFor(() => transcript.querySelector('[data-flower-reading-item] [data-flower-selectable-passage]')?.textContent?.includes(question) === true);
   expect(transcript.textContent?.split(question)).toHaveLength(2);
   expect(start).toHaveBeenCalledTimes(1);
+});
+
+it('preserves the new workspace draft when the previous workspace confirms deletion', async () => {
+  const deletion = deferred<void>();
+  const child = thread({thread_id:'child'});
+  function workspace(label: string) {
+    const api = {
+      list: vi.fn(async () => ({threads:[child]})),
+      open: vi.fn(async () => published(child, [messageNode('answer', label)])),
+      async *connect(_parent: string, _child: string, signal: AbortSignal) {
+        yield {schema_version:3 as const, kind:'ready' as const, observer_id:label, baseline_complete:true};
+        if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once:true}));
+      },
+      remove: vi.fn(() => deletion.promise), reading:reader,
+      start:vi.fn(), send:vi.fn(), stop:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn(),
+    } satisfies SideConversationAdapter;
+    return {...adapter(), sideConversations:api};
+  }
+  const first = workspace('First workspace'), second = workspace('Second workspace');
+  const [host, setHost] = createSignal(first);
+  const root = document.createElement('div'); document.body.append(root);
+  let panel!: ReturnType<typeof createFlowerSideConversations>;
+  const dispose = render(() => {
+    panel = createFlowerSideConversations({parent:()=>'parent', parentModel:()=>'model', canCreate:()=>true, adapter:host, copy:()=>labels});
+    return panel.body();
+  }, root);
+  onTestFinished(() => {dispose(); root.remove();});
+  const openChild = async (label: string) => {
+    panel.openList(root);
+    await waitFor(() => !!root.querySelector('.flower-side-row'));
+    await userEvent.click(root.querySelector('.flower-side-row')!);
+    await waitFor(() => root.querySelector('.flower-side-message p')?.textContent === label);
+  };
+  await openChild('First workspace');
+  await userEvent.click(root.querySelector(`[aria-label="${labels.threadList.deleteMenuAction}"]`)!);
+  const confirm = () => [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === labels.threadList.deleteConfirm);
+  await waitFor(() => !!confirm());
+  await userEvent.click(confirm()!);
+  expect(first.sideConversations.remove).toHaveBeenCalledExactlyOnceWith('parent','child');
+  setHost(second);
+  await openChild('Second workspace');
+  const field = root.querySelector('textarea')!;
+  field.value = 'Keep my workspace draft'; field.dispatchEvent(new Event('input', {bubbles:true}));
+  await Promise.resolve();
+  const opens = second.sideConversations.open.mock.calls.length;
+  deletion.resolve(); await deletion.promise; await new Promise(resolve => requestAnimationFrame(resolve));
+  expect(field.value).toBe('Keep my workspace draft');
+  expect(second.sideConversations.open).toHaveBeenCalledTimes(opens);
+  expect(second.sideConversations.remove).not.toHaveBeenCalled();
+  expect(second.sideConversations.send).not.toHaveBeenCalled();
+});
+
+it('confirms the visible tail independently of an in-flight receipt in another workspace', async () => {
+  const child = thread({thread_id:'child', read_status:{is_unread:true,snapshot:{activity_revision:7},read_state:{last_seen_activity_revision:0}}});
+  const workspace = (label:string) => {
+    const receipt = deferred<number>();
+    const markRead = vi.fn<NonNullable<SideConversationAdapter['markRead']>>(() => receipt.promise);
+    const api:SideConversationAdapter = {list:async () => ({threads:[child]}), reading:reader,
+      open:async () => published(child,[messageNode('answer',label)]),
+      async *connect(_parent,_child,signal) {
+        yield {schema_version:3,kind:'ready',baseline_complete:true,observer_id:label};
+        if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true}));
+      }, markRead,start:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+    return {host:{...adapter(),sideConversations:api},markRead,receipt};
+  };
+  const first = workspace('First tail'), second = workspace('Second tail');
+  const [host,setHost] = createSignal(first.host);
+  const root = document.createElement('div'); document.body.append(root);
+  Object.assign(root.style,{display:'flex',height:'420px',width:'520px'});
+  let panel!: ReturnType<typeof createFlowerSideConversations>;
+  const dispose = render(() => {
+    panel = createFlowerSideConversations({parent:()=>'parent',parentModel:()=>'model',canCreate:()=>true,adapter:host,copy:()=>labels});
+    return panel.body();
+  },root);
+  onTestFinished(() => {dispose();root.remove();first.receipt.resolve(7);second.receipt.resolve(7);});
+  const open = async (label:string) => {
+    panel.openList(root);
+    await waitFor(() => !!root.querySelector('.flower-side-row'));
+    await userEvent.click(root.querySelector('.flower-side-row')!);
+    await waitFor(() => root.querySelector('.flower-side-message p')?.textContent === label);
+  };
+  await open('First tail');
+  await waitFor(() => first.markRead.mock.calls.length === 1);
+  setHost(second.host);
+  await open('Second tail');
+  await waitFor(() => second.markRead.mock.calls.length === 1);
+  first.receipt.resolve(7); await first.receipt.promise;
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  window.dispatchEvent(new Event('focus'));
+  expect(first.markRead.mock.calls).toEqual([['parent','child',7]]);
+  expect(second.markRead.mock.calls).toEqual([['parent','child',7]]);
 });

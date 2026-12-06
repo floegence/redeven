@@ -23481,15 +23481,15 @@
         "title": "Flower read state",
         "type": "UI Contract"
       },
-      "body_length": 2798,
+      "body_length": 2911,
       "summary": "Redeven records one activity watermark per Flower thread in its environment. Every authorized reader sees the same unread indicator. The selected client confirms the displayed revision after presenting its content. Each client owns its scroll position, drafts and selection.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Schema 5 records the maximum confirmed revision per endpoint and thread. Missing means zero. Retirement wins. Reject future revisions and ignore repeats. An advance notifies authorized subscribers in the thread namespace and binding, omitting reader identity. Cloud, direct and Gateway readers of shared workspace history use the same catalog watermark across list, detail, reconnect and live updates. Cloud-only history uses its own catalog scope.\n\nThe selected reader tracks the loaded-content revision independently. Once its prepared viewport is presented, check document visibility and content revision after layout for both selection telemetry and acknowledgement. Foreground return coalesces the existing loader refresh. Canceled or failed reads affect only their destination. Use the existing retry policy with one in-flight acknowledgement per thread. [Destination presentation](flower-thread-selection.md)\n\nAt a followed running tail, complete newly committed assistant prose establishes an activity lower bound from the last nonempty item's canonical creation time, including after an indexed sibling refresh. An adjacent empty tool row contributes no time. A newer receipt alone needs no history read while that tail is observed. Shared activity, settings, run changes and loss of observation retain their refresh behavior.\n\nA private side panel confirms through its authorized parent and exact child. Require the current leaf, matching opening and snapshot activity revision, and a settled user or assistant tail with all body bytes loaded. After layout, its end marker must fit wholly in the focused, visible viewport and pass hit testing. Recheck when an obstruction clears. First-send previews carry no receipt. [Parent-scoped membership](../ai/flower-thread-fork-coordination.md#parent-scoped-membership)",
-          "char_count": 1821
+          "body": "Schema 5 records the maximum confirmed revision per endpoint and thread. Missing means zero. Retirement wins. Reject future revisions and ignore repeats. An advance notifies authorized subscribers in the thread namespace and binding, omitting reader identity. Cloud, direct and Gateway readers of shared workspace history use the same catalog watermark across list, detail, reconnect and live updates. Cloud-only history uses its own catalog scope.\n\nThe selected reader tracks the loaded-content revision independently. Once its prepared viewport is presented, check document visibility and content revision after layout for both selection telemetry and acknowledgement. Foreground return coalesces the existing loader refresh. Canceled or failed reads affect only their destination. Use the existing retry policy with one in-flight acknowledgement per thread. [Destination presentation](flower-thread-selection.md)\n\nAt a followed running tail, complete newly committed assistant prose establishes an activity lower bound from the last nonempty item's canonical creation time, including after an indexed sibling refresh. An adjacent empty tool row contributes no time. A newer receipt alone needs no history read while that tail is observed. Shared activity, settings, run changes and loss of observation retain their refresh behavior.\n\nA private side panel confirms through its authorized parent and exact child. Require the current leaf, matching opening and snapshot activity revisions, and a settled user or assistant tail with all body bytes loaded. Its end marker must fit wholly in the focused, visible viewport after layout and pass hit testing. Recheck when an obstruction clears. Previews carry no receipt. Scope pending and confirmed reads to the host: a late receipt cannot suppress another workspace's confirmation, even for identical IDs. [Parent scope](../ai/flower-thread-fork-coordination.md#parent-scoped-membership)",
+          "char_count": 1934
         },
         {
           "id": "boundaries",
@@ -23516,7 +23516,7 @@
       "snippet": "Redeven records one activity watermark per Flower thread in its environment. Every authorized reader sees the same unread indicator. The selected client confirms the displayed revision after presenting its content. Each client owns its scro",
       "links": [
         {
-          "label": "Parent-scoped membership",
+          "label": "Parent scope",
           "path": "ai/flower-thread-fork-coordination.md",
           "concept_id": "ai.flower-thread-fork-coordination",
           "title": "Flower thread Fork and deletion coordination"
@@ -26413,5 +26413,5 @@
       ]
     }
   ],
-  "source_sha256": "71a3c996cb787ffbd6919e7f4464b90a5cc518d6ab232ab1c69a50209258adfd"
+  "source_sha256": "f3b2a370166492b916966f6cc05c44fd47ca0ba9d2a107feab9e1a5f348ed04a"
 }

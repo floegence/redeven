@@ -17,7 +17,7 @@ The selected reader tracks the loaded-content revision independently. Once its p
 
 At a followed running tail, complete newly committed assistant prose establishes an activity lower bound from the last nonempty item's canonical creation time, including after an indexed sibling refresh. An adjacent empty tool row contributes no time. A newer receipt alone needs no history read while that tail is observed. Shared activity, settings, run changes and loss of observation retain their refresh behavior.
 
-A private side panel confirms through its authorized parent and exact child. Require the current leaf, matching opening and snapshot activity revision, and a settled user or assistant tail with all body bytes loaded. After layout, its end marker must fit wholly in the focused, visible viewport and pass hit testing. Recheck when an obstruction clears. First-send previews carry no receipt. [Parent-scoped membership](../ai/flower-thread-fork-coordination.md#parent-scoped-membership)
+A private side panel confirms through its authorized parent and exact child. Require the current leaf, matching opening and snapshot activity revisions, and a settled user or assistant tail with all body bytes loaded. Its end marker must fit wholly in the focused, visible viewport after layout and pass hit testing. Recheck when an obstruction clears. Previews carry no receipt. Scope pending and confirmed reads to the host: a late receipt cannot suppress another workspace's confirmation, even for identical IDs. [Parent scope](../ai/flower-thread-fork-coordination.md#parent-scoped-membership)
 
 # Boundaries
 

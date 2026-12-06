@@ -49,8 +49,8 @@ export function createFlowerSideConversations(options: {
     requestAnimationFrame: cb => requestAnimationFrame(cb), cancelAnimationFrame: id => cancelAnimationFrame(id) });
   onCleanup(() => scroll.dispose());
   const [readMarker,setReadMarker] = createSignal<HTMLElement>();
-  const seen = new Map<string,number>();
-  const marking = new Set<string>();
+  const receiptScope = () => ({seen:new Map<string,number>(), marking:new Set<string>()});
+  let receipts = receiptScope();
   let fileInput: HTMLInputElement | undefined;
   let disposed = false;
   onCleanup(() => {disposed = true; drafts.clear();});
@@ -125,7 +125,7 @@ export function createFlowerSideConversations(options: {
     const old = untrack(place);
     if (hostOwner !== host) {
       hostOwner = host;
-      drafts.clear(); seen.clear(); clear(); setPlace(undefined); setDetail(undefined);
+      drafts.clear(); receipts = receiptScope(); clear(); setPlace(undefined); setDetail(undefined);
     } else if (old && old.parent !== parent) { clear(); setPlace(undefined); setDetail(undefined); }
     setRows([]); setCursor(''); setMoreBusy(false);
     if (parent && adapter) void adapter.list(parent, '', read.signal).then(page => {
@@ -153,6 +153,7 @@ export function createFlowerSideConversations(options: {
   createEffect(() => {
     const p=place(), view=detail(), marker=readMarker(), mark=options.adapter().sideConversations?.markRead;
     if (!p?.child || !view || !marker || !mark || loading() || menu() || editor() || confirmDelete() || problem()) return;
+    const {seen,marking} = receipts;
     const status=view.thread.read_status;
     const revision=status.snapshot.activity_revision, key=draftKey(p);
     if (view.openingActivityRevision!==revision || !status.is_unread
@@ -167,7 +168,7 @@ export function createFlowerSideConversations(options: {
       if(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)!==marker) { occlusion.observe(document.body,{subtree:true,attributes:true,childList:true}); return; }
       occlusion.disconnect();
       marking.add(token);
-      void mark(p.parent,p.child!,revision).then(confirmed=>{if(current(p) && options.adapter().sideConversations?.markRead===mark) seen.set(key,Math.max(seen.get(key)??0,confirmed));}).catch(()=>{}).finally(()=>marking.delete(token));
+      void mark(p.parent,p.child!,revision).then(confirmed=>seen.set(key,Math.max(seen.get(key)??0,confirmed))).catch(()=>{}).finally(()=>marking.delete(token));
     };
     let frame=0;
     const occlusion=new MutationObserver(()=>{if(!frame) frame=requestAnimationFrame(()=>{frame=0;confirm();});});
@@ -262,11 +263,23 @@ export function createFlowerSideConversations(options: {
     }
   };
   const remove = async () => {
-    const p = place(), api = options.adapter().sideConversations;
-    if (!p?.child || !api || options.adapter().canMutate === false || draftFor(p).busy) return;
+    const p = place(), host = options.adapter(), api = host.sideConversations;
+    if (!p?.child || !current(p) || !api || host.canMutate === false || draftFor(p).busy) return;
     const d = draftFor(p); d.busy = true; changed(); setConfirmDelete(false);
-    try { await api.remove(p.parent,p.child); drafts.delete(draftKey(p)); if(current(p)) navigate({parent:p.parent,child:null}); refreshAll(); }
-    catch(e) { if (current(p)) fail(e); } finally {d.busy=false; changed();}
+    try {
+      await api.remove(p.parent,p.child);
+      if (disposed || host !== options.adapter() || drafts.get(draftKey(p)) !== d) return;
+      drafts.delete(draftKey(p));
+      if (p.parent !== options.parent()) return;
+      const displayed = place();
+      if (displayed?.parent === p.parent && displayed.child === p.child) navigate({parent:p.parent,child:null});
+      refreshList(n => n + 1);
+    } catch (error) {
+      if (current(p) && options.adapter() === host) fail(error);
+    } finally {
+      d.busy = false;
+      if (!disposed && options.adapter() === host) changed();
+    }
   };
   const stop = async () => {
     const p = place(), view = detail()?.current, api = options.adapter().sideConversations;
