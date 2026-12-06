@@ -66,11 +66,7 @@ func (s *Service) threadQueryScope(ctx context.Context, meta *session.Meta, canv
 		if _, err := s.sideThreadAccess(ctx, meta, side.parent, side.child); err != nil {
 			return threadquery.Scope{}, err
 		}
-		authority, err := json.Marshal([]string{"side", side.creator, side.user, side.endpoint, side.namespace, side.channel, side.parent, side.child})
-		if err != nil {
-			return threadquery.Scope{}, err
-		}
-		return threadquery.Scope{Authority: string(authority), ThreadIDs: []identity.ThreadID{identity.ThreadID(side.child)}}, nil
+		return side.queryScope()
 	}
 	ids, err := db.ReadableThreadIDs(ctx, meta.EndpointID, meta.NamespacePublicID)
 	if err != nil {

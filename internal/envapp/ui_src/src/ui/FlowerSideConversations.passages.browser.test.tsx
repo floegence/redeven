@@ -8,15 +8,26 @@ import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerC
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
 import type { SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
 import { createFlowerSideConversations } from '../../../../flower_ui/src/FlowerSideConversations';
+import { readingRoot, type ReadingNode, type ReadingPage } from '../../../../flower_ui/src/flowerReadingDocument';
+import { fixtureChunk, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import type { FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+
+const reader = () => ({page:vi.fn<ReturnType<SideConversationAdapter['reading']>['page']>(), locate:vi.fn(), details:vi.fn(), loadHistoryBody:vi.fn()});
+const messageNode = (id:string, text:string):ReadingNode => ({key:{kind:'item', id}, revision:1, created_at:new Date(1).toISOString(), turn_id:'turn-a', run_id:'run-a', item:{kind:'assistant',canonical_ordinal:2,final:true,text}});
+function published(child:ReturnType<typeof thread>, nodes:readonly ReadingNode[], next?:ReadingPage['next']) {
+  const page:ReadingPage = {thread_id:child.thread_id, parent:readingRoot, generation:1,leaf_id:'leaf-1',nodes,next};
+  const base = liveBootstrap({...child,messages:[]},1);
+  return {...base,current:{...base.current, window:{has_before:false,has_after:false,leaf_id:page.leaf_id,reading_generation:1,reading_page:page}}};
+}
 
 it('preserves the frozen first turn until a rejection identifies its passage or forbids creation', async () => {
   const failure = (status: number, code: string, index?: number) => Object.assign(new Error('Start failed'), {status, code, data:{passage_index:index}});
   const start = vi.fn<SideConversationAdapter['start']>();
-  const host = {...adapter(), sideConversations:{start, list:async()=>({threads:[]}), open:vi.fn(), send:vi.fn(), stop:vi.fn(), remove:vi.fn(), deleteFamily:vi.fn(), reviewDeletion:vi.fn()}};
+  const host = {...adapter(), sideConversations:{start, reading:reader, list:async()=>({threads:[]}), open:vi.fn(), send:vi.fn(), stop:vi.fn(), remove:vi.fn(), deleteFamily:vi.fn(), reviewDeletion:vi.fn()}};
   const root = document.createElement('div'); document.body.append(root);
   const dispose = render(() => {
     const panel = createFlowerSideConversations({parent:()=>'parent', parentModel:()=>'model', canCreate:()=>true, adapter:()=>host, copy:()=>labels});
-    panel.openDraft({itemID:'item', source:'Amber lighthouse.', text:'Amber', label:'Passage'});
+    panel.openDraft({itemID:'item', sourceSHA256:'a'.repeat(64), text:'Amber', label:'Passage'});
     return panel.body();
   },root);
   onTestFinished(()=>{dispose();root.remove();});
@@ -54,7 +65,8 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
     references: [{reference_id:'evidence', kind:'text', label:'Evidence', text:'Separate reference'}] }] });
   const ask = vi.fn(), generic = vi.fn(), start = vi.fn();
   const send = vi.fn<SideConversationAdapter['send']>().mockRejectedValueOnce(new Error('Missing receipt')).mockResolvedValue(undefined);
-  const api: SideConversationAdapter = { list: async () => ({threads:[child]}), open: async () => liveBootstrap(child,1),
+  const answer = messageNode('answer',child.messages[0]!.content);
+  const api: SideConversationAdapter = { list: async () => ({threads:[child]}), reading:reader, open: async () => published(child,[{...answer,item:{...answer.item!,references:child.messages[0]!.references}}]),
     async *connect(_parent, _child, signal) {
       yield {schema_version:3, kind:'ready', baseline_complete:true, observer_id:'child-observer'};
       if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once:true}));
@@ -121,40 +133,86 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
 
 it('pages only the selected child and acknowledges its presented terminal tail', async () => {
   const read = vi.fn(async (_parent:string,_child:string,revision:number) => revision);
-  const child = thread({thread_id:'side-child'});
-  const open = vi.fn<SideConversationAdapter['open']>(async (_p,_c,input) => {
-    const early = input.direction === 'before', id = early ? 'earlier' : 'latest';
-    const window = {first_item_id:id,last_item_id:id,has_before:!early,has_after:early};
-    const next = thread({...child, messages:[{id,turn_id:'turn',role:'assistant',content:id,status:'complete',created_at_ms:1}],
-      history_window:window, read_status:{is_unread:true,snapshot:{activity_revision:7},read_state:{last_seen_activity_revision:0}}});
-    const view=liveBootstrap(next,1);return {...view,current:{...view.current,window}};
-  });
-  const api = {open,markRead:read,list:async()=>({threads:[child]}),async *connect(_p:string,_c:string,signal:AbortSignal){
+  const child = thread({thread_id:'side-child', read_status:{is_unread:true,snapshot:{activity_revision:7},read_state:{last_seen_activity_revision:0}}});
+  const latest = messageNode('latest','latest'), cursor = {thread_id:child.thread_id,generation:1,parent:readingRoot,anchor:latest.key,scope:'scope'};
+  const open = vi.fn<SideConversationAdapter['open']>(async () => published(child,[latest],cursor));
+  const wire=reader();
+  wire.page.mockResolvedValue({thread_id:child.thread_id,generation:1,parent:readingRoot,leaf_id:'leaf-1',nodes:[messageNode('earlier',['earlier',...Array(55).fill('Another paragraph.')].join('\n\n'))]});
+  const reading=vi.fn((_p:string,_c:string)=>wire);
+  const api = {open,reading,markRead:read,list:async()=>({threads:[child]}),async *connect(_p:string,_c:string,signal:AbortSignal){
     yield {schema_version:3 as const,kind:'ready' as const,baseline_complete:true,observer_id:'obs'};
     if(!signal.aborted) await new Promise<void>(resolve=>signal.addEventListener('abort',()=>resolve(),{once:true}));
   },start:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
   const host={...adapter(),sideConversations:api};const root=document.createElement('div');document.body.append(root);
   const cover = document.createElement('div');
   Object.assign(cover.style,{position:'fixed',inset:'0',zIndex:'9999'});
+  Object.assign(root.style,{display:'flex',height:'420px',width:'520px'});
   document.body.append(cover);
   const dispose=render(()=>{const panel=createFlowerSideConversations({parent:()=>'p',parentModel:()=>'m',canCreate:()=>true,adapter:()=>host,copy:()=>labels});panel.openList(root);return panel.body();},root);
   onTestFinished(()=>{dispose();root.remove();cover.remove();});
   await waitFor(()=>!!root.querySelector('.flower-side-row'));root.querySelector<HTMLButtonElement>('.flower-side-row')!.click();
-  await waitFor(()=>root.querySelector('.flower-side-message p')?.textContent==='latest');
+  await waitFor(()=>root.querySelector('[data-flower-reading-item="latest"] .flower-side-message p')?.textContent==='latest');
   const button=(name:string)=>[...root.querySelectorAll('button')].find(b=>b.ariaLabel===name||b.textContent===name);
   const draft=root.querySelector('textarea')!;draft.value='Unsent';draft.dispatchEvent(new Event('input',{bubbles:true}));
-  expect(button(labels.chat.history.older)).toBeDefined();
   await new Promise(resolve=>setTimeout(resolve,150));expect(read).not.toHaveBeenCalled();
-  button(labels.chat.history.older)!.click();
+  button(labels.chat.history.older)?.click();
   await waitFor(()=>root.querySelector('.flower-side-message p')?.textContent==='earlier');
-  cover.remove();
-  expect(open.mock.calls.at(-1)?.slice(0,2)).toEqual(['p','side-child']);
-  expect(open.mock.calls.at(-1)?.[2]).toMatchObject({direction:'before',anchor_id:'latest'});
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open.mock.calls[0]?.slice(0,3)).toEqual(['p','side-child',{reading_tail:true,observer_id:'obs',reading_revision:1}]);
+  expect(reading.mock.calls).toEqual([['p','side-child']]);
+  expect(wire.page.mock.calls[0]?.slice(0,2)).toEqual(['side-child',expect.objectContaining({direction:'before',cursor})]);
+  const viewport=root.querySelector<HTMLElement>('.flower-side-transcript')!;
+  viewport.scrollTop=0; cover.remove();
   await new Promise(resolve=>setTimeout(resolve,150));expect(read).not.toHaveBeenCalled();
-  await userEvent.click(button(labels.chat.history.newer)!);
-  await waitFor(()=>root.querySelector('.flower-side-message p')?.textContent==='latest');
-  expect(open.mock.calls.at(-1)?.[2]).toMatchObject({direction:'after',anchor_id:'earlier'});
+  document.body.append(cover); viewport.scrollTop=viewport.scrollHeight;
+  await new Promise(resolve=>setTimeout(resolve,150));expect(read).not.toHaveBeenCalled();
+  cover.remove();
+  const marker=root.querySelector<HTMLElement>('.flower-side-message [aria-hidden="true"][style]');
+  expect(marker).not.toBeNull();
+  const box=marker!.getBoundingClientRect();
+  expect(document.hasFocus(),document.activeElement?.outerHTML.slice(0,200)).toBe(true);
+  expect(box.top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top);
+  expect(box.bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom);
+  expect(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2), JSON.stringify({box:box.toJSON(), viewport:viewport.getBoundingClientRect().toJSON(), top:viewport.scrollTop, focus:document.hasFocus()})).toBe(marker);
   await waitFor(()=>read.mock.calls.length>0);
   expect(read.mock.calls).toEqual([['p','side-child',7]]);
   expect(draft.value).toBe('Unsent');expect(api.send).not.toHaveBeenCalled();
+});
+
+it('freezes the full published source for a keyboard selection in a long answer without sending on open', async () => {
+  await page.viewport(1100,820);
+  const parent=thread({messages:[],persistent_side_threads:'create'});
+  const text='First line.\n'+'Long line.\n'.repeat(6500)+'The harbor marker.';
+  const bytes=new TextEncoder().encode(text), answer=messageNode('long','');
+  const views=publishedTranscript(parent,[{...answer,item:{...answer.item!,text:undefined,body:{field:'content',source_id:'long',bytes:bytes.length,preview_bytes:0}}}],0);
+  const loadBody=vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (id,input) => fixtureChunk(id,input,text));
+  const start=vi.fn<SideConversationAdapter['start']>().mockRejectedValue(Object.assign(new Error('Creation disabled'),{status:403,code:'SIDE_CREATION_DISABLED'}));
+  const side:SideConversationAdapter={reading:reader,start,list:async()=>({threads:[]}),open:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const base=adapter(), launch=vi.fn(base.launchTurn);
+  const host={...base,...views,loadHistoryBody:loadBody,sideConversations:side,launchTurn:launch,listThreads:async()=>[parent]};
+  const root=document.createElement('div');document.body.append(root);
+  const notify=vi.fn();
+  const dispose=render(()=><TestFlowerSurface adapter={host} notify={notify} focusThreadRequest={{request_id:'long',thread_id:parent.thread_id}}/>,root);
+  onTestFinished(()=>{dispose();root.remove();});
+  const rangeTail=()=>[...root.querySelectorAll<HTMLElement>('[data-flower-reading-item="long"] [data-flower-text-offset]')].find(el=>el.textContent?.endsWith('The harbor marker.'));
+  await waitFor(()=>!!rangeTail());
+  const target=rangeTail()!, range=document.createRange(), viewport=target.closest<HTMLElement>('[tabindex="0"]')!;
+  const count=target.textContent!.length;range.setStart(target.firstChild!,count-'harbor marker.'.length);range.setEnd(target.firstChild!,count);
+  viewport.focus();const selection=document.getSelection()!;selection.removeAllRanges();selection.addRange(range);
+  viewport.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',shiftKey:true,bubbles:true,cancelable:true}));
+  const menu=(text:string)=>[...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(el=>el.textContent?.trim()===text);
+  await waitFor(()=>!!menu(labels.threadList.askInSide));expect(menu(labels.threadList.quoteHere)).toBeDefined();
+  expect(start).not.toHaveBeenCalled();expect(launch).not.toHaveBeenCalled();
+  await userEvent.click(menu(labels.threadList.askInSide)!);
+  await waitFor(()=>!!root.querySelector('.flower-side-compose blockquote') || notify.mock.calls.length>0);
+  expect(notify).not.toHaveBeenCalled();
+  expect(root.querySelector('.flower-side-compose blockquote')!.textContent?.trim()).toBe('harbor marker.');
+  const field=root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;field.value='Check the marker.';field.dispatchEvent(new Event('input',{bubbles:true}));
+  expect(start).not.toHaveBeenCalled();
+  await userEvent.click(root.querySelector('.flower-side-compose-actions button:last-child')!);
+  await waitFor(()=>start.mock.calls.length===1);
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  expect(start.mock.calls[0]![0]).toBe(parent.thread_id);
+  expect(start.mock.calls[0]![1].passages).toEqual([{item_id:'long',source_sha256:digest,reuse_snapshot:false,label:labels.threadList.quotedText,text:'harbor marker.'}]);
+  expect(launch).not.toHaveBeenCalled();expect(side.send).not.toHaveBeenCalled();
 });

@@ -295,6 +295,7 @@ func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T
 	defer revoke()
 	member.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: a.PublicKeyB64u, Lifetime: lifetime}
 	second := member
+	second.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: a.PublicKeyB64u, Lifetime: ctx}
 	second.ChannelID, second.UserPublicID = "cloud-second", "other"
 	svc.resolveExtensionSession = func(channel string) (*session.Meta, bool) {
 		switch channel {
@@ -410,6 +411,14 @@ func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T
 		}
 	}
 	revoke()
+	select {
+	case <-stream.subscriber.observerContext.Done():
+	case <-time.After(time.Second):
+		t.Fatal("an idle side reader outlived its cloud lease")
+	}
+	if _, err := svc.OpenSideThread(ctx, &second, parent.ThreadID, secondID); err != nil {
+		t.Fatalf("another member's independent lease was retired: %v", err)
+	}
 	if _, err := svc.GetFlowerThreadHistory(bound, &member, firstID, FlowerHistoryRequest{}); err == nil {
 		t.Fatal("revoked history")
 	}

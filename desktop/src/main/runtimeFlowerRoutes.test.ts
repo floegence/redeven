@@ -23,6 +23,14 @@ it('keeps side operations bound to exact parent and child paths', () => {
     for (const candidate of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const) expect(runtimeFlowerMethodAllowed(path, candidate)).toBe(candidate === method);
   }
   const deletion = side + '/deletion';
+  for (const action of ['reading-page', 'reading-locate', 'reading-details', 'reading-controls']) {
+    const path = `${side}/child/${action}`;
+    expect(runtimeFlowerPath(path)).toBe(path);
+    expect(runtimeFlowerMethodAllowed(path, 'POST')).toBe(true);
+    expect(runtimeFlowerMethodAllowed(path, 'GET')).toBe(false);
+    expect(() => runtimeFlowerPath(path + '?thread=other')).toThrow();
+  }
+  for (const action of ['reading-children', 'reading-stop-scope']) expect(() => runtimeFlowerPath(`${side}/child/${action}`)).toThrow();
   expect(runtimeFlowerPath(deletion)).toBe(deletion);
   for (const method of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const) expect(runtimeFlowerMethodAllowed(deletion, method)).toBe(method === 'GET' || method === 'POST');
   for (const suffix of ['?limit=-1', '?limit=101', '?cursor=1&cursor=2', '/child/fork', '/child/side/start', '/start/history', '/deletion/history', '/deletion?force=true', '/deletion?scope=abc', '/child%2Fother/turns']) expect(() => runtimeFlowerPath(side + suffix)).toThrow();

@@ -417,8 +417,14 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 		sharedMeta = &copy
 	}
 	sharedWrite := sharedMeta != nil && s.writesSharedWorkspace(ctx, meta)
+	var sideLease context.Context
 	if side, scoped := sideSessionFromContext(ctx); scoped && side.storageEndpoint != endpointID {
-		sharedWrite = s.writesSharedWorkspace(ctx, meta)
+		live, err := s.currentSharedSession(ctx, meta)
+		if err != nil || !side.matches(live) || !s.readsSharedLocalRoots(ctx, live) {
+			return nil, errReadPermissionDenied
+		}
+		sideLease = live.CloudSession.Lifetime
+		sharedWrite = s.writesSharedWorkspace(ctx, meta) && s.writesSharedWorkspace(ctx, live)
 	}
 	s.mu.Lock()
 	if s.flowerRuntimeUpdatesUnavailable {
@@ -437,6 +443,11 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	}
 	s.flowerLiveSubscriberSeq++
 	observerContext, observerCancel := context.WithCancel(ctxOrBackground(ctx))
+	if sideLease != nil {
+		cancel := observerCancel
+		stop := context.AfterFunc(sideLease, cancel)
+		observerCancel = func() { stop(); cancel() }
+	}
 	subscriber := &flowerLiveSubscriber{
 		readMeta:          *meta,
 		sharedHistoryMeta: sharedMeta, sharedWorkspaceWrite: sharedWrite, channelID: meta.ChannelID,

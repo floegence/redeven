@@ -1,4 +1,5 @@
 import type { FlowerAttachmentStagingScope, FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerStopThreadInput, FlowerSurfaceAdapter, FlowerThreadSnapshot, FlowerThreadView } from './contracts/flowerSurfaceContracts';
+import type { FlowerReadingTransport } from './flowerReadingDocument';
 
 export type SidePassage = Readonly<{ item_id: string; source_sha256: string; reuse_snapshot?: boolean; label: string; text: string }>;
 export type SideFirstInput = Readonly<{
@@ -33,6 +34,7 @@ export async function freezeSideTurn(parent: string, input: SideFirstInput): Pro
 }
 
 export type SideConversationAdapter = Readonly<{
+  reading(parent: string, child: string): FlowerReadingTransport & Required<Pick<FlowerSurfaceAdapter, 'loadHistoryBody'>>;
   attachments?: SideAttachmentHost;
   connect?(parent: string, child: string, signal: AbortSignal): AsyncIterable<FlowerLiveStreamEnvelope>;
   reviewDeletion(parent: string): Promise<{ count: number; scope: string }>;
@@ -63,6 +65,21 @@ export function sideConversationAdapter(
   const childPath = (parent: string, child: string) => base(parent) + '/' + segment(child);
   return {
     attachments,
+    reading(parent, child) {
+      const path = childPath(parent, child);
+      const post = <T>(id: string, action: string, input: unknown, signal: AbortSignal): Promise<T> => {
+        signal.throwIfAborted();
+        if (id !== child) throw new Error('Unexpected side reading destination.');
+        return request<T>('POST', `${path}/${action}`, input, undefined, signal);
+      };
+      return {
+        page: (id, input, signal) => post(id, 'reading-page', input, signal),
+        locate: (id, key, signal) => post(id, 'reading-locate', key, signal),
+        details: (id, input, signal) => post(id, 'reading-details', input, signal),
+        controls: (id, cursor, signal) => post(id, 'reading-controls', cursor, signal),
+        loadHistoryBody: (id, input, signal) => post(id, 'history-body', input, signal),
+      };
+    },
     ...(stream ? {connect: (parent: string, child: string, signal: AbortSignal) => stream(childPath(parent, child) + '/stream', signal)} : {}),
     async reviewDeletion(parent) {
       const review = await request<{count:number; scope:string}>('GET', base(parent) + '/deletion');

@@ -1,0 +1,83 @@
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor } from 'solid-js';
+import { FileText } from '@floegence/floe-webapp-core/icons';
+import { FlowerReadingMessage } from './FlowerReadingMessage';
+import { FlowerReadingTimeline } from './FlowerReadingTimeline';
+import { createFlowerReadingSession } from './flowerReadingSession';
+import { readingRoot, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
+import type { FlowerScrollTailController } from './flowerScrollTail';
+import type { FlowerChatMessage } from './contracts/flowerSurfaceContracts';
+import type { FlowerSurfaceCopy } from './copy';
+import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
+import { isSettledPassage } from './chat/transcriptPassage';
+import type { SideConversationAdapter } from './sideConversation';
+import type { SideDetail } from './sideConversationObservation';
+
+function BodyEdge(props: {direction:'before'|'after'; scroll:FlowerScrollTailController; copy:FlowerSurfaceCopy; load:(signal:AbortSignal)=>Promise<void>}) {
+  let marker!: HTMLButtonElement;
+  const controller = new AbortController();
+  const [failed, setFailed] = createSignal(false);
+  let busy = false;
+  const read = async () => {
+    if (busy) return;
+    busy = true; setFailed(false);
+    try { await props.load(controller.signal); }
+    catch { if (!controller.signal.aborted) setFailed(true); }
+    finally { busy = false; }
+  };
+  onMount(() => {
+    const observer = new IntersectionObserver(records => {
+      if (!failed() && records.some(record => record.isIntersecting)) void read();
+    }, {root:props.scroll.viewport(),rootMargin:'160px 0px'});
+    observer.observe(marker); onCleanup(() => observer.disconnect());
+  });
+  onCleanup(() => controller.abort());
+  return <button ref={marker} type="button" class="flower-history-gap-button" onClick={() => void read()}>
+    {failed() ? props.copy.chat.history.failed : props.direction === 'before' ? props.copy.chat.history.older : props.copy.chat.history.newer}
+  </button>;
+}
+
+export function FlowerSideReading(props: {
+  parent: string; child: string; api: SideConversationAdapter; view: SideDetail; copy: FlowerSurfaceCopy;
+  scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void;
+}) {
+  const api = createMemo(() => props.api.reading(props.parent,props.child));
+  const execution = () => {
+    const v = props.view.current;
+    return v.activity === 'active' && v.run_id && v.turn_id ? {turn_id:v.turn_id,run_id:v.run_id} : undefined;
+  };
+  const session = createFlowerReadingSession(() => props.child, api, props.scroll, () => props.api, execution);
+  const opening = createMemo(() => props.view.opening);
+  createEffect(() => { const page = opening(); untrack(() => session.acceptOpening(page,props.view.current)); });
+  createEffect(() => session.observe(props.child,props.view.leaf,Boolean(execution())));
+  const owner = () => { session.revision(); const o = session.current(); return o?.prepared && o.document.ready() ? o : undefined; };
+  const tailNode = createMemo(() => {
+    const o = owner(), v = props.view;
+    if (!o || session.failure() || execution() || v.current.activity === 'active' || !v.leaf || o.document.leaf() !== v.leaf || o.document.hasMore(readingRoot,'after') || v.openingActivityRevision !== v.thread.read_status.snapshot.activity_revision || v.opening.leaf_id !== v.leaf) return;
+    const last = o.document.rows(readingRoot).at(-1);
+    return last?.item && !last.item.deferred && (last.item.kind === 'user' || last.item.kind === 'assistant') ? last : undefined;
+  });
+  const tailRef = (marker:HTMLElement) => { props.tail(marker); onCleanup(() => props.tail(undefined)); };
+  const renderMessage = (message:Accessor<FlowerChatMessage>, parent?:ReadingKey, node?:Accessor<ReadingNode>) => {
+    const range = () => node?.().textRange;
+    const complete = () => !node?.().item?.body || range()?.start === 0 && range()?.end === range()?.extent;
+    const settled = () => isSettledPassage(message(), node?.());
+    const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction)}/>;
+    return <div class="flower-side-message" data-role={message().role} data-flower-selectable-passage={settled() ? '' : undefined}>
+      <Show when={message().blocks?.flatMap(block => block.type === 'file' ? [block.name] : block.type === 'image' && block.alt ? [block.alt] : []).length}>
+        <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => (block.type === 'file' || block.type === 'image') && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.type === 'file' ? block.name : block.alt}</li>}</For></ul>
+      </Show>
+      <Show when={range()} fallback={<FlowerMarkdownBlock content={message().content} userLineBreaks={message().role === 'user'} streaming={message().live} htmlPreviews={false} mediaEnabled={false} diagramLabels={props.copy.chat.diagram} copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}>
+        {r => <><Show when={r().start > 0}>{edge('before')}</Show><div class="flower-message-plain-text"><For each={r().parts}>{part => <span>{part.text}</span>}</For></div><Show when={r().end < r().extent}>{edge('after')}</Show></>}
+      </Show>
+      <For each={message().references}>{ref => ref.kind === 'text' && ref.text && <blockquote>{ref.text}</blockquote>}</For>
+      <Show when={node && node() === tailNode() && settled() && complete() && (message().content || range()?.extent)}><div ref={tailRef} aria-hidden="true" style={{height:'1px'}}/></Show>
+    </div>;
+  };
+  return <>
+    <Show when={session.failure()}><p role="alert" class="flower-side-notice">{props.copy.chat.history.failed}</p></Show>
+    <Show when={owner()} keyed>{o => <FlowerReadingTimeline document={o.document} revision={session.revision} scroll={props.scroll} copy={props.copy.chat} activeExecution={execution()}
+      renderBodyBoundary={(parent,node,direction) => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => o.document.hydrateText(parent,node,api().loadHistoryBody,signal,direction)}/>}
+      renderNode={(parent,node) => node().tool ? <span class="flower-activity-inline-title">{node().tool?.label || node().tool?.name}</span> : <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} render={entry => renderMessage(() => entry().message,parent,node)}/>}/>}</Show>
+    <For each={props.view.thread.messages.filter(row => row.live)}>{message => renderMessage(() => message)}</For>
+  </>;
+}

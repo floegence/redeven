@@ -174,7 +174,7 @@ func (s *Service) flowerHistoryAccess(ctx context.Context, meta *session.Meta, t
 	if settings == nil {
 		return threadquery.Scope{}, nil, flruntime.ErrThreadNotFound
 	}
-	scope, err := flowerQueryScope(meta, settings.ThreadID)
+	scope, err := settingsQueryScope(ctx, meta, settings)
 	return scope, settings, err
 }
 
@@ -184,6 +184,19 @@ func (s *Service) ownedThreadQueryScope(ctx context.Context, meta *session.Meta,
 		return threadquery.Scope{}, err
 	}
 	if settings == nil {
+		return threadquery.Scope{}, flruntime.ErrThreadNotFound
+	}
+	return settingsQueryScope(ctx, meta, settings)
+}
+
+func settingsQueryScope(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings) (threadquery.Scope, error) {
+	if side, scoped := sideSessionFromContext(ctx); scoped {
+		if !side.matches(meta) || side.child != settings.ThreadID || side.parent != settings.SideOfThreadID || side.creator != settings.SideUserPublicID || side.storageEndpoint != settings.EndpointID || side.storageNamespace != settings.NamespacePublicID {
+			return threadquery.Scope{}, flruntime.ErrThreadNotFound
+		}
+		return side.queryScope()
+	}
+	if settings.SideOfThreadID != "" {
 		return threadquery.Scope{}, flruntime.ErrThreadNotFound
 	}
 	return flowerQueryScope(meta, settings.ThreadID)
@@ -198,6 +211,14 @@ func flowerQueryScope(meta *session.Meta, threadID string) (threadquery.Scope, e
 		return threadquery.Scope{}, err
 	}
 	return threadquery.Scope{Authority: string(authority), ThreadIDs: []identity.ThreadID{identity.ThreadID(threadID)}}, nil
+}
+
+func (side sideSession) queryScope() (threadquery.Scope, error) {
+	authority, err := json.Marshal([]string{"side", side.creator, side.user, side.endpoint, side.namespace, side.channel, side.parent, side.child, side.storageEndpoint, side.storageNamespace})
+	if err != nil {
+		return threadquery.Scope{}, err
+	}
+	return threadquery.Scope{Authority: string(authority), ThreadIDs: []identity.ThreadID{identity.ThreadID(side.child)}}, nil
 }
 
 // Read the baseline from the subscription on which SetWindow publishes it.

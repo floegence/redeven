@@ -34,6 +34,11 @@ type flowerControlPage struct {
 }
 
 func (s *Service) GetFlowerControlPage(ctx context.Context, meta *session.Meta, thread string, cursor flruntime.ThreadReadingControlCursor) (flowerControlPage, error) {
+	if _, scoped := sideSessionFromContext(ctx); scoped {
+		if _, err := s.writableThreadStorage(ctx, meta, thread); err != nil {
+			return flowerControlPage{}, err
+		}
+	}
 	scope, err := s.ownedFlowerReadingScope(ctx, meta, thread)
 	if err != nil {
 		return flowerControlPage{}, err

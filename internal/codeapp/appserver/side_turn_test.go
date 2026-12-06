@@ -190,6 +190,19 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	call("GET", child, "otherendpoint", "", 404)
 	call("GET", child, "otheruser", "", 404)
 	call("POST", child+"/history", "otheruser", `{}`, 404)
+	const rootPage = `{"parent":{"kind":"","id":""},"direction":"before","limit":40}`
+	if out := call("POST", child+"/reading-page", "ro", rootPage, 200); !strings.Contains(out, ack.ChildID) || !strings.Contains(out, question) || strings.Contains(out, parentText) {
+		t.Fatal("published side page is not the child's direct history", out)
+	}
+	for _, action := range []string{"reading-page", "reading-locate", "reading-details"} {
+		call("POST", child+"/"+action, "ro", `{"thread_id":"override"}`, 400)
+		call("POST", other.ThreadID+"/side/"+ack.ChildID+"/"+action, "ro", `{}`, 404)
+		call("POST", child+"/"+action, "otheruser", `{}`, 404)
+	}
+	call("POST", ack.ChildID+"/reading-page", "ro", rootPage, 404)
+	call("POST", child+"/reading-controls", "ro", `{}`, 403)
+	call("POST", child+"/reading-children", "rw", `{}`, 404)
+	call("POST", child+"/reading-stop-scope", "rw", `{}`, 404)
 	call("POST", base+"/start", "otheruser", string(b), 404)
 	if foreign := call("GET", base, "otheruser", "", 200); strings.Contains(foreign, ack.ChildID) {
 		t.Fatal("side listed for different user")
@@ -249,7 +262,14 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	if viewer := nextFrame(); viewer.Kind != ai.FlowerLiveStreamViewerReadState || viewer.ThreadID != ack.ChildID || viewer.ReadStatus == nil {
 		t.Fatal("missing side read state", viewer.Kind)
 	}
-	historyInput := `{"observer_id":"` + ready.ObserverID + `","reading_revision":1}`
+	opening := call("POST", child+"/history", "ro", `{"reading_tail":true,"observer_id":"`+ready.ObserverID+`","reading_revision":1}`, 200)
+	if !strings.Contains(opening, `"reading_page"`) || strings.Contains(opening, parentText) {
+		t.Fatal("missing private published opening", opening)
+	}
+	if baseline := nextFrame(); baseline.Current == nil || baseline.SubagentCurrent != nil || baseline.ThreadID != ack.ChildID || baseline.ReadingRevision != 1 {
+		t.Fatal("published side reading did not use its independent root slot", baseline.Kind)
+	}
+	historyInput := `{"observer_id":"` + ready.ObserverID + `","reading_revision":2}`
 	if history := call("POST", child+"/history", "ro", historyInput, 200); !strings.Contains(history, question) {
 		t.Fatal("side observer lost direct history")
 	}
@@ -371,7 +391,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	}
 	for {
 		frame := nextFrame()
-		if frame.ReadingRevision == 1 && frame.ThreadID == ack.ChildID && (frame.Update != nil || frame.Current != nil) && strings.Contains(lastFrame, `"text":"next question"`) {
+		if frame.ReadingRevision == 2 && frame.ThreadID == ack.ChildID && (frame.Update != nil || frame.Current != nil) && strings.Contains(lastFrame, `"text":"next question"`) {
 			break
 		}
 	}

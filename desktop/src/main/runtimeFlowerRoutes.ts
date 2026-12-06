@@ -60,7 +60,7 @@ const RUNTIME_FLOWER_ROUTES: readonly RuntimeFlowerRoute[] = [
   { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/deletion$/u, methods: ['GET', 'POST'] },
   { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?!(?:deletion|start)$)[\w-]+$/u, methods: ['GET'] },
   { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?!(?:deletion|start)$)[\w-]+$/u, methods: ['DELETE'], allowsQuery: runtimeFlowerDeleteQuery },
-  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?!(?:deletion|start)\/)[\w-]+\/(history|history-page|history-item|history-body|history-release|turn-error|read|turns|cancel)$/u, methods: ['POST'] },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?!(?:deletion|start)\/)[\w-]+\/(history|history-page|history-item|history-body|history-release|reading-page|reading-locate|reading-details|reading-controls|turn-error|read|turns|cancel)$/u, methods: ['POST'] },
   ...TESSIVEN_RUNTIME_ROUTES,
   { path: '/_redeven_proxy/api/ai/agent-plugins', methods: ['GET', 'PUT', 'DELETE'] },
   { path: '/_redeven_proxy/api/ai/agent-plugins/prepare', methods: ['POST'] },

@@ -5367,8 +5367,9 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			permission := requiredPermissionRead
 			switch {
 			case (action == "" || action == "stream") && r.Method == http.MethodGet:
+			case r.Method == http.MethodPost && (action == "reading-page" || action == "reading-locate" || action == "reading-details"):
 			case r.Method == http.MethodPost && (action == "history" || action == "history-page" || action == "history-release" || action == "history-item" || action == "history-body" || action == "turn-error" || action == "read"):
-			case (action == "" && r.Method == http.MethodDelete) || (r.Method == http.MethodPost && (action == "turns" || action == "cancel")):
+			case (action == "" && r.Method == http.MethodDelete) || (r.Method == http.MethodPost && (action == "turns" || action == "cancel" || action == "reading-controls")):
 				permission = requiredPermissionFull
 			default:
 				writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "not found"})

@@ -5,8 +5,9 @@ import type { FlowerAttachmentStagingScope, FlowerSurfaceAdapter, FlowerThreadSn
 import { createFlowerAttachmentController } from './attachments/createFlowerAttachmentController';
 import { observeSideConversation, type SideDetail } from './sideConversationObservation';
 import type { FlowerSurfaceCopy } from './copy';
-import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
-import { isSettledPassage, transcriptPassage } from './chat/transcriptPassage';
+import { FlowerSideReading } from './FlowerSideReading';
+import { createFlowerScrollTailController } from './flowerScrollTail';
+import { transcriptPassage } from './chat/transcriptPassage';
 import { FlowerContextMenu } from './FlowerContextMenu';
 import { useTranscriptLauncher } from './GlobalFlowerContextMenu';
 import { writeTextToClipboard } from './clipboard';
@@ -15,7 +16,7 @@ import { FlowerPassageQuoteDialog } from './composer/FlowerPassageQuoteDialog';
 import type { FlowerComposerDraftReference } from './composer/createFlowerComposerDraftCoordinator';
 import { freezeSideTurn, type FrozenSideTurn, type SideFollowUp, type SidePassage } from './sideConversation';
 
-export type SideSelection = Readonly<{ itemID: string; text: string; source: string; label: string }>;
+export type SideSelection = Readonly<{ itemID: string; text: string; sourceSHA256: string; label: string }>;
 type DraftPassage = SideSelection & Readonly<{ reuse?: boolean }>;
 type SideQuote = Extract<FlowerComposerDraftReference, {kind:'snapshot'}>;
 type SideDraft = { question: string; passages: readonly DraftPassage[]; quotes: readonly SideQuote[]; files: readonly File[]; scope?: FlowerAttachmentStagingScope; first?: FrozenSideTurn; next?: SideFollowUp; changed?: DraftPassage; busy?: boolean };
@@ -42,7 +43,9 @@ export function createFlowerSideConversations(options: {
   let focusReturn: HTMLElement | undefined;
   let panel: HTMLElement | undefined;
   let textarea: HTMLTextAreaElement | undefined;
-  let reader: ReturnType<typeof observeSideConversation> | undefined;
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+    requestAnimationFrame: cb => requestAnimationFrame(cb), cancelAnimationFrame: id => cancelAnimationFrame(id) });
+  onCleanup(() => scroll.dispose());
   const [readMarker,setReadMarker] = createSignal<HTMLElement>();
   const seen = new Map<string,number>();
   const marking = new Set<string>();
@@ -136,34 +139,38 @@ export function createFlowerSideConversations(options: {
     const p = place(), adapter = options.adapter().sideConversations, parent = options.parent(); reload();
     if (!p || !p.child || p.parent !== parent || !adapter) {setLoading(false); return;}
     setLoading(true);
-    reader = observeSideConversation(adapter, parent, p.child, view => {
+    const reader = observeSideConversation(adapter, parent, p.child, view => {
       if (current(p)) {setDetail(view); setLoading(false);}
-    }, error => { if (current(p)) { setMenu(undefined); setEditor(undefined); setDetail(undefined); setLoading(false); fail(error); } }, () => {if(current(p)) setLoading(true);});
-    onCleanup(() => {reader?.close();reader=undefined;});
+    }, error => { if (current(p)) { setMenu(undefined); setEditor(undefined); setDetail(undefined); setLoading(false); fail(error); } }, () => {if(current(p)) { setLoading(true); setMenu(undefined); setEditor(undefined); setDetail(undefined); }});
+    onCleanup(() => reader.close());
   });
-  const page = (direction:'before'|'after') => {
-    const view=detail(); if (view && !loading()) { setMenu(undefined); setEditor(undefined); reader?.page(view,direction); }
-  };
   createEffect(() => {
     const p=place(), view=detail(), marker=readMarker(), mark=options.adapter().sideConversations?.markRead;
     if (!p?.child || !view || !marker || !mark || loading() || menu() || editor() || confirmDelete() || problem()) return;
-    const window=view.current.window, last=view.thread.messages.at(-1), status=view.thread.read_status;
+    const status=view.thread.read_status;
     const revision=status.snapshot.activity_revision, key=draftKey(p);
-    if (!window || window.has_after || !last || !last.content || last.id!==window.last_item_id || !isSettledPassage(last)
-      || view.thread.messages.some(message=>message.body_pending) || view.current.activity==='active' || !status.is_unread
+    if (view.openingActivityRevision!==revision || !status.is_unread
       || !Number.isSafeInteger(revision) || revision<=Math.max(status.read_state.last_seen_activity_revision,seen.get(key)??0)) return;
     let visible=false;
     const token=JSON.stringify([key,revision]);
     const confirm=()=>{
       if (!visible || !marker.isConnected || !current(p) || detail()!==view || document.visibilityState!=='visible' || !document.hasFocus() || marking.has(token) || (seen.get(key)??0)>=revision) return;
       const box=marker.getBoundingClientRect();
-      if(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)!==marker) return;
+      const bounds=scroll.viewport()?.getBoundingClientRect();
+      if(!bounds || box.width<=0 || box.height<=0 || box.top<Math.max(0,bounds.top) || box.bottom>Math.min(innerHeight,bounds.bottom) || box.left<Math.max(0,bounds.left) || box.right>Math.min(innerWidth,bounds.right)) return;
+      if(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)!==marker) { occlusion.observe(document.body,{subtree:true,attributes:true,childList:true}); return; }
+      occlusion.disconnect();
       marking.add(token);
-      void mark(p.parent,p.child!,revision).then(confirmed=>{seen.set(key,Math.max(seen.get(key)??0,confirmed));}).catch(()=>{}).finally(()=>marking.delete(token));
+      void mark(p.parent,p.child!,revision).then(confirmed=>{if(current(p) && options.adapter().sideConversations?.markRead===mark) seen.set(key,Math.max(seen.get(key)??0,confirmed));}).catch(()=>{}).finally(()=>marking.delete(token));
     };
-    const observer=new IntersectionObserver(entries=>{visible=entries.at(-1)?.intersectionRatio===1;confirm();},{threshold:1});
+    let frame=0;
+    const occlusion=new MutationObserver(()=>{if(!frame) frame=requestAnimationFrame(()=>{frame=0;confirm();});});
+    // Chromium can round a fully contained rectangle down by one Float32 ULP
+    // at a fractional page scale. Use the actual box above to prove containment.
+    const full=1-2**-23;
+    const observer=new IntersectionObserver(entries=>{visible=(entries.at(-1)?.intersectionRatio??0)>=full;confirm();},{threshold:[full,1]});
     observer.observe(marker); document.addEventListener('visibilitychange',confirm); globalThis.addEventListener('focus',confirm);
-    onCleanup(()=>{visible=false;observer.disconnect();document.removeEventListener('visibilitychange',confirm);globalThis.removeEventListener('focus',confirm);});
+    onCleanup(()=>{visible=false;observer.disconnect();occlusion.disconnect();cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',confirm);globalThis.removeEventListener('focus',confirm);});
   });
   const submit = async () => {
     const p = place(), host = options.adapter(), api = host.sideConversations;
@@ -205,8 +212,7 @@ export function createFlowerSideConversations(options: {
         if (!d.first) {
           if (!options.canCreate()) return;
           const question = d.question, selections = d.passages;
-          const passages: SidePassage[] = await Promise.all(selections.map(async s => ({ item_id: s.itemID, label: s.label, text: s.text,
-            source_sha256: Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.source))), n => n.toString(16).padStart(2,'0')).join(''), reuse_snapshot: s.reuse === true })));
+          const passages: SidePassage[] = selections.map(s => ({ item_id:s.itemID, label:s.label, text:s.text, source_sha256:s.sourceSHA256, reuse_snapshot:s.reuse === true }));
           d.first = await freezeSideTurn(p.parent, { question, passages, storage_generation: await host.resolveStorageGeneration?.() ?? '', nonce, attachment_ids: ids, staging_scope_id: d.scope?.staging_scope_id ?? '' });
         }
         if (!valid()) return;
@@ -265,19 +271,10 @@ export function createFlowerSideConversations(options: {
       <For each={rows()}>{row => <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}><span>{row.title || copy().threadList.untitled}</span><small>{copy().threadList.statuses[row.status]}</small><ChevronRight class="h-4 w-4"/></button>}</For>
       <Show when={cursor()}><Button size="sm" variant="ghost" disabled={moreBusy()} onClick={() => void more()}>{copy().threadList.sideMore}</Button></Show>
     </div>}>
-      <div class="flower-side-transcript" tabIndex={0} aria-busy={loading()} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e);}}>
+      <div class="flower-side-transcript" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div class="flower-side-context"><Workflow class="h-4 w-4"/><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
-        <Show when={detail()?.current.window?.has_before}><Button size="sm" variant="ghost" disabled={loading()} onClick={()=>page('before')}>{copy().chat.history.older}</Button></Show>
-        <For each={detail()?.thread.messages}>{message => <div class="flower-side-message" data-role={message.role} data-flower-selectable-passage={isSettledPassage(message) ? '' : undefined}>
-          <Show when={message.blocks?.flatMap(block => block.type === 'file' ? [block.name] : block.type === 'image' && block.alt ? [block.alt] : []).filter(Boolean)}>{names =>
-            <Show when={names().length}><ul class="flower-side-files" aria-label={copy().attachments.listLabel}><For each={names()}>{name => <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/><span title={name}>{name}</span></li>}</For></ul></Show>
-          }</Show>
-          <FlowerMarkdownBlock content={message.content} userLineBreaks={message.role === 'user'} streaming={message.live}
-            htmlPreviews={false} mediaEnabled={false} diagramLabels={copy().chat.diagram} copyCodeLabel={copy().chat.copyCode} codeCopiedLabel={copy().chat.codeCopied}/>
-          <For each={message.references}>{ref => <Show when={ref.kind === 'text' && ref.text}><blockquote>{'text' in ref && ref.text}</blockquote></Show>}</For>
-        </div>}</For>
+        <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}/>}</Show>
         <Show when={detail()?.thread.error}>{error => <p role="alert" class="flower-side-notice">{error().message}</p>}</Show>
-        <Show when={detail()?.current.window?.has_after} fallback={<div ref={setReadMarker} aria-hidden="true" style={{height:'1px'}}/>}><Button size="sm" variant="ghost" disabled={loading()} onClick={()=>page('after')}>{copy().chat.history.newer}</Button></Show>
       </div>
       <div class="flower-side-compose">
         <Show when={draft()?.quotes.length}><ul class="flower-side-files" aria-label={copy().threadList.quotedText}><For each={draft()?.quotes}>{q => <li>

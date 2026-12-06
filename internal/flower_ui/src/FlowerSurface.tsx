@@ -5468,7 +5468,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
   const transcriptMessageCopy = new WeakMap<HTMLElement, () => string>();
-  const sideSource = new WeakMap<HTMLElement, () => string>();
+  type PassageSource = (signal: AbortSignal) => string | Promise<string>;
+  const sideSource = new WeakMap<HTMLElement, () => PassageSource | undefined>();
   const sideParent = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed() && !pendingThreadSelection()
     && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '';
   const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
@@ -5489,7 +5490,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     selection: string;
     passage: boolean;
     sourceID: string;
-    sourceText: string;
+    readSource?: PassageSource;
     messageText: string;
   }> | null>(null);
   const closeTranscriptMenu = (restoreFocus = true) => {
@@ -5510,10 +5511,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? selection.toString() : '';
     const threadID = selectedThreadID();
     if (!threadID && !text) return;
-    const messageRow = target.closest<HTMLElement>('[data-flower-message-id]');
+    const anchor = event instanceof KeyboardEvent && text ? selection?.anchorNode : undefined;
+    const origin = (anchor instanceof Element ? anchor : anchor?.parentElement) ?? target;
+    const messageRow = origin.closest<HTMLElement>('[data-flower-message-id]');
     const passage = Boolean(text && threadID && !props.embeddedConversation && !pendingThreadSelection()
       && !selectedThreadDetailPending() && messageRow?.dataset.flowerMessageStatus === 'complete' && !messageRow.dataset.flowerPendingMessage
-      && transcriptPassage(selection, target, messageRow));
+      && transcriptPassage(selection, origin, messageRow));
     event.preventDefault();
     event.stopPropagation();
     const rect = viewport.getBoundingClientRect();
@@ -5527,7 +5530,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       selection: text,
       passage,
       sourceID: passage ? messageRow?.dataset.flowerMessageId || '' : '',
-      sourceText: passage && messageRow ? sideSource.get(messageRow)?.() || '' : '',
+      readSource: passage && messageRow ? sideSource.get(messageRow)?.() : undefined,
       messageText: messageRow && viewport.contains(messageRow) ? transcriptMessageCopy.get(messageRow)?.() ?? '' : '',
     });
   };
@@ -13623,7 +13626,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         signal => requestReadingText(reading!, direction, signal, 'visible'));
       return <div class="flower-reading-text-range">
         <Show when={range()?.start} keyed>{_offset => boundary('before')}</Show>
-        <For each={range()?.parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For>
+        <span data-flower-passage-text=""><For each={range()?.parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For></span>
         <Show when={range() && range()!.end < range()!.extent ? range()!.end : undefined} keyed>{_offset => boundary('after')}</Show>
         <Show when={markdown() && range()?.start === 0 && range()?.end === range()?.extent}>
           <button type="button" class="flower-history-body-control" onClick={() => reading!.document.formatText(reading!.parent, reading!.node)}>{copy().chat.history.expand}</button>
@@ -13684,7 +13687,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show
         when={thinking()}
         fallback={(
-          <div data-flower-selectable-passage={viewportScope === transcriptScroll && isSettledPassage(message()) ? '' : undefined} class={cn(
+          <div data-flower-selectable-passage={viewportScope === transcriptScroll && isSettledPassage(message(), reading?.node) ? '' : undefined} class={cn(
             'flower-message-bubble',
             message().role === 'user'
               ? 'flower-message-bubble-framed'
@@ -14165,7 +14168,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               const key = previewKey(reading.threadID, requestKey);
               if (admittedPreviews[key]) setAdmittedPreview(key, undefined);
             });
-            if (viewportScope === transcriptScroll) sideSource.set(element, () => message().turn_id && !message().body_pending && !message().live ? message().content : '');
+            if (viewportScope === transcriptScroll) sideSource.set(element, () => {
+              const msg = message(), node = reading?.node;
+              if (!isSettledPassage(msg,node)) return;
+              if (!reading || !node?.item?.body) { const text = msg.content; return () => text; }
+              const doc = reading.document, parent = reading.parent, generation = doc.generation(), load = props.adapter.loadHistoryBody;
+              if (load) return signal => {
+                // Hydration replaces a row object without changing its published
+                // identity. Never follow it across a revision or a new document.
+                const current = reading.node;
+                if (doc !== reading.document || doc.generation() !== generation || current.key.kind !== node.key.kind || current.key.id !== node.key.id || current.revision !== node.revision) throw new Error('Reading source changed.');
+                return doc.textForAction(parent,current,load,signal);
+              };
+            });
           }}
           data-flower-message-role={message().role}
           data-flower-message-status={message().status}
@@ -17279,12 +17294,24 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 const origin = menu(); setTranscriptMenu(null);
                 if (origin.target?.thread_id === selectedThreadID()) launch()({ text: origin.selection, label: copy().threadList.quotedText, title: copy().threadList.askInNew, x: origin.x, y: origin.y });
               }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.askInNew}</button>}</Show>
-              <Show when={sideCanCreate() && menu().sourceID && menu().sourceText}>
-                <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
-                  const origin = menu(); setTranscriptMenu(null);
-                  if (origin.target?.thread_id === sideParent()) sideChats.openDraft({ itemID:origin.sourceID, source:origin.sourceText, text:origin.selection, label:copy().threadList.quotedText }, origin.restore);
-                }}><Workflow class="h-3.5 w-3.5" aria-hidden="true"/>{copy().threadList.askInSide}</button>
-              </Show>
+              <Show when={sideCanCreate() && !!menu().sourceID && menu().readSource}>{read => {
+                const controller = new AbortController(); onCleanup(() => controller.abort());
+                const [loading,setLoading] = createSignal(false);
+                const open = async () => {
+                  const origin = menu(), host = props.adapter;
+                  if (loading() || origin.target?.thread_id !== sideParent()) return;
+                  setLoading(true);
+                  try {
+                    const source = await read()(controller.signal);
+                    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source)));
+                    if (controller.signal.aborted || transcriptMenu() !== origin || host !== props.adapter || origin.target?.thread_id !== sideParent() || !sideCanCreate()) return;
+                    setTranscriptMenu(null);
+                    sideChats.openDraft({itemID:origin.sourceID, sourceSHA256:Array.from(digest,n=>n.toString(16).padStart(2,'0')).join(''), text:origin.selection, label:copy().threadList.quotedText},origin.restore);
+                  } catch (error) { if (!controller.signal.aborted) notifyThreadActionError(getErrorMessage(error)); }
+                  finally { setLoading(false); }
+                };
+                return <button type="button" role="menuitem" class="flower-thread-menu-item" aria-disabled={loading()} aria-busy={loading()} onClick={() => void open()}><Workflow class="h-3.5 w-3.5" aria-hidden="true"/>{copy().threadList.askInSide}</button>;
+              }}</Show>
             </Show>
             <Show when={props.adapter.manageGoal && props.adapter.canMutate !== false && !selectedThreadReadOnly()}>
               <button type="button" role="menuitem" class="flower-thread-menu-item" title={copy().chat.commandGoal} onClick={() => { setTranscriptMenu(null); enterGoalCommand(); }}>
