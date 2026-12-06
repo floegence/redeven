@@ -283,6 +283,7 @@ import {
   type ThreadViewAcceptance,
 } from './threadCache';
 import {
+  admittedMessageRequestKey,
   createTransportOutbox,
   restoreTransportOutbox,
   type TransportOutbox,
@@ -416,6 +417,15 @@ type FlowerQueuedTurnReorderState = Readonly<{
   orderedQueueIDs: readonly string[];
   phase: 'dragging';
 }>;
+
+function belongsInReadingTail(entry: FlowerTimelineEntry): boolean {
+  switch (entry.type) {
+    case 'message': return Boolean(entry.message.live || !entry.message.canonical_ordinal);
+    case 'parent_event': return !entry.event.canonical_ordinal;
+    case 'context_compaction': return !entry.decoration.compaction.canonical_ordinal;
+    default: return true;
+  }
+}
 
 function sameQueuedTurnIDs(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((queueID) => right.includes(queueID));
@@ -919,6 +929,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 	const { threadCache, setThreadCache, selectedThreadID, selectedThread } = createThreadCacheSignals();
   const outboxExpirationChanged = () => setOutboxRetryTick(tick => tick + 1);
   const [transportOutbox, setTransportOutbox] = createSignal(props.restoredTransportOutbox ?? createTransportOutbox({ onExpired: outboxExpirationChanged }));
+  const [admittedPreviews, setAdmittedPreview] = createStore<Record<string, TransportOutboxEntry | undefined>>({});
+  const previewKey = (threadID: string, requestKey: string) => JSON.stringify([threadID, requestKey]);
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
   const stopThreadRequests = new Map<string, Promise<void>>();
   const stopThreadTargets = new Map<string, FlowerStopThreadInput>();
@@ -1562,7 +1574,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     liveContentGrowing: () => selectedThreadLiveStatus() === 'running',
     preparing: () => selectedThreadTailPreparing(),
     canFollowLatest: () => !mainReading.current()?.document.hasMore(readingRoot, 'after')
-      && (selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0),
+      && (selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0 || composerPreviews().length > 0),
     onUserInteraction: () => {
       interruptLatestReading?.();
       if (selectedThreadTailPreparing()) cancelSelectedThreadTailReveal();
@@ -1613,6 +1625,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const readingAuthorized = createMemo(() => ![401, 403, 423].includes(Number((liveSyncState().error as { status?: number } | undefined)?.status)));
   const readingTransport = () => readingAuthorized() ? props.adapter.reading : undefined;
+  createEffect(on(() => [selectedThreadID(), readingTransport(), props.adapter.runtime.runtime_id] as const, ([threadID, transport, runtimeID], previous) => {
+    for (const [key, entry] of Object.entries(admittedPreviews)) {
+      if (!transport || transport !== previous?.[1] || runtimeID !== previous?.[2] || entry?.threadId !== threadID) setAdmittedPreview(key, undefined);
+    }
+  }));
   const activeReadingExecution = (threadID: string) => {
     const current = threadCache().views.get(threadID)?.thread;
     return current?.active_run_id && current.active_run_id === current.current_execution?.run_id ? current.current_execution : undefined;
@@ -2255,6 +2272,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 	const visibleTransportOutbox = createMemo(() => {
     outboxRetryTick();
     return transportOutbox().forThread(trimString(selectedThreadID()) || pendingDraftKey());
+  });
+  const composerPreviews = createMemo(() => {
+    const pending = visibleTransportOutbox().filter(entry => entry.presentation === 'composer' && !entry.operation);
+    const admitted = Object.values(admittedPreviews).filter((entry): entry is TransportOutboxEntry => !!entry && entry.threadId === selectedThreadID());
+    return admitted.length ? [...admitted, ...pending].sort((left, right) => left.createdAtMs - right.createdAtMs) : pending;
   });
   const selectedQueueDockRows = createMemo<readonly FlowerQueueDockRow[]>(() => {
     const promoting = new Set(visibleTransportOutbox().flatMap(entry => entry.queuedTurn ? [entry.queuedTurn.queue_id] : []));
@@ -4165,7 +4187,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return [{ entry, handoff, transferDraftScope }];
     });
     batch(() => {
-      for (const entry of reconciliation.admitted) { outboxDraftRestorers.delete(entry.requestId); outboxOperations.delete(entry.requestId); }
+      for (const entry of reconciliation.admitted) {
+        outboxDraftRestorers.delete(entry.requestId);
+        outboxOperations.delete(entry.requestId);
+        if (readingTransport() && nextCache.selectedId === threadID && entry.presentation === 'composer' && !entry.operation && !entry.parentThreadId) {
+          const requestKey = outboxRequestKey(entry, threadID);
+          if (!current?.queue?.some(turn => turn.request_key === requestKey)) {
+            setAdmittedPreview(previewKey(threadID, requestKey), { ...entry, threadId: threadID, delivery: 'accepted', terminalError: undefined, deliveryError: undefined });
+          }
+        }
+      }
       for (const { entry, handoff, transferDraftScope } of admittedHandoffs) {
         handoff.settle(threadID, transferDraftScope);
         pendingAdmissionHandoffs.delete(entry.requestId);
@@ -4301,11 +4332,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       activityState,
       settingsState,
     } = result;
-    if (runtimeState !== 'stale' && current?.window?.reading_page) {
-      (threadID === activeSubagentID() ? childReading : mainReading).acceptOpening(current.window.reading_page, current);
-    }
     if (runtimeState === 'accepted') {
-      observeReading(threadID === activeSubagentID(), threadID, current?.window?.leaf_id, liveReceipt);
       const page = current?.window?.opening_page;
       const edge = current?.items?.[0];
       const anchor = edge && result.cache.runtimeItem(threadID, edge.id);
@@ -4320,6 +4347,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     let nextCache = runtimeState === 'stale' ? result.cache : reconcileRuntimeObservation(current, result.cache, threadID);
     for (const observation of result.observations ?? []) nextCache = reconcileRuntimeObservation(observation, nextCache, threadID);
     setThreadCache(nextCache);
+    if (runtimeState !== 'stale' && current?.window?.reading_page) {
+      (threadID === activeSubagentID() ? childReading : mainReading).acceptOpening(current.window.reading_page, current);
+    }
+    if (runtimeState === 'accepted') observeReading(threadID === activeSubagentID(), threadID, current?.window?.leaf_id, liveReceipt);
     if (observation && runtimeState === 'accepted') readingScroll.flushLayout();
     if (state !== 'accepted') return {
       state,
@@ -8600,18 +8631,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
 
   const visibleTimelineEntries = createMemo((previous: readonly FlowerTimelineEntry[] = []): readonly FlowerTimelineEntry[] => {
-    const canonical = selectedTimelineEntries().filter((entry) => entry.type !== 'queued_turn');
+    const selected = selectedTimelineEntries().filter(entry => entry.type !== 'queued_turn');
     const edit = currentMessageEdit();
     // A live replacement may precede its HTTP receipt. Keep only the local editor
     // until explicit submission settles; never install its old row in ThreadCache.
-    if (edit && !canonical.some(entry => entry.key === edit.row.key)) {
-      canonical.splice(Math.min(edit.rowIndex, canonical.length), 0, edit.row);
+    if (edit && !selected.some(entry => entry.key === edit.row.key)) {
+      selected.splice(Math.min(edit.rowIndex, selected.length), 0, edit.row);
     }
-    const outbox = visibleTransportOutbox().filter(entry => entry.presentation === 'composer' && !entry.operation);
+    const canonical = props.adapter.reading ? selected.filter(belongsInReadingTail) : selected;
+    const outbox = composerPreviews();
     if (!outbox.length) return canonical.length === previous.length && canonical.every((entry, index) => entry === previous[index]) ? previous : canonical;
     const keys = new Set(canonical.map(entry => entry.key));
     const prior = new Map(previous.map(entry => [entry.key, entry]));
-    const pending = outbox.filter(entry => !keys.has(`message:user:${entry.requestId}`) && !keys.has(`message:steer:${entry.requestId}`)).map(entry => {
+    const pending = outbox.filter(entry => {
+      const requestKey = selectedThreadID() ? outboxRequestKey(entry, selectedThreadID()) : entry.requestId;
+      return !keys.has(`message:user:${requestKey}`) && !keys.has(`message:steer:${requestKey}`);
+    }).map(entry => {
       const id = `user:${entry.requestId}`;
       const key = `message:${id}`;
       const retained = prior.get(key);
@@ -13899,8 +13934,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const blocksByKey = createMemo(() => new Map(blocks().map((block) => [block.key, block] as const)));
     const streamingBlockKey = createMemo(() => activeCursor() ? lastContentBlockKey(blocks()) : '');
     const messageTime = createMemo(() => formatMessageTime(message().created_at_ms));
-    const pendingDelivery = createMemo(() => message().role === 'user' && !message().turn_id
-      ? visibleTransportOutbox().find(value => `user:${value.requestId}` === message().id) : undefined);
+    const pendingDelivery = createMemo(() => !reading && message().role === 'user' && !message().turn_id
+      ? composerPreviews().find(value => `user:${value.requestId}` === message().id) : undefined);
     const finalItem = createMemo(() => {
       if (reading) return () => reading.node.item?.final === true;
       const current = message();
@@ -13995,7 +14030,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             message().role === 'user' ? 'flower-message-row-user' : 'flower-message-row-assistant',
           )}
           data-flower-message-id={message().id}
-          ref={element => transcriptMessageCopy.set(element, copyText)}
+          ref={element => {
+            transcriptMessageCopy.set(element, copyText);
+            if (reading && viewportScope === transcriptScroll) createEffect(() => {
+              const item = reading.node;
+              const requestKey = admittedMessageRequestKey(item.item?.kind, item.key.id);
+              if (!requestKey) return;
+              const key = previewKey(reading.threadID, requestKey);
+              if (admittedPreviews[key]) setAdmittedPreview(key, undefined);
+            });
+          }}
           data-flower-message-role={message().role}
           data-flower-message-status={message().status}
           data-flower-pending-message={pendingDelivery()?.requestId}
@@ -14326,16 +14370,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const events = child ? subagentParentEventReading : parentEventReading;
     const visible = () => documentVisible() && surfaceEngaged() && !companionCollapsed();
     const liveEntries = createMemo(() => {
-      const entries = child ? subagentDetailTimelineEntries() : visibleTimelineEntries();
-      if (!props.adapter.reading) return entries;
-      return entries.filter(entry => {
-        switch (entry.type) {
-          case 'message': return entry.message.live || !entry.message.canonical_ordinal;
-          case 'parent_event': return !entry.event.canonical_ordinal;
-          case 'context_compaction': return !entry.decoration.compaction.canonical_ordinal;
-          default: return true;
-        }
-      });
+      if (!child) return visibleTimelineEntries();
+      const entries = subagentDetailTimelineEntries();
+      return props.adapter.reading ? entries.filter(belongsInReadingTail) : entries;
     });
     const rootRows = createMemo(() => {
       session.revision();
@@ -16712,7 +16749,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         >
           <div class="flower-transcript-stack" inert={selectedThreadTailPreparing()}>
             <Show
-              when={selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0}
+              when={selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0 || composerPreviews().length > 0}
               fallback={selectedThreadFallbackState()}
             >
               <HistoryLoadingContext.Provider value={mainHistoryLoading.retain}>{readingTimeline(false)}</HistoryLoadingContext.Provider>

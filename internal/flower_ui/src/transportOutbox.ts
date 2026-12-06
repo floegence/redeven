@@ -182,6 +182,11 @@ function pruneEntries(entries: ReadonlyMap<string, TransportOutboxEntry>, nowMs:
   return new Map([...entries].filter(([, entry]) => retainUncertain && (entry.delivery === 'unknown' || entry.delivery === 'accepted' || entry.delivery === 'pending') || Number.isFinite(entry.createdAtMs) && entry.createdAtMs >= cutoff));
 }
 
+export function admittedMessageRequestKey(kind: string | undefined, id: string): string | undefined {
+  const prefix = kind === 'steering' ? 'steer:' : kind === 'user' ? 'user:' : undefined;
+  if (prefix && id.startsWith(prefix)) return id.slice(prefix.length);
+}
+
 function matchingEntries(
   entries: ReadonlyMap<string, TransportOutboxEntry>,
   current: TransportAdmissionObservation,
@@ -191,9 +196,8 @@ function matchingEntries(
   if (!threadId || entries.size === 0) return [];
   const confirmed = new Set<string>();
   const confirm = (kind: string | undefined, id: string) => {
-    if (kind !== 'user' && kind !== 'steering') return;
-    const prefix = kind === 'steering' ? 'steer:' : 'user:';
-    if (id.startsWith(prefix)) confirmed.add(id.slice(prefix.length));
+    const key = admittedMessageRequestKey(kind, id);
+    if (key) confirmed.add(key);
   };
   for (const item of current.items ?? []) confirm(item.kind, clean(item.id));
   const page = current.window?.reading_page;
