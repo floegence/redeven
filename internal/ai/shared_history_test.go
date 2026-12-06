@@ -291,18 +291,28 @@ func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T
 	local.EndpointID, local.NamespacePublicID, local.LocalAppSession, local.LocalHostAccess = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace, true, "verified"
 	member.EndpointID, member.NamespacePublicID, member.CloudBinding = cfg.EnvironmentID, a.NamespacePublicID, a.Binding.BindingFence
 	member.ChannelID, member.UserPublicID = "cloud-first", "member"
+	// Sharing a transport user ID does not make the local entry the cloud creator.
+	local.UserPublicID = member.UserPublicID
 	lifetime, revoke := context.WithCancel(ctx)
 	defer revoke()
 	member.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: a.PublicKeyB64u, Lifetime: lifetime}
 	second := member
 	second.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: a.PublicKeyB64u, Lifetime: ctx}
 	second.ChannelID, second.UserPublicID = "cloud-second", "other"
+	reader := member
+	reader.ChannelID, reader.CanWrite, reader.CanExecute = "cloud-first-reader", false, false
+	reader.CloudSession = &session.CloudSessionLease{Issuer: cfg.CloudOrigin, BindingPublicKey: a.PublicKeyB64u, Lifetime: ctx}
+	if reader.PersonalOwner() != member.PersonalOwner() || local.PersonalOwner() == member.PersonalOwner() {
+		t.Fatal("fixture must distinguish creator identity from channel and raw user")
+	}
 	svc.resolveExtensionSession = func(channel string) (*session.Meta, bool) {
 		switch channel {
 		case member.ChannelID:
 			return &member, true
 		case second.ChannelID:
 			return &second, true
+		case reader.ChannelID:
+			return &reader, true
 		}
 		return nil, false
 	}
@@ -418,6 +428,27 @@ func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T
 	}
 	if _, err := svc.OpenSideThread(ctx, &second, parent.ThreadID, secondID); err != nil {
 		t.Fatalf("another member's independent lease was retired: %v", err)
+	}
+	if _, err := svc.GetFlowerThreadHistory(bound, &reader, firstID, FlowerHistoryRequest{}); err == nil {
+		t.Fatal("a different channel reused the retired binding")
+	}
+	readBound, err := svc.OpenSideThread(ctx, &reader, parent.ThreadID, firstID)
+	if err != nil {
+		t.Fatalf("creator could not reopen with a fresh read-only channel: %v", err)
+	}
+	view, err := svc.GetFlowerThreadHistory(readBound, &reader, firstID, FlowerHistoryRequest{})
+	if err != nil || view.Current.ThreadID.String() != firstID || view.Thread.ReadOnlyReason != "workspace_history_only" {
+		t.Fatalf("expected a read-only projection of the creator's child: %v %v", view, err)
+	}
+	if _, err := svc.GetFlowerControlPage(readBound, &reader, firstID, flruntime.ThreadReadingControlCursor{}); !errors.Is(err, errRWXPermissionDenied) {
+		t.Fatalf("read-only controls must fail on authority, not cursor validity: %v", err)
+	}
+	if err := svc.DeleteSideConversation(ctx, &reader, parent.ThreadID, firstID, true); !errors.Is(err, errRWXPermissionDenied) {
+		t.Fatalf("read-only creator could not be allowed to force-delete: %v", err)
+	}
+	page, err := svc.ListSideThreads(ctx, &reader, parent.ThreadID, 2, "")
+	if err != nil || len(page.Threads) != 1 || page.Threads[0].ThreadID != firstID {
+		t.Fatalf("expected the creator's child to remain: %v %v", page, err)
 	}
 	if _, err := svc.GetFlowerThreadHistory(bound, &member, firstID, FlowerHistoryRequest{}); err == nil {
 		t.Fatal("revoked history")
