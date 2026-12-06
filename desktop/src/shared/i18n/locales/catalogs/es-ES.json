@@ -4165,6 +4165,8 @@
     "approval": "Aprobación de Cloud",
     "connection": "Conexión a Cloud",
     "selected": "Ruta seleccionada",
+    "helpLabel": "¿Qué es una ruta?",
+    "explanation": "La ruta indica si este entorno se conecta a Redeven Cloud directamente o a través de una puerta de enlace.",
     "nextAttempt": "Próxima revisión: {time}",
     "change": "Cambiar ruta",
     "retry": "Reintentar conexión",

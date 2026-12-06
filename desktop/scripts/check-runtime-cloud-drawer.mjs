@@ -86,6 +86,15 @@ await session.run(async () => {
       assert.equal(await drawer.getAttribute('data-floe-drawer-side'), 'right');
       assert.ok(await drawer.getByText('已批准', { exact: true }).isVisible());
       assert.ok(await drawer.getByText('直连', { exact: true }).isVisible());
+      const help = drawer.getByRole('button', { name: '什么是通路？' });
+      if (tabIndex === 0) await help.hover();
+      else await help.focus();
+      const tooltip = page.locator('[role="tooltip"]').filter({ hasText: '直接连接，也可以通过网关连接' });
+      await expect(tooltip).toBeVisible();
+      assert.ok(await tooltip.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= window.innerWidth && element.scrollWidth <= element.clientWidth + 1;
+      }));
       await drawer.getByRole('button', { name: '管理批准' }).click();
       await expect.poll(() => browserHandoffs.evaluate(urls => urls.slice())).toEqual(Array(report.length + 1).fill(approvalURL));
       if (tabIndex === 0) {

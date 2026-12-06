@@ -1,9 +1,10 @@
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
 import { DesktopTargetFeedback } from './DesktopTargetFeedback';
+import { DesktopTooltip } from './DesktopTooltip';
 import { type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import {Button, Select} from '@floegence/floe-webapp-core/ui';
-import { ChevronRight, Cloud, ExternalLink, Monitor } from '@floegence/floe-webapp-core/icons';
-import {createEffect, createMemo, createSignal, on, onCleanup, Show} from 'solid-js';
+import { ChevronRight, Cloud, ExternalLink, Info, Monitor } from '@floegence/floe-webapp-core/icons';
+import {createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, Show} from 'solid-js';
 import type {DesktopI18n} from '../shared/i18n';
 import { normalizeControlPlaneOrigin } from '../shared/cloud';
 
@@ -19,6 +20,13 @@ export function RuntimeCloudConnections(props: Readonly<{
  onChanged: () => void | Promise<void>; openInBrowser: (url: string) => unknown;
 }>) {
  const t = props.i18n.t;
+ const routeControlID = createUniqueId();
+ const routeHelpID = createUniqueId();
+ const RouteHelp = () => <DesktopTooltip content={t('cloudRoute.explanation')} anchorClass="shrink-0">
+  <Button variant="ghost" size="icon" class="size-7 cursor-help" icon={Info}
+   aria-label={t('cloudRoute.helpLabel')} aria-describedby={routeHelpID} />
+  <span hidden id={routeHelpID}>{t('cloudRoute.explanation')}</span>
+ </DesktopTooltip>;
  const [open,setOpen] = createSignal(false), [selected,setSelected] = createSignal('direct');
  const [operation,setOperation] = createSignal<CloudRouteOperation>(), [pending,setPending] = createSignal('');
  const [error,setError] = createSignal(''), [busy,setBusy] = createSignal(false), [corrupt,setCorrupt] = createSignal(false);
@@ -186,7 +194,7 @@ export function RuntimeCloudConnections(props: Readonly<{
     <Show when={page() === 'overview'}>
      <Show when={cloud()}>{status => <div class="redeven-runtime-cloud-detail"><span>{t('cloudRoute.connection')}</span><strong>{status().enabled ? connectionLabel() : t('cloudRoute.disconnected')}</strong></div>}</Show>
      <section aria-label={t('cloudRoute.selected')}>
-      <div class="redeven-runtime-cloud-detail"><span>{t('cloudRoute.selected')}</span>
+      <div class="redeven-runtime-cloud-detail"><span class="inline-flex min-w-0 items-center gap-1">{t('cloudRoute.selected')}<RouteHelp /></span>
        <Show when={cloud() || props.memberships.length}><Button size="sm" variant="ghost" disabled={busy()} onClick={openRoute}>{t('cloudRoute.change')}<ChevronRight class="size-3.5" aria-hidden="true"/></Button></Show>
       </div>
       <div class="redeven-runtime-cloud-path"><Monitor aria-hidden="true"/><strong>{routeLabel()}</strong><Cloud aria-hidden="true"/></div>
@@ -209,14 +217,14 @@ export function RuntimeCloudConnections(props: Readonly<{
     </Show>
     <Show when={page() === 'route'}>
     <p>{t('cloudRoute.impact')}</p>
-    <label class="block space-y-2"><span>{t('cloudRoute.selected')}</span>
-     <Select ariaLabel={t('cloudRoute.selected')} value={selected()} disabled={busy() || !!pending() || corrupt()}
+    <div class="space-y-2"><div class="flex items-center gap-1"><label for={routeControlID}>{t('cloudRoute.selected')}</label><RouteHelp /></div>
+     <Select id={routeControlID} ariaLabel={t('cloudRoute.selected')} ariaDescribedBy={routeHelpID} value={selected()} disabled={busy() || !!pending() || corrupt()}
       onChange={setSelected} options={[
        ...(selectionInvalid() ? [{ value: selected(), label: t('cloudRoute.gatewayUnavailable'), disabled: true }] : []),
        { value: 'direct', label: t('cloudRoute.direct') },
        ...props.memberships.map(member => ({ value: member.attachment_id, label: member.gateway_name || member.gateway_id })),
       ]} />
-    </label>
+    </div>
     <div class="flex flex-wrap justify-end gap-2">
      <Button class="cursor-pointer" variant="ghost" onClick={() => setPage('overview')} disabled={busy()}>{t('common.back')}</Button>
      <Show when={corrupt()}><Button class="cursor-pointer" variant="outline" onClick={() => {try {window.localStorage.removeItem(sessionKey());setSelected('direct');setCorrupt(false);setError('');} catch {setError(t('cloudRoute.storageFailed'));}}}>{t('cloudRoute.reviewCurrent')}</Button></Show>

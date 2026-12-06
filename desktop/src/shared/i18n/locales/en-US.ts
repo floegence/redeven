@@ -141,6 +141,8 @@ export const enUS = {
   "approval": "Cloud approval",
   "connection": "Cloud connection",
   "selected": "Selected route",
+  "helpLabel": "What is a route?",
+  "explanation": "This environment connects to Redeven Cloud either directly or through a gateway. The route shows which path it uses.",
   "nextAttempt": "Next check: {time}",
   "change": "Change route",
   "retry": "Retry connection",

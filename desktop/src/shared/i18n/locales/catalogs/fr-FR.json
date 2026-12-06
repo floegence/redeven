@@ -4165,6 +4165,8 @@
     "approval": "Approbation Cloud",
     "connection": "Connexion Cloud",
     "selected": "Chemin sélectionné",
+    "helpLabel": "Qu’est-ce qu’un chemin de connexion ?",
+    "explanation": "Le chemin indique si cet environnement se connecte à Redeven Cloud directement ou via une passerelle.",
     "nextAttempt": "Prochaine vérification : {time}",
     "change": "Changer de chemin",
     "retry": "Réessayer la connexion",

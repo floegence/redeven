@@ -48,6 +48,32 @@ it('keeps Cloud management off the card and opens the bound runtime in a side dr
  expect(dialog?.textContent).not.toContain(i18n.t('cloudRoute.manageApproval'));
  expect(perform).not.toHaveBeenCalled();
 });
+it('explains the Cloud route on hover and keyboard focus without changing it', async () => {
+ const perform = vi.fn();
+ mount(perform);
+ await openDrawer();
+ const helpButton = () => document.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.t('cloudRoute.helpLabel')}"]`);
+ const tooltip = () => document.querySelector('[role="tooltip"]:not([aria-hidden="true"])');
+ const explanation = i18n.t('cloudRoute.explanation');
+ expect(helpButton()).toBeTruthy();
+ expect(tooltip()).toBeNull();
+ helpButton()!.parentElement!.dispatchEvent(new MouseEvent('mouseenter'));
+ await vi.waitFor(() => expect(tooltip()?.textContent).toBe(explanation));
+ helpButton()!.parentElement!.dispatchEvent(new MouseEvent('mouseleave'));
+ await vi.waitFor(() => expect(tooltip()).toBeNull());
+
+ button('cloudRoute.change').click();
+ const selection = document.querySelector('select')!;
+ const originalRoute = selection.value;
+ const help = helpButton()!;
+ expect(document.getElementById(help.getAttribute('aria-describedby')!)?.textContent).toBe(explanation);
+ help.focus();
+ await vi.waitFor(() => expect(tooltip()?.textContent).toBe(explanation));
+ help.click();
+ expect(selection.value).toBe(originalRoute);
+ expect(document.querySelector('[role="listbox"]')).toBeNull();
+ expect(perform).not.toHaveBeenCalled();
+});
 it('keeps recoverable exits for revoked approval and a missing Gateway without inferring authorization',async()=>{
  const perform=vi.fn().mockResolvedValue({ok:true}),f=mount(perform,true,'env_studio');await settle();
  await openDrawer();

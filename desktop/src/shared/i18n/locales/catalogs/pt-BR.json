@@ -4165,6 +4165,8 @@
     "approval": "Aprovação do Cloud",
     "connection": "Conexão com Cloud",
     "selected": "Rota selecionada",
+    "helpLabel": "O que é uma rota?",
+    "explanation": "A rota indica se este ambiente se conecta ao Redeven Cloud diretamente ou por meio de um gateway.",
     "nextAttempt": "Próxima verificação: {time}",
     "change": "Alterar rota",
     "retry": "Tentar conexão novamente",

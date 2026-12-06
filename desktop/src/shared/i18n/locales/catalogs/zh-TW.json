@@ -4157,6 +4157,8 @@
     "approval": "雲端核准",
     "connection": "雲端連線",
     "selected": "選定通路",
+    "helpLabel": "什麼是通路？",
+    "explanation": "通路是這個環境連線至 Redeven Cloud 的方式。環境可以直接連線，也可以透過閘道連線。",
     "nextAttempt": "下次檢查：{time}",
     "change": "更換通路",
     "retry": "重試連線",

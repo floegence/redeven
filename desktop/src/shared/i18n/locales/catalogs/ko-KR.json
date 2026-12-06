@@ -4157,6 +4157,8 @@
     "approval": "클라우드 승인",
     "connection": "클라우드 연결",
     "selected": "선택한 경로",
+    "helpLabel": "연결 경로란 무엇인가요?",
+    "explanation": "이 환경이 Redeven Cloud에 직접 연결되는지, 게이트웨이를 거쳐 연결되는지를 나타냅니다.",
     "nextAttempt": "다음 확인: {time}",
     "change": "경로 변경",
     "retry": "연결 재시도",

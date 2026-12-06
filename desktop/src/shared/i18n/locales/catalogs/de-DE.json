@@ -4163,6 +4163,8 @@
     "approval": "Cloud-Freigabe",
     "connection": "Cloud-Verbindung",
     "selected": "Gewählter Weg",
+    "helpLabel": "Was ist mit dem Verbindungsweg gemeint?",
+    "explanation": "Der Verbindungsweg gibt an, ob sich diese Umgebung direkt oder über ein Gateway mit Redeven Cloud verbindet.",
     "nextAttempt": "Nächste Prüfung: {time}",
     "change": "Verbindungsweg ändern",
     "retry": "Verbindung wiederholen",
