@@ -15,7 +15,7 @@ Flower uses one Floret Host and one SQLite history per active thread. The fixed 
 
 Leave historical snapshots and unsettled pre-baseline replacements untouched. Reject the latter before opening either store. Startup never lists or restores snapshots, converts layouts or falls back.
 
-Floret v7.157.0 opens physical catalog 16 and member 11. Logical versions are independent. The published offline operator converts stopped formats 6–15. Single-file sources need separate conversion. Back up settings and the complete collection. Convert and verify an independent snapshot offline. Replace the collection under exclusive admission, check a thread through the public Host, then start Desktop. For rollback save intervening writes separately and restore the matching binary and full backup.
+Floret v7.157.1 opens physical catalog 16 and member 11. Logical versions are independent. The published offline operator converts stopped formats 6–15. Single-file sources need separate conversion. Back up settings and the complete collection. Convert and verify an independent snapshot offline. Replace the collection under exclusive admission, check a thread through the public Host, then start Desktop. For rollback save intervening writes separately and restore the matching binary and full backup.
 
 [Published reading](../ui/flower-thread-selection.md#continuous-history-and-concurrent-activity) owns pages, bodies and disclosure. `ObserveReading` binds opening to the subscription watermark (possibly zero). [Receipts](../ui/flower-read-state.md) use activity revision.
 
