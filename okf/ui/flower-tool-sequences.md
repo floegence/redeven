@@ -19,9 +19,9 @@ Show counts, failures and unconfirmed outcomes only with exact boundary/item/eve
 
 ## Disclosure and bodies
 
-Collapse new sequences. Group running tools on one line with icons, descriptions and timing, including persisted calls after draft eviction. Show live thinking. Between activities show the latest finished tool in settled style, breaking ties by canonical order. Page headings with their parent. Count scoped live/published tool IDs once per group and turn. Hide uncertain totals until overlap resolves. Show nonzero failures with exact coverage. On open, show ordered previews and loading status. Keep previews on member read failure and offer retry. Check visible spacing at wide and narrow widths, including before final prose.
+Start collapsed. Show running tools on one line with icons, descriptions and timing, even after draft eviction. Retain live thinking. Between activities show the latest finished tool in settled style, breaking ties by journal order. Page headings with their parent. Count scoped live/published IDs once per group and turn. Hide unresolved totals. Show proven nonzero failures. Opening shows ordered previews and loading status. Failed reads retain previews and offer retry. Check wide and narrow gaps, including before final prose.
 
-Localize draft reads and edit-receipt lookups separately. Fold live failed canvas reads only by identical recorded validation cause. Keep other tools, causes and unclassified errors separate. Error text and hidden bodies cannot prove repetition. Show each unknown outcome once.
+Localize draft reads and edit-receipt lookups separately. Fold live failed canvas reads by identical recorded validation cause only. Other tools, causes and unclassified errors stay separate. Error prose and hidden bodies cannot prove repetition.
 
 Mere visibility during paging does not expand a formerly standalone member. Retain actual focus, gesture, selection, inspected details, offsets and manual choices. Expansion exposes all members in order within one accessible controlled region before scroll correction. Omit inactive, uninspected interiors and empty wrappers. Retained collapsed details are hidden/inert. Preserve boundaries, previews, turn controls, anchors and title motion. Key choices by runtime/thread/tool. Visible thinking uses its displayed locator and the shared two-slot queue.
 

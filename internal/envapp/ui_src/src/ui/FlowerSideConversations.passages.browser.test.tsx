@@ -67,7 +67,11 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   const ask = vi.fn(), generic = vi.fn(), start = vi.fn();
   const send = vi.fn<SideConversationAdapter['send']>().mockRejectedValueOnce(new Error('Missing receipt')).mockResolvedValue(undefined);
   const answer = messageNode('answer',child.messages[0]!.content);
-  const api: SideConversationAdapter = { list: async () => ({threads:[child]}), reading:reader, open: async () => published(child,[{...answer,item:{...answer.item!,references:child.messages[0]!.references}}]),
+  const search: ReadingNode = { ...answer, key:{kind:'item',id:'search-a'}, item:undefined,
+    tool:{name:'web_search', status:'success', renderer:'web_search', label:'Web search', operation:'search',
+      web_search:{query:'harbor charts', query_count:2, source_count:6}} };
+  const wire = reader();
+  const api: SideConversationAdapter = { list: async () => ({threads:[child]}), reading:() => wire, open: async () => published(child,[search,{...answer,item:{...answer.item!,references:child.messages[0]!.references}}]),
     async *connect(_parent, _child, signal) {
       yield {schema_version:3, kind:'ready', baseline_complete:true, observer_id:'child-observer'};
       if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once:true}));
@@ -92,6 +96,10 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   const parentComposer = () => root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   parentComposer().value='Keep this parent draft';parentComposer().dispatchEvent(new Event('input',{bubbles:true}));
   await openChild();
+  const heading = root.querySelector('.flower-side-transcript .flower-activity-inline-title')?.closest('[data-flower-reading-node]');
+  expect(heading?.textContent).toContain('Search harbor charts +1');
+  expect(heading?.textContent).toContain('6 sources');
+  expect(wire.details).not.toHaveBeenCalled();
   function select(from:Element,to:Element) {
     const range=document.createRange();range.setStart(from,0);range.setEnd(to,to.childNodes.length);
     const selection=window.getSelection()!;selection.removeAllRanges();selection.addRange(range);

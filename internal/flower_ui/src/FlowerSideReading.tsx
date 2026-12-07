@@ -3,7 +3,9 @@ import { FileText } from '@floegence/floe-webapp-core/icons';
 import { FlowerReadingMessage } from './FlowerReadingMessage';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { createFlowerReadingSession } from './flowerReadingSession';
-import { readingRoot, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
+import { readingRoot, type ReadingKey, type ReadingNode, type ReadingTool } from './flowerReadingDocument';
+import { readingToolHeading } from './flowerReadingTool';
+import { presentFlowerActivityItem } from './flowerActivityPresentation';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerChatMessage } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
@@ -12,6 +14,18 @@ import { isSettledPassage } from './chat/transcriptPassage';
 import type { SideConversationAdapter } from './sideConversation';
 import type { SideDetail } from './sideConversationObservation';
 import { admittedMessageRequestKey } from './transportOutbox';
+
+function SideToolHeading(props: { id: string; tool: ReadingTool; copy: FlowerSurfaceCopy }) {
+  const search = createMemo(() => {
+    if (props.tool.renderer !== 'web_search') return;
+    const copy = props.copy.chat;
+    return presentFlowerActivityItem(readingToolHeading(props.id, props.tool), {
+      tools: copy.toolActivity, webSearch: copy.webSearch, statuses: copy.toolStatuses,
+    });
+  });
+  return <><span class="flower-activity-inline-title">{search()?.label || props.tool.label || props.tool.name}</span>
+    <Show when={search()?.meta}>{meta => <span class="flower-activity-inline-detail">{meta()}</span>}</Show></>;
+}
 
 function BodyEdge(props: {direction:'before'|'after'; scroll:FlowerScrollTailController; copy:FlowerSurfaceCopy; load:(signal:AbortSignal)=>Promise<void>}) {
   let marker!: HTMLButtonElement;
@@ -82,7 +96,8 @@ export function FlowerSideReading(props: {
     <Show when={session.failure()}><p role="alert" class="flower-side-notice">{props.copy.chat.history.failed}</p></Show>
     <Show when={owner()} keyed>{o => <FlowerReadingTimeline document={o.document} revision={session.revision} scroll={props.scroll} copy={props.copy.chat} activeExecution={execution()}
       renderBodyBoundary={(parent,node,direction) => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => o.document.hydrateText(parent,node,api().loadHistoryBody,signal,direction)}/>}
-      renderNode={(parent,node) => node().tool ? <span class="flower-activity-inline-title">{node().tool?.label || node().tool?.name}</span> : <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} render={entry => renderMessage(() => entry().message,parent,node)}/>}/>}</Show>
+      renderToolPreview={preview => <SideToolHeading id={preview().item_id} tool={preview()} copy={props.copy} />}
+      renderNode={(parent,node) => node().tool ? <SideToolHeading id={node().key.id} tool={node().tool!} copy={props.copy} /> : <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} render={entry => renderMessage(() => entry().message,parent,node)}/>}/>}</Show>
     <For each={props.view.thread.messages.filter(row => row.live)}>{message => renderMessage(() => message)}</For>
   </>;
 }

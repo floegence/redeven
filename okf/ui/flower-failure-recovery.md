@@ -13,9 +13,9 @@ Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no rep
 
 Correct within the running turn. On typed exhaustion, localized Retry/Configure explains that rejected calls did not execute. Retain confirmed results; keep internal validation out of the transcript.
 
-Present one outcome at the end of the affected reply in main and child conversations. Match the current recovery row to the published thread, turn and run. Keep the status as text, permitted recovery actions adjacent, and a separate details button. Current and historical details open in the same dialog, preserving the reading position and returning focus on dismissal. Fetch retained evidence on demand. A failed evidence read offers a read-only reload. Temporary service and generic request failures keep provider configuration in details. A typed transient failure in a successful HTTP stream is a service error regardless of wording. Inspect unconfirmed effects without replay. [Historical outcomes](flower-turn-process-disclosure.md#outcome) remain inspectable after continuation.
+Show one outcome at the end of each failed main or child reply. Match recovery by published thread, turn and run. Place permitted actions and a details button beside the status text. One dialog reads current or historical evidence on demand, keeps the reading position and restores focus on close. Offer read-only reload if the read fails. For service and generic request failures, put provider configuration in details. Classify typed transient failures in successful HTTP streams as service errors. Inspect uncertain effects without replay. [Historical outcomes](flower-turn-process-disclosure.md#outcome) survive continuation.
 
-Inline read and execution retries match status text size/weight and use one small curved arrow in warm ink. Keep the icon slot when busy and the full touch target. Appearance grants no authority.
+Inline read and execution retries use status typography and one warm curved arrow. Keep its slot when busy and retain the full touch target. Each action requires authority.
 
 Show only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart the workspace stream.
 
