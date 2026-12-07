@@ -7630,7 +7630,7 @@
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Retired automatic snapshots\n\nLeave historical snapshots and unsettled pre-baseline replacements untouched. Reject the latter before opening either store. Startup never lists or restores snapshots, converts layouts or falls back.\n\nFloret v7.158.0 opens physical catalog 16 and member 11. Logical versions are independent. Its offline operator converts stopped formats 6–15. Convert single-file sources separately. Back up settings and the full collection. Convert and verify a separate copy offline. Replace under exclusive admission, read a thread through the public Host, then start Desktop. For rollback, save intervening writes and restore the matching binary and full backup.\n\n[Published reading](../ui/flower-thread-selection.md#continuous-history-and-concurrent-activity) owns pages, bodies and disclosure. `ObserveReading` binds opening to the subscription watermark (possibly zero). [Receipts](../ui/flower-read-state.md) use activity revision.\n\n## Durable recovery and diagnostics\n\nQuiesce the Environment before copying `ai/floret_threads.sqlite`, sibling `.d`, authorization, receipts and managed media. A failed generation close fences recovery. Floret verifies routes, member identities and domain. Preserve missing-member errors.\n\nSettings offers runtime status, safe retry/stop, sanitized diagnostics and orphan ownership review. Exclude conversations, credentials, DB contents and uploads. Cleanup excludes live history, uploads, receipts, extension config and opaque stores.",
+          "body": "## Retired automatic snapshots\n\nLeave historical snapshots and unsettled pre-baseline replacements untouched. Reject the latter before opening either store. Startup never lists or restores snapshots, converts layouts or falls back.\n\nFloret v7.158.1 opens physical catalog 16 and member 11. Logical versions are independent. Its offline operator converts stopped formats 6–15. Convert single-file sources separately. Back up settings and the full collection. Convert and verify a separate copy offline. Replace under exclusive admission, read a thread through the public Host, then start Desktop. For rollback, save intervening writes and restore the matching binary and full backup.\n\n[Published reading](../ui/flower-thread-selection.md#continuous-history-and-concurrent-activity) owns pages, bodies and disclosure. `ObserveReading` binds opening to the subscription watermark (possibly zero). [Receipts](../ui/flower-read-state.md) use activity revision.\n\n## Durable recovery and diagnostics\n\nQuiesce the Environment before copying `ai/floret_threads.sqlite`, sibling `.d`, authorization, receipts and managed media. A failed generation close fences recovery. Floret verifies routes, member identities and domain. Preserve missing-member errors.\n\nSettings offers runtime status, safe retry/stop, sanitized diagnostics and orphan ownership review. Exclude conversations, credentials, DB contents and uploads. Cleanup excludes live history, uploads, receipts, extension config and opaque stores.",
           "char_count": 1494
         },
         {
@@ -24303,7 +24303,7 @@
         "title": "Flower timeline ordering",
         "type": "UI Contract"
       },
-      "body_length": 1824,
+      "body_length": 2106,
       "summary": "Flower renders Floret ordered facts using stable item, TurnID and RunID identities. Captured ordinary input appears immediately; only that draft is consumed. Queued inputs stay in the dock. Canonical request-key confirmation preserves mounted rows without duplicates, and summaries never author timeline detail.",
       "sections": [
         {
@@ -24317,8 +24317,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Receipts mark delivery. Matching user, steering or queue facts confirm admission. On publication or reconnect reconcile the scoped request key with the outbox. Keep one visible bubble per submission on every frame, including identical texts. Prefer the visible live row, otherwise retain the admitted preview until the matching reading bubble mounts.\n\nFloret owns turn/run IDs, ordinals, queue membership and terminal state. Clients preserve monotonic ViewVersion.\n\nOn follow-up submission show one answer in the selected transcript, keyed by thread and interaction ID. Secret answers display only their redaction marker. Reconcile lost receipts by reading. Keep the preview across acknowledgement until the published bubble renders, including inside an older open process. At equal membership revision compare the public interaction or deferred details digest before reusing the row.",
-          "char_count": 884
+          "body": "Receipts mark delivery. Matching user, steering or queue facts confirm admission. On publication or reconnect reconcile the scoped request key with the outbox. Keep one visible bubble per submission on every frame, including identical texts. Prefer the visible live row, otherwise retain the admitted preview until the matching reading bubble mounts.\n\nAn admitted steering message shows a waiting label on its original bubble until Floret applies or cancels it. Application clears the label. Cancellation displays the recorded reason. Across retries, a changed details digest invalidates a hydrated status even at the same revision.\n\nFloret owns turn/run IDs, ordinals, queue membership and terminal state. Clients preserve monotonic ViewVersion.\n\nOn follow-up submission show one answer in the selected transcript, keyed by thread and interaction ID. Secret answers display only their redaction marker. Reconcile lost receipts by reading. Keep the preview across acknowledgement until the published bubble renders, including inside an older open process. At equal membership revision compare the public interaction or deferred details digest before reusing the row.",
+          "char_count": 1166
         },
         {
           "id": "evidence",
@@ -26521,5 +26521,5 @@
       ]
     }
   ],
-  "source_sha256": "489a4cc15afe8fdd6620fe4dd93fadd047ced0e129c213a013aa60785278a3ae"
+  "source_sha256": "4b190bc4c734eda607ddca7815439a5653fcd628c84d075e62402c15a6887717"
 }

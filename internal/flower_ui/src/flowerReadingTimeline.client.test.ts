@@ -3,8 +3,39 @@ import { render } from 'solid-js/web';
 import { expect, it, vi } from 'vitest';
 import { DEFAULT_FLOWER_SURFACE_COPY } from './copy';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
+import { FlowerReadingMessage } from './FlowerReadingMessage';
 import { createFlowerReadingDocument, readingRoot, type ReadingKey, type ReadingNode, type ReadingPage } from './flowerReadingDocument';
 import { createFlowerScrollTailController } from './flowerScrollTail';
+
+it.each(['applied', 'cancelled'] as const)('settles a deferred steering row without opening details (%s)', async status => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const [revision, notify] = createSignal(0);
+  let settled = false;
+  const load = async ({ parent }: { parent: ReadingKey }): Promise<ReadingPage> => ({ thread_id: 'thread', generation: 1, leaf_id: settled ? 'retry' : 'start', parent,
+    nodes: [{ key: { kind: 'item', id: 'guide' }, revision: 1, created_at: '2026-12-07T09:52:43Z', turn_id: 'turn', run_id: 'run',
+      item: { kind: 'steering', text: 'continue', canonical_ordinal: 2, deferred: { steering: true, sha256: (settled ? 'b' : 'a').repeat(64) } } }] });
+  const model = createFlowerReadingDocument('thread', load, () => notify(value => value + 1));
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
+  await model.read(readingRoot, 'before');
+  const details = vi.fn(async () => ({ steering: { status: settled ? status : 'pending' as const } }));
+  const dispose = render(() => createComponent(FlowerReadingMessage, { threadID: 'thread', document: model, parent: readingRoot,
+    get node() { revision(); return model.rows(readingRoot)[0]; }, transport: { page: (_id, request) => load(request), details, locate: async () => { throw new Error('unexpected locate'); } }, scroll, copy: DEFAULT_FLOWER_SURFACE_COPY.chat,
+    render: entry => {
+      const label = document.createTextNode('');
+      createEffect(() => { label.data = entry().message.steering?.status ?? ''; });
+      return label;
+    } }), mount);
+  try {
+    await vi.waitFor(() => expect(mount.textContent).toBe('pending'));
+    const row = mount.querySelector('[data-flower-reading-item="guide"]');
+    settled = true;
+    await model.refresh(true);
+    await vi.waitFor(() => expect(mount.textContent).toBe(status));
+    expect(mount.querySelector('[data-flower-reading-item="guide"]')).toBe(row);
+    expect(mount.querySelector('button')).toBeNull();
+    expect(details).toHaveBeenCalledTimes(2);
+  } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
+});
 
 it.each(['following', 'reading', 'focus', 'manual'] as const)('keeps the delivered final reply visible through completion while %s', async mode => {
   const mount = document.body.appendChild(document.createElement('div'));

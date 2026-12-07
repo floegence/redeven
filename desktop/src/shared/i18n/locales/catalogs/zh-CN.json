@@ -1412,7 +1412,7 @@
         "steerNow": "立即引导",
         "remove": "移除",
         "resend": "重新发送",
-        "pending": "正在引导…",
+        "pending": "已发送，等待生效",
         "applied": "已送入上下文",
         "cancelled": "未生效",
         "stopped": "任务已停止，这条指令尚未生效。",

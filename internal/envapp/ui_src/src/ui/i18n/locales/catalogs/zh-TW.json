@@ -6323,7 +6323,7 @@
         "steerNow": "立即引導",
         "remove": "移除",
         "resend": "重新傳送",
-        "pending": "正在引導…",
+        "pending": "已送出，等待生效",
         "applied": "已加入上下文",
         "cancelled": "未生效",
         "stopped": "任務已停止，這條指令尚未生效。",

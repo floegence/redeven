@@ -45,6 +45,24 @@ describe('committed reading messages', () => {
     } finally { document.dispose(); }
   });
 
+  it.each(['applied', 'cancelled'] as const)('replaces hydrated pending steering with %s on the same message', async status => {
+    let settled = false;
+    const node = () => row({ kind: 'steering', canonical_ordinal: 10, text: 'continue', deferred: { sha256: (settled ? 'b' : 'a').repeat(64), steering: true } });
+    const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: settled ? 'retry' : 'old', nodes: [node()] }), () => {});
+    const current = () => document.rows(readingRoot)[0];
+    const hydrate = () => document.hydrateDetails(readingRoot, current(), async () => ({ steering: settled ? { status, reason: status === 'cancelled' ? 'stopped' : undefined } : { status: 'pending' } }), new AbortController().signal);
+    try {
+      await document.read(readingRoot, 'before');
+      await hydrate();
+      expect(readingMessage('thread', current())?.message.steering?.status).toBe('pending');
+      settled = true;
+      await document.refresh(true);
+      await hydrate();
+      expect(document.rows(readingRoot)).toHaveLength(1);
+      expect(readingMessage('thread', current())?.message).toMatchObject({ id: 'msg', content: 'continue', steering: { status } });
+    } finally { document.dispose(); }
+  });
+
   it('renders the canonical prose, localized reference metadata and attachment as one user row', () => {
     const entry = readingMessage('child', row({ kind: 'user', canonical_ordinal: 50003, text: '看这个文件',
       references: [{ reference_id: 'source', kind: 'text', label: '摘录' }],

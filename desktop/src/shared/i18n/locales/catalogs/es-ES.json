@@ -1412,7 +1412,7 @@
         "steerNow": "Guiar ahora",
         "remove": "Eliminar",
         "resend": "Enviar de nuevo",
-        "pending": "Aplicando instrucción…",
+        "pending": "Enviado · Pendiente de aplicar",
         "applied": "Añadida al contexto",
         "cancelled": "Sin aplicar",
         "stopped": "La tarea se detuvo antes de que esta instrucción surtiera efecto.",

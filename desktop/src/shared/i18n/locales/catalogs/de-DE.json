@@ -1412,7 +1412,7 @@
         "steerNow": "Jetzt anleiten",
         "remove": "Entfernen",
         "resend": "Erneut senden",
-        "pending": "Anweisung wird übernommen…",
+        "pending": "Gesendet · Wartet auf Übernahme",
         "applied": "Zum Kontext hinzugefügt",
         "cancelled": "Nicht angewendet",
         "stopped": "Die Aufgabe wurde gestoppt, bevor diese Anweisung wirksam wurde.",

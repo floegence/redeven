@@ -73,6 +73,7 @@ main() {
       src/ui/FlowerSurface.fork.test.tsx \
       src/ui/FlowerSurface.title.test.tsx \
       src/ui/FlowerSurface.orderedPresentation.test.tsx \
+      src/ui/FlowerSurface.publishedSteering.test.tsx \
       src/ui/FlowerSurface.webSearch.test.tsx \
       src/ui/FlowerSurface.composerReferences.test.tsx \
       src/ui/FlowerSurface.inputHistory.test.tsx \

@@ -1735,7 +1735,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       steerNow: 'Steer now',
       remove: 'Remove',
       resend: 'Send again',
-      pending: 'Steering…',
+      pending: 'Sent · Waiting to be applied',
       applied: 'Added to context',
       cancelled: 'Not applied',
       stopped: 'The task stopped before this instruction took effect.',

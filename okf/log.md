@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-07: Document steering settlement on the original message bubble.
+
 - 2026-11-30: Document Flower send admission, provider wire timing and automatic terminal previews.
 
 - 2026-11-26: Consolidated overlapping UI, authoring, service and qualification guidance in the documentation-cap review. Kept scoped failure evidence and linked model and test inventories to their maintained sources.

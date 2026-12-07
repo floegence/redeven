@@ -19,6 +19,8 @@ Show Cancel and Reject on the affected turn or tool row.
 
 Receipts mark delivery. Matching user, steering or queue facts confirm admission. On publication or reconnect reconcile the scoped request key with the outbox. Keep one visible bubble per submission on every frame, including identical texts. Prefer the visible live row, otherwise retain the admitted preview until the matching reading bubble mounts.
 
+An admitted steering message shows a waiting label on its original bubble until Floret applies or cancels it. Application clears the label. Cancellation displays the recorded reason. Across retries, a changed details digest invalidates a hydrated status even at the same revision.
+
 Floret owns turn/run IDs, ordinals, queue membership and terminal state. Clients preserve monotonic ViewVersion.
 
 On follow-up submission show one answer in the selected transcript, keyed by thread and interaction ID. Secret answers display only their redaction marker. Reconcile lost receipts by reading. Keep the preview across acknowledgement until the published bubble renders, including inside an older open process. At equal membership revision compare the public interaction or deferred details digest before reusing the row.

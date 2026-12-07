@@ -55,7 +55,7 @@ const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kin
 function retainReadingNode(previous: ReadingNode | undefined, next: ReadingNode) {
   if (!previous || previous.revision !== next.revision || previous.item?.source_tool_item_id !== next.item?.source_tool_item_id
     || previous.sequence_previews || next.sequence_previews) return next;
-  if (next.item?.kind === 'interaction') {
+  if (next.item?.kind === 'interaction' || next.item?.kind === 'steering') {
     const hash = next.item.deferred?.sha256;
     if (hash) return hash === (previous.item?.deferred?.sha256 ?? previous.hydratedDetailsHash) ? previous : next;
     return retainEqualValue(previous, next);
