@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	flruntime "github.com/floegence/floret/v7/runtime"
 )
 
 func TestTerminalExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
@@ -56,5 +58,37 @@ func TestTerminalExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
 	}
 	if snapshot.ProcessID != "terminal-exec-yield-test" || snapshot.ExitCode != 0 {
 		t.Fatalf("completed process identity or exit code lost: %+v", snapshot)
+	}
+}
+
+func TestTerminalExecStopDuringInitialOutput(t *testing.T) {
+	manager := newTerminalProcessManager()
+	t.Cleanup(func() { _ = manager.Close(context.Background()) })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	reads := 0
+	process, err := manager.Start(terminalProcessStartRequest{
+		ProcessID: "stop-during-output", EndpointID: "endpoint", ThreadID: "thread",
+		RunID: "run", TurnID: "turn", ToolID: "tool", ToolName: "terminal_exec",
+		Command: "read answer", CwdAbs: t.TempDir(), Shell: "/bin/sh",
+		ReadOutput: func(readCtx context.Context, _, _ int64) (flruntime.HostWorkOutputChunkPage, error) {
+			reads++
+			if reads == 1 {
+				cancel()
+			}
+			return flruntime.HostWorkOutputChunkPage{}, readCtx.Err()
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := process.WaitForYieldContext(ctx, 5)
+	if err != nil || snapshot.Status != terminalProcessStatusCanceled || reads != 2 {
+		t.Fatalf("initial stop: status=%s reads=%d error=%v", snapshot.Status, reads, err)
+	}
+	select {
+	case <-process.reapedDone:
+	default:
+		t.Fatal("initial result preceded process reap")
 	}
 }

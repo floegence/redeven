@@ -586,14 +586,6 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 	defer stopWake()
 	p.mu.Lock()
 	for p.status == terminalProcessStatusRunning {
-		if ctx.Err() != nil {
-			p.mu.Unlock()
-			_, err := p.Terminate(context.Background())
-			p.mu.Lock()
-			snapshot, readErr := p.readPageLocked(context.Background(), 0, terminalProcessModelReadBytes)
-			p.mu.Unlock()
-			return snapshot, errors.Join(err, readErr)
-		}
 		remaining := time.Until(deadline)
 		if remaining <= 0 || waitCtx.Err() != nil {
 			break
@@ -606,14 +598,24 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 		p.cond.Wait()
 		timer.Stop()
 	}
-	if ctx.Err() != nil && p.status == terminalProcessStatusRunning {
-		p.mu.Unlock()
-		_, err := p.Terminate(context.Background())
-		p.mu.Lock()
-		snapshot, readErr := p.readPageLocked(context.Background(), 0, terminalProcessModelReadBytes)
-		p.mu.Unlock()
-		return snapshot, errors.Join(err, readErr)
+	p.mu.Unlock()
+	if ctx.Err() == nil {
+		snapshot, err := p.initialExecOutput(ctx)
+		if ctx.Err() == nil {
+			return snapshot, err
+		}
 	}
+	// Stop can arrive while the initial output page or its overview is being
+	// read. Collect the settled page after the process and output drain finish.
+	_, stopErr := p.Terminate(context.Background())
+	p.mu.Lock()
+	snapshot, readErr := p.readPageLocked(context.Background(), 0, terminalProcessModelReadBytes)
+	p.mu.Unlock()
+	return snapshot, errors.Join(stopErr, readErr)
+}
+
+func (p *terminalProcess) initialExecOutput(ctx context.Context) (terminalProcessSnapshot, error) {
+	p.mu.Lock()
 	snapshot, readErr := p.readPageLocked(ctx, 0, terminalProcessModelReadBytes)
 	confirmedExit := p.reaped && p.settlementErr == nil && ctx.Err() == nil
 	err := p.settlementErr
