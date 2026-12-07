@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower timeline ordering
 tags: [ui, flower, timeline, ordering]
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-07"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ Show Cancel and Reject on the affected turn or tool row.
 
 Receipts mark delivery. Matching user, steering or queue facts confirm admission. On publication or reconnect reconcile the scoped request key with the outbox. Keep one visible bubble per submission on every frame, including identical texts. Prefer the visible live row, otherwise retain the admitted preview until the matching reading bubble mounts.
 
-An admitted steering message shows a waiting label on its original bubble until Floret applies or cancels it. Application clears the label. Cancellation displays the recorded reason. Across retries, a changed details digest invalidates a hydrated status even at the same revision.
+A submitted message shows a small spinner until a receipt or canonical admission confirms delivery. The ring stays still for reduced motion. An admitted steering message shows a clock on its original bubble until Floret applies or cancels it. Application clears the clock. Cancellation displays the recorded reason. Across retries, a changed details digest invalidates a hydrated status even at the same revision.
 
 Floret owns turn/run IDs, ordinals, queue membership and terminal state. Clients preserve monotonic ViewVersion.
 

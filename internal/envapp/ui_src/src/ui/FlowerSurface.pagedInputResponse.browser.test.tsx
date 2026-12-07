@@ -92,10 +92,12 @@ it.each(['receipt-first', 'page-first', 'late-error', 'earlier-question', 'secre
       frame = requestAnimationFrame(sample);
       await paint(); await paint();
       expect(rows()[0]?.getAttribute('data-flower-message-status')).toBe('sending');
+      expect(rows()[0]?.querySelector('[role="status"][aria-label="Sending"] .flower-message-send-spinner')).toBeTruthy();
       if (secret) expect(viewport().innerHTML).not.toContain(answer);
       if (order === 'receipt-first') {
         acknowledge(); await paint(); await paint();
-        expect(rows()[0]?.innerText).toContain('Received, syncing');
+        expect(rows()[0]?.querySelector('.flower-message-send-spinner')).toBeNull();
+        expect(rows()[0]?.querySelector('[role="status"].sr-only')?.textContent).toContain('Received, syncing');
       }
     }
     resolved = true;

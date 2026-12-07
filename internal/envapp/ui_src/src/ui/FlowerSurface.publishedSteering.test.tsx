@@ -23,7 +23,10 @@ it.each(['applied', 'cancelled'] as const)('updates the original user bubble whe
   const selector = '[data-flower-message-id="steer:guide"]';
   await waitFor(() => Boolean(root.querySelector(`${selector} [data-flower-steering-status="pending"]`)));
   const bubble = root.querySelector(selector);
-  expect(bubble?.textContent).toContain('Sent · Waiting to be applied');
+  const waiting = bubble?.querySelector('[role="status"][aria-label="Sent · Waiting to be applied"]');
+  expect(waiting?.querySelector('svg')).toBeTruthy();
+  expect(bubble?.textContent).not.toContain('Sent · Waiting to be applied');
+  expect(bubble?.querySelector('.flower-message-send-spinner')).toBeNull();
   settled = true;
   const { current } = await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000));
   live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: subscription });

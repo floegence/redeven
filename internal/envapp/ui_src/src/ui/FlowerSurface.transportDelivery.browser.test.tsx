@@ -87,7 +87,11 @@ it('paints the submitted message before storage preparation or HTTP completes', 
   expect(performance.now() - started).toBeLessThan(100);
   expect(s.editor().value).toBe('');
   expect(s.runtime.querySelector('.flower-chat-transcript')?.textContent).toContain('Preparing input');
-  expect(s.runtime.querySelector('[data-flower-pending-message]')?.textContent).toContain('Sending');
+  const row = s.runtime.querySelector<HTMLElement>('[data-flower-pending-message]')!;
+  const spinner = row.querySelector<HTMLElement>('[role="status"][aria-label="Sending"] .flower-message-send-spinner');
+  expect(spinner).not.toBeNull();
+  expect(row.innerText).not.toContain('Sending');
+  expect(getComputedStyle(spinner!).animationName).toBe(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'flower-sync-spin');
   expect(s.launch).not.toHaveBeenCalled();
   generation.resolve('b'.repeat(32));
   await waitFor(() => s.launch.mock.calls.length === 1);
@@ -95,7 +99,8 @@ it('paints the submitted message before storage preparation or HTTP completes', 
   expect(s.runtime.querySelector('.flower-chat-transcript')?.textContent).toContain('Preparing input');
   expect(s.rows()).toHaveLength(0);
   s.receipt(0);
-  await waitFor(() => s.editor().value === '');
+  await waitFor(() => !s.runtime.querySelector('.flower-message-send-spinner'));
+  expect(s.runtime.querySelector('.flower-chat-transcript')?.textContent).toContain('Preparing input');
 });
 
 it('paints a send within 100 ms while preserving one thousand retained history rows', async () => {

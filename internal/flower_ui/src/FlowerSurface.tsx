@@ -828,6 +828,12 @@ const FlowerCompanionLiveTailText: Component<Readonly<{
   );
 };
 
+function MessageSendSpinner(props: { label: string }) {
+  return <span role="status" aria-label={props.label} title={props.label} class="inline-flex items-center">
+    <span class="flower-message-send-spinner flower-sync-spinner" aria-hidden="true" />
+  </span>;
+}
+
 export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const presentation = () => props.presentation ?? 'full';
   const [embeddedDraftKeys, setEmbeddedDraftKeys] = createSignal<Record<string, string>>({});
@@ -13894,9 +13900,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       data-flower-input-response
       aria-label={label()}
     >
-      <div class="flower-input-response-status" role="status">
-        <span class="flower-input-response-status-icon" aria-hidden="true"><Show when={delivery()} fallback={<Check />}><Clock /></Show></span>
-        {label()}
+      <div class="flower-input-response-status">
+        <Show when={delivery() === 'sending'} fallback={<span role="status" class={delivery() === 'accepted' ? 'sr-only' : 'contents'}>
+          <span class="flower-input-response-status-icon" aria-hidden="true"><Show when={delivery()} fallback={<Check />}><Clock /></Show></span>
+          {label()}
+        </span>}><MessageSendSpinner label={label()} /></Show>
       </div>
       <dl class="flower-input-response-list">
         <For each={block().block.questions}>
@@ -14262,12 +14270,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       aria-label={copy().chat.messageEditPrevious} title={copy().chat.messageEditPrevious} disabled={messageVersionLoading()}
                       onClick={() => void openMessageVersion(key())}><Clock class="h-3.5 w-3.5" aria-hidden="true" /></button>}</Show>
                   </Show>
-                  <Show when={pendingDelivery()}>{pending => <span role="status" title={pending().deliveryError}>
-                    {pending().delivery === 'failed' ? copy().chat.sendFailed : pending().delivery === 'unknown' ? copy().chat.sendUnknown
-                      : pending().delivery === 'accepted' ? copy().chat.sendAcceptedSyncing : copy().chat.pendingSending}
-                  </span>}</Show>
+                  <Show when={pendingDelivery()}>{pending => <Switch fallback={<MessageSendSpinner label={copy().chat.pendingSending} />}>
+                    <Match when={pending().delivery === 'accepted'}><span role="status" class="sr-only">{copy().chat.sendAcceptedSyncing}</span></Match>
+                    <Match when={pending().delivery === 'failed' || pending().delivery === 'unknown'}><span role="status" title={pending().deliveryError}>
+                      {pending().delivery === 'failed' ? copy().chat.sendFailed : copy().chat.sendUnknown}
+                    </span></Match>
+                  </Switch>}</Show>
                   <Show when={message().steering?.status !== 'applied' && message().steering}>{(steering) => <span class="flower-message-steering-status" data-flower-steering-status={steering().status}>
-                    <span role="status">{subagentsCopy().input[steering().status]}</span>
+                    <Show when={steering().status === 'pending'} fallback={<span role="status">{subagentsCopy().input[steering().status]}</span>}>
+                      <span role="status" aria-label={subagentsCopy().input.pending} title={subagentsCopy().input.pending}><Clock class="size-3.5" aria-hidden="true" /></span>
+                    </Show>
                     <Show when={steering().status === 'cancelled'}>
                       <span>{steering().reason === 'effect_outcome_unknown' ? subagentsCopy().input.unknown
                         : steering().reason === 'stopped' ? subagentsCopy().input.stopped : subagentsCopy().input.ended}</span>

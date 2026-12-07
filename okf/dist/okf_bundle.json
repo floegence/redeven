@@ -24293,7 +24293,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-06",
+        "reviewed_at": "2026-12-07",
         "tags": [
           "flower",
           "ordering",
@@ -24303,7 +24303,7 @@
         "title": "Flower timeline ordering",
         "type": "UI Contract"
       },
-      "body_length": 2106,
+      "body_length": 2239,
       "summary": "Flower renders Floret ordered facts using stable item, TurnID and RunID identities. Captured ordinary input appears immediately; only that draft is consumed. Queued inputs stay in the dock. Canonical request-key confirmation preserves mounted rows without duplicates, and summaries never author timeline detail.",
       "sections": [
         {
@@ -24317,8 +24317,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "Receipts mark delivery. Matching user, steering or queue facts confirm admission. On publication or reconnect reconcile the scoped request key with the outbox. Keep one visible bubble per submission on every frame, including identical texts. Prefer the visible live row, otherwise retain the admitted preview until the matching reading bubble mounts.\n\nAn admitted steering message shows a waiting label on its original bubble until Floret applies or cancels it. Application clears the label. Cancellation displays the recorded reason. Across retries, a changed details digest invalidates a hydrated status even at the same revision.\n\nFloret owns turn/run IDs, ordinals, queue membership and terminal state. Clients preserve monotonic ViewVersion.\n\nOn follow-up submission show one answer in the selected transcript, keyed by thread and interaction ID. Secret answers display only their redaction marker. Reconcile lost receipts by reading. Keep the preview across acknowledgement until the published bubble renders, including inside an older open process. At equal membership revision compare the public interaction or deferred details digest before reusing the row.",
-          "char_count": 1166
+          "body": "Receipts mark delivery. Matching user, steering or queue facts confirm admission. On publication or reconnect reconcile the scoped request key with the outbox. Keep one visible bubble per submission on every frame, including identical texts. Prefer the visible live row, otherwise retain the admitted preview until the matching reading bubble mounts.\n\nA submitted message shows a small spinner until a receipt or canonical admission confirms delivery. The ring stays still for reduced motion. An admitted steering message shows a clock on its original bubble until Floret applies or cancels it. Application clears the clock. Cancellation displays the recorded reason. Across retries, a changed details digest invalidates a hydrated status even at the same revision.\n\nFloret owns turn/run IDs, ordinals, queue membership and terminal state. Clients preserve monotonic ViewVersion.\n\nOn follow-up submission show one answer in the selected transcript, keyed by thread and interaction ID. Secret answers display only their redaction marker. Reconcile lost receipts by reading. Keep the preview across acknowledgement until the published bubble renders, including inside an older open process. At equal membership revision compare the public interaction or deferred details digest before reusing the row.",
+          "char_count": 1299
         },
         {
           "id": "evidence",
@@ -26521,5 +26521,5 @@
       ]
     }
   ],
-  "source_sha256": "0a417ea78013bbb8015fe9556b179e3d34e95dfd6b8f3131508371060b080462"
+  "source_sha256": "2a049d5e3fa832073432fda5c1b097ef2b90dfc7d894ab789b7c82c2ac95fd96"
 }

@@ -13396,6 +13396,14 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-sync-disclosure[data-expanded='true'] { grid-template-rows: 1fr; visibility: visible; opacity: 1; }
 .flower-sync-disclosure-clip { min-height: 0; overflow: hidden; }
 .flower-sync-spinner { animation: flower-sync-spin 900ms linear infinite; }
+.flower-message-send-spinner {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1.5px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
 @keyframes flower-sync-spin { to { transform: rotate(360deg); } }
 .flower-sync-bar, .flower-sync-compact { animation: flower-sync-control-enter 160ms ease-out; }
 @keyframes flower-sync-control-enter { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: translateY(0); } }
