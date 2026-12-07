@@ -303,9 +303,9 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           if (sampledLeaf !== page.leaf_id) return false;
           receive(next, request, page);
           received += page.nodes.length;
-          if (!page.next || received >= Math.max(40, list.rows.length) || far && page.nodes.some(row => sameKey(row.key, far.key))) break;
-          boundary = { cursor: page.next };
-        } while (true);
+          if (far && page.nodes.some(row => sameKey(row.key, far.key))) break;
+          boundary = page.next && { cursor: page.next };
+        } while (boundary && received < Math.max(40, list.rows.length));
         if (start) next.before = { start_at: start };
         prepared.set(list, next);
       }
@@ -459,8 +459,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       const list = opened.get(readingIdentity(parent));
       const range = node.textRange;
       if (disposed || !list?.rows.includes(node) || !node.item || !range || range.start !== 0 || range.end !== range.extent) return;
-      const { body, ...item } = node.item;
-      const { textRange, ...rest } = node;
+      const { body: _body, ...item } = node.item;
+      const { textRange: _range, ...rest } = node;
       const complete = { ...rest, item: { ...item, text: range.parts.map(part => part.text).join('') } };
       beforePublish();
       list.rows = list.rows.map(row => row === node ? complete : row);
