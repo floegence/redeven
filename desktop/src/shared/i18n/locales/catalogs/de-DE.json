@@ -675,6 +675,7 @@
       "runErrorTitle": "Flower konnte diese Antwort nicht abschließen.",
       "runContinuationErrorTitle": "Die Antwort konnte nicht fortgesetzt werden.",
       "retryReply": "Antwort erneut versuchen",
+      "preparingRetry": "Neuer Versuch wird vorbereitet…",
       "resumeTask": "Letzte Aufgabe fortsetzen",
       "resumingTask": "Wird fortgesetzt…",
       "resumePlaceholder": "Letzte Aufgabe fortsetzen oder neue Anweisung eingeben",

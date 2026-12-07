@@ -75,14 +75,14 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		target = flruntime.ResumeThreadInput{ThreadID: identity.ThreadID(threadID), ExpectedTurnID: sourceTurn, ExpectedRunID: resume.RunID}
 		requestID = string(target.RequestKey())
 	} else {
-		view, err := typed.View(ctx, identity.ThreadID(threadID))
+		summary, err := threadSummaryFromRuntime(ctx, typed, identity.ThreadID(threadID))
 		if err != nil {
 			return RetryThreadContinuationResponse{}, err
 		}
-		if view.LastOutcome == nil || *view.LastOutcome != flruntime.TurnOutcomeFailed || view.TurnID == "" {
+		if summary.Activity != flruntime.ThreadActivityIdle || summary.LastOutcome == nil || *summary.LastOutcome != flruntime.TurnOutcomeFailed || summary.TurnID == "" {
 			return RetryThreadContinuationResponse{}, ErrThreadContinuationRetryUnavailable
 		}
-		sourceTurn = view.TurnID
+		sourceTurn = summary.TurnID
 		requestID, err = newProductRequestID("retry_")
 		if err != nil {
 			return RetryThreadContinuationResponse{}, err
@@ -127,20 +127,24 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		}
 		return RetryThreadContinuationResponse{OK: err == nil}, err
 	}
+	commands, ok := typed.(flruntime.ThreadCommandService)
+	if !ok {
+		return RetryThreadContinuationResponse{}, errors.New("published Floret command acknowledgment is unavailable")
+	}
 	if err := s.persistExecutionAuthorityRecord(ctx, authority, requestID, sourceTurn.String()); err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
-	retryView, err := typed.Retry(ctx, flruntime.RetryInput{ThreadID: identity.ThreadID(threadID), SourceTurnID: sourceTurn, RequestKey: requestKey})
+	ack, err := commands.RetryAck(ctx, flruntime.RetryInput{ThreadID: identity.ThreadID(threadID), SourceTurnID: sourceTurn, RequestKey: requestKey})
 	if err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
-	if retryView.TurnID == "" {
+	if ack.TurnID == "" || ack.ThreadID != identity.ThreadID(threadID) || ack.RequestKey != requestKey {
 		return RetryThreadContinuationResponse{}, errors.New("retry turn authority is unavailable")
 	}
 	s.recordSidebarInteraction(ctx, endpointID, threadID, requestID, 0)
 	persistCtx, cancelPersist := context.WithTimeout(context.Background(), s.persistTimeout())
 	defer cancelPersist()
-	if err := s.persistExecutionAuthorityRecord(persistCtx, authority, requestID, retryView.TurnID.String()); err != nil {
+	if err := s.persistExecutionAuthorityRecord(persistCtx, authority, requestID, ack.TurnID.String()); err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
 	return RetryThreadContinuationResponse{OK: true}, nil

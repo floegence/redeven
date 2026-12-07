@@ -5735,6 +5735,7 @@
       "runErrorTitle": "Flower не смог завершить этот ответ.",
       "runContinuationErrorTitle": "Не удалось продолжить ответ.",
       "retryReply": "Повторить ответ",
+      "preparingRetry": "Подготовка к повторной попытке…",
       "resumeTask": "Продолжить последнюю задачу",
       "resumingTask": "Возобновление…",
       "resumePlaceholder": "Продолжите последнюю задачу или введите новую инструкцию",

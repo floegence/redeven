@@ -675,6 +675,7 @@
       "runErrorTitle": "Flower no pudo completar esta respuesta.",
       "runContinuationErrorTitle": "No se pudo continuar la respuesta.",
       "retryReply": "Reintentar respuesta",
+      "preparingRetry": "Preparando el reintento…",
       "resumeTask": "Reanudar la última tarea",
       "resumingTask": "Reanudando…",
       "resumePlaceholder": "Reanuda la última tarea o escribe una nueva instrucción",

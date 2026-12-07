@@ -5632,6 +5632,7 @@
       "runErrorTitle": "O Flower não conseguiu concluir esta resposta.",
       "runContinuationErrorTitle": "Não foi possível continuar a resposta.",
       "retryReply": "Tentar resposta novamente",
+      "preparingRetry": "Preparando nova tentativa…",
       "resumeTask": "Retomar a última tarefa",
       "resumingTask": "Retomando…",
       "resumePlaceholder": "Retome a última tarefa ou digite uma nova instrução",

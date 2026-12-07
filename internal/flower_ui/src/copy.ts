@@ -681,6 +681,7 @@ export type FlowerSurfaceCopy = Readonly<{
     runErrorCopyDetails: string;
     runContinuationErrorTitle: string;
     retryReply: string;
+    preparingRetry: string;
     resumeTask: string;
     resumingTask: string;
     resumePlaceholder: string;
@@ -1237,6 +1238,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     runErrorCopyDetails: 'Copy details',
     runContinuationErrorTitle: 'Reply could not continue.',
     retryReply: 'Retry reply',
+    preparingRetry: 'Preparing to retry…',
     resumeTask: 'Resume last task',
     resumingTask: 'Resuming…',
     resumePlaceholder: 'Resume the last task or enter a new instruction',

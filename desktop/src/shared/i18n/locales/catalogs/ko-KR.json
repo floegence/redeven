@@ -675,6 +675,7 @@
       "runErrorTitle": "Flower가 이 답변을 완료하지 못했습니다.",
       "runContinuationErrorTitle": "답변을 계속할 수 없습니다.",
       "retryReply": "답변 다시 시도",
+      "preparingRetry": "다시 시도할 준비 중…",
       "resumeTask": "이전 작업 계속하기",
       "resumingTask": "이어서 진행 중…",
       "resumePlaceholder": "이전 작업을 계속하거나 새 지시를 입력하세요",

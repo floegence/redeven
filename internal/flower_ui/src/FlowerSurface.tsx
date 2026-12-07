@@ -6689,7 +6689,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const [providerFocusRequest, setProviderFocusRequest] = createSignal<{ providerID: string; modelName: string; sequence: number; threadID: string }>();
-  const [retryingThreads, setRetryingThreads] = createSignal<ReadonlySet<string>>(new Set());
+  const [retryingThreads, setRetryingThreads] = createSignal<ReadonlyMap<string, 'reply' | 'compaction' | 'inspect'>>(new Map());
+  const replyRetryPending = (threadID: string | undefined) => retryingThreads().get(trimString(threadID)) === 'reply';
+  const retryProgressLabel = () => <span class="text-xs text-muted-foreground" role="status" aria-live="polite">{copy().chat.preparingRetry}</span>;
   createEffect(() => {
     const request = providerFocusRequest();
     if (request && request.threadID !== trimString(selectedThreadID())) setProviderFocusRequest(undefined);
@@ -9570,7 +9572,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const retryThreadContinuation = async (targetThread: Accessor<FlowerThreadSnapshot | null | undefined>, expectedCompactionRunID?: string) => {
     const threadID = trimString(targetThread()?.thread_id);
     if (!threadID || threadRecoveryBlocked(targetThread())) return;
-    setRetryingThreads(previous => new Set([...previous, threadID]));
+    setRetryingThreads(previous => new Map(previous).set(threadID, expectedCompactionRunID === undefined ? 'reply' : 'compaction'));
     const requestEpoch = liveTransport.connectionEpoch();
     const selectionSequence = threadLoadSequence;
     const childSelection = activeSubagentDetail();
@@ -9612,7 +9614,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       reportThreadDetailDiagnostic(threadID, 'request_or_mapping', 'user_action', error);
       if (stillTargeted()) notifyThreadActionError(getErrorMessage(error));
     } finally {
-      setRetryingThreads(previous => { const next = new Set(previous); next.delete(threadID); return next; });
+      setRetryingThreads(previous => { const next = new Map(previous); next.delete(threadID); return next; });
     }
   };
 
@@ -9661,7 +9663,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const inspectAndContinue = async () => {
       const threadID = trimString(targetThread()?.thread_id);
       if (!threadID || inspectBlocked()) return;
-      setRetryingThreads(previous => new Set([...previous, threadID]));
+      setRetryingThreads(previous => new Map(previous).set(threadID, 'inspect'));
       const requestEpoch = liveTransport.connectionEpoch();
       const selectionSequence = threadLoadSequence;
       const child = activeSubagentDetail()?.childThreadID === threadID ? activeSubagentDetail() : null;
@@ -9697,7 +9699,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           attachmentLabels: [], createdAtMs: Date.now(), delivery: 'pending',
         }));
       } catch (failure) { notifyThreadActionError(getErrorMessage(failure)); }
-      finally { setRetryingThreads(previous => { const next = new Set(previous); next.delete(threadID); return next; }); }
+      finally { setRetryingThreads(previous => { const next = new Map(previous); next.delete(threadID); return next; }); }
     };
     const runtimeFailure = code.startsWith('floret_') && code !== 'floret_effect_outcome_unknown';
     const retryableRuntimeFailure = ['floret_engine_failed', 'floret_context_prefix_drift', 'floret_control_contract_failed', 'floret_repeated_tool_calls', 'floret_no_progress', 'floret_duplicate_tool_call_id', 'floret_stop_hook_loop', 'floret_tool_dispatch_failed', 'floret_storage_failed', 'floret_authorization_failed'].includes(code);
@@ -9769,7 +9771,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       : copy().chat.runErrorTitle;
     const message = createMemo(() => stoppedUnknown() ? copy().chat.stopOutcomeUnknownDescription : presentRunError(error));
     return <FlowerInlineFailure class={continuationFailure() ? 'flower-run-error flower-continuation-error' : 'flower-run-error'} hasDetails={Boolean(message() || hasDiagnostics || configInDetails && !historyStage)}
-      label={label()} detailsLabel={copy().chat.runErrorDetails} action={recovery()}>
+      label={label()} detailsLabel={copy().chat.runErrorDetails} action={<>
+        {recovery()}
+        <Show when={targetThread()?.parent_thread_id && replyRetryPending(targetThread()?.thread_id)}>{retryProgressLabel()}</Show>
+      </>}>
       <div class="flower-error-message">{message()}</div>
       {diagnostics()}
       <Show when={configInDetails && !historyStage}>{configureProvider()}</Show>
@@ -15970,12 +15975,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const progressLane = (conversation = false) => (
     <div class={cn('flower-model-status-lane', conversation && 'flower-model-status-lane--conversation')} data-flower-goal-visible={showGoalControl() ? '' : undefined}>
       <Show when={selectedThreadStopPending()} fallback={
-        <Show when={!props.adapter.connectLiveStream || livePresentationConfirmed()}>
-          <FlowerProgressIndicator
-            progress={selectedRunProgress()}
-            outputCopy={copy().chat.outputProgress}
-            label={selectedRunProgress() ? liveProgressLabel(selectedRunProgress()!.kind, selectedRunProgress()!.retry) : ''}
-          />
+        <Show when={!replyRetryPending(selectedThreadID()) || selectedRunProgress()} fallback={retryProgressLabel()}>
+          <Show when={!props.adapter.connectLiveStream || livePresentationConfirmed()}>
+            <FlowerProgressIndicator
+              progress={selectedRunProgress()}
+              outputCopy={copy().chat.outputProgress}
+              label={selectedRunProgress() ? liveProgressLabel(selectedRunProgress()!.kind, selectedRunProgress()!.retry) : ''}
+            />
+          </Show>
         </Show>
       }><span class="flower-turn-stopping text-xs text-muted-foreground" role="status" aria-live="polite">{copy().chat.stopping}</span></Show>
       {goalControls()}

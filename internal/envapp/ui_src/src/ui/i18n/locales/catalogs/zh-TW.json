@@ -5632,6 +5632,7 @@
       "runErrorTitle": "Flower 未能完成這次回覆。",
       "runContinuationErrorTitle": "回覆未能繼續。",
       "retryReply": "重試回覆",
+      "preparingRetry": "正在準備重試…",
       "resumeTask": "繼續上次的任務",
       "resumingTask": "正在繼續…",
       "resumePlaceholder": "繼續上次的任務，或輸入新指令",

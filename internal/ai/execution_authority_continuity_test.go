@@ -23,7 +23,6 @@ type authorityContinuityRuntime struct {
 	steer               func(context.Context, flruntime.SteerInput) (flruntime.ThreadView, error)
 	lookupSend          func(context.Context, flruntime.LookupSendInput) (flruntime.UserInput, bool, error)
 	send                func(context.Context, flruntime.SendInput) (flruntime.ThreadView, error)
-	retry               func(context.Context, flruntime.RetryInput) (flruntime.ThreadView, error)
 	importPendingInputs func(context.Context, flruntime.ImportPendingInputsInput) (flruntime.ImportResult, error)
 }
 
@@ -92,8 +91,14 @@ func (runtime *authorityContinuityRuntime) SteerQueued(ctx context.Context, inpu
 	return runtime.ThreadService.(flruntime.ThreadSteeringController).SteerQueued(ctx, input)
 }
 
-func (runtime *authorityContinuityRuntime) Retry(ctx context.Context, input flruntime.RetryInput) (flruntime.ThreadView, error) {
-	return runtime.retry(ctx, input)
+type retryAckRuntime struct {
+	*authorityContinuityRuntime
+	flruntime.ThreadCommandService
+	retryAck func(context.Context, flruntime.RetryInput) (flruntime.ThreadCommandAck, error)
+}
+
+func (runtime *retryAckRuntime) RetryAck(ctx context.Context, input flruntime.RetryInput) (flruntime.ThreadCommandAck, error) {
+	return runtime.retryAck(ctx, input)
 }
 
 func (runtime *authorityContinuityRuntime) ImportPendingInputs(ctx context.Context, input flruntime.ImportPendingInputsInput) (flruntime.ImportResult, error) {
@@ -141,9 +146,11 @@ func TestRetryThreadContinuationBindsAuthorityToEveryRetryTurn(t *testing.T) {
 	retryTurns := []identity.TurnID{"turn-retry-1", "turn-retry-2"}
 	retryCount := 0
 	var cancelAcceptedRetry context.CancelFunc
-	runtime := &authorityContinuityRuntime{}
-	runtime.view = func(context.Context, identity.ThreadID) (flruntime.ThreadView, error) { return current, nil }
-	runtime.retry = func(ctx context.Context, input flruntime.RetryInput) (flruntime.ThreadView, error) {
+	runtime := &retryAckRuntime{authorityContinuityRuntime: &authorityContinuityRuntime{}}
+	runtime.list = func(context.Context, flruntime.ThreadScope) ([]flruntime.ThreadSummary, error) {
+		return []flruntime.ThreadSummary{{ID: current.ThreadID, TurnID: current.TurnID, Activity: current.Activity, LastOutcome: current.LastOutcome}}, nil
+	}
+	runtime.retryAck = func(ctx context.Context, input flruntime.RetryInput) (flruntime.ThreadCommandAck, error) {
 		persisted, err := store.GetExecutionAuthority(ctx, string(input.RequestKey))
 		if err != nil {
 			t.Fatal(err)
@@ -160,7 +167,7 @@ func TestRetryThreadContinuationBindsAuthorityToEveryRetryTurn(t *testing.T) {
 		if cancelAcceptedRetry != nil {
 			cancelAcceptedRetry()
 		}
-		return current, nil
+		return flruntime.ThreadCommandAck{ThreadID: current.ThreadID, TurnID: current.TurnID, RequestKey: input.RequestKey}, nil
 	}
 	svc := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: runtime, floretEffects: newFloretEffectAdapter()}
 

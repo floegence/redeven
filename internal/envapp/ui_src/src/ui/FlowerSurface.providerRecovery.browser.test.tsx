@@ -61,6 +61,7 @@ it.each([390, 1100])('shows immediate retry feedback through preflight and dispa
   const idleGeometry = geometry();
   retry().click();
   expect(retry().getAttribute('aria-busy')).toBe('true');
+  await expect.element(page.getByRole('status').filter({ hasText: 'Preparing to retry…' })).toBeVisible();
   expect(retry().disabled).toBe(true);
   const spinner = retry().querySelector<SVGElement>('svg.animate-spin');
   expect(spinner).not.toBeNull();
@@ -71,11 +72,13 @@ it.each([390, 1100])('shows immediate retry feedback through preflight and dispa
   retry().click();
   preflight.resolve(failed);
   await waitFor(() => state.retryThread.mock.calls.length === 1);
+  await expect.element(page.getByRole('status').filter({ hasText: 'Preparing to retry…' })).toBeVisible();
   expect(retry().getAttribute('aria-busy')).toBe('true');
   expect(retry().querySelector('svg.animate-spin')).not.toBeNull();
   expect(geometry()).toEqual(idleGeometry);
   pending.reject(new Error('retry unavailable'));
   await waitFor(() => !retry().disabled);
+  expect(state.surface.textContent).not.toContain('Preparing to retry…');
   expect(retry().hasAttribute('aria-busy')).toBe(false);
   expect(retry().querySelector('svg.animate-spin')).toBeNull();
   expect(geometry()).toEqual(idleGeometry);
@@ -446,8 +449,12 @@ it('releases failed canonical preflight and refuses a newly unknown effect', asy
   loadThread.mockRejectedValueOnce(new Error('canonical detail unavailable'));
   const retry = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')].find(button => button.textContent === copy.chat.retryReply)!;
   retry().click();
-  await waitFor(() => !retry().disabled && surface.textContent?.includes(copy.chat.threadLoadErrorTitle) === true);
-   expect(retryThread).not.toHaveBeenCalled();
+  await waitFor(() => !retry().disabled);
+  const syncFailure = page.getByRole('button', { name: copy.chat.syncStatusFailed, exact: true });
+  await expect.element(syncFailure).toBeVisible();
+  await userEvent.click(syncFailure);
+  await expect.element(page.getByText(copy.chat.threadSyncFailed, { exact: true })).toBeVisible();
+  expect(retryThread).not.toHaveBeenCalled();
   loadThread.mockResolvedValueOnce(liveBootstrap(thread({ status: 'failed', error: { code: 'floret_effect_outcome_unknown', message: 'unconfirmed operation' } }), 3));
   retry().click();
   await waitFor(() => ![...surface.querySelectorAll('button')].some(button => button.textContent === copy.chat.retryReply));

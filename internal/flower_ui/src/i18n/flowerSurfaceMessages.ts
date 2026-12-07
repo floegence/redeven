@@ -292,6 +292,7 @@ export const flowerSurfaceEnUS = {
     modelServiceUnavailable: 'Model service unavailable',
     runContinuationErrorTitle: 'Reply could not continue.',
     retryReply: 'Retry reply',
+    preparingRetry: 'Preparing to retry…',
     resumeTask: 'Resume last task',
     resumingTask: 'Resuming…',
     resumePlaceholder: 'Resume the last task or enter a new instruction',

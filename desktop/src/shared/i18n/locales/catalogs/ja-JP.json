@@ -675,6 +675,7 @@
       "runErrorTitle": "Flower はこの返信を完了できませんでした。",
       "runContinuationErrorTitle": "返信を続行できませんでした。",
       "retryReply": "返信を再試行",
+      "preparingRetry": "再試行を準備しています…",
       "resumeTask": "前回のタスクを再開",
       "resumingTask": "再開中…",
       "resumePlaceholder": "前回のタスクを再開するか、新しい指示を入力",

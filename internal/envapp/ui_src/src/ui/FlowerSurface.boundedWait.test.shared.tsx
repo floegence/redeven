@@ -62,6 +62,8 @@ it('retries only the failed child while its parent runs and releases controls af
   retry.click(); retry.click();
   await waitFor(() => state.retryThread.mock.calls.length === 1);
   expect(state.retry().disabled).toBe(true);
+  expect(document.querySelector('.flower-subagent-detail-window .flower-run-error [role="status"]')?.textContent).toBe('Preparing to retry…');
+  expect(state.surface.querySelector('.flower-model-status-lane')?.textContent).not.toContain('Preparing to retry…');
   expect(state.retryThread).toHaveBeenCalledWith(state.child.thread_id);
   pending.reject(new Error('connection unavailable'));
   await waitFor(() => !state.retry().disabled);
