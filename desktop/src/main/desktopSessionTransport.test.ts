@@ -330,6 +330,15 @@ describe('desktopPrivateBridgeRequestHeaders', () => {
     )).toEqual({ Accept: '*/*' });
   });
 
+  it('attests only its own placement WebSocket authority', () => {
+    const transport = resolveDesktopSessionTransport(localTarget, localStartup, { placementBridge: true });
+    const supplied = { 'X-Redeven-Bridge-Authority': '127.0.0.1:11111' };
+    const headers = (url: string) => desktopPrivateBridgeRequestHeaders(transport, localStartup, url, supplied);
+    expect(headers('ws://127.0.0.1:43123/flowersec/v5/direct')['X-Redeven-Bridge-Authority']).toBe('127.0.0.1:43123');
+    expect(headers('ws://127.0.0.1:43124/flowersec/v5/direct')).toEqual({});
+    expect(headers('http://127.0.0.1:43123/api/local/runtime')).not.toHaveProperty('X-Redeven-Bridge-Authority');
+  });
+
   it('does not inject authorization for non-private transports', () => {
     const remoteTarget: DesktopSessionTarget = {
       ...localTarget,

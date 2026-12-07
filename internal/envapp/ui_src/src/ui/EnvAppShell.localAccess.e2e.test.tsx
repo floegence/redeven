@@ -6008,6 +6008,24 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   });
 
+  it('reports a terminal secure session failure on the first open', async () => {
+    installDesktopSessionContext({ sessionSource: 'ssh_environment', label: 'SSH Workstation', localEnvironmentID: 'ssh:workstation' });
+    getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
+    connectMock.mockImplementationOnce(async () => {
+      publishProtocolSnapshot({ state: 'failed', attempt: 1, failure: { phase: 'connect', code: 'connection_failed' }, retryDisposition: { kind: 'terminal' } });
+    });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const { EnvAppShell } = await import('./EnvAppShell');
+    const dispose = render(() => <EnvAppShell />, host);
+    try {
+      await flushUntil(() => desktopAppReadyMock.mock.calls.length > 0, 40);
+      expect(desktopAppReadyMock).toHaveBeenCalledWith(expect.objectContaining({ state: 'connection_failed' }));
+    } finally {
+      dispose();
+    }
+  });
+
   it('renders without waiting for source initialization and does not connect after disposal', async () => {
     await import('@floegence/floe-webapp-boot');
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });

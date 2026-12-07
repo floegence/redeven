@@ -2015,6 +2015,7 @@ export const enUS = {
     runtimeHostCommandFailedSummary: 'Desktop could not complete the host command for "{target}".',
     environmentOpenFailedTitle: 'Environment Open Failed',
     environmentOpenFailedSummary: 'Desktop could not open "{target}".',
+    environmentSessionFailed: 'The environment page loaded, but its secure Runtime session could not be established.',
     environmentOpenLocalTransportDetail: 'Desktop\'s protected local connection did not return a usable environment page.',
     environmentOpenLocalTransportRecoveryHint: 'Restart the Runtime, then try again. VPN, Tailscale, and proxy software can remain enabled.',
     workspaceEnginePrepareFailedTitle: 'Workspace Engine Prepare Failed',

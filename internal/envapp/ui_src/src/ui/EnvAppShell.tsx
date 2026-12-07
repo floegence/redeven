@@ -3782,13 +3782,17 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       appReadyPaintSequence += 1;
       return;
     }
-    if (nextReadyState === lastAppReadyState) return;
+    const failure = nextReadyState === 'connection_failed' ? protocol.snapshot() : null;
+    const bootOnly = nextReadyState === 'connection_failed' && (failure?.state !== 'failed'
+      || failure.retryDisposition?.kind !== 'terminal' || failure.failure?.code.toLowerCase() === 'access_password_required');
+    const paintState = bootOnly ? 'failure_painted' : nextReadyState;
+    if (paintState === lastAppReadyState) return;
     const sequence = ++appReadyPaintSequence;
     deferAfterPaint(() => {
-      if (sequence !== appReadyPaintSequence || nextReadyState === lastAppReadyState) return;
-      lastAppReadyState = nextReadyState;
+      if (sequence !== appReadyPaintSequence || paintState === lastAppReadyState) return;
+      lastAppReadyState = paintState;
       notifyEnvAppBootReady(window);
-      if (nextReadyState === 'connection_failed') return;
+      if (bootOnly) return;
       notifyDesktopSessionAppReady(nextReadyState, {
         bootstrap_ms: desktopBootstrapReadyMs,
         ...(desktopAccessReadyMs !== undefined ? { access_ready_ms: desktopAccessReadyMs } : {}),

@@ -118,6 +118,9 @@ describe('bootstrapDesktopSessionContextBridge', () => {
     exposedBridge().notifyAppReady({ state: 'runtime_connected' });
     expect(ipcRendererSend).toHaveBeenCalledWith('redeven-desktop:session-app-ready',
       expect.objectContaining({ document_generation: 'first', state: 'runtime_connected' }));
+    exposedBridge().notifyAppReady({ state: 'connection_failed' });
+    expect(ipcRendererSend).toHaveBeenCalledWith('redeven-desktop:session-app-ready',
+      expect.objectContaining({ document_generation: 'first', state: 'connection_failed' }));
   });
 
   it('drops malformed document transport provenance', async () => {

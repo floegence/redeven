@@ -135,7 +135,7 @@ export function bootstrapDesktopSessionContextBridge(): void {
     ) === true,
     notifyAppReady: (payload) => {
       const state = String(payload?.state ?? '').trim();
-      if (state !== 'access_gate_interactive' && state !== 'runtime_connected') {
+      if (state !== 'access_gate_interactive' && state !== 'runtime_connected' && state !== 'connection_failed') {
         return;
       }
       const timings = payload?.timings && typeof payload.timings === 'object'

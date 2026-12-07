@@ -56,7 +56,7 @@ export interface DesktopSessionContextBridge {
   retryDesktopModels?: () => Promise<boolean>;
   renewCloudSession?: () => Promise<boolean>;
   notifyAppReady?: (payload: {
-    state: 'access_gate_interactive' | 'runtime_connected';
+    state: 'access_gate_interactive' | 'runtime_connected' | 'connection_failed';
     timings?: Readonly<{
       bootstrap_ms?: number;
       access_ready_ms?: number;
@@ -292,7 +292,7 @@ export function resolveRendererStorageScopeID(fallback: string): string {
 }
 
 export function notifyDesktopSessionAppReady(
-  state: 'access_gate_interactive' | 'runtime_connected',
+  state: 'access_gate_interactive' | 'runtime_connected' | 'connection_failed',
   timings?: Readonly<{
     bootstrap_ms?: number;
     access_ready_ms?: number;

@@ -3657,6 +3657,7 @@
     "runtimeHostCommandFailedSummary": "Desktop не смог выполнить команду host для \"{target}\".",
     "environmentOpenFailedTitle": "Ошибка открытия среды",
     "environmentOpenFailedSummary": "Desktop не смог открыть \"{target}\".",
+    "environmentSessionFailed": "Страница среды загрузилась, но установить защищённый сеанс со средой выполнения не удалось.",
     "environmentOpenLocalTransportDetail": "Защищённое локальное подключение Desktop не вернуло доступную страницу окружения.",
     "environmentOpenLocalTransportRecoveryHint": "Перезапустите среду выполнения и повторите попытку. VPN, Tailscale и программы для работы с прокси-серверами можно не отключать.",
     "workspaceEnginePrepareFailedTitle": "Не удалось подготовить механизм рабочей области",

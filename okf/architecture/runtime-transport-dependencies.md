@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Runtime transport composition and Env App recovery
 tags: [architecture, dependencies, terminal]
 lifecycle: contract
-reviewed_at: "2026-12-04"
+reviewed_at: "2026-12-07"
 ---
 # Summary
 
@@ -11,9 +11,11 @@ Flowersec owns acquisition, framing, retries, connection replacement, RPC and st
 
 # Contract
 
-Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.1. Env App and Desktop use Flowersec TypeScript v8.3.1. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.
+Runtime uses terminal-go v0.28.2 and Flowersec Go v8.3.2. Env App and Desktop use Flowersec TypeScript v8.3.1. Public sessions retain Transport v5 with issuer-managed grants; there is no wire negotiation. Desktop Gateway and Center authenticate the Runtime service separately. Each Env App shares one current session across views. Register product RPCs as requests before session freeze; notifications cannot invoke them. The control grant notification has its own handler. Stop is one RPC command, without fallback.
 
-Desktop and Runtime require compatibility epoch 75. Local UI opens only `StateRoot/local-ui/flowersec-v8/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Invalid retained records or a missing key prevent startup; a valid restart retires outstanding grants. Dialers durably consume the opaque SDK lookup key before using a Cloud or Gateway grant. A later offer or a different JSON encoding never makes a spent credential usable again.
+Desktop and Runtime require compatibility epoch 76. For placement WebSockets, Desktop attests the browser-facing loopback authority from its own session. Runtime verifies the bridge token and binds that authority to its private listener with Flowersec. Direct local sessions retain exact socket matching. A terminal initial session failure ends the matching Desktop Open after the Env App paints its status. Password challenges remain interactive.
+
+Local UI opens only `StateRoot/local-ui/flowersec-v8/authority.sqlite` and its adjacent `authority.key`, including for key rotation. Startup never imports authorizations from outside that directory. Invalid retained records or a missing key prevent startup; a valid restart retires outstanding grants. Dialers durably consume the opaque SDK lookup key before using a Cloud or Gateway grant. A later offer or a different JSON encoding never makes a spent credential usable again.
 
 Published WebSocketHTTPServerOptions.ApplicationHandler composes Gateway HTTP/Runtime on one TLS endpoint; egress.HTTPSProxy supplies explicit Cloud routing. [Web Center](web-environment-center.md) uses published controller/pinned RuntimeTLS/in-process Connector without new wire/replay. Desktop SSH placementHTTP2 remains separate. [Terminal](runtime-terminal-lifecycle.md) owns framing/history/attachment/warmup.
 
@@ -34,5 +36,7 @@ Upstream owns acquisition/retry/framing/replacement; product chooses profile and
 - `redeven:internal/agent/agent.go:20` - Published Flowersec controller, sessions, RPC and byte streams.
 
 ## Env App recovery
+
+[Placement admission](../../internal/localui/placement_bridge_browser_test.go) verifies the built Env App reports `runtime_connected` through two distinct loopback ports. With built assets and Playwright installed, run `REDEVEN_PLACEMENT_BRIDGE_BROWSER=1 go test ./internal/localui -run '^TestPlacementBridge' -count=1`. Set `REDEVEN_PLACEMENT_BROWSER_ENGINE=webkit` for WebKit.
 
 [Real encrypted-tunnel acceptance](../../internal/runtimeproxy/flower_session_browser_test.go): `REDEVEN_FLOWER_SESSION_ACCEPTANCE=1 go test ./internal/runtimeproxy -run '^TestFlowerSessionBoundBrowserE2E$' -count=1 -v -timeout=6m`. Published Go/browser tunnel, Floe parser and product binding keep one socket/command through 55 s header and 75 s response stalls and SSE silence. Verify cancellation/termination release and oversized body rejection.

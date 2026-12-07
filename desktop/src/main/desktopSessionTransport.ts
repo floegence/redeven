@@ -70,7 +70,7 @@ export function desktopPrivateBridgeRequestHeaders(
   scope: DesktopPrivateBridgeRequestScope = {},
 ): DesktopRequestHeaders {
   requestHeaders = Object.fromEntries(Object.entries(requestHeaders).filter(
-    ([name]) => !['x-redeven-tessiven-source', 'x-redeven-host-access', DESKTOP_PRIVATE_BRIDGE_TOKEN_HEADER.toLowerCase()].includes(name.toLowerCase()),
+    ([name]) => !['x-redeven-tessiven-source', 'x-redeven-host-access', 'x-redeven-bridge-authority', DESKTOP_PRIVATE_BRIDGE_TOKEN_HEADER.toLowerCase()].includes(name.toLowerCase()),
   ));
   if (transport.kind !== 'native_local_bridge' && transport.kind !== 'placement_bridge') {
     return requestHeaders;
@@ -79,6 +79,7 @@ export function desktopPrivateBridgeRequestHeaders(
   if (!token) {
     return requestHeaders;
   }
+  let placementAuthority: string | undefined;
   try {
     const request = new URL(requestURL);
     const allowed = new URL(transport.allowedBaseURL);
@@ -99,6 +100,10 @@ export function desktopPrivateBridgeRequestHeaders(
     if (allowed.protocol !== 'http:' || !privateProtocol || request.hostname !== expectedHostname || request.port !== allowed.port) {
       return requestHeaders;
     }
+    if (transport.kind === 'placement_bridge' && request.host === allowed.host
+        && request.protocol === 'ws:' && request.pathname === '/flowersec/v5/direct') {
+      placementAuthority = allowed.host;
+    }
   } catch {
     return requestHeaders;
   }
@@ -108,6 +113,7 @@ export function desktopPrivateBridgeRequestHeaders(
   ) as DesktopRequestHeaders;
   authorizedHeaders[DESKTOP_PRIVATE_BRIDGE_TOKEN_HEADER] = token;
   const pathname = new URL(requestURL).pathname;
+  if (placementAuthority) authorizedHeaders['X-Redeven-Bridge-Authority'] = placementAuthority;
   if (scope.trustedEnvAppFrame && !scope.webServiceForwardID
       && /^[a-f0-9-]{72}$/.test(scope.tessivenSource ?? '')
       && (pathname === '/api/local/direct/connect_artifact'

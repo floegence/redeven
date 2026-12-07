@@ -3612,6 +3612,7 @@
     "runtimeHostCommandFailedSummary": "Desktop n’a pas pu terminer la commande host pour \"{target}\".",
     "environmentOpenFailedTitle": "Échec de l’ouverture de l’environnement",
     "environmentOpenFailedSummary": "Desktop n’a pas pu ouvrir \"{target}\".",
+    "environmentSessionFailed": "La page de l’environnement a été chargée, mais la session sécurisée avec le moteur d’exécution n’a pas pu être établie.",
     "environmentOpenLocalTransportDetail": "La connexion locale protégée de Desktop n’a pas renvoyé de page d’environnement utilisable.",
     "environmentOpenLocalTransportRecoveryHint": "Redémarrez l’environnement d’exécution, puis réessayez. Vous pouvez laisser le VPN, Tailscale et le logiciel de proxy activés.",
     "workspaceEnginePrepareFailedTitle": "Échec de la préparation du moteur d’espace de travail",

@@ -57,7 +57,7 @@ export type DesktopSessionContextSnapshot = Readonly<{
   document_transport?: 'desktop_private_bridge_v2';
 }>;
 
-export type DesktopSessionAppReadyState = 'access_gate_interactive' | 'runtime_connected';
+export type DesktopSessionAppReadyState = 'access_gate_interactive' | 'runtime_connected' | 'connection_failed';
 
 export type DesktopSessionAppReadyPayload = Readonly<{
   document_generation?: string;

@@ -3608,6 +3608,7 @@
     "runtimeHostCommandFailedSummary": "Desktop 無法完成「{target}」的 host 命令。",
     "environmentOpenFailedTitle": "環境開啟失敗",
     "environmentOpenFailedSummary": "Desktop 無法開啟「{target}」。",
+    "environmentSessionFailed": "環境頁面已載入，但無法與執行階段建立安全連線。",
     "environmentOpenLocalTransportDetail": "Desktop 的受保護本機連線未傳回可用的環境頁面。",
     "environmentOpenLocalTransportRecoveryHint": "請重新啟動執行環境後再試一次。VPN、Tailscale 與代理軟體可維持啟用狀態。",
     "workspaceEnginePrepareFailedTitle": "工作區引擎準備失敗",

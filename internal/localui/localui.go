@@ -48,6 +48,7 @@ const (
 
 	localAccessResumeHeader       = "X-Redeven-Access-Resume"
 	localDesktopBridgeTokenHeader = "X-Redeven-Desktop-Bridge-Token"
+	localBridgeAuthorityHeader    = "X-Redeven-Bridge-Authority"
 
 	localNamespacePublicID = session.LocalEnvironmentNamespace
 	localUserPublicID      = "user_local"
@@ -277,11 +278,17 @@ func (s *Server) HandlerForDesktopBridge() http.Handler {
 		return http.NotFoundHandler()
 	}
 	next := s.handler()
+	var listenerAuthority string
+	if s.desktopBridgeListener != nil {
+		listenerAuthority = s.desktopBridgeListener.Addr().String()
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r == nil {
 			http.Error(w, "invalid Local UI request", http.StatusBadRequest)
 			return
 		}
+		forwarded := r.Header.Values(localBridgeAuthorityHeader)
+		r.Header.Del(localBridgeAuthorityHeader)
 		if origin, ok := desktopPluginWebOrigin(r.Host); ok {
 			s.servePluginWebSurface(w, r, origin)
 			return
@@ -345,7 +352,25 @@ func (s *Server) HandlerForDesktopBridge() http.Handler {
 				http.Error(w, "Flowersec private bridge is unavailable", http.StatusServiceUnavailable)
 				return
 			}
-			s.desktopBridgeDirect.ServeHTTP(w, trustedRequest)
+			handler := s.desktopBridgeDirect
+			if len(forwarded) > 0 {
+				if len(forwarded) != 1 || forwarded[0] != bridgeAuthority || listenerAuthority == "" {
+					http.Error(w, "invalid Desktop bridge binding", http.StatusForbidden)
+					return
+				}
+				var err error
+				handler, err = s.acceptor.PrivateLoopbackHandler(flowersec.PrivateLoopbackHandlerOptions{
+					AuthorizeRequest: isTrustedLocalUIBridge,
+					Forward: &flowersec.PrivateLoopbackForward{
+						BrowserAuthority: bridgeAuthority, ListenerAuthority: listenerAuthority,
+					},
+				})
+				if err != nil {
+					http.Error(w, "invalid Desktop bridge binding", http.StatusForbidden)
+					return
+				}
+			}
+			handler.ServeHTTP(w, trustedRequest)
 			return
 		}
 		next.ServeHTTP(w, trustedRequest)

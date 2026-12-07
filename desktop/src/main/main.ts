@@ -9429,7 +9429,7 @@ function normalizeDesktopSessionAppReadyPayload(value: unknown): DesktopSessionA
     return null;
   }
   const state = String((value as Partial<DesktopSessionAppReadyPayload>).state ?? '').trim();
-  if (state !== 'access_gate_interactive' && state !== 'runtime_connected') {
+  if (state !== 'access_gate_interactive' && state !== 'runtime_connected' && state !== 'connection_failed') {
     return null;
   }
   const rawTimings = (value as Partial<DesktopSessionAppReadyPayload>).timings;
@@ -9550,6 +9550,18 @@ function markSessionAppReady(
   sessionRecord: DesktopSessionRecord,
   payload: DesktopSessionAppReadyPayload,
 ): void {
+  if (payload.state === 'connection_failed') {
+    if (sessionRecord.lifecycle === 'opening' && !sessionRecord.closing) {
+      void sessionRecord.diagnostics.recordLifecycle('session_protocol_failed', 'Env App could not establish its secure Runtime session.');
+      void failOpeningSession(sessionRecord, new DesktopOperationFailureError(desktopOperationFailurePresentation({
+        code: 'environment_open_failed', title: 'Environment Open Failed', titleKey: 'progress.environmentOpenFailedTitle',
+        summary: 'The environment page loaded, but its secure Runtime session could not be established.',
+        summaryKey: 'progress.environmentSessionFailed', targetLabel: sessionRecord.target.label,
+        diagnostics: [{ channel: 'transport', label: 'Transport', text: sessionRecord.transport.kind }],
+      })));
+    }
+    return;
+  }
   if (!sessionRecord.closing && !sessionTransportRecoveryFailed(sessionRecord) && sessionRecord.target.kind === 'gateway_environment') {
     recordGatewayAccessResult(sessionRecord.target.connection_id, sessionRecord.target.gateway_env_id,
       payload.state === 'access_gate_interactive' ? 'runtime_authentication_required' : 'ready');
