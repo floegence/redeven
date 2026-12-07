@@ -17,6 +17,8 @@ Show one outcome at the end of each failed main or child reply. Match recovery b
 
 Inline read and execution retries use status typography and one warm curved arrow. Keep its slot when busy and retain the full touch target. Each action requires authority.
 
+Once the failed process is published, its row owns both current recovery actions and the retained outcome. During reply retry, following readers advance with new output and readers who scroll into history keep their paragraph at its screen position. The local history gate samples both through admission, page publication and first output.
+
 Show only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart the workspace stream.
 
 Before accepted detail, float one error/Retry above the transcript. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) keeps explanations and actions without shifting messages/composer or duplicating notices. Unconfirmed Stop stays separate. Loaded conversations retain live recovery; embedded views omit global navigation. Leaving a read fences completion and keeps Shell drafts without replay.

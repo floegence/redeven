@@ -9614,6 +9614,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const child = childSelection?.childThreadID === threadID ? childSelection : null;
     const selectionSignal = child && subagentDetailReadController
       ? AbortSignal.any([navigationReadController.signal, subagentDetailReadController.signal]) : navigationReadController.signal;
+    let releaseTailExtent: (() => void) | undefined;
     const stillTargeted = () => !surfaceDisposed && requestEpoch === liveTransport.connectionEpoch()
         && selectionSequence === threadLoadSequence
         && (child ? activeSubagentDetail()?.childThreadID === threadID && activeSubagentDetail()?.parentThreadID === child.parentThreadID && activeSubagentDetail()?.generation === child.generation
@@ -9640,12 +9641,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           && targetThread()?.current_execution?.run_id === current.current_execution?.run_id, false);
         return;
       }
+      releaseTailExtent = (child ? subagentDetailScroll : transcriptScroll).retainTailExtent();
       await withFlowerRequestDeadline(() => props.adapter.retryThread(threadID), copy().settings.dialog.catalog.retryTimedOut, selectionSignal);
       if (!stillTargeted()) return;
       if (child) {
         await refreshActiveSubagentDetail();
       } else await requestThreadDetail(threadID, 'user_action', true, true);
     } catch (error) {
+      releaseTailExtent?.();
       if (selectionSignal.aborted) return;
       reportThreadDetailDiagnostic(threadID, 'request_or_mapping', 'user_action', error);
       if (stillTargeted()) notifyThreadActionError(getErrorMessage(error));
@@ -14636,9 +14639,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </FlowerKeyedList>;
     };
     const remainingTail = createMemo(() => tail().slice(projection()?.entries.length ?? 0));
-    const failureNoticeExecution = createMemo(() => {
+    const failureNotice = createMemo(() => {
       const current = thread();
-      if (current?.current_execution && remainingTail().some(entry => entry.type === 'error' && runErrorNoticeVisible(current, entry.error))) return current.current_execution;
+      const entry = remainingTail().find(entry => entry.type === 'error');
+      if (current?.current_execution && entry && runErrorNoticeVisible(current, entry.error)) return { execution: current.current_execution, entry };
+    });
+    const publishedFailure = createMemo(() => {
+      const notice = failureNotice(), owner = session.current();
+      if (!notice || !owner || owner.threadID !== thread()?.thread_id) return;
+      const { turn_id, run_id } = notice.execution;
+      if (rootRows()?.some(node => node.key.kind === 'process' && node.turn_id === turn_id && node.run_id === run_id)) {
+        return { turn_id, run_id, entry: notice.entry, render: () => runErrorNotice(notice.entry.error, thread) };
+      }
+    });
+    const unpublishedTail = createMemo(() => {
+      const published = publishedFailure();
+      return published ? remainingTail().filter(entry => entry !== published.entry) : remainingTail();
     });
     const followsEmptyProcess = createMemo(() => {
       session.revision();
@@ -14722,12 +14738,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           const current = projection();
           if (current?.entries.length) return { parent: current.parent, previewIDs: [...draftHeadings().keys()], heading: draftHeading, body: draftBody };
         });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} failureNoticeExecution={thread()?.thread_id === owner.threadID ? failureNoticeExecution() : undefined} activeRows={projection()?.rows} activeCounts={activeCounts} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} activeRows={projection()?.rows} activeCounts={activeCounts} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
-      <FlowerTurnTimeline entries={remainingTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
+      <FlowerTurnTimeline entries={unpublishedTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
         runtimeID={props.adapter.runtime.runtime_id} choices={turnDisclosureChoices} reducedMotion={reducedMotionPreferred} scroll={scroll} clock={activityClockNow}
-        copy={copy().chat.turnProcess} visible={visible} liveConfirmed={livePresentationConfirmed} failureNoticeVisible={!!failureNoticeExecution()}
+        copy={copy().chat.turnProcess} visible={visible} liveConfirmed={livePresentationConfirmed} failureNoticeVisible={!!failureNotice()}
         receipt={child ? subagentTimelineReceipt() : selectedTimelineReceipt()} errorStatusLabel={copy().chat.toolStatuses.error}
         renderError={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(thread()!.thread_id, turnID, runID, label))}
         renderEntry={(entry, shown) => timelineEntry(entry, scroll, thread, media, shown, events)} />

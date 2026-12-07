@@ -16,4 +16,5 @@ ui_pkg_run_pnpm run test:browser -- \
   src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx \
   src/ui/FlowerSurface.readingSequence.browser.test.tsx \
   src/ui/FlowerSurface.pagedSend.browser.test.tsx \
+  src/ui/FlowerSurface.pagedRetry.browser.test.tsx \
   src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx

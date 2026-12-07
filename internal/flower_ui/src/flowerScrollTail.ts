@@ -14,6 +14,7 @@ export type FlowerScrollTailController = Readonly<{
   followingLatest: Accessor<boolean>;
   viewport: () => HTMLDivElement | undefined;
   preserveLayoutAnchor: (title?: HTMLElement) => void;
+  retainTailExtent: () => (() => void) | undefined;
   activateReading: (title: HTMLElement) => void;
   beginAutomaticFold: (moving?: () => boolean) => void;
   restoreReadingAnchor: (title: HTMLElement, screenTop: number, range?: 'content') => void;
@@ -71,6 +72,11 @@ export function createFlowerScrollTailController(
   let knownScrollHeight = 0;
   let knownViewportHeight = 0;
   let readingTailSpace = 0;
+  let retainedTail: { content: HTMLElement; viewportWidth: number; scrollHeight: number } | undefined;
+  const releaseTailExtent = () => {
+    retainedTail?.content.style.removeProperty('min-block-size');
+    retainedTail = undefined;
+  };
   // Only the part of an upward wheel clamped by the loaded history edge.
   // Prepending restores the anchor first, then spends this input distance.
   let pendingHistoryWheel = 0;
@@ -266,6 +272,13 @@ export function createFlowerScrollTailController(
   const stopFollowing = () => {
     clearAutomaticFold();
     setFollowingLatest(false);
+    if (retainedTail && node) {
+      const top = node.scrollTop;
+      captureReadingAnchor();
+      releaseTailExtent();
+      preserveReadingRange(top);
+      if (node.scrollTop !== top) setScrollTop(node, top);
+    }
     userInterruptionRevision += 1;
     cancelScheduledScroll();
     cancelSmoothScroll();
@@ -351,6 +364,7 @@ export function createFlowerScrollTailController(
     if (notify) layoutNotificationPending = false;
     const target = node;
     if (!target) return;
+    if (retainedTail && (target.clientWidth !== retainedTail.viewportWidth || target.scrollHeight > retainedTail.scrollHeight)) releaseTailExtent();
     if (options.preparing?.()) { clearAutomaticFold(); setReadingTailSpace(0); }
     if (gesture() && !gesture()!.target.isConnected) finishGesture();
     const scrollTop = target.scrollTop;
@@ -454,6 +468,7 @@ export function createFlowerScrollTailController(
   };
   const scrollToBottom = (scrollOptions: Readonly<{ smooth?: boolean }> = {}) => {
     if (!node || !(options.canFollowLatest?.() ?? true)) return;
+    releaseTailExtent();
     startFollowing();
     if (scrollOptions.smooth && !options.reducedMotionPreferred()) {
       pendingScroll = scrollOptions;
@@ -723,6 +738,7 @@ export function createFlowerScrollTailController(
     disclosure[action](title);
   };
   const bind = (nextNode: HTMLDivElement | undefined) => {
+    releaseTailExtent();
     disconnect?.();
     clearHistoryWheel();
     finishGesture();
@@ -891,6 +907,15 @@ export function createFlowerScrollTailController(
       scheduleLayout();
     },
     preserveLayoutAnchor,
+    retainTailExtent: () => {
+      const content = node?.firstElementChild;
+      if (!node || !followingLatest() || !(content instanceof HTMLElement) || !node.scrollTop) return;
+      releaseTailExtent();
+      const retention = { content, viewportWidth: node.clientWidth, scrollHeight: node.scrollHeight };
+      retainedTail = retention;
+      content.style.minBlockSize = `${content.getBoundingClientRect().height}px`;
+      return () => { if (retainedTail === retention) releaseTailExtent(); };
+    },
     activateReading: (title) => {
       if (!node?.contains(title)) return;
       clearHistoryWheel();
@@ -926,7 +951,7 @@ export function createFlowerScrollTailController(
     finishDisclosure: title => handleDisclosure(title, 'finishDisclosure'),
     releaseDisclosure: title => handleDisclosure(title, 'releaseDisclosure'),
     userInterruptionRevision: () => userInterruptionRevision,
-    startFollowing,
+    startFollowing: () => { releaseTailExtent(); startFollowing(); },
     stopFollowing,
     onScroll,
     onWheel,
@@ -943,6 +968,7 @@ export function createFlowerScrollTailController(
     scheduleTailScroll,
     scrollToBottom,
     dispose: () => {
+      releaseTailExtent();
       clearAutomaticFold();
       disconnect?.();
       setGesture(undefined);

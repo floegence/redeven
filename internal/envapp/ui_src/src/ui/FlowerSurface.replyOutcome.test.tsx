@@ -21,7 +21,8 @@ it('keeps one reply outcome when its published process is opened and folded', as
   if (header.getAttribute('aria-expanded') !== 'true') header.click();
   await waitFor(() => header.getAttribute('aria-expanded') === 'true');
   const outcome = root.querySelector('.flower-run-error')!;
-  expect(root.querySelector('[data-flower-reading-node] .flower-turn-error-trigger')).toBeNull();
+  expect(root.querySelector('[data-flower-turn-id="turn"] .flower-reply-outcome')).toBe(outcome);
+  expect(root.querySelectorAll('.flower-reply-outcome')).toHaveLength(1);
   header.click();
   expect(root.querySelector('.flower-run-error')).toBe(outcome);
   expect(loadTurnError).not.toHaveBeenCalled();

@@ -22690,15 +22690,15 @@
         "title": "Flower failure recovery",
         "type": "UI Contract"
       },
-      "body_length": 2755,
+      "body_length": 3096,
       "summary": "Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no replay. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correction before a question or Activity can appear.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Correct within the running turn. On typed exhaustion, localized Retry/Configure explains that rejected calls did not execute. Retain confirmed results; keep internal validation out of the transcript.\n\nShow one outcome at the end of each failed main or child reply. Match recovery by published thread, turn and run. Place permitted actions and a details button beside the status text. One dialog reads current or historical evidence on demand, keeps the reading position and restores focus on close. Offer read-only reload if the read fails. For service and generic request failures, put provider configuration in details. Classify typed transient failures in successful HTTP streams as service errors. Inspect uncertain effects without replay. [Historical outcomes](flower-turn-process-disclosure.md#outcome) survive continuation.\n\nInline read and execution retries use status typography and one warm curved arrow. Keep its slot when busy and retain the full touch target. Each action requires authority.\n\nShow only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart the workspace stream.\n\nBefore accepted detail, float one error/Retry above the transcript. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) keeps explanations and actions without shifting messages/composer or duplicating notices. Unconfirmed Stop stays separate. Loaded conversations retain live recovery; embedded views omit global navigation. Leaving a read fences completion and keeps Shell drafts without replay.\n\nFull child reports bypass preview limits, not provider budget. Canonical Retry reuses confirmed complete reports without dispatch. [Compatibility](../ai/flower-upgrade-compatibility.md) owns migration evidence; UI pins no schema.",
-          "char_count": 1913
+          "body": "Correct within the running turn. On typed exhaustion, localized Retry/Configure explains that rejected calls did not execute. Retain confirmed results; keep internal validation out of the transcript.\n\nShow one outcome at the end of each failed main or child reply. Match recovery by published thread, turn and run. Place permitted actions and a details button beside the status text. One dialog reads current or historical evidence on demand, keeps the reading position and restores focus on close. Offer read-only reload if the read fails. For service and generic request failures, put provider configuration in details. Classify typed transient failures in successful HTTP streams as service errors. Inspect uncertain effects without replay. [Historical outcomes](flower-turn-process-disclosure.md#outcome) survive continuation.\n\nInline read and execution retries use status typography and one warm curved arrow. Keep its slot when busy and retain the full touch target. Each action requires authority.\n\nOnce the failed process is published, its row owns both current recovery actions and the retained outcome. During reply retry, following readers advance with new output and readers who scroll into history keep their paragraph at its screen position. The local history gate samples both through admission, page publication and first output.\n\nShow only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart the workspace stream.\n\nBefore accepted detail, float one error/Retry above the transcript. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) keeps explanations and actions without shifting messages/composer or duplicating notices. Unconfirmed Stop stays separate. Loaded conversations retain live recovery; embedded views omit global navigation. Leaving a read fences completion and keeps Shell drafts without replay.\n\nFull child reports bypass preview limits, not provider budget. Canonical Retry reuses confirmed complete reports without dispatch. [Compatibility](../ai/flower-upgrade-compatibility.md) owns migration evidence; UI pins no schema.",
+          "char_count": 2254
         },
         {
           "id": "boundaries",
@@ -26521,5 +26521,5 @@
       ]
     }
   ],
-  "source_sha256": "4b190bc4c734eda607ddca7815439a5653fcd628c84d075e62402c15a6887717"
+  "source_sha256": "0a417ea78013bbb8015fe9556b179e3d34e95dfd6b8f3131508371060b080462"
 }

@@ -14,7 +14,7 @@ type Props = Readonly<{
   document: Document;
   revision: Accessor<number>;
   activeExecution?: Readonly<{ turn_id: string; run_id: string }>;
-  failureNoticeExecution?: Readonly<{ turn_id: string; run_id: string }>;
+  currentFailure?: Readonly<{ turn_id: string; run_id: string; render: () => JSX.Element }>;
   scroll: FlowerScrollTailController;
   copy: FlowerSurfaceCopy['chat'];
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
@@ -157,8 +157,8 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
         if (facts?.ended_at) return props.copy.turnProcess.timingDetail(duration(facts.work_duration_ms), duration(facts.waiting_ms));
       };
       const currentFailure = () => {
-        const notice = props.failureNoticeExecution;
-        return !!notice && notice.turn_id === row().turn_id && notice.run_id === row().run_id;
+        const notice = props.currentFailure;
+        if (!sequence && notice && notice.turn_id === row().turn_id && notice.run_id === row().run_id) return notice;
       };
       const counts = createMemo(() => props.activeCounts?.(row()) ?? row());
       const label = createMemo(() => {
@@ -252,8 +252,10 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
             <Show when={drafts() && (props.revision(), !props.document.hasMore(row().parts?.at(-1)?.key ?? key, 'after')) && drafts()}>{draft => draft().body()}</Show>
           </Show>
         </div>
-        <Show when={turn()?.has_failure && !currentFailure() && props.renderFailure}>{renderFailure => renderFailure()(row().turn_id!, turn()!.run_id,
-          turn()!.outcome === 'failed' ? props.copy.runErrorTitle : props.copy.turnProcess.interrupted)}</Show>
+        <Show when={currentFailure()} fallback={
+          <Show when={turn()?.has_failure && props.renderFailure}>{renderFailure => renderFailure()(row().turn_id!, turn()!.run_id,
+            turn()!.outcome === 'failed' ? props.copy.runErrorTitle : props.copy.turnProcess.interrupted)}</Show>
+        }>{notice => notice().render()}</Show>
       </div>;
 
       function childRows(node: Accessor<ReadingNode>) {

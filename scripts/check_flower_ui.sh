@@ -226,6 +226,7 @@ main() {
         src/ui/FlowerSurface.continuousHistory.browser.test.tsx
         src/ui/FlowerSurface.sendLatest.browser.test.tsx
         src/ui/FlowerSurface.pagedSend.browser.test.tsx
+        src/ui/FlowerSurface.pagedRetry.browser.test.tsx
         src/ui/FlowerSurface.assistantPublication.browser.test.tsx
         src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx
         src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx
