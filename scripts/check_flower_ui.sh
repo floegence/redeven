@@ -240,6 +240,7 @@ main() {
         src/ui/FlowerSurface.goal.browser.test.tsx
         src/ui/FlowerSurface.turnProcess.browser.test.tsx
         src/ui/FlowerSurface.liveProcessSpacing.browser.test.tsx
+        src/ui/FlowerSurface.readingSequence.browser.test.tsx
         src/ui/FlowerTurnHeader.browser.test.tsx
         src/ui/FlowerSurface.thinkingDisclosure.browser.test.tsx
         src/ui/FlowerMarkdown.streamingStability.browser.test.tsx

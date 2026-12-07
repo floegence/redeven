@@ -7,6 +7,7 @@ import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
+import { readingActivityGroups, readingProcessTail } from './flowerReadingActivityGroups';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerPathPickerMenu, type FlowerPathPicker } from './composer/flowerPathPickerMenu';
 import { FlowerGlobalRules } from './settings/FlowerGlobalRules';
@@ -12968,7 +12969,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>
   );
 
-  const argumentPreviewRow = (block: Accessor<FlowerToolCallPreviewBlock>) => {
+  const argumentPreviewHeading = (block: Accessor<FlowerToolCallPreviewBlock>) => {
     const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={block().call.name} running={livePresentationConfirmed()} reducedMotion={reducedMotionPreferred()} /></span>;
     const Title = () => {
       const reveal = useFlowerActivityTitleReveal(() => flowerToolCallPreviewIdentity(block().call));
@@ -12977,15 +12978,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Show when={block().call.preview?.display_name}>{name => <span class="flower-activity-inline-title-target" title={name()}>{name()}</span>}</Show>
       </span>;
     };
+    return <><FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
+      <span class="flower-activity-inline-copy"><FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
+        <FlowerSequenceHeadingPart>{changeStats(() => block().call.preview ?? undefined, () => true)}</FlowerSequenceHeadingPart></span></>;
+  };
+
+  const argumentPreviewRow = (block: Accessor<FlowerToolCallPreviewBlock>) => {
     return (
       <div class="flower-activity-inline-row flower-activity-inline-row-generating" data-flower-tool-call-id={block().call.call_id} data-flower-argument-generation="true" data-flower-activity-active={livePresentationConfirmed() ? 'true' : undefined}>
         <div class="flower-activity-inline-line">
           <div class="flower-activity-inline-button flower-activity-inline-button-static">
-            <FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
-            <span class="flower-activity-inline-copy">
-              <FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
-              <FlowerSequenceHeadingPart>{changeStats(() => block().call.preview ?? undefined, () => true)}</FlowerSequenceHeadingPart>
-            </span>
+            {argumentPreviewHeading(block)}
           </div>
         </div>
       </div>
@@ -14416,44 +14419,47 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       } else priorDraft = undefined;
       return entries;
     });
-    const thinkingOwner = createMemo(() => {
+    const activeGroups = createMemo(() => {
       session.revision();
       const owner = session.current(), process = activeProcess();
       if (!owner || !process) return;
-      const entries: Extract<FlowerTimelineEntry, { type: 'message' }>[] = [];
-      for (const entry of tail()) {
-        if (entry.type !== 'message' || entry.message.thread_id !== owner.threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id
-          || !entry.blocks.length || !entry.blocks.every(block => block.type === 'content' && block.block_type === 'thinking')) break;
-        entries.push(entry);
-      }
-      if (!entries.length) return;
-      const last = owner.document.rows(process.key).at(-1);
-      const parent = last?.key.kind === 'sequence' && !owner.document.hasMore(process.key, 'after') ? last.key : process.key;
-      return { entries, parent };
+      return readingActivityGroups(owner.document.rows(process.key));
     });
-    const latestThinking = () => thinkingOwner()?.entries.at(-1)?.message;
-    const thinkingHeading = () => {
-        const active = () => latestThinking()?.live && livePresentationConfirmed();
+    const projection = createMemo(() => {
+      session.revision();
+      const owner = session.current(), process = activeProcess(), rows = activeGroups();
+      if (owner && process && rows) return readingProcessTail(rows, process, owner.threadID, tail(), !owner.document.hasMore(process.key, 'after'));
+    });
+    const thinkingHeading = (message: Accessor<FlowerChatMessage>) => {
+        const active = () => message().live && livePresentationConfirmed();
         const duration = () => {
-          const timing = latestThinking()?.thinking_timing;
+          const timing = message().thinking_timing;
           if (timing && (timing.ended_at_ms || active())) return formatActivityDuration((timing.ended_at_ms ?? activityClockNow()) - timing.started_at_ms);
         };
         return <><span class="flower-activity-inline-icon" data-flower-thinking-active={active()}><FlowerThinkingIcon /></span>
           <span class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{active() ? copy().chat.thinkingActiveLabel : copy().chat.thinkingLabel}</span>
           <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
     };
-    const thinkingBody = () => <FlowerKeyedList scope={thread()?.thread_id} each={thinkingOwner()?.entries ?? []} identity={entry => entry.message.id}>{entry =>
-      <div data-flower-reading-activity="" data-flower-reading-draft={entry().message.id}>{timelineEntry(entry, scroll, thread, media, visible, events)}</div>}
-    </FlowerKeyedList>;
-    const thinkingTail = createMemo(() => {
-      const owner = thinkingOwner(), latest = latestThinking();
-      if (owner && latest) return { parent: owner.parent, previewID: latest.id, heading: thinkingHeading, body: thinkingBody };
-    });
-    const remainingTail = createMemo(() => thinkingOwner() ? tail().slice(thinkingOwner()!.entries.length) : tail());
+    const draftBody = () => {
+      const entries = createMemo(() => {
+        session.revision();
+        const current = projection(), document = session.current()?.document;
+        if (!current || !document) return [];
+        const last = current.rows.at(-1);
+        const parts = current.parent.kind === 'sequence' && last ? last.parts ?? [last] : current.rows;
+        const published = new Set(parts.flatMap(part => part.key.kind === 'sequence'
+          ? document.rows(part.key).map(member => member.key.id) : [part.key.id]));
+        return current.entries.filter(entry => !published.has(entry.message.id));
+      });
+      return <FlowerKeyedList scope={thread()?.thread_id} each={entries()} identity={entry => entry.key}>{entry =>
+        <div data-flower-reading-activity="" data-flower-reading-draft={entry().message.id}>{timelineEntry(entry, scroll, thread, media, visible, events)}</div>}
+      </FlowerKeyedList>;
+    };
+    const remainingTail = createMemo(() => tail().slice(projection()?.entries.length ?? 0));
     const followsEmptyProcess = createMemo(() => {
       session.revision();
       const process = activeProcess(), first = remainingTail()[0], document = session.current()?.document;
-      return process && document?.expanded(process.key) && !document.rows(process.key).length && !thinkingOwner() && first?.type === 'message'
+      return process && document?.expanded(process.key) && !activeGroups()?.length && !projection()?.entries.length && first?.type === 'message'
         && first.message.turn_id === process.turn_id && first.message.run_id === process.run_id;
     });
     return <div class="flower-transcript-flow" data-flower-process-continuation={followsEmptyProcess() || undefined}>
@@ -14486,20 +14492,49 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction, signal => {
           requestReadingText({threadID: owner.threadID, parent, node, document: owner.document}, direction, signal, 'visible');
         });
-        const renderToolPreview = (heading: Accessor<ReadingToolPreview>) => {
-          const presented = createMemo(() => presentTool(readingToolHeading(heading().item_id, heading()), child ? [] : selectedSubagentSummaries() ?? []));
+        const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => {
+          const presented = createMemo(() => presentTool(heading(), child ? [] : selectedSubagentSummaries() ?? []));
           const active = () => heading().status === 'running' && livePresentationConfirmed();
           const webOperation = () => { const title = presented().title; return title.kind === 'web_search' ? title.operation : undefined; };
           const duration = () => {
             const { started_at_unix_ms: start, ended_at_unix_ms: end } = heading();
             if (start && (end || active())) return formatActivityDuration((end || activityClockNow()) - start);
           };
-          return <><span class="flower-activity-inline-icon"><FlowerToolIcon toolName={heading().name} webOperation={webOperation()} running={active()} reducedMotion={reducedMotionPreferred()} /></span>
+          return <><span class="flower-activity-inline-icon"><FlowerToolIcon toolName={heading().tool_name} webOperation={webOperation()} running={active()} reducedMotion={reducedMotionPreferred()} /></span>
             <span ref={element => bindTitle(element, () => heading().item_id)} class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{activityTitle(presented().title, presented().fileVerbLabel)}</span>
             {changeStats(() => presented().changeStats, active)}
             <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
         };
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} thinkingTail={thinkingTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
+        const renderToolPreview = (heading: Accessor<ReadingToolPreview>) => renderToolHeading(createMemo(() => {
+          const tool = heading();
+          return { ...readingToolHeading(tool.item_id, tool), started_at_unix_ms: tool.started_at_unix_ms, ended_at_unix_ms: tool.ended_at_unix_ms };
+        }));
+        type DraftHeading = { thought?: FlowerChatMessage; preview?: FlowerToolCallPreviewBlock; tool?: FlowerActivityItem };
+        const draftHeadings = createMemo(() => {
+          const result = new Map<string, DraftHeading>();
+          let recent: FlowerActivityItem | undefined, thought: FlowerChatMessage | undefined;
+          for (const entry of projection()?.entries ?? []) for (const block of entry.blocks) {
+            if (block.type === 'content' && block.block_type === 'thinking') thought = entry.message;
+            if (block.type === 'tool_preview') result.set(entry.message.id, { preview: block.block });
+            if (block.type === 'activity') for (const item of block.block.items) {
+              if (item.status === 'pending' || item.status === 'running' || item.status === 'waiting') result.set(item.item_id, { tool: item });
+              recent = item;
+            }
+          }
+          if (thought) result.set(thought.id, { thought });
+          if (!result.size && recent) result.set(recent.item_id, { tool: recent });
+          return result;
+        });
+        const draftHeading = (id: string) => {
+          const heading = () => draftHeadings().get(id);
+          return <Switch><Match when={heading()?.thought}>{thinkingHeading}</Match>
+            <Match when={heading()?.preview}>{argumentPreviewHeading}</Match><Match when={heading()?.tool}>{renderToolHeading}</Match></Switch>;
+        };
+        const draftTail = createMemo(() => {
+          const current = projection();
+          if (current?.entries.length) return { parent: current.parent, previewIDs: [...draftHeadings().keys()], heading: draftHeading, body: draftBody };
+        });
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} activeRows={projection()?.rows} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <FlowerTurnTimeline entries={remainingTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}

@@ -1,4 +1,6 @@
 import type { ReadingNode } from './flowerReadingDocument';
+import type { FlowerTimelineEntry } from './flowerTimelineProjection';
+import { isFlowerSequenceMessage } from './flowerToolSequences';
 
 export type ReadingDisplayNode = ReadingNode & { parts?: readonly ReadingNode[] };
 
@@ -6,12 +8,19 @@ const appliedGoal = (node: ReadingNode) => node.tool?.goal?.operation === 'set' 
 const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || node.item?.kind === 'thinking' || appliedGoal(node)
   || node.tool && (node.tool.status === 'success' || node.tool.status === 'running' || node.tool.status === 'error') && ((node.tool.facts ?? 0) & ~2) === 0;
 
+export function blankAssistant(node: ReadingNode) {
+  const item = node.item;
+  return item?.kind === 'assistant' && !item.final && !item.body && !node.textRange && !item.text?.trim()
+    && !item.deferred && !item.attachments?.length && !item.sources?.length && !item.references?.length
+    && !item.context?.length && !item.rule_sources?.length && !item.interaction && !item.goal && !item.steering;
+}
+
 export function readingActivityGroups(rows: readonly ReadingNode[]): readonly ReadingDisplayNode[] {
-  if (!rows.some(row => appliedGoal(row) || row.item?.source_tool_item_id)) return rows;
+  if (!rows.some(row => appliedGoal(row) || row.item?.source_tool_item_id || blankAssistant(row))) return rows;
   const result: ReadingDisplayNode[] = [];
-  let parts: ReadingNode[] = [], turn: string | undefined, run: string | undefined, connected = false;
+  let parts: ReadingNode[] = [], turn: string | undefined, run: string | undefined, bridge = false;
   function flush() {
-    if (connected && parts.length > 1) {
+    if (parts.length > 1 && parts.some(part => part.tool || part.key.kind === 'sequence')) {
       const first = parts[0];
       const sequence = parts.find(part => part.key.kind === 'sequence');
       const running = parts.flatMap(part => part.tool?.status === 'running' ? [{ ...part.tool, item_id: part.key.id }] : part.sequence_previews?.filter(tool => tool.status === 'running') ?? []);
@@ -19,15 +28,36 @@ export function readingActivityGroups(rows: readonly ReadingNode[]): readonly Re
         tool_count: parts.reduce((sum, part) => sum + (part.tool_count ?? Number(Boolean(part.tool))), 0),
         failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : parts.at(-1)?.sequence_previews });
     } else result.push(...parts);
-    parts = []; connected = false;
+    parts = []; bridge = false;
   }
   for (const row of rows) {
     if (row.turn_id !== turn || row.run_id !== run) flush();
     turn = row.turn_id; run = row.run_id;
-    if (row.item?.source_tool_item_id) { connected = true; continue; }
-    if (turn && run && sequenceable(row)) { parts.push(row); connected ||= Boolean(appliedGoal(row)); }
-    else { flush(); result.push(row); }
+    if (row.item?.source_tool_item_id || blankAssistant(row)) { bridge = true; continue; }
+    if (!turn || !run || !sequenceable(row)) { flush(); result.push(row); continue; }
+    const goal = Boolean(appliedGoal(row));
+    if (!bridge && !goal) flush();
+    parts.push(row);
+    bridge = goal;
   }
   flush();
   return result;
+}
+
+export function readingProcessTail(rows: readonly ReadingDisplayNode[], process: ReadingNode, threadID: string, tail: readonly FlowerTimelineEntry[], atEnd: boolean) {
+  const last = rows.at(-1);
+  const adjacent = atEnd && last && last.turn_id === process.turn_id && last.run_id === process.run_id && sequenceable(last) ? last : undefined;
+  const entries: Extract<FlowerTimelineEntry, { type: 'message' }>[] = [];
+  for (const entry of tail) {
+    if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) break;
+    if (!isFlowerSequenceMessage(entry)) break;
+    if (!adjacent && !entry.blocks.every(block => block.type === 'content' && block.block_type === 'thinking')) break;
+    entries.push(entry);
+  }
+  if (adjacent && entries.length && (adjacent.key.kind === 'sequence' || adjacent.tool || entries.some(entry => entry.blocks.some(block => block.type !== 'content')))) {
+    const key = adjacent.key.kind === 'sequence' ? adjacent.key : { kind: 'sequence' as const, id: adjacent.key.id };
+    const display = key === adjacent.key ? rows : [...rows.slice(0, -1), { ...adjacent, key, item: undefined, tool: undefined, parts: [adjacent], tool_count: Number(Boolean(adjacent.tool)) }];
+    return { rows: display, entries, parent: key };
+  }
+  return { rows, entries, parent: process.key };
 }

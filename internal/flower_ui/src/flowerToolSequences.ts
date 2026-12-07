@@ -169,6 +169,11 @@ function messageSequenceTokens(entry: MessageEntry,
   return tokens;
 }
 
+export function isFlowerSequenceMessage(entry: MessageEntry): boolean {
+  const tokens = messageSequenceTokens(entry);
+  return tokens.length > 0 && tokens.every(token => token && 'kind' in token);
+}
+
 // Presentation only: source entries and canonical execution facts are never changed.
 export function projectFlowerToolSequences(
   entries: readonly FlowerTimelineEntry[],
