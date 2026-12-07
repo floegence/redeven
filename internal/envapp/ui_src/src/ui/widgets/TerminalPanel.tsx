@@ -119,6 +119,7 @@ import {
   type TerminalForegroundPresentation,
 } from '../services/terminalForegroundPresentation';
 import {
+  FLOATING_CONTEXT_MENU_WIDTH_PX,
   FloatingContextMenu,
   type FloatingContextMenuDismissReason,
   type FloatingContextMenuItem,
@@ -1074,6 +1075,14 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const [searchState, setSearchState] = createSignal<'idle' | 'searching' | 'ready' | 'error'>('idle');
   const [panelHasFocus, setPanelHasFocus] = createSignal(false);
   const [agentHomePathAbs, setAgentHomePathAbs] = createSignal('');
+  const [vacancyMenu, setVacancyMenu] = createSignal<{
+    slotId: string;
+    viewId: string;
+    environment: string;
+    anchor: HTMLElement;
+    x: number;
+    y: number;
+  } | null>(null);
   const [terminalAskMenu, setTerminalAskMenu] = createSignal<{
     x: number;
     y: number;
@@ -1747,6 +1756,25 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return false;
   };
   const canSplitPane = (id: string) => splittablePanes().has(id) && (Boolean(workspace.activeViewId()) || canAddView());
+  const vacancySplitDisabled = (id: string) => splitUnavailable() || !canSplitPane(id) || optimisticClosingSessionIds().has(id);
+  const openVacancyMenu = (slotId: string, anchor: HTMLElement, x: number, y: number) => {
+    const viewId = workspace.activeViewId();
+    if (!viewId || !workspace.vacantPaneIds().includes(slotId)) return;
+    setVacancyMenu({ slotId, viewId, environment: env.env_id(), anchor, x, y });
+  };
+  createEffect(() => {
+    const menu = vacancyMenu();
+    if (menu && (!terminalFocusOwner() || menu.environment !== env.env_id() || menu.viewId !== workspace.activeViewId()
+      || !workspace.vacantPaneIds().includes(menu.slotId))) setVacancyMenu(null);
+  });
+  const vacancySplitButton = (slotId: string) => <Button variant="ghost" size="sm" class={compactPanes() ? 'h-11 w-11 p-0' : 'h-6 w-6 p-0'}
+    data-terminal-vacancy-split={slotId} aria-label={i18n.t('terminalWorkspace.split')} title={i18n.t('terminalWorkspace.split')}
+    aria-haspopup="menu" aria-expanded={vacancyMenu()?.slotId === slotId} disabled={vacancySplitDisabled(slotId)}
+    onClick={event => {
+      if (vacancyMenu()?.slotId === slotId) { setVacancyMenu(null); return; }
+      const rect = event.currentTarget.getBoundingClientRect();
+      openVacancyMenu(slotId, event.currentTarget, rect.right - FLOATING_CONTEXT_MENU_WIDTH_PX, rect.bottom);
+    }}><Columns2 class="h-3.5 w-3.5" /></Button>;
   const missingPaneLabel = () => {
     if (!connected()) return i18n.t('terminal.reconnecting');
     if (!sessionsHydrated()) return i18n.t('terminal.loadingSessions');
@@ -1754,7 +1782,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
   const closeUnavailable = (id: string) => !connected() || optimisticClosingSessionIds().has(id) || terminalCatalog?.viewCatalog.closingSessions().has(id) || terminalCatalog?.viewCatalog.pendingSessionIds().has(id);
   const vacancyRemoveButton = (slotId: string) => <Show when={workspace.displayedLayout()?.type === 'split'}>
-    <Button size="sm" variant="ghost" class={isMobileLayout() ? 'absolute right-1 top-1 h-11 w-11 p-0' : 'h-6 w-6 shrink-0 p-0'}
+    <Button size="sm" variant="ghost" class={compactPanes() ? 'h-11 w-11 p-0' : 'h-6 w-6 shrink-0 p-0'}
       aria-label={i18n.t('terminalWorkspace.closePane')} title={i18n.t('terminalWorkspace.closePane')}
       disabled={splitUnavailable() || !sessionsHydrated() || optimisticClosingSessionIds().has(slotId)}
       onClick={() => workspace.removeVacancy(slotId)}><X class="h-3.5 w-3.5" /></Button>
@@ -2620,7 +2648,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const shouldAutoFocus = () => {
     return ownsTerminalAttachment() && shouldRestoreTerminalFocus()
-      && !untrack(() => editingView() || viewMenuEl() || terminalAskMenu() || terminalSidebarMenu());
+      && !untrack(() => editingView() || viewMenuEl() || terminalAskMenu() || terminalSidebarMenu() || vacancyMenu());
   };
 
   const blurActiveElement = () => {
@@ -2740,6 +2768,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     if (!props.widgetId || !size || tree?.type !== 'split') return false;
     return [...measureSplitWorkspace(tree).panes.values()].some(pane => size.width * pane.width / 100 < 240 || size.height * pane.height / 100 < 100);
   });
+  const showPaneHeaders = () => !compactPanes() && !(workspace.displayedLayout()?.type === 'pane' && workspace.vacantPaneIds().length > 0);
   const externalResults = createMemo(() => {
     const query = sessionFilterQuery().trim().toLocaleLowerCase();
     if (!query || !props.widgetId || !terminalCatalog?.viewCatalog.ready()) return [];
@@ -4227,8 +4256,20 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     });
   };
 
+  function vacancyMenuTrigger(target: EventTarget | null) {
+    if (!(target instanceof Element) || target.closest('[role="menu"]')) return null;
+    return target.closest('[data-floe-split-pane]')?.querySelector<HTMLButtonElement>('[data-terminal-vacancy-split]');
+  }
+
   function handleTerminalContextMenuCapture(event: MouseEvent) {
     if (!connected()) return;
+    const trigger = vacancyMenuTrigger(event.target);
+    if (trigger) {
+      event.preventDefault();
+      event.stopPropagation();
+      openVacancyMenu(trigger.dataset.terminalVacancySplit!, trigger, event.clientX, event.clientY);
+      return;
+    }
     if (!isTerminalSurfaceContextMenuEvent(event)) return;
     openTerminalAskMenu(event);
   }
@@ -4240,6 +4281,13 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const shiftF10 = event.key === 'F10'
       && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
     if (!contextMenuKey && !shiftF10) return;
+    const trigger = vacancyMenuTrigger(event.target);
+    if (trigger) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && !trigger.disabled) trigger.click();
+      return;
+    }
     if (!isTerminalSurfaceContextMenuEvent(event)) return;
 
     const surfaceContext = resolveTerminalSurfaceContext(event.target);
@@ -5405,13 +5453,14 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                   <SplitWorkspace
                     itemIds={sessionPanelIds()} layout={workspace.displayedLayout()} activeId={workspace.activePaneId() ?? activeDisplaySessionId()}
                     compact={compactPanes()}
-                    showHeaders={!compactPanes() && !(workspace.displayedLayout()?.type === 'pane' && workspace.vacantPaneIds().length > 0)}
+                    showHeaders={showPaneHeaders()}
                     resizeLabel={i18n.t('terminalWorkspace.resize')}
                     onLayoutChange={commitWorkspaceLayout} onActivate={selectWorkspacePane}
                     externalDragType={terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready() ? undefined : "application/x-redeven-terminal-session"}
                     resolveExternalDrag={event => { const id = event.dataTransfer?.getData('application/x-redeven-terminal-session'); return id && sessions().some(session => session.id === id) ? id : null; }}
                     renderHeader={sessionId => <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<>
                       <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{i18n.t('terminal.newSession')}</span>
+                      {vacancySplitButton(sessionId)}
                       {vacancyRemoveButton(sessionId)}
                     </>}>
                       <Show when={!workspace.unavailablePaneIds().includes(sessionId)} fallback={<span class="truncate text-xs">{missingPaneLabel()}</span>}>
@@ -5441,7 +5490,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       return (
                         <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={
                           <div class="terminal-vacant-slot relative" data-terminal-vacant-slot={sessionId} data-custom-palette={terminalPrefs.customTheme(userTheme()) ? 'true' : undefined} data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true" aria-busy={workspaceBusy() && slotCreation()?.slotId === sessionId}>
-                            <Show when={compactPanes()}>{vacancyRemoveButton(sessionId)}</Show>
                             <div class="terminal-vacancy-content">
                               <Show when={slotCreation()?.viewId === workspace.activeViewId() && slotCreation()?.slotId === sessionId && slotCreation()?.error}>{message => <p role="alert" class="max-w-xs px-4 text-center text-xs text-destructive">{message()}</p>}</Show>
                               <div class="terminal-vacancy-actions">
@@ -5455,6 +5503,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                                   items={vacancyGroupItems} onSelect={groupId => void addSessionToEmptyView(sessionId, groupId)} />
                               </div>
                             </div>
+                            <Show when={!showPaneHeaders()}>
+                              <div class="absolute right-1 top-1 flex items-center">{vacancySplitButton(sessionId)}{vacancyRemoveButton(sessionId)}</div>
+                            </Show>
                           </div>
                         }>
                         <Show when={workspace.unavailablePaneIds().includes(sessionId)}><div role="status" class="grid h-full place-items-center text-xs text-muted-foreground">{missingPaneLabel()}</div></Show>
@@ -5791,6 +5842,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         </div>
       </Show>
 
+      <Show when={vacancyMenu()} keyed>{menu => <FloatingContextMenu
+        x={menu.x} y={menu.y} ariaLabel={i18n.t('terminalWorkspace.split')}
+        focusAnchor={menu.anchor} toggleAnchor={menu.anchor} restoreFocusOnEscape onDismiss={() => setVacancyMenu(null)}
+        items={splitDirections().map(direction => ({ ...direction, kind: 'action', disabled: vacancySplitDisabled(menu.slotId), onSelect: () => {
+          setVacancyMenu(null);
+          if (vacancySplitDisabled(menu.slotId)) return;
+          workspace.splitVacancy(menu.slotId, direction.id);
+          terminalContextMenuHostEl()?.querySelector<HTMLButtonElement>(`[data-terminal-vacancy-split="${CSS.escape(menu.slotId)}"]`)?.focus({ preventScroll: true });
+        } }))} />}</Show>
       <Show when={terminalAskMenu()} keyed>
         {(menu) => (
           <FloatingContextMenu

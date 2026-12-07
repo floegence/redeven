@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, on, untrack, type Accessor } from 'solid-js';
-import { isSplitWorkspaceLayout, mapSplitWorkspace, measureSplitWorkspace, createSplitWorkspaceArrangements, reconcileSplitWorkspace, removeSplitWorkspaceItem, splitWorkspaceItems, splitWorkspacePane, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
+import { dockSplitWorkspaceItem, isSplitWorkspaceLayout, mapSplitWorkspace, measureSplitWorkspace, createSplitWorkspaceArrangements, reconcileSplitWorkspace, removeSplitWorkspaceItem, splitWorkspaceItems, splitWorkspacePane, type SplitWorkspaceEdge, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { emptyViewSlots, viewSessionIds, vacateViewSessions, type TerminalViewLayout } from '../services/terminalViewLayout';
 import type { TerminalViewCatalog } from '../services/terminalViewCatalog';
 import { readUIStorageJSON, writeUIStorageJSON } from '../services/uiStorage';
@@ -144,10 +144,11 @@ export function createTerminalWorkspace(options: {
     batch(() => { setActiveVacancy(null); selectViewId(owner?.id ?? null); setLayout(owner?.layout ?? splitWorkspacePane(id)); });
   };
   const leaveView = () => { batch(() => { selectViewId(null); setLayout(null); }); };
+  const newVacancy = () => ({ type: 'pane', id: 'vacant-' + crypto.randomUUID(), empty: true } as const);
   const newView = (template: SplitWorkspaceLayout) => {
     if (!catalog?.ready()) return;
     const instantiate = (node: SplitWorkspaceLayout): TerminalViewLayout => node.type === 'pane'
-      ? { type: 'pane', id: 'vacant-' + crypto.randomUUID(), empty: true }
+      ? newVacancy()
       : { ...node, id: 'split-' + crypto.randomUUID(), first: instantiate(node.first), second: instantiate(node.second) };
     batch(() => {
       const id = 'view-' + crypto.randomUUID();
@@ -217,6 +218,16 @@ export function createTerminalWorkspace(options: {
     setActiveVacancy(null);
     return true;
   };
+  const splitVacancy = (slotId: string, edge: SplitWorkspaceEdge) => {
+    if (!catalog?.ready() || catalog.error() || previewingClose() || !activeViewId() || !vacantPaneIds().includes(slotId)) return;
+    const vacancy = newVacancy();
+    const next = dockSplitWorkspaceItem(layout(), vacancy.id, slotId, edge, 'split-' + crypto.randomUUID());
+    if (!next) return;
+    batch(() => {
+      commit(mapSplitWorkspace(next, vacancy.id, () => vacancy));
+      activatePane(slotId);
+    });
+  };
   createEffect(() => {
     if (!catalog || !activeViewId() || !options.hydrated() || options.deferSelectionPlacement?.()) return;
     if (vacantPaneIds().includes(activeVacancy() ?? '')) return;
@@ -234,5 +245,5 @@ export function createTerminalWorkspace(options: {
     if (owner?.id !== viewId) return;
     catalog.put({ id: owner.id, name: owner.name, layout: vacateViewSessions(owner.layout, new Set([id])) });
   };
-  return { layout, localViews, unavailablePaneIds, displayedLayout, previewingClose, commit, availableArrangements, applyArrangement, paneIds, displayedPaneIds, vacantPaneIds, activePaneId, activatePane, fillVacancy, removeVacancy, detachSession, activeViewId, activateView, browseSession, removeView, renameView, newView, leaveView };
+  return { layout, localViews, unavailablePaneIds, displayedLayout, previewingClose, commit, availableArrangements, applyArrangement, paneIds, displayedPaneIds, vacantPaneIds, activePaneId, activatePane, fillVacancy, splitVacancy, removeVacancy, detachSession, activeViewId, activateView, browseSession, removeView, renameView, newView, leaveView };
 }

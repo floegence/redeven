@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-12-06"
 ---
 # Summary
 
@@ -22,7 +22,7 @@ Floeterm owns presets/rendering. `.terminal-theme.json` v1 has `kind: terminal`,
 
 Split creates a Runtime view; subsequent placement edits update it. [Session groups](../ui/terminal-session-groups.md) owns catalog limits, templates, launch and close semantics. Floe SplitWorkspace owns docking, swapping, balanced 2–32-slot layouts and accessible resizing. Fit the latest membership, retaining order, selection, vacancies and unavailable sessions; disable layout adjustment for single slots. Only the view name truncates; thumbnail and menu remain independent targets.
 
-Split under the target group using verified local cwd or its startup directory. Group does not imply cwd. No global pane overlay or maximize mode; Alt+Shift+Left/Right cycles. Mobile tabs preserve desktop trees. Use terminal colors for panes and shell tokens for sidebar; keep hover, keyboard and touch actions accessible. Environment/view change fences placement.
+Splitting an occupied pane launches a session in its group using its verified local cwd or the group's startup directory. A vacant pane offers all four directions from its upper-right button and context menu. Splitting adds a vacancy to the same view and keeps the targeted pane selected. Either vacancy can receive a session later. Group does not imply cwd. No global pane overlay or maximize mode; Alt+Shift+Left/Right cycles. Mobile tabs preserve desktop trees. Use terminal colors for panes and shell tokens for sidebar; keep hover, keyboard and touch actions accessible. Environment/view change fences placement.
 
 ## Projection
 
