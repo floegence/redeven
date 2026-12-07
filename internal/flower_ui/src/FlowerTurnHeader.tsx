@@ -68,7 +68,8 @@ export function FlowerTurnHeader(props: Readonly<{
       current.parentEventCount ? props.copy.subtaskUpdates(current.parentEventCount) : '',
     ] : current.parentEventCount ? [props.copy.subtaskUpdates(current.parentEventCount)] : []).filter(Boolean).join(' · ');
   };
-  const label = () => [status(), timeLabel(), details()].filter(Boolean).join(' · ');
+  const headerStatus = () => terminal() && (phase() === 'failed' || phase() === 'interrupted') ? '' : status();
+  const label = () => [headerStatus(), timeLabel(), details()].filter(Boolean).join(' · ');
   const timingDetail = () => terminal() ? props.copy.timingDetail(duration(props.group.turn!.work_duration_ms), duration(props.group.turn!.waiting_ms)) : undefined;
   let text!: HTMLSpanElement;
   let revision = 0;
@@ -125,9 +126,9 @@ export function FlowerTurnHeader(props: Readonly<{
   // Moving this node retains text identity and the active animation.
   const content = <span class="flower-turn-header-label">
     <span ref={text} class="flower-turn-header-text">
-      <span class="flower-turn-header-status" aria-live={terminal() ? 'off' : 'polite'}>{status()}</span>
-      <Show when={timeLabel()}><span class="flower-turn-header-time"> · {timeLabel()}</span></Show>
-      <Show when={details()}><span class="flower-turn-header-details"> · {details()}</span></Show>
+      <span class="flower-turn-header-status" aria-live={terminal() ? 'off' : 'polite'}>{headerStatus()}</span>
+      <Show when={timeLabel()}><span class="flower-turn-header-time">{headerStatus() && ' · '}{timeLabel()}</span></Show>
+      <Show when={details()}><span class="flower-turn-header-details">{(headerStatus() || timeLabel()) && ' · '}{details()}</span></Show>
     </span>
   </span>;
   return <div ref={header} class="flower-turn-summary" data-flower-turn-header={props.group.turnID}

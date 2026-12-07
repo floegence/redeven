@@ -15,7 +15,7 @@ Floret owns exact TurnID/RunID, optional control kind, lifecycle/timing, interme
 
 [Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) distinguish host-work completions. Read a completed turn in this order: opening user message, one disclosure for intermediate work, then every confirmed final reply. The disclosure contains subsequent user input, progress, tool groups and compactions. A direct question and answer with no intermediate work need no disclosure. Messages owned by the thread itself stay in journal order at the root. The elapsed time includes waiting and appears once. Its tooltip gives work and wait time with at most two nonzero units. [Tool sequences](flower-tool-sequences.md) and thinking retain their own disclosure controls.
 
-After continuation the original outcome itself opens available historical details in the same quiet style as [active recovery](flower-failure-recovery.md#contract), without a second warning or stale retry. Open reads only the exact authorized execution without changing timeline geometry. Header carries availability only. Survives navigation/continuation/restart; Floret owns errors. A new running turn does not mean the failed turn completed.
+After continuation the original outcome keeps a details button in the same row as its status, using the dialog shared with [active recovery](flower-failure-recovery.md#contract). The button stays reachable with the process folded and reads the exact authorized execution on demand. Floret owns the retained failure across navigation, continuation and restart.
 
 ## Ownership
 
@@ -47,7 +47,7 @@ Server samples anchor monotonic elapsed through waits/continuations and reanchor
 
 ## Outcome
 
-Use 13 px/20 px labels and quiet color. A historical failure with readable details uses the outcome as its single disclosure control; standalone outcomes retain the decorative 16 px Floe glyph with first-line alignment. Localize accessibility; no duplicate outcome in diagnostics/recovery.
+Use 13 px/20 px labels and quiet color. Keep the outcome, recovery actions and details control together at narrow widths by allowing the row to wrap. Retain standalone outcomes when diagnostic evidence is unavailable.
 
 # Boundaries
 

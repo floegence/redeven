@@ -426,6 +426,7 @@ const timelineProjections = new WeakMap<readonly FlowerChatMessage[], Readonly<{
   queued: FlowerThreadSnapshot['queued_turns'];
   input: FlowerThreadSnapshot['input_request'];
   error: FlowerThreadSnapshot['error'];
+  execution: FlowerThreadSnapshot['current_execution'];
   status: FlowerThreadSnapshot['status'];
   parentEvents: readonly FlowerParentEvent[];
   entries: readonly FlowerTimelineEntry[];
@@ -518,6 +519,7 @@ function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | unde
   if (previous && previous.threadID === thread.thread_id && previous.cursorID === activeCursorMessageID
     && previous.decorations === sourceDecorations && previous.queued === thread.queued_turns
     && previous.input === input && previous.error === thread.error && previous.status === thread.status
+    && previous.execution?.turn_id === thread.current_execution?.turn_id && previous.execution?.run_id === thread.current_execution?.run_id
     && previous.parentEvents === parentEvents) return previous.entries;
   let decorations = decorationProjections.get(sourceDecorations);
   if (!decorations) {
@@ -664,14 +666,14 @@ function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | unde
   if (error && (thread.status === 'failed' || trimString(error.message))) {
     entries.push({
       type: 'error',
-      key: `error:${error.code ?? 'run'}:${error.message}`,
+      key: `error:${JSON.stringify([thread.thread_id, thread.current_execution?.turn_id, thread.current_execution?.run_id, error.code, error.message])}`,
       error,
     });
   }
   const visibleEntries = goalActivity ? coalesceGoalActivity(entries) : entries;
   timelineProjections.set(thread.messages, {
     threadID: thread.thread_id, cursorID: activeCursorMessageID, decorations: sourceDecorations,
-    queued: thread.queued_turns, input, error: thread.error, status: thread.status, parentEvents, entries: visibleEntries,
+    queued: thread.queued_turns, input, error: thread.error, execution: thread.current_execution, status: thread.status, parentEvents, entries: visibleEntries,
   });
   return visibleEntries;
 }

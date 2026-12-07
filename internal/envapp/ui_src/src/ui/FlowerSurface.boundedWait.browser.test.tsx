@@ -1,3 +1,4 @@
+import { closeReplyDetails } from './flowerReplyOutcome.testHarness';
 import '../index.css';
 import './flower-feature.css';
 import './FlowerSurface.boundedWait.test.shared';
@@ -19,15 +20,17 @@ it.each([['zh-CN', 390], ['en-US', 1100]] as const)('keeps %s loop failure and k
   surface.style.cssText='width:100%;height:850px;position:relative';
   await waitFor(()=>surface.querySelector('.flower-run-error')!==null);
   const card=surface.querySelector<HTMLElement>('.flower-run-error')!;
-  expect(card.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.repeatedToolCalls);
-  const status=card.querySelector<HTMLButtonElement>('.flower-failure-label')!;
+  const status=card.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!;
   status.focus();
   await userEvent.keyboard('{Enter}');
   expect(status.getAttribute('aria-expanded')).toBe('true');
-  expect(document.getElementById(status.getAttribute('aria-controls')!)?.checkVisibility()).toBe(true);
-  expect(card.querySelector('pre')?.textContent).toContain('"consecutive_calls":5');
-  expect(card.querySelector('pre')?.textContent).toContain('"not_executed":true');
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  const panel = document.querySelector<HTMLElement>('.flower-turn-error-content')!;
+  expect(panel.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.repeatedToolCalls);
+  expect(panel.querySelector('pre')?.textContent).toContain('"consecutive_calls":5');
+  expect(panel.querySelector('pre')?.textContent).toContain('"not_executed":true');
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth+1);
+  await closeReplyDetails();
   const retry=[...card.querySelectorAll<HTMLButtonElement>('button')].find(button=>button.textContent===copy.chat.retryReply)!;
   expect(retry.getBoundingClientRect().right).toBeLessThanOrEqual(width);
   retry.focus();await userEvent.keyboard('{Enter}');

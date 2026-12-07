@@ -73,7 +73,7 @@ it('restores a measured offscreen reply inside an open turn without rendering it
   } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); vi.unstubAllGlobals(); }
 });
 
-it('only mounts turn contents and failure details inside the open disclosure', async () => {
+it('keeps historical diagnostics reachable while the process is folded', async () => {
   const mount = document.body.appendChild(document.createElement('div'));
   const [revision, notify] = createSignal(0);
   const calls: ReadingKey[] = [];
@@ -94,14 +94,15 @@ it('only mounts turn contents and failure details inside the open disclosure', a
     expect(button.textContent).toContain(copy.turnProcess.total([copy.turnProcess.minute(2), copy.turnProcess.second(38)].join(' ')));
     expect(button.title).toContain(copy.turnProcess.second(20));
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(diagnose).not.toHaveBeenCalled();
+    expect(diagnose).toHaveBeenCalledOnce();
     expect(calls).toEqual([readingRoot]);
     button.click();
     await vi.waitFor(() => expect(mount.textContent).toContain('questioncompressioncommandreply'));
     expect(mount.textContent).toContain('turn/run');
     button.click();
     expect(mount.querySelectorAll('[data-flower-turn-header]')).toHaveLength(1);
-    expect(mount.textContent).not.toMatch(/turn\/run|question|compression|command|reply/);
+    expect(mount.textContent).toContain('turn/run');
+    expect(mount.textContent).not.toMatch(/question|compression|command|reply/);
     expect(calls).toEqual([readingRoot, key]);
   } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
 });

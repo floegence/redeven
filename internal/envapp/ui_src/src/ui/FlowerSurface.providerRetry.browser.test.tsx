@@ -1,3 +1,4 @@
+import { openReplyDetails, closeReplyDetails } from './flowerReplyOutcome.testHarness';
 import '../index.css';
 import './flower-feature.css';
 
@@ -94,13 +95,14 @@ it.each([[1100, 'stop'], [420, 'stop'], [1100, 'success'], [1100, 'failure'], [4
     });
     await waitFor(() => reopened.querySelector('.flower-error-card') != null);
     expect(reopened.querySelectorAll('.flower-error-card')).toHaveLength(1);
-    expect(reopened.querySelector('.flower-error-message')?.textContent).toBe(reason);
-    expect(reopened.querySelector('.flower-error-details pre')?.textContent).toBe(detail);
     const card = reopened.querySelector<HTMLElement>('.flower-error-card')!;
-    const status = card.querySelector<HTMLButtonElement>('.flower-failure-label')!;
+    const status = card.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!;
     expect(status.getAttribute('aria-expanded')).toBe('false');
-    status.click();
-    expect(card.querySelector<HTMLElement>('.flower-error-details')?.innerText).toContain('Configure current provider');
+    const panel = await openReplyDetails(card);
+    expect(panel.querySelector('.flower-error-message')?.textContent).toBe(reason);
+    expect(panel.querySelector('pre')?.textContent).toBe(detail);
+    expect(panel.innerText).toContain('Configure current provider');
+    await closeReplyDetails();
     expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
     for (const button of card.querySelectorAll('button')) {
       expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(card.getBoundingClientRect().right + 1);

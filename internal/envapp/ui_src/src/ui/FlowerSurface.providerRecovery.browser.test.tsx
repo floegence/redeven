@@ -1,3 +1,4 @@
+import { openReplyDetails, closeReplyDetails } from './flowerReplyOutcome.testHarness';
 import '../index.css';
 import './flower-feature.css';
 import { createSignal } from 'solid-js';
@@ -53,7 +54,7 @@ it.each([390, 1100])('shows immediate retry feedback through preflight and dispa
   state.retryThread.mockImplementationOnce(() => pending.promise);
   const retry = () => [...state.surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')]
     .find(button => button.textContent === copy.chat.retryReply)!;
-  const geometry = () => [retry(), state.configure(), state.surface.querySelector('.flower-error-actions button[aria-expanded]')!]
+  const geometry = () => [retry(), state.surface.querySelector('.flower-error-actions button[aria-expanded]')!]
     .map(element => {
       const { x, y, width, height } = element.getBoundingClientRect();
       return { x, y, width, height };
@@ -94,7 +95,7 @@ it('aligns localized recovery labels and keeps the disclosure in place when deta
     tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
   const { surface, retryThread } = await mount({ code: 'floret_tool_argument_correction_exhausted', copy: localized });
   const card = surface.querySelector<HTMLElement>('.flower-run-error')!;
-  const controls = [localized.chat.runErrorTitle, localized.chat.retryReply, localized.chat.runErrorActions.configureCurrentModel]
+  const controls = [localized.chat.retryReply, localized.chat.runErrorActions.configureCurrentModel, localized.chat.runErrorDetails]
     .map(label => page.getByRole('button', { name: label, exact: true }).element() as HTMLButtonElement);
   const labelBounds = (control: HTMLElement) => {
     const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT, { acceptNode: node =>
@@ -106,7 +107,7 @@ it('aligns localized recovery labels and keeps the disclosure in place when deta
   await document.fonts.ready;
   for (const width of [450, 200]) {
     card.style.width = `${width}px`;
-    const [details, retry, configure] = controls;
+    const [retry, configure, details] = controls;
     expect(details.getAttribute('aria-expanded')).toBe('false');
     const boxes = () => controls.map(control => control.getBoundingClientRect());
     const initial = boxes();
@@ -119,19 +120,20 @@ it('aligns localized recovery labels and keeps the disclosure in place when deta
     } else {
       expect(initial.at(-1)!.top).toBeGreaterThanOrEqual(initial[0].bottom);
     }
-    await page.screenshot({ element: page.getByRole('alert').filter({ hasText: localized.chat.runErrors.toolArgumentCorrectionExhausted }), path: `__screenshots__/recovery-actions-zh-${width}.png` });
+    await page.screenshot({ element: surface, path: `__screenshots__/recovery-actions-zh-${width}.png` });
     details.focus();
     await userEvent.keyboard('{Enter}');
     expect(details.getAttribute('aria-expanded')).toBe('true');
-    const payload = card.querySelector('pre')!;
-    expect(document.getElementById(details.getAttribute('aria-controls')!)?.contains(payload)).toBe(true);
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+    const panel = document.querySelector<HTMLElement>('.flower-turn-error-content')!;
+    const payload = panel.querySelector('pre')!;
     expect(payload.checkVisibility()).toBe(true);
-    expect(payload.getBoundingClientRect().top).toBeGreaterThanOrEqual(details.getBoundingClientRect().bottom);
-    expect(payload.getBoundingClientRect().left).toBe(card.querySelector('.flower-error-message')!.getBoundingClientRect().left);
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+    expect(payload.getBoundingClientRect().left).toBe(panel.querySelector('.flower-error-message')!.getBoundingClientRect().left);
     expect(positions()).toEqual(initialPositions);
     expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
-    await userEvent.keyboard(' ');
-    expect(payload.checkVisibility()).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => !payload.isConnected);
     expect(document.activeElement).toBe(details);
   }
   expect(retryThread).not.toHaveBeenCalled();
@@ -283,7 +285,7 @@ async function mount(options: { missingProvider?: boolean; code?: string; deepse
   surface.style.cssText = 'width:100%;height:850px;position:relative;';
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const labels = options.copy ?? copy;
-  const configure = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')].find(button => button.textContent === (options.code === 'floret_tool_argument_correction_exhausted' ? labels.chat.runErrorActions.configureCurrentModel : labels.settings.dialog.catalog.searchConfigure))!;
+  const configure = () => [...document.querySelectorAll<HTMLButtonElement>('.flower-error-card button, .flower-turn-error-content button')].find(button => button.textContent === (options.code === 'floret_tool_argument_correction_exhausted' ? labels.chat.runErrorActions.configureCurrentModel : labels.settings.dialog.catalog.searchConfigure))!;
   return { surface, configure, saveModelProfile, retryThread, snapshot, setFocusThreadRequest, setCanMutate, loadSettings, loadThread, disconnect: () => disconnected.resolve() };
 }
 
@@ -322,8 +324,8 @@ it.each(['provider_request_too_large', 'provider_request_rejected', 'provider_st
   const { surface, configure, saveModelProfile, retryThread, snapshot } = await mount({ code });
   saveModelProfile.mockRejectedValueOnce(new Error('settings save unavailable'));
   if (code === 'provider_stream_interrupted' || code === 'provider_request_failed') {
-    expect(configure().checkVisibility()).toBe(false);
-    await userEvent.click(surface.querySelector<HTMLButtonElement>('.flower-failure-label')!);
+    expect(configure()).toBeUndefined();
+    await openReplyDetails(surface);
   }
   await userEvent.click(configure());
   await waitFor(() => Boolean(document.querySelector('[data-flower-provider-search] input')));
@@ -344,7 +346,7 @@ it.each(['provider_request_too_large', 'provider_request_rejected', 'provider_st
    expect(retryThread).not.toHaveBeenCalled();
   const pending = deferred<void>();
   retryThread.mockImplementationOnce(() => pending.promise);
-  const retry = [...surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')].find(button => button.textContent === copy.chat.retryReply)!;
+  const retry = [...document.querySelectorAll<HTMLButtonElement>('.flower-error-card button, .flower-turn-error-content button')].find(button => button.textContent === copy.chat.retryReply)!;
   retry.click(); retry.click();
   await waitFor(() => retryThread.mock.calls.length === 1);
   expect(retry.disabled).toBe(true);
@@ -437,7 +439,8 @@ it('does not offer retry for an unknown effect outcome', async () => {
 
 it('explains context restoration failure and waits for explicit retry', async () => {
   const { surface, retryThread } = await mount({ code: 'floret_context_prefix_drift' });
-  expect(surface.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.floretContextPrefixDrift);
+  expect((await openReplyDetails(surface)).textContent).toContain(copy.chat.runErrors.floretContextPrefixDrift);
+  await closeReplyDetails();
   expect(retryThread).not.toHaveBeenCalled();
   await userEvent.click(page.getByRole('button', { name: copy.chat.retryReply, exact: true }));
   await waitFor(() => retryThread.mock.calls.length === 1 && !surface.querySelector('.flower-error-card'));
@@ -447,7 +450,7 @@ it('explains context restoration failure and waits for explicit retry', async ()
 it('releases failed canonical preflight and refuses a newly unknown effect', async () => {
   const { surface, retryThread, loadThread } = await mount({ code: 'floret_engine_failed' });
   loadThread.mockRejectedValueOnce(new Error('canonical detail unavailable'));
-  const retry = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')].find(button => button.textContent === copy.chat.retryReply)!;
+  const retry = () => [...document.querySelectorAll<HTMLButtonElement>('.flower-error-card button, .flower-turn-error-content button')].find(button => button.textContent === copy.chat.retryReply)!;
   retry().click();
   await waitFor(() => !retry().disabled);
   const syncFailure = page.getByRole('button', { name: copy.chat.syncStatusFailed, exact: true });
@@ -471,7 +474,7 @@ it.each(['floret_engine_failed', 'floret_context_prefix_drift', 'provider_stream
     if (timeout === 120_000) expire = () => (handler as () => void)();
     return nativeSetTimeout(handler, timeout, ...args);
   });
-  const retry = () => [...surface.querySelectorAll<HTMLButtonElement>('.flower-error-card button')].find(button => button.textContent === copy.chat.retryReply)!;
+  const retry = () => [...document.querySelectorAll<HTMLButtonElement>('.flower-error-card button, .flower-turn-error-content button')].find(button => button.textContent === copy.chat.retryReply)!;
   retry().click();
   await waitFor(() => retryThread.mock.calls.length === 1 && Boolean(expire));
   expire();
@@ -507,8 +510,9 @@ it('does not dispatch recovery when navigation supersedes canonical preflight', 
 it('keeps an unknown provider failure actionable without guessing rejection', async () => {
   const { surface, retryThread } = await mount({ code: 'provider_request_failed' });
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
-  expect(surface.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.providerRequestFailed);
-  expect(surface.querySelector('.flower-error-details')?.textContent).toContain(copy.settings.dialog.catalog.searchConfigure);
+  const panel = await openReplyDetails(surface);
+  expect(panel.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.providerRequestFailed);
+  expect(panel.textContent).toContain(copy.settings.dialog.catalog.searchConfigure);
   expect(retryThread).not.toHaveBeenCalled();
 });
 
@@ -539,7 +543,8 @@ it.each([390, 1100])('keeps correction recovery accessible at width %s without r
   const { surface, configure, retryThread } = await mount({ code: 'floret_tool_argument_correction_exhausted' });
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
   expect(surface.querySelectorAll('.flower-error-card')).toHaveLength(1);
-  expect(card.querySelector('.flower-error-message')?.textContent).toBe(copy.chat.runErrors.toolArgumentCorrectionExhausted);
+  expect((await openReplyDetails(card)).textContent).toContain(copy.chat.runErrors.toolArgumentCorrectionExhausted);
+  await closeReplyDetails();
   expect(surface.textContent).toContain('I will inspect the runtime.');
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   await page.screenshot({ element: surface, path: '__screenshots__/tool-correction-recovery-' + width + '.png' });
@@ -607,9 +612,10 @@ it.each([390, 1100])('shows numeric image limits without unsafe unchanged retry 
   await page.viewport(width, 900);
   const {surface, retryThread} = await mount({code: 'provider_request_too_large', detail: JSON.stringify({code: 'image_limit_exceeded', media_kind: 'dimension', actual: 5120, limit: 4096, stage: 'image_preparation'})});
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
-  expect(card.textContent).toContain('5120');
-  expect(card.textContent).toContain('4096');
-  expect(card.textContent).toContain(copy.chat.runErrors.providerRequestTooLarge);
+  const panel = await openReplyDetails(card);
+  expect(panel.textContent).toContain('5120');
+  expect(panel.textContent).toContain('4096');
+  expect(panel.textContent).toContain(copy.chat.runErrors.providerRequestTooLarge);
   expect([...card.querySelectorAll('button')].some(button => button.textContent === copy.chat.retryReply)).toBe(false);
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   await page.screenshot({ element: surface, path: '__screenshots__/image-limit-' + width + '.png' });

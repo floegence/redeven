@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { openReplyDetails, closeReplyDetails } from './flowerReplyOutcome.testHarness';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -1595,8 +1596,8 @@ describe('FlowerSurface navigation', () => {
     expect(runtime.querySelector('[data-flower-message-id="m-accepted"]')?.textContent).toContain('continue');
     expect(runtime.querySelector('[data-flower-message-id="m-failed"]')?.textContent).toContain('The provider rejected this request.');
     expect(runtime.querySelectorAll('.flower-error-card')).toHaveLength(1);
-    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Flower could not finish this reply.');
-    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Run failed: provider rejected request.');
+    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Reply incomplete');
+    expect((await openReplyDetails(runtime)).textContent).toContain('Run failed: provider rejected request.');
   });
 
   it('keeps history and navigation available while current facts fail and offers safe retry', async () => {
@@ -1610,8 +1611,10 @@ describe('FlowerSurface navigation', () => {
     await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="thread-context-source"] button')));
     (runtime.querySelector('[data-thread-id="thread-context-source"] button') as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
-    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Could not load the current context. Resolve the issue shown in the error details, then retry.');
-    expect(runtime.querySelector('.flower-error-details')?.textContent).toContain('Skill catalog source cannot be read.');
+    const details = await openReplyDetails(runtime);
+    expect(details.textContent).toContain('Could not load the current context. Resolve the issue shown in the error details, then retry.');
+    expect(details.textContent).toContain('Skill catalog source cannot be read.');
+    await closeReplyDetails();
     const retry = [...runtime.querySelectorAll<HTMLButtonElement>('.flower-error-actions button')].find(button => button.textContent?.includes('Retry'));
     expect(retry).toBeDefined(); retry!.click();
     await waitFor(() => retryThread.mock.calls.length === 1);
@@ -1640,7 +1643,7 @@ describe('FlowerSurface navigation', () => {
     (runtime.querySelector('[data-thread-id="thread-unknown-effect"] button') as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
 
-    const errorText = runtime.querySelector('.flower-error-card')?.textContent ?? '';
+    const errorText = (await openReplyDetails(runtime)).textContent ?? '';
     expect(errorText).toContain('Some operations may have completed, but their results could not be confirmed.');
     expect(errorText).not.toContain('internal effect outcome detail');
     expect(runtime.querySelector('.flower-error-actions')?.textContent).toContain('Inspect and continue');
@@ -1670,7 +1673,7 @@ describe('FlowerSurface navigation', () => {
     (runtime.querySelector('[data-thread-id="thread-model-gateway-contract"] button') as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
 
-    const errorText = runtime.querySelector('.flower-error-card')?.textContent ?? '';
+    const errorText = (await openReplyDetails(runtime)).textContent ?? '';
     expect(errorText).toContain('The model source returned an incomplete tool call. No tool was run.');
     expect(errorText).not.toContain('requires id, name, and args');
     expect(errorText).not.toContain('Flower tool call');
@@ -1738,7 +1741,7 @@ describe('FlowerSurface navigation', () => {
 
     expect(runtime.querySelector('.flower-message-bubble-error')).toBeNull();
     expect(runtime.querySelectorAll('.flower-error-card')).toHaveLength(1);
-    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Run failed before any assistant text was produced.');
+    expect((await openReplyDetails(runtime)).textContent).toContain('Run failed before any assistant text was produced.');
   });
 
   it('uses one turn-level fallback when a failed turn has no error detail', async () => {
@@ -1771,7 +1774,7 @@ describe('FlowerSurface navigation', () => {
 
     expect(runtime.querySelector('[data-flower-message-id="m-message-only-failed"]')).toBeNull();
     expect(runtime.querySelectorAll('.flower-error-card')).toHaveLength(1);
-    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Flower could not finish this reply.');
+    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Reply incomplete');
   });
 
   it('keeps a slow inventory read pending and admits its eventual response once', async () => {

@@ -12,21 +12,20 @@ import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor 
 
 afterEach(() => document.documentElement.classList.remove('dark'));
 
-it.each(['provider_request_failed', 'floret_future_failure', 'unknown_future_code'])('uses the same inline disclosure for %s without inventing retry authority', async code => {
+it.each(['provider_request_failed', 'floret_future_failure', 'unknown_future_code'])('uses the same reply details dialog for %s without inventing retry authority', async code => {
   const failed = thread({ status: 'failed', error: { code, message: 'Failure detail.' } });
   const base = { ...adapter(true), listThreads: vi.fn(async () => [failed]), loadThread: vi.fn(async () => liveBootstrap(failed)) };
   const root = renderSurfaceWithAdapterProps(base, { focusThreadRequest: { request_id: 'inline', thread_id: failed.thread_id } });
   await waitFor(() => Boolean(root.querySelector('.flower-run-error')));
   const notice = root.querySelector<HTMLElement>('.flower-run-error')!;
-  const status = notice.querySelector<HTMLButtonElement>('.flower-failure-label');
+  const status = notice.querySelector<HTMLButtonElement>('.flower-turn-error-trigger');
   expect(status).not.toBeNull();
   expect(notice.querySelector('.flower-error-icon')).toBeNull();
-  const detail = document.getElementById(status!.getAttribute('aria-controls')!)!;
-  expect(detail.checkVisibility()).toBe(false);
+  expect(document.querySelector('.flower-turn-error-dialog')).toBeNull();
   expect(notice.innerText.includes('Retry reply')).toBe(code === 'provider_request_failed');
   status!.focus();
   await userEvent.keyboard('{Enter}');
-  expect(detail.checkVisibility()).toBe(true);
+  await expect.element(page.getByRole('dialog')).toBeVisible();
   expect(base.retryThread).not.toHaveBeenCalled();
 });
 
@@ -41,11 +40,10 @@ it.each([['zh-CN', 390], ['en-US', 1100]] as const)('keeps %s context diagnostic
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
   expect(card.querySelector('.flower-failure-label')?.textContent).toBe(copy.chat.runContextErrorTitle);
-  const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
-  card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
+  card.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!.focus();
   await userEvent.keyboard('{Enter}');
-  expect(disclosure.hidden).toBe(false);
-  expect(getComputedStyle(card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!).cursor).toBe('pointer');
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  expect(getComputedStyle(card.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!).cursor).toBe('pointer');
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   for (const button of card.querySelectorAll('button')) {
     expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(card.getBoundingClientRect().right + 1);
@@ -67,9 +65,8 @@ it.each([['zh-CN', 390, 'light'], ['en-US', 1100, 'dark']] as const)('keeps %s p
   surface.style.cssText = `width:${width}px;height:850px;position:relative;`;
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
-  expect(card.querySelector('.flower-error-message')?.textContent).toBe(reason);
   expect(card.querySelector('.flower-failure-label')?.textContent).toBe(copy.chat.modelServiceUnavailable);
-  expect(card.querySelector<HTMLElement>('.flower-error-message')?.checkVisibility()).toBe(false);
+  expect(card.querySelector('.flower-error-message')).toBeNull();
   expect(card.getBoundingClientRect().height).toBeLessThan(130);
   await document.fonts.ready;
   await page.screenshot({ element: surface, path: `__screenshots__/redeven-provider-errors-collapsed-${locale}.png` });
@@ -86,13 +83,13 @@ it.each([['zh-CN', 390, 'light'], ['en-US', 1100, 'dark']] as const)('keeps %s p
   expect(icon.classList.contains('lucide-rotate-cw')).toBe(true);
   expect(getComputedStyle(icon)).toMatchObject({ width: '12px', height: '12px', strokeWidth: '1.75px' });
   expect(getComputedStyle(retry).color).toBe(theme === 'dark' ? 'rgb(223, 160, 139)' : 'rgb(151, 78, 58)');
-  const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
-  card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
+  card.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!.focus();
   await userEvent.keyboard('{Enter}');
-  expect(disclosure.hidden).toBe(false);
+  await expect.element(page.getByRole('dialog')).toBeVisible();
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
   for (const button of card.querySelectorAll('button')) expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(card.getBoundingClientRect().right + 1);
-  await page.screenshot({ element: surface, path: `__screenshots__/redeven-provider-errors-${locale}.png` });
+  expect(document.querySelector('.flower-turn-error-dialog .flower-error-message')?.textContent).toBe(reason);
+  await page.screenshot({ element: page.getByRole('dialog'), path: `__screenshots__/redeven-provider-errors-${locale}.png` });
 });
 
 it.each([['zh-CN', 390, 'history_preparation'], ['en-US', 1100, 'history_commit']] as const)('keeps %s history details readable and copyable at %s px', async (locale, width, stage) => {
@@ -106,13 +103,13 @@ it.each([['zh-CN', 390, 'history_preparation'], ['en-US', 1100, 'history_commit'
   surface.style.cssText = 'width:' + width + 'px;height:850px;position:relative;';
   await waitFor(() => Boolean(surface.querySelector('.flower-error-card')));
   const card = surface.querySelector<HTMLElement>('.flower-error-card')!;
-  expect(card.querySelector('.flower-error-message')?.textContent).toBe(stage === 'history_preparation' ? copy.chat.runErrors.providerHistoryPreparationFailed : copy.chat.runErrors.providerHistoryCommitFailed);
-  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.runErrorTitle + copy.chat.retryReply);
-  const disclosure = card.querySelector<HTMLElement>('.flower-error-details')!;
-  card.querySelector<HTMLButtonElement>('button[aria-controls][aria-expanded]')!.focus();
+  expect(card.querySelector('.flower-error-actions')?.textContent).toBe(copy.chat.runErrorTitle + copy.chat.retryReply + copy.chat.runErrorDetails);
+  card.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!.focus();
   await userEvent.keyboard('{Enter}');
-  expect(disclosure.hidden).toBe(false);
+  await expect.element(page.getByRole('dialog')).toBeVisible();
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+  const disclosure = document.querySelector<HTMLElement>('.flower-turn-error-content')!;
+  expect(disclosure.querySelector('.flower-error-message')?.textContent).toBe(stage === 'history_preparation' ? copy.chat.runErrors.providerHistoryPreparationFailed : copy.chat.runErrors.providerHistoryCommitFailed);
   const writeText = vi.fn(async () => undefined);
   const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

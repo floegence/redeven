@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower failure recovery
 tags: [ai, flower, recovery, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-26"
+reviewed_at: "2026-12-07"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no rep
 
 Correct within the running turn. On typed exhaustion, localized Retry/Configure explains that rejected calls did not execute. Retain confirmed results; keep internal validation out of the transcript.
 
-All current failures, including unknown codes and child executions, share one transcript disclosure. The label opens the explanation and permitted diagnostics; recovery authority determines adjacent actions. Temporary service and generic request failures keep provider configuration in details. A typed transient failure in a successful HTTP stream is a service error regardless of wording. Inspect unconfirmed effects without replay. Keyboard disclosure opens below controls without invoking recovery. [Historical outcomes](flower-turn-process-disclosure.md#outcome) never offer execution retry.
+Present one outcome at the end of the affected reply in main and child conversations. Match the current recovery row to the published thread, turn and run. Keep the status as text, permitted recovery actions adjacent, and a separate details button. Current and historical details open in the same dialog, preserving the reading position and returning focus on dismissal. Fetch retained evidence on demand. A failed evidence read offers a read-only reload. Temporary service and generic request failures keep provider configuration in details. A typed transient failure in a successful HTTP stream is a service error regardless of wording. Inspect unconfirmed effects without replay. [Historical outcomes](flower-turn-process-disclosure.md#outcome) remain inspectable after continuation.
 
 Inline read and execution retries match status text size/weight and use one small curved arrow in warm ink. Keep the icon slot when busy and the full touch target. Appearance grants no authority.
 

@@ -657,7 +657,7 @@ async function assertUIHealth(page) {
   const surface = flowerSurface(page);
   const box = await surface.boundingBox();
   if (!box || box.width < 500 || box.height < 400) throw new Error('Flower surface is blank or incorrectly framed');
-  const badText = /unregistered tool name|handler not found|thread stop unavailable|MESSAGE FAILED|Flower could not finish|Flower 未能完成这次回复/iu;
+  const badText = /unregistered tool name|handler not found|thread stop unavailable|MESSAGE FAILED|Reply incomplete|回复未完成|Flower could not finish|Flower 未能完成这次回复/iu;
   const bodyText = await surface.innerText();
   if (badText.test(bodyText)) throw new Error(`Flower exposed an internal failure: ${bodyText.match(badText)?.[0]}`);
   const duplicates = await duplicateCounts(page);

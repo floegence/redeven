@@ -1,3 +1,4 @@
+import { openReplyDetails, closeReplyDetails } from './flowerReplyOutcome.testHarness';
 import '../index.css';
 import './flower-feature.css';
 
@@ -194,9 +195,10 @@ describe('Flower final thread cache and workspace transport', () => {
     (runtime.querySelector(`[data-thread-id="${failed.thread_id}"] button`) as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
     expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('Stopped with unconfirmed results');
-    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('This turn will not be replayed automatically.');
+    const details = await openReplyDetails(runtime);
+    expect(details.textContent).toContain('This turn will not be replayed automatically.');
     expect(runtime.querySelector('.flower-error-actions')?.textContent).toContain('Inspect and continue');
-    expect(runtime.querySelector('.flower-error-card')?.textContent).not.toContain('private effect details');
+    expect(details.textContent).not.toContain('private effect details');
     expect((runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement).disabled).toBe(false);
   });
 
@@ -220,7 +222,7 @@ describe('Flower final thread cache and workspace transport', () => {
     (runtime.querySelector(`[data-thread-id="${failed.thread_id}"] button`) as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
 
-    const errorText = runtime.querySelector('.flower-error-card')?.textContent ?? '';
+    const errorText = (await openReplyDetails(runtime)).textContent ?? '';
     expect(errorText).toContain('This turn cannot be retried.');
     expect(errorText).not.toContain('private effect dispatch state');
     expect(runtime.querySelector('.flower-error-actions')?.textContent).toContain('Inspect and continue');
@@ -2302,15 +2304,14 @@ describe('Flower final thread cache and workspace transport', () => {
     select()!.click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
     const card = runtime.querySelector('.flower-error-card')!;
-    expect(card.textContent).toContain(expected);
-    expect(card.textContent).not.toContain('private failure');
+    const details = await openReplyDetails(card);
+    expect(details.textContent).toContain(expected);
+    expect(details.textContent).not.toContain('private failure');
     expect(card.textContent?.includes('Retry reply')).toBe(retryable);
     if (!retryable) {
-      expect(card.textContent).not.toContain('disk space');
-      card.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
-      await waitFor(() => Boolean(card.querySelector('.flower-error-details:not([hidden])')));
-      expect(card.querySelector('pre')?.textContent).toBe(detail);
-      expect(card.textContent).toContain('Copy details');
+      expect(details.textContent).not.toContain('disk space');
+      expect(details.querySelector('pre')?.textContent).toBe(detail);
+      expect(details.textContent).toContain('Copy details');
     }
     expect(retryThread).not.toHaveBeenCalled();
   });
@@ -2337,9 +2338,11 @@ describe('Flower final thread cache and workspace transport', () => {
     (runtime.querySelector(`[data-thread-id="${failed.thread_id}"] button`) as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-error-card')));
 
-    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('could not generate a valid question');
-    expect(runtime.querySelector('.flower-error-card')?.textContent).toContain('reply so far has been preserved');
-    expect(runtime.querySelector('.flower-error-card')?.textContent).not.toContain('private invalid control payload');
+    const details = await openReplyDetails(runtime);
+    expect(details.textContent).toContain('could not generate a valid question');
+    expect(details.textContent).toContain('reply so far has been preserved');
+    expect(details.textContent).not.toContain('private invalid control payload');
+    await closeReplyDetails();
     const retry = runtime.querySelector('.flower-error-actions button:not([aria-expanded])') as HTMLButtonElement;
     expect(retry.textContent).toContain('Retry reply');
     retry.click();

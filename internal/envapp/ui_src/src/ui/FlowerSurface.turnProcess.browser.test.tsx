@@ -1,3 +1,4 @@
+import { openReplyDetails, closeReplyDetails } from './flowerReplyOutcome.testHarness';
 import '../index.css';
 import './flower-feature.css';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
@@ -1123,7 +1124,7 @@ describe('completed turn process disclosure', () => {
     expect(root.querySelectorAll('.flower-error-card')).toHaveLength(1);
     expect(root.querySelector('[data-flower-turn-id="turn"] .flower-turn-ended')).toBeNull();
     expectEndedPresentation(root.querySelector<HTMLElement>('[data-flower-turn-id="old-turn"] .flower-turn-ended')!, 'Flower could not complete this turn.');
-    expect(root.querySelector('.flower-error-message')?.textContent).toBe('The model is overloaded.');
+    expect((await openReplyDetails(root)).textContent).toContain('The model is overloaded.');
   });
   it.each(['failed', 'interrupted'] as const)('retains closed %s diagnostics without changing timeline layout', async outcome => {
     const detail = JSON.stringify({ provider: 'openai', http_status: 503, message: 'Provider unavailable', original_body_text: '<script>untrusted</script>\n' + 'long diagnostic '.repeat(500) });
@@ -1139,14 +1140,14 @@ describe('completed turn process disclosure', () => {
     expect(loadTurnError).not.toHaveBeenCalled();
     expect(root.querySelectorAll('.flower-run-error')).toHaveLength(1);
     const active = root.querySelector<HTMLElement>('.flower-run-error')!;
-    const status = active.querySelector<HTMLButtonElement>('.flower-failure-label')!;
+    const status = active.querySelector<HTMLElement>('.flower-failure-label')!;
+    const details = active.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!;
     expect(status?.textContent).toBe('Model service unavailable');
     const retry = [...active.querySelectorAll('button')].find(button => button.textContent === 'Retry reply')!;
-    expect([...active.querySelectorAll('button')].filter(button => button.checkVisibility())).toEqual([status, retry]);
+    expect([...active.querySelectorAll('button')].filter(button => button.checkVisibility())).toEqual([retry, details]);
     expect(retry.offsetLeft - status.offsetLeft - status.offsetWidth).toBeLessThanOrEqual(16);
-    status.click();
-    expect(active.querySelector('pre')?.innerText).toBe(detail);
-    status.click();
+    expect((await openReplyDetails(active)).querySelector('pre')?.innerText).toBe(detail);
+    await closeReplyDetails();
     if (outcome === 'failed') {
       retry.click(); retry.click();
       await waitFor(() => retryThread.mock.calls.length === 1);
@@ -1161,10 +1162,10 @@ describe('completed turn process disclosure', () => {
       expect(document.querySelector('.flower-turn-error-detail')).toBeNull();
       await page.viewport(390, 900);
       const notice = trigger.closest<HTMLElement>('.flower-turn-ended')!;
-      expect(trigger.classList.contains('flower-failure-label')).toBe(true);
+      expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
       expect(notice.querySelectorAll('button')).toHaveLength(1);
       expect(notice.querySelector('.flower-turn-ended-icon')).toBeNull();
-      expect(trigger.textContent).toBe(outcome === 'failed' ? 'Flower could not complete this turn.' : 'This turn was interrupted.');
+      expect(notice.querySelector('.flower-failure-label')?.textContent).toBe(outcome === 'failed' ? 'Flower could not complete this turn.' : 'This turn was interrupted.');
       const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
       const height = transcript.scrollHeight;
       const calls = loadTurnError.mock.calls.length;
@@ -1234,7 +1235,7 @@ describe('completed turn process disclosure', () => {
       .mockResolvedValue({ code: 'provider_server_error', message: 'Original failure', detail: 'retained diagnostic' });
     const { root } = await mount(continued(stopped), copy, { loadTurnError });
     const trigger = root.querySelector<HTMLButtonElement>('.flower-turn-error-trigger')!;
-    expect(trigger.textContent).toBe(copy.chat.turnProcess.failed);
+    expect(trigger.textContent).toBe(copy.chat.runErrorDetails);
     expect(loadTurnError).not.toHaveBeenCalled();
     trigger.click();
     await waitFor(() => loadTurnError.mock.calls.length === 1);
@@ -1244,7 +1245,7 @@ describe('completed turn process disclosure', () => {
     trigger.click();
     await waitFor(() => Boolean(document.querySelector('.flower-turn-error-dialog [role="alert"]')));
     expect(loadTurnError).toHaveBeenCalledTimes(2);
-    const retry = Array.from(document.querySelectorAll<HTMLButtonElement>('.flower-turn-error-dialog button')).find(button => button.textContent === copy.taskFiles.retry)!;
+    const retry = Array.from(document.querySelectorAll<HTMLButtonElement>('.flower-turn-error-dialog button')).find(button => button.textContent === copy.chat.toolActivity.reloadDetails)!;
     retry.click();
     await waitFor(() => document.querySelector('.flower-turn-error-detail')?.textContent === 'retained diagnostic');
     expect(loadTurnError).toHaveBeenCalledTimes(3);

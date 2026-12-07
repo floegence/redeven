@@ -1,3 +1,4 @@
+import { openReplyDetails } from './flowerReplyOutcome.testHarness';
 import { expect, it, vi } from 'vitest';
 import { activityItem, activityTimeline, adapter, deferred, inputRequest, liveBootstrap, renderSurfaceWithAdapterProps, runtimeCurrentView, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
@@ -15,14 +16,12 @@ it('keeps a real loop failure visible after a declined tool and exposes only saf
   try {
     const surface = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [failed], loadThread: async () => liveBootstrap(failed) }, { focusThreadRequest: { request_id: 'loop', thread_id: failed.thread_id } });
     await waitFor(() => surface.querySelector('.flower-run-error') !== null);
-    const card = surface.querySelector('.flower-run-error')!;
+    const card = await openReplyDetails(surface);
     expect(card.textContent).toContain('repeated identical tool requests');
     expect(card.textContent).toContain('completed child reports are preserved');
     expect(card.textContent).not.toContain('private raw error');
     expect(card.querySelector('pre')?.textContent).toBe(detail);
-    card.querySelector<HTMLButtonElement>('.flower-failure-label')!.click();
-    expect(card.querySelector<HTMLElement>('.flower-error-details')?.hidden).toBe(false);
-    card.querySelector<HTMLButtonElement>('.flower-error-details button')!.click();
+    card.querySelector<HTMLButtonElement>('button')!.click();
     await waitFor(() => writeText.mock.calls.length === 1);
     expect(writeText).toHaveBeenCalledWith(detail);
   } finally {
@@ -62,7 +61,7 @@ it('retries only the failed child while its parent runs and releases controls af
   retry.click(); retry.click();
   await waitFor(() => state.retryThread.mock.calls.length === 1);
   expect(state.retry().disabled).toBe(true);
-  expect(document.querySelector('.flower-subagent-detail-window .flower-run-error [role="status"]')?.textContent).toBe('Preparing to retry…');
+  expect(document.querySelector('.flower-subagent-detail-window .flower-run-error .text-xs[role="status"]')?.textContent).toBe('Preparing to retry…');
   expect(state.surface.querySelector('.flower-model-status-lane')?.textContent).not.toContain('Preparing to retry…');
   expect(state.retryThread).toHaveBeenCalledWith(state.child.thread_id);
   pending.reject(new Error('connection unavailable'));

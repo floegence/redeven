@@ -14,6 +14,7 @@ type Props = Readonly<{
   document: Document;
   revision: Accessor<number>;
   activeExecution?: Readonly<{ turn_id: string; run_id: string }>;
+  failureNoticeExecution?: Readonly<{ turn_id: string; run_id: string }>;
   scroll: FlowerScrollTailController;
   copy: FlowerSurfaceCopy['chat'];
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
@@ -155,6 +156,10 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
         const facts = turn();
         if (facts?.ended_at) return props.copy.turnProcess.timingDetail(duration(facts.work_duration_ms), duration(facts.waiting_ms));
       };
+      const currentFailure = () => {
+        const notice = props.failureNoticeExecution;
+        return !!notice && notice.turn_id === row().turn_id && notice.run_id === row().run_id;
+      };
       const counts = createMemo(() => props.activeCounts?.(row()) ?? row());
       const label = createMemo(() => {
         props.revision();
@@ -166,8 +171,9 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
         const status = !facts || !facts.outcome ? copy.inProgress : facts.outcome === 'failed' ? copy.failedShort
           : facts.outcome === 'cancelled' ? stopped : facts.outcome === 'interrupted' ? copy.interruptedShort : copy.completed;
         const { tool_count, failure_count } = counts();
-        return [sequence ? copy.continuousTools : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', tool_count ? copy.toolCalls(tool_count) : '',
-          failure_count ? copy.failedCalls(failure_count) : ''].filter(Boolean).join(' · ');
+        const separateOutcome = currentFailure() || (facts?.has_failure && props.renderFailure);
+        return [sequence ? copy.continuousTools : separateOutcome ? '' : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', tool_count ? copy.toolCalls(tool_count) : '',
+          failure_count ? copy.failedCalls(failure_count) : ''].filter(Boolean).join(' · ') || (expanded() ? copy.collapse : copy.expand);
       });
       const open = async (direction: 'before' | 'after' = 'after', automatic = false) => {
         setFailed(false);
@@ -244,10 +250,10 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
               return childRows(part);
             }}</For>}</Show>
             <Show when={drafts() && (props.revision(), !props.document.hasMore(row().parts?.at(-1)?.key ?? key, 'after')) && drafts()}>{draft => draft().body()}</Show>
-            <Show when={turn()?.has_failure && props.renderFailure}>{renderFailure => renderFailure()(row().turn_id!, turn()!.run_id,
-              turn()!.outcome === 'failed' ? props.copy.turnProcess.failedShort : props.copy.turnProcess.interruptedShort)}</Show>
           </Show>
         </div>
+        <Show when={turn()?.has_failure && !currentFailure() && props.renderFailure}>{renderFailure => renderFailure()(row().turn_id!, turn()!.run_id,
+          turn()!.outcome === 'failed' ? props.copy.runErrorTitle : props.copy.turnProcess.interrupted)}</Show>
       </div>;
 
       function childRows(node: Accessor<ReadingNode>) {

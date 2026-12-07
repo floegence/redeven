@@ -106,8 +106,6 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     restoration = props.receipt?.restoration;
     return !restored && (props.receipt?.live ?? true) && (props.liveConfirmed?.() ?? false) && !props.scroll.isPreparing();
   });
-  const failureTurnID = createMemo(() => props.failureNoticeVisible
-    ? props.thread?.turns?.at(-1)?.turn_id : undefined);
   const nodes = new Map<string, HTMLElement>();
   let timeline!: HTMLDivElement;
   onMount(() => {
@@ -416,7 +414,8 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     const ended = createMemo(() => {
       const current = state();
       const outcome = current?.outcome;
-      if (current?.turnID === failureTurnID() && (outcome === 'failed' || outcome === 'interrupted')) return '';
+      const notice = props.failureNoticeVisible && props.thread?.current_execution;
+      if (notice && current?.turnID === notice.turn_id && group()?.turn?.run_id === notice.run_id && (outcome === 'failed' || outcome === 'interrupted')) return '';
       return outcome && outcome !== 'completed' ? props.copy[outcome] : '';
     });
     // Historical rows can skip offscreen layout immediately. A row that was

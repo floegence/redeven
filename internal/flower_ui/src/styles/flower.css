@@ -12729,7 +12729,11 @@ button.flower-attachment-preview-trigger:disabled {
 }
 .flower-failure-label svg { flex: none; }
 .flower-inline-failure .flower-error-actions > span.flower-failure-label { cursor: default; }
-.flower-inline-failure .flower-error-actions > button:not(.flower-failure-label):enabled { color: var(--flower-retry-ink); }
+.flower-inline-failure:not(.flower-reply-outcome) .flower-error-actions > button:not(.flower-failure-label):enabled,
+.flower-reply-outcome .flower-error-actions > button:first-of-type:not(.flower-turn-error-trigger):enabled { color: var(--flower-retry-ink); }
+.flower-reply-outcome { padding-block: 0.25rem; }
+.flower-reply-outcome .flower-turn-error-trigger { flex-shrink: 1; }
+.flower-turn-error-content > button { align-self: flex-start; }
 @media (pointer: coarse) {
   .flower-inline-failure .flower-error-actions > .flower-failure-label,
   .flower-turn-ended .flower-failure-label { min-height: max(44px, 2.75rem); }

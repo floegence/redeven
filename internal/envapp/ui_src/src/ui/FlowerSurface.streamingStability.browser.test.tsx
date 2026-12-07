@@ -1,5 +1,6 @@
 import '../index.css';
 import './flower-feature.css';
+import { closeReplyDetails, openReplyDetails } from './flowerReplyOutcome.testHarness';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
@@ -600,7 +601,10 @@ it.each([390, 1280])('keeps recovery controls usable during a model pause at %s 
   expect(indicator.scrollWidth).toBeLessThanOrEqual(indicator.clientWidth + 1);
   fixture.replace({ ...fixture.current(), view_version: 3, activity: 'idle', last_outcome: 'failed', run_progress: null, tool_call_previews: [],
     error: 'The model request timed out.', run_error_code: 'provider_request_timeout' });
-  await waitFor(() => runtime.querySelector('.flower-run-error')?.textContent?.includes('The model request timed out.') === true);
+  await waitFor(() => !!runtime.querySelector('.flower-run-error'));
+  const details = await openReplyDetails(runtime);
+  expect(details.textContent).toContain('The model request timed out.');
+  await closeReplyDetails();
   expect(runtime.querySelector('.flower-model-status-indicator')).toBeNull();
   const notice = runtime.querySelector('.flower-run-error')!;
   const buttons = [...notice.querySelectorAll<HTMLButtonElement>('button')];

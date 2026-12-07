@@ -317,7 +317,7 @@ it('does not attribute a later failed run to older thinking in the same turn', a
   await waitFor(() => disclosure(root).dataset.flowerThinkingView === 'collapsed');
   expect(disclosure(root).querySelector('.flower-thinking-flower')!.getAnimations({ subtree: true })).toHaveLength(0);
   expect(root.querySelectorAll('.flower-run-error')).toHaveLength(1);
-  expect(root.querySelector('.flower-run-error')?.textContent).toContain('Flower could not finish this reply.');
+  expect(root.querySelector('.flower-run-error')?.textContent).toContain('Reply incomplete');
   expect(root.querySelector('.flower-turn-ended')).toBeNull();
 });
 
