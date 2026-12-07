@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlowerActivityItem, FlowerApprovalAction, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
 import { pendingApprovalCommandForActivityItem, presentFlowerActivityItem, safeWebFetchURL } from './flowerActivityPresentation';
 import { toolActivityEnUS } from './toolActivityCopy';
+import { readingToolHeading } from './flowerReadingTool';
 
 function item(overrides: Partial<FlowerActivityItem>): FlowerActivityItem {
   return {
@@ -1223,6 +1224,20 @@ Go Runtime`}}));
       webSearch: {...DEFAULT_FLOWER_SURFACE_COPY.chat.webSearch, findInPage:'查找'},
     });
     expect(p.label).toBe('查找 “Runtime” @site:github.com');
+  });
+
+  it('uses recorded targets for published web operations and full terms on inspection', () => {
+    const tool = {name: 'web_search', renderer: 'web_search', status: 'success', target_url: 'https://example.org/docs'};
+    const find = readingToolHeading('find', {...tool, operation: 'find_in_page', web_search: {pattern: 'Runtime'}});
+    expect(presentFlowerActivityItem(find).label).toBe('Find “Runtime” @site:example.org');
+    expect(presentFlowerActivityItem(readingToolHeading('open', {...tool, operation: 'open_page'})).label).toBe('Open page https://example.org/docs');
+    const search = readingToolHeading('search', {...tool, operation: 'search', web_search: {query: 'first…', query_count: 2, source_count: 6}});
+    const expanded = presentFlowerActivityItem({...search, payload: {operation: 'search', query: 'first in full\nsecond in full'}});
+    expect(expanded.label).toBe('Search first in full +1');
+    expect(expanded.meta).toBe('6 sources');
+    expect(expanded.detailBlocks).toContainEqual({kind: 'structured', lines: [
+      {label: 'Search terms', value: 'first in full'}, {label: 'Search terms', value: 'second in full'},
+    ]});
   });
 
   it('preserves URL-only source order and snippets without synthesizing titles', () => {

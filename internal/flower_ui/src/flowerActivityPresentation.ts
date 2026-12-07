@@ -1304,8 +1304,8 @@ function presentationForWebSearch(item: FlowerActivityItem, copy?: FlowerActivit
   const payload = item.payload ?? {};
   const query = payloadValue(payload, 'query');
   const queries = query.split('\n').map((value) => value.trim()).filter(Boolean);
-  const url = payloadValue(payload, 'url');
-  const pattern = payloadValue(payload, 'pattern');
+  const url = payloadValue(payload, 'url') || webFetchTargetRefURL(item);
+  const pattern = payloadValue(payload, 'pattern') || item.web_search?.pattern;
   const operation = payloadValue(payload, 'operation');
   const safeURL = safeWebFetchURL(url);
   const domain = safeURL ? new URL(safeURL).host : url;
@@ -1313,7 +1313,9 @@ function presentationForWebSearch(item: FlowerActivityItem, copy?: FlowerActivit
     const result = asRecord(value);
     return {title:payloadValue(result, 'title'), url:payloadValue(result, 'url'), snippet:payloadValue(result, 'snippet'), source:''};
   }).filter((result) => result.url);
-  const queryText = queries.length > 1 ? `${queries[0]} +${queries.length - 1}` : queries[0];
+  const firstQuery = queries[0] || item.web_search?.query;
+  const queryCount = queries.length || item.web_search?.query_count || 0;
+  const queryText = firstQuery && queryCount > 1 ? `${firstQuery} +${queryCount - 1}` : firstQuery;
   const titleParts = operation === 'open_page' ? [words.openPage, url]
     : operation === 'find_in_page' ? [words.findInPage, pattern ? `“${pattern}”` : '', safeURL ? `@site:${domain}` : url]
       : [operation === 'search' ? words.search : '', queryText];
@@ -1321,9 +1323,11 @@ function presentationForWebSearch(item: FlowerActivityItem, copy?: FlowerActivit
   const active = item.status === 'running' || item.status === 'pending' || item.status === 'waiting';
   const failed = item.status === 'error' || item.status === 'canceled' || item.status === 'declined';
   const status = (copy?.statuses ?? DEFAULT_FLOWER_SURFACE_COPY.chat.toolStatuses)[item.status];
-  const meta = [results.length ? words.sources(results.length) : '', active || failed ? status : ''].filter(Boolean).join(' · ');
+  const count = results.length || item.web_search?.source_count || item.field_summary?.fields.find(field => field.path === '/payload/results' && field.kind === 'array')?.count;
+  const meta = [count ? words.sources(count) : '', active || failed ? status : ''].filter(Boolean).join(' · ');
   const detailBlocks: FlowerActivityDetailBlock[] = [];
   const error = errorDetailBlockForItem(item, payload);
+  if (queries.length > 1) detailBlocks.push({kind: 'structured', lines: queries.map(value => ({label: (copy?.tools ?? toolActivityEnUS).inputQuery, value}))});
   if (results.length) detailBlocks.push({kind:'web_operation', search:{results}});
   if (error) detailBlocks.push(error);
   return {label: titleText(title), title, meta, detailLines:[], detailBlocks};

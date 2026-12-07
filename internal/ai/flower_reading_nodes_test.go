@@ -118,6 +118,18 @@ func TestFlowerNodeProjectsSequenceHeadingWithoutOpeningMembers(t *testing.T) {
 	}
 }
 
+func TestFlowerNodeWirePreservesSearchHeadings(t *testing.T) {
+	sources := 6
+	tool := flruntime.ThreadReadingTool{Name: "web_search", Operation: "search", WebSearch: &flruntime.ThreadReadingWebSearch{Query: "desktop frameworks", QueryCount: 2, SourceCount: &sources}}
+	page := projectFlowerNodePage(flruntime.ThreadReadingPage{ThreadID: "thread-search", Nodes: []flruntime.ThreadReadingNode{
+		{Tool: &tool}, {SequencePreviews: []flruntime.ThreadReadingToolPreview{{ThreadReadingTool: tool, ItemID: "search"}}},
+	}})
+	wire, err := json.Marshal(page)
+	if err != nil || strings.Count(string(wire), `"web_search":{"query":"desktop frameworks","query_count":2,"source_count":6}`) != 2 {
+		t.Fatalf("search row and sequence preview: %s (%v)", wire, err)
+	}
+}
+
 type nodeDetailsProbe struct {
 	flruntime.ThreadReadingPageReader
 	value flruntime.ThreadReadingMessageDetails

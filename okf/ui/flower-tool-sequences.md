@@ -13,7 +13,7 @@ Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/
 
 ## Membership and counts
 
-Provider-hosted searches join adjacent thinking and local tools under the published sequence. A saved result supplies its outcome. Collapsed summaries omit search results, which are read on inspection. Each tool heading displays an unknown outcome only once.
+Provider-hosted searches join adjacent thinking and local tools under the published sequence. Tool headings and sequence previews show the first query, additional query count and reported sources, or the page target and find pattern. The same headings survive settlement and reopening. Inspection loads full terms and sources. A saved result supplies its outcome. Each tool heading displays an unknown outcome only once.
 
 Group at least two same-thread/turn/run nodes including a tool. Preserve canonical order and thinking DOM; first node owns section, loaded anchor retains choice. A singleton may settle prior work, not override inspection. Omit thinking count. Complete coverage enables localized failures/unconfirmed; uncertain parents or invalid success/uncertainty break, as do answered inputs. Empty placeholders transparent, unknown text no continuity. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions) aren't failures.
 

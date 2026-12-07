@@ -14618,6 +14618,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           };
           return <><span class="flower-activity-inline-icon"><FlowerToolIcon toolName={heading().tool_name} webOperation={webOperation()} running={active()} reducedMotion={reducedMotionPreferred()} /></span>
             <span ref={element => bindTitle(element, () => heading().item_id)} class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{activityTitle(presented().title, presented().fileVerbLabel)}</span>
+            <Show when={presented().title.kind === 'web_search' && presented().meta}>{meta => <span class="flower-activity-inline-detail">{meta()}</span>}</Show>
             {changeStats(() => presented().changeStats, active)}
             <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
         };
