@@ -13,4 +13,5 @@ ui_pkg_run_pnpm exec playwright install chromium
 ui_pkg_run_pnpm run test:browser -- \
   src/ui/FlowerSurface.liveProcessSpacing.browser.test.tsx \
   src/ui/FlowerSurface.readingSequence.browser.test.tsx \
-  src/ui/FlowerSurface.pagedSend.browser.test.tsx
+  src/ui/FlowerSurface.pagedSend.browser.test.tsx \
+  src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx

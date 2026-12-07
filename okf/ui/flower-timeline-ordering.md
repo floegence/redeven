@@ -21,8 +21,11 @@ Stable row identity and order come from Floret. A receipt can mark a submission 
 
 The outbox, cache, transport and renderer cannot invent canonical TurnID, RunID, ordinal, queue membership or terminal state, or lower ViewVersion.
 
+Submitting a follow-up answer immediately shows one user response in the selected transcript. Its thread and interaction ID identify the preview through submission, acknowledgement and history publication. Secret questions contribute only their redaction marker. A lost receipt triggers the existing reconciliation read. The canonical reading bubble takes over when rendered, including when the question was asked earlier in an open process. A refreshed page can resolve an interaction at its original membership revision. Reuse of that row must account for the new public interaction or the digest of deferred details.
+
 # Evidence
 
 - `redeven:go.mod` - Source.
 - `redeven:internal/ai/floret_timeline_messages_test.go` - Tests.
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx` - The local main pre-push gate counts visible user bubbles on animation frames, including while the reading page is held after admission.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx` - The same gate submits follow-up answers through Continue and checks the answer text, unique row and viewport intersection across receipt and page orderings.

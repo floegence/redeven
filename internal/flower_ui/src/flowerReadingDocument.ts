@@ -1,4 +1,5 @@
 import type { FlowerActivityItem, FlowerCompactionCapacity, FlowerCompactionPressure, FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEvent, FlowerRuntimeCurrentItem, FlowerRuntimeTurn, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
+import { retainEqualValue } from './presentationIdentity';
 
 export type ReadingKey = Readonly<{ kind: '' | 'item' | 'process' | 'sequence' | 'receipt' | 'compaction'; id: string }>;
 export type ReadingExecution = Readonly<{ turn_id: string; run_id: string }>;
@@ -10,6 +11,7 @@ export type ReadingToolPreview = ReadingTool & Readonly<{ item_id: string; start
 export type ReadingNode = Readonly<{
   key: ReadingKey; revision: number; created_at: string; turn_id?: string; run_id?: string;
   textRange?: ReadingTextRange;
+  hydratedDetailsHash?: string;
   tool_count?: number; failure_count?: number;
   item?: Pick<FlowerRuntimeCurrentItem, 'kind' | 'body' | 'text' | 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'output_started_at' | 'output_ended_at'> & Readonly<{
     canonical_ordinal: number; source_tool_item_id?: string; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
@@ -49,8 +51,16 @@ export const readingRoot: ReadingKey = Object.freeze({ kind: '', id: '' });
 export const readingIdentity = (key: ReadingKey) => JSON.stringify([key.kind, key.id]);
 export type ReadingChoices = { expanded: readonly string[]; collapsed: readonly string[] };
 const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kind && left.id === right.id;
-const retainReadingNode = (previous: ReadingNode | undefined, next: ReadingNode) =>
-  previous?.revision === next.revision && previous.item?.source_tool_item_id === next.item?.source_tool_item_id && !previous.sequence_previews && !next.sequence_previews ? previous : next;
+function retainReadingNode(previous: ReadingNode | undefined, next: ReadingNode) {
+  if (!previous || previous.revision !== next.revision || previous.item?.source_tool_item_id !== next.item?.source_tool_item_id
+    || previous.sequence_previews || next.sequence_previews) return next;
+  if (next.item?.kind === 'interaction') {
+    const hash = next.item.deferred?.sha256;
+    if (hash) return hash === (previous.item?.deferred?.sha256 ?? previous.hydratedDetailsHash) ? previous : next;
+    return retainEqualValue(previous, next);
+  }
+  return previous;
+}
 const container = (node: ReadingKey) => node.kind === 'sequence' || node.kind === 'process';
 
 type Direction = ReadingRequest['direction'];
@@ -508,7 +518,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       beforePublish();
       const item = { ...accepted.item, goal: details.goal, steering: details.steering, sources: details.sources, references: details.references, attachments: details.attachments, context: details.context, rule_sources: details.rule_sources, interaction: details.interaction };
       delete item.deferred;
-      list.rows = list.rows.map(row => row === accepted ? { ...row, item } : row);
+      list.rows = list.rows.map(row => row === accepted ? { ...row, item, hydratedDetailsHash: ref.sha256 } : row);
       changed();
     },
     generation: () => generation,

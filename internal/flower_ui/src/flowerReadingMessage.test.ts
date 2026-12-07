@@ -1,10 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { readingMessage } from './flowerReadingMessageProjection';
-import type { ReadingNode } from './flowerReadingDocument';
+import { createFlowerReadingDocument, readingRoot, type ReadingNode } from './flowerReadingDocument';
 
 const row = (item: NonNullable<ReadingNode['item']>): ReadingNode => ({ key: { kind: 'item', id: 'msg' }, created_at: '2026-01-01T00:00:00Z', revision: 7, turn_id: 'turn', run_id: 'run', item });
 
 describe('committed reading messages', () => {
+  it('retains hydrated interaction details only while the page still publishes their digest', async () => {
+    let hash = 'a'.repeat(64);
+    const node = () => row({ kind: 'interaction', canonical_ordinal: 10, deferred: { sha256: hash, interaction: true } });
+    const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: hash, nodes: [node()] }), () => {});
+    const current = () => document.rows(readingRoot)[0];
+    try {
+      await document.read(readingRoot, 'before');
+      await document.hydrateDetails(readingRoot, current(), async () => ({ interaction: { id: 'question', turn_id: 'turn', run_id: 'run', kind: 'input', resolved: false } }), new AbortController().signal);
+      const hydrated = current();
+      expect(hydrated.item?.interaction?.resolved).toBe(false);
+      await document.refresh();
+      expect(current()).toBe(hydrated);
+      hash = 'b'.repeat(64);
+      await document.refresh();
+      expect(current().item?.deferred?.sha256).toBe(hash);
+      expect(current().item?.interaction).toBeUndefined();
+    } finally { document.dispose(); }
+  });
+
   it('renders the canonical prose, localized reference metadata and attachment as one user row', () => {
     const entry = readingMessage('child', row({ kind: 'user', canonical_ordinal: 50003, text: '看这个文件',
       references: [{ reference_id: 'source', kind: 'text', label: '摘录' }],

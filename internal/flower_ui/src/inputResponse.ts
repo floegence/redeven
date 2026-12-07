@@ -1,7 +1,18 @@
 import type {
+  FlowerInputAnswer,
+  FlowerInputRequest,
   FlowerInputResponseBlock,
   FlowerRuntimeInteraction,
 } from './contracts/flowerSurfaceContracts';
+
+export function submittedInputResponseBlock(request: FlowerInputRequest, answers: Readonly<Record<string, FlowerInputAnswer>>): FlowerInputResponseBlock {
+  return { type: 'input-response', questions: request.questions.map(question => {
+    const display = { question_id: question.id, question: question.question };
+    if (question.is_secret) return { ...display, redacted: true };
+    const answer = answers[question.id];
+    return { ...display, answer: answer.text ?? answer.choice_id };
+  }) };
+}
 
 type JsonRecord = Record<string, unknown>;
 

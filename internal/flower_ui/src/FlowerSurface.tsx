@@ -223,7 +223,7 @@ import {
 import { FlowerCompanionTailMotionController } from './flowerCompanionTailMotion';
 import { FlowerCompanionRunTracker } from './flowerCompanionRunTracker';
 import {
-  buildFlowerTimelineEntries, createFlowerTimelineProjection,
+  buildFlowerTimelineEntries, contentBlocksFromMessage, createFlowerTimelineProjection,
   flowerTimelineHasUserRejectedTool,
   type FlowerRenderableMessageBlock,
   type FlowerTimelineEntry,
@@ -252,7 +252,7 @@ import {
   type FlowerActivityTodoStatus,
 } from './flowerActivityPresentation';
 import { flowerActivityIdentity } from './flowerActivityIdentity';
-import { inputResponseVisibleText } from './inputResponse';
+import { inputResponseVisibleText, submittedInputResponseBlock } from './inputResponse';
 import {
   createFlowerActivityDisclosureController,
   createFlowerActivityDisclosureMotion,
@@ -931,6 +931,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const outboxExpirationChanged = () => setOutboxRetryTick(tick => tick + 1);
   const [transportOutbox, setTransportOutbox] = createSignal(props.restoredTransportOutbox ?? createTransportOutbox({ onExpired: outboxExpirationChanged }));
   const [admittedPreviews, setAdmittedPreview] = createStore<Record<string, TransportOutboxEntry | undefined>>({});
+  type InputPreview = { entry: Extract<FlowerTimelineEntry, { type: 'message' }>; delivery: 'sending' | 'accepted' | 'unknown' | 'failed'; interruption: number };
+  const [inputPreviews, setInputPreview] = createStore<Record<string, InputPreview | undefined>>({});
   const previewKey = (threadID: string, requestKey: string) => JSON.stringify([threadID, requestKey]);
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
   const stopThreadRequests = new Map<string, Promise<void>>();
@@ -1626,6 +1628,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const readingAuthorized = createMemo(() => ![401, 403, 423].includes(Number((liveSyncState().error as { status?: number } | undefined)?.status)));
   const readingTransport = () => readingAuthorized() ? props.adapter.reading : undefined;
+  createEffect(on(() => [selectedThreadID(), props.adapter.runtime.runtime_id, props.adapter.reading, readingAuthorized()] as const, () => {
+    for (const key of Object.keys(inputPreviews)) setInputPreview(key, undefined);
+  }));
   createEffect(on(() => [selectedThreadID(), readingTransport(), props.adapter.runtime.runtime_id] as const, ([threadID, transport, runtimeID], previous) => {
     for (const [key, entry] of Object.entries(admittedPreviews)) {
       if (!transport || transport !== previous?.[1] || runtimeID !== previous?.[2] || entry?.threadId !== threadID) setAdmittedPreview(key, undefined);
@@ -8641,6 +8646,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     const canonical = props.adapter.reading ? selected.filter(belongsInReadingTail) : selected;
     const outbox = composerPreviews();
+    for (const preview of Object.values(inputPreviews)) {
+      if (preview?.entry.message.thread_id === selectedThreadID() && !canonical.some(row => row.key === preview.entry.key)) canonical.push(preview.entry);
+    }
     if (!outbox.length) return canonical.length === previous.length && canonical.every((entry, index) => entry === previous[index]) ? previous : canonical;
     const keys = new Set(canonical.map(entry => entry.key));
     const prior = new Map(previous.map(entry => [entry.key, entry]));
@@ -11325,6 +11333,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       && threadID === selectedThreadID() && selectedInputRequest()?.prompt_id === request.prompt_id;
     let accessSaved = !grant;
     let dispatched = false;
+    const messageID = `interaction:${request.prompt_id}`;
+    const key = previewKey(threadID, messageID);
+    const block = submittedInputResponseBlock(request, answers);
+    const message: FlowerChatMessage = { id: messageID, thread_id: threadID, role: 'user', status: 'sending',
+      created_at_ms: Date.now(), content: inputResponseVisibleText(block), blocks: [block] };
+    const interruption = transcriptScroll.userInterruptionRevision();
+    setInputPreview(key, { entry: { type: 'message', key: `message:${messageID}`, message, blocks: contentBlocksFromMessage(threadID, message) },
+      delivery: 'sending', interruption });
+    const submittedPreview = inputPreviews[key]?.entry;
+    queueMicrotask(() => {
+      if (surfaceDisposed || selectedThreadID() !== threadID || inputPreviews[key]?.entry !== submittedPreview
+        || transcriptScroll.userInterruptionRevision() !== interruption) return;
+      transcriptScroll.scrollToBottom({ smooth: false });
+      if (!transcriptScroll.followingLatest()) {
+        const viewport = transcriptScroll.viewport();
+        const row = viewport?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(messageID)}"]`);
+        if (viewport && row) transcriptScroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + 16);
+      }
+      followLatestThread();
+    });
+    const updateDelivery = (delivery: InputPreview['delivery']) => {
+      if (submittedPreview && inputPreviews[key]?.entry === submittedPreview) setInputPreview(key, 'delivery', delivery);
+    };
     try {
       if (computer) {
         setComputerResponseSubmitting(true); setComputerResponseError('');
@@ -11357,6 +11388,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ) {
         throw new Error('Flower input response did not confirm prompt consumption.');
       }
+      updateDelivery('accepted');
       if (requestEpoch !== liveTransport.connectionEpoch()) return;
       if (threadCache().views.get(threadID)?.thread.input_request?.prompt_id === request.prompt_id) {
         setAcceptedInputPrompts(prior => new Map(prior).set(threadID, request.prompt_id));
@@ -11371,6 +11403,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         scheduleBottomActionFocus(focusHandoff);
       }
     } catch (error) {
+      updateDelivery('unknown');
       if (requestEpoch !== liveTransport.connectionEpoch()) return;
       // A lost response is not a rejected answer. Keep the submission lock
       // while reconciling with the owner; this path must never replay the POST.
@@ -11385,6 +11418,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         else notifyComposerError(getErrorMessage(error));
       }
     } finally {
+      if (!dispatched) updateDelivery('failed');
       if (computer && stillTargeted()) { setComputerResponseSubmitting(false); setComputerResponseCommitting(false); }
       setDecisionSubmitting(threadID, request.prompt_id, false);
     }
@@ -13759,15 +13793,49 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const messageInputResponseBlock = (
     block: Accessor<Extract<FlowerRenderableMessageBlock, { type: 'input_response' }>>,
-  ) => (
-    <section
+    message: Accessor<FlowerChatMessage>,
+    viewportScope: FlowerScrollTailController,
+  ) => {
+    const reading = useReadingMessageOwner();
+    const delivery = () => message().status === 'sending' && inputPreviews[previewKey(message().thread_id ?? '', message().id)]?.delivery;
+    const label = () => {
+      switch (delivery()) {
+        case 'sending': return copy().chat.pendingSending;
+        case 'accepted': return copy().chat.sendAcceptedSyncing;
+        case 'unknown': return copy().chat.sendUnknown;
+        case 'failed': return copy().chat.sendFailed;
+        default: return chatCopyValue('inputRequestAnswered', 'Answered');
+      }
+    };
+    const handoff = (element: HTMLElement) => {
+      if (viewportScope !== transcriptScroll || props.adapter.reading && !reading) return;
+      createEffect(() => {
+        const current = message();
+        if (current.status !== 'complete') return;
+        const key = previewKey(current.thread_id ?? '', current.id);
+        const preview = inputPreviews[key];
+        if (!preview) return;
+        setInputPreview(key, undefined);
+        queueMicrotask(() => {
+          const viewport = transcriptScroll.viewport();
+          if (!element.isConnected || !viewport || transcriptScroll.userInterruptionRevision() !== preview.interruption) return;
+          const rect = element.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
+          if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) {
+            transcriptScroll.stopFollowing();
+            transcriptScroll.restoreReadingAnchor(element, bounds.top + 16);
+          }
+        });
+      });
+    };
+    return <section
+      ref={handoff}
       class="flower-message-bubble flower-message-bubble-framed flower-message-bubble-user flower-input-response-receipt"
       data-flower-input-response
-      aria-label={chatCopyValue('inputRequestAnswered', 'Answered')}
+      aria-label={label()}
     >
-      <div class="flower-input-response-status">
-        <span class="flower-input-response-status-icon" aria-hidden="true"><Check /></span>
-        {chatCopyValue('inputRequestAnswered', 'Answered')}
+      <div class="flower-input-response-status" role="status">
+        <span class="flower-input-response-status-icon" aria-hidden="true"><Show when={delivery()} fallback={<Check />}><Clock /></Show></span>
+        {label()}
       </div>
       <dl class="flower-input-response-list">
         <For each={block().block.questions}>
@@ -13783,8 +13851,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           )}
         </For>
       </dl>
-    </section>
-  );
+    </section>;
+  };
 
   const messageBlockView = (
     message: Accessor<FlowerChatMessage>,
@@ -13813,7 +13881,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             when={content()}
             fallback={(
               <Show when={inputResponse()} fallback={<Show when={attachment()}>{messageAttachmentBlock}</Show>}>
-                {messageInputResponseBlock}
+                {response => messageInputResponseBlock(response, message, viewportScope)}
               </Show>
             )}
           >
@@ -14102,7 +14170,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     {(value) => <time class="flower-message-time" datetime={new Date(message().created_at_ms).toISOString()}>{value()}</time>}
                   </Show>
                   <MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="user" />
-                  <Show when={viewportScope === transcriptScroll && props.adapter.prepareMessageEdit && !pendingDelivery() && !selectedThreadReadOnly()}>
+                  <Show when={viewportScope === transcriptScroll && props.adapter.prepareMessageEdit && message().status !== 'sending' && !pendingDelivery() && !selectedThreadReadOnly()}>
                     <button type="button" class="flower-message-action" aria-label={copy().chat.media.more} title={copy().chat.media.more}
                       data-flower-message-actions={message().id} aria-expanded={messageActions()?.message.id === message().id}
                       onClick={() => setMessageActions(previous => previous?.message.id === message().id ? undefined : entry())}>

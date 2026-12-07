@@ -151,6 +151,7 @@ main() {
       internal/flower_ui/src/flowerLiveFrameQueue.test.ts \
       internal/flower_ui/src/liveTransport.test.ts \
       internal/flower_ui/src/inputResponse.test.ts \
+      internal/flower_ui/src/flowerReadingMessage.test.ts \
       internal/flower_ui/src/flowerApprovalPresentation.test.ts \
       internal/flower_ui/src/flowerSurfaceModel.test.ts \
       internal/flower_ui/src/approvalAction.test.ts \
@@ -223,6 +224,7 @@ main() {
         src/ui/FlowerSurface.continuousHistory.browser.test.tsx
         src/ui/FlowerSurface.sendLatest.browser.test.tsx
         src/ui/FlowerSurface.pagedSend.browser.test.tsx
+        src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx
         src/ui/FlowerReadingTimeline.layout.browser.test.tsx
         src/ui/FlowerSurface.sendFeedback.browser.test.tsx
         src/ui/FlowerSurface.coldHistory.browser.test.tsx

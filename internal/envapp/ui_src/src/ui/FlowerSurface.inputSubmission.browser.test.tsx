@@ -56,6 +56,10 @@ it('guards repeated submission and keeps edits made while a failed request is pe
   const badge = () => s.runtime.querySelector(`[data-thread-id="${s.waiting.thread_id}"] .flower-thread-card-action-badge`);
   expect(badge()?.textContent).toBe('Reply needed');
   s.type('first secret'); s.submit(); s.submit();
+  const previews = () => [...s.runtime.querySelectorAll<HTMLElement>('.flower-chat-transcript [data-flower-input-response]')];
+  expect(previews()).toHaveLength(1);
+  expect(previews()[0].textContent).toContain('Answer hidden');
+  expect(previews()[0].outerHTML).not.toContain('first secret');
   expect(badge()?.textContent).toBe('Reply needed');
   s.input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
   expect(s.submitInput).toHaveBeenCalledTimes(1);
@@ -64,6 +68,8 @@ it('guards repeated submission and keeps edits made while a failed request is pe
   s.response.reject(new Error('Response lost'));
   await waitFor(() => !(s.runtime.querySelector('.flower-composer-continue') as HTMLButtonElement).disabled);
   expect(s.input().value).toBe('new secret');
+  expect(previews()).toHaveLength(1);
+  expect(previews()[0].textContent).toContain('Confirmation needed');
   expect(s.input().placeholder).not.toBe('Provide the requested value.');
   expect(badge()?.textContent).toBe('Reply needed');
 });
