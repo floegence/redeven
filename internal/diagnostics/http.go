@@ -9,6 +9,7 @@ import (
 
 type StatusWriter struct {
 	http.ResponseWriter
+	ErrorCode   string
 	statusCode  int
 	wroteHeader bool
 }

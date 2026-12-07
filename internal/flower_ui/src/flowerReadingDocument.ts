@@ -548,6 +548,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     leaf: () => leaf,
     loadedTailRevision: () => loadedTailRevision,
     ready: () => opened.get(readingIdentity(readingRoot))?.initialized === true,
+    initialized: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initialized === true,
     rows: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.rows ?? [],
     publishedInputs: () => Array.from(opened.values()).flatMap(list => list.rows.filter(row => row.item?.kind === 'user' || row.item?.kind === 'steering')),
     turn: (parent: ReadingKey, id: string) => opened.get(readingIdentity(parent))?.turns.get(id),

@@ -1,4 +1,4 @@
-import type { ReadingNode } from './flowerReadingDocument';
+import type { ReadingKey, ReadingNode } from './flowerReadingDocument';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import { isFlowerSequenceMessage } from './flowerToolSequences';
 
@@ -22,9 +22,8 @@ export function readingActivityGroups(rows: readonly ReadingNode[]): readonly Re
   function flush() {
     if (parts.length > 1 && parts.some(part => part.tool || part.key.kind === 'sequence')) {
       const first = parts[0];
-      const sequence = parts.find(part => part.key.kind === 'sequence');
       const running = parts.flatMap(part => part.tool?.status === 'running' ? [{ ...part.tool, item_id: part.key.id }] : part.sequence_previews?.filter(tool => tool.status === 'running') ?? []);
-      result.push({ ...first, item: undefined, tool: undefined, parts, key: sequence?.key ?? { kind: 'sequence', id: first.key.id },
+      result.push({ ...first, item: undefined, tool: undefined, parts, key: { kind: 'sequence', id: first.key.id },
         tool_count: parts.reduce((sum, part) => sum + (part.tool_count ?? Number(Boolean(part.tool))), 0),
         failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : parts.at(-1)?.sequence_previews });
     } else result.push(...parts);
@@ -44,6 +43,48 @@ export function readingActivityGroups(rows: readonly ReadingNode[]): readonly Re
   return result;
 }
 
+export function readingPublishedCalls(rows: readonly ReadingDisplayNode[], process: ReadingNode, members: (parent: ReadingKey) => readonly ReadingNode[]) {
+  const owners = new Map<string, string>();
+  for (const row of rows) {
+    if (row.turn_id !== process.turn_id || row.run_id !== process.run_id) continue;
+    for (const part of row.parts ?? [row]) {
+      if (part.tool) owners.set(part.key.id, row.key.id);
+      if (part.key.kind !== 'sequence') continue;
+      for (const preview of part.sequence_previews ?? []) owners.set(preview.item_id, row.key.id);
+      for (const member of members(part.key)) if (member.tool) owners.set(member.key.id, row.key.id);
+    }
+  }
+  const sizes = new Map<string, number>();
+  for (const owner of owners.values()) sizes.set(owner, (sizes.get(owner) ?? 0) + 1);
+  return { owners, sizes };
+}
+
+export function readingDraftCalls(tail: readonly FlowerTimelineEntry[], attached: number, threadID: string, process: ReadingNode) {
+  const calls = new Map<string, { attached: boolean; failed: boolean }>();
+  for (const [index, entry] of tail.entries()) {
+    if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) continue;
+    for (const block of entry.blocks) if (block.type === 'activity') for (const item of block.block.items) {
+      if (item.kind === 'tool' || item.kind === 'hosted_tool') calls.set(item.item_id, { attached: index < attached, failed: item.status === 'error' });
+    }
+  }
+  return calls;
+}
+
+export function readingCallTotals(node: ReadingNode, publishedCalls: ReturnType<typeof readingPublishedCalls>, drafts: ReturnType<typeof readingDraftCalls>) {
+  const { owners, sizes } = publishedCalls;
+  const process = node.key.kind === 'process';
+  let added = 0, failed = node.failure_count ?? 0;
+  for (const [id, call] of drafts) {
+    if ((!process && !call.attached) || owners.has(id)) continue;
+    added++;
+    if (call.failed) failed++;
+  }
+  const published = node.tool_count ?? 0;
+  const known = process ? owners.size : sizes.get(node.key.id) ?? 0;
+  if (known > published || (added && known < published)) return {};
+  return { tool_count: published + added, failure_count: failed };
+}
+
 export function readingProcessTail(rows: readonly ReadingDisplayNode[], process: ReadingNode, threadID: string, tail: readonly FlowerTimelineEntry[], atEnd: boolean) {
   const last = rows.at(-1);
   const adjacent = atEnd && last && last.turn_id === process.turn_id && last.run_id === process.run_id && sequenceable(last) ? last : undefined;
@@ -56,7 +97,7 @@ export function readingProcessTail(rows: readonly ReadingDisplayNode[], process:
   }
   if (adjacent && entries.length && (adjacent.key.kind === 'sequence' || adjacent.tool || entries.some(entry => entry.blocks.some(block => block.type !== 'content')))) {
     const key = adjacent.key.kind === 'sequence' ? adjacent.key : { kind: 'sequence' as const, id: adjacent.key.id };
-    const display = key === adjacent.key ? rows : [...rows.slice(0, -1), { ...adjacent, key, item: undefined, tool: undefined, parts: [adjacent], tool_count: Number(Boolean(adjacent.tool)) }];
+    const display = key === adjacent.key ? rows : [...rows.slice(0, -1), { ...adjacent, key, item: undefined, tool: undefined, parts: [adjacent], tool_count: Number(Boolean(adjacent.tool)), failure_count: Number(adjacent.tool?.status === 'error') }];
     return { rows: display, entries, parent: key };
   }
   return { rows, entries, parent: process.key };

@@ -1643,6 +1643,10 @@ func (g *Server) handleAPIWithDiagnostics(w http.ResponseWriter, r *http.Request
 	startedAt := time.Now()
 	rw := diagnostics.NewStatusWriter(w)
 	g.handleAPI(rw, r)
+	detail := map[string]any{"local_ui": localUI}
+	if rw.ErrorCode != "" {
+		detail["error_code"] = rw.ErrorCode
+	}
 	g.diag.Append(diagnostics.Event{
 		Scope:      diagnostics.ScopeLocalAPI,
 		Kind:       "request",
@@ -1651,9 +1655,7 @@ func (g *Server) handleAPIWithDiagnostics(w http.ResponseWriter, r *http.Request
 		Path:       strings.TrimSpace(r.URL.Path),
 		StatusCode: rw.StatusCode(),
 		DurationMs: time.Since(startedAt).Milliseconds(),
-		Detail: map[string]any{
-			"local_ui": localUI,
-		},
+		Detail:     detail,
 	})
 }
 

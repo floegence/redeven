@@ -19,6 +19,7 @@ type Props = Readonly<{
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
   renderToolPreview?: (preview: Accessor<ReadingToolPreview>) => JSX.Element;
   activeRows?: readonly ReadingDisplayNode[];
+  activeCounts?: (row: ReadingNode) => Pick<ReadingNode, 'tool_count' | 'failure_count'>;
   draftTail?: Readonly<{ parent: ReadingKey; previewIDs: readonly string[]; heading: (id: string) => JSX.Element; body: () => JSX.Element }>;
   renderFailure?: (turnID: string, runID: string, label: string) => JSX.Element;
   renderBodyBoundary?: (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => JSX.Element;
@@ -154,9 +155,9 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
         const facts = turn();
         if (facts?.ended_at) return props.copy.turnProcess.timingDetail(duration(facts.work_duration_ms), duration(facts.waiting_ms));
       };
+      const counts = createMemo(() => props.activeCounts?.(row()) ?? row());
       const label = createMemo(() => {
         props.revision();
-        const source = row();
         const facts = turn();
         const copy = props.copy.turnProcess;
         const cause = facts?.cancellation_source;
@@ -164,8 +165,9 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
           ? copy.stopSource[cause as keyof typeof copy.stopSource] : `${copy.cancelled} · ${copy.stopSource.unknown}`;
         const status = !facts || !facts.outcome ? copy.inProgress : facts.outcome === 'failed' ? copy.failedShort
           : facts.outcome === 'cancelled' ? stopped : facts.outcome === 'interrupted' ? copy.interruptedShort : copy.completed;
-        return [sequence ? copy.continuousTools : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', source.tool_count ? copy.toolCalls(source.tool_count) : '',
-          source.failure_count ? copy.failedCalls(source.failure_count) : ''].filter(Boolean).join(' · ');
+        const { tool_count, failure_count } = counts();
+        return [sequence ? copy.continuousTools : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', tool_count ? copy.toolCalls(tool_count) : '',
+          failure_count ? copy.failedCalls(failure_count) : ''].filter(Boolean).join(' · ');
       });
       const open = async (direction: 'before' | 'after' = 'after', automatic = false) => {
         setFailed(false);
@@ -219,8 +221,8 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
               <Show when={expanded()}><span class="flower-tool-sequence-rail" aria-hidden="true" /></Show>
               <span class="flower-tool-sequence-summary" data-preview={headings() || preview()?.some(tool => tool.status === 'running') ? 'active' : preview()?.length ? 'recent' : undefined}>
                 <Show when={headings() || preview()?.length} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
-                <span class="flower-tool-sequence-label"><span>{row().tool_count ? props.copy.turnProcess.toolCalls(row().tool_count!) : props.copy.turnProcess.continuousTools}</span>
-                  <Show when={row().failure_count}>{count => <span class="flower-tool-sequence-failures">{props.copy.turnProcess.failedCalls(count())}</span>}</Show>
+                <span class="flower-tool-sequence-label"><span>{counts().tool_count ? props.copy.turnProcess.toolCalls(counts().tool_count!) : props.copy.turnProcess.continuousTools}</span>
+                  <Show when={counts().failure_count}>{count => <span class="flower-tool-sequence-failures">{props.copy.turnProcess.failedCalls(count())}</span>}</Show>
                 </span></>}><span class="flower-visually-hidden">{action()}: </span><span class="flower-tool-sequence-current">
                   <FlowerKeyedList each={preview()?.filter(tool => !headings() || tool.status === 'running' && !headings()!.previewIDs.includes(tool.item_id)) ?? []} identity={tool => tool.item_id}>{heading =>
                     <span class="flower-tool-sequence-preview" data-flower-sequence-preview={heading().item_id}>{props.renderToolPreview!(heading)}</span>}
@@ -235,11 +237,11 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
         <div id={controls} class={sequence ? 'flower-tool-sequence-body' : 'flower-reading-process-body'} hidden={!expanded()}>
           <Show when={expanded()}>
             <Show when={failed()}><button type="button" class="flower-history-gap-button" onClick={() => void open()}>{props.copy.history.failed}</button></Show>
-            <Show when={row().parts} fallback={<SiblingList {...props} parent={key} />}>{parts => <For each={parts().map(part => readingIdentity(part.key))}>{partID => {
+            <Show when={row().parts} fallback={childRows(row)}>{parts => <For each={parts().map(part => readingIdentity(part.key))}>{partID => {
               const part = createMemo(() => parts().find(part => readingIdentity(part.key) === partID)!);
               if (part().key.kind !== 'sequence') return renderRow(partID, part);
               createEffect(() => { if (expanded() && !props.document.expanded(part().key)) untrack(() => void props.document.open(props.parent, part().key).catch(() => setFailed(true))); });
-              return <SiblingList {...props} parent={part().key} />;
+              return childRows(part);
             }}</For>}</Show>
             <Show when={drafts() && (props.revision(), !props.document.hasMore(row().parts?.at(-1)?.key ?? key, 'after')) && drafts()}>{draft => draft().body()}</Show>
             <Show when={turn()?.has_failure && props.renderFailure}>{renderFailure => renderFailure()(row().turn_id!, turn()!.run_id,
@@ -247,6 +249,19 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
           </Show>
         </div>
       </div>;
+
+      function childRows(node: Accessor<ReadingNode>) {
+        const pending = () => { props.revision(); return node().key.kind === 'sequence' && !props.document.initialized(node().key); };
+        return <>
+          <Show when={pending()}>
+            <FlowerKeyedList each={props.renderToolPreview ? node().sequence_previews ?? [] : []} identity={tool => tool.item_id}>{heading =>
+              <div class="flower-tool-sequence-preview" data-flower-member-preview={heading().item_id}>{props.renderToolPreview!(heading)}</div>}
+            </FlowerKeyedList>
+            <Show when={(props.revision(), props.document.loading(node().key))}><span role="status" class="flower-history-gap-button">{props.copy.history.loading}</span></Show>
+          </Show>
+          <SiblingList {...props} parent={node().key} />
+        </>;
+      }
   }
 }
 

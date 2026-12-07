@@ -21,7 +21,7 @@ Exact boundaries/items/events are required for counts; otherwise show the generi
 
 ## Disclosure and bodies
 
-On process pages a confirmed whitespace-only assistant item with no other content occupies no row or gap. Adjacent tool sequences across such items share a disclosure and sum their tool and failure counts. Deferred bodies, final replies, approvals and canceled calls retain their boundaries. The displayed group owns adjacent live tool and thinking headings through publication. Opening it shows the ordered members. Measure gaps between visible rows at wide and narrow widths.
+On process pages a confirmed whitespace-only assistant item with no other content occupies no row or gap. Adjacent tool sequences across such items share a disclosure. Group and turn totals count each scoped published or live tool item once. When known member identities cannot settle overlap, omit the number until coverage improves. Deferred bodies, final replies, approvals and canceled calls retain their boundaries. The first member anchors the disclosure through publication. Opening shows available tool previews and loading status until the member page arrives. A failed read keeps its previews and offers retry. Measure gaps between visible rows at wide and narrow widths.
 
 Draft reads and edit receipt lookups have distinct localized activity titles. Consecutive failed canvas reads with the same recorded validation cause form a separately expandable sequence; exact complete repetitions can fold while the turn is live. Different causes, unclassified errors and other tools do not join it. No matching on error text or hidden-body reads.
 

@@ -7,7 +7,7 @@ import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
-import { readingActivityGroups, readingProcessTail } from './flowerReadingActivityGroups';
+import { readingActivityGroups, readingCallTotals, readingDraftCalls, readingProcessTail, readingPublishedCalls } from './flowerReadingActivityGroups';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerPathPickerMenu, type FlowerPathPicker } from './composer/flowerPathPickerMenu';
 import { FlowerGlobalRules } from './settings/FlowerGlobalRules';
@@ -14513,6 +14513,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const owner = session.current(), process = activeProcess(), rows = activeGroups();
       if (owner && process && rows) return readingProcessTail(rows, process, owner.threadID, tail(), !owner.document.hasMore(process.key, 'after'));
     });
+    const draftCalls = createMemo(() => {
+      const process = activeProcess(), owner = session.current();
+      if (owner && process && tail().length) return readingDraftCalls(tail(), projection()?.entries.length ?? 0, owner.threadID, process);
+    });
+    const hasDraftCalls = createMemo(() => Boolean(draftCalls()?.size));
+    const publishedCalls = createMemo(() => {
+      if (!hasDraftCalls()) return;
+      session.revision();
+      const process = activeProcess(), owner = session.current();
+      if (owner && process) return readingPublishedCalls(activeGroups() ?? [], process, owner.document.rows);
+    });
+    const draftGroup = createMemo(() => {
+      const parent = projection()?.parent;
+      return parent?.kind === 'sequence' ? parent.id : undefined;
+    });
+    const activeCounts = (row: ReadingNode) => {
+      const process = activeProcess();
+      if (!process || process.turn_id !== row.turn_id || process.run_id !== row.run_id) return row;
+      if (row.key.kind !== 'process' && draftGroup() !== row.key.id) return row;
+      const calls = publishedCalls(), drafts = draftCalls();
+      return calls && drafts ? readingCallTotals(row, calls, drafts) : row;
+    };
     const thinkingHeading = (message: Accessor<FlowerChatMessage>) => {
         const active = () => message().live && livePresentationConfirmed();
         const duration = () => {
@@ -14524,16 +14546,24 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
     };
     const draftBody = () => {
-      const entries = createMemo(() => {
+      const members = createMemo(() => {
         session.revision();
-        const current = projection(), document = session.current()?.document;
-        if (!current || !document) return [];
-        const last = current.rows.at(-1);
-        const parts = current.parent.kind === 'sequence' && last ? last.parts ?? [last] : current.rows;
-        const published = new Set(parts.flatMap(part => part.key.kind === 'sequence'
-          ? document.rows(part.key).map(member => member.key.id) : [part.key.id]));
-        return current.entries.filter(entry => !published.has(entry.message.id));
+        const rows = activeGroups(), document = session.current()?.document;
+        const published = new Set<string>();
+        if (!rows || !document) return published;
+        const last = rows.at(-1);
+        const parts = draftGroup() && last ? last.parts ?? [last] : rows;
+        for (const part of parts) {
+          if (part.key.kind !== 'sequence') published.add(part.key.id);
+          else if (document.initialized(part.key)) for (const member of document.rows(part.key)) published.add(member.key.id);
+          else for (const tool of part.sequence_previews ?? []) published.add(tool.item_id);
+        }
+        return published;
       });
+      const entries = createMemo(() => projection()?.entries.filter(entry => {
+        const id = entry.message.id, owner = publishedCalls()?.owners.get(id);
+        return !members().has(id) && (!owner || owner === draftGroup());
+      }) ?? []);
       return <FlowerKeyedList scope={thread()?.thread_id} each={entries()} identity={entry => entry.key}>{entry =>
         <div data-flower-reading-activity="" data-flower-reading-draft={entry().message.id}>{timelineEntry(entry, scroll, thread, media, visible, events)}</div>}
       </FlowerKeyedList>;
@@ -14620,7 +14650,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           const current = projection();
           if (current?.entries.length) return { parent: current.parent, previewIDs: [...draftHeadings().keys()], heading: draftHeading, body: draftBody };
         });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} activeRows={projection()?.rows} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} activeRows={projection()?.rows} activeCounts={activeCounts} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <FlowerTurnTimeline entries={remainingTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}

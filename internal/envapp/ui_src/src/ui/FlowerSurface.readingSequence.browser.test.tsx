@@ -1,7 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
 import { expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 import type { FlowerReadingTransport, ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { readingActivityGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
 import type { FlowerRuntimeCurrentItem } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
@@ -16,18 +16,19 @@ const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => req
 const thought: FlowerRuntimeCurrentItem = { id: 'thought', kind: 'thinking', live: true, turn_id: 'turn', run_id: 'run', ordinal: 2, text: 'First' };
 const running = (description: string): FlowerRuntimeCurrentItem => ({ ...thought, kind: 'tool', id: 'call', ordinal: 1, activity: { item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'quiet', needs_attention: false, requires_approval: false, attention_reasons: [], presentation: { renderer: 'terminal', description } } });
 
-async function openTurn(children: Map<string, ReadingNode[]>) {
+async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process) {
   const seed = thread({ thread_id: 'reading-sequence', messages: [] });
   let version = 1, leaf = 'initial', revision: number | undefined;
   let items: FlowerRuntimeCurrentItem[] = [];
   let hold: ReturnType<typeof deferred<void>> | undefined;
-  const history = () => publishedTranscript(seed, [process], 0, { leaf, children, current: { activity: 'active', run_progress: { phase: 'streaming' }, turn_id: 'turn', run_id: 'run', view_version: version, items },
+  let heldParent = 'process';
+  const history = () => publishedTranscript(seed, [turn()], 0, { leaf, children, current: { activity: 'active', run_progress: { phase: 'streaming' }, turn_id: 'turn', run_id: 'run', view_version: version, items },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
   const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
   const stream = liveStream(await snapshot());
   stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed] });
   const read = vi.fn<FlowerReadingTransport['page']>(async (...args) => {
-    if (hold && args[1].parent.kind === 'process') await hold.promise;
+    if (hold && args[1].parent.kind === heldParent) await hold.promise;
     return history().reading.page(...args);
   });
   const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: stream.connect,
@@ -36,13 +37,118 @@ async function openTurn(children: Map<string, ReadingNode[]>) {
   root.style.height = '720px';
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
   await expect.poll(() => Boolean(revision && buttons().length)).toBe(true);
-  return { root, buttons, read, hold: () => (hold = deferred<void>()), async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf) {
+  return { root, buttons, read, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf) {
     version++; leaf = nextLeaf; items = next;
     const current = await snapshot();
     stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: revision });
     await paint();
   } };
 }
+
+it('counts ten live searches beside a goal and transfers their identities through publication', async () => {
+  let turn = { ...process, tool_count: 3 };
+  const goal = { ...tool('goal'), tool: { name: 'goal_manage', status: 'success', goal: { operation: 'set', applied: true } } } as ReadingNode;
+  const before = [{ ...sequence('a', 2), sequence_previews: ['a', 'b'].map(id => ({ ...tool(id).tool!, item_id: id })) }, text('intro', 'Progress', 3), goal];
+  const children = new Map([['turn', before], ['a', [tool('a'), tool('b')]]]);
+  const { root, buttons, read, publish } = await openTurn(children, () => turn);
+  const searches = Array.from({ length: 10 }, (_, index) => {
+    const item = running('Search');
+    const id = `search-${index}`;
+    return { ...item, id, ordinal: index + 1, activity: { ...item.activity!, item_id: id, tool_id: id, kind: 'hosted_tool' as const, tool_name: 'web_search' } };
+  });
+  const beforeCalls = read.mock.calls.length;
+  await publish([...searches, thought]);
+  const header = buttons()[1];
+  await userEvent.click(header);
+  const body = root.querySelector<HTMLElement>(`[id="${header.getAttribute('aria-controls')}"]`)!;
+  await expect.poll(() => body.querySelectorAll('[data-flower-activity-item-id]').length).toBe(11);
+  expect(header.innerText).toContain('11 tool calls');
+  expect(root.querySelector('[data-flower-turn-header]')?.textContent).toContain('13 tool calls');
+  await publish([...searches, { ...thought, text: 'Streaming thought' }]);
+  expect(read.mock.calls.length).toBe(beforeCalls);
+  turn = { ...turn, tool_count: 13, revision: 2 };
+  children.set('turn', [...before, { ...process, key: { kind: 'item', id: 'receipt' }, item: { kind: 'goal', source_tool_item_id: 'goal', canonical_ordinal: 5 } }, sequence('search-0', 10)]);
+  children.set('search-0', searches.map(item => tool(item.id)));
+  await publish(searches, 'published');
+  await expect.poll(() => buttons().at(-1)?.innerText).toContain('11 tool calls');
+  expect(buttons().at(-1)).toBe(header);
+  await expect.poll(() => body.querySelectorAll('[data-flower-activity-item-id]').length).toBe(11);
+  await expect.poll(() => root.querySelector('[data-flower-turn-header]')?.textContent).toContain('13 tool calls');
+  await publish([]);
+  expect(buttons().at(-1)?.innerText).toContain('11 tool calls');
+});
+
+it('keeps published tool previews and thinking visible through a failed member read and retry', async () => {
+  const files = ['read-1', 'read-2', 'read-3'].map(id => ({ ...tool(id), tool: { name: 'file_read', description: id, status: 'success' } }));
+  const group = { ...sequence('read-1', 3), sequence_previews: [{ ...files[2].tool, item_id: 'read-3' }] };
+  const { root, buttons, hold, read, publish } = await openTurn(new Map<string, ReadingNode[]>([['turn', [group]], ['read-1', files]]));
+  await publish([thought]);
+  const pending = hold('sequence'), header = buttons()[0];
+  await userEvent.click(header);
+  const body = root.querySelector<HTMLElement>(`[id="${header.getAttribute('aria-controls')}"]`)!;
+  expect(header.innerText).toContain('3 tool calls');
+  expect(body.querySelector('[role="status"]')?.textContent).toBe('Loading…');
+  expect(body.querySelector('[data-flower-member-preview="read-3"]')?.checkVisibility()).toBe(true);
+  expect(body.querySelector('[data-flower-reading-draft="thought"]')?.checkVisibility()).toBe(true);
+  pending.reject(new Error('reading failed'));
+  const retry = () => body.querySelector<HTMLButtonElement>('.flower-history-gap-button');
+  await expect.poll(() => retry()?.textContent).toContain('Try again');
+  expect(body.querySelector('[data-flower-member-preview="read-3"]')?.checkVisibility()).toBe(true);
+  const beforeRetry = read.mock.calls.length;
+  const next = hold('sequence');
+  await userEvent.click(retry()!);
+  next.resolve();
+  await expect.poll(() => body.querySelectorAll('[data-flower-activity-item-id]').length).toBe(3);
+  expect(body.querySelector('[data-flower-member-preview], .flower-history-gap-button')).toBeNull();
+  expect(read.mock.calls.length).toBe(beforeRetry + 1);
+});
+
+it('resolves uncertain overlap from the opened members without a count-driven read', async () => {
+  const members = [tool('first'), tool('call'), tool('last')];
+  const { root, buttons, read, publish, hold } = await openTurn(new Map([['turn', [sequence('first', 3)]], ['first', members]]), () => ({ ...process, tool_count: 3 }));
+  const before = read.mock.calls.length;
+  await publish([running('Live overlapping call')]);
+  const processHeader = root.querySelector('[data-flower-turn-header]')!;
+  expect(processHeader.textContent).not.toMatch(/\d+ tool call/);
+  expect(read.mock.calls.length).toBe(before);
+  const pending = hold('sequence');
+  const header = buttons()[0];
+  await userEvent.click(header);
+  expect(header.innerText).not.toMatch(/\d+ tool call/);
+  pending.resolve();
+  await expect.poll(() => header.innerText).toContain('3 tool calls');
+  expect(processHeader.textContent).toContain('3 tool calls');
+  expect(read.mock.calls.length).toBe(before + 1);
+});
+
+it('keeps streaming and disclosure reads bounded across repeated updates', async () => {
+  const members = [tool('one'), tool('two'), tool('three')];
+  const children = new Map([['turn', [sequence('one', 3)]], ['one', members]]);
+  const { buttons, read, publish } = await openTurn(children);
+  const header = buttons()[0];
+  const clickTimes: number[] = [], streamTimes: number[] = [];
+  const session = cdp() as import('@vitest/browser-playwright').CDPSession;
+  await session.send('Performance.enable');
+  const taskMs = async () => (await session.send('Performance.getMetrics')).metrics.find(metric => metric.name === 'TaskDuration')!.value * 1000;
+  try {
+    const started = await taskMs();
+    for (let index = 0; index < 25; index++) {
+      const click = performance.now();
+      header.click();
+      await paint();
+      clickTimes.push(performance.now() - click);
+      const update = performance.now();
+      await publish([running('Check output'), { ...thought, text: `Thinking ${index}` }]);
+      streamTimes.push(performance.now() - update);
+    }
+    const p95 = (values: number[]) => values.sort((left, right) => left - right)[Math.ceil(values.length * 0.95) - 1];
+    const pages = read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence').length;
+    console.info(`reading sequence: disclosure two-frame p95=${p95(clickTimes)} ms, update two-frame p95=${p95(streamTimes)} ms, renderer task total=${await taskMs() - started} ms, member pages=${pages}`);
+    expect(pages).toBe(13);
+  } finally {
+    await session.send('Performance.disable');
+  }
+});
 
 it.each([390, 1200])('removes confirmed blank rows and preserves the stopped call and reading gaps at %i px', async width => {
   await page.viewport(width, 820);
