@@ -3,7 +3,8 @@ import { createFlowerAskScopes, FlowerAskScopes, type FlowerAskOwner } from './F
 import { ContextMenuActions, type ContextMenuRequest, type ContextMenuEditingLabels } from '@floegence/floe-webapp-core/ui';
 import { FlowerContextMenuIcon } from './icons/FlowerSoftAuraIcon';
 
-type SelectionLauncher = (selection: { text: string; label: string; title: string; x: number; y: number }) => void;
+type TranscriptContext = Extract<import('./contextActionWire').ContextActionContextItem, { kind: 'text_snapshot' | 'thread_reference' }>;
+type SelectionLauncher = (request: { context: TranscriptContext; title: string; x: number; y: number }) => void;
 const TranscriptLauncher = createContext<() => SelectionLauncher | undefined>();
 export const useTranscriptLauncher = () => useContext(TranscriptLauncher);
 

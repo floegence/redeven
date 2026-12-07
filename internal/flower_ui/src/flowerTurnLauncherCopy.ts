@@ -341,6 +341,18 @@ function buildContextEntries(
       return;
     }
 
+    if (item.kind === 'thread_reference') {
+      const thread = item.thread;
+      const label = compact(thread.title) || thread.thread_id;
+      entries.push({
+        id: `context-${index}-thread`, tone: 'snapshot', item_index: index, label,
+        title: formatCopy(contextCopy.preview_target, { target: label }), detail: thread.thread_id,
+        primary_action: { type: 'open_text_context_preview', title: label, subtitle: thread.runtime_id, body: thread.thread_id },
+        secondary_actions: [],
+      });
+      return;
+    }
+
     if (item.kind === 'text_snapshot') {
       const label = compact(item.title) || contextCopy.snapshot_fallback;
       const detail = compact(item.detail) || contextCopy.snapshot_detail_fallback;

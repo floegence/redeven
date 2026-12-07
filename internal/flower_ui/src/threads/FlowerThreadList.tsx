@@ -6,7 +6,7 @@ import type { Component, JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { cn, useResizeObserver } from '@floegence/floe-webapp-core';
-import { ArrowUp, ArrowDown, Clock, Copy, Folder, FolderOpen, GitBranch, Grid, MessageSquare, MoreHorizontal, Pencil, Plus, Refresh, Search, ShieldCheck, Trash, X, XCircle } from '@floegence/floe-webapp-core/icons';
+import { ArrowUp, ArrowDown, Clock, Copy, ExternalLink, Folder, FolderOpen, GitBranch, Grid, MessageSquare, MoreHorizontal, Pencil, Plus, Refresh, Search, ShieldCheck, Trash, X, XCircle } from '@floegence/floe-webapp-core/icons';
 
 import { FlowerPinIcon } from '../icons/FlowerPinIcon';
 import { animateFlowerThreadRowsChange, flowerThreadMotionDuration, FlowerThreadRows } from './FlowerThreadRows';
@@ -251,6 +251,7 @@ type FlowerThreadContextMenuProps = Readonly<{
   x: number;
   y: number;
   copy: FlowerThreadListCopy;
+  onAskInNew?: (item: FlowerThreadListItem, x: number, y: number) => void;
   referenceDisabledReason?: string;
   canFork: boolean;
   canRename: boolean;
@@ -307,6 +308,13 @@ const FlowerThreadContextMenu: Component<FlowerThreadContextMenuProps> = (props)
       resolveRestore={props.resolveRestore}
       onClose={props.onClose}
     >
+      <Show when={props.onAskInNew && !props.item.summary_unavailable}>
+        <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
+          const { item, x, y, onAskInNew } = props;
+          props.onClose(false);
+          onAskInNew?.(item, x, y);
+        }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{props.copy.askInNew}</button>
+      </Show>
       <ItemButton kind="reference" label={props.copy.referenceThread} icon={<MessageSquare class="h-3.5 w-3.5" />} disabled={!!props.referenceDisabledReason} disabledReason={props.referenceDisabledReason} />
       <ItemButton kind="copy_thread_id" label={props.copy.copyThreadID} icon={<Copy class="h-3.5 w-3.5" />} />
       <Show when={props.canFork}><ItemButton kind="fork" label={props.copy.fork} icon={<GitBranch class="h-3.5 w-3.5" />} disabled={!canForkThreadItem(props.item)} /></Show>
@@ -363,6 +371,7 @@ export type FlowerThreadListProps = Readonly<{
   directoryActions?: FlowerDirectoryMenuAvailability;
   visible?: boolean;
   boundDirectoryActions?: FlowerDirectoryMenuAvailability;
+  onAskInNew?: (item: FlowerThreadListItem, x: number, y: number) => void;
   referenceDisabledReason?: string;
   canFork?: boolean;
   canRename?: boolean;
@@ -1215,6 +1224,7 @@ export const FlowerThreadList: Component<FlowerThreadListProps> = (props) => {
             x={state().x}
             y={state().y}
             copy={copy()}
+            onAskInNew={props.onAskInNew}
             referenceDisabledReason={props.referenceDisabledReason}
             canFork={!!props.canFork}
             canRename={!!props.canRename}

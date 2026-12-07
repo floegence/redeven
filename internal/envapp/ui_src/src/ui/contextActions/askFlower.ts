@@ -24,6 +24,7 @@ export type EnvFlowerTurnLauncherIntent = Omit<FlowerTurnLauncherIntent, 'contex
 }>;
 
 function toContextActionItem(item: EnvFlowerTurnLauncherContextItem, source: ContextActionSurface): ContextActionContextItem {
+  if (item.kind === 'thread_reference') return item;
   if (item.kind === 'file_path') {
     return {
       kind: 'file_path',

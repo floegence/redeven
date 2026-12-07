@@ -99,14 +99,20 @@ describe('FlowerTurnLauncherPanel', () => {
     } });
   });
 
-  it('drops the action envelope when the last explicit reference is removed', async () => {
-    const { onSubmit } = renderPanel({ intent: { ...intent, context_action: {
+  it('removes the conversation snapshot from the submitted question when its chip is removed', async () => {
+    const context = [{ kind: 'thread_reference' as const, thread: {
+      runtime_id: 'local:local', thread_id: 'b', title: 'Other harbor', status: 'idle', working_dir: '/workspace',
+      created_at_ms: 1, updated_at_ms: 2, captured_at_ms: 3,
+    } }];
+    const { onSubmit } = renderPanel({ intent: { ...intent, source_surface: 'flower_composer', context_items: context, context_action: {
       schema_version: 2, action_id: 'assistant.ask.flower', provider: 'flower',
       target: { target_id: 'local:local', locality: 'current_runtime' },
-      source: { surface: 'file_preview' }, context: intent.context_items,
+      source: { surface: 'flower_composer' }, context,
       presentation: { label: 'Ask Flower', priority: 100 },
     } } });
-    host.querySelector<HTMLButtonElement>('button[aria-label="Remove reference main.go"]')?.click();
+    const remove = host.querySelector<HTMLButtonElement>('button[aria-label="Remove reference Other harbor"]');
+    expect(remove).not.toBeNull();
+    remove!.click();
     expect(host.querySelector('.flower-composer-context-references')).toBeNull();
     (host.querySelector('[data-testid="flower-turn-launcher-inline-send"]') as HTMLButtonElement).click();
     await flushAsync();

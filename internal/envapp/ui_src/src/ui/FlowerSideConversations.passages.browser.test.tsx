@@ -22,11 +22,13 @@ function published(child:ReturnType<typeof thread>, nodes:readonly ReadingNode[]
 }
 
 it('offers only destination-specific Ask actions inside the conversation', async () => {
+  await page.viewport(1280, 900);
   const parent = thread({ messages: [], persistent_side_threads: 'create' });
   const publishedBody = publishedTranscript(parent, [messageNode('reply', 'Read the harbor marker.')], 0);
   const side = { reading: reader, list: async () => ({ threads: [] }), start: vi.fn(), open: vi.fn(), send: vi.fn(),
     stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
-  const host = { ...adapter(), ...publishedBody, sideConversations: side, listThreads: async () => [parent] };
+  const other = thread({ thread_id: 'other-thread', title: 'Other harbor' });
+  const host = { ...adapter(), ...publishedBody, sideConversations: side, listThreads: async () => [parent, other] };
   const prepare = vi.fn(() => vi.fn()), ask = vi.fn();
   const root = document.createElement('div'); document.body.append(root);
   const dispose = render(() => <GlobalFlowerContextMenu label="Ask Flower" askSelection={ask} prepare={prepare}
@@ -42,6 +44,25 @@ it('offers only destination-specific Ask actions inside the conversation', async
   const composer = root.querySelector<HTMLTextAreaElement>('textarea')!;
   await userEvent.click(composer, { button: 'right' });
   expect(prepare).not.toHaveBeenCalled();
+  const viewport = body.closest<HTMLElement>('[tabindex="0"]')!;
+  const openBackground = () => viewport.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 75 }));
+  openBackground();
+  await expect.element(page.getByRole('menuitem', { name: labels.threadList.askInNew })).toBeVisible();
+  expect(page.getByRole('menuitem', { name: labels.threadList.quoteHere }).query()).toBeNull();
+  await page.getByRole('menuitem', { name: labels.threadList.askInNew }).click();
+  expect(ask.mock.lastCall?.[0].context).toMatchObject({ kind: 'thread_reference', thread: { thread_id: parent.thread_id } });
+  openBackground();
+  await page.getByRole('menuitem', { name: labels.threadList.askInSide }).click();
+  await expect.element(page.elementLocator(root.querySelector('.flower-side-compose textarea')!)).toBeVisible();
+  expect(root.querySelector('.flower-side-compose blockquote')).toBeNull();
+  expect(side.start).not.toHaveBeenCalled();
+  await userEvent.click(root.querySelector('.flower-side-conversation header button:first-child')!);
+  await waitFor(() => Boolean(root.querySelector(`[data-thread-id="${other.thread_id}"] button`)));
+  const otherRow = root.querySelector(`[data-thread-id="${other.thread_id}"]`)!;
+  await userEvent.click(otherRow.querySelector('button')!, { button: 'right' });
+  await page.getByRole('menuitem', { name: labels.threadList.askInNew }).click();
+  expect(ask.mock.lastCall?.[0].context).toMatchObject({ kind: 'thread_reference', thread: { thread_id: other.thread_id, title: other.title } });
+  expect(root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')).toBe(parent.thread_id);
   const range = document.createRange(); range.selectNodeContents(body);
   const selection = document.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
   await userEvent.click(body, { button: 'right' });
@@ -49,7 +70,7 @@ it('offers only destination-specific Ask actions inside the conversation', async
     await expect.element(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
   }
   await page.getByRole('menuitem', { name: labels.threadList.askInNew }).click();
-  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ text: 'Read the harbor marker.', title: labels.threadList.askInNew }));
+  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ context: { kind: 'text_snapshot', content: 'Read the harbor marker.', title: labels.threadList.quotedText }, title: labels.threadList.askInNew }));
   expect(prepare).not.toHaveBeenCalled();
   expect(side.start).not.toHaveBeenCalled();
 });
@@ -147,7 +168,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   select(paragraphs[0]!,paragraphs[1]!);
   expect(menuItem(labels.threadList.askInSide)).toBeUndefined();
   await userEvent.click(menuItem(labels.threadList.askInNew)!);
-  expect(ask.mock.calls).toEqual([[{text:'First paragraph.\n\nSecond paragraph.', label:labels.threadList.quotedText,title:labels.threadList.askInNew,x:60,y:90}]]);
+  expect(ask.mock.calls).toEqual([[{context:{kind:'text_snapshot',content:'First paragraph.\n\nSecond paragraph.', title:labels.threadList.quotedText},title:labels.threadList.askInNew,x:60,y:90}]]);
   for (const comment of ['Keep one.', '  Keep two.\n']) {
     select(paragraphs[0]!,paragraphs[0]!);
     await userEvent.click(menuItem(labels.threadList.quoteHere)!);

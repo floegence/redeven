@@ -1524,6 +1524,7 @@ export type FlowerTurnLauncherSourceSurface =
 export type FlowerLinkedContextSourceSurface = FlowerTurnLauncherSourceSurface | 'flower_composer';
 
 export type FlowerTurnLauncherContextItem =
+  | Readonly<{ kind: 'thread_reference'; thread: import('../contextActionWire').ThreadReferenceSnapshot }>
   | Readonly<{
       kind: 'environment';
       label: string;
