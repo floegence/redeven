@@ -5,6 +5,27 @@ import { createFlowerReadingDocument, readingRoot, type ReadingNode } from './fl
 const row = (item: NonNullable<ReadingNode['item']>): ReadingNode => ({ key: { kind: 'item', id: 'msg' }, created_at: '2026-01-01T00:00:00Z', revision: 7, turn_id: 'turn', run_id: 'run', item });
 
 describe('committed reading messages', () => {
+  it.each(['before', 'after'] as const)('verifies presented prose against every canonical UTF-8 chunk when reading %s', async direction => {
+    for (const presented of ['🌸终。', '🌸中。', '。', '🌸终。extra']) {
+      const answer = row({ kind: 'assistant', canonical_ordinal: 1, body: { source_id: 'msg', field: 'content', bytes: 10, preview_bytes: 0 } });
+      const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: 'leaf', nodes: [answer] }), () => {});
+      try {
+        await document.read(readingRoot, 'before');
+        await document.hydrateText(readingRoot, answer, async (_id, request) => {
+          const start = request.before ? new Map([[10, 4], [4, 0]]).get(request.offset_bytes)! : request.offset_bytes;
+          expect([0, 4]).toContain(start);
+          return { ...request, offset_bytes: start, thread_id: 'thread', bytes: 10, through_bytes: 10, text: start === 0 ? '🌸' : '终。' };
+        }, new AbortController().signal, direction, presented);
+        const published = document.rows(readingRoot)[0];
+        if (presented === '🌸终。') expect(published.item?.text).toBe(presented);
+        else {
+          expect(published.item?.text).toBeUndefined();
+          expect(published.textRange?.parts).toEqual([direction === 'before' ? { start: 4, text: '终。' } : { start: 0, text: '🌸' }]);
+        }
+      } finally { document.dispose(); }
+    }
+  });
+
   it('retains hydrated interaction details only while the page still publishes their digest', async () => {
     let hash = 'a'.repeat(64);
     const node = () => row({ kind: 'interaction', canonical_ordinal: 10, deferred: { sha256: hash, interaction: true } });

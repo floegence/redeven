@@ -37,12 +37,13 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     if (!threadID || !api) return;
     let retired = false;
     const saved = bookmarks.get(threadID)?.window;
+    const [observed, setObserved] = createSignal('');
     const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
       () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved);
     onCleanup(() => { retired = true; document.dispose(); });
     setFailure(undefined);
     return { threadID, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
-      preparing: false, observed: '', pending: '', live: false, refreshing: false, restored: false, prepared: Boolean(saved) };
+      preparing: false, observed, setObserved, pending: '', live: false, refreshing: false, restored: false, prepared: Boolean(saved) };
   });
   const remember = () => {
     const owner = current(), viewport = scroll.viewport();
@@ -102,7 +103,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     if (owner.prepared) {
       if (page.generation > owner.document.generation()) {
         owner.document.acceptOpening(page);
-        owner.observed = ''; owner.pending = ''; owner.opening = undefined;
+        owner.setObserved(''); owner.pending = ''; owner.opening = undefined;
         return;
       }
       owner.opening = page.leaf_id !== owner.document.leaf() ? page : undefined;
@@ -130,8 +131,8 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
   }
   const observe = (id: string, leaf: string | undefined, live = false) => {
     const owner = current();
-    if (!leaf || !owner || owner.threadID !== id || owner.observed === leaf) return;
-    owner.observed = leaf; owner.pending = leaf; owner.live = live;
+    if (!leaf || !owner || owner.threadID !== id || owner.observed() === leaf) return;
+    owner.pending = leaf; owner.live = live; owner.setObserved(leaf);
     void synchronize(owner);
   };
   createEffect(() => {

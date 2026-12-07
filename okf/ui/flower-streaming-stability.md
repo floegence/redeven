@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-25"
+reviewed_at: "2026-12-06"
 ---
 # Summary
 
@@ -24,6 +24,10 @@ Mutations read no geometry. Join nested-tail/disclosure into prepaint correction
 Published `createIncrementalMarkdownParser` owns Marked/CJK/GFM reset/append/finish. Reuse exact token/offset identity and preserve every authored block on collapse, completion and replacement. [Code](flower-code-highlighting.md), [diagrams](markdown-diagrams.md) and [media](flower-inline-media.md) own rendering. Show inert labels only for lexer-confirmed unfinished links; finish with exact source, respecting escapes. Update changed table cells/rows without losing header widths, horizontal scroll, selected rows or media. Neither path delays delivery or owns viewport scroll.
 
 Media resolution, decode and errors preserve frame and neighbor geometry; explicit expansion may resize.
+
+When a live batch retires assistant output and announces a newer reading leaf, keep the displayed rows until the reading document publishes the replacement page. Settlement can precede that page. Match the document, generation, turn and run. Same-leaf withdrawal and replaced attempts retire promptly. A published body reference can take over the displayed prose once the bounded canonical reads supply its text. Reuse a complete long draft only after matching its content against the canonical chunks.
+
+Inside streamed lists and blockquotes, the link label keeps its line layout while the destination arrives. Following the tail and manually reading earlier paragraphs both preserve position as the link becomes clickable.
 
 Design references: [Streamdown](https://github.com/vercel/streamdown/tree/main/packages/streamdown) repairs incomplete syntax, [VS Code Chat](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatMarkdownContentPart.ts) morphs active DOM, [Streaming Markdown](https://github.com/thetarnav/streaming-markdown) favors append-only selection. Flower uses one published parser, sealed DOM and final source reconciliation.
 
@@ -52,6 +56,8 @@ Floret remains the runtime/persistence owner; Floe owns generic parsing; Redeven
 # Evidence
 
 - [Indexed records](../../internal/flower_ui/src/runtimeThreadRecord.test.ts)
+- [Assistant publication](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) samples visible prose across delayed pages and body reads.
+- [Streaming link geometry](../../internal/envapp/ui_src/src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx) measures scroll extent, offset and a visible paragraph across destination chunks and closure.
 - [Streaming CSS optimizer regression](../../scripts/flower_streaming_css.test.mjs)
 - [Native scroll continuity regression](../../internal/envapp/ui_src/src/ui/FlowerSurface.scrollContinuity.browser.test.tsx) and [event-order/momentum checks](../../internal/envapp/ui_src/src/ui/flower/flowerScrollInteraction.test.ts) cover range contraction in both transcript surfaces.
 - FlowerSurface.contextErrors shared/browser and i18n tests cover completed-response feedback.

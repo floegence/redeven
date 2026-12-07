@@ -445,6 +445,13 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     initial: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initial,
     read,
     refresh,
+    awaitingText(execution: ReadingExecution, itemID: string) {
+      for (const parent of [readingRoot, { kind: 'process' as const, id: execution.turn_id }]) {
+        const row = opened.get(readingIdentity(parent))?.rows.find(row => row.key.kind === 'item' && row.key.id === itemID);
+        if (row?.turn_id === execution.turn_id && row.run_id === execution.run_id && row.item?.kind === 'assistant') return Boolean(row.item.body && !row.textRange);
+      }
+      return false;
+    },
     latest,
     reveal,
     openInterrupted,
@@ -479,7 +486,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       if (generation !== version.generation || !list.rows.some(row => sameKey(row.key, node.key) && row.revision === node.revision)) throw new Error('Reading source changed.');
       return parts.join('');
     },
-    async hydrateText(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal, direction: Direction = 'after') {
+    async hydrateText(parent: ReadingKey, node: ReadingNode, fetch: BodyRead, signal: AbortSignal, direction: Direction = 'after', presented?: string) {
       const list = opened.get(readingIdentity(parent));
       if (disposed || !list || !list.rows.includes(node) || !node.item?.body) return;
       const interest = AbortSignal.any([signal, list.lifetime.signal]);
@@ -487,7 +494,23 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       const before = direction === 'before';
       const prior = node.textRange;
       const offset = before ? prior?.start ?? node.item.body.bytes : prior?.end ?? 0;
-      const chunk = await readCommittedPart(threadID, node, { parent, generation, revision: node.revision }, fetch, interest, before, offset);
+      const version = { parent, generation, revision: node.revision };
+      const chunk = await readCommittedPart(threadID, node, version, fetch, interest, before, offset);
+      let verifiedText: string | undefined;
+      if (!prior && presented && (chunk.start > 0 || chunk.end < chunk.extent)) {
+        let verified = 0;
+        let current = chunk;
+        while (true) {
+          const start = before ? presented.length - verified - current.text.length : verified;
+          if (current.extent !== chunk.extent) throw new Error('Committed body extent changed.');
+          if (start < 0 || !presented.startsWith(current.text, start)) break;
+          verified += current.text.length;
+          const complete = before ? current.start === 0 : current.end === chunk.extent;
+          if (complete && verified === presented.length) verifiedText = presented;
+          if (complete || verified === presented.length) break;
+          current = await readCommittedPart(threadID, node, version, fetch, interest, before, before ? current.start : current.end);
+        }
+      }
       const part = { start: chunk.start, text: chunk.text };
       const textRange = { start: before ? chunk.start : prior?.start ?? chunk.start, end: before ? prior?.end ?? chunk.end : chunk.end, extent: chunk.extent,
         parts: before ? [part, ...(prior?.parts ?? [])] : [...(prior?.parts ?? []), part] };
@@ -496,8 +519,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       if (!accepted?.item || accepted.revision !== node.revision || accepted.item.body !== node.item.body || accepted.textRange !== node.textRange) return;
       beforePublish();
       let replacement: ReadingNode = { ...accepted, textRange };
-      if (textRange.start === 0 && textRange.end === textRange.extent && textRange.extent <= 16 * 1024) {
-        const item = { ...accepted.item, text: textRange.parts.map(part => part.text).join('') };
+      if (verifiedText !== undefined || textRange.start === 0 && textRange.end === textRange.extent && textRange.extent <= 16 * 1024) {
+        const item = { ...accepted.item, text: verifiedText ?? textRange.parts.map(part => part.text).join('') };
         delete item.body;
         const { textRange: _range, ...complete } = accepted;
         replacement = { ...complete, item };

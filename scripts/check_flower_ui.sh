@@ -132,6 +132,7 @@ main() {
       internal/flower_ui/src/historyReadRecovery.test.ts \
       internal/flower_ui/src/historyWindowRetention.test.ts \
       internal/flower_ui/src/historyReadingWindow.test.ts \
+      internal/flower_ui/src/flowerReadingMessage.test.ts \
       internal/flower_ui/src/conversationPreferences.test.ts \
       internal/flower_ui/src/providerRequestProgress.test.ts \
       internal/flower_ui/src/flowerToolMotion.test.ts \
@@ -224,6 +225,8 @@ main() {
         src/ui/FlowerSurface.continuousHistory.browser.test.tsx
         src/ui/FlowerSurface.sendLatest.browser.test.tsx
         src/ui/FlowerSurface.pagedSend.browser.test.tsx
+        src/ui/FlowerSurface.assistantPublication.browser.test.tsx
+        src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx
         src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx
         src/ui/FlowerReadingTimeline.layout.browser.test.tsx
         src/ui/FlowerSurface.sendFeedback.browser.test.tsx

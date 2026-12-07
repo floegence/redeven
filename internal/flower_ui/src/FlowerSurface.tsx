@@ -4660,7 +4660,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const observer = computerObserverID();
     if (threadID && observer) void props.adapter.releaseHistory?.(threadID, { observer_id: observer, reading_revision: revision, subagent }).catch(() => undefined);
   };
-  const historyProseBoundary = (threadID: Accessor<string>, scroll: FlowerScrollTailController, itemID: string, direction: 'before' | 'after', request: (signal: AbortSignal) => void) => {
+  const historyProseBoundary = (threadID: Accessor<string>, scroll: FlowerScrollTailController, itemID: string, direction: 'before' | 'after', request: (signal: AbortSignal) => void, handoff?: Accessor<boolean>) => {
     let marker!: HTMLDivElement;
     const [visible, setVisible] = createSignal(false);
     onMount(() => createEffect(() => {
@@ -4670,14 +4670,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     createEffect(() => {
       const tid = threadID();
       void liveSyncState().connectionEpoch;
-      if (!tid || !visible()) return;
+      if (!tid || !(visible() || handoff?.())) return;
       const controller = new AbortController();
       onCleanup(() => controller.abort());
       untrack(() => request(controller.signal));
     });
     return <div ref={marker} data-flower-prose-boundary={direction} data-flower-reading-boundary={direction}>{historyBodyControl(threadID, () => itemID)}</div>;
   };
-  const requestReadingText = (reading: Omit<ReadingMessageOwner, 'transport'>, direction: 'before' | 'after', signal: AbortSignal, priority: ActivityReadPriority) => {
+  const requestReadingText = (reading: Omit<ReadingMessageOwner, 'transport'>, direction: 'before' | 'after', signal: AbortSignal, priority: ActivityReadPriority, presented?: string) => {
     const node = reading.node;
     const body = node.item?.body;
     if (!body) return;
@@ -4687,7 +4687,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     historyBodies.request(historyBodyKey(reading.threadID, node.key.id), identity, signal, async interest => {
       const read = props.adapter.loadHistoryBody;
       if (!read) throw new Error('Body transport unavailable.');
-      await reading.document.hydrateText(reading.parent, node, read, interest, reverse ? 'before' : 'after');
+      await reading.document.hydrateText(reading.parent, node, read, interest, reverse ? 'before' : 'after', presented);
     }, priority);
   };
   const readHistory = async (tid: string, input: import('./contracts/flowerSurfaceContracts').FlowerHistoryRequest, signal: AbortSignal, foreground: boolean) => {
@@ -14459,33 +14459,43 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!active || process.turn_id !== active.turn_id || process.run_id !== active.run_id) return;
       return process;
     });
-    let priorDraft: { document: ReturnType<typeof createFlowerReadingDocument>; generation: number; leaf: string; runID: string; messages: FlowerTimelineEntry[] } | undefined;
+    type AssistantRow = Extract<FlowerTimelineEntry, { type: 'message' }>;
+    let priorDraft: { document: ReturnType<typeof createFlowerReadingDocument>; generation: number; leaf: string; turnID: string; runID: string; messages: AssistantRow[] } | undefined;
     const tail = createMemo(() => {
       const entries = liveEntries();
       session.revision();
-      const owner = session.current(), process = activeProcess();
-      const leaf = owner?.document.leaf(), expected = thread()?.history_window?.leaf_id;
-      if (!owner || !process?.run_id || !leaf || !expected) {
+      const owner = session.current(), execution = thread()?.current_execution;
+      const leaf = owner?.document.leaf();
+      if (!owner || !execution || !leaf) {
         priorDraft = undefined;
         return entries;
       }
       const generation = owner.document.generation();
-      if (leaf === expected) {
-        const messages = entries.filter(entry => entry.type === 'message' && entry.message.role === 'assistant'
-          && entry.message.turn_id === process.turn_id && entry.message.run_id === process.run_id);
-        priorDraft = { document: owner.document, generation, leaf, runID: process.run_id, messages };
-      } else if (priorDraft?.document === owner.document && priorDraft.generation === generation && priorDraft.leaf === leaf && priorDraft.runID === process.run_id) {
+      const previous = priorDraft?.document === owner.document && priorDraft.generation === generation
+        && priorDraft.turnID === execution.turn_id && priorDraft.runID === execution.run_id ? priorDraft : undefined;
+      const belongs = (entry: FlowerTimelineEntry): entry is AssistantRow => entry.type === 'message' && entry.message.role === 'assistant'
+        && entry.message.turn_id === execution.turn_id && entry.message.run_id === execution.run_id;
+      let result = entries, messages = entries.filter(belongs);
+      const retry = thread()?.run_progress?.retry;
+      if (previous && retry?.replaced_attempt_epoch === undefined && !retry?.replaced_attempt_id
+        && previous.messages.some((entry, index) => entry.key !== messages[index]?.key)) {
         const incoming = new Map(entries.map(entry => [entry.key, entry]));
-        if (priorDraft.messages.some(entry => !incoming.has(entry.key))) {
-          const displayed = priorDraft.messages.map(entry => {
-            const next = incoming.get(entry.key) ?? entry;
+        const expected = owner.observed();
+        const awaitingPage = expected && expected !== leaf && previous.leaf === leaf;
+        const keep = previous.messages.filter(entry => !incoming.has(entry.key) && (awaitingPage || owner.document.awaitingText(execution, entry.message.id)));
+        if (keep.length) {
+          const retained = new Set(keep);
+          const prefix = previous.messages.flatMap(entry => {
+            const next = incoming.get(entry.key);
             incoming.delete(entry.key);
-            return next;
+            return next ? [next] : retained.has(entry) ? [entry] : [];
           });
-          return [...displayed, ...incoming.values()];
+          result = [...prefix, ...incoming.values()];
+          messages = result.filter(belongs);
         }
-      } else priorDraft = undefined;
-      return entries;
+      }
+      priorDraft = { document: owner.document, generation, leaf, turnID: execution.turn_id, runID: execution.run_id, messages };
+      return result;
     });
     const activeGroups = createMemo(() => {
       session.revision();
@@ -14556,9 +14566,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           return <FlowerReadingMessage threadID={owner.threadID} document={owner.document} parent={parent} node={node()} transport={owner.api} copy={copy().chat} scroll={scroll}
             render={entry => messageEntry(entry, scroll, thread, media)} />;
         };
-        const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction, signal => {
-          requestReadingText({threadID: owner.threadID, parent, node, document: owner.document}, direction, signal, 'visible');
-        });
+        const bodyBoundary = (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => {
+          const presented = createMemo(() => tail().find((entry): entry is AssistantRow => entry.type === 'message' && entry.message.role === 'assistant'
+            && entry.message.id === node.key.id && entry.message.run_id === node.run_id && entry.message.turn_id === node.turn_id)?.message.content);
+          return historyProseBoundary(() => owner.threadID, scroll, node.key.id, direction,
+            signal => requestReadingText({ threadID: owner.threadID, parent, node, document: owner.document }, direction, signal, 'visible', presented()),
+            () => visible() && Boolean(presented()));
+        };
         const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => {
           const presented = createMemo(() => presentTool(heading(), child ? [] : selectedSubagentSummaries() ?? []));
           const active = () => heading().status === 'running' && livePresentationConfirmed();

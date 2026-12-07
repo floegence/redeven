@@ -47,9 +47,9 @@
   },
   "dependencies": {
     "@chenglou/pretext": "^0.0.5",
-    "@floegence/floe-webapp-boot": "0.107.1",
-    "@floegence/floe-webapp-core": "0.107.1",
-    "@floegence/floe-webapp-protocol": "0.107.1",
+    "@floegence/floe-webapp-boot": "0.107.2",
+    "@floegence/floe-webapp-core": "0.107.2",
+    "@floegence/floe-webapp-protocol": "0.107.2",
     "@floegence/floebrowser": "0.1.28",
     "@floegence/floeterm-terminal-web": "0.28.2",
     "@floegence/flowersec-core": "8.3.1",
