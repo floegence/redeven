@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
   "release_review": {
-    "release_version": "unreleased",
+    "release_version": "v0.13.13",
     "previous_release": "v0.13.12",
     "reviewed_at": "2026-12-07",
-    "review_id": "placement-bridge-admission-epoch-76",
-    "summary": "Placement admission requires Desktop to attest its browser endpoint and Runtime to bind it to its private receiving listener.",
+    "review_id": "v0.13.13-placement-bridge-admission-epoch-76",
+    "summary": "Desktop and Runtime advance from the released epoch 34 to 76. Cloud binding uses RCPP v5. Desktop attests its browser endpoint and Runtime binds it to its private receiving listener.",
     "same_window_rationale": "Both endpoints must support the binding to open an Environment through a placement bridge. Older runtimes can upgrade through the existing management protocol.",
     "checked_surfaces": [
       "Epoch 76: Desktop strips untrusted bridge authority headers and supplies its own on the placement WebSocket. Runtime verifies the private bridge credential and binds both endpoints using Flowersec Go 8.3.2. A terminal initial admission failure reaches the opening window.",
-      "Epoch 75: Desktop and Runtime use Flowersec 8.3.0, retaining Transport v5 for public sessions and the dedicated local profiles. Local UI startup and key rotation share the v8 authorization store. Request handlers cannot be invoked by notifications.",
+      "Epoch 75: Desktop and Runtime use Flowersec 8.3.1, retaining Transport v5 for public sessions and the dedicated local profiles. Local UI startup and key rotation share the v8 authorization store. Request handlers cannot be invoked by notifications.",
       "Epoch 73: Welcome and Desktop Env Apps apply the same confirmed local Runtime shell appearance. Browser clients address separate shell records under the authenticated owner. Shared terminal and navigation sections and legacy theme libraries remain available.",
       "Runtime Gateway status and CLI share attachment relationship, observed connection and count projection. Desktop rejects retired recursive status and consumes the current collection. Gateway device trust schema 4 removes host classification without changing device identities, grants or revocations.",
       "Epoch 70: Desktop and Env App directory pickers consume published Floe creation controls. POST fs/mkdir requires write admission, resolves filesystem scope and shares the agent Git mutation coordinator with RPC. Existing names are rejected, parents are not synthesized, and no mutation is retried. Selected Runtime identity and failed-request status survive IPC. Keyboard cancellation, stale completion, localized errors and draft confirmation remain explicit.",
