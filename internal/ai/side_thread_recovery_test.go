@@ -69,7 +69,7 @@ func TestSideFirstTurnReplayAcrossRestart(t *testing.T) {
 		svc := openRealtimeTestService(t, dir, server.URL)
 		svc.mu.Lock()
 		cfg := *svc.cfg
-		cfg.SideThreadCreationEnabled = true
+		cfg.SideThreadCreationEnabled = new(true)
 		svc.cfg = &cfg
 		svc.mu.Unlock()
 		t.Cleanup(func() { _ = svc.Close() })

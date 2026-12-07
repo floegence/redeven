@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower references, origin context and canonical admission
 tags: [ui, flower, composer, references, floret]
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-07"
 ---
 # Summary
 
@@ -45,7 +45,7 @@ One privacy mapper checks ordered refs/`UserInput.Context` pre-serialization. Re
 
 ## Context-menu discovery
 
-Freeze target/anchor/selection before focus. Background menu coexists with specialized owners and one Ask. Portals above retained cards; unrelated transcript scroll cannot dismiss shell menu. Native validates clicked owner; remote pixels/foreign iframes use host chrome. Selection captures/sends nothing; staging stays lazy.
+Freeze target/anchor/selection before focus. Flower offers destination-specific passage actions only. Other pages share one Ask with local menus. Portals stack above cards. Shell menus survive transcript scroll. Native checks owner. Remote pixels/foreign frames use host chrome. Selection alone neither stages nor sends.
 
 # Boundaries
 

@@ -2877,6 +2877,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   });
 
   const flowerPageInPlace = () => !layout.isMobile() && (flowerProductPlacement() === 'full_page' || flowerProductPlacement() === 'workbench');
+  const pageAskAvailable = () => flowerProductPlacement() !== 'full_page' && islandPage() !== 'chat'
+    && !(viewMode() === 'workbench' && activeSurface() === 'ai');
   const overlayConversationOpen = () => flowerPageInPlace() && activityFlowerPresentation() === 'expanded';
   const [overlayMounted, setOverlayMounted] = createSignal(false);
   const [overlayComposePending, setOverlayComposePending] = createSignal(false);
@@ -5252,7 +5254,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     });
 
     if (canUseFlower()) {
-      list.push({ id: 'redeven.askFlower', title: i18n.t('flowerTurnLauncher.windowTitle'),
+      if (pageAskAvailable()) list.push({ id: 'redeven.askFlower', title: i18n.t('flowerTurnLauncher.windowTitle'),
         category: commandCategory, keybind: 'mod+shift+j', allowWhileTyping: true, icon: FlowerNavigationIcon, execute: () => askCurrentPage(document.activeElement) });
       list.push({
         id: 'redeven.env.goToFlower',
@@ -5563,7 +5565,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       onPhaseChange={setActivityFlowerCompanionPhase}
     ><Show when={!standaloneFilePreview}><FlowerHeaderIsland page={islandPage()} rows={islandVisibleRows()} notice={islandNotice()} unreadResults={islandPreview()?.unreadResults ?? 0} counts={islandCounts()} readings={islandDeviceReadings()} conversation={islandActions()}
       filter={islandFilter()} onFilter={setIslandFilter} onDraftHeight={setIslandDraftHeight}
-      canAsk={hasRWXPermissions(env()) && !foregroundAskOwner()?.disabled} onAsk={() => askCurrentPage()}
+      canAsk={hasRWXPermissions(env()) && !foregroundAskOwner()?.disabled} onAsk={pageAskAvailable() ? () => askCurrentPage() : undefined}
       onResume={() => {
         if (flowerPageInPlace()) {
           const initialThread = !overlayMounted() && productActions()?.threadID();
@@ -6049,7 +6051,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   );
 
   return (
-    <GlobalFlowerContextMenu disabled={flowerTurnLauncherLocked()} enabled={canUseFlower() && hasRWXPermissions(env())} label={i18n.t('flowerTurnLauncher.windowTitle')}
+    <GlobalFlowerContextMenu pageAskEnabled={flowerProductPlacement() !== 'full_page'} disabled={flowerTurnLauncherLocked()} enabled={canUseFlower() && hasRWXPermissions(env())} label={i18n.t('flowerTurnLauncher.windowTitle')}
       askSelection={({ text, label, title, x, y }) => {
         const context_items = [{ kind: 'text_snapshot' as const, title: label, content: text }];
         openFlowerTurnLauncher({ id: createClientId(), source_surface: 'flower_composer', window_title: title, context_items,

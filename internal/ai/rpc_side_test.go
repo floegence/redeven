@@ -38,7 +38,7 @@ func TestSideRPCParentCatalog(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 	s.mu.Lock()
 	cfg := *s.cfg
-	cfg.SideThreadCreationEnabled = true
+	cfg.SideThreadCreationEnabled = new(true)
 	s.cfg = &cfg
 	s.mu.Unlock()
 	ctx, meta := t.Context(), testSendTurnMeta()

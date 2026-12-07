@@ -21,6 +21,39 @@ function published(child:ReturnType<typeof thread>, nodes:readonly ReadingNode[]
   return {...base,current:{...base.current, window:{has_before:false,has_after:false,leaf_id:page.leaf_id,reading_generation:1,reading_page:page}}};
 }
 
+it('offers only destination-specific Ask actions inside the conversation', async () => {
+  const parent = thread({ messages: [], persistent_side_threads: 'create' });
+  const publishedBody = publishedTranscript(parent, [messageNode('reply', 'Read the harbor marker.')], 0);
+  const side = { reading: reader, list: async () => ({ threads: [] }), start: vi.fn(), open: vi.fn(), send: vi.fn(),
+    stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
+  const host = { ...adapter(), ...publishedBody, sideConversations: side, listThreads: async () => [parent] };
+  const prepare = vi.fn(() => vi.fn()), ask = vi.fn();
+  const root = document.createElement('div'); document.body.append(root);
+  const dispose = render(() => <GlobalFlowerContextMenu label="Ask Flower" askSelection={ask} prepare={prepare}
+    editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }} onError={error => { throw error; }}>
+    <TestFlowerSurface adapter={host} notify={vi.fn()} focusThreadRequest={{ request_id: 'menu', thread_id: parent.thread_id }} />
+  </GlobalFlowerContextMenu>, root);
+  onTestFinished(() => { dispose(); root.remove(); document.getSelection()?.removeAllRanges(); });
+  const body = await page.getByText('Read the harbor marker.', { exact: true }).findElement();
+  await userEvent.click(body, { button: 'right' });
+  await expect.element(page.getByRole('menu')).toBeVisible();
+  expect(document.querySelector('[data-context-action-id="assistant.ask.flower"]')).toBeNull();
+  await userEvent.keyboard('{Escape}');
+  const composer = root.querySelector<HTMLTextAreaElement>('textarea')!;
+  await userEvent.click(composer, { button: 'right' });
+  expect(prepare).not.toHaveBeenCalled();
+  const range = document.createRange(); range.selectNodeContents(body);
+  const selection = document.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+  await userEvent.click(body, { button: 'right' });
+  for (const name of [labels.threadList.quoteHere, labels.threadList.askInNew, labels.threadList.askInSide]) {
+    await expect.element(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
+  }
+  await page.getByRole('menuitem', { name: labels.threadList.askInNew }).click();
+  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ text: 'Read the harbor marker.', title: labels.threadList.askInNew }));
+  expect(prepare).not.toHaveBeenCalled();
+  expect(side.start).not.toHaveBeenCalled();
+});
+
 it('preserves the frozen first turn until a rejection identifies its passage or forbids creation', async () => {
   const failure = (status: number, code: string, index?: number) => Object.assign(new Error('Start failed'), {status, code, data:{passage_index:index}});
   const start = vi.fn<SideConversationAdapter['start']>();

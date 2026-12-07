@@ -284,7 +284,7 @@ func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T
 	svc := newSendTurnTestServiceWithActivation(t, false, func(opts *Options) {
 		opts.WorkspaceRuntimeID = func() (string, error) { return cfg.LocalEnvironmentPublicID, nil }
 		opts.CanReadLocalFlowerHistory, opts.CanWriteSharedFlowerWorkspace = cfg.CanReadLocalFlowerHistory, cfg.CanWriteSharedFlowerWorkspace
-		opts.Config = &config.AIConfig{SideThreadCreationEnabled: true, CurrentModelID: "deepseek/deepseek-flash", Providers: []config.AIProvider{{ID: "deepseek", Name: "DeepSeek", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}}}
+		opts.Config = &config.AIConfig{SideThreadCreationEnabled: new(true), CurrentModelID: "deepseek/deepseek-flash", Providers: []config.AIProvider{{ID: "deepseek", Name: "DeepSeek", Type: "deepseek", BaseURL: provider.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}}}}}
 		opts.ResolveProviderAPIKey = func(string) (string, bool, error) { return "fixture", true, nil }
 	})
 	local, member := *testSendTurnMeta(), *testSendTurnMeta()

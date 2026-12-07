@@ -41,6 +41,7 @@ func sideWireCommand(t *testing.T, parent, nonce, question string, passages []ai
 }
 
 func TestServerSideTurnParentScope(t *testing.T) {
+	t.Setenv("REDEVEN_DESKTOP_DEV_INSTANCE_ID", "dev-menu-test")
 	const parentText = "parent-evidence-32be"
 	const question = "child-question-95fe"
 	payloads := make(chan string, 8)
@@ -80,7 +81,6 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	}))
 	t.Cleanup(provider.Close)
 	cfg := appserverTestAIConfig()
-	cfg.SideThreadCreationEnabled = true
 	cfg.Providers[0].BaseURL = provider.URL + "/v1"
 	opts := ai.Options{Config: cfg, StateDir: t.TempDir(), AgentHomeDir: t.TempDir(), Shell: "/bin/sh", ResolveProviderAPIKey: func(string) (string, bool, error) { return "sk-test", true, nil }}
 	meta := session.Meta{EndpointID: "test-side-env", NamespacePublicID: "test-side-ns", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
@@ -366,7 +366,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		t.Fatal("missing receipt", err)
 	}
 	nextConfig := *cfg
-	nextConfig.SideThreadCreationEnabled = false
+	nextConfig.SideThreadCreationEnabled = new(false)
 	if err := service.UpdateConfig(&nextConfig, func() error { return nil }); err != nil {
 		t.Fatal(err)
 	}

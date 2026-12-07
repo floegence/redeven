@@ -2273,15 +2273,15 @@ function DesktopCommandRegistrar(props: Readonly<{
   openLanguageSettings: () => void;
   openThemePicker: () => void;
   checkForUpdates: () => void;
-  askFlower: () => void;
+  askFlower?: () => void;
 }>): null {
   const cmd = useCommand();
 
   createEffect(() => {
     const snapshot = props.snapshot();
     const list = [
-      { id: 'redeven.desktop.askFlower', title: props.i18n.t('environmentCenter.askFlowerCardTitle'),
-        keybind: 'mod+shift+j', allowWhileTyping: true, execute: props.askFlower },
+      ...(props.askFlower ? [{ id: 'redeven.desktop.askFlower', title: props.i18n.t('environmentCenter.askFlowerCardTitle'),
+        keybind: 'mod+shift+j', allowWhileTyping: true, execute: props.askFlower }] : []),
       {
         id: 'redeven.desktop.connectEnvironment',
         title: props.i18n.t('commandPalette.connectEnvironmentTitle'),
@@ -6377,7 +6377,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     return environment ? environmentOperationState(environment, activeActionProgress(), busyState()) : undefined;
   });
   return (
-    <SettingsPanelContext.Provider value={settingsHost}><FlowerContextSources.Provider value={flowerContextSources}><GlobalFlowerContextMenu disabled={flowerTurnLauncherLocked()} label={i18n().t('environmentCenter.askFlowerCardTitle')}
+    <SettingsPanelContext.Provider value={settingsHost}><FlowerContextSources.Provider value={flowerContextSources}><GlobalFlowerContextMenu pageAskEnabled={!flowerVisible()} disabled={flowerTurnLauncherLocked()} label={i18n().t('environmentCenter.askFlowerCardTitle')}
       askSelection={({ text, label, title, x, y }) => {
         const environment = flowerRuntimeEnvironment();
         if (!environment || flowerTurnLauncherLocked()) return;
@@ -6433,7 +6433,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         openLanguageSettings={openLanguageSettings}
         openThemePicker={() => settingsHost.open({ section: 'appearance' })}
         checkForUpdates={checkForDesktopUpdates}
-        askFlower={openGlobalAskFlower}
+        askFlower={flowerVisible() ? undefined : openGlobalAskFlower}
       />
       <DesktopLauncherShell
         mainContentId="redeven-desktop-main"

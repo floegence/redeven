@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 )
 
@@ -13,8 +14,8 @@ import (
 //   - Secrets (api keys) must never be stored in this config. Keys are managed via a separate local secrets file.
 //   - Field names are snake_case to match the rest of the runtime config surface.
 type AIConfig struct {
-	// The rollout switch controls new side forks only, never access to existing conversations.
-	SideThreadCreationEnabled bool              `json:"side_thread_creation_enabled,omitempty"`
+	// An explicit false disables new side forks. Existing side conversations remain accessible.
+	SideThreadCreationEnabled *bool             `json:"side_thread_creation_enabled,omitempty"`
 	ModelSources              string            `json:"model_sources,omitempty"`
 	PreviousModels            *AIModelProfile   `json:"previous_models,omitempty"`
 	RetiredModelBindings      map[string]string `json:"retired_model_bindings,omitempty"`
@@ -62,6 +63,17 @@ type AIConfig struct {
 	// ToolRecoveryFailOnRepeatedSignature controls fail-fast behavior when the same failure signature
 	// repeats across recovery attempts.
 	ToolRecoveryFailOnRepeatedSignature *bool `json:"tool_recovery_fail_on_repeated_signature,omitempty"`
+}
+
+// IsSideThreadCreationEnabled resolves the creation rollout for this Runtime.
+func (c *AIConfig) IsSideThreadCreationEnabled() bool {
+	if c == nil {
+		return false
+	}
+	if c.SideThreadCreationEnabled != nil {
+		return *c.SideThreadCreationEnabled
+	}
+	return strings.TrimSpace(os.Getenv("REDEVEN_DESKTOP_DEV_INSTANCE_ID")) != ""
 }
 
 // IsAutoUpdateModelCatalogEnabled reports whether background provider catalog

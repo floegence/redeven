@@ -26,6 +26,34 @@ func TestAIConfigValidate_AllowsPermissionOnly(t *testing.T) {
 	}
 }
 
+func TestSideThreadCreationSettingRoundTrip(t *testing.T) {
+	for _, devInstance := range []string{"", "dev-menu-test"} {
+		t.Setenv("REDEVEN_DESKTOP_DEV_INSTANCE_ID", devInstance)
+		if (*AIConfig)(nil).IsSideThreadCreationEnabled() {
+			t.Fatal("missing AI config enabled side conversations")
+		}
+		for _, tc := range []struct {
+			wire string
+			want bool
+		}{
+			{`{}`, devInstance != ""},
+			{`{"side_thread_creation_enabled":true}`, true},
+			{`{"side_thread_creation_enabled":false}`, false},
+		} {
+			var cfg AIConfig
+			if err := json.Unmarshal([]byte(tc.wire), &cfg); err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.IsSideThreadCreationEnabled(); got != tc.want {
+				t.Errorf("dev instance %q, %s: enabled = %t, want %t", devInstance, tc.wire, got, tc.want)
+			}
+			if raw, err := json.Marshal(cfg); err != nil || string(raw) != tc.wire {
+				t.Errorf("round trip %s: got %s, err %v", tc.wire, raw, err)
+			}
+		}
+	}
+}
+
 func TestAIConfigIsComputerUseEnabledDefaultsOn(t *testing.T) {
 	t.Parallel()
 

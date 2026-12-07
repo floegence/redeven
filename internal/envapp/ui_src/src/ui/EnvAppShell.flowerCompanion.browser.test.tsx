@@ -2203,7 +2203,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(context.context[0].content).toContain('kind: navigation');
   });
 
-  it.each([1280, 390])('keeps the full Flower page visible behind Ask Flower through dismissal and submission at %i pixels', async width => {
+  it.each([1280, 390])('keeps the generic Ask action out of the full Flower page at %i pixels', async width => {
     testRealFlowerLauncher = true;
     testRealFlowerPreview = true;
     await page.viewport(width, 844);
@@ -2227,38 +2227,12 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       expect(fixture.input.value).toBe('Keep the original conversation draft');
       expect(envAIPageMountSequence).toBe(1);
     };
-    const openCard = async () => {
-      await userEvent.click(fixture.input, { button: 'right' });
-      await userEvent.click(page.getByRole('menuitem', { name: 'Ask Flower', exact: true }));
-      await vi.waitFor(() => expect(document.querySelector('[data-floe-prompt-card] textarea')).toBeTruthy());
-      const card = document.querySelector<HTMLElement>('[data-floe-prompt-card]')!;
-      await vi.waitFor(() => expect(document.activeElement).toBe(card.querySelector('textarea')));
-      assertRetainedPage();
-      return card;
-    };
-
-    for (const dismissal of ['close', 'escape'] as const) {
-      const card = await openCard();
-      if (dismissal === 'close') await userEvent.click(card.querySelector<HTMLButtonElement>('[aria-label="Close"]')!);
-      else await userEvent.keyboard('{Escape}');
-      await vi.waitFor(() => expect(document.querySelector('[data-floe-prompt-card]')).toBeNull());
-      assertRetainedPage();
-    }
-
-    const card = await openCard();
-    await userEvent.fill(card.querySelector<HTMLTextAreaElement>('textarea')!, 'Inspect the referenced Flower page');
-    flowerLaunchTurnMock.mockRejectedValueOnce(Object.assign(new Error('Admission rejected for the test'), { admission_kind: 'rejected' }));
-    await userEvent.click(card.querySelector<HTMLButtonElement>('.floe-prompt-card-submit')!);
-    await vi.waitFor(() => expect(card.textContent).toContain('Admission rejected for the test'));
-    assertRetainedPage();
-    expect(card.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Inspect the referenced Flower page');
-    await userEvent.click(card.querySelector<HTMLButtonElement>('.floe-prompt-card-submit')!);
-    await vi.waitFor(() => expect(document.querySelector('[data-floe-prompt-card]')).toBeNull());
-    expect(flowerLaunchTurnMock).toHaveBeenCalledTimes(2);
-    const sent = flowerLaunchTurnMock.mock.calls[1]![0];
-    expect(sent.thread_id).toBeUndefined();
-    expect(JSON.stringify(sent.context_action)).toContain('Flower (ai)');
-    expect(document.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('thread-launched');
+    await userEvent.click(fixture.input, { button: 'right' });
+    expect(document.querySelector('[data-context-action-id="assistant.ask.flower"]')).toBeNull();
+    expect(registeredCommands.some(command => command.id === 'redeven.askFlower')).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    expect(document.querySelector('[data-floe-prompt-card]')).toBeNull();
+    expect(flowerLaunchTurnMock).not.toHaveBeenCalled();
     assertRetainedPage();
   });
 

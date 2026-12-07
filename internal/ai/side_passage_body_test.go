@@ -24,7 +24,7 @@ func TestSideTurnChecksCompletePublishedText(t *testing.T) {
 	t.Cleanup(provider.Close)
 	svc := newSendTurnTestServiceWithActivation(t, false, func(o *Options) {
 		o.Config = &config.AIConfig{
-			SideThreadCreationEnabled: true, CurrentModelID: "deepseek/deepseek-flash",
+			SideThreadCreationEnabled: new(true), CurrentModelID: "deepseek/deepseek-flash",
 			Providers: []config.AIProvider{{
 				ID: "deepseek", Name: "DeepSeek", Type: "deepseek", BaseURL: provider.URL + "/v1",
 				Models: []config.AIProviderModel{{ModelName: "deepseek-flash"}},

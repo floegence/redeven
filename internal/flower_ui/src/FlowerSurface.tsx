@@ -17309,7 +17309,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             x={menu().x}
             y={menu().y}
             label={copy().threadList.contextMenuLabel(menu().title)}
-            excludeIds={menu().passage && selectionLauncher?.() ? ['assistant.ask.flower'] : undefined}
+            localActionsOnly
             resolveRestore={() => menu().restore}
             onClose={closeTranscriptMenu}
           >

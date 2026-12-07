@@ -24,7 +24,7 @@ var ErrSideCreationDisabled = errors.New("new side conversations are disabled")
 func (s *Service) sideCreationEnabled() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.cfg != nil && s.cfg.SideThreadCreationEnabled
+	return s.cfg.IsSideThreadCreationEnabled()
 }
 
 // Catalog projections have already excluded all managed conversations in a batch.
