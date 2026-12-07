@@ -131,7 +131,7 @@ import {
   flowerTurnAdmissionFailureKind,
 } from './flowerTurnAdmission';
 import { FlowerContextCompactionDivider } from './chat/FlowerContextCompactionDivider';
-import { compactionDividerDetail } from './chat/flowerContextPresentation';
+import { compactionDividerDetail, readingCompactionDisplayFacts } from './chat/flowerContextPresentation';
 import { SubagentAvatar } from './SubagentAvatar';
 import { SubagentAvatarStack } from './SubagentAvatarStack';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
@@ -14470,9 +14470,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const render = (parent: ReadingKey, node: Accessor<ReadingNode>) => {
           if (node().receipt) return timelineEntry(() => ({ type: 'parent_event', key: readingIdentity(node().key), event: node().receipt! }), scroll, thread, media, visible, events);
           if (node().compaction) {
-            const facts = () => node().compaction!;
             const retry = () => latestCompactionRecovery(thread())?.operation_id === node().key.id && props.adapter.canMutate !== false && props.adapter.compactThreadContext && !thread()?.read_only_reason;
-            return <FlowerContextCompactionDivider decoration={{ decoration_id: node().key.id, compaction: { ...facts(), status: facts().status === 'running' ? 'compacting' : facts().status as Exclude<ReturnType<typeof facts>['status'], 'running'> } }}
+            return <FlowerContextCompactionDivider decoration={{ decoration_id: node().key.id, compaction: readingCompactionDisplayFacts(node().compaction!) }}
               copy={copy()} visible={visible()} retrying={compactionRecoveryPending(thread())} retryDisabled={threadRecoveryBlocked(thread())}
               onRetry={retry() ? () => void retryThreadContinuation(thread, node().run_id) : undefined} />;
           }

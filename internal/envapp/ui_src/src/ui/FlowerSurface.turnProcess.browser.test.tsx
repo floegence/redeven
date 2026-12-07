@@ -233,10 +233,17 @@ it('separates single and grouped tools from surrounding prose with quiet titles'
   for (const selector of ['.flower-activity-inline-title', '.flower-tool-sequence-label']) expect(getComputedStyle(root.querySelector(selector)!).color).toBe(getComputedStyle(quiet).color);
 });
 
-it('shows the stored token pair for a successful paged compaction', async () => {
-  const row: ReadingNode = { key: { kind: 'compaction', id: 'compressed' }, revision: 1, created_at: '2026-11-29T16:00:00Z', compaction: { phase: 'complete', status: 'compacted', tokens_before: 156000, tokens_after_estimate: 32100 } };
-  const { root } = await openPublishedProcess([row], new Map(), {});
-  await expect.poll(() => root.querySelector('.flower-compaction-divider')?.textContent).toContain('156k -> 32.1k');
+it('shows the frozen request range and threshold when reopening a paged compaction', async () => {
+  const legacy = { phase: 'complete', status: 'compacted', tokens_before: 149959, tokens_after_estimate: 33754 } as const;
+  const row: ReadingNode = { key: { kind: 'compaction', id: 'compressed' }, revision: 1, created_at: '2026-12-06T18:40:52Z', compaction: {
+    ...legacy, trigger: 'pre_request', reason: 'threshold', pressure: { compaction_needed: true, projected_input_tokens: 290948, threshold_tokens: 290430, context_window_tokens: 322700 }, after_pressure: { projected_input_tokens: 48408 },
+  } };
+  const older: ReadingNode = { ...row, key: { kind: 'compaction', id: 'older' }, compaction: legacy };
+  const { root } = await openPublishedProcess([older, row], new Map(), {});
+  const dividers = () => Array.from(root.querySelectorAll<HTMLElement>('.flower-compaction-divider-pill'));
+  await expect.poll(() => dividers().map(divider => divider.textContent)).toEqual(['Context compacted', 'Context compacted: 290.9k -> 48.4k']);
+  dividers()[1].focus();
+  await expect.poll(() => document.querySelector('[role="tooltip"]')?.textContent).toContain('290.4k');
 });
 
 it('follows a growing turn past its first sibling page, protects selected text and resumes read receipts at Latest', async () => {
@@ -766,7 +773,8 @@ describe('completed turn process disclosure', () => {
     summary(root)!.click();
     await waitFor(() => collapsed('third'));
     expect(tooltip()).toBeNull();
-    expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.querySelector('[role="tooltip"]:not([inert])')).toBeNull();
+    await expect.poll(() => document.querySelector('[role="tooltip"]')).toBeNull();
     expect(document.activeElement).toBe(summary(root));
     expect(root.querySelector('[data-flower-row-decoration-id="third"] .flower-turn-row-viewport')?.hasAttribute('inert')).toBe(true);
     summary(root)!.click(); summary(root)!.click(); summary(root)!.click();

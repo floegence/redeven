@@ -262,6 +262,7 @@ it('pairs only the frozen request projections on successful installation', () =>
     after: { ...candidate, payload_fingerprint: 'replacement', estimated_input_tokens: 33000, pressure: { projected_input_tokens: 31138 } } };
   const event = compaction({ decision, tokens_before: 316799, tokens_after_estimate: 18470 });
   expect(compactionDividerLabel(event, copy)).toBe('Context compacted: 291.8k -> 31.1k');
+  expect(compactionDividerLabel({ ...event, decision: undefined }, copy)).toBe('Context compacted');
   expect(compactionDividerDetail(event, copy)).toBe('');
   for (const partial of [{ ...decision, after: undefined }, { ...decision, pressure: {} }]) {
     expect(compactionDividerLabel({ ...event, decision: partial }, copy)).toBe('Context compacted');

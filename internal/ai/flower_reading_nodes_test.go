@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/floegence/floret/v7/config"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 )
@@ -51,6 +52,25 @@ func TestFlowerNodeWireBudgetSeeksOnce(t *testing.T) {
 		raw, err := json.Marshal(page)
 		if err != nil || len(raw) > 64<<10 || edge != page.Next.Anchor {
 			t.Fatalf("wire bytes=%d cursor=%+v error=%v", len(raw), page.Next, err)
+		}
+	}
+}
+
+func TestFlowerNodeWirePreservesCompactionPressure(t *testing.T) {
+	facts := flruntime.ThreadReadingCompactionFacts{
+		Phase: "complete", Status: "compacted", Trigger: "pre_request", Reason: "threshold",
+		TokensBefore: 149959, TokensAfterEstimate: 33754,
+		Pressure:      &config.ContextPressure{ProjectedInputTokens: 290948, ThresholdTokens: 290430},
+		AfterPressure: &config.ContextPressure{ProjectedInputTokens: 48408},
+	}
+	page := projectFlowerNodePage(flruntime.ThreadReadingPage{Nodes: []flruntime.ThreadReadingNode{{Compaction: &facts}}})
+	raw, err := json.Marshal(page.Nodes[0].Compaction)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{`"trigger":"pre_request"`, `"reason":"threshold"`, `"pressure":{"projected_input_tokens":290948,"threshold_tokens":290430}`, `"after_pressure":{"projected_input_tokens":48408}`} {
+		if !strings.Contains(string(raw), field) {
+			t.Errorf("missing %s in %s", field, raw)
 		}
 	}
 }

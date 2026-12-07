@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Context usage, measurement and compaction
 tags: [ai, models, context, compaction]
 lifecycle: contract
-reviewed_at: "2026-11-25"
+reviewed_at: "2026-12-06"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ RPC reconstructs upstream typed cause before Engine recovery; version handshake 
 ### Timeline
 One compact row; a successful operation with no trigger evidence needs no tooltip. Never present internal message-text estimates as before/after counts. Localize lifecycle states, wrap original errors and localize only missing fallback. Tooltip follows surface/global theme, prefers above unless bounded, permits hover/selection through delayed pointer exit, and dismisses on Escape/Tab/blur/outside/process collapse. Retain touch/keyboard and independent Retry.
 
-On success the single-line divider shows status and both token counts from the operation. A decision supplies the frozen projections for the trigger and validated replacement. A compact reading row supplies its stored before and estimated after counts. An incomplete pair shows status alone. For a token threshold trigger, the tooltip shows projected input, threshold and the window when available. Replacement input includes retained history, summary and request overhead.
+On success both live and paged dividers show the recorded projected inputs for the trigger and validated replacement. An incomplete pair shows status alone. For a token threshold trigger, the tooltip shows projected input, threshold and the window when available. Replacement input includes retained history, summary and request overhead.
 
 ## Request measurement
 An uncalibrated ordinary request crossing the threshold may be counted once at its credential owner. Official stateless OpenAI Responses preserves frozen model input on `responses/input_tokens`. Unknown fields, continuation or unverified endpoints retain conservative pressure. A count never establishes usage; Desktop binds it to the prepared handle and fingerprint.

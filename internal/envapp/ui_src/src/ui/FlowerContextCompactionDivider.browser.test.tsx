@@ -236,7 +236,7 @@ it('updates a concise open detail through running, cancelled, failed and success
   }
   setCompaction(value => ({ ...value, status: 'compacted', tokens_after_estimate: 24600 }));
   await expectTooltipDismissed();
-  expect(trigger.textContent).toBe('Context compacted: 128.4k -> 24.6k');
+  expect(trigger.textContent).toBe('Context compacted');
   expect(trigger.hasAttribute('aria-describedby')).toBe(false);
 });
 

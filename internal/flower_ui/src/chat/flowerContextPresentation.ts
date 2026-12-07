@@ -1,4 +1,5 @@
-import type { FlowerContextCompaction, FlowerContextUsage, FlowerContextSample, FlowerThreadTokenUsage, FlowerContextCategory } from '../contracts/flowerSurfaceContracts';
+import type { FlowerCompactionDecision, FlowerCompactionPressure, FlowerContextCompaction, FlowerContextUsage, FlowerContextSample, FlowerThreadTokenUsage, FlowerContextCategory } from '../contracts/flowerSurfaceContracts';
+import type { ReadingNode } from '../flowerReadingDocument';
 import type { FlowerSurfaceCopy } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
 import { trimString } from '../flowerSurfaceModel';
@@ -190,13 +191,24 @@ export function buildFlowerComposerContextIndicatorView(
   };
 }
 
-export type CompactionDisplayFacts = Pick<FlowerContextCompaction, 'status' | 'reason' | 'trigger' | 'decision' | 'error' | 'tokens_before' | 'tokens_after_estimate'>;
+export type CompactionDisplayFacts = Pick<FlowerContextCompaction, 'status' | 'reason' | 'trigger' | 'error'> & Readonly<{
+  decision?: Pick<FlowerCompactionDecision, 'pressure' | 'capacity'> & Readonly<{ after?: Readonly<{ pressure: FlowerCompactionPressure }> }>;
+}>;
+
+export function readingCompactionDisplayFacts(facts: NonNullable<ReadingNode['compaction']>): CompactionDisplayFacts {
+  return {
+    status: facts.status === 'running' ? 'compacting' : facts.status,
+    trigger: facts.trigger,
+    reason: facts.reason,
+    decision: facts.pressure && { pressure: facts.pressure, capacity: facts.capacity, after: facts.after_pressure && { pressure: facts.after_pressure } },
+  };
+}
 
 function compactedInputRange(compaction: CompactionDisplayFacts) {
   if (compaction.status !== 'compacted') return undefined;
   const decision = compaction.decision;
-  const before = formatContextTokenCount(decision ? decision.pressure.projected_input_tokens : compaction.tokens_before);
-  const after = formatContextTokenCount(decision ? decision.after?.pressure.projected_input_tokens : compaction.tokens_after_estimate);
+  const before = formatContextTokenCount(decision?.pressure.projected_input_tokens);
+  const after = formatContextTokenCount(decision?.after?.pressure.projected_input_tokens);
   return before && after ? { before, after } : undefined;
 }
 
