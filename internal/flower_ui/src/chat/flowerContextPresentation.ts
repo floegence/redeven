@@ -1,4 +1,4 @@
-import type { FlowerCompactionDecision, FlowerCompactionPressure, FlowerContextCompaction, FlowerContextUsage, FlowerContextSample, FlowerThreadTokenUsage, FlowerContextCategory } from '../contracts/flowerSurfaceContracts';
+import type { FlowerCompactionDecision, FlowerCompactionPressure, FlowerCompactionRequestSnapshot, FlowerContextCompaction, FlowerContextUsage, FlowerContextSample, FlowerThreadTokenUsage, FlowerContextCategory } from '../contracts/flowerSurfaceContracts';
 import type { ReadingNode } from '../flowerReadingDocument';
 import type { FlowerSurfaceCopy } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
@@ -192,7 +192,7 @@ export function buildFlowerComposerContextIndicatorView(
 }
 
 export type CompactionDisplayFacts = Pick<FlowerContextCompaction, 'status' | 'reason' | 'trigger' | 'error'> & Readonly<{
-  decision?: Pick<FlowerCompactionDecision, 'pressure' | 'capacity'> & Readonly<{ after?: Readonly<{ pressure: FlowerCompactionPressure }> }>;
+  decision?: Pick<FlowerCompactionDecision, 'pressure' | 'capacity'> & Readonly<{ before?: Partial<Pick<FlowerCompactionRequestSnapshot, 'pressure' | 'provider_input' | 'calibration_invalid_reason'>>; after?: Readonly<{ pressure: FlowerCompactionPressure }> }>;
 }>;
 
 export function readingCompactionDisplayFacts(facts: NonNullable<ReadingNode['compaction']>): CompactionDisplayFacts {
@@ -200,7 +200,7 @@ export function readingCompactionDisplayFacts(facts: NonNullable<ReadingNode['co
     status: facts.status === 'running' ? 'compacting' : facts.status,
     trigger: facts.trigger,
     reason: facts.reason,
-    decision: facts.pressure && { pressure: facts.pressure, capacity: facts.capacity, after: facts.after_pressure && { pressure: facts.after_pressure } },
+    decision: facts.pressure && { pressure: facts.pressure, capacity: facts.capacity, before: facts, after: facts.after_pressure && { pressure: facts.after_pressure } },
   };
 }
 
@@ -240,7 +240,15 @@ function compactionThresholdLabel(compaction: CompactionDisplayFacts, copy: Flow
   const input = pressure.projected_input_tokens;
   const limit = pressure.threshold_tokens;
   if (!input || !limit || input < limit) return '';
-  return copy.chat.compactionDivider.threshold(formatContextTokenCount(input), formatContextTokenCount(limit));
+  const labels = copy.chat.compactionDivider;
+  const before = compaction.decision?.before;
+  const reference = before?.provider_input;
+  const counted = pressure.estimate_method === 'official_preflight_count';
+  const threshold = counted ? labels.countedThreshold : labels.threshold;
+  const method = counted ? '' : pressure.pressure_source === 'usage_anchored_delta' ? labels.anchored : pressure.pressure_source === 'full_request_estimate' ? labels.fullEstimate : '';
+  return [reference && (reference.scope === 'provider_execution' ? labels.previousExecution : labels.previousInput)(formatContextAmount(reference.tokens)),
+    before?.calibration_invalid_reason === 'protocol_prefix_changed' && labels.prefixChanged, method,
+    threshold(formatContextTokenCount(input), formatContextTokenCount(limit))].filter(Boolean).join(' · ');
 }
 
 export function compactionDividerDetail(compaction: CompactionDisplayFacts, copy: FlowerSurfaceCopy): string {

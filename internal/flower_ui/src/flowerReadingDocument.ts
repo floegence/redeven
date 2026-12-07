@@ -1,4 +1,4 @@
-import type { FlowerActivityItem, FlowerCompactionCapacity, FlowerCompactionPressure, FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEvent, FlowerRuntimeCurrentItem, FlowerRuntimeTurn, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
+import type { FlowerActivityItem, FlowerCompactionCapacity, FlowerCompactionPressure, FlowerCompactionRequestSnapshot, FlowerHistoryBodyChunk, FlowerHistoryBodyRequest, FlowerParentEvent, FlowerRuntimeCurrentItem, FlowerRuntimeTurn, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
 import { retainEqualValue } from './presentationIdentity';
 
 export type ReadingKey = Readonly<{ kind: '' | 'item' | 'process' | 'sequence' | 'receipt' | 'compaction'; id: string }>;
@@ -22,6 +22,7 @@ export type ReadingNode = Readonly<{
   sequence_previews?: readonly ReadingToolPreview[];
   receipt?: FlowerParentEvent;
   compaction?: Readonly<{ step?: number; phase: string; status: 'running' | 'compacted' | 'failed' | 'cancelled' | 'noop'; trigger?: string; reason?: string;
+    provider_input?: FlowerCompactionRequestSnapshot['provider_input']; calibration_invalid_reason?: string;
     pressure?: FlowerCompactionPressure; after_pressure?: FlowerCompactionPressure; capacity?: FlowerCompactionCapacity; tokens_before?: number; tokens_after_estimate?: number }>;
 }>;
 export type ReadingCursor = Readonly<{ thread_id: string; generation: number; parent: ReadingKey; anchor: ReadingKey; scope: string }>;

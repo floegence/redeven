@@ -448,7 +448,10 @@ function mapCompactionRequestSnapshot(raw: unknown): FlowerCompactionRequestSnap
   };
   if (record.calibration_request_id !== undefined && (typeof record.calibration_request_id !== 'string' || !record.calibration_request_id.trim())) throw new Error('Flower contract error: invalid compaction calibration identity.');
   if (typeof record.estimate_confidence !== 'string') throw new Error('Flower contract error: invalid compaction candidate.estimate_confidence');
+  const input = plainRecordValue(record.provider_input);
+  if (record.provider_input !== undefined && (!input || (input.scope !== undefined && typeof input.scope !== 'string'))) throw new Error('Flower contract error: invalid compaction provider input.');
   return {
+    ...(input && { provider_input: { tokens: nonNegativeInteger(input.tokens, 'compaction provider input.tokens'), scope: input.scope as string | undefined } }),
     payload_fingerprint: requiredText('payload_fingerprint'), provider: requiredText('provider'), model: requiredText('model'),
     estimated_input_tokens: nonNegativeInteger(record.estimated_input_tokens, 'compaction candidate.estimated_input_tokens'),
     source: requiredText('source'), estimate_method: requiredText('estimate_method'), estimate_confidence: record.estimate_confidence,

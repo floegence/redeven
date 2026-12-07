@@ -7,6 +7,7 @@ import {
   buildFlowerComposerContextIndicatorView,
   compactionDividerDetail,
   compactionDividerLabel,
+  readingCompactionDisplayFacts,
   contextPressureTone,
   contextUsagePercent,
   formatContextTokenCount,
@@ -245,7 +246,8 @@ it('shows only the input projection that actually triggered automatic compaction
     decision: { pressure: { compaction_needed: true, pressure_source: 'usage_anchored_delta', confidence: 'approximate',
       projected_input_tokens: 291778, threshold_tokens: 290430, context_window_tokens: 322700 } },
   }), copy);
-  expect(detail).toBe(`${copy.chat.compactionDivider.threshold('291.8k', '290.4k')} · ${copy.settings.dialog.contextWindow}: 322.7k`);
+  expect(detail).toContain(copy.chat.compactionDivider.threshold('291.8k', '290.4k'));
+  expect(detail).toContain('Provider input plus estimated additions');
 });
 
 it('does not substitute a candidate estimate or message count for missing trigger evidence', () => {
@@ -277,10 +279,26 @@ it('explains automatic token pressure from the frozen decision only', () => {
   const pressure = { compaction_needed: true, projected_input_tokens: 230534, threshold_tokens: 224132, context_window_tokens: 249036, pressure_source: 'full_request_estimate' };
   const operation = compaction({ status: 'compacting', trigger: 'pre_request', reason: 'threshold', tokens_before: 107303, decision: { pressure } });
   const detail = compactionDividerDetail(operation, copy);
-  expect(detail).toBe(`${copy.chat.compactionDivider.threshold('230.5k', '224.1k')} · ${copy.settings.dialog.contextWindow}: 249k · ${copy.chat.compactionDivider.compactingDetail}`);
+  expect(detail).toContain(copy.chat.compactionDivider.threshold('230.5k', '224.1k'));
+  expect(detail).toContain('Full request estimate');
+  expect(detail).toContain(`${copy.settings.dialog.contextWindow}: 249k`);
+  expect(detail).toContain(copy.chat.compactionDivider.compactingDetail);
   for (const alternate of [{ ...operation, decision: undefined }, { ...operation, reason: 'manual' }, { ...operation, decision: { pressure: { ...pressure, threshold_tokens: undefined } } }]) {
     expect(compactionDividerDetail(alternate, copy)).not.toContain('224.1k');
   }
+});
+
+it('explains an uncalibrated historical candidate and distinguishes official counts', () => {
+  const pressure = { compaction_needed: true, projected_input_tokens: 353526, threshold_tokens: 290430, pressure_source: 'full_request_estimate' };
+  const facts = { status: 'compacted' as const, phase: 'complete', trigger: 'pre_request', reason: 'threshold', pressure,
+    calibration_invalid_reason: 'protocol_prefix_changed', provider_input: { tokens: 280877, scope: 'provider_execution' } };
+  const detail = (value: typeof facts) => compactionDividerDetail(readingCompactionDisplayFacts(value), DEFAULT_FLOWER_SURFACE_COPY);
+  expect(detail(facts)).toContain('Previous provider execution: 280.9k');
+  expect(detail(facts)).toContain('Input prefix changed');
+  expect(detail(facts)).toContain('353.5k');
+  const counted = { ...facts, pressure: { ...pressure, estimate_method: 'official_preflight_count' } };
+  expect(detail(counted)).toContain('Counted input: 353.5k');
+  expect(detail(counted)).not.toContain('Full request estimate');
 });
 
 it('keeps every lifecycle detail short without claiming unsuccessful token savings', () => {

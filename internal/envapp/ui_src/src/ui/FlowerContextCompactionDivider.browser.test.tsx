@@ -32,7 +32,7 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
     anchor: { target_kind: 'message', message_id: 'message-1', edge: 'after' },
     compaction: { operation_id: 'one', turn_id: 'turn-1', canonical_ordinal: 1, phase: 'complete', status: 'compacted', reason: 'threshold', trigger: 'pre_request', tokens_before: 316799, tokens_after_estimate: 18470, updated_at_ms: 1,
       decision: { pressure: { compaction_needed: true, projected_input_tokens: 291778, threshold_tokens: 290430, context_window_tokens: 322700, confidence: 'approximate', pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' },
-        before: { payload_fingerprint: 'trigger', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {}, calibration_request_id: 'qualified-request' },
+        before: { payload_fingerprint: 'trigger', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure: {}, calibration_request_id: 'qualified-request', provider_input: { tokens: 280877, scope: 'provider_execution' } },
         after: { payload_fingerprint: 'replacement', provider: 'test', model: 'model', estimated_input_tokens: 31138, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'approximate', pressure: { projected_input_tokens: 31138 } } },
     },
   }} />, host);
@@ -52,7 +52,7 @@ it.each(['en-US', 'zh-CN', 'de-DE'] as const)('keeps the estimate concise and di
   expect(labelRange.getClientRects()).toHaveLength(1);
   expect(labelRange.getBoundingClientRect().width).toBeLessThanOrEqual(trigger.clientWidth);
   expect(trigger.scrollWidth).toBeLessThanOrEqual(trigger.clientWidth);
-  expect(tooltip.textContent).toBe(`${threshold} · ${copy.settings.dialog.contextWindow}: 322.7k`);
+  expect(tooltip.textContent).toBe(`${copy.chat.compactionDivider.previousExecution('280.9k')} · ${copy.chat.compactionDivider.anchored} · ${threshold} · ${copy.settings.dialog.contextWindow}: 322.7k`);
   expect(tooltip.scrollWidth).toBeLessThanOrEqual(tooltip.clientWidth);
   const bounds = tooltip.getBoundingClientRect();
   expect(bounds.left).toBeGreaterThanOrEqual(0);

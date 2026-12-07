@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/floegence/floret/v7/config"
+	"github.com/floegence/floret/v7/observation"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 )
@@ -60,6 +61,7 @@ func TestFlowerNodeWirePreservesCompactionPressure(t *testing.T) {
 	facts := flruntime.ThreadReadingCompactionFacts{
 		Phase: "complete", Status: "compacted", Trigger: "pre_request", Reason: "threshold",
 		TokensBefore: 149959, TokensAfterEstimate: 33754,
+		ProviderInput: &observation.CompactionProviderInput{Tokens: 287800, Scope: "provider_execution"},
 		Pressure:      &config.ContextPressure{ProjectedInputTokens: 290948, ThresholdTokens: 290430},
 		AfterPressure: &config.ContextPressure{ProjectedInputTokens: 48408},
 	}
@@ -68,7 +70,7 @@ func TestFlowerNodeWirePreservesCompactionPressure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{`"trigger":"pre_request"`, `"reason":"threshold"`, `"pressure":{"projected_input_tokens":290948,"threshold_tokens":290430}`, `"after_pressure":{"projected_input_tokens":48408}`} {
+	for _, field := range []string{`"trigger":"pre_request"`, `"reason":"threshold"`, `"pressure":{"projected_input_tokens":290948,"threshold_tokens":290430}`, `"after_pressure":{"projected_input_tokens":48408}`, `"provider_input":{"tokens":287800,"scope":"provider_execution"}`} {
 		if !strings.Contains(string(raw), field) {
 			t.Errorf("missing %s in %s", field, raw)
 		}

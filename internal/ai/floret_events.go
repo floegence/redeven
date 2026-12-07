@@ -368,6 +368,7 @@ func flowerCompactionDecision(decision *observation.CompactionDecision) *FlowerC
 			return nil
 		}
 		return &FlowerCompactionRequestSnapshot{
+			ProviderInput:      snapshot.ProviderInput,
 			PayloadFingerprint: snapshot.PayloadFingerprint, Provider: snapshot.Provider, Model: snapshot.Model,
 			EstimatedInputTokens: snapshot.Estimate.EstimatedInputTokens, Source: snapshot.Estimate.Source,
 			EstimateMethod: snapshot.Estimate.Method, EstimateConfidence: snapshot.Estimate.Confidence,

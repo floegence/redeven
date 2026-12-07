@@ -21,6 +21,8 @@ Separate request-byte/image evidence from token pressure. Preparation failures r
 RPC reconstructs typed upstream cause before Engine recovery; reject incompatible peers at handshake. Localize inline image-history divider and measured details. Floret owns bounded ordered summary batches, protected current input, validation and schema 34. No partial checkpoint or completed-tool replay on failure/cancel.
 
 ### Timeline
+The threshold tooltip identifies a calibrated estimate, a whole-request estimate or a provider preflight count. It shows the recorded previous input with its reporting scope and flags a changed protocol prefix. Provider execution usage can span internal calls. Historical events expose the evidence recorded at decision time.
+
 One compact divider. Localize lifecycle and missing fallback, wrap original errors. Live and paged success dividers show the frozen trigger and validated replacement input projections only as a pair. Never substitute internal message-text estimates. Replacement includes retained history, summary and overhead. Token trigger tooltip gives projected input, threshold and available window; success without trigger evidence needs none. Theme follows surface/global. Prefer above within bounds; allow hover/selection across delayed exit. Escape/Tab/blur/outside/process collapse dismiss. Preserve keyboard, touch and independent Retry.
 
 ## Request measurement

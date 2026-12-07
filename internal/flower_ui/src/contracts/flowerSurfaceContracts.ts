@@ -503,6 +503,7 @@ export type FlowerCompactionPressure = Readonly<{
 }>;
 
 export type FlowerCompactionRequestSnapshot = Readonly<{
+  provider_input?: Readonly<{ tokens: number; scope?: string }>;
   payload_fingerprint: string;
   provider: string;
   model: string;

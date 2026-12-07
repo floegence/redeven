@@ -775,6 +775,20 @@ export const redevenWireSchemas = {
                     "before": {
                       "kind": "object",
                       "properties": {
+                        "provider_input": {
+                          "kind": "object",
+                          "properties": {
+                            "tokens": {
+                              "kind": "number"
+                            },
+                            "scope": {
+                              "kind": "string"
+                            }
+                          },
+                          "required": [
+                            "tokens"
+                          ]
+                        },
                         "payload_fingerprint": {
                           "kind": "string"
                         },
@@ -888,6 +902,20 @@ export const redevenWireSchemas = {
                     "after": {
                       "kind": "object",
                       "properties": {
+                        "provider_input": {
+                          "kind": "object",
+                          "properties": {
+                            "tokens": {
+                              "kind": "number"
+                            },
+                            "scope": {
+                              "kind": "string"
+                            }
+                          },
+                          "required": [
+                            "tokens"
+                          ]
+                        },
                         "payload_fingerprint": {
                           "kind": "string"
                         },

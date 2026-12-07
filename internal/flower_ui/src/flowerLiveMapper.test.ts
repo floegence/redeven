@@ -99,7 +99,7 @@ describe('Flower context usage contract', () => {
   });
   it('preserves compaction evidence through live and reloaded timeline mapping without aliases', () => {
     const pressure = { projected_input_tokens: 480000, threshold_tokens: 472500, request_safe_limit_tokens: 500000, pressure_signal: 'projected_request', pressure_source: 'usage_anchored_delta' };
-    const before = { payload_fingerprint: 'unsent', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure, calibration_request_id: 'confirmed' };
+    const before = { payload_fingerprint: 'unsent', provider: 'test', model: 'model', estimated_input_tokens: 470382, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: 'conservative', pressure, calibration_request_id: 'confirmed', provider_input: { scope: 'provider_execution', tokens: 471000 } };
     const decision = { pressure, before, after: { ...before, estimated_input_tokens: 0 } };
     const compaction = { operation_id: 'compact', turn_id: 'turn', canonical_ordinal: 7, phase: 'complete', status: 'compacted', updated_at_ms: 10, decision };
     const decoration = { decoration_id: 'context-compaction:compact', kind: 'context_compaction', ordinal: 0, anchor: { target_kind: 'message', message_id: 'message', edge: 'after' }, compaction };

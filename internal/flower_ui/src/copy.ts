@@ -867,6 +867,12 @@ export type FlowerSurfaceCopy = Readonly<{
       cancelledDetail: string;
       failedDetail: string;
       threshold: (input: string, limit: string) => string;
+      countedThreshold: (input: string, limit: string) => string;
+      previousInput: (tokens: string) => string;
+      previousExecution: (tokens: string) => string;
+      anchored: string;
+      fullEstimate: string;
+      prefixChanged: string;
       requestBytes: (actual: string, limit: string) => string;
       providerBytes: string;
       compactingImages: string;
@@ -1464,6 +1470,12 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       cancelledDetail: 'Compression stopped.',
       failedDetail: 'No summary was generated.',
       threshold: (input, limit) => `Estimated input ≈ ${input} · Compression threshold ${limit} tokens`,
+      countedThreshold: (input, limit) => `Counted input: ${input} · Compression threshold ${limit} tokens`,
+      previousInput: (tokens) => `Previously reported input: ${tokens}`,
+      previousExecution: (tokens) => `Previous provider execution: ${tokens}`,
+      anchored: 'Provider input plus estimated additions',
+      fullEstimate: 'Full request estimate',
+      prefixChanged: 'Input prefix changed',
       requestBytes: (actual, limit) => 'Request size ' + actual + ' MiB exceeds the ' + limit + ' MiB transport limit',
       compactingImages: 'Organizing image history…',
       imageCount: (actual, limit) => actual + ' images exceed the ' + limit + '-image request limit',
