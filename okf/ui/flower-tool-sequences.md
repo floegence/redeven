@@ -19,9 +19,9 @@ Show counts, failures and unconfirmed outcomes only with exact boundary/item/eve
 
 ## Disclosure and bodies
 
-Collapse fresh sequences. Show concurrent running tools with icons, descriptions and timing, including persisted calls after draft eviction. Retain live thinking. Between activities show the latest finished tool in settled style, breaking ties by canonical order. Group and turn totals count scoped published/live tool IDs once. Hide uncertain totals until membership resolves overlap. On open, retain ordered previews with loading status until members arrive. Failed reads keep previews and offer retry. Check gaps at wide and narrow widths, including before final prose.
+Collapse new sequences. Group running tools on one line with icons, descriptions and timing, including persisted calls after draft eviction. Show live thinking. Between activities show the latest finished tool in settled style, breaking ties by canonical order. Page headings with their parent. Count scoped live/published tool IDs once per group and turn. Hide uncertain totals until overlap resolves. Show nonzero failures with exact coverage. On open, show ordered previews and loading status. Keep previews on member read failure and offer retry. Check visible spacing at wide and narrow widths, including before final prose.
 
-Localize draft reads and edit-receipt lookups separately. Repeated failed canvas reads may fold live only for the exact recorded validation cause. Different causes, unclassified errors and other tools stay separate. Never infer repetition from error text or hidden bodies. Display each unknown outcome once.
+Localize draft reads and edit-receipt lookups separately. Fold live failed canvas reads only by identical recorded validation cause. Keep other tools, causes and unclassified errors separate. Error text and hidden bodies cannot prove repetition. Show each unknown outcome once.
 
 Mere visibility during paging does not expand a formerly standalone member. Retain actual focus, gesture, selection, inspected details, offsets and manual choices. Expansion exposes all members in order within one accessible controlled region before scroll correction. Omit inactive, uninspected interiors and empty wrappers. Retained collapsed details are hidden/inert. Preserve boundaries, previews, turn controls, anchors and title motion. Key choices by runtime/thread/tool. Visible thinking uses its displayed locator and the shared two-slot queue.
 
@@ -31,9 +31,9 @@ Only explicit opening completes boundaries. If the first node changes, transfer 
 
 ## Geometry and input
 
-Space prose apart from activity with compact expanded members. Use muted tool headings. A new live title or changed preview reveals in steps at final measured width. Open, page, reopen, reconnect and reduced motion show titles immediately.
+Separate prose from compact expanded activities. Use muted tool headings. Reveal new live titles and changed previews at measured final width. Open, page, reopen, reconnect and reduced motion show titles immediately.
 
-The full-width keyboard button aligns icon/label with thinking, tools and Goal rows. Resting surface is transparent. Settled text uses ordinary weight and secondary ink. Place the chevron beside visible text including counts, duration or description. Opening emphasizes total, indents one level and fades body/rotates chevron once at final geometry. The guide runs from summary icon center to a final elbow, with 1.5 rem hit area (2.75 rem touch) clear of controls. Deep fold returns the button into view. Reduced motion is immediate.
+Align the full-width keyboard button with thinking, tool and Goal rows. Use a transparent resting surface and regular secondary text for settled work. Place the chevron beside the count, timing or description. On open emphasize the total, indent once, fade the body and rotate the chevron at final geometry. Draw the guide from the summary icon center to the last elbow. Keep its 1.5 rem hit area (2.75 rem touch) clear of controls. Deep fold restores the button to view. Reduced motion is immediate.
 
 Use 13 px/18 px labels and 2 rem rows (2.75 rem coarse). Expanded sequences use native transcript scrolling without size limits. Bound thinking bodies to 20 rem/45% viewport and chain detail scrolling at edges. Support narrow, touch, focus and forced colors on both hosts.
 
@@ -43,4 +43,4 @@ Grouping is presentation only. Canonical timeline, Activity and turn owners reta
 
 # Evidence
 
-internal/flower_ui/src/flowerToolSequences.test.ts, FlowerToolSequenceNode.tsx and flowerToolSequenceLayout.ts own shared presentation/regressions, without upstream engine/platform changes.
+`internal/flower_ui/src/flowerToolSequences.test.ts`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`.
