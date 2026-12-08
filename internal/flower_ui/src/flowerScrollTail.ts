@@ -15,6 +15,7 @@ export type FlowerScrollTailController = Readonly<{
   viewport: () => HTMLDivElement | undefined;
   preserveLayoutAnchor: (title?: HTMLElement) => void;
   retainTailExtent: () => (() => void) | undefined;
+  preserveReplyPosition: () => void;
   activateReading: (title: HTMLElement) => void;
   beginAutomaticFold: (moving?: () => boolean) => void;
   restoreReadingAnchor: (title: HTMLElement, screenTop: number, range?: 'content') => void;
@@ -72,6 +73,7 @@ export function createFlowerScrollTailController(
   let knownScrollHeight = 0;
   let knownViewportHeight = 0;
   let readingTailSpace = 0;
+  let replyPosition: { top: number; width: number; originalBottom: number } | undefined;
   let retainedTail: { content: HTMLElement; viewportWidth: number; scrollHeight: number } | undefined;
   const releaseTailExtent = () => {
     retainedTail?.content.style.removeProperty('min-block-size');
@@ -247,6 +249,7 @@ export function createFlowerScrollTailController(
     if (title) anchor = readingAnchor(title);
   };
   const startFollowing = () => {
+    replyPosition = undefined;
     clearAutomaticFold();
     clearHistoryWheel();
     clearAnchor();
@@ -270,6 +273,7 @@ export function createFlowerScrollTailController(
     growthScrollEvent = false;
   };
   const stopFollowing = () => {
+    replyPosition = undefined;
     clearAutomaticFold();
     setFollowingLatest(false);
     if (retainedTail && node) {
@@ -386,6 +390,12 @@ export function createFlowerScrollTailController(
       const position = Math.min(Math.max(0, scrollHeight - viewportHeight), Math.max(0, nextTop));
       anchor.top += nextTop - position;
       nextTop = position;
+    } else if (replyPosition && followingLatest()) {
+      const naturalBottom = scrollHeight - readingTailSpace - viewportHeight;
+      const needed = Math.max(0, replyPosition.top - naturalBottom);
+      if (target.clientWidth !== replyPosition.width || automaticFold || options.preparing?.() || needed > nearBottomThreshold || naturalBottom > replyPosition.originalBottom) replyPosition = undefined;
+      setReadingTailSpace(replyPosition ? needed : 0);
+      scrollHeight = target.scrollHeight;
     } else if (!smoothScroll && (readingTailSpace || anchor && nextTop > Math.max(0, scrollHeight - viewportHeight))) {
       if (followingLatest()) setReadingTailSpace(0);
       else preserveReadingRange(nextTop);
@@ -738,6 +748,7 @@ export function createFlowerScrollTailController(
     disclosure[action](title);
   };
   const bind = (nextNode: HTMLDivElement | undefined) => {
+    replyPosition = undefined;
     releaseTailExtent();
     disconnect?.();
     clearHistoryWheel();
@@ -907,6 +918,11 @@ export function createFlowerScrollTailController(
       scheduleLayout();
     },
     preserveLayoutAnchor,
+    preserveReplyPosition: () => {
+      if (node && followingLatest() && node.scrollTop > 0) {
+        replyPosition = { top: node.scrollTop, width: node.clientWidth, originalBottom: node.scrollHeight - node.clientHeight };
+      }
+    },
     retainTailExtent: () => {
       const content = node?.firstElementChild;
       if (!node || !followingLatest() || !(content instanceof HTMLElement) || !node.scrollTop) return;

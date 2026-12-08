@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,6 +13,63 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 )
+
+func TestOrdinarySendReachesProviderAfterRestart(t *testing.T) {
+	dispatches := make(chan time.Time, 3)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if tools, _ := body["tools"].([]any); len(tools) > 0 {
+			dispatches <- time.Now()
+		}
+		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "response", "Hello!")
+	}))
+	defer server.Close()
+	state := t.TempDir()
+	svc := openRealtimeTestService(t, state, server.URL)
+	defer func() { _ = svc.Close() }()
+	meta := testSendTurnMeta()
+	created, err := svc.CreateThread(t.Context(), meta, "Ordinary send", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, phase := range []string{"seed", "cold", "warm"} {
+		if phase == "cold" {
+			if err := svc.Close(); err != nil {
+				t.Fatal(err)
+			}
+			svc = openRealtimeTestService(t, state, server.URL)
+		}
+		started := time.Now()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		ack, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: created.ThreadID, ClientRequestID: phase, Input: RunInput{Text: "Hello"}, SubmissionMode: "steer"})
+		if err != nil {
+			cancel()
+			t.Fatal(err)
+		}
+		select {
+		case arrived := <-dispatches:
+			elapsed := arrived.Sub(started)
+			t.Logf("%s send to provider HTTP: %v", phase, elapsed)
+			if elapsed > 5*time.Second {
+				cancel()
+				t.Fatalf("%s dispatch exceeded 5s", phase)
+			}
+		case <-ctx.Done():
+			cancel()
+			t.Fatalf("%s send did not reach provider within 5s", phase)
+		}
+		cancel()
+		if ack.TurnID == "" || ack.RunID == "" {
+			t.Fatalf("missing canonical identity for %s", phase)
+		}
+		waitForAskUserIntegrationThread(t, svc, meta, created.ThreadID, func(view *ThreadView) bool { return view.RunStatus == "success" })
+	}
+}
 
 func TestSendUserTurnSteeringPreservesTaskQueueAndReplay(t *testing.T) {
 	var calls atomic.Int32

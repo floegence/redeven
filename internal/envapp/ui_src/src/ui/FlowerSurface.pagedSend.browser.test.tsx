@@ -1,12 +1,99 @@
 import '../index.css';
 import './flower-feature.css';
 import { expect, it, vi } from 'vitest';
+import { commands, userEvent } from 'vitest/browser';
 import type { FlowerSurfaceAdapter, FlowerTurnLaunchReceipt } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import type { ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
-import { fixtureChunk, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import { fixtureChunk, liveStream, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 const nextPaint = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+it.each([false, true])('keeps the visible paragraph stable through Enter and short reply settlement (reading=%s)', async reading => {
+  const seed = thread({ thread_id: 'ordinary-enter', updated_at_ms: Date.parse('2026-12-07T16:28:17Z'), messages: [] });
+  const roots: ReadingNode[] = Array.from({ length: 24 }, (_, index) => publishedItem({ id: `old-${index}`, kind: 'assistant', ordinal: index + 1, canonical_ordinal: index + 1, text: `Earlier answer ${index}` }, true));
+  const receipt = deferred<FlowerTurnLaunchReceipt>();
+  const submit = vi.fn<FlowerSurfaceAdapter['launchTurn']>(() => receipt.promise);
+  const execution = { turn_id: 'new-turn', run_id: 'new-run' };
+  const answer = { ...execution, id: 'short-answer', kind: 'assistant' as const, ordinal: 26, canonical_ordinal: 26, text: 'Hello!' };
+  const started = '2026-12-07T16:28:17Z';
+  let revision: number | undefined, stage = 0;
+  const history = () => publishedTranscript(seed, roots, 0, { leaf: `leaf-${stage}`, current: { view_version: stage + 1,
+    ...(stage ? { ...execution, activity: stage === 3 ? 'idle' : 'active', ...(stage === 3 ? { last_outcome: 'completed' } : { run_progress: { phase: stage === 1 ? 'preparing' : 'streaming' } }) } : {}),
+    items: stage === 2 ? [{ ...answer, live: true }] : [] }, turns: { 'new-turn': { run_id: execution.run_id, started_at: started, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
+      ...(stage === 3 ? { ended_at: started, outcome: 'completed' } : {}) } }, children: new Map([['new-turn', []]]) });
+  const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
+  const live = liveStream(await snapshot());
+  live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'enter', baseline_complete: true, summaries: [seed] });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], launchTurn: submit, connectLiveStream: live.connect,
+    loadHistory: (id, request, signal) => { if (request.observer_id) revision = request.reading_revision; return history().loadHistory(id, request, signal); },
+    reading: { ...history().reading, page: (...args) => history().reading.page(...args) } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '750px';
+  await expect.poll(() => Boolean(root.querySelector('[data-flower-message-id="old-21"]'))).toBe(true);
+  const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const publish = async () => {
+    stage++;
+    const current = await snapshot();
+    live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: revision });
+  };
+  await document.fonts.ready;
+  await waitFor(() => viewport.scrollTop > 100 && Math.abs(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop) <= 1);
+  const visibleMessage = () => {
+    const bounds = viewport.getBoundingClientRect();
+    const message = [...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id]')].find(element => {
+      const rect = element.getBoundingClientRect();
+      return rect.height > 0 && rect.top >= (bounds.top + bounds.bottom) / 2 && rect.bottom < bounds.bottom;
+    });
+    if (!message) throw new Error('Expected a visible paragraph');
+    return message;
+  };
+  let anchor = visibleMessage();
+  const screenY = () => anchor.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+  const positions: number[] = [];
+  let frame = 0;
+  const sample = () => { positions.push(screenY()); frame = requestAnimationFrame(sample); };
+  try {
+    const editor = root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+    await userEvent.fill(editor, 'Hello');
+    if (!reading) sample();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => submit.mock.calls.length === 1);
+    const request = submit.mock.calls[0][0];
+    expect(request.submission_mode).toBe('steer');
+    expect(root.querySelector('[data-flower-pending-message]')).not.toBeNull();
+    if (reading) {
+      const start = viewport.scrollTop;
+      await (commands as unknown as { wheelScrollRegion(options: object): Promise<void> }).wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: -200, preserveScroll: true });
+      await waitFor(() => viewport.scrollTop < start - 100);
+      anchor = visibleMessage();
+      sample();
+    }
+    receipt.resolve({ client_request_id: request.client_request_id, thread_id: seed.thread_id });
+    roots.push(publishedItem({ ...execution, id: `user:${request.client_request_id}`, kind: 'user', ordinal: 25, canonical_ordinal: 25, text: 'Hello' }),
+      { ...execution, key: { kind: 'process', id: execution.turn_id }, revision: 1, created_at: started });
+    await publish();
+    await waitFor(() => Boolean(root.querySelector('[data-flower-turn-header="new-turn"]')));
+    await publish();
+    const rendered = () => root.querySelector<HTMLElement>('[data-flower-message-id="short-answer"]');
+    await waitFor(() => rendered()?.textContent?.includes(answer.text) === true);
+    if (!reading) await waitFor(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1);
+    roots.splice(-1, 1, publishedItem(answer, true));
+    await publish();
+    await waitFor(() => Boolean(root.querySelector('[data-flower-reading-node] [data-flower-message-id="short-answer"]')) && !root.querySelector('[data-flower-turn-header="new-turn"]'));
+    for (let index = 0; index < 8; index++) await nextPaint();
+    expect(anchor.isConnected).toBe(true);
+    expect(positions.length).toBeGreaterThan(4);
+    if (!reading) {
+      const bottomGap = viewport.getBoundingClientRect().bottom - rendered()!.getBoundingClientRect().bottom;
+      expect(bottomGap).toBeLessThan(110);
+    }
+    let minimum = positions[0];
+    for (const position of positions) {
+      expect(reading ? Math.abs(position - positions[0]) : position - minimum, JSON.stringify(positions)).toBeLessThanOrEqual(1);
+      minimum = Math.min(minimum, position);
+    }
+  } finally { cancelAnimationFrame(frame); }
+});
 
 it.each(['receipt-first', 'page-first', 'separate-page', 'scoped-steering-first', 'deferred-body', 'new-thread', 'new-thread-page-first', 'reconnect'])('renders each send exactly once with paged history (%s)', async order => {
   const newThread = order.startsWith('new-thread');

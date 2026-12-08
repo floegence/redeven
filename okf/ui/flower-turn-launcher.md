@@ -23,6 +23,8 @@ Reject missing, duplicate, invalid or conflicting IDs; legacy RPC alone fills om
 
 ### Immediate send feedback
 
+Idle Enter and explicit queue use bounded Floret admission. The product verifies writable settings and request identity before admission. Slow send diagnostics separate scope and lock acquisition, replay lookup, settings, input and rules, authority persistence, canonical admission and receipt bookkeeping. Correlate by run with the provider HTTP write to measure local dispatch.
+
 Freeze text/refs/files before storage/HTTP and paint pending row immediately. One ordered outbox supports overlap. Consume only submitting draft. Live confirmation releases next command and overrides late receipt/error. Keep one row/section identity through publication, staged preview and reserved image geometry. Applied steering needs no label; queued work stays in dock.
 
 For Send now use same transcript/outbox bound to original thread/item, never launch a new message. Hide dock duplicate while pending; preserve refs/files. Dismissing failed local row reveals remaining canonical item. Rejection/uncertainty retains input and exact per-row Retry (explicit queue in dock). 5xx grants neither rejection nor new ID. Copy/restore/remove do not send. Localize unavailable workspace without paths. Prepare canonical authority once; full model history gates execution, not paint.

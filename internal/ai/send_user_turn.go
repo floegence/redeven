@@ -103,6 +103,7 @@ func (s *Service) SendUserTurn(ctx context.Context, meta *session.Meta, req Send
 }
 
 func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, req SendUserTurnRequest, uploadTargetID string) (SendUserTurnResponse, error) {
+	started := time.Now()
 	if s == nil {
 		return SendUserTurnResponse{}, errors.New("nil service")
 	}
@@ -226,7 +227,7 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 	if err != nil {
 		return SendUserTurnResponse{}, err
 	}
-	if response, handled, err := s.sendTypedExistingThread(ctx, meta, req, uploadTargetID); handled {
+	if response, handled, err := s.sendTypedExistingThread(ctx, meta, req, uploadTargetID, started); handled {
 		if err != nil {
 			s.rejectAIUserTurnLease(leaseKey, newlyAdmitted)
 			return response, err
@@ -242,8 +243,7 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 // deliberately small: product authorization and run preparation happen once,
 // then Floret owns the thread lifecycle. No Redeven admission/queue row is
 // created for this path.
-func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Meta, req SendUserTurnRequest, uploadTargetID string) (SendUserTurnResponse, bool, error) {
-	started := time.Now()
+func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Meta, req SendUserTurnRequest, uploadTargetID string, started time.Time) (SendUserTurnResponse, bool, error) {
 	if s == nil || strings.TrimSpace(req.ClientRequestID) == "" || strings.TrimSpace(req.ThreadID) == "" {
 		return SendUserTurnResponse{}, false, nil
 	}
@@ -297,12 +297,14 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		s.typedSendMu.Unlock()
 		return resp, true, err
 	}
+	lookupStarted := time.Now()
 	if existing, found, viewErr := s.typedSendLookup(ctx, meta, req); viewErr != nil {
 		return finish(SendUserTurnResponse{}, viewErr)
 	} else if found {
 		return finish(existing, nil)
 	}
-	_, settings, unlockSettings, err := s.lockCanonicalThreadSettingsMutation(ctx, storageEndpoint, req.ThreadID)
+	settingsStarted := time.Now()
+	_, settings, unlockSettings, err := s.lockWritableThreadSettings(ctx, storageEndpoint, req.ThreadID)
 	if err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
@@ -320,6 +322,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if err := s.requireDesktopModelSourceForSend(ctx, meta, req); err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
+	inputStarted := time.Now()
 	prepared, normalizedInput, err := s.prepareUserTurnForTarget(ctx, meta, meta.EndpointID, uploadTargetID, req.Model, req.Input, req.StagingScopeID, req.StagingCapability)
 	if err != nil {
 		return finish(SendUserTurnResponse{}, err)
@@ -391,6 +394,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if err := turnInput.Validate(); err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
+	authorityStarted := time.Now()
 	if err := s.persistExecutionAuthority(ctx, meta, req.ThreadID, executionKey, "", req.Options.PermissionType, req); err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
@@ -409,7 +413,15 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	response := sendUserTurnReceipt(req.ClientRequestID, result)
 	ackAt := time.Now()
 	response, handled, err := finish(response, nil)
-	slog.DebugContext(ctx, "flower send admission", "started_at", started.UTC(), "thread_id", result.ThreadID, "turn_id", result.TurnID, "run_id", result.RunID, "prepare_ms", authorityReady.Sub(started).Milliseconds(), "admission_ms", ackAt.Sub(authorityReady).Milliseconds(), "receipt_ms", time.Since(ackAt).Milliseconds())
+	level := slog.LevelDebug
+	if time.Since(started) >= time.Second {
+		level = slog.LevelInfo
+	}
+	s.log.Log(ctx, level, "flower send admission", "started_at", started.UTC(), "thread_id", result.ThreadID, "turn_id", result.TurnID, "run_id", result.RunID,
+		"scope_and_lock_ms", lookupStarted.Sub(started).Milliseconds(), "lookup_ms", settingsStarted.Sub(lookupStarted).Milliseconds(),
+		"settings_ms", inputStarted.Sub(settingsStarted).Milliseconds(), "input_and_rules_ms", authorityStarted.Sub(inputStarted).Milliseconds(),
+		"authority_ms", authorityReady.Sub(authorityStarted).Milliseconds(), "prepare_ms", authorityReady.Sub(started).Milliseconds(),
+		"admission_ms", ackAt.Sub(authorityReady).Milliseconds(), "receipt_ms", time.Since(ackAt).Milliseconds())
 	return response, handled, err
 }
 

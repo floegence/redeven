@@ -160,8 +160,8 @@ github.com/floegence/floe-native-apps v0.27.1 h1:b3gWsZor8h5Zc1m115FVqmXR19OGgXw
 github.com/floegence/floe-native-apps v0.27.1/go.mod h1:uj1f8bbY9m4MgrK7OJ3JGt722oYRWYOpaEWqmtJnF4c=
 github.com/floegence/floeterm/terminal-go v0.28.2 h1:xxe5h8RanPDVulASyOi9jf4Hqtu8VESHqXCVXj0x05g=
 github.com/floegence/floeterm/terminal-go v0.28.2/go.mod h1:p0zdeIZJuNCcT+lN4UOdexMx822HOdOr7IZs0iM0voE=
-github.com/floegence/floret/v7 v7.159.0 h1:Cob1GkyRHzHen86+V7xA0VOasC3W2qyiKZWk5Fy+lW4=
-github.com/floegence/floret/v7 v7.159.0/go.mod h1:4qXxyPyVvrIU7K/9F1L+YK4x8V0tFnoirqBwtBS1qtw=
+github.com/floegence/floret/v7 v7.159.1 h1:ijRyuRgusqMPuF/A7IuYRDEObhMuy8LBGrE35GkW/MM=
+github.com/floegence/floret/v7 v7.159.1/go.mod h1:4qXxyPyVvrIU7K/9F1L+YK4x8V0tFnoirqBwtBS1qtw=
 github.com/floegence/flowersec/flowersec-go/v8 v8.3.2 h1:SpHaNOrh+aR9JMvScv6VHgpkdFZVpCrTzUgx0rGDMZw=
 github.com/floegence/flowersec/flowersec-go/v8 v8.3.2/go.mod h1:pK7dmkyPmPNQYvMcBHhdbrMPWGrp1jHuwnLJYSURQEI=
 github.com/floegence/redeven-service-templates v0.8.2 h1:/qvalMrSiMpEl4pTDwK9NXxsDnB2dnrBiq+40Obp4Oc=

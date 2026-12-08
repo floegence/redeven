@@ -282,6 +282,18 @@ func (s *Service) requireEndpointThreadAuthority(ctx context.Context, endpointID
 }
 
 func (s *Service) lockCanonicalThreadSettingsMutation(ctx context.Context, endpointID string, threadID string) (*threadstore.Store, *threadstore.ThreadSettings, func(), error) {
+	db, settings, unlock, err := s.lockWritableThreadSettings(ctx, endpointID, threadID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if _, err := threadSummaryFromRuntime(ctxOrBackground(ctx), s.threadRuntime, identity.ThreadID(settings.ThreadID)); err != nil {
+		unlock()
+		return nil, nil, nil, err
+	}
+	return db, settings, unlock, nil
+}
+
+func (s *Service) lockWritableThreadSettings(ctx context.Context, endpointID string, threadID string) (*threadstore.Store, *threadstore.ThreadSettings, func(), error) {
 	if s == nil {
 		return nil, nil, nil, errors.New("nil service")
 	}
@@ -313,9 +325,6 @@ func (s *Service) lockCanonicalThreadSettingsMutation(ctx context.Context, endpo
 	}
 	if settings == nil {
 		return fail(sql.ErrNoRows)
-	}
-	if _, err := threadSummaryFromRuntime(ctxOrBackground(ctx), s.threadRuntime, identity.ThreadID(threadID)); err != nil {
-		return fail(err)
 	}
 	return db, settings, unlock, nil
 }

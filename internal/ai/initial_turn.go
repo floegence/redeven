@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/logsafe"
@@ -20,6 +21,7 @@ const (
 )
 
 func (s *Service) sendInitialUserTurn(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) (SendUserTurnResponse, error) {
+	started := time.Now()
 	clientRequestID := ""
 	if req.Create != nil {
 		clientRequestID = strings.TrimSpace(req.Create.ClientRequestID)
@@ -97,7 +99,7 @@ func (s *Service) sendInitialUserTurn(ctx context.Context, meta *session.Meta, r
 	req.ClientRequestID = clientRequestID
 	req.ThreadID = thread.ThreadID
 	req.Create = nil
-	response, handled, err := s.sendTypedExistingThread(ctxOrBackground(ctx), meta, req, clientRequestID)
+	response, handled, err := s.sendTypedExistingThread(ctxOrBackground(ctx), meta, req, clientRequestID, started)
 	if !handled && err == nil {
 		err = errors.New("floret thread runtime not ready")
 	}

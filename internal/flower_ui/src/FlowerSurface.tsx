@@ -4318,6 +4318,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     const previous = threadCache().views.get(threadID)?.thread
       ?? threadCache().summaries.get(threadID);
+    const settlingReply = current?.activity === 'idle' && current.last_outcome === 'completed'
+      && previous?.status === 'running' && previous.current_execution?.run_id === current.run_id;
     const commitReadingGaps = prepareReadingGaps(threadID, current);
     const readingScroll = observation?.slot === 'child' ? subagentDetailScroll : transcriptScroll;
     if (observation && current?.window) readingScroll.preserveLayoutAnchor();
@@ -4349,6 +4351,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       settingsState,
     } = result;
     if (runtimeState === 'accepted') {
+      if (settlingReply) {
+        if (threadID === selectedThreadID()) transcriptScroll.preserveReplyPosition();
+        else if (threadID === activeSubagentID()) subagentDetailScroll.preserveReplyPosition();
+      }
       const page = current?.window?.opening_page;
       const edge = current?.items?.[0];
       const anchor = edge && result.cache.runtimeItem(threadID, edge.id);

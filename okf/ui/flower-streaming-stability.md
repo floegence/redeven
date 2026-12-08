@@ -53,6 +53,8 @@ Floret owns runtime/storage, Floe parsing, Redeven projection/DOM. Preserve draf
 
 # Evidence
 
+During the handoff from a streaming reply to the completed reading page, the viewport preserves its last displayed position across the small loss of progress chrome. New content consumes the retained space. Manual scroll, automatic folds, width changes and explicit navigation supersede the handoff. The [ordinary Enter browser regression](../../internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx) measures reverse travel and paused-reading drift every frame through short reply completion (≤1 CSS px).
+
 - [Indexed records](../../internal/flower_ui/src/runtimeThreadRecord.test.ts)
 - [Visible prose across delayed page/body reads](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx)
 - [Link completion, scroll extent, offset and paragraph position](../../internal/envapp/ui_src/src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx)
