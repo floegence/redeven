@@ -3606,7 +3606,7 @@ SOFTWARE.
 | get-proto | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/get-proto/v/1.0.1 |  |
 | get-stream | 5.2.0 | MIT | Desktop shell | https://www.npmjs.com/package/get-stream/v/5.2.0 |  |
 | glob-parent | 6.0.2 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/glob-parent/v/6.0.2 |  |
-| glob | 14.0.7 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/glob/v/14.0.7 |  |
+| glob | 14.0.7 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/glob/v/14.0.7 | License verified from the exact registry package manifest. |
 | glob | 14.0.8 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/glob/v/14.0.8 |  |
 | global-agent | 4.1.3 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/global-agent/v/4.1.3 |  |
 | globals | 17.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/globals/v/17.4.0 |  |
@@ -3806,6 +3806,7 @@ SOFTWARE.
 | react-dom | 18.3.1 | MIT | Env App UI | https://www.npmjs.com/package/react-dom/v/18.3.1 |  |
 | react | 18.3.1 | MIT | Env App UI | https://www.npmjs.com/package/react/v/18.3.1 |  |
 | react | 19.2.8 | MIT | Desktop shell | https://www.npmjs.com/package/react/v/19.2.8 | License verified from the exact registry package manifest. |
+| react | 19.3.1 | MIT | Desktop shell | https://www.npmjs.com/package/react/v/19.3.1 |  |
 | read-binary-file-arch | 1.0.6 | MIT | Desktop shell | https://www.npmjs.com/package/read-binary-file-arch/v/1.0.6 |  |
 | readable-stream | 2.3.8 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/readable-stream/v/2.3.8 |  |
 | regex-recursion | 6.0.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/regex-recursion/v/6.0.2 |  |
