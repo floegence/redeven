@@ -153,9 +153,14 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
     tool:{name:'web_search', status:'success', renderer:'web_search', label:'Web search', operation:'search',
       web_search:{query:'harbor charts', query_count:2, source_count:6}} };
   const wire = reader();
-  const api: SideConversationAdapter = { list: async () => ({threads:[child]}), reading:() => wire, open: async () => published(child,[search,{...answer,item:{...answer.item!,references:child.messages[0]!.references}}]),
+  const refreshSummary = deferred<void>(), summaryApplied = deferred<void>();
+  const reading = vi.fn(() => ({...wire}));
+  const api: SideConversationAdapter = { list: async () => ({threads:[child]}), reading, open: async () => published(child,[search,{...answer,item:{...answer.item!,references:child.messages[0]!.references}}]),
     async *connect(_parent, _child, signal) {
       yield {schema_version:3, kind:'ready', baseline_complete:true, observer_id:'child-observer'};
+      await refreshSummary.promise;
+      yield {schema_version:3, kind:'summary.batch', summaries:[child]};
+      summaryApplied.resolve();
       if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once:true}));
     }, send, start, stop:vi.fn(), remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn() };
   const parent = thread({thread_id:'ordinary-parent', persistent_side_threads:'create'});
@@ -178,6 +183,10 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   const parentComposer = () => root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   parentComposer().value='Keep this parent draft';parentComposer().dispatchEvent(new Event('input',{bubbles:true}));
   await openChild();
+  const originalRow = root.querySelector('.flower-side-message');
+  refreshSummary.resolve(); await summaryApplied.promise;
+  expect(reading).toHaveBeenCalledTimes(1);
+  expect(root.querySelector('.flower-side-message')).toBe(originalRow);
   const heading = root.querySelector('.flower-side-transcript .flower-activity-inline-title')?.closest('[data-flower-reading-node]');
   expect(heading?.textContent).toContain('Search harbor charts +1');
   expect(heading?.textContent).toContain('6 sources');

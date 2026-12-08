@@ -56,12 +56,14 @@ export function FlowerSideReading(props: {
   parent: string; child: string; api: SideConversationAdapter; view: SideDetail; copy: FlowerSurfaceCopy;
   scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void; published:(requestKey:string)=>void;
 }) {
-  const api = createMemo(() => props.api.reading(props.parent,props.child));
+  // Observer frames replace the detail snapshot, not the identity of its reader.
+  const child = createMemo(() => props.child);
+  const api = createMemo(() => props.api.reading(props.parent,child()));
   const execution = () => {
     const v = props.view.current;
     return v.activity === 'active' && v.run_id && v.turn_id ? {turn_id:v.turn_id,run_id:v.run_id} : undefined;
   };
-  const session = createFlowerReadingSession(() => props.child, api, props.scroll, () => props.api, execution);
+  const session = createFlowerReadingSession(child, api, props.scroll, () => props.api, execution);
   const opening = createMemo(() => props.view.opening);
   createEffect(() => { const page = opening(); untrack(() => session.acceptOpening(page,props.view.current)); });
   createEffect(() => session.observe(props.child,props.view.leaf,Boolean(execution())));
