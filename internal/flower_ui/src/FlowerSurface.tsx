@@ -13396,6 +13396,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show when={displayStatus() === 'unknown' && (subagentOperation() || presentation().meta !== copy().chat.toolStatuses.unknown)}>
             <span class="flower-activity-inline-detail">{copy().chat.toolStatuses.unknown}</span>
           </Show>
+          <Show when={displayStatus() === 'canceled' && (subagentOperation() || presentation().meta !== copy().chat.toolStatuses.canceled)}>
+            <FlowerSequenceHeadingPart><span class="flower-activity-inline-detail">{copy().chat.toolStatuses.canceled}</span></FlowerSequenceHeadingPart>
+          </Show>
           <FlowerSequenceHeadingPart>{changeStats(() => item().argument_preview ?? presentation().changeStats, () => item().argument_preview !== undefined)}</FlowerSequenceHeadingPart>
         </div>
         <FlowerSequenceHeadingPart><Duration /></FlowerSequenceHeadingPart>

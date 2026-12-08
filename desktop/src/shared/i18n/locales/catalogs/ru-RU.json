@@ -1065,6 +1065,15 @@
             "other": "{count} сбоя"
           }
         },
+        "canceledCalls": {
+          "kind": "plural",
+          "forms": {
+            "one": "{count} отмена",
+            "few": "{count} отмены",
+            "many": "{count} отмен",
+            "other": "{count} отмены"
+          }
+        },
         "failedSubtaskUpdates": {
           "kind": "plural",
           "forms": {

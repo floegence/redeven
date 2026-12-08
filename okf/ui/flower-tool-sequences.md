@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/
 
 ## Membership and counts
 
-Group ≥2 same-thread/turn/run nodes including a tool. First member anchors the disclosure through publication. Preserve thinking DOM, order and anchor choice. Saved search outcomes group with thinking and local tools. Headings/previews retain first query, additional count and reported sources, or page target and find pattern, through reopening. Inspect full terms and sources on demand. Show each unknown outcome once. Singletons may settle prior work and retain inspection. Answered inputs, uncertain parents and invalid outcomes break groups. Confirmed empty assistant text has no row or gap. Adjacent sequences share a disclosure. Deferred bodies, final replies, approvals and canceled calls preserve boundaries. Unknown text proves no continuity. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)
+Group ≥2 same-thread/turn/run nodes including a tool. First member anchors the disclosure through publication. Preserve thinking DOM, order and anchor choice. Saved search outcomes group with thinking and local tools. Headings/previews retain first query, additional count and reported sources, or page target and find pattern, through reopening. Inspect full terms and sources on demand. Show each unknown outcome once. Singletons may settle prior work and retain inspection. Answered inputs, uncertain parents and invalid outcomes break groups. Confirmed empty assistant text has no row or gap. A settled cancellation joins adjacent activities in its original position, including when background work settles later. Count cancellations separately from failures and label the canceled member on expansion. Deferred bodies, final replies, approvals and uncertain effects on canceled calls preserve boundaries. Unknown text proves no continuity. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)
 
 Show counts, failures and unconfirmed outcomes only with exact boundary/item/event coverage. Otherwise show the neutral group label. Sparse islands share maximal proof from accepted endpoints or ≤8 indexed reads per baseline. Streaming performs none. Scope changes, hidden prose/compaction/interactions and unknown, active or unsafe facts invalidate proof. Surviving endpoints retain ephemeral proof. Expand ≤40 members/page without tail resampling.
 

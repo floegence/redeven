@@ -2,8 +2,8 @@ import '../index.css';
 import './flower-feature.css';
 import { expect, it, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
-import type { FlowerReadingTransport, ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
-import { readingActivityGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
+import { createFlowerReadingDocument, readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
+import { readingActivityGroups, readingProcessGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
 import type { FlowerRuntimeCurrentItem } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread } from './FlowerSurface.navigation.testHarness';
 import { liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
@@ -204,22 +204,74 @@ it('keeps streaming and disclosure reads bounded across repeated updates', async
   }
 });
 
-it.each([390, 1200])('removes confirmed blank rows and preserves the stopped call and reading gaps at %i px', async width => {
+it.each([390, 1200])('keeps confirmed blanks and a stopped call inside one disclosure at %i px', async width => {
   await page.viewport(width, 820);
   const parts = [sequence('a', 3), sequence('b', 4, 1), sequence('c', 1), sequence('d', 1), sequence('e', 3, 2)];
   const rows = [text('intro', 'Progress', 1), parts[0], text('space', ' ', 6), parts[1], text('empty', '', 14), tool('stopped', 'canceled'), parts[2], text('newline', '\n', 17), parts[3], text('tab', '\t', 20), parts[4], text('end', 'Next work', 26)];
   const members = parts.map((part): [string, ReadingNode[]] => [part.key.id, Array.from({ length: part.tool_count! }, (_, index) => tool(`${part.key.id}-${index}`, index < (part.failure_count ?? 0) ? 'error' : 'success'))]);
   members[0][1].splice(1, 0, text('inside', '\n', 3));
   const { root, buttons, read } = await openTurn(new Map([['turn', rows], ...members]));
-  expect(buttons().map(button => button.innerText)).toEqual([expect.stringMatching(/7 tool calls.*1 failed/s), expect.stringMatching(/5 tool calls.*2 failed/s)]);
+  expect(buttons().map(button => button.innerText)).toEqual([expect.stringMatching(/13 tool calls.*3 failed.*1 canceled/s)]);
   const body = root.querySelector('.flower-reading-process-body')!;
   const bounds = [...body.children].map(row => row.getBoundingClientRect());
-  expect(bounds).toHaveLength(5);
+  expect(bounds).toHaveLength(3);
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  for (const [index, space] of [1, 0.625, 0.625, 1].entries()) expect(Math.abs(bounds[index + 1].top - bounds[index].bottom - rem * space)).toBeLessThanOrEqual(1);
+  for (const index of [0, 1]) expect(Math.abs(bounds[index + 1].top - bounds[index].bottom - rem)).toBeLessThanOrEqual(1);
   expect(read.mock.calls.some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
   await userEvent.click(buttons()[0]);
-  await expect.poll(() => [...body.querySelectorAll('.flower-tool-sequence-body [data-flower-reading-node]')].map(row => row.getAttribute('data-flower-reading-node'))).toEqual(['a-0', 'a-1', 'a-2', 'b-0', 'b-1', 'b-2', 'b-3'].map(id => JSON.stringify(['item', id])));
+  await expect.poll(() => [...body.querySelectorAll('.flower-tool-sequence-body [data-flower-reading-node]')].map(row => row.getAttribute('data-flower-reading-node'))).toEqual(['a-0', 'a-1', 'a-2', 'b-0', 'b-1', 'b-2', 'b-3', 'stopped', 'c-0', 'd-0', 'e-0', 'e-1', 'e-2'].map(id => JSON.stringify(['item', id])));
+});
+
+it('retains the disclosure and its ordered calls after a late cancellation and on reopen', async () => {
+  const calls = ['a', 'b', 'c', 'command', 'e', 'f', 'g'].map(id => tool(id, id === 'f' ? 'error' : 'success'));
+  const intro = text('intro', 'Progress', 1), end = text('end', 'Next', 9);
+  const children = new Map([['turn', [intro, sequence('a', 7, 1), end]], ['a', calls]]);
+  const { root, buttons, publish } = await openTurn(children);
+  const header = buttons()[0];
+  await userEvent.click(header);
+  const canceled = { ...calls[3], revision: 2, tool: { ...calls[3].tool!, status: 'canceled', facts: 32 } };
+  children.set('a', calls.slice(0, 3));
+  children.set('e', calls.slice(4));
+  children.set('turn', [intro, { ...sequence('a', 3), revision: 2 }, canceled, sequence('e', 3, 1), end]);
+  await publish([], 'settled');
+  await expect.poll(() => header.innerText).toMatch(/7 tool calls.*1 failed.*1 canceled/s);
+  const visible = () => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].filter(node => node.checkVisibility());
+  const checkCalls = async () => {
+    await expect.poll(() => visible().map(node => node.dataset.flowerActivityItemId)).toEqual(calls.map(call => call.key.id));
+    expect(visible()[3].innerText).toMatch(/canceled/i);
+    expect(buttons()).toEqual([header]);
+  };
+  await checkCalls();
+  await userEvent.click(header);
+  await userEvent.click(header);
+  await checkCalls();
+});
+
+it.each(['before', 'after'] as const)('joins split reading pages in %s order on a fresh thread open', async direction => {
+  const left = sequence('a', 3), right = sequence('e', 3, 1), command = tool('command', 'canceled');
+  const seed = thread({ thread_id: 'paged-calls', messages: [] });
+  const children = new Map([['turn', [left, command, right]], ['a', ['a', 'b', 'c'].map(id => tool(id))], ['e', ['e', 'f', 'g'].map(id => tool(id, id === 'f' ? 'error' : 'success'))]]);
+  const transport = publishedTranscript(seed, [process], 0, { children }).reading;
+  const document = createFlowerReadingDocument(seed.thread_id, (request, signal) => transport.page(seed.thread_id, { ...request, limit: 2 }, signal), () => {});
+  try {
+    await document.read(readingRoot, direction);
+    await document.open(readingRoot, process.key, direction);
+    expect(readingProcessGroups(document, process.key)).toMatchObject([{ incomplete: true }]);
+    await document.read(process.key, direction);
+    const groups = readingProcessGroups(document, process.key);
+    expect(groups).toMatchObject([{ tool_count: 7, failure_count: 1, canceled_count: 1 }]);
+    expect(groups[0].incomplete).toBeUndefined();
+    const ids: string[] = [];
+    for (const part of groups[0].parts!) {
+      if (part.tool) ids.push(part.key.id);
+      else {
+        await document.open(process.key, part.key, direction);
+        await document.read(part.key, direction);
+        ids.push(...document.rows(part.key).map(row => row.key.id));
+      }
+    }
+    expect(ids).toEqual(['a', 'b', 'c', 'command', 'e', 'f', 'g']);
+  } finally { document.dispose(); }
 });
 
 it.each([false, true])('keeps the same disclosure through a goal receipt, draft tool prefix (%s), thought and publication', async withTool => {

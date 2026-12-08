@@ -5,7 +5,7 @@ import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerSurfaceCopy } from './copy';
 import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
 import { flowerDurationParts } from './flowerTurnPresentation';
-import { blankAssistant, foldableTurnActivity, readingActivityGroups, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { blankAssistant, foldableTurnActivity, readingProcessGroups, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 
@@ -24,7 +24,7 @@ type Props = Readonly<{
   mixedDraft?: boolean;
   hasDraftWork?: boolean;
   draftApprovalIDs?: readonly string[];
-  activeCounts?: (row: ReadingNode) => Pick<ReadingNode, 'tool_count' | 'failure_count'>;
+  activeCounts?: (row: ReadingDisplayNode) => Pick<ReadingDisplayNode, 'tool_count' | 'failure_count' | 'canceled_count'>;
   draftTail?: Readonly<{ parent: ReadingKey; previewIDs: readonly string[]; heading: (id: string) => JSX.Element; body: () => JSX.Element }>;
   renderFailure?: (turnID: string, runID: string, label: string) => JSX.Element;
   renderBodyBoundary?: (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => JSX.Element;
@@ -75,7 +75,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
     props.revision();
     if (props.parent.kind === 'process' && props.activeExecution?.turn_id === props.parent.id && props.activeRows) return props.activeRows;
     const nodes = props.document.rows(props.parent);
-    if (props.parent.kind === 'process') return readingActivityGroups(nodes);
+    if (props.parent.kind === 'process') return readingProcessGroups(props.document, props.parent);
     return (props.parent.kind === 'sequence' ? nodes.filter(node => !blankAssistant(node)) : nodes) as readonly ReadingDisplayNode[];
   });
   const byKey = createMemo(() => new Map(rows().map(row => [readingIdentity(row.key), row])));
@@ -153,7 +153,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         if (sequence) return;
         props.revision();
         if (!props.document.initialized(key) || props.document.hasMore(key, 'before') || props.document.hasMore(key, 'after')) return;
-        return activeTurn() && props.activeRows ? props.activeRows : readingActivityGroups(props.document.rows(key));
+        return activeTurn() && props.activeRows ? props.activeRows : readingProcessGroups(props.document, key);
       });
       const mixed = () => Boolean(activeTurn() && props.mixedDraft);
       const activityOnly = () => !mixed() && members()?.every(foldableTurnActivity);
@@ -188,7 +188,13 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const notice = props.currentFailure;
         if (!sequence && notice && notice.turn_id === row().turn_id && notice.run_id === row().run_id) return notice;
       };
-      const counts = createMemo(() => props.activeCounts?.(row()) ?? row());
+      const counts = createMemo<Pick<ReadingDisplayNode, 'tool_count' | 'failure_count' | 'canceled_count'>>(() => row().incomplete ? {} : props.activeCounts?.(row()) ?? row());
+      const canceledCount = () => {
+        if (sequence) return counts().canceled_count;
+        const complete = members();
+        if (!complete || counts().tool_count === undefined) return;
+        return complete.reduce((sum, member) => sum + (member.canceled_count ?? Number(member.tool?.status === 'canceled')), counts().canceled_count ?? 0);
+      };
       const label = createMemo(() => {
         props.revision();
         const facts = turn();
@@ -204,7 +210,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const separateOutcome = currentFailure() || (facts?.has_failure && props.renderFailure);
         const approvals = approvalCount();
         return [sequence ? copy.continuousTools : separateOutcome ? '' : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', tool_count ? copy.toolCalls(tool_count) : '', approvals ? props.copy.approvalCount(approvals) : '',
-          failure_count ? copy.failedCalls(failure_count) : ''].filter(Boolean).join(' · ') || (expanded() ? copy.collapse : copy.expand);
+          failure_count ? copy.failedCalls(failure_count) : '', canceledCount() ? copy.canceledCalls(canceledCount()!) : ''].filter(Boolean).join(' · ') || (expanded() ? copy.collapse : copy.expand);
       });
       const open = async (direction: 'before' | 'after' = 'after', automatic = false) => {
         setFailed(false);
@@ -303,6 +309,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
                 <Show when={hasSequencePreview()} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
                   <span class="flower-tool-sequence-label"><span>{counts().tool_count ? props.copy.turnProcess.toolCalls(counts().tool_count!) : props.copy.turnProcess.continuousTools}</span>
                     <Show when={counts().failure_count}>{count => <span class="flower-tool-sequence-failures">{props.copy.turnProcess.failedCalls(count())}</span>}</Show>
+                    <Show when={canceledCount()}>{count => <span>{props.copy.turnProcess.canceledCalls(count())}</span>}</Show>
                   </span></>}><span class="flower-visually-hidden">{action()}: </span><span class="flower-tool-sequence-current">
                   <FlowerKeyedList each={preview()?.filter(tool => !headings()?.previewIDs.length || tool.status === 'running' && !headings()!.previewIDs.includes(tool.item_id)) ?? []} identity={tool => tool.item_id}>{heading =>
                     <span class="flower-tool-sequence-preview" data-flower-sequence-preview={heading().item_id}>{props.renderToolPreview!(heading)}</span>}

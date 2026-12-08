@@ -1044,6 +1044,13 @@
             "other": "{count} 件失敗"
           }
         },
+        "canceledCalls": {
+          "kind": "plural",
+          "forms": {
+            "one": "{count} 件キャンセル",
+            "other": "{count} 件キャンセル"
+          }
+        },
         "failedSubtaskUpdates": {
           "kind": "plural",
           "forms": {

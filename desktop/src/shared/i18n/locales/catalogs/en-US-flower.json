@@ -776,6 +776,13 @@
           "other": "{count} failed"
         }
       },
+      "canceledCalls": {
+        "kind": "plural",
+        "forms": {
+          "one": "{count} canceled",
+          "other": "{count} canceled"
+        }
+      },
       "failedSubtaskUpdates": {
         "kind": "plural",
         "forms": {

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerActivityItem, FlowerParentEvent, FlowerRuntimeTurn } from './contracts/flowerSurfaceContracts';
 import { projectFlowerToolSequences } from './flowerToolSequences';
+import { readingActivityGroups } from './flowerReadingActivityGroups';
+import type { ReadingNode } from './flowerReadingDocument';
 
 type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
 const text = (id: string, thinking = false): Message => ({ type: 'message', key: id,
@@ -44,6 +46,27 @@ const parentEvent = (id: string, kind: FlowerParentEvent['kind'] = 'completed'):
 });
 
 describe('consecutive tool presentation', () => {
+  it('keeps seven calls in order when a middle command settles as canceled', () => {
+    const entries = [tool('one'), tool('two'), tool('three'), tool('command', { status: 'running' }), tool('five'), tool('six', { status: 'error' }), tool('seven')];
+    const before = projectFlowerToolSequences(entries);
+    const settled = [...entries];
+    settled[3] = tool('command', { status: 'canceled', severity: 'warning' });
+    const after = projectFlowerToolSequences(settled, undefined, [], before);
+    const original = [...before.groups.values()][0];
+    expect([...after.groups.values()]).toMatchObject([{ key: original.key, nodeKeys: original.nodeKeys, toolCount: 7, failedCount: 1, canceledCount: 1 }]);
+  });
+  it('joins the published groups through the canceled item only within its execution', () => {
+    const base = { turn_id: 'turn', run_id: 'run', revision: 1, created_at: '' };
+    const left: ReadingNode = { ...base, key: { kind: 'sequence', id: 'left' }, tool_count: 3 };
+    const right = { ...left, key: { ...left.key, id: 'right' }, failure_count: 1 };
+    const command: ReadingNode = { ...base, key: { kind: 'item', id: 'command' }, tool: { name: 'terminal_exec', status: 'canceled', facts: 32 } };
+    expect(readingActivityGroups([left, command, right])).toMatchObject([{ key: left.key, parts: [left, command, right], tool_count: 7, failure_count: 1, canceled_count: 1 }]);
+    for (const facts of [33, 96, 160]) {
+      const boundary = { ...command, tool: { ...command.tool!, facts } };
+      expect(readingActivityGroups([left, boundary, right])).toEqual([left, boundary, right]);
+    }
+    expect(readingActivityGroups([left, { ...command, run_id: 'other' }, right])).toHaveLength(3);
+  });
   it('retains a finished preview only at the known tail of the matching working execution', () => {
     const entries = [tool('first'), tool('last'), emptyLiveText('placeholder')];
     const turn = runtimeTurn();

@@ -1,21 +1,30 @@
-import type { ReadingKey, ReadingNode } from './flowerReadingDocument';
+import type { createFlowerReadingDocument, ReadingKey, ReadingNode } from './flowerReadingDocument';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
-import { isFlowerSequenceMessage } from './flowerToolSequences';
+import { isFlowerSequenceMessage, isSequenceCancellation } from './flowerToolSequences';
 
-export type ReadingDisplayNode = ReadingNode & { parts?: readonly ReadingNode[] };
+export type ReadingDisplayNode = ReadingNode & { parts?: readonly ReadingNode[]; canceled_count?: number; incomplete?: boolean };
 
 export const readingApprovalFact = 64;
 const errorPayloadFact = 2;
+const errorWithoutFailureFact = 4;
+const canceledFact = 32;
+
+function settledCancellation(node: ReadingNode) {
+  const tool = node.tool;
+  return isSequenceCancellation(tool?.status, tool?.name, Boolean(node.approval_state
+    || (tool?.facts ?? 0) & ~(canceledFact | errorPayloadFact | errorWithoutFailureFact)));
+}
 
 export function foldableTurnActivity(node: ReadingNode) {
-  if (node.key.kind === 'sequence' || node.item?.kind === 'thinking') return true;
+  if (node.key.kind === 'sequence' || node.item?.kind === 'thinking' || settledCancellation(node)) return true;
   const tool = node.tool;
   return Boolean(tool && (tool.status === 'success' || tool.status === 'running' || tool.status === 'error')
     && ((tool.facts ?? 0) & ~(readingApprovalFact | errorPayloadFact)) === 0);
 }
 
 const appliedGoal = (node: ReadingNode) => node.tool?.goal?.operation === 'set' && node.tool.goal.applied && node.tool.status === 'success' && ((node.tool.facts ?? 0) & ~8) === 0;
-const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || node.item?.kind === 'thinking' || appliedGoal(node)
+const activityBridge = (node: ReadingNode) => appliedGoal(node) || settledCancellation(node);
+const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || node.item?.kind === 'thinking' || activityBridge(node)
   || node.tool && (node.tool.status === 'success' || node.tool.status === 'running' || node.tool.status === 'error') && ((node.tool.facts ?? 0) & ~2) === 0;
 
 export function blankAssistant(node: ReadingNode) {
@@ -26,7 +35,7 @@ export function blankAssistant(node: ReadingNode) {
 }
 
 export function readingActivityGroups(rows: readonly ReadingNode[]): readonly ReadingDisplayNode[] {
-  if (!rows.some(row => appliedGoal(row) || row.item?.source_tool_item_id || blankAssistant(row))) return rows;
+  if (!rows.some(row => activityBridge(row) || row.item?.source_tool_item_id || blankAssistant(row))) return rows;
   const result: ReadingDisplayNode[] = [];
   let parts: ReadingNode[] = [], turn: string | undefined, run: string | undefined, bridge = false;
   function flush() {
@@ -35,6 +44,7 @@ export function readingActivityGroups(rows: readonly ReadingNode[]): readonly Re
       const running = parts.flatMap(part => part.tool?.status === 'running' ? [{ ...part.tool, item_id: part.key.id }] : part.sequence_previews?.filter(tool => tool.status === 'running') ?? []);
       result.push({ ...first, item: undefined, tool: undefined, parts, key: { kind: 'sequence', id: first.key.id },
         tool_count: parts.reduce((sum, part) => sum + (part.tool_count ?? Number(Boolean(part.tool))), 0),
+        canceled_count: parts.filter(part => part.tool?.status === 'canceled').length,
         failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : parts.at(-1)?.sequence_previews });
     } else result.push(...parts);
     parts = []; bridge = false;
@@ -44,13 +54,21 @@ export function readingActivityGroups(rows: readonly ReadingNode[]): readonly Re
     turn = row.turn_id; run = row.run_id;
     if (row.item?.source_tool_item_id || blankAssistant(row)) { bridge = true; continue; }
     if (!turn || !run || !sequenceable(row)) { flush(); result.push(row); continue; }
-    const goal = Boolean(appliedGoal(row));
-    if (!bridge && !goal) flush();
+    const connects = activityBridge(row);
+    if (!bridge && !connects) flush();
     parts.push(row);
-    bridge = goal;
+    bridge = connects;
   }
   flush();
   return result;
+}
+
+export function readingProcessGroups(document: ReturnType<typeof createFlowerReadingDocument>, parent: ReadingKey): readonly ReadingDisplayNode[] {
+  const groups = readingActivityGroups(document.rows(parent));
+  const before = document.hasMore(parent, 'before'), after = document.hasMore(parent, 'after');
+  if (!before && !after) return groups;
+  return groups.map((row, index) => row.key.kind === 'sequence' && (index === 0 && before || index === groups.length - 1 && after)
+    ? { ...row, incomplete: true } : row);
 }
 
 export function readingPublishedCalls(rows: readonly ReadingDisplayNode[], process: ReadingNode, members: (parent: ReadingKey) => readonly ReadingNode[]) {
@@ -70,29 +88,30 @@ export function readingPublishedCalls(rows: readonly ReadingDisplayNode[], proce
 }
 
 export function readingDraftCalls(tail: readonly FlowerTimelineEntry[], attached: number, threadID: string, process: ReadingNode) {
-  const calls = new Map<string, { attached: boolean; failed: boolean; approval: boolean }>();
+  const calls = new Map<string, { attached: boolean; failed: boolean; canceled: boolean; approval: boolean }>();
   for (const [index, entry] of tail.entries()) {
     if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) continue;
     for (const block of entry.blocks) if (block.type === 'activity') for (const item of block.block.items) {
-      if (item.kind === 'tool' || item.kind === 'hosted_tool') calls.set(item.item_id, { attached: index < attached, failed: item.status === 'error', approval: Boolean(item.requires_approval || item.approval_state) });
+      if (item.kind === 'tool' || item.kind === 'hosted_tool') calls.set(item.item_id, { attached: index < attached, failed: item.status === 'error', canceled: item.status === 'canceled', approval: Boolean(item.requires_approval || item.approval_state) });
     }
   }
   return calls;
 }
 
-export function readingCallTotals(node: ReadingNode, publishedCalls: ReturnType<typeof readingPublishedCalls>, drafts: ReturnType<typeof readingDraftCalls>) {
+export function readingCallTotals(node: ReadingDisplayNode, publishedCalls: ReturnType<typeof readingPublishedCalls>, drafts: ReturnType<typeof readingDraftCalls>) {
   const { owners, sizes } = publishedCalls;
   const process = node.key.kind === 'process';
-  let added = 0, failed = node.failure_count ?? 0;
+  let added = 0, failed = node.failure_count ?? 0, canceled = node.canceled_count ?? 0;
   for (const [id, call] of drafts) {
     if ((!process && !call.attached) || owners.has(id)) continue;
     added++;
     if (call.failed) failed++;
+    if (call.canceled) canceled++;
   }
   const published = node.tool_count ?? 0;
   const known = process ? owners.size : sizes.get(node.key.id) ?? 0;
   if (known > published || (added && known < published)) return {};
-  return { tool_count: published + added, failure_count: failed };
+  return { tool_count: published + added, failure_count: failed, canceled_count: canceled };
 }
 
 export function readingProcessTail(rows: readonly ReadingDisplayNode[], process: ReadingNode, threadID: string, tail: readonly FlowerTimelineEntry[], atEnd: boolean) {
@@ -107,7 +126,7 @@ export function readingProcessTail(rows: readonly ReadingDisplayNode[], process:
   }
   if (adjacent && entries.length && (adjacent.key.kind === 'sequence' || adjacent.tool || entries.some(entry => entry.blocks.some(block => block.type !== 'content')))) {
     const key = adjacent.key.kind === 'sequence' ? adjacent.key : { kind: 'sequence' as const, id: adjacent.key.id };
-    const display = key === adjacent.key ? rows : [...rows.slice(0, -1), { ...adjacent, key, item: undefined, tool: undefined, parts: [adjacent], tool_count: Number(Boolean(adjacent.tool)), failure_count: Number(adjacent.tool?.status === 'error') }];
+    const display = key === adjacent.key ? rows : [...rows.slice(0, -1), { ...adjacent, key, item: undefined, tool: undefined, parts: [adjacent], tool_count: Number(Boolean(adjacent.tool)), failure_count: Number(adjacent.tool?.status === 'error'), canceled_count: Number(adjacent.tool?.status === 'canceled') }];
     return { rows: display, entries, parent: key };
   }
   return { rows, entries, parent: process.key };

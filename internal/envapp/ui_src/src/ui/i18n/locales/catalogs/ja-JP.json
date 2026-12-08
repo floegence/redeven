@@ -5973,6 +5973,10 @@
           "one": "{count} 件失敗",
           "other": "{count} 件失敗"
         },
+        "canceledCalls": {
+          "one": "{count} 件キャンセル",
+          "other": "{count} 件キャンセル"
+        },
         "failedSubtaskUpdates": {
           "one": "{count} 件のサブタスク更新に失敗",
           "other": "{count} 件のサブタスク更新に失敗"

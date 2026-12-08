@@ -5973,6 +5973,10 @@
           "one": "{count} fehlgeschlagen",
           "other": "{count} fehlgeschlagen"
         },
+        "canceledCalls": {
+          "one": "{count} abgebrochen",
+          "other": "{count} abgebrochen"
+        },
         "failedSubtaskUpdates": {
           "one": "{count} fehlgeschlagenes Unteraufgaben-Update",
           "other": "{count} fehlgeschlagene Unteraufgaben-Updates"

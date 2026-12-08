@@ -1044,6 +1044,13 @@
             "other": "{count} échecs"
           }
         },
+        "canceledCalls": {
+          "kind": "plural",
+          "forms": {
+            "one": "{count} annulation",
+            "other": "{count} annulations"
+          }
+        },
         "failedSubtaskUpdates": {
           "kind": "plural",
           "forms": {

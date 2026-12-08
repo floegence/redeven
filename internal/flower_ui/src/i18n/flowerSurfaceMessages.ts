@@ -398,6 +398,7 @@ export const flowerSurfaceEnUS = {
       continuousTools: 'Consecutive tool calls',
       toolCalls: { one: '{count} tool call', other: '{count} tool calls' },
       failedCalls: { one: '{count} failed', other: '{count} failed' },
+      canceledCalls: { one: '{count} canceled', other: '{count} canceled' },
       failedSubtaskUpdates: { one: '{count} failed subtask update', other: '{count} failed subtask updates' },
       runningTools: { one: '{count} running', other: '{count} running' },
       expandTools: 'Expand tool calls', collapseTools: 'Collapse tool calls',

@@ -18,6 +18,7 @@ type SequenceNode = Readonly<{
   startedAt?: number;
   endedAt?: number;
   failed: boolean;
+  canceled?: boolean;
   readFailure?: string;
   uncertain?: boolean;
 }>;
@@ -31,6 +32,10 @@ const sequenceableParentEventKinds = new Set(['report', 'completed', 'failed', '
 
 function isSequenceTool(toolName: string | undefined): boolean {
   return !sequenceBoundaryToolNames.has(historicalToolName(toolName ?? ''));
+}
+
+export function isSequenceCancellation(status: string | undefined, name: string | undefined, hasBoundary: boolean) {
+  return status === 'canceled' && isSequenceTool(name) && !hasBoundary;
 }
 
 export type FlowerToolSequence = Readonly<{
@@ -48,6 +53,7 @@ export type FlowerToolSequence = Readonly<{
   missingItemBefore?: string;
   toolCount: number;
   failedCount: number;
+  canceledCount: number;
   uncertainCount: number;
   failedSubagentEventCount: number;
   subagentEventCount: number;
@@ -132,6 +138,8 @@ function messageSequenceTokens(entry: MessageEntry,
         const presentedFailure = isPresentedToolFailure(item);
         const uncertain = item.status === 'unknown' || Boolean(item.field_summary?.uncertain_effect || item.chips?.some(chip => chip.kind === 'effect_outcome' && chip.value === 'uncertain'));
         const attentionReasons = item.attention_reasons ?? [];
+        const canceled = isSequenceCancellation(item.status, item.tool_name, Boolean(uncertain || item.requires_approval || item.approval_state
+          || item.needs_attention || attentionReasons.length || item.severity === 'blocking'));
         const subagentWait = item.tool_name === 'subagent_manage' && item.renderer === 'subagent_operation'
           && (item.field_summary?.action ?? item.payload?.action) === 'wait' && (item.status === 'running' || item.status === 'waiting');
         const runningAttention = item.status === 'running' && attentionReasons.length > 0
@@ -139,15 +147,15 @@ function messageSequenceTokens(entry: MessageEntry,
         const waitingAttention = subagentWait && item.status === 'waiting'
           && attentionReasons.every(reason => reason === 'waiting' || reason === 'running');
         const attentionAllowed = failed || runningAttention || waitingAttention || !item.needs_attention && attentionReasons.length === 0;
-        const statusAllowed = ['success', 'pending', 'running'].includes(item.status) || failed || subagentWait;
+        const statusAllowed = ['success', 'pending', 'running'].includes(item.status) || failed || canceled || subagentWait;
         const foldable = sameScope(activity.thread_id, activity.turn_id, activity.run_id)
           && (item.kind === 'tool' || item.kind === 'hosted_tool')
           && isSequenceTool(item.tool_name)
           && statusAllowed
           && attentionAllowed
           && !item.requires_approval && !item.approval_state
-          && (!(item.field_summary?.has_error || item.payload?.error) || failed)
-          && (!['warning', 'error', 'blocking'].includes(item.severity) || failed || waitingAttention)
+          && (!(item.field_summary?.has_error || item.payload?.error) || failed || canceled)
+          && (!['warning', 'error', 'blocking'].includes(item.severity) || failed || canceled || waitingAttention)
           && (!uncertain || failed);
         tokens.push(foldable ? {
           key: flowerActivityIdentity({ threadID: activity.thread_id, runID: activity.run_id, turnID: activity.turn_id,
@@ -157,6 +165,7 @@ function messageSequenceTokens(entry: MessageEntry,
           startedAt: item.started_at_unix_ms,
           endedAt: item.ended_at_unix_ms,
           failed: presentedFailure,
+          canceled,
           readFailure: failed && !uncertain && item.tool_name === 'automation_read_definition'
             ? item.chips?.find(chip => chip.kind === 'read_validation')?.value : undefined,
           uncertain,
@@ -377,6 +386,7 @@ export function projectFlowerToolSequences(
       entryKeys,
       toolCount: tools.length,
       failedCount: tools.filter(node => node.failed).length,
+      canceledCount: tools.filter(node => node.canceled).length,
       uncertainCount: tools.filter(node => node.uncertain).length,
       failedSubagentEventCount: subagentEvents.filter(node => node.failed).length,
       subagentEventCount: subagentEvents.length,

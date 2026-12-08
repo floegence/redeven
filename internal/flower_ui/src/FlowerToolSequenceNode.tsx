@@ -56,6 +56,7 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
     const counts = [
       { text: group.toolCount && copy.toolCalls(group.toolCount), style: '' },
       { text: group.failedCount && copy.failedCalls(group.failedCount), style: warning },
+      { text: group.canceledCount && copy.canceledCalls(group.canceledCount), style: '' },
     ];
     if (props.expanded || !group.toolCount) counts.push(
       { text: group.uncertainCount && `${copy.effectUncertain} · ${group.uncertainCount}`, style: warning },

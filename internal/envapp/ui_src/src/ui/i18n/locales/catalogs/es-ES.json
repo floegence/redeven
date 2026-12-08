@@ -5973,6 +5973,10 @@
           "one": "{count} fallo",
           "other": "{count} fallos"
         },
+        "canceledCalls": {
+          "one": "{count} cancelación",
+          "other": "{count} cancelaciones"
+        },
         "failedSubtaskUpdates": {
           "one": "{count} actualización de subagente fallida",
           "other": "{count} actualizaciones de subagente fallidas"

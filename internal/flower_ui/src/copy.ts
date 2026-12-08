@@ -26,6 +26,7 @@ export type FlowerTurnProcessCopy = Readonly<{
   continuousTools: string;
   toolCalls: (count: number) => string;
   failedCalls: (count: number) => string;
+  canceledCalls: (count: number) => string;
   effectUncertain: string;
   failedSubtaskUpdates: (count: number) => string;
   runningTools: (count: number) => string;
@@ -1375,6 +1376,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       effectUncertain: toolActivityEnUS.effectUncertain,
       toolCalls: count => `${count} ${count === 1 ? 'tool call' : 'tool calls'}`,
       failedCalls: count => `${count} failed`,
+      canceledCalls: count => `${count} canceled`,
       failedSubtaskUpdates: count => `${count} failed ${count === 1 ? 'subtask update' : 'subtask updates'}`,
       runningTools: count => `${count} running`,
       expandTools: 'Expand tool calls', collapseTools: 'Collapse tool calls',

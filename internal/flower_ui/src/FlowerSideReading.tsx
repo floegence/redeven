@@ -35,7 +35,8 @@ function SideActivityHeading(props: { item: FlowerActivityItem; copy: FlowerSurf
     });
   });
   return <><span class="flower-activity-inline-title">{presentation().label}</span>
-    <Show when={presentation().title.kind === 'web_search' && presentation().meta}>{meta => <span class="flower-activity-inline-detail">{meta()}</span>}</Show></>;
+    <Show when={presentation().title.kind === 'web_search' && presentation().meta}>{meta => <span class="flower-activity-inline-detail">{meta()}</span>}</Show>
+    <Show when={props.item.status === 'canceled' && (presentation().title.kind !== 'web_search' || presentation().meta !== props.copy.chat.toolStatuses.canceled)}><span class="flower-activity-inline-detail">{props.copy.chat.toolStatuses.canceled}</span></Show></>;
 }
 
 function SideToolHeading(props: { id: string; tool: ReadingTool; copy: FlowerSurfaceCopy }) {

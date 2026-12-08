@@ -1044,6 +1044,13 @@
             "other": "{count} fallos"
           }
         },
+        "canceledCalls": {
+          "kind": "plural",
+          "forms": {
+            "one": "{count} cancelación",
+            "other": "{count} cancelaciones"
+          }
+        },
         "failedSubtaskUpdates": {
           "kind": "plural",
           "forms": {

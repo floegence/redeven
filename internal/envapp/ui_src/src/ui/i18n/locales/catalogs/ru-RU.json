@@ -6090,6 +6090,12 @@
           "many": "{count} сбоев",
           "other": "{count} сбоя"
         },
+        "canceledCalls": {
+          "one": "{count} отмена",
+          "few": "{count} отмены",
+          "many": "{count} отмен",
+          "other": "{count} отмены"
+        },
         "failedSubtaskUpdates": {
           "one": "{count} неудачное обновление подзадачи",
           "few": "{count} неудачных обновления подзадачи",

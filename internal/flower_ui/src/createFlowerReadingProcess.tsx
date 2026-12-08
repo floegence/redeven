@@ -1,9 +1,9 @@
 import { Match, Switch, createMemo, type Accessor, type JSX } from 'solid-js';
 import { FlowerKeyedList } from './FlowerKeyedList';
-import { readingRoot, type ReadingExecution, type ReadingNode } from './flowerReadingDocument';
+import { readingRoot, type ReadingExecution } from './flowerReadingDocument';
 import type { createFlowerReadingSession } from './flowerReadingSession';
 import { createFlowerReadingTail } from './flowerReadingTail';
-import { readingActivityGroups, readingCallTotals, readingDraftCalls, readingProcessTail, readingPublishedCalls } from './flowerReadingActivityGroups';
+import { readingCallTotals, readingDraftCalls, readingProcessGroups, readingProcessTail, readingPublishedCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import type { FlowerActivityItem, FlowerChatMessage, FlowerThreadSnapshot, FlowerToolCallPreviewBlock } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 
@@ -38,7 +38,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     session.revision();
     const owner = session.current(), process = activeProcess();
     if (!owner || !process) return;
-    return readingActivityGroups(owner.document.rows(process.key));
+    return readingProcessGroups(owner.document, process.key);
   });
   const projection = createMemo(() => {
     session.revision();
@@ -61,7 +61,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     const parent = projection()?.parent;
     return parent?.kind === 'sequence' ? parent.id : undefined;
   });
-  const activeCounts = (row: ReadingNode) => {
+  const activeCounts = (row: ReadingDisplayNode) => {
     const process = activeProcess();
     if (!process || process.turn_id !== row.turn_id || process.run_id !== row.run_id) return row;
     if (row.key.kind !== 'process' && draftGroup() !== row.key.id) return row;

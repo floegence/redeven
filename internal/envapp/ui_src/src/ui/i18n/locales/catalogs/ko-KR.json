@@ -5973,6 +5973,10 @@
           "one": "{count}건 실패",
           "other": "{count}건 실패"
         },
+        "canceledCalls": {
+          "one": "{count}건 취소",
+          "other": "{count}건 취소"
+        },
         "failedSubtaskUpdates": {
           "one": "하위 작업 업데이트 {count}개 실패",
           "other": "하위 작업 업데이트 {count}개 실패"
