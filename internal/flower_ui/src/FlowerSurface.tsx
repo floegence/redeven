@@ -143,7 +143,6 @@ import {
 import { FlowerContextCompactionDivider } from './chat/FlowerContextCompactionDivider';
 import { compactionDividerDetail, readingCompactionDisplayFacts } from './chat/flowerContextPresentation';
 import { SubagentAvatar } from './SubagentAvatar';
-import { SubagentAvatarStack } from './SubagentAvatarStack';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerThinkingIcon } from './icons/FlowerThinkingIcon';
@@ -1362,6 +1361,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const permissionMenuPresence = createFloatingPresence({ open: permissionMenuOpen, element: () => permissionMenuRef });
   const composerMorePresence = createFloatingPresence({ open: composerMoreOpen, element: () => composerMorePanelRef });
   let subagentTriggerRef: HTMLElement | undefined;
+  let subagentDetailOpener: HTMLElement | undefined;
   let subagentDropdownRef: HTMLDivElement | undefined;
   // Floe retains the anchored panel through both enter and exit transitions.
   const subagentDropdownPresence = createFloatingPresence({ open: subagentDropdownOpen, element: () => subagentDropdownRef });
@@ -1672,6 +1672,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const childReading = createFlowerReadingSession(activeSubagentID, readingTransport, subagentDetailScroll, () => props.adapter.runtime.runtime_id, activeReadingExecution);
   const observeReading = (child: boolean, id: string, leaf: string | undefined, live: boolean) => (child ? childReading : mainReading).observe(id, leaf, live);
   const closeSubagentOverlays = () => {
+    subagentDetailOpener = undefined;
     childReading.remember();
     setSubagentDropdownOpen(false);
     childObservationRecovery.reset();
@@ -6930,9 +6931,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (changes === pendingChildChanges) pendingChildChanges = undefined;
     }
   };
-  createEffect(on(() => subagentDropdownOpen() ? selectedThreadID() : '', parent => {
+  const [statusInventoryMounted, setStatusInventoryMounted] = createSignal(false);
+  createEffect(on(() => (subagentDropdownOpen() || statusInventoryMounted()) && selectedThread()?.history_window?.child_count
+    ? selectedThreadID() : '', parent => {
     childDirectoryRead?.abort();
-    if (parent && selectedThread()?.history_window?.child_count !== undefined) void readChildDirectory(parent, false);
+    if (parent) void readChildDirectory(parent, false);
   }));
   onCleanup(() => childDirectoryRead?.abort());
   const openSubagents = () => {
@@ -7242,11 +7245,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
-  const openSubagentDetail = (item: FlowerSubagentPanelItem) => {
+  const openSubagentDetail = (item: FlowerSubagentPanelItem, opener?: HTMLElement) => {
     const parentID = trimString(selectedThread()?.thread_id);
     const childID = trimString(item.threadID);
     if (!parentID || item.parentThreadID !== parentID || !selectedSubagentItems().some(child => child.parentThreadID === parentID && child.threadID === childID)) return;
     const previousChildID = activeSubagentDetail()?.childThreadID;
+    if (!previousChildID) subagentDetailOpener = opener;
     if (previousChildID !== childID) childReading.remember();
     if (previousChildID && previousChildID !== childID) releaseHistoryInterest(previousChildID, ++subagentReadingRevision, true);
     subagentDetailGeneration += 1;
@@ -8681,15 +8685,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const selectedActiveSubagentItems = createMemo(() => selectedSubagentItems().filter((item) => subagentStatusIsActive(item.status)));
   const selectedSettledSubagentItems = createMemo(() => selectedSubagentItems().filter((item) => !subagentStatusIsActive(item.status)));
   const selectedRunningSubagentItems = createMemo(() => selectedSubagentItems().filter((item) => item.status === 'running'));
-  const subagentHeaderItems = createMemo(() => {
-    const running = selectedRunningSubagentItems();
-    const active = selectedActiveSubagentItems();
-    return [...(running.length ? running : active.length ? active : selectedSubagentItems())].sort((left, right) => (
-      left.createdAtMs - right.createdAtMs || left.threadID.localeCompare(right.threadID)
-    ));
-  });
-  const subagentHeaderState = () => selectedRunningSubagentItems().length ? 'running' as const
-    : selectedActiveSubagentItems().length ? 'active' as const : 'settled' as const;
   // Navigation follows immutable creation identity, not the dropdown's live priority.
   const subagentSwitcherItems = createMemo(() => [...selectedSubagentItems()].sort((left, right) => (
     left.createdAtMs - right.createdAtMs || left.threadID.localeCompare(right.threadID)
@@ -14672,8 +14667,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       : activityClockNow();
     return formatActivityDuration(Math.max(0, endedAtMs - startedAtMs));
   });
-  const subagentDropdownList = (
-    kind: 'active' | 'completed',
+  const subagentList = (
+    kind: 'active' | 'completed' | 'status',
     label: Accessor<string>,
     items: Accessor<readonly FlowerSubagentPanelItem[]>,
   ) => (
@@ -14700,23 +14695,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 data-flower-subagent-status={item().status}
                 aria-label={`${title()}. ${subagentStatusLabel(item().status)}. ${subagentsCopy().openThread}`}
                 title={[title(), description(), subagentsCopy().openThread].filter(Boolean).join('\n')}
-                onClick={() => void openSubagentDetail(item())}
+                onClick={event => openSubagentDetail(item(), kind === 'status' ? event.currentTarget : subagentTriggerRef)}
               >
                 <SubagentAvatar threadID={item().threadID} />
                 <span class="flower-subagent-dropdown-copy">
                   <span class="flower-subagent-dropdown-name">{title()}</span>
-                  <Show when={description()}>
+                  <Show when={kind !== 'status' && description()}>
                     {(value) => <span class="flower-subagent-dropdown-description">{value()}</span>}
                   </Show>
                 </span>
                 <span class="flower-subagent-dropdown-meta">
                   <span class="flower-subagent-dropdown-status-label">
                     {subagentStatusIndicator(item().status)}
-                    <Show when={item().status !== 'running' && item().status !== 'completed'}>
+                    <Show when={kind === 'status' || item().status !== 'running' && item().status !== 'completed'}>
                       <span>{subagentStatusLabel(item().status)}</span>
                     </Show>
                   </span>
-                  <Show when={elapsed()}>
+                  <Show when={kind !== 'status' && elapsed()}>
                     {(value) => <span class="flower-subagent-dropdown-duration">{value()}</span>}
                   </Show>
                 </span>
@@ -14727,6 +14722,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </FlowerKeyedList>
     </ul>
   );
+  const childDirectoryAction = () => <Show when={childDirectory()?.parent === selectedThreadID() && (childDirectory()?.next || childDirectory()?.failed)}>
+    <button type="button" disabled={childDirectory()?.busy} onClick={() => void readChildDirectory(selectedThreadID(), Boolean(childDirectory()?.next))}>
+      {childDirectory()?.failed ? copy().taskFiles.retry : copy().threadStatus.moreSubagents}
+    </button>
+  </Show>;
+  const StatusSubagents = () => {
+    onMount(() => setStatusInventoryMounted(true));
+    onCleanup(() => setStatusInventoryMounted(false));
+    return <Show when={selectedChildCount() > 0}>
+      <section class="flower-status-subagents" data-flower-subagent-count={selectedChildCount()}>
+        <h3>{subagentsCopy().title}<small>{selectedChildCount()}</small></h3>
+        {subagentList('status', () => subagentsCopy().title, selectedSubagentItems)}
+        <Show when={!selectedSubagentItems().length && childDirectory()?.busy}><p role="status">{copy().chat.history.loading}</p></Show>
+        {childDirectoryAction()}
+      </section>
+    </Show>;
+  };
   const subagentDropdown = () => (
     <Show when={subagentDropdownPresence.mounted()}>
       <SurfaceAnchoredLayer
@@ -14764,9 +14776,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </Show>
           </div>
           <div class="flower-subagents-dropdown-content" {...props.approvalScrollViewportProps}>
-            <Show when={childDirectory()?.parent === selectedThreadID() && (childDirectory()?.next || childDirectory()?.failed)}>
-              <button type="button" disabled={childDirectory()?.busy} onClick={() => void readChildDirectory(selectedThreadID(), Boolean(childDirectory()?.next))}>{copy().chat.media.more}</button>
-            </Show>
+            {childDirectoryAction()}
             <Show
               when={selectedSubagentItems().length > 0}
               fallback={(
@@ -14777,7 +14787,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             >
               <div class="flower-subagents-dropdown-list">
                 <Show when={selectedActiveSubagentCount() > 0}>
-                  {subagentDropdownList('active', () => subagentsCopy().activeLabel, selectedActiveSubagentItems)}
+                  {subagentList('active', () => subagentsCopy().activeLabel, selectedActiveSubagentItems)}
                 </Show>
                 <Show when={selectedSettledSubagentCount() > 0}>
                   <section class="flower-subagents-dropdown-ended">
@@ -14811,7 +14821,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     </button>
                     <div id="flower-subagents-ended-list" hidden={!settledSubagentsExpanded()}>
                       <Show when={settledSubagentsExpanded()}>
-                        {subagentDropdownList('completed', () => subagentsCopy().completedLabel, selectedSettledSubagentItems)}
+                        {subagentList('completed', () => subagentsCopy().completedLabel, selectedSettledSubagentItems)}
                       </Show>
                     </div>
                   </section>
@@ -14882,7 +14892,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       )}</Show>}
       open={subagentDetailOpen()}
       onOpenChange={(open) => {
-        if (!open) closeSubagentOverlays();
+        if (open) return;
+        const opener = subagentDetailOpener;
+        closeSubagentOverlays();
+        if (opener?.isConnected) opener.focus({ preventScroll: true });
       }}
       threadID={activeSubagentID()}
       title={subagentDetailWindowTitle()}
@@ -16590,7 +16603,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const threadStatusCard = () => (
     <Show when={!props.embeddedConversation && surfaceEngaged() && transcriptVisible() && !companionCollapsed() && sidePanel() === 'chat' && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
-      <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()} reveal={taskMaterialSourceAction()}>
+      <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}>
         <Show when={sideParent()}>
           <button ref={sideLauncher} type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
             onClick={event => sideChats.openList(event.currentTarget)}>
@@ -16598,20 +16611,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
           </button>
         </Show>
-        <button type="button" class="flower-status-shortcut" data-flower-subagent-count={selectedChildCount() || undefined}
-          aria-label={subagentHeaderLabel()} title={subagentHeaderLabel()} aria-haspopup="dialog" aria-expanded={subagentDropdownOpen()}
-          aria-controls="flower-subagents-dropdown" onClick={event => openThreadSubagents(event.currentTarget)}>
-          <FlowerSubagentIcon/><span>{subagentsCopy().title}</span>
-          <Show when={selectedSubagentItems().length > 0} fallback={<Show when={selectedChildCount()}><small>{selectedChildCount()}</small></Show>}>
-            <SubagentAvatarStack threadIDs={subagentHeaderItems().map(item => item.threadID)} state={subagentHeaderState()}
-              animate={livePresentationConfirmed() && !subagentDropdownOpen()} />
-          </Show>
-        </button>
         <Show when={props.adapter.loadTaskFiles}>
           <button type="button" class="flower-status-shortcut" aria-label={copy().taskFiles.title} aria-haspopup="dialog" onClick={openThreadFiles}>
             <Folder aria-hidden="true"/><span>{copy().taskFiles.title}</span>
           </button>
         </Show>
+        <StatusSubagents/>
       </FlowerThreadStatusCard>
     }</Show>
   );
@@ -16834,7 +16839,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </div>
         <div class="flower-transcript-region">
         {threadStatusCard()}
-        <Show when={!props.embeddedConversation}>{subagentDropdown()}</Show>
         <div
           ref={(node) => {
             setComputerLauncherBoundary(node);

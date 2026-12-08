@@ -134,8 +134,7 @@ it('shows the same retry deadline in a narrow SubAgent window', async () => {
     loadThread: vi.fn(async () => liveBootstrap(parent)), loadSubagentDetail: vi.fn(async () => detail),
   }, { focusThreadRequest: { request_id: 'child-retry', thread_id: parent.thread_id } });
   runtime.style.height = '850px';
-  await waitFor(() => runtime.querySelector('button[aria-controls="flower-subagents-dropdown"]') != null);
-  runtime.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
+  await waitFor(() => runtime.querySelector('[data-flower-subagent-row]') != null);
   await waitFor(() => document.querySelector('[data-flower-subagent-row]') != null);
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();
   const progress = () => document.querySelector<HTMLElement>('.flower-subagent-detail-progress [data-flower-progress-kind="retrying"]');

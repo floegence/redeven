@@ -554,10 +554,9 @@ it('shows reports and terminal events with child avatars in the parent transcrip
   expect(runtime.textContent).not.toContain(copy.events.admitted);
   expect(runtime.textContent).not.toContain(copy.events.received);
   await page.screenshot({ element: runtime, path: '__screenshots__/parent-events/transcript.png' });
-  runtime.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
-  await waitFor(() => Boolean(document.querySelector('.flower-subagents-dropdown')));
-  expect(document.querySelector('.flower-subagents-dropdown [data-parent-event]')).toBeNull();
-  expect(document.querySelector('.flower-subagents-dropdown [data-flower-subagent-avatar]')?.getAttribute('data-flower-subagent-avatar')).toBe(avatars[0].getAttribute('data-flower-subagent-avatar'));
+  await waitFor(() => Boolean(document.querySelector('.flower-status-subagents')));
+  expect(document.querySelector('.flower-status-subagents [data-parent-event]')).toBeNull();
+  expect(document.querySelector('.flower-status-subagents [data-flower-subagent-avatar]')?.getAttribute('data-flower-subagent-avatar')).toBe(avatars[0].getAttribute('data-flower-subagent-avatar'));
   runtime.querySelector<HTMLButtonElement>('[data-parent-event="failed"] button.flower-parent-event-source')!.click();
   await waitFor(() => loadChild.mock.calls.length > 0);
 });
@@ -804,7 +803,6 @@ it.each([false, true])('locates the canonical parent report from its accepted ch
   const report = () => surface.querySelector<HTMLElement>('[data-parent-event="receipt-event"]')!;
   if (folded) {
     expect(surface.querySelector('[data-flower-row-event-id="receipt-event"] .flower-turn-row-viewport[inert]')).not.toBeNull();
-    surface.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();
   } else report().querySelector<HTMLButtonElement>('.flower-parent-event-source')!.click();

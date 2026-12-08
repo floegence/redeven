@@ -527,10 +527,9 @@ describe('Flower complete interaction subtree stability', () => {
     if (mode === 'subagents') {
       const summary = subagentSummary({ parent_thread_id: fixture.thread.thread_id, thread_id: 'child-stability', status: 'completed' });
       fixture.emit({ schema_version: 3, kind: 'thread.batch', thread_id: fixture.thread.thread_id, child_change: { thread_id: summary.thread_id, summary, count: 1 } });
-      await waitFor(() => Boolean(runtime.querySelector('[aria-controls="flower-subagents-dropdown"]')));
-      runtime.querySelector<HTMLButtonElement>('[aria-controls="flower-subagents-dropdown"]')!.click();
+      await waitFor(() => Boolean(runtime.querySelector('[data-flower-subagent-row]')));
     }
-    const selector = mode === 'approval' ? '[data-flower-bottom-mode="approval"]' : mode === 'input' ? '[data-flower-bottom-mode="input_request"]' : '#flower-subagents-dropdown';
+    const selector = mode === 'approval' ? '[data-flower-bottom-mode="approval"]' : mode === 'input' ? '[data-flower-bottom-mode="input_request"]' : '.flower-status-subagents';
     await waitFor(() => Boolean(document.querySelector(selector)));
     const panel = document.querySelector(selector)!;
     if (mode === 'input') {

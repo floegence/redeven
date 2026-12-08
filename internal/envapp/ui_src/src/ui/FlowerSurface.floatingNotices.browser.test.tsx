@@ -85,8 +85,7 @@ it('keeps child loading and retry in the same floating stack without resizing it
   const loadSubagentDetail = vi.fn().mockImplementationOnce(() => pending.promise).mockImplementationOnce(() => retry.promise);
   const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [parent], loadThread: async () => liveBootstrap(parent), loadSubagentDetail }, { focusThreadRequest: { request_id: 'floating-child', thread_id: parent.thread_id } });
   root.style.height = '780px';
-  await waitFor(() => Boolean(root.querySelector('button[aria-controls="flower-subagents-dropdown"]')));
-  root.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
+  await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-row]')));
   await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row]')));
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();
   await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-loading')));

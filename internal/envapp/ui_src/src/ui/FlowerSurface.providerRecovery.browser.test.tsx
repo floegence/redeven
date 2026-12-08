@@ -209,9 +209,7 @@ async function mountChildProviderRecovery(code = 'provider_missing_key') {
   const surface = renderSurfaceWithAdapterProps({ ...base, loadSettings: async () => snapshot, loadThread, listThreads: async () => [parent],
     loadSubagentDetail },
   { focusThreadRequest: { request_id: 'child-provider', thread_id: parent.thread_id } });
-  await waitFor(() => surface.querySelector('button[aria-controls="flower-subagents-dropdown"]') !== null);
-  surface.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
-  document.querySelector<HTMLButtonElement>('[data-flower-subagent-disclosure]')?.click();
+  await waitFor(() => surface.querySelector('[data-flower-subagent-row]') !== null);
   await waitFor(() => document.querySelector('[data-flower-subagent-row]') !== null);
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();
   await waitFor(() => document.querySelector('.flower-subagent-detail-window .flower-run-error') !== null);

@@ -102,10 +102,7 @@ if (process.argv.includes('--build')) {
           await page.locator('main[data-flower-selected-thread-id=' + JSON.stringify(id) + '][data-flower-selected-thread-loading="false"]').waitFor();
         }
       }
-      await page.locator('button[aria-controls="flower-subagents-dropdown"]').click();
-      const ended = page.locator('button[data-flower-subagent-disclosure]');
-      if (await ended.count() && await ended.getAttribute('aria-expanded') === 'false') await ended.click();
-      await page.locator('[data-flower-subagent-row]').first().click();
+      await page.locator('.flower-status-card [data-flower-subagent-row]').first().click();
       await page.locator(bodySelector + '[data-flower-message-id]:visible').first().waitFor();
       const dialog = page.getByRole('dialog').filter({ has: page.locator('[data-flower-subagent-detail="open"]') });
       const initial = await dialog.boundingBox();

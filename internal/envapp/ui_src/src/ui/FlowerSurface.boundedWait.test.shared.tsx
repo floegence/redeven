@@ -44,10 +44,7 @@ async function mountChild(kind?: 'context_compaction' | 'goal_continuation') {
 }
 
 async function openChildDetail(surface: HTMLElement) {
-  await waitFor(() => surface.querySelector('button[aria-controls="flower-subagents-dropdown"]') !== null);
-  surface.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
-  const settled = document.querySelector<HTMLButtonElement>('[data-flower-subagent-disclosure]');
-  settled?.click();
+  await waitFor(() => surface.querySelector('[data-flower-subagent-row]') !== null);
   await waitFor(() => document.querySelector('[data-flower-subagent-row]') !== null);
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();
   await waitFor(() => document.querySelector('.flower-subagent-detail-window .flower-run-error') !== null);

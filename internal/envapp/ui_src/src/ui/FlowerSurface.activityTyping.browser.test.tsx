@@ -61,8 +61,7 @@ async function mount(initial = [tool('history', 'success')], child = false, body
   if (child) {
     await waitFor(() => root.textContent?.includes('Plan deploy') === true);
     values.push({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, child_change: { thread_id: summary.thread_id, summary, count: 1 } }); wake?.();
-    await waitFor(() => Boolean(root.querySelector('button[aria-controls="flower-subagents-dropdown"]')));
-    root.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
+    await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-row]')));
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-detail="open"] :is([data-flower-activity-item-id], .flower-tool-sequence-toggle)')));
@@ -724,9 +723,8 @@ it('prepares a reopened child against its new baseline without exposing the cach
   const release = delayChildRead([tool('child-old', 'success'), tool('child-running', 'success'),
     { id: 'child-prose', kind: 'assistant', ordinal: 3, text: 'Finished while the child was closed.', turn_id: 'turn', run_id: 'run' },
     tool('child-catchup')]);
-  parentRoot.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
-  await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
-  document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
+  await waitFor(() => Boolean(parentRoot.querySelector('[data-flower-subagent-row="0"]')));
+  parentRoot.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
   await waitFor(() => loadChild.mock.calls.length === 2);
   const child = document.querySelector<HTMLElement>('[data-flower-subagent-detail="open"]')!;
   for (let frame = 0; frame < 5; frame++) {

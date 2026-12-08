@@ -67,10 +67,9 @@ describe('Subagent inline capsules', () => {
     onTestFinished(() => media.emulateMediaPreferences(defaultMedia));
     const { runtime } = mount([operation('wait', 'wait', 3)], 3);
     await waitFor(() => Boolean(row(runtime, 'wait')?.querySelector('[data-flower-subagent-capsule]')));
-    runtime.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
-    await waitFor(() => Boolean(document.querySelector('.flower-subagents-dropdown-active-count')));
+    await waitFor(() => Boolean(document.querySelector('.flower-status-subagents .flower-subagent-dropdown-row-running')));
     const selector = '.flower-subagent-status-indicator-running';
-    const dots = [row(runtime, 'wait'), document.querySelector('.flower-subagents-dropdown-active-count')!, document.querySelector('.flower-subagent-dropdown-row-running')!]
+    const dots = [row(runtime, 'wait'), document.querySelector('.flower-subagent-dropdown-row-running')!]
       .map(surface => surface.querySelector<HTMLElement>(selector)!);
     for (const dot of dots) {
       const animations = dot.getAnimations();

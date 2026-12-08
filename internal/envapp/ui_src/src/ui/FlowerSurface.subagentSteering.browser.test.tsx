@@ -25,8 +25,7 @@ async function mount(operate: (parent: string, child: string, input: FlowerSubag
   runtime.style.height = '850px';
   await waitFor(() => Boolean(runtime.querySelector(`[data-thread-id="${parent.thread_id}"] button`)));
   (runtime.querySelector(`[data-thread-id="${parent.thread_id}"] button`) as HTMLButtonElement).click();
-  await waitFor(() => presented && Boolean(runtime.querySelector('button[aria-controls="flower-subagents-dropdown"]')));
-  (runtime.querySelector('button[aria-controls="flower-subagents-dropdown"]') as HTMLButtonElement).click();
+  await waitFor(() => presented && Boolean(runtime.querySelector('[data-flower-subagent-row]')));
   await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row]')));
   (document.querySelector('[data-flower-subagent-row]') as HTMLButtonElement).click();
   await waitFor(() => {

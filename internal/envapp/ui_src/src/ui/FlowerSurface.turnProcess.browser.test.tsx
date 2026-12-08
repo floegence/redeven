@@ -1657,9 +1657,6 @@ describe('completed turn process disclosure', () => {
     await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="m1"]')));
     live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: 'parent', child_change: { thread_id: child.thread_id, summary: child, count: 1 } });
     await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-count="1"]')));
-    root.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
-    await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-disclosure]')));
-    document.querySelector<HTMLButtonElement>('[data-flower-subagent-disclosure]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
     await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-transcript .flower-turn-summary-button')));
@@ -1669,7 +1666,7 @@ describe('completed turn process disclosure', () => {
     expect(hidden(detail, 'progress')).toBe(history === 'canonical'); expect(hidden(detail, 'final-a')).toBe(false);
     const final = message(detail, 'final-a'); summary(detail)!.click();
     expect(message(detail, 'final-a')).toBe(final);
-    expect(root.querySelector('button[aria-controls="flower-subagents-dropdown"]')).not.toBeNull();
+    expect(root.querySelector('[data-flower-subagent-row]')).not.toBeNull();
   });
   it('loads successful history collapsed without an initial animation', async () => {
     const common = { turn_id: 'turn', run_id: 'run', revision: 1, created_at: turn().started_at };

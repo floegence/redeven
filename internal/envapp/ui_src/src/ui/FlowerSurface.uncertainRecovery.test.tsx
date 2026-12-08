@@ -127,9 +127,7 @@ describe('Flower inspection after a terminal uncertain effect', () => {
     await waitFor(() => Boolean(surface.querySelector(parentSelector)));
     surface.querySelector<HTMLButtonElement>(parentSelector)!.click();
     await waitFor(() => selectionCommitted && surface.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
-    surface.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
-    await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"], [data-flower-subagent-disclosure]')));
-    document.querySelector<HTMLButtonElement>('[data-flower-subagent-disclosure]')?.click();
+    await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-detail="open"] .flower-error-actions button')));

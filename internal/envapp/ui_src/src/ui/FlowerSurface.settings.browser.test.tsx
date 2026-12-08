@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { adapter, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
 
-it('groups files and subagents in conversation status and returns keyboard focus from settings to More', async () => {
+it('shows conversation files in status and returns keyboard focus from settings to More', async () => {
   await page.viewport(1280, 900);
   const runtime = renderSurfaceWithAdapter({ ...adapter(true), loadTaskFiles: vi.fn() });
   await page.getByRole('button', { name: 'Deploy plan', exact: false }).first().click();
@@ -14,11 +14,9 @@ it('groups files and subagents in conversation status and returns keyboard focus
   await expect.element(more).toBeVisible();
   expect(bar.getBoundingClientRect().height).toBe(32);
   const card = runtime.querySelector<HTMLElement>('.flower-transcript-region .flower-status-card')!;
-  for (const label of ['Conversation files', 'Open subagents']) {
-    const trigger = card.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
-    expect(trigger.offsetHeight).toBeGreaterThanOrEqual(28);
-    expect(bar.querySelector(`[aria-label="${label}"]`)).toBeNull();
-  }
+  expect(card.querySelector<HTMLElement>('[aria-label="Conversation files"]')!.offsetHeight).toBeGreaterThanOrEqual(28);
+  expect(bar.querySelector('[aria-label="Conversation files"]')).toBeNull();
+  expect(card.querySelector('.flower-status-subagents')).toBeNull();
   expect(bar.contains(more.element())).toBe(true);
   more.element().focus();
   await userEvent.keyboard('{ArrowDown}');

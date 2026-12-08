@@ -775,9 +775,9 @@ it('keeps the status card in the message viewport and opens private conversation
   const card = region.querySelector<HTMLElement>('.flower-status-float')!;
   const toggle = card.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
   expect(card.contains(trigger())).toBe(true);
-  expect(card.querySelector('[aria-controls="flower-subagents-dropdown"]')).not.toBeNull();
+  expect(card.querySelector('.flower-status-subagents')).toBeNull();
   expect(card.querySelector('[aria-label="Conversation files"]')).not.toBeNull();
-  expect(header.querySelector('.flower-side-trigger, [aria-controls="flower-subagents-dropdown"], [aria-label="Conversation files"]')).toBeNull();
+  expect(header.querySelector('.flower-side-trigger, .flower-status-subagents, [aria-label="Conversation files"]')).toBeNull();
   expect(getComputedStyle(card).position).toBe('absolute');
   const bounds = region.getBoundingClientRect(), floating = card.getBoundingClientRect();
   expect(floating.top - bounds.top).toBeGreaterThanOrEqual(0);

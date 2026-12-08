@@ -73,21 +73,27 @@
 .flower-status-shortcut > span:first-of-type, .flower-status-row > span { flex: 1; min-width: 0; }
 .flower-status-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flower-status-shortcut small, .flower-status-card h3 small { padding-inline: .3rem; border-radius: .3125rem; background: var(--muted); color: var(--muted-foreground); font-size: .625rem; font-variant-numeric: tabular-nums; }
-.flower-status-history > svg { transition: transform 160ms ease-out; }
-.flower-status-history[aria-expanded='true'] > svg { transform: rotate(180deg); }
 .flower-status-disclosure { overflow: clip; }
 .flower-status-disclosure > div { display: flow-root; }
-.flower-status-card time, .flower-status-delta { font: .65625rem/1.4 var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
+.flower-status-card time { font: .65625rem/1.4 var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
 .flower-status-card time { color: var(--muted-foreground); }
-.flower-status-delta { display: flex; gap: .25rem; }
-.flower-status-delta ins, .flower-status-delta del { text-decoration: none; }
-.flower-status-delta ins, .flower-status-patch [data-sign='add'] { color: var(--success); }
-.flower-status-delta del, .flower-status-patch [data-sign='remove'] { color: var(--destructive); }
 .flower-status-detail { border-radius: .375rem; background: var(--muted); padding: .4375rem; }
 .flower-status-card pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow: auto; margin: .25rem 0; font-size: .6875rem; }
+.flower-status-card .flower-subagent-dropdown-row {
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: .4375rem;
+  row-gap: .0625rem;
+  min-height: 2.25rem;
+  text-align: start;
+}
+.flower-status-card .flower-subagent-avatar { grid-row: span 2; width: 1.125rem; height: 1.125rem; }
+.flower-status-card .flower-subagent-dropdown-name { font: inherit; font-weight: 500; }
+.flower-status-card .flower-subagent-dropdown-meta { align-items: flex-start; }
+.flower-status-card .flower-subagent-dropdown-status-label { font-size: .625rem; }
 @media (pointer: coarse) {
   .flower-status-float { --status-toggle-size: max(44px, 2.75rem); }
-  .flower-status-card button { min-height: max(44px, 2.75rem); }
+  .flower-status-card button, .flower-status-card .flower-subagent-dropdown-row { min-height: max(44px, 2.75rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   .flower-status-float :is(.flower-status-panel, button, svg) { transition: none; }

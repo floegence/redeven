@@ -120,7 +120,6 @@ describe('Flower final thread cache and workspace transport', () => {
       await waitFor(() => runtime.querySelector('main')?.getAttribute('data-flower-selected-thread-id') === root.thread_id
         && runtime.querySelector('main')?.getAttribute('data-flower-selected-thread-loading') === 'false');
     }
-    runtime.querySelector<HTMLButtonElement>('button[aria-controls="flower-subagents-dropdown"]')!.click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     document.querySelector<HTMLButtonElement>('[data-flower-subagent-row="0"]')!.click();
     await waitFor(() => Boolean(document.querySelector('.flower-subagent-detail-loading')));
@@ -435,8 +434,6 @@ describe('Flower final thread cache and workspace transport', () => {
 
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
     expect(runtime.querySelector(`[data-thread-id="${child.thread_id}"]`)).toBeNull();
-    const trigger = runtime.querySelector('button[aria-controls="flower-subagents-dropdown"]') as HTMLButtonElement;
-    trigger.click();
     await waitFor(() => Boolean(document.querySelector(`[data-flower-subagent-row="0"]`)));
     const subagentRow = document.querySelector(`[data-flower-subagent-row="0"]`) as HTMLButtonElement;
     const rowAvatar = subagentRow.querySelector<HTMLElement>('[data-flower-subagent-avatar]');
@@ -740,7 +737,6 @@ describe('Flower final thread cache and workspace transport', () => {
       child_change: { thread_id: child.thread_id, summary: child, count: 1 },
     });
     await waitFor(() => runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '1');
-    (runtime.querySelector('button[aria-controls="flower-subagents-dropdown"]') as HTMLButtonElement).click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-row="0"]')));
     (document.querySelector('[data-flower-subagent-row="0"]') as HTMLButtonElement).click();
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-detail="open"]')));
