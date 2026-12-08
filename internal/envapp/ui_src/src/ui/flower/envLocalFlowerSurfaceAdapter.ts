@@ -582,7 +582,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       reading: {
         controls: (id, cursor, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-controls`, { method: 'POST', body: JSON.stringify(cursor), signal }),
         reviewStop: (id, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-stop-scope`, { method: 'POST', body: '{}', signal }),
-        children: (id, cursor, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-children`, { method: 'POST', body: JSON.stringify({ cursor }), signal }),
+        children: (id, cursor, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-children`, { method: 'POST', body: JSON.stringify(cursor ? { cursor } : { include_highlights: true }), signal }),
         page: (id, input, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-page`, { method: 'POST', body: JSON.stringify(input), signal }),
         locate: (id, key, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-locate`, { method: 'POST', body: JSON.stringify(key), signal }),
         details: (id, input, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/reading-details`, { method: 'POST', body: JSON.stringify(input), signal }),

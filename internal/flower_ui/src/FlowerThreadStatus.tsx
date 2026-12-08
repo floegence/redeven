@@ -11,7 +11,7 @@ type StatusProps = {
   thread: string; busy: boolean; writable: boolean; adapter: FlowerSurfaceAdapter; copy: FlowerSurfaceCopy;
 };
 
-function StatusDisclosure(props: { open: boolean; children: JSX.Element }) {
+export function StatusDisclosure(props: { open: boolean; children: JSX.Element }) {
   const motion = createFlowerActivityDisclosureMotion(() => props.open);
   return <div class="flower-status-disclosure" ref={motion.bindViewport} inert={!props.open} style={{ height: motion.height() }}>
     <Show when={motion.mounted()}><div ref={motion.bindContent}>{props.children}</div></Show>

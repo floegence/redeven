@@ -156,6 +156,19 @@ function adapterOptions(
 }
 
 describe('runtime Flower surface adapter read state', () => {
+  it('retains ranked highlights from later pages only for their own parent', async () => {
+    const child = { parent_thread_id: 'parent', thread_id: 'a', task_name: 'Task', title: 'Task', title_status: 'ready' as const,
+      title_generation: 1, status: 'completed', can_send_input: false, can_close: false, can_interrupt: false };
+    const highlight = { ...child, thread_id: 'z', status: 'running' };
+    const next = { parent: 'parent', scope: 'scope', after: 'a' };
+    const children = vi.fn(async () => ({ children: [child], highlights: [highlight], next }));
+    const reading = createRuntimeFlowerSurfaceAdapter(adapterOptions({ reading: { children, locate: vi.fn(), details: vi.fn(), page: vi.fn() } })).reading!;
+    const signal = new AbortController().signal;
+    await expect(reading.children!('parent', undefined, signal)).resolves.toMatchObject({ highlights: [highlight], next });
+    await expect(reading.children!('parent', next, signal)).rejects.toThrow('highlights');
+    children.mockResolvedValueOnce({ children: [child], highlights: [{ ...highlight, parent_thread_id: 'foreign' }], next });
+    await expect(reading.children!('parent', undefined, signal)).rejects.toThrow('highlights');
+  });
   it('decodes the actual Go unavailable summary without poisoning healthy threads', async () => {
     const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({ connectLiveStream: async function* () { yield unavailableBaseline; } }));
     const result = await adapter.connectLiveStream!({ signal: new AbortController().signal })[Symbol.asyncIterator]().next();

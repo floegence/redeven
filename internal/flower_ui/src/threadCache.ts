@@ -222,6 +222,7 @@ export type ThreadCache = {
   readingItemIDs(threadID: string): readonly string[];
   runtimeItem(threadID: string, itemID: string): FlowerRuntimeCurrentItem | undefined;
   acceptControls: RuntimeThreadRecord['acceptControls'];
+  acceptChildCount(threadID: string, count: number): boolean;
   runtimePreviewItem(threadID: string, itemID: string): FlowerRuntimeCurrentItem | undefined;
   bodyOffset(threadID: string, itemID: string): number | undefined;
   appendBody(threadID: string, chunk: import('./contracts/flowerSurfaceContracts').FlowerHistoryBodyChunk): import('./runtimeThreadRecord').HistoryBodyAppendResult;
@@ -483,6 +484,7 @@ function createCache(
     runtimeItemIDs(threadID) { return views.get(threadID)?.runtime?.itemIDs() ?? []; },
     runtimeItem(threadID, itemID) { return views.get(threadID)?.runtime?.item(itemID); },
     acceptControls(cursor, page) { return views.get(cursor.thread_id)?.runtime?.acceptControls(cursor, page) ?? false; },
+    acceptChildCount(threadID, count) { return views.get(threadID)?.runtime?.acceptChildCount(count) ?? false; },
     runtimePreviewItem(threadID, itemID) { return views.get(threadID)?.runtime?.previewItem(itemID); },
     bodyOffset(threadID, itemID) { return views.get(threadID)?.runtime?.bodyOffset(itemID); },
     appendBody(threadID, chunk) { return views.get(threadID)?.runtime?.appendBody(chunk) ?? 'superseded'; },

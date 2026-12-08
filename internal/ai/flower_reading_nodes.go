@@ -1,8 +1,10 @@
 package ai
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/floegence/floret/v7/identity"
@@ -22,7 +24,8 @@ type FlowerNodePageInput struct {
 }
 
 type FlowerChildPageInput struct {
-	Cursor *flruntime.ThreadReadingChildCursor `json:"cursor,omitempty"`
+	Cursor            *flruntime.ThreadReadingChildCursor `json:"cursor,omitempty"`
+	IncludeHighlights bool                                `json:"include_highlights,omitempty"`
 }
 
 type flowerControlPage struct {
@@ -64,8 +67,9 @@ func (s *Service) GetFlowerControlPage(ctx context.Context, meta *session.Meta, 
 }
 
 type flowerChildPage struct {
-	Children []FlowerSubagentSummary             `json:"children"`
-	Next     *flruntime.ThreadReadingChildCursor `json:"next,omitempty"`
+	Children   []FlowerSubagentSummary             `json:"children"`
+	Next       *flruntime.ThreadReadingChildCursor `json:"next,omitempty"`
+	Highlights []FlowerSubagentSummary             `json:"highlights,omitempty"`
 }
 
 func (s *Service) GetFlowerChildPage(ctx context.Context, meta *session.Meta, id string, input FlowerChildPageInput) (flowerChildPage, error) {
@@ -92,7 +96,76 @@ func (s *Service) GetFlowerChildPage(ctx context.Context, meta *session.Meta, id
 		}
 		children = append(children, flowerSubagentSummaryFromSnapshot(subagentSnapshotFromSummary(child)))
 	}
-	return flowerChildPage{Children: children, Next: page.Next}, nil
+	result := flowerChildPage{Children: children, Next: page.Next}
+	if input.IncludeHighlights && input.Cursor == nil && page.Next != nil {
+		result.Highlights, err = flowerChildHighlights(ctx, reader, scope, identity.ThreadID(id), page.Next)
+		if err != nil {
+			return flowerChildPage{}, err
+		}
+		for _, child := range result.Highlights {
+			settings, err := s.threadSettingsForRead(ctx, meta, child.ThreadID)
+			if err != nil {
+				return flowerChildPage{}, err
+			}
+			if settings == nil || settings.ParentThreadID != id {
+				return flowerChildPage{}, flruntime.ErrThreadNotFound
+			}
+		}
+	}
+	return result, nil
+}
+
+func flowerChildHighlights(ctx context.Context, reader flruntime.ThreadReadingChildrenReader, scope threadquery.Scope, parent identity.ThreadID, next *flruntime.ThreadReadingChildCursor) ([]FlowerSubagentSummary, error) {
+	var highlights []FlowerSubagentSummary
+	for next != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		page, err := reader.ReadPublishedChildren(ctx, scope, parent, next, 40)
+		if err != nil {
+			return nil, err
+		}
+		if page.Next != nil && page.Next.After <= next.After {
+			return nil, threadquery.ErrCursorInvalid
+		}
+		for _, child := range page.Children {
+			if child.ParentThreadID != parent {
+				return nil, flruntime.ErrAuthorityCorrupt
+			}
+			candidate := flowerSubagentSummaryFromSnapshot(subagentSnapshotFromSummary(child))
+			highlights = retainFlowerChildHighlight(highlights, candidate)
+		}
+		next = page.Next
+	}
+	return highlights, nil
+}
+
+func flowerChildRank(status string) int {
+	switch status {
+	case subagentStatusRunning:
+		return 0
+	case subagentStatusWaiting:
+		return 1
+	case subagentStatusCompleted, subagentStatusFailed, subagentStatusCanceled, subagentStatusTimedOut:
+		return 2
+	default:
+		return 3
+	}
+}
+
+func retainFlowerChildHighlight(items []FlowerSubagentSummary, candidate FlowerSubagentSummary) []FlowerSubagentSummary {
+	const limit = 4
+	position, _ := slices.BinarySearchFunc(items, candidate, func(left, right FlowerSubagentSummary) int {
+		return cmp.Or(
+			cmp.Compare(flowerChildRank(left.Status), flowerChildRank(right.Status)),
+			cmp.Compare(right.UpdatedAtUnixMs, left.UpdatedAtUnixMs),
+			cmp.Compare(left.ThreadID, right.ThreadID),
+		)
+	})
+	if position >= limit {
+		return items
+	}
+	return slices.Insert(items[:min(len(items), limit-1)], position, candidate)
 }
 
 type FlowerNodeDetailsInput struct {

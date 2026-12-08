@@ -88,6 +88,9 @@
 .flower-status-subagents .flower-subagent-dropdown-row .flower-subagent-avatar { width: 1.125rem; height: 1.125rem; border-radius: 50%; }
 .flower-status-card .flower-subagent-dropdown-name { font: inherit; font-weight: 500; }
 .flower-status-card .flower-subagent-dropdown-meta { align-items: center; }
+.flower-status-overflow { display: flex; align-items: center; gap: .375rem; width: 100%; min-height: 1.75rem; color: var(--muted-foreground); }
+.flower-status-overflow svg { flex: none; width: .75rem; height: .75rem; transition: transform 160ms ease-out; }
+.flower-status-overflow[aria-expanded='true'] svg { transform: rotate(90deg); }
 @media (pointer: coarse) {
   .flower-status-float { --status-toggle-size: max(44px, 2.75rem); }
   .flower-status-card button, .flower-status-card .flower-subagent-dropdown-row { min-height: max(44px, 2.75rem); }

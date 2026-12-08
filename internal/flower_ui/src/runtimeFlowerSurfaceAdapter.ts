@@ -599,9 +599,12 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
       children: options.transport.reading.children && (async (id, cursor, signal) => {
         const page = await historyTransportRead(() => options.transport.reading!.children!(id, cursor, signal), signal);
         const children = mapFlowerSubagents(page.children, 'reading.children');
+        const highlights = page.highlights === undefined ? [] : mapFlowerSubagents(page.highlights, 'reading.highlights');
+        if (!highlights || highlights.length > 4 || highlights.some(child => child.parent_thread_id !== id)
+          || highlights.length && (cursor || !page.next)) throw new Error('Invalid child reading highlights.');
         if (!children || children.length > 24 || children.some(child => child.parent_thread_id !== id)
           || page.next && (page.next.parent !== id || page.next.after !== children.at(-1)?.thread_id || !page.next.scope)) throw new Error('Invalid child reading page.');
-        return { children, next: page.next };
+        return { children, highlights, next: page.next };
       }),
       page: (id, input, signal) => historyTransportRead(() => options.transport.reading!.page(id, input, signal), signal),
       locate: (id, key, signal) => historyTransportRead(() => options.transport.reading!.locate(id, key, signal), signal),

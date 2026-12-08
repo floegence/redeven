@@ -74,7 +74,7 @@ describe('buildFlowerSubagentPanelItems', () => {
     expect(items.map((item) => item.status)).toEqual(['completed', 'completed', 'completed', 'completed']);
   });
 
-  it('keeps active subagents before terminal children and sorts each group by update time', () => {
+  it('prioritizes running and waiting tasks, then recent outcomes, ahead of queued tasks', () => {
     const items = buildFlowerSubagentPanelItems(thread({
       subagents: [
         summary({ thread_id: 'done-new', task_name: 'Done new', status: 'completed', updated_at_ms: 500 }),
@@ -87,12 +87,12 @@ describe('buildFlowerSubagentPanelItems', () => {
     }));
 
     expect(items.map((item) => [item.threadID, item.status])).toEqual([
-      ['waiting-new', 'waiting_input'],
       ['running-old', 'running'],
-      ['queued-newest', 'queued'],
-      ['failed-old', 'failed'],
+      ['waiting-new', 'waiting_input'],
       ['done-new', 'completed'],
       ['done-old', 'completed'],
+      ['failed-old', 'failed'],
+      ['queued-newest', 'queued'],
     ]);
   });
 

@@ -103,23 +103,13 @@ function normalizeStatus(value: unknown): FlowerSubagentPanelStatus {
   }
 }
 
-function isTerminalStatus(status: FlowerSubagentPanelStatus): boolean {
-  return status === 'completed'
-    || status === 'failed'
-    || status === 'canceled'
-    || status === 'timed_out';
-}
-
 function statusPriority(status: FlowerSubagentPanelStatus): number {
   switch (status) {
-    case 'waiting_input': return 0;
-    case 'running': return 1;
-    case 'queued': return 2;
+    case 'running': return 0;
+    case 'waiting_input': return 1;
+    case 'queued':
     case 'unknown': return 3;
-    case 'failed': return 4;
-    case 'timed_out': return 5;
-    case 'completed': return 6;
-    case 'canceled': return 7;
+    default: return 2;
   }
 }
 
@@ -161,11 +151,9 @@ export function buildFlowerSubagentPanelItems(thread: FlowerThreadSnapshot | nul
     .map((summary) => itemFromSummary(summary, ownerThreadID))
     .filter((item): item is FlowerSubagentPanelItem => item !== null)
     .sort((left, right) => {
-      const activeDelta = Number(!isTerminalStatus(left.status)) - Number(!isTerminalStatus(right.status));
-      if (activeDelta !== 0) return -activeDelta;
       const statusDelta = statusPriority(left.status) - statusPriority(right.status);
       if (statusDelta !== 0) return statusDelta;
       if (right.updatedAtMs !== left.updatedAtMs) return right.updatedAtMs - left.updatedAtMs;
-      return left.displayName.localeCompare(right.displayName);
+      return left.threadID < right.threadID ? -1 : left.threadID > right.threadID ? 1 : 0;
     });
 }

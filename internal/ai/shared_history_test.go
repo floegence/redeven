@@ -715,7 +715,7 @@ func TestMemberCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 	if _, err := svc.GetFlowerControlPage(t.Context(), &cloud, id, flruntime.ThreadReadingControlCursor{}); !errors.Is(err, flruntime.ErrThreadNotFound) {
 		t.Fatalf("shared controls did not enforce ownership: %v", err)
 	}
-	if _, err := svc.GetFlowerChildPage(t.Context(), &cloud, id, FlowerChildPageInput{}); !errors.Is(err, flruntime.ErrThreadNotFound) {
+	if _, err := svc.GetFlowerChildPage(t.Context(), &cloud, id, FlowerChildPageInput{IncludeHighlights: true}); !errors.Is(err, flruntime.ErrThreadNotFound) {
 		t.Fatalf("shared child page did not enforce ownership: %v", err)
 	}
 	pageInput := FlowerNodePageInput{Direction: flruntime.ThreadWindowBefore, Limit: 40}

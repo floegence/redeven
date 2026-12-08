@@ -23857,15 +23857,15 @@
         "title": "Flower child task navigation and detail window",
         "type": "UI Contract"
       },
-      "body_length": 3099,
+      "body_length": 3262,
       "summary": "Only the authorized parent task inventory enables SubAgent navigation. Canonical thread IDs choose portraits. Labels and operation records alone grant no access. The conversation status card shows task status without prefetching detail. The detail window observes the child without switching the selected parent conversation.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Task presentation\nThe status card gives each child one line with a circular portrait, a name and a trailing status icon. The tooltip and accessible name include the localized status. Each row opens detail in one action and provides a 44px touch target. Waiting and active tasks precede settled tasks. Failed tasks precede completed tasks. Hide the section when the inventory is empty. Read one inventory page when needed and offer additional pages on demand. For a single target, put portrait/name beside the action title. Reserve its line from the summary before deferred reads. Keep loading/errors there, truncate long names without wrapping and preserve geometry for touch/enlarged fonts. The creation title names the action. The capsule owns the full name and tooltip. Show creation errors.\n\nOnly confirmed running children have breathing dots. Queued/waiting count as active; animate the count only while any child runs. Operation capsules retain recorded status but stop breathing when the inventory no longer shows the child running. Use solid dots for reduced motion/forced colors.\n\nThe field reader alone reads; no header request, poll, measurement loop or prefetch. Choose bundled SVG by canonical `thread_id`; name-only, deferred or failed targets get a capsule, not an invented portrait or link. Never derive missing identity from sidecars, title, approval aliases, fallback IDs or local state.\n\n## Detail window\nGET returns exactly `{ summary, current }`, no paging query. Replace the live view using [root/child transport](flower-live-timeline.md) rules for bounded unsent text and transient frames. Detail owns Activity, child navigation and queued-input controls; [Floret](../ai/subagent-runtime.md#child-runtime) owns lifecycle. Stack facts, transcript and optional progress footer in flow. Center one fixed-width [progress pill](flower-output-progress.md#output-progress) in the sibling footer; it must not cover text or change transcript measurements.",
-          "char_count": 1973
+          "body": "## Task presentation\nThe status card previews four children. Running tasks come first, followed by tasks awaiting input, recent outcomes across completion, failure and cancellation, then queued tasks. The first directory response includes up to four authorized highlights from later pages. The remaining count expands inline and additional directory pages load on demand. Empty inventories occupy no space.\n\nEach child uses one line with a circular portrait, a name and a trailing status icon. The tooltip and accessible name include the localized status. The row opens detail in one action and provides a 44px touch target. For a single target, put portrait/name beside the action title. Reserve its line from the summary before deferred reads. Keep loading/errors there, truncate long names without wrapping and preserve geometry for touch/enlarged fonts. The creation title names the action. The capsule owns the full name and tooltip. Show creation errors.\n\nOnly confirmed running children have breathing dots. Queued/waiting count as active; animate the count only while any child runs. Operation capsules retain recorded status but stop breathing when the inventory no longer shows the child running. Use solid dots for reduced motion/forced colors.\n\nThe field reader alone reads; no header request, poll, measurement loop or prefetch. Choose bundled SVG by canonical `thread_id`; name-only, deferred or failed targets get a capsule, not an invented portrait or link. Never derive missing identity from sidecars, title, approval aliases, fallback IDs or local state.\n\n## Detail window\nGET returns exactly `{ summary, current }`, no paging query. Replace the live view using [root/child transport](flower-live-timeline.md) rules for bounded unsent text and transient frames. Detail owns Activity, child navigation and queued-input controls; [Floret](../ai/subagent-runtime.md#child-runtime) owns lifecycle. Stack facts, transcript and optional progress footer in flow. Center one fixed-width [progress pill](flower-output-progress.md#output-progress) in the sibling footer; it must not cover text or change transcript measurements.",
+          "char_count": 2136
         },
         {
           "id": "boundaries",
@@ -26506,5 +26506,5 @@
       ]
     }
   ],
-  "source_sha256": "20d87dd186780a4a994f6883055e15566b0be17507778b14a485286be0fbbb1b"
+  "source_sha256": "710cfcfae3ebb872b99ebe6693d99f4d5187c8bc3bfcc8c5393b2e0a786b97e5"
 }

@@ -4,13 +4,13 @@ import './flower-feature.css';
 import { commands, page, userEvent } from 'vitest/browser';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
-import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import { liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import type { ReadingChildCursor } from '../../../../flower_ui/src/flowerReadingDocument';
 
 it('shows settled tasks by name and opens the failed child in one action', async () => {
   const parentID = 'survey';
   const children = ['Source check', 'Release notes', 'Benchmarks'].map((name, index) => subagentSummary({
-    parent_thread_id: parentID, thread_id: `task-${index}`, task_name: name, status: index === 1 ? 'failed' : 'completed',
+    parent_thread_id: parentID, thread_id: `task-${index}`, task_name: name, status: index === 1 ? 'failed' : 'completed', updated_at_ms: [1, 3, 2][index],
   }));
   const parent = thread({ thread_id: parentID, subagents: children });
   const loadSubagentDetail = vi.fn(async () => subagentDetail({ summary: children[1]! }));
@@ -51,25 +51,41 @@ it('shows settled tasks by name and opens the failed child in one action', async
   expect(document.activeElement).toBe(rows[0]);
 });
 
-it('reads the first directory page on display and loads the next only on demand', async () => {
+it('shows cross-page highlights before expanding a large directory and deduplicates the next page', async () => {
   const parent = thread({ thread_id: 'inventory-parent' });
-  const child = (id: string) => subagentSummary({ parent_thread_id: parent.thread_id, thread_id: id, task_name: id });
+  const child = (id: string, status = 'completed', updated_at_ms = 1) => subagentSummary({ parent_thread_id: parent.thread_id, thread_id: id, task_name: id, status, updated_at_ms });
+  const firstPage = Array.from({ length: 24 }, (_, index) => child(`older-${index}`));
+  const tail = [child('runner', 'running'), child('canceled', 'canceled', 4), child('failed', 'failed', 3), child('finished', 'completed', 2), child('last', 'completed', 2)];
   const cursor = { parent: parent.thread_id, after: 'first', scope: 'scope' };
   const children = vi.fn(async (_thread: string, next: ReadingChildCursor | undefined) => next
-    ? { children: [child('second')] } : { children: [child('first')], next: cursor });
+    ? { children: tail } : { children: firstPage, highlights: tail.slice(0, 4), next: cursor });
   const published = publishedTranscript(parent, [], 0);
-  const runtime = renderSurfaceWithAdapterProps({ ...adapter(), ...published,
+  const stream = liveStream({ thread_id: parent.thread_id, view_version: 1, activity: 'idle' });
+  stream.envelope({ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [parent] });
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), ...published, connectLiveStream: stream.connect,
     listThreads: async () => [parent], reading: { ...published.reading, children },
     loadHistory: async (...args) => {
       const view = await published.loadHistory(...args);
-      const window = { ...view.current.window!, child_count: 2 };
+      const window = { ...view.current.window!, child_count: 29 };
       return { thread: { ...view.thread, history_window: window }, current: { ...view.current, window } };
     },
   }, { focusThreadRequest: { request_id: 'inventory-pages', thread_id: parent.thread_id } });
   const section = () => runtime.querySelector<HTMLElement>('.flower-status-subagents');
-  await waitFor(() => section()?.querySelectorAll('[data-flower-subagent-row]').length === 1);
+  runtime.style.height = '800px';
+  const rows = () => [...(section()?.querySelectorAll('[data-flower-subagent-row]') ?? [])];
+  await waitFor(() => rows().length === 4);
+  expect(rows().map(row => row.textContent)).toEqual(['Runner', 'Canceled', 'Failed', 'Finished']);
   expect(children.mock.calls).toEqual([[parent.thread_id, undefined, expect.any(AbortSignal)]]);
-  await userEvent.click(page.getByRole('button', { name: 'Load more subagents', exact: true }));
-  await waitFor(() => section()?.querySelectorAll('[data-flower-subagent-row]').length === 2);
-  expect(children.mock.calls[1]).toEqual([parent.thread_id, cursor, expect.any(AbortSignal)]);
+  await waitFor(() => getComputedStyle(runtime.querySelector('.flower-status-panel')!).opacity === '1');
+  await page.screenshot({ element: runtime.querySelector('.flower-status-float')!, path: '__screenshots__/subagent-header/many-tasks.png' });
+  expect(section()?.textContent).toContain('Show 25 more');
+  tail.shift();
+  stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, child_change: { thread_id: 'runner', summary: null, count: 28 } });
+  await waitFor(() => rows().at(-1)?.textContent === 'Last');
+  expect(children.mock.calls[1]).toEqual([parent.thread_id, undefined, expect.any(AbortSignal)]);
+  await userEvent.click(page.getByRole('button', { name: 'Show 24 more', exact: true }));
+  await waitFor(() => rows().length === 28);
+  expect(children.mock.calls[2]).toEqual([parent.thread_id, cursor, expect.any(AbortSignal)]);
+  await userEvent.click(page.getByRole('button', { name: 'Show less', exact: true }));
+  await waitFor(() => rows().length === 4);
 });

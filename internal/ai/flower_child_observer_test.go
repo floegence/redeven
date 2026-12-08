@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,6 +19,57 @@ import (
 type flowerChildDirectoryRuntime struct {
 	*authorityContinuityRuntime
 	count uint64
+}
+
+type flowerChildPageReadFunc func(context.Context, threadquery.Scope, identity.ThreadID, *flruntime.ThreadReadingChildCursor, int) (flruntime.ThreadReadingChildrenPage, error)
+
+func (read flowerChildPageReadFunc) ReadPublishedChildren(ctx context.Context, scope threadquery.Scope, parent identity.ThreadID, cursor *flruntime.ThreadReadingChildCursor, limit int) (flruntime.ThreadReadingChildrenPage, error) {
+	return read(ctx, scope, parent, cursor, limit)
+}
+
+func TestFlowerChildHighlightsAcrossThousandChildren(t *testing.T) {
+	const parent identity.ThreadID = "parent"
+	taskID := func(index int) identity.ThreadID { return identity.ThreadID(fmt.Sprintf("child-%04d", index)) }
+	scope := threadquery.Scope{Authority: "owner", ThreadIDs: []identity.ThreadID{parent}}
+	position := 24
+	start := &flruntime.ThreadReadingChildCursor{After: taskID(position - 1), Parent: parent, Scope: "scope"}
+	read := flowerChildPageReadFunc(func(_ context.Context, got threadquery.Scope, target identity.ThreadID, cursor *flruntime.ThreadReadingChildCursor, limit int) (flruntime.ThreadReadingChildrenPage, error) {
+		if target != parent || got.Authority != scope.Authority || !slices.Equal(got.ThreadIDs, scope.ThreadIDs) || cursor.After != taskID(position-1) || limit != 40 {
+			t.Fatalf("unexpected child read at %d: %v, %v, %d", position, got, cursor, limit)
+		}
+		var page flruntime.ThreadReadingChildrenPage
+		for end := min(1000, position+limit); position < end; position++ {
+			outcome := flruntime.TurnOutcomeCompleted
+			child := flruntime.ThreadSummary{ID: taskID(position), ParentThreadID: parent, TaskName: "Task", UpdatedAt: time.UnixMilli(int64(position)), LastOutcome: &outcome}
+			switch position {
+			case 72, 800:
+				child.Activity, child.UpdatedAt = flruntime.ThreadActivityActive, time.UnixMilli(12)
+			case 998:
+				outcome = flruntime.TurnOutcomeFailed
+			case 999:
+				outcome = flruntime.TurnOutcomeCancelled
+			}
+			page.Children = append(page.Children, child)
+		}
+		if position < 1000 {
+			page.Next = &flruntime.ThreadReadingChildCursor{Parent: parent, Scope: cursor.Scope, After: taskID(position - 1)}
+		}
+		return page, nil
+	})
+	items, err := flowerChildHighlights(t.Context(), read, scope, parent, start)
+	if err != nil || len(items) != 4 || position != 1000 {
+		t.Fatalf("highlights: %v %v", items, err)
+	}
+	for index, want := range []int{72, 800, 999, 998} {
+		if items[index].ThreadID != taskID(want).String() {
+			t.Fatalf("unexpected highlight order: %v", items)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if partial, err := flowerChildHighlights(ctx, read, scope, parent, start); !errors.Is(err, context.Canceled) || len(partial) != 0 {
+		t.Fatalf("cancelled child read returned %v, %v", partial, err)
+	}
 }
 
 func BenchmarkFlowerSingleChildChangeInThousandMemberDirectory(b *testing.B) {

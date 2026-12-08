@@ -333,6 +333,15 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
     get runID() { return components.run_id; },
     presentation,
     get version() { return acceptedVersion; },
+    acceptChildCount(count: number) {
+      const window = components.window;
+      if (window?.child_count === undefined) return false;
+      if (count !== window.child_count) {
+        components = { ...components, window: { ...window, child_count: count } };
+        setThread('history_window', current => current && { ...current, child_count: count });
+      }
+      return true;
+    },
     acceptControls(cursor: ReadingControlCursor, page: ReadingControlPage) {
       const window = components.window;
       const expected = window?.control_continuations?.[cursor.set];

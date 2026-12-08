@@ -37,7 +37,7 @@ export type ReadingLocation = Readonly<{ thread_id: string; generation: number; 
 export type FlowerReadingTransport = Readonly<{
   controls?(threadID: string, cursor: ReadingControlCursor, signal: AbortSignal): Promise<ReadingControlPage>;
   reviewStop?(threadID: string, signal: AbortSignal): Promise<import('./contracts/flowerSurfaceContracts').FlowerStopScope>;
-  children?(threadID: string, cursor: ReadingChildCursor | undefined, signal: AbortSignal): Promise<{ children: readonly FlowerSubagentSummary[]; next?: ReadingChildCursor }>;
+  children?(threadID: string, cursor: ReadingChildCursor | undefined, signal: AbortSignal): Promise<{ children: readonly FlowerSubagentSummary[]; highlights?: readonly FlowerSubagentSummary[]; next?: ReadingChildCursor }>;
   page(threadID: string, request: ReadingRequest, signal: AbortSignal): Promise<ReadingPage>;
   locate(threadID: string, key: ReadingKey, signal: AbortSignal): Promise<ReadingLocation>;
   details(threadID: string, request: ReadingDetailsRequest, signal: AbortSignal): Promise<ReadingDetails>;
