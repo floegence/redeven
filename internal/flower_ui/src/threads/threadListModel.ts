@@ -25,7 +25,7 @@ export type FlowerDirectoryGroup = Readonly<{
 
 export const FLOWER_DIRECTORY_PAGE_SIZE = 6;
 
-export function flowerInteractionTime(thread: FlowerThreadListItem): number {
+export function flowerInteractionTime(thread: Pick<FlowerThreadListItem, 'created_at_ms' | 'interaction_at_ms'>): number {
   return Math.max(thread.created_at_ms, thread.interaction_at_ms ?? 0);
 }
 

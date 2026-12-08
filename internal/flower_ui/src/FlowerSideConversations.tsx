@@ -2,6 +2,8 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, 
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import { ArrowUp, Check, ChevronLeft, Copy, ExternalLink, FileText, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
+import { fmtFlowerShortTime } from './threads/FlowerThreadList';
+import { flowerInteractionTime } from './threads/threadListModel';
 import type { FlowerAttachmentStagingScope, FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import { createFlowerAttachmentController } from './attachments/createFlowerAttachmentController';
 import { sideMessageAttachmentPath } from '../host/messageAttachmentPath';
@@ -442,8 +444,11 @@ export function createFlowerSideConversations(options: {
     <Show when={place() && place()!.child !== null} fallback={<div class="flower-side-list">
       <ul aria-label={copy().threadList.sideChats}><For each={rows()}>{row => <li>
         <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}>
-          <span title={row.title}>{row.title || copy().threadList.untitled}</span>
-          <small data-status={row.status}>{copy().threadList.statuses[row.status]}</small>
+          <span class="flower-side-row-title" title={row.title}>{row.title || copy().threadList.untitled}</span>
+          <span class="flower-side-row-meta">
+            <span class="flower-side-status" data-status={row.status}>{copy().threadList.statuses[row.status]}</span>
+            <Show when={flowerInteractionTime(row)}>{stamp => <time dateTime={new Date(stamp()).toISOString()}>{fmtFlowerShortTime(stamp(), copy().threadList)}</time>}</Show>
+          </span>
         </button>
         <Show when={options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button flower-side-delete" aria-label={copy().threadList.deleteMenuAction} aria-description={row.title || copy().threadList.untitled}
           title={copy().threadList.deleteMenuAction} onClick={() => requestDelete(row.thread_id, row.title || copy().threadList.untitled)}><Trash class="h-3.5 w-3.5"/></button></Show>

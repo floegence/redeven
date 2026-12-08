@@ -4,6 +4,10 @@ import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
+import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
+import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
+import { createI18nHelpers } from './i18n/createI18n';
+import { loadEnvAppDictionary, type EnvAppTranslationKey } from './i18n/locales';
 import { TestFlowerSurface, adapter, deferred, liveBootstrap, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
@@ -650,6 +654,43 @@ it('confirms the visible tail independently of an in-flight receipt in another w
   window.dispatchEvent(new Event('focus'));
   expect(first.markRead.mock.calls).toEqual([['parent','child',7]]);
   expect(second.markRead.mock.calls).toEqual([['parent','child',7]]);
+});
+
+it.each(['light', 'dark'] as const)('reads long Chinese branch titles at 300px in %s mode', async mode => {
+  await page.viewport(300, 320);
+  const root = document.createElement('div');
+  root.className = `flower-component-main ${mode}`;
+  root.dataset.sideOpen = '';
+  root.lang = 'zh-CN';
+  root.style.height = '100vh';
+  const preset = builtInShellThemePresets.find(theme => theme.mode === mode)!;
+  for (const [token, value] of Object.entries(preset.semanticTokens ?? {})) if (value) root.style.setProperty(token, value);
+  root.style.background = 'var(--background)'; root.style.color = 'var(--foreground)';
+  document.body.append(root);
+  const locale = 'zh-CN';
+  const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
+  const copy = createLocalizedFlowerSurfaceCopy({locale, t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params)});
+  const titles = ['当前 thread 的工作是否经过了实际环境中的端到端验收？', '当前 thread 的工作完成了吗？'];
+  const children = titles.map((title, i) => thread({thread_id: `branch-${i}`, title, status: 'failed', created_at_ms: Date.now() - (i + 1) * 3_600_000}));
+  const api: SideConversationAdapter = {list: async () => ({threads:children}), reading:reader, start:vi.fn(), open:vi.fn(), send:vi.fn(),
+    stop:vi.fn(), remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
+  const host = {...adapter(), sideConversations:api};
+  const dispose = render(() => {
+    const panel = createFlowerSideConversations({parent:() => 'parent', parentModel:() => 'model', canCreate:() => true, adapter:() => host, copy:() => copy});
+    panel.openList(root); return panel.body();
+  }, root);
+  onTestFinished(() => { dispose(); root.remove(); });
+  await waitFor(() => root.querySelectorAll('.flower-side-row').length === 2);
+  root.querySelector('.flower-side-conversation')!.getAnimations().forEach(animation => animation.finish());
+  const title = root.querySelector<HTMLElement>('.flower-side-row [title]')!;
+  const action = root.querySelector<HTMLElement>('.flower-side-delete')!;
+  expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+  expect(title.getBoundingClientRect().height).toBeGreaterThan(parseFloat(getComputedStyle(title).fontSize) * 2);
+  expect(action.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom);
+  expect(action.getBoundingClientRect().right).toBeGreaterThanOrEqual(title.getBoundingClientRect().right);
+  expect(root.scrollWidth).toBe(root.clientWidth);
+  await page.screenshot({path:`__screenshots__/side-index-zh-${mode}.png`});
 });
 
 it('keeps the sidebar open across parent selection and deletes a listed child by identity', async () => {
