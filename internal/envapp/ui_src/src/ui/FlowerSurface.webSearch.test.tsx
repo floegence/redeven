@@ -19,16 +19,17 @@ it('renders ten distinct published search headings before any tool detail read',
   const readDetail = vi.fn(async () => { throw new Error('Unexpected activity read'); });
   const root = renderSurfaceWithAdapterProps({...adapter(true), ...fixture, listThreads: async () => [seed],
     loadActivityStructure: readDetail, loadActivityValue: readDetail, loadActivityField: readDetail}, {focusThreadRequest: {request_id: 'open', thread_id: seed.thread_id}});
-  const open = async (selector: string) => {
-    const button = await vi.waitFor(() => { const value = root.querySelector<HTMLButtonElement>(selector); expect(value).toBeTruthy(); return value!; });
-    button.click();
-  };
-  await open('.flower-turn-summary-button');
-  await open('.flower-tool-sequence-toggle');
+  const disclosure = await vi.waitFor(() => {
+    const button = root.querySelector<HTMLButtonElement>('.flower-turn-summary-button');
+    expect(button?.getAttribute('aria-expanded')).toBe('false');
+    return button!;
+  });
+  disclosure.click();
   await vi.waitFor(() => searches.forEach((search, index) => {
     const row = root.querySelector(`[data-flower-activity-item-id="${search.key.id}"]`);
     expect(row?.textContent).toContain(`Search desktop framework ${index} +1`);
     expect(row?.textContent).toContain('6 sources');
   }));
+  expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
   expect(readDetail).not.toHaveBeenCalled();
 });
