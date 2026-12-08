@@ -10,6 +10,7 @@ import { desktopShellThemeCatalog } from '../../main/desktopTheme';
 import { webServiceBrowserContentBounds } from '../../shared/webServiceBrowserLayout';
 import { DESKTOP_THEME_GET_SNAPSHOT_CHANNEL, desktopRendererThemeSnapshot } from '../../shared/desktopThemeIPC';
 import { DESKTOP_WINDOW_CHROME_GET_SNAPSHOT_CHANNEL } from '../../shared/windowChromeIPC';
+import { DESKTOP_TITLE_BAR_HEIGHT } from '../../shared/windowChromePlatform';
 import { DESKTOP_WEB_SERVICE_BROWSER_GET_STATE_CHANNEL, DESKTOP_WEB_SERVICE_BROWSER_STATE_UPDATED_CHANNEL } from '../../shared/desktopWebServiceBrowserIPC';
 
 const copy = {
@@ -102,7 +103,8 @@ export async function verifyWebServiceBrowserRuntime(preload: string, screenshot
         })))`);
         assert.equal(result.theme, name);
         assert.equal(result.titleBackground, result.barBackground);
-        assert.equal(result.titleHeight, 40); assert.equal(result.barBottom, views[i].getBounds().y);
+        assert.equal(result.titleHeight, DESKTOP_TITLE_BAR_HEIGHT);
+        assert.equal(result.barBottom, views[i].getBounds().y);
         assert.equal(result.value, 'http://127.0.0.1:51378/unfinished', `${name}: window ${i} draft`);
         assert.equal(result.start, 7); assert.equal(result.end, 18); assert.equal(result.focused, true);
         assert.equal(result.title, 'DeepSeek Harness - Web Service'); assert.deepEqual(result.bridge, []);
