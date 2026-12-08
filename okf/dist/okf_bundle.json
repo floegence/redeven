@@ -754,7 +754,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Env App uses Floe Boot/Core/Protocol v0.107.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
+            "summary": "Env App uses Floe Boot/Core/Protocol v0.107.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
             "section_count": 3
           },
           {
@@ -11265,7 +11265,7 @@
       "frontmatter": {
         "lifecycle": "contract",
         "quality_exception": "Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.",
-        "reviewed_at": "2026-12-06",
+        "reviewed_at": "2026-12-07",
         "tags": [
           "architecture",
           "dependencies",
@@ -11275,15 +11275,15 @@
         "title": "Env App upstream web dependencies",
         "type": "Frontend Contract"
       },
-      "body_length": 4133,
-      "summary": "Env App uses Floe Boot/Core/Protocol v0.107.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
+      "body_length": 4302,
+      "summary": "Env App uses Floe Boot/Core/Protocol v0.107.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Published Floe Select sizes by content within trigger/viewport bounds. SegmentedControl owns motion, reversible selected face, stationary contrast and one native/painted label slot; host supplies local breakpoint. Do not target decorative ink. [Asset recovery](../ui/page-loading-continuity.md#asset-recovery) uses Floe monitoring and per-view isolation.\n\n## Mechanism\n\nShip the styles needed for first paint and immediate shell interaction, including the header island, in the document's static graph. CodeSpace, Web Service and templates load feature CSS with their Vite chunks. Shared headers import their own sheet; no duplicate root import. Each document, including Desktop dev, allows up to 500 KiB of gzip CSS independently of the 608 KiB JavaScript limit. Report the combined size; optional heavyweight modules stay outside the initial graph.\n\nGroup small static dependencies by the entries that use them, keeping the access page separate from the workspace. Evaluate cold request count alongside gzip bytes for both documents. Once the island is ready, notifications, hover previews and the conversation list need no additional scripts or styles.\n\nFloe owns exact-source context capture, selection, menu icons and PromptCard actions. Secondary pointer/Monaco Shadow DOM actions retain drafts and read model selection. Redeven owns semantic readers/screenshot authorization and declares upload staging response header; boot forwards allowed headers without relaxing protocol.\n\nFloe owns anchored logical edges and clamping based on full projected layout, not entry scale. Flower model picker aligns start. Public Activity/Dock button refs, keyed sorting, overflow-to-canvas thresholds/interruption and placement motion are upstream; Redeven owns pins/preferences and binds click/hover/keyboard without DOM inspection.\n\nFloe owns feedback geometry, loading/media viewports ([stability](../ui/page-loading-continuity.md#asynchronous-layout)) and shimmer scheduling during drag/resize. Use released CSS/interaction marker without suppressing output. Core remote input batches bounded motion/text composition. Published image annotation owns immutable coordinates/edit/zoom and identical PNG overlays; product captures and submits drafts. Core CodeEditor updates options across init without replacing model; host supplies definite height and live permission-derived read-only. [Citations](../ui/flower-citations.md#inline-code-references) owns presentation/acceptance.",
-          "char_count": 2472
+          "body": "File-open errors pass the localized reason and full path to Floe notifications on separate lines. Floe owns wrapping, selection, and scrolling within the notification.\n\nPublished Floe Select sizes by content within trigger/viewport bounds. SegmentedControl owns motion, reversible selected face, stationary contrast and one native/painted label slot; host supplies local breakpoint. Do not target decorative ink. [Asset recovery](../ui/page-loading-continuity.md#asset-recovery) uses Floe monitoring and per-view isolation.\n\n## Mechanism\n\nShip the styles needed for first paint and immediate shell interaction, including the header island, in the document's static graph. CodeSpace, Web Service and templates load feature CSS with their Vite chunks. Shared headers import their own sheet; no duplicate root import. Each document, including Desktop dev, allows up to 500 KiB of gzip CSS independently of the 608 KiB JavaScript limit. Report the combined size; optional heavyweight modules stay outside the initial graph.\n\nGroup small static dependencies by the entries that use them, keeping the access page separate from the workspace. Evaluate cold request count alongside gzip bytes for both documents. Once the island is ready, notifications, hover previews and the conversation list need no additional scripts or styles.\n\nFloe owns exact-source context capture, selection, menu icons and PromptCard actions. Secondary pointer/Monaco Shadow DOM actions retain drafts and read model selection. Redeven owns semantic readers/screenshot authorization and declares upload staging response header; boot forwards allowed headers without relaxing protocol.\n\nFloe owns anchored logical edges and clamping based on full projected layout, not entry scale. Flower model picker aligns start. Public Activity/Dock button refs, keyed sorting, overflow-to-canvas thresholds/interruption and placement motion are upstream; Redeven owns pins/preferences and binds click/hover/keyboard without DOM inspection.\n\nFloe owns feedback geometry, loading/media viewports ([stability](../ui/page-loading-continuity.md#asynchronous-layout)) and shimmer scheduling during drag/resize. Use released CSS/interaction marker without suppressing output. Core remote input batches bounded motion/text composition. Published image annotation owns immutable coordinates/edit/zoom and identical PNG overlays; product captures and submits drafts. Core CodeEditor updates options across init without replacing model; host supplies definite height and live permission-derived read-only. [Citations](../ui/flower-citations.md#inline-code-references) owns presentation/acceptance.",
+          "char_count": 2641
         },
         {
           "id": "boundaries",
@@ -11312,7 +11312,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Env App uses Floe Boot/Core/Protocol v0.107.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe",
+      "snippet": "Env App uses Floe Boot/Core/Protocol v0.107.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe",
       "links": [
         {
           "label": "Citations",
@@ -26494,5 +26494,5 @@
       ]
     }
   ],
-  "source_sha256": "d3e14ab6869586f20fd40a617b18363125da6f45405608deecd3d442d79dd140"
+  "source_sha256": "bccc9d36f51bc4a6340af266819acccb89fc62da05d18d349605f0c4fa42072e"
 }

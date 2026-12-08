@@ -3,9 +3,36 @@ import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it, vi } from 'vitest';
+import { NotificationContainer, NotificationProvider, useNotification } from '@floegence/floe-webapp-core';
 import { FilePreviewContent } from './FilePreviewContent';
 
 afterEach(() => document.body.replaceChildren());
+
+it.each([320, 1280])('preserves the complete file-open diagnostic inside a Flower notification at width %s', async width => {
+  await page.viewport(width, 640);
+  const path = `/workspace/${'long-directory/'.repeat(32)}${'x'.repeat(160)}.tsx`;
+  function FileError() {
+    useNotification().error('Flower 未能完成请求', `文件不存在\n${path}`);
+    return <NotificationContainer />;
+  }
+  const dispose = render(() => <NotificationProvider><FileError /></NotificationProvider>, document.body);
+  try {
+    const card = page.getByRole('alert').element();
+    const detail = page.getByText('文件不存在', { exact: false }).element();
+    await Promise.all(card.getAnimations().map(animation => animation.finished));
+    expect(card.getBoundingClientRect().left).toBeGreaterThan(0);
+    expect(card.getBoundingClientRect().right).toBeLessThan(width);
+    expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth + 1);
+    expect(getComputedStyle(detail).userSelect).toBe('text');
+    const range = document.createRange();
+    range.selectNodeContents(detail);
+    expect(range.toString()).toBe(`文件不存在\n${path}`);
+    detail.scrollTop = detail.scrollHeight;
+    expect(detail.scrollTop).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Dismiss' }).click();
+    expect(card.isConnected).toBe(false);
+  } finally { dispose(); }
+});
 
 it.each([360, 760])('keeps recovery controls and focus stable at width %s', async width => {
   await page.viewport(width, 720);

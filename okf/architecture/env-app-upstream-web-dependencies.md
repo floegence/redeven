@@ -4,13 +4,15 @@ title: Env App upstream web dependencies
 tags: [architecture, dependencies, protocol, ui]
 quality_exception: Published web dependency and terminal package boundary covering version pins, shell ownership, and renderer-free loading.
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-07"
 ---
 # Summary
 
-Env App uses Floe Boot/Core/Protocol v0.107.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.
+Env App uses Floe Boot/Core/Protocol v0.107.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.28.2 and Flowersec Core v8.3.1. Boot and Protocol share the same published Flowersec instance. Floeterm supplies Presentation/session exports. Floe owns canvas pointer capture, visible shell header state, the fixed-height header accessory and the companion's top-anchored geometry. Redeven owns the island's contents and disclosure states.
 
 # Contract
+
+File-open errors pass the localized reason and full path to Floe notifications on separate lines. Floe owns wrapping, selection, and scrolling within the notification.
 
 Published Floe Select sizes by content within trigger/viewport bounds. SegmentedControl owns motion, reversible selected face, stationary contrast and one native/painted label slot; host supplies local breakpoint. Do not target decorative ink. [Asset recovery](../ui/page-loading-continuity.md#asset-recovery) uses Floe monitoring and per-view isolation.
 
