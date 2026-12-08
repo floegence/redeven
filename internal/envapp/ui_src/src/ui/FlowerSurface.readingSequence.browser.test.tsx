@@ -57,14 +57,45 @@ it.each([390, 1200])('keeps approval-separated activity in one turn disclosure a
   expect(header.getAttribute('aria-expanded')).toBe('false');
   expect(header.innerText).toContain('9 tool calls');
   expect(header.innerText).toContain('Approval checks: 1');
-  expect(header.innerText).toContain('Thinking');
+  expect(header.innerText).not.toContain('Thinking');
+  const preview = root.querySelector<HTMLElement>('.flower-turn-activity-preview')!;
+  expect(preview.innerText).toContain('Thinking');
+  expect(preview.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
   expect(buttons()).toHaveLength(0);
   await userEvent.click(header);
   expect(root.querySelector('[data-flower-activity-item-id="inspect"]')?.textContent).toContain('Approval: Approved');
-  expect(buttons()[0].innerText).toContain('8 tool calls');
+  expect(root.querySelector('.flower-turn-activity-preview')).toBeNull();
+  expect(buttons()[0].innerText).not.toContain('8 tool calls');
   expect(buttons()[0].innerText).toContain('Thinking');
   await publish([{ ...thought, text: 'Next observation' }]);
   expect(header.getAttribute('aria-expanded')).toBe('true');
+  expect(document.activeElement).toBe(header);
+});
+
+it.each([390, 1200])('separates the folded turn from the current tool at %i px', async width => {
+  await page.viewport(width, 820);
+  const target = 'https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/agent-to-agent';
+  const activeTool = { name: 'web_search', renderer: 'web_search', operation: 'open_page', status: 'running', target_url: target };
+  const group = { ...sequence('start', 26), sequence_previews: [{ ...activeTool, item_id: 'fetch' }] };
+  const members = [...Array.from({ length: 25 }, (_, index) => tool(index ? `call-${index}` : 'start')), { ...tool('fetch'), tool: activeTool }];
+  const { root, turnButton, publish } = await openTurn(new Map([['turn', [group]], ['start', members]]), () => ({ ...process, tool_count: 26 }), false);
+  const preview = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview');
+  await expect.poll(() => preview()?.innerText).toContain(target);
+  const header = turnButton();
+  expect(header.innerText).toContain('26 tool calls');
+  expect(header.innerText).not.toContain(target);
+  expect(preview()!.closest('button')).toBeNull();
+  expect(preview()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
+  expect(preview()!.getBoundingClientRect().right).toBeLessThanOrEqual(root.getBoundingClientRect().right + 1);
+  await userEvent.click(preview()!);
+  expect(header.getAttribute('aria-expanded')).toBe('false');
+  await publish([running('Inspect fresh draft')]);
+  expect(preview()!.innerText).toContain('Inspect fresh draft');
+  expect(header.innerText).not.toContain('Inspect fresh draft');
+  header.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => root.querySelector('[data-flower-activity-item-id="fetch"]')?.checkVisibility()).toBe(true);
+  expect(preview()).toBeNull();
   expect(document.activeElement).toBe(header);
 });
 
