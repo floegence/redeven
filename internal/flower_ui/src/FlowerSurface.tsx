@@ -14678,6 +14678,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </FlowerKeyedList>;
     };
     const remainingTail = createMemo(() => tail().slice(projection()?.entries.length ?? 0));
+    const mixedDraft = createMemo(() => {
+      const process = activeProcess();
+      return Boolean(process && remainingTail().some(entry => entry.type === 'message' && entry.message.turn_id === process.turn_id && entry.message.run_id === process.run_id
+        && entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')));
+    });
     const failureNotice = createMemo(() => {
       const current = thread();
       const entry = remainingTail().find(entry => entry.type === 'error');
@@ -14777,7 +14782,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           const current = projection();
           if (current?.entries.length) return { parent: current.parent, previewIDs: [...draftHeadings().keys()], heading: draftHeading, body: draftBody };
         });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} activeRows={projection()?.rows} activeCounts={activeCounts} draftApprovalIDs={draftApprovalIDs()} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} activeRows={projection()?.rows} activeCounts={activeCounts} mixedDraft={mixedDraft()} draftApprovalIDs={draftApprovalIDs()} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <FlowerTurnTimeline entries={unpublishedTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}

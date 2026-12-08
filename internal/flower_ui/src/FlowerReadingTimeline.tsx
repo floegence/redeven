@@ -20,6 +20,7 @@ type Props = Readonly<{
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
   renderToolPreview?: (preview: Accessor<ReadingToolPreview>) => JSX.Element;
   activeRows?: readonly ReadingDisplayNode[];
+  mixedDraft?: boolean;
   draftApprovalIDs?: readonly string[];
   activeCounts?: (row: ReadingNode) => Pick<ReadingNode, 'tool_count' | 'failure_count'>;
   draftTail?: Readonly<{ parent: ReadingKey; previewIDs: readonly string[]; heading: (id: string) => JSX.Element; body: () => JSX.Element }>;
@@ -151,7 +152,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         if (!props.document.initialized(key) || props.document.hasMore(key, 'before') || props.document.hasMore(key, 'after')) return;
         return activeTurn() && props.activeRows ? props.activeRows : readingActivityGroups(props.document.rows(key));
       });
-      const activityOnly = () => members()?.every(foldableTurnActivity);
+      const mixed = () => Boolean(activeTurn() && props.mixedDraft);
+      const activityOnly = () => !mixed() && members()?.every(foldableTurnActivity);
       const approvalCount = createMemo(() => {
         const rows = members();
         if (!rows) return;
@@ -159,7 +161,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         if (activeTurn() && props.draftApprovalIDs?.some(id => !approved.has(id))) return;
         return approved.size;
       });
-      const soleSequence = () => members()?.length === 1 && members()![0].key.kind === 'sequence' ? members()![0] : undefined;
+      const soleSequence = () => !mixed() && members()?.length === 1 && members()![0].key.kind === 'sequence' ? members()![0] : undefined;
       const direct = () => sequence && props.directSequence === key.id;
       const expanded = () => {
         props.revision();
@@ -214,7 +216,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       createEffect(() => {
         props.revision();
         const source = row();
-        if (sequence && (direct() || groupOpen()) && !source.parts && !props.document.expanded(key)) untrack(() => void open());
+        if (sequence && (direct() || groupOpen()) && (source.parts ? !groupOpen() : !props.document.expanded(key))) untrack(() => void open());
         const facts = source.turn_id ? props.document.turn(props.parent, source.turn_id) : undefined;
         const active = props.activeExecution;
         if (!sequence && active && active.turn_id === source.turn_id && active.run_id === source.run_id
@@ -245,14 +247,16 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       };
       const headings = () => expanded() ? undefined : drafts();
       const turnDraft = () => activeTurn() && !expanded() ? props.draftTail : undefined;
-      const turnPreview = () => activeTurn() && !expanded() ? members()?.at(-1)?.sequence_previews?.at(-1) : undefined;
+      const lastActivity = () => activeTurn() && !expanded() ? members()?.at(-1) : undefined;
+      const turnPreview = createMemo(() => { const last = lastActivity(); return last?.tool ? { ...last.tool, item_id: last.key.id } : last?.sequence_previews?.at(-1); });
+      const thinkingPreview = () => lastActivity()?.item?.kind === 'thinking';
       return <div ref={props.trackRow} data-flower-reading-node={id} data-flower-reading-activity={sequence ? '' : undefined} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
         <Show when={!direct()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
-            aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={preview()?.length || headings() || turnDraft() || turnPreview() ? undefined : `${action()}: ${label()}`}
+            aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={preview()?.length || headings() || turnDraft() || turnPreview() || thinkingPreview() ? undefined : `${action()}: ${label()}`}
             onClick={event => toggle(event.currentTarget)}>
             <Show when={sequence} fallback={<><span class="flower-turn-header-label"><span class="flower-turn-header-details">{label()}</span></span>
-              <Show when={turnDraft()?.previewIDs.at(-1)} fallback={<Show when={turnPreview()}>{tool => <span class="flower-tool-sequence-preview">{props.renderToolPreview?.(tool)}</span>}</Show>}>{id => <span class="flower-tool-sequence-preview">{turnDraft()!.heading(id())}</span>}</Show>
+              <Show when={turnDraft()?.previewIDs.at(-1)} fallback={<Show when={turnPreview()} fallback={<Show when={thinkingPreview()}><span class="flower-tool-sequence-preview">{props.copy.thinkingLabel}</span></Show>}>{tool => <span class="flower-tool-sequence-preview">{props.renderToolPreview?.(tool)}</span>}</Show>}>{id => <span class="flower-tool-sequence-preview">{turnDraft()!.heading(id())}</span>}</Show>
               <ChevronRight class="flower-turn-summary-chevron" aria-hidden="true" /></>}>
               <Show when={expanded()}><span class="flower-tool-sequence-rail" aria-hidden="true" /></Show>
               <span class="flower-tool-sequence-summary" data-preview={headings() || preview()?.some(tool => tool.status === 'running') ? 'active' : preview()?.length ? 'recent' : undefined}>

@@ -36,7 +36,7 @@ export const browserTests = Object.freeze([
   'FlowerSurface.turnProcess.browser.test.tsx', 'FlowerSurface.toolSequences.browser.test.tsx',
   'FlowerSurface.toolOutputInteraction.browser.test.tsx', 'FlowerSurface.floatingInteraction.browser.test.tsx',
   'FlowerSurface.parentEvents.browser.test.tsx', 'FlowerSurface.activityTyping.browser.test.tsx',
-  'FlowerMarkdown.liveGeometry.browser.test.tsx',
+  'FlowerMarkdown.liveGeometry.browser.test.tsx', 'FlowerSurface.readingSequence.browser.test.tsx',
 ]);
 export function longThreadAffected(file) {
   return /^(?:internal\/(?:flower_ui|flower_host_ui|envapp|ai|codeapp|agent)\/|desktop\/|go\.(?:mod|sum)$|\.node-version$|\.githooks\/|scripts\/(?:.*flower.*|qualification_(?:clock|protocol).*|local_gate.*|check_final_integration.*|check_quick_ci.*|quick_ci_policy.*|ui_package.*|desktop_test_session.*)|\.github\/workflows\/.*flower.*)/u.test(file);
