@@ -10,11 +10,11 @@ import { taskFilesEnUS } from '../../../../flower_ui/src/taskFilesCopy';
 import zhCN from './i18n/locales/catalogs/zh-CN.json';
 import type {
   FlowerTaskFiles as TaskFiles,
-  FlowerRuntimeCurrentView,
   FlowerSurfaceAdapter,
 } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, thread, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.navigation.testHarness';
-import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
+import { readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
+import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import '../index.css';
 import './flower-feature.css';
 
@@ -183,20 +183,18 @@ it('validates exact same-origin canonical media preview paths', () => {
     expect(() => messageAttachmentPath(value)).toThrow();
 });
 
-it('opens an image source in its historical turn even when tool steps were folded', async () => {
+it.each([true, false])('offers a historical image source only with reading navigation (%s)', async hasReading => {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: 'source-thread', title: 'Source materials', messages: [] });
-  const history = vi.fn(async (id: string) => {
-    const current: FlowerRuntimeCurrentView = { thread_id:id, turn_id:'source-turn',run_id:'source-run',view_version:1,activity:'idle',last_outcome:'completed',queue:[],interactions:[],
-      turns:[{turn_id:'source-turn',run_id:'source-run',started_at:'2026-10-28T12:00:00Z',ended_at:'2026-10-28T12:01:00Z',outcome:'completed',elapsed_ms:60000,waiting_ms:0,work_duration_ms:60000,final_item_ids:['final'],final_boundary_complete:true}],
-      items:[{id:'source-user',kind:'user',text:'Review screenshot',turn_id:'source-turn',run_id:'source-run',ordinal:1},
-        {id:'source-image',kind:'tool',turn_id:'source-turn',run_id:'source-run',ordinal:2,
-          activity:{item_id:'source-image',tool_id:'image-call',tool_name:'image_read',kind:'tool',status:'success',severity:'quiet',needs_attention:false,requires_approval:false}},
-        {id:'final',kind:'assistant',text:'Image reviewed',turn_id:'source-turn',run_id:'source-run',ordinal:3}],
-      window:{first_item_id:'source-user',last_item_id:'final',has_before:false,has_after:false}};
-    return {current,thread:applyFlowerRuntimeCurrentView(seed,current)};
-  });
-  const surface = renderSurfaceWithAdapter({...adapter(),listThreads:async()=>[seed],loadHistory:history,loadTaskFiles:async()=>fixture(),
+  const common = { turn_id: 'source-turn', run_id: 'source-run', revision: 1, created_at: '2026-10-28T12:00:00Z' };
+  const process: ReadingNode = { ...common, key: { kind: 'process', id: common.turn_id }, tool_count: 1 };
+  const sequence: ReadingNode = { ...common, key: { kind: 'sequence', id: 'calls' }, tool_count: 1 };
+  const image: ReadingNode = { ...common, key: { kind: 'item', id: 'source-image' }, tool: { name: 'image_read', status: 'success' } };
+  const final: ReadingNode = { ...common, key: { kind: 'item', id: 'final' }, item: { kind: 'assistant', text: 'Image reviewed', canonical_ordinal: 3, final: true } };
+  const history = publishedTranscript(seed, [process, final], 1, { children: new Map([[process.key.id, [sequence]], [sequence.key.id, [image]]]) });
+  const locate = vi.fn<FlowerReadingTransport['locate']>(async (thread_id, key) => ({ thread_id, key, generation: 1, ancestors: [process.key, sequence.key] }));
+  const surface = renderSurfaceWithAdapter({...adapter(),listThreads:async()=>[seed],loadHistory:history.loadHistory,
+    reading: hasReading ? { ...history.reading, locate } : undefined, loadTaskFiles:async()=>fixture(),
     loadTaskMaterials:async()=>({items:[{id:'snapshot',locator:'media:v1:'+ 'a'.repeat(64),name:'Screenshot.png',mime:'image/png',size:100,kind:'media',url:'',item_id:'source-image',turn_id:'source-turn',created_at:'2026-10-28T12:00:10Z'}]})});
   await waitFor(()=>Boolean(surface.querySelector('[data-thread-id="source-thread"] button')));
   surface.querySelector<HTMLButtonElement>('[data-thread-id="source-thread"] button')!.click();
@@ -205,11 +203,20 @@ it('opens an image source in its historical turn even when tool steps were folde
   await waitFor(()=>Boolean(document.querySelector('.flower-task-files-dialog')));
   dialogButton(taskFilesEnUS.process).click();
   await waitFor(()=>Boolean(document.querySelector('.flower-task-material-row')));
-  [...document.querySelectorAll<HTMLButtonElement>('.flower-task-material-row button')].find(b=>b.getAttribute('aria-label')===taskFilesEnUS.source)!.click();
-  await waitFor(()=>Boolean(surface.querySelector('[data-flower-message-id="source-image"]')));
-  expect(history).toHaveBeenCalledWith('source-thread',expect.objectContaining({anchor_id:'source-image',direction:'around',limit:50}),expect.any(AbortSignal));
-  const target=surface.querySelector<HTMLElement>('[data-flower-message-id="source-image"]')!;
-  expect(target.getBoundingClientRect().height).toBeGreaterThan(0);
+  const source = document.querySelector<HTMLButtonElement>(`.flower-task-material-row [aria-label="${taskFilesEnUS.source}"]`);
+  if (!hasReading) { expect(source).toBeNull(); return; }
+  const target = () => surface.querySelector<HTMLElement>('[data-flower-activity-item-id="source-image"]');
+  expect(target()).toBeNull();
+  source!.click();
+  await waitFor(() => Boolean(target()?.getBoundingClientRect().height));
+  expect(locate).toHaveBeenCalledWith(seed.thread_id, image.key, expect.any(AbortSignal));
+  for (const [parent, start_at] of [[readingRoot, process.key], [process.key, sequence.key], [sequence.key, image.key]]) {
+    expect(history.reading.page).toHaveBeenCalledWith(seed.thread_id, expect.objectContaining({ parent, start_at, generation: 1 }), expect.any(AbortSignal));
+  }
+  const bounds = surface.querySelector('.flower-transcript-region')!.getBoundingClientRect();
+  const row = target()!.getBoundingClientRect();
+  expect(row.bottom).toBeGreaterThan(bounds.top);
+  expect(row.top).toBeLessThan(bounds.bottom);
 });
 
 

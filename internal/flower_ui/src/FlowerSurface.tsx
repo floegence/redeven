@@ -16551,6 +16551,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     finally { if (mainReading.current() === owner) setHistoryBusy(false); }
   };
 
+  const taskMaterialSourceAction = createMemo(() => mainReading.current() ? showTaskMaterialSource : undefined);
   const openThreadFiles = () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); };
   const openThreadSubagents = (source: HTMLElement) => { subagentTriggerRef = source; openSubagents(); };
   const connectionAction = { id: 'connections', visible: () => Boolean(!headerIsland() && computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
@@ -16589,7 +16590,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const threadStatusCard = () => (
     <Show when={!props.embeddedConversation && surfaceEngaged() && transcriptVisible() && !companionCollapsed() && sidePanel() === 'chat' && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
-      <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()} reveal={id => void showTaskMaterialSource(id)}>
+      <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()} reveal={taskMaterialSourceAction()}>
         <Show when={sideParent()}>
           <button ref={sideLauncher} type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
             onClick={event => sideChats.openList(event.currentTarget)}>
@@ -16748,7 +16749,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </div>
       </div>
       </Show>
-      <FlowerTaskFiles diagramLabels={copy().chat.diagram} onSource={props.adapter.loadHistory ? itemID => void showTaskMaterialSource(itemID) : undefined} open={taskFilesOpen()} initialView={taskFilesInitialView()} onOpenChange={setTaskFilesOpen} threadID={selectedThreadID()} adapter={props.adapter} copy={copy().taskFiles}
+      <FlowerTaskFiles diagramLabels={copy().chat.diagram} onSource={taskMaterialSourceAction()} open={taskFilesOpen()} initialView={taskFilesInitialView()} onOpenChange={setTaskFilesOpen} threadID={selectedThreadID()} adapter={props.adapter} copy={copy().taskFiles}
         renderPreviewContent={props.renderTaskFilePreviewContent}
         onOpenFolder={!props.adapter.openLinkedDirectoryBrowser && props.adapter.listWorkingDirectoryEntries ? path => openQueuedPathPreview(
           { kind: 'directory', label: path, path }, { thread_id: selectedThreadID(), message_id: '' }) : undefined} />

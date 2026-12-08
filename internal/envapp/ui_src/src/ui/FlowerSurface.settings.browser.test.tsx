@@ -16,7 +16,7 @@ it('groups files and subagents in conversation status and returns keyboard focus
   const card = runtime.querySelector<HTMLElement>('.flower-transcript-region .flower-status-card')!;
   for (const label of ['Conversation files', 'Open subagents']) {
     const trigger = card.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
-    expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(28);
+    expect(trigger.offsetHeight).toBeGreaterThanOrEqual(28);
     expect(bar.querySelector(`[aria-label="${label}"]`)).toBeNull();
   }
   expect(bar.contains(more.element())).toBe(true);

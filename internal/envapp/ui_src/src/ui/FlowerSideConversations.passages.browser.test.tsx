@@ -718,7 +718,8 @@ it('keeps the status card in the message viewport and opens private conversation
   const second = publishedTranscript(other, [messageNode('second', 'Inlet measurements')], 0);
   const loadHistory: NonNullable<FlowerSurfaceAdapter['loadHistory']> = (id, ...args) =>
     (id === other.thread_id ? second : first).loadHistory(id, ...args);
-  const host = { ...adapter(), ...first, loadHistory, sideConversations: side, loadTaskFiles: vi.fn(), listThreads: async () => [parent, other] };
+  const host = { ...adapter(), ...first, loadHistory, sideConversations: side, loadTaskFiles: vi.fn(), listThreads: async () => [parent, other],
+    listRunningCommands: async () => [{ command: 'pnpm dev', process_id: 'preview', run_id: 'run', started_at_ms: Date.now() - 62000, latest_seq: 0 }] };
   const [focus, setFocus] = createSignal({request_id:'geometry', thread_id:parent.thread_id});
   const root = document.createElement('div');
   root.style.height = '100vh';
@@ -731,7 +732,7 @@ it('keeps the status card in the message viewport and opens private conversation
   const header = root.querySelector<HTMLElement>('.flower-chat-header')!;
   const region = root.querySelector<HTMLElement>('.flower-transcript-region')!;
   const card = region.querySelector<HTMLElement>('.flower-status-float')!;
-  const toggle = card.querySelector<HTMLButtonElement>('.flower-status-trigger')!;
+  const toggle = card.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
   expect(card.contains(trigger())).toBe(true);
   expect(card.querySelector('[aria-controls="flower-subagents-dropdown"]')).not.toBeNull();
   expect(card.querySelector('[aria-label="Conversation files"]')).not.toBeNull();
@@ -744,6 +745,8 @@ it('keeps the status card in the message viewport and opens private conversation
   expect(bounds.right - floating.right).toBeLessThan(20);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(toggle.getBoundingClientRect().width).toBe(toggle.getBoundingClientRect().height);
+  await waitFor(() => getComputedStyle(card.querySelector('.flower-status-panel')!).opacity === '1' && card.textContent!.includes('pnpm dev'));
+  await page.screenshot({ element: card, path: '__screenshots__/conversation-status-card.png' });
   trigger().click();
   const pane = root.querySelector<HTMLElement>('.flower-side-conversation')!;
   const sideHeader = pane.querySelector('header')!;

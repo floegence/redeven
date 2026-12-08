@@ -1,11 +1,50 @@
 import { render } from 'solid-js/web';
 import { Show, createSignal } from 'solid-js';
 import { expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { FlowerThreadStatusCard } from '../../../../flower_ui/src/FlowerThreadStatus';
 import { DEFAULT_FLOWER_SURFACE_COPY as copy } from '../../../../flower_ui/src/copy';
 import type { FlowerHistoryPage, FlowerRunningCommand } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter } from './FlowerSurface.navigation.testHarness';
+
+it('keeps the toggle anchored while its panel fades, reverses and respects reduced motion', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const dispose = render(() => <FlowerThreadStatusCard thread="thread" busy={false} writable={false} copy={copy} adapter={adapter()}>
+    <button class="flower-status-shortcut">Conversation files</button>
+  </FlowerThreadStatusCard>, host);
+  const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+  const panel = () => host.querySelector<HTMLElement>('.flower-status-panel');
+  const toggle = host.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
+  try {
+    await expect.poll(() => panel() && getComputedStyle(panel()!).opacity).toBe('1');
+    expect(parseFloat(getComputedStyle(host.querySelector('.flower-status-shortcut')!).fontSize)).toBeLessThan(13);
+    const position = toggle.getBoundingClientRect().toJSON();
+    toggle.click();
+    const exiting = panel()!;
+    expect(exiting.inert).toBe(true);
+    const fade = exiting.getAnimations().find(animation => (animation as CSSTransition).transitionProperty === 'opacity')!;
+    fade.pause();
+    fade.currentTime = Number(fade.effect!.getTiming().duration) / 2;
+    const halfway = Number(getComputedStyle(exiting).opacity);
+    expect(halfway).toBeGreaterThan(0);
+    expect(halfway).toBeLessThan(1);
+    toggle.click();
+    expect(panel()).toBe(exiting);
+    expect(panel()!.inert).toBe(false);
+    await expect.poll(() => getComputedStyle(exiting).opacity).toBe('1');
+    expect(toggle.getBoundingClientRect().toJSON()).toEqual(position);
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    toggle.click();
+    await expect.poll(panel).toBeNull();
+    toggle.click();
+    expect(panel()!.getAnimations()).toHaveLength(0);
+    expect(toggle).toBe(document.activeElement);
+  } finally {
+    await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+    dispose(); host.remove();
+  }
+});
 
 it('reads a confirmed file diff on disclosure and pages older references from the same thread', async () => {
   const host = document.createElement('div');
