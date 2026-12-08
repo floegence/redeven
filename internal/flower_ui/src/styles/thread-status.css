@@ -77,8 +77,18 @@
 .flower-status-disclosure > div { display: flow-root; }
 .flower-status-card time { font: .65625rem/1.4 var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
 .flower-status-card time { color: var(--muted-foreground); }
-.flower-status-detail { border-radius: .375rem; background: var(--muted); padding: .4375rem; }
-.flower-status-card pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow: auto; margin: .25rem 0; font-size: .6875rem; }
+.flower-command-window [data-floe-floating-window-titlebar] h2 { font-family: var(--font-mono, ui-monospace, monospace); }
+.flower-command-window [data-floe-floating-window-content] { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.flower-command-console {
+  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  padding: 1rem 1.125rem; background: var(--terminal-background, #171a20); color: var(--terminal-foreground, #e4e7ec);
+  font: .8125rem/1.6 var(--font-mono, ui-monospace, monospace); tab-size: 4;
+}
+.flower-command-console pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.flower-command-console p { margin: 0; color: color-mix(in srgb, currentColor 72%, transparent); }
+.flower-command-console:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.flower-command-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .375rem .75rem; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: .75rem; }
+.flower-command-toolbar > span:first-child { flex: 1; }
 .flower-status-card .flower-subagent-dropdown-row {
   grid-template-columns: 1.125rem minmax(0, 1fr) .875rem;
   column-gap: .4375rem;

@@ -1,10 +1,11 @@
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, type JSX } from 'solid-js';
 import { Terminal } from '@floegence/floe-webapp-core/icons';
-import { createFloatingPresence } from '@floegence/floe-webapp-core/ui';
+import { Button, FloatingWindow, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import type { FlowerRunningCommand, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
-import { replaceTerminalOutputSnapshot } from './flowerTerminalOutput';
+import { FlowerStopIcon } from './icons/FlowerStopIcon';
+import { appendTerminalOutputDelta, createTerminalOutputViewportController, type TerminalVisibleOutputState } from './flowerTerminalOutput';
 import './styles/thread-status.css';
 
 type StatusProps = {
@@ -18,46 +19,81 @@ export function StatusDisclosure(props: { open: boolean; children: JSX.Element }
   </div>;
 }
 
-function CommandDetails(props: StatusProps & { command: FlowerRunningCommand; refresh: () => void }) {
-  const [output, setOutput] = createSignal('');
+function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; live?: FlowerRunningCommand; open: boolean; close: () => void; refresh: () => void }) {
+  const viewport = createTerminalOutputViewportController();
+  let output: TerminalVisibleOutputState | undefined;
+  const [hasOutput, setHasOutput] = createSignal(false);
+  const [partial, setPartial] = createSignal(false);
+  const [exitCode, setExitCode] = createSignal<number>();
   const [readFailed, setReadFailed] = createSignal(false);
   const [attempt, setAttempt] = createSignal(0);
   const [confirm, setConfirm] = createSignal(false);
   const [stopping, setStopping] = createSignal(false);
   const [unknown, setUnknown] = createSignal(false);
   let disposed = false;
-  onCleanup(() => { disposed = true; });
-  const watermark = createMemo(() => props.command.latest_seq);
-  const runID = createMemo(() => props.command.run_id);
-  const processID = createMemo(() => props.command.process_id);
+  onCleanup(() => { disposed = true; viewport.dispose(); });
+  const watermark = createMemo(() => props.live?.latest_seq);
   createEffect(() => {
     attempt();
-    const seq = watermark(), thread = props.thread, read = props.adapter.readTerminalProcess;
-    const run = runID(), process = processID();
-    if (!read || !seq) return;
+    const seq = watermark(), read = props.adapter.readTerminalProcess;
+    if (!props.open || !read || seq === 0) return;
+    const thread = props.thread, { run_id, process_id } = props.command;
     const controller = new AbortController();
     setReadFailed(false);
-    void read({ thread_id: thread, run_id: run, process_id: process, after_seq: seq - 1 }, controller.signal).then(frame => {
-      if (controller.signal.aborted) return;
-      if (frame.process_id !== process || frame.observation === 'source_thread' || frame.output_availability === 'unavailable' || frame.last_seq < seq) throw new Error('Unavailable output');
-      setOutput(replaceTerminalOutputSnapshot(undefined, frame).output);
-    }).catch(() => { if (!controller.signal.aborted) setReadFailed(true); });
+    const readOutput = async () => {
+      let after = output?.last_seq ?? 0;
+      do {
+        const frame = await read({ thread_id: thread, run_id, process_id, after_seq: after }, controller.signal);
+        if (controller.signal.aborted) return;
+        if (frame.process_id !== process_id || frame.observation === 'source_thread' || frame.observation === 'unavailable' || frame.output_availability === 'unavailable') throw new Error('Unavailable output');
+        const next = appendTerminalOutputDelta(output, frame);
+        const maxChars = 256 * 1024;
+        output = next.output.length > maxChars ? { ...next, output: next.output.slice(-maxChars), truncated: true } : next;
+        viewport.setOutput(output.output);
+        setHasOutput(Boolean(output.output));
+        setPartial(output.truncated);
+        setExitCode(frame.exit_code);
+        if (!frame.has_more || (seq !== undefined && frame.last_seq >= seq)) return;
+        if (frame.last_seq <= after) throw new Error('Terminal output did not advance');
+        after = frame.last_seq;
+      } while (!controller.signal.aborted);
+    };
+    void readOutput().catch(() => { if (!controller.signal.aborted) setReadFailed(true); });
     onCleanup(() => controller.abort());
   });
   const stop = async () => {
-    if (!props.writable || !props.adapter.stopRunningCommand || stopping()) return;
+    if (!props.live || !props.writable || !props.adapter.stopRunningCommand || stopping() || unknown()) return;
     setStopping(true); setConfirm(false);
     try { await props.adapter.stopRunningCommand(props.thread, props.command.run_id, props.command.process_id); }
-    catch { if (!disposed) setUnknown(true); }
-    finally { if (!disposed) { setStopping(false); props.refresh(); } }
+    catch { if (!disposed) { setUnknown(true); setStopping(false); } }
+    finally { if (!disposed) props.refresh(); }
   };
-  return <div class="flower-status-detail"><code>{props.command.command}</code>
-    <Show when={output()} fallback={<p>{props.command.latest_seq ? props.copy.chat.terminalOutputLabel : props.copy.chat.terminalNoOutput}</p>}><pre>{output()}</pre></Show>
-    <Show when={readFailed()}><button onClick={() => setAttempt(value => value+1)}>{props.copy.chat.toolActivity.outputReload}</button></Show>
-    <Show when={unknown()}><p role="alert">{props.copy.threadStatus.unconfirmed}</p></Show>
-    <Show when={props.writable && props.adapter.stopRunningCommand}><Show when={confirm()} fallback={<button disabled={stopping() || unknown()} onClick={() => setConfirm(true)}>{props.copy.chat.stop}</button>}>
-      <p>{props.copy.threadStatus.confirm}</p><button onClick={() => setConfirm(false)}>{props.copy.taskFiles.cancel}</button> <button onClick={() => void stop()}>{props.copy.chat.stop}</button>
-    </Show></Show></div>;
+  return <FloatingWindow open={props.open} onOpenChange={open => { if (!open) props.close(); }} title={props.command.command}
+    titleIcon={<Terminal/>} class="flower-command-window" defaultSize={{ width: 640, height: 360 }} minSize={{ width: 260, height: 180 }}
+    compactBelow={480} viewportInsets={{ top: 12, right: 12, bottom: 12, left: 12 }}
+    labels={{ close: props.copy.computer.close, maximize: props.copy.chat.computerStageMaximize, restore: props.copy.chat.computerStageRestoreSize }}>
+    <div class="flower-command-console" ref={node => {
+      viewport.bind(node);
+      queueMicrotask(() => { if (node.isConnected && props.open) node.focus({ preventScroll: true }); });
+    }} onScroll={viewport.onScroll} onWheel={viewport.onWheel} tabindex="0" role="region" aria-label={props.copy.chat.terminalOutputLabel}>
+      <Show when={partial()}><p>{props.copy.chat.terminalPartialOutput}</p></Show>
+      <pre ref={viewport.bindOutput}/>
+      <Show when={!hasOutput() && !readFailed() && props.adapter.readTerminalProcess}><p>{props.live ? props.copy.chat.terminalWaitingOutput : props.copy.chat.terminalNoOutput}</p></Show>
+    </div>
+    <div class="flower-command-toolbar">
+      <Show when={unknown() || readFailed() || !props.adapter.readTerminalProcess} fallback={
+        <span>{exitCode() !== undefined ? props.copy.chat.terminalExitCodeLabel(exitCode()!) : props.live ? props.copy.chat.toolStatuses.running : ''}</span>
+      }><span role="status">{unknown() ? props.copy.threadStatus.unconfirmed : props.copy.chat.terminalObservationUnavailable}</span></Show>
+      <Show when={readFailed()}><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{props.copy.chat.toolActivity.outputReload}</Button></Show>
+      <Show when={props.live && props.writable && props.adapter.stopRunningCommand}>
+        <Show when={confirm()}><span>{props.copy.threadStatus.confirm}</span><Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>{props.copy.taskFiles.cancel}</Button></Show>
+        <Button size="sm" variant={confirm() ? 'destructive' : 'ghost-destructive'} loading={stopping()} disabled={stopping() || unknown()}
+          onClick={() => confirm() ? void stop() : setConfirm(true)}>
+          <FlowerStopIcon class="size-3.5"/>{props.copy.chat.toolActivityTerminateCommand}
+        </Button>
+      </Show>
+    </div>
+  </FloatingWindow>;
 }
 
 export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Element }) {
@@ -67,7 +103,14 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
   let panel: HTMLDivElement | undefined;
   const presence = createFloatingPresence({ open, element: () => panel });
   const [commands, setCommands] = createSignal<readonly FlowerRunningCommand[]>([]);
-  const [selected, setSelected] = createSignal('');
+  const [selected, setSelected] = createSignal<FlowerRunningCommand>();
+  const [windowOpen, setWindowOpen] = createSignal(false);
+  let commandTrigger: HTMLButtonElement | undefined;
+  const closeWindow = () => {
+    setWindowOpen(false);
+    const target = commandTrigger?.isConnected && !commandTrigger.closest('[inert]') ? commandTrigger : trigger;
+    target?.focus({ preventScroll: true });
+  };
   const [failed, setFailed] = createSignal(false);
   const [revision, setRevision] = createSignal(0);
   const [now, setNow] = createSignal(Date.now());
@@ -84,9 +127,8 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
         const values = await reader(thread, controller.signal);
         if (controller.signal.aborted) return;
         setCommands(values); setFailed(false);
-        setSelected(prior => values.some(cmd => cmd.process_id === prior) ? prior : '');
         if (busy || values.length) timer = setTimeout(() => void read(), expanded ? 2000 : 5000);
-      } catch { if (!controller.signal.aborted) { setFailed(true); setCommands([]); setSelected(''); } }
+      } catch { if (!controller.signal.aborted) { setFailed(true); setCommands([]); setWindowOpen(false); setSelected(undefined); } }
     };
     void read();
     onCleanup(() => { clearTimeout(timer); controller.abort(); });
@@ -99,8 +141,7 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
     setOpen(false);
     trigger.focus({ preventScroll: true });
   };
-  createEffect(() => { if (!presence.mounted()) setSelected(''); });
-  return <aside class="flower-status-float" data-expanded={open()} aria-label={props.copy.threadStatus.title}
+  return <><aside class="flower-status-float" data-expanded={open()} aria-label={props.copy.threadStatus.title}
     onKeyDown={event => {
       if (event.key !== 'Escape' || !open() || event.defaultPrevented) return;
       event.preventDefault();
@@ -121,10 +162,14 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
       <Show when={failed()}><button onClick={refresh}>{props.copy.threadStatus.failed} · {props.copy.taskFiles.retry}</button></Show>
       <Show when={commands().length}><section><h3>{props.copy.threadStatus.commands}<small>{commands().length}</small></h3><For each={ids()}>{id => {
         const cmd = () => commands().find(value=>value.process_id===id)!;
-        return <><button type="button" class="flower-status-row" title={cmd().command} aria-expanded={selected()===id} onClick={() => setSelected(selected()===id?'':id)}><Terminal/><span>{cmd().command}</span><time>{elapsed(cmd().started_at_ms)}</time></button><StatusDisclosure open={selected()===id}><CommandDetails {...props} command={cmd()} refresh={refresh}/></StatusDisclosure></>;
+        return <button type="button" class="flower-status-row" title={cmd().command} aria-haspopup="dialog" onClick={event => {
+          commandTrigger = event.currentTarget;
+          setSelected({ ...cmd() }); setWindowOpen(true);
+        }}><Terminal/><span>{cmd().command}</span><time>{elapsed(cmd().started_at_ms)}</time></button>;
       }}</For></section></Show>
       {props.children}
       </div>
     </div></Show>
-  </aside>;
+  </aside><Show when={selected()} keyed>{command => <CommandWindow {...props} command={command} open={windowOpen()} close={closeWindow} refresh={refresh}
+    live={commands().find(item => item.run_id === command.run_id && item.process_id === command.process_id)}/>}</Show></>;
 }
