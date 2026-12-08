@@ -29,7 +29,7 @@ Check each passage under parent edit lock. `SIDE_PASSAGE_CHANGED` needs consent 
 
 `persistent_side_threads: create|existing_only` on ordinary threads. Missing/unknown grants neither. `ai.side_thread_creation_enabled` defaults on only in Dev Desktop. False preserves replay, read, continuation and delete. Mutations require client and server permission. No SubAgent authority. Events target authorized child only. Runs query themselves, not later parent history; recovery checks destination execution identity.
 
-RPC: scoped list/bounded open need Read. Start/send/stop/delete need full access. Stop exact turn/run/request. First Send matches HTTP receipts. `601601` identifies changed index, `601602` rejects new forks. Upload over authenticated HTTP. Omit side URLs/RPCs from debug capture.
+RPC: scoped list/bounded open need Read. Start/send/stop/delete need full access. Stop exact turn/run/request. First Send matches HTTP receipts. `601601` identifies changed index, `601602` rejects disabled creation. Only after exact-key absence and failed pre-Fork file staging, `601603` / HTTP 409 `SIDE_WORKING_FILES_NOT_PREPARED` releases the frozen command but retains editable text, passages and files. Unknown outcomes still retry the same command. Upload over authenticated HTTP. Omit side URLs/RPCs from debug capture.
 
 `GET threads/{parent}/side/{child}/stream` checks membership under family lock. Return child summary and viewer watermark. Bind `reading_tail` to observer revision. Reauthorize page/locate/details/body and require live writes for controls. Parent lease bounds observation. Removal retires observer and queue. Reauthorize on reconnect. Desktop binds environment/start time.
 

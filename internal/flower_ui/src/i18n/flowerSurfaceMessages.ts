@@ -656,6 +656,7 @@ export const flowerSurfaceEnUS = {
     sideContextSaved: 'Branched from the parent conversation',
     sideSourceChanged: 'The source message has changed.',
     sideKeep: 'Keep the saved passage',
+    sideFilesRejected: 'Message not sent. Your draft is still editable. Check the parent’s working files, then send again.',
     sideMore: 'More conversations',
     quotedText: 'Quoted passage',
     comment: 'Your comment',

@@ -1211,6 +1211,7 @@
       "sideContextSaved": "상위 대화에서 분기됨",
       "sideSourceChanged": "원본 메시지가 변경되었습니다.",
       "sideKeep": "저장한 구절 유지",
+      "sideFilesRejected": "메시지를 보내지 못했습니다. 초안은 계속 편집할 수 있습니다. 상위 대화의 작업 파일을 확인한 후 다시 보내세요.",
       "sideMore": "대화 더 보기",
       "quotedText": "인용문",
       "comment": "내 의견",

@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -148,6 +150,16 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		call("POST", base+"/start", "rw", b, 400)
 	}
 	key, b := sideWireCommand(t, parent.ThreadID, "nonce-test", question, nil)
+	link := filepath.Join(opts.StateDir, "task-files", parent.ThreadID, "scratch", "LICENSE")
+	if err := os.Symlink("missing", link); err != nil {
+		t.Fatal(err)
+	}
+	if raw := call("POST", base+"/start", "rw", string(b), 409); !strings.Contains(raw, "SIDE_WORKING_FILES_NOT_PREPARED") {
+		t.Fatal(raw)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(link), "missing"), []byte("license"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	response := call("POST", base+"/start", "rw", string(b), 202)
 	var receipt struct {
 		Data sideTurnAdmission `json:"data"`

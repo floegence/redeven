@@ -41,6 +41,7 @@ export function throwSideStartFailure(error: unknown, passages: number): never {
       if (Number.isSafeInteger(index) && index < passages) throw Object.assign(new Error('The selected message changed.'), {status:409, code:'SIDE_PASSAGE_CHANGED', data:{passage_index:index}});
     }
     if (error.code === 601602) throw Object.assign(new Error('New side conversations are disabled.'), {status:403, code:'SIDE_CREATION_DISABLED'});
+    if (error.code === 601603) throw Object.assign(new Error(error.message), {status:409, code:'SIDE_WORKING_FILES_NOT_PREPARED'});
   }
   throw error;
 }

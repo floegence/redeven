@@ -75,6 +75,27 @@ func stageForkSnapshot(ctx context.Context, state, requestKey string, origin tas
 	if err = forEachTaskWorkingFile(ctx, src, func(name string) error { return copyTaskTree(ctx, src, dst, name, observed) }); err != nil {
 		return fail(fmt.Errorf("copy fork working files: %w", err))
 	}
+	// Install relative links only after copying the real tree. No file writes
+	// traverse a copied link. Resolve each link through the *staged* root
+	// before publishing provenance: excluded files cannot become targets.
+	for name, info := range observed {
+		if info.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return fail(err)
+		}
+		target, err := src.Readlink(name)
+		if err != nil {
+			return fail(err)
+		}
+		if target == "" || filepath.IsAbs(target) || filepath.VolumeName(target) != "" || os.IsPathSeparator(target[0]) {
+			return fail(fmt.Errorf("working file link must be relative: %s", name))
+		}
+		if err := dst.Symlink(target, name); err != nil {
+			return fail(err)
+		}
+	}
 	for name, before := range observed {
 		if err = ctx.Err(); err != nil {
 			return fail(err)
@@ -82,6 +103,11 @@ func stageForkSnapshot(ctx context.Context, state, requestKey string, origin tas
 		after, e := src.Lstat(name)
 		if e != nil || !sameTaskFile(before, after) {
 			return fail(fmt.Errorf("working file changed while forking: %s", name))
+		}
+		if before.Mode()&os.ModeSymlink != 0 {
+			if _, err := dst.Stat(name); err != nil {
+				return fail(fmt.Errorf("working file link must resolve inside the copied workspace: %s", name))
+			}
 		}
 	}
 	encoded, err := json.Marshal(origin)
@@ -283,6 +309,9 @@ func copyTaskTree(ctx context.Context, src, dst *os.Root, name string, observed 
 		}
 	}
 	if !info.Mode().IsRegular() {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil // Installed and checked by stageForkSnapshot after the real tree.
+		}
 		return fmt.Errorf("unsupported working file: %s", name)
 	}
 	in, err := src.Open(name)
@@ -296,6 +325,9 @@ func copyTaskTree(ctx context.Context, src, dst *os.Root, name string, observed 
 	}
 	if !sameTaskFile(info, opened) {
 		return fmt.Errorf("working file changed while opening: %s", name)
+	}
+	if !singleForkFileLink(in, opened) {
+		return fmt.Errorf("working file must not be hard linked: %s", name)
 	}
 	out, err := dst.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600|info.Mode().Perm()&0100)
 	if err != nil {

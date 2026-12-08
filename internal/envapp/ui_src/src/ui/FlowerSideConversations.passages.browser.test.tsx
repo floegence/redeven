@@ -103,7 +103,7 @@ it('offers only destination-specific Ask actions inside the conversation', async
   expect(side.start).not.toHaveBeenCalled();
 });
 
-it('preserves the frozen first turn until a rejection identifies its passage or forbids creation', async () => {
+it('preserves the frozen first turn until a definitive rejection allows revision', async () => {
   const failure = (status: number, code: string, index?: number) => Object.assign(new Error('Start failed'), {status, code, data:{passage_index:index}});
   const start = vi.fn<SideConversationAdapter['start']>();
   const host = {...adapter(), sideConversations:{start, reading:reader, list:async()=>({threads:[]}), open:vi.fn(), send:vi.fn(), stop:vi.fn(), remove:vi.fn(), deleteFamily:vi.fn(), reviewDeletion:vi.fn()}};
@@ -139,6 +139,15 @@ it('preserves the frozen first turn until a rejection identifies its passage or 
   expect(revised.client_request_id).not.toBe(first.client_request_id);
   expect(revised.passages[0]?.reuse_snapshot).toBe(true);
   expect(field.readOnly).toBe(false);
+  const blocked = await rejectWith(failure(409,'SIDE_WORKING_FILES_NOT_PREPARED'));
+  expect(field.value).toBe('Keep this question');
+  expect(root.textContent).toContain(labels.threadList.sideFilesRejected);
+  expect(field.readOnly).toBe(false);
+  field.value = 'Revised after copy failure'; field.dispatchEvent(new Event('input',{bubbles:true}));
+  const retried = await rejectWith(failure(500,'SIDE_WORKING_FILES_NOT_PREPARED'));
+  expect(retried.client_request_id).not.toBe(blocked.client_request_id);
+  expect(retried.question).toBe(field.value);
+  expect(field.readOnly).toBe(true);
 });
 
 it('opens a text-only ordinary Ask and freezes repeated quotes for the exact child continuation', async () => {

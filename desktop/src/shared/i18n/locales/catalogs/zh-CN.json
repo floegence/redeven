@@ -1211,6 +1211,7 @@
       "sideContextSaved": "从父对话分出",
       "sideSourceChanged": "来源消息已更改。",
       "sideKeep": "保留原选段",
+      "sideFilesRejected": "消息未发送，草稿仍可编辑。请检查父对话的工作文件，然后重新发送。",
       "sideMore": "更多对话",
       "quotedText": "引用原文",
       "comment": "我的评论",

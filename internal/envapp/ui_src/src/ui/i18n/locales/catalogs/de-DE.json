@@ -6137,6 +6137,7 @@
       "sideContextSaved": "Vom Hauptgespräch abgezweigt",
       "sideSourceChanged": "Die ursprüngliche Nachricht hat sich geändert.",
       "sideKeep": "Gespeicherte Passage behalten",
+      "sideFilesRejected": "Nachricht nicht gesendet. Der Entwurf lässt sich weiterhin bearbeiten. Prüfe die Arbeitsdateien der übergeordneten Unterhaltung und sende die Nachricht erneut.",
       "sideMore": "Weitere Gespräche",
       "quotedText": "Zitat",
       "comment": "Dein Kommentar",

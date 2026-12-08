@@ -1701,6 +1701,8 @@ func writeAIUserTurnError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ai.ErrSideCreationDisabled):
 		response.ErrorCode = "SIDE_CREATION_DISABLED"
+	case errors.Is(err, ai.ErrSideWorkingFilesNotPrepared):
+		response.ErrorCode = "SIDE_WORKING_FILES_NOT_PREPARED"
 	case errors.Is(err, ai.ErrSidePassageChanged):
 		response.ErrorCode = "SIDE_PASSAGE_CHANGED"
 		var changed *ai.SidePassageChangedError
@@ -1749,6 +1751,7 @@ func aiThreadActionHTTPStatus(err error) int {
 		return http.StatusNotFound
 	case errors.Is(err, ai.ErrThreadWorkspaceUnavailable),
 		errors.Is(err, ai.ErrSideThreadsRequireConfirmation),
+		errors.Is(err, ai.ErrSideWorkingFilesNotPrepared),
 		errors.Is(err, ai.ErrSidePassageChanged),
 		errors.Is(err, ai.ErrPluginWorkspaceUnavailable),
 		errors.Is(err, flruntime.ErrRequestConflict),

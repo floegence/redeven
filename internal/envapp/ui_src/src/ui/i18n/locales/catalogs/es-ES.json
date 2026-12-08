@@ -6137,6 +6137,7 @@
       "sideContextSaved": "Derivada de la conversación principal",
       "sideSourceChanged": "El mensaje original ha cambiado.",
       "sideKeep": "Conservar el fragmento guardado",
+      "sideFilesRejected": "No se ha enviado el mensaje. Puedes seguir editando el borrador. Revisa los archivos de trabajo de la conversación principal y vuelve a enviarlo.",
       "sideMore": "Más conversaciones",
       "quotedText": "Texto citado",
       "comment": "Tu comentario",

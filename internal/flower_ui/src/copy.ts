@@ -119,6 +119,7 @@ export type FlowerThreadListCopy = Readonly<{
   sideContextSaved: string;
   sideSourceChanged: string;
   sideKeep: string;
+  sideFilesRejected: string;
   sideMore: string;
   quotedText: string;
   comment: string;
@@ -1631,6 +1632,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     sideContextSaved: 'Branched from the parent conversation',
     sideSourceChanged: 'The source message has changed.',
     sideKeep: 'Keep the saved passage',
+    sideFilesRejected: 'Message not sent. Your draft is still editable. Check the parent’s working files, then send again.',
     sideMore: 'More conversations',
     quotedText: 'Quoted passage',
     comment: 'Your comment',

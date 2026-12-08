@@ -34,6 +34,11 @@ func TestForkWorkingFilesAreIndependentAndReplayDoesNotOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := ForkThreadRequest{ClientRequestID: "working-files-fork", Title: "Fork"}
+	for name, target := range map[string]string{"LICENSE": "data.csv", "staged": "../staging"} {
+		if err := os.Symlink(target, filepath.Join(parent.Scratch, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fork, err := svc.ForkThreadWithOptions(t.Context(), meta, source.ThreadID, req)
 	if err != nil {
 		t.Fatal(err)
@@ -43,6 +48,12 @@ func TestForkWorkingFilesAreIndependentAndReplayDoesNotOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	data := filepath.Join(child.Scratch, "data.csv")
+	if got, err := os.Readlink(filepath.Join(child.Scratch, "LICENSE")); err != nil || got != "data.csv" {
+		t.Fatalf("file link: %q, %v", got, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(child.Scratch, "staged", "draft.txt")); err != nil || string(got) != "draft" {
+		t.Fatalf("directory link: %q, %v", got, err)
+	}
 	if got, err := os.ReadFile(data); err != nil || string(got) != "4,8,15" {
 		t.Fatalf("fork lost working data: %q %v", got, err)
 	}
@@ -87,6 +98,46 @@ func TestForkWorkingFilesAreIndependentAndReplayDoesNotOverwrite(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(filepath.Join(grandchild.Scratch, "data.csv")); string(got) != "child edit" {
 		t.Fatal("retry after cleanup damaged fork")
+	}
+}
+
+func TestForkWorkingFilesRejectUnrepresentableLinks(t *testing.T) {
+	state := t.TempDir()
+	space, err := prepareTaskFiles(state, "parent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ label, target string }{
+		{"dangling", "missing"}, {"cycle", "link"}, {"escape", "../.."},
+		{"provenance", "../" + taskForkSourceFile}, {"owner", "../" + threadWorkspaceOwnerFile},
+		{"hardlink", ""},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			link := filepath.Join(space.Scratch, "link")
+			if tc.target != "" {
+				err = os.Symlink(tc.target, link)
+			} else {
+				outside := filepath.Join(state, "outside")
+				if err := os.WriteFile(outside, []byte("private"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				err = os.Link(outside, link)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Remove(link) })
+			_, _, discard, err := stageForkTaskFiles(t.Context(), state, "parent", "request", "")
+			if discard != nil {
+				discard()
+			}
+			if err == nil {
+				t.Fatal("published invalid link")
+			}
+			if _, err := os.Lstat(filepath.Join(filepath.Dir(space.Root), forkTaskStagingName("parent", "request"))); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("stage not removed", err)
+			}
+		})
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 )
 
 var ErrSideCreationDisabled = errors.New("new side conversations are disabled")
+var ErrSideWorkingFilesNotPrepared = errors.New("side conversation not created: could not prepare working files")
 
 func (s *Service) sideCreationEnabled() bool {
 	s.mu.Lock()

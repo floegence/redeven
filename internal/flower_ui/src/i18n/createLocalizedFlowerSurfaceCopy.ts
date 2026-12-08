@@ -925,6 +925,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       sideContextSaved: t(i18n, k('threadList.sideContextSaved')),
       sideSourceChanged: t(i18n, k('threadList.sideSourceChanged')),
       sideKeep: t(i18n, k('threadList.sideKeep')),
+      sideFilesRejected: t(i18n, k('threadList.sideFilesRejected')),
       sideMore: t(i18n, k('threadList.sideMore')),
       quotedText: t(i18n, k('threadList.quotedText')),
       comment: t(i18n, k('threadList.comment')),

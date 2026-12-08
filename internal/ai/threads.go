@@ -1367,6 +1367,11 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		var discard func()
 		stagedRoot, staging, discard, err = stageForkSnapshot(ctxOrBackground(ctx), s.stateDir, clientRequestID, origin, source.WorkspaceReady)
 		if err != nil {
+			// The exact key was absent under the admission lock and Fork has not run.
+			// A later recovery/receipt failure must never release the frozen draft.
+			if req.sideThread {
+				return nil, fmt.Errorf("%w: %w", ErrSideWorkingFilesNotPrepared, err)
+			}
 			return nil, err
 		}
 		if req.sideThread {

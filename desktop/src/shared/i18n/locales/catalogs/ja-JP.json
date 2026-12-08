@@ -1211,6 +1211,7 @@
       "sideContextSaved": "元の会話から分岐",
       "sideSourceChanged": "元のメッセージが変更されました。",
       "sideKeep": "選択時の文章を使う",
+      "sideFilesRejected": "メッセージは送信されていません。下書きは編集できます。親の会話の作業ファイルを確認してから、もう一度送信してください。",
       "sideMore": "他の会話を表示",
       "quotedText": "引用文",
       "comment": "コメント",

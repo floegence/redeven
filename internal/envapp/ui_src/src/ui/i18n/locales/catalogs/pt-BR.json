@@ -6137,6 +6137,7 @@
       "sideContextSaved": "Criada a partir da conversa principal",
       "sideSourceChanged": "A mensagem original mudou.",
       "sideKeep": "Manter o trecho salvo",
+      "sideFilesRejected": "A mensagem não foi enviada. Você ainda pode editar o rascunho. Verifique os arquivos de trabalho da conversa principal e envie novamente.",
       "sideMore": "Mais conversas",
       "quotedText": "Trecho citado",
       "comment": "Seu comentário",

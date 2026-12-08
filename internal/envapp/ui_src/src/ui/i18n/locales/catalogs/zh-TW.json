@@ -6137,6 +6137,7 @@
       "sideContextSaved": "從父對話分支",
       "sideSourceChanged": "來源訊息已變更。",
       "sideKeep": "保留原選段落",
+      "sideFilesRejected": "訊息未送出，草稿仍可編輯。請檢查父對話的工作檔案，再重新傳送。",
       "sideMore": "更多對話",
       "quotedText": "引用原文",
       "comment": "我的註解",

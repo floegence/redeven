@@ -1211,6 +1211,7 @@
       "sideContextSaved": "Issue de la conversation principale",
       "sideSourceChanged": "Le message d’origine a changé.",
       "sideKeep": "Conserver le passage enregistré",
+      "sideFilesRejected": "Le message n’a pas été envoyé. Le brouillon reste modifiable. Vérifiez les fichiers de travail de la conversation parente, puis renvoyez le message.",
       "sideMore": "Plus de conversations",
       "quotedText": "Passage cité",
       "comment": "Votre commentaire",

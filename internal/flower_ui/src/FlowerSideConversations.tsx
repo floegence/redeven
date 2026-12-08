@@ -252,6 +252,11 @@ export function createFlowerSideConversations(options: {
       if (p.parent === options.parent() && options.adapter() === host) refreshList(n => n + 1);
     } catch (e) {
       if (dispatched && d.first && e && typeof e === 'object' && 'code' in e && 'status' in e) {
+        if (e.status === 409 && e.code === 'SIDE_WORKING_FILES_NOT_PREPARED') {
+          d.first = undefined;
+          if (current(p)) setProblem([copy().threadList.sideFilesRejected, e instanceof Error ? e.message : ''].filter(Boolean).join('\n'));
+          return;
+        }
         if (e.status === 403 && e.code === 'SIDE_CREATION_DISABLED') d.first = undefined;
         else if (e.status === 409 && e.code === 'SIDE_PASSAGE_CHANGED') {
           const data = 'data' in e ? e.data : undefined;
