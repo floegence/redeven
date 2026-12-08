@@ -21,6 +21,7 @@ type Props = Readonly<{
   renderToolPreview?: (preview: Accessor<ReadingToolPreview>) => JSX.Element;
   activeRows?: readonly ReadingDisplayNode[];
   mixedDraft?: boolean;
+  hasDraftWork?: boolean;
   draftApprovalIDs?: readonly string[];
   activeCounts?: (row: ReadingNode) => Pick<ReadingNode, 'tool_count' | 'failure_count'>;
   draftTail?: Readonly<{ parent: ReadingKey; previewIDs: readonly string[]; heading: (id: string) => JSX.Element; body: () => JSX.Element }>;
@@ -251,8 +252,17 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const lastActivity = () => activeTurn() && !expanded() ? members()?.at(-1) : undefined;
       const turnPreview = createMemo(() => { const last = lastActivity(); return last?.tool ? { ...last.tool, item_id: last.key.id } : last?.sequence_previews?.at(-1); });
       const thinkingPreview = () => lastActivity()?.item?.kind === 'thinking';
-      return <div ref={props.trackRow} data-flower-reading-node={id} data-flower-reading-activity={sequence ? '' : undefined} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
-        <Show when={!direct()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
+      const emptyProcess = createMemo(() => {
+        if (sequence) return false;
+        props.revision();
+        if (!props.document.automatic(key) || props.document.manuallyClosed(key)) return false;
+        if (failed() || currentFailure() || turn()?.outcome || turn()?.has_failure || counts().tool_count || counts().failure_count) return false;
+        const active = activeTurn();
+        if (active && (props.hasDraftWork || props.draftTail || active.status === 'waiting_approval' || active.status === 'waiting_user')) return false;
+        return members()?.length === 0 || props.document.loading(key) && !props.document.initialized(key);
+      });
+      return <div ref={props.trackRow} hidden={emptyProcess()} data-flower-reading-node={id} data-flower-reading-activity={sequence ? '' : undefined} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
+        <Show when={!direct() && !emptyProcess()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
             aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={hasSequencePreview() ? undefined : `${action()}: ${label()}`}
             onClick={event => toggle(event.currentTarget)}>

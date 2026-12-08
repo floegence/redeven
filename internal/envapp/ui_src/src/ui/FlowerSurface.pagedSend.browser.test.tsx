@@ -61,6 +61,7 @@ it.each([false, true])('keeps the visible paragraph stable through Enter and sho
     const request = submit.mock.calls[0][0];
     expect(request.submission_mode).toBe('steer');
     expect(root.querySelector('[data-flower-pending-message]')).not.toBeNull();
+    await nextPaint(); await nextPaint();
     if (reading) {
       const start = viewport.scrollTop;
       await (commands as unknown as { wheelScrollRegion(options: object): Promise<void> }).wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: -200, preserveScroll: true });
@@ -72,7 +73,8 @@ it.each([false, true])('keeps the visible paragraph stable through Enter and sho
     roots.push(publishedItem({ ...execution, id: `user:${request.client_request_id}`, kind: 'user', ordinal: 25, canonical_ordinal: 25, text: 'Hello' }),
       { ...execution, key: { kind: 'process', id: execution.turn_id }, revision: 1, created_at: started });
     await publish();
-    await waitFor(() => Boolean(root.querySelector('[data-flower-turn-header="new-turn"]')));
+    await waitFor(() => Boolean(root.querySelector('[data-flower-reading-node][data-flower-turn-id="new-turn"][hidden]')));
+    expect(root.querySelector('[data-flower-turn-header="new-turn"]')).toBeNull();
     await publish();
     const rendered = () => root.querySelector<HTMLElement>('[data-flower-message-id="short-answer"]');
     await waitFor(() => rendered()?.textContent?.includes(answer.text) === true);

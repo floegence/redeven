@@ -1775,6 +1775,9 @@ describe('completed turn process disclosure', () => {
     expect(parseFloat(getComputedStyle(button).borderTopWidth)).toBe(0);
     expect(getComputedStyle(button).boxShadow).toBe('none');
     expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(32);
+    const header = button.closest<HTMLElement>('.flower-turn-summary')!;
+    expect(getComputedStyle(header).borderBottomWidth).toBe('0px');
+    expect(header.getBoundingClientRect().height).toBe(button.getBoundingClientRect().height);
     const final = message(root, 'final-a');
     button.focus();
     await userEvent.keyboard('{Enter}');

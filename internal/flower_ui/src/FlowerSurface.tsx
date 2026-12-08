@@ -4301,6 +4301,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const threadMatchesSurface = (thread: FlowerThreadSnapshot) => !thread.tessiven_canvas_id
     || thread.tessiven_canvas_id === props.embeddedConversation?.tessivenCanvasID;
 
+  const settlingReplyScroll = (threadID: string, runID: string | undefined, facts?: Pick<FlowerRuntimeCurrentView, 'activity' | 'last_outcome'>) => {
+    if (!runID || facts?.activity !== 'idle' || facts.last_outcome !== 'completed') return;
+    const previous = threadCache().views.get(threadID)?.thread ?? threadCache().summaries.get(threadID);
+    if (previous?.status !== 'running' || previous.current_execution?.run_id !== runID) return;
+    if (threadID === selectedThreadID()) return transcriptScroll;
+    if (threadID === activeSubagentID()) return subagentDetailScroll;
+  };
+
   const receiveThreadDetail = (
     candidate: ThreadView,
     source: ThreadDetailSource,
@@ -4322,8 +4330,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     const previous = threadCache().views.get(threadID)?.thread
       ?? threadCache().summaries.get(threadID);
-    const settlingReply = current?.activity === 'idle' && current.last_outcome === 'completed'
-      && previous?.status === 'running' && previous.current_execution?.run_id === current.run_id;
+    const settlingScroll = settlingReplyScroll(threadID, current?.run_id, current);
     const commitReadingGaps = prepareReadingGaps(threadID, current);
     const readingScroll = observation?.slot === 'child' ? subagentDetailScroll : transcriptScroll;
     if (observation && current?.window) readingScroll.preserveLayoutAnchor();
@@ -4355,10 +4362,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       settingsState,
     } = result;
     if (runtimeState === 'accepted') {
-      if (settlingReply) {
-        if (threadID === selectedThreadID()) transcriptScroll.preserveReplyPosition();
-        else if (threadID === activeSubagentID()) subagentDetailScroll.preserveReplyPosition();
-      }
+      settlingScroll?.preserveReplyPosition();
       const page = current?.window?.opening_page;
       const edge = current?.items?.[0];
       const anchor = edge && result.cache.runtimeItem(threadID, edge.id);
@@ -6449,6 +6453,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const update = envelope.update ?? envelope.subagent_update;
     if (update && !retiredThreadIDs.has(update.thread_id)) {
       batch(() => {
+        const settlingScroll = settlingReplyScroll(update.thread_id, update.run_id, update.facts);
         const received = threadCache().receiveUpdate(update, { observation: envelope.reading_revision !== undefined ? readingObservation(childReading, envelope.reading_revision) : undefined });
         const observation = received.observation ?? {
           ...update.facts, thread_id: update.thread_id, turn_id: update.turn_id, run_id: update.run_id, view_version: update.view_version,
@@ -6457,6 +6462,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           turns: update.turns?.value ?? [], goal: update.goal?.value ?? undefined,
         };
         if (received.accepted) {
+          settlingScroll?.preserveReplyPosition();
           observeReading(childReading, update.thread_id, update.reading_leaf, !restoring);
           if (update.reading_changed) refreshReadingObservation(update.thread_id, childReading, false);
           recordTimelineReceipt(update.thread_id, !restoring);
@@ -14695,6 +14701,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </FlowerKeyedList>;
     };
     const remainingTail = createMemo(() => tail().slice(projection()?.entries.length ?? 0));
+    const hasDraftWork = createMemo(() => {
+      const process = activeProcess();
+      if (!process) return false;
+      return remainingTail().some(entry => {
+        if (entry.type === 'parent_event') return entry.event.parent_turn_id === process.turn_id;
+        if (entry.type === 'context_compaction') {
+          const compaction = entry.decoration.compaction;
+          return compaction.turn_id === process.turn_id && (!compaction.run_id || compaction.run_id === process.run_id);
+        }
+        if (entry.type !== 'message' || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) return false;
+        return entry.blocks.some(block => block.type === 'tool_preview' || block.type === 'activity' || block.type === 'input_response'
+          || block.type === 'content' && block.block_type === 'thinking');
+      });
+    });
     const mixedDraft = createMemo(() => {
       const process = activeProcess();
       return Boolean(process && remainingTail().some(entry => entry.type === 'message' && entry.message.turn_id === process.turn_id && entry.message.run_id === process.run_id
@@ -14799,7 +14819,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           const current = projection();
           if (current?.entries.length) return { parent: current.parent, previewIDs: [...draftHeadings().keys()], heading: draftHeading, body: draftBody };
         });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} activeRows={projection()?.rows} activeCounts={activeCounts} mixedDraft={mixedDraft()} draftApprovalIDs={draftApprovalIDs()} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} activeRows={projection()?.rows} activeCounts={activeCounts} mixedDraft={mixedDraft()} hasDraftWork={hasDraftWork()} draftApprovalIDs={draftApprovalIDs()} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <FlowerTurnTimeline entries={unpublishedTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
