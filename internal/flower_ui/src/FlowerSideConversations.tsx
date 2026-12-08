@@ -10,7 +10,7 @@ import { FlowerReplyOutcome, FlowerTurnError } from './FlowerTurnError';
 import { FlowerFailureRetry } from './FlowerInlineFailure';
 import { hasVisibleFlowerText } from './authoredText';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
-import { createFlowerComposerAutosizeController } from './composer/createFlowerComposerAutosizeController';
+import { composerQueueShortcut, FlowerComposerTextarea, submitComposerOnEnter } from './composer/FlowerComposerTextarea';
 import { createFlowerScrollTailController } from './flowerScrollTail';
 import { transcriptPassage } from './chat/transcriptPassage';
 import { FlowerContextMenu } from './FlowerContextMenu';
@@ -228,7 +228,7 @@ export function createFlowerSideConversations(options: {
     editor.passages = sent.passages; editor.changed = sent.changed;
     submissions.delete(key); changed();
   };
-  const submit = async (retry = false) => {
+  const submit = async (retry = false, submissionMode: 'steer' | 'queue' = 'steer') => {
     const p = place(), host = options.adapter(), api = host.sideConversations;
     if (!p || !current(p) || p.child === null || !api || host.canMutate === false) return;
     const key = draftKey(p), authoring = draftFor(p), previous = submissions.get(key);
@@ -294,7 +294,7 @@ export function createFlowerSideConversations(options: {
           setAdmitted([{key, text:d.first.question}]);
         }
       } else {
-        d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: nonce, ...(d.scope ? {staging_scope_id:d.scope.staging_scope_id} : {}), input: {text: flowerDraftPrompt(d.question,d.quotes), context_action:flowerDraftContextAction(d.quotes,copy().chat.titleFallback), ...(ids.length ? {attachments:ids.map(attachment_id => ({attachment_id}))} : {})} };
+        d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: nonce, submission_mode: submissionMode, ...(d.scope ? {staging_scope_id:d.scope.staging_scope_id} : {}), input: {text: flowerDraftPrompt(d.question,d.quotes), context_action:flowerDraftContextAction(d.quotes,copy().chat.titleFallback), ...(ids.length ? {attachments:ids.map(attachment_id => ({attachment_id}))} : {})} };
         if (!valid()) return;
         dispatched = true;
         await api.send(p.parent, p.child, d.next, d.scope);
@@ -436,14 +436,13 @@ export function createFlowerSideConversations(options: {
         </div>}</For>
         <Show when={incoming()}>{s => <div class="flower-side-notice"><blockquote>{s().text}</blockquote><Button size="sm" disabled={editLocked()} onClick={() => {const d=draft(); if(d){d.passages=[...d.passages,s()]; changed(); setIncoming(undefined);}}}>{copy().threadList.addToDraft}</Button> <Button size="sm" variant="ghost" onClick={()=>setIncoming(undefined)}>{copy().threadList.cancel}</Button></div>}</Show>
         <FlowerComposerEntry>
-        <textarea ref={el => {
+        <FlowerComposerTextarea bindEditor={el => {
           textarea = el;
-          const autosize = createFlowerComposerAutosizeController(el);
-          createEffect(() => { draft()?.question; autosize.schedule(); });
-          onCleanup(() => { autosize.dispose(); if (textarea === el) textarea = undefined; });
-        }} class="w-full flower-body-copy leading-6 text-foreground placeholder:text-muted-foreground" rows={1} placeholder={copy().chat.placeholder} aria-label={copy().chat.placeholder} readOnly={editLocked()} value={draft()?.question || ''}
+          onCleanup(() => { if (textarea === el) textarea = undefined; });
+        }} rows={1} placeholder={place()?.child ? copy().chat.composerPlaceholder(composerQueueShortcut()) : copy().chat.placeholder}
+          aria-label={copy().chat.placeholder} readOnly={editLocked()} value={draft()?.question || ''}
           onInput={e => {const d=draft();if(d && !editLocked()){d.question=e.currentTarget.value; changed();}}}
-          onKeyDown={e => {if(e.key==='Enter' && !e.isComposing && !e.shiftKey && !e.repeat){e.preventDefault();void submit();}}}/>
+          onEditorKeyDown={event => submitComposerOnEnter(event, mode => void submit(false, mode))} />
         </FlowerComposerEntry>
         <FlowerComposerFooter><div class="flower-model-stack"><Show when={options.adapter().sideConversations?.attachments && options.adapter().canMutate !== false}>
           <input type="file" multiple hidden ref={el => fileInput = el} onChange={e => {const d=draft(); if (d && !editLocked()) {d.files=[...d.files,...Array.from(e.currentTarget.files ?? [])]; changed();} e.currentTarget.value='';}}/>

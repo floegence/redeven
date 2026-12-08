@@ -10,7 +10,7 @@ export type FrozenSideTurn = SideFirstInput & Readonly<{ client_request_id: stri
 export type SideTurnReceipt = Readonly<{ parent_id: string; child_id: string; first_turn_ack: {
   client_request_id: string; kind: 'start' | 'queued'; turn_id?: string; run_id?: string;
 } }>;
-export type SideFollowUp = Readonly<{ client_request_id: string; storage_generation: string; staging_scope_id?: string; input: {text: string; context_action?: import('./contextActionWire').ContextActionEnvelope; attachments?: readonly {attachment_id: string}[]} }>;
+export type SideFollowUp = Readonly<{ client_request_id: string; storage_generation: string; submission_mode?: 'steer' | 'queue'; staging_scope_id?: string; input: {text: string; context_action?: import('./contextActionWire').ContextActionEnvelope; attachments?: readonly {attachment_id: string}[]} }>;
 export type SideAttachmentHost = Required<Pick<FlowerSurfaceAdapter, 'loadAttachmentCapability' | 'createAttachmentStagingScope' | 'uploadAttachment' | 'releaseAttachmentStagingScope'>>;
 
 // The public first-send receipt covers a fork and a send. Published user

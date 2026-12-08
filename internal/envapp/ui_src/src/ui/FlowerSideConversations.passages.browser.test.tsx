@@ -263,6 +263,35 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   return root;
 }
 
+it('uses the conversation keyboard for composition, steering and explicit queueing', async () => {
+  const child = thread({thread_id: 'keyboard-child'});
+  const send = vi.fn<SideConversationAdapter['send']>(async () => {});
+  const root = mountPrivateReader(child, [messageNode('answer', 'Ready')], reader(), { send });
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  await waitFor(() => !!root.querySelector('[data-flower-reading-item="answer"]'));
+  const field = root.querySelector('textarea')!;
+  const fill = (text: string) => { field.value = text; field.dispatchEvent(new Event('input', {bubbles: true})); };
+  const enter = (modifiers: KeyboardEventInit = {}) => field.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Enter', bubbles: true, cancelable: true, ...modifiers,
+  }));
+  fill('Harbor');
+  field.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
+  enter();
+  field.dispatchEvent(new CompositionEvent('compositionend', {bubbles: true}));
+  enter({keyCode: 229}); enter({isComposing: true}); enter({shiftKey: true});
+  expect(field.value).toBe('Harbor');
+  expect(send).not.toHaveBeenCalled();
+  enter(); await waitFor(() => send.mock.calls.length === 1);
+  fill('Next'); enter({ctrlKey: true}); await waitFor(() => send.mock.calls.length === 2);
+  fill('Click'); await userEvent.click(root.querySelector('.flower-composer-submit')!);
+  expect(send.mock.calls.map(([parent, id, command]) => [parent, id, command.input.text, command])).toMatchObject([
+    ['parent', child.thread_id, 'Harbor', {submission_mode: 'steer'}],
+    ['parent', child.thread_id, 'Next', {submission_mode: 'queue'}],
+    ['parent', child.thread_id, 'Click', {submission_mode: 'steer'}],
+  ]);
+});
+
 it('lets a published private follow-up confirm delivery before a late transport error', async () => {
   const child = thread({thread_id: 'published-follow-up'});
   const answer = messageNode('answer', 'Ready');

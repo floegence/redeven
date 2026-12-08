@@ -318,9 +318,9 @@ import {
   type FlowerPageContextSnapshot,
 } from './composer/createFlowerComposerDraftCoordinator';
 import {
-  createFlowerComposerAutosizeController,
   type FlowerComposerAutosizeController,
 } from './composer/createFlowerComposerAutosizeController';
+import { composerQueueShortcut, FlowerComposerTextarea, submitComposerOnEnter } from './composer/FlowerComposerTextarea';
 import {
   createFlowerComposerReferenceIndex,
   normalizeFlowerComposerReferencePath,
@@ -9261,10 +9261,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         : copy().chat.commandUnknown(command.command));
       return;
     }
-    if (shouldSubmitOnEnterKeydown(event)) {
-      event.preventDefault();
-      void submitChat({ submissionMode: event.metaKey || event.ctrlKey ? 'queue' : 'steer' });
-    }
+    submitComposerOnEnter(event, submissionMode => void submitChat({ submissionMode }));
   };
 
   const runErrorActionLabel = (code: string): string => {
@@ -10702,7 +10699,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || chatCopyValue('inputRequestComposerPlaceholder', 'Reply to continue this conversation.');
   });
   const composerPlaceholder = createMemo(() => composerContextPlaceholder()
-    ?? copy().chat.composerPlaceholder(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter' : 'Ctrl+Enter'));
+    ?? copy().chat.composerPlaceholder(composerQueueShortcut()));
 
   const composerTextareaReadOnly = createMemo(() => (
     composerTakingBackQueuedTurn() || composerReferenceMutationCount() > 0
@@ -15875,16 +15872,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     <Show
       when={activeInputQuestionIsSecret()}
       fallback={(
-        <textarea
-          ref={(el) => {
+        <FlowerComposerTextarea
+          bindEditor={(el, autosize) => {
             composerRef = el;
             composerAutosizeController?.dispose();
-            const autosize = createFlowerComposerAutosizeController(el);
             composerAutosizeController = autosize;
             if (companionCollapsed()) autosize.suspend();
-            onCleanup(() => { autosize.dispose(); });
           }}
-          class="w-full flower-body-copy leading-6 text-foreground placeholder:text-muted-foreground"
           placeholder={composerPlaceholder()}
           data-flower-shortcut-hint={composerContextPlaceholder() === undefined ? '' : undefined}
           value={composerTextValue()}
@@ -15942,7 +15936,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             setComposerReferenceDismissedSignature('');
             composerAutosizeController?.schedule();
           }}
-          onKeyDown={handleComposerKeyDown}
+          onEditorKeyDown={handleComposerKeyDown}
         />
       )}
     >
