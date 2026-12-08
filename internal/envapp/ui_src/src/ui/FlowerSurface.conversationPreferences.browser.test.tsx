@@ -69,15 +69,25 @@ function newChat(surface: HTMLElement) {
 beforeEach(async () => { await page.viewport(1280, 900); });
 
 describe('Flower personal new-conversation preferences', () => {
-  it('keeps same-directory drafts distinct through blank navigation and confirmed discard', async () => {
+  it('offers a single New chat action and manages existing drafts separately', async () => {
     const f = fixture();
     const surface = renderSurfaceWithDraftCoordinator(f.base, f.drafts);
     const editor = () => surface.querySelector<HTMLTextAreaElement>('textarea')!;
-    const menu = () => surface.querySelector<HTMLButtonElement>('button[aria-label="Unsent drafts"]')!.click();
-    const action = async (name: string) => { menu(); await userEvent.click(page.getByRole('menuitem', { name, exact: true })); };
+    const menu = () => page.getByRole('button', { name: 'Unsent drafts' });
+    const action = async (name: string) => { await userEvent.click(menu()); await userEvent.click(page.getByRole('menuitem', { name, exact: true })); };
     await waitFor(() => modelControl(surface)?.textContent?.includes('gpt-5.2') === true);
+    expect(menu().query()).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: 'New chat', exact: true }));
+    expect(editor().value).toBe('');
     await userEvent.fill(editor(), 'Keep me');
-    await action('Start a blank draft'); newChat(surface);
+    expect(menu().element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      page.getByRole('button', { name: 'New chat', exact: true }).element().getBoundingClientRect().bottom,
+    );
+    await userEvent.click(menu());
+    expect(page.getByRole('menuitem', { name: 'Start a blank draft' }).query()).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(page.getByRole('radio', { name: DEFAULT_FLOWER_SURFACE_COPY.threadList.viewByDirectory }));
+    await userEvent.click(surface.querySelector<HTMLButtonElement>('[data-flower-directory-header="/project-b"] .flower-directory-new')!);
     expect(editor().value).toBe('');
     await userEvent.fill(editor(), 'Discard me');
     await action('Discard draft'); await userEvent.keyboard('{Escape}');
@@ -275,8 +285,10 @@ describe('Flower personal new-conversation preferences', () => {
     expect(restored.querySelector('.flower-working-directory-select')?.getAttribute('aria-label')).toContain('/project-a');
     newChat(restored);
     expect(restored.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Keep editing A');
-    restored.querySelector<HTMLButtonElement>('button[aria-label="Unsent drafts"]')!.click();
-    await userEvent.click(page.getByRole('menuitem', { name: 'Start a blank draft' }));
+    await userEvent.click(restored.querySelector<HTMLButtonElement>('.flower-composer-submit')!);
+    await waitFor(() => launch.mock.calls.length === 1 && f.drafts.unsentOrdinaryScopes().size === 0);
+    expect(launch.mock.calls[0][0]).toMatchObject({ model_id: modelA, working_dir: '/project-a' });
+    newChat(restored);
     await waitFor(() => reasoningControl(restored)?.textContent?.includes('Off') === true);
     expect(modelControl(restored)?.textContent).toContain('gpt-5.2-pro');
     expect(restored.querySelector('.flower-working-directory-select')?.getAttribute('aria-label')).toContain('/project-c');
@@ -284,8 +296,8 @@ describe('Flower personal new-conversation preferences', () => {
     const submit = restored.querySelector<HTMLButtonElement>('.flower-composer-submit')!;
     await waitFor(() => !submit.disabled);
     submit.click();
-    await waitFor(() => launch.mock.calls.length === 1);
-    expect(launch.mock.calls[0][0]).toMatchObject({ model_id: modelB, working_dir: '/project-c' });
+    await waitFor(() => launch.mock.calls.length === 2);
+    expect(launch.mock.calls[1][0]).toMatchObject({ model_id: modelB, working_dir: '/project-c' });
   });
 
   it('preserves unavailable inherited reasoning in the frozen admission request instead of silently dropping it', async () => {

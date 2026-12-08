@@ -8017,7 +8017,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     updateComposerSessionDraft(pendingDraftKey(), draft => ({ ...draft, workingDirDraft: path }));
   };
 
-  const [draftMenu, setDraftMenu] = createSignal<HTMLButtonElement>();
   const [discardCandidate, setDiscardCandidate] = createSignal<FlowerComposerDraftSnapshot>();
   const draftSummary = (value: FlowerComposerDraftValue) => value.text.trim().split(/\r?\n/, 1)[0]?.slice(0, 100)
     || value.attachments[0]?.name || value.references.find(ref => ref.kind !== 'page_context')?.label || value.goal_command?.text || copy().chat.newChat;
@@ -16880,6 +16879,27 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   );
 
+  const UnsentDraftsMenu = () => {
+    const [draftMenu, setDraftMenu] = createSignal<HTMLButtonElement>();
+    return <>
+      <button type="button" class="flower-sidebar-secondary-button" aria-haspopup="menu" aria-expanded={Boolean(draftMenu())}
+        disabled={surfaceWarmupActive()} onClick={event => setDraftMenu(event.currentTarget)}>
+        <Pencil class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{copy().chat.unsentDrafts}</span><ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+      <Show when={draftMenu()}>{anchor => <FlowerContextMenu x={anchor().getBoundingClientRect().left} y={anchor().getBoundingClientRect().bottom}
+        label={copy().chat.unsentDrafts} resolveRestore={anchor} onClose={restore => { const node = anchor(); setDraftMenu(undefined); if (restore !== false) node.focus(); }}>
+        <For each={ordinaryFlowerDrafts(draftCoordinator)}>{item => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
+          setDraftMenu(undefined); if (hasOrdinaryFlowerDraft(draftCoordinator.read(item.scope_id).value)) openOrdinaryDraft(item.scope_id);
+        }}><span class="flower-draft-menu-summary">{draftDirectory(item.value) || copy().chat.scratchWorkspace}: {draftSummary(item.value)}</span></button>}</For>
+        <Show when={!selectedThreadID() && hasOrdinaryFlowerDraft(reactiveDraftSnapshotFor(currentComposerSessionKey()).value)}>
+          <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={draftBusy(currentComposerSessionKey())} onClick={() => {
+            setDraftMenu(undefined); setDiscardCandidate(draftCoordinator.read(currentComposerSessionKey()));
+          }}>{copy().chat.goalDiscardDraft}</button>
+        </Show>
+      </FlowerContextMenu>}</Show>
+    </>;
+  };
+
   const ThreadRail = createRetainedContent(() => (
       <aside class="flower-component-thread-rail" aria-label={copy().chat.conversationsAria}
         inert={settingsDialogPresent() || (navigationOverlay() && !threadNavigationOpen())}
@@ -16900,7 +16920,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <ChevronDown class="h-4 w-4" />
           </button>
           {props.sidebarLeadingAction}
-          <div class="flower-new-chat-actions">
           <button
             type="button"
             class="flower-new-chat-button"
@@ -16912,17 +16931,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <Plus class="h-4 w-4 shrink-0" />
             <span class="flower-new-chat-label">{copy().chat.newChat}</span>
           </button>
-          <Show when={!props.embeddedConversation && !props.islandOverlay}>
-            <button type="button" class="flower-header-icon-button" aria-haspopup="menu" aria-expanded={Boolean(draftMenu())}
-              aria-label={copy().chat.unsentDrafts} title={copy().chat.unsentDrafts} disabled={surfaceWarmupActive()}
-              onClick={event => setDraftMenu(event.currentTarget)}><ChevronDown class="h-4 w-4" /></button>
-          </Show>
-          </div>
           <Show when={props.adapter.extensions}>
-            <button type="button" class="flower-sidebar-extensions-button" aria-current={sidePanel() === 'extensions' ? 'page' : undefined}
+            <button type="button" class="flower-sidebar-secondary-button flower-sidebar-extensions-button" aria-current={sidePanel() === 'extensions' ? 'page' : undefined}
               onClick={() => { if (settingsHost) { settingsHost.open({ section: 'extensions' }); return; } setExtensionsOpened(true); setSidePanel('extensions'); setThreadNavigationOpen(false); }}>
               <Zap class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{copy().extensions.t('title')}</span><ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
             </button>
+          </Show>
+          <Show when={!props.embeddedConversation && !props.islandOverlay && draftCoordinator.unsentOrdinaryScopes().size > 0}>
+            <UnsentDraftsMenu />
           </Show>
         </div>
         <FlowerThreadList
@@ -17143,19 +17159,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </DialogPlacementProvider>
       </Show>
       </Show>
-      <Show when={draftMenu()}>{anchor => <FlowerContextMenu x={anchor().getBoundingClientRect().left} y={anchor().getBoundingClientRect().bottom}
-        label={copy().chat.unsentDrafts} resolveRestore={anchor} onClose={restore => { const node = anchor(); setDraftMenu(undefined); if (restore !== false) node.focus(); }}>
-        <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => { setDraftMenu(undefined); openOrdinaryDraft(freshOrdinaryKey()); }}>
-          <Plus class="h-4 w-4" />{copy().chat.blankDraft}</button>
-        <For each={ordinaryFlowerDrafts(draftCoordinator)}>{item => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
-          setDraftMenu(undefined); if (hasOrdinaryFlowerDraft(draftCoordinator.read(item.scope_id).value)) openOrdinaryDraft(item.scope_id);
-        }}><span class="flower-draft-menu-summary">{draftDirectory(item.value) || copy().chat.scratchWorkspace}: {draftSummary(item.value)}</span></button>}</For>
-        <Show when={!selectedThreadID() && hasOrdinaryFlowerDraft(reactiveDraftSnapshotFor(currentComposerSessionKey()).value)}>
-          <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={draftBusy(currentComposerSessionKey())} onClick={() => {
-            setDraftMenu(undefined); setDiscardCandidate(draftCoordinator.read(currentComposerSessionKey()));
-          }}>{copy().chat.goalDiscardDraft}</button>
-        </Show>
-      </FlowerContextMenu>}</Show>
       <ConfirmDialog open={Boolean(discardCandidate())} onOpenChange={open => { if (!open) setDiscardCandidate(undefined); }}
         variant="destructive" title={copy().chat.goalDiscardDraft} confirmText={copy().chat.goalDiscardDraft} onConfirm={confirmDiscardDraft}>
         <Show when={discardCandidate()}>{target => <p>{draftSummary(target().value)}</p>}</Show>

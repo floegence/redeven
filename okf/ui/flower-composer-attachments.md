@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower composer attachments
 tags: [ui, flower, attachments, composer, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ All file types may be staged regardless of model or preview support. Enforce upl
 
 Visible text, a selected attachment or an explicit reference admits an ordinary message. Whitespace, controls and default-ignorable characters alone keep the draft editable. Validation preserves authored text and runs before long-text conversion.
 
-Ordinary New resumes the last edited unsent draft. Directory New resumes a matching draft. Changing the editor directory retargets the same draft without moving attachments. The draft menu opens a separate blank draft, lists coexisting drafts, or confirms discard. Draft identity, upload authority, submission identity and navigation selection are independent. Queued and canonical user messages preserve authored line breaks.
+Ordinary New resumes the last edited unsent draft. Directory New resumes a matching draft. Changing the editor directory retargets the same draft without moving attachments. New chat is a single button. A separate Unsent drafts action appears only when ordinary drafts exist. It restores a selected draft or asks for confirmation before discarding the current draft. Draft identity, upload authority, submission identity and navigation selection are independent. Queued and canonical user messages preserve authored line breaks.
 
 One Shell coordinator spans Activity/Workbench; Desktop scopes by connection. A surface binds its transport to the conversation controller. Detach leaves other writable bindings intact; losing the last pauses uploads with bytes retained until writable again unless Runtime suspended. Distinguish preparation, capacity wait, pause, transfer and failure; diagnostics omit names/content/credentials. Click, Enter and queue require complete ready set; failure consumes nothing. Only explicit submission sends text and all selected IDs. Unknown admission keeps request identity.
 

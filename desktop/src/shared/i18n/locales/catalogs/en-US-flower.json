@@ -855,7 +855,6 @@
     "goalUpdated": "The current goal has changed",
     "goalMissing": "There is no current goal.",
     "unsentDrafts": "Unsent drafts",
-    "blankDraft": "Start a blank draft",
     "goalDiscardDraft": "Discard draft",
     "goalContinueEditing": "Continue editing",
     "goalViewCurrent": "View current goal",

@@ -207,14 +207,19 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     previews: [], targets: [], sends: [], providerRequests };
   try {
     await page.addInitScript(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
+    if (qualifyDrafts && !bundle) await page.addInitScript(() => {
+      localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+      localStorage.setItem('redeven-envapp:env_local-activity-navigation', JSON.stringify({
+        version: 1, target: { kind: 'builtin', page: 'ai' }, recentBuiltins: ['ai'],
+      }));
+    });
     if (!bundle) await page.goto(startup.local_ui_url);
     await page.getByRole('tab', { name: 'Activity', exact: true }).click();
     if (qualifyDrafts) {
-      await page.locator('[data-floe-shell-slot="activity-bar"] [data-floe-rail-icon="flower"]').locator('xpath=ancestor::button[1]').click();
-      const product = page.locator('#redeven-activity-flower-product');
+      if (bundle) await page.getByRole('button', { name: 'Flower', exact: true }).click();
+      const product = page.locator('[data-activity-flower-full-page-host] #redeven-activity-flower-product');
       const editor = product.locator('.flower-composer textarea');
       const fresh = () => product.locator('.flower-new-chat-button').click();
-      const menu = () => product.getByRole('button', { name: 'Unsent drafts', exact: true }).click();
       const select = async id => {
         await product.locator(`[data-thread-id="${id}"] button`).first().click();
         await product.locator(`[data-flower-selected-thread-id="${id}"]`).waitFor();
@@ -228,6 +233,15 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
         return product.locator('[data-flower-selected-thread-id]').getAttribute('data-flower-selected-thread-id');
       };
       const threads = [];
+      await fresh();
+      assert.equal(await product.getByRole('button', { name: 'New chat', exact: true }).count(), 1);
+      assert.equal(await product.locator('.flower-sidebar-actions [aria-haspopup="menu"]').count(), 0);
+      await product.locator('.flower-working-directory-select').click();
+      const picker = page.getByRole('dialog');
+      const home = picker.getByRole('tab', { name: 'Home', exact: true });
+      if (await home.count()) await home.click();
+      await picker.getByRole('textbox', { name: 'Directory path' }).fill(directory);
+      await picker.getByRole('button', { name: 'Select', exact: true }).click();
       for (let i = 0; i < 2; i++) {
         await fresh(); const seed = `Existing conversation ${i}`;
         await editor.fill(seed); threads.push(await send(seed, []));
@@ -235,8 +249,14 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
       const drafts = [];
       for (let i = 0; i < 4; i++) {
         if (i < 2) await select(threads[i]);
-        else if (i === 2) await fresh();
-        else { await menu(); await page.getByRole('menuitem', { name: 'Start a blank draft' }).click(); }
+        else if (i === 2) {
+          await fresh();
+          assert.equal(await product.getByRole('button', { name: 'Unsent drafts' }).count(), 0);
+          await product.getByRole('button', { name: 'Clear working directory' }).click();
+        } else {
+          await product.getByRole('radio', { name: 'Directory', exact: true }).click();
+          await product.locator(`[data-flower-directory-header="${directory}"] .flower-directory-new`).click();
+        }
         const prompt = `Draft image ${i}\nSecond line ${i}`;
         const png = new PNG({ width: 24, height: 24 });
         for (let pixel = 0; pixel < png.data.length; pixel += 4) png.data.set([i * 70, 180, 40, 255], pixel);

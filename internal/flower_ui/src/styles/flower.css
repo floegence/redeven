@@ -1321,7 +1321,6 @@
   color: color-mix(in srgb, var(--primary) 68%, var(--flower-thread-rail-foreground) 32%);
 }
 
-.flower-new-chat-actions { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; gap: 0.125rem; }
 .flower-draft-menu-summary { max-width: min(24rem, 70vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .flower-new-chat-button:hover,
@@ -12696,9 +12695,9 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-message-image, .flower-message-file[data-image-fallback] { aspect-ratio: 16 / 9; }
 
 .flower-sidebar-actions { flex-wrap: wrap; }
-.flower-sidebar-extensions-button { flex: 0 0 100%; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-height: 34px; border-radius: 7px; font-size: 12px; color: var(--flower-thread-rail-muted); cursor: pointer; text-align: left; }
-.flower-sidebar-extensions-button > svg:last-child { margin-left: auto; opacity: .55; }
-.flower-sidebar-extensions-button:hover, .flower-sidebar-extensions-button[aria-current='page'] { color: var(--flower-thread-rail-foreground); background: var(--flower-thread-rail-accent); }
+.flower-sidebar-secondary-button { order: 4; flex: 0 0 100%; width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-height: 34px; border-radius: 7px; font-size: 12px; color: var(--flower-thread-rail-muted); cursor: pointer; text-align: left; }
+.flower-sidebar-secondary-button > svg:last-child { margin-left: auto; opacity: .55; }
+.flower-sidebar-secondary-button:hover, .flower-sidebar-secondary-button[aria-current='page'] { color: var(--flower-thread-rail-foreground); background: var(--flower-thread-rail-accent); }
 
 .flower-error-details {
   margin-top: 0.375rem;

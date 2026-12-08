@@ -972,7 +972,6 @@ export type FlowerSurfaceCopy = Readonly<{
     entryLabel: string;
     newChat: string;
     unsentDrafts: string;
-    blankDraft: string;
     scratchWorkspace: string;
     useScratchWorkspace: string;
     workingDirPickerHomeLabel: string;
@@ -1597,7 +1596,6 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     entryLabel: 'Flower',
     newChat: 'New chat',
     unsentDrafts: 'Unsent drafts',
-    blankDraft: 'Start a blank draft',
     scratchWorkspace: 'None selected',
     useScratchWorkspace: 'Clear working directory',
     workingDirPickerHomeLabel: 'Home',

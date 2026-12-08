@@ -22234,7 +22234,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-24",
+        "reviewed_at": "2026-12-08",
         "tags": [
           "accessibility",
           "attachments",
@@ -22245,15 +22245,15 @@
         "title": "Flower composer attachments",
         "type": "UI Contract"
       },
-      "body_length": 3491,
+      "body_length": 3593,
       "summary": "One Flower controller owns attachment select/paste/drop/retry/remove/preview/send. The chat toolbar always retains its leftmost Plus attachment button. Thread-detail loads, model-capability refreshes and temporary editing restrictions disable it without removing its DOM node or shifting the toolbar.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Enable attachment selection when editable transport and capability are ready; otherwise keep the same disabled Plus. Scope drafts/staging per conversation. Convert text above 50,000 Unicode code points only after successful staging. Retain selected local bytes while loading. Invalid Unicode, drift, quota or pre-capture failure preserves input. Once captured, outbox owns exact recovery; never overwrite newer edits, invent an attachment-only prompt or send on restore.\n\nAll file types may be staged regardless of model or preview support. Enforce upload limits/transport readiness; model changes do not restage. Do not poll models or reject staged files by modality. Present canonical opaque bytes in both carriers; provide native content when supported, otherwise an honest manifest.\n\n## Connection-local editing\n\nVisible text, a selected attachment or an explicit reference admits an ordinary message. Whitespace, controls and default-ignorable characters alone keep the draft editable. Validation preserves authored text and runs before long-text conversion.\n\nOrdinary New resumes the last edited unsent draft. Directory New resumes a matching draft. Changing the editor directory retargets the same draft without moving attachments. The draft menu opens a separate blank draft, lists coexisting drafts, or confirms discard. Draft identity, upload authority, submission identity and navigation selection are independent. Queued and canonical user messages preserve authored line breaks.\n\nOne Shell coordinator spans Activity/Workbench; Desktop scopes by connection. A surface binds its transport to the conversation controller. Detach leaves other writable bindings intact; losing the last pauses uploads with bytes retained until writable again unless Runtime suspended. Distinguish preparation, capacity wait, pause, transfer and failure; diagnostics omit names/content/credentials. Click, Enter and queue require complete ready set; failure consumes nothing. Only explicit submission sends text and all selected IDs. Unknown admission keeps request identity.\n\n## Queued content\nExecution leaves select/paste/drop/reference controls usable. Users may add/remove/send resources; staged copies survive queue removal and canonical bytes remain immutable.\n\n## Canonical Presentation\nPreviews use authenticated `loadMessageAttachment`: Env App prepares local credentials; Desktop uses scoped Runtime IPC GET with bounded canonical-MIME bytes. Chromium coverage includes 320 CSS pixels without horizontal overflow.",
-          "char_count": 2515
+          "body": "Enable attachment selection when editable transport and capability are ready; otherwise keep the same disabled Plus. Scope drafts/staging per conversation. Convert text above 50,000 Unicode code points only after successful staging. Retain selected local bytes while loading. Invalid Unicode, drift, quota or pre-capture failure preserves input. Once captured, outbox owns exact recovery; never overwrite newer edits, invent an attachment-only prompt or send on restore.\n\nAll file types may be staged regardless of model or preview support. Enforce upload limits/transport readiness; model changes do not restage. Do not poll models or reject staged files by modality. Present canonical opaque bytes in both carriers; provide native content when supported, otherwise an honest manifest.\n\n## Connection-local editing\n\nVisible text, a selected attachment or an explicit reference admits an ordinary message. Whitespace, controls and default-ignorable characters alone keep the draft editable. Validation preserves authored text and runs before long-text conversion.\n\nOrdinary New resumes the last edited unsent draft. Directory New resumes a matching draft. Changing the editor directory retargets the same draft without moving attachments. New chat is a single button. A separate Unsent drafts action appears only when ordinary drafts exist. It restores a selected draft or asks for confirmation before discarding the current draft. Draft identity, upload authority, submission identity and navigation selection are independent. Queued and canonical user messages preserve authored line breaks.\n\nOne Shell coordinator spans Activity/Workbench; Desktop scopes by connection. A surface binds its transport to the conversation controller. Detach leaves other writable bindings intact; losing the last pauses uploads with bytes retained until writable again unless Runtime suspended. Distinguish preparation, capacity wait, pause, transfer and failure; diagnostics omit names/content/credentials. Click, Enter and queue require complete ready set; failure consumes nothing. Only explicit submission sends text and all selected IDs. Unknown admission keeps request identity.\n\n## Queued content\nExecution leaves select/paste/drop/reference controls usable. Users may add/remove/send resources; staged copies survive queue removal and canonical bytes remain immutable.\n\n## Canonical Presentation\nPreviews use authenticated `loadMessageAttachment`: Env App prepares local credentials; Desktop uses scoped Runtime IPC GET with bounded canonical-MIME bytes. Chromium coverage includes 320 CSS pixels without horizontal overflow.",
+          "char_count": 2617
         },
         {
           "id": "boundaries",
@@ -26506,5 +26506,5 @@
       ]
     }
   ],
-  "source_sha256": "8dcff3078884aae1ce1a053ac9864ae3c451944aa81c3cfad7d2d4c591c42510"
+  "source_sha256": "6b396b6a6f84dfa6f61b7e4e82f68197219c2699c62bd0ccdea2ed179f8ac67f"
 }

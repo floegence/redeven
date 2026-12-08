@@ -1,3 +1,4 @@
+import { createSignal } from 'solid-js';
 import type { ReferenceSnapshot, ThreadReferenceSnapshot } from '../contextActionWire';
 import type {
   FlowerConversationPreferences,
@@ -133,6 +134,7 @@ export type FlowerComposerDraftCoordinator = Readonly<{
   open: (scopeID: string) => FlowerComposerDraftSession;
   read: (scopeID: string) => FlowerComposerDraftSnapshot;
   scopes: () => readonly string[];
+  unsentOrdinaryScopes: () => ReadonlySet<string>;
   attachmentController: (
     scopeID: string,
     create: () => FlowerAttachmentController,
@@ -193,6 +195,7 @@ export function createFlowerComposerDraftCoordinator(
   options: FlowerComposerDraftCoordinatorOptions = {},
 ): FlowerComposerDraftCoordinator {
   const states = new Map<string, ScopeHandle>();
+  const [unsentOrdinaryScopes, setUnsentOrdinaryScopes] = createSignal<ReadonlySet<string>>(new Set());
   const now = options.now ?? Date.now;
   let editOrder = 0;
   let disposed = false;
@@ -226,6 +229,17 @@ export function createFlowerComposerDraftCoordinator(
     return created;
   };
   const emit = (cell: DraftCell) => {
+    const { scope_id, value } = cell.snapshot;
+    if (isOrdinaryFlowerDraft(scope_id)) {
+      const present = hasOrdinaryFlowerDraft(value);
+      setUnsentOrdinaryScopes(previous => {
+        if (previous.has(scope_id) === present) return previous;
+        const next = new Set(previous);
+        if (present) next.add(scope_id);
+        else next.delete(scope_id);
+        return next;
+      });
+    }
     for (const listener of cell.listeners) listener(cell.snapshot);
     options.onChange?.(cell.snapshot);
   };
@@ -368,6 +382,7 @@ export function createFlowerComposerDraftCoordinator(
     open,
     read: (scopeID) => stateFor(scopeID).cell.snapshot,
     scopes: () => [...states.keys()],
+    unsentOrdinaryScopes,
     attachmentController: (scopeID, create) => {
       const handle = stateFor(scopeID);
       handle.attachmentController ??= create();
@@ -482,6 +497,7 @@ export function createFlowerComposerDraftCoordinator(
         state.cell.listeners.clear();
       }
       states.clear();
+      setUnsentOrdinaryScopes(new Set<string>());
     },
     dispose: () => {
       if (disposed) return;
@@ -493,6 +509,7 @@ export function createFlowerComposerDraftCoordinator(
         state.cell.listeners.clear();
       }
       states.clear();
+      setUnsentOrdinaryScopes(new Set<string>());
     },
   };
 }
@@ -500,6 +517,5 @@ export function createFlowerComposerDraftCoordinator(
 const manualReference = (item: FlowerComposerDraftReference) => item.kind !== 'page_context';
 export const isOrdinaryFlowerDraft = (scope: string) => scope === '__new_thread__' || scope.startsWith('__new_thread__:ordinary:');
 export const hasOrdinaryFlowerDraft = (value: FlowerComposerDraftValue) => Boolean(value.text || value.goal_command || value.attachments.length || value.references.some(manualReference));
-export const ordinaryFlowerDrafts = (coordinator: FlowerComposerDraftCoordinator) => coordinator.scopes()
-  .filter(isOrdinaryFlowerDraft).map(scope => coordinator.read(scope)).filter(item => hasOrdinaryFlowerDraft(item.value))
+export const ordinaryFlowerDrafts = (coordinator: FlowerComposerDraftCoordinator) => Array.from(coordinator.unsentOrdinaryScopes(), scope => coordinator.read(scope))
   .sort((a, b) => (b.value.ordinary_edit_order ?? 0) - (a.value.ordinary_edit_order ?? 0));

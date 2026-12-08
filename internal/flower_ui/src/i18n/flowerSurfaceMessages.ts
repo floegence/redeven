@@ -614,7 +614,6 @@ export const flowerSurfaceEnUS = {
     entryLabel: 'Flower',
     newChat: 'New chat',
     unsentDrafts: 'Unsent drafts',
-    blankDraft: 'Start a blank draft',
     scratchWorkspace: 'None selected',
     useScratchWorkspace: 'Clear working directory',
     workingDirPickerHomeLabel: 'Home',
