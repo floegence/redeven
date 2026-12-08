@@ -143,9 +143,13 @@ export function createFlowerSideConversations(options: {
     else if (selection) d.passages = [selection];
     changed(); queueMicrotask(() => { if (current(p)) textarea?.focus({preventScroll:true}); });
   };
-  const close = () => {
+  const dismiss = () => {
     setOpened(false); clear(); setPlace(undefined); setDetail(undefined);
+    focusReturn = undefined;
+  };
+  const close = () => {
     const target = focusReturn?.isConnected ? focusReturn : options.launcher?.();
+    dismiss();
     target?.focus({preventScroll:true});
   };
   const fail = (e:unknown) => setProblem(e instanceof Error ? e.message : copy().chat.loadErrorTitle);
@@ -622,5 +626,5 @@ export function createFlowerSideConversations(options: {
       onComment={comment => setEditor(edit => edit && {...edit, quote:{...edit.quote,quoteComment:comment}})} onSave={saveQuote} onClose={() => setEditor(undefined)} />
     <ConfirmDialog open={Boolean(deletion())} onOpenChange={open => {if (!open) setDeletion(undefined);}} variant="destructive" title={copy().threadList.deleteDialogTitle} confirmText={copy().threadList.deleteConfirm} onConfirm={()=>void remove()}>{copy().threadList.deleteDialogDescription(deletion()?.title || copy().threadList.untitled)}</ConfirmDialog>
   </aside>;
-  return {active, close, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
+  return {active, close, dismiss, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
 }

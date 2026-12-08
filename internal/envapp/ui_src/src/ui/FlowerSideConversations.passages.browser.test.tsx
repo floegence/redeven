@@ -268,6 +268,52 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   return root;
 }
 
+it.each([false, true])('keeps a new conversation’s first send in the main pane (previous pane open: %s)', async previouslyOpen => {
+  await page.viewport(1440, 840);
+  const previous = thread({thread_id: 'previous', persistent_side_threads: 'create'});
+  const created = thread({thread_id: 'new-parent', persistent_side_threads: 'create'});
+  const previousHistory = publishedTranscript(previous, [], 0);
+  const newHistory = publishedTranscript(created, [messageNode('answer', 'Hello from the new conversation')], 0);
+  const side: SideConversationAdapter = {reading: reader, list: async () => ({threads: []}), open: vi.fn(),
+    start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
+  const receipt = deferred<Awaited<ReturnType<FlowerSurfaceAdapter['launchTurn']>>>();
+  const send = vi.fn<FlowerSurfaceAdapter['launchTurn']>(() => receipt.promise);
+  const loadHistory: NonNullable<FlowerSurfaceAdapter['loadHistory']> = (id, ...args) =>
+    (id === previous.thread_id ? previousHistory : newHistory).loadHistory(id, ...args);
+  const host = {...adapter(), ...previousHistory, sideConversations: side, launchTurn: send, loadHistory,
+    listThreads: async () => send.mock.calls.length ? [previous, created] : [previous]};
+  const root = document.createElement('div'); root.style.height = '100vh'; document.body.append(root);
+  const dispose = render(() => <TestFlowerSurface adapter={host} notify={vi.fn()}
+    focusThreadRequest={{request_id: 'previous', thread_id: previous.thread_id}} />, root);
+  onTestFinished(() => { dispose(); root.remove(); });
+  const trigger = () => root.querySelector<HTMLButtonElement>('.flower-side-trigger');
+  const pane = () => root.querySelector('.flower-side-conversation');
+  await waitFor(() => !!trigger());
+  if (previouslyOpen) {
+    await userEvent.click(trigger()!);
+    expect(pane()).toBeTruthy();
+  }
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-new-chat-button')!);
+  await waitFor(() => !trigger());
+  expect(pane()).toBeNull();
+  const input = root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await expect.poll(() => document.activeElement === input).toBe(true);
+  await userEvent.fill(input, 'Hello');
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => send.mock.calls.length).toBe(1);
+  const [launch] = send.mock.calls[0];
+  expect(launch.thread_id).toBeFalsy();
+  expect(pane()).toBeNull();
+  receipt.resolve({client_request_id: launch.client_request_id, thread_id: created.thread_id,
+    current: {thread_id: created.thread_id, view_version: 1, activity: 'idle'}});
+  await waitFor(() => !!trigger() && root.textContent!.includes('Hello from the new conversation'));
+  expect(trigger()!.getAttribute('aria-expanded')).toBe('false');
+  expect(pane()).toBeNull();
+  expect(root.querySelector('.flower-component-main[data-side-open]')).toBeNull();
+  await userEvent.click(trigger()!);
+  expect(pane()).toBeTruthy();
+});
+
 it('resumes only the displayed private execution from its empty composer', async () => {
   await page.viewport(1400, 850);
   const parent = thread({thread_id: 'parent', persistent_side_threads: 'create', status: 'canceled', settings_revision: 31});

@@ -7960,6 +7960,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     transcriptScroll.startFollowing();
     cancelSelectedThreadTailReveal();
     closeSubagentOverlays();
+    sideChats.dismiss();
     setSelectedThreadID('');
     if (props.embeddedConversation) {
       const scope = props.embeddedConversation.scope;
