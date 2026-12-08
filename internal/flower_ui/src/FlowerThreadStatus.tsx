@@ -1,7 +1,8 @@
-import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from 'solid-js';
 import { Terminal } from '@floegence/floe-webapp-core/icons';
 import { Button, FloatingWindow, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
+import { createFlowerMotionPreference } from './flowerMotionPreference';
 import type { FlowerRunningCommand, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerStopIcon } from './icons/FlowerStopIcon';
@@ -12,11 +13,49 @@ type StatusProps = {
   thread: string; busy: boolean; writable: boolean; adapter: FlowerSurfaceAdapter; copy: FlowerSurfaceCopy;
 };
 
-export function StatusDisclosure(props: { open: boolean; children: JSX.Element }) {
-  const motion = createFlowerActivityDisclosureMotion(() => props.open);
+export function StatusDisclosure(props: { open: boolean; children: JSX.Element; initialOpen?: boolean; reducedMotion?: () => boolean; afterExit?: () => void }) {
+  const motion = createFlowerActivityDisclosureMotion(() => props.open, {
+    initialOpen: props.initialOpen, reducedMotion: props.reducedMotion,
+    onMotionEnd: () => { if (!props.open) props.afterExit?.(); },
+  });
   return <div class="flower-status-disclosure" ref={motion.bindViewport} inert={!props.open} style={{ height: motion.height() }}>
     <Show when={motion.mounted()}><div ref={motion.bindContent}>{props.children}</div></Show>
   </div>;
+}
+
+function RunningCommandList(props: {
+  commands: readonly FlowerRunningCommand[]; label: string; count: number; elapsed: (started: number) => string;
+  select: (command: FlowerRunningCommand, button: HTMLButtonElement) => void;
+}) {
+  const live = createMemo(() => new Map(props.commands.map(command => [command.process_id, command])));
+  const initial = new Set(untrack(live).keys());
+  const [visibleIDs, setVisibleIDs] = createSignal([...initial]);
+  const reducedMotion = createFlowerMotionPreference();
+  createEffect(() => {
+    const current = live();
+    setVisibleIDs(previous => {
+      const next = [...current.keys()];
+      previous.forEach((id, index) => { if (!current.has(id)) next.splice(index, 0, id); });
+      return previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next;
+    });
+  });
+  return <section class="flower-status-commands" aria-hidden={!props.commands.length}>
+    <StatusDisclosure open={props.commands.length > 0} initialOpen={initial.size > 0} reducedMotion={reducedMotion}>
+      <div class="flower-status-commands-heading"><h3>{props.label}<small>{props.count}</small></h3></div>
+    </StatusDisclosure>
+    <For each={visibleIDs()}>{id => {
+      const current = createMemo(() => live().get(id));
+      const command = createMemo<FlowerRunningCommand>(previous => current() ?? previous, untrack(current)!);
+      const initialOpen = initial.delete(id);
+      return <StatusDisclosure open={Boolean(current())} initialOpen={initialOpen} reducedMotion={reducedMotion}
+        afterExit={() => setVisibleIDs(previous => previous.filter(key => key !== id))}>
+        <button type="button" class="flower-status-row" title={command().command} aria-haspopup="dialog"
+          onClick={event => { const value = current(); if (value) props.select(value, event.currentTarget); }}>
+          <Terminal/><span>{command().command}</span><time>{props.elapsed(command().started_at_ms)}</time>
+        </button>
+      </StatusDisclosure>;
+    }}</For>
+  </section>;
 }
 
 function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; live?: FlowerRunningCommand; open: boolean; close: () => void; refresh: () => void }) {
@@ -103,6 +142,9 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
   let panel: HTMLDivElement | undefined;
   const presence = createFloatingPresence({ open, element: () => panel });
   const [commands, setCommands] = createSignal<readonly FlowerRunningCommand[]>([]);
+  const displayedCount = createMemo<number>(previous => commands().length || previous, 0);
+  let badge: HTMLElement | undefined;
+  const badgePresence = createFloatingPresence({ open: () => !open() && commands().length > 0, element: () => badge });
   const [selected, setSelected] = createSignal<FlowerRunningCommand>();
   const [windowOpen, setWindowOpen] = createSignal(false);
   let commandTrigger: HTMLButtonElement | undefined;
@@ -133,7 +175,6 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
     void read();
     onCleanup(() => { clearTimeout(timer); controller.abort(); });
   });
-  const ids = createMemo(() => commands().map(cmd=>cmd.process_id), undefined, { equals: (left,right) => !!left && left.length === right.length && left.every((id,index)=>id === right[index]) });
   const ticking = createMemo(() => open() && !!commands().length);
   createEffect(() => { if (!ticking()) return; setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(timer)); });
   const elapsed = (started: number) => { const seconds = Math.max(0,Math.floor((now()-started)/1000)); return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`; };
@@ -154,19 +195,16 @@ export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Ele
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
           <circle cx="5.5" cy="6.5" r="3"/><circle cx="5.5" cy="17.5" r="3"/><path d="M13 6.5h8.5M13 17.5h8.5"/>
         </svg>
-        <Show when={!open() && commands().length}><small>{commands().length}</small></Show>
+        <Show when={badgePresence.mounted()}><small ref={badge} aria-hidden="true" data-presence={badgePresence.state()}>{displayedCount()}</small></Show>
       </button>
     <Show when={presence.mounted()}><div ref={panel} id={panelID} class="flower-status-panel" data-presence={presence.state()} inert={!open()}>
       <h2 class="flower-status-heading">{props.copy.threadStatus.title}</h2>
       <div class="flower-status-card">
       <Show when={failed()}><button onClick={refresh}>{props.copy.threadStatus.failed} · {props.copy.taskFiles.retry}</button></Show>
-      <Show when={commands().length}><section><h3>{props.copy.threadStatus.commands}<small>{commands().length}</small></h3><For each={ids()}>{id => {
-        const cmd = () => commands().find(value=>value.process_id===id)!;
-        return <button type="button" class="flower-status-row" title={cmd().command} aria-haspopup="dialog" onClick={event => {
-          commandTrigger = event.currentTarget;
-          setSelected({ ...cmd() }); setWindowOpen(true);
-        }}><Terminal/><span>{cmd().command}</span><time>{elapsed(cmd().started_at_ms)}</time></button>;
-      }}</For></section></Show>
+      <RunningCommandList commands={commands()} label={props.copy.threadStatus.commands} count={displayedCount()} elapsed={elapsed} select={(command, button) => {
+        commandTrigger = button;
+        setSelected({ ...command }); setWindowOpen(true);
+      }}/>
       {props.children}
       </div>
     </div></Show>

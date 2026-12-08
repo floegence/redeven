@@ -48,6 +48,91 @@ it('keeps the toggle anchored while its panel fades, reverses and respects reduc
   }
 });
 
+it('moves neighboring content continuously as commands arrive, finish and return during exit', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const [busy, setBusy] = createSignal(false);
+  let inventory: FlowerRunningCommand[] = [];
+  const update = async (...names: string[]) => {
+    inventory = names.map(command => ({ command, process_id: command, run_id: 'run', started_at_ms: 100, latest_seq: 0 }));
+    setBusy(previous => !previous);
+    await Promise.resolve();
+  };
+  const surface = { ...adapter(true), listRunningCommands: async () => inventory };
+  const dispose = render(() => <FlowerThreadStatusCard thread="parent" adapter={surface} copy={copy} writable busy={busy()}>
+    <button class="flower-status-shortcut">Files</button>
+  </FlowerThreadStatusCard>, host);
+  const files = host.querySelector('button.flower-status-shortcut')!;
+  const card = host.querySelector<HTMLElement>('.flower-status-card')!;
+  const top = () => files.getBoundingClientRect().top - card.getBoundingClientRect().top;
+  const button = (name: string) => card.querySelector<HTMLButtonElement>(`button[title="${name}"]`);
+  const midway = async () => {
+    const animations = await vi.waitFor(() => {
+      const active = card.getAnimations({ subtree: true });
+      expect(active.length).toBeGreaterThan(0);
+      return active;
+    }, { interval: 5 });
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+    }
+    return () => animations.forEach(animation => animation.finish());
+  };
+  const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+  try {
+    await expect.poll(() => getComputedStyle(host.querySelector('.flower-status-panel')!).opacity).toBe('1');
+    const empty = top();
+    await update('alpha');
+    const finishArrival = await midway();
+    const firstArrival = top();
+    expect(firstArrival).toBeGreaterThan(empty);
+    finishArrival();
+    await expect.poll(() => top()).toBeGreaterThan(firstArrival);
+    const first = top();
+    const alpha = button('alpha')!;
+    alpha.focus();
+    await update('alpha', 'beta');
+    const finishSecond = await midway();
+    const secondArrival = top();
+    expect(secondArrival).toBeGreaterThan(first);
+    finishSecond();
+    await expect.poll(() => top()).toBeGreaterThan(secondArrival);
+    expect(document.activeElement).toBe(alpha);
+    const full = top();
+    await update('beta');
+    await midway();
+    expect(alpha.closest('[inert]')).toBeTruthy();
+    const leaving = top();
+    expect(leaving).toBeGreaterThan(first);
+    expect(leaving).toBeLessThan(full);
+    await update('alpha', 'beta');
+    expect(button('alpha')).toBe(alpha);
+    expect(top()).toBeCloseTo(leaving, 0);
+    await expect.poll(top).toBeCloseTo(full, 1);
+    await update();
+    const finishExit = await midway();
+    expect(top()).toBeGreaterThan(empty);
+    expect(top()).toBeLessThan(full);
+    finishExit();
+    await expect.poll(top).toBeCloseTo(empty, 1);
+    expect(button('alpha')).toBeNull();
+    expect(button('beta')).toBeNull();
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    await Promise.all([
+      new Promise<void>(resolve => preference.addEventListener('change', () => resolve(), { once: true })),
+      media.emulateMediaPreferences({ reducedMotion: 'reduce' }),
+    ]);
+    await update('beta');
+    expect(top()).toBeCloseTo(first, 1);
+    expect(card.getAnimations({ subtree: true })).toHaveLength(0);
+    await update();
+    expect(top()).toBeCloseTo(empty, 1);
+  } finally {
+    await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+    dispose(); host.remove();
+  }
+});
+
 it('keeps yielded commands visible after reply and binds details and stop to the selected thread', async () => {
   await page.viewport(1000, 740);
   const host = document.createElement('div');

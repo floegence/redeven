@@ -23,7 +23,7 @@ The desktop header uses a 32px row, 12px title and 28px actions (44px for touch)
 
 The selected conversation opens with a compact status card floating at the top right of its message viewport. Its round list button stays in place while the panel opens and closes. Escape returns focus to the button. The panel and its disclosures respect reduced motion. The card shows background commands and provides access to side conversations and conversation files. Each [subagent](flower-subagent-detail.md) row shows its name and status and opens its detail directly. Conversation history stays in the transcript. Embedded hosts own their action layout.
 
-Selecting a running command opens its output in a draggable, resizable terminal window. The reader follows output for that conversation, run and process. It keeps the final output visible after exit. Closing the window returns focus to the command or the status button. Stopping the process requires a separate confirmation.
+Running commands enter and leave in place. The heading and neighboring shortcuts move with the list, and reduced motion settles changes immediately. Selecting a command opens its output in a draggable, resizable terminal window. The reader follows output for that conversation, run and process. It keeps the final output visible after exit. Closing the window returns focus to the command or the status button. Stopping the process requires a separate confirmation.
 
 ## Selection and detail reads
 

@@ -61,8 +61,12 @@
 .flower-thread-status-toggle:active { transform: scale(.94); }
 .flower-thread-status-toggle svg { width: .9375rem; height: .9375rem; }
 .flower-thread-status-toggle small { position: absolute; inset-block-start: -2px; inset-inline-end: -3px; min-width: .875rem; padding-inline: .1875rem; border-radius: 1rem; background: var(--primary); color: var(--primary-foreground); font-size: .625rem; line-height: .875rem; font-variant-numeric: tabular-nums; }
+.flower-thread-status-toggle small { transition: opacity 140ms ease-out, transform 140ms ease-out; }
+.flower-thread-status-toggle small:is([data-presence='entering'], [data-presence='exiting']) { opacity: 0; transform: scale(.9); }
 .flower-status-card { min-height: 0; padding: 0 .375rem .375rem; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
 .flower-status-card section { margin: .25rem .125rem 0; padding-top: .25rem; border-top: 1px solid var(--status-line); }
+.flower-status-card .flower-status-commands { margin-block: 0; padding: 0; border: 0; }
+.flower-status-commands-heading { margin-top: .25rem; padding-top: .25rem; border-top: 1px solid var(--status-line); }
 .flower-status-card h3, .flower-status-card p { margin: .25rem .375rem; color: var(--muted-foreground); font-size: .6875rem; }
 .flower-status-card h3 { display: flex; align-items: center; gap: .375rem; font-weight: 550; }
 .flower-status-card button { border-radius: .375rem; padding: .1875rem .375rem; font: inherit; cursor: pointer; transition: background-color 120ms ease-out; }
@@ -106,7 +110,8 @@
   .flower-status-card button, .flower-status-card .flower-subagent-dropdown-row { min-height: max(44px, 2.75rem); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flower-status-float :is(.flower-status-panel, button, svg) { transition: none; }
+  .flower-status-float :is(.flower-status-panel, button, small, svg) { transition: none; }
+  .flower-thread-status-toggle small[data-presence='entering'] { opacity: 1; transform: none; }
   .flower-status-panel:is([data-presence='entering'], [data-presence='exiting']), .flower-thread-status-toggle:active { transform: none; }
   .flower-status-panel[data-presence='entering'] { opacity: 1; }
 }
