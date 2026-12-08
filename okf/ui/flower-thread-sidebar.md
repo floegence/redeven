@@ -19,7 +19,9 @@ Desktop prefers 272 CSS px (220–512), leaving 480px for content. Below 700px u
 
 ## Conversation header
 
-Desktop: 32px header, 12px title, 28px actions (44px touch). Edit title by existing ThreadID via sidebar save/cache, even during loading/execution. Pencil keyboard/touch accessible. Open Files, [subagents](flower-subagent-detail.md) (even empty) and computer assistance directly. More holds available connection/settings actions only. Companion/embed own layouts.
+The desktop header uses a 32px row, 12px title and 28px actions (44px for touch). Edit the title by ThreadID during loading and execution. The pencil supports keyboard and touch. The header provides computer assistance and More groups connection and settings actions.
+
+The selected conversation opens with a status card floating at the top right of its message viewport. Its round list button toggles the card. Side conversations, [subagents](flower-subagent-detail.md) and conversation files open from the card when available. Background commands remain visible during scrolling. Expanding history reads file changes and references on demand. Embedded hosts own their action layout.
 
 ## Selection and detail reads
 

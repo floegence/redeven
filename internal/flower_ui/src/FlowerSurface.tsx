@@ -25,7 +25,7 @@ import { FlowerTaskFiles } from './FlowerTaskFiles';
 import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
 import { readingToolHeading, readingToolTitle, readingToolBlock, readToolFields, readingToolTargetSelection, readToolTargets } from './flowerReadingTool';
-import type { ReadingNode, ReadingKey, ReadingToolPreview, createFlowerReadingDocument } from './flowerReadingDocument';
+import type { ReadingNode, ReadingKey, ReadingToolPreview } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
 import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
@@ -16566,6 +16566,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     finally { if (mainReading.current() === owner) setHistoryBusy(false); }
   };
 
+  const openThreadFiles = () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); };
+  const openThreadSubagents = (source: HTMLElement) => { subagentTriggerRef = source; openSubagents(); };
   const connectionAction = { id: 'connections', visible: () => Boolean(!headerIsland() && computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
     label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
     run: () => setComputerDialog('settings') };
@@ -16578,8 +16580,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     label: Accessor<string>;
     disabled?: Accessor<boolean>;
   })[] = [
-    { id: 'task-files', visible: () => Boolean(props.adapter.loadTaskFiles && selectedThreadID()), label: () => copy().taskFiles.title,
-      icon: () => headerIsland() ? <IslandGlyph kind="folder"/> : <Folder class="h-4 w-4" aria-hidden="true" />, run: () => { setTaskFilesInitialView('files'); setTaskFilesOpen(true); } },
+    { id: 'task-files', visible: () => Boolean(props.embeddedConversation && props.adapter.loadTaskFiles && selectedThreadID()), label: () => copy().taskFiles.title,
+      icon: () => <Folder class="h-4 w-4" aria-hidden="true" />, run: openThreadFiles },
     connectionAction,
     { id: 'computer-stage', visible: () => Boolean(computerStageAvailable() && selectedComputerStage()),
       label: computerHeaderLabel, icon: () => <MonitorPointer size={15} aria-hidden="true" />,
@@ -16591,9 +16593,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     { id: 'new-conversation', visible: () => presentation() === 'companion' && !props.embeddedConversation,
       label: () => copy().chat.newChat, icon: () => headerIsland() ? <IslandGlyph kind="compose"/> : <Plus class="h-4 w-4" aria-hidden="true" />,
       disabled: surfaceWarmupActive, run: startCompose },
-    { id: 'subagents', visible: () => !headerIsland(), label: subagentHeaderLabel,
-      icon: () => <FlowerSubagentIcon class="h-4 w-4" />,
-      run: source => { subagentTriggerRef = source; openSubagents(); } },
+    { id: 'subagents', visible: () => Boolean(props.embeddedConversation && !headerIsland()), label: subagentHeaderLabel,
+      icon: () => <FlowerSubagentIcon class="h-4 w-4" />, run: openThreadSubagents },
     settingsAction,
   ];
   const conversationHeaderActions = createMemo<readonly FlowerConversationAction[]>(() => headerActionDefinitions
@@ -16601,19 +16602,36 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       id: action.id, label: action.label(), icon: action.icon, disabled: action.disabled?.(), run: action.run,
     })));
 
+  const threadStatusCard = () => (
+    <Show when={!props.embeddedConversation && surfaceEngaged() && transcriptVisible() && !companionCollapsed() && sidePanel() === 'chat' && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
+      <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()} reveal={id => void showTaskMaterialSource(id)}>
+        <Show when={sideParent()}>
+          <button type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
+            onClick={event => sideChats.openList(event.currentTarget)}>
+            <Workflow aria-hidden="true"/><span>{copy().threadList.sideChats}</span>
+            <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
+          </button>
+        </Show>
+        <button type="button" class="flower-status-shortcut" data-flower-subagent-count={selectedChildCount() || undefined}
+          aria-label={subagentHeaderLabel()} title={subagentHeaderLabel()} aria-haspopup="dialog" aria-expanded={subagentDropdownOpen()}
+          aria-controls="flower-subagents-dropdown" onClick={event => openThreadSubagents(event.currentTarget)}>
+          <FlowerSubagentIcon/><span>{subagentsCopy().title}</span>
+          <Show when={selectedSubagentItems().length > 0} fallback={<Show when={selectedChildCount()}><small>{selectedChildCount()}</small></Show>}>
+            <SubagentAvatarStack threadIDs={subagentHeaderItems().map(item => item.threadID)} state={subagentHeaderState()}
+              animate={livePresentationConfirmed() && !subagentDropdownOpen()} />
+          </Show>
+        </button>
+        <Show when={props.adapter.loadTaskFiles}>
+          <button type="button" class="flower-status-shortcut" aria-label={copy().taskFiles.title} aria-haspopup="dialog" onClick={openThreadFiles}>
+            <Folder aria-hidden="true"/><span>{copy().taskFiles.title}</span>
+          </button>
+        </Show>
+      </FlowerThreadStatusCard>
+    }</Show>
+  );
+
   const chatHeaderActions = () => (
           <div class="flower-chat-header-actions">
-            <Show when={surfaceEngaged() && transcriptVisible() && !pendingThreadSelection() && (props.adapter.listRunningCommands || props.adapter.loadHistoryPage) && selectedThreadID()} keyed>{thread =>
-              <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()} reveal={id => void showTaskMaterialSource(id)} />
-            }</Show>
-            <Show when={sideParent()}>
-              <button type="button" class="flower-header-icon-button flower-side-trigger"
-                title={copy().threadList.sideChats} aria-label={copy().threadList.sideChats}
-                aria-expanded={sideChats.active()} onClick={event => sideChats.openList(event.currentTarget)}>
-                <Workflow class="h-4 w-4" />
-                <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
-              </button>
-            </Show>
 
             <Show when={displayedWorkingDirectory() && (!selectedThreadID() || selectedThread()?.project_dir === displayedWorkingDirectory()) && !props.embeddedConversation && presentation() !== 'companion'}><FlowerWorkingDirectoryControl
               variant="browse"
@@ -16627,13 +16645,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 void browseWorkingDirectory({ path, ...(threadID ? { thread_id: threadID } : {}) }, event.currentTarget);
               }}
             /></Show>
-            <For each={headerActionDefinitions}>{action => <Show when={action.visible() && !headerMoreActions().some(item => item === action)}><Switch fallback={
+            <For each={headerActionDefinitions}>{action => <Show when={action.visible() && !headerMoreActions().some(item => item === action)}><Show when={action.id === 'computer-stage'} fallback={
               <button type="button" class="flower-header-icon-button" aria-label={action.label()} title={action.label()}
                 disabled={action.disabled?.()} aria-haspopup={action.id === 'connections' ? 'dialog' : undefined}
                 aria-expanded={action.id === 'connections' ? computerDialog() !== null : undefined}
                 onClick={event => action.run(event.currentTarget)}>{action.icon()}</button>
             }>
-              <Match when={action.id === 'computer-stage'}>
               <button type="button" class="flower-computer-entry" aria-expanded={isBrowserInstallInput(selectedInputRequest()) || isBrowserConnectionInput(selectedInputRequest()) ? computerDialog() !== null : computerStageOpen()}
                 data-session-state={computerStageSessionState()}
                 data-floe-progress-shimmer={livePresentationConfirmed() && computerStageSessionState() === 'running' ? 'surface' : undefined}
@@ -16643,36 +16660,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 {action.icon()}
                 <span class="flower-computer-entry-label" role="status" data-floe-progress-shimmer={livePresentationConfirmed() && computerStageSessionState() === 'running' ? 'text' : undefined}>{computerStageEntryLabel()}</span>
               </button>
-              </Match>
-              <Match when={action.id === 'subagents'}>
-            <div class="flower-subagents-anchor">
-              <button
-                ref={element => { subagentTriggerRef = element; }}
-                type="button"
-                class={cn('flower-header-icon-button', selectedSubagentItems().length > 0 && 'flower-subagent-header-button', (subagentDropdownOpen() || activeSubagentID()) && 'flower-header-icon-button-active')}
-                data-flower-subagent-count={selectedChildCount() || undefined}
-                aria-label={action.label()}
-                title={action.label()}
-                aria-haspopup="dialog"
-                aria-expanded={subagentDropdownOpen()}
-                aria-controls="flower-subagents-dropdown"
-                onClick={event => action.run(event.currentTarget)}
-              >
-                <Show when={selectedSubagentItems().length > 0} fallback={action.icon()}>
-                  <SubagentAvatarStack threadIDs={subagentHeaderItems().map(item => item.threadID)} state={subagentHeaderState()}
-                    animate={livePresentationConfirmed() && !subagentDropdownOpen()} />
-                </Show>
-              </button>
-            </div>
-              </Match>
-            </Switch></Show>}</For>
+            </Show></Show>}</For>
             <Show when={headerMoreActions().length > 0}>
               <Dropdown align="end" triggerClass="flower-header-icon-button" triggerAriaLabel={copy().chat.media.more}
                 trigger={<span class="inline-flex" title={copy().chat.media.more}><MoreHorizontal aria-hidden="true" /></span>}
                 items={() => headerMoreActions().map(action => ({ id: action.id, label: action.label(), icon: action.icon }))}
                 onSelect={id => headerMoreActions().find(action => action.id === id)?.run()} />
             </Show>
-            {subagentDropdown()}
             <Show when={sidePanel() === 'chat'}>{props.headerTrailingActions}</Show>
           </div>
   );
@@ -16853,6 +16847,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
         </div>
         <div class="flower-transcript-region">
+        {threadStatusCard()}
+        <Show when={!props.embeddedConversation}>{subagentDropdown()}</Show>
         <div
           ref={(node) => {
             setComputerLauncherBoundary(node);

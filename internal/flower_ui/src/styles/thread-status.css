@@ -1,12 +1,52 @@
-.flower-status-trigger { position: relative; }
+.flower-status-float {
+  position: absolute;
+  inset-block-start: .625rem;
+  inset-inline-end: .75rem;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 1.25rem);
+  max-width: calc(100% - 1.5rem);
+  color: var(--foreground);
+}
+.flower-status-float[data-expanded='true'] {
+  width: 15rem;
+  max-height: min(60%, 24rem);
+  border: 1px solid var(--border);
+  border-radius: .875rem;
+  background: var(--card);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+.flower-status-heading { display: flex; align-items: center; justify-content: flex-end; flex: none; }
+.flower-status-float[data-expanded='true'] .flower-status-heading { padding: .375rem .375rem .125rem .75rem; }
+.flower-status-heading h2 { flex: 1; margin: 0; font-size: .8125rem; font-weight: 600; }
+.flower-status-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.flower-status-trigger:hover { background: color-mix(in srgb, var(--foreground) 12%, var(--card)); }
+.flower-status-trigger svg { width: 1.125rem; height: 1.125rem; }
 .flower-status-trigger small { position: absolute; inset: -2px -3px auto auto; border-radius: 9px; min-width: 14px; padding-inline: 3px; background: var(--success, var(--primary)); color: var(--primary-foreground); font: 10px/14px system-ui; }
-.flower-status-card { padding: 12px; max-height: min(64dvh, 32rem); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; color: var(--foreground); font-size: 13px; }
-.flower-status-card h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.flower-status-card { min-height: 0; padding: .125rem .5rem .375rem; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; font-size: .8125rem; }
 .flower-status-card section { padding-block: 8px; border-top: 1px solid var(--border); }
 .flower-status-card h3,.flower-status-card p { color: var(--muted-foreground); font-size: 12px; margin: 3px 0; }
 .flower-status-card h3 { display: flex; gap: 6px; align-items: center; font-weight: 500; }
 .flower-status-card button,.flower-status-card summary { cursor: pointer; border-radius: 5px; padding: 4px; }
 .flower-status-card :is(button,summary):hover { background: var(--muted); }
+.flower-status-shortcut { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 1.875rem; text-align: start; }
+.flower-status-shortcut > svg { flex: none; width: .9375rem; height: .9375rem; color: var(--muted-foreground); }
+.flower-status-shortcut > span:first-of-type { flex: 1; }
+.flower-status-shortcut small { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.flower-status-history[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.flower-status-float :is(button,summary):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .flower-status-row { display: flex; width: 100%; align-items: center; gap: 7px; min-height: 30px; text-align: start; }
 .flower-status-row svg { width: 14px; height: 14px; flex: none; color: var(--muted-foreground); }
 .flower-status-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -20,4 +60,7 @@
 .flower-status-patch [data-sign="remove"] { color: var(--destructive); }
 .flower-status-detail,.flower-status-card details[open] { border-radius: 7px; background: var(--muted); padding: 7px; }
 .flower-status-card pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow: auto; margin: 5px 0; font-size: 12px; }
-@media (pointer:coarse) { .flower-status-card :is(button,summary) { min-height: 44px; } }
+@media (pointer:coarse) {
+  .flower-status-trigger { width: 44px; height: 44px; }
+  .flower-status-card :is(button,summary) { min-height: 44px; }
+}

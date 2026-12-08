@@ -22,7 +22,8 @@ it('reads a confirmed file diff on disclosure and pages older references from th
   const reveal = vi.fn();
   const dispose = render(() => <FlowerThreadStatusCard thread="thread" busy={false} writable={false} copy={copy} adapter={{...adapter(true), loadHistoryPage, loadActivityValue}} reveal={reveal}/>,host);
   try {
-    await userEvent.click(page.getByRole('button',{name:copy.threadStatus.title}));
+    await expect.element(page.getByRole('button',{name:copy.threadStatus.title})).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(page.getByRole('button',{name:copy.chat.history.label}));
     const row = page.getByRole('button',{name:/SummaryRow.tsx/});
     await expect.element(row).toHaveTextContent('SummaryRow.tsx+18−6');
     expect(loadActivityValue).not.toHaveBeenCalled();
@@ -50,9 +51,13 @@ it('keeps yielded commands visible after reply and binds details and stop to the
   const dispose = render(() => <Show when={thread()} keyed>{id => <FlowerThreadStatusCard thread={id} adapter={surface} copy={copy} writable busy={false} reveal={vi.fn()}/>}</Show>,host);
   try {
     const trigger = page.getByRole('button',{name:/Conversation status/});
-    await expect.element(trigger).toHaveTextContent('1');
+    await expect.element(page.getByRole('button',{name:/pnpm dev/})).toBeVisible();
     expect(loadHistoryPage).not.toHaveBeenCalled();
     await userEvent.click(trigger);
+    await expect.element(trigger).toHaveTextContent('1');
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(page.getByRole('button',{name:copy.chat.history.label}));
     await expect.element(page.getByText('first-notes')).toBeVisible();
     expect(readTerminalProcess).not.toHaveBeenCalled();
     await userEvent.click(page.getByRole('button',{name:/pnpm dev/}));
@@ -66,7 +71,8 @@ it('keeps yielded commands visible after reply and binds details and stop to the
     expect(stopRunningCommand).toHaveBeenCalledExactlyOnceWith('first','prior-run','pty-1');
     await expect.element(page.getByText('pnpm dev',{exact:true})).not.toBeInTheDocument();
     setThread('second');
-    await userEvent.click(trigger);
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(page.getByRole('button',{name:copy.chat.history.label}));
     await expect.element(page.getByText('second-notes')).toBeVisible();
     await expect.element(page.getByText('first-notes')).not.toBeInTheDocument();
   } finally { dispose(); host.remove(); }

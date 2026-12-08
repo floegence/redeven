@@ -1,7 +1,5 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
-import { FileText, Link, Terminal } from '@floegence/floe-webapp-core/icons';
-import { Popover } from '@floegence/floe-webapp-core/ui';
-import { PanelsTopLeft } from 'lucide-solid';
+import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, type JSX } from 'solid-js';
+import { ChevronDown, FileText, Link, Terminal } from '@floegence/floe-webapp-core/icons';
 import type { FlowerHistoryPage, FlowerRunningCommand, FlowerRuntimeCurrentItem, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { replaceTerminalOutputSnapshot } from './flowerTerminalOutput';
@@ -131,8 +129,11 @@ function CommandDetails(props: StatusProps & { command: FlowerRunningCommand; re
     </Show></Show></div>;
 }
 
-export function FlowerThreadStatusCard(props: StatusProps) {
-  const [open, setOpen] = createSignal(false);
+export function FlowerThreadStatusCard(props: StatusProps & { children?: JSX.Element }) {
+  const [open, setOpen] = createSignal(true);
+  const [historyOpen, setHistoryOpen] = createSignal(false);
+  const panelID = createUniqueId();
+  let trigger!: HTMLButtonElement;
   const [commands, setCommands] = createSignal<readonly FlowerRunningCommand[]>([]);
   const [selected, setSelected] = createSignal('');
   const [failed, setFailed] = createSignal(false);
@@ -162,15 +163,43 @@ export function FlowerThreadStatusCard(props: StatusProps) {
   const ticking = createMemo(() => open() && !!commands().length);
   createEffect(() => { if (!ticking()) return; setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 1000); onCleanup(() => clearInterval(timer)); });
   const elapsed = (started: number) => { const seconds = Math.max(0,Math.floor((now()-started)/1000)); return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`; };
-  return <Popover placement="bottom-end" open={open()} onOpenChange={value => { setOpen(value); if (!value) setSelected(''); }} width={304} ariaLabel={props.copy.threadStatus.title} class="flower-status-popover"
-    trigger={bindings => <button {...bindings} class="flower-header-icon-button flower-status-trigger" type="button" title={props.copy.threadStatus.title} aria-label={`${props.copy.threadStatus.title}${commands().length ? ` · ${props.copy.threadStatus.commands} ${commands().length}` : ''}`}><PanelsTopLeft size={16}/><Show when={commands().length}><small>{commands().length}</small></Show></button>}>
-    <Show when={open()}><div class="flower-status-card"><h2>{props.copy.threadStatus.title}</h2>
+  const collapse = () => {
+    setOpen(false);
+    setSelected('');
+    setHistoryOpen(false);
+    trigger.focus({ preventScroll: true });
+  };
+  return <aside class="flower-status-float" data-expanded={open()} aria-label={props.copy.threadStatus.title}
+    onKeyDown={event => {
+      if (event.key !== 'Escape' || !open() || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      collapse();
+    }}>
+    <div class="flower-status-heading">
+      <Show when={open()}><h2>{props.copy.threadStatus.title}</h2></Show>
+      <button ref={trigger} type="button" class="flower-status-trigger" aria-expanded={open()} aria-controls={panelID}
+        title={props.copy.threadStatus.title} aria-label={`${props.copy.threadStatus.title}${commands().length ? ` · ${props.copy.threadStatus.commands} ${commands().length}` : ''}`}
+        onClick={() => open() ? collapse() : setOpen(true)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="5.5" cy="6.5" r="3"/><circle cx="5.5" cy="17.5" r="3"/><path d="M13 6.5h8.5M13 17.5h8.5"/>
+        </svg>
+        <Show when={!open() && commands().length}><small>{commands().length}</small></Show>
+      </button>
+    </div>
+    <div id={panelID} class="flower-status-card" hidden={!open()}><Show when={open()}>
+      {props.children}
       <Show when={failed()}><button onClick={refresh}>{props.copy.threadStatus.failed} · {props.copy.taskFiles.retry}</button></Show>
       <Show when={commands().length}><section><h3>{props.copy.threadStatus.commands}<small>{commands().length}</small></h3><For each={ids()}>{id => {
         const cmd = () => commands().find(value=>value.process_id===id)!;
         return <><button type="button" class="flower-status-row" title={cmd().command} aria-expanded={selected()===id} onClick={() => setSelected(selected()===id?'':id)}><Terminal/><span>{cmd().command}</span><time>{elapsed(cmd().started_at_ms)}</time></button><Show when={selected()===id}><CommandDetails {...props} command={cmd()} refresh={refresh}/></Show></>;
       }}</For></section></Show>
-      <StatusHistory {...props} close={() => setOpen(false)}/>
-    </div></Show>
-  </Popover>;
+      <Show when={props.adapter.loadHistoryPage}><section>
+        <button type="button" class="flower-status-row flower-status-history" aria-expanded={historyOpen()} onClick={() => setHistoryOpen(value => !value)}>
+          <span>{props.copy.chat.history.label}</span><ChevronDown aria-hidden="true"/>
+        </button>
+        <Show when={historyOpen()}><StatusHistory {...props} close={collapse}/></Show>
+      </section></Show>
+    </Show></div>
+  </aside>;
 }

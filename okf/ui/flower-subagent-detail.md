@@ -7,12 +7,12 @@ reviewed_at: "2026-11-21"
 ---
 # Summary
 
-Only the authorized parent task inventory enables SubAgent navigation. Canonical thread IDs choose portraits; labels and operation records alone grant no access. The header shows compact task status without prefetching detail. The detail window observes the child without switching the selected parent conversation.
+Only the authorized parent task inventory enables SubAgent navigation. Canonical thread IDs choose portraits. Labels and operation records alone grant no access. The conversation status card shows task status without prefetching detail. The detail window observes the child without switching the selected parent conversation.
 
 # Contract
 
 ## Task presentation
-The parent header is one accessible button (≥44px touch). Show up to three circular canonical portraits, 16px at default scale in the full-page header, plus a plain `+N`; dropdown/detail use their own sizes. For a single target, put portrait/name beside the action title. Reserve its line from the summary before deferred reads; keep loading/errors there, truncate long names without wrapping and preserve geometry for touch/enlarged fonts. Creation title is action only; the capsule owns full name/tooltip. Show creation errors.
+The subagents row is one accessible button (≥44px touch). Show up to three circular canonical portraits at 16px plus a plain `+N`. Dropdown and detail use their own sizes. For a single target, put portrait/name beside the action title. Reserve its line from the summary before deferred reads. Keep loading/errors there, truncate long names without wrapping and preserve geometry for touch/enlarged fonts. The creation title names the action. The capsule owns the full name and tooltip. Show creation errors.
 
 Only confirmed running children have breathing dots. Queued/waiting count as active; animate the count only while any child runs. Operation capsules retain recorded status but stop breathing when the inventory no longer shows the child running. Use solid dots for reduced motion/forced colors.
 

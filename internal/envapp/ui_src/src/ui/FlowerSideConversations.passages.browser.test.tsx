@@ -652,13 +652,13 @@ it('confirms the visible tail independently of an in-flight receipt in another w
   expect(second.markRead.mock.calls).toEqual([['parent','child',7]]);
 });
 
-it('aligns the conversation headers and reveals the private pane from the toolbar', async () => {
+it('keeps the status card in the message viewport and opens private conversations from it', async () => {
   await page.viewport(1440, 840);
   const parent = thread({ persistent_side_threads: 'create', project_dir: '/workspace/redeven' });
   const side: SideConversationAdapter = { reading: reader, list: async () => ({threads: []}), start: vi.fn(), open: vi.fn(),
     send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
   const host = { ...adapter(), ...publishedTranscript(parent, [messageNode('reply', 'Harbor measurements')], 0),
-    sideConversations: side, listThreads: async () => [parent] };
+    sideConversations: side, loadTaskFiles: vi.fn(), listThreads: async () => [parent] };
   const root = document.createElement('div');
   root.style.height = '100vh';
   document.body.append(root);
@@ -668,12 +668,25 @@ it('aligns the conversation headers and reveals the private pane from the toolba
   await waitFor(() => !!root.querySelector('.flower-side-trigger'));
   const trigger = root.querySelector<HTMLButtonElement>('.flower-side-trigger')!;
   const header = root.querySelector<HTMLElement>('.flower-chat-header')!;
-  const controls = header.querySelector<HTMLElement>('.flower-chat-header-actions')!;
+  const region = root.querySelector<HTMLElement>('.flower-transcript-region')!;
+  const card = region.querySelector<HTMLElement>('.flower-status-float')!;
+  const toggle = card.querySelector<HTMLButtonElement>('.flower-status-trigger')!;
+  expect(card.contains(trigger)).toBe(true);
+  expect(card.querySelector('[aria-controls="flower-subagents-dropdown"]')).not.toBeNull();
+  expect(card.querySelector('[aria-label="Conversation files"]')).not.toBeNull();
+  expect(header.querySelector('.flower-side-trigger, [aria-controls="flower-subagents-dropdown"], [aria-label="Conversation files"]')).toBeNull();
+  expect(getComputedStyle(card).position).toBe('absolute');
+  const bounds = region.getBoundingClientRect(), floating = card.getBoundingClientRect();
+  expect(floating.top - bounds.top).toBeGreaterThanOrEqual(0);
+  expect(floating.top - bounds.top).toBeLessThan(20);
+  expect(bounds.right - floating.right).toBeGreaterThanOrEqual(0);
+  expect(bounds.right - floating.right).toBeLessThan(20);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(toggle.getBoundingClientRect().width).toBe(toggle.getBoundingClientRect().height);
   trigger.click();
   const pane = root.querySelector<HTMLElement>('.flower-side-conversation')!;
   const sideHeader = pane.querySelector('header')!;
   expect(sideHeader.getBoundingClientRect().bottom).toBe(header.getBoundingClientRect().bottom);
-  expect(controls.firstElementChild).toBe(trigger);
   const animation = pane.getAnimations()[0];
   expect(animation).toBeDefined();
   animation.pause();
@@ -686,10 +699,6 @@ it('aligns the conversation headers and reveals the private pane from the toolba
   expect(start).toBeGreaterThan(middle);
   expect(middle).toBeGreaterThan(end);
   animation.finish();
-  const gaps = Array.from(controls.children).map(el => el.getBoundingClientRect()).filter(r => r.width > 0)
-    .map((rect, i, all) => i ? rect.left - all[i - 1].right : 0).slice(1);
-  expect(gaps.length).toBeGreaterThan(1);
-  expect(gaps.every(gap => Math.abs(gap - 2) < 0.1)).toBe(true);
   await page.screenshot({ path: '__screenshots__/side-toolbar-alignment.png' });
   const back = () => page.getByRole('button', { name: labels.settings.backToChat, exact: true }).click();
   await back();

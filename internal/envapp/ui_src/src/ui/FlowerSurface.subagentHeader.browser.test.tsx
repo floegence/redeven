@@ -97,13 +97,13 @@ for (const theme of ['light', 'dark'] as const) {
     const portrait = stack.querySelector<HTMLElement>('[data-flower-subagent-avatar]')!;
     expect.soft(portrait.getBoundingClientRect().width).toBe(16);
     expect.soft(stack.getBoundingClientRect().width).toBeLessThanOrEqual(52);
-    expect.soft(trigger.getBoundingClientRect().height).toBe(28);
-    expect.soft(trigger.closest('.flower-chat-header')!.getBoundingClientRect().height).toBe(32);
+    expect(trigger.closest('.flower-status-card')).not.toBeNull();
+    expect(runtime.querySelector('.flower-chat-header')!.getBoundingClientRect().height).toBe(32);
     expect(trigger.dataset.flowerSubagentCount).toBe('6');
     expect(trigger.getAttribute('aria-label')).toContain('Running');
     expect(getComputedStyle(trigger).cursor).toBe('pointer');
     expect([...stack.querySelectorAll<HTMLElement>('[data-flower-subagent-avatar]')].every(avatar => getComputedStyle(avatar).borderRadius === '50%')).toBe(true);
-    await page.screenshot({ element: runtime.querySelector('.flower-chat-header')!, path: '__screenshots__/subagent-header/running-' + theme + '.png' });
+    await page.screenshot({ element: runtime.querySelector('.flower-status-float')!, path: '__screenshots__/subagent-header/running-' + theme + '.png' });
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => document.querySelectorAll('[data-flower-subagent-row]').length === 6);
@@ -139,7 +139,7 @@ for (const theme of ['light', 'dark'] as const) {
     await userEvent.keyboard('{Escape}');
     expect(document.activeElement).toBe(trigger);
     expect.soft(stack.getBoundingClientRect().height).toBe(16);
-    await page.screenshot({ element: runtime.querySelector('.flower-chat-header')!, path: '__screenshots__/subagent-header/settled-desktop-' + theme + '.png' });
+    await page.screenshot({ element: runtime.querySelector('.flower-status-float')!, path: '__screenshots__/subagent-header/settled-desktop-' + theme + '.png' });
     await page.viewport(320, 750);
     const bounds = trigger.getBoundingClientRect();
     expect(bounds.left).toBeGreaterThanOrEqual(0);
@@ -149,7 +149,7 @@ for (const theme of ['light', 'dark'] as const) {
     const dropdown = document.querySelector<HTMLElement>('.flower-subagents-dropdown')!;
     await waitFor(() => dropdown.getBoundingClientRect().right <= 320);
     expect(dropdown.scrollWidth).toBeLessThanOrEqual(dropdown.clientWidth + 1);
-    await page.screenshot({ element: runtime.querySelector('.flower-chat-header')!, path: '__screenshots__/subagent-header/settled-' + theme + '.png' });
+    await page.screenshot({ element: runtime.querySelector('.flower-status-float')!, path: '__screenshots__/subagent-header/settled-' + theme + '.png' });
   });
 }
 
