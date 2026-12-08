@@ -917,14 +917,17 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         `/_redeven_proxy/api/ai/threads/${encodeURIComponent(thread_id)}/tool-preview`,
         input, undefined, options.runtimeEnvironmentID,
       ),
+      listRunningCommands: (id, signal) => runtimeJSON(bridge, 'GET', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/commands`, undefined, undefined, options.runtimeEnvironmentID, signal),
+      stopRunningCommand: async (id, run, process) => { await runtimeJSON(bridge, 'DELETE', `/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/commands/${encodeURIComponent(run)}/${encodeURIComponent(process)}`, undefined, undefined, options.runtimeEnvironmentID); },
       readTerminalProcess: (runID, processID, input, signal) => {
         const params = new URLSearchParams();
         params.set('after_seq', String(input.after_seq));
+        if (input.thread_id) params.set('thread_id', input.thread_id);
         return runtimeJSON<FlowerTerminalProcessSnapshot>(
           bridge,
           'GET',
           `/_redeven_proxy/api/ai/runs/${encodeURIComponent(runID)}/terminal/${encodeURIComponent(processID)}/read?${params.toString()}`,
-          undefined, undefined, undefined, signal,
+          undefined, undefined, options.runtimeEnvironmentID, signal,
         );
       },
       markThreadRead: (threadID, body) => runtimeJSON<MarkThreadReadResponse>(

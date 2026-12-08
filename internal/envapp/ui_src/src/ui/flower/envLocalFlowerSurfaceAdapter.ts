@@ -626,6 +626,8 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
         `/_redeven_proxy/api/ai/threads/${encodeURIComponent(thread_id)}/tool-preview`,
         { method: 'POST', body: JSON.stringify(input) },
       ),
+      listRunningCommands: (id, signal) => fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/commands`, { method: 'GET', signal }),
+      stopRunningCommand: async (id, run, process) => { await fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(id)}/commands/${encodeURIComponent(run)}/${encodeURIComponent(process)}`, { method: 'DELETE' }); },
       readTerminalProcess: (runID, processID, input, signal) => {
         const params = new URLSearchParams();
         params.set('after_seq', String(input.after_seq));

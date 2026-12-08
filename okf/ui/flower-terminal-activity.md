@@ -27,6 +27,8 @@ Bind process identity to Floret before Start. Confirmed completion seals output/
 
 ## Interaction boundary
 
+Desktop and Env App show the selected conversation's status in the upper-right header. Its count covers yielded commands that the Environment still owns across runs. Opening the card shows elapsed time and permits an explicit output read. Stopping one command requires confirmation, fresh write authority and the same thread, run and process. An uncertain stop is reported to the user. Historical changes and references use bounded public Floret item pages on disclosure. A change shows recorded line counts and a bounded diff when available. The source action reveals the original item. Earlier activity is paged on demand.
+
 [Disclosure](flower-activity-interaction.md) owns triggers, manual choices, animation, following and floating controls. Approval appears only in its dock, not row badges, title, labels, tooltips, details or history after decision. Since v7.103.0 unknown status keeps its count, localized warning and historical pages, outside successful/active sequences. Unknown stops polling; it neither proves success nor authorizes retry.
 
 # Boundaries

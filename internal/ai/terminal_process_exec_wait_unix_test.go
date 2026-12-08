@@ -34,6 +34,19 @@ func TestTerminalExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
 	if terminalProcessResultPayload(snapshot)["completed"] != false {
 		t.Fatal("running terminal_exec result was marked completed")
 	}
+	if commands := manager.runningCommands(process.endpointID, process.catalogEndpointID, process.threadID); len(commands) != 0 {
+		t.Fatal("initial exec wait appeared as background work")
+	}
+	close(process.initialResultReady)
+	commands := manager.runningCommands(process.endpointID, process.catalogEndpointID, process.threadID)
+	if len(commands) != 1 || commands[0].ProcessID != process.id || commands[0].RunID != process.runID || commands[0].Command != process.command {
+		t.Fatalf("missing yielded command: %+v", commands)
+	}
+	for _, scope := range [][3]string{{"other", process.catalogEndpointID, process.threadID}, {process.endpointID, "other", process.threadID}, {process.endpointID, process.catalogEndpointID, "other"}} {
+		if len(manager.runningCommands(scope[0], scope[1], scope[2])) != 0 {
+			t.Fatal("command visible outside its scope")
+		}
+	}
 	process.mu.Lock()
 	terminationRequested := process.terminationRequested
 	process.mu.Unlock()
@@ -58,6 +71,9 @@ func TestTerminalExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
 	}
 	if snapshot.ProcessID != "terminal-exec-yield-test" || snapshot.ExitCode != 0 {
 		t.Fatalf("completed process identity or exit code lost: %+v", snapshot)
+	}
+	if len(manager.runningCommands(process.endpointID, process.catalogEndpointID, process.threadID)) != 0 {
+		t.Fatal("completed command remained in inventory")
 	}
 }
 

@@ -24,7 +24,8 @@ const runtimeFlowerSubagentDetailQuery = (parsed: URL): boolean => parsed.search
   || /^\?limit=\d{1,4}&after_ordinal=\d+$/u.test(parsed.search);
 const runtimeFlowerTerminalReadQuery = (parsed: URL): boolean => {
 	const values = parsed.searchParams.getAll('after_seq');
-	return [...parsed.searchParams.keys()].every((key) => key === 'after_seq')
+	return [...parsed.searchParams.keys()].every((key) => key === 'after_seq' || key === 'thread_id')
+		&& (!parsed.searchParams.has('thread_id') || parsed.searchParams.getAll('thread_id').length === 1 && Boolean(parsed.searchParams.get('thread_id')?.trim()))
 		&& values.length === 1
 		&& /^\d{1,18}$/u.test(values[0] ?? '');
 };
@@ -177,6 +178,8 @@ const RUNTIME_FLOWER_ROUTES: readonly RuntimeFlowerRoute[] = [
   { path: /^\/_redeven_proxy\/api\/ai\/threads\/[^/]+\/confirm-finish$/u, methods: ['POST'] },
   { path: /^\/_redeven_proxy\/api\/ai\/threads\/[^/]+\/resume$/u, methods: ['POST'] },
   { path: /^\/_redeven_proxy\/api\/ai\/threads\/[^/]+\/cancel$/u, methods: ['POST'] },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[^/]+\/commands$/u, methods: ['GET'] },
+  { path: /^\/_redeven_proxy\/api\/ai\/threads\/[^/]+\/commands\/[^/]+\/[^/]+$/u, methods: ['DELETE'] },
   { path: /^\/_redeven_proxy\/api\/ai\/runs\/[^/]+\/terminal\/[^/]+\/read$/u, methods: ['GET'], allowsQuery: runtimeFlowerTerminalReadQuery },
   { path: /^\/_redeven_proxy\/api\/ai\/uploads\/[^/]+$/u, methods: ['GET', 'DELETE'] },
   { path: /^\/_redeven_proxy\/api\/ai\/uploads\/upl_[A-Za-z0-9_-]+$/u, methods: ['GET'], allowsQuery: parsed => {

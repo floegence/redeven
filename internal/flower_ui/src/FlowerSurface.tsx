@@ -148,6 +148,7 @@ import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolR
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerThinkingIcon } from './icons/FlowerThinkingIcon';
 import { FlowerReplyOutcome, FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
+import { FlowerThreadStatusCard } from './FlowerThreadStatus';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
 import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
@@ -16599,6 +16600,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const chatHeaderActions = () => (
           <div class="flower-chat-header-actions">
+            <Show when={surfaceEngaged() && transcriptVisible() && !pendingThreadSelection() && (props.adapter.listRunningCommands || props.adapter.loadHistoryPage) && selectedThreadID()} keyed>{thread =>
+              <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()} reveal={id => void showTaskMaterialSource(id)} />
+            }</Show>
             <Show when={sideParent()}>
               <button type="button" class="flower-header-icon-button flower-side-trigger"
                 title={copy().threadList.sideChats} aria-label={copy().threadList.sideChats}

@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -19,6 +20,68 @@ func (s *Service) terminalProcessManager() *terminalProcessManager {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.terminalProcesses
+}
+
+type FlowerRunningCommand struct {
+	ProcessID   string `json:"process_id"`
+	RunID       string `json:"run_id"`
+	Command     string `json:"command"`
+	StartedAtMS int64  `json:"started_at_ms"`
+	LatestSeq   int64  `json:"latest_seq"`
+}
+
+func (s *Service) RunningCommands(ctx context.Context, meta *session.Meta, threadID string) ([]FlowerRunningCommand, error) {
+	if err := requireRWX(meta); err != nil {
+		return nil, err
+	}
+	settings, err := s.threadSettingsForRead(ctx, meta, threadID)
+	if err != nil {
+		return nil, err
+	}
+	if settings == nil {
+		return nil, errors.New("thread unavailable")
+	}
+	manager := s.terminalProcessManager()
+	if manager == nil {
+		return nil, errors.New("terminal process manager unavailable")
+	}
+	return manager.runningCommands(meta.EndpointID, settings.EndpointID, threadID), nil
+}
+
+func (m *terminalProcessManager) runningCommands(endpoint, catalog, threadID string) []FlowerRunningCommand {
+	m.mu.Lock()
+	var matches []*terminalProcess
+	for _, proc := range m.processes {
+		if proc.endpointID == endpoint && proc.catalogEndpointID == catalog && proc.threadID == threadID {
+			matches = append(matches, proc)
+		}
+	}
+	m.mu.Unlock()
+	commands := make([]FlowerRunningCommand, 0, len(matches))
+	for _, proc := range matches {
+		select {
+		case <-proc.initialResultReady:
+		default:
+			continue
+		}
+		proc.mu.Lock()
+		if proc.status == terminalProcessStatusRunning && !proc.reaped {
+			command, _ := contractSafeString(proc.command, activityPayloadStringLimit)
+			latest := proc.lastSeq
+			if proc.captureOutput != nil {
+				latest = proc.capturedSeq
+			}
+			commands = append(commands, FlowerRunningCommand{ProcessID: proc.id, RunID: proc.runID, Command: command, StartedAtMS: proc.startedAt.UnixMilli(), LatestSeq: latest})
+		}
+		proc.mu.Unlock()
+	}
+	sort.Slice(commands, func(left, right int) bool {
+		if commands[left].StartedAtMS == commands[right].StartedAtMS {
+			return commands[left].ProcessID < commands[right].ProcessID
+		}
+		return commands[left].StartedAtMS < commands[right].StartedAtMS
+	})
+	return commands
 }
 
 func (s *Service) ReadTerminalProcess(ctx context.Context, meta *session.Meta, runID string, processID string, afterSeq int64, threadIDs ...string) (*terminalProcessSnapshot, error) {
@@ -116,7 +179,7 @@ func (s *Service) WriteTerminalProcess(ctx context.Context, meta *session.Meta, 
 	return &snapshot, nil
 }
 
-func (s *Service) TerminateTerminalProcess(ctx context.Context, meta *session.Meta, runID string, processID string) (*terminalProcessSnapshot, error) {
+func (s *Service) TerminateTerminalProcess(ctx context.Context, meta *session.Meta, runID string, processID string, expectedThread ...string) (*terminalProcessSnapshot, error) {
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
@@ -130,6 +193,19 @@ func (s *Service) TerminateTerminalProcess(ctx context.Context, meta *session.Me
 	}
 	before := proc.Snapshot()
 	if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
+		return nil, err
+	}
+	if len(expectedThread) > 1 || len(expectedThread) == 1 && expectedThread[0] != before.ThreadID {
+		return nil, errors.New("terminal process not found")
+	}
+	settings, err := s.threadSettingsForRead(ctx, meta, before.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	if settings == nil || settings.EndpointID != proc.catalogEndpointID {
+		return nil, errors.New("terminal process not found")
+	}
+	if err := s.requireEndpointThreadAuthority(ctx, settings.EndpointID, before.ThreadID); err != nil {
 		return nil, err
 	}
 	snapshot, err := proc.Terminate(ctx)

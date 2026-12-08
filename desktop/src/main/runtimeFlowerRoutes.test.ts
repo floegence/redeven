@@ -57,6 +57,19 @@ it('admits resume only as an exact POST on a single thread', () => {
   for (const suffix of ['?force=true', '/child']) expect(() => runtimeFlowerPath(path + suffix)).toThrow();
 });
 
+it('scopes the command inventory and stop to exact routes and methods', () => {
+  const inventory = '/_redeven_proxy/api/ai/threads/thread-1/commands';
+  const stop = inventory + '/run-1/process-1';
+  expect(runtimeFlowerMethodAllowed(inventory, 'GET')).toBe(true);
+  expect(runtimeFlowerMethodAllowed(inventory, 'DELETE')).toBe(false);
+  expect(runtimeFlowerMethodAllowed(stop, 'DELETE')).toBe(true);
+  expect(runtimeFlowerMethodAllowed(stop, 'GET')).toBe(false);
+  expect(() => runtimeFlowerPath(stop + '?all=1')).toThrow();
+  const read = '/_redeven_proxy/api/ai/runs/run-1/terminal/process-1/read?after_seq=1';
+  expect(runtimeFlowerMethodAllowed(read + '&thread_id=thread-1', 'GET')).toBe(true);
+  expect(() => runtimeFlowerPath(read + '&thread_id=thread-1&thread_id=thread-2')).toThrow();
+});
+
 it('admits only an exact POST for directory creation', () => {
   const path = '/_redeven_proxy/api/fs/mkdir';
   expect(runtimeFlowerPath(path)).toBe(path);

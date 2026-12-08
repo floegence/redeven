@@ -150,6 +150,8 @@ export type FlowerRuntimeTransport = Readonly<{
   hasActiveTaskFileDownloads?(threadID: string): boolean;
   loadToolPreview?(input: FlowerToolPreviewRequest): Promise<FlowerToolPreview>;
   readTerminalProcess?(runID: string, processID: string, input: { after_seq: number; thread_id?: string }, signal?: AbortSignal): Promise<FlowerTerminalProcessSnapshot>;
+  listRunningCommands?: FlowerSurfaceAdapter['listRunningCommands'];
+  stopRunningCommand?: FlowerSurfaceAdapter['stopRunningCommand'];
   markThreadRead(threadID: string, input: MarkThreadReadInput): Promise<MarkThreadReadResponse>;
   patchThread(threadID: string, input: ThreadPatchInput): Promise<RuntimeThreadPatchResponse>;
   movePinnedThread?(threadID: string, input: FlowerThreadPinPosition): Promise<{ pins: readonly RuntimeThreadPinMetadata[] }>;
@@ -874,6 +876,8 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     ...(options.transport.loadToolPreview ? {
       loadToolPreview: (input) => options.transport.loadToolPreview!(input),
     } : {}),
+    listRunningCommands: options.transport.listRunningCommands,
+    stopRunningCommand: options.transport.stopRunningCommand,
     ...(options.transport.readTerminalProcess ? {
       readTerminalProcess: async (input, signal) => {
         const runID = trim(input.run_id);

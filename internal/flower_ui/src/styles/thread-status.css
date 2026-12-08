@@ -1,0 +1,23 @@
+.flower-status-trigger { position: relative; }
+.flower-status-trigger small { position: absolute; inset: -2px -3px auto auto; border-radius: 9px; min-width: 14px; padding-inline: 3px; background: var(--success, var(--primary)); color: var(--primary-foreground); font: 10px/14px system-ui; }
+.flower-status-card { padding: 12px; max-height: min(64dvh, 32rem); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; color: var(--foreground); font-size: 13px; }
+.flower-status-card h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.flower-status-card section { padding-block: 8px; border-top: 1px solid var(--border); }
+.flower-status-card h3,.flower-status-card p { color: var(--muted-foreground); font-size: 12px; margin: 3px 0; }
+.flower-status-card h3 { display: flex; gap: 6px; align-items: center; font-weight: 500; }
+.flower-status-card button,.flower-status-card summary { cursor: pointer; border-radius: 5px; padding: 4px; }
+.flower-status-card :is(button,summary):hover { background: var(--muted); }
+.flower-status-row { display: flex; width: 100%; align-items: center; gap: 7px; min-height: 30px; text-align: start; }
+.flower-status-row svg { width: 14px; height: 14px; flex: none; color: var(--muted-foreground); }
+.flower-status-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flower-status-card time,.flower-status-delta { font: 12px/1.5 var(--font-mono,monospace); font-variant-numeric: tabular-nums; }
+.flower-status-card time { color: var(--muted-foreground); }
+.flower-status-delta { display: flex; gap: 4px; }
+.flower-status-delta ins,.flower-status-delta del { text-decoration: none; }
+.flower-status-delta ins { color: var(--success); }
+.flower-status-delta del { color: var(--destructive); }
+.flower-status-patch [data-sign="add"] { color: var(--success); }
+.flower-status-patch [data-sign="remove"] { color: var(--destructive); }
+.flower-status-detail,.flower-status-card details[open] { border-radius: 7px; background: var(--muted); padding: 7px; }
+.flower-status-card pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow: auto; margin: 5px 0; font-size: 12px; }
+@media (pointer:coarse) { .flower-status-card :is(button,summary) { min-height: 44px; } }

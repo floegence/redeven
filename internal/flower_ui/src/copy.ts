@@ -1,4 +1,5 @@
 import type { DiagramLabels } from '@floegence/floe-webapp-core/diagrams';
+import { threadStatusCopy } from './i18n/threadStatusCopy';
 import { globalRulesCopy } from './settings/globalRulesCopy';
 import { settingsReadCopy } from './settings/settingsReadCopy';
 import { modelFileCopy } from './settings/modelFileCopy';
@@ -438,6 +439,7 @@ export type FlowerSubagentsCopy = Readonly<{
 }>;
 
 export type FlowerSurfaceCopy = Readonly<{
+  threadStatus: ReturnType<typeof threadStatusCopy>;
   taskFiles: TaskFilesCopy;
   extensions: ExtensionI18n;
   computer: FlowerComputerCopy;
@@ -986,6 +988,7 @@ export type FlowerSurfaceCopy = Readonly<{
 
 export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
   taskFiles: taskFilesEnUS,
+  threadStatus: threadStatusCopy('en-US'),
   extensions: extensionI18n(),
   computer: computerUseEnUS,
   reasoningControl: reasoningControlEnUS,

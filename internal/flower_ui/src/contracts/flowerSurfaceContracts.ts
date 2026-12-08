@@ -1643,6 +1643,8 @@ export type FlowerTerminalProcessReadRequest = Readonly<{
   after_seq: number;
 }>;
 
+export type FlowerRunningCommand = Readonly<{ process_id: string; run_id: string; command: string; started_at_ms: number; latest_seq: number }>;
+
 export type FlowerTerminalProcessSnapshot = Readonly<{
   output_ref?: string;
   retention?: Readonly<{ retained_bytes: number; observed_bytes: number; sha256: string; sealed: boolean; complete: boolean; reason?: string }>;
@@ -1922,6 +1924,8 @@ export type FlowerSurfaceAdapter = Readonly<{
   hasActiveTaskFileDownloads?: (threadID: string) => boolean;
   loadToolPreview?: (input: FlowerToolPreviewRequest) => Promise<FlowerToolPreview>;
   readTerminalProcess?: (input: FlowerTerminalProcessReadRequest, signal?: AbortSignal) => Promise<FlowerTerminalProcessSnapshot>;
+  listRunningCommands?: (threadID: string, signal: AbortSignal) => Promise<readonly FlowerRunningCommand[]>;
+  stopRunningCommand?: (threadID: string, runID: string, processID: string) => Promise<void>;
   getWorkingDirectoryPathContext?: () => Promise<FlowerWorkingDirectoryPathContext>;
   directoryFavorites?: (failureMessage: () => string) => DirectoryFavorites | undefined;
   listWorkingDirectoryEntries?: (input: FlowerWorkingDirectoryListInput) => Promise<readonly FlowerWorkingDirectoryEntry[]>;

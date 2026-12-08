@@ -5440,6 +5440,32 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 
 		switch {
 
+		case action == "commands" && len(parts) == 2 && r.Method == http.MethodGet:
+			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+			if !ok || !g.requireAIService(w, aiSvc) {
+				return
+			}
+			commands, err := aiSvc.RunningCommands(r.Context(), meta, threadID)
+			if err != nil {
+				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "commands unavailable"})
+				return
+			}
+			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: commands})
+			return
+		case action == "commands" && len(parts) == 4 && parts[2] != "" && parts[3] != "" && r.Method == http.MethodDelete:
+			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
+			if !ok || !g.requireAIService(w, aiSvc) {
+				return
+			}
+			_, err := aiSvc.TerminateTerminalProcess(r.Context(), meta, parts[2], parts[3], threadID)
+			if err != nil {
+				g.appendAudit(meta, "ai_terminal_process_terminate", "failure", terminalProcessAuditDetail(parts[3], nil), err)
+				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "command stop unconfirmed"})
+				return
+			}
+			g.appendAudit(meta, "ai_terminal_process_terminate", "success", terminalProcessAuditDetail(parts[3], nil), nil)
+			writeJSON(w, http.StatusOK, apiResp{OK: true})
+			return
 		case action == "task-materials" && len(parts) == 2 && r.Method == http.MethodGet:
 			meta, ok := g.requirePermission(w, r, requiredPermissionRead)
 			if !ok || !g.requireAIService(w, aiSvc) {
