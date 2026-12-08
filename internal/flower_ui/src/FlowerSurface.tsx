@@ -1,7 +1,8 @@
+import { belongsInReadingTail, createFlowerReadingTail } from './flowerReadingTail';
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDirectory';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
-import { FlowerReadingMessage, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
+import { FlowerReadingMessage, FlowerReadingRangeBody, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
 import { readingMessage } from './flowerReadingMessageProjection';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
@@ -122,6 +123,7 @@ import {
   inspectFlowerText,
   replaceFlowerTextSelection,
 } from './attachments/flowerAttachmentModel';
+import { FlowerQueuedMessage, formatMessageTime } from './chat/FlowerQueuedMessage';
 import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
 import { hasVisibleFlowerText } from './authoredText';
 import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
@@ -426,15 +428,6 @@ type FlowerQueuedTurnReorderState = Readonly<{
   orderedQueueIDs: readonly string[];
   phase: 'dragging';
 }>;
-
-function belongsInReadingTail(entry: FlowerTimelineEntry): boolean {
-  switch (entry.type) {
-    case 'message': return Boolean(entry.message.live || !entry.message.canonical_ordinal);
-    case 'parent_event': return !entry.event.canonical_ordinal;
-    case 'context_compaction': return !entry.decoration.compaction.canonical_ordinal;
-    default: return true;
-  }
-}
 
 function sameQueuedTurnIDs(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((queueID) => right.includes(queueID));
@@ -9954,15 +9947,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     return kind === 'compacting' ? copy().chat.compactionDivider.compacting : modelStatusLabel(kind);
   }
-  const messageTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-  const formatMessageTime = (createdAtMs: number): string => {
-    const value = Math.floor(Number(createdAtMs ?? 0));
-    if (!Number.isFinite(value) || value <= 0) return '';
-    const date = new Date(value);
-    if (!Number.isFinite(date.getTime())) return '';
-    return messageTimeFormatter.format(date);
-  };
-
   const messageCopyText = (message: FlowerChatMessage, blocks: readonly FlowerRenderableMessageBlock[]): string => {
     if (message.role === 'user' && message.content && !blocks.some(block => block.type === 'input_response')) return message.content;
     const blockText = blocks
@@ -13681,18 +13665,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>;
     const assistantCopyLayout = createMemo(() => message().role === 'assistant' && block().block_type !== 'thinking');
     const RangeBody: Component = () => {
-      const range = () => reading?.node.textRange;
       const boundary = (direction: 'before' | 'after') => historyProseBoundary(() => reading!.threadID, viewportScope, reading!.node.key.id, direction,
         signal => requestReadingText(reading!, direction, signal, 'visible'));
-      return <div class="flower-reading-text-range">
-        <Show when={range()?.start} keyed>{_offset => boundary('before')}</Show>
-        <span data-flower-passage-text=""><For each={range()?.parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For></span>
-        <Show when={range() && range()!.end < range()!.extent ? range()!.end : undefined} keyed>{_offset => boundary('after')}</Show>
-        <Show when={message().role !== 'user' && markdown() && range()?.start === 0 && range()?.end === range()?.extent}>
-          <button type="button" class="flower-history-body-control" onClick={() => reading!.document.formatText(reading!.parent, reading!.node)}>{copy().chat.history.expand}</button>
-        </Show>
-        <Show when={assistantCopyLayout()}><AnswerFooter /></Show>
-      </div>;
+      return <FlowerReadingRangeBody markdown={message().role !== 'user' && markdown()} formatLabel={copy().chat.history.expand}
+        boundary={boundary} footer={<Show when={assistantCopyLayout()}><AnswerFooter /></Show>} />;
     };
     const ContentBody: Component = () => (
       <Show when={reading?.node.textRange} fallback={<CompleteContentBody />}><RangeBody /></Show>
@@ -14387,7 +14363,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   function queuedTurnEntry(entry: Accessor<Extract<FlowerTimelineEntry, { type: 'queued_turn' }>>) {
     const turn = createMemo<FlowerQueuedTurn>(() => entry().turn);
-    const blocks = createMemo(() => entry().blocks);
     const contextDisplay = createMemo(() => parseChatContextAction(turn().context_action));
     const canActivateContextChip = (chip: FlowerChatContextChip): boolean => {
       const action = chip.action;
@@ -14433,53 +14408,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         notifyThreadActionError(getErrorMessage(error));
       }
     };
-    const queuedBlock = (block: Accessor<FlowerRenderableMessageBlock>) => (
-      <Show
-        when={block().type === 'content' ? block() as Extract<FlowerRenderableMessageBlock, { type: 'content' }> : null}
-        fallback={(
-          <Show when={block().type === 'image' || block().type === 'file' ? block() as Extract<FlowerRenderableMessageBlock, { type: 'image' | 'file' }> : null}>
-            {(attachment) => messageAttachmentBlock(attachment)}
-          </Show>
-        )}
-      >
-        {(content) => (
-          <div class="flower-message-bubble flower-message-bubble-framed flower-message-bubble-user flower-queued-turn-bubble">
-            <span class="flower-message-plain-text">{content().content}</span>
-          </div>
-        )}
-      </Show>
-    );
-    return (
-      <div
-        class="flower-message-row flower-message-row-user flower-queued-turn-row"
-        data-flower-queued-turn-id={turn().queue_id}
-        data-flower-queued-turn-state="queued"
-      >
-        <div class="flower-message-block-stack flower-message-block-stack-user">
-          <FlowerUserMessageBody
-            blocks={blocks()}
-            renderBlock={queuedBlock}
-            references={(
-              <Show when={contextDisplay()}>
-                {(display) => <FlowerChatContextChips
-                  contextDisplay={display()}
-                  truncatedLabel={copy().chat.truncatedLabel}
-                  canActivateChip={canActivateContextChip}
-                  onChipClick={activateContextChip}
-                />}
-              </Show>
-            )}
-            hasReferences={Boolean(contextDisplay())}
-          />
-          <div class="flower-message-action-row flower-message-action-row-user flower-queued-turn-meta">
-            <span class="flower-queued-turn-state">{copy().chat.pendingQueued}</span>
-            <Show when={formatMessageTime(turn().created_at_ms)}>
-              {(value) => <time class="flower-message-time" datetime={new Date(turn().created_at_ms).toISOString()}>{value()}</time>}
-            </Show>
-          </div>
-        </div>
-      </div>
-    );
+    return <FlowerQueuedMessage entry={entry()} label={copy().chat.pendingQueued} renderAttachment={messageAttachmentBlock}
+      hasReferences={Boolean(contextDisplay())} references={<Show when={contextDisplay()}>{display =>
+        <FlowerChatContextChips contextDisplay={display()} truncatedLabel={copy().chat.truncatedLabel}
+          canActivateChip={canActivateContextChip} onChipClick={activateContextChip} />
+      }</Show>} />;
   }
 
 
@@ -14594,43 +14527,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return process;
     });
     type AssistantRow = Extract<FlowerTimelineEntry, { type: 'message' }>;
-    let priorDraft: { document: ReturnType<typeof createFlowerReadingDocument>; generation: number; leaf: string; turnID: string; runID: string; messages: AssistantRow[] } | undefined;
-    const tail = createMemo(() => {
-      const entries = liveEntries();
-      session.revision();
-      const owner = session.current(), execution = thread()?.current_execution;
-      const leaf = owner?.document.leaf();
-      if (!owner || !execution || !leaf) {
-        priorDraft = undefined;
-        return entries;
-      }
-      const generation = owner.document.generation();
-      const previous = priorDraft?.document === owner.document && priorDraft.generation === generation
-        && priorDraft.turnID === execution.turn_id && priorDraft.runID === execution.run_id ? priorDraft : undefined;
-      const belongs = (entry: FlowerTimelineEntry): entry is AssistantRow => entry.type === 'message' && entry.message.role === 'assistant'
-        && entry.message.turn_id === execution.turn_id && entry.message.run_id === execution.run_id;
-      let result = entries, messages = entries.filter(belongs);
-      const retry = thread()?.run_progress?.retry;
-      if (previous && retry?.replaced_attempt_epoch === undefined && !retry?.replaced_attempt_id
-        && previous.messages.some((entry, index) => entry.key !== messages[index]?.key)) {
-        const incoming = new Map(entries.map(entry => [entry.key, entry]));
-        const expected = owner.observed();
-        const awaitingPage = expected && expected !== leaf && previous.leaf === leaf;
-        const keep = previous.messages.filter(entry => !incoming.has(entry.key) && (awaitingPage || owner.document.awaitingText(execution, entry.message.id)));
-        if (keep.length) {
-          const retained = new Set(keep);
-          const prefix = previous.messages.flatMap(entry => {
-            const next = incoming.get(entry.key);
-            incoming.delete(entry.key);
-            return next ? [next] : retained.has(entry) ? [entry] : [];
-          });
-          result = [...prefix, ...incoming.values()];
-          messages = result.filter(belongs);
-        }
-      }
-      priorDraft = { document: owner.document, generation, leaf, turnID: execution.turn_id, runID: execution.run_id, messages };
-      return result;
-    });
+    const tail = createFlowerReadingTail(session, thread, liveEntries);
     const activeGroups = createMemo(() => {
       session.revision();
       const owner = session.current(), process = activeProcess();

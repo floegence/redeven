@@ -244,6 +244,62 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   expect(root.querySelectorAll('.flower-composer .flower-composer-reference-chip')).toHaveLength(0);
 });
 
+function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly ReadingNode[], transport = reader()) {
+  const api: SideConversationAdapter = {
+    reading: () => transport, list: async () => ({ threads: [child] }), open: async () => published(child, nodes),
+    async *connect(_parent, _child, signal) {
+      yield { schema_version: 3, kind: 'ready', observer_id: 'private-reader', baseline_complete: true };
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+    }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(),
+  };
+  const host = { ...adapter(), sideConversations: api };
+  const root = document.createElement('div'); document.body.append(root);
+  const dispose = render(() => {
+    const panel = createFlowerSideConversations({parent: () => 'parent', parentModel: () => 'model', canCreate: () => true, adapter: () => host, copy: () => labels});
+    panel.openList(root); return panel.body();
+  }, root);
+  onTestFinished(() => { dispose(); root.remove(); });
+  return root;
+}
+
+it('opens the selected private conversation with its admitted queue', async () => {
+  const child = thread({ thread_id: 'private-queue', queued_turns: [
+    {queue_id: 'queue-7', request_key: 'request-7', prompt: 'Review the inlet', created_at_ms: 1},
+  ] });
+  const root = mountPrivateReader(child, [messageNode('answer', 'Ready')]);
+  for (let visit = 0; visit < 2; visit++) {
+    await waitFor(() => !!root.querySelector('.flower-side-row'));
+    await userEvent.click(root.querySelector('.flower-side-row')!);
+    await waitFor(() => !!root.querySelector('[data-flower-reading-item="answer"]'));
+    const queued = root.querySelector('[data-flower-queued-turn-id="queue-7"]');
+    expect(queued?.textContent).toContain('Review the inlet');
+    expect(queued?.textContent).toContain(labels.chat.pendingQueued);
+    await userEvent.click(root.querySelector(`header button[aria-label="${labels.threadList.sideChats}"]`)!);
+  }
+});
+
+it('formats a complete bounded assistant reply in the selected private reader', async () => {
+  const child = thread({ thread_id: 'private-markdown' });
+  const body = 'Opening paragraph.'.padEnd(16 * 1024, ' ') + '\n\n**Harbor marker**';
+  const node = messageNode('answer', '');
+  const answer = { ...node, item: { ...node.item!, text: undefined, body: { field: 'content' as const,
+    source_id: node.key.id, bytes: body.length, preview_bytes: 0 } } };
+  const transport = reader();
+  transport.loadHistoryBody.mockImplementation(async (id, input) => fixtureChunk(id, input, body));
+  const root = mountPrivateReader(child, [answer], transport);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  const item = () => root.querySelector('[data-flower-reading-item="answer"]');
+  await waitFor(() => transport.loadHistoryBody.mock.calls.length > 0);
+  await waitFor(() => !!item()?.textContent?.includes(body));
+  expect(item()?.querySelector('[data-flower-text-offset="0"]')).toBeTruthy();
+  await userEvent.click(item()!.querySelector('.flower-history-body-control')!);
+  await waitFor(() => item()?.querySelector('strong')?.textContent === 'Harbor marker');
+  expect(transport.loadHistoryBody.mock.calls.map(([id, request]) => [id, request.offset_bytes])).toEqual([
+    [child.thread_id, body.length], [child.thread_id, body.length - 16 * 1024],
+  ]);
+});
+
 it('pages only the selected child and acknowledges its presented terminal tail', async () => {
   const read = vi.fn(async (_parent:string,_child:string,revision:number) => revision);
   const child = thread({thread_id:'side-child', read_status:{is_unread:true,snapshot:{activity_revision:7},read_state:{last_seen_activity_revision:0}}});

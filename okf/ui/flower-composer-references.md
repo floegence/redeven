@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower references, origin context and canonical admission
 tags: [ui, flower, composer, references, floret]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -20,6 +20,8 @@ Search actual cwd; private scratch uses bounded file list, unplaced new draft se
 Right-click and keyboard menus cover the active transcript, including table cells, links, message edges and background. Keep eligible New and Side Ask actions alongside the target's copy, link and quote actions. Without a selection, ordinary New Ask references the open thread. An ineligible selection opens an empty draft. Private New Ask carries only an explicitly selected eligible passage. Side Ask in a private panel focuses its composer or adds a local quote with a comment. Opening any of these destinations leaves Send to the user.
 
 Private and parent composers use the same draft coordinator and transfer the submitted text revision and references to the send operation. The editor accepts the next draft while a receipt is pending. A private first receipt carries this draft into the admitted child. An uncertain send keeps its exact payload and has its own retry action. A definitive rejection restores input only into an empty editor. Each conversation owns its files and scroll.
+
+Parent and private transcripts share the handoff from live replies to published rows. Reopening a child reads its admitted queue from its own observer. A queued row shows its input and status until execution takes it. Bounded text keeps its source offsets across chunks. A fully loaded assistant reply can switch to formatted Markdown within the same reader.
 
 Quote pairs one settled body's selection with an editable comment in a removable chip. Keep existing text/files; number refs with their comments at Send. New opens an unsent card with the selection. Capture only authorized visible text (terminal: current screen), not hidden resources/replacement editor. Activity captures only explicit New/open without selection, including close reversal. Navigation/existing threads add nothing; automatic refs never enable empty Send. Share presentation, not authority.
 

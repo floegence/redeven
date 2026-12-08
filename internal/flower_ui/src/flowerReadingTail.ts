@@ -1,0 +1,57 @@
+import { createMemo, type Accessor } from 'solid-js';
+import type { FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
+import type { createFlowerReadingDocument } from './flowerReadingDocument';
+import type { createFlowerReadingSession } from './flowerReadingSession';
+import type { FlowerTimelineEntry } from './flowerTimelineProjection';
+
+type AssistantRow = Extract<FlowerTimelineEntry, { type: 'message' }>;
+
+export function belongsInReadingTail(entry: FlowerTimelineEntry): boolean {
+  switch (entry.type) {
+    case 'message': return Boolean(entry.message.live || !entry.message.canonical_ordinal);
+    case 'parent_event': return !entry.event.canonical_ordinal;
+    case 'context_compaction': return !entry.decoration.compaction.canonical_ordinal;
+    default: return true;
+  }
+}
+
+export function createFlowerReadingTail(session: ReturnType<typeof createFlowerReadingSession>,
+  thread: Accessor<FlowerThreadSnapshot | undefined | null>, liveEntries: Accessor<readonly FlowerTimelineEntry[]>) {
+  let priorDraft: { document: ReturnType<typeof createFlowerReadingDocument>; generation: number; leaf: string; turnID: string; runID: string; messages: AssistantRow[] } | undefined;
+  return createMemo(() => {
+    const entries = liveEntries();
+    session.revision();
+    const owner = session.current(), execution = thread()?.current_execution;
+    const leaf = owner?.document.leaf();
+    if (!owner || !execution || !leaf) {
+      priorDraft = undefined;
+      return entries;
+    }
+    const generation = owner.document.generation();
+    const previous = priorDraft?.document === owner.document && priorDraft.generation === generation
+      && priorDraft.turnID === execution.turn_id && priorDraft.runID === execution.run_id ? priorDraft : undefined;
+    const belongs = (entry: FlowerTimelineEntry): entry is AssistantRow => entry.type === 'message' && entry.message.role === 'assistant'
+      && entry.message.turn_id === execution.turn_id && entry.message.run_id === execution.run_id;
+    let result = entries, messages = entries.filter(belongs);
+    const retry = thread()?.run_progress?.retry;
+    if (previous && retry?.replaced_attempt_epoch === undefined && !retry?.replaced_attempt_id
+      && previous.messages.some((entry, index) => entry.key !== messages[index]?.key)) {
+      const incoming = new Map(entries.map(entry => [entry.key, entry]));
+      const expected = owner.observed();
+      const awaitingPage = expected && expected !== leaf && previous.leaf === leaf;
+      const keep = previous.messages.filter(entry => !incoming.has(entry.key) && (awaitingPage || owner.document.awaitingText(execution, entry.message.id)));
+      if (keep.length) {
+        const retained = new Set(keep);
+        const prefix = previous.messages.flatMap(entry => {
+          const next = incoming.get(entry.key);
+          incoming.delete(entry.key);
+          return next ? [next] : retained.has(entry) ? [entry] : [];
+        });
+        result = [...prefix, ...incoming.values()];
+        messages = result.filter(belongs);
+      }
+    }
+    priorDraft = { document: owner.document, generation, leaf, turnID: execution.turn_id, runID: execution.run_id, messages };
+    return result;
+  });
+}

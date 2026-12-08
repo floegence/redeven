@@ -1,4 +1,4 @@
-import { Show, createContext, createEffect, createMemo, createSignal, on, onCleanup, useContext, type Accessor, type JSX } from 'solid-js';
+import { For, Show, createContext, createEffect, createMemo, createSignal, on, onCleanup, useContext, type Accessor, type JSX } from 'solid-js';
 import type { FlowerReadingTransport, ReadingKey, ReadingNode, createFlowerReadingDocument } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
@@ -11,6 +11,24 @@ export type ReadingMessageOwner = Readonly<{
 }>;
 const ReadingOwner = createContext<ReadingMessageOwner>();
 export const useReadingMessageOwner = () => useContext(ReadingOwner);
+
+export function FlowerReadingRangeBody(props: {
+  markdown: boolean; formatLabel: string; boundary: (direction: 'before' | 'after') => JSX.Element; footer?: JSX.Element;
+}) {
+  const reading = useReadingMessageOwner()!;
+  const range = () => reading.node.textRange;
+  return <div class="flower-reading-text-range">
+    <Show when={range()?.start} keyed>{_offset => props.boundary('before')}</Show>
+    <span data-flower-passage-text=""><For each={range()?.parts}>{part =>
+      <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>
+    }</For></span>
+    <Show when={range() && range()!.end < range()!.extent ? range()!.end : undefined} keyed>{_offset => props.boundary('after')}</Show>
+    <Show when={props.markdown && range()?.start === 0 && range()?.end === range()?.extent}>
+      <button type="button" class="flower-history-body-control" onClick={() => reading.document.formatText(reading.parent, reading.node)}>{props.formatLabel}</button>
+    </Show>
+    {props.footer}
+  </div>;
+}
 
 export function FlowerReadingMessage(props: {
   threadID: string; document: ReturnType<typeof createFlowerReadingDocument>; parent: ReadingKey; node: ReadingNode;

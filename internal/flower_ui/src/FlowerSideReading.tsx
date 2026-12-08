@@ -1,7 +1,11 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor } from 'solid-js';
 import { FileText } from '@floegence/floe-webapp-core/icons';
-import { FlowerReadingMessage } from './FlowerReadingMessage';
+import { FlowerReadingMessage, FlowerReadingRangeBody } from './FlowerReadingMessage';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
+import { FlowerKeyedList } from './FlowerKeyedList';
+import { belongsInReadingTail, createFlowerReadingTail } from './flowerReadingTail';
+import { createFlowerTimelineProjection } from './flowerTimelineProjection';
+import { FlowerQueuedMessage } from './chat/FlowerQueuedMessage';
 import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingRoot, type ReadingKey, type ReadingNode, type ReadingTool } from './flowerReadingDocument';
 import { readingToolHeading } from './flowerReadingTool';
@@ -64,6 +68,9 @@ export function FlowerSideReading(props: {
     return v.activity === 'active' && v.run_id && v.turn_id ? {turn_id:v.turn_id,run_id:v.run_id} : undefined;
   };
   const session = createFlowerReadingSession(child, api, props.scroll, () => props.api, execution);
+  const project = createFlowerTimelineProjection();
+  const liveEntries = createMemo(() => project(props.view.thread).filter(belongsInReadingTail));
+  const readingTail = createFlowerReadingTail(session, () => props.view.thread, liveEntries);
   const opening = createMemo(() => props.view.opening);
   createEffect(() => { const page = opening(); untrack(() => session.acceptOpening(page,props.view.current)); });
   createEffect(() => session.observe(props.child,props.view.leaf,Boolean(execution())));
@@ -91,7 +98,7 @@ export function FlowerSideReading(props: {
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => (block.type === 'file' || block.type === 'image') && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.type === 'file' ? block.name : block.alt}</li>}</For></ul>
       </Show>
       <Show when={range()} fallback={<Show when={message().role === 'user'} fallback={<FlowerMarkdownBlock content={message().content} streaming={message().live} htmlPreviews={false} mediaEnabled={false} diagramLabels={props.copy.chat.diagram} copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>}>
-        {r => <><Show when={r().start > 0}>{edge('before')}</Show><div class="flower-message-plain-text"><For each={r().parts}>{part => <span>{part.text}</span>}</For></div><Show when={r().end < r().extent}>{edge('after')}</Show></>}
+        <FlowerReadingRangeBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} />
       </Show>
       <For each={message().references}>{ref => ref.kind === 'text' && ref.text && <blockquote>{ref.text}</blockquote>}</For>
       </FlowerMessageBubble>
@@ -105,6 +112,15 @@ export function FlowerSideReading(props: {
       renderBodyBoundary={(parent,node,direction) => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => o.document.hydrateText(parent,node,api().loadHistoryBody,signal,direction)}/>}
       renderToolPreview={preview => <SideToolHeading id={preview().item_id} tool={preview()} copy={props.copy} />}
       renderNode={(parent,node) => node().tool ? <SideToolHeading id={node().key.id} tool={node().tool!} copy={props.copy} /> : <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} render={entry => renderMessage(() => entry().message,parent,node)}/>}/>}</Show>
-    <For each={props.view.thread.messages.filter(row => row.live)}>{message => renderMessage(() => message)}</For>
+    <FlowerKeyedList scope={props.child} each={readingTail()} identity={entry => entry.key}>{entry => {
+      const message = () => { const row = entry(); return row.type === 'message' ? row.message : undefined; };
+      const queued = () => { const row = entry(); return row.type === 'queued_turn' ? row : undefined; };
+      createEffect(() => {
+        const key = queued()?.turn.request_key;
+        if (key) props.published(key);
+      });
+      return <><Show when={message()}>{value => renderMessage(value)}</Show>
+        <Show when={queued()}>{value => <FlowerQueuedMessage entry={value()} label={props.copy.chat.pendingQueued} />}</Show></>;
+    }}</FlowerKeyedList>
   </>;
 }
