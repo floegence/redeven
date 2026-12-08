@@ -3,7 +3,7 @@ import './flower-feature.css';
 
 import { commands, page, userEvent } from 'vitest/browser';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import type { ReadingChildCursor } from '../../../../flower_ui/src/flowerReadingDocument';
 
@@ -88,4 +88,45 @@ it('shows cross-page highlights before expanding a large directory and deduplica
   expect(children.mock.calls[2]).toEqual([parent.thread_id, cursor, expect.any(AbortSignal)]);
   await userEvent.click(page.getByRole('button', { name: 'Show less', exact: true }));
   await waitFor(() => rows().length === 4);
+});
+
+it('keeps available tasks visible and actionable while opening, refreshing and retrying the directory', async () => {
+  const child = subagentSummary({ parent_thread_id: 'stable-parent', task_name: 'Check Output' });
+  const parent = thread({ thread_id: child.parent_thread_id, subagents: [child] });
+  const published = publishedTranscript(parent, [], 0);
+  const pageWith = (name: string) => ({ children: [{ ...child, task_name: name }] });
+  const first = deferred<ReturnType<typeof pageWith>>();
+  const refresh = deferred<ReturnType<typeof pageWith>>();
+  const retry = deferred<ReturnType<typeof pageWith>>();
+  const children = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(refresh.promise).mockReturnValueOnce(retry.promise);
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(), ...published, listThreads: async () => [parent],
+    reading: { ...published.reading, children }, loadHistory: async (...args) => {
+      const view = await published.loadHistory(...args);
+      const window = { ...view.current.window!, child_count: 1 };
+      return { thread: { ...view.thread, subagents: [child], history_window: window }, current: { ...view.current, window } };
+    },
+  }, { focusThreadRequest: { request_id: 'stable-preview', thread_id: parent.thread_id } });
+  const row = () => runtime.querySelector<HTMLButtonElement>('.flower-status-subagents [data-flower-subagent-row]');
+  const status = () => runtime.querySelector('.flower-status-subagents [role="status"]');
+  await waitFor(() => children.mock.calls.length === 1);
+  expect(row()?.textContent).toBe('Check Output');
+  expect(status()).toBeNull();
+  first.resolve(pageWith('Review Output'));
+  await waitFor(() => row()?.textContent === 'Review Output');
+  const toggle = runtime.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
+  await userEvent.click(page.elementLocator(toggle));
+  await waitFor(() => !runtime.querySelector('.flower-status-panel'));
+  await userEvent.click(page.elementLocator(toggle));
+  await waitFor(() => children.mock.calls.length === 2);
+  const retained = row();
+  expect(retained?.textContent).toBe('Review Output');
+  expect(retained?.disabled).toBe(false);
+  expect(status()).toBeNull();
+  refresh.reject(new Error('Temporary connection failure'));
+  await userEvent.click(page.elementLocator(runtime).getByRole('button', { name: 'Retry', exact: true }));
+  expect(row()).toBe(retained);
+  expect(status()).toBeNull();
+  retry.resolve(pageWith('Publish Output'));
+  await waitFor(() => row()?.textContent === 'Publish Output');
+  expect(row()).toBe(retained);
 });

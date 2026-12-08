@@ -6900,35 +6900,37 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     rows[nextIndex]?.focus();
   };
 
-  const [childDirectory, setChildDirectory] = createSignal<{ parent: string; items: readonly FlowerSubagentSummary[]; next?: import('./flowerReadingDocument').ReadingChildCursor; busy: boolean; failed?: boolean }>();
+  type ChildDirectoryRead = 'first' | 'next' | 'highlights';
+  const [childDirectory, setChildDirectory] = createSignal<{ parent: string; items: readonly FlowerSubagentSummary[]; next?: import('./flowerReadingDocument').ReadingChildCursor; busy: boolean; failed?: ChildDirectoryRead }>();
   const statusPreviewLimit = 4;
   const [childHighlightsStale, setChildHighlightsStale] = createSignal('');
   let childDirectoryRead: AbortController | undefined;
   let pendingChildChanges: Map<string, FlowerChildChange> | undefined;
-  const readChildDirectory = async (parent: string, append: boolean, refreshHighlights = false) => {
+  const readChildDirectory = async (parent: string, mode: ChildDirectoryRead) => {
     const read = props.adapter.reading?.children;
-    if (!read || !parent) return;
-    const prior = append || refreshHighlights ? childDirectory() : undefined;
-    if (append && (!prior?.next || prior.parent !== parent || prior.busy)) return;
+    if (!read || !parent || parent !== selectedThreadID()) return;
+    const directory = childDirectory();
+    const prior = directory?.parent === parent ? directory : undefined;
+    if (mode === 'next' && (!prior?.next || prior.busy)) return;
     childDirectoryRead?.abort();
     const controller = new AbortController();
     childDirectoryRead = controller;
     const changes = new Map<string, FlowerChildChange>();
     pendingChildChanges = changes;
-    const items = prior?.items ?? [];
+    const items = prior?.items ?? selectedThread()?.subagents?.filter(child => child.parent_thread_id === parent) ?? [];
     setChildDirectory({ parent, items, next: prior?.next, busy: true });
     try {
-      const page = await read(parent, append ? prior?.next : undefined, controller.signal);
+      const page = await read(parent, mode === 'next' ? prior?.next : undefined, controller.signal);
       if (controller.signal.aborted || parent !== selectedThreadID()) return;
-      const merged = new Map(items.map(child => [child.thread_id, child]));
+      const merged = new Map((mode === 'first' ? [] : items).map(child => [child.thread_id, child]));
       for (const child of page.highlights ?? []) merged.set(child.thread_id, child);
       for (const child of page.children) merged.set(child.thread_id, child);
       let current: readonly FlowerSubagentSummary[] = [...merged.values()];
       for (const change of changes.values()) current = applyFlowerChildChange(current, change);
-      setChildDirectory({ parent, items: current, next: refreshHighlights ? prior?.next : page.next, busy: false });
+      setChildDirectory({ parent, items: current, next: mode === 'highlights' ? prior?.next : page.next, busy: false });
     } catch (error) {
       if (controller.signal.aborted || parent !== selectedThreadID()) return;
-      setChildDirectory(directory => ({ parent, items: directory?.items ?? items, next: prior?.next, busy: false, failed: true }));
+      setChildDirectory(current => ({ parent, items: current?.items ?? items, next: prior?.next, busy: false, failed: mode }));
       notifyThreadActionError(error instanceof Error ? error.message : String(error));
     } finally {
       if (changes === pendingChildChanges) pendingChildChanges = undefined;
@@ -6940,14 +6942,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!parent || parent !== selectedThreadID() || !statusInventoryMounted() || childDirectory()?.busy) return;
     const timer = window.setTimeout(() => {
       setChildHighlightsStale('');
-      if (childDirectory()?.next) void readChildDirectory(parent, false, true);
+      if (childDirectory()?.next) void readChildDirectory(parent, 'highlights');
     }, 150);
     onCleanup(() => window.clearTimeout(timer));
   });
   createEffect(on(() => (subagentDropdownOpen() || statusInventoryMounted()) && selectedThread()?.history_window?.child_count
     ? selectedThreadID() : '', parent => {
     childDirectoryRead?.abort();
-    if (parent) void readChildDirectory(parent, false);
+    if (parent) void readChildDirectory(parent, 'first');
   }));
   onCleanup(() => childDirectoryRead?.abort());
   const openSubagents = () => {
@@ -14635,7 +14637,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </ul>
   );
   const childDirectoryAction = () => <Show when={childDirectory()?.parent === selectedThreadID() && (childDirectory()?.next || childDirectory()?.failed)}>
-    <button type="button" disabled={childDirectory()?.busy} onClick={() => void readChildDirectory(selectedThreadID(), Boolean(childDirectory()?.next))}>
+    <button type="button" disabled={childDirectory()?.busy} onClick={() => void readChildDirectory(selectedThreadID(), childDirectory()?.failed ?? 'next')}>
       {childDirectory()?.failed ? copy().taskFiles.retry : copy().threadStatus.moreSubagents}
     </button>
   </Show>;
@@ -14649,7 +14651,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const showRemainder = () => canExpand() && expanded();
     createEffect(on(selectedThreadID, () => setExpanded(false)));
     const toggleExpanded = () => {
-      if (setExpanded(value => !value) && childDirectory()?.next) void readChildDirectory(selectedThreadID(), true);
+      if (setExpanded(value => !value) && childDirectory()?.next) void readChildDirectory(selectedThreadID(), 'next');
     };
     onMount(() => setStatusInventoryMounted(true));
     onCleanup(() => setStatusInventoryMounted(false));

@@ -14,6 +14,8 @@ Only the authorized parent task inventory enables SubAgent navigation. Canonical
 ## Task presentation
 The status card previews four children. Running tasks come first, followed by tasks awaiting input, recent outcomes across completion, failure and cancellation, then queued tasks. The first directory response includes up to four authorized highlights from later pages. The remaining count expands inline and additional directory pages load on demand. Empty inventories occupy no space.
 
+Available rows for the selected parent stay visible and actionable during directory reads and retries. A first-page response replaces the preview atomically with current membership and any child changes received during the read. Loading text appears only when a read has no rows to display.
+
 Each child uses one line with a circular portrait, a name and a trailing status icon. The tooltip and accessible name include the localized status. The row opens detail in one action and provides a 44px touch target. For a single target, put portrait/name beside the action title. Reserve its line from the summary before deferred reads. Keep loading/errors there, truncate long names without wrapping and preserve geometry for touch/enlarged fonts. The creation title names the action. The capsule owns the full name and tooltip. Show creation errors.
 
 Only confirmed running children have breathing dots. Queued/waiting count as active; animate the count only while any child runs. Operation capsules retain recorded status but stop breathing when the inventory no longer shows the child running. Use solid dots for reduced motion/forced colors.
