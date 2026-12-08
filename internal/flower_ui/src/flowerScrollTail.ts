@@ -4,6 +4,9 @@ import { hasSelectedRange } from './flowerSelection';
 export const FLOWER_TRANSCRIPT_NEAR_BOTTOM_THRESHOLD_PX = 96;
 export const FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS = 220;
 const HISTORY_WHEEL_CONTINUITY_MS = 160;
+const GROWTH_RESPONSE_MS = 38;
+const GROWTH_SPEED_PX_PER_MS = 0.96;
+const GROWTH_BACKLOG_MS = 650;
 
 export type FlowerScrollTailController = Readonly<{
   isPreparing: () => boolean;
@@ -100,9 +103,10 @@ export function createFlowerScrollTailController(
   let layoutNotificationPending = false;
   let presentationHidden = false;
   let immediateTail = true;
-  let growthScroll: { bottom: number; position: number; timestamp?: number } | undefined;
+  let growthScroll: { bottom: number; position: number; velocity: number; timestamp?: number } | undefined;
   let growthScrollEvent = false;
-  let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean }> | undefined;
+  let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean; arrival?: boolean }> | undefined;
+  let lastLayoutLive = false;
   let smoothScroll: { startedAt: number; startTop: number } | undefined;
   const [followingLatest, setFollowingLatest] = createSignal(true);
   let userInterruptionRevision = 0;
@@ -330,12 +334,15 @@ export function createFlowerScrollTailController(
       growthScroll = undefined;
       return;
     }
-    // Keep fractional position independently of the browser's pixel rounding.
-    // Retargeting never resets time or eases from rest. A line settles in about
-    // 160 ms; large bursts catch up proportionally without overshoot or drift.
     const elapsed = Math.min(32, Math.max(0, timestamp - (motion.timestamp ?? timestamp)));
     motion.timestamp = timestamp;
-    motion.position += (motion.bottom - motion.position) * (1 - Math.exp(-elapsed / 44));
+    const remaining = motion.bottom - motion.position;
+    const speedLimit = Math.max(GROWTH_SPEED_PX_PER_MS, remaining / GROWTH_BACKLOG_MS);
+    const decay = Math.exp(-elapsed / GROWTH_RESPONSE_MS);
+    const slope = remaining / GROWTH_RESPONSE_MS - motion.velocity;
+    const step = remaining - (remaining + slope * elapsed) * decay;
+    motion.position += Math.min(remaining, speedLimit * elapsed, step);
+    motion.velocity = Math.min(speedLimit, (motion.velocity + slope * elapsed / GROWTH_RESPONSE_MS) * decay);
     if (options.reducedMotionPreferred() || motion.bottom - motion.position <= 0.75) {
       motion.position = motion.bottom;
       growthScroll = undefined;
@@ -380,6 +387,9 @@ export function createFlowerScrollTailController(
     const anchorDelta = anchor ? anchor.title.getBoundingClientRect().top - anchor.top : 0;
     const request = pendingScroll;
     pendingScroll = undefined;
+    const live = Boolean(options.smoothContentGrowth && (options.liveContentGrowing?.() ?? true));
+    const paceGrowth = live || lastLayoutLive || request?.arrival || growthScroll;
+    lastLayoutLive = live;
     if (options.preparing?.() || automaticFold || presentationHidden) cancelSmoothScroll();
     else if (request?.smooth && !options.reducedMotionPreferred()) {
       growthScroll = undefined;
@@ -410,13 +420,13 @@ export function createFlowerScrollTailController(
         if (progress >= 1) smoothScroll = undefined;
       } else {
         smoothScroll = undefined;
-        const animateGrowth = options.smoothContentGrowth && (options.liveContentGrowing?.() ?? true) && !automaticFold && !immediateTail && !presentationHidden && !options.preparing?.()
+        const animateGrowth = paceGrowth && !automaticFold && !immediateTail && !presentationHidden && !options.preparing?.()
           && !options.reducedMotionPreferred() && viewportHeight === knownViewportHeight
           && scrollHeight >= knownScrollHeight && bottom > scrollTop
           && (growthScroll || scrollHeight > knownScrollHeight);
         if (animateGrowth) {
           if (growthScroll) growthScroll.bottom = bottom;
-          else growthScroll = { bottom, position: scrollTop };
+          else growthScroll = { bottom, position: scrollTop, velocity: 0 };
           nextTop = scrollTop;
         } else { growthScroll = undefined; nextTop = bottom; }
       }
@@ -497,7 +507,7 @@ export function createFlowerScrollTailController(
   const scheduleTailScroll = (scrollOptions: Readonly<{ smooth?: boolean; force?: boolean }> = {}) => {
     if (!scrollOptions.force && !followingLatest()) return;
     if (scrollOptions.force) startFollowing();
-    pendingScroll = { ...scrollOptions, smooth: scrollOptions.smooth || pendingScroll?.smooth };
+    pendingScroll = { ...pendingScroll, ...scrollOptions, smooth: scrollOptions.smooth || pendingScroll?.smooth };
     scheduleLayout();
   };
   const measureAfterLayout = scheduleLayout;
@@ -764,6 +774,7 @@ export function createFlowerScrollTailController(
     layoutNotificationPending = false;
     presentationHidden = false;
     immediateTail = true;
+    lastLayoutLive = false;
     node = nextNode;
     knownScrollTop = 0;
     measuredViewport = false;
@@ -976,9 +987,8 @@ export function createFlowerScrollTailController(
     prepareArrival: () => {
       if (!node || !followingLatest() || options.preparing?.() || !(options.canFollowLatest?.() ?? true) || options.reducedMotionPreferred()
         || node.scrollHeight - node.clientHeight - node.scrollTop <= 1) return 0;
-      // A burst shares the current motion deadline. Ordinary layout notices
-      // retarget its destination without turning it back into a one-frame jump.
-      if (!smoothScroll && !pendingScroll?.smooth) scheduleTailScroll({ smooth: true });
+      pendingScroll = { ...pendingScroll, arrival: true };
+      scheduleLayout();
       return FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS;
     },
     scheduleTailScroll,

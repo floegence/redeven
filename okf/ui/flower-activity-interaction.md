@@ -29,7 +29,7 @@ Cards/details share public file payload; only confirmed target refs navigate. Fa
 
 One scroll owner. [Sequences](flower-tool-sequences.md#geometry-and-input), [child tasks](flower-subagent-detail.md#task-presentation) and [edits](flower-message-editing.md#interaction-and-reading-position) own controls. Input/selection pauses follow; clearing selection, layout or runtime cannot resume. [Send/Latest](flower-turn-launcher.md#immediate-send-feedback) restores unless newer reading/navigation. Anchor before paint; autosize holds entry extent.
 
-Retarget actual bottom without restart/overshoot (~160 ms/line). Reuse one geometry frame, defer scans on motion-only frames. Initial/navigation/resize/shrink immediate; Latest 220 ms excludes temporary room. No polling, delivery delay or synthetic fold space. Respect reduced motion; cancel on hide/rebind/dispose.
+Prose, tools and thinking in main, child and side conversations share one growth trajectory. A new bottom preserves position and velocity. Critical damping settles a 25 px line in about 210 ms. Ordinary bursts travel at most 0.96 px/ms, with proportional catch-up for a backlog over 624 px. Reuse one geometry frame and defer scans on motion-only frames. Initial positioning, navigation, resize and shrink are immediate. Latest takes 220 ms and excludes temporary room. Respect reduced motion and cancel on hide, rebind or disposal.
 
 ## Thinking and motion
 

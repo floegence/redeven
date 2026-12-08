@@ -121,6 +121,24 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it('carries live motion through the final batch before returning to historical positioning', () => {
+    const raf = createRafHarness();
+    let active = true;
+    const controller = createFlowerScrollTailController({ smoothContentGrowth: true, liveContentGrowing: () => active,
+      reducedMotionPreferred: () => false, requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport); controller.flushLayout();
+    active = false;
+    metrics.setScrollHeight(760); controller.measureAfterLayout(); raf.flushFrame(); raf.flushFrame();
+    expect(metrics.scrollTop()).toBeGreaterThan(400);
+    expect(metrics.scrollTop()).toBeLessThan(416);
+    controller.flushLayout(false); raf.flushAll();
+    expect(metrics.scrollTop()).toBe(660);
+    metrics.setScrollHeight(820); controller.flushLayout(false);
+    expect(metrics.scrollTop()).toBe(720);
+    controller.dispose();
+  });
+
   it('follows a new text line over several frames without repeating layout work', () => {
     const raf = createRafHarness();
     let notifications = 0;
@@ -141,12 +159,35 @@ describe('Flower scroll tail controller', () => {
       const before = writes; raf.flushFrame();
       expect(writes - before).toBeLessThanOrEqual(1);
       expect(metrics.scrollTop() - previous).toBeGreaterThanOrEqual(0);
-      expect(metrics.scrollTop() - previous).toBeLessThanOrEqual(8);
+      expect(metrics.scrollTop() - previous).toBeLessThanOrEqual(4);
       previous = metrics.scrollTop();
     }
     expect(metrics.scrollTop()).toBe(425);
     expect(reads).toBe(1);
     expect(notifications).toBe(1);
+    expect(raf.pending()).toBe(0);
+    controller.dispose();
+  });
+
+  it.each([false, true])('paces a multiline burst even when a title arrives mid-scroll (title=%s)', title => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ smoothContentGrowth: true, reducedMotionPreferred: () => false,
+      requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport); controller.flushLayout();
+    metrics.setScrollHeight(560); controller.measureAfterLayout(); raf.flushFrame(); raf.flushFrame();
+    let previous = metrics.scrollTop();
+    metrics.setScrollHeight(760);
+    if (title) controller.prepareArrival();
+    controller.measureAfterLayout();
+    for (let frame = 0; frame < 45; frame++) {
+      raf.flushFrame();
+      const step = metrics.scrollTop() - previous;
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThanOrEqual(16);
+      previous = metrics.scrollTop();
+    }
+    expect(metrics.scrollTop()).toBe(660);
     expect(raf.pending()).toBe(0);
     controller.dispose();
   });
@@ -416,7 +457,7 @@ describe('Flower scroll tail controller', () => {
     const controller = createFlowerScrollTailController({ reducedMotionPreferred: () => false,
       requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
     const metrics = createViewport();
-    controller.bind(metrics.viewport);
+    controller.bind(metrics.viewport); controller.flushLayout();
     metrics.setScrollHeight(600);
     expect(controller.prepareArrival()).toBe(220);
     controller.scheduleTailScroll({ smooth: false });
@@ -426,10 +467,13 @@ describe('Flower scroll tail controller', () => {
     expect(metrics.scrollTop()).toBeLessThan(500);
     metrics.setScrollHeight(700);
     controller.prepareArrival();
-    for (let index = 0; index < 13; index++) {
+    let previous = metrics.scrollTop();
+    for (let index = 0; index < 32; index++) {
       controller.scheduleTailScroll({ smooth: false });
       controller.measureAfterLayout();
       raf.flushFrame();
+      expect(metrics.scrollTop() - previous).toBeLessThanOrEqual(16);
+      previous = metrics.scrollTop();
     }
     expect(metrics.scrollTop()).toBe(600);
     expect(raf.pending()).toBe(0);
@@ -442,7 +486,7 @@ describe('Flower scroll tail controller', () => {
     const controller = createFlowerScrollTailController({ reducedMotionPreferred: () => reduced,
       requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
     const metrics = createViewport();
-    controller.bind(metrics.viewport);
+    controller.bind(metrics.viewport); controller.flushLayout();
     metrics.setScrollHeight(600);
     controller.prepareArrival();
     raf.flushFrame();

@@ -141,9 +141,9 @@ export default mergeConfig(viteConfig, defineConfig({
             } finally { await popup.close(); }
           } finally { await page.context().unroute(destination); }
         },
-        recordFoldedThreadMetrics: async ({ page }, sample: 'growth' | 'switch', metrics: Record<string, unknown>) => {
+        recordFoldedThreadMetrics: async ({ page }, sample: 'growth' | 'switch' | 'motion-narrow' | 'motion-wide', metrics: Record<string, unknown>) => {
           const directory = process.env.FLOEGENCE_TEST_REPORTS;
-          if (directory && (sample === 'growth' || sample === 'switch')) await writeFile(path.join(directory, `flower-folded-${sample}.json`),
+          if (directory && ['growth', 'switch', 'motion-narrow', 'motion-wide'].includes(sample)) await writeFile(path.join(directory, `flower-folded-${sample}.json`),
             JSON.stringify({ browser: page.context().browser()?.version(), ...metrics }, null, 2));
         },
         captureReleaseDrawer: async ({ page }, name: string) => {

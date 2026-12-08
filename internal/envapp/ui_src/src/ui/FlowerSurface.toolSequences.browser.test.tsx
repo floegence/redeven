@@ -14,7 +14,7 @@ import { flowerActivityIdentity } from '../../../../flower_ui/src/flowerActivity
 import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void>; emulateMediaPreferences: (input: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none' }) => Promise<void> };
-const evidence = commands as unknown as { recordFoldedThreadMetrics: (sample: 'growth' | 'switch', metrics: Record<string, unknown>) => Promise<void> };
+const evidence = commands as unknown as { recordFoldedThreadMetrics: (sample: 'growth' | 'switch' | 'motion-narrow' | 'motion-wide', metrics: Record<string, unknown>) => Promise<void> };
 const item = (id: string, kind: FlowerRuntimeCurrentItem['kind'], text = id): FlowerRuntimeCurrentItem => ({ id, kind, text, turn_id: 'turn', run_id: 'run', ordinal: 0 });
 const emptyLiveText = (id: string): FlowerRuntimeCurrentItem => ({ ...item(id, 'assistant', ''), live: true });
 const tool = (id: string, status: 'success' | 'running' | 'error' = 'success', toolName = 'terminal_exec', renderer = 'terminal'): FlowerRuntimeCurrentItem => ({ ...item(id, 'tool'), activity: {
@@ -86,6 +86,43 @@ async function readToEnd(root: HTMLElement) {
 afterEach(async () => { await media.emulateTouchInput(false); document.getSelection()?.removeAllRanges(); await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' }); });
 
 describe('consecutive tools in the shared Flower surface', () => {
+  it.each([390, 1200])('paces mixed live rows past the same reading marker at %i px', async width => {
+    await page.viewport(width, 800);
+    await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+    const history = [tool('previous'), item('marker', 'assistant', Array.from({ length: 45 }, (_, index) => `Paragraph ${index}.`).join('\n\n'))];
+    const { root, push } = await mount(history);
+    root.style.width = `${width}px`;
+    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    const distance = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    await expect.poll(() => viewport.scrollTop > 100 && Math.abs(distance()) <= 1).toBe(true);
+    const marker = viewport.querySelector<HTMLElement>('[data-flower-message-id="marker"] p:last-of-type')!;
+    const initialTop = marker.getBoundingClientRect().top;
+    const initialScroll = viewport.scrollTop;
+    const additions = [tool('executing', 'running'), item('analysis', 'thinking', 'Inspect the result.'),
+      item('response', 'assistant', Array.from({ length: 8 }, (_, index) => `Result ${index}.`).join('\n\n'))];
+    let previous = initialScroll;
+    let previousTime = performance.now();
+    let peak = 0;
+    let movingFrames = 0;
+    const started = previousTime;
+    for (let frame = 0; performance.now() - started < 1800; frame++) {
+      if (frame === 0 || frame === 3 || frame === 6) push([...history, ...additions.slice(0, frame / 3 + 1)]);
+      const time = await new Promise<number>(resolve => requestAnimationFrame(resolve));
+      const delta = viewport.scrollTop - previous;
+      if (delta > 0) movingFrames++;
+      peak = Math.max(peak, delta * 16 / Math.max(8, time - previousTime));
+      expect(Math.abs(initialTop - marker.getBoundingClientRect().top - (viewport.scrollTop - initialScroll))).toBeLessThanOrEqual(1);
+      previous = viewport.scrollTop;
+      previousTime = time;
+    }
+    expect(viewport.textContent).toContain('Result 7.');
+    expect(viewport.scrollTop - initialScroll).toBeGreaterThan(100);
+    expect(Math.abs(distance())).toBeLessThanOrEqual(1);
+    expect(movingFrames).toBeGreaterThan(10);
+    await evidence.recordFoldedThreadMetrics(width === 390 ? 'motion-narrow' : 'motion-wide',
+      { width, movingFrames, travelPx: viewport.scrollTop - initialScroll, peakPxPer16Ms: peak, finalGapPx: distance() });
+    expect(peak).toBeLessThanOrEqual(18);
+  });
   it('retains the last finished tool quietly between live activities, then clears it when the turn ends', async () => {
     const finished = (id: string, end: number) => {
       const call = tool(id);
@@ -95,7 +132,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const { root, push } = await mount(calls);
     const header = toggle(root, 'slow');
     const titles = () => [...header.querySelectorAll('.flower-activity-inline-title')].map(title => title.textContent);
-    expect(titles()).toEqual(['Execute slow']);
+    expect(titles()).toEqual(['Run command: Execute slow']);
     expect(header.textContent).toContain('3s');
     expect(header.querySelector('[data-floe-progress-shimmer]')).toBeNull();
     expect(row(root, 'fast')).toBeNull();
@@ -103,14 +140,14 @@ describe('consecutive tools in the shared Flower surface', () => {
     push([...calls, { ...thought, live: true }]);
     await expect.poll(titles).toEqual(['Thinking...']);
     push([...calls, thought, tool('next', 'running')]);
-    await expect.poll(titles).toEqual(['Execute next']);
+    await expect.poll(titles).toEqual(['Run command: Execute next']);
     push([...calls, thought, finished('next', 5000)]);
     await expect.poll(() => header.textContent).toContain('4s');
-    expect(titles()).toEqual(['Execute next']);
+    expect(titles()).toEqual(['Run command: Execute next']);
     header.click();
     expect(header.textContent).toBe('3 tool calls');
     header.click();
-    expect(titles()).toEqual(['Execute next']);
+    expect(titles()).toEqual(['Run command: Execute next']);
     push([...calls, thought, finished('next', 5000), item('answer', 'assistant', 'Done.')], [], true);
     await expect.poll(() => header.textContent).toBe('3 tool calls');
     expect(header.getAttribute('aria-label')).toBe('Expand tool calls: 3 tool calls');
@@ -234,7 +271,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     const visibleTools = () => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')]
       .filter(element => element.getBoundingClientRect().height > 0).map(element => element.dataset.flowerActivityItemId);
     expect(visibleTools()).toEqual([]);
-    expect([...header.querySelectorAll('.flower-activity-inline-title')].map(node => node.textContent)).toEqual(['Execute one', 'Execute two']);
+    expect([...header.querySelectorAll('.flower-activity-inline-title')].map(node => node.textContent)).toEqual(['Run command: Execute one', 'Run command: Execute two']);
     expect(group(root, 'done-0').getBoundingClientRect().height).toBeCloseTo(header.getBoundingClientRect().height, 0);
     push([...done, tool('one'), tool('two', 'error'), thought]);
     await expect.poll(() => header.querySelector('.flower-tool-sequence-summary')?.getAttribute('data-preview')).toBe('recent');
