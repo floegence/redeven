@@ -5,6 +5,55 @@ import { createFlowerReadingDocument, readingRoot } from '../internal/flower_ui/
 const node = (kind, id) => ({ key: { kind, id }, revision: 1, created_at: '2026-01-01T00:00:00Z' });
 const page = (parent, nodes) => ({ thread_id: 'thread', generation: 3, leaf_id: 'leaf', parent, nodes });
 
+test('reopens only the most recently closed historical front page at its verified revision', async () => {
+  const first = node('process', 'first'), second = node('process', 'second');
+  let revision = 1, leaf = 'leaf', text = 'First detail';
+  const calls = [];
+  const model = createFlowerReadingDocument('thread', async request => {
+    const { parent, cursor } = request;
+    calls.push(parent.id);
+    if (!parent.kind) return { ...page(parent, [first, second].map(row => ({ ...row, turn_id: row.key.id, run_id: 'run', revision }))), leaf_id: leaf,
+      turns: Object.fromEntries([first, second].map(row => [row.key.id, { run_id: 'run', outcome: 'completed' }])) };
+    const child = { ...node('item', cursor ? 'next' : 'front'), item: { text, kind: 'assistant', canonical_ordinal: 1 } };
+    return { ...page(parent, [child]), leaf_id: leaf, next: cursor ? undefined : { thread_id: 'thread', generation: 3, parent, anchor: child.key, scope: 'reader' } };
+  }, () => {});
+  try {
+    await model.read(readingRoot, 'before');
+    await model.open(readingRoot, first.key);
+    await model.read(first.key, 'after');
+    model.close(first.key);
+    assert.deepEqual(model.rows(first.key), []);
+    leaf = 'newer-turn';
+    const folded = calls.length;
+    await model.refresh(false);
+    assert.deepEqual(calls.slice(folded), ['']);
+    const before = calls.length;
+    const warm = model.open(readingRoot, first.key);
+    assert.deepEqual(model.rows(first.key).map(row => row.key.id), ['front']);
+    await warm;
+    assert.equal(calls.length, before);
+    await model.read(first.key, 'after');
+    assert.equal(model.rows(first.key)[1].key.id, 'next');
+    model.close(first.key);
+    revision++; text = 'Updated detail';
+    await model.refresh(false);
+    await model.open(readingRoot, first.key);
+    assert.equal(model.rows(first.key)[0].item.text, text);
+    model.close(first.key);
+    await model.open(readingRoot, second.key); model.close(second.key);
+    const afterEviction = calls.length;
+    await model.open(readingRoot, first.key);
+    assert.equal(calls.length, afterEviction + 1);
+    model.close(first.key);
+    revision++; text = '🌸'.repeat(75000);
+    await model.refresh(false);
+    await model.open(readingRoot, first.key); model.close(first.key);
+    const oversized = calls.length;
+    await model.open(readingRoot, first.key);
+    assert.equal(calls.length, oversized + 1);
+  } finally { model.dispose(); }
+});
+
 test('a new published generation replaces cached rows and retires the previous child reads', async () => {
   const old = node('process', 'old');
   const fresh = node('item', 'new');

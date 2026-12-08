@@ -70,11 +70,17 @@ type Direction = ReadingRequest['direction'];
 type Boundary = { cursor: ReadingCursor } | { start_at: ReadingKey };
 type Siblings = {
   initial?: ReadingKey;
+  front?: { count: number; next?: ReadingCursor; revision: number; runID: string };
   owner?: Siblings; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initialized: boolean;
   before?: Boundary; after?: Boundary; pending?: { controller: AbortController; promise: Promise<void> };
   lifetime: AbortController;
 };
 const siblings = (owner?: Siblings): Siblings => ({ owner, rows: [], turns: new Map(), initialized: false, lifetime: new AbortController() });
+function terminalRun(owner: Siblings | undefined, process: ReadingNode | undefined) {
+  if (process?.key.kind !== 'process' || !process.turn_id) return;
+  const turn = owner?.turns.get(process.turn_id);
+  if (turn?.outcome && turn.run_id === process.run_id) return turn.run_id;
+}
 type ReadingWindow = {
   threadID: string; generation: number; leaf: string; loadedTailRevision: number;
   lists: { id: string; parent?: string; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initial?: ReadingKey; before?: Boundary; after?: Boundary }[];
@@ -105,6 +111,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   let opened = new Map<string, Siblings>([[readingIdentity(readingRoot), siblings()]]);
   let generation = 0, disposed = false;
   let leaf = '';
+  let closedPage: ReturnType<typeof retainFront>;
   let loadedTailRevision = 0;
   const titleArrivals = new Map<string, number>();
   const collapsed = new Set<string>();
@@ -122,7 +129,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   }
   function interruptNavigation() { navigation?.abort(); navigation = undefined; refreshing?.abort(); refreshing = undefined; }
 
-  function receive(list: Siblings, request: ReadingRequest, page: ReadingPage, expectedGeneration = generation) {
+  function receive(list: Siblings, request: ReadingRequest, page: ReadingPage, expectedGeneration = generation, parent = list.owner, parentLeaf = leaf) {
     if (page.thread_id !== threadID || !sameKey(page.parent, request.parent) || !Number.isSafeInteger(page.generation) || page.generation < 1
       || expectedGeneration && page.generation !== expectedGeneration || !Array.isArray(page.nodes) || page.nodes.length > request.limit) throw new Error('Invalid reading page.');
     const edgeIndex = request.direction === 'before' ? page.nodes.length - 1 : 0;
@@ -160,10 +167,37 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       const retained = new Set(rows.map(row => row.turn_id));
       for (const id of turns.keys()) if (!retained.has(id)) turns.delete(id);
     }
-    if (!list.initialized) list.initial = request.start_at ?? page.nodes[before ? page.nodes.length - 1 : 0]?.key;
+    if (!list.initialized) {
+      list.initial = request.start_at ?? page.nodes[before ? page.nodes.length - 1 : 0]?.key;
+      if (!before && !request.start_at && !request.cursor && request.parent.kind === 'process' && page.leaf_id === parentLeaf) {
+        const process = parent?.rows.find(row => sameKey(row.key, request.parent));
+        const runID = terminalRun(parent, process);
+        if (process && runID) list.front = { count: page.nodes.length, next, revision: process.revision, runID };
+      }
+    }
     list.turns = turns;
     list.rows = rows;
     list.initialized = true;
+  }
+
+  function retainFront(key: ReadingKey, list: Siblings) {
+    const front = list.front;
+    if (!front || list.before) return;
+    const nodes = list.rows.slice(0, front.count);
+    const budget = 128 * 1024;
+    let textSize = 0;
+    for (const node of nodes) {
+      textSize += (node.item?.text?.length ?? 0) + (node.textRange ? node.textRange.end - node.textRange.start : 0);
+      if (textSize > budget || node.hydratedDetailsHash) return;
+    }
+    const turns = new Map<string, ReadingTurn>();
+    for (const node of nodes) {
+      if (!node.turn_id) continue;
+      const turn = list.turns.get(node.turn_id);
+      if (turn) turns.set(node.turn_id, turn);
+    }
+    const serialized = JSON.stringify([key, front, nodes, [...turns]]);
+    if (serialized.length <= budget && utf8.encode(serialized).length <= budget) return { key, generation, front, nodes, turns };
   }
 
   function read(parent: ReadingKey, direction: Direction): Promise<void> {
@@ -197,6 +231,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     const list = opened.get(readingIdentity(key));
     if (!list) return;
     if (manual) collapsed.add(readingIdentity(key));
+    if (manual && key.kind === 'process') closedPage = retainFront(key, list);
     for (const [id, candidate] of opened) {
       for (let owner: Siblings | undefined = candidate; owner; owner = owner.owner) {
         if (owner !== list) continue;
@@ -304,7 +339,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           controller.signal.throwIfAborted();
           sampledLeaf ??= page.leaf_id;
           if (sampledLeaf !== page.leaf_id) return false;
-          receive(next, request, page);
+          receive(next, request, page, generation, newOwner, sampledLeaf);
           received += page.nodes.length;
           if (far && page.nodes.some(row => sameKey(row.key, far.key))) break;
           boundary = page.next && { cursor: page.next };
@@ -350,6 +385,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           return row;
         });
         list.before = result.before; list.after = result.after; list.turns = result.turns;
+        list.front = result.front;
       }
       leaf = sampledLeaf ?? leaf;
       changed();
@@ -441,6 +477,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       for (const prior of opened.values()) { prior.lifetime.abort(); prior.pending?.controller.abort(); }
       opened = new Map([[readingIdentity(readingRoot), list]]);
       automaticallyOpened.clear(); collapsed.clear(); loadedTailRevision = 0;
+      closedPage = undefined;
       generation = page.generation;
       leaf = page.leaf_id;
       changed();
@@ -590,12 +627,27 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     open(parent: ReadingKey, key: ReadingKey, direction: Direction = 'after', automatic = false) {
       interruptNavigation();
       const owner = opened.get(readingIdentity(parent));
-      if (disposed || !owner || !container(key) || !owner.rows.some(row => sameKey(row.key, key))) return Promise.reject(new Error('Unknown reading parent.'));
+      const process = owner?.rows.find(row => sameKey(row.key, key));
+      if (disposed || !owner || !container(key) || !process) return Promise.reject(new Error('Unknown reading parent.'));
       const id = readingIdentity(key);
       collapsed.delete(id);
       if (!opened.has(id)) {
-        opened.set(id, siblings(owner));
+        const list = siblings(owner);
+        opened.set(id, list);
         if (automatic) automaticallyOpened.add(id);
+        if (!automatic && direction === 'after' && closedPage && sameKey(closedPage.key, key)) {
+          const cached = closedPage;
+          closedPage = undefined;
+          if (cached.generation === generation && cached.front.revision === process.revision && cached.front.runID === terminalRun(owner, process)) {
+            list.rows = cached.nodes;
+            list.turns = cached.turns;
+            list.front = cached.front;
+            list.initial = cached.nodes[0]?.key;
+            list.after = cached.front.next && { cursor: cached.front.next };
+            list.initialized = true;
+            changed();
+          }
+        }
       }
       if (!automatic && automaticallyOpened.delete(id)) changed();
       const list = opened.get(id)!;
@@ -604,6 +656,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     close,
     dispose() {
       disposed = true;
+      closedPage = undefined;
       interruptNavigation();
       for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
       opened.clear();

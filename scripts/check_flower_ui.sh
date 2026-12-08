@@ -296,6 +296,7 @@ main() {
         src/ui/FlowerSurface.webSearch.browser.test.tsx
         src/ui/flower/WebSearchActivity.browser.test.tsx
         src/ui/FlowerSurface.disclosureInteraction.browser.test.tsx
+        src/ui/FlowerReadingDisclosure.browser.test.tsx
         src/ui/widgets/FlowerTurnLauncherWindow.browser.test.tsx
         src/ui/widgets/TerminalSessionRuntime.semantic.browser.test.tsx
         src/ui/plugins/PluginManagement.browser.test.tsx

@@ -282,7 +282,7 @@ it('keeps an opened singleton disclosure and renders overlapping draft and publi
   const header = buttons()[1];
   await userEvent.click(header);
   const body = root.querySelector<HTMLElement>(`[id="${header.getAttribute('aria-controls')}"]`)!;
-  const members = () => [...body.children].map(row => row.getAttribute('data-flower-reading-node') ?? row.getAttribute('data-flower-reading-draft'));
+  const members = () => [...body.querySelectorAll(':scope > .flower-reading-sequence-content > *')].map(row => row.getAttribute('data-flower-reading-node') ?? row.getAttribute('data-flower-reading-draft'));
   await expect.poll(members).toEqual(['["item","start"]', 'call', 'thought']);
   children.set('turn', [...prefix, group]);
   await publish(live, 'tool-published');

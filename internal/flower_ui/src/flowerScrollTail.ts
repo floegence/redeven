@@ -9,6 +9,7 @@ const GROWTH_SPEED_PX_PER_MS = 0.96;
 const GROWTH_BACKLOG_MS = 650;
 
 export type FlowerScrollTailController = Readonly<{
+  reducedMotionPreferred: Accessor<boolean>;
   isPreparing: () => boolean;
   registerDestination: (prepare: () => boolean) => () => void;
   prepareDestination: () => boolean;
@@ -898,6 +899,7 @@ export function createFlowerScrollTailController(
   };
 
   return {
+    reducedMotionPreferred: options.reducedMotionPreferred,
     isPreparing: () => options.preparing?.() ?? false,
     registerDestination: prepare => {
       destinations.add(prepare);
