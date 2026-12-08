@@ -38,6 +38,7 @@ export function createFlowerSideConversations(options: {
   parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
   presentRunError?: (error: FlowerThreadSnapshot['error']) => string;
   openImage?: (source: FlowerAttachmentPreviewSource) => void;
+  clock?: Accessor<number>;
 }) {
   const copy = options.copy;
   const [place, setPlace] = createSignal<Location>();
@@ -431,6 +432,7 @@ export function createFlowerSideConversations(options: {
                 retryLabel={copy().attachments.retry} unavailableLabel={copy().chat.media.unavailable} onDecoded={() => images().release(request,upload)}
                 thumbnail={!options.openImage} onOpen={() => options.openImage?.({id:src,name,mimeType:'image/*',load})}/>;
             }}
+            runtimeID={options.adapter().runtime.runtime_id} clock={options.clock ?? Date.now}
             published={key => {if (admitted().some(row => row.key === key)) setAdmitted(rows => rows.filter(row => row.key !== key));}}/>}</Show>
           <For each={admitted()}>{row => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user"><div class="flower-message-block-stack flower-message-block-stack-user">{localImages(row.files)}<FlowerMessageBubble user><div class="flower-message-plain-text">{row.text}</div></FlowerMessageBubble></div></div>}</For>
           <Show when={detail()?.thread.error} keyed>{replyFailure}</Show>

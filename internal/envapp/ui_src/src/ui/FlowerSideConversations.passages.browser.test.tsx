@@ -263,6 +263,53 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   return root;
 }
 
+it.each([true, false])('places live private tool calls and thinking inside their turn (published: %s)', async hasPublishedTurn => {
+  const child = thread({thread_id: 'private-process', messages: []});
+  const process: ReadingNode = {key: {kind: 'process', id: 'turn'}, turn_id: 'turn', run_id: 'run', revision: 1, created_at: new Date(1).toISOString()};
+  const history = publishedTranscript(child, hasPublishedTurn ? [process] : [], 0, {
+    children: new Map([['turn', []]]),
+    turns: {turn: {run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0}},
+    current: {activity: 'active', run_progress: {phase: 'streaming'}, turn_id: 'turn', run_id: 'run',
+      turns: [{turn_id: 'turn', run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0, final_item_ids: [], final_boundary_complete: false}], items: [
+      {id: 'call', kind: 'tool', turn_id: 'turn', run_id: 'run', ordinal: 1, activity: {item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', presentation: {renderer: 'terminal', description: 'Check the harbor'}}},
+      {id: 'thought', kind: 'thinking', live: true, turn_id: 'turn', run_id: 'run', ordinal: 2, text: 'Inspect the tide chart'},
+    ]},
+  });
+  const transport = reader();
+  transport.page.mockImplementation(history.reading.page);
+  const root = mountPrivateReader(child, [process], transport, {
+    open: (_parent, id, request, signal) => history.loadHistory(id, request, signal),
+  });
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  const rows = () => [...root.querySelectorAll<HTMLElement>('[data-flower-turn-id="turn"]')];
+  const control = () => root.querySelector<HTMLButtonElement>(hasPublishedTurn ? '.flower-turn-summary-button' : '.flower-tool-sequence-toggle');
+  await expect.poll(() => control()?.textContent).toContain(hasPublishedTurn ? labels.chat.turnProcess.toolCalls(1) : 'Check the harbor');
+  const button = control()!;
+  if (button.getAttribute('aria-expanded') === 'false') await userEvent.click(button);
+  await page.getByRole('button', {name: labels.chat.expandThinking}).click();
+  await expect.poll(() => rows().map(row => row.innerText).join(' ')).toContain('Inspect the tide chart');
+  expect(rows().map(row => row.innerText).join(' ')).toContain('Check the harbor');
+  expect(root.querySelector('.flower-side-message')).toBeNull();
+});
+
+it('reads saved thinking from the selected private child only after its disclosure is opened', async () => {
+  const child = thread({thread_id: 'saved-thinking', messages: []});
+  const text = 'Use the last tide reading';
+  const thought: ReadingNode = {...messageNode('thought', ''), item: {kind: 'thinking', canonical_ordinal: 2,
+    body: {field: 'text', run_id: 'run-a', bytes: text.length, preview_bytes: 0}}};
+  const transport = reader();
+  transport.loadHistoryBody.mockImplementation(async (id, request) => fixtureChunk(id, request, text));
+  const root = mountPrivateReader(child, [thought], transport);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  await waitFor(() => !!root.querySelector('[data-flower-reading-item="thought"]'));
+  expect(transport.loadHistoryBody).not.toHaveBeenCalled();
+  await page.getByRole('button', {name: labels.chat.expandThinking}).click();
+  await expect.poll(() => root.querySelector('.flower-thinking-content')?.textContent).toContain(text);
+  expect(transport.loadHistoryBody.mock.calls.map(([id, request]) => [id, request.item_id])).toEqual([[child.thread_id, 'thought']]);
+});
+
 it('uses the conversation keyboard for composition, steering and explicit queueing', async () => {
   const child = thread({thread_id: 'keyboard-child'});
   const send = vi.fn<SideConversationAdapter['send']>(async () => {});
