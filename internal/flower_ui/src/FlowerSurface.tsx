@@ -275,7 +275,8 @@ import {
   terminalListeningPlaceholderVisible,
   type TerminalVisibleOutputIdentity,
 } from './flowerTerminalOutput';
-import { formatGitPatchLineNumber, getGitPatchRenderSnapshot, type GitPatchRenderedLine } from './gitPatch';
+import { getGitPatchRenderSnapshot } from './gitPatch';
+import { FlowerDiffGrid } from './FlowerDiffGrid';
 import { FlowerIcon } from './icons/FlowerIcon';
 import { FlowerSoftAuraIcon } from './icons/FlowerSoftAuraIcon';
 import { FlowerShellCommandHighlight } from './shellCommandHighlight';
@@ -12885,27 +12886,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           {fileActionButtons(() => file().action)}
         </div>
       </Show>
-      <div class="flower-activity-file-diff-grid">
-        <Show
-          when={getGitPatchRenderSnapshot(file().patch_text).renderedLines.length > 0}
-          fallback={<div class="flower-activity-file-diff-empty">{copy().chat.toolActivityNoTextualDiff}</div>}
-        >
-          <div class="flower-activity-file-diff-unified">
-            <For each={getGitPatchRenderSnapshot(file().patch_text).renderedLines}>
-              {(line) => fileDiffLine(line)}
-            </For>
-          </div>
-        </Show>
-      </div>
+      <FlowerDiffGrid lines={getGitPatchRenderSnapshot(file().patch_text).renderedLines} emptyLabel={copy().chat.toolActivityNoTextualDiff} />
     </section>
-  );
-
-  const fileDiffLine = (line: GitPatchRenderedLine) => (
-    <div class={cn('flower-activity-file-diff-line', `flower-activity-file-diff-line-${line.kind}`)}>
-      <span class="flower-activity-file-diff-line-number">{formatGitPatchLineNumber(line.oldLine)}</span>
-      <span class="flower-activity-file-diff-line-number flower-activity-file-diff-line-number-new">{formatGitPatchLineNumber(line.newLine)}</span>
-      <code>{line.text}</code>
-    </div>
   );
 
   const openSubagentMessages = (agent: FlowerActivitySubagentDetailItem) => {

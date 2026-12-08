@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower activity disclosure interaction
 tags: [ai, flower, activity, interaction, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-30"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -17,11 +17,11 @@ Align prose/Activity/progress/Goal with composer. Full-row Details retains inten
 
 Keep Thread Query/Read technical names + localized intent; [query contract](../ai/flower-thread-queries.md) owns privacy/limits. Search shows actual call result/error, even URL-only. Batch reads retain ordered files/types/ranges and confirmed outcome, no invented range/code control/authority. Exact name/path/error reachable on touch/truncation. Model retains content/continuation.
 
-Floret's bounded redacted edits survive restart/Fork. Heading: published filename, first known hunk line, whole-call counts; while running show available input counts as preview. Run command + supplied description, command in Details. Distinguish redaction, invalid UTF-8 and truncation. Observe inline size only. Computer retains typed failure/blank/unavailable and frame/wait/index/read identities. `completed_reads` is scope, not retry safety or continuing authority.
+Floret's bounded redacted edits survive restart/Fork. Both folded and expanded headings show the published filename and first known hunk line before whole-call counts. Additions use a green plus and deletions a red minus. Running edits show available input counts as a preview. Run command + supplied description, command in Details. Distinguish redaction, invalid UTF-8 and truncation. Observe inline size only. Computer retains typed failure/blank/unavailable and frame/wait/index/read identities. `completed_reads` is scope, not retry safety or continuing authority.
 
 ## Saved output and interruptions
 
-Cards/details share public file payload; only confirmed target refs navigate. Failed read shows saved diagnosis/partial text; zero lines needs confirmed empty. Reload transient detail failure only. Never fill history from today's file. Expand local text without fetch; Details may request authorized metadata. Explicit More reads one 8,000-byte canonical page for exact thread/turn/run/call. Preserve decoded edit lines/characters across pages. Only known omissions; reauthorize contiguous next/back. Keep page on transient failure, clear stale/unauthorized. Capture completeness ≠ execution outcome; no replay.
+Cards/details share public file payload; only confirmed target refs navigate. Failed read shows saved diagnosis/partial text; zero lines needs confirmed empty. Reload transient detail failure only. Never fill history from today's file. Expand local text without fetch; Details may request authorized metadata. Explicit More reads one 8,000-byte canonical page for exact thread/turn/run/call. Saved edits use the same per-file diff grid as the preview. Keep hunk line numbers and decoded code across page boundaries. Only known omissions; reauthorize contiguous next/back. Keep page on transient failure, clear stale/unauthorized. Capture completeness ≠ execution outcome; no replay.
 
 `TARGET_OBSERVATION_UNAVAILABLE` retains diagnosis/actions, not failure count. Report confirmed time/operation exhaustion neutrally, permission/unknown effects as attention, other errors as failures. Original diagnostics keyboard-accessible; never classify legacy prose.
 

@@ -1,7 +1,9 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack, type Component } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type Component } from 'solid-js';
 import type { FlowerToolPreview, FlowerToolPreviewRequest } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
-import { editTextStart, retainedEditText, type EditTextCursor } from './retainedEditText';
+import { FlowerDiffGrid } from './FlowerDiffGrid';
+import { historicalToolName } from './historicalToolName';
+import { retainedEditDiff, type EditDiffCursor, type RetainedDiffFile } from './retainedEditDiff';
 
 type Props = {
   request: FlowerToolPreviewRequest;
@@ -23,12 +25,17 @@ function temporaryReadFailure(error: unknown) {
 const OutputReader: Component<Props> = props => {
   const words = () => props.copy.toolActivity;
   const [description, setDescription] = createSignal<FlowerToolPreview>();
-  const [page, setPage] = createSignal<NonNullable<FlowerToolPreview['output']>>();
+  const [page, setPage] = createSignal<NonNullable<FlowerToolPreview['output']> & { files?: RetainedDiffFile[] }>();
   const [busy, setBusy] = createSignal(false);
   const [firstOffset, setFirstOffset] = createSignal(0);
   const [failure, setFailure] = createSignal<'temporary' | 'unavailable'>();
   const [backOffsets, setBackOffsets] = createSignal<number[]>([]);
-  const editCursors = new Map<number, EditTextCursor>();
+  const editCursors = new Map<number, EditDiffCursor>();
+  const clearPage = () => {
+    setPage(undefined);
+    setBackOffsets([]);
+    editCursors.clear();
+  };
   let retry: (() => void) | undefined;
   let current = true;
   onCleanup(() => { current = false; });
@@ -54,13 +61,13 @@ const OutputReader: Component<Props> = props => {
       const { output, tool_name } = await props.load({ ...props.request, retained_output: true, offset });
       if (!current) return;
       if (!output || output.offset !== offset || output.next_offset < offset || output.has_more && output.next_offset === offset) {
-        setPage(undefined); setFailure('unavailable'); return;
+        clearPage(); setFailure('unavailable'); return;
       }
-      const editCursor = offset === 0 && /^\s*\{/u.test(output.text) ? editTextStart : editCursors.get(offset);
-      if ((tool_name === 'file_apply_patch' || tool_name === 'file_write') && editCursor) {
-        const formatted = retainedEditText(output.text, editCursor);
+      const tool = historicalToolName(tool_name);
+      if (tool === 'file_apply_patch' || tool === 'file_write') {
+        const formatted = retainedEditDiff(output.text, tool, output.has_more, editCursors.get(offset));
         if (output.has_more) editCursors.set(output.next_offset, formatted.cursor);
-        setPage({ ...output, text: formatted.text });
+        setPage({ ...output, text: '', files: formatted.files });
       } else setPage(output);
       setBackOffsets(previous);
     } catch (error) {
@@ -69,7 +76,7 @@ const OutputReader: Component<Props> = props => {
         retry = () => { void read(offset, previous); };
         setFailure('temporary');
       } else {
-        setPage(undefined); setFailure('unavailable');
+        clearPage(); setFailure('unavailable');
       }
     } finally {
       if (current) setBusy(false);
@@ -77,7 +84,19 @@ const OutputReader: Component<Props> = props => {
   };
   return <Show when={more() || partial() || page() || busy() || failure()}>
     <section class="flower-retained-output" data-from-start={firstOffset() === 0 || undefined} aria-label={props.copy.terminalOutputLabel}>
-      <Show when={page()}>{value => <pre class="flower-retained-page" tabindex="0">{value().text}</pre>}</Show>
+      <Show when={page()}>{value => <Show when={value().files} fallback={<pre class="flower-retained-page" tabindex="0">{value().text}</pre>}>{files =>
+        <div class="flower-activity-file-diff-list">
+          <For each={files()} fallback={<div class="flower-activity-file-diff-empty">{props.copy.toolActivityNoTextualDiff}</div>}>{file =>
+            <section class="flower-activity-file-diff-file">
+              <div class="flower-activity-file-toolbar">
+                <Show when={file.name}>{name => <span class="flower-activity-file-path">{name()}</span>}</Show>
+                <Show when={file.truncated}><span class="flower-activity-file-truncated">{props.copy.toolActivityDiffTruncated}</span></Show>
+              </div>
+              <FlowerDiffGrid lines={file.lines} emptyLabel={props.copy.toolActivityNoTextualDiff} />
+            </section>
+          }</For>
+        </div>
+      }</Show>}</Show>
       <div class="flower-output-actions" aria-live="polite">
         <Show when={failure() || busy()} fallback={<>
           <Show when={more() && !page()}><button type="button" disabled={!props.active} onClick={() => { setFirstOffset(props.prefixBytes ?? 0); void read(firstOffset(), []); }}>{words().savedOutput}</button></Show>
@@ -85,7 +104,7 @@ const OutputReader: Component<Props> = props => {
             <button type="button" disabled={!props.active || !backOffsets().length} onClick={() => void read(backOffsets().at(-1)!, backOffsets().slice(0, -1))}>{words().outputPrevious}</button>
             <button type="button" disabled={!props.active || !page()?.has_more} onClick={() => void read(page()!.next_offset, [...backOffsets(), page()!.offset])}>{words().outputNext}</button>
           </nav></Show>
-          <Show when={page()}><button type="button" onClick={() => { setPage(undefined); setBackOffsets([]); }}>{words().outputCollapse}</button></Show>
+          <Show when={page()}><button type="button" onClick={clearPage}>{words().outputCollapse}</button></Show>
           <Show when={partial()}><span>{hasRetainedText() ? words().outputIncomplete : words().outputUnavailable}</span></Show>
         </>}>
           <span>{busy() ? words().outputLoading : failure() === 'temporary' ? words().outputLoadFailed : words().outputUnavailable}</span>

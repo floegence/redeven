@@ -87,7 +87,7 @@ it('rejects stale invocation results and retries an exact failed page without ol
 
 it('presents saved edit output with readable patch lines across page boundaries', async () => {
   const host = document.createElement('div'); document.body.append(host);
-  const parts = ['{"data":{"mutations":[{"display_name":"App.tsx","unified_diff":"@@ -12 +12 @@\\n-old\\n+\\u0', '03cApp /\\u003e\\n"}]},"details":"Edited App.tsx"}'];
+  const parts = ['{"content_ref":"internal-reference","data":{"files":[{"path":"/workspace/private/App.tsx"}],"mutations":[{"display_name":"App.tsx","unified_diff":"@@ -12 +12 @@\\n-old\\n+\\u0', '03cApp /\\u003e\\n"}]},"details":"Edited App.tsx"}'];
   const load = async (input: FlowerToolPreviewRequest) => input.describe_output
     ? { tool_name: 'file_apply_patch', can_read_output: true, inputs: [], rows: [], has_more: false }
     : { ...response(input.offset ?? 0, parts[input.offset ? 1 : 0], !input.offset), tool_name: 'file_apply_patch' };
@@ -95,11 +95,76 @@ it('presents saved edit output with readable patch lines across page boundaries'
   try {
     await waitFor(() => !!host.querySelector('button'));
     click(host, copy.toolActivity.savedOutput);
-    await expect.poll(() => host.querySelector('pre')?.textContent).toMatch(/App\.tsx[\s\S]*@@ -12 \+12 @@\n\s*-old\n/);
+    await expect.poll(() => host.querySelector('.flower-activity-file-diff-line-del code')?.textContent).toBe('-old');
+    expect(host.querySelector('.flower-activity-file-path')?.textContent).toBe('App.tsx');
+    expect(host.querySelector('.flower-activity-file-diff-line-del .flower-activity-file-diff-line-number')?.textContent).toBe('12');
+    expect(host.textContent).not.toMatch(/content_ref|internal-reference|workspace\/private|unified_diff/);
     click(host, copy.toolActivity.outputNext);
-    await expect.poll(() => host.querySelector('pre')?.textContent).toContain('<App />');
-    expect(host.querySelector('pre')?.textContent).toContain('Edited App.tsx');
+    await expect.poll(() => host.querySelector('.flower-activity-file-diff-line-add code')?.textContent).toBe('+<App />');
+    expect(host.querySelector('.flower-activity-file-diff-line-number-new')?.textContent).toBe('12');
+    expect(host.textContent).not.toContain('-old');
     click(host, copy.toolActivity.outputPrevious);
-    await expect.poll(() => host.querySelector('pre')?.textContent).toContain('-old');
+    await expect.poll(() => host.querySelector('.flower-activity-file-diff-line-del code')?.textContent).toBe('-old');
+  } finally { dispose(); host.remove(); }
+});
+
+it.each(['file_write', 'file_apply_patch'])('shows saved file writes and patches by file for %s', async tool => {
+  const host = document.createElement('div'); document.body.append(host);
+  const first = { display_name: 'one.txt', unified_diff: '@@ -40,2 +40,2 @@\n unchanged\n-old\n+"new"', truncated: true };
+  const second = { display_name: 'two.txt', unified_diff: '@@ -0,0 +1 @@\n+你好' };
+  const files = tool === 'file_write' ? [first] : [first, second];
+  const data = tool === 'file_write' ? first : { files: [{ unified_diff: '+unrelated' }], mutations: files };
+  const load = async (input: FlowerToolPreviewRequest) => input.describe_output
+    ? { tool_name: tool, can_read_output: true, inputs: [], rows: [], has_more: false }
+    : { ...response(0, JSON.stringify({ data })), tool_name: tool };
+  const dispose = render(() => <FlowerRetainedOutput request={request} active copy={copy} load={load} />, host);
+  try {
+    await waitFor(() => !!host.querySelector('button'));
+    click(host, copy.toolActivity.savedOutput);
+    await expect.poll(() => host.querySelectorAll('.flower-activity-file-diff-file').length).toBe(files.length);
+    expect([...host.querySelectorAll('.flower-activity-file-path')].map(node => node.textContent)).toEqual(files.map(file => file.display_name));
+    expect(host.querySelector('.flower-activity-file-diff-line-context code')?.textContent).toBe(' unchanged');
+    expect(host.querySelector('.flower-activity-file-diff-line-add code')?.textContent).toBe('+"new"');
+    expect(host.querySelector('.flower-activity-file-diff-line-del .flower-activity-file-diff-line-number')?.textContent).toBe('41');
+    expect(host.querySelector('.flower-activity-file-truncated')?.textContent).toBe(copy.toolActivityDiffTruncated);
+    expect(host.textContent).not.toContain('unrelated');
+    click(host, copy.toolActivity.outputCollapse);
+    expect(host.querySelector('.flower-activity-file-diff-grid')).toBeNull();
+  } finally { dispose(); host.remove(); }
+});
+
+it('explains a missing saved diff without exposing the result envelope', async () => {
+  const host = document.createElement('div'); document.body.append(host);
+  const load = async (input: FlowerToolPreviewRequest) => input.describe_output
+    ? { tool_name: 'file_apply_patch', can_read_output: true, inputs: [], rows: [], has_more: false }
+    : { ...response(0, '{"data":{"files_changed":1},"content_ref":"internal-reference"}'), tool_name: 'file_apply_patch' };
+  const dispose = render(() => <FlowerRetainedOutput request={request} active copy={copy} load={load} />, host);
+  try {
+    await waitFor(() => !!host.querySelector('button'));
+    click(host, copy.toolActivity.savedOutput);
+    await expect.poll(() => host.querySelector('.flower-activity-file-diff-empty')?.textContent).toBe(copy.toolActivityNoTextualDiff);
+    expect(host.textContent).not.toMatch(/content_ref|internal-reference|files_changed/);
+  } finally { dispose(); host.remove(); }
+});
+
+it('keeps a long added line readable on a saved edit output page containing only its middle', async () => {
+  const host = document.createElement('div'); document.body.append(host);
+  const parts = ['{"data":{"display_name":"large.ts","unified_diff":"@@ -0,0 +90,2 @@\\n+start ', 'middle ', 'end\\n+next"}}'];
+  const load = async (input: FlowerToolPreviewRequest) => {
+    if (input.describe_output) return { tool_name: 'file_write', can_read_output: true, inputs: [], rows: [], has_more: false };
+    const offset = input.offset ?? 0;
+    return { ...response(offset, parts[offset / 8000], offset < 16000), tool_name: 'file_write' };
+  };
+  const dispose = render(() => <FlowerRetainedOutput request={request} active copy={copy} load={load} />, host);
+  try {
+    await waitFor(() => !!host.querySelector('button'));
+    click(host, copy.toolActivity.savedOutput);
+    await waitFor(() => !!host.querySelector('nav'));
+    click(host, copy.toolActivity.outputNext);
+    await expect.poll(() => host.querySelector('.flower-activity-file-diff-line-add code')?.textContent).toBe('+start middle ');
+    click(host, copy.toolActivity.outputNext);
+    await expect.poll(() => [...host.querySelectorAll('.flower-activity-file-diff-line-add code')].map(line => line.textContent))
+      .toEqual(['+start middle end', '+next']);
+    expect([...host.querySelectorAll('.flower-activity-file-diff-line-number-new')].map(number => number.textContent)).toEqual(['90', '91']);
   } finally { dispose(); host.remove(); }
 });

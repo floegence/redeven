@@ -33,6 +33,30 @@ function pruneGitPatchRenderCache(): void {
   }
 }
 
+export function renderGitPatchLine(text: string, index: number, position: { oldLine: number; newLine: number }): GitPatchRenderedLine {
+  let kind: GitPatchRenderedLineKind = 'meta';
+  let oldLine = null;
+  let newLine = null;
+  if (text.startsWith('@@')) {
+    const match = /^@@\s+-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@/.exec(text);
+    if (match) {
+      position.oldLine = Number(match[1]);
+      position.newLine = Number(match[2]);
+    }
+  } else if (text.startsWith('+') && !text.startsWith('+++')) {
+    kind = 'add';
+    newLine = position.newLine++;
+  } else if (text.startsWith('-') && !text.startsWith('---')) {
+    kind = 'del';
+    oldLine = position.oldLine++;
+  } else if (text.startsWith(' ')) {
+    kind = 'context';
+    oldLine = position.oldLine++;
+    newLine = position.newLine++;
+  }
+  return { key: `${index}:${kind}`, text, oldLine, newLine, kind };
+}
+
 export function getGitPatchRenderSnapshot(patchText: string): GitPatchRenderSnapshot {
   const cacheKey = normalizeGitPatchCacheKey(patchText);
   if (!cacheKey) {
@@ -45,55 +69,12 @@ export function getGitPatchRenderSnapshot(patchText: string): GitPatchRenderSnap
   const cached = gitPatchRenderCache.get(cacheKey);
   if (cached) return cached;
 
-  const lines = cacheKey.split('\n');
-  const rendered: GitPatchRenderedLine[] = [];
-  let oldLineNumber = 1;
-  let newLineNumber = 1;
-  let additions = 0;
-  let deletions = 0;
-  const hunkHeaderRE = /^@@\s+-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@/;
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = String(lines[index] ?? '');
-
-    if (line.startsWith('@@')) {
-      const match = line.match(hunkHeaderRE);
-      if (match) {
-        oldLineNumber = Number(match[1]);
-        newLineNumber = Number(match[2]);
-      }
-      rendered.push({ key: `${index}:meta`, text: line, oldLine: null, newLine: null, kind: 'meta' });
-      continue;
-    }
-
-    if (line.startsWith('+') && !line.startsWith('+++')) {
-      rendered.push({ key: `${index}:add`, text: line, oldLine: null, newLine: newLineNumber, kind: 'add' });
-      newLineNumber += 1;
-      additions += 1;
-      continue;
-    }
-
-    if (line.startsWith('-') && !line.startsWith('---')) {
-      rendered.push({ key: `${index}:del`, text: line, oldLine: oldLineNumber, newLine: null, kind: 'del' });
-      oldLineNumber += 1;
-      deletions += 1;
-      continue;
-    }
-
-    if (line.startsWith(' ')) {
-      rendered.push({ key: `${index}:ctx`, text: line, oldLine: oldLineNumber, newLine: newLineNumber, kind: 'context' });
-      oldLineNumber += 1;
-      newLineNumber += 1;
-      continue;
-    }
-
-    rendered.push({ key: `${index}:meta-line`, text: line, oldLine: null, newLine: null, kind: 'meta' });
-  }
-
+  const position = { oldLine: 1, newLine: 1 };
+  const rendered = cacheKey.split('\n').map((text, index) => renderGitPatchLine(text, index, position));
   const snapshot: GitPatchRenderSnapshot = {
     renderedLines: rendered,
-    additions,
-    deletions,
+    additions: rendered.filter(line => line.kind === 'add').length,
+    deletions: rendered.filter(line => line.kind === 'del').length,
   };
   gitPatchRenderCache.set(cacheKey, snapshot);
   pruneGitPatchRenderCache();

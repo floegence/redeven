@@ -1110,6 +1110,27 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(Math.abs(row(root, 'c').getBoundingClientRect().top - row(root, 'b').getBoundingClientRect().bottom)).toBeLessThan(1);
   });
 
+  it('places colored change counts after the file in the folded edit heading', async () => {
+    const edit = tool('report', 'success', 'file_apply_patch', 'patch');
+    const { root } = await mount([tool('lookup'), { ...edit, activity: { ...edit.activity!, presentation: { renderer: 'patch', payload: {
+      additions: 30, deletions: 1, mutations: [{ display_name: 'report.md', change_type: 'update', additions: 30, deletions: 1 }],
+    } } } }]);
+    const heading = toggle(root, 'lookup');
+    await waitFor(() => !!heading.querySelector('.flower-activity-inline-change-stats'));
+    const title = heading.querySelector('.flower-activity-inline-title')!;
+    const added = heading.querySelector('.flower-activity-file-stat-add')!;
+    const removed = heading.querySelector('.flower-activity-file-stat-del')!;
+    expect(title.textContent).toContain('report.md');
+    expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(added.getBoundingClientRect().left);
+    const probe = document.createElement('span');
+    heading.append(probe);
+    for (const [element, semantic] of [[added, 'success'], [removed, 'error']] as const) {
+      probe.style.color = `var(--redeven-status-${semantic}-foreground)`;
+      expect(getComputedStyle(element).color).toBe(getComputedStyle(probe).color);
+    }
+    probe.remove();
+  });
+
   it('keeps a named Chinese patch preview through confirmed line counts on a narrow screen', async () => {
     const i18n = createTestI18nHelpers('zh-CN');
     const copy = createLocalizedFlowerSurfaceCopy({ locale: 'zh-CN', t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
