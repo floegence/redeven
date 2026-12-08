@@ -366,6 +366,7 @@ def safe_extract(
     max_total_bytes: int,
     expected_sha256: str | None,
     expected_size: int | None,
+    max_archive_bytes: int | None = None,
 ) -> None:
     archive_input = Path(os.path.abspath(archive_path))
     if expected_root is not None:
@@ -398,9 +399,10 @@ def safe_extract(
         archive_stat = os.fstat(descriptor)
         if not stat.S_ISREG(archive_stat.st_mode):
             raise ArchiveValidationError(f"archive must be a regular file: {archive_input}")
-        if archive_stat.st_size > max_total_bytes:
+        archive_limit = max_total_bytes if max_archive_bytes is None else max_archive_bytes
+        if archive_stat.st_size > archive_limit:
             raise ArchiveValidationError(
-                f"compressed archive exceeds {max_total_bytes} bytes"
+                f"compressed archive exceeds {archive_limit} bytes"
             )
         if expected_size is not None and archive_stat.st_size != expected_size:
             raise ArchiveValidationError(
@@ -472,6 +474,27 @@ def run_self_test() -> None:
         )
         if (root / "valid-output/bundle/bin/runtime").read_bytes() != b"runtime":
             raise AssertionError("valid archive extraction mismatch")
+
+        compressed = root / "compressed.tar.gz"
+        create_fixture(compressed, [("redeven", bytes(4096))])
+        size = compressed.stat().st_size
+        for label, packed, expanded, expected_error in [
+            ("fits-both", size, 4096, None),
+            ("packed-limit", size - 1, 4096, "compressed archive exceeds"),
+            ("expanded-limit", size, 4095, "archive expands beyond"),
+        ]:
+            destination = root / label
+            try:
+                safe_extract(compressed, destination, expected_root=None,
+                             allowed_files=frozenset({"redeven"}), max_files=1,
+                             max_archive_bytes=packed, max_total_bytes=expanded,
+                             expected_sha256=None, expected_size=None)
+            except ArchiveValidationError as error:
+                if not expected_error or expected_error not in str(error) or destination.exists():
+                    raise
+            else:
+                if expected_error or (destination / "redeven").read_bytes() != bytes(4096):
+                    raise AssertionError(f"unexpected extraction result: {label}")
 
         for label, entries, succeeds in [
             ("optional-present", [("redeven", b"runtime"), ("computer.zip", b"helpers")], True),
@@ -573,6 +596,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--optional-file", action="append", default=[])
     parser.add_argument("--max-files", type=int, default=DEFAULT_MAX_FILES)
     parser.add_argument("--max-total-bytes", type=int, default=DEFAULT_MAX_TOTAL_BYTES)
+    parser.add_argument("--max-archive-bytes", type=int)
     parser.add_argument("--expected-sha256")
     parser.add_argument("--expected-size", type=int)
     parser.add_argument("--publish-dir", type=Path)
@@ -594,7 +618,7 @@ def parse_args() -> argparse.Namespace:
         return args
     if args.archive is None or args.dest is None:
         parser.error("--archive and --dest are required")
-    if args.max_files <= 0 or args.max_total_bytes <= 0:
+    if args.max_files <= 0 or args.max_total_bytes <= 0 or (args.max_archive_bytes is not None and args.max_archive_bytes <= 0):
         parser.error("archive limits must be positive")
     if (args.expected_sha256 is None) != (args.expected_size is None):
         parser.error("--expected-sha256 and --expected-size must be provided together")
@@ -634,6 +658,7 @@ def main() -> None:
             optional_files=frozenset(args.optional_file),
             max_files=args.max_files,
             max_total_bytes=args.max_total_bytes,
+            max_archive_bytes=args.max_archive_bytes,
             expected_sha256=args.expected_sha256,
             expected_size=args.expected_size,
         )

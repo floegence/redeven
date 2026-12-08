@@ -178,7 +178,8 @@ bundle_from_tarball() {
     --dest "$bundle_dir" \
     "${allow_args[@]}" \
     --max-files "$max_files" \
-    --max-total-bytes 268435456
+    --max-archive-bytes 268435456 \
+    --max-total-bytes 536870912
 }
 
 assert_bundle_inventory() {
