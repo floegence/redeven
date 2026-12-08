@@ -6382,11 +6382,12 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         const environment = flowerRuntimeEnvironment();
         if (!environment || flowerTurnLauncherLocked()) return;
         const base = buildEnvironmentFlowerTurnLauncherIntent(environment);
+        const contextItems = context ? [context] : [];
         launcherScreenshotSource = undefined;
         setFlowerTurnLauncherIntent({
           id: flowerTurnLauncherOpen() ? flowerTurnLauncherIntent()?.id ?? base.id : base.id,
-          source_surface: 'flower_composer', window_title: title, context_items: [context],
-          context_action: { ...base.context_action, source: { surface: 'flower_composer' }, context: [context] } });
+          source_surface: 'flower_composer', window_title: title, context_items: contextItems,
+          context_action: { ...base.context_action, source: { surface: 'flower_composer' }, context: contextItems } });
         setFlowerTurnLauncherAnchor({ x, y });
         setFlowerTurnLauncherOpen(true);
       }}

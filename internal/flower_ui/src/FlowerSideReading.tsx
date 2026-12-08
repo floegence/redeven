@@ -10,6 +10,7 @@ import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerChatMessage } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
+import { FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { isSettledPassage } from './chat/transcriptPassage';
 import type { SideConversationAdapter } from './sideConversation';
 import type { SideDetail } from './sideConversationObservation';
@@ -77,11 +78,13 @@ export function FlowerSideReading(props: {
     const complete = () => !node?.().item?.body || range()?.start === 0 && range()?.end === range()?.extent;
     const settled = () => isSettledPassage(message(), node?.());
     const edge = (direction:'before'|'after') => parent && node && <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => owner()!.document.hydrateText(parent,node(),api().loadHistoryBody,signal,direction)}/>;
-    return <div class="flower-side-message" data-role={message().role} data-flower-selectable-passage={settled() ? '' : undefined}
+    return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role}
       ref={() => { if (node) createEffect(() => {
         const item = node(), key = admittedMessageRequestKey(item.item?.kind,item.key.id);
         if (key && (message().content || range()?.parts.some(part => part.text))) props.published(key);
       }); }}>
+      <div class={`flower-message-block-stack flower-message-block-stack-${message().role}`}>
+      <FlowerMessageBubble user={message().role === 'user'} streaming={message().live} data-flower-selectable-passage={settled() ? '' : undefined}>
       <Show when={message().blocks?.flatMap(block => block.type === 'file' ? [block.name] : block.type === 'image' && block.alt ? [block.alt] : []).length}>
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => (block.type === 'file' || block.type === 'image') && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.type === 'file' ? block.name : block.alt}</li>}</For></ul>
       </Show>
@@ -89,7 +92,9 @@ export function FlowerSideReading(props: {
         {r => <><Show when={r().start > 0}>{edge('before')}</Show><div class="flower-message-plain-text"><For each={r().parts}>{part => <span>{part.text}</span>}</For></div><Show when={r().end < r().extent}>{edge('after')}</Show></>}
       </Show>
       <For each={message().references}>{ref => ref.kind === 'text' && ref.text && <blockquote>{ref.text}</blockquote>}</For>
+      </FlowerMessageBubble>
       <Show when={node && node() === tailNode() && settled() && complete() && (message().content || range()?.extent)}><div ref={tailRef} aria-hidden="true" style={{height:'1px'}}/></Show>
+      </div>
     </div>;
   };
   return <>

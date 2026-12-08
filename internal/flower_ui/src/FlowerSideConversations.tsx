@@ -6,10 +6,13 @@ import { createFlowerAttachmentController } from './attachments/createFlowerAtta
 import { observeSideConversation, type SideDetail } from './sideConversationObservation';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerSideReading } from './FlowerSideReading';
+import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
+import { createFlowerComposerAutosizeController } from './composer/createFlowerComposerAutosizeController';
 import { createFlowerScrollTailController } from './flowerScrollTail';
 import { transcriptPassage } from './chat/transcriptPassage';
 import { FlowerContextMenu } from './FlowerContextMenu';
-import { useTranscriptLauncher } from './GlobalFlowerContextMenu';
+import { useTranscriptEditingLabels, useTranscriptLauncher } from './GlobalFlowerContextMenu';
+import { captureTranscriptLink, TranscriptLinkActions, type TranscriptLink } from './chat/TranscriptLinkActions';
 import { writeTextToClipboard } from './clipboard';
 import { flowerDraftContextAction, flowerDraftPrompt } from './composer/flowerDraftReferenceModel';
 import { FlowerPassageQuoteDialog } from './composer/FlowerPassageQuoteDialog';
@@ -40,7 +43,8 @@ export function createFlowerSideConversations(options: {
   const [incoming, setIncoming] = createSignal<SideSelection>();
   const [loading, setLoading] = createSignal(false);
   const launch = useTranscriptLauncher();
-  const [menu, setMenu] = createSignal<{place: Location; text: string; x:number; y:number; restore:HTMLElement}>();
+  const editingLabels = useTranscriptEditingLabels();
+  const [menu, setMenu] = createSignal<{place: Location; text: string; x:number; y:number; restore:HTMLElement; link?: TranscriptLink}>();
   const [editor, setEditor] = createSignal<{place: Location; quote: SideQuote}>();
   let focusReturn: HTMLElement | undefined;
   let panel: HTMLElement | undefined;
@@ -87,16 +91,17 @@ export function createFlowerSideConversations(options: {
   const openMenu = (event: MouseEvent | KeyboardEvent) => {
     if (event.defaultPrevented) return;
     const p = place(), target = event.target, viewport = event.currentTarget;
-    if (!p?.child || !current(p) || !detail() || !(target instanceof Element) || !(viewport instanceof HTMLElement)) return;
+    if (!p || p.child === null || !current(p) || !(target instanceof Element) || !(viewport instanceof HTMLElement)) return;
     const selection = window.getSelection(), anchor = selection?.anchorNode;
-    const origin = event instanceof KeyboardEvent && anchor ? (anchor instanceof Element ? anchor : anchor.parentElement) : target;
+    const origin = event instanceof KeyboardEvent && !selection?.isCollapsed && anchor && viewport.contains(anchor)
+      ? (anchor instanceof Element ? anchor : anchor.parentElement) : target;
     if (!origin || !viewport.contains(origin)) return;
     const row = origin.closest<HTMLElement>('.flower-side-message');
-    const text = transcriptPassage(selection, origin, row);
-    if (!text || !row) return;
+    const text = detail() ? transcriptPassage(selection, origin, row) : '';
     event.preventDefault(); event.stopPropagation();
-    const rect = row.getBoundingClientRect();
-    setMenu({place:p, text, restore:viewport, x:event instanceof MouseEvent ? event.clientX : rect.left, y:event instanceof MouseEvent ? event.clientY : rect.top});
+    const link = captureTranscriptLink(target, options.adapter().messageLink, editingLabels?.());
+    const rect = (link?.element ?? origin).getBoundingClientRect();
+    setMenu({place:p, text, link, restore:link?.element ?? viewport, x:event instanceof MouseEvent ? event.clientX : rect.left, y:event instanceof MouseEvent ? event.clientY : rect.top});
   };
   const editPassage = () => {
     const selected = menu(); setMenu(undefined);
@@ -299,14 +304,15 @@ export function createFlowerSideConversations(options: {
       <For each={rows()}>{row => <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}><span>{row.title || copy().threadList.untitled}</span><small>{copy().threadList.statuses[row.status]}</small><ChevronRight class="h-4 w-4"/></button>}</For>
       <Show when={cursor()}><Button size="sm" variant="ghost" disabled={moreBusy()} onClick={() => void more()}>{copy().threadList.sideMore}</Button></Show>
     </div>}>
-      <div class="flower-side-transcript" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
+      <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div class="flower-side-context"><Workflow class="h-4 w-4"/><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
         <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}
           published={key => {if (admitted().some(row => row.key === key)) setAdmitted(rows => rows.filter(row => row.key !== key));}}/>}</Show>
-        <For each={admitted()}>{row => <div class="flower-side-message" data-role="user"><div class="flower-message-plain-text">{row.text}</div></div>}</For>
+        <For each={admitted()}>{row => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user"><div class="flower-message-block-stack flower-message-block-stack-user"><FlowerMessageBubble user><div class="flower-message-plain-text">{row.text}</div></FlowerMessageBubble></div></div>}</For>
         <Show when={detail()?.thread.error}>{error => <p role="alert" class="flower-side-notice">{error().message}</p>}</Show>
       </div>
-      <div class="flower-side-compose">
+      <div class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
+        <div class="flower-composer-content">
         <Show when={draft()?.quotes.length}><ul class="flower-side-files" aria-label={copy().threadList.quotedText}><For each={draft()?.quotes}>{q => <li>
           <button type="button" class="flower-side-quote-comment" title={q.quoteComment} disabled={quoteLocked()} onClick={() => {const p=place(); if(p?.child && current(p)) setEditor({place:p, quote:q});}}>{q.quoteComment}</button>
           <button type="button" disabled={quoteLocked()} aria-label={copy().chat.composerReferenceRemove(q.quoteComment || q.label)} onClick={() => {const d=draft(); if(d && !quoteLocked()){d.quotes=d.quotes.filter(ref=>ref!==q);changed();}}}><X class="h-3 w-3"/></button>
@@ -324,20 +330,40 @@ export function createFlowerSideConversations(options: {
           }}><Check class="h-4 w-4"/>{copy().threadList.sideKeep}</Button></div></Show>
         </div>}</For>
         <Show when={incoming()}>{s => <div class="flower-side-notice"><blockquote>{s().text}</blockquote><Button size="sm" disabled={editLocked()} onClick={() => {const d=draft(); if(d){d.passages=[...d.passages,s()]; changed(); setIncoming(undefined);}}}>{copy().threadList.addToDraft}</Button> <Button size="sm" variant="ghost" onClick={()=>setIncoming(undefined)}>{copy().threadList.cancel}</Button></div>}</Show>
-        <textarea ref={el => textarea=el} rows={3} placeholder={copy().chat.placeholder} aria-label={copy().chat.placeholder} readOnly={editLocked()} value={draft()?.question || ''}
+        <FlowerComposerEntry>
+        <textarea ref={el => {
+          textarea = el;
+          const autosize = createFlowerComposerAutosizeController(el);
+          createEffect(() => { draft()?.question; autosize.schedule(); });
+          onCleanup(() => { autosize.dispose(); if (textarea === el) textarea = undefined; });
+        }} class="w-full flower-body-copy leading-6 text-foreground placeholder:text-muted-foreground" rows={1} placeholder={copy().chat.placeholder} aria-label={copy().chat.placeholder} readOnly={editLocked()} value={draft()?.question || ''}
           onInput={e => {const d=draft();if(d && !editLocked()){d.question=e.currentTarget.value; changed();}}}
           onKeyDown={e => {if(e.key==='Enter' && !e.isComposing && !e.shiftKey && !e.repeat){e.preventDefault();void submit();}}}/>
-        <div class="flower-side-compose-actions"><Show when={options.adapter().sideConversations?.attachments && options.adapter().canMutate !== false}>
+        </FlowerComposerEntry>
+        <FlowerComposerFooter><div class="flower-model-stack"><Show when={options.adapter().sideConversations?.attachments && options.adapter().canMutate !== false}>
           <input type="file" multiple hidden ref={el => fileInput = el} onChange={e => {const d=draft(); if (d && !editLocked()) {d.files=[...d.files,...Array.from(e.currentTarget.files ?? [])]; changed();} e.currentTarget.value='';}}/>
-          <button type="button" class="flower-header-icon-button flower-side-add-file" aria-label={copy().attachments.add} title={copy().attachments.add} disabled={editLocked()} onClick={() => fileInput?.click()}><Plus class="h-4 w-4"/></button>
-        </Show><Show when={detail()?.current.activity==='active'}><Button size="sm" variant="ghost" disabled={options.adapter().canMutate === false} onClick={()=>void stop()}>{copy().chat.stop}</Button></Show>
-          <Button size="sm" variant="primary" aria-label={copy().chat.send} title={copy().chat.send} disabled={!hasQuestion(draft()) || draft()?.busy || !!draft()?.changed || !!incoming() || (place()?.child ? !draft()?.next && quoteLocked() : !draft()?.first && !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}><ArrowUp class="h-4 w-4"/></Button></div>
+          <button type="button" class="flower-composer-attachment-button" aria-label={copy().attachments.add} title={copy().attachments.add} disabled={editLocked()} onClick={() => fileInput?.click()}><Plus aria-hidden="true"/></button>
+        </Show></div><div class="flower-side-compose-actions flower-composer-actions"><Show when={detail()?.current.activity==='active'}><Button size="sm" variant="ghost" disabled={options.adapter().canMutate === false} onClick={()=>void stop()}>{copy().chat.stop}</Button></Show>
+          <Button size="icon" class="flower-composer-submit rounded-full" variant="primary" icon={ArrowUp} aria-label={copy().chat.send} title={copy().chat.send} disabled={!hasQuestion(draft()) || draft()?.busy || !!draft()?.changed || !!incoming() || (place()?.child ? !draft()?.next && quoteLocked() : !draft()?.first && !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}/></div></FlowerComposerFooter>
+        </div>
       </div>
     </Show>
     <Show when={menu()}>{entry => <FlowerContextMenu localActionsOnly x={entry().x} y={entry().y} label={copy().threadList.quotedText} resolveRestore={()=>entry().restore} onClose={restore=>{const el=entry().restore;setMenu(undefined);if(restore!==false) el.focus({preventScroll:true});}}>
-      <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={quoteLocked()} onClick={editPassage}><Pencil class="h-3.5 w-3.5"/>{copy().threadList.quoteHere}</button>
-      <Show when={launch?.()}>{ask=><button type="button" role="menuitem" class="flower-thread-menu-item" onClick={()=>{const m=entry();setMenu(undefined);if(current(m.place) && detail()) ask()({context:{kind:'text_snapshot',content:m.text,title:copy().threadList.quotedText},title:copy().threadList.askInNew,x:m.x,y:m.y});}}><ExternalLink class="h-3.5 w-3.5"/>{copy().threadList.askInNew}</button>}</Show>
-      <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={()=>{const m=entry();setMenu(undefined);if(!current(m.place)||!detail())return;void writeTextToClipboard(m.text).catch(e=>{if(current(m.place))fail(e);});m.restore.focus({preventScroll:true});}}><Copy class="h-3.5 w-3.5"/>{copy().threadList.copySelectedText}</button>
+      <Show when={entry().link}>{link => <TranscriptLinkActions link={link()} close={() => { const el = entry().restore; setMenu(undefined); el.focus({preventScroll:true}); }} onError={fail}/>}</Show>
+      <Show when={entry().text}><button type="button" role="menuitem" class="flower-thread-menu-item" disabled={quoteLocked()} onClick={editPassage}><Pencil class="h-3.5 w-3.5"/>{copy().threadList.quoteHere}</button></Show>
+      <Show when={launch?.()}>{ask => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
+        const origin = entry(); setMenu(undefined);
+        if (!current(origin.place)) return;
+        ask()({context: origin.text ? {kind:'text_snapshot', content:origin.text, title:copy().threadList.quotedText} : undefined,
+          title:copy().threadList.askInNew, x:origin.x, y:origin.y});
+      }}><ExternalLink class="h-3.5 w-3.5"/>{copy().threadList.askInNew}</button>}</Show>
+      <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={entry().place.child ? quoteLocked() : editLocked()} onClick={() => {
+        const origin = entry();
+        if (origin.text) return editPassage();
+        setMenu(undefined);
+        if (current(origin.place)) textarea?.focus({preventScroll:true});
+      }}><Workflow class="h-3.5 w-3.5"/>{copy().threadList.askInSide}</button>
+      <Show when={entry().text}><button type="button" role="menuitem" class="flower-thread-menu-item" onClick={()=>{const m=entry();setMenu(undefined);if(!current(m.place)||!detail())return;void writeTextToClipboard(m.text).catch(e=>{if(current(m.place))fail(e);});m.restore.focus({preventScroll:true});}}><Copy class="h-3.5 w-3.5"/>{copy().threadList.copySelectedText}</button></Show>
     </FlowerContextMenu>}</Show>
     <FlowerPassageQuoteDialog privateTranscript copy={copy()} owner={detail() ? place() : undefined} quote={quoteView()} disabled={quoteLocked()}
       onComment={comment => setEditor(edit => edit && {...edit, quote:{...edit.quote,quoteComment:comment}})} onSave={saveQuote} onClose={() => setEditor(undefined)} />

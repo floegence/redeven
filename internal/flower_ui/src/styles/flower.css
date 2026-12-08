@@ -1386,14 +1386,9 @@
 .flower-side-context svg { flex-shrink: 0; }
 .flower-side-message { margin-block: .75rem; overflow-wrap: anywhere; }
 .flower-side-conversation blockquote { white-space: pre-wrap; }
-.flower-side-message[data-role="user"] { margin-inline-start: 1.5rem; background: var(--muted); border-radius: .5rem; padding: .5rem .75rem; }
 .flower-side-conversation blockquote { border-inline-start: 2px solid var(--primary); margin: .375rem 0; padding-inline-start: .625rem; overflow-wrap: anywhere; color: var(--muted-foreground); }
-.flower-side-compose { margin: .5rem .75rem .75rem; padding: .625rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--flower-chat-surface-elevated); }
-.flower-side-compose:focus-within { border-color: var(--primary); }
-.flower-side-compose > div > blockquote { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; max-height:6rem; overflow:auto; }
-.flower-side-compose textarea { width: 100%; min-height: 3.5rem; max-height: 8rem; resize: vertical; background: transparent; padding: .25rem; }
-.flower-side-compose-actions { display:flex; justify-content:flex-end; gap:.5rem; }
-.flower-side-add-file { margin-inline-end: auto; }
+.flower-side-conversation > .flower-side-compose { flex: none; margin: .5rem .75rem .75rem; }
+.flower-side-compose .flower-composer-content > div > blockquote { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; max-height:6rem; overflow:auto; }
 .flower-side-files { display: flex; flex-wrap: wrap; gap: .25rem; list-style: none; margin: 0 0 .375rem; padding: 0; }
 .flower-side-files li { display: flex; align-items: center; gap: .375rem; max-width: 100%; min-width: 0; padding: .125rem .375rem; border-radius: .25rem; background: var(--muted); font-size: .75rem; }
 .flower-side-files li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -4,9 +4,11 @@ import { ContextMenuActions, type ContextMenuRequest, type ContextMenuEditingLab
 import { FlowerContextMenuIcon } from './icons/FlowerSoftAuraIcon';
 
 type TranscriptContext = Extract<import('./contextActionWire').ContextActionContextItem, { kind: 'text_snapshot' | 'thread_reference' }>;
-type SelectionLauncher = (request: { context: TranscriptContext; title: string; x: number; y: number }) => void;
+type SelectionLauncher = (request: { context?: TranscriptContext; title: string; x: number; y: number }) => void;
 const TranscriptLauncher = createContext<() => SelectionLauncher | undefined>();
 export const useTranscriptLauncher = () => useContext(TranscriptLauncher);
+const EditingLabels = createContext<() => ContextMenuEditingLabels>();
+export const useTranscriptEditingLabels = () => useContext(EditingLabels);
 
 export function GlobalFlowerContextMenu(props: {
   enabled?: boolean;
@@ -36,6 +38,8 @@ export function GlobalFlowerContextMenu(props: {
       return [{ id: 'assistant.ask.flower', label: props.label, disabled: props.disabled || owner?.disabled,
         icon: () => <FlowerContextMenuIcon />, onSelect: owner ? owner.prepare(request) : props.prepare(request) }];
     }}>
-    <TranscriptLauncher.Provider value={() => props.enabled === false || props.disabled ? undefined : props.askSelection}>{props.children}</TranscriptLauncher.Provider>
+    <EditingLabels.Provider value={() => props.editingLabels}>
+      <TranscriptLauncher.Provider value={() => props.enabled === false || props.disabled ? undefined : props.askSelection}>{props.children}</TranscriptLauncher.Provider>
+    </EditingLabels.Provider>
   </ContextMenuActions></FlowerAskScopes.Provider>;
 }

@@ -17,6 +17,10 @@ Search actual cwd; private scratch uses bounded file list, unplaced new draft se
 
 ## Origin page
 
+Right-click and keyboard menus cover the active transcript, including table cells, links, message edges and background. Keep eligible New and Side Ask actions alongside the target's copy, link and quote actions. Without a selection, ordinary New Ask references the open thread. An ineligible selection opens an empty draft. Private New Ask carries only an explicitly selected eligible passage. Side Ask in a private panel focuses its composer or adds a local quote with a comment. Opening any of these destinations leaves Send to the user.
+
+Private and parent composers share the entry, footer, autosizing and role-specific bubble styles. Each conversation owns its draft, files, scroll and submission.
+
 Quote pairs one settled body's selection with an editable comment in a removable chip. Keep existing text/files; number refs with their comments at Send. New opens an unsent card with the selection. Capture only authorized visible text (terminal: current screen), not hidden resources/replacement editor. Activity captures only explicit New/open without selection, including close reversal. Navigation/existing threads add nothing; automatic refs never enable empty Send. Share presentation, not authority.
 
 Side Ask freezes selection and SHA-256 of full published UTF-8 text. Adjacent loaded parts of one body may be selected. Read whole source by published identity/revision on action, not on menu open. First Send captures committed parent history. Show admitted question in child until its published row renders. Parent header reopens independent panel, full width when narrow. Close releases observer; reopen reauthorizes. In child, Quote and ordered comments stay local, Send freezes them with key. New Ask exports text only. No nested side or cross-resource/message selection. [Membership](../ai/flower-thread-fork-coordination.md#parent-scoped-membership) · [Read confirmation](flower-read-state.md)

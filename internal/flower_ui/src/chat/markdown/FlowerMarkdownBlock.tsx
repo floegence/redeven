@@ -137,7 +137,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   };
   const showLinkMenu = (event: MouseEvent | KeyboardEvent) => {
     const button = linkButton(event.target);
-    if (!button || !props.messageLink) return;
+    if (!button || !props.messageLink || button.closest('[data-flower-transcript-menu]')) return;
     event.preventDefault();
     event.stopPropagation();
     const bounds = button.getBoundingClientRect();

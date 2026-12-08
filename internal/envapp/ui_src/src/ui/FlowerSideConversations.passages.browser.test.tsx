@@ -24,11 +24,13 @@ function published(child:ReturnType<typeof thread>, nodes:readonly ReadingNode[]
 it('offers only destination-specific Ask actions inside the conversation', async () => {
   await page.viewport(1280, 900);
   const parent = thread({ messages: [], persistent_side_threads: 'create' });
-  const publishedBody = publishedTranscript(parent, [messageNode('reply', 'Read the harbor marker.')], 0);
+  const markdown = 'Read the harbor marker.\n\n| Place | Chart | Service |\n| --- | --- | --- |\n| North pier | [Chart](https://example.org/chart) | [Local map](https://example.org/service) |';
+  const publishedBody = publishedTranscript(parent, [messageNode('reply', markdown)], 0);
   const side = { reading: reader, list: async () => ({ threads: [] }), start: vi.fn(), open: vi.fn(), send: vi.fn(),
     stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
   const other = thread({ thread_id: 'other-thread', title: 'Other harbor' });
-  const host = { ...adapter(), ...publishedBody, sideConversations: side, listThreads: async () => [parent, other] };
+  const messageLink = { matches: (href: string) => href === 'https://example.org/service', open: vi.fn(async () => {}), openLabel: 'Open service', copyLabel: 'Copy service link' };
+  const host = { ...adapter(), ...publishedBody, messageLink, sideConversations: side, listThreads: async () => [parent, other] };
   const prepare = vi.fn(() => vi.fn()), ask = vi.fn();
   const root = document.createElement('div'); document.body.append(root);
   const dispose = render(() => <GlobalFlowerContextMenu label="Ask Flower" askSelection={ask} prepare={prepare}
@@ -37,8 +39,26 @@ it('offers only destination-specific Ask actions inside the conversation', async
   </GlobalFlowerContextMenu>, root);
   onTestFinished(() => { dispose(); root.remove(); document.getSelection()?.removeAllRanges(); });
   const body = await page.getByText('Read the harbor marker.', { exact: true }).findElement();
+  for (const [label, open, copy] of [['Chart', 'Open link', 'Copy link'], ['Local map', 'Open service', 'Copy service link']]) {
+    const link = await page.getByRole('link', {name: label}).findElement() as HTMLElement;
+    await userEvent.click(link, {button: 'right'});
+    for (const name of [open, copy, labels.threadList.askInNew, labels.threadList.askInSide]) {
+      expect(page.getByRole('menuitem', {name, exact: true}).query()).toBeTruthy();
+    }
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(link);
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await page.getByRole('menuitem', {name: labels.threadList.askInNew}).click();
+    expect(ask.mock.lastCall?.[0].context.thread.thread_id).toBe(parent.thread_id);
+  }
+  const cell = await page.getByText('North pier', {exact: true}).findElement();
+  await userEvent.click(cell, {button: 'right'});
+  expect(page.getByRole('menuitem', {name: labels.threadList.askInSide}).query()).toBeTruthy();
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(body, { button: 'right' });
   await expect.element(page.getByRole('menu')).toBeVisible();
+  expect(page.getByRole('menuitem', { name: labels.threadList.askInNew }).query()).toBeTruthy();
+  expect(page.getByRole('menuitem', { name: labels.threadList.askInSide }).query()).toBeTruthy();
   expect(document.querySelector('[data-context-action-id="assistant.ask.flower"]')).toBeNull();
   await userEvent.keyboard('{Escape}');
   const composer = root.querySelector<HTMLTextAreaElement>('textarea')!;
@@ -54,7 +74,15 @@ it('offers only destination-specific Ask actions inside the conversation', async
   openBackground();
   await page.getByRole('menuitem', { name: labels.threadList.askInSide }).click();
   await expect.element(page.elementLocator(root.querySelector('.flower-side-compose textarea')!)).toBeVisible();
+  expect(root.querySelector('.flower-side-conversation .flower-composer[data-flower-bottom-mode="chat"] .flower-composer-footer .flower-composer-submit')).toBeTruthy();
   expect(root.querySelector('.flower-side-compose blockquote')).toBeNull();
+  const privateTranscript = root.querySelector<HTMLElement>('.flower-side-transcript')!;
+  await userEvent.click(privateTranscript, {button: 'right'});
+  await page.getByRole('menuitem', {name: labels.threadList.askInNew}).click();
+  expect(ask.mock.lastCall?.[0].context).toBeUndefined();
+  await userEvent.click(privateTranscript, {button: 'right'});
+  await page.getByRole('menuitem', {name: labels.threadList.askInSide}).click();
+  expect(document.activeElement).toBe(root.querySelector('.flower-side-compose textarea'));
   expect(side.start).not.toHaveBeenCalled();
   await userEvent.click(root.querySelector('.flower-side-conversation header button:first-child')!);
   await waitFor(() => Boolean(root.querySelector(`[data-thread-id="${other.thread_id}"] button`)));
@@ -161,12 +189,13 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   }
   const menuItem = (name:string) => button('[role="menuitem"]',name);
   const paragraphs = root.querySelectorAll('.flower-side-message p');
+  expect(paragraphs[0]!.closest('.flower-message-row-assistant .flower-message-bubble-assistant')).toBeTruthy();
   select(paragraphs[0]!,root.querySelector('.flower-side-message blockquote')!);
   expect(menuItem(labels.threadList.quoteHere)).toBeUndefined();
   expect(menuItem('Ask Flower')).toBeUndefined();
   await userEvent.keyboard('{Escape}');
   select(paragraphs[0]!,paragraphs[1]!);
-  expect(menuItem(labels.threadList.askInSide)).toBeUndefined();
+  expect(menuItem(labels.threadList.askInSide)).toBeDefined();
   await userEvent.click(menuItem(labels.threadList.askInNew)!);
   expect(ask.mock.calls).toEqual([[{context:{kind:'text_snapshot',content:'First paragraph.\n\nSecond paragraph.', title:labels.threadList.quotedText},title:labels.threadList.askInNew,x:60,y:90}]]);
   for (const comment of ['Keep one.', '  Keep two.\n']) {
@@ -321,7 +350,7 @@ it('keeps the admitted first question in the child until its published user row 
   expect(transcript.querySelector('[data-flower-selectable-passage]')).toBeNull();
   expect(api.markRead).not.toHaveBeenCalled();
   expect(parentSend).not.toHaveBeenCalled();
-  expect([...root.querySelectorAll('.flower-message-row')].some(row => row.textContent?.includes(question))).toBe(false);
+  expect([...root.querySelectorAll('.flower-chat-transcript .flower-message-row')].some(row => row.textContent?.includes(question))).toBe(false);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(start.mock.calls[0]![1].client_request_id)));
   const node = messageNode('user:side-send-'+Array.from(digest,b=>b.toString(16).padStart(2,'0')).join(''),question);
   opening.resolve(published(child,[{...node,item:{...node.item!,kind:'user'}}]));

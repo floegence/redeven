@@ -4,6 +4,7 @@ import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
 import { FlowerReadingMessage, useReadingMessageOwner, type ReadingMessageOwner } from './FlowerReadingMessage';
 import { readingMessage } from './flowerReadingMessageProjection';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
+import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
@@ -94,7 +95,8 @@ import { createInputHistoryController, MarkdownMedia, type InputHistoryEntry, ty
 import { flowerInputHistoryEntries, flowerLatestUserMessageID } from './composer/flowerInputHistory';
 
 import { FlowerContextMenu } from './FlowerContextMenu';
-import { useTranscriptLauncher } from './GlobalFlowerContextMenu';
+import { useTranscriptEditingLabels, useTranscriptLauncher } from './GlobalFlowerContextMenu';
+import { captureTranscriptLink, TranscriptLinkActions, type TranscriptLink } from './chat/TranscriptLinkActions';
 import { isSettledPassage, transcriptPassage } from './chat/transcriptPassage';
 import { FlowerPassageQuoteDialog } from './composer/FlowerPassageQuoteDialog';
 import { FlowerDirectoryMenuItems, type FlowerDirectoryMenuAction, type FlowerDirectoryMenuAvailability } from './FlowerDirectoryMenuItems';
@@ -5487,6 +5489,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
   const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy });
   const selectionLauncher = useTranscriptLauncher();
+  const editingLabels = useTranscriptEditingLabels();
   const canAskAboutThread = () => !props.embeddedConversation && surfaceEngaged() && props.adapter.canMutate !== false && selectionLauncher?.();
   type ThreadReferenceSource = Pick<FlowerThreadListItem, 'thread_id' | 'title' | 'status' | 'working_dir' | 'created_at_ms' | 'updated_at_ms' | 'summary_unavailable'>;
   const captureThreadReference = (item: ThreadReferenceSource): ThreadReferenceSnapshot => ({
@@ -5516,6 +5519,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     selection: string;
     passage: boolean;
     threadOrigin?: ThreadReferenceSource;
+    link?: TranscriptLink;
+    hasSelection: boolean;
     sourceID: string;
     readSource?: PassageSource;
     messageText: string;
@@ -5530,7 +5535,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const viewport = event.currentTarget;
     const target = event.target;
     if (!(viewport instanceof HTMLElement) || !(target instanceof Element)) return;
-    if (target.closest('a, input, textarea, button, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="menu"], [data-flower-context-menu-owner], .flower-activity-terminal-output')) return;
+    if (target.closest('input, textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="menu"], [data-flower-private-transcript], [data-flower-context-menu-owner]')) return;
     const selection = window.getSelection();
     const text = selection && !selection.isCollapsed
       && selection.anchorNode && viewport.contains(selection.anchorNode)
@@ -5546,17 +5551,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       && transcriptPassage(selection, origin, messageRow));
     event.preventDefault();
     event.stopPropagation();
-    const rect = viewport.getBoundingClientRect();
+    const link = captureTranscriptLink(target, props.adapter.messageLink, editingLabels?.());
+    const restore = link?.element ?? viewport;
+    const rect = restore.getBoundingClientRect();
     setTranscriptMenu({
       target: threadID ? { thread_id: threadID, path: selectedThreadDetailPending() ? '' : selectedThreadWorkingDirectory() } : null,
       bound: Boolean(selectedThreadWorkingDirectory()) && selectedThreadWorkingDirectory() === selectedThread()?.project_dir,
       title: selectedThread()?.title || copy().threadList.title,
       x: event instanceof MouseEvent ? event.clientX : rect.left + 18,
       y: event instanceof MouseEvent ? event.clientY : rect.top + 18,
-      restore: viewport,
+      restore,
+      link,
+      hasSelection: !!selection && !selection.isCollapsed,
       selection: text,
       passage,
-      threadOrigin: selection?.isCollapsed !== false && !origin.closest('[data-flower-message-id], [data-flower-private-transcript], [data-flower-activity-run-id], [data-flower-tool-call-id], [data-flower-queued-turn-id]')
+      threadOrigin: !passage
         && !props.embeddedConversation && !pendingThreadSelection() && !selectedThreadDetailPending()
         ? selectedThreadSummary() : undefined,
       sourceID: passage ? messageRow?.dataset.flowerMessageId || '' : '',
@@ -13718,18 +13727,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show
         when={thinking()}
         fallback={(
-          <div data-flower-selectable-passage={viewportScope === transcriptScroll && isSettledPassage(message(), reading?.node) ? '' : undefined} class={cn(
-            'flower-message-bubble',
-            message().role === 'user'
-              ? 'flower-message-bubble-framed'
-              : 'flower-message-bubble-plain',
-            message().role === 'user'
-              ? 'flower-message-bubble-user'
-              : 'flower-message-bubble-assistant',
-            streaming() && 'flower-message-bubble-streaming',
-          )}>
+          <FlowerMessageBubble data-flower-selectable-passage={viewportScope === transcriptScroll && isSettledPassage(message(), reading?.node) ? '' : undefined}
+            user={message().role === 'user'} streaming={streaming()}>
             <StableContentBody />
-          </div>
+          </FlowerMessageBubble>
         )}
       >
         <FlowerToolSequenceNode nodeKey={block().key}>
@@ -16517,13 +16518,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   </div>
                 </Show>
                 <Show when={goalCommand()?.error}><p class="flower-goal-error" role="alert">{goalCommand()?.error}</p><p class="flower-goal-current">{selectedGoal()?.text}</p></Show>
-                <div class="flower-composer-entry" data-flower-goal-mode={goalCommand() ? 'true' : undefined}>
+                <FlowerComposerEntry goal={!!goalCommand()}>
                   <Show when={goalCommand()}>
                     <span class="flower-goal-command-chip"><FlowerGoalIcon size={13} strokeWidth={1.65} aria-hidden="true" />/goal<button type="button" aria-label={copy().computer.close} title={copy().computer.close} onClick={exitGoalCommand}><X class="h-3 w-3" /></button></span>
                   </Show>
                   {composerTextEditor()}
-                </div>
-                <div class="flower-composer-footer">
+                </FlowerComposerEntry>
+                <FlowerComposerFooter>
                     <div class="flower-model-stack">
                       {/* Readiness changes interactivity, never the toolbar's attachment entry. */}
                       <button
@@ -16595,7 +16596,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         onClick={executeComposerPrimaryAction}
                       />
                     </div>
-                </div>
+                </FlowerComposerFooter>
                   </Match>
                 </Switch>
               </div>
@@ -17006,7 +17007,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             setComputerLauncherBoundary(node);
             transcriptScroll.bind(node);
           }}
-          class="flower-chat-transcript flower-chat-transcript"
+          class="flower-chat-transcript" data-flower-transcript-menu=""
           data-computer-launcher={computerStageAvailable() && !computerStageHistorical() && !computerStageOpen() ? 'true' : undefined}
           aria-hidden={companionCollapsed() ? 'true' : undefined}
           inert={companionCollapsed()}
@@ -17336,11 +17337,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             resolveRestore={() => menu().restore}
             onClose={closeTranscriptMenu}
           >
+            <Show when={menu().link}>{link => <TranscriptLinkActions link={link()} close={() => closeTranscriptMenu()} onError={error => notifyThreadActionError(getErrorMessage(error))}/>}</Show>
             <Show when={menu().threadOrigin}>{item => <>
               <Show when={canAskAboutThread() && !item().summary_unavailable}>
                 <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
                   const origin = menu(); const source = item(); setTranscriptMenu(null);
-                  if (source.thread_id === selectedThreadID()) askAboutThread(source, origin.x, origin.y);
+                  if (source.thread_id !== selectedThreadID()) return;
+                  if (origin.hasSelection) selectionLauncher?.()?.({ title: copy().threadList.askInNew, x: origin.x, y: origin.y });
+                  else askAboutThread(source, origin.x, origin.y);
                 }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.askInNew}</button>
               </Show>
               <Show when={sideCanCreate()}>
