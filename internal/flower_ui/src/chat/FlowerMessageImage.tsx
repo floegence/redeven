@@ -8,47 +8,78 @@ export type FlowerMessageImageProps = Readonly<{
   name: string;
   unavailableLabel: string;
   load: (url: string, signal: AbortSignal) => Promise<Blob>;
-  onOpen: () => void;
+  onOpen: (displayedLocal?: Blob) => void;
   thumbnail?: boolean;
+  localImage?: Blob;
+  staged?: boolean;
+  retryLabel?: string;
+  onDecoded?: () => void;
 }>;
 
 export const FlowerMessageImage: Component<FlowerMessageImageProps> = (props) => {
   const [objectURL, setObjectURL] = createSignal('');
   const [failed, setFailed] = createSignal(false);
+  const [revision, retry] = createSignal(0);
+  let displayedLocal: Blob | undefined;
   let loadingElement: HTMLDivElement | undefined;
 
   createEffect(() => {
     const src = props.src;
+    const local = props.localImage;
+    const staged = props.staged;
+    revision();
     setObjectURL('');
     setFailed(false);
     if (!src) return;
 
     const controller = new AbortController();
     let activeObjectURL = '';
+    let localURL = local ? URL.createObjectURL(local) : '';
+    displayedLocal = local;
+    if (localURL) setObjectURL(localURL);
     let observer: IntersectionObserver | undefined;
-    let started = false;
-    const load = () => {
-      if (started) return;
-      started = true;
-      observer?.disconnect();
-      void props.load(src, controller.signal).then((blob) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const load = async () => {
+      attempts++;
+      try {
+        const blob = await props.load(src, controller.signal);
         if (controller.signal.aborted) return;
         if (!blob.type.startsWith('image/')) throw new Error('Invalid attachment image.');
         activeObjectURL = URL.createObjectURL(blob);
+        if (localURL) {
+          const candidate = new Image();
+          candidate.src = activeObjectURL;
+          await candidate.decode();
+          if (controller.signal.aborted) return;
+        }
         setObjectURL(activeObjectURL);
-      }).catch(() => {
+        if (localURL) {
+          URL.revokeObjectURL(localURL);
+          localURL = '';
+          displayedLocal = undefined;
+          props.onDecoded?.();
+        }
+      } catch (error) {
         if (controller.signal.aborted) return;
+        if (error && typeof error === 'object' && 'status' in error && error.status === 503) {
+          if (attempts < 3) {
+            timer = setTimeout(() => void load(), attempts * 350);
+            return;
+          }
+          if (localURL) return;
+        }
         setFailed(true);
-      });
+      }
     };
 
     // A changed source reinstalls the loading shell. Observe after that DOM
     // handoff; the previous shell may already be detached after a loaded image.
     queueMicrotask(() => {
-      if (controller.signal.aborted) return;
-      if (typeof IntersectionObserver === 'function' && loadingElement?.isConnected) {
+      if (controller.signal.aborted || (staged && localURL)) return;
+      if (!localURL && typeof IntersectionObserver === 'function' && loadingElement?.isConnected) {
         observer = new IntersectionObserver((entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) load();
+          if (!attempts && entries.some((entry) => entry.isIntersecting)) { observer?.disconnect(); void load(); }
         }, { rootMargin: '240px' });
         observer.observe(loadingElement);
       } else {
@@ -58,7 +89,9 @@ export const FlowerMessageImage: Component<FlowerMessageImageProps> = (props) =>
 
     onCleanup(() => {
       controller.abort();
+      clearTimeout(timer);
       observer?.disconnect();
+      if (localURL) URL.revokeObjectURL(localURL);
       if (activeObjectURL) URL.revokeObjectURL(activeObjectURL);
     });
   });
@@ -71,11 +104,12 @@ export const FlowerMessageImage: Component<FlowerMessageImageProps> = (props) =>
           when={failed()}
           fallback={<div ref={loadingElement} class="flower-message-image" data-loading="true" aria-hidden="true" />}
         >
-          <div class="flower-message-file" data-image-fallback="true" role="img" aria-label={`${props.unavailableLabel}: ${props.alt || props.name}`}>
+          <div class="flower-message-file" data-image-fallback="true" role={props.retryLabel && !props.thumbnail ? 'group' : 'img'} aria-label={`${props.unavailableLabel}: ${props.alt || props.name}`}>
             <FileItemIcon size={24} item={{ name: props.name, type: 'file' }} class="size-6 shrink-0" />
             <span class="flower-message-file-copy">
               <span class="flower-message-file-name">{props.name}</span>
               <span class="flower-message-file-meta">{props.unavailableLabel}</span>
+              <Show when={props.retryLabel && !props.thumbnail}><button type="button" class="flower-queued-turn-action" onClick={() => retry(value => value + 1)}>{props.retryLabel}</button></Show>
             </span>
           </div>
         </Show>
@@ -88,7 +122,7 @@ export const FlowerMessageImage: Component<FlowerMessageImageProps> = (props) =>
           href={url()}
           onClick={(event) => {
             event.preventDefault();
-            props.onOpen();
+            props.onOpen(displayedLocal);
           }}
         >
           <img

@@ -93,7 +93,7 @@ it('allows only read-only, single-origin source icon requests', () => {
 
 describe('Flower admitted attachment preview routes', () => {
   const upload = '/_redeven_proxy/api/ai/uploads/upl_preview';
-  it.each(['turn_id=turn_1', 'queue_id=queue%3Arequest-second'])('allows scoped GET previews: %s', scope => {
+  it.each(['turn_id=turn_1', 'turn_id=turn_1&side_parent_id=parent', 'queue_id=queue%3Arequest-second'])('allows scoped GET previews: %s', scope => {
     const path = `${upload}?thread_id=thread_1&${scope}&preview=1`;
     expect(runtimeFlowerPath(path)).toBe(path);
     expect(runtimeFlowerMethodAllowed(path, 'GET')).toBe(true);
@@ -107,6 +107,8 @@ describe('Flower admitted attachment preview routes', () => {
     'thread_id=thread_1&turn_id=turn_1&preview=0',
     'thread_id=thread_1&turn_id=turn_1&preview=1&secret=x',
     'thread_id=thread_1&queue_id=&preview=1',
+    'thread_id=thread_1&queue_id=queue_1&side_parent_id=parent&preview=1',
+    'thread_id=thread_1&turn_id=turn_1&side_parent_id=parent&side_parent_id=other&preview=1',
     'thread_id=thread_1&queue_id=queue%3Arequest%0Asecond&preview=1',
   ])('rejects incomplete or ambiguous preview scope: %s', query => {
     expect(() => runtimeFlowerPath(`${upload}?${query}`)).toThrow();

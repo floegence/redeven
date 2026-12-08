@@ -22,7 +22,6 @@ func (s *Store) ClaimStagedUploadsToThread(
 	uploadIDs []string,
 	admission AttachmentClaimPolicy,
 	scope UploadStagingScope,
-	retainStagingClaim bool,
 ) error {
 	if s == nil || s.db == nil {
 		return errors.New("store not initialized")
@@ -61,13 +60,6 @@ func (s *Store) ClaimStagedUploadsToThread(
 	}
 	if err := bindUploadsInCatalogTx(ctxOrBackground(ctx), tx, catalogEndpoint, endpointID, threadID, UploadRefKindThread, threadID, uploadIDs, UploadRefKindStaging, refID, scope.OwnerUserHash); err != nil {
 		return err
-	}
-	if retainStagingClaim {
-		for _, uploadID := range uploadIDs {
-			if _, err := tx.ExecContext(ctxOrBackground(ctx), `INSERT INTO ai_upload_refs(endpoint_id, upload_id, target_id, ref_kind, ref_id) VALUES(?, ?, ?, ?, ?) ON CONFLICT(endpoint_id, upload_id, ref_kind, ref_id) DO NOTHING`, endpointID, uploadID, scope.TargetID, UploadRefKindStaging, refID); err != nil {
-				return err
-			}
-		}
 	}
 	return tx.Commit()
 }

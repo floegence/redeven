@@ -804,13 +804,14 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     if (options.isAvailable?.() === false) throw new DOMException('Settings target is unavailable.', 'NotAllowedError');
     return transport.requestRuntimeFlower({ ...request, ...(options.runtimeEnvironmentID ? { environment_id: options.runtimeEnvironmentID, ...(options.expectedRuntimeStartedAt !== undefined ? { expected_runtime_started_at_unix_ms: options.expectedRuntimeStartedAt } : {}) } : {}) });
   } };
-  const loadAttachment = async (url: string, signal: AbortSignal): Promise<Blob> => {
+  const readAttachment = async (path: string, signal: AbortSignal, scope?: FlowerAttachmentStagingScope): Promise<Blob> => {
     signal.throwIfAborted();
-    const media = await runtimeJSON<RuntimeFlowerMedia>(bridge, 'GET', messageAttachmentPath(url), undefined, undefined, options.runtimeEnvironmentID, signal);
+    const media = await runtimeJSON<RuntimeFlowerMedia>(bridge, 'GET', path, undefined, scope, options.runtimeEnvironmentID, signal);
     signal.throwIfAborted();
     if (!(media.bytes instanceof Uint8Array)) throw new Error('Attachment preview is unavailable.');
     return new Blob([new Uint8Array(media.bytes)], { type: media.mime_type });
   };
+  const loadAttachment = (url: string, signal: AbortSignal) => readAttachment(messageAttachmentPath(url), signal);
   const sideTarget = options.runtimeEnvironmentID && (options.sideRuntimeStartedAt ?? options.expectedRuntimeStartedAt)
     ? {environment_id: options.runtimeEnvironmentID, expected_runtime_started_at_unix_ms: options.sideRuntimeStartedAt ?? options.expectedRuntimeStartedAt} : undefined;
   const sideBridge: DesktopSettingsBridge = { ...bridge, requestRuntimeFlower: request => {
@@ -1160,6 +1161,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       });
       if (!result.ok) throw new Error(result.message || 'Desktop could not preview this attachment.');
     },
+    loadStagedAttachmentPreview: (attachment, scope, signal) => readAttachment(`/_redeven_proxy/api/ai/uploads/${encodeURIComponent(attachment.attachment_id)}`, signal, scope),
     resolveStorageGeneration: async () => {
       const result = await runtimeJSON<{ storage_generation: string }>(bridge, 'GET', '/_redeven_proxy/api/ai/storage-generation');
       if (typeof result.storage_generation !== 'string' || (result.storage_generation && !/^[a-f0-9]{32}$/u.test(result.storage_generation))) throw new Error('Invalid Flower storage generation.');

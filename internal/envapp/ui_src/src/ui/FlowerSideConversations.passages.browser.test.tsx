@@ -245,7 +245,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
 });
 
 function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly ReadingNode[], transport = reader(),
-  overrides: Partial<Pick<SideConversationAdapter, 'open' | 'send'>> = {}) {
+  overrides: Partial<Pick<SideConversationAdapter, 'open' | 'send'>> = {}, loadMessageAttachment = adapter().loadMessageAttachment) {
   const api: SideConversationAdapter = {
     reading: () => transport, list: async () => ({ threads: [child] }), open: async () => published(child, nodes),
     async *connect(_parent, _child, signal) {
@@ -253,7 +253,7 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
       if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
     }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(), ...overrides,
   };
-  const host = { ...adapter(), sideConversations: api };
+  const host = { ...adapter(), sideConversations: api, loadMessageAttachment };
   const root = document.createElement('div'); document.body.append(root);
   const dispose = render(() => {
     const panel = createFlowerSideConversations({parent: () => 'parent', parentModel: () => 'model', canCreate: () => true, adapter: () => host, copy: () => labels});
@@ -325,6 +325,19 @@ it('lets a published private follow-up confirm delivery before a late transport 
   expect(root.querySelector(`button[aria-label="${labels.chat.retrySend}"]`)).toBeNull();
   expect(root.textContent).not.toContain('Response lost after publication');
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it('decodes a historical image through the selected private conversation', async () => {
+  const child = thread({ thread_id: 'private-images' });
+  const source = '/_redeven_proxy/api/ai/uploads/upl_diagram?thread_id=private-images&turn_id=turn-a';
+  const node = messageNode('user:sent', '');
+  const image = { name: 'diagram.svg', mime_type: 'image/svg+xml', url: source, size_bytes: 100 };
+  const load = vi.fn(async () => new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="12"/>'], { type: image.mime_type }));
+  const root = mountPrivateReader(child, [{ ...node, item: { ...node.item!, kind: 'user', attachments: [image] } }], reader(), {}, load);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  await waitFor(() => root.querySelector<HTMLImageElement>('.flower-side-message img')?.naturalWidth === 10);
+  expect(load).toHaveBeenCalledWith({ url: `${source}&preview=1&side_parent_id=parent`, signal: expect.any(AbortSignal) });
 });
 
 it('opens the selected private conversation with its admitted queue', async () => {

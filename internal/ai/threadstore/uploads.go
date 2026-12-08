@@ -846,14 +846,6 @@ ON CONFLICT(endpoint_id, upload_id, ref_kind, ref_id) DO NOTHING
 `, endpointID, uploadID, targetID, refKind, refID); err != nil {
 			return err
 		}
-		if sourceRefKind != "" {
-			if _, err := tx.ExecContext(ctx, `
-DELETE FROM ai_upload_refs
-	WHERE endpoint_id = ? AND upload_id = ? AND ref_kind = ? AND ref_id = ?
-			`, endpointID, uploadID, sourceRefKind, sourceRefID); err != nil {
-				return err
-			}
-		}
 		if _, err := tx.ExecContext(ctx, `
 UPDATE ai_uploads
 SET state = ?,

@@ -3,7 +3,7 @@ type: AI Resource Contract
 title: Flower attachment resources
 tags: [ai, flower, attachments, storage, security]
 lifecycle: contract
-reviewed_at: "2026-11-10"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ Revalidate historical membership via public Floret ItemPage (50 items, 128-byte 
 `attachment_materialize` checks current execution/membership, RWX and write policy. Stream cancellably in 32 KiB chunks to unique regular scratch copy with size/hash validation. Reject invalid image locator; failed stage removed, no overwrite. Return work path only.
 
 ## Lifetime
+
+On send, Flower keeps the submitted image in memory for the message preview. The exact staging claim remains readable until its owner releases the scope or the scope expires. A receipt permits the UI to switch to the turn-scoped read. Local preview bytes leave the handoff after the authorized image decodes, on eviction, or when the surface is disposed. Private conversations additionally bind the parent and child before reading the turn attachment. A transient HTTP 503 on a thumbnail read permits two bounded retries. The message card offers a manual read after failure.
 
 Cleanup removes copies, not originals. Canonical refs allow rematerialization after cleanup/restart/compaction/ancestor deletion. Fork inherits only refs in its cut and copies current scratch separately. Settings/claims publish atomically, no second message map. Files uses authorized public pages; last-reference scan includes inactive/queued refs but grants no reads. External deliveries stay put; backups exclude scratch.
 

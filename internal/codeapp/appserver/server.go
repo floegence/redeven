@@ -6959,10 +6959,26 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var opened *ai.OpenUploadResult
+		readStarted := time.Now()
+		readScope := "staging"
+		if parents, hasParent := r.URL.Query()["side_parent_id"]; hasParent {
+			if !admitted || len(parents) != 1 || parents[0] == "" {
+				writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "attachment not found"})
+				return
+			}
+			bound, err := aiSvc.OpenSideThread(r.Context(), meta, parents[0], threadID)
+			if err != nil {
+				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "side conversation unavailable"})
+				return
+			}
+			r = r.WithContext(bound)
+		}
 		switch {
 		case admitted:
+			readScope = "turn"
 			opened, err = aiSvc.OpenHistoryAttachment(r.Context(), meta, threadID, turnID, uploadID)
 		case threadID != "" && turnID == "" && queueID != "":
+			readScope = "queue"
 			opened, err = aiSvc.OpenQueuedUpload(r.Context(), owner, threadID, queueID, uploadID)
 		case threadID == "" && turnID == "" && queueID == "":
 			stagingScopeID, stagingCapability, headerErr := exactUploadStagingHeaders(r)
@@ -6975,6 +6991,10 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			err = ai.NewUploadError(ai.UploadErrorNotFound, false, errors.New("attachment not found"))
 		}
 		if err != nil {
+			var failure *ai.UploadError
+			if r.Context().Err() == nil && errors.As(err, &failure) {
+				g.log.Warn("flower attachment read failed", "scope", readScope, "code", failure.Code, "duration_ms", time.Since(readStarted).Milliseconds())
+			}
 			writeUploadError(w, err)
 			return
 		}

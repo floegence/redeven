@@ -7539,7 +7539,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-10",
+        "reviewed_at": "2026-12-08",
         "tags": [
           "ai",
           "attachments",
@@ -7550,15 +7550,15 @@
         "title": "Flower attachment resources",
         "type": "AI Resource Contract"
       },
-      "body_length": 3732,
+      "body_length": 4308,
       "summary": "Redeven owns authenticated bytes/metadata/quotas/retention; Floret turn membership. Upload once, submit opaque attachment_id, render attachment://v1 and revalidate provider resources. Admit files independently of model modalities/tools. Preserve recognized text/image/PDF types; other files, including Office and non-UTF-8 documents, keep original bytes/name as application/octet-stream.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Identity and provider preparation\n\nProduct v1 stores generated ID, authenticated owner hash, private relative name, sanitized type/size/SHA-256, optional strict UTF-8 counts, source/staging/idempotency and claims. Floret owns content-addressed ResourceRef; UI locator `attachment://v1/\u003cattachment-id\u003e/\u003cencoded-name\u003e` grants nothing. Long paste requires strict UTF-8/text/plain; admission checks owner/staging/count/size, not model MIME allowlist.\n\nCapable models get native content. Otherwise attach a factual manifest to the owning message/result (`name`, `media_type`, `size_bytes`, `locator`, `content_included:false`, `content_trust:untrusted`), not system instructions, implied parser or tool admission. Model chooses authorized handling. Switching models preserves attachments; verify canonical descriptors/digest and apply the same fallback or native rendering.\n\n## Reads and copies\n\nRevalidate historical membership via public Floret ItemPage (50 items, 128-byte previews). Pin first `AncestorLeafID` across pages; append is fine, replaced path fails. No live subscription/full history or claims-based authority. Handles describe ownership/metadata, not bytes. Verify exact snapshots while materializing/reading provider images/text/downloading, without prehash plus reread. Bound size/cancel; corruption never publishes. Floret v7.51.1 provides canonical user/tool descriptors; keep tool media distinct from uploads.\n\n`attachment_materialize` checks current execution/membership, RWX and write policy. Stream cancellably in 32 KiB chunks to unique regular scratch copy with size/hash validation. Reject invalid image locator; failed stage removed, no overwrite. Return work path only.\n\n## Lifetime\n\nCleanup removes copies, not originals. Canonical refs allow rematerialization after cleanup/restart/compaction/ancestor deletion. Fork inherits only refs in its cut and copies current scratch separately. Settings/claims publish atomically, no second message map. Files uses authorized public pages; last-reference scan includes inactive/queued refs but grants no reads. External deliveries stay put; backups exclude scratch.",
-          "char_count": 2135
+          "body": "## Identity and provider preparation\n\nProduct v1 stores generated ID, authenticated owner hash, private relative name, sanitized type/size/SHA-256, optional strict UTF-8 counts, source/staging/idempotency and claims. Floret owns content-addressed ResourceRef; UI locator `attachment://v1/\u003cattachment-id\u003e/\u003cencoded-name\u003e` grants nothing. Long paste requires strict UTF-8/text/plain; admission checks owner/staging/count/size, not model MIME allowlist.\n\nCapable models get native content. Otherwise attach a factual manifest to the owning message/result (`name`, `media_type`, `size_bytes`, `locator`, `content_included:false`, `content_trust:untrusted`), not system instructions, implied parser or tool admission. Model chooses authorized handling. Switching models preserves attachments; verify canonical descriptors/digest and apply the same fallback or native rendering.\n\n## Reads and copies\n\nRevalidate historical membership via public Floret ItemPage (50 items, 128-byte previews). Pin first `AncestorLeafID` across pages; append is fine, replaced path fails. No live subscription/full history or claims-based authority. Handles describe ownership/metadata, not bytes. Verify exact snapshots while materializing/reading provider images/text/downloading, without prehash plus reread. Bound size/cancel; corruption never publishes. Floret v7.51.1 provides canonical user/tool descriptors; keep tool media distinct from uploads.\n\n`attachment_materialize` checks current execution/membership, RWX and write policy. Stream cancellably in 32 KiB chunks to unique regular scratch copy with size/hash validation. Reject invalid image locator; failed stage removed, no overwrite. Return work path only.\n\n## Lifetime\n\nOn send, Flower keeps the submitted image in memory for the message preview. The exact staging claim remains readable until its owner releases the scope or the scope expires. A receipt permits the UI to switch to the turn-scoped read. Local preview bytes leave the handoff after the authorized image decodes, on eviction, or when the surface is disposed. Private conversations additionally bind the parent and child before reading the turn attachment. A transient HTTP 503 on a thumbnail read permits two bounded retries. The message card offers a manual read after failure.\n\nCleanup removes copies, not originals. Canonical refs allow rematerialization after cleanup/restart/compaction/ancestor deletion. Fork inherits only refs in its cut and copies current scratch separately. Settings/claims publish atomically, no second message map. Files uses authorized public pages; last-reference scan includes inactive/queued refs but grants no reads. External deliveries stay put; backups exclude scratch.",
+          "char_count": 2711
         },
         {
           "id": "boundaries",
@@ -26494,5 +26494,5 @@
       ]
     }
   ],
-  "source_sha256": "06cc26fa69789dba8674e7c206490717efb52ea3f755fbdc309123bb25e72a39"
+  "source_sha256": "3d55e66cef25edefb4b013faf5b27bc616e6757e65496a7be85e3d5e1009baf5"
 }

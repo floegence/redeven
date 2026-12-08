@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -395,13 +396,42 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	if raw := call("POST", base+"/start", "rw", frozen, 202); raw != newAck {
 		t.Fatal("rollout lost admitted receipt")
 	}
-	const followUp = `{"client_request_id":"existing-followup","input":{"text":"next question","context_action":{
+	origin := envOriginWithChannel("rw")
+	scope := createUploadRouteStagingScope(t, srv, origin, ack.ChildID)
+	const attachmentBody = "private attachment bytes"
+	posted := httptest.NewRecorder()
+	srv.serveHTTP(posted, uploadMultipartRequest(t, []byte(attachmentBody), "private-upload", origin, scope))
+	var uploaded struct{ Data ai.UploadResponse }
+	if err := json.Unmarshal(posted.Body.Bytes(), &uploaded); err != nil || posted.Code != 200 || uploaded.Data.AttachmentID == "" {
+		t.Fatal("private upload failed", posted.Code, err)
+	}
+	followUp := fmt.Sprintf(`{"client_request_id":"existing-followup","staging_scope_id":%q,"input":{"attachments":[{"attachment_id":%q}],"text":"next question","context_action":{
 		"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},
 		"source":{"surface":"flower_composer"},"presentation":{"label":"Flower","priority":100},"context":[
-		{"kind":"reference_snapshot","reference_snapshot":{"kind":"text","label":"Quoted passage 1","text":"child-quote-738b"}}]}}}`
+		{"kind":"reference_snapshot","reference_snapshot":{"kind":"text","label":"Quoted passage 1","text":"child-quote-738b"}}]}}}`, scope.StagingScopeID, uploaded.Data.AttachmentID)
+	req := httptest.NewRequest("POST", "/_redeven_proxy/api/ai/threads/"+child+"/turns", strings.NewReader(followUp))
+	req.Header.Set("Origin", origin)
+	req.Header.Set("Content-Type", "application/json")
+	authorizeUploadRouteRequest(req, scope)
+	accepted := httptest.NewRecorder()
+	srv.serveHTTP(accepted, req)
 	var next struct{ Data ai.SideTurnAck }
-	if err := json.Unmarshal([]byte(call("POST", child+"/turns", "rw", followUp, 202)), &next); err != nil || next.Data.RunID == "" || next.Data.TurnID == "" {
-		t.Fatal("missing follow-up execution", err)
+	if err := json.Unmarshal(accepted.Body.Bytes(), &next); err != nil || accepted.Code != 202 || next.Data.RunID == "" || next.Data.TurnID == "" {
+		t.Fatal("missing follow-up execution", accepted.Body.String(), err)
+	}
+	media := "/_redeven_proxy/api/ai/uploads/" + uploaded.Data.AttachmentID + "?preview=1&thread_id=" + ack.ChildID + "&turn_id=" + next.Data.TurnID
+	for _, read := range []struct {
+		parent, channel string
+		status          int
+	}{{parent.ThreadID, "ro", 200}, {"", "ro", 404}, {other.ThreadID, "ro", 404}, {parent.ThreadID, "otheruser", 404}} {
+		path := media
+		if read.parent != "" {
+			path += "&side_parent_id=" + read.parent
+		}
+		result := performServerRequest(srv, "GET", path, envOriginWithChannel(read.channel), "")
+		if result.Code != read.status || (result.Body.String() == attachmentBody) != (read.status == 200) {
+			t.Fatalf("scoped attachment read: %d, expected %d", result.Code, read.status)
+		}
 	}
 	for {
 		frame := nextFrame()

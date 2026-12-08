@@ -17,6 +17,7 @@ describe('Flower admitted attachment browser previews', () => {
     const image = await new Promise<Blob>(resolve => canvas.toBlob(blob => resolve(blob!), 'image/png'));
     const imageBytes = new Uint8Array(await image.arrayBuffer());
     const text = '{"ok":false,"message":"This is attachment content."}';
+    let imageReads = 0;
     const requestRuntimeFlower = vi.fn<DesktopSettingsBridge['requestRuntimeFlower']>(async request => {
       expect(request.method).toBe('GET');
       expect(request.environment_id).toBe('attachment-environment');
@@ -24,6 +25,7 @@ describe('Flower admitted attachment browser previews', () => {
       expect(url.searchParams.get('preview')).toBe('1');
       expect(url.searchParams.get('thread_id')).toBe('attachment-thread');
       expect(url.searchParams.get('turn_id')).toBe('attachment-turn');
+      if (url.pathname.endsWith('/upl_image') && ++imageReads === 1) return {ok:false, failureKind:'response', error:{status:503, code:'attachment_store_unavailable', message:'Read temporarily unavailable'}};
       return { ok: true, data: url.pathname.endsWith('/upl_image')
         ? { bytes: imageBytes, mime_type: 'image/png' }
         : url.pathname.endsWith('/upl_archive')
@@ -78,7 +80,7 @@ describe('Flower admitted attachment browser previews', () => {
     await userEvent.click(surface.querySelector('a.flower-message-file')!);
     await waitFor(() => document.querySelector('.flower-attachment-preview-text')?.textContent === text);
     expect(document.querySelector('.flower-attachment-preview-error')).toBeNull();
-    expect(requestRuntimeFlower).toHaveBeenCalledTimes(3);
+    expect(requestRuntimeFlower).toHaveBeenCalledTimes(4);
     await page.screenshot({ path: './__screenshots__/flower-message-attachment-preview.png' });
     await userEvent.click(document.querySelector<HTMLButtonElement>('.flower-attachment-preview-window [aria-label="Close"]')!);
     await waitFor(() => !document.querySelector('.flower-attachment-preview-window'));
@@ -88,7 +90,7 @@ describe('Flower admitted attachment browser previews', () => {
     expect(fallbackIcon.getAttribute('data-file-icon-kind')).toBe('archive');
     expect(fallbackIcon.getAttribute('data-file-icon-size')).toBe('detailed');
     expect(fallbackIcon.getBoundingClientRect().width).toBe(40);
-    expect(requestRuntimeFlower).toHaveBeenCalledTimes(4);
+    expect(requestRuntimeFlower).toHaveBeenCalledTimes(5);
     await userEvent.click(document.querySelector<HTMLButtonElement>('.flower-attachment-preview-window [aria-label="Close"]')!);
     await waitFor(() => !document.querySelector('.flower-attachment-preview-window'));
   });

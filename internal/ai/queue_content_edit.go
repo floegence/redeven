@@ -254,7 +254,7 @@ func (s *Service) prepareEditedInput(ctx context.Context, meta *session.Meta, th
 		if prepared.StagingScope == nil {
 			return flruntime.UserInput{}, errors.New("new queue attachments require a staging scope")
 		}
-		if err := s.threadsDB.ClaimStagedUploadsToThread(ctx, meta.EndpointID, threadID, prepared.UploadIDs, capability, *prepared.StagingScope, true); err != nil {
+		if err := s.threadsDB.ClaimStagedUploadsToThread(ctx, meta.EndpointID, threadID, prepared.UploadIDs, capability, *prepared.StagingScope); err != nil {
 			return flruntime.UserInput{}, err
 		}
 	}

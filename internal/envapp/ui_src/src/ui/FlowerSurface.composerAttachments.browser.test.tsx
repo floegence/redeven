@@ -116,12 +116,15 @@ describe('Flower composer attachment browser presentation', () => {
     const modelID = 'deepseek/deepseek-flash';
     const image = await imageFile('diagram.png');
     const imageUpload = deferred<void>();
+    const receipt = deferred<void>();
+    const canonicalImage = deferred<void>();
     const files = withFile ? [image, new File(['Review notes'], 'notes.txt', { type: 'text/plain' })] : [image];
     const conversation = thread({ thread_id: 'mixed-send-thread', model_id: modelID, messages: [] });
     let messageID = '';
     let current: FlowerRuntimeCurrentView = { thread_id: conversation.thread_id, view_version: 0, activity: 'idle', items: [] };
     const launchTurn = vi.fn<FlowerSurfaceAdapter['launchTurn']>(async input => {
       messageID = `user:${input.client_request_id}`;
+      await receipt.promise;
       current = {
         thread_id: conversation.thread_id, view_version: 1, activity: 'active',
         turn_id: 'mixed-turn', run_id: 'mixed-run', run_progress: { phase: 'preparing' },
@@ -129,9 +132,9 @@ describe('Flower composer attachment browser presentation', () => {
           id: messageID, turn_id: 'mixed-turn', run_id: 'mixed-run', ordinal: 1, kind: 'user',
           text: input.prompt,
           attachments: (input.attachment_ids ?? []).map(id => {
-            const file = files.find(file => id === `upl_${file.name}`)!;
+            const file = files.find(file => id === `upl_${file.name.split('.')[0]}`)!;
             return { name: file.name, mime_type: file.type, size_bytes: file.size,
-              url: `/uploads/${id}?thread_id=mixed-send-thread&turn_id=mixed-turn` };
+              url: `/_redeven_proxy/api/ai/uploads/${id}?thread_id=mixed-send-thread&turn_id=mixed-turn` };
           }),
         }],
       };
@@ -149,12 +152,15 @@ describe('Flower composer attachment browser presentation', () => {
       }),
       uploadAttachment: async input => {
         if (input.file === image) await imageUpload.promise;
-        return { attachment_id: `upl_${input.file.name}`, name: input.file.name,
+        return { attachment_id: `upl_${input.file.name.split('.')[0]}`, name: input.file.name,
           mime_type: input.file.type, size_bytes: input.file.size, digest_sha256: 'a'.repeat(64),
           locator: `attachment://v1/upl_${input.file.name}/${input.file.name}`,
           source: input.source, capability_revision: input.capability_revision };
       },
-      loadMessageAttachment: vi.fn(async input => files.find(file => input.url.includes(`/upl_${file.name}?`))!),
+      loadMessageAttachment: vi.fn(async input => {
+        await canonicalImage.promise;
+        return files.find(file => input.url.includes(`/upl_${file.name.split('.')[0]}?`))!;
+      }),
     };
     const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     onTestFinished(() => write.mockRestore());
@@ -179,14 +185,21 @@ describe('Flower composer attachment browser presentation', () => {
     expect(launchTurn).not.toHaveBeenCalled();
     await userEvent.click(runtime.querySelector('.flower-composer-submit')!);
     await waitFor(() => launchTurn.mock.calls.length === 1);
-    expect(launchTurn).toHaveBeenCalledWith(expect.objectContaining({ prompt: body, attachment_ids: files.map(file => `upl_${file.name}`) }));
+    expect(launchTurn).toHaveBeenCalledWith(expect.objectContaining({ prompt: body, attachment_ids: files.map(file => `upl_${file.name.split('.')[0]}`) }));
+    const pendingImage = () => runtime.querySelector<HTMLImageElement>(`[data-flower-message-id="${messageID}"] .flower-message-image img`);
+    await waitFor(() => Boolean(pendingImage()?.naturalWidth));
+    expect(surfaceAdapter.loadMessageAttachment).not.toHaveBeenCalled();
+    receipt.resolve();
+    await waitFor(() => vi.mocked(surfaceAdapter.loadMessageAttachment!).mock.calls.length > 0);
+    await waitFor(() => Boolean(pendingImage()?.naturalWidth));
+    canonicalImage.resolve();
 
     async function expectCompleteMessage(host: HTMLElement) {
       await waitFor(() => Boolean(host.querySelector(`[data-flower-message-id="${messageID}"]`)));
       const message = host.querySelector<HTMLElement>(`[data-flower-message-id="${messageID}"]`)!;
       expect(message.querySelectorAll('.flower-message-bubble-user')).toHaveLength(1);
       const bubble = message.querySelector<HTMLElement>('.flower-message-bubble-user')!;
-      expect(Array.from(bubble.querySelectorAll('p')).map(p => p.textContent)).toEqual(body.split('\n\n'));
+      expect(bubble.textContent).toBe(body);
       expect(bubble.getBoundingClientRect().height).toBeGreaterThan(0);
       await waitFor(() => Boolean(message.querySelector<HTMLImageElement>('.flower-message-image img')?.naturalWidth));
       expect(bubble.querySelector('.flower-message-image')).toBeNull();

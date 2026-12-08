@@ -161,6 +161,7 @@ import { FlowerRetainedOutput } from './FlowerRetainedOutput';
 import { FlowerActivityPreview } from './FlowerActivityPreview';
 import { FlowerComposerContextIndicator } from './chat/FlowerComposerContextIndicator';
 import { FlowerMessageImage } from './chat/FlowerMessageImage';
+import { createSubmittedImages, previewUploadID } from './attachments/submittedImages';
 import { FlowerEmptyState } from './chat/FlowerEmptyState';
 import { FlowerWorkingDirectoryControl } from './chat/FlowerWorkingDirectoryControl';
 import { FlowerSetupWelcome } from './chat/FlowerSetupWelcome';
@@ -1042,6 +1043,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return launchChatTurnInFlight.has(currentComposerSessionKey());
   };
   const outboxDraftRestorers = new Map<string, () => boolean>();
+  const submittedImages = createMemo(() => { void props.adapter; return createSubmittedImages(); });
   const outboxOperations = new Map<string, Readonly<{ adapter: FlowerSurfaceAdapter; prepare?: () => Promise<FlowerTurnLaunchInput> }>>();
   const [settingsSaving, setSettingsSaving] = createSignal(false);
   const [modelSourceRefreshing, setModelSourceRefreshing] = createSignal(false);
@@ -5484,7 +5486,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const sideParent = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed() && !pendingThreadSelection()
     && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '';
   const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
-  const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError });
+  const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError,
+    openImage: source => { captureSnapshotPreviewFocus(); setAttachmentPreview(source); } });
   const selectionLauncher = useTranscriptLauncher();
   const editingLabels = useTranscriptEditingLabels();
   const canAskAboutThread = () => !props.embeddedConversation && surfaceEngaged() && props.adapter.canMutate !== false && selectionLauncher?.();
@@ -7577,6 +7580,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (threadLoadSequence === focusSelectionSequence
           && transcriptScroll.userInterruptionRevision() === followInterruption) followLatestThread();
         let durableOutbox = transportOutbox();
+        const submittedFiles = launchController.localFiles().filter(file => consumedAttachmentLocalIDs.includes(file.local_id));
+        submittedImages().capture(clientRequestID, readyItems, submittedFiles);
         setTransportOutbox((outbox) => {
           durableOutbox = outbox.put({
             presentation, preparation: 'pending',
@@ -7598,7 +7603,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         // Presentation hands off immediately. Dispatch still waits for durable
         // storage; the frozen outbox owns recovery and never owns later edits.
         handedToOutbox = true;
-        const submittedFiles = launchController.localFiles().filter(file => consumedAttachmentLocalIDs.includes(file.local_id));
         const submittedAttachments = flowerComposerDraftAttachments(readyItems);
         outboxDraftRestorers.set(clientRequestID, () => {
           const sessionKey = transportOutbox().entries.get(clientRequestID)?.threadId ?? launchSessionKey;
@@ -7896,6 +7900,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       } });
       // The existing durable outbox owns dispatch, uncertainty and recovery. No
       // composer request identity, text, attachment or reference is consumed.
+      submittedImages().capture(requestID, readyItems, attachmentController?.localFiles() ?? []);
       setTransportOutbox(outbox => outbox.put({
         presentation: 'queue', preparation: 'pending', requestId: requestID, threadId: threadID,
         input: launchInput, attachmentLabels: readyItems.map(item => item.name), draftAttachments: flowerComposerDraftAttachments(readyItems), createdAtMs: Date.now(), delivery: 'pending',
@@ -9436,7 +9441,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const attachments = createMemo(() => turn().attachments ?? transport()?.draftAttachments?.flatMap(item => item.staged ? [{ ...item.staged, url: `staged:${item.staged.attachment_id}` }] : []) ?? []);
     const load = (attachment: FlowerQueuedTurnAttachment, signal: AbortSignal) => {
       const entry = transport(), staged = entry?.draftAttachments?.find(item => item.staged?.attachment_id === attachment.attachment_id)?.staged;
-      if (staged && entry?.input.staging_scope && props.adapter.loadStagedAttachmentPreview) return props.adapter.loadStagedAttachmentPreview(staged, entry.input.staging_scope, signal);
+      const local = entry && submittedImages().get(entry.requestId, attachment.attachment_id);
+      if (local && attachment.url?.startsWith('staged:')) return Promise.resolve(local);
+      if (attachment.url?.startsWith('staged:') && staged && entry?.input.staging_scope && props.adapter.loadStagedAttachmentPreview) {
+        return props.adapter.loadStagedAttachmentPreview(staged, entry.input.staging_scope, signal);
+      }
       return loadMessageAttachmentBlob(attachment.url ?? '', signal);
     };
     type Preview = Readonly<{ id: string; label: string; attachment?: FlowerQueuedTurnAttachment; chip?: FlowerChatContextChip }>;
@@ -13786,6 +13795,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const id = url.slice('staged:'.length);
         for (const entry of transportOutbox().entries.values()) {
           const attachment = entry.draftAttachments?.find(item => item.staged?.attachment_id === id)?.staged;
+          const local = attachment && submittedImages().get(entry.requestId, id);
+          if (local) return local;
           if (attachment && entry.input.staging_scope && props.adapter.loadStagedAttachmentPreview) {
             return await props.adapter.loadStagedAttachmentPreview(attachment, entry.input.staging_scope, signal);
           }
@@ -13796,7 +13807,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return await props.adapter.loadMessageAttachment({ url, signal });
     } catch (error) {
       if (signal.aborted) throw error;
-      throw new Error(copy().chat.media.unavailable);
+      const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+      throw Object.assign(new Error(copy().chat.media.unavailable), { status });
     }
   };
 
@@ -13805,6 +13817,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     name: string;
     mimeType: string;
     url: string;
+    local?: Blob;
   }>) => {
     const url = trimString(input.url);
     if (!url) return;
@@ -13812,11 +13825,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       id: input.id,
       name: trimString(input.name) || attachmentCopy().preview,
       mimeType: trimString(input.mimeType),
-      load: (signal) => loadMessageAttachmentBlob(url, signal),
+      load: (signal) => input.local ? Promise.resolve(input.local) : loadMessageAttachmentBlob(url, signal),
     });
   };
 
-  const messageAttachmentBlock = (block: Accessor<Extract<FlowerRenderableMessageBlock, { type: 'image' | 'file' }>>) => (
+  const messageAttachmentBlock = (block: Accessor<Extract<FlowerRenderableMessageBlock, { type: 'image' | 'file' }>>, request?: Accessor<string>) => (
     <Show
       when={block().type === 'image' ? block() as Extract<FlowerRenderableMessageBlock, { type: 'image' }> : null}
       fallback={(
@@ -13862,12 +13875,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           alt={imageBlock().alt ?? ''}
           name={imageBlock().alt || attachmentCopy().preview}
           unavailableLabel={copy().chat.media.unavailable}
+          retryLabel={attachmentCopy().retry}
+          localImage={submittedImages().get(request?.() ?? '', previewUploadID(imageBlock().src))}
+          staged={imageBlock().src.startsWith('staged:')}
+          onDecoded={() => submittedImages().release(request?.() ?? '', previewUploadID(imageBlock().src))}
           load={loadMessageAttachmentBlob}
-          onOpen={() => openMessageAttachmentPreview({
+          onOpen={local => openMessageAttachmentPreview({
             id: imageBlock().key,
             name: trimString(imageBlock().alt) || attachmentCopy().preview,
             mimeType: 'image/*',
             url: imageBlock().src,
+            local,
           })}
         />
       )}
@@ -13966,7 +13984,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show
             when={content()}
             fallback={(
-              <Show when={inputResponse()} fallback={<Show when={attachment()}>{messageAttachmentBlock}</Show>}>
+              <Show when={inputResponse()} fallback={<Show when={attachment()}>{part => messageAttachmentBlock(part, () => message().id.replace(/^(?:user|steer):/u, ''))}</Show>}>
                 {response => messageInputResponseBlock(response, message, viewportScope)}
               </Show>
             )}

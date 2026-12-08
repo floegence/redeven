@@ -343,10 +343,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		if db == nil {
 			return finish(SendUserTurnResponse{}, errors.New("threads store not ready"))
 		}
-		// Keep the exact side draft recoverable between claiming bytes and
-		// canonical admission. The client releases its scope after receipt.
-		_, side := sideSessionFromContext(ctx)
-		if err := db.ClaimStagedUploadsToThread(ctx, storageEndpoint, req.ThreadID, prepared.UploadIDs, prepared.AttachmentClaimPolicy, *prepared.StagingScope, side); err != nil {
+		if err := db.ClaimStagedUploadsToThread(ctx, storageEndpoint, req.ThreadID, prepared.UploadIDs, prepared.AttachmentClaimPolicy, *prepared.StagingScope); err != nil {
 			return finish(SendUserTurnResponse{}, err)
 		}
 	}

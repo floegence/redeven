@@ -1,8 +1,12 @@
-import { For, Show, createEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import type { FlowerAttachmentStagingScope, FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import { createFlowerAttachmentController } from './attachments/createFlowerAttachmentController';
+import { sideMessageAttachmentPath } from '../host/messageAttachmentPath';
+import { FlowerMessageImage } from './chat/FlowerMessageImage';
+import { createSubmittedImages, previewUploadID } from './attachments/submittedImages';
+import type { FlowerAttachmentPreviewSource } from './attachments/FlowerAttachmentPreviewWindow';
 import { observeSideConversation, type SideDetail } from './sideConversationObservation';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerSideReading } from './FlowerSideReading';
@@ -33,6 +37,7 @@ type Location = Readonly<{ parent: string; child: string | null }>;
 export function createFlowerSideConversations(options: {
   parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
   presentRunError?: (error: FlowerThreadSnapshot['error']) => string;
+  openImage?: (source: FlowerAttachmentPreviewSource) => void;
 }) {
   const copy = options.copy;
   const [place, setPlace] = createSignal<Location>();
@@ -42,7 +47,16 @@ export function createFlowerSideConversations(options: {
   const [revision, tick] = createSignal(0);
   const [reload, refresh] = createSignal(0);
   const [listRevision, refreshList] = createSignal(0);
-  const [admitted, setAdmitted] = createSignal<readonly { key: string; text: string }[]>([]);
+  const [admitted, setAdmitted] = createSignal<readonly { key: string; text: string; files: readonly File[] }[]>([]);
+  const images = createMemo(() => { options.adapter(); return createSubmittedImages(); });
+  const rememberImages = (key: string, ids: readonly string[], files: readonly File[]) => {
+    files.forEach((file, index) => { if (file.type.startsWith('image/') && ids[index]) images().remember(key, ids[index]!, file); });
+  };
+  const localImages = (files: readonly File[]) => <For each={files.filter(file => file.type.startsWith('image/'))}>{file => {
+    const load = async () => file;
+    return <FlowerMessageImage src={file.name} alt={file.name} name={file.name} localImage={file} staged load={load} unavailableLabel={copy().chat.media.unavailable}
+      thumbnail={!options.openImage} onOpen={() => options.openImage?.({id: crypto.randomUUID(), name: file.name, mimeType: file.type, load})} />;
+  }}</For>;
   const [problem, setProblem] = createSignal('');
   const [moreBusy, setMoreBusy] = createSignal(false);
   const [confirmDelete, setConfirmDelete] = createSignal(false);
@@ -181,8 +195,9 @@ export function createFlowerSideConversations(options: {
       const key = draftKey(p), sent = submissions.get(key), command = sent?.next;
       if (sent && command && view.current.thread_id === p.child && observedTurnRequestKeys(view.current).has(command.client_request_id)) {
         submissions.delete(key);
+        rememberImages(command.client_request_id, command.input.attachments?.map(item => item.attachment_id) ?? [], sent.files);
         if (!view.current.queue?.some(turn => turn.request_key === command.client_request_id)) {
-          setAdmitted(rows => [...rows, {key:command.client_request_id, text:command.input.text}]);
+          setAdmitted(rows => [...rows, {key:command.client_request_id, text:command.input.text, files:sent.files}]);
         }
         void releaseSubmissionScope(sent, adapter);
         changed();
@@ -291,7 +306,8 @@ export function createFlowerSideConversations(options: {
         }
         if (current(p) && options.adapter() === host) {
           navigate({parent:p.parent, child:ack.child_id});
-          setAdmitted([{key, text:d.first.question}]);
+          rememberImages(key, d.first.attachment_ids, d.files);
+          setAdmitted([{key, text:d.first.question, files:d.files}]);
         }
       } else {
         d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: nonce, submission_mode: submissionMode, ...(d.scope ? {staging_scope_id:d.scope.staging_scope_id} : {}), input: {text: flowerDraftPrompt(d.question,d.quotes), context_action:flowerDraftContextAction(d.quotes,copy().chat.titleFallback), ...(ids.length ? {attachments:ids.map(attachment_id => ({attachment_id}))} : {})} };
@@ -301,7 +317,8 @@ export function createFlowerSideConversations(options: {
         if (submissions.get(draftKey(p)) !== d) return;
         submissions.delete(draftKey(p));
         if (current(p) && options.adapter() === host) {
-          const sent = {key:d.next.client_request_id, text:d.next.input.text};
+          const sent = {key:d.next.client_request_id, text:d.next.input.text, files:d.files};
+          rememberImages(sent.key, d.next.input.attachments?.map(item => item.attachment_id) ?? [], d.files);
           setAdmitted(rows => [...rows,sent]);
         }
       }
@@ -403,10 +420,22 @@ export function createFlowerSideConversations(options: {
         <div>
           <div class="flower-side-context"><Workflow class="h-4 w-4"/><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
           <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}
+            renderImage={(src, name, messageID) => {
+              const parent = place()!.parent, child = view().thread.thread_id, host = options.adapter();
+              const request = messageID.replace(/^(?:user|steer):/u, ''), upload = previewUploadID(src);
+              const load = async (signal: AbortSignal) => {
+                if (!host.loadMessageAttachment || parent !== place()?.parent || child !== place()?.child || host !== options.adapter()) throw new Error(copy().chat.media.unavailable);
+                return host.loadMessageAttachment({url:sideMessageAttachmentPath(src,parent,child),signal});
+              };
+              return <FlowerMessageImage src={src} name={name} alt={name} localImage={images().get(request,upload)} load={(_src, signal) => load(signal)}
+                retryLabel={copy().attachments.retry} unavailableLabel={copy().chat.media.unavailable} onDecoded={() => images().release(request,upload)}
+                thumbnail={!options.openImage} onOpen={() => options.openImage?.({id:src,name,mimeType:'image/*',load})}/>;
+            }}
             published={key => {if (admitted().some(row => row.key === key)) setAdmitted(rows => rows.filter(row => row.key !== key));}}/>}</Show>
-          <For each={admitted()}>{row => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user"><div class="flower-message-block-stack flower-message-block-stack-user"><FlowerMessageBubble user><div class="flower-message-plain-text">{row.text}</div></FlowerMessageBubble></div></div>}</For>
+          <For each={admitted()}>{row => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user"><div class="flower-message-block-stack flower-message-block-stack-user">{localImages(row.files)}<FlowerMessageBubble user><div class="flower-message-plain-text">{row.text}</div></FlowerMessageBubble></div></div>}</For>
           <Show when={detail()?.thread.error} keyed>{replyFailure}</Show>
           <Show when={submission()}>{sent => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user">
+            {localImages(sent().files)}
             <FlowerMessageBubble user><div class="flower-message-plain-text">{flowerDraftPrompt(sent().question,sent().quotes) || sent().files.map(f=>f.name).join(', ') || sent().passages.map(p=>p.text).join('\n')}</div></FlowerMessageBubble>
             <Show when={!submission()?.busy && options.adapter().canMutate !== false}>
               <Show when={sent().first || sent().next} fallback={<button type="button" class="flower-queued-turn-action" aria-label={copy().chat.restoreSend} title={copy().chat.restoreSend} disabled={!emptyEditor(draft()!)} onClick={() => restoreSubmission(place()!,sent())}><Pencil aria-hidden="true"/></button>}>

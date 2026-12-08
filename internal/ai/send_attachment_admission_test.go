@@ -187,6 +187,15 @@ func TestExistingThreadClaimsStagedAttachmentBeforeAdmission(t *testing.T) {
 			if _, err := svc.OpenCanonicalLiveAttachmentForTurn(t.Context(), owner, response.ThreadID, response.TurnID, upload.AttachmentID); err != nil {
 				t.Fatalf("canonical attachment unreadable: %v", err)
 			}
+			if _, err := svc.OpenStagingUpload(t.Context(), owner, scope.StagingScopeID, scope.Capability, upload.AttachmentID); err != nil {
+				t.Fatalf("in-flight preview lost its exact staging claim: %v", err)
+			}
+			if err := svc.ReleaseUploadStagingScope(t.Context(), owner, scope.StagingScopeID, scope.Capability); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.OpenStagingUpload(t.Context(), owner, scope.StagingScopeID, scope.Capability, upload.AttachmentID); err == nil {
+				t.Fatal("released preview remained readable")
+			}
 			replay, err := svc.SendUserTurn(t.Context(), meta, req)
 			if err != nil || replay.TurnID != response.TurnID {
 				t.Fatalf("retry: %+v %v", replay, err)

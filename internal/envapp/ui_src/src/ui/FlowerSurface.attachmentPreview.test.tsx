@@ -99,6 +99,9 @@ describe('Flower message attachment previews', () => {
     expect(surface.querySelector('[data-image-fallback="true"] svg')?.getAttribute('data-file-icon-type')).toBe('image');
     expect(surface.querySelector('[data-image-fallback="true"]')?.textContent).not.toContain('当前所选模型无法使用附件');
     expect(loadMessageAttachment).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining('/image?') }));
+    expect(loadMessageAttachment.mock.calls.filter(([input]) => input.url.includes('/image?'))).toHaveLength(1);
+    (surface.querySelector('[data-image-fallback] button') as HTMLButtonElement).click();
+    await waitFor(() => loadMessageAttachment.mock.calls.filter(([input]) => input.url.includes('/image?')).length === 2);
 
     (surface.querySelector('a.flower-message-file') as HTMLAnchorElement).click();
     await waitFor(() => Boolean(document.querySelector('.flower-attachment-preview-text, .flower-attachment-preview-error')));

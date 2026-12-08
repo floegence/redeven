@@ -453,7 +453,7 @@ func TestQueueEditUploadClaimRetainsExactStagingOwnershipUntilSettlement(t *test
 		if _, err := store.GetStagingOwnedUpload(t.Context(), rec.EndpointID, rec.OwnerUserHash, scope.StagingScopeID, rec.UploadID); err != nil {
 			t.Fatalf("retry staging lookup %d: %v", attempt, err)
 		}
-		if err := store.ClaimStagedUploadsToThread(t.Context(), rec.EndpointID, scope.TargetID, []string{rec.UploadID}, policy, scope, true); err != nil {
+		if err := store.ClaimStagedUploadsToThread(t.Context(), rec.EndpointID, scope.TargetID, []string{rec.UploadID}, policy, scope); err != nil {
 			t.Fatalf("claim %d: %v", attempt, err)
 		}
 	}
@@ -471,7 +471,7 @@ func TestQueueEditUploadClaimRetainsExactStagingOwnershipUntilSettlement(t *test
 	if err := store.CreateUploadStagingScope(t.Context(), other); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.ClaimStagedUploadsToThread(t.Context(), rec.EndpointID, scope.TargetID, []string{rec.UploadID}, policy, other, true); err == nil {
+	if err := store.ClaimStagedUploadsToThread(t.Context(), rec.EndpointID, scope.TargetID, []string{rec.UploadID}, policy, other); err == nil {
 		t.Fatal("unrelated staging scope claimed live upload")
 	}
 }

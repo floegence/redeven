@@ -11941,7 +11941,7 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
     },
   });
   signal?.throwIfAborted();
-  if (method === 'GET' && /^\/_redeven_proxy\/api\/ai\/uploads\/[^/]+$/u.test(requestPathname) && url.searchParams.get('preview') === '1' && response.status === 200) {
+  if (method === 'GET' && /^\/_redeven_proxy\/api\/ai\/uploads\/[^/]+$/u.test(requestPathname) && (url.searchParams.get('preview') === '1' || (stagingCapability && !url.search)) && response.status === 200) {
     return { ok: true, data: runtimeFlowerMessageAttachment(response) };
   }
   const parsed = parseRuntimeFlowerJSON(response.body);

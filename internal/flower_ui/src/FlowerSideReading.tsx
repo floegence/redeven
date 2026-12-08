@@ -57,6 +57,7 @@ function BodyEdge(props: {direction:'before'|'after'; scroll:FlowerScrollTailCon
 }
 
 export function FlowerSideReading(props: {
+  renderImage: (src: string, name: string, messageID: string) => import('solid-js').JSX.Element;
   parent: string; child: string; api: SideConversationAdapter; view: SideDetail; copy: FlowerSurfaceCopy;
   scroll: FlowerScrollTailController; tail:(marker:HTMLElement|undefined)=>void; published:(requestKey:string)=>void;
 }) {
@@ -90,12 +91,13 @@ export function FlowerSideReading(props: {
     return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role}
       ref={() => { if (node) createEffect(() => {
         const item = node(), key = admittedMessageRequestKey(item.item?.kind,item.key.id);
-        if (key && (message().content || range()?.parts.some(part => part.text))) props.published(key);
+        if (key && (message().content || message().blocks?.some(block => block.type === 'image' || block.type === 'file') || range()?.parts.some(part => part.text))) props.published(key);
       }); }}>
       <div class={`flower-message-block-stack flower-message-block-stack-${message().role}`}>
+      <For each={message().blocks?.filter(block => block.type === 'image')}>{block => props.renderImage(block.src, block.alt || props.copy.attachments.preview, message().id)}</For>
       <FlowerMessageBubble user={message().role === 'user'} streaming={message().live} data-flower-selectable-passage={settled() ? '' : undefined}>
-      <Show when={message().blocks?.flatMap(block => block.type === 'file' ? [block.name] : block.type === 'image' && block.alt ? [block.alt] : []).length}>
-        <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => (block.type === 'file' || block.type === 'image') && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.type === 'file' ? block.name : block.alt}</li>}</For></ul>
+      <Show when={message().blocks?.some(block => block.type === 'file')}>
+        <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => block.type === 'file' && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.name}</li>}</For></ul>
       </Show>
       <Show when={range()} fallback={<Show when={message().role === 'user'} fallback={<FlowerMarkdownBlock content={message().content} streaming={message().live} htmlPreviews={false} mediaEnabled={false} diagramLabels={props.copy.chat.diagram} copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>}>
         <FlowerReadingRangeBody markdown={message().role !== 'user'} formatLabel={props.copy.chat.history.expand} boundary={edge} />
