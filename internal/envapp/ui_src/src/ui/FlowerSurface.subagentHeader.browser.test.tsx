@@ -20,7 +20,19 @@ it('shows settled tasks by name and opens the failed child in one action', async
   runtime.style.height = '800px';
   await waitFor(() => runtime.querySelectorAll('.flower-status-card [data-flower-subagent-row]').length === 3);
   const rows = [...runtime.querySelectorAll<HTMLButtonElement>('.flower-status-card [data-flower-subagent-row]')];
-  expect(rows.map(row => row.textContent)).toEqual(['Release NotesFailed', 'BenchmarksCompleted', 'Source CheckCompleted']);
+  expect(rows.map(row => row.textContent)).toEqual(['Release Notes', 'Benchmarks', 'Source Check']);
+  for (const row of rows) {
+    const avatar = row.querySelector<HTMLElement>('[data-flower-subagent-avatar]')!;
+    const name = row.querySelector<HTMLElement>('.flower-subagent-dropdown-name')!;
+    const icon = row.querySelector<HTMLElement>('.flower-subagent-status-indicator')!;
+    const portrait = avatar.getBoundingClientRect(), label = name.getBoundingClientRect(), status = icon.getBoundingClientRect();
+    expect(getComputedStyle(avatar).borderRadius).toBe('50%');
+    expect(portrait.width).toBe(portrait.height);
+    expect(portrait.right).toBeLessThan(label.left);
+    expect(label.right).toBeLessThan(status.left);
+    expect(Math.abs((portrait.top + portrait.height / 2) - (status.top + status.height / 2))).toBeLessThan(1);
+  }
+  expect(rows[0]!.getAttribute('aria-label')).toContain('Failed');
   expect(document.querySelector('.flower-subagents-dropdown')).toBeNull();
   expect(loadSubagentDetail).not.toHaveBeenCalled();
   await waitFor(() => getComputedStyle(runtime.querySelector('.flower-status-panel')!).opacity === '1');

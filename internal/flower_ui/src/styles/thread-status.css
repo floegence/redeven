@@ -80,17 +80,14 @@
 .flower-status-detail { border-radius: .375rem; background: var(--muted); padding: .4375rem; }
 .flower-status-card pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8rem; overflow: auto; margin: .25rem 0; font-size: .6875rem; }
 .flower-status-card .flower-subagent-dropdown-row {
-  grid-template-columns: 1.125rem minmax(0, 1fr);
-  grid-template-rows: auto auto;
+  grid-template-columns: 1.125rem minmax(0, 1fr) .875rem;
   column-gap: .4375rem;
-  row-gap: .0625rem;
-  min-height: 2.25rem;
+  min-height: max(28px, 1.75rem);
   text-align: start;
 }
-.flower-status-card .flower-subagent-avatar { grid-row: span 2; width: 1.125rem; height: 1.125rem; }
+.flower-status-subagents .flower-subagent-dropdown-row .flower-subagent-avatar { width: 1.125rem; height: 1.125rem; border-radius: 50%; }
 .flower-status-card .flower-subagent-dropdown-name { font: inherit; font-weight: 500; }
-.flower-status-card .flower-subagent-dropdown-meta { align-items: flex-start; }
-.flower-status-card .flower-subagent-dropdown-status-label { font-size: .625rem; }
+.flower-status-card .flower-subagent-dropdown-meta { align-items: center; }
 @media (pointer: coarse) {
   .flower-status-float { --status-toggle-size: max(44px, 2.75rem); }
   .flower-status-card button, .flower-status-card .flower-subagent-dropdown-row { min-height: max(44px, 2.75rem); }

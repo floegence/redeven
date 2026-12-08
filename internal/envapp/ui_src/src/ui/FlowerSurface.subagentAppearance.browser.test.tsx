@@ -46,14 +46,14 @@ describe('Subagent identity and reading surfaces', () => {
       await waitFor(() => presented && runtime.querySelector('[data-flower-subagent-count]')?.getAttribute('data-flower-subagent-count') === '5');
       const card = runtime.querySelector<HTMLElement>('.flower-status-card')!;
       await waitFor(() => card.querySelectorAll('[data-flower-subagent-row]').length === 5);
-      expect(card.querySelector('[data-flower-subagent-status="failed"]')?.textContent).toContain('Failed');
+      expect(card.querySelector('[data-flower-subagent-status="failed"] .flower-subagent-status-indicator-failed')).not.toBeNull();
       await page.viewport(320, 750);
       await waitFor(() => card.getBoundingClientRect().right <= 320);
       expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
       await page.viewport(1440, 1000);
       const rows = [...document.querySelectorAll<HTMLButtonElement>('[data-flower-subagent-row]')];
       expect(rows.every((row) => row.querySelector('svg') && !row.querySelector('canvas'))).toBe(true);
-      expect(rows.every((row) => getComputedStyle(row.querySelector<HTMLElement>('[data-flower-subagent-avatar]')!).borderRadius === '28%')).toBe(true);
+      expect(rows.every((row) => getComputedStyle(row.querySelector<HTMLElement>('[data-flower-subagent-avatar]')!).borderRadius === '50%')).toBe(true);
       const first = rows.find((row) => row.dataset.flowerSubagentStatus === 'running')!;
       const identity = first.querySelector<HTMLElement>('[data-flower-subagent-avatar]')!;
       expect(identity.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 100 100');

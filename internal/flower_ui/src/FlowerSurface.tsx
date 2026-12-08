@@ -14694,7 +14694,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 data-flower-subagent-row={selectedSubagentItems().findIndex((candidate) => candidate.key === item().key)}
                 data-flower-subagent-status={item().status}
                 aria-label={`${title()}. ${subagentStatusLabel(item().status)}. ${subagentsCopy().openThread}`}
-                title={[title(), description(), subagentsCopy().openThread].filter(Boolean).join('\n')}
+                title={kind === 'status' ? `${title()} · ${subagentStatusLabel(item().status)}` : [title(), description(), subagentsCopy().openThread].filter(Boolean).join('\n')}
                 onClick={event => openSubagentDetail(item(), kind === 'status' ? event.currentTarget : subagentTriggerRef)}
               >
                 <SubagentAvatar threadID={item().threadID} />
@@ -14707,7 +14707,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <span class="flower-subagent-dropdown-meta">
                   <span class="flower-subagent-dropdown-status-label">
                     {subagentStatusIndicator(item().status)}
-                    <Show when={kind === 'status' || item().status !== 'running' && item().status !== 'completed'}>
+                    <Show when={kind !== 'status' && item().status !== 'running' && item().status !== 'completed'}>
                       <span>{subagentStatusLabel(item().status)}</span>
                     </Show>
                   </span>
