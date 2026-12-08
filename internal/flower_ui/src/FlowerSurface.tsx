@@ -84,6 +84,7 @@ import { FlowerApprovalRow, FlowerApprovalDecisionActions } from './FlowerApprov
 import { createFlowerLiveFrameQueue } from './flowerLiveFrameQueue';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
 import { retainEqualValue, retainKeyedItems } from './presentationIdentity';
+import { consumeFlowerComposerInput } from './composer/consumeFlowerComposerInput';
 import { WebSearchActivity } from './WebSearchActivity';
 import type { Accessor, Component, JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
@@ -2315,13 +2316,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (snapshot.value.client_request_id !== entry.requestId && restoredTextRevision === undefined) return;
     const controller = attachmentControllerFor(scopeKey);
     controller.consumeReady(entry.draftAttachments?.map(item => item.local_id) ?? []);
-    const consumesText = snapshot.text_revision === (restoredTextRevision ?? entry.draftTextRevision)
-      && snapshot.value.text === entry.draftText;
+    const remainingInput = consumeFlowerComposerInput(session, { revision: restoredTextRevision ?? entry.draftTextRevision,
+      text: entry.draftText, references: entry.draftReferences });
     const consumed = session.mutate(value => ({ ...value,
-      text: consumesText ? '' : value.text,
-      omit_embedded_context: consumesText ? undefined : value.omit_embedded_context,
-      references: value.references.filter(reference => !entry.draftReferences?.some(submitted =>
-        submitted.local_id === reference.local_id && retainEqualValue(submitted, reference) === submitted)),
+      ...remainingInput,
       attachments: flowerComposerDraftAttachments(controller.snapshot().items),
       ...(value.client_request_id === entry.requestId ? { client_request_id: undefined,
         prepared_long_text_local_id: undefined, prepared_long_text_attachment_id: undefined, mode: 'ordinary' as const } : {}),
@@ -5493,7 +5491,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const sideParent = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed() && !pendingThreadSelection()
     && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '';
   const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
-  const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy });
+  const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError });
   const selectionLauncher = useTranscriptLauncher();
   const editingLabels = useTranscriptEditingLabels();
   const canAskAboutThread = () => !props.embeddedConversation && surfaceEngaged() && props.adapter.canMutate !== false && selectionLauncher?.();

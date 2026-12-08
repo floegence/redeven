@@ -424,6 +424,10 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		return call("POST", path+"/cancel", channel, string(body), want)
 	}
 	stop(child, "ro", next.Data.TurnID, next.Data.RunID, 403)
+	call("POST", child+"/retry", "ro", `{}`, 403)
+	call("POST", other.ThreadID+"/side/"+ack.ChildID+"/retry", "rw", `{}`, 404)
+	call("POST", child+"/retry", "rw", `{}`, 400)
+	call("POST", child+"/retry", "rw", `{"turn_id":"stale-turn","run_id":"stale-run"}`, 409)
 	stop(other.ThreadID+"/side/"+ack.ChildID, "rw", next.Data.TurnID, next.Data.RunID, 404)
 	for _, invalid := range []string{"", `{}`, `{"expected_turn_id":"alone"}`, `{"subtree":{}}`, `{"unexpected":1}`} {
 		call("POST", child+"/cancel", "rw", invalid, 400)

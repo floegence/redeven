@@ -120,15 +120,17 @@ it('preserves the frozen first turn until a definitive rejection allows revision
   async function rejectWith(error: Error) {
     start.mockRejectedValueOnce(error);
     const before = start.mock.calls.length;
-    await userEvent.click(submit);
+    const retry = root.querySelector<HTMLButtonElement>(`button[aria-label="${labels.chat.retrySend}"]`);
+    await userEvent.click(retry ?? submit);
     await waitFor(()=>start.mock.calls.length === before+1 && !!root.querySelector('[role="alert"]'));
     return start.mock.calls[before]![1];
   }
   const first = await rejectWith(failure(409,'SIDE_PASSAGE_CHANGED',1));
-  expect(field.readOnly).toBe(true);
+  expect(field.readOnly).toBe(false);
+  expect(field.value).toBe('');
   for (const error of [failure(409,'SIDE_PASSAGE_CHANGED'),failure(500,'SIDE_PASSAGE_CHANGED',0),failure(503,'SIDE_CREATION_DISABLED')]) {
     expect(await rejectWith(error)).toBe(first);
-    expect(field.readOnly).toBe(true);
+    expect(field.readOnly).toBe(false);
   }
   expect(await rejectWith(failure(409,'SIDE_PASSAGE_CHANGED',0))).toBe(first);
   expect(field.readOnly).toBe(false);
@@ -146,8 +148,9 @@ it('preserves the frozen first turn until a definitive rejection allows revision
   field.value = 'Revised after copy failure'; field.dispatchEvent(new Event('input',{bubbles:true}));
   const retried = await rejectWith(failure(500,'SIDE_WORKING_FILES_NOT_PREPARED'));
   expect(retried.client_request_id).not.toBe(blocked.client_request_id);
-  expect(retried.question).toBe(field.value);
-  expect(field.readOnly).toBe(true);
+  expect(retried.question).toBe('Revised after copy failure');
+  expect(field.value).toBe('');
+  expect(field.readOnly).toBe(false);
 });
 
 it('opens a text-only ordinary Ask and freezes repeated quotes for the exact child continuation', async () => {
@@ -230,7 +233,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   await waitFor(()=>root.querySelector('.flower-side-notice[role="alert"]')?.textContent?.includes('Missing receipt')===true);
   await userEvent.click(root.querySelector('.flower-side-conversation header button')!);
   await openChild();
-  await userEvent.click(submit());
+  await userEvent.click(root.querySelector(`button[aria-label="${labels.chat.retrySend}"]`)!);
   expect(send).toHaveBeenCalledTimes(2);
   expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
   expect(send.mock.calls[0]!.slice(0,2)).toEqual(['ordinary-parent','private-child']);

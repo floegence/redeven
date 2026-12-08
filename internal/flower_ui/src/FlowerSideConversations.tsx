@@ -6,6 +6,8 @@ import { createFlowerAttachmentController } from './attachments/createFlowerAtta
 import { observeSideConversation, type SideDetail } from './sideConversationObservation';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerSideReading } from './FlowerSideReading';
+import { FlowerReplyOutcome, FlowerTurnError } from './FlowerTurnError';
+import { FlowerFailureRetry } from './FlowerInlineFailure';
 import { hasVisibleFlowerText } from './authoredText';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { createFlowerComposerAutosizeController } from './composer/createFlowerComposerAutosizeController';
@@ -17,7 +19,8 @@ import { captureTranscriptLink, TranscriptLinkActions, type TranscriptLink } fro
 import { writeTextToClipboard } from './clipboard';
 import { flowerDraftContextAction, flowerDraftPrompt } from './composer/flowerDraftReferenceModel';
 import { FlowerPassageQuoteDialog } from './composer/FlowerPassageQuoteDialog';
-import type { FlowerComposerDraftReference } from './composer/createFlowerComposerDraftCoordinator';
+import { createFlowerComposerDraftCoordinator, type FlowerComposerDraftReference } from './composer/createFlowerComposerDraftCoordinator';
+import { consumeFlowerComposerInput } from './composer/consumeFlowerComposerInput';
 import { freezeSideTurn, sideFirstMessageKey, type FrozenSideTurn, type SideFollowUp, type SidePassage } from './sideConversation';
 
 export type SideSelection = Readonly<{ itemID: string; text: string; sourceSHA256: string; label: string }>;
@@ -28,6 +31,7 @@ type Location = Readonly<{ parent: string; child: string | null }>;
 
 export function createFlowerSideConversations(options: {
   parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
+  presentRunError?: (error: FlowerThreadSnapshot['error']) => string;
 }) {
   const copy = options.copy;
   const [place, setPlace] = createSignal<Location>();
@@ -43,6 +47,7 @@ export function createFlowerSideConversations(options: {
   const [confirmDelete, setConfirmDelete] = createSignal(false);
   const [incoming, setIncoming] = createSignal<SideSelection>();
   const [loading, setLoading] = createSignal(false);
+  const [retrying, setRetrying] = createSignal<Location>();
   const launch = useTranscriptLauncher();
   const editingLabels = useTranscriptEditingLabels();
   const [menu, setMenu] = createSignal<{place: Location; text: string; x:number; y:number; restore:HTMLElement; link?: TranscriptLink}>();
@@ -59,16 +64,29 @@ export function createFlowerSideConversations(options: {
   let receipts = receiptScope();
   let fileInput: HTMLInputElement | undefined;
   let disposed = false;
-  onCleanup(() => {disposed = true; drafts.clear();});
+  const coordinator = createFlowerComposerDraftCoordinator();
+  const submissions = new Map<string, SideDraft>();
+  onCleanup(() => {disposed = true; drafts.clear(); submissions.clear(); coordinator.dispose();});
   const drafts = new Map<string, SideDraft>();
   const draftKey = (p: Location) => JSON.stringify([p.parent, p.child]);
   const draftFor = (p: Location) => {
     const key = draftKey(p);
     let draft = drafts.get(key);
-    if (!draft) { draft = { question: '', passages: [], quotes: [], files: [] }; drafts.set(key, draft); }
+    if (!draft) {
+      const session = coordinator.open(key);
+      draft = {
+        get question() { return session.snapshot().value.text; },
+        set question(text) { session.mutate(value => ({...value, text})); },
+        get quotes() { return session.snapshot().value.references.filter((ref): ref is SideQuote => ref.kind === 'snapshot'); },
+        set quotes(references) { session.mutate(value => ({...value, references})); },
+        passages: [], files: [],
+      };
+      drafts.set(key, draft);
+    }
     return draft;
   };
   const draft = () => { revision(); const p = place(); return p && p.child !== null ? draftFor(p) : undefined; };
+  const submission = () => { revision(); const p = place(); return p && submissions.get(draftKey(p)); };
   const changed = () => tick(n => n + 1);
   const refreshAll = () => refresh(n => n + 1);
   const clear = () => { setProblem(''); setConfirmDelete(false); setIncoming(undefined); setMenu(undefined); setEditor(undefined); setAdmitted([]); };
@@ -76,18 +94,18 @@ export function createFlowerSideConversations(options: {
   const navigate = (p: Location) => { clear(); setDetail(undefined); setPlace(p); };
   const openList = (el: HTMLElement) => { const parent = options.parent(); if (!parent) return; focusReturn = el; navigate({ parent, child: null }); };
   const openDraft = (selection?: SideSelection, el?: HTMLElement) => {
-    const parent = options.parent(); if (!parent || (!options.canCreate() && !drafts.get(draftKey({parent,child:''}))?.first)) return;
+    const parent = options.parent(); if (!parent || (!options.canCreate() && !submissions.get(draftKey({parent,child:''}))?.first)) return;
     if (el) focusReturn = el;
     const p = { parent, child: '' }; navigate(p);
     const d = draftFor(p);
-    if (selection && (d.question || d.passages.length || d.files.length || d.first || d.busy)) setIncoming(selection);
+    if (selection && (d.question || d.passages.length || d.files.length || submissions.has(draftKey(p)) || d.busy)) setIncoming(selection);
     else if (selection) d.passages = [selection];
     changed(); queueMicrotask(() => { if (current(p)) textarea?.focus({preventScroll:true}); });
   };
   const close = () => { clear(); setPlace(undefined); setDetail(undefined); if (focusReturn?.isConnected) focusReturn.focus({preventScroll:true}); };
   const fail = (e:unknown) => setProblem(e instanceof Error ? e.message : copy().chat.loadErrorTitle);
   const active = () => Boolean(place() && place()!.parent === options.parent());
-  const editLocked = () => { const d = draft(); return !d || d.busy || Boolean(d.first || d.next) || options.adapter().canMutate === false; };
+  const editLocked = () => { const d = draft(); return !d || d.busy || detail()?.thread.status === 'read_only' || options.adapter().canMutate === false; };
   const quoteLocked = () => editLocked() || !detail() || detail()?.thread.status === 'read_only';
   const hasQuestion = (d?: SideDraft) => Boolean(d && (hasVisibleFlowerText(d.question) || d.quotes.length || d.files.length || d.passages.length));
   const openMenu = (event: MouseEvent | KeyboardEvent) => {
@@ -132,7 +150,7 @@ export function createFlowerSideConversations(options: {
     const old = untrack(place);
     if (hostOwner !== host) {
       hostOwner = host;
-      drafts.clear(); receipts = receiptScope(); clear(); setPlace(undefined); setDetail(undefined);
+      drafts.clear(); submissions.clear(); coordinator.reset(); receipts = receiptScope(); clear(); setPlace(undefined); setDetail(undefined);
     } else if (old && old.parent !== parent) { clear(); setPlace(undefined); setDetail(undefined); }
     setRows([]); setCursor(''); setMoreBusy(false);
     if (parent && adapter) void adapter.list(parent, '', read.signal).then(page => {
@@ -186,10 +204,27 @@ export function createFlowerSideConversations(options: {
     observer.observe(marker); document.addEventListener('visibilitychange',confirm); globalThis.addEventListener('focus',confirm);
     onCleanup(()=>{visible=false;observer.disconnect();occlusion.disconnect();cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',confirm);globalThis.removeEventListener('focus',confirm);});
   });
-  const submit = async () => {
+  const emptyEditor = (d: SideDraft) => !d.question && !d.files.length && !d.quotes.length && !d.passages.length;
+  const restoreSubmission = (p: Location, sent: SideDraft) => {
+    const key = draftKey(p), editor = draftFor(p);
+    if (submissions.get(key) !== sent || !emptyEditor(editor)) return;
+    editor.question = sent.question; editor.quotes = sent.quotes; editor.files = sent.files;
+    editor.passages = sent.passages; editor.changed = sent.changed;
+    submissions.delete(key); changed();
+  };
+  const submit = async (retry = false) => {
     const p = place(), host = options.adapter(), api = host.sideConversations;
     if (!p || !current(p) || p.child === null || !api || host.canMutate === false) return;
-    const d = draftFor(p); if (!hasQuestion(d) || d.busy || d.changed || incoming() || editor() || (p.child && !d.next && quoteLocked())) return;
+    const key = draftKey(p), authoring = draftFor(p), previous = submissions.get(key);
+    if (retry ? !previous || (!previous.first && !previous.next) : !!previous) return;
+    const d = previous ?? {...authoring};
+    if (!hasQuestion(d) || d.busy || d.changed || incoming() || editor() || (p.child && !d.next && quoteLocked())) return;
+    if (!previous) {
+      const session = coordinator.open(key), snapshot = session.snapshot();
+      session.mutate(value => ({ ...value, ...consumeFlowerComposerInput(session, {text:d.question, revision:snapshot.text_revision, references:d.quotes}) }));
+      authoring.passages = []; authoring.files = [];
+      submissions.set(key, d);
+    }
     d.busy = true; changed(); setProblem('');
     let dispatched = false;
     const recovering = !!(d.first || d.next);
@@ -233,7 +268,15 @@ export function createFlowerSideConversations(options: {
         if (!valid()) return;
         dispatched = true;
         const ack = await api.start(p.parent, d.first, d.scope);
-        if (drafts.get(draftKey(p)) === d) drafts.delete(draftKey(p));
+        if (submissions.get(draftKey(p)) !== d) return;
+        submissions.delete(draftKey(p));
+        const dest = {parent:p.parent, child:ack.child_id};
+        const destDraft = draftFor(dest);
+        if (emptyEditor(destDraft)) {
+          destDraft.question = authoring.question; destDraft.quotes = authoring.quotes;
+          destDraft.passages = authoring.passages; destDraft.files = authoring.files;
+          authoring.question = ''; authoring.quotes = []; authoring.passages = []; authoring.files = [];
+        }
         if (current(p) && options.adapter() === host) {
           navigate({parent:p.parent, child:ack.child_id});
           setAdmitted([{key, text:d.first.question}]);
@@ -243,7 +286,8 @@ export function createFlowerSideConversations(options: {
         if (!valid()) return;
         dispatched = true;
         await api.send(p.parent, p.child, d.next, d.scope);
-        if (drafts.get(draftKey(p)) === d) drafts.delete(draftKey(p));
+        if (submissions.get(draftKey(p)) !== d) return;
+        submissions.delete(draftKey(p));
         if (current(p) && options.adapter() === host) {
           const sent = {key:d.next.client_request_id, text:d.next.input.text};
           setAdmitted(rows => [...rows,sent]);
@@ -270,18 +314,22 @@ export function createFlowerSideConversations(options: {
       }
       if (!d.changed && current(p)) fail(e);
     } finally {
-      if ((!d.first && !d.next) || (!dispatched && !recovering)) { d.first = undefined; d.next = undefined; await releaseScope(); }
+      if ((!d.first && !d.next) || (!dispatched && !recovering)) {
+        d.first = undefined; d.next = undefined; await releaseScope();
+        if (!disposed && host === options.adapter()) restoreSubmission(p, d);
+      }
       d.busy = false; changed();
     }
   };
   const remove = async () => {
     const p = place(), host = options.adapter(), api = host.sideConversations;
-    if (!p?.child || !current(p) || !api || host.canMutate === false || draftFor(p).busy) return;
+    if (!p?.child || !current(p) || !api || host.canMutate === false || draftFor(p).busy || submissions.get(draftKey(p))?.busy) return;
     const d = draftFor(p); d.busy = true; changed(); setConfirmDelete(false);
     try {
       await api.remove(p.parent,p.child);
       if (disposed || host !== options.adapter() || drafts.get(draftKey(p)) !== d) return;
       drafts.delete(draftKey(p));
+      submissions.delete(draftKey(p)); coordinator.open(draftKey(p)).clear();
       if (p.parent !== options.parent()) return;
       const displayed = place();
       if (displayed?.parent === p.parent && displayed.child === p.child) navigate({parent:p.parent,child:null});
@@ -299,6 +347,32 @@ export function createFlowerSideConversations(options: {
     try { await api.stop(p.parent,p.child,{expected_turn_id:view.turn_id,expected_run_id:view.run_id,client_request_id:crypto.randomUUID()}); if(current(p)) refreshAll(); }
     catch(e){if(current(p)) fail(e);}
   };
+  const replyFailure = (error: NonNullable<FlowerThreadSnapshot['error']>) => {
+    const p = place(), api = options.adapter().sideConversations, execution = detail()?.current;
+    if (!p?.child || !execution?.turn_id || !execution.run_id || !api) return <p role="alert">{options.presentRunError?.(error) || error.message}</p>;
+    const child = p.child, turn = execution.turn_id, run = execution.run_id;
+    const mayRetry = () => {
+      const view = detail();
+      return current(p) && view?.current.turn_id === turn && view.current.run_id === run && view.thread.status === 'failed'
+        && !view.thread.active_run_id && !view.thread.approval_pending && !view.thread.input_request && !view.thread.queued_turn_count
+        && !view.thread.read_only_reason && options.adapter().canMutate !== false && !submission() && retrying() !== p;
+    };
+    const retry = async () => {
+      if (!api.retryReply || !mayRetry()) return;
+      setRetrying(p);
+      try { await api.retryReply(p.parent, child, turn, run); if (current(p)) refreshAll(); }
+      catch (cause) { if (current(p)) fail(cause); }
+      finally { if (retrying() === p) setRetrying(undefined); }
+    };
+    return <FlowerReplyOutcome current class="flower-error-card flower-run-error" label={copy().chat.runErrorTitle}
+      detailsLabel={copy().chat.runErrorDetails} closeLabel={copy().computer.close}
+      action={<Show when={api.retryReply && /^(provider_|chatgpt_)/.test(error.code ?? '')}><FlowerFailureRetry disabled={!mayRetry()} loading={retrying() === p} onClick={() => void retry()}>{copy().chat.retryReply}</FlowerFailureRetry></Show>}>
+      {() => <FlowerTurnError load={async signal => api.turnError ? await api.turnError(p.parent, child, turn, run, signal) ?? error : error}
+        summary={value => options.presentRunError?.(value) || value.message} loadingLabel={copy().chat.history.loading}
+        failedLabel={copy().chat.toolActivity.detailUnavailable} retryLabel={copy().chat.toolActivity.reloadDetails}
+        copyLabel={copy().chat.runErrorCopyDetails} copiedLabel={copy().chat.messageCopied} onCopyError={fail}/>}
+    </FlowerReplyOutcome>;
+  };
   const body = () => <aside class="flower-side-conversation" data-flower-private-transcript="" aria-label={copy().threadList.sideChats} ref={el => {panel=el; queueMicrotask(()=> {if(panel===el && !el.contains(document.activeElement)) el.focus({preventScroll:true});});}} tabIndex={-1}>
     <header><button type="button" class="flower-header-icon-button" aria-label={copy().settings.backToChat} title={copy().settings.backToChat} onClick={close}><ChevronLeft class="h-4 w-4"/></button>
       <h2>{place()?.child ? detail()?.thread.title || copy().threadList.sideChats : copy().threadList.sideChats}</h2>
@@ -307,7 +381,7 @@ export function createFlowerSideConversations(options: {
     </header>
     <Show when={problem()}><div class="flower-side-notice" role="alert">{problem()} <button type="button" class="flower-header-icon-button" aria-label={copy().threadList.refreshLabel} onClick={() => {setProblem('');refreshAll();}}><Refresh class="h-4 w-4"/></button></div></Show>
     <Show when={place()?.child !== null} fallback={<div class="flower-side-list">
-      <Show when={options.canCreate() || (options.adapter().canMutate !== false && drafts.get(draftKey({parent:options.parent(),child:''}))?.first)}><Button size="sm" variant="ghost" onClick={() => openDraft()}><Plus class="h-4 w-4"/>{copy().threadList.newSideChat}</Button></Show>
+      <Show when={options.canCreate() || (options.adapter().canMutate !== false && submissions.get(draftKey({parent:options.parent(),child:''}))?.first)}><Button size="sm" variant="ghost" onClick={() => openDraft()}><Plus class="h-4 w-4"/>{copy().threadList.newSideChat}</Button></Show>
       <For each={rows()}>{row => <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}><span>{row.title || copy().threadList.untitled}</span><small>{copy().threadList.statuses[row.status]}</small><ChevronRight class="h-4 w-4"/></button>}</For>
       <Show when={cursor()}><Button size="sm" variant="ghost" disabled={moreBusy()} onClick={() => void more()}>{copy().threadList.sideMore}</Button></Show>
     </div>}>
@@ -317,7 +391,15 @@ export function createFlowerSideConversations(options: {
           <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}
             published={key => {if (admitted().some(row => row.key === key)) setAdmitted(rows => rows.filter(row => row.key !== key));}}/>}</Show>
           <For each={admitted()}>{row => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user"><div class="flower-message-block-stack flower-message-block-stack-user"><FlowerMessageBubble user><div class="flower-message-plain-text">{row.text}</div></FlowerMessageBubble></div></div>}</For>
-          <Show when={detail()?.thread.error}>{error => <p role="alert" class="flower-side-notice">{error().message}</p>}</Show>
+          <Show when={detail()?.thread.error} keyed>{replyFailure}</Show>
+          <Show when={submission()}>{sent => <div class="flower-side-message flower-message-row flower-message-row-user" data-role="user">
+            <FlowerMessageBubble user><div class="flower-message-plain-text">{flowerDraftPrompt(sent().question,sent().quotes) || sent().files.map(f=>f.name).join(', ') || sent().passages.map(p=>p.text).join('\n')}</div></FlowerMessageBubble>
+            <Show when={!submission()?.busy && options.adapter().canMutate !== false}>
+              <Show when={sent().first || sent().next} fallback={<button type="button" class="flower-queued-turn-action" aria-label={copy().chat.restoreSend} title={copy().chat.restoreSend} disabled={!emptyEditor(draft()!)} onClick={() => restoreSubmission(place()!,sent())}><Pencil aria-hidden="true"/></button>}>
+                <button type="button" class="flower-queued-turn-action" aria-label={copy().chat.retrySend} title={copy().chat.retrySend} onClick={() => void submit(true)}><Refresh aria-hidden="true"/></button>
+              </Show>
+            </Show>
+          </div>}</Show>
         </div>
       </div>
       <div class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
@@ -353,7 +435,7 @@ export function createFlowerSideConversations(options: {
           <input type="file" multiple hidden ref={el => fileInput = el} onChange={e => {const d=draft(); if (d && !editLocked()) {d.files=[...d.files,...Array.from(e.currentTarget.files ?? [])]; changed();} e.currentTarget.value='';}}/>
           <button type="button" class="flower-composer-attachment-button" aria-label={copy().attachments.add} title={copy().attachments.add} disabled={editLocked()} onClick={() => fileInput?.click()}><Plus aria-hidden="true"/></button>
         </Show></div><div class="flower-side-compose-actions flower-composer-actions"><Show when={detail()?.current.activity==='active'}><Button size="sm" variant="ghost" disabled={options.adapter().canMutate === false} onClick={()=>void stop()}>{copy().chat.stop}</Button></Show>
-          <Button size="icon" class="flower-composer-submit rounded-full" variant="primary" icon={ArrowUp} aria-label={copy().chat.send} title={copy().chat.send} disabled={!hasQuestion(draft()) || draft()?.busy || !!draft()?.changed || !!incoming() || (place()?.child ? !draft()?.next && quoteLocked() : !draft()?.first && !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}/></div></FlowerComposerFooter>
+          <Button size="icon" class="flower-composer-submit rounded-full" variant="primary" icon={ArrowUp} aria-label={copy().chat.send} title={copy().chat.send} disabled={!hasQuestion(draft()) || !!submission() || draft()?.busy || !!draft()?.changed || !!incoming() || (place()?.child ? quoteLocked() : !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}/></div></FlowerComposerFooter>
         </div>
       </div>
     </Show>

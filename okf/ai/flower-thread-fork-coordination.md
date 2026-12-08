@@ -33,6 +33,8 @@ RPC: scoped list/bounded open need Read. Start/send/stop/delete need full access
 
 `GET threads/{parent}/side/{child}/stream` checks membership under family lock. Return child summary and viewer watermark. Bind `reading_tail` to observer revision. Reauthorize page/locate/details/body and require live writes for controls. Parent lease bounds observation. Removal retires observer and queue. Reauthorize on reconnect. Desktop binds environment/start time.
 
+The private reply details dialog reads the retained failure for its exact turn and run through the scoped `turn-error` route. A full-access `POST` to the scoped `retry` route pins those two IDs before the ordinary failed-turn retry checks execution authority and submits the retry. Receipt recovery and model-reply retry have distinct targets.
+
 ## Deletion
 
 Check endpoint settings. Force reserves the fork gate immediately. Floret Delete fences/cancels/joins execution without a preliminary Stop. Drain file users before cleanup. Side members bar forced and ordinary legacy delete. Full-access `threads/{parent}/side/deletion` reviews count and digest of generation, principal, parent and sorted IDs including attributable unpublished forks. Recheck under lock. Reconfirm changed sets. Delete children first. On failure retain parent and review remainder. Single-child delete preserves siblings. Confirm `force=true`, evict on HTTP success. No async operation ID/progress.
