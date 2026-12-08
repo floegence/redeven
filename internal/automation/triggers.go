@@ -13,7 +13,17 @@ type TriggerState struct {
 	Version int64 `json:"version"`
 }
 
+func (t *Trigger) timed() bool {
+	return t.Mode == "schedule" || t.Mode == "completion"
+}
+
 func (s *Store) SetTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool) (Workflow, error) {
+	return s.setTrigger(ctx, o, id, node, version, enabled, nil)
+}
+
+// Serialize plan changes with admission and publish the trigger state only after
+// the scheduler has recorded its part of the transition.
+func (s *Store) setTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool, changePlan func(Published, *Trigger) error) (Workflow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w, err := s.Get(ctx, o, id)
@@ -24,13 +34,14 @@ func (s *Store) SetTrigger(ctx context.Context, o Owner, id, node string, versio
 	if err != nil {
 		return w, err
 	}
-	found := false
+	var trigger *Trigger
 	for _, n := range p.Definition.Nodes {
 		if n.ID == node && n.Kind == "trigger" {
-			found = true
+			trigger = n.Trigger
+			break
 		}
 	}
-	if !found || w.Archived || w.Plugin != nil {
+	if trigger == nil || w.Archived || w.Plugin != nil {
 		return w, ErrInvalid
 	}
 	if enabled {
@@ -38,6 +49,13 @@ func (s *Store) SetTrigger(ctx context.Context, o Owner, id, node string, versio
 		if e != nil || !g.Enabled || !g.ExpiresAt.After(time.Now()) {
 			return w, ErrUnauthorized
 		}
+	}
+	if changePlan != nil {
+		if err := changePlan(p, trigger); err != nil {
+			return w, err
+		}
+	} else if trigger.timed() {
+		return w, ErrNotFound // Same unavailable scheduler as the schedule routes.
 	}
 	if w.TriggerStates == nil {
 		w.TriggerStates = map[string]TriggerState{}

@@ -25,6 +25,8 @@ Isolate workflow Skills/MCP/Agent Plugins in `apps/automation/extensions/<workfl
 
 Format 2 manual/schedule/event/call/completion triggers require schema-valid input and full-permission authentication, not public webhook/browser bearer. Follow reachable selected branches only. Upstream owns interval/completion-relative/daily IANA cadence, missed/overlap, bounded FIFO, claims and recovery. Preview same pinned calculation without enablement. Pause fences future work, not admitted work/queue order/unknown capacity. Completion has capacity one, failure normally pauses. Enforce count/stop time; republished settings require explicit enable.
 
+Enabling a timed trigger requires a durable plan pinned to the requested publication. The trigger toggle uses the published cadence and retains the plan's missed policy on resume. Repeating an enable for the active version preserves its next occurrence and queue.
+
 Use claim ID as run request ID. Recheck plan revision, publication and authority. Reconcile lost replies against retained admission. Only exact absence in exclusive workflow store proves `not_committed`; never infer from error text.
 
 ## Execution and context

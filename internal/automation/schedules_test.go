@@ -122,9 +122,17 @@ func TestFlowSchedulePausesAfterCompletionFailureAndLimit(t *testing.T) {
 			}
 			defer plans.Close()
 			adapter := &Schedules{Store: store, Plans: plans, Authorize: engine.Executor.Authorize}
-			view, err := adapter.Save(t.Context(), testOwner, initial.WorkflowID, ScheduleInput{TriggerID: "start", Version: 1, Enabled: true, Cadence: *trigger.Trigger.Cadence, Overlap: "skip", Missed: "latest", QueueLimit: 1})
+			// Resume a configured completion timer via the generic trigger toggle.
+			_, err = adapter.Save(t.Context(), testOwner, initial.WorkflowID, ScheduleInput{TriggerID: "start", Version: 1, Cadence: *trigger.Trigger.Cadence, Missed: "skip"})
 			if err != nil {
 				t.Fatal(err)
+			}
+			if _, err = adapter.SetTrigger(t.Context(), testOwner, initial.WorkflowID, "start", 1, true); err != nil {
+				t.Fatal(err)
+			}
+			view, err := adapter.Get(t.Context(), testOwner, initial.WorkflowID, "start")
+			if err != nil || view == nil || view.NextAt == nil || view.Missed != "skip" {
+				t.Fatal("completion timer did not retain its missed policy", view, err)
 			}
 			claims, err := plans.Tick(t.Context(), view.NextAt.Add(time.Millisecond), false, 10)
 			if err != nil || len(claims) != 1 {

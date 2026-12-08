@@ -1,6 +1,7 @@
 package appserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -241,6 +242,111 @@ func TestAutomationRoutesBindOwnerAndExplicitGrant(t *testing.T) {
 	}
 	if got := call(http.MethodPost, "/workflows", map[string]any{"owner": "spoofed", "request_id": "other", "definition": definition}); got.Code != 400 {
 		t.Fatal("spoofed identity accepted", got.Code)
+	}
+}
+
+func TestAutomationTimerEnableDispatchAndResume(t *testing.T) {
+	ctx := t.Context()
+	store, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	plans, err := schedule.Open(filepath.Join(t.TempDir(), "schedules.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { plans.Close() })
+	meta := session.Meta{EndpointID: "env", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
+	owner, err := automation.OwnerFromSession(&meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{automation: store, resolveSessionMeta: func(id string) (*session.Meta, bool) { copy := meta; copy.ChannelID = id; return &copy, true }}
+	cadence := schedule.Cadence{Kind: "daily", Timezone: "America/Los_Angeles", Hour: 8}
+	trigger := &automation.Trigger{Mode: "schedule", Cadence: &cadence, Overlap: "skip", Capacity: 1, QueueLimit: 1}
+	flow, err := store.Create(ctx, owner, "timer", automation.Definition{Format: automation.FlowFormat, Title: "Timer", Goal: "Run daily", MaxConcurrent: 1, TimeoutSeconds: 60, Nodes: []automation.Node{{ID: "start", Kind: "trigger", Title: "Daily", Trigger: trigger}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.Publish(ctx, owner, flow.ID, flow.Revision, automation.Grant{Enabled: true, ExpiresAt: time.Now().Add(time.Hour), Authority: automation.GrantAuthority{Namespace: "namespace", App: "app", Read: true, Write: true, Execute: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	toggle := func(enabled bool, status int) {
+		t.Helper()
+		body, err := json.Marshal(map[string]any{"version": 1, "enabled": enabled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("POST", automationAPI+"/workflows/"+flow.ID+"/triggers/start/enable", bytes.NewReader(body))
+		req.Header.Set("Origin", envOriginWithChannel("automation-channel"))
+		res := httptest.NewRecorder()
+		if !server.handleAutomationAPI(res, req) || res.Code != status {
+			t.Fatal(res.Code, res.Body.String())
+		}
+		if status == http.StatusOK {
+			var response struct{ Data automation.Workflow }
+			if err := json.Unmarshal(res.Body.Bytes(), &response); err != nil || response.Data.TriggerStates["start"] != (automation.TriggerState{Enabled: enabled, Version: 1}) {
+				t.Fatal(res.Body.String(), err)
+			}
+		}
+	}
+	adapter := &automation.Schedules{Store: store, Plans: plans, Authorize: func(context.Context, automation.Owner, automation.Run) error { return nil }}
+	plan := func() *automation.ScheduleView {
+		t.Helper()
+		v, err := adapter.Get(ctx, owner, flow.ID, "start")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	toggle(true, http.StatusNotFound) // A missing scheduler cannot activate a timer.
+	server.automationSchedules = adapter
+	authorize := adapter.Authorize
+	adapter.Authorize = nil
+	toggle(true, http.StatusForbidden)
+	current, err := store.Get(ctx, owner, flow.ID)
+	if err != nil || current.TriggerStates["start"].Enabled || plan() != nil {
+		t.Fatal("unsuccessful activation changed the timer", current.TriggerStates, err)
+	}
+	adapter.Authorize = authorize
+	for cycle := range 2 {
+		toggle(true, http.StatusOK)
+		v := plan()
+		if v == nil || !v.Enabled || v.NextAt == nil || v.Cadence != cadence || v.Version != 1 {
+			t.Fatalf("activation %d: %+v", cycle, v)
+		}
+		toggle(true, http.StatusOK)
+		if repeat := plan(); repeat.Revision != v.Revision || !repeat.NextAt.Equal(*v.NextAt) {
+			t.Fatal("repeat enable changed the due occurrence", repeat)
+		}
+		claims, err := plans.Tick(ctx, *v.NextAt, false, 1)
+		if err != nil || len(claims) != 1 {
+			t.Fatal(claims, err)
+		}
+		receipt, err := adapter.Submit(ctx, claims[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		run, err := store.Run(ctx, owner, receipt.Reference)
+		if err != nil || run.Source != "schedule" || run.Entry != "start" || run.DefinitionVersion != 1 || !run.ScheduledAt.Equal(*v.NextAt) || run.Status != "ready" {
+			t.Fatal(run.ID, run.Source, run.Status, err)
+		}
+		if _, err = store.UpdateRun(ctx, owner, run.ID, func(r *automation.Run) error { r.Status = "completed"; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if err = plans.Resolve(ctx, claims[0].Owner, claims[0].ID, "completed", *v.NextAt); err != nil {
+			t.Fatal(err)
+		}
+		toggle(false, http.StatusOK)
+		if paused := plan(); paused.Enabled || paused.NextAt != nil {
+			t.Fatal("timer still active", paused)
+		}
+		claims, err = plans.Tick(ctx, v.NextAt.Add(48*time.Hour), false, 1)
+		if err != nil || len(claims) != 0 {
+			t.Fatal("paused timer dispatched", claims, err)
+		}
 	}
 }
 

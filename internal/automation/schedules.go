@@ -89,6 +89,18 @@ func (s *Schedules) Get(ctx context.Context, o Owner, id string, trigger ...stri
 	return &v, err
 }
 func (s *Schedules) Save(ctx context.Context, o Owner, id string, input ScheduleInput) (ScheduleView, error) {
+	if input.TriggerID != "" {
+		var view ScheduleView
+		_, err := s.Store.setTrigger(ctx, o, id, input.TriggerID, input.Version, input.Enabled, func(p Published, t *Trigger) error {
+			if !t.timed() || t.Cadence == nil || *t.Cadence != input.Cadence {
+				return ErrInvalid
+			}
+			var err error
+			view, err = s.savePlan(ctx, o, p, t, input)
+			return err
+		})
+		return view, err
+	}
 	w, err := s.Store.Get(ctx, o, id)
 	if err != nil {
 		return ScheduleView{}, err
@@ -100,40 +112,36 @@ func (s *Schedules) Save(ctx context.Context, o Owner, id string, input Schedule
 	if err != nil {
 		return ScheduleView{}, err
 	}
+	if p.Definition.Format == FlowFormat {
+		return ScheduleView{}, ErrInvalid
+	}
+	return s.savePlan(ctx, o, p, nil, input)
+}
+
+func (s *Schedules) authorizePlan(ctx context.Context, o Owner, p Published) error {
+	if s.Authorize == nil {
+		return ErrUnauthorized
+	}
+	return s.Authorize(ctx, o, Run{WorkflowID: p.WorkflowID, DefinitionVersion: p.Version, Definition: p.Definition})
+}
+
+func (s *Schedules) savePlan(ctx context.Context, o Owner, p Published, t *Trigger, input ScheduleInput) (ScheduleView, error) {
 	if input.Enabled {
-		r := Run{WorkflowID: id, DefinitionVersion: p.Version, Definition: p.Definition}
-		if s.Authorize == nil {
-			return ScheduleView{}, ErrUnauthorized
-		}
-		if err = s.Authorize(ctx, o, r); err != nil {
+		if err := s.authorizePlan(ctx, o, p); err != nil {
 			return ScheduleView{}, err
 		}
 	}
 	maxConcurrent := 1
-	if p.Definition.Format == FlowFormat {
-		var node *Node
-		for _, n := range p.Definition.Nodes {
-			if n.ID == input.TriggerID {
-				copy := n
-				node = &copy
-			}
-		}
-		if node == nil || node.Trigger == nil || node.Trigger.Cadence == nil || jsonText(*node.Trigger.Cadence) != jsonText(input.Cadence) {
-			return ScheduleView{}, ErrInvalid
-		}
-		input.Overlap = node.Trigger.Overlap
-		input.QueueLimit = node.Trigger.QueueLimit
-		maxConcurrent = node.Trigger.Capacity
+	if t != nil {
+		input.Overlap = t.Overlap
+		input.QueueLimit = t.QueueLimit
+		maxConcurrent = t.Capacity
 	}
+	id := p.WorkflowID
 	raw, _ := json.Marshal(schedulePayload{WorkflowID: id, Version: input.Version, TriggerID: input.TriggerID})
 	plan, err := s.Plans.Put(ctx, schedule.Plan{ID: schedulePlanID(id, input.TriggerID), Owner: scheduleOwner(o), Enabled: input.Enabled, Cadence: input.Cadence, Overlap: input.Overlap, Missed: input.Missed, QueueLimit: input.QueueLimit, MaxConcurrent: maxConcurrent, Payload: raw}, input.Revision, time.Now().UTC())
 	if err != nil {
 		return ScheduleView{}, scheduleError(err)
-	}
-	if input.TriggerID != "" {
-		if _, err = s.Store.SetTrigger(ctx, o, id, input.TriggerID, input.Version, input.Enabled); err != nil {
-			return ScheduleView{}, err
-		}
 	}
 	return planView(plan)
 }
@@ -146,21 +154,14 @@ func (s *Schedules) Pause(ctx context.Context, o Owner, id string) error {
 		if !state.Enabled {
 			continue
 		}
-		if _, err := s.Store.SetTrigger(ctx, o, id, node, state.Version, false); err != nil {
+		if _, err := s.SetTrigger(ctx, o, id, node, state.Version, false); err != nil {
 			return err
 		}
-		plan, err := s.Plans.Get(ctx, scheduleOwner(o), schedulePlanID(id, node))
-		if errors.Is(err, schedule.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return scheduleError(err)
-		}
-		plan.Enabled = false
-		if _, err = s.Plans.Put(ctx, plan, plan.Revision, time.Now().UTC()); err != nil {
-			return scheduleError(err)
-		}
 	}
+	return s.pausePlan(ctx, o, id)
+}
+
+func (s *Schedules) pausePlan(ctx context.Context, o Owner, id string) error {
 	p, err := s.Plans.Get(ctx, scheduleOwner(o), id)
 	if errors.Is(err, schedule.ErrNotFound) {
 		return nil
@@ -354,23 +355,29 @@ func (s *Schedules) pauseTriggerVersion(ctx context.Context, o Owner, id, node s
 	return err
 }
 func (s *Schedules) SetTrigger(ctx context.Context, o Owner, id, node string, version int64, enabled bool) (Workflow, error) {
-	if enabled {
-		return s.Store.SetTrigger(ctx, o, id, node, version, true)
-	}
-	w, err := s.Store.SetTrigger(ctx, o, id, node, version, false)
-	if err != nil {
-		return w, err
-	}
-	p, err := s.Plans.Get(ctx, scheduleOwner(o), schedulePlanID(id, node))
-	if errors.Is(err, schedule.ErrNotFound) {
-		return w, nil
-	}
-	if err != nil {
-		return w, scheduleError(err)
-	}
-	if p.Enabled {
-		p.Enabled = false
-		_, err = s.Plans.Put(ctx, p, p.Revision, time.Now().UTC())
-	}
-	return w, scheduleError(err)
+	return s.Store.setTrigger(ctx, o, id, node, version, enabled, func(p Published, t *Trigger) error {
+		if !enabled {
+			return s.pausePlan(ctx, o, schedulePlanID(id, node))
+		}
+		if !t.timed() {
+			return nil
+		}
+		if t.Cadence == nil {
+			return ErrInvalid
+		}
+		prior, err := s.Get(ctx, o, id, node)
+		if err != nil {
+			return err
+		}
+		input := ScheduleInput{TriggerID: node, Version: version, Enabled: true, Cadence: *t.Cadence, Missed: "latest"}
+		if prior != nil {
+			if prior.Enabled && prior.Version == version {
+				// An activation retry must preserve the due time and admitted queue.
+				return s.authorizePlan(ctx, o, p)
+			}
+			input.Revision, input.Missed = prior.Revision, prior.Missed
+		}
+		_, err = s.savePlan(ctx, o, p, t, input)
+		return err
+	})
 }
