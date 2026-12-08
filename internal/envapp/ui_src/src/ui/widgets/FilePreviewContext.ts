@@ -2,6 +2,8 @@ import { createContext, useContext } from 'solid-js';
 import type { FileItem } from '@floegence/floe-webapp-core/file-browser';
 import type { FilePreviewWorkspace } from './createFilePreviewWorkspace';
 import type { FilePreviewController } from './createFilePreviewController';
+import type { FilePreviewLocation } from '../../../../../flower_ui/src/preview/fileLinkTarget';
+export type { FilePreviewLocation };
 
 export type FilePreviewReusePolicy =
   | 'single_surface'
@@ -10,6 +12,7 @@ export type FilePreviewReusePolicy =
   | 'create_new';
 
 export type FilePreviewOpenOptions = Readonly<{
+  location?: FilePreviewLocation;
   reusePolicy?: FilePreviewReusePolicy;
   focus?: boolean;
   ensureVisible?: boolean;

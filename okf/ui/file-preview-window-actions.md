@@ -29,6 +29,8 @@ Authorized HTML links open a native preview or browser history entry. `window=fi
 
 ## Preview retirement
 
+Source citations carry a transient line, column, range or document heading. Activity, Workbench and separate windows preserve file identity across locations. A validated fragment on the standalone route updates a live document. Markdown source lines open a read-only source view. A cross-file heading opens the rendered document.
+
 Accepted close immediately fences reads/edit/retry while inert title/document/resources survive exit. Release on unmount; tab switch isn't close. Reopen reverses same presence, stale release cannot clear new content. Files close restores focus immediately while retaining inert presentation and retiring detached results. No extra timers, probes or blank iframe; underlying input never awaits animation. 1,000 entries/five cycles require frames under 50 ms.
 
 # Boundaries

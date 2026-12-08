@@ -12,6 +12,7 @@ export function FilePreviewControllerContent(props: FilePreviewControllerContent
       surface={props.surface}
       item={props.controller.item()}
       descriptor={props.controller.descriptor()}
+      location={props.controller.location?.()}
       text={props.controller.text()}
       draftText={props.controller.draftText()}
       editing={props.controller.editing()}

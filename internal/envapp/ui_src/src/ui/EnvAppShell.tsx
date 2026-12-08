@@ -3144,7 +3144,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       const { navigateFilePreviewWindow } = await import('./services/filePreviewWindow');
       await navigateFilePreviewWindow(normalizedPath, {
         unavailable: i18n.t('filePreview.popoutFailed'), popupBlocked: i18n.t('webServices.errors.popupBlocked'),
-      });
+      }, options?.location);
       return;
     }
     setFilePreviewHostRequested(true);
@@ -3162,6 +3162,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       setWorkbenchFilePreviewActivation({
         requestId: createClientId(),
         item: normalizedItem,
+        location: options?.location,
         focus: options?.focus ?? true,
         ensureVisible: options?.ensureVisible ?? true,
         openStrategy,
@@ -3170,7 +3171,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       return;
     }
 
-    await filePreviewWorkspace.openPreview(normalizedItem);
+    await filePreviewWorkspace.openPreview(normalizedItem, options);
   };
 
   const checkFileReadable = async (path: string, signal: AbortSignal) => {

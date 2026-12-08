@@ -2102,6 +2102,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
     });
   });
 
+  let latestFileOpen = '';
   createEffect(() => {
     env.workbenchFilePreviewActivationSeq();
     const request = env.workbenchFilePreviewActivation();
@@ -2111,6 +2112,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
       return;
     }
     env.consumeWorkbenchFilePreviewActivation(requestId);
+    latestFileOpen = requestId;
 
     untrack(() => {
       const previewPath = normalizeAbsolutePath(request.item?.path ?? '');
@@ -2174,6 +2176,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
                   requestId,
                   widgetId: result.widget_id,
                   item: normalizedItem,
+                  location: latestFileOpen === requestId ? request.location : undefined,
                 },
               }));
             });
@@ -2190,7 +2193,7 @@ export function EnvWorkbenchPage(props: EnvWorkbenchPageProps = {}) {
             return;
           }
 
-          if (request.focus !== false) {
+          if (request.focus !== false && latestFileOpen === requestId) {
             const viewportPolicy = resolveWorkbenchActivationViewportPolicy({
               created: Boolean(result.created),
               visibleBeforeActivation: !result.created && isWorkbenchWidgetProjectedVisible(

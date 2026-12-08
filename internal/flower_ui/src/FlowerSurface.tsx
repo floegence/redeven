@@ -172,6 +172,7 @@ import { FlowerSetupWelcome } from './chat/FlowerSetupWelcome';
 import type { FlowerChatContextChip, FlowerChatContextSnapshotPreview } from './contracts/flowerChatContextTypes';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
 import { htmlPreviewSourceDirectory, openHtmlPreviewLink, resolveFlowerMarkdownMedia } from './chat/markdown/flowerMarkdownMedia';
+import { selectFileLinkTarget } from './preview/fileLinkTarget';
 import type { FlowerSubagentsCopy, FlowerSurfaceCopy } from './copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from './copy';
 import type {
@@ -2800,6 +2801,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const owner = threadID();
       const directory = workingDirectory();
       const available = valid();
+      let lastOpen: AbortController | undefined;
+      onCleanup(() => lastOpen?.abort());
       const assertCurrent = (signal: AbortSignal) => {
         signal.throwIfAborted();
         if (!available || owner !== threadID() || !valid()) throw new DOMException('Conversation changed', 'AbortError');
@@ -2811,11 +2814,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           onActionError: error => notifyThreadActionError(getErrorMessage(error)),
         });
       };
-      const openLink: NonNullable<MarkdownMediaProps['onOpenLink']> = (source, href, signal) => {
+      const openLoadedFile: FlowerSurfaceAdapter['openMessageFile'] = adapter.loadMessageFile && (async input => {
+        const signal = input.signal ?? new AbortController().signal;
+        const load = adapter.loadMessageFile!;
+        let literal: Blob | undefined;
+        const target = await selectFileLinkTarget(input, async path => { literal = await load({ path, signal }); });
+        assertCurrent(signal);
+        captureSnapshotPreviewFocus();
+        setAttachmentPreview({
+          id: JSON.stringify(['message-file', filesystemScopeKey(), owner, target.path]),
+          name: basenameFromAbsolutePath(target.path), mimeType: '', path: target.path, location: target.location,
+          load: signal => literal ? Promise.resolve(literal) : load({ path: target.path, signal }),
+        });
+      });
+      const openLink: NonNullable<MarkdownMediaProps['onOpenLink']> = (source, href, callerSignal) => {
+        lastOpen?.abort();
+        lastOpen = new AbortController();
+        const signal = AbortSignal.any([lastOpen.signal, callerSignal]);
         assertCurrent(signal);
         return openHtmlPreviewLink(href, htmlPreviewSourceDirectory(source, directory), signal, {
-          adapter, get copy() { return copy().chat.media; },
-        });
+          adapter: { openMessageURL: adapter.openMessageURL, openMessageFile: adapter.openMessageFile ?? openLoadedFile },
+          get copy() { return copy().chat.media; },
+        }).catch(error => { if (!signal.aborted) throw error; });
       };
       return { resolve, openLink };
     });
@@ -13612,6 +13632,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           streaming={streaming()}
           mediaLabels={message().role === 'assistant' ? copy().chat.media : undefined}
           mediaEnabled={message().role === 'assistant'}
+          linkDirectory={thread()?.working_dir}
           messageLink={assistantCopyLayout() ? props.adapter.messageLink : undefined}
           htmlPreviews={props.embeddedConversation?.htmlPreviews}
           resolveSourceIcon={props.adapter.resolveSourceIcon}
@@ -17082,7 +17103,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             resolveRestore={() => menu().restore}
             onClose={closeTranscriptMenu}
           >
-            <Show when={menu().link}>{link => <TranscriptLinkActions link={link()} close={() => closeTranscriptMenu()} onError={error => notifyThreadActionError(getErrorMessage(error))}/>}</Show>
+            <Show when={menu().link}>{link => <TranscriptLinkActions link={link()} copyPathLabel={copy().threadList.copyWorkingDirectory} close={() => closeTranscriptMenu()} onError={error => notifyThreadActionError(getErrorMessage(error))}/>}</Show>
             <Show when={menu().threadOrigin}>{item => <>
               <Show when={canAskAboutThread() && !item().summary_unavailable}>
                 <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {

@@ -1766,7 +1766,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     onWorkflow={flow()?.archived ? undefined : () => { setGlobalRun(false); showHistory(); setTab("canvas"); }} />
                   <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
                     <AutomationRunCanvas run={current()} active={tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
-                      ready={ready()} onPreview={path => setFilePreview({ runID: current().id, path })} onOpenDirectory={path => { setRunFilesPath(path); setRunPage("files"); }} onFiles={() => { setRunFilesPath(""); setRunPage("files"); }} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void refreshRuns().catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
+                      ready={ready()} onPreview={(path, location) => setFilePreview({ runID: current().id, path, location })} onOpenDirectory={path => { setRunFilesPath(path); setRunPage("files"); }} onFiles={() => { setRunFilesPath(""); setRunPage("files"); }} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void refreshRuns().catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
                   </div>
                   <Show when={runPage() === "context"}>
                     <section class="automation-run-context" aria-label={t("context")}>

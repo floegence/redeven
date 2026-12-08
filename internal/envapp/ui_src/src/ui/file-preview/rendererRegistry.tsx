@@ -33,6 +33,7 @@ export type RedevenFilePreviewRendererId =
   | 'unsupported';
 
 export type RedevenFilePreviewRenderProps = Readonly<{
+  location?: import('../widgets/FilePreviewContext').FilePreviewLocation;
   surface?: FilePreviewSurface;
   allowLocalWheel?: boolean;
   active?: boolean;
@@ -66,7 +67,8 @@ export type RedevenFilePreviewRenderer = Readonly<{
 
 function renderMarkdownPreview(props: RedevenFilePreviewRenderProps): JSX.Element {
   return (
-    <MarkdownPreviewPane
+    <Show when={props.location && 'line' in props.location} fallback={<MarkdownPreviewPane
+      location={props.location}
       active={props.active}
       path={props.item?.path ?? 'preview.md'}
       descriptor={props.descriptor}
@@ -76,7 +78,7 @@ function renderMarkdownPreview(props: RedevenFilePreviewRenderProps): JSX.Elemen
       onDraftChange={props.onDraftChange}
       onSelectionChange={props.onSelectionChange}
       surface={props.surface}
-    />
+    />}>{renderTextPreview(props)}</Show>
   );
 }
 
@@ -85,6 +87,7 @@ function renderTextPreview(props: RedevenFilePreviewRenderProps): JSX.Element {
   const format = () => delimitedFormat(props.item?.name ?? props.item?.path ?? '');
   const copy = () => Object.fromEntries(Object.keys(taskFilesEnUS).map(key => [key, i18n.t(('flowerSurface.taskFiles.' + key) as Parameters<typeof i18n.t>[0])])) as TaskFilesCopy;
   const source = () => <TextFilePreviewPane active={props.active} path={props.item?.path ?? 'preview.txt'} descriptor={props.descriptor}
+    location={props.location}
     text={props.text ?? ''} draftText={props.draftText ?? props.text ?? ''} truncated={props.truncated}
     editing={props.editing} onDraftChange={props.onDraftChange} onSelectionChange={props.onSelectionChange} surface={props.surface} />;
   return <Show when={props.bytes && format()} fallback={source()}>{kind =>

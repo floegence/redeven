@@ -1,8 +1,8 @@
 import { filePreviewWindowURL, parseFilePreviewWindowRequest } from '../../../../../../desktop/src/shared/filePreviewWindow';
 import { desktopShellBridgeAvailable } from './desktopShellBridge';
 
-export async function openFilePreviewWindow(path: string, copy: { unavailable: string; popupBlocked: string }): Promise<void> {
-  const request = parseFilePreviewWindowRequest({ path });
+export async function openFilePreviewWindow(path: string, copy: { unavailable: string; popupBlocked: string }, location?: import('../widgets/FilePreviewContext').FilePreviewLocation): Promise<void> {
+  const request = parseFilePreviewWindowRequest({ path, location });
   if (!request) throw new Error(copy.unavailable);
   if (desktopShellBridgeAvailable()) {
     const result = await window.redevenDesktopShell?.openFilePreviewWindow?.(request);
@@ -17,7 +17,7 @@ export async function openFilePreviewWindow(path: string, copy: { unavailable: s
 }
 
 /** File links keep browser history; Desktop retains the source in its own window. */
-export async function navigateFilePreviewWindow(path: string, copy: { unavailable: string; popupBlocked: string }): Promise<void> {
-  if (desktopShellBridgeAvailable()) return openFilePreviewWindow(path, copy);
-  window.location.assign(filePreviewWindowURL(window.location.href, { path }));
+export async function navigateFilePreviewWindow(path: string, copy: { unavailable: string; popupBlocked: string }, location?: import('../widgets/FilePreviewContext').FilePreviewLocation): Promise<void> {
+  if (desktopShellBridgeAvailable()) return openFilePreviewWindow(path, copy, location);
+  window.location.assign(filePreviewWindowURL(window.location.href, { path, location }));
 }

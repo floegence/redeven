@@ -4,6 +4,12 @@ import { markdownMediaEnUS } from './mediaCopy';
 import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
 
 describe('Flower Markdown resource resolution', () => {
+  it('opens a source citation with a filesystem path and a separate line destination', async () => {
+    const openMessageFile = vi.fn(async () => undefined);
+    const signal = new AbortController().signal;
+    await openHtmlPreviewLink('/project/AutomationWorkspace.tsx#L2232', '', signal, { adapter: { openMessageFile }, copy: markdownMediaEnUS });
+    expect(openMessageFile).toHaveBeenCalledWith({ path: '/project/AutomationWorkspace.tsx', location: { line: 2232 }, action: 'preview', signal });
+  });
   it('routes HTML links using the bound source directory without an application URL', async () => {
     const openMessageFile = vi.fn(async () => undefined);
     const openMessageURL = vi.fn(async () => undefined);

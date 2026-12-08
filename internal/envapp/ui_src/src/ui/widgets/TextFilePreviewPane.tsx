@@ -39,6 +39,7 @@ const EDITING_MONACO_RUNTIME_OPTIONS: CodeEditorRuntimeOptions = {
 };
 
 interface StaticTextPreviewPaneProps {
+  location?: import('./FilePreviewContext').FilePreviewLocation;
   active?: boolean;
   path: string;
   text: string;
@@ -58,6 +59,11 @@ function StaticTextPreviewPane(props: StaticTextPreviewPaneProps) {
   const [content, setContent] = createSignal<HTMLDivElement>();
   const search = createTextSearch({ content, active: () => props.active !== false, identity: () => props.path });
   const hostedSearch = registerFilePreviewSearch({ show: search.show, enabled: () => props.active !== false, expanded: search.open });
+  const selected = () => { const target = props.location; return target && 'line' in target ? target : undefined; };
+  createEffect(() => {
+    const line = selected()?.line;
+    if (props.active !== false && line && line <= lines().length) content()?.querySelectorAll('tr')[line - 1]?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  });
 
   return (
     <div class="relative flex h-full min-h-0 flex-col overflow-hidden" onKeyDown={search.onKeyDown}>
@@ -82,7 +88,7 @@ function StaticTextPreviewPane(props: StaticTextPreviewPaneProps) {
           <tbody>
             <For each={lines()}>
               {(line, index) => (
-                <tr class="align-top">
+                <tr class="align-top" classList={{ 'bg-primary/10': index() + 1 >= (selected()?.line ?? Infinity) && index() + 1 <= (selected()?.endLine ?? selected()?.line ?? 0) }}>
                   <td
                     data-testid="text-preview-fallback-line-number"
                     data-floe-text-search-exclude
@@ -110,6 +116,7 @@ function StaticTextPreviewPane(props: StaticTextPreviewPaneProps) {
 }
 
 export interface TextFilePreviewPaneProps {
+  location?: import('./FilePreviewContext').FilePreviewLocation;
   active?: boolean;
   surface?: 'main' | 'window';
   path: string;
@@ -142,6 +149,20 @@ export function TextFilePreviewPane(props: TextFilePreviewPaneProps) {
   const shouldUseMonaco = createMemo(() => !props.truncated && !monacoFailed());
   const hostedSearch = registerFilePreviewSearch({ show: find, enabled: () => props.active !== false && !!editorApi() }, shouldUseMonaco);
   const editorValue = createMemo(() => (props.editing ? props.draftText ?? props.text : props.text));
+  const unavailableLine = createMemo(() => {
+    const target = props.location;
+    if (!target || !('line' in target)) return undefined;
+    const count = splitPreviewLines(editorValue()).length;
+    return (target.endLine ?? target.line) > count ? target : undefined;
+  });
+  createEffect(on(() => [editorApi(), props.location, props.active] as const, ([api, target, active]) => {
+    if (!api || active === false || !target || !('line' in target) || target.line > api.model.getLineCount()) return;
+    const end = Math.min(target.endLine ?? target.line, api.model.getLineCount());
+    const startColumn = Math.min(target.column ?? 1, api.model.getLineMaxColumn(target.line));
+    const range = { startLineNumber: target.line, startColumn, endLineNumber: end, endColumn: target.column ? Math.min(startColumn + 1, api.model.getLineMaxColumn(end)) : api.model.getLineMaxColumn(end) };
+    api.editor.setSelection(range);
+    api.editor.revealLineInCenter(target.line);
+  }));
   const editorRuntimeOptions = createMemo<CodeEditorRuntimeOptions>(() => (
     props.editing ? EDITING_MONACO_RUNTIME_OPTIONS : PREVIEW_MONACO_RUNTIME_OPTIONS
   ));
@@ -157,6 +178,7 @@ export function TextFilePreviewPane(props: TextFilePreviewPaneProps) {
   }));
   const previewFallback = (showEditorUnavailableNotice = false) => (
     <StaticTextPreviewPane
+      location={props.location}
       active={props.active}
       path={props.path}
       text={editorValue()}
@@ -209,6 +231,7 @@ export function TextFilePreviewPane(props: TextFilePreviewPaneProps) {
   return (
     <div class="relative flex h-full min-h-0 flex-col overflow-hidden"
       onKeyDown={event => { if (props.active !== false) handlePreviewSearchShortcut(event); }}>
+      <Show when={unavailableLine()}>{target => <div role="status" class="shrink-0 px-3 py-1 text-xs text-muted-foreground">{i18n.t('flowerSurface.chat.media.anchorUnavailable')} <code>L{target().endLine ?? target().line}</code></div>}</Show>
       <Show when={shouldUseMonaco() && !hostedSearch}>
           <Button class="redeven-preview-search-trigger" size="sm" variant="ghost" data-redeven-preview-find aria-label={i18n.t('filePreview.findInFile')} title={i18n.t('filePreview.findInFile')} disabled={!editorApi()} onClick={find}><Search class="size-3.5" /></Button>
       </Show>

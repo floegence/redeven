@@ -10,7 +10,7 @@ import { isRichFilePreview } from './preview/previewKinds';
 const FlowerRichFilePreview = lazy(() => import('./preview/FlowerRichFilePreview').then(module => ({ default: module.FlowerRichFilePreview })));
 import type { TaskFilesCopy } from './taskFilesCopy';
 
-export type FlowerTaskFilePreviewContentProps = { name: string; path?: string; mime: string; blob: Blob; active?: boolean };
+export type FlowerTaskFilePreviewContentProps = { name: string; path?: string; mime: string; blob: Blob; active?: boolean; location?: FlowerAttachmentPreviewSource['location'] };
 export type FlowerTaskFilePreviewSource = FlowerAttachmentPreviewSource & { path?: string; download?: () => void };
 
 /** The child Dialog inherits the host layer and owns focus/Escape above the retained list. */
@@ -60,7 +60,7 @@ export function FlowerTaskFilePreview(props: {
               </Show>
             }><object class="flower-attachment-preview-document" data={url()} type="application/pdf">{props.copy.unsupported}</object></Show>
           }><img class="flower-attachment-preview-image" src={url()} alt={props.source.name} /></Show>}><Suspense fallback={<div class="flower-task-preview-state">{props.copy.loading}</div>}><FlowerRichFilePreview name={props.source.name} path={props.source.path} mime={mime()} blob={value()} copy={props.copy} /></Suspense></Show>
-        }>{Content => { const Renderer = Content(); return <Renderer name={props.source.name} path={props.source.path} mime={mime()} blob={value()} />; }}</Show>
+        }>{Content => { const Renderer = Content(); return <Renderer name={props.source.name} path={props.source.path} location={props.source.location} mime={mime()} blob={value()} />; }}</Show>
       }</Show>
     </Show>
   </Dialog>;

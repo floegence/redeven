@@ -61,6 +61,7 @@ export interface FileMarkdownProps {
   textScalePercent?: number;
   onTextScalePercentChange?: (percent: number) => void;
   onOpenFileLink?: (target: FileMarkdownFileLinkTarget) => void | Promise<void>;
+  destination?: import('../widgets/FilePreviewContext').FilePreviewLocation;
   onUnresolvedLocalLink?: (href: string, reason: string) => void;
 }
 
@@ -186,6 +187,7 @@ export function FileMarkdown(props: FileMarkdownProps): JSX.Element {
   const isTocDrawer = () => props.tocPresentation === 'drawer';
   const [tocVisible, setTocVisible] = createSignal(props.showToc !== false && !isTocDrawer());
   const [tocItems, setTocItems] = createSignal<TocItem[]>([]);
+  const [unavailableTarget, setUnavailableTarget] = createSignal('');
   const [activeTocId, setActiveTocId] = createSignal('');
   const [fatalIssue, setFatalIssue] = createSignal<MarkdownPreviewIssue | null>(null);
   const [warningIssue, setWarningIssue] = createSignal<MarkdownPreviewIssue | null>(null);
@@ -621,6 +623,11 @@ export function FileMarkdown(props: FileMarkdownProps): JSX.Element {
     return true;
   }
 
+  createEffect(on(() => [props.destination, renderedHtml(), props.active] as const, ([location, , active]) => {
+    const heading = location && 'heading' in location && active !== false ? location.heading : '';
+    setUnavailableTarget(heading && !scrollMarkdownBodyToHeadingId(heading) ? heading : '');
+  }));
+
   function handleMarkdownClick(event: MouseEvent): void {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
@@ -645,11 +652,12 @@ export function FileMarkdown(props: FileMarkdownProps): JSX.Element {
     if (resolved.kind === 'file') {
       event.preventDefault();
       event.stopPropagation();
-      void props.onOpenFileLink?.({
+      if (!props.onOpenFileLink) setUnavailableTarget(resolved.href);
+      void Promise.resolve(props.onOpenFileLink?.({
         path: resolved.path,
         fragment: resolved.fragment,
         href: resolved.href,
-      });
+      })).catch(error => setUnavailableTarget(error instanceof Error ? error.message : resolved.href));
       return;
     }
 
@@ -904,6 +912,7 @@ export function FileMarkdown(props: FileMarkdownProps): JSX.Element {
 
   return (
     <div class={`file-markdown-wrapper redeven-reading-surface${props.class ? ` ${props.class}` : ''}`} style="position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;" onKeyDown={search.onKeyDown}>
+      <Show when={unavailableTarget()}>{target => <div role="status" class="px-3 py-1 text-xs text-muted-foreground">{i18n.t('flowerSurface.chat.media.linkUnavailable')} <code>{target()}</code></div>}</Show>
       <FilePreviewSearchOverlay search={search} labels={searchLabels} />
       <div style="position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden;">
         <Show when={fatalIssue()}>

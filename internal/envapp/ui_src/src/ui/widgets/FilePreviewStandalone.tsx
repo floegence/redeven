@@ -35,11 +35,17 @@ function StandaloneSurface(props: FilePreviewSurfaceProps) {
 export function FilePreviewStandalone() {
   const context = useFilePreviewContext();
   const i18n = useI18n();
-  const request = readFilePreviewWindowRequest(window.location.search);
-  onMount(() => {
-    if (!request) return;
+  const request = readFilePreviewWindowRequest(window.location.search, window.location.hash);
+  const navigate = () => {
+    const current = readFilePreviewWindowRequest(window.location.search, window.location.hash);
+    if (!request || current?.path !== request.path) return;
     const name = request.path.slice(request.path.lastIndexOf('/') + 1);
-    void context.workspace?.openPreview({ id: request.path, path: request.path, name, type: 'file' });
+    void context.workspace?.openPreview({ id: request.path, path: request.path, name, type: 'file' }, { location: current.location });
+  };
+  onMount(() => {
+    navigate();
+    window.addEventListener('hashchange', navigate);
+    onCleanup(() => window.removeEventListener('hashchange', navigate));
   });
   return <Show when={request} fallback={<div class="p-6 text-sm" role="alert">{i18n.t('shell.notifications.invalidFilePath')}</div>}>
     <FilePreviewDocument controller={context.controller} surface={StandaloneSurface} standalone />

@@ -50,6 +50,8 @@ function getErrorMessage(error: unknown): string {
 }
 
 export interface FilePreviewController {
+  location: Accessor<import('./FilePreviewContext').FilePreviewLocation | undefined>;
+  navigate: (path: string, location?: import('./FilePreviewContext').FilePreviewLocation) => void;
   open: Accessor<boolean>;
   item: Accessor<FileItem | null>;
   descriptor: Accessor<FilePreviewDescriptor>;
@@ -98,6 +100,7 @@ export function createFilePreviewController(params: {
 }): FilePreviewController {
   const [previewOpen, setPreviewOpen] = createSignal(false);
   const [previewItem, setPreviewItem] = createSignal<FileItem | null>(null);
+  const [destination, setDestination] = createSignal<{path: string; location?: import('./FilePreviewContext').FilePreviewLocation}>();
   const [previewDescriptor, setPreviewDescriptor] = createSignal<FilePreviewDescriptor>(FALLBACK_TEXT_FILE_PREVIEW_DESCRIPTOR);
   const [previewText, setPreviewText] = createSignal('');
   const [previewDraftText, setPreviewDraftText] = createSignal('');
@@ -674,6 +677,8 @@ export function createFilePreviewController(params: {
 
   return {
     open: previewOpen,
+    location: () => destination()?.path === previewItem()?.path ? destination()?.location : undefined,
+    navigate: (path, location) => setDestination({ path, location }),
     item: previewItem,
     descriptor: previewDescriptor,
     text: previewText,

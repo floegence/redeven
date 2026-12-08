@@ -35,6 +35,8 @@ function createPreviewContext(openPreview: FilePreviewContextValue['openPreview'
     openPreview,
     closePreview: vi.fn(),
     controller: {
+      location: () => undefined,
+      navigate: vi.fn(),
       open,
       item,
       descriptor,

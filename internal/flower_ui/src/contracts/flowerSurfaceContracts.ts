@@ -1887,7 +1887,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   loadToolImage?: (input: Readonly<{ thread_id: string; item_id?: string; resource_ref: string; signal: AbortSignal }>) => Promise<Blob>;
   resolveSourceIcon?: (origin: string) => Promise<Readonly<{ data_url?: string; expires_at: string }>>;
   loadMessageAttachment?: (input: Readonly<{ url: string; signal: AbortSignal }>) => Promise<Blob>;
-  openMessageFile?: (input: Readonly<{ path: string; action: 'preview' | 'reveal'; kind?: 'file' | 'directory'; signal?: AbortSignal }>) => Promise<void>;
+  openMessageFile?: (input: import('../preview/fileLinkTarget').FileLinkTarget & Readonly<{ action: 'preview' | 'reveal'; kind?: 'file' | 'directory'; signal?: AbortSignal }>) => Promise<void>;
   openMessageURL?: (input: Readonly<{ url: string; signal: AbortSignal }>) => Promise<void>;
   messageLink?: Readonly<{ matches: (href: string) => boolean; open: (href: string) => Promise<void>; openLabel: string; copyLabel: string }>;
   loadMessageFile?: (input: Readonly<{ path: string; signal: AbortSignal }>) => Promise<Blob>;

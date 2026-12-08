@@ -535,6 +535,37 @@ func TestServerFSFileContentTypeFallbacks(t *testing.T) {
 	}
 }
 
+func TestFSFileSourceCitationPreview(t *testing.T) {
+	home := t.TempDir()
+	srv, origin := newFSFileTestServer(t, home, session.Meta{CanRead: true}, nil)
+	for _, sample := range []struct {
+		name   string
+		data   string
+		status int
+	}{
+		{"component.tsx", "export const view = <section>你好</section>\n", 200},
+		{"source.ts", "export const answer = 42", 200},
+		{"report:42", "literal name", 200},
+		{"binary.bin", "\x00binary", 415},
+		{"invalid.go", "\xff", 415},
+		{"large.txt", strings.Repeat("x", 2<<20+1), 413},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			file := filepath.Join(home, sample.name)
+			if err := os.WriteFile(file, []byte(sample.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			response := performFSAPIRequest(srv, http.MethodGet, fsFileResourcePath(file)+"&preview=1", origin, "")
+			if response.Code != sample.status {
+				t.Fatalf("status %d, want %d", response.Code, sample.status)
+			}
+			if response.Code == 200 && (response.Body.String() != sample.data || response.Header().Get("Content-Type") != "text/plain; charset=utf-8" || response.Header().Get("X-Content-Type-Options") != "nosniff") {
+				t.Fatal("expected exact inert text")
+			}
+		})
+	}
+}
+
 func TestFSFileChatHTMLPreviewIsInertAndBounded(t *testing.T) {
 	home := t.TempDir()
 	file := filepath.Join(home, "report.html")

@@ -42,7 +42,7 @@ export function FilePreviewDocument(props: { controller: FilePreviewController; 
     try {
       await openFilePreviewWindow(props.controller.item()?.path ?? '', {
         unavailable: i18n.t('filePreview.popoutFailed'), popupBlocked: i18n.t('webServices.errors.popupBlocked'),
-      });
+      }, props.controller.location?.());
     } catch (error) {
       notification.error(i18n.t('filePreview.popoutFailed'), error instanceof Error ? error.message : String(error));
     } finally { setOpening(false); }
@@ -114,6 +114,7 @@ export function FilePreviewDocument(props: { controller: FilePreviewController; 
       onOpenChange={filePreview.controller.handleOpenChange}
       item={filePreview.controller.item()}
       descriptor={filePreview.controller.descriptor()}
+      location={filePreview.controller.location?.()}
       text={filePreview.controller.text()}
       draftText={filePreview.controller.draftText()}
       editing={filePreview.controller.editing()}

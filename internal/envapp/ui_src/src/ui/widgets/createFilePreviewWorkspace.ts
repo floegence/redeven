@@ -87,12 +87,13 @@ export function createFilePreviewWorkspace(params: Parameters<typeof createFileP
     if (!pendingClose() || pendingSaving()) return;
     closeAccepted(pendingEntries());
   };
-  const openPreview = async (item: FileItem) => {
+  const openPreview = async (item: FileItem, options?: import('./FilePreviewContext').FilePreviewOpenOptions) => {
+    const location = options?.location;
     if (item.type !== 'file') return;
     // A new explicit open cancels a pending dismissal; it never discards drafts.
     setPendingClose(null);
     const existing = entries().find(entry => entry.id === item.path && entry.controller.open());
-    if (existing) { batch(() => { setActiveId(existing.id); setOpen(true); }); return; }
+    if (existing) { batch(() => { if (location) existing.controller.navigate(item.path, location); setActiveId(existing.id); setOpen(true); }); return; }
     for (const retired of entries().filter(entry => !entry.controller.open())) retire(retired);
     let entry!: FilePreviewEntry;
     runWithOwner(owner, () => createRoot(dispose => {
@@ -100,6 +101,7 @@ export function createFilePreviewWorkspace(params: Parameters<typeof createFileP
       disposers.set(entry, dispose);
     }));
     const loading = entry.controller.openPreview(item);
+    if (location) entry.controller.navigate(item.path, location);
     batch(() => { setEntries(current => [...current, entry]); setActiveId(entry.id); setOpen(true); });
     await loading;
   };

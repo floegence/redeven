@@ -40,13 +40,13 @@ export function FlowerTaskFilePreviewContent(props: FlowerTaskFilePreviewContent
     <Show when={!failed()} fallback={renderFailed()}>
       <Show when={content()} fallback={<div class="flower-task-preview-state" role="status">{i18n.t('flowerSurface.taskFiles.loading')}</div>}>{value =>
         <Show when={value().descriptor.mode !== 'binary' && value().descriptor.mode !== 'unsupported'} fallback={unavailable()}>
-          <Show when={value().descriptor.mode === 'markdown'} fallback={
+          <Show when={value().descriptor.mode === 'markdown' && !(props.location && 'line' in props.location)} fallback={
             <FilePreviewContent active={props.active} surface="window" showHeader={false} item={{ id: props.name, name: props.name, path: props.path ?? props.name, type: 'file', size: props.blob.size }}
-              descriptor={value().descriptor} text={value().text} bytes={value().bytes} objectUrl={value().url} resourceUrl={value().url}
+              location={props.location} descriptor={value().descriptor} text={value().text} bytes={value().bytes} objectUrl={value().url} resourceUrl={value().url}
               onRenderError={() => setFailed(true)} onResourceError={() => setFailed(true)} />
           }>
             <div class="flower-task-preview-markdown" data-floe-scroll-viewport>
-              <FileMarkdown content={value().text} filePath={props.path} showToc tocPresentation="drawer"
+              <FileMarkdown content={value().text} filePath={props.path} destination={props.location} showToc tocPresentation="drawer"
                 textScalePercent={markdown.textScalePercent()} onTextScalePercentChange={markdown.setTextScalePercent} />
             </div>
           </Show>

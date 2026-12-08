@@ -4,6 +4,7 @@ import type { FlowerLinkedContextPathOpenRequest, FlowerSurfaceAdapter } from '.
 import type { FilePreviewOpenOptions } from '../widgets/FilePreviewContext';
 import { basenameFromAbsolutePath, dirnameAbsolute, normalizeAbsolutePath } from '../utils/askFlowerPath';
 import { fileItemFromPath } from '../utils/filePreviewItem';
+import { selectFileLinkTarget, type FilePreviewLocation } from '../../../../../flower_ui/src/preview/fileLinkTarget';
 
 type LinkedContextNavigationOptions = Readonly<{
   openFilePreview: (item: FileItem, options?: FilePreviewOpenOptions) => Promise<void>;
@@ -31,17 +32,18 @@ export function createFlowerLinkedContextNavigation(options: LinkedContextNaviga
   openLinkedFilePreview: (request: FlowerLinkedContextPathOpenRequest) => Promise<void>;
   openLinkedDirectoryBrowser: (request: FlowerLinkedContextPathOpenRequest) => Promise<void>;
 }> {
-  const openFilePath = async (rawPath: string, signal = new AbortController().signal): Promise<void> => {
+  const openFilePath = async (rawPath: string, signal = new AbortController().signal, location?: FilePreviewLocation, checked = false): Promise<void> => {
     const path = normalizeAbsolutePath(rawPath);
     if (!path) {
       options.notifyInvalidFilePath();
       return;
     }
     signal.throwIfAborted();
-    await options.checkFileReadable?.(path, signal);
+    if (!checked) await options.checkFileReadable?.(path, signal);
     signal.throwIfAborted();
     await options.openFilePreview(fileItemFromPath(path), {
       focus: true,
+      ...(location && { location }),
       reusePolicy: 'same_file_or_create',
     });
   };
@@ -58,9 +60,11 @@ export function createFlowerLinkedContextNavigation(options: LinkedContextNaviga
   };
 
   return {
-    openMessageFile: async ({ path, action, kind, signal }) => {
-      signal?.throwIfAborted();
-      if (action === 'preview') await openFilePath(path, signal);
+    openMessageFile: async ({ action, kind, signal = new AbortController().signal, ...target }) => {
+      signal.throwIfAborted();
+      const { path, location } = target.literalPath && options.checkFileReadable ? await selectFileLinkTarget(target, path => options.checkFileReadable!(path, signal)) : target;
+      signal.throwIfAborted();
+      if (action === 'preview') await openFilePath(path, signal, location, path === target.literalPath);
       else await openDirectoryPath(kind === 'directory' ? path : dirnameAbsolute(path));
     },
     openCanonicalReferenceTarget: async (target) => {

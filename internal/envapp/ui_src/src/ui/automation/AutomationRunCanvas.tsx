@@ -12,11 +12,11 @@ import "./automation-flower.css";
 import "./automation-run.css";
 
 export type AutomationRunFlowerSurfaceProps = Omit<AutomationFlowerSurfaceProps, "prepareTurnRoute"> & {
-  run: Run; onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void;
+  run: Run; onPreview?: import('./automationFiles').PreviewRunFile; onOpenDirectory?: (path: string) => void;
 };
 
 export function AutomationRunCanvas(props: {
-  ready?: boolean; onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void;
+  ready?: boolean; onPreview?: import('./automationFiles').PreviewRunFile; onOpenDirectory?: (path: string) => void;
   active?: boolean; run: Run; storageKey: string; t: (key: string) => string;
   busy: boolean; canWrite: boolean;
   onResume: (attemptID: string) => void;
@@ -67,7 +67,7 @@ export function AutomationRunCanvas(props: {
   // Keep async readiness inside the inspector, never the surrounding page boundary.
   const flower = <Suspense fallback={<div class="automation-run-reading" role="status">{props.t("runView.loading")}</div>}><Show when={!!threadID()}>{_ready => props.renderFlower?.({
     get run() { return props.run; },
-    onPreview: path => props.onPreview?.(path),
+    onPreview: (...args) => props.onPreview?.(...args),
     onOpenDirectory: path => props.onOpenDirectory ? props.onOpenDirectory(path) : props.onFiles(),
     get engaged() { return props.active !== false && !!selected() && !!attempt()?.thread_id; },
     get transcriptVisible() { return props.active !== false && !!selected() && !!attempt()?.thread_id; },

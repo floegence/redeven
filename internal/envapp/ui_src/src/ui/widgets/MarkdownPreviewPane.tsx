@@ -10,6 +10,7 @@ import { Button } from '@floegence/floe-webapp-core/ui';
 import { Search } from '@floegence/floe-webapp-core/icons';
 import { handlePreviewSearchShortcut } from './previewSearchShortcut';
 import { registerFilePreviewSearch } from './FilePreviewSearch';
+import { fragmentLocation } from '../../../../../flower_ui/src/preview/fileLinkTarget';
 
 const CodeEditor = lazy(async () => {
   const module = await import('@floegence/floe-webapp-core/editor');
@@ -41,6 +42,7 @@ export interface MarkdownPreviewPaneProps {
   surface?: 'main' | 'window';
   path: string;
   descriptor: FilePreviewDescriptor;
+  location?: import('./FilePreviewContext').FilePreviewLocation;
   text: string;
   draftText?: string;
   editing?: boolean;
@@ -84,15 +86,18 @@ export function MarkdownPreviewPane(props: MarkdownPreviewPaneProps) {
       active={props.active}
       content={props.text}
       filePath={props.path}
+      destination={props.location}
       showToc={true}
       tocPresentation={props.surface === 'window' ? 'drawer' : 'sidebar'}
       textScalePercent={markdownPreviewPreferences.textScalePercent()}
       onTextScalePercentChange={markdownPreviewPreferences.setTextScalePercent}
       onOpenFileLink={(target) => {
+        if (filePreview.openHtmlLink) return filePreview.openHtmlLink(props.path, target.href, new AbortController().signal);
         void filePreview.openPreview(fileItemFromPath(target.path), {
           reusePolicy: 'same_file_or_create',
           focus: true,
           ensureVisible: true,
+          ...(target.fragment && { location: fragmentLocation(target.fragment) }),
         });
       }}
     />

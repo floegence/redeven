@@ -8335,7 +8335,7 @@ function openSessionChildWindow(
   const existing = sessionRecord.child_windows.get(childKey);
   const existingWindow = liveTrackedBrowserWindow(existing);
   if (existing && existingWindow) {
-    if (!focusExisting) void existingWindow.loadURL(targetURL);
+    if (!focusExisting || (frameName.startsWith('file-preview:') && new URL(targetURL).hash)) void existingWindow.loadURL(targetURL);
     presentAppWindow(existingWindow);
     return existingWindow;
   }
@@ -11944,6 +11944,9 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
   if (method === 'GET' && /^\/_redeven_proxy\/api\/ai\/uploads\/[^/]+$/u.test(requestPathname) && (url.searchParams.get('preview') === '1' || (stagingCapability && !url.search)) && response.status === 200) {
     return { ok: true, data: runtimeFlowerMessageAttachment(response) };
   }
+  if (requestPathname === '/_redeven_proxy/api/fs/file' && response.status === 200) {
+    return { ok: true, data: runtimeFlowerMessageFile(response) };
+  }
   const parsed = parseRuntimeFlowerJSON(response.body);
   const error = runtimeFlowerEnvelopeError(parsed, response.status);
   if (error) {
@@ -11954,9 +11957,6 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
   }
   if (RUNTIME_FLOWER_TOOL_IMAGE_PATH.test(requestPathname) && response.status === 200) {
     return { ok: true, data: runtimeFlowerToolImage(response) };
-  }
-  if (path.startsWith('/_redeven_proxy/api/fs/file?') && response.status === 200) {
-    return { ok: true, data: runtimeFlowerMessageFile(response) };
   }
   const invalidJSONError = runtimeFlowerInvalidJSONError(response, parsed);
   if (invalidJSONError) {

@@ -44,6 +44,7 @@ export type WorkbenchOpenFileBrowserRequest = Readonly<{
 }>;
 
 export type WorkbenchOpenFilePreviewRequest = Readonly<{
+  location?: import('../widgets/FilePreviewContext').FilePreviewLocation;
   requestId: string;
   widgetId: string;
   item: FileItem;

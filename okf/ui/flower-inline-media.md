@@ -19,6 +19,8 @@ Assistant HTML/images/video use reading-column width, including tables. Markdown
 
 ## Request lifecycle and thread ownership
 
+Local message links bind to the originating thread or document directory. Cite source with `#L42`, `#L42C3` or `#L42-L48`. Only a typed missing-file result permits interpreting a legacy `:line[:column]` suffix after checking the exact filename. Encode literal `#`, `%` and `:` as path data. Filesystem reads take the path and viewers take the location. A later citation reuses the file and moves the viewport. Desktop can display bounded UTF-8 source through its authorized file reader. Task and attachment reads retain their own authority.
+
 Published headings carry display facts. Hover/focus/disclosure can fetch revision-bound target refs, not contents/listings. Image tool expansion loads admitted snapshot; thumbnail opens floating preview. File button opens current filesystem version. Show actions per confirmed file; folder requires independently confirmed target. Desktop uses shared preview/read-only folder picker, allowing navigation and preview. Authorize exact published tool item in one bounded lookup.
 
 One entry per rendered thread serves Markdown/Activity media. No child fallback to parent's cwd. Close/Escape restores only that window's connected trigger, not at expense of composer/navigation focus.

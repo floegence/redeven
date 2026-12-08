@@ -1,6 +1,7 @@
 import { SandboxedHtmlFrame } from '@floegence/floe-webapp-core/html-preview';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import type { Component } from 'solid-js';
+import type { FilePreviewLocation } from '../preview/fileLinkTarget';
 import type { FlowerTaskFilePreviewContentProps } from '../FlowerTaskFilePreview';
 import { For, on, lazy, Suspense, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, onCleanup } from 'solid-js';
 import { isRichFilePreview } from '../preview/previewKinds';
@@ -11,6 +12,8 @@ import { Button, FloatingWindow, RetainedPanel, WindowTabs } from '@floegence/fl
 
 export type FlowerAttachmentPreviewSource = Readonly<{
   id: string;
+  path?: string;
+  location?: FilePreviewLocation;
   name: string;
   mimeType: string;
   load: (signal: AbortSignal) => Promise<Blob>;
@@ -57,13 +60,14 @@ function previewKind(mimeType: string, name = ''): 'image' | 'pdf' | 'text' | 'h
   return 'unsupported';
 }
 
-const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { source: FlowerAttachmentPreviewSource; open: boolean; active: boolean }> = (props) => {
+const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { source: FlowerAttachmentPreviewSource; location?: FilePreviewLocation; open: boolean; active: boolean }> = (props) => {
   const [loading, setLoading] = createSignal(false);
   const [revision, setRevision] = createSignal(0);
   const [error, setError] = createSignal('');
   const [resolvedMimeType, setResolvedMimeType] = createSignal('');
   const [objectURL, setObjectURL] = createSignal('');
   const [text, setText] = createSignal('');
+  const [sourceText, setSourceText] = createSignal(false);
   const [blob, setBlob] = createSignal<Blob>();
   let activeObjectURL = '';
   let loadingController: AbortController | undefined;
@@ -74,6 +78,7 @@ const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { s
     activeObjectURL = '';
     setObjectURL('');
     setText('');
+    setSourceText(false);
     setBlob(undefined);
     setResolvedMimeType('');
     setError('');
@@ -100,6 +105,14 @@ const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { s
         const content = await blob.text();
         if (controller.signal.aborted) return;
         setText(content);
+      } else if (source.path && previewKind(mimeType, source.name) === 'unsupported' && !isRichFilePreview(source.name)) {
+        const sample = new Uint8Array(await blob.slice(0, 4096).arrayBuffer());
+        if (controller.signal.aborted) return;
+        if (!sample.some(byte => byte < 9 || byte > 13 && byte < 32)) {
+          const content = await blob.text();
+          if (controller.signal.aborted) return;
+          setText(content); setSourceText(true);
+        }
       } else if (previewKind(mimeType, source.name) === 'image' || previewKind(mimeType, source.name) === 'pdf') {
         activeObjectURL = URL.createObjectURL(blob);
         setObjectURL(activeObjectURL);
@@ -146,8 +159,10 @@ const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { s
                     renderPending={() => <span class="flower-attachment-preview-state" role="status">{props.loadingLabel}</span>}
                     labels={{ pointerLocked: props.copy.pointerLocked, linkUnavailable: props.unavailableLabel, anchorUnavailable: props.unavailableLabel }} />
                 </Match>
-                <Match when={kind() === 'text'}>
-                  <pre class="flower-attachment-preview-text">{text()}</pre>
+                <Match when={kind() === 'text' || sourceText()}>
+                  <Show when={props.location && 'line' in props.location} fallback={<pre class="flower-attachment-preview-text">{text()}</pre>}>
+                    <LocatedText text={text()} location={props.location!} unavailable={props.unavailableLabel} />
+                  </Show>
                 </Match>
               </Switch>
             </Show>
@@ -157,6 +172,14 @@ const AttachmentPreviewPanel: Component<FlowerAttachmentPreviewWindowProps & { s
   );
 };
 
+
+function LocatedText(props: {text: string; location: FilePreviewLocation; unavailable: string}) {
+  let highlight!: HTMLElement;
+  const lines = createMemo(() => props.text.split(/\r\n|\r|\n/));
+  const range = createMemo(() => 'line' in props.location && props.location.line <= lines().length ? props.location : undefined);
+  createEffect(() => { if (range()) highlight?.scrollIntoView({ block: 'center' }); });
+  return <pre class="flower-attachment-preview-text"><Show when={range()} fallback={<><span role="status">{props.unavailable} {'line' in props.location && `L${props.location.line}`}</span>{'\n'}{props.text}</>}>{target => <>{lines().slice(0, target().line - 1).map(line => line + '\n').join('')}<mark ref={highlight}>{lines().slice(target().line - 1, target().endLine ?? target().line).join('\n') || ' '}</mark>{lines().slice(target().endLine ?? target().line).map(line => '\n' + line).join('')}</>}</Show></pre>;
+}
 
 export const FlowerAttachmentPreviewWindow: Component<FlowerAttachmentPreviewWindowProps> = (props) => {
   const sizing = resolveSizing(currentViewportSize());
@@ -193,7 +216,7 @@ export const FlowerAttachmentPreviewWindow: Component<FlowerAttachmentPreviewWin
     return <div class="relative h-full min-h-0 flex-1"><For each={panels()}>{source => <RetainedPanel active={activeId() === source.id} class="h-full min-h-0" data-attachment-preview-document={source.id}
       tabIndex={-1} role={sources().length > 1 ? 'tabpanel' : undefined} id={panelId(source.id)} aria-labelledby={sources().length > 1 ? tabId(source.id) : undefined} aria-label={source.name}
       >
-      <AttachmentPreviewPanel {...props} source={source} open={!!props.source} active={activeId() === source.id && !!props.source} />
+      <AttachmentPreviewPanel {...props} source={source} location={props.source?.id === source.id ? props.source.location : source.location} open={!!props.source} active={activeId() === source.id && !!props.source} />
     </RetainedPanel>}</For></div>;
   };
   const multiple = createMemo(() => sources().length > 1);

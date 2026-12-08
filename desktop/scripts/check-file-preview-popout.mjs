@@ -18,13 +18,15 @@ await session.run(async () => {
   assert.ok(bundleArgument && outputArgument, 'Required: <built Desktop bundle> <evidence directory>');
   const bundle = path.resolve(bundleArgument), output = path.resolve(outputArgument);
   const manifest = JSON.parse(await readFile(path.join(bundle, 'desktop-bundle-manifest.json'), 'utf8'));
-  const state = await session.directory(await mkdtemp(path.join(os.homedir(), '.redeven-file-popout-')));
+  const state = await session.directory(await mkdtemp(path.join(process.env.FLOEGENCE_TEST_RUN_DIR || os.tmpdir(), 'file-popout-')));
   const report = { status: 'running', commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), state, bundle, scenarios: [], errors: [], flower: [] };
   assert.ok(report.commit.startsWith(manifest.commit), 'Acceptance bundle must match the source commit');
   await mkdir(output, { recursive: true });
   const files = path.join(state, 'files'); await mkdir(files);
   const htmlFile = path.join(files, '报告 # 100%.html');
   const markdownFile = path.join(files, 'notes.md');
+  const codeFile = path.join(files, 'AutomationWorkspace.tsx');
+  await writeFile(codeFile, Array.from({ length: 2300 }, (_, index) => `export const citationLine${index + 1} = ${index + 1};`).join('\n'));
   await writeFile(htmlFile, '<!doctype html><meta charset="UTF-8"><style>body{font:20px system-ui;margin:32px}main{height:2200px}</style><main><h1>Independent preview</h1><input aria-label="Retained input" value="initial"><p>Searchable preview content</p><a href="notes.md">Read notes</a></main>');
   await writeFile(markdownFile, '# Independent document\n\nSaved original content.\n');
   const until = async (read, label) => {
@@ -76,7 +78,7 @@ await session.run(async () => {
         assert.ok(strings(input.input).some(text => text.includes(htmlFile) || text.includes(JSON.stringify(htmlFile).slice(1, -1))), 'Exact file reference reaches the provider');
         providerRequests.push({ marker, path: htmlFile, exactReference: true });
       }
-      const id = 'popout-' + ++sequence, text = marker ? marker + '_COMPLETE' : 'Preview acceptance';
+      const id = 'popout-' + ++sequence, text = marker ? `${marker}_COMPLETE\n\n[Editor source](<${codeFile}:2232>) · [Earlier line](<${codeFile}#L42>)` : 'Preview acceptance';
       response.setHeader('Content-Type', 'text/event-stream');
       const event = value => response.write(`data: ${JSON.stringify(value)}\n\n`);
       const item = { type: 'message', id: 'message-' + id, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] };
@@ -148,6 +150,16 @@ await session.run(async () => {
     assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.webContents.getURL()), child.url(), 'The native preview retains focus');
     await child.screenshot({ path: path.join(output, 'native-local-prompt.png') });
     await submitFlower(child, 'POPOUT_FLOWER_NATIVE');
+    const codeWindow = app.waitForEvent('window');
+    await child.getByRole('link', { name: 'Editor source', exact: true }).last().click();
+    const code = await codeWindow;
+    await code.locator('.monaco-editor .view-line').filter({ hasText: 'citationLine2232 =' }).waitFor();
+    await child.getByRole('link', { name: 'Earlier line', exact: true }).last().click();
+    await code.locator('.monaco-editor .view-line').filter({ hasText: 'citationLine42 =' }).waitFor();
+    assert.equal(app.windows().filter(page => new URL(page.url()).searchParams.get('path') === codeFile).length, 1);
+    await code.screenshot({ path: path.join(output, 'native-source-location.png') });
+    await code.close();
+    report.scenarios.push('native-chat-file-citation-at-line-and-reuse');
     await child.screenshot({ path: path.join(output, 'native-local-reply.png') });
     assert.equal(await initialFrame.getByRole('textbox', { name: 'Retained input' }).inputValue(), 'retained through Flower');
     assert.equal(await initialFrame.evaluate(() => scrollY), 400);

@@ -323,7 +323,10 @@ export function WorkbenchFilePreviewWidget(props: WorkbenchWidgetBodyProps) {
     if (!intent) {
       return;
     }
-    untrack(() => openPreviewIntent(intent));
+    untrack(() => {
+      if (request.location) controller.navigate(intent.item.path, request.location);
+      openPreviewIntent(intent);
+    });
   });
 
   createEffect(() => {
@@ -468,6 +471,7 @@ export function WorkbenchFilePreviewWidget(props: WorkbenchWidgetBodyProps) {
         item={controller.item()}
         descriptor={controller.descriptor()}
         text={controller.text()}
+        location={controller.location()}
         draftText={controller.draftText()}
         editing={controller.editing()}
         bindPdfEditor={controller.bindPdfEditor}

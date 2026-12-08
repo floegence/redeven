@@ -37,6 +37,7 @@ export interface FlowerMarkdownBlockProps {
   streaming?: boolean;
   /** Keep media references inert even while localized media labels are loading. */
   mediaEnabled?: boolean;
+  linkDirectory?: string;
   /** An embedding workspace may already own the application's live preview. */
   htmlPreviews?: boolean;
   copyCodeLabel: string;
@@ -351,7 +352,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   };
 
   return (
-    <div ref={bindRoot} class={cn('flower-chat-md-block', props.class)} onClick={handleClick}
+    <div ref={bindRoot} data-flower-link-directory={props.linkDirectory} class={cn('flower-chat-md-block', props.class)} onClick={handleClick}
       onAuxClick={event => { if (event.button === 1 && linkButton(event.target)) handleClick(event); }} onContextMenu={showLinkMenu}
       onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) showLinkMenu(event); }}>
       <Show when={linkMenu()}>{menu => <FlowerContextMenu x={menu().x} y={menu().y} label={props.messageLink!.openLabel} resolveRestore={() => menu().button} onClose={closeLinkMenu}>

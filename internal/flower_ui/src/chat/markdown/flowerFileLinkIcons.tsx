@@ -2,11 +2,7 @@ import { FileItemIcon, resolveFileItemIcon } from '@floegence/floe-webapp-core/f
 import { createUniqueId } from 'solid-js';
 import { render } from 'solid-js/web';
 
-function localPath(href: string): string | undefined {
-  if (/^(?:[#?]|\/\/|[a-z][a-z\d+.-]*:)|[\\\p{Cc}]/iu.test(href)) return undefined;
-  const path = href.split(/[?#]/, 1)[0];
-  try { return decodeURIComponent(path); } catch { return undefined; }
-}
+import { resolveFileLinkTarget } from '../../preview/fileLinkTarget';
 
 export function createFlowerFileLinkIcons() {
   const namespace = 'flower-file-' + createUniqueId();
@@ -16,10 +12,10 @@ export function createFlowerFileLinkIcons() {
   return {
     definitions,
     prefix(href: string): string {
-      const path = localPath(href);
+      const path = resolveFileLinkTarget(href, '/')?.path;
       if (!path) return '';
-      const folder = path.endsWith('/');
-      const name = path.replace(/\/+$/, '').split('/').pop()?.replace(/:\d+(?::\d+)?$/, '');
+      const folder = href.split(/[?#]/, 1)[0].endsWith('/');
+      const name = path.split('/').pop();
       if (!name || name === '.' || name === '..') return '';
       const item = { name, type: folder ? 'folder' as const : 'file' as const };
       const artwork = resolveFileItemIcon(item);

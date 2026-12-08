@@ -13,6 +13,7 @@ import { WindowModal } from './WindowModal';
 import { useI18n } from '../i18n';
 
 export interface FilePreviewPanelProps {
+  location?: import('./FilePreviewContext').FilePreviewLocation;
   surface?: FilePreviewSurface;
   allowLocalWheel?: boolean;
   showHeader?: boolean;
@@ -89,6 +90,7 @@ export function FilePreviewPanel(props: FilePreviewPanelProps) {
             contentRef={props.contentRef}
             item={props.item}
             descriptor={props.descriptor}
+            location={props.location}
             text={props.text}
             draftText={props.draftText}
             editing={props.editing}

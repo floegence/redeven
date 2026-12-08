@@ -18,7 +18,7 @@ export function AutomationFilePreview(props: { target?: AutomationFileTarget; on
   createEffect(() => {
     const target = props.target;
     setDownloadID(undefined);
-    setSource(target ? { id: target.runID + ":" + target.path, name: target.path.split("/").at(-1) || "file", mimeType: "",
+    setSource(target ? { id: target.runID + ":" + target.path, name: target.path.split("/").at(-1) || "file", location: target.location, mimeType: "",
       load: signal => loadFlowerTaskFile(target.path, offset => readAutomationFile(target, offset, signal), signal),
       download: downloads ? () => setDownloadID(downloadAutomationFile(downloads, target)) : undefined,
     } : undefined);

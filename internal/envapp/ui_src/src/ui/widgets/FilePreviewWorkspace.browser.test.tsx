@@ -13,6 +13,11 @@ import { FilePreviewHost } from './FilePreviewHost';
 import { writeUIStorageJSON } from '../services/uiStorage';
 import { floatingWindowStorageKey } from './PersistentFloatingWindow';
 import { createFilePreviewWorkspace, type FilePreviewWorkspace } from './createFilePreviewWorkspace';
+import { FlowerMarkdownBlock } from '../../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
+import { openHtmlPreviewLink } from '../../../../../flower_ui/src/chat/markdown/flowerMarkdownMedia';
+import { markdownMediaEnUS } from '../../../../../flower_ui/src/chat/markdown/mediaCopy';
+import { createFlowerLinkedContextNavigation } from '../flower/linkedContextNavigation';
+import automationSource from '../automation/AutomationWorkspace.tsx?raw';
 const transport = vi.hoisted(() => ({ read: vi.fn(), enqueue: vi.fn(), copy: vi.fn() }));
 vi.mock('../utils/fileStreamReader', () => ({ openReadFileStreamChannel: (...args: unknown[]) => transport.read(...args) }));
 vi.mock('../utils/clipboard', () => ({ writeTextToClipboard: (...args: unknown[]) => transport.copy(...args) }));
@@ -45,6 +50,40 @@ async function openFind() {
   await expect.element(item).toBeEnabled();
   await userEvent.click(item);
 }
+
+it('opens the historical source citation at line 2232 and reuses the document for a second location', async () => {
+  const workspace = mount();
+  const path = '/workspace/AutomationWorkspace.tsx';
+  const bytes = new TextEncoder().encode(automationSource);
+  transport.read.mockImplementation(async ({ path: requested }) => {
+    expect(requested).toBe(path);
+    return { meta: { content_len: bytes.length }, channel: { reader: { readExactly: async () => bytes }, close: vi.fn(), stream: { reset: vi.fn() } } };
+  });
+  const checked: string[] = [];
+  const adapter = createFlowerLinkedContextNavigation({ openFilePreview: workspace.openPreview, checkFileReadable: async requested => {
+    checked.push(requested);
+    if (requested !== path) throw Object.assign(new Error('missing'), { code: 404 });
+  }, openFileBrowserAtPath: vi.fn(), notifyInvalidFilePath: vi.fn(), notifyInvalidDirectoryPath: vi.fn() });
+  const host = document.createElement('div'); document.body.append(host);
+  const release = render(() => <FlowerMarkdownBlock content={`[Editor](${path}:2232) [Next](${path}#L150)`} mediaEnabled copyCodeLabel="Copy" codeCopiedLabel="Copied"
+    onOpenMediaLink={(_source, href, signal) => openHtmlPreviewLink(href, '', signal, { adapter, copy: markdownMediaEnUS })} />, host);
+  const visible = (line: number) => [...document.querySelectorAll('.monaco-editor .line-numbers, [data-testid="text-preview-fallback-line-number"]')].some(node => {
+    if (node.textContent?.trim() !== String(line)) return false;
+    const rect = node.getBoundingClientRect();
+    const frame = node.closest('.monaco-editor, [data-testid="text-preview-fallback"]')!.getBoundingClientRect();
+    return rect.height > 0 && rect.top >= frame.top && rect.bottom <= frame.bottom;
+  });
+  try {
+    host.querySelector<HTMLAnchorElement>('a')!.click();
+    await expect.poll(() => visible(2232), {timeout: 15000}).toBe(true);
+    const controller = workspace.activeController();
+    host.querySelectorAll<HTMLAnchorElement>('a')[1].click();
+    await expect.poll(() => visible(150)).toBe(true);
+    expect(workspace.activeController()).toBe(controller);
+    expect(checked).toEqual([path + ':2232', path, path]);
+    expect(workspace.entries()).toHaveLength(1);
+  } finally { release(); }
+});
 
 it('keeps a fitted image still in the floating window and restores it after scrolling at actual size', async () => {
   await page.viewport(1400, 1000);

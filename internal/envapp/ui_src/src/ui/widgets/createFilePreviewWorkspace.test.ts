@@ -41,6 +41,18 @@ it('guards closing inactive dirty tabs and closes the last tab as a window', asy
   expect(workspace.entries()).toHaveLength(1); expect(workspace.open()).toBe(true);
   workspace.requestClose(); expect(workspace.entries()).toHaveLength(0); expect(workspace.open()).toBe(false);
 });
+
+it('repositions a dirty document without reloading its draft', async () => {
+  const workspace = mount();
+  await workspace.openPreview(file('a.txt'), { location: { line: 1 } });
+  const controller = workspace.activeController();
+  controller.beginEditing(); controller.updateDraft('first\nunsaved');
+  await workspace.openPreview(file('a.txt'), { location: { line: 2 } });
+  expect(workspace.activeController()).toBe(controller);
+  expect(controller.location()).toEqual({ line: 2 });
+  expect(controller.draftText()).toBe('first\nunsaved');
+  expect(read).toHaveBeenCalledOnce();
+});
 it('confirms all dirty documents atomically and retains content until window retirement', async () => {
   const workspace = mount();
   await workspace.openPreview(file('a.txt')); const a = workspace.active()!; const releaseA = workspace.retainEntry(a);

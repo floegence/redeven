@@ -59,6 +59,7 @@ export type EnvWorkbenchSurfaceActivationRequest = {
 };
 
 export type EnvWorkbenchFilePreviewActivationRequest = {
+  location?: import('../widgets/FilePreviewContext').FilePreviewLocation;
   requestId: string;
   item: FileItem;
   focus?: boolean;

@@ -3,7 +3,10 @@ import type { DownloadManager } from "../downloads/types";
 import type { FlowerSurfaceAdapter } from "../../../../../flower_ui/src";
 import { request, type Run } from "./api";
 
-export type AutomationFileTarget = { runID: string; path: string };
+import { selectFileLinkTarget, type FilePreviewLocation } from '../../../../../flower_ui/src/preview/fileLinkTarget';
+
+export type AutomationFileTarget = { runID: string; path: string; location?: FilePreviewLocation };
+export type PreviewRunFile = (path: string, location?: FilePreviewLocation) => void;
 export const readAutomationFile = (target: AutomationFileTarget, offset: number, signal: AbortSignal) =>
   request<FlowerTaskFileChunk>(`/runs/${target.runID}/file-content`, { path: target.path, offset }, signal);
 
@@ -31,7 +34,7 @@ export function automationRelativePath(run: Pick<Run, "directory" | "previous_di
 export function automationFileNavigation(
   run: () => Run,
   defaults: Pick<FlowerSurfaceAdapter, "loadMessageFile" | "openMessageFile">,
-  actions: { onPreview?: (path: string) => void; onOpenDirectory?: (path: string) => void },
+  actions: { onPreview?: PreviewRunFile; onOpenDirectory?: (path: string) => void },
 ): Pick<FlowerSurfaceAdapter, "loadMessageFile" | "openMessageFile"> {
   const { loadMessageFile, openMessageFile } = defaults;
   return {
@@ -48,13 +51,24 @@ export function automationFileNavigation(
     },
     openMessageFile: async input => {
       input.signal?.throwIfAborted();
-      const path = automationRelativePath(run(), input.path);
+      const current = run();
+      const path = automationRelativePath(current, input.path);
       if (path === undefined) {
         if (!openMessageFile) throw new Error("File preview is unavailable.");
         return openMessageFile(input);
       }
       if (input.action === "reveal" || input.kind === "directory") actions.onOpenDirectory?.(input.kind === "directory" ? path : path.split("/").slice(0, -1).join("/"));
-      else actions.onPreview?.(path);
+      else {
+        const signal = input.signal ?? new AbortController().signal;
+        const literalPath = input.literalPath && automationRelativePath(current, input.literalPath);
+        const target = await selectFileLinkTarget({path, literalPath, location: input.location}, async literal => {
+          await readAutomationFile({ runID: current.id, path: literal }, 0, signal);
+        });
+        signal.throwIfAborted();
+        if (run().id !== current.id) return;
+        if (target.location) actions.onPreview?.(target.path, target.location);
+        else actions.onPreview?.(target.path);
+      }
     },
   };
 }

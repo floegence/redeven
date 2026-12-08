@@ -606,7 +606,7 @@ export function createFlowerSideConversations(options: {
       </div>
     </Show>
     <Show when={menu()}>{entry => <FlowerContextMenu localActionsOnly x={entry().x} y={entry().y} label={copy().threadList.quotedText} resolveRestore={()=>entry().restore} onClose={restore=>{const el=entry().restore;setMenu(undefined);if(restore!==false) el.focus({preventScroll:true});}}>
-      <Show when={entry().link}>{link => <TranscriptLinkActions link={link()} close={() => { const el = entry().restore; setMenu(undefined); el.focus({preventScroll:true}); }} onError={fail}/>}</Show>
+      <Show when={entry().link}>{link => <TranscriptLinkActions link={link()} copyPathLabel={copy().threadList.copyWorkingDirectory} close={() => { const el = entry().restore; setMenu(undefined); el.focus({preventScroll:true}); }} onError={fail}/>}</Show>
       <Show when={entry().text}><button type="button" role="menuitem" class="flower-thread-menu-item" disabled={quoteLocked()} onClick={editPassage}><Pencil class="h-3.5 w-3.5"/>{copy().threadList.quoteHere}</button></Show>
       <Show when={launch?.()}>{ask => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
         const origin = entry(); setMenu(undefined);

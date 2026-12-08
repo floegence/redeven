@@ -16,6 +16,7 @@ import { FilePreviewActions } from './FilePreviewActions';
 const ThemeImportAction = lazy(() => import('../file-preview/ThemeImportAction'));
 
 export interface FilePreviewContentProps {
+  location?: import('./FilePreviewContext').FilePreviewLocation;
   /** Surface ownership for the preview shell. Window is reserved for desktop floating hosts. */
   surface?: FilePreviewSurface;
   /** Workbench passes the selected widget's ownership; ordinary windows allow local input. */

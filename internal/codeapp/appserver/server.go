@@ -29,6 +29,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai"
@@ -2666,9 +2667,22 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 	if htmlPreview {
 		ct = "text/plain; charset=utf-8"
 	}
-	if !htmlPreview && !svgPreview && !isRenderableMime(ct) {
+	textPreview := preview && !htmlPreview && !svgPreview && (!isRenderableMime(ct) || strings.EqualFold(filepath.Ext(resolvedPath), ".ts"))
+	if !textPreview && !htmlPreview && !svgPreview && !isRenderableMime(ct) {
 		http.Error(w, "unsupported file type", http.StatusUnsupportedMediaType)
 		return
+	}
+	if textPreview {
+		info, err := os.Stat(resolvedPath)
+		if err != nil {
+			status, message := fsListHTTPError(err)
+			http.Error(w, message, status)
+			return
+		}
+		if !info.Mode().IsRegular() {
+			http.Error(w, "not a regular file", http.StatusConflict)
+			return
+		}
 	}
 
 	f, err := os.Open(resolvedPath)
@@ -2687,6 +2701,28 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 	}
 	if st.IsDir() {
 		http.Error(w, "not a file", http.StatusConflict)
+		return
+	}
+	if textPreview {
+		const maxTextBytes = 2 << 20
+		if !st.Mode().IsRegular() || st.Size() > maxTextBytes {
+			http.Error(w, "text preview unavailable", http.StatusRequestEntityTooLarge)
+			return
+		}
+		data, err := io.ReadAll(io.LimitReader(f, maxTextBytes+1))
+		if err != nil {
+			http.Error(w, "preview read failed", http.StatusInternalServerError)
+			return
+		}
+		if len(data) > maxTextBytes || !utf8.Valid(data) || bytes.IndexFunc(data, func(char rune) bool { return char < ' ' && char != '\t' && char != '\r' && char != '\n' }) >= 0 {
+			http.Error(w, "unsupported text preview", http.StatusUnsupportedMediaType)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+		http.ServeContent(w, r, filepath.Base(resolvedPath), st.ModTime(), bytes.NewReader(data))
 		return
 	}
 	if htmlPreview && st.Size() > htmlFilePreviewMaxBytes {

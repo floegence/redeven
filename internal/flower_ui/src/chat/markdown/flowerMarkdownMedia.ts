@@ -4,23 +4,12 @@ import type { ResolvedMarkdownMedia } from '@floegence/floe-webapp-core/chat';
 import type { FlowerMarkdownMediaCopy } from './mediaCopy';
 import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
 
-export function flowerMarkdownFilePath(source: string, workingDirectory: string): string | undefined {
-  if (!source || [...source].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 || char === '\\') || source.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(source)) return undefined;
-  if (source.startsWith('#')) return undefined;
-  const path = source.startsWith('/') ? source : workingDirectory.startsWith('/') ? `${workingDirectory}/${source}` : '';
-  if (!path) return undefined;
-  // Only normalize path segments here. The Runtime remains the filesystem authority.
-  const parts: string[] = [];
-  for (const part of path.split('/')) {
-    if (part === '..') parts.pop();
-    else if (part && part !== '.') parts.push(part);
-  }
-  return `/${parts.join('/')}`;
-}
+import { resolveFileLinkTarget } from '../../preview/fileLinkTarget';
+export { flowerMarkdownFilePath } from '../../preview/fileLinkTarget';
 
 export function htmlPreviewSourceDirectory(source: MarkdownMediaSource, workingDirectory: string): string {
   if (source.html !== undefined) return workingDirectory;
-  const path = flowerMarkdownFilePath(source.src ?? '', workingDirectory);
+  const path = resolveFileLinkTarget(source.src ?? '', workingDirectory)?.path;
   return path ? path.slice(0, path.lastIndexOf('/')) || '/' : '';
 }
 
@@ -47,13 +36,11 @@ export async function openHtmlPreviewLink(
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) throw new Error(context.copy.unsupportedLink);
   if (raw.startsWith('//') || raw.startsWith('#')) throw new Error(context.copy.invalidLink);
   if (!raw.startsWith('/') && !directory.startsWith('/')) throw new Error(context.copy.relativePathUnavailable);
-  let decoded: string;
-  try { decoded = decodeURIComponent(raw); } catch { throw new Error(context.copy.invalidLink); }
-  const path = flowerMarkdownFilePath(decoded, directory);
-  if (!path) throw new Error(context.copy.invalidLink);
+  const target = resolveFileLinkTarget(raw, directory);
+  if (!target) throw new Error(context.copy.invalidLink);
   if (!context.adapter.openMessageFile) throw new Error(context.copy.linkUnavailable);
   signal.throwIfAborted();
-  await context.adapter.openMessageFile({ path, action: 'preview', signal });
+  await context.adapter.openMessageFile({ ...target, action: 'preview', signal });
 }
 
 export async function resolveFlowerMarkdownMedia(
@@ -74,7 +61,7 @@ export async function resolveFlowerMarkdownMedia(
   } else if ((/^media:v1:[a-f0-9]{64}$/u.test(source.src ?? '') || /^image:\/\/[a-f0-9]{64}\/(png|jpeg|webp)$/u.test(source.src ?? '')) && source.kind === 'image' && context.adapter.loadToolImage) {
     blob = await context.adapter.loadToolImage({ thread_id: context.threadID, ...(context.itemID && { item_id: context.itemID }), resource_ref: source.src!, signal });
   } else {
-    const path = flowerMarkdownFilePath(source.src ?? '', context.workingDirectory);
+    const path = resolveFileLinkTarget(source.src ?? '', context.workingDirectory)?.path;
     if (!path || !context.adapter.loadMessageFile) throw new Error('Media source is unavailable');
     const open = context.adapter.openMessageFile;
     const tooLarge = () => new MarkdownPreviewUnavailable(context.copy.htmlTooLarge, open ? {
