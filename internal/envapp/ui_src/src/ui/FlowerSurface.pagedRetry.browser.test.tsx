@@ -103,7 +103,8 @@ it.each([
       await expect.poll(() => retry() === null).toBe(true);
       await paint(); await paint(); notify();
     }
-    await expect.poll(() => !!root.querySelector('[data-flower-turn-header="retry"]')).toBe(true);
+    await expect.poll(() => root.querySelector<HTMLElement>('[data-flower-reading-node][data-flower-turn-id="retry"]')?.hidden).toBe(true);
+    expect(root.querySelector('[data-flower-turn-header="retry"]')).toBeNull();
     const text = 'First reply from the new run.';
     const firstOutput = { ...current, view_version: 3, run_progress: { phase: 'streaming' as const }, items: [
       { id: 'first-output', kind: 'assistant' as const, ordinal: 24, turn_id: 'retry', run_id: 'run-retry', live: true, text },
