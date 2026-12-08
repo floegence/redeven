@@ -53,6 +53,7 @@ export type SideConversationAdapter = Readonly<{
   start(parent: string, turn: FrozenSideTurn, staging?: FlowerAttachmentStagingScope): Promise<SideTurnReceipt>;
   send(parent: string, child: string, input: SideFollowUp, staging?: FlowerAttachmentStagingScope): Promise<void>;
   stop(parent: string, child: string, input: FlowerStopThreadInput): Promise<void>;
+  resume?(parent: string, child: string, input: Parameters<NonNullable<FlowerSurfaceAdapter['resumeThread']>>[1]): Promise<void>;
   retryReply?(parent: string, child: string, turn: string, run: string): Promise<void>;
   turnError?(parent: string, child: string, turn: string, run: string, signal: AbortSignal): Promise<FlowerThreadSnapshot['error'] | null>;
   remove(parent: string, child: string): Promise<void>;
@@ -128,6 +129,7 @@ export function sideConversationAdapter(
       if (ack.client_request_id !== input.client_request_id || ack.thread_id !== child) throw new Error('Unexpected side turn receipt.');
     },
     async stop(parent, child, input) { await request('POST', childPath(parent, child) + '/cancel', input); },
+    async resume(parent, child, input) { await request('POST', childPath(parent, child) + '/resume', input); },
     async retryReply(parent, child, turn, run) {
       await request('POST', childPath(parent, child) + '/retry', {turn_id:turn, run_id:run});
     },

@@ -23,7 +23,7 @@ it('keeps side operations bound to exact parent and child paths', () => {
     for (const candidate of ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'] as const) expect(runtimeFlowerMethodAllowed(path, candidate)).toBe(candidate === method);
   }
   const deletion = side + '/deletion';
-  for (const action of ['reading-page', 'reading-locate', 'reading-details', 'reading-controls', 'retry']) {
+  for (const action of ['reading-page', 'reading-locate', 'reading-details', 'reading-controls', 'retry', 'resume']) {
     const path = `${side}/child/${action}`;
     expect(runtimeFlowerPath(path)).toBe(path);
     expect(runtimeFlowerMethodAllowed(path, 'POST')).toBe(true);

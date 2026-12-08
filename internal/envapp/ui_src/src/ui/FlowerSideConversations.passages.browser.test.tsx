@@ -268,6 +268,57 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   return root;
 }
 
+it('resumes only the displayed private execution from its empty composer', async () => {
+  await page.viewport(1400, 850);
+  const parent = thread({thread_id: 'parent', persistent_side_threads: 'create', status: 'canceled', settings_revision: 31});
+  const child = thread({thread_id: 'private-stopped', status: 'canceled', settings_revision: 17});
+  const current = {activity: 'idle', can_resume: true, last_outcome: 'cancelled', turn_id: 'turn', run_id: 'run'} as const;
+  const history = publishedTranscript(child, [], 0, {current});
+  const release = deferred<void>();
+  const resume = vi.fn(() => release.promise), send = vi.fn(), resumeParent = vi.fn();
+  const side: SideConversationAdapter = {resume, send, reading: reader, list: async () => ({threads: [child]}),
+    open: (_parent, id, request, signal) => history.loadHistory(id, request, signal),
+    async *connect(_parent, _child, signal) {
+      yield {schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'private'};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
+    }, start: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
+  const host = {...adapter(), ...publishedTranscript(parent, [], 0, {current}),
+    listThreads: async () => [parent], resumeThread: resumeParent, sideConversations: side};
+  const root = document.createElement('div'); root.style.height = '100vh'; document.body.append(root);
+  const dispose = render(() => <TestFlowerSurface adapter={host} copy={labels} notify={vi.fn()}
+    focusThreadRequest={{request_id: 'open', thread_id: parent.thread_id}} />, root);
+  onTestFinished(() => { dispose(); root.remove(); });
+  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await userEvent.click(root.querySelector('.flower-side-trigger')!);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  const primary = () => root.querySelector<HTMLButtonElement>('.flower-side-compose [data-flower-primary-action]');
+  await expect.poll(() => primary()?.dataset.flowerPrimaryAction).toBe('resume');
+  const input = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  expect(primary()!.getAttribute('aria-label')).toBe(labels.chat.resumeTask);
+  const parentButton = root.querySelector<HTMLButtonElement>('.flower-chat-bottom-dock [data-flower-primary-action="resume"]')!;
+  expect(primary()!.className).toBe(parentButton.className);
+  expect(primary()!.querySelector('svg')?.innerHTML).toBe(parentButton.querySelector('svg')?.innerHTML);
+  input.focus(); await userEvent.keyboard('{Enter}');
+  expect(resume).not.toHaveBeenCalled();
+  primary()!.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+  for (const text of [' ', 'New instruction']) {
+    input.value = text; input.dispatchEvent(new Event('input', {bubbles: true}));
+    expect(primary()?.dataset.flowerPrimaryAction).toBe('send');
+    expect(primary()?.disabled).toBe(!text.trim());
+  }
+  primary()!.click();
+  expect(send).not.toHaveBeenCalled(); expect(resume).not.toHaveBeenCalled();
+  input.value = ''; input.dispatchEvent(new Event('input', {bubbles: true}));
+  primary()!.focus(); await userEvent.keyboard('{Enter}'); primary()!.click();
+  expect(primary()!.disabled).toBe(true);
+  expect(resume).toHaveBeenCalledExactlyOnceWith('parent', child.thread_id,
+    {turn_id: 'turn', run_id: 'run', expected_settings_revision: 17});
+  expect(resumeParent).not.toHaveBeenCalled();
+  expect(parentButton.disabled).toBe(false);
+  release.resolve();
+});
+
 it.each([true, false])('places live private tool calls and thinking inside their turn (published: %s)', async hasPublishedTurn => {
   const child = thread({thread_id: 'private-process', messages: []});
   const process: ReadingNode = {key: {kind: 'process', id: 'turn'}, turn_id: 'turn', run_id: 'run', revision: 1, created_at: new Date(1).toISOString()};

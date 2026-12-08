@@ -96,7 +96,8 @@ import { Dynamic } from 'solid-js/web';
 import { For, Match, Show, Suspense, Switch, useContext, batch, createComputed, createEffect, createMemo, createResource, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
 import { cn, useMobileLayout, useResizeObserver, createRetainedContent } from '@floegence/floe-webapp-core';
 import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
-import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Play, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
+import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
+import { composerAction, FlowerComposerActions, threadExecutionBlocksRecovery, type ComposerAction } from './composer/FlowerComposerActions';
 import { createInputHistoryController, MarkdownMedia, type InputHistoryEntry, type MarkdownMediaProps } from '@floegence/floe-webapp-core/chat';
 import { flowerInputHistoryEntries, flowerLatestUserMessageID } from './composer/flowerInputHistory';
 
@@ -9661,9 +9662,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const threadRecoveryBlocked = (thread: FlowerThreadSnapshot | null | undefined, ownsPreflight = false) =>
     !thread || !settingsReady() || props.adapter.canMutate === false
     || (!thread.parent_thread_id && Boolean(trimString(thread.read_only_reason)))
-    || thread.error?.code === 'floret_effect_outcome_unknown'
-    || Boolean(thread.active_run_id || thread.input_request || thread.approval_pending || thread.queued_turn_count)
-    || ['running', 'waiting_approval', 'waiting_user'].includes(thread.status)
+    || threadExecutionBlocksRecovery(thread)
     || transportOutbox().forThread(thread.thread_id).some(entry => !entry.terminalError && entry.delivery !== 'accepted')
     || (!ownsPreflight && compactionRecoveryPending(thread));
   const latestCompactionRecovery = (thread: FlowerThreadSnapshot | null | undefined) => {
@@ -11289,22 +11288,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const command = composerSlashCommand();
     return command.kind === 'intent' || command.kind === 'suggest';
   });
-  const composerPrimaryActionIsStop = createMemo(() => (
-    !goalCommand() && (longTextPreparing()
-    || (Boolean(selectedThreadID()) && selectedThreadCanStop() && !composerTextOverLimit() && !composerChatDraftHasRawText() && !composerHasAttachments() && !composerHasReferences()))
-  ));
-  type ComposerPrimaryAction = 'send' | 'stop' | 'resume' | 'compact' | 'goal' | 'cancel_long_text';
-  const composerPrimaryActionKind = createMemo<ComposerPrimaryAction>(() => (
-    longTextPreparing()
-      ? 'cancel_long_text'
-      : composerPrimaryActionIsStop()
-      ? 'stop'
-      : composerPrimaryActionIsCommand()
-      ? (composerSlashCommand().kind === 'intent' && 'command' in composerSlashCommand() && (composerSlashCommand() as { command: string }).command === '/goal' || composerSlashCommand().kind === 'suggest' && composerCommandSuggested() === '/goal' ? 'goal' : 'compact')
-      : resumeTarget() ? 'resume' : 'send'
-  ));
-  const composerPrimaryActionIcon = createMemo(() => composerPrimaryActionKind() === 'resume' ? Play : composerPrimaryActionIsStop() ? FlowerStopIcon : composerPrimaryActionIsCommand() ? Clock : ArrowUp);
-  const composerPrimaryActionLabel = createMemo(() => resumingThreads().has(selectedThreadID()) ? copy().chat.resumingTask : composerPrimaryActionKind() === 'resume' ? copy().chat.resumeTask : composerPrimaryActionIsStop() ? selectedThreadStopLabel() : composerSendPreparing() ? copy().chat.preparingSend : selectedComposerPendingSend() ? copy().chat.pendingSending : composerPrimaryActionIsCommand() ? (goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext) : copy().chat.send);
+  const composerPrimaryActionKind = createMemo(() => {
+    const slash = composerSlashCommand();
+    const command = slash.kind === 'intent' ? slash.command : composerCommandSuggested();
+    return composerAction({
+      occupied: composerChatDraftHasRawText() || composerHasAttachments() || composerHasReferences(),
+      canStop: !!selectedThreadID() && selectedThreadCanStop() && !composerTextOverLimit() && !goalCommand(),
+      canResume: !!resumeTarget(), preparingLongText: longTextPreparing(),
+      command: composerPrimaryActionIsCommand() ? (command === '/goal' ? 'goal' : 'compact') : undefined,
+    });
+  });
+  const composerPrimaryActionIsStop = () => ['stop', 'cancel_long_text'].includes(composerPrimaryActionKind());
   const composerPrimaryActionDisabled = createMemo(() => {
     if (awaitingAcceptedInputView() && !composerPrimaryActionIsStop()) return true;
     if (resumingThreads().has(selectedThreadID())) return true;
@@ -11344,23 +11338,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || composerSlashCommand().kind !== 'none') return false;
     return !composerPrimaryActionDisabled() || Boolean(hasVisibleFlowerText(fallbackPrompt ?? '') && selectedThreadID());
   };
-  const composerPrimaryActionLoading = createMemo(() => resumingThreads().has(selectedThreadID()) || selectedThreadStopPending() || (!composerPrimaryActionIsStop() && (composerSendPreparing() || Boolean(selectedComposerPendingSend()))));
 
-  let capturedComposerPrimaryAction: ComposerPrimaryAction | undefined;
-  let capturedResumeTarget: ResumeTarget | undefined;
-  const captureComposerPrimaryAction = () => {
-    capturedComposerPrimaryAction = composerPrimaryActionKind();
-    capturedResumeTarget = capturedComposerPrimaryAction === 'resume' ? resumeTarget() : undefined;
+  const composerActionTarget = (action: ComposerAction) => {
+    if (action === 'resume') return JSON.stringify(resumeTarget());
+    if (action === 'stop') {
+      const thread = selectedThread();
+      return JSON.stringify([selectedThreadID(), thread?.current_execution?.turn_id, thread?.current_execution?.run_id, thread?.stop_scope]);
+    }
+    return currentComposerSessionKey();
   };
-  const executeComposerPrimaryAction = (event: MouseEvent) => {
-    const renderedAction = (event.currentTarget as HTMLElement).dataset.flowerPrimaryAction as ComposerPrimaryAction | undefined;
-    const action = capturedComposerPrimaryAction ?? renderedAction ?? composerPrimaryActionKind();
-    const target = capturedComposerPrimaryAction ? capturedResumeTarget : resumeTarget();
-    capturedComposerPrimaryAction = undefined;
-    capturedResumeTarget = undefined;
+  const executeComposerPrimaryAction = (action: ComposerAction) => {
     switch (action) {
       case 'resume':
-        void resumeConversation(target);
+        void resumeConversation(resumeTarget());
         return;
       case 'cancel_long_text':
         cancelActiveLongTextSubmission?.();
@@ -16342,32 +16332,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           />
                         )}
                       </Show>
-                      <Show when={selectedThreadCanStop() && !composerPrimaryActionIsStop()}>
-                        <Button
-                          variant="secondary"
-                          icon={FlowerStopIcon}
-                          size="icon"
-                          class="flower-composer-stop flower-composer-stop-inline rounded-full"
-                          aria-label={selectedThreadStopLabel()}
-                          title={selectedThreadStopLabel()}
-                          disabled={selectedThreadStopPending()}
-                          loading={selectedThreadStopPending()}
-                          onClick={() => void stopSelectedThreadFromComposer()}
-                        />
-                      </Show>
-                      <Button
-                        variant="primary"
-                        icon={composerPrimaryActionIcon()}
-                        size="icon"
-                        class="flower-composer-submit rounded-full"
-                        aria-label={composerPrimaryActionLabel()}
-                        title={composerPrimaryActionLabel()}
-                        disabled={composerPrimaryActionDisabled()}
-                        loading={composerPrimaryActionLoading()}
-                        data-flower-primary-action={composerPrimaryActionKind()}
-                        onPointerDown={captureComposerPrimaryAction}
-                        onClick={executeComposerPrimaryAction}
-                      />
+                      <FlowerComposerActions action={composerPrimaryActionKind()} chat={copy().chat} disabled={composerPrimaryActionDisabled()}
+                        sending={!!selectedComposerPendingSend()} preparingSend={composerSendPreparing()} resuming={resumingThreads().has(selectedThreadID())}
+                        commandLabel={goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext}
+                        canStop={selectedThreadCanStop()} stopLabel={selectedThreadStopLabel()} stopping={selectedThreadStopPending()}
+                        target={composerActionTarget} activate={executeComposerPrimaryAction} />
                     </div>
                 </FlowerComposerFooter>
                   </Match>

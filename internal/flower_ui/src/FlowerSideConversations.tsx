@@ -1,10 +1,11 @@
-import { FlowerStopIcon } from './icons/FlowerStopIcon';
+import { composerAction, FlowerComposerActions, threadExecutionBlocksRecovery, type ComposerAction } from './composer/FlowerComposerActions';
+import { withFlowerRequestDeadline } from './requestDeadline';
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { flowerRunProgress } from './flowerLiveProgress';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
-import { ArrowUp, Check, ChevronLeft, Copy, ExternalLink, FileText, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { Check, ChevronLeft, Copy, ExternalLink, FileText, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
 import { fmtFlowerShortTime } from './threads/FlowerThreadList';
 import { flowerInteractionTime } from './threads/threadListModel';
@@ -276,7 +277,7 @@ export function createFlowerSideConversations(options: {
     const key = draftKey(p), authoring = draftFor(p), previous = submissions.get(key);
     if (retry ? !previous || (!previous.first && !previous.next) : !!previous) return;
     const d = previous ?? {...authoring};
-    if (!hasQuestion(d) || d.busy || d.changed || incoming() || editor() || (p.child && !d.next && quoteLocked())) return;
+    if (!hasQuestion(d) || d.busy || d.changed || resuming() || stopPending() || incoming() || editor() || (p.child && !d.next && quoteLocked())) return;
     if (!previous) {
       const session = coordinator.open(key), snapshot = session.snapshot();
       session.mutate(value => ({ ...value, ...consumeFlowerComposerInput(session, {text:d.question, revision:snapshot.text_revision, references:d.quotes}) }));
@@ -415,7 +416,7 @@ export function createFlowerSideConversations(options: {
     return {place: p, child: p.child, turn: view.turn_id, run: view.run_id};
   });
   const [stopping, setStopping] = createSignal<ReturnType<typeof stopTarget>>();
-  const primaryStop = () => !!stopTarget() && !draft()?.question && !hasQuestion(draft());
+  const stopPending = () => !!stopping() && stopping()?.place === place();
   const stop = async (target: NonNullable<ReturnType<typeof stopTarget>>) => {
     const api = options.adapter().sideConversations;
     if (!api || target !== stopTarget() || stopping() === target) return;
@@ -426,6 +427,52 @@ export function createFlowerSideConversations(options: {
     } catch (e) { if (target === stopTarget()) fail(e); }
     finally { if (stopping() === target) setStopping(undefined); }
   };
+  const occupied = () => Boolean(draft()?.question || hasQuestion(draft()));
+  const resumeTarget = createMemo(() => {
+    const p = place(), view = detail(), api = options.adapter().sideConversations;
+    if (!p?.child || !current(p) || !api?.resume || !view || quoteLocked() || stopPending()
+      || submission() || draft()?.next || draft()?.changed || incoming() || editor() || occupied()) return;
+    const {thread, current: execution} = view;
+    const revision = thread.settings_revision;
+    if (thread.thread_id !== p.child || execution.thread_id !== p.child || execution.activity !== 'idle'
+      || !execution.can_resume || !execution.turn_id || !execution.run_id || thread.read_only_reason
+      || threadExecutionBlocksRecovery(thread) || revision == null || !Number.isSafeInteger(revision) || revision < 0) return;
+    return {place: p, child: p.child, observation: view.observation, input: {
+      turn_id: execution.turn_id, run_id: execution.run_id, expected_settings_revision: revision,
+    }};
+  });
+  const [resumingChildren, setResumingChildren] = createSignal<ReadonlySet<string>>(new Set());
+  const resuming = () => resumingChildren().has(place()?.child ?? '');
+  const resume = async () => {
+    const target = resumeTarget(), api = options.adapter().sideConversations;
+    if (!target || !api?.resume || resuming()) return;
+    setResumingChildren(previous => new Set(previous).add(target.child));
+    try {
+      await withFlowerRequestDeadline(() => api.resume!(target.place.parent, target.child, target.input), copy().chat.syncTimeout);
+      if (current(target.place)) refreshAll();
+    } catch (error) {
+      if (current(target.place)) fail(error);
+    } finally {
+      setResumingChildren(previous => { const next = new Set(previous); next.delete(target.child); return next; });
+    }
+  };
+  const primaryAction = () => composerAction({occupied: occupied(), canStop: !!stopTarget(), canResume: !!resumeTarget()});
+  const actionTarget = (action: ComposerAction) => {
+    if (action === 'resume') {
+      const target = resumeTarget();
+      return target && JSON.stringify([target.place, target.observation, target.input]);
+    }
+    return action === 'stop' ? stopTarget() : place();
+  };
+  const activateAction = (action: ComposerAction) => {
+    if (action === 'resume') return void resume();
+    const target = stopTarget();
+    if (action === 'stop') { if (target) void stop(target); return; }
+    if (action === 'send') void submit();
+  };
+  const sending = () => Boolean(submission() || draft()?.busy);
+  const sendDisabled = () => !hasQuestion(draft()) || sending() || !!draft()?.changed || !!incoming()
+    || (place()?.child ? quoteLocked() : !options.canCreate()) || options.adapter().canMutate === false;
   const replyFailure = (error: NonNullable<FlowerThreadSnapshot['error']>) => {
     const p = place(), api = options.adapter().sideConversations, execution = detail()?.current;
     if (!p?.child || !execution?.turn_id || !execution.run_id || !api) return <p role="alert">{options.presentRunError?.(error) || error.message}</p>;
@@ -535,20 +582,22 @@ export function createFlowerSideConversations(options: {
         <FlowerComposerTextarea bindEditor={el => {
           textarea = el;
           onCleanup(() => { if (textarea === el) textarea = undefined; });
-        }} rows={1} placeholder={place()?.child ? copy().chat.composerPlaceholder(composerQueueShortcut()) : copy().chat.placeholder}
+        }} rows={1} placeholder={resumeTarget() ? copy().chat.resumePlaceholder : place()?.child ? copy().chat.composerPlaceholder(composerQueueShortcut()) : copy().chat.placeholder}
           aria-label={copy().chat.placeholder} readOnly={editLocked()} value={draft()?.question || ''}
           onInput={e => {const d=draft();if(d && !editLocked()){d.question=e.currentTarget.value; changed();}}}
-          onEditorKeyDown={event => submitComposerOnEnter(event, mode => void submit(false, mode))} />
+          onEditorKeyDown={event => submitComposerOnEnter(event, mode => {
+            if (primaryAction() === 'stop') activateAction('stop');
+            else if (primaryAction() === 'send') void submit(false, mode);
+          })} />
         </FlowerComposerEntry>
         <FlowerComposerFooter><div class="flower-model-stack"><Show when={options.adapter().sideConversations?.attachments && options.adapter().canMutate !== false}>
           <input type="file" multiple hidden ref={el => fileInput = el} onChange={e => {const d=draft(); if (d && !editLocked()) {d.files=[...d.files,...Array.from(e.currentTarget.files ?? [])]; changed();} e.currentTarget.value='';}}/>
           <button type="button" class="flower-composer-attachment-button" aria-label={copy().attachments.add} title={copy().attachments.add} disabled={editLocked()} onClick={() => fileInput?.click()}><Plus aria-hidden="true"/></button>
         </Show></div><div class="flower-side-compose-actions flower-composer-actions">
-          <Show when={stopTarget()} keyed>{target => <Button size="icon" variant={primaryStop() ? 'primary' : 'secondary'}
-            class={primaryStop() ? 'flower-composer-submit rounded-full' : 'flower-composer-stop flower-composer-stop-inline rounded-full'}
-            icon={FlowerStopIcon} aria-label={copy().chat.stop} title={copy().chat.stop} data-flower-primary-action={primaryStop() ? 'stop' : undefined}
-            disabled={stopping() === target} loading={stopping() === target} onClick={() => void stop(target)} />}</Show>
-          <Show when={!primaryStop()}><Button size="icon" class="flower-composer-submit rounded-full" variant="primary" icon={ArrowUp} aria-label={copy().chat.send} title={copy().chat.send} disabled={!hasQuestion(draft()) || !!submission() || draft()?.busy || !!draft()?.changed || !!incoming() || (place()?.child ? quoteLocked() : !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}/></Show></div></FlowerComposerFooter>
+          <FlowerComposerActions action={primaryAction()} chat={copy().chat} sending={sending()} resuming={resuming()}
+            disabled={stopPending() || resuming() || (primaryAction() === 'send' && sendDisabled())}
+            canStop={!!stopTarget()} stopLabel={copy().chat.stop} stopping={stopPending()}
+            target={actionTarget} activate={activateAction} /></div></FlowerComposerFooter>
         </div>
       </div>
     </Show>

@@ -447,7 +447,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	}
 	stop := func(path, channel, turn, run string, want int) string {
 		t.Helper()
-		body, err := json.Marshal(ai.StopThreadRequest{ExpectedTurnID: turn, ExpectedRunID: run, ClientRequestID: "stop-followup"})
+		body, err := json.Marshal(ai.StopThreadRequest{ExpectedTurnID: turn, ExpectedRunID: run, ClientRequestID: "stop-" + run})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -474,6 +474,50 @@ func TestServerSideTurnParentScope(t *testing.T) {
 		t.Fatal("provider request survived exact stop")
 	}
 	stop(child, "rw", next.Data.TurnID, next.Data.RunID, 200)
+	type execution struct {
+		TurnID    string `json:"turn_id"`
+		RunID     string `json:"run_id"`
+		CanResume bool   `json:"can_resume"`
+	}
+	readExecution := func(path string) (execution, int64) {
+		t.Helper()
+		var view struct {
+			Data struct {
+				Thread struct {
+					SettingsRevision int64 `json:"settings_revision"`
+				}
+				Current execution
+			}
+		}
+		if err := json.Unmarshal([]byte(call("POST", path+"/history", "ro", `{}`, 200)), &view); err != nil {
+			t.Fatal(err)
+		}
+		return view.Data.Current, view.Data.Thread.SettingsRevision
+	}
+	stopped, revision := readExecution(child)
+	if !stopped.CanResume || stopped.TurnID != string(next.Data.TurnID) || stopped.RunID != string(next.Data.RunID) || revision <= 0 {
+		t.Fatalf("missing stopped child target: %+v revision=%d", stopped, revision)
+	}
+	body := func(rev int64) string {
+		return fmt.Sprintf(`{"turn_id":%q,"run_id":%q,"expected_settings_revision":%d}`, stopped.TurnID, stopped.RunID, rev)
+	}
+	parentBefore, _ := readExecution(parent.ThreadID)
+	call("POST", child+"/resume", "ro", body(revision), 403)
+	call("POST", child+"/resume", "otheruser", body(revision), 404)
+	call("POST", other.ThreadID+"/side/"+ack.ChildID+"/resume", "rw", body(revision), 404)
+	call("POST", child+"/resume", "rw", body(revision-1), 409)
+	call("POST", child+"/resume", "rw", body(revision), 200)
+	select {
+	case <-followEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("resumed child did not reach the provider")
+	}
+	resumed, _ := readExecution(child)
+	parentAfter, _ := readExecution(parent.ThreadID)
+	if resumed.RunID == "" || resumed.RunID == stopped.RunID || parentAfter != parentBefore {
+		t.Fatalf("unexpected resume destination: child=%+v parent=%+v", resumed, parentAfter)
+	}
+	stop(child, "rw", resumed.TurnID, resumed.RunID, 200)
 	for _, path := range []string{child, parent.ThreadID, siblingPath} {
 		history := call("POST", path+"/history", "ro", `{}`, 200)
 		if strings.Contains(history, "child-quote-738b") != (path == child) {

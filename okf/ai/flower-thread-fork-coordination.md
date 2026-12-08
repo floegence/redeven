@@ -33,7 +33,7 @@ RPC: scoped list/bounded open need Read. Start/send/stop/delete need full access
 
 `GET threads/{parent}/side/{child}/stream` checks membership under family lock. Return child summary and viewer watermark. Bind `reading_tail` to observer revision. Reauthorize page/locate/details/body and activity structure/value/field reads against the same parent and child. Published tool details pin the reading generation and row revision. Controls require live writes. Parent lease bounds observation. Removal retires observer and queue. Reauthorize on reconnect. Desktop binds environment/start time.
 
-The private reply details dialog reads the retained failure for its exact turn and run through the scoped `turn-error` route. A full-access `POST` to the scoped `retry` route pins those two IDs before the ordinary failed-turn retry checks execution authority and submits the retry. Receipt recovery and model-reply retry have distinct targets.
+The private reply details dialog reads its retained failure through scoped `turn-error`. Full-access `POST retry` pins the failed turn and run. `POST resume` requires the same membership and full access. The composer supplies the observed child’s turn, run and settings revision to ordinary execution recovery. An uncertain send retries its frozen receipt.
 
 ## Deletion
 
