@@ -41,7 +41,8 @@ export async function freezeSideTurn(parent: string, input: SideFirstInput): Pro
 }
 
 export type SideConversationAdapter = Readonly<{
-  reading(parent: string, child: string): FlowerReadingTransport & Required<Pick<FlowerSurfaceAdapter, 'loadHistoryBody'>>;
+  reading(parent: string, child: string): FlowerReadingTransport & Required<Pick<FlowerSurfaceAdapter, 'loadHistoryBody'>>
+    & Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityValue' | 'loadActivityField'>;
   attachments?: SideAttachmentHost;
   connect?(parent: string, child: string, signal: AbortSignal): AsyncIterable<FlowerLiveStreamEnvelope>;
   reviewDeletion(parent: string): Promise<{ count: number; scope: string }>;
@@ -87,6 +88,9 @@ export function sideConversationAdapter(
         details: (id, input, signal) => post(id, 'reading-details', input, signal),
         controls: (id, cursor, signal) => post(id, 'reading-controls', cursor, signal),
         loadHistoryBody: (id, input, signal) => post(id, 'history-body', input, signal),
+        loadActivityStructure: (id, input, signal) => post(id, 'activity-structure', input, signal),
+        loadActivityValue: (id, input, signal) => post(id, 'activity-value', input, signal),
+        loadActivityField: (id, input, signal) => post(id, 'activity-field', input, signal),
       };
     },
     ...(stream ? {connect: (parent: string, child: string, signal: AbortSignal) => stream(childPath(parent, child) + '/stream', signal)} : {}),

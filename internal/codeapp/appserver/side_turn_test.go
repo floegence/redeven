@@ -209,7 +209,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	if out := call("POST", child+"/reading-page", "ro", rootPage, 200); !strings.Contains(out, ack.ChildID) || !strings.Contains(out, `"id":"`+firstItemID+`"`) || !strings.Contains(out, question) || strings.Contains(out, parentText) {
 		t.Fatal("published side page is not the child's direct history", out)
 	}
-	for _, action := range []string{"reading-page", "reading-locate", "reading-details"} {
+	for _, action := range []string{"reading-page", "reading-locate", "reading-details", "activity-structure", "activity-field", "activity-value"} {
 		call("POST", child+"/"+action, "ro", `{"thread_id":"override"}`, 400)
 		call("POST", other.ThreadID+"/side/"+ack.ChildID+"/"+action, "ro", `{}`, 404)
 		call("POST", child+"/"+action, "otheruser", `{}`, 404)

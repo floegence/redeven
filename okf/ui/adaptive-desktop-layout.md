@@ -25,6 +25,8 @@ The parent’s [conversation status card](flower-thread-sidebar.md#conversation-
 
 The side header divider aligns with the parent’s. Wide panes reveal at their reading width as the parent makes room. Their leading separator supports dragging and arrow keys, with a local width preference independent of the conversation directory. Available space limits the displayed width. Narrow panes occupy the full region and preserve the wide preference. Reduced motion opens either layout immediately.
 
+The private transcript shares the main conversation’s thinking disclosure, tool groups and tool rows. Opening a group shows its headings. Opening a tool reads its versioned details in the selected child. The child’s observed run drives the progress indicator above its composer. Stop is the primary action for an empty draft and sits beside Send when the user adds content.
+
 ### Temporary desktop navigation
 Shell, Flower conversations, Files/Git navigation, and Terminal sessions measure their own shared navigation/content region. When that region cannot fit the current sidebar width plus 480 CSS pixels of main content, the sidebar becomes a transient left side drawer.
 

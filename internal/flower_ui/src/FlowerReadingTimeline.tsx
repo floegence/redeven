@@ -19,7 +19,7 @@ type Props = Readonly<{
   scroll: FlowerScrollTailController;
   copy: FlowerSurfaceCopy['chat'];
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
-  renderToolPreview?: (preview: Accessor<ReadingToolPreview>) => JSX.Element;
+  renderToolPreview?: (preview: Accessor<ReadingToolPreview>, owner: Accessor<ReadingNode>) => JSX.Element;
   activeRows?: readonly ReadingDisplayNode[];
   mixedDraft?: boolean;
   hasDraftWork?: boolean;
@@ -312,7 +312,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
                     <Show when={canceledCount()}>{count => <span>{props.copy.turnProcess.canceledCalls(count())}</span>}</Show>
                   </span></>}><span class="flower-visually-hidden">{action()}: </span><span class="flower-tool-sequence-current">
                   <FlowerKeyedList each={preview()?.filter(tool => !headings()?.previewIDs.length || tool.status === 'running' && !headings()!.previewIDs.includes(tool.item_id)) ?? []} identity={tool => tool.item_id}>{heading =>
-                    <span class="flower-tool-sequence-preview" data-flower-sequence-preview={heading().item_id}>{props.renderToolPreview!(heading)}</span>}
+                    <span class="flower-tool-sequence-preview" data-flower-sequence-preview={heading().item_id}>{props.renderToolPreview!(heading, row)}</span>}
                   </FlowerKeyedList>
                   <For each={headings()?.previewIDs}>{id => <span class="flower-tool-sequence-preview" data-flower-sequence-preview={id}>{headings()!.heading(id)}</span>}</For>
                 </span></Show>
@@ -325,7 +325,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
           <div class="flower-turn-activity-preview flower-tool-sequence-preview">
             <Switch>
               <Match when={turnDraft()?.previewIDs.at(-1)}>{itemID => turnDraft()!.heading(itemID())}</Match>
-              <Match when={turnPreview()}>{tool => props.renderToolPreview?.(tool)}</Match>
+              <Match when={turnPreview()}>{tool => props.renderToolPreview?.(tool, row)}</Match>
               <Match when={thinkingPreview()}>{props.copy.thinkingLabel}</Match>
             </Switch>
           </div>
@@ -356,7 +356,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return <>
           <Show when={pending()}>
             <FlowerKeyedList each={props.renderToolPreview ? node().sequence_previews ?? [] : []} identity={tool => tool.item_id}>{heading =>
-              <div class="flower-tool-sequence-preview" data-flower-member-preview={heading().item_id}>{props.renderToolPreview!(heading)}</div>}
+              <div class="flower-tool-sequence-preview" data-flower-member-preview={heading().item_id}>{props.renderToolPreview!(heading, node)}</div>}
             </FlowerKeyedList>
             <Show when={(props.revision(), props.document.loading(node().key))}><span role="status" class="flower-history-gap-button">{props.copy.history.loading}</span></Show>
           </Show>

@@ -1,3 +1,6 @@
+import { FlowerStopIcon } from './icons/FlowerStopIcon';
+import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
+import { createFlowerToolHeadings, formatActivityDuration } from './flowerToolHeadings';
 import { belongsInReadingTail } from './flowerReadingTail';
 import { deepActiveElement, composedEventTarget } from '@floegence/floe-webapp-core';
 import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDirectory';
@@ -10,6 +13,7 @@ import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
 import { createFlowerReadingProcess } from './createFlowerReadingProcess';
+import { PrivateActivityScope } from './privateActivityScope';
 import { createFlowerSideConversations } from './FlowerSideConversations';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerPathPickerMenu, type FlowerPathPicker } from './composer/flowerPathPickerMenu';
@@ -89,7 +93,7 @@ import { consumeFlowerComposerInput } from './composer/consumeFlowerComposerInpu
 import { WebSearchActivity } from './WebSearchActivity';
 import type { Accessor, Component, JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { For, Match, Show, Suspense, Switch, batch, createComputed, createEffect, createMemo, createResource, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
+import { For, Match, Show, Suspense, Switch, useContext, batch, createComputed, createEffect, createMemo, createResource, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
 import { cn, useMobileLayout, useResizeObserver, createRetainedContent } from '@floegence/floe-webapp-core';
 import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
 import { AlertCircle, AlertTriangle, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, FileText, Folder, Globe, GripVertical, Link, Menu, MoreHorizontal, MonitorPointer, Pencil, Play, Plus, Refresh, Search, Send, Settings, Shield, ShieldCheck, Terminal, Trash, Unlock, Workflow, X, XCircle, Zap } from '@floegence/floe-webapp-core/icons';
@@ -145,7 +149,6 @@ import { compactionDividerDetail, readingCompactionDisplayFacts } from './chat/f
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
-import { FlowerThinkingIcon } from './icons/FlowerThinkingIcon';
 import { FlowerReplyOutcome, FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
 import { FlowerThreadStatusCard, StatusDisclosure } from './FlowerThreadStatus';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
@@ -175,7 +178,6 @@ import type {
   FlowerActivityItem,
   FlowerActivityTimelineBlock,
   FlowerToolCallPreviewBlock,
-  FlowerArgumentPreview,
   FlowerInputAnswer,
   FlowerInputRequest,
   FlowerInputRequestChoice,
@@ -211,7 +213,6 @@ import type {
   FlowerRuntimeCurrentItem,
   FlowerRuntimeCurrentView,
   FlowerAttachmentStagingScope,
-  FlowerRunProgressPhase,
   FlowerModelSourceStatus,
   FlowerSurfaceAction,
   FlowerPermissionType,
@@ -227,7 +228,6 @@ import { sameFlowerIslandRows, type FlowerConversationAction, type FlowerIslandA
 import { projectFlowerCompanionLiveTail, type FlowerCompanionProgressKind } from './flowerCompanionLiveTail';
 import {
   flowerRunProgress,
-  flowerRetrySeconds,
   type FlowerLiveProgress,
   type FlowerLiveProgressKind,
 } from './flowerLiveProgress';
@@ -549,20 +549,6 @@ function sameFlowerComposerSessionDraft(left: FlowerComposerSessionDraft, right:
     && sameFlowerReasoningSelection(left.reasoningOverride, right.reasoningOverride);
 }
 
-const FlowerStopIcon: Component<{ class?: string }> = (props) => (
-  <svg
-    class={props.class}
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  >
-    <rect x="6" y="6" width="12" height="12" rx="2.4" fill="currentColor" stroke="none" />
-  </svg>
-);
 
 export {
   projectFlowerThreadListItem,
@@ -5492,6 +5478,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
   let sideLauncher: HTMLButtonElement | undefined;
   const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError, clock: activityClockNow,
+    renderTool: row => <PrivateActivityScope.Provider value={row}>{activityRow(row.messageID, () => 0, row.timeline, row.item, row.scroll, undefined, row.node ? {
+      identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, reader: row.reader,
+    } : undefined)}</PrivateActivityScope.Provider>,
     switching: () => Boolean(sideHostVisible() && pendingThreadSelection()),
     launcher: () => sideLauncher,
     openImage: source => { captureSnapshotPreviewFocus(); setAttachmentPreview(source); } });
@@ -9955,27 +9944,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     measureTranscriptNearBottomAfterLayout();
   });
-  function modelStatusLabel(phase: FlowerRunProgressPhase): string {
-    const modelStatus = copy().chat.modelStatus;
-    const fallback = DEFAULT_FLOWER_SURFACE_COPY.chat.modelStatus;
-    const labels: Record<FlowerRunProgressPhase, string> = {
-      preparing: trimString(modelStatus.preparing) || fallback.preparing,
-      waiting_response: trimString(modelStatus.waitingResponse) || fallback.waitingResponse,
-      streaming: trimString(modelStatus.streaming) || fallback.streaming,
-      retrying: trimString(modelStatus.retrying) || fallback.retrying,
-      finalizing: trimString(modelStatus.finalizing) || fallback.finalizing,
-      awaiting_confirmation: modelStatus.awaitingConfirmation,
-      tool_execution: trimString(copy().chat.liveProgressTool) || DEFAULT_FLOWER_SURFACE_COPY.chat.liveProgressTool,
-    };
-    return labels[phase];
-  }
   function liveProgressLabel(kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry']): string {
-    if (kind === 'retrying' && retry) {
-      const seconds = flowerRetrySeconds(retry.next_attempt_at, retryNow());
-      const label = retry.reason === 'stream_interrupted' ? copy().chat.providerRetryRegenerating : copy().chat.providerRetryWaiting;
-      return label(seconds, retry.retry, retry.max_retries);
-    }
-    return kind === 'compacting' ? copy().chat.compactionDivider.compacting : modelStatusLabel(kind);
+    return flowerLiveProgressLabel(copy(), retry ? retryNow() : 0, kind, retry);
   }
   const messageCopyText = (message: FlowerChatMessage, blocks: readonly FlowerRenderableMessageBlock[]): string => {
     if (message.role === 'user' && message.content && !blocks.some(block => block.type === 'input_response')) return message.content;
@@ -12047,16 +12017,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     && item.status === 'waiting'
   );
 
-  const formatActivityDuration = (durationMs: number | undefined): string => {
-    const value = Number(durationMs ?? 0);
-    if (!Number.isFinite(value) || value <= 0) return '';
-    if (value < 1000) return `${Math.round(value)}ms`;
-    if (value < 60_000) return `${Math.round(value / 1000)}s`;
-    const minutes = Math.floor(value / 60_000);
-    const seconds = Math.round((value % 60_000) / 1000);
-    return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
-  };
-
   const activityItemKey = (messageID: string, timeline: FlowerActivityTimelineBlock, item: FlowerActivityItem): string => flowerActivityIdentity({
     threadID: timeline.thread_id,
     runID: timeline.run_id,
@@ -12104,31 +12064,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       computerObservationInterruption(item) ? ({not_dispatched:copy().chat.toolActivity.computerNotDispatched,output:copy().chat.toolActivity.computerOutputLimitReached,budget:copy().chat.toolActivity.computerBudgetExhausted,read_failed:copy().chat.toolActivity.computerActionReadFailed,effect_confirmed:copy().chat.toolActivity.computerActionObservedUnavailable,prepared:copy().chat.toolActivity.computerPreparedOnly,partial_input:copy().chat.toolActivity.computerInputIncomplete,unavailable:copy().chat.toolActivity.computerObservationUnavailable}[computerObservationInterruption(item)!]) : copy().chat.toolStatuses[item.status],
     ].filter(Boolean).join('. ')
   );
-
-  const activityTitle = (title: FlowerActivityTitle, fileVerbLabel?: string) => {
-    if (title.kind === 'file') {
-      return (
-        <>
-          <strong class="flower-activity-inline-title-verb">{fileVerbLabel}</strong>
-          <span class="flower-activity-inline-title-target">{title.display_name}</span>
-        </>
-      );
-    }
-    if (title.kind === 'web_search') {
-      return <>
-        <span class="flower-activity-inline-title-target" title={title.url || title.text}>{title.text || copy().chat.webSearch.search}</span>
-      </>;
-    }
-    if (title.kind === 'web_fetch') {
-      return (
-        <>
-          <strong class="flower-activity-inline-title-verb">{copy().chat.toolActivity.fetch}</strong>
-          <span class="flower-activity-inline-title-target flower-activity-web-fetch-title-url" title={title.url}>{title.url}</span>
-        </>
-      );
-    }
-    return <span class="flower-activity-inline-title-target">{title.kind === 'command' ? title.command : title.text}</span>;
-  };
 
   const attachmentPreviewTargetForActivity = (
     item: FlowerActivityItem,
@@ -12196,6 +12131,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     action: Accessor<FlowerActivityFileAction | null>,
     attachmentTarget: Accessor<FlowerMessageAttachmentPreviewTarget | null> = () => null,
   ) => {
+    if (useContext(PrivateActivityScope)) return null;
     const targetPath = () => normalizeAbsolutePath(action()?.path ?? '');
     const canPreview = () => Boolean(
       attachmentTarget()
@@ -12305,6 +12241,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   type FlowerNonTerminalDetailBlock = Exclude<FlowerActivityDetailBlock, { kind: 'terminal_output' }>;
 
   const TerminalOutputBlock: Component<FlowerTerminalOutputBlockProps> = (detailProps) => {
+    const privateRow = useContext(PrivateActivityScope);
     const terminal = createMemo(() => detailProps.block().terminal);
     const [commandExpanded, setCommandExpanded] = createSignal(false);
     const [outputExpanded, setOutputExpanded] = createSignal(false);
@@ -12380,7 +12317,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const canReadLiveOutput = createMemo(() => (
       !liveError() && (detailProps.detailActive?.() ?? true) && !pendingOutput() && !fieldHandoff() && (!deferredOutput() || fieldAtEnd()) &&
       terminal().operation !== 'write' && terminal().operation !== 'read' &&
-      !!props.adapter.readTerminalProcess &&
+      !privateRow && !!props.adapter.readTerminalProcess &&
       detailProps.context().runID !== '' &&
       processID() !== '' &&
       (detailProps.canonicalStatus() === 'running' || detailProps.canonicalStatus() === 'pending'
@@ -12461,7 +12398,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       signal.addEventListener('abort', abandon, { once: true });
       try {
         const publish = await terminalVisibleOutputStore.acknowledgeDeferred(terminalIdentity(), through, async after => {
-          if (!props.adapter.readTerminalProcess) throw new Error('Terminal output source is unavailable.');
+          if (privateRow || !props.adapter.readTerminalProcess) throw new Error('Terminal output source is unavailable.');
           const result = await props.adapter.readTerminalProcess({ thread_id: detailProps.context().ownerThreadID, run_id: liveRunID(), process_id: processID(), after_seq: after }, signal);
           return { output: terminalSnapshotOutput(result), first_seq: result.first_seq, last_seq: result.last_seq, truncated: result.truncated };
         }, signal);
@@ -12614,8 +12551,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             itemID={detailProps.context().messageID} field={field()} label={copy().chat.terminalOutputLabel}
             loadingLabel={copy().chat.history.loading} failedLabel={copy().chat.history.failed}
             viewportClass="flower-activity-terminal-output" onEndVisible={setFieldAtEnd} tail={visibleOutput()}
-            prepareSource={prepareOutputSource}
-            active={detailProps.detailActive?.() ?? true} connection={liveSyncState().connectionEpoch} />
+            prepareSource={privateRow ? undefined : prepareOutputSource}
+            active={detailProps.detailActive?.() ?? true} connection={privateRow?.connection() ?? liveSyncState().connectionEpoch} />
         }</Show>
         <Show when={!pendingOutput() && !deferredOutput()}><Show when={terminal().operation !== 'write' && visibleOutput().trim()} fallback={
           <Show when={emptyOutputNotice()}>
@@ -12958,7 +12895,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <div class="flower-activity-subagents-list" role="list">
         <FlowerKeyedList scope={selectedThreadID()} focusFallback={focusComposerIfConnected} each={block().subagents.items} identity={(agent) => agent.thread_id || agent}>
           {(agent) => {
-            const current = createMemo(() => selectedSubagentItems().find((item) => item.threadID === agent().open_messages?.thread_id));
+            const privateRow = useContext(PrivateActivityScope);
+            const current = createMemo(() => privateRow ? undefined : selectedSubagentItems().find((item) => item.threadID === agent().open_messages?.thread_id));
             const status = () => normalizeSubagentPanelStatus(agent().raw_status);
             const title = () => [agent().name, subagentStatusLabel(status()), subagentsCopy().openThread].join('. ');
             const identity = <>
@@ -12992,12 +12930,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   );
 
   const ActivityDetailBlock: Component<{
-    media: ReturnType<ReturnType<typeof createThreadMedia>>;
+    media?: ReturnType<ReturnType<typeof createThreadMedia>>;
     itemID?: string;
     fileHeader?: boolean;
     block: FlowerNonTerminalDetailBlock;
   }> = (detailProps) => {
+    const privateRow = useContext(PrivateActivityScope);
     const imageResolver = createMemo(() => {
+      if (!detailProps.media) return;
       const { resolve } = detailProps.media;
       const id = detailProps.itemID;
       return id ? (source: Parameters<typeof resolve>[0], signal: AbortSignal) => resolve(source, signal, id) : resolve;
@@ -13008,7 +12948,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Match when={detailProps.block.kind === 'parent_report'}>
         <FlowerActivityRows block={{ kind: 'structured_rows', section: 'results', rows: [],
           notice: blockOfKind('parent_report')().accepted ? copy().chat.toolActivity.parentReportRecorded : undefined }} copy={copy().chat} />
-        <Show when={blockOfKind('parent_report')().accepted && blockOfKind('parent_report')().parentThreadID === selectedThreadID()
+        <Show when={!privateRow && blockOfKind('parent_report')().accepted && blockOfKind('parent_report')().parentThreadID === selectedThreadID()
           && parentEventReading.events().some(event => event.id === blockOfKind('parent_report')().eventID)}>
           <button type="button" class="flower-parent-event-action" onClick={() => {
             const eventID = blockOfKind('parent_report')().eventID;
@@ -13043,6 +12983,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <FlowerActivityPreview block={blockOfKind('structured_rows')()} copy={copy().chat} />
         </Show>
       </Match>
+      <Match when={detailProps.block.kind === 'image' && privateRow}>{privateRow?.renderImage(blockOfKind('image')().resource_ref, blockOfKind('image')().name, privateRow.messageID())}</Match>
       <Match when={detailProps.block.kind === 'image'}><MarkdownMedia class="flower-activity-image-thumbnail" source={{ kind: 'image', src: blockOfKind('image')().resource_ref, title: blockOfKind('image')().name }} labels={{ ...copy().chat.media, unavailable: blockOfKind('image')().resource_ref.startsWith('computer://') ? copy().chat.computerScreenshotLoadFailed : copy().chat.media.unavailable }} resolve={imageResolver()} loadTimeoutMs={15_000} /></Match>
       <Match when={detailProps.block.kind === 'subagents'}>{subagentsDetailBlock(blockOfKind('subagents'))}</Match>
       <Match when={detailProps.block.kind === 'web_search'}>{webSearchBlock(blockOfKind('web_search'))}</Match>
@@ -13079,7 +13020,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const FieldCollectionValue: Component<{
-    value: unknown; path: string; item: FlowerActivityItem; media: ReturnType<ReturnType<typeof createThreadMedia>>;
+    value: unknown; path: string; item: FlowerActivityItem; media?: ReturnType<ReturnType<typeof createThreadMedia>>;
     subagentSummaries: readonly FlowerSubagentSummary[];
   }> = fieldProps => {
     const blocks = createMemo(() => {
@@ -13102,41 +13043,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return <For each={blocks()}>{block => <ActivityDetailBlock block={block} media={fieldProps.media} fileHeader={block.kind === 'file_diff'} />}</For>;
   };
 
-  const changeStats = (stats: Accessor<FlowerArgumentPreview | undefined>, preview: Accessor<boolean>) => (
-    <Show when={stats()}>
-      {(value) => <span class="flower-activity-inline-change-stats" title={preview() ? copy().chat.outputProgress.previewTooltip : undefined}>
-        <Show when={value().additions !== undefined}><span class="flower-activity-file-stat-add">+{value().additions}</span></Show>
-        <Show when={value().additions !== undefined && value().deletions !== undefined}><span aria-hidden="true"> / </span></Show>
-        <Show when={value().deletions !== undefined}><span class="flower-activity-file-stat-del">−{value().deletions}</span></Show>
-      </span>}
-    </Show>
-  );
-
-  const argumentPreviewHeading = (block: Accessor<FlowerToolCallPreviewBlock>) => {
-    const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={block().call.name} running={livePresentationConfirmed()} reducedMotion={reducedMotionPreferred()} /></span>;
-    const Title = () => {
-      const reveal = useFlowerActivityTitleReveal(() => flowerToolCallPreviewIdentity(block().call));
-      return <span ref={reveal.bind} class="flower-activity-inline-title" data-floe-progress-shimmer={livePresentationConfirmed() && !reveal.revealing() ? 'text' : undefined}>
-        <span class="flower-activity-inline-title-verb">{historicalToolName(block().call.name ?? '') === 'goal_manage' ? copy().chat.goalTitle : copy().chat.outputProgress.proposedEdit}</span>
-        <Show when={block().call.preview?.display_name}>{name => <span class="flower-activity-inline-title-target" title={name()}>{name()}</span>}</Show>
-      </span>;
-    };
-    return <><FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
-      <span class="flower-activity-inline-copy"><FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
-        <FlowerSequenceHeadingPart>{changeStats(() => block().call.preview ?? undefined, () => true)}</FlowerSequenceHeadingPart></span></>;
-  };
-
-  const argumentPreviewRow = (block: Accessor<FlowerToolCallPreviewBlock>) => {
-    return (
-      <div class="flower-activity-inline-row flower-activity-inline-row-generating" data-flower-tool-call-id={block().call.call_id} data-flower-argument-generation="true" data-flower-activity-active={livePresentationConfirmed() ? 'true' : undefined}>
-        <div class="flower-activity-inline-line">
-          <div class="flower-activity-inline-button flower-activity-inline-button-static">
-            {argumentPreviewHeading(block)}
-          </div>
-        </div>
-      </div>
-    );
-  };
+  const { activityTitle, changeStats, argumentPreviewHeading, argumentPreviewRow, thinkingHeading, renderToolHeading: toolHeading } = createFlowerToolHeadings(copy, livePresentationConfirmed, reducedMotionPreferred, activityClockNow);
 
   // Floating-window resize callbacks read this accessor outside a reactive
   // owner. Create its computation here, not inside a compiled JSX getter.
@@ -13148,11 +13055,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     timeline: Accessor<FlowerActivityTimelineBlock>,
     item: Accessor<FlowerActivityItem>,
     viewportScope: FlowerScrollTailController,
-    media: ReturnType<typeof createThreadMedia>,
-    committed?: { identity: string; reader: typeof surfaceActivityFields; node: Accessor<ReadingNode>; bindTitle: (element: HTMLElement) => void },
+    media: ReturnType<typeof createThreadMedia> | undefined,
+    committed?: { identity: string; reader: typeof surfaceActivityFields; node: Accessor<ReadingNode>; bindTitle?: (element: HTMLElement) => void },
   ) => {
+    const privateRow = useContext(PrivateActivityScope);
+    const confirmed = privateRow?.confirmed ?? livePresentationConfirmed;
+    const connection = () => privateRow?.connection() ?? liveSyncState().connectionEpoch;
+    const summaries = () => !privateRow && timeline().thread_id === selectedThreadID() ? selectedSubagentSummaries() ?? [] : [];
     const title = item;
-    const activityFields = committed?.reader ?? surfaceActivityFields;
+    const activityFields = committed?.reader ?? privateRow?.reader ?? surfaceActivityFields;
     const disclosureKey = createMemo(() => committed?.identity ?? activityItemKey(messageID(), timeline(), title()));
     const staticTool = useStaticFlowerToolRow();
     const [visible, setVisible] = createSignal(false);
@@ -13225,10 +13136,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       threadID: () => timeline().thread_id ?? '',
       execution: () => [timeline().run_id ?? '', timeline().turn_id ?? ''],
       active: visible,
-      connection: () => liveSyncState().connectionEpoch,
+      connection: () => connection(),
     });
-    const presentation = createMemo<FlowerActivityPresentation>((previous) => retainEqualValue(previous, presentTool(fieldPresentation.item(), timeline().thread_id === selectedThreadID() ? selectedSubagentSummaries() ?? [] : [])));
-    const pendingApprovalCommand = createMemo(() => pendingApprovalCommandForActivityItem(item(), selectedApprovalActions()));
+    const presentation = createMemo<FlowerActivityPresentation>((previous) => retainEqualValue(previous, presentTool(fieldPresentation.item(), summaries())));
+    const pendingApprovalCommand = createMemo(() => privateRow ? undefined : pendingApprovalCommandForActivityItem(item(), selectedApprovalActions()));
     const displayTitle = createMemo<FlowerActivityTitle>(() => {
       const command = pendingApprovalCommand();
       return command && item().renderer !== 'terminal' && presentation().title.kind !== 'command'
@@ -13260,9 +13171,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const field = createMemo(() => otherFieldCollections().find(value => value.path === path)!);
       return <ActivityFieldRows reader={activityFields} threadID={timeline().thread_id ?? ''} itemID={messageID()}
         item={fieldPresentation.item()} field={field()} section="results" copy={copy().chat} revision={item().field_summary?.version} inline={inline}
-        active={visible() && (open() || subagentOperation() || compactReports())} connection={liveSyncState().connectionEpoch}
-        renderValue={value => <FieldCollectionValue value={value} path={path} item={fieldPresentation.item()} media={media()}
-          subagentSummaries={timeline().thread_id === selectedThreadID() ? selectedSubagentSummaries() ?? [] : []} />} />;
+        active={visible() && (open() || subagentOperation() || compactReports())} connection={connection()}
+        renderValue={value => <FieldCollectionValue value={value} path={path} item={fieldPresentation.item()} media={media?.()}
+          subagentSummaries={summaries()} />} />;
     }}</For>;
 
     const inlineSubagent = createMemo(() => presentation().detailBlocks.find((block) => (
@@ -13277,17 +13188,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || item().renderer === 'web_search' && !historicalToolName(item().tool_name ?? '').startsWith('okf_')) ? hasDetails() : item().kind === 'tool' || hasDetails())));
     const open = () => expandable() && disclosureControl.open();
     createEffect(() => {
-      void liveSyncState().connectionEpoch;
-      if (!visible() || !open() || !item().body_pending) return;
+      void connection();
+      if (privateRow || !visible() || !open() || !item().body_pending) return;
       const tid = timeline().thread_id ?? '';
       const id = messageID();
       const controller = new AbortController();
       untrack(() => loadHistoryItem(tid, id, controller.signal, viewportScope));
       onCleanup(() => controller.abort());
     });
-    const threadPreviewTool = () => item().status === 'success' && ['thread_query', 'content_read', 'thread_read', 'threads.aggregate'].includes(historicalToolName(item().tool_name ?? '')) && Boolean(props.adapter.loadToolPreview);
+    const threadPreviewTool = () => !privateRow && item().status === 'success' && ['thread_query', 'content_read', 'thread_read', 'threads.aggregate'].includes(historicalToolName(item().tool_name ?? '')) && Boolean(props.adapter.loadToolPreview);
     const savedOutputRequest = createMemo(() => {
-      if (!props.adapter.loadToolPreview || !['success', 'error', 'unknown', 'canceled'].includes(item().status) || !item().tool_name) return undefined;
+      if (privateRow || !props.adapter.loadToolPreview || !['success', 'error', 'unknown', 'canceled'].includes(item().status) || !item().tool_name) return undefined;
       const request = { thread_id: trimString(timeline().thread_id), turn_id: trimString(timeline().turn_id), run_id: trimString(timeline().run_id), tool_call_id: trimString(item().tool_id) };
       return Object.values(request).every(Boolean) ? request : undefined;
     }, undefined, { equals: (a, b) => a?.thread_id === b?.thread_id && a?.turn_id === b?.turn_id && a?.run_id === b?.run_id && a?.tool_call_id === b?.tool_call_id });
@@ -13349,7 +13260,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const value = item();
       const subagentWait = subagentOperation() && value.payload?.action === 'wait'
         && (value.status === 'running' || value.status === 'waiting');
-      return livePresentationConfirmed() && (value.status === 'running' || subagentWait);
+      return confirmed() && (value.status === 'running' || subagentWait);
     });
     const controlError = createMemo(() => (
       item().kind === 'control'
@@ -13366,10 +13277,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return formatActivityDuration(activityClockNow() - start);
     });
     // Keep the title and its arrival animation when results make the row expandable.
-    const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={item().tool_name} source={item().metadata?.source} webOperation={webOperation()} running={livePresentationConfirmed() && displayStatus() === 'running'} reducedMotion={reducedMotionPreferred()} /></span>;
+    const Icon = () => <span class="flower-activity-inline-icon"><FlowerToolIcon toolName={item().tool_name} source={item().metadata?.source} webOperation={webOperation()} running={confirmed() && displayStatus() === 'running'} reducedMotion={reducedMotionPreferred()} /></span>;
     const Title = () => {
       const reveal = useFlowerActivityTitleReveal(disclosureKey, () => !['pending', 'running', 'success'].includes(item().status) || Boolean(item().requires_approval || item().approval_state));
-      return <span ref={element => { reveal.bind(element); committed?.bindTitle(element); }} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle(), presentation().fileVerbLabel)}</span>;
+      return <span ref={element => { reveal.bind(element); committed?.bindTitle?.(element); }} class="flower-activity-inline-title" data-floe-progress-shimmer={progressShimmer() && !reveal.revealing() ? 'text' : undefined}>{activityTitle(displayTitle(), presentation().fileVerbLabel)}</span>;
     };
     const Duration = () => <Show when={duration()}>{value => <span class="flower-activity-inline-duration">{value()}</span>}</Show>;
     const activityRowContent = (
@@ -13383,7 +13294,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show when={presentation().subagentThreadIDs?.length}>
             <span class="flower-activity-report-sources">
               <For each={presentation().subagentThreadIDs}>{threadID => {
-                const name = () => selectedSubagentSummaries()?.find(child => child.thread_id === threadID)?.task_name || threadID;
+                const name = () => summaries().find(child => child.thread_id === threadID)?.task_name || threadID;
                 return <span class="flower-activity-report-source" data-flower-report-source={threadID} role="img" aria-label={name()} title={name()}>
                   <SubagentAvatar threadID={threadID} />
                 </span>;
@@ -13391,7 +13302,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </span>
           </Show>
           <Show when={inlineSubagent()}>{(block) => (
-            <ActivityDetailBlock media={media()} block={block() as FlowerNonTerminalDetailBlock} />
+            <ActivityDetailBlock media={media?.()} block={block() as FlowerNonTerminalDetailBlock} />
           )}</Show>
           {renderFieldCollections(true)}
           <Show when={!subagentOperation() && presentation().meta}>
@@ -13425,7 +13336,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         data-flower-activity-approval-state={item().approval_state}
         data-flower-control-error={controlError() ? 'true' : undefined}
         data-state={disclosure.state()}
-        aria-label={subagentOperation() ? presentation().label : historicalToolName(item().tool_name ?? '') === 'goal_manage' ? presentation().label + (presentation().meta ? ': ' + presentation().meta : '') : compactReports() ? presentation().label + ': ' + copy().chat.toolStatuses[displayStatus()] : activityItemAriaLabel(item())}
+        aria-label={subagentOperation() ? presentation().label : historicalToolName(item().tool_name ?? '') === 'goal_manage' ? presentation().label + (presentation().meta ? ': ' + presentation().meta : '') : compactReports() ? presentation().label + ': ' + copy().chat.toolStatuses[displayStatus()] : privateRow ? [presentation().label, copy().chat.toolStatuses[displayStatus()]].join('. ') : activityItemAriaLabel(item())}
       >
         <div class="flower-activity-inline-line" onPointerEnter={() => setTargetHover(true)} onPointerLeave={() => setTargetHover(false)}
           onFocusIn={() => setTargetFocus(true)} onFocusOut={() => setTargetFocus(false)}>
@@ -13452,7 +13363,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           {renderFieldCollections()}
           <For each={detailKeys().filter((key) => detailsByKey().get(key) !== inlineSubagent())}>{(key) => {
             const block = createMemo(() => detailsByKey().get(key)!);
-            return <ActivityDetailBlock media={media()} block={block() as FlowerNonTerminalDetailBlock} />;
+            return <ActivityDetailBlock media={media?.()} block={block() as FlowerNonTerminalDetailBlock} />;
           }}</For>
         </Show>
         <Show when={disclosure.mounted()}>
@@ -13512,7 +13423,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         <ActivityFieldText reader={activityFields} threadID={timeline().thread_id ?? ''} itemID={messageID()}
                           field={field()} label={copy().chat.goalTitle} loadingLabel={copy().chat.history.loading}
                           failedLabel={copy().chat.history.failed} active={visible() && open()}
-                          connection={liveSyncState().connectionEpoch} viewportClass={'flower-goal-review-' + name} />
+                          connection={connection()} viewportClass={'flower-goal-review-' + name} />
                       }</Show>}</For>
                     </div>
                   </Show>
@@ -13523,7 +13434,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     return <Show when={field()}>{selected => <ActivityFieldRows reader={activityFields}
                       threadID={timeline().thread_id ?? ''} itemID={messageID()} item={item()} field={selected()}
                       section={section} copy={copy().chat} revision={item().field_summary?.version}
-                      active={visible() && open()} connection={liveSyncState().connectionEpoch}
+                      active={visible() && open()} connection={connection()}
                       renderTargetActions={target => fileActionButtons(() => ({ path: target.path ?? '', target_kind: target.kind,
                         display_name: target.label, can_preview: target.kind === 'file', can_browse_directory: true }))} />}</Show>;
                   }}</For>
@@ -13546,8 +13457,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                               <TerminalOutputBlock
                                 reader={activityFields}
                                 context={() => ({
-                                  ownerThreadID: trimString(selectedThreadID()),
-                                  renderThreadID: trimString(timeline().thread_id) || trimString(selectedThreadID()),
+                                  ownerThreadID: privateRow?.threadID ?? trimString(selectedThreadID()),
+                                  renderThreadID: privateRow?.threadID ?? (trimString(timeline().thread_id) || trimString(selectedThreadID())),
                                   runID: trimString(timeline().run_id),
                                   turnID: trimString(timeline().turn_id),
                                   messageID: messageID(),
@@ -13569,7 +13480,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             )}
                           </Show>
                           <Show when={!terminalBlock()}>
-                            <ActivityDetailBlock media={media()} itemID={committed?.node().key.id} block={block() as FlowerNonTerminalDetailBlock} />
+                            <ActivityDetailBlock media={media?.()} itemID={committed?.node().key.id} block={block() as FlowerNonTerminalDetailBlock} />
                           </Show>
                         </>
                       );
@@ -14537,16 +14448,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     const { rootRows, publishedRuns, tail, remainingTail, followsEmptyProcess, timelineProps } = createFlowerReadingProcess(session, thread, liveEntries, activeReadingExecution);
     type AssistantRow = Extract<FlowerTimelineEntry, { type: 'message' }>;
-    const thinkingHeading = (message: Accessor<FlowerChatMessage>) => {
-        const active = () => message().live && livePresentationConfirmed();
-        const duration = () => {
-          const timing = message().thinking_timing;
-          if (timing && (timing.ended_at_ms || active())) return formatActivityDuration((timing.ended_at_ms ?? activityClockNow()) - timing.started_at_ms);
-        };
-        return <><span class="flower-activity-inline-icon" data-flower-thinking-active={active()}><FlowerThinkingIcon /></span>
-          <span class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{active() ? copy().chat.thinkingActiveLabel : copy().chat.thinkingLabel}</span>
-          <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
-    };
     const failureNotice = createMemo(() => {
       const current = thread();
       const entry = remainingTail().find(entry => entry.type === 'error');
@@ -14597,20 +14498,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             signal => requestReadingText({ threadID: owner.threadID, parent, node, document: owner.document }, direction, signal, 'visible', presented()),
             () => visible() && Boolean(presented()));
         };
-        const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => {
-          const presented = createMemo(() => presentTool(heading(), child ? [] : selectedSubagentSummaries() ?? []));
-          const active = () => heading().status === 'running' && livePresentationConfirmed();
-          const webOperation = () => { const title = presented().title; return title.kind === 'web_search' ? title.operation : undefined; };
-          const duration = () => {
-            const { started_at_unix_ms: start, ended_at_unix_ms: end } = heading();
-            if (start && (end || active())) return formatActivityDuration((end || activityClockNow()) - start);
-          };
-          return <><span class="flower-activity-inline-icon"><FlowerToolIcon toolName={heading().tool_name} webOperation={webOperation()} running={active()} reducedMotion={reducedMotionPreferred()} /></span>
-            <span ref={element => bindTitle(element, () => heading().item_id)} class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{activityTitle(presented().title, presented().fileVerbLabel)}</span>
-            <Show when={presented().title.kind === 'web_search' && presented().meta}>{meta => <span class="flower-activity-inline-detail">{meta()}</span>}</Show>
-            {changeStats(() => presented().changeStats, active)}
-            <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
-        };
+        const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => toolHeading(heading, item => presentTool(item, child ? [] : selectedSubagentSummaries() ?? []), bindTitle);
         const renderToolPreview = (heading: Accessor<ReadingToolPreview>) => renderToolHeading(createMemo(() => {
           const tool = heading();
           return { ...readingToolHeading(tool.item_id, tool), started_at_unix_ms: tool.started_at_unix_ms, ended_at_unix_ms: tool.ended_at_unix_ms };

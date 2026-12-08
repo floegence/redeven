@@ -206,6 +206,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   const heading = root.querySelector('.flower-side-transcript .flower-activity-inline-title')?.closest('[data-flower-reading-node]');
   expect(heading?.textContent).toContain('Search harbor charts +1');
   expect(heading?.textContent).toContain('6 sources');
+  expect(heading?.querySelector('.flower-activity-inline-row .flower-activity-inline-icon svg')).toBeTruthy();
   expect(wire.details).not.toHaveBeenCalled();
   function select(from:Element,to:Element) {
     const range=document.createRange();range.setStart(from,0);range.setEnd(to,to.childNodes.length);
@@ -249,7 +250,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
 });
 
 function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly ReadingNode[], transport = reader(),
-  overrides: Partial<Pick<SideConversationAdapter, 'open' | 'send'>> = {}, loadMessageAttachment = adapter().loadMessageAttachment) {
+  overrides: Partial<Pick<SideConversationAdapter, 'open' | 'send' | 'connect' | 'stop'>> = {}, loadMessageAttachment = adapter().loadMessageAttachment) {
   const api: SideConversationAdapter = {
     reading: () => transport, list: async () => ({ threads: [child] }), open: async () => published(child, nodes),
     async *connect(_parent, _child, signal) {
@@ -281,8 +282,17 @@ it.each([true, false])('places live private tool calls and thinking inside their
   });
   const transport = reader();
   transport.page.mockImplementation(history.reading.page);
+  const settle = deferred<void>(), releaseStop = deferred<void>();
+  const stop = vi.fn(() => releaseStop.promise);
   const root = mountPrivateReader(child, [process], transport, {
-    open: (_parent, id, request, signal) => history.loadHistory(id, request, signal),
+    open: (_parent, id, request, signal) => history.loadHistory(id, request, signal), stop,
+    async *connect(_parent, id, signal) {
+      yield {schema_version: 3, kind: 'ready', observer_id: 'private-observer', baseline_complete: true};
+      await settle.promise;
+      yield {schema_version: 3, kind: 'thread.batch', reading_revision: 1, thread_id: id,
+        current: {thread_id: id, view_version: 2, activity: 'idle', items: []}};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
+    },
   });
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
@@ -294,7 +304,92 @@ it.each([true, false])('places live private tool calls and thinking inside their
   await page.getByRole('button', {name: labels.chat.expandThinking}).click();
   await expect.poll(() => rows().map(row => row.innerText).join(' ')).toContain('Inspect the tide chart');
   expect(rows().map(row => row.innerText).join(' ')).toContain('Check the harbor');
+  const progress = root.querySelector('.flower-side-conversation .flower-model-status-lane');
+  expect(progress?.textContent).toContain(labels.chat.modelStatus.streaming);
+  expect(progress?.closest('.flower-side-transcript')).toBeNull();
   expect(root.querySelector('.flower-side-message')).toBeNull();
+  expect(root.querySelector('[data-flower-primary-action="stop"]')).toBeTruthy();
+  const input = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  input.value = 'Keep my draft'; input.dispatchEvent(new Event('input', {bubbles: true}));
+  const stopButton = root.querySelector<HTMLButtonElement>('.flower-side-compose .flower-composer-stop-inline')!;
+  expect(root.querySelector('.flower-side-compose button[aria-label="' + labels.chat.send + '"]')).toBeTruthy();
+  await userEvent.click(stopButton);
+  expect(stop).toHaveBeenCalledExactlyOnceWith('parent', child.thread_id, {expected_turn_id: 'turn', expected_run_id: 'run', client_request_id: expect.any(String)});
+  settle.resolve();
+  await expect.poll(() => root.querySelector('.flower-side-conversation .flower-model-status-lane')).toBeNull();
+  expect(root.querySelector('.flower-side-compose button[aria-label="' + labels.chat.stop + '"]')).toBeNull();
+  expect(input.value).toBe('Keep my draft');
+  releaseStop.resolve();
+});
+
+it('opens the same three fetch headings in the parent and private panes with a long URL', async () => {
+  await page.viewport(1400, 850);
+  const locale = 'zh-CN';
+  const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
+  const copy = createLocalizedFlowerSurfaceCopy({locale, t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params)});
+  const urls = ['native-chat', 'session-history', 'reading/'.repeat(24) + 'source'].map(path => 'https://example.test/docs/' + path);
+  function conversation(id: string) {
+    const seed = thread({thread_id: id, persistent_side_threads: 'create', messages: []});
+    const common = {turn_id: 'turn-' + id, run_id: 'run-' + id, revision: 1, created_at: new Date(1).toISOString()};
+    const group: ReadingNode = {...common, key: {kind: 'sequence', id: 'fetches'}, tool_count: 3};
+    const members: ReadingNode[] = urls.map((url, i) => ({...common, key: {kind: 'item', id: 'fetch-' + i},
+      tool: {name: 'web_fetch', status: 'success', renderer: 'web_fetch', target_url: url}}));
+    const history = publishedTranscript(seed, [messageNode('intro', '开始读取文档。'), group, messageNode('answer', '文档已读取。')], 0,
+      {children: new Map([['fetches', members]])});
+    return {seed, history};
+  }
+  const parent = conversation('parent'), child = conversation('private');
+  const structure = vi.fn<NonNullable<FlowerSurfaceAdapter['loadActivityStructure']>>(async (threadID, request) => ({
+    thread_id: threadID, item_id: request.item_id, turn_id: 'turn-' + threadID, run_id: 'run-' + threadID, version: 'v1',
+    field: {path: '/payload', kind: 'object', count: 1}, children: [{path: '/payload/content_preview', kind: 'string', bytes: ('Result for ' + threadID).length}], next: 1, has_more: false,
+  }));
+  const value = vi.fn<NonNullable<FlowerSurfaceAdapter['loadActivityValue']>>(async (threadID, request) => ({
+    thread_id: threadID, item_id: request.item_id, turn_id: 'turn-' + threadID, run_id: 'run-' + threadID,
+    path: request.path, value: {content_preview: 'Result for ' + threadID},
+  }));
+  const read = {...reader(), ...child.history.reading, loadActivityStructure: structure, loadActivityValue: value};
+  const side: SideConversationAdapter = {reading: () => read, open: (_parent, id, req, signal) => child.history.loadHistory(id, req, signal),
+    list: async () => ({threads: [child.seed]}), async *connect(_parent, _child, signal) {
+      yield {schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'private'};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
+    }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
+  const host = {...adapter(), ...parent.history, loadActivityStructure: structure, loadActivityValue: value,
+    listThreads: async () => [parent.seed], sideConversations: side};
+  const root = document.createElement('div'); root.style.height = '100vh'; document.body.append(root);
+  const dispose = render(() => <TestFlowerSurface adapter={host} copy={copy} notify={vi.fn()} focusThreadRequest={{request_id: 'open', thread_id: 'parent'}}/>, root);
+  onTestFinished(() => { dispose(); root.remove(); });
+  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  await userEvent.click(root.querySelector('.flower-side-trigger')!);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  for (const selector of ['.flower-chat-transcript', '.flower-side-transcript']) {
+    const pane = root.querySelector<HTMLElement>(selector)!;
+    const toggle = () => pane.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle');
+    await expect.poll(() => toggle()?.innerText).toContain(copy.chat.turnProcess.toolCalls(3));
+    toggle()!.focus(); await userEvent.keyboard('{Enter}');
+    const targets = () => [...pane.querySelectorAll<HTMLElement>('.flower-activity-inline-row .flower-activity-web-fetch-title-url')];
+    await expect.poll(() => targets().map(el => el.title)).toEqual(urls);
+    expect(pane.querySelectorAll('.flower-activity-inline-icon svg')).toHaveLength(3);
+    const rail = pane.querySelector<HTMLElement>('.flower-tool-sequence-rail')!.getBoundingClientRect();
+    const icon = pane.querySelector<HTMLElement>('.flower-activity-inline-icon')!.getBoundingClientRect();
+    expect(rail.width).toBeGreaterThan(0);
+    expect(icon.left).toBeGreaterThan(rail.right);
+    expect(targets().every(el => el.getBoundingClientRect().right <= pane.getBoundingClientRect().right + 1)).toBe(true);
+    expect(pane.scrollWidth).toBeLessThanOrEqual(pane.clientWidth + 1);
+    const id = selector === '.flower-side-transcript' ? 'private' : 'parent';
+    expect(structure.mock.calls.filter(([owner]) => owner === id)).toEqual([]);
+    const details = pane.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="fetch-1"] button[aria-expanded]')!;
+    await userEvent.click(details);
+    await expect.poll(() => pane.querySelector('.flower-activity-web-fetch-preview')?.textContent).toContain('Result for ' + id);
+    expect(structure.mock.calls.at(-1)?.slice(0, 2)).toMatchObject([id, {item_id: 'fetch-1', reading: {generation: 1, revision: 1}}]);
+    expect(value.mock.calls.at(-1)?.[0]).toBe(id);
+    if (id === 'private') await page.screenshot({path: '__screenshots__/private-fetch-details-zh.png'});
+    toggle()!.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle());
+  }
 });
 
 it('reads saved thinking from the selected private child only after its disclosure is opened', async () => {

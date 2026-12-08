@@ -1,3 +1,7 @@
+import { FlowerStopIcon } from './icons/FlowerStopIcon';
+import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
+import { flowerRunProgress } from './flowerLiveProgress';
+import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import { ArrowUp, Check, ChevronLeft, Copy, ExternalLink, FileText, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
@@ -40,6 +44,7 @@ type Location = Readonly<{ parent: string; child: string | null }>;
 export function createFlowerSideConversations(options: {
   parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
   presentRunError?: (error: FlowerThreadSnapshot['error']) => string;
+  renderTool?: (row: import('./privateActivityScope').PrivateActivityRow) => import('solid-js').JSX.Element;
   openImage?: (source: FlowerAttachmentPreviewSource) => void;
   clock?: Accessor<number>;
   switching?: Accessor<boolean>;
@@ -52,6 +57,11 @@ export function createFlowerSideConversations(options: {
   const [rows, setRows] = createSignal<readonly FlowerThreadSnapshot[]>([]);
   const [cursor, setCursor] = createSignal('');
   const [detail, setDetail] = createSignal<SideDetail>();
+  const progress = createMemo(() => {
+    const view = detail();
+    if (!view || view.current.activity !== 'active' || place()?.child !== view.thread.thread_id) return null;
+    return flowerRunProgress(view.thread);
+  });
   const [revision, tick] = createSignal(0);
   const [reload, refresh] = createSignal(0);
   const [listRevision, refreshList] = createSignal(0);
@@ -397,11 +407,24 @@ export function createFlowerSideConversations(options: {
       if (!disposed && options.adapter() === host) changed();
     }
   };
-  const stop = async () => {
-    const p = place(), view = detail()?.current, api = options.adapter().sideConversations;
-    if (!p?.child || !api || !view?.turn_id || !view.run_id || view.thread_id !== p.child || options.adapter().canMutate === false) return;
-    try { await api.stop(p.parent,p.child,{expected_turn_id:view.turn_id,expected_run_id:view.run_id,client_request_id:crypto.randomUUID()}); if(current(p)) refreshAll(); }
-    catch(e){if(current(p)) fail(e);}
+  type StopTarget = {place: Location; child: string; turn: string; run: string};
+  const stopTarget = createMemo<StopTarget | undefined>(previous => {
+    const p = place(), view = detail()?.current;
+    if (!p?.child || view?.activity !== 'active' || view.thread_id !== p.child || !view.turn_id || !view.run_id || options.adapter().canMutate === false) return;
+    if (previous?.place === p && previous.turn === view.turn_id && previous.run === view.run_id) return previous;
+    return {place: p, child: p.child, turn: view.turn_id, run: view.run_id};
+  });
+  const [stopping, setStopping] = createSignal<ReturnType<typeof stopTarget>>();
+  const primaryStop = () => !!stopTarget() && !draft()?.question && !hasQuestion(draft());
+  const stop = async (target: NonNullable<ReturnType<typeof stopTarget>>) => {
+    const api = options.adapter().sideConversations;
+    if (!api || target !== stopTarget() || stopping() === target) return;
+    setStopping(target);
+    try {
+      await api.stop(target.place.parent, target.child, {expected_turn_id: target.turn, expected_run_id: target.run, client_request_id: crypto.randomUUID()});
+      if (target === stopTarget()) refreshAll();
+    } catch (e) { if (target === stopTarget()) fail(e); }
+    finally { if (stopping() === target) setStopping(undefined); }
   };
   const replyFailure = (error: NonNullable<FlowerThreadSnapshot['error']>) => {
     const p = place(), api = options.adapter().sideConversations, execution = detail()?.current;
@@ -459,7 +482,7 @@ export function createFlowerSideConversations(options: {
         <div>
           <div class="flower-side-context"><Workflow class="h-4 w-4"/><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
           <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}
-            renderImage={(src, name, messageID) => {
+            renderTool={options.renderTool} renderImage={(src, name, messageID) => {
               const parent = place()!.parent, child = view().thread.thread_id, host = options.adapter();
               const request = messageID.replace(/^(?:user|steer):/u, ''), upload = previewUploadID(src);
               const load = async (signal: AbortSignal) => {
@@ -485,6 +508,10 @@ export function createFlowerSideConversations(options: {
           </div>}</Show>
         </div>
       </div>
+      <Show when={progress()}>{value => <div class="flower-model-status-lane flower-model-status-lane--conversation">
+        <FlowerProgressIndicator progress={value()} outputCopy={copy().chat.outputProgress}
+          label={flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), value().kind, value().retry)} />
+      </div>}</Show>
       <div class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
         <div class="flower-composer-content">
         <Show when={draft()?.quotes.length}><ul class="flower-side-files" aria-label={copy().threadList.quotedText}><For each={draft()?.quotes}>{q => <li>
@@ -516,8 +543,12 @@ export function createFlowerSideConversations(options: {
         <FlowerComposerFooter><div class="flower-model-stack"><Show when={options.adapter().sideConversations?.attachments && options.adapter().canMutate !== false}>
           <input type="file" multiple hidden ref={el => fileInput = el} onChange={e => {const d=draft(); if (d && !editLocked()) {d.files=[...d.files,...Array.from(e.currentTarget.files ?? [])]; changed();} e.currentTarget.value='';}}/>
           <button type="button" class="flower-composer-attachment-button" aria-label={copy().attachments.add} title={copy().attachments.add} disabled={editLocked()} onClick={() => fileInput?.click()}><Plus aria-hidden="true"/></button>
-        </Show></div><div class="flower-side-compose-actions flower-composer-actions"><Show when={detail()?.current.activity==='active'}><Button size="sm" variant="ghost" disabled={options.adapter().canMutate === false} onClick={()=>void stop()}>{copy().chat.stop}</Button></Show>
-          <Button size="icon" class="flower-composer-submit rounded-full" variant="primary" icon={ArrowUp} aria-label={copy().chat.send} title={copy().chat.send} disabled={!hasQuestion(draft()) || !!submission() || draft()?.busy || !!draft()?.changed || !!incoming() || (place()?.child ? quoteLocked() : !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}/></div></FlowerComposerFooter>
+        </Show></div><div class="flower-side-compose-actions flower-composer-actions">
+          <Show when={stopTarget()} keyed>{target => <Button size="icon" variant={primaryStop() ? 'primary' : 'secondary'}
+            class={primaryStop() ? 'flower-composer-submit rounded-full' : 'flower-composer-stop flower-composer-stop-inline rounded-full'}
+            icon={FlowerStopIcon} aria-label={copy().chat.stop} title={copy().chat.stop} data-flower-primary-action={primaryStop() ? 'stop' : undefined}
+            disabled={stopping() === target} loading={stopping() === target} onClick={() => void stop(target)} />}</Show>
+          <Show when={!primaryStop()}><Button size="icon" class="flower-composer-submit rounded-full" variant="primary" icon={ArrowUp} aria-label={copy().chat.send} title={copy().chat.send} disabled={!hasQuestion(draft()) || !!submission() || draft()?.busy || !!draft()?.changed || !!incoming() || (place()?.child ? quoteLocked() : !options.canCreate()) || options.adapter().canMutate === false} onClick={()=>void submit()}/></Show></div></FlowerComposerFooter>
         </div>
       </div>
     </Show>

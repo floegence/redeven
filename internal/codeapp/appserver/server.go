@@ -5371,6 +5371,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			switch {
 			case (action == "" || action == "stream") && r.Method == http.MethodGet:
 			case r.Method == http.MethodPost && (action == "reading-page" || action == "reading-locate" || action == "reading-details"):
+			case r.Method == http.MethodPost && (action == "activity-structure" || action == "activity-field" || action == "activity-value"):
 			case r.Method == http.MethodPost && (action == "history" || action == "history-page" || action == "history-release" || action == "history-item" || action == "history-body" || action == "turn-error" || action == "read"):
 			case (action == "" && r.Method == http.MethodDelete) || (r.Method == http.MethodPost && (action == "turns" || action == "cancel" || action == "retry" || action == "reading-controls")):
 				permission = requiredPermissionFull
