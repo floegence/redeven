@@ -99,6 +99,8 @@ jobs:
         run: ./scripts/check_runtime_compatibility_contract.sh "${GITHUB_REF_NAME}"
 
       - name: Build embedded assets
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: ./scripts/build_assets.sh
 
       - name: Collect OKF bundle assets
@@ -418,6 +420,7 @@ jobs:
 
       - name: Build desktop package
         env:
+          NODE_OPTIONS: --max-old-space-size=6144
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           CSC_LINK: ${{ secrets.REDEVEN_DESKTOP_MAC_CERT_BASE64 }}
           CSC_KEY_PASSWORD: ${{ secrets.REDEVEN_DESKTOP_MAC_CERT_PASSWORD }}

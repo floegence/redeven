@@ -3,7 +3,7 @@ type: Release Contract
 title: CI and release gates
 tags: [release, ci, quality, okf]
 lifecycle: contract
-reviewed_at: "2026-11-25"
+reviewed_at: "2026-12-07"
 ---
 # Summary
 
@@ -34,6 +34,8 @@ Read/hash/use manifests/logs/source/pins/keys/credentials through one no-follow 
 
 ## Release
 Compatibility review and release notes (including Sparkle) compare full Git history against the same previous release. For the missing v0.13.12 ref, the [published run](https://github.com/floegence/redeven/actions/runs/36660970629) identifies the original commit. Its reviewed tree, version and current-history ancestor are pinned in `scripts/release_baselines.json`; an existing tag must match its published identity. Use the reachable ancestor for changes and compare links. Never recreate old tags or generate GitHub notes against an inferred range.
+
+A failed package build consumes its tag. To compare a later version with the previous published release, pin the failed run and exact tagged commit. Release admission checks the failed tag's identity, ancestry, completed workflow failure and absence of a GitHub Release. Embedded UI and Desktop package builds allocate up to 6 GiB of Node old space for TypeScript and bundling.
 
 Center shares the tag but installs separately. Run its UI checks and builds from `desktop/` so Corepack selects the package's locked pnpm version. Linux amd64/arm64 static binaries require exact identity, UI, licenses, templates and same-commit digest receipts. Missing/mismatch blocks collection; checksums/readback include both. [Deployment](../operations/web-center-deployment.md) owns operation; tags/CI prove no soak/device acceptance.
 

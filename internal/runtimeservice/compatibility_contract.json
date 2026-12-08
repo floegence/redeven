@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "release_review": {
-    "release_version": "v0.13.13",
+    "release_version": "v0.13.14",
     "previous_release": "v0.13.12",
     "reviewed_at": "2026-12-07",
-    "review_id": "v0.13.13-placement-bridge-admission-epoch-76",
+    "review_id": "v0.13.14-placement-bridge-admission-epoch-76",
     "summary": "Desktop and Runtime advance from the released epoch 34 to 76. Cloud binding uses RCPP v5. Desktop attests its browser endpoint and Runtime binds it to its private receiving listener.",
     "same_window_rationale": "Both endpoints must support the binding to open an Environment through a placement bridge. Older runtimes can upgrade through the existing management protocol.",
     "checked_surfaces": [

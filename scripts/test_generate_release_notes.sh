@@ -116,6 +116,12 @@ assert_contains "$maintenance_notes_path" "- Maintenance: bump brace-expansion."
   [[ $(node "$resolver" v0.1.4) == 'v0.1.4-rc.10 v0.1.4-rc.10' ]]
   git tag v0.1.4 HEAD
   [[ $(node "$resolver" v0.1.5) == 'v0.1.4 v0.1.4' ]]
+  node -e 'const fs = require("node:fs"); const file = "scripts/release_baselines.json"; const records = JSON.parse(fs.readFileSync(file)); records["v0.1.4"] = {failed_run:"42", tagged_commit:process.argv[1]}; fs.writeFileSync(file,JSON.stringify(records));' "$(git rev-parse HEAD)"
+  [[ $(node "$resolver" v0.1.5) == 'v0.1.4-rc.10 v0.1.4-rc.10' ]]
+  reject v0.1.4 'cannot reuse failed release tag'
+  git tag -f v0.1.4 "$history"
+  reject v0.1.5 'failed tag identity changed'
+  git restore scripts/release_baselines.json
   git tag v9.0.0 HEAD
   reject v0.1.5 'a newer release already exists'
   git clone -q --depth=1 "file://$tmpdir" shallow

@@ -1,4 +1,4 @@
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 
@@ -41,6 +41,18 @@ function verifyPublished(tag, record) {
   }
 }
 
+function verifyFailed(tag, record) {
+  const repository = process.env.GITHUB_REPOSITORY;
+  if (!repository) throw Error('GITHUB_REPOSITORY is required to verify release evidence');
+  const run = JSON.parse(execFileSync('gh', ['api', `repos/${repository}/actions/runs/${record.failed_run}`], { encoding: 'utf8' }));
+  if (run.repository?.full_name !== repository || run.head_branch !== tag || run.head_sha !== record.tagged_commit ||
+      run.event !== 'push' || run.path !== '.github/workflows/release.yml' || run.status !== 'completed' || run.conclusion !== 'failure') {
+    throw Error(`failed workflow evidence differs for ${tag}`);
+  }
+  const release = spawnSync('gh', ['api', `repos/${repository}/releases/tags/${tag}`], { encoding: 'utf8' });
+  if (release.status !== 1 || !/\(HTTP 404\)/u.test(release.stderr)) throw Error(`cannot confirm absence of release ${tag}`);
+}
+
 function resolveBaseline(root, current, tip, verify = false) {
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
   if (!releaseTag.test(current)) throw Error(`invalid release tag: ${current}`);
@@ -49,14 +61,28 @@ function resolveBaseline(root, current, tip, verify = false) {
   const tags = git('tag', '--list', 'v*').split('\n').filter(tag => tag && tag !== current);
   const recordsPath = path.join(root, 'scripts/release_baselines.json');
   const records = existsSync(recordsPath) ? JSON.parse(readFileSync(recordsPath, 'utf8')) : {};
+  if (records[current]?.failed_run) throw Error(`cannot reuse failed release tag ${current}`);
   const archived = Object.keys(records).filter(tag => tag !== current);
   const candidates = [...new Set([...tags, ...archived])];
   if (!candidates.length) return { tag: '', ref: '' };
   if (!candidates.every(tag => releaseTag.test(tag))) throw Error('invalid previous release version');
   candidates.sort(compareVersions);
-  const tag = candidates.at(-1);
+  let tag = candidates.at(-1);
   if (compareVersions(tag, current) >= 0) throw Error(`a newer release already exists or has equal precedence to ${current}`);
-  if (candidates.length > 1 && !compareVersions(tag, candidates.at(-2))) throw Error(`ambiguous previous release: ${tag}`);
+  while (tag) {
+    if (candidates.length > 1 && !compareVersions(tag, candidates.at(-2))) throw Error(`ambiguous previous release: ${tag}`);
+    const failed = records[tag];
+    if (!failed?.failed_run) break;
+    if (!/^\d+$/u.test(failed.failed_run) || !/^[0-9a-f]{40}$/u.test(failed.tagged_commit) ||
+        !tags.includes(tag) || git('rev-parse', `refs/tags/${tag}^{commit}`) !== failed.tagged_commit) {
+      throw Error(`failed tag identity changed for ${tag}`);
+    }
+    git('merge-base', '--is-ancestor', failed.tagged_commit, head);
+    if (verify) verifyFailed(tag, failed);
+    candidates.pop();
+    tag = candidates.at(-1);
+  }
+  if (!tag) return { tag: '', ref: '' };
   const record = records[tag];
   const ref = record ? record.history_commit : tag;
   if (record) {
