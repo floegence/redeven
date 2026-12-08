@@ -1,11 +1,47 @@
+import '../index.css';
 import './flower-feature.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import { createFlowerReadingDocument, readingRoot, type ReadingNode, type ReadingPage } from '../../../../flower_ui/src/flowerReadingDocument';
 import { FlowerReadingTimeline } from '../../../../flower_ui/src/FlowerReadingTimeline';
 import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
+import { adapter, renderSurfaceWithAdapterProps, thread } from './FlowerSurface.navigation.testHarness';
+import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+
+it.each([390, 1200])('places the first line of assistant prose at the same distance from a folded or expanded summary at %i px', async width => {
+  await page.viewport(width, 820);
+  const seed = thread({ thread_id: 'disclosure-spacing', messages: [] });
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-08T00:00:00Z' };
+  const prose = (id: string, ordinal: number, final = false): ReadingNode => ({ ...process, key: { kind: 'item', id },
+    item: { kind: 'assistant', canonical_ordinal: ordinal, text: 'The same first line of prose.', final } });
+  const history = publishedTranscript(seed, [process, prose('answer', 2, true)], 0, {
+    children: new Map([['turn', [prose('progress', 1)]]]),
+    turns: { turn: { run_id: 'run', outcome: 'completed', started_at: process.created_at, elapsed_ms: 1000, work_duration_ms: 1000, waiting_ms: 0 } },
+  });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], ...history },
+    { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  const summary = () => root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+  const firstLineGap = (id: string) => {
+    const paragraph = root.querySelector(`[data-flower-reading-item="${id}"] p`)!;
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    return range.getClientRects()[0].top - summary().getBoundingClientRect().bottom;
+  };
+  await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] p')?.textContent).toBe('The same first line of prose.');
+  const folded = firstLineGap('answer');
+  const body = root.ownerDocument.getElementById(summary().getAttribute('aria-controls')!)!;
+  for (const visit of ['first open', 'reopen']) {
+    summary().click();
+    await expect.poll(() => body.style.height).toBe('auto');
+    expect(firstLineGap('progress'), visit).toBe(folded);
+    summary().click();
+    await expect.poll(() => body.hidden).toBe(true);
+    expect(firstLineGap('answer')).toBe(folded);
+  }
+});
 
 it.each([false, true])('reopens historical details under the same header with reduced motion %s', async reduced => {
   const viewport = document.body.appendChild(document.createElement('div'));
