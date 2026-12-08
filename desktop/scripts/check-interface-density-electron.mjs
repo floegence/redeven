@@ -14,11 +14,11 @@ const session = await createDesktopTestSession(import.meta.url, {
 });
 await session.run(async () => {
   execFileSync('../scripts/check_desktop_electron_test_runtime.sh', [], { stdio: 'inherit' });
-  const output = path.resolve('dist/interface-density-acceptance');
+  const output = path.join(process.env.FLOEGENCE_TEST_REPORTS ?? path.resolve('dist'), 'interface-density-acceptance');
   await mkdir(output, { recursive: true });
   const report = {
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-    sourceDiff: execFileSync('git', ['diff', '--stat'], { encoding: 'utf8' }).trim(),
+    sourceDiff: execFileSync('git', ['diff', 'HEAD', '--stat'], { encoding: 'utf8' }).trim(),
     floe: JSON.parse(await readFile('node_modules/@floegence/floe-webapp-core/package.json', 'utf8')).version,
     marker: randomUUID(),
     cases: [],
@@ -30,12 +30,14 @@ await session.run(async () => {
   let app;
   try {
     report.state = state;
-    server = await createSSHSettingsPreviewServer(0);
+    server = await createSSHSettingsPreviewServer(0, ['flower-navigation.html']);
     await session.defer('preview server', () => server.close());
     await session.port(new URL(server.resolvedUrls.local[0]).port);
     await server.watcher.close();
     report.port = new URL(server.resolvedUrls.local[0]).port;
     const { mixedEnvironmentFixture } = await server.ssrLoadModule(path.resolve('src/testSupport/mixedEnvironmentFixture.ts'));
+    const { createDesktopI18n } = await server.ssrLoadModule(path.resolve('src/shared/i18n/index.ts'));
+    const i18n = createDesktopI18n('zh-CN');
     const { RUNTIME_SERVICE_COMPATIBILITY_EPOCH: epoch, RUNTIME_SERVICE_PROTOCOL_VERSION: protocol } = await server.ssrLoadModule(
       path.resolve('src/shared/runtimeService.ts'),
     );
@@ -84,6 +86,7 @@ await session.run(async () => {
     };
     page.on('pageerror', (error) => report.errors.push(error.message));
     await page.addInitScript((snapshot) => {
+      if (window.top !== window || location.pathname !== '/flower-navigation.html') return;
       window.navigationSnapshot = { ...snapshot, navigation_revision: 1 };
       const material = new URL(location.href).searchParams.get('material');
       localStorage.setItem('redeven-desktop-shell-theme-surface-style', JSON.stringify(material));
@@ -99,33 +102,36 @@ await session.run(async () => {
         subscribe: () => () => {},
       };
     }, snapshot);
+    const paragraph = page.locator('.flower-chat-shell .flower-transcript-stack .flower-message-bubble-assistant p:visible').first();
     for (const material of ['standard', 'soft-neumorphic']) {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
-      const url = new URL('flower-navigation.html', server.resolvedUrls.local[0]);
+      const url = new URL('flower-navigation.html?density', server.resolvedUrls.local[0]);
       url.searchParams.set('material', material);
       await page.goto(url.href);
-      await page.locator('.redeven-flower-topbar-button').click();
+      await page.getByRole('button', { name: 'Flower', exact: true }).click();
       await page.evaluate(() => window.navigationFixture.releaseRuntime());
       await page.locator('[data-thread-id="navigation-thread"] .flower-thread-card-select-button').click();
-      await page.locator('.flower-message-bubble-assistant p').first().waitFor();
+      await paragraph.waitFor();
       await page.evaluate(() => document.fonts.ready);
-      await page.evaluate(() => {
-        window.densityComposer = document.querySelector('.flower-composer textarea');
+      await paragraph.evaluate(node => {
+        window.densityComposer = node.closest('.flower-chat-shell').querySelector('.flower-composer textarea');
       });
       for (const mode of ['light', 'dark']) {
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
-        await page.locator('button[aria-controls^="redeven-desktop-theme-picker-"]').click();
-        await page.locator(`.redeven-theme-picker__mode[id$="-${mode}"]`).click();
-        await page.locator(`[data-desktop-theme-preset="porcelain-${mode}"]`).click();
-        await page.locator('.redeven-theme-picker__close').click();
-        await page.locator('.flower-message-bubble-assistant p').first().click();
+        await page.getByRole('button', { name: i18n.t('settings.unifiedTitle'), exact: true }).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('radio', { name: i18n.t(`shell.themePicker.mode.${mode}`), exact: true }).click();
+        await dialog.locator(`[data-theme-preset="porcelain-${mode}"][aria-disabled="false"]`).click();
+        await dialog.locator(`[data-theme-preset="porcelain-${mode}"][aria-checked="true"][aria-disabled="false"]`).waitFor();
+        await dialog.getByRole('button', { name: i18n.t('common.close'), exact: true }).click();
+        await paragraph.click();
         await page.getByRole('tooltip').waitFor({ state: 'hidden' });
         for (const zoom of [1, 1.25, 2]) {
           await app.evaluate(({ BrowserWindow }, zoom) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(zoom), zoom);
           await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-          const metrics = await page.evaluate(() => {
-            const paragraph = document.querySelector('.flower-message-bubble-assistant p');
-            const composer = document.querySelector('.flower-composer');
+          const metrics = await paragraph.evaluate(paragraph => {
+            const shell = paragraph.closest('.flower-chat-shell');
+            const composer = shell.querySelector('.flower-composer');
             const controls = [...composer.querySelectorAll('button')].filter(
               (node) => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden',
             );
@@ -146,7 +152,7 @@ await session.run(async () => {
               visualScale: visualViewport.scale,
               width: innerWidth,
               height: innerHeight,
-              header: document.querySelector('.flower-chat-header').getBoundingClientRect().height,
+              header: shell.querySelector('.flower-chat-header').getBoundingClientRect().height,
               composer: bounds.height,
               retained: window.densityComposer === composer.querySelector('textarea'),
               overflow: document.documentElement.scrollWidth > innerWidth,
@@ -157,11 +163,12 @@ await session.run(async () => {
             };
           });
           const actualZoom = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor());
-          report.cases.push({ mode, material, zoom: actualZoom, ...metrics });
+          report.cases.push({ mode, storedMaterial: material, zoom: actualZoom, ...metrics });
           await screenshot(`flower-${mode}-${material}-${zoom}.png`);
           assert.equal(actualZoom, zoom);
           assert.equal(metrics.shellTheme, `porcelain-${mode}`);
-          assert.equal(metrics.material, material);
+          assert.equal(metrics.material, 'soft-neumorphic');
+          if (material === 'standard') assert.equal(await page.evaluate(() => localStorage.getItem('redeven-desktop-shell-theme-surface-style')), null);
           const foregroundChannels = metrics.color
             .match(/[\d.]+/g)
             .slice(0, 3)
@@ -180,14 +187,14 @@ await session.run(async () => {
           assert.equal(metrics.controlsContained, true);
           if (zoom === 1) {
             assert.equal(metrics.header, 32);
-            assert.equal(metrics.composer, 84);
+            assert.equal(metrics.composer, 89);
           }
         }
       }
     }
-    const standard = report.cases.find((entry) => entry.mode === 'light' && entry.material === 'standard' && entry.zoom === 1);
-    const soft = report.cases.find((entry) => entry.mode === 'light' && entry.material === 'soft-neumorphic' && entry.zoom === 1);
-    assert.notEqual(standard.composerShadow, soft.composerShadow);
+    const migrated = report.cases.find((entry) => entry.mode === 'light' && entry.storedMaterial === 'standard' && entry.zoom === 1);
+    const soft = report.cases.find((entry) => entry.mode === 'light' && entry.storedMaterial === 'soft-neumorphic' && entry.zoom === 1);
+    assert.equal(migrated.composerShadow, soft.composerShadow);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
     await page.locator('.redeven-flower-back-button').click();
     await screenshot('welcome.png');
@@ -197,6 +204,7 @@ await session.run(async () => {
   } catch (error) {
     report.status = 'failed';
     report.error = String(error);
+    if (app?.windows()[0]) await app.windows()[0].screenshot({ path: path.join(output, 'failure.png'), timeout: 3000 }).catch(() => {});
     throw error;
   } finally {
     await session.writeEvidence(path.join(output, 'report.json'), JSON.stringify(report, null, 2));

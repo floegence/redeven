@@ -1404,7 +1404,7 @@
   --flower-reading-title: color-mix(in srgb, var(--foreground) 82%, var(--muted-foreground) 18%);
   --flower-reading-secondary: color-mix(in srgb, var(--muted-foreground) 82%, var(--foreground) 18%);
   --flower-activity-tool-row-foreground: var(--flower-reading-title);
-  --flower-activity-tool-row-quiet: color-mix(in srgb, var(--muted-foreground) 84%, var(--background));
+  --flower-activity-tool-row-quiet: var(--flower-reading-secondary);
   --flower-activity-tool-row-foreground-strong: var(--foreground);
   --flower-activity-tool-row-soft: color-mix(in srgb, var(--redeven-chat-muted) 6%, transparent);
   --flower-reading-report: color-mix(in srgb, var(--foreground) 92%, var(--muted-foreground) 8%);

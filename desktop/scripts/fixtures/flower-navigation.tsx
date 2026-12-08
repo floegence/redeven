@@ -49,6 +49,7 @@ let modelPreference: string | undefined;
 const progressiveMode = new URLSearchParams(location.search).has('progressive');
 const delayedFirstPage = new URLSearchParams(location.search).has('delayed-first-page');
 const settledHistory = new URLSearchParams(location.search).has('settled-history');
+const densityMode = new URLSearchParams(location.search).has('density');
 const activeTail = new URLSearchParams(location.search).has('active-tail');
 const sendLatest = new URLSearchParams(location.search).has('send-latest');
 let readingInterest: FlowerHistoryRequest = {};
@@ -203,6 +204,16 @@ const settings: DesktopWelcomeRuntime['settings'] = {
       return { ok: true, data: { client_request_id: input.client_request_id, thread_id: thread.thread_id, goal, current, conflict } };
     }
     if (route === `ai/threads/${thread.thread_id}` || route === `ai/threads/${thread.thread_id}/history`) {
+      if (densityMode && (request.body as FlowerHistoryRequest | undefined)?.reading_tail) {
+        const nodes = (current.items ?? []).map(row => ({
+          key: { kind: 'item' as const, id: row.id }, revision: 1, turn_id: row.turn_id, run_id: row.run_id,
+          created_at: '2026-10-23T12:00:00Z', item: { canonical_ordinal: row.ordinal, kind: row.kind, text: row.text, final: row.kind === 'assistant' },
+        }));
+        const leaf = nodes.at(-1)!.key.id;
+        const window: FlowerRuntimeCurrentView['window'] = { has_before: false, has_after: false, leaf_id: leaf, reading_generation: 1,
+          reading_page: { parent: { kind: '', id: '' }, thread_id: thread.thread_id, generation: 1, leaf_id: leaf, nodes } };
+        return { ok: true, data: { thread, current: { ...current, items: [], window } } };
+      }
       if (sendLatest) {
         const input = request.body as FlowerHistoryRequest ?? {};
         fixture.historyRequests.push(input);
