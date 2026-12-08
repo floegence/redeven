@@ -514,6 +514,9 @@ export type FlowerSurfaceCopy = Readonly<{
     warmupModelLabel: string;
     configureProviderBeforeChat: string;
     enterMessageBeforeSending: string;
+    viewOriginal: string;
+    previewMarkdown: string;
+    copyOriginal: string;
     titleFallback: string;
     ready: string;
     setupNeeded: string;
@@ -1057,7 +1060,10 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     warmupComposerPlaceholder: 'Preparing Flower on Local Environment...',
     warmupModelLabel: 'Loading Local AI Profile...',
     configureProviderBeforeChat: 'Set up a model provider to start chatting.',
-    enterMessageBeforeSending: 'Enter a message before sending.',
+    enterMessageBeforeSending: 'Enter visible text or add an attachment or reference.',
+    viewOriginal: 'View original',
+    previewMarkdown: 'Preview Markdown',
+    copyOriginal: 'Copy original text',
     titleFallback: 'Ask Flower',
     ready: 'Ready',
     setupNeeded: 'Set up Flower',

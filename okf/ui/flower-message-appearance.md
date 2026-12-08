@@ -12,6 +12,8 @@ Shared Flower uses Floe colors for compact reading and contrasting sent-message 
 # Contract
 
 ## Transcript reading scale
+User bubbles display admitted text literally, including numbering, indentation, tabs and blank lines. More offers a Markdown preview. Whole-message copy reads the complete authored text. Queued and ranged history use the same literal reading style. Formatted lists use native markers. Existing records retain the text their writer admitted.
+
 Assistant/user text uses `0.875rem` and unitless `1.75` line height. Composer controls retain published control scale.
 
 ## Assistant reading roles

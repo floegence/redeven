@@ -7,6 +7,7 @@ import { createManagedServiceSession } from './services/managedServiceSession';
 import { TerminalSettingsAttachmentsProvider } from './services/terminalSettingsTargets';
 import type { DesktopAskFlowerSource } from '../../../../../desktop/src/shared/manualScreenshotIPC';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
+import { hasVisibleFlowerText } from '../../../../flower_ui/src/authoredText';
 import { createFlowerAskPage, type FlowerAskOwner } from '../../../../flower_ui/src/FlowerAskScope';
 import type { ContextMenuRequest } from '@floegence/floe-webapp-core/ui';
 import { createFlowerContextSources, FlowerContextSources, FlowerContextSource } from './flower/FlowerContextSource';
@@ -3340,8 +3341,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       throw new Error(message);
     }
 
-    const trimmedPrompt = trimString(input.prompt);
-    if (!trimmedPrompt && !(input.intent.pending_attachments?.length)) {
+    const prompt = input.prompt;
+    if (!hasVisibleFlowerText(prompt) && !(input.intent.pending_attachments?.length)) {
       const message = i18n.t('shell.notifications.enterQuestionBeforeSending');
       throw new Error(message);
     }
@@ -3355,7 +3356,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       const prepared = await prepareFlowerNewConversationInput({
         loadSettings: adapter.loadSettings,
       }, {
-        client_request_id: clientRequestID, thread_id: threadID, prompt: trimmedPrompt, model_id: input.model_id,
+        client_request_id: clientRequestID, thread_id: threadID, prompt, model_id: input.model_id,
         context_action: input.intent.context_action, working_dir: input.intent.suggested_working_dir || undefined,
       });
       flowerTurnLauncherRequest = await stageFlowerTurnLauncherAttachments(adapter, prepared,

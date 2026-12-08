@@ -122,6 +122,7 @@ import {
   replaceFlowerTextSelection,
 } from './attachments/flowerAttachmentModel';
 import { FlowerUserMessageBody } from './chat/FlowerUserMessageBody';
+import { hasVisibleFlowerText } from './authoredText';
 import { FlowerChatContextChips } from './chat/FlowerChatContextChips';
 import { FlowerChatContextPreview, type FlowerContextSnapshotPreviewProps } from './chat/FlowerChatContextPreview';
 import { FlowerContextIcon } from './icons/FlowerContextIcon';
@@ -1096,6 +1097,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 	};
 
   const [isComposing, setIsComposing] = createSignal(false);
+  const [invalidDraft, setInvalidDraft] = createSignal<{ key: string; text: string }>();
   const [composerSelection, setComposerSelection] = createSignal({ start: 0, end: 0 });
   const [composerReferenceDismissedSignature, setComposerReferenceDismissedSignature] = createSignal('');
   const [composerReferenceActiveKey, setComposerReferenceActiveKey] = createSignal('');
@@ -2196,7 +2198,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const controller = attachmentControllerFor(edit.sessionKey);
       const snapshot = controller.snapshot();
       if (snapshot.items.some(item => item.status !== 'staged_ready')) return;
-      if (!draft.text.trim() && !snapshot.items.length && !draft.references.length) return;
+      if (!hasVisibleFlowerText(draft.text) && !snapshot.items.length && !draft.references.some(reference => reference.kind !== 'page_context')) return;
       const inspection = inspectFlowerText(draft.text);
       if (!inspection || inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT) return;
       const retained = new Map(edit.source.reference_ids.map((id, index) => [`restored:${index}`, id]));
@@ -7287,7 +7289,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const operation = currentComposerDraftOperation();
     if (!composerDraftOperationCurrent(operation)) return;
     const submissionDraft = operation.session.snapshot().value;
-    const submittedText = flowerDraftPrompt(promptInput, submissionDraft.references);
+    const authoredText = flowerDraftPrompt(promptInput, submissionDraft.references);
+    const submittedText = hasVisibleFlowerText(authoredText) ? authoredText : '';
+    if (!submittedText && !composerHasAttachments() && !composerHasExplicitReferences()) {
+      notifyComposerError(copy().chat.enterMessageBeforeSending);
+      return;
+    }
     const inspection = inspectFlowerText(submittedText);
     if (!inspection) {
       notifyComposerError(attachmentCopy().invalidText);
@@ -7776,7 +7783,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     composerHistory.reset();
     const draftText = composerRef?.value ?? currentComposerSessionDraft().chatDraft;
     const promptInput = draftText.trim() || !intent?.fallbackPrompt ? draftText : intent.fallbackPrompt;
-    const prompt = trimString(promptInput);
+    const prompt = promptInput;
     const promptInspection = inspectFlowerText(promptInput);
     const promptOverLimit = (promptInspection?.codePoints ?? 0) > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT;
     if (selectedThreadReadOnly()) {
@@ -7785,6 +7792,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     if (selectedInputRequest()) {
       await submitInputRequest();
+      return;
+    }
+    if (prompt.length && !hasVisibleFlowerText(prompt) && !composerHasAttachments() && !composerHasExplicitReferences()) {
+      setInvalidDraft({ key: currentComposerSessionKey(), text: draftText });
       return;
     }
     if (selectedThreadCanStop() && !promptOverLimit && !prompt && !composerHasAttachments() && !composerHasReferences()) {
@@ -7836,7 +7847,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     && settingsReady() && readyForChat() && handlerAllowsSubmitIntent()
     && !threadLoadError() && !visibleTransportOutbox().some(entry => entry.delivery !== 'accepted');
   const submitMessage = async (input: Readonly<{ prompt: string; context?: ContextActionEnvelope; files?: readonly File[] }>): Promise<boolean> => {
-    if (!canSubmitMessage() || !input.prompt.trim()) return false;
+    if (!canSubmitMessage() || !hasVisibleFlowerText(input.prompt) && !input.files?.length) return false;
     const inspection = inspectFlowerText(input.prompt);
     if (!inspection || inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT) return false;
     const threadID = selectedThreadID();
@@ -9292,7 +9303,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   );
 
   const queuedTurnDisplayLabel = (turn: FlowerQueuedTurn): string => {
-    const prompt = trimString(turn.prompt);
+    const prompt = turn.prompt ?? '';
     if (prompt) return prompt;
     const attachments = (turn.attachments ?? []).map((attachment) => trimString(attachment.name)).filter(Boolean);
     return attachments.join(', ') || copy().chat.pendingQueued;
@@ -9949,10 +9960,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const messageCopyText = (message: FlowerChatMessage, blocks: readonly FlowerRenderableMessageBlock[]): string => {
+    if (message.role === 'user' && message.content && !blocks.some(block => block.type === 'input_response')) return message.content;
     const blockText = blocks
       .flatMap((block) => (
         block.type === 'content' && block.block_type !== 'thinking'
-          ? [trimString(block.content)]
+          ? [message.role === 'user' ? block.content : trimString(block.content)]
           : block.type === 'input_response'
             ? [inputResponseVisibleText(block.block, chatCopyValue('inputRequestAnswerHidden', 'Answer hidden'))]
           : []
@@ -9960,7 +9972,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       .filter(Boolean)
       .join('\n\n');
     const text = blockText || message.content;
-    return trimString(message.role === 'assistant' ? flowerMessageTextForCopy(text) : text);
+    return message.role === 'assistant' ? trimString(flowerMessageTextForCopy(text)) : text;
   };
 
   const messageCopyActionKey = (message: FlowerChatMessage): string => `message:${message.id}:copy`;
@@ -9983,7 +9995,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
 
   const copyMessageText = async (message: FlowerChatMessage, text: string) => {
-    const value = trimString(text);
+    const value = text;
     if (!value) return;
     const key = messageCopyActionKey(message);
     try {
@@ -10009,13 +10021,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     pending?: boolean;
     placement: 'assistant' | 'user';
   }> = (buttonProps) => {
-    const value = () => trimString(buttonProps.text);
+    const value = () => buttonProps.text;
     const owner = useReadingMessageOwner();
     const [loading, setLoading] = createSignal(false);
     const lifetime = new AbortController();
     onCleanup(() => lifetime.abort());
     const copied = () => copiedMessageAction() === messageCopyActionKey(buttonProps.message);
-    const label = () => copied() ? copy().chat.messageCopied : copy().chat.copyMessage;
+    const label = () => copied() ? copy().chat.messageCopied : buttonProps.placement === 'user' ? copy().chat.copyOriginal : copy().chat.copyMessage;
     return (
       <Show when={buttonProps.pending || Boolean(value())}>
         <button
@@ -10148,7 +10160,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ));
   const composerTextInspection = createMemo(() => inspectFlowerText(currentComposerSessionDraft().chatDraft));
   const composerTextOverLimit = createMemo(() => (
-    (composerTextInspection()?.codePoints ?? 0) > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT
+    (composerTextInspection()?.codePoints ?? 0) > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT && hasVisibleFlowerText(currentComposerSessionDraft().chatDraft)
   ));
   const scheduleComposerSelection = (
     start: number,
@@ -11289,7 +11301,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const composerPrimaryActionIsStop = createMemo(() => (
     !goalCommand() && (longTextPreparing()
-    || (Boolean(selectedThreadID()) && selectedThreadCanStop() && !composerTextOverLimit() && !composerChatDraftText() && !composerHasAttachments() && !composerHasReferences()))
+    || (Boolean(selectedThreadID()) && selectedThreadCanStop() && !composerTextOverLimit() && !composerChatDraftHasRawText() && !composerHasAttachments() && !composerHasReferences()))
   ));
   type ComposerPrimaryAction = 'send' | 'stop' | 'resume' | 'compact' | 'goal' | 'cancel_long_text';
   const composerPrimaryActionKind = createMemo<ComposerPrimaryAction>(() => (
@@ -11329,8 +11341,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (composerHasSubmissionBlockingAttachments()) return true;
     if (composerPrimaryActionKind() === 'resume') return !resumeSelectionReady();
     if (composerTextOverLimit() && !currentAttachmentSnapshot().capability?.supports_long_text) return true;
-    if (selectedThreadCanStop() && !composerTextOverLimit() && !composerHasAttachments() && !composerHasReferences()) return false;
-    const hasSendableText = composerTextOverLimit() ? composerChatDraftHasRawText() : Boolean(composerChatDraftText());
+    if (composerPrimaryActionIsStop()) return false;
+    const hasSendableText = hasVisibleFlowerText(currentComposerSessionDraft().chatDraft);
     return !readyForChat() || !handlerAllowsSubmitIntent() || (!hasSendableText && !composerHasReadyAttachments() && !composerHasExplicitReferences());
   });
   const canSubmitConversation = (fallbackPrompt?: string): boolean => {
@@ -11340,7 +11352,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || selectedThreadCanStop() || !settingsReady() || !readyForChat() || !handlerAllowsSubmitIntent()
       || composerHasSubmissionBlockingAttachments() || threadLoadError() && selectedThreadID()
       || composerSlashCommand().kind !== 'none') return false;
-    return !composerPrimaryActionDisabled() || Boolean(fallbackPrompt?.trim() && selectedThreadID());
+    return !composerPrimaryActionDisabled() || Boolean(hasVisibleFlowerText(fallbackPrompt ?? '') && selectedThreadID());
   };
   const composerPrimaryActionLoading = createMemo(() => resumingThreads().has(selectedThreadID()) || selectedThreadStopPending() || (!composerPrimaryActionIsStop() && (composerSendPreparing() || Boolean(selectedComposerPendingSend()))));
 
@@ -13616,6 +13628,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     media: ReturnType<typeof createThreadMedia>,
     viewportScope: FlowerScrollTailController,
     bindThinkingElement: (element: HTMLDivElement | undefined) => void,
+    formattedUser?: Accessor<boolean>,
   ) => {
     const markdown = createMemo(() => block().block_type === 'markdown');
     const thinking = createMemo(() => block().block_type === 'thinking');
@@ -13671,7 +13684,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Show when={range()?.start} keyed>{_offset => boundary('before')}</Show>
         <span data-flower-passage-text=""><For each={range()?.parts}>{part => <span class="flower-message-plain-text" data-flower-text-offset={part.start}>{part.text}</span>}</For></span>
         <Show when={range() && range()!.end < range()!.extent ? range()!.end : undefined} keyed>{_offset => boundary('after')}</Show>
-        <Show when={markdown() && range()?.start === 0 && range()?.end === range()?.extent}>
+        <Show when={message().role !== 'user' && markdown() && range()?.start === 0 && range()?.end === range()?.extent}>
           <button type="button" class="flower-history-body-control" onClick={() => reading!.document.formatText(reading!.parent, reading!.node)}>{copy().chat.history.expand}</button>
         </Show>
         <Show when={assistantCopyLayout()}><AnswerFooter /></Show>
@@ -13688,7 +13701,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     );
     const MarkdownBody: Component = () => (
       <Show
-        when={markdown()}
+        when={markdown() && (message().role !== 'user' || formattedUser?.())}
         fallback={<><span class="flower-message-plain-text">{block().content}</span><AnswerFooter /></>}
       >
         <FlowerMarkdownBlock diagramLabels={copy().chat.diagram}
@@ -13958,6 +13971,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     viewportScope: FlowerScrollTailController,
     thread: Accessor<FlowerThreadSnapshot | null | undefined>,
     media: ReturnType<typeof createThreadMedia>,
+    formattedUser?: Accessor<boolean>,
   ) => {
     const reading = useReadingMessageOwner();
     const activity = createMemo(() => block().type === 'activity' || block().type === 'tool_preview' ? block() as Extract<FlowerRenderableMessageBlock, { type: 'activity' | 'tool_preview' }> : null);
@@ -14050,7 +14064,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   });
                 });
                 return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
-                  {messageContentBubble(message, contentBlock, streaming, showAnswerFooter, copyText, thread, media, viewportScope, setThinkingElement)}
+                  {messageContentBubble(message, contentBlock, streaming, showAnswerFooter, copyText, thread, media, viewportScope, setThinkingElement, formattedUser)}
                   <Show when={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live}>
                     {historyBodyControl(() => thread()?.thread_id ?? '', () => message().id)}
                   </Show>
@@ -14083,6 +14097,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     media: ReturnType<typeof createThreadMedia>,
   ) => {
     const message = createMemo(() => entry().message);
+    const [formattedUser, setFormattedUser] = createSignal(false);
+    const [userActionsOpen, setUserActionsOpen] = createSignal(false);
     const reading = useReadingMessageOwner();
     const activeCursor = createMemo(() => (
       message().role === 'assistant' && message().active_cursor === true && livePresentationConfirmed()
@@ -14257,7 +14273,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 pendingText={message().body_pending?.kind === 'text'}
                 originalImageName={visualCommentOriginalName(message().references)}
                 originalImageLabel={copy().chat.originalImage}
-                renderBlock={(block) => messageBlockView(message, block, streamingBlockKey, copyText, footerBlockKey, viewportScope, thread, media)}
+                renderBlock={(block) => messageBlockView(message, block, streamingBlockKey, copyText, footerBlockKey, viewportScope, thread, media, formattedUser)}
                 references={(
                   <Show when={contextDisplay()}>
                     {(display) => <FlowerChatContextChips
@@ -14279,14 +14295,26 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     {(value) => <time class="flower-message-time" datetime={new Date(message().created_at_ms).toISOString()}>{value()}</time>}
                   </Show>
                   <MessageCopyButton message={message()} text={copyText()} pending={Boolean(message().body_pending)} placement="user" />
-                  <Show when={viewportScope === transcriptScroll && props.adapter.prepareMessageEdit && message().status !== 'sending' && !pendingDelivery() && !selectedThreadReadOnly()}>
+                  <Show when={copyText() || message().body_pending?.kind === 'text' || viewportScope === transcriptScroll && props.adapter.prepareMessageEdit && !selectedThreadReadOnly()}>
                     <button type="button" class="flower-message-action" aria-label={copy().chat.media.more} title={copy().chat.media.more}
-                      data-flower-message-actions={message().id} aria-expanded={messageActions()?.message.id === message().id}
-                      onClick={() => setMessageActions(previous => previous?.message.id === message().id ? undefined : entry())}>
+                      data-flower-message-actions={message().id} aria-expanded={userActionsOpen()}
+                      onClick={() => {
+                        const open = !userActionsOpen();
+                        setUserActionsOpen(open);
+                        if (viewportScope === transcriptScroll && message().status !== 'sending' && !pendingDelivery() && !selectedThreadReadOnly()) setMessageActions(open ? entry() : undefined);
+                      }}>
                       <MoreHorizontal class="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </Show>
                   <Show when={messageActions()?.message.id === message().id && checkingMessageActions()}><HistoryReadPending /></Show>
+                  <Show when={userActionsOpen() && blocks().some(block => block.type === 'content' && block.block_type === 'markdown')}>
+                    <button type="button" class="flower-message-action" aria-pressed={formattedUser()} disabled={Boolean(reading?.node.textRange && (reading.node.textRange.start !== 0 || reading.node.textRange.end !== reading.node.textRange.extent))}
+                      aria-label={formattedUser() ? copy().chat.viewOriginal : copy().chat.previewMarkdown} title={formattedUser() ? copy().chat.viewOriginal : copy().chat.previewMarkdown}
+                      onClick={() => {
+                        if (reading?.node.textRange) reading.document.formatText(reading.parent, reading.node);
+                        setFormattedUser(value => !value);
+                      }}><Show when={formattedUser()} fallback={<Eye class="h-3.5 w-3.5" aria-hidden="true" />}><FileText class="h-3.5 w-3.5" aria-hidden="true" /></Show></button>
+                  </Show>
                   <Show when={editableMessage()?.item_id === message().id && !pendingDelivery() && !selectedThreadReadOnly()}>
                     <button type="button" class="flower-message-action" aria-label={copy().chat.messageEditTitle} title={copy().chat.messageEditTitle}
                       data-flower-message-edit={message().id} disabled={messageVersionLoading() || Boolean(currentMessageEdit())} onClick={() => openMessageEdit()}>
@@ -14412,18 +14440,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       >
         {(content) => (
           <div class="flower-message-bubble flower-message-bubble-framed flower-message-bubble-user flower-queued-turn-bubble">
-            <Show
-              when={content().block_type === 'markdown'}
-              fallback={<span class="flower-message-plain-text">{content().content}</span>}
-            >
-              <FlowerMarkdownBlock diagramLabels={copy().chat.diagram}
-                content={content().content}
-                userLineBreaks
-                streaming={false}
-                copyCodeLabel={copy().chat.copyCode}
-                codeCopiedLabel={copy().chat.codeCopied}
-              />
-            </Show>
+            <span class="flower-message-plain-text">{content().content}</span>
           </div>
         )}
       </Show>
@@ -16526,6 +16543,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   <div class="flower-composer-over-limit" role="status">
                     {attachmentCopy().overLimit(FLOWER_INLINE_TEXT_CODE_POINT_LIMIT)}
                   </div>
+                </Show>
+                <Show when={invalidDraft()?.key === currentComposerSessionKey() && invalidDraft()?.text === currentComposerSessionDraft().chatDraft && !composerHasAttachments() && !composerHasExplicitReferences()}>
+                  <div class="flower-composer-over-limit" role="status">{copy().chat.enterMessageBeforeSending}</div>
                 </Show>
                 <Show when={goalCommand()?.error}><p class="flower-goal-error" role="alert">{goalCommand()?.error}</p><p class="flower-goal-current">{selectedGoal()?.text}</p></Show>
                 <FlowerComposerEntry goal={!!goalCommand()}>

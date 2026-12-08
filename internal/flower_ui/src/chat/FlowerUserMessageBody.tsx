@@ -1,5 +1,6 @@
 import { createMemo, For, Show, type Accessor, type JSX } from 'solid-js';
 import type { FlowerRenderableMessageBlock } from '../flowerTimelineProjection';
+import { hasVisibleFlowerText } from '../authoredText';
 
 type Props = Readonly<{
   blocks: readonly FlowerRenderableMessageBlock[];
@@ -18,7 +19,7 @@ export function FlowerUserMessageBody(props: Props) {
   const imageKeys = createMemo(() => props.blocks.filter(block => block.type === 'image' && !originalKeys().includes(block.key)).map(block => block.key));
   const fileKeys = createMemo(() => props.blocks.filter(block => block.type === 'file').map(block => block.key));
   const bodyKeys = createMemo(() => props.blocks.filter(block => block.type !== 'image' && block.type !== 'file'
-    && (block.type !== 'content' || props.pendingText || block.content.trim().length > 0)).map(block => block.key));
+    && (block.type !== 'content' || props.pendingText || hasVisibleFlowerText(block.content))).map(block => block.key));
   const render = (key: string) => {
     const block = createMemo(() => blocksByKey().get(key));
     return <Show when={block()}>{props.renderBlock}</Show>;

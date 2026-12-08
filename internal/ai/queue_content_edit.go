@@ -224,6 +224,9 @@ func (s *Service) prepareEditedInput(ctx context.Context, meta *session.Meta, th
 	if err != nil {
 		return flruntime.UserInput{}, err
 	}
+	if err := validateAuthoredContent(content.Text, len(retained)+len(content.Attachments)+len(refs) > 0 || hasExplicitFlowerContext(content.ContextAction)); err != nil {
+		return flruntime.UserInput{}, err
+	}
 	prepared, input, err := s.prepareUserTurnForTarget(ctx, meta, meta.EndpointID, threadID, modelID, RunInput{Text: content.Text, Attachments: content.Attachments, ContextAction: content.ContextAction}, content.StagingScopeID, content.StagingCapability)
 	if err != nil {
 		return flruntime.UserInput{}, err
@@ -257,11 +260,10 @@ func (s *Service) prepareEditedInput(ctx context.Context, meta *session.Meta, th
 	}
 	replacement, err := floretTurnInputWithUploadLoader(ctx, input, refs, func(ctx context.Context, uploadID string) (*threadstore.UploadRecord, error) {
 		return s.threadsDB.GetThreadOwnedUpload(ctx, meta.EndpointID, threadID, uploadID)
-	})
+	}, retained...)
 	if err != nil {
 		return flruntime.UserInput{}, err
 	}
-	replacement.Attachments = append(retained, replacement.Attachments...)
 	replacement.Context = contexts
 	if original.ModelContextSnapshot != nil {
 		snapshot := *original.ModelContextSnapshot

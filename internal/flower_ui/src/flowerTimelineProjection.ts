@@ -191,7 +191,7 @@ function queuedTurnBlocks(turn: FlowerQueuedTurn): readonly FlowerRenderableMess
       name, size: attachment.size_bytes, mimeType, ...(url ? { url } : {}),
     };
   });
-  const prompt = trimString(turn.prompt);
+  const prompt = turn.prompt ?? '';
   if (prompt) {
     blocks.push({
       type: 'content', key: `queued-turn:${queueID}:content`, block_index: blocks.length,

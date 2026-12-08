@@ -57,13 +57,17 @@ func TestQueuedMessageEditAndSendNowReachCanonicalProviderInput(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("provider did not start")
 	}
-	queued, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "chosen-queue-controls", Input: RunInput{Text: "Original instruction"}})
+	original := "    Original instruction\n\n"
+	queued, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "chosen-queue-controls", Input: RunInput{Text: original}})
 	if err != nil || queued.Kind != "queued" {
 		t.Fatalf("queued=%#v err=%v", queued, err)
 	}
-	original := "Original instruction"
-	updated, err := svc.EditQueuedInput(t.Context(), meta, thread.ThreadID, queued.QueueID, EditQueuedInputRequest{ClientRequestID: "edit-queue-controls", ExpectedText: &original, Text: "Focus on the revised instruction"})
-	if err != nil || len(updated.Queue) != 1 || updated.Queue[0].Input.Text != "Focus on the revised instruction" {
+	if _, err := svc.EditQueuedInput(t.Context(), meta, thread.ThreadID, queued.QueueID, EditQueuedInputRequest{ClientRequestID: "invisible-queue-edit", ExpectedText: &original, Text: "\u200b\u2067"}); err == nil {
+		t.Fatal("invisible-only queue edit succeeded")
+	}
+	revised := "    03. Focus on the revised instruction\n\n"
+	updated, err := svc.EditQueuedInput(t.Context(), meta, thread.ThreadID, queued.QueueID, EditQueuedInputRequest{ClientRequestID: "edit-queue-controls", ExpectedText: &original, Text: revised})
+	if err != nil || len(updated.Queue) != 1 || updated.Queue[0].Input.Text != revised {
 		t.Fatalf("updated=%#v err=%v", updated.Queue, err)
 	}
 	if _, err := svc.EditQueuedInput(t.Context(), meta, thread.ThreadID, queued.QueueID, EditQueuedInputRequest{ClientRequestID: "stale-queue-controls", ExpectedText: &original, Text: "Stale edit"}); err == nil {
@@ -91,7 +95,7 @@ func TestQueuedMessageEditAndSendNowReachCanonicalProviderInput(t *testing.T) {
 	}
 	found := false
 	for _, item := range current.Items {
-		if item.Kind == flruntime.ThreadItemSteering && item.Text == "Focus on the revised instruction" {
+		if item.Kind == flruntime.ThreadItemSteering && item.Text == revised {
 			found = true
 		}
 	}

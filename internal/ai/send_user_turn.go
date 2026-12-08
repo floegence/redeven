@@ -190,6 +190,9 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 	}
 
 	if req.Create != nil {
+		if err := req.Input.validateAuthoredContent(); err != nil {
+			return SendUserTurnResponse{}, err
+		}
 		if threadID != "" || strings.TrimSpace(req.ClientRequestID) != "" {
 			return SendUserTurnResponse{}, errors.New("top-level thread_id and client_request_id must be omitted for thread creation")
 		}
@@ -302,6 +305,9 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		return finish(SendUserTurnResponse{}, viewErr)
 	} else if found {
 		return finish(existing, nil)
+	}
+	if err := req.Input.validateAuthoredContent(); err != nil {
+		return finish(SendUserTurnResponse{}, err)
 	}
 	settingsStarted := time.Now()
 	_, settings, unlockSettings, err := s.lockWritableThreadSettings(ctx, storageEndpoint, req.ThreadID)
@@ -519,7 +525,10 @@ func simpleTypedTurnInput(input RunInput) (flruntime.TurnInput, bool, error) {
 	if len(input.Attachments) > 0 || input.ContextAction != nil || input.StructuredResponse != nil || len(input.SecretAnswers) > 0 {
 		return flruntime.TurnInput{}, false, nil
 	}
-	turnInput := flruntime.TurnInput{Text: strings.TrimSpace(input.Text)}
+	if err := validateAuthoredContent(input.Text, false); err != nil {
+		return flruntime.TurnInput{}, true, err
+	}
+	turnInput := flruntime.TurnInput{Text: input.Text}
 	if err := turnInput.Validate(); err != nil {
 		return flruntime.TurnInput{}, true, err
 	}

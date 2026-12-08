@@ -6,6 +6,7 @@ import { createFlowerAttachmentController } from './attachments/createFlowerAtta
 import { observeSideConversation, type SideDetail } from './sideConversationObservation';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerSideReading } from './FlowerSideReading';
+import { hasVisibleFlowerText } from './authoredText';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { createFlowerComposerAutosizeController } from './composer/createFlowerComposerAutosizeController';
 import { createFlowerScrollTailController } from './flowerScrollTail';
@@ -88,7 +89,7 @@ export function createFlowerSideConversations(options: {
   const active = () => Boolean(place() && place()!.parent === options.parent());
   const editLocked = () => { const d = draft(); return !d || d.busy || Boolean(d.first || d.next) || options.adapter().canMutate === false; };
   const quoteLocked = () => editLocked() || !detail() || detail()?.thread.status === 'read_only';
-  const hasQuestion = (d?: SideDraft) => Boolean(d && (d.question.trim() || d.quotes.length));
+  const hasQuestion = (d?: SideDraft) => Boolean(d && (hasVisibleFlowerText(d.question) || d.quotes.length || d.files.length || d.passages.length));
   const openMenu = (event: MouseEvent | KeyboardEvent) => {
     if (event.defaultPrevented) return;
     const p = place(), target = event.target, viewport = event.currentTarget;

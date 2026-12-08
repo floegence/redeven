@@ -8,6 +8,7 @@ import type {
   FlowerTurnLauncherIntent, FlowerModelDirectory, FlowerSurfaceAdapter,
 } from './contracts/flowerSurfaceContracts';
 import { createFlowerClientRequestID } from './flowerRequestIdentity';
+import { hasVisibleFlowerText } from './authoredText';
 import { FlowerIcon } from './icons/FlowerIcon';
 import { DEFAULT_FLOWER_SURFACE_COPY, type FlowerSurfaceCopy } from './copy';
 import { flowerComposerModelCatalog, type ComposerModelOption } from './composerModelOption';
@@ -144,7 +145,7 @@ export function createFlowerTurnLauncherPanelController(
     setInternalUserPrompt(value);
     props.onDraftChange?.(value);
   };
-  const canSubmit = createMemo(() => !capturing() && !sending() && (compact(visiblePrompt()).length > 0 || (editableIntent()?.pending_attachments?.length ?? 0) > 0));
+  const canSubmit = createMemo(() => !capturing() && !sending() && (hasVisibleFlowerText(visiblePrompt()) || (editableIntent()?.pending_attachments?.length ?? 0) > 0));
   const suggestedWorkingDir = createMemo(() => compact(props.intent?.suggested_working_dir));
 
   const resetLauncherState = (intent: FlowerTurnLauncherIntent | null) => {
@@ -157,7 +158,7 @@ export function createFlowerTurnLauncherPanelController(
     setClientRequestID(intent ? createFlowerClientRequestID() : '');
     setPendingRequest(null);
     setSelectedModelID('');
-    setInternalUserPrompt(untrack(() => props.draft) ?? compact(intent?.initial_prompt));
+    setInternalUserPrompt(untrack(() => props.draft) ?? intent?.initial_prompt ?? '');
     if (props.autoFocus === false || footerPlacement === 'window') return;
     focusedFrame = requestAnimationFrame(() => {
       focusedFrame = undefined;
@@ -210,11 +211,11 @@ export function createFlowerTurnLauncherPanelController(
     const intent = editableIntent();
     const requestID = clientRequestID();
     const retryingUnknownAdmission = admissionUnknown();
-    const prompt = compact(retryingUnknownAdmission
+    const prompt = retryingUnknownAdmission
       ? pendingRequest()?.prompt ?? ''
-      : textareaEl?.value ?? userPrompt());
+      : textareaEl?.value ?? userPrompt();
     if (!intent || !requestID) return;
-    if (!prompt && !(intent.pending_attachments?.length)) {
+    if (!hasVisibleFlowerText(prompt) && !(intent.pending_attachments?.length)) {
       setValidationError(copyValue(props.copy, 'empty_message'));
       requestAnimationFrame(() => textareaEl?.focus());
       return;

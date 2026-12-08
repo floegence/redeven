@@ -353,7 +353,7 @@ describe('Flower latest message editing', () => {
   const { surface } = await mount({ prepareMessageEdit: async () => ({ ...draft, revision_request_key: 'previous' }) });
   const actions = surface.querySelector<HTMLElement>('.flower-message-action-row-user')!;
   const buttons = [...actions.querySelectorAll<HTMLButtonElement>('button')];
-  expect(buttons).toHaveLength(4);
+  expect(buttons).toHaveLength(5);
   const visual = (button: HTMLButtonElement) => {
    const style = getComputedStyle(button);
    const icon = getComputedStyle(button.querySelector('svg')!);

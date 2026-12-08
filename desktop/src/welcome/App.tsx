@@ -8,6 +8,7 @@ import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/F
 import { createFlowerContextSources, FlowerContextSource, FlowerContextSources } from '../../../internal/flower_ui/src/FlowerContextSource';
 import { flowerPageContextSnapshot } from '../../../internal/flower_ui/src/flowerPageContext';
 import { GlobalFlowerContextMenu } from '../../../internal/flower_ui/src/GlobalFlowerContextMenu';
+import { hasVisibleFlowerText } from '../../../internal/flower_ui/src/authoredText';
 import type { ContextMenuRequest } from '@floegence/floe-webapp-core/ui';
 import { captureManualScreenshot, type ManualScreenshotSource } from '../../../internal/flower_ui/src/manualScreenshot';
 import { stageFlowerTurnLauncherAttachments } from '../../../internal/flower_ui/src/stageFlowerTurnLauncherAttachments';
@@ -6296,8 +6297,8 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
   }
 
   async function submitFlowerTurnLauncher(input: FlowerTurnLauncherSubmitInput): Promise<void> {
-    const prompt = trimString(input.prompt);
-    if (!prompt && !(input.intent.pending_attachments?.length)) {
+    const prompt = input.prompt;
+    if (!hasVisibleFlowerText(prompt) && !(input.intent.pending_attachments?.length)) {
       throw new Error(i18n().t('environmentCenter.askFlowerCardNoMessage'));
     }
     if (flowerTurnLauncherRequest?.client_request_id !== input.client_request_id) {

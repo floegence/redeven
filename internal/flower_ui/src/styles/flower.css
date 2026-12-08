@@ -3831,6 +3831,12 @@
   white-space: pre-wrap;
 }
 
+.flower-message-bubble-user .flower-message-plain-text {
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+
 .flower-message-bubble-framed {
   border: 1px solid transparent;
   border-radius: 0.5rem;
@@ -5574,6 +5580,9 @@ button.flower-composer-context-source:focus-visible,
 .flower-chat-md-block :is(ul, ol) {
   padding-inline-start: 1.5em;
 }
+
+.flower-chat-md-committed-segment ol { list-style-type: decimal; }
+.flower-chat-md-committed-segment ul { list-style-type: disc; }
 
 .flower-chat-md-block li {
   margin-top: 0.4em;

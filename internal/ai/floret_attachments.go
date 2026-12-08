@@ -105,7 +105,7 @@ func (r *run) floretTurnInput(ctx context.Context, input RunInput, references []
 type floretTurnUploadLoader func(context.Context, string) (*threadstore.UploadRecord, error)
 
 func floretUserInputText(input RunInput) string {
-	text := strings.TrimSpace(input.Text)
+	text := input.Text
 	if input.StructuredResponse != nil {
 		summary := strings.TrimSpace(input.StructuredResponse.PublicSummary)
 		switch {
@@ -118,8 +118,8 @@ func floretUserInputText(input RunInput) string {
 	return text
 }
 
-func floretTurnInputWithUploadLoader(ctx context.Context, input RunInput, references []flruntime.MessageReference, load floretTurnUploadLoader) (flruntime.TurnInput, error) {
-	out := flruntime.TurnInput{Text: floretUserInputText(input), References: append([]flruntime.MessageReference(nil), references...)}
+func floretTurnInputWithUploadLoader(ctx context.Context, input RunInput, references []flruntime.MessageReference, load floretTurnUploadLoader, retained ...flruntime.MessageAttachment) (flruntime.TurnInput, error) {
+	out := flruntime.TurnInput{Text: floretUserInputText(input), Attachments: append([]flruntime.MessageAttachment(nil), retained...), References: append([]flruntime.MessageReference(nil), references...)}
 	if len(input.Attachments) == 0 {
 		if err := out.Validate(); err != nil {
 			return flruntime.TurnInput{}, err

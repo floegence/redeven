@@ -327,7 +327,7 @@ func (req StartSideTurnRequest) frozenInput(parent string) (RunInput, error) {
 	if !validClientRequestID(req.Nonce) || req.Nonce != strings.TrimSpace(req.Nonce) || req.ClientRequestID != req.boundRequestID(parent) {
 		return RunInput{}, ErrTurnIdempotencyConflict
 	}
-	if strings.TrimSpace(req.Question) == "" {
+	if !hasVisibleFlowerText(req.Question) && len(req.AttachmentIDs)+len(req.Passages) == 0 {
 		return RunInput{}, errors.New("a side question is required")
 	}
 	if err := validateInlineTurnText(req.Question); err != nil {

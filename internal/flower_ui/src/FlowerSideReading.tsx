@@ -90,7 +90,7 @@ export function FlowerSideReading(props: {
       <Show when={message().blocks?.flatMap(block => block.type === 'file' ? [block.name] : block.type === 'image' && block.alt ? [block.alt] : []).length}>
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => (block.type === 'file' || block.type === 'image') && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.type === 'file' ? block.name : block.alt}</li>}</For></ul>
       </Show>
-      <Show when={range()} fallback={<FlowerMarkdownBlock content={message().content} userLineBreaks={message().role === 'user'} streaming={message().live} htmlPreviews={false} mediaEnabled={false} diagramLabels={props.copy.chat.diagram} copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}>
+      <Show when={range()} fallback={<Show when={message().role === 'user'} fallback={<FlowerMarkdownBlock content={message().content} streaming={message().live} htmlPreviews={false} mediaEnabled={false} diagramLabels={props.copy.chat.diagram} copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>}>
         {r => <><Show when={r().start > 0}>{edge('before')}</Show><div class="flower-message-plain-text"><For each={r().parts}>{part => <span>{part.text}</span>}</For></div><Show when={r().end < r().extent}>{edge('after')}</Show></>}
       </Show>
       <For each={message().references}>{ref => ref.kind === 'text' && ref.text && <blockquote>{ref.text}</blockquote>}</For>

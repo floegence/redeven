@@ -207,6 +207,17 @@ func (s *Service) EditQueuedInput(ctx context.Context, meta *session.Meta, threa
 	if !ok {
 		return flruntime.ThreadView{}, errors.New("queue editing is unavailable")
 	}
+	if !hasVisibleFlowerText(req.Text) {
+		current, err := s.threadRuntime.View(ctx, identity.ThreadID(threadID))
+		if err != nil {
+			return flruntime.ThreadView{}, err
+		}
+		for _, queued := range current.Queue {
+			if queued.ID == queueID && len(queued.Input.Attachments)+len(queued.Input.References) == 0 {
+				return flruntime.ThreadView{}, validateAuthoredContent(req.Text, false)
+			}
+		}
+	}
 	return editor.EditQueued(ctxOrBackground(ctx), flruntime.EditQueuedInput{
 		ThreadID: identity.ThreadID(threadID), QueueItemID: queueID, ExpectedText: *req.ExpectedText,
 		Text: req.Text, RequestKey: flruntime.RequestKey("edit-queue:" + req.ClientRequestID),

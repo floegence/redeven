@@ -323,7 +323,7 @@ func canonicalUserTimelineMessageForThread(threadID, turnID, runID, entryID, inp
 			blocks = append(blocks, persistedFileBlock{Type: "file", Name: strings.TrimSpace(attachment.Name), Size: attachment.SizeBytes, MimeType: strings.TrimSpace(attachment.MIMEType), URL: downloadURL})
 		}
 	}
-	if input = strings.TrimSpace(input); input != "" {
+	if input != "" {
 		blocks = append(blocks, persistedMarkdownBlock{Type: "markdown", Content: input})
 	}
 	publicReferences, err := publicFloretMessageReferences(references)

@@ -9,6 +9,7 @@ import { flowerComposerDraftAttachments, type FlowerComposerDraftReference, type
 import type { FlowerAttachmentController, FlowerAttachmentItem } from '../attachments/createFlowerAttachmentController';
 import { FlowerAttachmentLane } from '../attachments/FlowerAttachmentLane';
 import { FLOWER_INLINE_TEXT_CODE_POINT_LIMIT, decideFlowerTextPaste, inspectFlowerText, replaceFlowerTextSelection } from '../attachments/flowerAttachmentModel';
+import { hasVisibleFlowerText } from '../authoredText';
 import { FlowerContextIcon } from '../icons/FlowerContextIcon';
 import { createFlowerComposerAutosizeController, type FlowerComposerAutosizeController } from './createFlowerComposerAutosizeController';
 import { createFlowerComposerReferenceIndex, normalizeFlowerComposerReferencePath, type FlowerComposerReferenceCandidate, type FlowerComposerReferenceSearchState } from './flowerComposerReferenceIndex';
@@ -70,7 +71,7 @@ export function FlowerMessageEditor(props: {
   const overLimit = () => (inspectFlowerText(draft().value.text)?.codePoints ?? 0) > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT;
   const sendDisabled = () => props.readOnly || props.state === 'submitting' || props.state !== 'unknown' && (
     composing() || overLimit() || attachments().items.some(item => item.status !== 'staged_ready')
-    || !draft().value.text.trim() && !draft().value.references.length && !attachments().items.length);
+    || !hasVisibleFlowerText(draft().value.text) && !draft().value.references.some(reference => reference.kind !== 'page_context') && !attachments().items.length);
   const sendLabel = () => props.state === 'unknown' ? props.copy.chat.messageEditRetry
     : props.canStop ? props.copy.chat.messageEditStopSend : props.copy.chat.messageEditSend;
   const unsubscribeDraft = session.subscribe(setDraft);
@@ -213,7 +214,11 @@ export function FlowerMessageEditor(props: {
       }
     }
     if (event.key === 'Escape') { event.preventDefault(); if (!frozen()) props.onCancel(); return; }
-    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!sendDisabled()) props.onSubmit(); }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      if (!sendDisabled()) props.onSubmit();
+      else if (!frozen() && !hasVisibleFlowerText(draft().value.text) && !attachments().items.length && !draft().value.references.length) props.notifyError(props.copy.chat.enterMessageBeforeSending);
+    }
   };
   return <div ref={root} class="flower-composer p-3 flower-message-editor" data-floe-input-surface="" data-floe-surface="inset"
     data-flower-message-editing={props.itemID} data-flower-reduced-motion={props.reducedMotion ? 'true' : undefined}

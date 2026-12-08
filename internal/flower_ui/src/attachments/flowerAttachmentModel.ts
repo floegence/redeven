@@ -5,6 +5,8 @@ import type {
   FlowerStagedAttachment,
 } from '../contracts/flowerSurfaceContracts';
 
+import { hasVisibleFlowerText } from '../authoredText';
+
 export const FLOWER_INLINE_TEXT_CODE_POINT_LIMIT = 50_000;
 export const FLOWER_ATTACHMENT_UPLOAD_CONCURRENCY = 3;
 export const FLOWER_LONG_TEXT_MIME_TYPE = 'text/plain; charset=utf-8';
@@ -149,7 +151,7 @@ export function decideFlowerTextPaste(input: Readonly<{
   const limit = Math.max(0, Math.floor(input.limit ?? FLOWER_INLINE_TEXT_CODE_POINT_LIMIT));
   const start = clampSelectionOffset(input.value, Math.min(input.selectionStart, input.selectionEnd));
   const end = clampSelectionOffset(input.value, Math.max(input.selectionStart, input.selectionEnd));
-  if (payloadInspection.codePoints > limit) {
+  if (payloadInspection.codePoints > limit && hasVisibleFlowerText(input.payload)) {
     return {
       kind: 'attach_payload',
       value: `${input.value.slice(0, start)}${input.value.slice(end)}`,
