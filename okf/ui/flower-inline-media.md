@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower inline media
 tags: [flower, media, preview, security]
 lifecycle: contract
-reviewed_at: "2026-11-30"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Shared Flower renders canonical images/video/audio/screenshots/self-contained HT
 
 `![Title](source)` embeds images/video/audio; preview refs are inert. Remote prose links stay links; a completed link-only paragraph also previews. Preserve embed/local/table placement. Ready media survives health, labels and ordinary updates; context changes cancel stale loads. Decode failure offers Retry and authorized source, not a bypass. `html preview` accepts fragments; plain `html` previews only a complete doctype/html document.
 
-Assistant HTML/images/video use reading-column width, including tables. Respect intrinsic size/aspect and available height; place caption, folder and preview below image. Audio, tool/user/queue thumbnails and task icons stay compact. Separate reader bounds.
+Assistant HTML/images/video use reading-column width, including tables. Markdown image references carry no dimensions. Reserve the released 16:9 canvas, capped to the available reading height, and its caption/action row before loading. Contain the intrinsic image without upscaling. Dots mark pending visual previews. Loading, decoding, failure and retry preserve the next paragraph's position. Keep folder and preview below the image. Audio, tool/user/queue thumbnails and task icons stay compact.
 
 ## Request lifecycle and thread ownership
 

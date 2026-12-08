@@ -336,8 +336,22 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     return <div ref={element} />;
   };
 
+  const bindRoot = (node: HTMLDivElement) => {
+    rootRef = node;
+    const markLoaded = (event: Event) => {
+      const media = event.target;
+      if (media instanceof HTMLElement && media.matches('img.chat-media-image, video.chat-media-video')) media.dataset.flowerMediaLoaded = '';
+    };
+    node.addEventListener('load', markLoaded, true);
+    node.addEventListener('loadeddata', markLoaded, true);
+    onCleanup(() => {
+      node.removeEventListener('load', markLoaded, true);
+      node.removeEventListener('loadeddata', markLoaded, true);
+    });
+  };
+
   return (
-    <div ref={(node) => { rootRef = node; }} class={cn('flower-chat-md-block', props.class)} onClick={handleClick}
+    <div ref={bindRoot} class={cn('flower-chat-md-block', props.class)} onClick={handleClick}
       onAuxClick={event => { if (event.button === 1 && linkButton(event.target)) handleClick(event); }} onContextMenu={showLinkMenu}
       onKeyDown={event => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) showLinkMenu(event); }}>
       <Show when={linkMenu()}>{menu => <FlowerContextMenu x={menu().x} y={menu().y} label={props.messageLink!.openLabel} resolveRestore={() => menu().button} onClose={closeLinkMenu}>

@@ -35,6 +35,39 @@ async function imageBlob(): Promise<Blob> {
 }
 
 describe('Flower inline media', () => {
+  it.each([1280, 390])('keeps the paragraph after a delayed Markdown image steady through failure and retry at %ipx', async width => {
+    await page.viewport(width, 800);
+    const root = document.createElement('div');
+    root.style.cssText = 'max-width:896px;height:70vh;overflow:auto;overflow-anchor:none';
+    document.body.append(root);
+    let release!: (value: { src: string }) => void;
+    const resolve = vi.fn(() => new Promise<{ src: string }>(done => { release = done; }));
+    const content = `![Portrait](/portrait.png)\n\nReading position.\n\n${'More text.\n\n'.repeat(45)}`;
+    const dispose = render(() => <FlowerMarkdownBlock content={content} mediaEnabled resolveMedia={resolve} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);
+    onTestFinished(() => { dispose(); root.remove(); });
+    await waitFor(() => resolve.mock.calls.length === 1);
+    const canvas = root.querySelector<HTMLElement>('.chat-media-viewport')!;
+    const header = root.querySelector<HTMLElement>('.chat-media-header')!;
+    const paragraph = [...root.querySelectorAll('p')].find(node => node.textContent === 'Reading position.')!;
+    root.scrollTop = 80;
+    const geometry = () => [canvas.clientHeight, header.clientHeight, paragraph.getBoundingClientRect().top, root.scrollTop];
+    const before = geometry();
+    const expectSteady = () => geometry().forEach((value, index) => expect(Math.abs(value - before[index])).toBeLessThanOrEqual(1));
+    expect(canvas.clientHeight).toBeGreaterThan(100);
+    expect(getComputedStyle(canvas, '::before').content).not.toBe('none');
+    release({ src: 'data:image/png;base64,AA==' });
+    await waitFor(() => Boolean(root.querySelector('.chat-media-retry')));
+    expectSteady();
+    root.querySelector<HTMLButtonElement>('.chat-media-retry')!.click();
+    await waitFor(() => resolve.mock.calls.length === 2);
+    expectSteady();
+    release({ src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="800"/>') });
+    await waitFor(() => root.querySelector<HTMLImageElement>('img')?.naturalWidth === 300);
+    expectSteady();
+    expect(getComputedStyle(canvas, '::before').content).toBe('none');
+    expect(root.querySelector('img')!.getBoundingClientRect().width / root.querySelector('img')!.getBoundingClientRect().height).toBeCloseTo(3 / 8, 2);
+  });
+
   it.each([1600, 950, 390])('aligns visual deliverables with the composer at %ipx while audio and user tiles stay compact', async width => {
     await page.viewport(1600, 900);
     const src = '/api/ai/uploads/upl_image?thread_id=column&turn_id=turn';
@@ -177,11 +210,14 @@ describe('Flower inline media', () => {
   });
 
   it('offers the original remote page when an embedded image cannot decode', async () => {
+    await page.viewport(1200, 900);
     const url = new URL('/', location.href).href;
     const seed = thread({ thread_id: 'remote-page', messages: [{ id: 'icon', role: 'assistant', status: 'complete', turn_id: 'turn', created_at_ms: 2, content: `![Submitted icon](${url})` }] });
     const runtime = renderSurfaceWithAdapter({ ...adapter(true), listThreads: async () => [seed], loadThread: async () => liveBootstrap(seed, 1) });
     await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="remote-page"] button')));
     runtime.querySelector<HTMLButtonElement>('[data-thread-id="remote-page"] button')!.click();
+    await waitFor(() => Boolean(runtime.querySelector('[data-media-kind="image"]')));
+    runtime.querySelector('[data-media-kind="image"]')!.scrollIntoView();
     await waitFor(() => Boolean(runtime.querySelector('.chat-media-retry')));
     const link = runtime.querySelector<HTMLAnchorElement>('[data-media-kind="image"] a');
     expect(link?.href).toBe(url);
@@ -629,7 +665,7 @@ describe('Flower inline media', () => {
       const column = runtime.querySelector('.flower-composer')!.getBoundingClientRect();
       const viewport = image.closest<HTMLElement>('.chat-media-viewport')!;
       expect(getComputedStyle(viewport, '::before').content).toBe('none');
-      expect(Math.abs(viewport.clientHeight - image.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+      expect(image.getBoundingClientRect().height).toBeLessThanOrEqual(viewport.clientHeight + 1);
       for (const frame of [preview, image.closest('.chat-media')!]) {
         const rect = frame.getBoundingClientRect();
         expect(rect.left).toBeCloseTo(column.left, 0);

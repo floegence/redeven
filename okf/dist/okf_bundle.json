@@ -22755,7 +22755,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-30",
+        "reviewed_at": "2026-12-08",
         "tags": [
           "flower",
           "media",
@@ -22765,15 +22765,15 @@
         "title": "Flower inline media",
         "type": "UI Contract"
       },
-      "body_length": 2850,
+      "body_length": 3091,
       "summary": "Shared Flower renders canonical images/video/audio/screenshots/self-contained HTML through released Floe media/isolation. Ready HTML exposes direct authorized file/floating expansion plus source/more in a compact top row. Until ready, expansion is disabled; controls/insets cannot cover content.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Authoring and interaction\n\n`![Title](source)` embeds images/video/audio; preview refs are inert. Remote prose links stay links; a completed link-only paragraph also previews. Preserve embed/local/table placement. Ready media survives health, labels and ordinary updates; context changes cancel stale loads. Decode failure offers Retry and authorized source, not a bypass. `html preview` accepts fragments; plain `html` previews only a complete doctype/html document.\n\nAssistant HTML/images/video use reading-column width, including tables. Respect intrinsic size/aspect and available height; place caption, folder and preview below image. Audio, tool/user/queue thumbnails and task icons stay compact. Separate reader bounds.\n\n## Request lifecycle and thread ownership\n\nPublished headings carry display facts. Hover/focus/disclosure can fetch revision-bound target refs, not contents/listings. Image tool expansion loads admitted snapshot; thumbnail opens floating preview. File button opens current filesystem version. Show actions per confirmed file; folder requires independently confirmed target. Desktop uses shared preview/read-only folder picker, allowing navigation and preview. Authorize exact published tool item in one bounded lookup.\n\nOne entry per rendered thread serves Markdown/Activity media. No child fallback to parent's cwd. Close/Escape restores only that window's connected trigger, not at expense of composer/navigation focus.\n\n## Resource and document boundaries\n\n`/api/fs/file?preview=1`: read SVG ≤512 KiB once. Serve only validated self-contained bytes with nosniff, no-store and sandbox CSP. Reject scripts/handlers/external refs/XML base/CSS escapes/foreign content; no ordinary SVG navigation. Released Floe renders authorized image blob. Local HTML uses viewer's 2 MiB limit, served as inert text; fences have a separate limit. Terminal error replaces Retry with localized reason. Folder only for authorized oversized file; denied/missing/mismatch grants nothing. Retry transient errors.",
-          "char_count": 2020
+          "body": "## Authoring and interaction\n\n`![Title](source)` embeds images/video/audio; preview refs are inert. Remote prose links stay links; a completed link-only paragraph also previews. Preserve embed/local/table placement. Ready media survives health, labels and ordinary updates; context changes cancel stale loads. Decode failure offers Retry and authorized source, not a bypass. `html preview` accepts fragments; plain `html` previews only a complete doctype/html document.\n\nAssistant HTML/images/video use reading-column width, including tables. Markdown image references carry no dimensions. Reserve the released 16:9 canvas, capped to the available reading height, and its caption/action row before loading. Contain the intrinsic image without upscaling. Dots mark pending visual previews. Loading, decoding, failure and retry preserve the next paragraph's position. Keep folder and preview below the image. Audio, tool/user/queue thumbnails and task icons stay compact.\n\n## Request lifecycle and thread ownership\n\nPublished headings carry display facts. Hover/focus/disclosure can fetch revision-bound target refs, not contents/listings. Image tool expansion loads admitted snapshot; thumbnail opens floating preview. File button opens current filesystem version. Show actions per confirmed file; folder requires independently confirmed target. Desktop uses shared preview/read-only folder picker, allowing navigation and preview. Authorize exact published tool item in one bounded lookup.\n\nOne entry per rendered thread serves Markdown/Activity media. No child fallback to parent's cwd. Close/Escape restores only that window's connected trigger, not at expense of composer/navigation focus.\n\n## Resource and document boundaries\n\n`/api/fs/file?preview=1`: read SVG ≤512 KiB once. Serve only validated self-contained bytes with nosniff, no-store and sandbox CSP. Reject scripts/handlers/external refs/XML base/CSS escapes/foreign content; no ordinary SVG navigation. Released Floe renders authorized image blob. Local HTML uses viewer's 2 MiB limit, served as inert text; fences have a separate limit. Terminal error replaces Retry with localized reason. Folder only for authorized oversized file; denied/missing/mismatch grants nothing. Retry transient errors.",
+          "char_count": 2261
         },
         {
           "id": "boundaries",
@@ -26494,5 +26494,5 @@
       ]
     }
   ],
-  "source_sha256": "ed62a4a55c955ff5b09dfcbc0f02bdfce773b138449dcd3efd3d3af181513d69"
+  "source_sha256": "7803cb4d939defba5d5bd2f76bf58473107005c8e00a40d9e0fe80129de6488c"
 }

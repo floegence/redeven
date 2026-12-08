@@ -4030,6 +4030,16 @@
   cursor: default;
 }
 
+.flower-message-image[data-loading='true'],
+.flower-message-image:has(img:not([data-flower-media-loaded])),
+.flower-chat-md-block [data-media-kind='video'] :is(.chat-media-placeholder, video:not([data-flower-media-loaded])) {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--muted-foreground) 22%, transparent) 0.75px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: center;
+}
+
+.flower-message-image img:not([data-flower-media-loaded]) { opacity: 0; }
+
 .flower-message-file {
   display: flex;
   width: min(24rem, 100%);
@@ -4139,7 +4149,7 @@
   width: min(10rem, calc((100% - 0.5rem) / 2));
   height: 7.5rem;
   flex: 0 0 auto;
-  background: var(--card);
+  background-color: var(--card);
 }
 
 .flower-message-images .flower-message-image img {
@@ -13681,11 +13691,13 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-chat-md-table-previews > div, .flower-chat-md-table-previews [data-floe-markdown-media] { display: block; width: 100%; min-width: 0; }
 
 .flower-inline-picture .chat-media-viewport {
-  aspect-ratio: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  min-height: 0; max-height: min(72vh, 48rem); padding: 0; border: 0; border-radius: 0; background: transparent;
 }
-.flower-inline-picture .chat-media-viewport::before { content: none; }
-.flower-inline-picture .chat-media-image-button { height: auto; justify-content: flex-start; }
-.flower-inline-picture .chat-media-image { width: auto; height: auto; max-width: 100%; max-height: min(72vh, 48rem); object-fit: contain; }
-.flower-inline-picture .chat-media-viewport:has(.chat-media-placeholder) { min-height: 3rem; }
-.flower-inline-picture .chat-media-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.flower-inline-picture .chat-media-viewport:has(img[data-flower-media-loaded])::before { content: none; }
+.flower-inline-picture .chat-media-image-button { justify-content: flex-start; }
+.flower-inline-picture { --flower-picture-action-size: 2.125rem; }
+.flower-inline-picture .chat-media-header { min-height: calc(var(--flower-picture-action-size) + .4rem); justify-content: space-between; gap: .5rem; }
 .flower-inline-picture .chat-media-actions { position: static; flex-shrink: 0; }
+@media (pointer: coarse) {
+  .flower-inline-picture { --flower-picture-action-size: 2.625rem; }
+}

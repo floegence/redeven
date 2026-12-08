@@ -23,6 +23,10 @@ export const FlowerMessageImage: Component<FlowerMessageImageProps> = (props) =>
   let displayedLocal: Blob | undefined;
   let loadingElement: HTMLDivElement | undefined;
 
+  const image = (url: () => string) => (
+    <img src={url()} alt={props.alt} onLoad={event => { event.currentTarget.dataset.flowerMediaLoaded = ''; }} onError={() => setFailed(true)} />
+  );
+
   createEffect(() => {
     const src = props.src;
     const local = props.localImage;
@@ -116,7 +120,7 @@ export const FlowerMessageImage: Component<FlowerMessageImageProps> = (props) =>
       )}
     >
       {(url) => (
-        <Show when={!props.thumbnail} fallback={<span class="flower-message-image"><img src={url()} alt={props.alt} onError={() => setFailed(true)} /></span>}>
+        <Show when={!props.thumbnail} fallback={<span class="flower-message-image">{image(url)}</span>}>
         <a
           class="flower-message-image"
           href={url()}
@@ -125,13 +129,7 @@ export const FlowerMessageImage: Component<FlowerMessageImageProps> = (props) =>
             props.onOpen(displayedLocal);
           }}
         >
-          <img
-            src={url()}
-            alt={props.alt}
-            onError={() => {
-              setFailed(true);
-            }}
-          />
+          {image(url)}
         </a>
         </Show>
       )}
