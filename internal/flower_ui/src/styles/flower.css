@@ -12697,6 +12697,8 @@ button.flower-attachment-preview-trigger:disabled {
   white-space: nowrap;
 }
 .flower-turn-summary-button { cursor: pointer; }
+.flower-permission-menu-caption { padding: 0.375rem 0.625rem; color: var(--muted-foreground); font-size: 0.75rem; }
+.flower-turn-summary-button > .flower-tool-sequence-preview { flex: 0 1 auto; min-width: 0; }
 .flower-turn-summary-label { padding-right: 1.25rem; }
 .flower-turn-header-label { display: flex; align-items: center; min-width: 0; overflow: hidden; }
 .flower-turn-header-text { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }

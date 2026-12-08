@@ -106,9 +106,10 @@ await session.run(async () => {
   const finalReply = lastTurn.locator('xpath=following-sibling::*[1]').locator('[data-flower-message-role="assistant"] .flower-chat-md-content');
   await finalReply.waitFor({ state: 'visible' });
   await disclosure.click();
-  const tools = lastTurn.locator('.flower-tool-sequence-toggle');
-  await tools.waitFor({ state: 'visible' });
-  assert.equal(await tools.getAttribute('aria-expanded'), 'false');
+  const toolRows = lastTurn.locator('.flower-activity-inline-button');
+  await toolRows.nth(1).waitFor({ state: 'visible' });
+  assert.equal(await toolRows.count(), 2);
+  assert.equal(await lastTurn.locator('.flower-tool-sequence-toggle').count(), 0);
   await disclosure.click();
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
   await finalReply.waitFor({ state: 'visible' });

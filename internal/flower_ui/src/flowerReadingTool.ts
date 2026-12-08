@@ -7,7 +7,7 @@ import type { ReadingNode, ReadingTool } from './flowerReadingDocument';
 export function readingToolTitle(node: ReadingNode) {
   const tool = node.tool;
   if (!tool) throw new Error('Missing tool title.');
-  return readingToolHeading(node.key.id, tool);
+  return { ...readingToolHeading(node.key.id, tool), approval_state: node.approval_state };
 }
 
 export function readingToolHeading(id: string, tool: ReadingTool) {

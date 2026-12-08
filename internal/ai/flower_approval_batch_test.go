@@ -107,6 +107,45 @@ func TestFlowerApprovalBatchUsesExactAtomicSet(t *testing.T) {
 			if !view.Interactions[0].Resolved || !view.Interactions[1].Resolved || view.Interactions[2].Resolved {
 				t.Fatalf("batch expanded or partially committed: %#v", view.Interactions)
 			}
+			turn := view.Interactions[0].TurnID
+			if err := submit([]string{view.Interactions[2].ID}, "", approved); err != nil {
+				t.Fatal(err)
+			}
+			deadline = time.Now().Add(10 * time.Second)
+			for (view.Activity != flruntime.ThreadActivityIdle || view.LastOutcome == nil) && time.Now().Before(deadline) {
+				time.Sleep(10 * time.Millisecond)
+				view, err = svc.threadRuntime.View(t.Context(), identity.ThreadID(created.ThreadID))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if view.Activity != flruntime.ThreadActivityIdle || view.LastOutcome == nil {
+				t.Fatal("turn did not settle after the last approval")
+			}
+			root, err := svc.GetFlowerNodePage(t.Context(), meta, created.ThreadID, FlowerNodePageInput{Direction: flruntime.ThreadWindowBefore, Limit: 40})
+			if err != nil {
+				t.Fatal(err)
+			}
+			page, err := svc.GetFlowerNodePage(t.Context(), meta, created.ThreadID, FlowerNodePageInput{Parent: flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingProcess, ID: turn.String()}, Generation: root.Generation, Direction: flruntime.ThreadWindowAfter, Limit: 40})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := FlowerApprovalStateRejected
+			if approved {
+				want = FlowerApprovalStateApproved
+			}
+			var count int
+			for _, node := range page.Nodes {
+				if node.Tool != nil {
+					count++
+					if node.ApprovalState != want {
+						t.Fatalf("tool %q has approval %q, want %q", node.Key.ID, node.ApprovalState, want)
+					}
+				}
+			}
+			if count != 3 {
+				t.Fatalf("read %d approval-bearing tools, want 3", count)
+			}
 		})
 	}
 }

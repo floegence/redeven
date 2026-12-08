@@ -13366,6 +13366,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <FlowerSequenceHeadingPart><Icon /></FlowerSequenceHeadingPart>
         <div class="flower-activity-inline-copy">
           <FlowerSequenceHeadingPart><Title /></FlowerSequenceHeadingPart>
+          <Show when={item().requires_approval || item().approval_state}>
+            <span class="flower-activity-inline-detail">{copy().chat.toolApprovalState(item().approval_state ? copy().chat.toolApprovalStates[item().approval_state!] : copy().chat.approvalUnknown)}</span>
+          </Show>
           <Show when={presentation().subagentThreadIDs?.length}>
             <span class="flower-activity-report-sources">
               <For each={presentation().subagentThreadIDs}>{threadID => {
@@ -14623,6 +14626,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (owner && process && tail().length) return readingDraftCalls(tail(), projection()?.entries.length ?? 0, owner.threadID, process);
     });
     const hasDraftCalls = createMemo(() => Boolean(draftCalls()?.size));
+    const draftApprovalIDs = createMemo(() => Array.from(draftCalls() ?? []).filter(([, call]) => call.approval).map(([id]) => id));
     const publishedCalls = createMemo(() => {
       if (!hasDraftCalls()) return;
       session.revision();
@@ -14773,7 +14777,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           const current = projection();
           if (current?.entries.length) return { parent: current.parent, previewIDs: [...draftHeadings().keys()], heading: draftHeading, body: draftBody };
         });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} activeRows={projection()?.rows} activeCounts={activeCounts} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} activeRows={projection()?.rows} activeCounts={activeCounts} draftApprovalIDs={draftApprovalIDs()} draftTail={draftTail()} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <FlowerTurnTimeline entries={unpublishedTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}
@@ -15428,6 +15432,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           aria-activedescendant={permissionOptionID(FLOWER_PERMISSION_TYPES[permissionMenuActiveIndex()] ?? composerPermissionType() ?? 'readonly')}
           onKeyDown={handlePermissionMenuKeyDown}
         >
+          <div class="flower-permission-menu-caption" aria-hidden="true">{copy().chat.permissionSelectorLabel}</div>
           <For each={FLOWER_PERMISSION_TYPES}>
             {(permissionType, index) => {
               const itemCopy = createMemo(() => copy().settings.permissionTypes[permissionType]);

@@ -37,17 +37,15 @@ describe('field-backed activity in the product surface', () => {
     const button = (selector: string) => root.querySelector<HTMLButtonElement>(selector);
     await waitFor(() => !!button('.flower-turn-summary-button'));
     expect(root.querySelector('[data-flower-activity-item-id]')).toBeNull();
-    button('.flower-turn-summary-button')!.click();
-    await waitFor(() => !!button('.flower-tool-sequence-toggle'));
-    expect(root.querySelector('[data-flower-activity-item-id]')).toBeNull();
     for (let cycle = 0; cycle < 2; cycle++) {
-      button('.flower-tool-sequence-toggle')!.click();
+      button('.flower-turn-summary-button')!.click();
       for (const [id, title] of [['clock', command], ['forecast', url]]) {
         const row = () => root.querySelector<HTMLElement>(`[data-flower-activity-item-id="${id}"] .flower-activity-inline-title`);
         await waitFor(() => row()?.checkVisibility() === true && row()!.innerText.includes(title));
         expect(row()!.getBoundingClientRect().width).toBeGreaterThan(0);
       }
-      button('.flower-tool-sequence-toggle')!.click();
+      expect(button('.flower-tool-sequence-toggle')).toBeNull();
+      button('.flower-turn-summary-button')!.click();
       await waitFor(() => !root.querySelector('[data-flower-activity-item-id]'));
     }
     expect(details).not.toHaveBeenCalled();

@@ -14,6 +14,7 @@ export type ReadingNode = Readonly<{
   textRange?: ReadingTextRange;
   hydratedDetailsHash?: string;
   tool_count?: number; failure_count?: number;
+  approval_state?: FlowerActivityItem['approval_state'];
   item?: Pick<FlowerRuntimeCurrentItem, 'kind' | 'body' | 'text' | 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'output_started_at' | 'output_ended_at'> & Readonly<{
     canonical_ordinal: number; source_tool_item_id?: string; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
     final?: boolean; deferred?: Readonly<{ sha256: string; sources?: number; attachments?: number; references?: number; context?: number; interaction?: boolean; goal?: boolean; steering?: boolean }>;
@@ -54,7 +55,7 @@ export const readingIdentity = (key: ReadingKey) => JSON.stringify([key.kind, ke
 export type ReadingChoices = { expanded: readonly string[]; collapsed: readonly string[] };
 const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kind && left.id === right.id;
 function retainReadingNode(previous: ReadingNode | undefined, next: ReadingNode) {
-  if (!previous || previous.revision !== next.revision || previous.item?.source_tool_item_id !== next.item?.source_tool_item_id
+  if (!previous || previous.revision !== next.revision || previous.approval_state !== next.approval_state || previous.item?.source_tool_item_id !== next.item?.source_tool_item_id
     || previous.sequence_previews || next.sequence_previews) return next;
   if (next.item?.kind === 'interaction' || next.item?.kind === 'steering') {
     const hash = next.item.deferred?.sha256;
@@ -556,6 +557,15 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     turn: (parent: ReadingKey, id: string) => opened.get(readingIdentity(parent))?.turns.get(id),
     loading: (parent: ReadingKey) => Boolean(opened.get(readingIdentity(parent))?.pending),
     expanded: (key: ReadingKey) => container(key) && opened.has(readingIdentity(key)),
+    automatic: (key: ReadingKey) => automaticallyOpened.has(readingIdentity(key)),
+    foldActivities(key: ReadingKey) {
+      const id = readingIdentity(key), list = opened.get(id);
+      if (!list) return;
+      collapsed.add(id);
+      automaticallyOpened.add(id);
+      for (const row of list.rows) if (container(row.key)) close(row.key, false);
+      changed();
+    },
     manuallyClosed: (key: ReadingKey) => collapsed.has(readingIdentity(key)),
     choices: (): ReadingChoices => ({ expanded: [...opened.keys()].filter(id => id !== readingIdentity(readingRoot) && !automaticallyOpened.has(id)), collapsed: [...collapsed] }),
     restoreChoices: async (choices: ReadingChoices) => {
@@ -587,7 +597,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         opened.set(id, siblings(owner));
         if (automatic) automaticallyOpened.add(id);
       }
-      if (!automatic) automaticallyOpened.delete(id);
+      if (!automatic && automaticallyOpened.delete(id)) changed();
       const list = opened.get(id)!;
       return list.initialized ? Promise.resolve() : read(key, direction);
     },

@@ -5,7 +5,7 @@ import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerSurfaceCopy } from './copy';
 import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
 import { flowerDurationParts } from './flowerTurnPresentation';
-import { blankAssistant, readingActivityGroups, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { blankAssistant, foldableTurnActivity, readingActivityGroups, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import { FlowerKeyedList } from './FlowerKeyedList';
 
 type Document = ReturnType<typeof createFlowerReadingDocument>;
@@ -13,13 +13,14 @@ const activityRow = (row: ReadingNode) => row.tool || row.key.kind === 'sequence
 type Props = Readonly<{
   document: Document;
   revision: Accessor<number>;
-  activeExecution?: Readonly<{ turn_id: string; run_id: string }>;
+  activeExecution?: Readonly<{ turn_id: string; run_id: string; status?: string }>;
   currentFailure?: Readonly<{ turn_id: string; run_id: string; render: () => JSX.Element }>;
   scroll: FlowerScrollTailController;
   copy: FlowerSurfaceCopy['chat'];
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
   renderToolPreview?: (preview: Accessor<ReadingToolPreview>) => JSX.Element;
   activeRows?: readonly ReadingDisplayNode[];
+  draftApprovalIDs?: readonly string[];
   activeCounts?: (row: ReadingNode) => Pick<ReadingNode, 'tool_count' | 'failure_count'>;
   draftTail?: Readonly<{ parent: ReadingKey; previewIDs: readonly string[]; heading: (id: string) => JSX.Element; body: () => JSX.Element }>;
   renderFailure?: (turnID: string, runID: string, label: string) => JSX.Element;
@@ -66,7 +67,7 @@ function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' |
   </button>;
 }
 
-function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLElement) => void }) {
+function SiblingList(props: Props & { parent: ReadingKey; directSequence?: string; trackRow: (node: HTMLElement) => void }) {
   const rows = createMemo(() => {
     props.revision();
     if (props.parent.kind === 'process' && props.activeExecution?.turn_id === props.parent.id && props.activeRows) return props.activeRows;
@@ -142,8 +143,29 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
       const controls = createUniqueId();
       const sequence = key.kind === 'sequence';
       const [groupOpen, setGroupOpen] = createSignal(false);
-      const expanded = () => { props.revision(); return groupOpen() || (row().parts?.some(part => props.document.expanded(part.key)) ?? props.document.expanded(key)); };
       const [failed, setFailed] = createSignal(false);
+      const activeTurn = () => !sequence && props.activeExecution?.turn_id === row().turn_id && props.activeExecution?.run_id === row().run_id ? props.activeExecution : undefined;
+      const members = createMemo(() => {
+        if (sequence) return;
+        props.revision();
+        if (!props.document.initialized(key) || props.document.hasMore(key, 'before') || props.document.hasMore(key, 'after')) return;
+        return activeTurn() && props.activeRows ? props.activeRows : readingActivityGroups(props.document.rows(key));
+      });
+      const activityOnly = () => members()?.every(foldableTurnActivity);
+      const approvalCount = createMemo(() => {
+        const rows = members();
+        if (!rows) return;
+        const approved = new Set(rows.filter(member => ((member.tool?.facts ?? 0) & readingApprovalFact) !== 0).map(member => member.key.id));
+        if (activeTurn() && props.draftApprovalIDs?.some(id => !approved.has(id))) return;
+        return approved.size;
+      });
+      const soleSequence = () => members()?.length === 1 && members()![0].key.kind === 'sequence' ? members()![0] : undefined;
+      const direct = () => sequence && props.directSequence === key.id;
+      const expanded = () => {
+        props.revision();
+        if (!sequence && props.document.automatic(key) && (activityOnly() || props.document.manuallyClosed(key) || !props.document.initialized(key) && !failed())) return false;
+        return direct() || groupOpen() || (row().parts?.some(part => props.document.expanded(part.key)) ?? props.document.expanded(key));
+      };
       const turn = createMemo(() => {
         props.revision();
         const source = row();
@@ -168,11 +190,14 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
         const cause = facts?.cancellation_source;
         const stopped = cause && Object.hasOwn(copy.stopSource, cause)
           ? copy.stopSource[cause as keyof typeof copy.stopSource] : `${copy.cancelled} · ${copy.stopSource.unknown}`;
-        const status = !facts || !facts.outcome ? copy.inProgress : facts.outcome === 'failed' ? copy.failedShort
+        const activeStatus = activeTurn()?.status;
+        const progress = activeStatus === 'waiting_approval' ? copy.waitingApproval : activeStatus === 'waiting_user' ? copy.waitingUser : copy.inProgress;
+        const status = !facts || !facts.outcome ? progress : facts.outcome === 'failed' ? copy.failedShort
           : facts.outcome === 'cancelled' ? stopped : facts.outcome === 'interrupted' ? copy.interruptedShort : copy.completed;
         const { tool_count, failure_count } = counts();
         const separateOutcome = currentFailure() || (facts?.has_failure && props.renderFailure);
-        return [sequence ? copy.continuousTools : separateOutcome ? '' : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', tool_count ? copy.toolCalls(tool_count) : '',
+        const approvals = approvalCount();
+        return [sequence ? copy.continuousTools : separateOutcome ? '' : status, facts?.ended_at ? copy.total(duration(facts.elapsed_ms)) : '', tool_count ? copy.toolCalls(tool_count) : '', approvals ? props.copy.approvalCount(approvals) : '',
           failure_count ? copy.failedCalls(failure_count) : ''].filter(Boolean).join(' · ') || (expanded() ? copy.collapse : copy.expand);
       });
       const open = async (direction: 'before' | 'after' = 'after', automatic = false) => {
@@ -189,11 +214,11 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
       createEffect(() => {
         props.revision();
         const source = row();
-        if (sequence && groupOpen() && !source.parts && !props.document.expanded(key)) untrack(() => void open());
+        if (sequence && (direct() || groupOpen()) && !source.parts && !props.document.expanded(key)) untrack(() => void open());
         const facts = source.turn_id ? props.document.turn(props.parent, source.turn_id) : undefined;
         const active = props.activeExecution;
         if (!sequence && active && active.turn_id === source.turn_id && active.run_id === source.run_id
-          && facts && !facts.outcome && facts.run_id === active.run_id && !expanded() && !props.document.manuallyClosed(key)) untrack(() => void open(props.scroll.followingLatest() ? 'before' : 'after', true));
+          && facts && !facts.outcome && facts.run_id === active.run_id && !props.document.expanded(key) && !props.document.manuallyClosed(key)) untrack(() => void open(props.scroll.followingLatest() ? 'before' : 'after', true));
       });
       const toggle = (button: HTMLButtonElement) => {
         props.scroll.activateDisclosure(button);
@@ -202,7 +227,8 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
             setGroupOpen(false);
             if (row().parts) {
               for (const part of row().parts!) if (part.key.kind === 'sequence') props.document.close(part.key);
-            } else props.document.close(key);
+            } else if (activeTurn() && activityOnly()) props.document.foldActivities(key);
+            else props.document.close(key);
           });
         } else void open();
         queueMicrotask(() => { if (button.isConnected) props.scroll.finishDisclosure(button); });
@@ -218,18 +244,22 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
         if (sequence && draft?.parent.kind === 'sequence' && key.id === draft.parent.id) return draft;
       };
       const headings = () => expanded() ? undefined : drafts();
+      const turnDraft = () => activeTurn() && !expanded() ? props.draftTail : undefined;
+      const turnPreview = () => activeTurn() && !expanded() ? members()?.at(-1)?.sequence_previews?.at(-1) : undefined;
       return <div ref={props.trackRow} data-flower-reading-node={id} data-flower-reading-activity={sequence ? '' : undefined} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
-        <div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
+        <Show when={!direct()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
-            aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={preview()?.length || headings() ? undefined : `${action()}: ${label()}`}
+            aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={preview()?.length || headings() || turnDraft() || turnPreview() ? undefined : `${action()}: ${label()}`}
             onClick={event => toggle(event.currentTarget)}>
-            <Show when={sequence} fallback={<><span class="flower-turn-header-label"><span class="flower-turn-header-details">{label()}</span></span><ChevronRight class="flower-turn-summary-chevron" aria-hidden="true" /></>}>
+            <Show when={sequence} fallback={<><span class="flower-turn-header-label"><span class="flower-turn-header-details">{label()}</span></span>
+              <Show when={turnDraft()?.previewIDs.at(-1)} fallback={<Show when={turnPreview()}>{tool => <span class="flower-tool-sequence-preview">{props.renderToolPreview?.(tool)}</span>}</Show>}>{id => <span class="flower-tool-sequence-preview">{turnDraft()!.heading(id())}</span>}</Show>
+              <ChevronRight class="flower-turn-summary-chevron" aria-hidden="true" /></>}>
               <Show when={expanded()}><span class="flower-tool-sequence-rail" aria-hidden="true" /></Show>
               <span class="flower-tool-sequence-summary" data-preview={headings() || preview()?.some(tool => tool.status === 'running') ? 'active' : preview()?.length ? 'recent' : undefined}>
-                <Show when={headings() || preview()?.length} fallback={<><Layers class="flower-tool-sequence-icon" aria-hidden="true" />
+                <Show when={!(headings() || preview()?.length)}><Layers class="flower-tool-sequence-icon" aria-hidden="true" /></Show>
                 <span class="flower-tool-sequence-label"><span>{counts().tool_count ? props.copy.turnProcess.toolCalls(counts().tool_count!) : props.copy.turnProcess.continuousTools}</span>
                   <Show when={counts().failure_count}>{count => <span class="flower-tool-sequence-failures">{props.copy.turnProcess.failedCalls(count())}</span>}</Show>
-                </span></>}><span class="flower-visually-hidden">{action()}: </span><span class="flower-tool-sequence-current">
+                </span><Show when={headings() || preview()?.length}><span class="flower-visually-hidden">{action()}: </span><span class="flower-tool-sequence-current">
                   <FlowerKeyedList each={preview()?.filter(tool => !headings() || tool.status === 'running' && !headings()!.previewIDs.includes(tool.item_id)) ?? []} identity={tool => tool.item_id}>{heading =>
                     <span class="flower-tool-sequence-preview" data-flower-sequence-preview={heading().item_id}>{props.renderToolPreview!(heading)}</span>}
                   </FlowerKeyedList>
@@ -239,7 +269,7 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
               </span>
             </Show>
           </button>
-        </div>
+        </div></Show>
         <div id={controls} class={sequence ? 'flower-tool-sequence-body' : 'flower-reading-process-body'} hidden={!expanded()}>
           <Show when={expanded()}>
             <Show when={failed()}><button type="button" class="flower-history-gap-button" onClick={() => void open()}>{props.copy.history.failed}</button></Show>
@@ -267,7 +297,7 @@ function SiblingList(props: Props & { parent: ReadingKey; trackRow: (node: HTMLE
             </FlowerKeyedList>
             <Show when={(props.revision(), props.document.loading(node().key))}><span role="status" class="flower-history-gap-button">{props.copy.history.loading}</span></Show>
           </Show>
-          <SiblingList {...props} parent={node().key} />
+          <SiblingList {...props} parent={node().key} directSequence={node().key.kind === 'process' ? soleSequence()?.key.id : undefined} />
         </>;
       }
   }

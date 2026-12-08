@@ -4,6 +4,16 @@ import { isFlowerSequenceMessage } from './flowerToolSequences';
 
 export type ReadingDisplayNode = ReadingNode & { parts?: readonly ReadingNode[] };
 
+export const readingApprovalFact = 64;
+const errorPayloadFact = 2;
+
+export function foldableTurnActivity(node: ReadingNode) {
+  if (node.key.kind === 'sequence' || node.item?.kind === 'thinking') return true;
+  const tool = node.tool;
+  return Boolean(tool && (tool.status === 'success' || tool.status === 'running' || tool.status === 'error')
+    && ((tool.facts ?? 0) & ~(readingApprovalFact | errorPayloadFact)) === 0);
+}
+
 const appliedGoal = (node: ReadingNode) => node.tool?.goal?.operation === 'set' && node.tool.goal.applied && node.tool.status === 'success' && ((node.tool.facts ?? 0) & ~8) === 0;
 const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || node.item?.kind === 'thinking' || appliedGoal(node)
   || node.tool && (node.tool.status === 'success' || node.tool.status === 'running' || node.tool.status === 'error') && ((node.tool.facts ?? 0) & ~2) === 0;
@@ -60,11 +70,11 @@ export function readingPublishedCalls(rows: readonly ReadingDisplayNode[], proce
 }
 
 export function readingDraftCalls(tail: readonly FlowerTimelineEntry[], attached: number, threadID: string, process: ReadingNode) {
-  const calls = new Map<string, { attached: boolean; failed: boolean }>();
+  const calls = new Map<string, { attached: boolean; failed: boolean; approval: boolean }>();
   for (const [index, entry] of tail.entries()) {
     if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) continue;
     for (const block of entry.blocks) if (block.type === 'activity') for (const item of block.block.items) {
-      if (item.kind === 'tool' || item.kind === 'hosted_tool') calls.set(item.item_id, { attached: index < attached, failed: item.status === 'error' });
+      if (item.kind === 'tool' || item.kind === 'hosted_tool') calls.set(item.item_id, { attached: index < attached, failed: item.status === 'error', approval: Boolean(item.requires_approval || item.approval_state) });
     }
   }
   return calls;
@@ -92,7 +102,7 @@ export function readingProcessTail(rows: readonly ReadingDisplayNode[], process:
   for (const entry of tail) {
     if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) break;
     if (!isFlowerSequenceMessage(entry)) break;
-    if (!adjacent && !entry.blocks.every(block => block.type === 'content' && block.block_type === 'thinking')) break;
+    if (!atEnd) break;
     entries.push(entry);
   }
   if (adjacent && entries.length && (adjacent.key.kind === 'sequence' || adjacent.tool || entries.some(entry => entry.blocks.some(block => block.type !== 'content')))) {

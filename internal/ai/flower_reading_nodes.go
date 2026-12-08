@@ -128,6 +128,7 @@ type flowerNodeMessage struct {
 }
 
 type flowerNode struct {
+	ApprovalState    FlowerApprovalState                     `json:"approval_state,omitempty"`
 	SequencePreviews []flruntime.ThreadReadingToolPreview    `json:"sequence_previews,omitempty"`
 	Key              flruntime.ThreadReadingKey              `json:"key"`
 	Revision         int64                                   `json:"revision"`
@@ -220,10 +221,56 @@ func (s *Service) GetFlowerNodePage(ctx context.Context, meta *session.Meta, thr
 	if err != nil {
 		return empty, err
 	}
-	return boundedFlowerNodePage(source)
+	var approvals map[string]FlowerApprovalState
+	var ids []string
+	for _, node := range source.Nodes {
+		if node.Tool != nil && node.Tool.Facts&flruntime.ThreadItemRangeApproval != 0 {
+			ids = append(ids, node.Key.ID)
+		}
+	}
+	if len(ids) != 0 {
+		current, window, err := readFlowerHistorySelection(ctx, s.threadRuntime, scope, flruntime.ThreadWindowInput{ThreadID: source.ThreadID, ItemIDs: ids, ActivityFields: true, PreviewBytes: 128}, false)
+		if err != nil {
+			return empty, err
+		}
+		if window.LeafID == source.LeafID && current.ThreadID == source.ThreadID {
+			approvals = flowerReadingApprovals(source, current.Items)
+		}
+	}
+	return boundFlowerNodeApprovals(source, approvals)
+}
+
+func flowerReadingApprovals(source flruntime.ThreadReadingPage, items []flruntime.ThreadItem) map[string]FlowerApprovalState {
+	byID := make(map[string]flruntime.ThreadItem, len(items))
+	for _, item := range items {
+		byID[item.ID] = item
+	}
+	states := make(map[string]FlowerApprovalState)
+	for _, node := range source.Nodes {
+		item := byID[node.Key.ID]
+		interaction := item.Interaction
+		if node.Tool == nil || node.Tool.Facts&flruntime.ThreadItemRangeApproval == 0 || item.Kind != flruntime.ThreadItemTool || item.TurnID != node.TurnID || item.RunID != node.RunID || interaction == nil || interaction.Kind != flruntime.ThreadInteractionApproval || interaction.TurnID != node.TurnID || interaction.RunID != node.RunID {
+			continue
+		}
+		switch {
+		case !interaction.Resolved:
+			states[item.ID] = FlowerApprovalStateRequested
+		case interaction.Approved != nil && *interaction.Approved:
+			states[item.ID] = FlowerApprovalStateApproved
+		case interaction.Approved != nil:
+			states[item.ID] = FlowerApprovalStateRejected
+		case interaction.Resolution != nil && interaction.Resolution.Outcome == "cancelled":
+			states[item.ID] = FlowerApprovalStateCanceled
+		}
+	}
+	return states
 }
 
 func boundedFlowerNodePage(source flruntime.ThreadReadingPage) (flowerNodePage, error) {
+	return boundFlowerNodeApprovals(source, nil)
+}
+
+func boundFlowerNodeApprovals(source flruntime.ThreadReadingPage, approvals map[string]FlowerApprovalState) (flowerNodePage, error) {
 	var accepted flowerNodePage
 	minimum, maximum := 1, len(source.Nodes)
 	count := maximum
@@ -233,6 +280,9 @@ func boundedFlowerNodePage(source flruntime.ThreadReadingPage) (flowerNodePage, 
 			return flowerNodePage{}, err
 		}
 		page := projectFlowerNodePage(retained)
+		for index := range page.Nodes {
+			page.Nodes[index].ApprovalState = approvals[page.Nodes[index].Key.ID]
+		}
 		raw, err := json.Marshal(page)
 		if err != nil {
 			return flowerNodePage{}, err

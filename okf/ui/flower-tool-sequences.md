@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-07"
 ---
 # Summary
 
@@ -18,6 +18,8 @@ Group ≥2 same-thread/turn/run nodes including a tool. First member anchors the
 Show counts, failures and unconfirmed outcomes only with exact boundary/item/event coverage. Otherwise show the neutral group label. Sparse islands share maximal proof from accepted endpoints or ≤8 indexed reads per baseline. Streaming performs none. Scope changes, hidden prose/compaction/interactions and unknown, active or unsafe facts invalidate proof. Surviving endpoints retain ephemeral proof. Expand ≤40 members/page without tail resampling.
 
 ## Disclosure and bodies
+
+In the published timeline a complete activity-only process starts behind one turn button. Its count stays visible beside the current activity. Opening a sole sequence reveals its members directly. Mixed prose, incomplete reading windows and attention boundaries retain their chronological rows. Count approval-bearing tools only from a complete process page. On inspection, use the matching authorized Floret item and leaf for the approval decision. Unknown decisions remain explicit. Pending actions stay in the composer, whose permission selector applies to the next turn.
 
 Start collapsed. Show running tools on one line with icons, descriptions and timing, even after draft eviction. Retain live thinking. Between activities show the latest finished tool in settled style, breaking ties by journal order. Page headings with their parent. Count scoped live/published IDs once per group and turn. Hide unresolved totals. Show proven nonzero failures. Opening shows ordered previews and loading status. Failed reads retain previews and offer retry. Check wide and narrow gaps, including before final prose.
 

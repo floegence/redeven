@@ -16,7 +16,7 @@ const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => req
 const thought: FlowerRuntimeCurrentItem = { id: 'thought', kind: 'thinking', live: true, turn_id: 'turn', run_id: 'run', ordinal: 2, text: 'First' };
 const running = (description: string): FlowerRuntimeCurrentItem => ({ ...thought, kind: 'tool', id: 'call', ordinal: 1, activity: { item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'quiet', needs_attention: false, requires_approval: false, attention_reasons: [], presentation: { renderer: 'terminal', description } } });
 
-async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process) {
+async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true) {
   const seed = thread({ thread_id: 'reading-sequence', messages: [] });
   let version = 1, leaf = 'initial', revision: number | undefined;
   let items: FlowerRuntimeCurrentItem[] = [];
@@ -36,14 +36,37 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     reading: { ...history().reading, page: read } }, { focusThreadRequest: { request_id: 'select', thread_id: seed.thread_id } });
   root.style.height = '720px';
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle')];
-  await expect.poll(() => Boolean(revision && buttons().length)).toBe(true);
-  return { root, buttons, read, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf) {
+  await expect.poll(() => Boolean(revision && (waitForSequence ? buttons().length : read.mock.calls.some(([, request]) => request.parent.kind === 'process')))).toBe(true);
+  const turnButton = () => root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+  return { root, buttons, turnButton, read, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf) {
     version++; leaf = nextLeaf; items = next;
     const current = await snapshot();
     stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: revision });
     await paint();
   } };
 }
+
+it.each([390, 1200])('keeps approval-separated activity in one turn disclosure at %i px', async width => {
+  await page.viewport(width, 820);
+  const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first-thought' }, item: { kind: 'thinking', canonical_ordinal: 1, text: 'Inspect the environment' } };
+  const command: ReadingNode = { ...tool('inspect'), approval_state: 'approved', tool: { ...tool('inspect').tool!, facts: 64 } };
+  const children = new Map([['turn', [first, command, sequence('next', 8)]]]);
+  const { root, buttons, publish } = await openTurn(children, () => ({ ...process, tool_count: 9 }), false);
+  const header = root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+  await publish([thought]);
+  expect(header.getAttribute('aria-expanded')).toBe('false');
+  expect(header.innerText).toContain('9 tool calls');
+  expect(header.innerText).toContain('Approval checks: 1');
+  expect(header.innerText).toContain('Thinking');
+  expect(buttons()).toHaveLength(0);
+  await userEvent.click(header);
+  expect(root.querySelector('[data-flower-activity-item-id="inspect"]')?.textContent).toContain('Approval: Approved');
+  expect(buttons()[0].innerText).toContain('8 tool calls');
+  expect(buttons()[0].innerText).toContain('Thinking');
+  await publish([{ ...thought, text: 'Next observation' }]);
+  expect(header.getAttribute('aria-expanded')).toBe('true');
+  expect(document.activeElement).toBe(header);
+});
 
 it('counts ten live searches beside a goal and transfers their identities through publication', async () => {
   let turn = { ...process, tool_count: 3 };
@@ -81,9 +104,9 @@ it('counts ten live searches beside a goal and transfers their identities throug
 it('keeps published tool previews and thinking visible through a failed member read and retry', async () => {
   const files = ['read-1', 'read-2', 'read-3'].map(id => ({ ...tool(id), tool: { name: 'file_read', description: id, status: 'success' } }));
   const group = { ...sequence('read-1', 3), sequence_previews: [{ ...files[2].tool, item_id: 'read-3' }] };
-  const { root, buttons, hold, read, publish } = await openTurn(new Map<string, ReadingNode[]>([['turn', [group]], ['read-1', files]]));
+  const { root, turnButton, hold, read, publish } = await openTurn(new Map<string, ReadingNode[]>([['turn', [group]], ['read-1', files]]), () => ({ ...process, tool_count: 3 }), false);
   await publish([thought]);
-  const pending = hold('sequence'), header = buttons()[0];
+  const pending = hold('sequence'), header = turnButton();
   await userEvent.click(header);
   const body = root.querySelector<HTMLElement>(`[id="${header.getAttribute('aria-controls')}"]`)!;
   expect(header.innerText).toContain('3 tool calls');
@@ -105,14 +128,14 @@ it('keeps published tool previews and thinking visible through a failed member r
 
 it('resolves uncertain overlap from the opened members without a count-driven read', async () => {
   const members = [tool('first'), tool('call'), tool('last')];
-  const { root, buttons, read, publish, hold } = await openTurn(new Map([['turn', [sequence('first', 3)]], ['first', members]]), () => ({ ...process, tool_count: 3 }));
+  const { root, turnButton, read, publish, hold } = await openTurn(new Map([['turn', [sequence('first', 3)]], ['first', members]]), () => ({ ...process, tool_count: 3 }), false);
   const before = read.mock.calls.length;
   await publish([running('Live overlapping call')]);
   const processHeader = root.querySelector('[data-flower-turn-header]')!;
   expect(processHeader.textContent).not.toMatch(/\d+ tool call/);
   expect(read.mock.calls.length).toBe(before);
   const pending = hold('sequence');
-  const header = buttons()[0];
+  const header = turnButton();
   await userEvent.click(header);
   expect(header.innerText).not.toMatch(/\d+ tool call/);
   pending.resolve();
@@ -124,8 +147,8 @@ it('resolves uncertain overlap from the opened members without a count-driven re
 it('keeps streaming and disclosure reads bounded across repeated updates', async () => {
   const members = [tool('one'), tool('two'), tool('three')];
   const children = new Map([['turn', [sequence('one', 3)]], ['one', members]]);
-  const { buttons, read, publish } = await openTurn(children);
-  const header = buttons()[0];
+  const { turnButton, read, publish } = await openTurn(children, () => ({ ...process, tool_count: 3 }), false);
+  const header = turnButton();
   const clickTimes: number[] = [], streamTimes: number[] = [];
   const session = cdp() as import('@vitest/browser-playwright').CDPSession;
   await session.send('Performance.enable');

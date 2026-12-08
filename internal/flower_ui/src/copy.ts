@@ -887,6 +887,8 @@ export type FlowerSurfaceCopy = Readonly<{
     toolCallCanceled: string;
     toolApprovalRejectedDetail: string;
     toolApprovalRequired: string;
+    approvalCount: (count: number) => string;
+    approvalUnknown: string;
     toolApprovalStates: Readonly<Record<FlowerActivityApprovalState, string>>;
     toolApprovalState: (state: string) => string;
     toolApprovalApprove: string;
@@ -1078,7 +1080,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     fileReadRange: (start, end) => `lines ${start}–${end}`,
     fileReadRangeTotal: (start, end, total) => `lines ${start}–${end} of ${total}`,
 		truncatedLabel: 'Truncated',
-    permissionSelectorLabel: 'Thread permission',
+    permissionSelectorLabel: 'Permissions for the next turn',
     permissionSelectorSaving: 'Saving permission...',
     permissionSelectorErrorTitle: 'Flower could not save permission.',
     terminalCommandActions: "Command actions",
@@ -1499,6 +1501,8 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     toolCallCanceled: 'Tool call was canceled',
     toolApprovalRejectedDetail: 'User declined tool execution',
     toolApprovalRequired: 'Approval required',
+    approvalCount: count => `Approval checks: ${count}`,
+    approvalUnknown: 'Decision unknown',
     toolApprovalStates: {
       requested: 'Requested',
       approved: 'Approved',

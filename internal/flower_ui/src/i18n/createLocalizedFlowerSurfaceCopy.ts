@@ -683,6 +683,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       toolCallCanceled: t(i18n, k('chat.toolCallCanceled')),
       toolApprovalRejectedDetail: t(i18n, k('chat.toolApprovalRejectedDetail')),
       toolApprovalRequired: t(i18n, k('chat.toolApprovalRequired')),
+      approvalCount: count => i18n.t(k('chat.approvalCount'), { count }),
+      approvalUnknown: t(i18n, k('chat.approvalUnknown')),
       toolApprovalStates: {
         requested: t(i18n, k('chat.toolApprovalStateRequested')),
         approved: t(i18n, k('chat.toolApprovalStateApproved')),
