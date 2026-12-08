@@ -244,13 +244,14 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   expect(root.querySelectorAll('.flower-composer .flower-composer-reference-chip')).toHaveLength(0);
 });
 
-function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly ReadingNode[], transport = reader()) {
+function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly ReadingNode[], transport = reader(),
+  overrides: Partial<Pick<SideConversationAdapter, 'open' | 'send'>> = {}) {
   const api: SideConversationAdapter = {
     reading: () => transport, list: async () => ({ threads: [child] }), open: async () => published(child, nodes),
     async *connect(_parent, _child, signal) {
       yield { schema_version: 3, kind: 'ready', observer_id: 'private-reader', baseline_complete: true };
       if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
-    }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(),
+    }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(), ...overrides,
   };
   const host = { ...adapter(), sideConversations: api };
   const root = document.createElement('div'); document.body.append(root);
@@ -261,6 +262,41 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   onTestFinished(() => { dispose(); root.remove(); });
   return root;
 }
+
+it('lets a published private follow-up confirm delivery before a late transport error', async () => {
+  const child = thread({thread_id: 'published-follow-up'});
+  const answer = messageNode('answer', 'Ready');
+  const ack = deferred<void>();
+  const send = vi.fn<SideConversationAdapter['send']>(() => ack.promise);
+  const root = mountPrivateReader(child, [answer], reader(), {send, open: async () => {
+    const input = send.mock.lastCall?.[2];
+    if (!input) return published(child, [answer]);
+    const user = messageNode(`user:${input.client_request_id}`, input.input.text);
+    return published(child, [answer, {...user, item: {...user.item!, kind: 'user', canonical_ordinal: 3}}]);
+  }});
+  const open = async () => {
+    await waitFor(() => !!root.querySelector('.flower-side-row'));
+    await userEvent.click(root.querySelector('.flower-side-row')!);
+    await waitFor(() => !!root.querySelector('[data-flower-reading-item="answer"]'));
+  };
+  const type = (text: string) => {
+    const field = root.querySelector<HTMLTextAreaElement>('textarea')!;
+    field.value = text; field.dispatchEvent(new Event('input', {bubbles: true}));
+  };
+  const submit = () => root.querySelector<HTMLButtonElement>('.flower-composer-submit')!;
+  await open(); type('Sent once'); await userEvent.click(submit());
+  await waitFor(() => send.mock.calls.length === 1); type('My next question');
+  await userEvent.click(root.querySelector(`header button[aria-label="${labels.threadList.sideChats}"]`)!);
+  await open();
+  expect(root.querySelector('textarea')!.value).toBe('My next question');
+  expect(submit().disabled).toBe(false);
+  ack.reject(new Error('Response lost after publication'));
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  expect(root.querySelectorAll('.flower-message-row-user')).toHaveLength(1);
+  expect(root.querySelector(`button[aria-label="${labels.chat.retrySend}"]`)).toBeNull();
+  expect(root.textContent).not.toContain('Response lost after publication');
+  expect(send).toHaveBeenCalledTimes(1);
+});
 
 it('opens the selected private conversation with its admitted queue', async () => {
   const child = thread({ thread_id: 'private-queue', queued_turns: [

@@ -187,14 +187,10 @@ export function admittedMessageRequestKey(kind: string | undefined, id: string):
   if (prefix && id.startsWith(prefix)) return id.slice(prefix.length);
 }
 
-function matchingEntries(
-  entries: ReadonlyMap<string, TransportOutboxEntry>,
-  current: TransportAdmissionObservation,
-  options?: TransportOutboxReconciliationOptions,
-): readonly TransportOutboxEntry[] {
+export function observedTurnRequestKeys(current: TransportAdmissionObservation): ReadonlySet<string> {
   const threadId = clean(current.thread_id);
-  if (!threadId || entries.size === 0) return [];
   const confirmed = new Set<string>();
+  if (!threadId) return confirmed;
   const confirm = (kind: string | undefined, id: string) => {
     const key = admittedMessageRequestKey(kind, id);
     if (key) confirmed.add(key);
@@ -203,7 +199,21 @@ function matchingEntries(
   const page = current.window?.reading_page;
   const published = current.publishedRows ?? (page?.thread_id === threadId && !page.parent.kind && !page.parent.id ? page.nodes : []);
   for (const node of published) if (node.key.kind === 'item') confirm(node.item?.kind, node.key.id);
-  for (const queued of current.queue ?? []) confirmed.add(clean(queued.request_key));
+  for (const queued of current.queue ?? []) {
+    const key = clean(queued.request_key);
+    if (key) confirmed.add(key);
+  }
+  return confirmed;
+}
+
+function matchingEntries(
+  entries: ReadonlyMap<string, TransportOutboxEntry>,
+  current: TransportAdmissionObservation,
+  options?: TransportOutboxReconciliationOptions,
+): readonly TransportOutboxEntry[] {
+  const threadId = clean(current.thread_id);
+  if (!threadId || entries.size === 0) return [];
+  const confirmed = observedTurnRequestKeys(current);
   const matched: TransportOutboxEntry[] = [];
   const byCanonicalKey = options?.requestKey
     ? new Map([...entries.values()].map(entry => [options.requestKey!(entry, threadId), entry]))
