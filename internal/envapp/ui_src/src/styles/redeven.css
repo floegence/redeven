@@ -2,10 +2,27 @@
 @import './settings-controls.css';
 @import './native-controls.css';
 
+:root {
+  --redeven-compact-header-height: var(--redeven-desktop-titlebar-height, 32px);
+}
+
+:is(.redeven-launcher-header, [data-floe-shell-slot='top-bar']:has(.workspace-header-modes)) {
+  height: calc(var(--redeven-compact-header-height) + env(safe-area-inset-top, 0px));
+}
+
+:is(.redeven-launcher-header, [data-floe-shell-slot='top-bar']:has(.workspace-header-modes)) > div {
+  height: 100%;
+  min-height: 0;
+}
+
 /* Floe owns viewport/keyboard geometry; the product reserves its shell header.
  * Inactive retained shells must not create a header on headerless mobile pages. */
 :where(:root:has([data-floe-visible-header])) [data-floe-dialog-overlay-root][data-floe-dialog-mode='global'] {
   --redeven-dialog-shell-header-height: calc(2.5rem + 1px);
+}
+
+:where(:root:has(.redeven-launcher-header[data-floe-visible-header], [data-floe-visible-header] .workspace-header-modes)) [data-floe-dialog-overlay-root][data-floe-dialog-mode='global'] {
+  --redeven-dialog-shell-header-height: var(--redeven-compact-header-height);
 }
 
 [data-floe-dialog-overlay-root][data-floe-dialog-mode='global'] {
@@ -495,12 +512,12 @@
 }
 
 .redeven-desktop-detached-window-titlebar {
-  min-height: var(--redeven-desktop-titlebar-height, 40px);
+  min-height: var(--redeven-compact-header-height);
 }
 
 .redeven-desktop-detached-window-titlebar-content {
   display: flex;
-  min-height: var(--redeven-desktop-titlebar-height, 40px);
+  min-height: var(--redeven-compact-header-height);
   align-items: center;
   gap: 0.75rem;
   padding-block: 0.375rem;

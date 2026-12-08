@@ -13,7 +13,7 @@ describe('windowChrome', () => {
     expect(buildDesktopWindowChromeOptions('darwin')).toEqual({
       backgroundColor: defaultDesktopWindowThemeSnapshot().backgroundColor,
       titleBarStyle: 'hidden',
-      trafficLightPosition: { x: 14, y: 12 },
+      trafficLightPosition: { x: 14, y: 8 },
     });
   });
 
@@ -24,7 +24,7 @@ describe('windowChrome', () => {
       titleBarOverlay: {
         color: defaultDesktopWindowThemeSnapshot().backgroundColor,
         symbolColor: defaultDesktopWindowThemeSnapshot().symbolColor,
-        height: 40,
+        height: 32,
       },
     });
     expect(buildDesktopWindowChromeOptions('linux')).toEqual({
@@ -33,7 +33,7 @@ describe('windowChrome', () => {
       titleBarOverlay: {
         color: defaultDesktopWindowThemeSnapshot().backgroundColor,
         symbolColor: defaultDesktopWindowThemeSnapshot().symbolColor,
-        height: 40,
+        height: 32,
       },
     });
   });
@@ -53,7 +53,7 @@ describe('windowChrome', () => {
     expect(win.setTitleBarOverlay).toHaveBeenCalledWith({
       color: '#0e121b',
       symbolColor: '#f9fafb',
-      height: 40,
+      height: 32,
     });
   });
 
@@ -81,7 +81,7 @@ describe('windowChrome', () => {
     expect(desktopWindowChromeSnapshotForWindow(win, 'darwin')).toEqual({
       mode: 'hidden-inset',
       controlsSide: 'left',
-      titleBarHeight: 40,
+      titleBarHeight: 32,
       contentInsetStart: 16,
       contentInsetEnd: 16,
     });
@@ -111,7 +111,7 @@ describe('windowChrome', () => {
     expect(win.webContents.send).toHaveBeenCalledWith('redeven-desktop:window-chrome-updated', {
       mode: 'hidden-inset',
       controlsSide: 'left',
-      titleBarHeight: 40,
+      titleBarHeight: 32,
       contentInsetStart: 16,
       contentInsetEnd: 16,
     });

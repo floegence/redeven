@@ -18,7 +18,7 @@ describe('windowChromePlatform', () => {
       titleBarHeight: DESKTOP_TITLE_BAR_HEIGHT,
       contentInsetStart: 84,
       contentInsetEnd: 16,
-      trafficLightPosition: { x: 14, y: 12 },
+      trafficLightPosition: { x: 14, y: 8 },
     });
     expect(resolveDesktopWindowChromeConfig('darwin', { fullScreen: true })).toEqual({
       mode: 'hidden-inset',
@@ -26,7 +26,7 @@ describe('windowChromePlatform', () => {
       titleBarHeight: DESKTOP_TITLE_BAR_HEIGHT,
       contentInsetStart: DESKTOP_WINDOW_EDGE_INSET,
       contentInsetEnd: DESKTOP_WINDOW_EDGE_INSET,
-      trafficLightPosition: { x: 14, y: 12 },
+      trafficLightPosition: { x: 14, y: 8 },
     });
     expect(resolveDesktopWindowChromeConfig('win32')).toEqual({
       mode: 'overlay',
@@ -51,14 +51,14 @@ describe('windowChromePlatform', () => {
   });
 
   it('returns a titlebar inset CSS value for every supported desktop platform', () => {
-    expect(desktopWindowTitleBarInsetCSSValue('darwin')).toBe('40px');
-    expect(desktopWindowTitleBarInsetCSSValue('win32')).toBe('env(titlebar-area-height, 40px)');
-    expect(desktopWindowTitleBarInsetCSSValue('linux')).toBe('env(titlebar-area-height, 40px)');
+    expect(desktopWindowTitleBarInsetCSSValue('darwin')).toBe('32px');
+    expect(desktopWindowTitleBarInsetCSSValue('win32')).toBe('env(titlebar-area-height, 32px)');
+    expect(desktopWindowTitleBarInsetCSSValue('linux')).toBe('env(titlebar-area-height, 32px)');
   });
 
   it('provides reusable renderer CSS variables from the chrome config', () => {
     expect(desktopWindowChromeCSSVariables('darwin')).toEqual({
-      '--redeven-desktop-titlebar-height': '40px',
+      '--redeven-desktop-titlebar-height': '32px',
       '--redeven-desktop-titlebar-start-inset': '84px',
       '--redeven-desktop-titlebar-end-inset': '16px',
       '--redeven-desktop-titlebar-balance-inset': '84px',
@@ -69,14 +69,14 @@ describe('windowChromePlatform', () => {
     expect(resolveDesktopWindowChromeSnapshot('darwin')).toEqual({
       mode: 'hidden-inset',
       controlsSide: 'left',
-      titleBarHeight: 40,
+      titleBarHeight: 32,
       contentInsetStart: 84,
       contentInsetEnd: 16,
     });
     expect(resolveDesktopWindowChromeSnapshot('darwin', { fullScreen: true })).toEqual({
       mode: 'hidden-inset',
       controlsSide: 'left',
-      titleBarHeight: 40,
+      titleBarHeight: 32,
       contentInsetStart: DESKTOP_WINDOW_EDGE_INSET,
       contentInsetEnd: DESKTOP_WINDOW_EDGE_INSET,
     });

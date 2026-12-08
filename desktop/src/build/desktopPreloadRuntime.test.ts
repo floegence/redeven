@@ -435,7 +435,7 @@ ipcMain.on('redeven-desktop:window-chrome-get-snapshot', (event) => {
   event.returnValue = {
     mode: 'hidden-inset',
     controlsSide: 'left',
-    titleBarHeight: 40,
+    titleBarHeight: 32,
     contentInsetStart: 84,
     contentInsetEnd: 16,
   };

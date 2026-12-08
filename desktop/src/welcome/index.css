@@ -74,6 +74,12 @@ html:not(.dark) .redeven-welcome-surface {
 /* The same box, ink and hover as Floe's own top-bar icon button, so the
  * product's menu buttons and the shell's sit in one row without reading as two
  * different controls. */
+.redeven-launcher-header button {
+  --floe-control-height-md: min(28px, var(--floe-control-height-sm));
+}
+
+.redeven-launcher-header [data-redeven-logo-theme] { width: 20px; height: 20px; }
+
 .redeven-flower-topbar-button {
   display: inline-flex;
   width: var(--floe-control-height-md);
@@ -131,8 +137,8 @@ html:not(.dark) .redeven-welcome-surface {
 .redeven-desktop-update-button {
   position: relative;
   display: inline-flex;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 26px;
+  height: 26px;
   flex: none;
   cursor: pointer;
   align-items: center;
@@ -181,7 +187,7 @@ html:not(.dark) .redeven-welcome-surface {
 
 .redeven-flower-back-button {
   display: inline-flex;
-  height: 1.875rem;
+  height: 24px;
   min-width: 0;
   max-width: min(13rem, 24vw);
   cursor: pointer;

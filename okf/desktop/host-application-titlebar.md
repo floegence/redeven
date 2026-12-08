@@ -3,7 +3,7 @@ type: Runtime Contract
 title: Desktop host application titlebar
 tags: [desktop, host-applications, ui]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -12,7 +12,7 @@ Redeven owns the compact host toolbar; macOS capture/Xpra own commands and sessi
 # Contract
 
 ## Layout
-The first-party host-application bootstrap places its controls in one 40-pixel Desktop titlebar, alongside platform-owned traffic lights or caption buttons. Empty header space drags the window when no toolbar popover is open; buttons and popovers explicitly reject dragging.
+The first-party host-application bootstrap places its controls in one 32-pixel Desktop titlebar alongside platform-owned traffic lights or caption buttons. Empty header space drags the window when no toolbar popover is open. Buttons and popovers accept pointer input.
 
 ## Appearance and language
 The bootstrap consumes published Floe `standalone.css`: primitive sizing and fonts, all 26 shell presets, shared floating material and input focus rules. Local CSS owns only viewer layout and maps control states to upstream semantic tokens; it must not maintain a second light/dark palette.

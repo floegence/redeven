@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower Activity companion and contextual Ask Flower placement
 tags: [ui, flower, activity, companion, read-state, floret]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -18,7 +18,7 @@ Floe anchors island in shell overlay, not body. Activity/Workbench disclose down
 
 ### Desktop header island
 
-Use 26px anchor with optional single-line dismissible actionable notice. Disclosure reaches edge; titlebar margins still dismiss/activate controls. Collapse restores dragging. Keep island/content/waiting indicators dark in both themes. Back restores list/filter/scroll/focus; Collapse dismisses. Size fresh draft to editor, wrap files/refs with independent preview/retry/remove. Gate actions by capability; skip reveal for reduced motion.
+Use a 24px anchor with an optional single-line dismissible actionable notice. Disclosure reaches edge; titlebar margins still dismiss/activate controls. Collapse restores dragging. Keep island/content/waiting indicators dark in both themes. Back restores list/filter/scroll/focus; Collapse dismisses. Size fresh draft to editor, wrap files/refs with independent preview/retry/remove. Gate actions by capability; skip reveal for reduced motion.
 
 Valid [CPU/network samples](../architecture/runtime-system-monitoring.md#sampling-and-presentation) can precede [viewer baseline](flower-live-timeline.md#baseline-and-windows). Verified counts take priority: each thread counts once, running as In progress, reply/approval as Needs input, remaining activity newer than receipt as Unread. Queue alone isn't running. Align filters; dot only on Unread. With neither counts nor sample show actionable glyph. Same-owner reconnect retains verified rows, baseline announces no transitions; owner/access loss clears.
 

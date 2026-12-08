@@ -50,6 +50,7 @@ export function DesktopLauncherShell(props: DesktopLauncherShellProps) {
 
       <div class="relative shrink-0">
         <TopBar
+          class="redeven-launcher-header"
           ariaLabel={props.topBarLabel}
           logo={props.logo}
           actions={props.trailingActions}

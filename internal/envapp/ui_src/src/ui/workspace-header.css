@@ -11,13 +11,18 @@
   align-items: center;
 }
 
-.workspace-header-navigation { gap: 1.25rem; }
+.workspace-header-navigation { gap: 1rem; }
 /* The visible mark spans y=96..384 on its 512-unit artboard. */
 .workspace-header-navigation [data-redeven-logo-theme] { translate: 0 3.125%; }
+.workspace-header-navigation:has(.workspace-header-modes) [data-redeven-logo-theme],
+.workspace-header-navigation:has(.workspace-header-modes) button:has([data-redeven-logo-theme]) { width: 20px; height: 20px; }
+[data-floe-shell-slot='top-bar']:has(.workspace-header-modes) .workspace-header-tools button[aria-label] {
+  --floe-control-height-md: min(28px, var(--floe-control-height-sm));
+}
 .workspace-header-tools { gap: 0.25rem; }
 .workspace-header-modes {
   gap: 2px;
-  padding: 2px;
+  padding: 1px;
   border-radius: var(--floe-radius-control);
   background: var(--floe-well-on-plane);
 }
@@ -25,7 +30,7 @@
 .workspace-header-modes button {
   justify-content: center;
   gap: 0.375rem;
-  height: var(--floe-control-height-xs);
+  height: min(24px, var(--floe-control-height-xs));
   padding-inline: var(--floe-control-padding-sm);
   border: 1px solid transparent;
   border-radius: calc(var(--floe-radius-control) - 2px);

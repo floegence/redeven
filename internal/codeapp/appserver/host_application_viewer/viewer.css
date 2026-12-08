@@ -123,7 +123,7 @@ body[data-state="active"] #application[aria-busy="true"] { pointer-events:none; 
 
 /* In Desktop this single row is the native titlebar. OS buttons keep their
    platform-owned space; remote content begins strictly below the toolbar. */
-:root[data-redeven-host-application-chrome="true"] .mac-app-viewer { --mac-toolbar-height:var(--redeven-desktop-titlebar-height,40px); }
+:root[data-redeven-host-application-chrome="true"] .mac-app-viewer { --mac-toolbar-height:var(--redeven-desktop-titlebar-height,32px); }
 :root[data-redeven-host-application-chrome="true"] .mac-app-toolbar {
   padding-inline-start:var(--redeven-desktop-titlebar-start-inset,84px);
   padding-inline-end:var(--redeven-desktop-titlebar-end-inset,16px);
@@ -134,8 +134,8 @@ body[data-state="active"] #application[aria-busy="true"] { pointer-events:none; 
 /* Native drag regions consume pointer input. While a popover is open, the
    header must receive the outside click; hiding it restores native dragging. */
 :root[data-redeven-host-application-chrome="true"] .mac-app-controls:has(>.mac-app-popover:not([hidden])) .mac-app-toolbar { app-region:no-drag; }
-:root[data-redeven-host-application-chrome="true"] .mac-app-toolbar>button { height:var(--floe-control-height-sm); min-height:var(--floe-control-height-sm); border-radius:var(--floe-radius-control); }
-:root[data-redeven-host-application-chrome="true"] .mac-app-toolbar-icon { width:18px; height:18px; }
+:root[data-redeven-host-application-chrome="true"] .mac-app-toolbar>button { height:var(--floe-control-height-xs); min-height:var(--floe-control-height-xs); border-radius:var(--floe-radius-control); }
+:root[data-redeven-host-application-chrome="true"] .mac-app-toolbar-icon { width:16px; height:16px; }
 .host-app-identity { display:flex; align-items:center; gap:var(--floe-space-2); max-width:210px; min-width:0; padding:0 var(--floe-space-2); font-size:var(--floe-type-control); font-weight:600; }
 .host-app-identity>svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.5; }
 #application.host-app-frame { top:var(--mac-toolbar-height); height:calc(100% - var(--mac-toolbar-height)); }

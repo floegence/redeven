@@ -309,7 +309,7 @@ describe('bootstrapDesktopThemeBridge', () => {
     windowChromeUpdatedListener?.({}, {
       mode: 'hidden-inset',
       controlsSide: 'left',
-      titleBarHeight: 40,
+      titleBarHeight: 32,
       contentInsetStart: 16,
       contentInsetEnd: 16,
     });

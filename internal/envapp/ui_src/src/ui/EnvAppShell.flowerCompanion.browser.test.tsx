@@ -2045,7 +2045,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         expect(headers).toHaveLength(1);
         const bounds = headers[0]!.getBoundingClientRect();
         expect(bounds.top).toBe(0);
-        expect(bounds.height).toBeGreaterThanOrEqual(chrome.titleBarHeight);
+        expect(bounds.height).toBe(32);
         const outerGap = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.75;
         const navigation = headers[0]!.querySelector('.workspace-header-navigation')!.getBoundingClientRect();
         const tools = headers[0]!.querySelector('.workspace-header-tools')!.getBoundingClientRect();
@@ -2056,6 +2056,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
         for (const button of headers[0]!.querySelectorAll<HTMLButtonElement>('button')) {
           const control = button.getBoundingClientRect();
           if (!control.width) continue;
+          expect(control.top).toBeGreaterThanOrEqual(bounds.top);
+          expect(control.bottom).toBeLessThanOrEqual(bounds.bottom);
           expect(control.left).toBeGreaterThanOrEqual(chrome.contentInsetStart);
           expect(control.right).toBeLessThanOrEqual(width - chrome.contentInsetEnd);
         }
@@ -2487,6 +2489,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
 
   it('keeps the desktop header island in the titlebar across terminal and Workbench placement', async () => {
     testTerminalFooter = true;
+    testRealFlowerPreview = true;
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     await userEvent.click(page.getByRole('button', { name: 'Terminal', exact: true }));
@@ -2497,7 +2500,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.host.querySelector('[data-terminal-flower-anchor]')).toBeNull();
     const height = header.getBoundingClientRect().height;
     const bodyTop = elementRect(fixture.body).top;
-    await vi.waitFor(() => expect(elementRect(fixture.companion).height).toBeCloseTo(26, 0));
+    await vi.waitFor(() => expect(elementRect(fixture.companion).height).toBeCloseTo(24, 0));
     expect(elementRect(fixture.companion).top).toBeCloseTo(elementRect(anchor).top, 0);
     expect(elementRect(fixture.companion).bottom).toBeLessThanOrEqual(header.getBoundingClientRect().bottom);
     setIslandFixtureRows([{ ...islandFixtureRows()[0], status: 'waiting_user', unread: true }]);
@@ -2546,7 +2549,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     )).toBeLessThan(1);
     expect(quickRect.left).toBeGreaterThanOrEqual(elementRect(header.firstElementChild!.firstElementChild!).right);
     expect(quickRect.right).toBeLessThanOrEqual(elementRect(header.firstElementChild!.lastElementChild!).left);
-    expect(quickRect.height).toBe(26);
+    expect(quickRect.height).toBe(24);
     expect(quickRect.bottom).toBeLessThanOrEqual(elementRect(fixture.body).top);
     expect(quickRect.left).toBeGreaterThanOrEqual(viewportRect.left + 12);
     expect(quickRect.right).toBeLessThanOrEqual(viewportRect.right - 12);
@@ -2661,7 +2664,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     const collapsed = elementRect(fixture.panel);
-    expect(collapsed.height).toBe(26);
+    expect(collapsed.height).toBe(24);
     expect(collapsed.width).toBeCloseTo(elementRect(fixture.host.querySelector<HTMLElement>('[data-flower-header-anchor]')!).width, 0);
     const samples: Array<{ width: number; height: number; top: number }> = [];
     const skin = fixture.panel.querySelector<HTMLElement>('.flower-island-shell')!;

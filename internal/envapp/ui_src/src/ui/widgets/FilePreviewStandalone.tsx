@@ -19,7 +19,7 @@ function StandaloneSurface(props: FilePreviewSurfaceProps) {
   onCleanup(() => { document.title = originalTitle; });
   return <FilePreviewSearchScope>
     <section class="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-file-preview-standalone>
-      <header class="flex h-11 shrink-0 items-center gap-3 border-b border-border px-3"
+      <header class="flex h-[var(--redeven-compact-header-height)] shrink-0 items-center gap-2 border-b border-border px-3"
         data-redeven-desktop-titlebar-drag-region="true" data-redeven-desktop-window-titlebar="true" data-redeven-desktop-window-titlebar-content="true">
         <h1 class="min-w-0 flex-1 truncate text-sm font-medium" title={props.item?.path}>{props.item?.name}</h1>
         <Show when={downloads.tasks().length > 0}><DownloadTaskButton /></Show>

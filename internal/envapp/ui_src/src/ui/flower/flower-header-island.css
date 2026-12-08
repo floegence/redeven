@@ -1,4 +1,4 @@
-[data-flower-header-anchor] { width: clamp(6rem, 100vw - 16rem, 16rem); height: 26px; margin-inline: auto; opacity: 0; pointer-events: none; }
+[data-flower-header-anchor] { width: clamp(6rem, 100vw - 16rem, 16rem); height: 24px; margin-inline: auto; opacity: 0; pointer-events: none; }
 .flower-header-surface.floe-bottom-bar-companion[data-companion-phase] {
   --floe-bottom-bar-companion-collapsed-radius: 0 0 13px 13px;
   --floe-bottom-bar-companion-expanded-radius: 0 0 28px 28px;

@@ -137,7 +137,7 @@ ${topBarDragSelector} > div:first-child {
 }
 
 [data-redeven-desktop-window-titlebar='true'] {
-  min-height: var(--redeven-desktop-titlebar-height, 40px);
+  min-height: var(--redeven-desktop-titlebar-height);
 }
 
 :root[data-redeven-desktop-window-chrome-mode][data-redeven-desktop-window-controls-side] ${topBarDragSelector} > div:has(> [data-floe-top-bar-accessory]) {
@@ -155,7 +155,7 @@ ${topBarDragSelector} > div:first-child {
 }
 
 [data-redeven-desktop-window-titlebar-content='true'] {
-  min-height: var(--redeven-desktop-titlebar-height, 40px);
+  min-height: var(--redeven-desktop-titlebar-height);
   padding-inline-start: calc(0.75rem + var(--redeven-desktop-titlebar-start-inset));
   padding-inline-end: calc(0.75rem + var(--redeven-desktop-titlebar-end-inset));
 }

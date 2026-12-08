@@ -12,6 +12,7 @@ import viewerHTML from '../../../../codeapp/appserver/host_application_viewer/vi
 import rawViewerCSS from '../../../../codeapp/appserver/host_application_viewer/viewer.css?raw';
 import toolbarJS from '../../../../codeapp/appserver/host_application_viewer/toolbar.js?raw';
 import rawConnectionJS from '../../../../codeapp/appserver/host_application_viewer/connection.js?raw';
+import pictureJS from '../../../../codeapp/appserver/host_application_viewer/picture.js?raw';
 import inputJS from '../../../../codeapp/appserver/host_application_viewer/remote-input.generated.js?raw';
 import pointerJS from '../../../../codeapp/appserver/host_application_viewer/remote-pointer.generated.js?raw';
 import inputCSS from '../../../../codeapp/appserver/host_application_viewer/remote-input.generated.css?raw';
@@ -23,7 +24,7 @@ import appearanceJS from '../../../../codeapp/appserver/host_application_viewer/
 import viewportJS from '../../../../codeapp/appserver/host_application_viewer/viewport.generated.js?raw';
 import catalogJS from '../../../../codeapp/appserver/host_application_viewer/catalog.generated.js?raw';
 const viewerCSS = inputCSS + '\n' + pointerCSS + '\n' + appearanceCSS + '\n' + rawViewerCSS;
-const connectionJS = inputJS + '\n' + pointerJS + '\n' + viewportJS + '\n' + catalogJS + '\n' + appearanceJS + '\n' + rawConnectionJS;
+const connectionJS = [inputJS, pointerJS, viewportJS, catalogJS, appearanceJS, rawConnectionJS, pictureJS].join('\n');
 const fixtureViewerHTML = viewerHTML.replace('<script src="{{.TransportScript}}"></script>',
   '<script>window.RedevenWindowTransport={create:()=>({fetch:(...args)=>window.fetch(...args),WebSocket:class {constructor(...args){return new window.WebSocket(...args)} static get OPEN(){return window.WebSocket.OPEN}},dispose(){}})};</script>');
 
@@ -306,7 +307,7 @@ it.each([
   }
   const native = `window.redevenHostApplicationWindow = {request() {}};
     document.documentElement.dataset.redevenHostApplicationChrome = 'true';
-    document.documentElement.style.setProperty('--redeven-desktop-titlebar-height', '40px');
+    document.documentElement.style.setProperty('--redeven-desktop-titlebar-height', '32px');
     document.documentElement.style.setProperty('--redeven-desktop-titlebar-start-inset', '${start}px');
     document.documentElement.style.setProperty('--redeven-desktop-titlebar-end-inset', '${end}px');
     window.fetch = () => new Promise(() => {});`;
@@ -319,7 +320,7 @@ it.each([
   const doc=frame.contentDocument!, view=frame.contentWindow!;
   doc.documentElement.style.colorScheme=scheme;
   const toolbar=doc.querySelector<HTMLElement>('.mac-app-toolbar')!;
-  expect(doc.querySelector('.mac-app-controls')!.getBoundingClientRect().height).toBe(40);
+  expect(doc.querySelector('.mac-app-controls')!.getBoundingClientRect().height).toBe(32);
   expect(view.getComputedStyle(doc.querySelector('.mac-app-controls')!).display).not.toBe('none');
   expect(toolbar.scrollWidth).toBeLessThanOrEqual(width);
   for (const button of toolbar.querySelectorAll<HTMLButtonElement>('button')) {
@@ -327,16 +328,16 @@ it.each([
     const bounds=button.getBoundingClientRect();
     expect(bounds.left).toBeGreaterThanOrEqual(start);
     expect(bounds.right).toBeLessThanOrEqual(width-end);
-    expect(bounds.top).toBeGreaterThanOrEqual(0); expect(bounds.bottom).toBeLessThanOrEqual(40);
+    expect(bounds.top).toBeGreaterThanOrEqual(0); expect(bounds.bottom).toBeLessThanOrEqual(32);
   }
-  expect(doc.querySelector('#application')!.getBoundingClientRect().top).toBe(40);
+  expect(doc.querySelector('#application')!.getBoundingClientRect().top).toBe(32);
   expect(view.getComputedStyle(toolbar).getPropertyValue('app-region')).toBe('drag');
   const picture=doc.querySelector<HTMLButtonElement>('.mac-app-controls-toggle')!;
   picture.disabled=false; picture.click();
   const popover=doc.querySelector<HTMLElement>('.mac-app-popover')!;
   await Promise.all(popover.getAnimations().map(animation=>animation.finished));
   expect(view.getComputedStyle(toolbar).getPropertyValue('app-region')).toBe('no-drag');
-  expect(popover.getBoundingClientRect().top).toBeGreaterThanOrEqual(40);
+  expect(popover.getBoundingClientRect().top).toBeGreaterThanOrEqual(32);
   expect(popover.getBoundingClientRect().right).toBeLessThanOrEqual(width-8);
   expect(view.getComputedStyle(picture).cursor).toBe('pointer');
   toolbar.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true}));

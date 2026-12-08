@@ -3,7 +3,7 @@ type: UI Contract
 title: Dialog content placement
 tags: [ui, dialogs, accessibility, desktop]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -29,7 +29,8 @@ single product top-padding override is intentional because the published Dialog
 sets that padding inline. Do not reintroduce per-dialog viewport subtraction or
 minimum heights that can overflow short windows.
 
-The shell header contract is Floe's `h-10` content plus its one-pixel border. A
+The compact desktop shell header includes its divider in the native height. Other
+visible shell headers reserve Floe's `h-10` content plus its one-pixel border. A
 headerless mobile shell adds no phantom header; inactive KeepAlive views do not
 count as visible headers. Surface-local dialogs and Workbench window confirmations
 stay within their existing host below the shell header without subtracting it a

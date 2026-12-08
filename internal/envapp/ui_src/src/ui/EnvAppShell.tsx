@@ -1241,7 +1241,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const [islandDraftHeight, setIslandDraftHeight] = createSignal(180);
   const islandHeight = () => {
     if (standaloneFilePreview) return 544;
-    if (islandPage() === 'notice') return 26;
+    if (islandPage() === 'notice') return 24;
     if (islandPage() === 'chat') return islandActions()?.draftBody() ? Math.min(544, islandDraftHeight()) : 544;
     if (islandPage() === 'list') return 68 + 32 * Math.max(1, Math.min(8, islandVisibleRows().length));
     // Leave part of the fifth row visible when the preview can scroll.
@@ -5939,7 +5939,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         <ErrorBoundary fallback={() => <PageLoadError ready={assetRecoveryReady()} />}>
           <Suspense fallback={<ActivityPageLoading />}>
             <div class="h-full min-h-0 flex flex-col">
-              <Show when={standaloneTessiven && !layout.isMobile()}><div class="shrink-0" data-tessiven-island-titlebar data-redeven-desktop-titlebar-drag-region="true"><FlowerHeaderAnchor ref={setActivityHeaderAnchor} /></div></Show>
+              <Show when={standaloneTessiven && !layout.isMobile()}><div class="h-[var(--redeven-compact-header-height)] shrink-0" data-tessiven-island-titlebar data-redeven-desktop-titlebar-drag-region="true"><FlowerHeaderAnchor ref={setActivityHeaderAnchor} /></div></Show>
               <div class="min-h-0 flex-1"><Show when={standaloneFilePreview} fallback={<EnvTessivenPage registerAsk={tessivenAsk.register} openRequest={tessivenOpenRequest()} visible standalone />}><FilePreviewStandalone /></Show></div>
             </div>
           </Suspense>

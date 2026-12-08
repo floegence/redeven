@@ -17,7 +17,7 @@ function mount(surface: 'desktop' | 'env', presentation: DialogProps['presentati
   style = document.createElement('style');
   style.textContent = surface === 'desktop' ? desktopCSS : envCSS;
   document.head.append(style);
-  if (surface === 'desktop') document.documentElement.style.setProperty('--redeven-desktop-titlebar-height', '40px');
+  if (surface === 'desktop') document.documentElement.style.setProperty('--redeven-desktop-titlebar-height', '32px');
   host = document.createElement('div');
   host.style.cssText = 'height:100dvh;width:100%';
   document.body.append(host);
@@ -27,7 +27,7 @@ function mount(surface: 'desktop' | 'env', presentation: DialogProps['presentati
       { id: 'hidden', render: () => <Shell fillParent><p>Retained shell</p></Shell> },
       { id: 'current', render: () => null },
     ]} />}
-    <Shell fillParent topBarMobileMode={hideHeader ? 'hidden' : 'visible'}>
+    <Shell fillParent topBarMobileMode={hideHeader ? 'hidden' : 'visible'} slotClassNames={{ topBar: surface === 'desktop' ? 'redeven-launcher-header' : undefined }}>
       <DialogPlacementProvider mode={local ? 'auto' : 'global'}>
         <div data-floe-dialog-surface-host={local ? 'true' : undefined} style={{ position: 'relative', height: '100%' }}>
           <Button onClick={() => setOpen(true)}>Open settings</Button>
@@ -55,6 +55,10 @@ for (const surface of ['desktop', 'env'] as const) for (const presentation of ['
       await page.viewport(width, height);
       const header = host.querySelector<HTMLElement>('[data-floe-shell-slot=top-bar]')!;
       const overlay = dialog.element().closest<HTMLElement>('[data-floe-dialog-overlay-root]')!;
+      if (surface === 'desktop') {
+        expect(header.getBoundingClientRect().height).toBe(32);
+        expect(getComputedStyle(overlay).getPropertyValue('--redeven-dialog-shell-header-height').trim()).toBe('32px');
+      }
       const gap = presentation === 'side-drawer' ? 0 : presentation === 'bottom-drawer' ? (width < 640 ? 12 : 20) : 16;
       await expect.poll(() => dialog.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom + gap - 1);
       await expect.poll(() => overlay.getBoundingClientRect().height).toBe(height);
@@ -128,7 +132,7 @@ it('honors native titlebar height and viewport safe insets', async () => {
   // Exercise the published viewport safe-area variables, including a top notch.
   overlay.style.setProperty('--floe-dialog-safe-top', '44px');
   overlay.style.setProperty('--floe-dialog-safe-bottom', '34px');
-  expect(dialog.element().getBoundingClientRect().top).toBeCloseTo(101, 0);
+  expect(dialog.element().getBoundingClientRect().top).toBeCloseTo(64 + 44 + 16, 0);
   expect(dialog.element().getBoundingClientRect().bottom).toBeCloseTo(466, 0);
 });
 

@@ -5,7 +5,7 @@ import {
   type DesktopWindowChromeSnapshot,
 } from './windowChromeContract';
 
-export const DESKTOP_TITLE_BAR_HEIGHT = 40;
+export const DESKTOP_TITLE_BAR_HEIGHT = 32;
 export const DESKTOP_WINDOW_EDGE_INSET = 16;
 
 export type DesktopTrafficLightPosition = Readonly<{
@@ -32,7 +32,7 @@ const DARWIN_CHROME_CONFIG: DesktopWindowChromeConfig = {
   titleBarHeight: DESKTOP_TITLE_BAR_HEIGHT,
   contentInsetStart: 84,
   contentInsetEnd: DESKTOP_WINDOW_EDGE_INSET,
-  trafficLightPosition: { x: 14, y: 12 },
+  trafficLightPosition: { x: 14, y: 8 },
 };
 
 const DARWIN_FULLSCREEN_CHROME_CONFIG: DesktopWindowChromeConfig = {
@@ -41,7 +41,7 @@ const DARWIN_FULLSCREEN_CHROME_CONFIG: DesktopWindowChromeConfig = {
   titleBarHeight: DESKTOP_TITLE_BAR_HEIGHT,
   contentInsetStart: DESKTOP_WINDOW_EDGE_INSET,
   contentInsetEnd: DESKTOP_WINDOW_EDGE_INSET,
-  trafficLightPosition: { x: 14, y: 12 },
+  trafficLightPosition: DARWIN_CHROME_CONFIG.trafficLightPosition,
 };
 
 const WIN32_CHROME_CONFIG: DesktopWindowChromeConfig = {

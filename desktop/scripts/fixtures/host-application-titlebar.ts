@@ -118,8 +118,8 @@ async function run() {
     await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
     await evaluate(`document.querySelector('#application').contentWindow.operations=[]`);
     const geometry = await evaluate(`(()=>{const frame=document.querySelector('#application');return {toolbar:document.querySelector('.mac-app-controls').getBoundingClientRect().height,left:document.querySelector('.host-app-identity').getBoundingClientRect().left,content:frame.getBoundingClientRect().top,bridge:Object.keys(window.redevenHostApplicationWindow),childBridge:typeof frame.contentWindow.redevenHostApplicationWindow};})()`);
-    assert.equal(geometry.toolbar, 40);
-    assert.equal(geometry.content, 40);
+    assert.equal(geometry.toolbar, 32);
+    assert.equal(geometry.content, 32);
     assert(geometry.left >= (process.platform === 'darwin' ? 84 : 16));
     assert.deepEqual(geometry.bridge.sort(), ['request', 'subscribe']);
     assert.equal(geometry.childBridge, 'undefined');
