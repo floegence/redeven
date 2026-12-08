@@ -115,7 +115,8 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     session.revision();
     const process = activeProcess(), first = remainingTail()[0], document = session.current()?.document;
     return process && document?.expanded(process.key) && !activeGroups()?.length && !projection()?.entries.length && first?.type === 'message'
-      && first.message.turn_id === process.turn_id && first.message.run_id === process.run_id;
+      && first.message.turn_id === process.turn_id && first.message.run_id === process.run_id
+      && !first.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking');
   });
   function timelineProps(render: ProcessRenderers) {
     type DraftHeading = { thought?: FlowerChatMessage; preview?: FlowerToolCallPreviewBlock; tool?: FlowerActivityItem };

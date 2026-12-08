@@ -7,7 +7,7 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  width: min(13.5rem, calc(100% - 1.25rem));
+  width: min(13.5rem, calc(50% - 1.25rem));
   max-height: min(60%, 24rem);
   pointer-events: none;
   color: var(--foreground);
