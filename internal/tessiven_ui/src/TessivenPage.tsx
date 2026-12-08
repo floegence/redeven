@@ -6,11 +6,13 @@ import { createStore, reconcile } from 'solid-js/store';
 import { secureRandomUUID, usePersisted } from '@floegence/floe-webapp-core';
 import {
   For,
+  Suspense,
   batch,
   Show,
   createEffect,
   createMemo,
   createSignal,
+  lazy,
   on,
   onCleanup,
   untrack,
@@ -33,7 +35,7 @@ import {
   type CanvasFlowerRequest,
   type CanvasFlowerSurfaceProps,
 } from './TessivenFlowerPanel';
-import { TessivenGraph, type GraphBrowseState } from './TessivenGraph';
+import type { GraphBrowseState } from './TessivenGraph';
 import type { FlowerEmbeddedConversation } from '../../flower_ui/src/FlowerSurface';
 import { tessivenFlowerIntent } from './flower';
 import type { ContextActionEnvelope } from '../../flower_ui/src/contextActionWire';
@@ -58,6 +60,8 @@ import type {
 import './tessiven.css';
 
 type Library = { canvases: Canvas[]; tags?: string[]; next_cursor?: string };
+
+const TessivenGraph = lazy(() => import('./TessivenGraph').then(module => ({ default: module.TessivenGraph })));
 
 export function TessivenPage(props: {
   registerAsk?: RegisterFlowerAsk;
@@ -806,20 +810,20 @@ export function TessivenPage(props: {
               <div class="tessiven-workspace">
                 <Show when={version()} keyed fallback={<div class="tessiven-canvas" role="region" aria-label={props.t('canvasLabel')} />}>
                   {(current) => (
-                    <TessivenGraph
-                      browseState={browseStates.get(current.canvas_id)}
-                      onBrowseState={(state) =>
-                        browseStates.set(current.canvas_id, state)
-                      }
-                      visible={props.visible}
-                      version={toRenderVersion(current)}
-                      historical={historical()}
-                      t={props.t}
-                      onAsk={askSelection}
-                      onInspect={setInstance}
- onInspectRuntime={ref=>{setRuntimeRef(ref);setRuntimesOpen(true);}}
-                      locate={locate()}
-                    />
+                    <Suspense fallback={<div class="tessiven-canvas" role="region" aria-label={props.t('canvasLabel')} aria-busy="true" />}>
+                      <TessivenGraph
+                        browseState={browseStates.get(current.canvas_id)}
+                        onBrowseState={(state) => browseStates.set(current.canvas_id, state)}
+                        visible={props.visible}
+                        version={toRenderVersion(current)}
+                        historical={historical()}
+                        t={props.t}
+                        onAsk={askSelection}
+                        onInspect={setInstance}
+                        onInspectRuntime={ref => { setRuntimeRef(ref); setRuntimesOpen(true); }}
+                        locate={locate()}
+                      />
+                    </Suspense>
                   )}
                 </Show>
               </div>
