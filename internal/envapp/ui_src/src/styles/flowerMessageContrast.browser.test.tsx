@@ -39,7 +39,7 @@ function applyTheme(preset: typeof builtInShellThemePresets[number], material: s
   }
 }
 
-it('keeps only assistant reading prose medium while streaming and after completion', async () => {
+it('gives user and assistant prose equal weight while preserving Markdown reading roles', async () => {
   const host = document.body.appendChild(document.createElement('div'));
   const [streaming, setStreaming] = createSignal(true);
   const content = '检查已通过。 **Runtime** `ready`\n\n1. 复核草稿。\n   - Next step\n\n   > Quoted source\n\n   | Item | State |\n   | --- | --- |\n   | Bind | OK |\n\n   ```text\n   ready\n   ```';
@@ -53,9 +53,8 @@ it('keeps only assistant reading prose medium while streaming and after completi
     setStreaming(live);
     for (const role of ['assistant', 'user']) {
       const bubble = host.querySelector<HTMLElement>(`.flower-message-bubble-${role}`)!;
-      const prose = role === 'assistant' ? '500' : '400';
       for (const [selector, expected] of [
-        ['.flower-message-plain-text', prose], ['p > span', prose], ['ol > li', prose], ['ul > li', prose],
+        ['.flower-message-plain-text', '500'], ['p > span', '500'], ['ol > li', '500'], ['ul > li', '500'],
         ['strong', '600'], ['p code', '500'], ['li blockquote p', '400'], ['li td', '400'], ['li th', '600'], ['li pre code', '400'],
       ]) {
         const node = bubble.querySelector<HTMLElement>(selector);

@@ -5527,12 +5527,12 @@ button.flower-composer-context-source:focus-visible,
   max-width: min(100%, var(--flower-chat-text-column-width));
 }
 
-.flower-message-bubble-assistant .flower-message-plain-text,
-.flower-message-bubble-assistant .flower-chat-md-content > .flower-chat-md-committed-segment > :is(p, ul, ol) {
+.flower-message-bubble .flower-message-plain-text,
+.flower-message-bubble .flower-chat-md-content > .flower-chat-md-committed-segment > :is(p, ul, ol) {
   font-weight: 500;
 }
 
-.flower-message-bubble-assistant .flower-chat-md-content li :is(blockquote, table) {
+.flower-message-bubble .flower-chat-md-content li :is(blockquote, table) {
   font-weight: 400;
 }
 

@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower message appearance
 tags: [flower, themes, accessibility, selection]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -16,8 +16,8 @@ User bubbles display admitted text literally, including numbering, indentation, 
 
 Assistant/user text uses `0.875rem` and unitless `1.75` line height. Composer controls retain published control scale.
 
-## Assistant reading roles
-Assistant paragraphs, lists and plain-text passages use weight 500 during streaming and after completion. Headings and strong emphasis retain 600. Quotes, tables, code, tool activity and user messages keep their own reading roles. Body/headings retain the chat foreground. Presentation does not rewrite Markdown or infer metadata from authored bold text, dates, identifiers or citations. [Citations](flower-citations.md) own destinations/copy.
+## Message reading roles
+User text and assistant replies share weight 500 for plain text, Markdown paragraphs and lists, including user Markdown previews and streaming replies. Headings and strong emphasis use 600. Quotes, tables, code and tool activity keep their own reading roles. Assistant body and headings use the chat foreground. Presentation does not rewrite Markdown or infer metadata from authored bold text, dates, identifiers or citations. [Citations](flower-citations.md) own destinations/copy.
 
 ## Filled messages and content
 

@@ -34,6 +34,7 @@ it.each([1440, 900, 375])('aligns reopened user messages and caps their width on
   const rows = [...runtime.querySelectorAll<HTMLElement>('.flower-message-row-user')];
   const paragraph = rows.at(-1)!.querySelector<HTMLElement>('.flower-message-plain-text')!;
   expect(paragraph.innerText).toBe(messages.at(-1));
+  expect(getComputedStyle(paragraph).fontWeight).toBe('500');
   expect(getComputedStyle(paragraph).whiteSpace).toBe('break-spaces');
   expect(paragraph.getClientRects().length).toBeGreaterThan(1);
   const geometry = rows.map(row => {
@@ -68,6 +69,7 @@ it.each([1440, 900, 375])('aligns reopened user messages and caps their width on
   const toggle = row.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
   toggle.click();
   await waitFor(() => Boolean(row.querySelector('ol > li')));
+  expect(getComputedStyle(row.querySelector('ol > li')!).fontWeight).toBe('500');
   expect(getComputedStyle(row.querySelector('ol > li')!).listStyleType).toBe('decimal');
   toggle.click();
   await waitFor(() => row.querySelector<HTMLElement>('.flower-message-plain-text')?.innerText === messages.at(-1));
