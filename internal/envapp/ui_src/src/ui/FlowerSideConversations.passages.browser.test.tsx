@@ -3,7 +3,7 @@ import './flower-feature.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { TestFlowerSurface, adapter, deferred, liveBootstrap, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { GlobalFlowerContextMenu } from '../../../../flower_ui/src/GlobalFlowerContextMenu';
 import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src/copy';
@@ -466,4 +466,66 @@ it('confirms the visible tail independently of an in-flight receipt in another w
   window.dispatchEvent(new Event('focus'));
   expect(first.markRead.mock.calls).toEqual([['parent','child',7]]);
   expect(second.markRead.mock.calls).toEqual([['parent','child',7]]);
+});
+
+it('aligns the conversation headers and reveals the private pane from the toolbar', async () => {
+  await page.viewport(1440, 840);
+  const parent = thread({ persistent_side_threads: 'create', project_dir: '/workspace/redeven' });
+  const side: SideConversationAdapter = { reading: reader, list: async () => ({threads: []}), start: vi.fn(), open: vi.fn(),
+    send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
+  const host = { ...adapter(), ...publishedTranscript(parent, [messageNode('reply', 'Harbor measurements')], 0),
+    sideConversations: side, listThreads: async () => [parent] };
+  const root = document.createElement('div');
+  root.style.height = '100vh';
+  document.body.append(root);
+  const dispose = render(() => <TestFlowerSurface adapter={host} notify={vi.fn()}
+    focusThreadRequest={{ request_id: 'geometry', thread_id: parent.thread_id }} />, root);
+  onTestFinished(() => { dispose(); root.remove(); });
+  await waitFor(() => !!root.querySelector('.flower-side-trigger'));
+  const trigger = root.querySelector<HTMLButtonElement>('.flower-side-trigger')!;
+  const header = root.querySelector<HTMLElement>('.flower-chat-header')!;
+  const controls = header.querySelector<HTMLElement>('.flower-chat-header-actions')!;
+  trigger.click();
+  const pane = root.querySelector<HTMLElement>('.flower-side-conversation')!;
+  const sideHeader = pane.querySelector('header')!;
+  expect(sideHeader.getBoundingClientRect().bottom).toBe(header.getBoundingClientRect().bottom);
+  expect(controls.firstElementChild).toBe(trigger);
+  const animation = pane.getAnimations()[0];
+  expect(animation).toBeDefined();
+  animation.pause();
+  const duration = Number(animation.effect!.getTiming().duration);
+  const position = (progress: number) => {
+    animation.currentTime = duration * progress;
+    return pane.getBoundingClientRect().left;
+  };
+  const start = position(0), middle = position(0.5), end = position(1);
+  expect(start).toBeGreaterThan(middle);
+  expect(middle).toBeGreaterThan(end);
+  animation.finish();
+  const gaps = Array.from(controls.children).map(el => el.getBoundingClientRect()).filter(r => r.width > 0)
+    .map((rect, i, all) => i ? rect.left - all[i - 1].right : 0).slice(1);
+  expect(gaps.length).toBeGreaterThan(1);
+  expect(gaps.every(gap => Math.abs(gap - 2) < 0.1)).toBe(true);
+  await page.screenshot({ path: '__screenshots__/side-toolbar-alignment.png' });
+  const back = () => page.getByRole('button', { name: labels.settings.backToChat, exact: true }).click();
+  await back();
+  expect(document.activeElement).toBe(trigger);
+  await page.viewport(740, 840);
+  trigger.click();
+  const narrow = root.querySelector<HTMLElement>('.flower-side-conversation')!;
+  const enter = narrow.getAnimations()[0];
+  expect(enter).toBeDefined();
+  enter.finish();
+  expect(narrow.clientWidth).toBe(narrow.parentElement!.clientWidth);
+  await back();
+  const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  try {
+    trigger.click();
+    expect(root.querySelector('.flower-side-conversation')!.getAnimations()).toHaveLength(0);
+    await back();
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+  }
 });

@@ -16772,6 +16772,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const chatHeaderActions = () => (
           <div class="flower-chat-header-actions">
+            <Show when={sideParent()}>
+              <button type="button" class="flower-header-icon-button flower-side-trigger"
+                title={copy().threadList.sideChats} aria-label={copy().threadList.sideChats}
+                aria-expanded={sideChats.active()} onClick={event => sideChats.openList(event.currentTarget)}>
+                <Workflow class="h-4 w-4" />
+                <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
+              </button>
+            </Show>
 
             <Show when={displayedWorkingDirectory() && (!selectedThreadID() || selectedThread()?.project_dir === displayedWorkingDirectory()) && !props.embeddedConversation && presentation() !== 'companion'}><FlowerWorkingDirectoryControl
               variant="browse"
@@ -16923,7 +16931,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           >
             <Show when={!companionCollapsed()}>{companionHeaderIdentity()}</Show>
           </Show>
-          <Show when={sideParent()}><button type="button" class="flower-header-icon-button flower-side-trigger" title={copy().threadList.sideChats} aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()} onClick={e=>sideChats.openList(e.currentTarget)}><Workflow class="h-4 w-4"/><Show when={sideChats.count()}><small>{sideChats.count()}</small></Show></button></Show>
           {chatHeaderActions()}
         </div>
       </div>
