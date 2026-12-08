@@ -97,7 +97,7 @@ it('keeps prose at 14px with smaller tables and consistent tool/report roles in 
     expect(parseFloat(style.lineHeight), selector).toBeCloseTo(line);
   }
   expect(getComputedStyle(element(runtime, '.flower-activity-error-message')).fontWeight).toBe('400');
-  expect(getComputedStyle(element(runtime, '.flower-chat-md-block p')).fontWeight).toBe('400');
+  expect(getComputedStyle(element(runtime, '.flower-message-bubble-assistant .flower-chat-md-block p')).fontWeight).toBe('500');
   expect(getComputedStyle(element(runtime, '.flower-activity-inline')).borderLeftWidth).toBe('0px');
   for (const state of ['query', 'error', 'pending', 'waiting', 'canceled', 'subagents']) {
     const row = element(runtime, '[data-flower-activity-item-id="' + state + '"]');
@@ -140,6 +140,7 @@ it('emphasizes only confirmed running tools and quiets them when the canonical r
   const row = element(runtime, '[data-flower-activity-item-id="live-tool"]');
   const title = element(row, '.flower-activity-inline-title');
   const prose = element(runtime, '.flower-chat-md-block p');
+  expect(getComputedStyle(prose).fontWeight).toBe('500');
   expect(getComputedStyle(title).fontSize).toBe('13px');
   expect(getComputedStyle(title).fontWeight).toBe('500');
   expect(getComputedStyle(title).color).toBe(getComputedStyle(prose).color);

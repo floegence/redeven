@@ -3,10 +3,12 @@ import '../ui/flower-feature.css';
 import '../ui/flower/flower-header-island.css';
 
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
+import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it } from 'vitest';
 import { FlowerMarkdownBlock } from '../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
+import { FlowerMessageBubble } from '../../../../flower_ui/src/chat/FlowerConversationPresentation';
 import { FlowerProgressIndicator } from '../../../../flower_ui/src/chat/FlowerProgressIndicator';
 import { markdownMediaEnUS } from '../../../../flower_ui/src/chat/markdown/mediaCopy';
 
@@ -36,6 +38,33 @@ function applyTheme(preset: typeof builtInShellThemePresets[number], material: s
     if (value) root.style.setProperty(name, value);
   }
 }
+
+it('keeps only assistant reading prose medium while streaming and after completion', async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const [streaming, setStreaming] = createSignal(true);
+  const content = '检查已通过。 **Runtime** `ready`\n\n1. 复核草稿。\n   - Next step\n\n   > Quoted source\n\n   | Item | State |\n   | --- | --- |\n   | Bind | OK |\n\n   ```text\n   ready\n   ```';
+  dispose = render(() => <div class="flower-chat-shell">{[false, true].map(user =>
+    <FlowerMessageBubble user={user} streaming={!user && streaming()}>
+      <span class="flower-message-plain-text">检查已通过。</span>
+      <FlowerMarkdownBlock content={content} streaming={!user && streaming()} copyCodeLabel="Copy" codeCopiedLabel="Copied" />
+    </FlowerMessageBubble>)}
+  </div>, host);
+  for (const live of [true, false]) {
+    setStreaming(live);
+    for (const role of ['assistant', 'user']) {
+      const bubble = host.querySelector<HTMLElement>(`.flower-message-bubble-${role}`)!;
+      const prose = role === 'assistant' ? '500' : '400';
+      for (const [selector, expected] of [
+        ['.flower-message-plain-text', prose], ['p > span', prose], ['ol > li', prose], ['ul > li', prose],
+        ['strong', '600'], ['p code', '500'], ['li blockquote p', '400'], ['li td', '400'], ['li th', '600'], ['li pre code', '400'],
+      ]) {
+        const node = bubble.querySelector<HTMLElement>(selector);
+        expect(node, `${role}: ${selector}`).not.toBeNull();
+        expect(getComputedStyle(node!).fontWeight, `${role}: ${selector}`).toBe(expected);
+      }
+    }
+  }
+});
 
 function colors() {
   const context = document.createElement('canvas').getContext('2d')!;

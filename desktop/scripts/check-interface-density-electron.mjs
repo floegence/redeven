@@ -66,6 +66,7 @@ await session.run(async () => {
     // Playwright owns the isolated process group and closes only this launch.
     app = await session.launchElectron(_electron, {
       executablePath: electron,
+      chromiumSandbox: true,
       cwd: state,
       args: [entry, `--user-data-dir=${state}/profile`, `--redeven-smoke-run=${report.marker}`],
       env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined },
@@ -170,9 +171,9 @@ await session.run(async () => {
             metrics.color,
           );
           assert.equal(metrics.root, '16px');
-          assert.equal(metrics.size, '12px');
-          assert.equal(metrics.line, '20px');
-          assert.equal(metrics.weight, '400');
+          assert.equal(metrics.size, '14px');
+          assert.equal(metrics.line, '24.5px');
+          assert.equal(metrics.weight, '500');
           assert.ok(metrics.font.includes('Inter Variable'));
           assert.equal(metrics.retained, true);
           assert.equal(metrics.overflow, false);

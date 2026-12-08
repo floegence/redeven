@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower message appearance
 tags: [flower, themes, accessibility, selection]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-12-07"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Shared Flower uses Floe colors for compact reading and contrasting sent-message 
 Assistant/user text uses `0.875rem` and unitless `1.75` line height. Composer controls retain published control scale.
 
 ## Assistant reading roles
-Body/headings retain the chat foreground. Presentation does not rewrite Markdown or infer metadata from authored bold text, dates, identifiers or citations. [Citations](flower-citations.md) own destinations/copy.
+Assistant paragraphs, lists and plain-text passages use weight 500 during streaming and after completion. Headings and strong emphasis retain 600. Quotes, tables, code, tool activity and user messages keep their own reading roles. Body/headings retain the chat foreground. Presentation does not rewrite Markdown or infer metadata from authored bold text, dates, identifiers or citations. [Citations](flower-citations.md) own destinations/copy.
 
 ## Filled messages and content
 
