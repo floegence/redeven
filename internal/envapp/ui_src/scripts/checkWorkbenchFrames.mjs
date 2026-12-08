@@ -23,18 +23,19 @@ let runtime;
 let browser;
 let stateAlias;
 
-async function panUnderPressure(page, point) {
+async function panUnderPressure(point, move) {
   const start = performance.now();
   const pending = [];
   while (performance.now() - start < 12_000) {
     const phase = ((performance.now() - start) % 2000) / 1000;
     const fraction = Math.min(phase, 2 - phase);
-    pending.push(page.mouse.move(point.x + 24 + Math.round(516 * fraction), point.y + Math.round(100 * fraction)));
+    pending.push(move(point.x + 24 + Math.round(516 * fraction), point.y + Math.round(100 * fraction)));
     if (pending.length >= (pressureEngine === 'chromium' ? 4 : 1)) await pending.shift();
     const elapsed = performance.now() - start;
     await delay(10 - elapsed % 10);
   }
   await Promise.all(pending);
+  await move(point.x, point.y);
 }
 
 async function sample(page, name, action, landmark, visit) {
@@ -129,12 +130,17 @@ async function qualify() {
   const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: report.dpr, locale: 'en-US', colorScheme: 'dark' });
   await context.addInitScript(() => localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity'));
   const { page, problems } = await openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
+  const input = pressureEngine === 'chromium' ? await context.newCDPSession(page) : null;
+  const moveHeldPointer = input
+    ? (x, y) => input.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1, force: 0.5 })
+    : (x, y) => page.mouse.move(x, y);
+  const pan = point => panUnderPressure(point, moveHeldPointer);
   const passwordInput = page.locator('input[type="password"]');
   await passwordInput.fill(accessPassword);
   await passwordInput.press('Enter');
   await passwordInput.waitFor({ state: 'detached' });
   if (flowerPan) {
-    await qualifyFlowerPan({ page, problems, origin, fixtureHome, report, markdownPan, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan: panUnderPressure });
+    await qualifyFlowerPan({ page, problems, origin, fixtureHome, report, markdownPan, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan });
     assert(report.samples.every(result => result.passed), 'Flower pan frame budget exceeded');
     return;
   }
@@ -282,8 +288,7 @@ async function qualify() {
       await page.mouse.down();
       try {
         if (pressure) {
-          await panUnderPressure(page, point);
-          await page.mouse.move(point.x, point.y);
+          await pan(point);
         } else {
           await page.mouse.move(point.x + 540, point.y + 100, {steps: 65});
           assert((await widget.first().boundingBox()).x > box.x + 500, 'camera did not pan');

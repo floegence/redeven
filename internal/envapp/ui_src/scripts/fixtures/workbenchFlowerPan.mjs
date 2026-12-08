@@ -89,8 +89,7 @@ export async function qualifyFlowerPan({ page, problems, origin, fixtureHome, re
         const before = provider.count();
         const completion = finish ? setTimeout(provider.finish, 4000) : undefined;
         try {
-          await pan(page, point);
-          await page.mouse.move(point.x, point.y);
+          await pan(point);
         } finally {
           clearTimeout(completion);
           providerDeltas = provider.count() - before;

@@ -124,6 +124,7 @@ await session.run(async () => {
         await dialog.locator(`[data-theme-preset="porcelain-${mode}"][aria-disabled="false"]`).click();
         await dialog.locator(`[data-theme-preset="porcelain-${mode}"][aria-checked="true"][aria-disabled="false"]`).waitFor();
         await dialog.getByRole('button', { name: i18n.t('common.close'), exact: true }).click();
+        await page.locator('.redeven-settings-dialog-heading').waitFor({ state: 'hidden' });
         await paragraph.click();
         await page.getByRole('tooltip').waitFor({ state: 'hidden' });
         for (const zoom of [1, 1.25, 2]) {
