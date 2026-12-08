@@ -6,10 +6,16 @@ import {
   assertPlatformFilteredLicensesResolvable,
   collectJavaScriptLockInventory,
   packageCoordinate,
+  parseNpmPackageLock,
   parsePnpmPackageKey,
   parsePnpmLock,
   resolvePackageLicense,
 } from './javascript_lock_inventory.mjs';
+
+test('npm aliases attribute the published package instead of the install path', () => {
+  const packages = { 'node_modules/temp/node_modules/rimraf': { name: 'rimraf-noglob', version: '2.5.4', license: 'MIT' } };
+  assert.deepEqual(parseNpmPackageLock({ packages }), [{ name: 'rimraf-noglob', version: '2.5.4', license: 'MIT', lockKind: 'npm' }]);
+});
 
 function readJson(relativePath) {
   return JSON.parse(readFileSync(new URL(relativePath, import.meta.url), 'utf8'));

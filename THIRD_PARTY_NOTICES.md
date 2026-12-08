@@ -3598,7 +3598,6 @@ SOFTWARE.
 | fs-extra | 7.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/fs-extra/v/7.0.1 |  |
 | fs-extra | 8.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/fs-extra/v/8.1.0 |  |
 | fs-extra | 9.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/fs-extra/v/9.1.0 |  |
-| fs.realpath | 1.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/fs.realpath/v/1.0.0 |  |
 | fsevents | 2.3.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/fsevents/v/2.3.3 |  |
 | function-bind | 1.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/function-bind/v/1.1.2 |  |
 | gensync | 1.0.0-beta.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/gensync/v/1.0.0-beta.2 |  |
@@ -3608,7 +3607,7 @@ SOFTWARE.
 | get-stream | 5.2.0 | MIT | Desktop shell | https://www.npmjs.com/package/get-stream/v/5.2.0 |  |
 | glob-parent | 6.0.2 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/glob-parent/v/6.0.2 |  |
 | glob | 14.0.7 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/glob/v/14.0.7 |  |
-| glob | 7.2.3 | ISC | Desktop shell | https://www.npmjs.com/package/glob/v/7.2.3 |  |
+| glob | 14.0.8 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/glob/v/14.0.8 |  |
 | global-agent | 4.1.3 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/global-agent/v/4.1.3 |  |
 | globals | 17.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/globals/v/17.4.0 |  |
 | globals | 17.6.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/globals/v/17.6.0 | License verified from the exact registry package manifest. |
@@ -3640,7 +3639,6 @@ SOFTWARE.
 | ignore | 7.0.5 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ignore/v/7.0.5 |  |
 | immediate | 3.0.6 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/immediate/v/3.0.6 |  |
 | imurmurhash | 0.1.4 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/imurmurhash/v/0.1.4 |  |
-| inflight | 1.0.6 | ISC | Desktop shell | https://www.npmjs.com/package/inflight/v/1.0.6 |  |
 | inherits | 2.0.4 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/inherits/v/2.0.4 |  |
 | inline-style-parser | 0.2.7 | MIT | Env App UI | https://www.npmjs.com/package/inline-style-parser/v/0.2.7 |  |
 | is-extglob | 2.1.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/is-extglob/v/2.1.1 |  |
@@ -3766,7 +3764,6 @@ SOFTWARE.
 | parse5 | 8.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/parse5/v/8.0.0 |  |
 | parse5 | 8.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/parse5/v/8.0.1 | License verified from the exact registry package manifest. |
 | path-exists | 4.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/path-exists/v/4.0.0 |  |
-| path-is-absolute | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/path-is-absolute/v/1.0.1 |  |
 | path-key | 3.1.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/path-key/v/3.1.1 |  |
 | path-scurry | 3.0.3 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/path-scurry/v/3.0.3 |  |
 | pathe | 2.0.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/pathe/v/2.0.3 |  |
@@ -3820,7 +3817,8 @@ SOFTWARE.
 | resolve-alpn | 1.2.1 | MIT | Desktop shell | https://www.npmjs.com/package/resolve-alpn/v/1.2.1 |  |
 | responselike | 2.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/responselike/v/2.0.1 |  |
 | retry | 0.12.0 | MIT | Desktop shell | https://www.npmjs.com/package/retry/v/0.12.0 |  |
-| rimraf | 2.6.3 | ISC | Desktop shell | https://www.npmjs.com/package/rimraf/v/2.6.3 |  |
+| rimraf-noglob | 2.5.4 | MIT | Desktop shell | https://www.npmjs.com/package/rimraf-noglob/v/2.5.4 |  |
+| rimraf | 3.0.2 | ISC | Desktop shell | https://www.npmjs.com/package/rimraf/v/3.0.2 |  |
 | rolldown | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/rolldown/v/1.2.15 |  |
 | rrdom | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/rrdom/v/2.1.7 |  |
 | rrweb-snapshot | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/rrweb-snapshot/v/2.1.7 |  |

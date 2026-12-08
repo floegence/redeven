@@ -19,7 +19,7 @@ export function parseNpmPackageLock(lock) {
   const packages = [];
   for (const [packagePath, meta] of Object.entries(lock?.packages ?? {})) {
     if (!packagePath.includes('node_modules/')) continue;
-    const name = packageNameFromNpmPath(packagePath);
+    const name = meta?.name || packageNameFromNpmPath(packagePath);
     const version = String(meta?.version ?? '').trim();
     if (!name || !version) continue;
     packages.push({
