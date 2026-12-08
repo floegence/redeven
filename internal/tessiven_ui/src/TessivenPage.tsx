@@ -80,8 +80,9 @@ export function TessivenPage(props: {
   ) => void | Promise<void>;
   openRequest?: TessivenOpenRequest | null;
 }) {
-  const thumbnailLayoutEngine = createGraphLayoutEngine();
-  onCleanup(() => thumbnailLayoutEngine.dispose());
+  let thumbnailLayoutEngine: ReturnType<typeof createGraphLayoutEngine> | undefined;
+  const getThumbnailLayoutEngine = () => thumbnailLayoutEngine ??= createGraphLayoutEngine();
+  onCleanup(() => thumbnailLayoutEngine?.dispose());
   const [libraryState, setLibrary] = createStore<Library>({ canvases: [] });
   const library = () => libraryState;
   const [libraryView, setLibraryView] = usePersisted<string>('tessiven.library.view', 'cards');
@@ -859,7 +860,7 @@ export function TessivenPage(props: {
                   }
                 >
                   <TessivenLibrary canvases={library().canvases} view={libraryView()} t={props.t} locale={props.locale}
-                    transport={props.transport} layoutEngine={thumbnailLayoutEngine} canWrite={props.canWrite && props.ready !== false}
+                    transport={props.transport} layoutEngine={getThumbnailLayoutEngine()} canWrite={props.canWrite && props.ready !== false}
                     busy={busy()} visible={props.visible !== false && !editorID()} onAction={libraryAction} />
                   <Show when={library().next_cursor}>
                     <Button

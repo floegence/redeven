@@ -19,10 +19,10 @@ afterEach(() => {
   document.documentElement.classList.remove('dark', 'light');
   delete document.documentElement.dataset.floeShellTheme;
 });
-async function mount({ width = 1200, locale = 'en-US', dark = false, canWrite = true, view = 'cards' } = {}) {
+async function mount({ width = 1200, locale = 'en-US', dark = false, canWrite = true, view = 'cards', empty = false } = {}) {
   await page.viewport(width, 850);
   const host = document.createElement('div'); host.style.cssText = 'width:100%;height:810px'; document.body.append(host);
-  let records: Canvas[] = [
+  let records: Canvas[] = empty ? [] : [
     { id: 'commerce', title: 'Commerce / Production', description: 'Storefront and order processing.', latest_version: 3, archived: false, created_at: 1, updated_at: 1794834000000, organization: { revision: 1, pinned: false, tags: ['Production', 'Services'] } },
     { id: 'platform', title: 'Platform / Architecture', description: 'Shared platform services.', latest_version: 6, archived: false, created_at: 1, updated_at: 1794747000000, organization: { revision: 1, pinned: false, tags: ['Architecture'] } },
     { id: 'data', title: 'Data / Analytics', description: 'Data processing and storage.', latest_version: 2, archived: false, created_at: 1, updated_at: 1794650000000 },
@@ -73,7 +73,8 @@ async function mount({ width = 1200, locale = 'en-US', dark = false, canWrite = 
       </Suspense>
     </GlobalFlowerContextMenu>
   </FloeProvider>, host);
-  await expect.element(page.getByRole('button', { name: 'Commerce / Production', exact: true })).toBeVisible();
+  const ready = empty ? page.getByRole('heading', { name: t('emptyLibraryTitle') }) : page.getByRole('button', { name: 'Commerce / Production', exact: true });
+  await expect.element(ready).toBeVisible();
   if (view === 'table') await page.getByRole('radio', { name: t('tableView'), exact: true }).click();
   return { t, host, request, setWritable, refresh: () => notify(), genericAsk: () => genericAsk,
     fail: (value: boolean) => { fail = value; }, defer: (value: Promise<void> | undefined) => { wait = value; },
@@ -83,6 +84,12 @@ async function mount({ width = 1200, locale = 'en-US', dark = false, canWrite = 
 }
 const entry = (title: string) => page.getByRole('button', { name: title, exact: true });
 const context = async (title: string) => entry(title).click({ button: 'right' });
+
+it('opens an empty library without starting a thumbnail layout worker', async () => {
+  const workers = vi.spyOn(window, 'Worker');
+  await mount({ empty: true });
+  expect(workers.mock.calls.map(([url]) => String(url))).not.toEqual(expect.arrayContaining([expect.stringContaining('layout-worker')]));
+});
 
 it('keeps the page visible when cards need cold previews', async () => {
   const first = await mount({ view: 'table' });
