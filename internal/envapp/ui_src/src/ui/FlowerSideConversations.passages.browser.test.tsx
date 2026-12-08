@@ -84,7 +84,7 @@ it('offers only destination-specific Ask actions inside the conversation', async
   await page.getByRole('menuitem', {name: labels.threadList.askInSide}).click();
   expect(document.activeElement).toBe(root.querySelector('.flower-side-compose textarea'));
   expect(side.start).not.toHaveBeenCalled();
-  await userEvent.click(root.querySelector('.flower-side-conversation header button:first-child')!);
+  await userEvent.click(root.querySelector('.flower-side-close')!);
   await waitFor(() => Boolean(root.querySelector(`[data-thread-id="${other.thread_id}"] button`)));
   const otherRow = root.querySelector(`[data-thread-id="${other.thread_id}"]`)!;
   await userEvent.click(otherRow.querySelector('button')!, { button: 'right' });
@@ -231,7 +231,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   const submit = () => root.querySelector<HTMLButtonElement>('.flower-side-compose-actions button:last-child')!;
   await userEvent.click(submit());
   await waitFor(()=>root.querySelector('.flower-side-notice[role="alert"]')?.textContent?.includes('Missing receipt')===true);
-  await userEvent.click(root.querySelector('.flower-side-conversation header button')!);
+  await userEvent.click(root.querySelector('.flower-side-close')!);
   await openChild();
   await userEvent.click(root.querySelector(`button[aria-label="${labels.chat.retrySend}"]`)!);
   expect(send).toHaveBeenCalledTimes(2);
@@ -652,26 +652,87 @@ it('confirms the visible tail independently of an in-flight receipt in another w
   expect(second.markRead.mock.calls).toEqual([['parent','child',7]]);
 });
 
+it('keeps the sidebar open across parent selection and deletes a listed child by identity', async () => {
+  const a = thread({thread_id: 'harbor-a', title: 'Harbor survey', status: 'failed'});
+  const b = thread({thread_id: 'harbor-b', title: 'Tide chart'});
+  const [parent, select] = createSignal('port');
+  let children = [a, b];
+  const remove = vi.fn(async (_parent: string, child: string) => { children = children.filter(row => row.thread_id !== child); });
+  const api: SideConversationAdapter = {reading: reader, list: async id => ({threads: id === 'port' ? children : []}),
+    open: vi.fn(async () => published(a, [messageNode('answer', 'Harbor measurements')])), remove,
+    async *connect(_parent, _child, signal) {
+      yield {schema_version:3, kind:'ready', observer_id:'reader', baseline_complete:true};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once:true}));
+    }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
+  const host = {...adapter(), sideConversations: api};
+  const root = document.createElement('div'); document.body.append(root);
+  let panel!: ReturnType<typeof createFlowerSideConversations>;
+  const dispose = render(() => {
+    panel = createFlowerSideConversations({parent, switching: () => !parent(), adapter: () => host, copy: () => labels, canCreate: () => true, parentModel: () => 'model'});
+    panel.openList(root); return <>{panel.active() && panel.body()}</>;
+  }, root);
+  onTestFinished(() => {dispose(); root.remove();});
+  const rows = () => [...root.querySelectorAll<HTMLButtonElement>('.flower-side-row')];
+  await expect.poll(() => rows().length).toBe(2);
+  const deleteB = () => rows()[1].parentElement!.querySelector<HTMLButtonElement>(`button[aria-label="${labels.threadList.deleteMenuAction}"]`);
+  expect(deleteB()).toBeTruthy();
+  await userEvent.click(deleteB()!);
+  const dialog = page.getByRole('dialog');
+  await expect.element(dialog).toHaveTextContent('Tide chart');
+  await userEvent.keyboard('{Escape}');
+  expect(remove).not.toHaveBeenCalled();
+  await userEvent.click(deleteB()!);
+  await dialog.getByRole('button', {name: labels.threadList.deleteConfirm}).click();
+  await expect.poll(() => rows().length).toBe(1);
+  expect(remove).toHaveBeenCalledExactlyOnceWith('port', 'harbor-b');
+  expect(api.open).not.toHaveBeenCalled();
+  await userEvent.click(rows()[0]);
+  await waitFor(() => root.textContent!.includes('Harbor measurements'));
+  const field = root.querySelector('textarea')!; field.value = 'Retained chart'; field.dispatchEvent(new Event('input', {bubbles:true}));
+  select('');
+  expect(panel.active()).toBe(true);
+  expect(root.querySelector('.flower-side-conversation')).toBeTruthy();
+  expect(root.textContent).not.toContain('Harbor measurements');
+  select('inlet');
+  await expect.poll(() => !!root.querySelector('.flower-side-list')).toBe(true);
+  expect(root.textContent).not.toContain('Harbor measurements');
+  select('port');
+  await waitFor(() => root.textContent!.includes('Harbor measurements'));
+  expect(root.querySelector('textarea')?.value).toBe('Retained chart');
+  await userEvent.click(root.querySelector('header button')!);
+  expect(panel.active()).toBe(true); expect(rows()).toHaveLength(1);
+  const close = root.querySelector('header button:last-child')!;
+  expect(close.getAttribute('aria-label')).toBe(labels.computer.close);
+  await userEvent.click(close); select('inlet'); expect(panel.active()).toBe(false);
+});
+
 it('keeps the status card in the message viewport and opens private conversations from it', async () => {
   await page.viewport(1440, 840);
   const parent = thread({ persistent_side_threads: 'create', project_dir: '/workspace/redeven' });
-  const side: SideConversationAdapter = { reading: reader, list: async () => ({threads: []}), start: vi.fn(), open: vi.fn(),
+  const other = thread({...parent, thread_id:'inlet', title:'Inlet'});
+  const survey = thread({thread_id:'survey', title:'Harbor survey', status:'failed'});
+  const tide = thread({thread_id:'tide', title:'Tide chart'});
+  const side: SideConversationAdapter = { reading: reader, list: async id => ({threads: id === parent.thread_id ? [survey, tide] : []}), start: vi.fn(), open: vi.fn(),
     send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn() };
-  const host = { ...adapter(), ...publishedTranscript(parent, [messageNode('reply', 'Harbor measurements')], 0),
-    sideConversations: side, loadTaskFiles: vi.fn(), listThreads: async () => [parent] };
+  const first = publishedTranscript(parent, [messageNode('reply', 'Harbor measurements')], 0);
+  const second = publishedTranscript(other, [messageNode('second', 'Inlet measurements')], 0);
+  const loadHistory: NonNullable<FlowerSurfaceAdapter['loadHistory']> = (id, ...args) =>
+    (id === other.thread_id ? second : first).loadHistory(id, ...args);
+  const host = { ...adapter(), ...first, loadHistory, sideConversations: side, loadTaskFiles: vi.fn(), listThreads: async () => [parent, other] };
+  const [focus, setFocus] = createSignal({request_id:'geometry', thread_id:parent.thread_id});
   const root = document.createElement('div');
   root.style.height = '100vh';
   document.body.append(root);
   const dispose = render(() => <TestFlowerSurface adapter={host} notify={vi.fn()}
-    focusThreadRequest={{ request_id: 'geometry', thread_id: parent.thread_id }} />, root);
+    focusThreadRequest={focus()} />, root);
   onTestFinished(() => { dispose(); root.remove(); });
   await waitFor(() => !!root.querySelector('.flower-side-trigger'));
-  const trigger = root.querySelector<HTMLButtonElement>('.flower-side-trigger')!;
+  const trigger = () => root.querySelector<HTMLButtonElement>('.flower-side-trigger')!;
   const header = root.querySelector<HTMLElement>('.flower-chat-header')!;
   const region = root.querySelector<HTMLElement>('.flower-transcript-region')!;
   const card = region.querySelector<HTMLElement>('.flower-status-float')!;
   const toggle = card.querySelector<HTMLButtonElement>('.flower-status-trigger')!;
-  expect(card.contains(trigger)).toBe(true);
+  expect(card.contains(trigger())).toBe(true);
   expect(card.querySelector('[aria-controls="flower-subagents-dropdown"]')).not.toBeNull();
   expect(card.querySelector('[aria-label="Conversation files"]')).not.toBeNull();
   expect(header.querySelector('.flower-side-trigger, [aria-controls="flower-subagents-dropdown"], [aria-label="Conversation files"]')).toBeNull();
@@ -683,7 +744,7 @@ it('keeps the status card in the message viewport and opens private conversation
   expect(bounds.right - floating.right).toBeLessThan(20);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(toggle.getBoundingClientRect().width).toBe(toggle.getBoundingClientRect().height);
-  trigger.click();
+  trigger().click();
   const pane = root.querySelector<HTMLElement>('.flower-side-conversation')!;
   const sideHeader = pane.querySelector('header')!;
   expect(sideHeader.getBoundingClientRect().bottom).toBe(header.getBoundingClientRect().bottom);
@@ -700,24 +761,49 @@ it('keeps the status card in the message viewport and opens private conversation
   expect(middle).toBeGreaterThan(end);
   animation.finish();
   await page.screenshot({ path: '__screenshots__/side-toolbar-alignment.png' });
-  const back = () => page.getByRole('button', { name: labels.settings.backToChat, exact: true }).click();
-  await back();
-  expect(document.activeElement).toBe(trigger);
+  const handle = pane.querySelector<HTMLElement>('[role="separator"]')!;
+  const width = () => Math.round(root.querySelector('.flower-side-conversation')!.getBoundingClientRect().width);
+  const original = width();
+  const layoutKey = 'redeven.flower.sideConversationWidth';
+  const leftWidth = localStorage.getItem('redeven.flower.threadRailWidth');
+  onTestFinished(() => localStorage.removeItem(layoutKey));
+  const gesture = commands as unknown as {automationGesture: (selector:string, dx:number, dy:number) => Promise<void>};
+  await gesture.automationGesture('.flower-side-resize', -64, 0);
+  const dragged = width();
+  expect(dragged).toBeGreaterThan(original + 45);
+  handle.focus(); await userEvent.keyboard('{ArrowRight}');
+  const remembered = dragged - 16;
+  expect(width()).toBe(remembered);
+  expect(localStorage.getItem(layoutKey)).toBe(String(remembered));
+  expect(localStorage.getItem('redeven.flower.threadRailWidth')).toBe(leftWidth);
+  setFocus({request_id:'inlet', thread_id:other.thread_id});
+  await waitFor(() => root.textContent!.includes('Inlet measurements'));
+  expect(root.querySelector('.flower-side-conversation')).toBeTruthy();
+  expect(root.querySelector('.flower-side-row')).toBeNull();
+  setFocus({request_id:'port', thread_id:parent.thread_id});
+  await waitFor(() => root.querySelectorAll('.flower-side-row').length === 2);
+  expect(width()).toBe(remembered);
+  const close = () => userEvent.click(root.querySelector('.flower-side-close')!);
+  await close();
+  expect(document.activeElement).toBe(trigger());
   await page.viewport(740, 840);
-  trigger.click();
+  trigger().click();
   const narrow = root.querySelector<HTMLElement>('.flower-side-conversation')!;
   const enter = narrow.getAnimations()[0];
   expect(enter).toBeDefined();
   enter.finish();
   expect(narrow.clientWidth).toBe(narrow.parentElement!.clientWidth);
-  await back();
+  expect(getComputedStyle(narrow.querySelector('.flower-side-resize')!).display).toBe('none');
+  await close();
+  await page.viewport(1440, 840);
   const media = commands as unknown as { emulateMediaPreferences: (options: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
   try {
-    trigger.click();
+    trigger().click();
     expect(root.querySelector('.flower-side-conversation')!.getAnimations()).toHaveLength(0);
-    await back();
-    expect(document.activeElement).toBe(trigger);
+    expect(width()).toBe(remembered);
+    await close();
+    expect(document.activeElement).toBe(trigger());
   } finally {
     await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
   }

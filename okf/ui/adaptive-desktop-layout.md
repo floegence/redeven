@@ -3,7 +3,7 @@ type: UI Contract
 title: Adaptive desktop and mobile navigation
 tags: [ui, desktop, layout, navigation, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-23"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -21,7 +21,9 @@ A hidden toolbar action must retain an explicit reachable entry.
 
 Activity and Workbench share a desktop header: workspace tabs beside the dashboard mark, the [Flower island](flower-activity-companion.md#desktop-header-island) at the window center, and command search and downloads at the trailing edge. Each edge reserves only its own native controls. The selected tab uses Floe's raised surface without a sliding marker; both labels keep the same medium weight. Tabs become named icons in narrow headers. While Downloads is open, a click on blank titlebar space dismisses it; native dragging resumes when no header surface needs pointer input. In a compact island, activity bars and the unread dot distinguish counts without clipping their labels; the trigger retains the full accessible summary. Other pages and mobile navigation do not gain a second toolbar.
 
-The private side conversation opens from the parent’s [conversation status card](flower-thread-sidebar.md#conversation-header). Its header divider aligns with the parent’s. Wide panes reveal at their reading width as the parent makes room. Narrow panes enter as a single view. Reduced motion opens either layout immediately.
+The parent’s [conversation status card](flower-thread-sidebar.md#conversation-header) opens the private side conversation list. Each row has a separate open action and a delete action that confirms the selected title. In a child or draft, the leading arrow returns to its list. The trailing close button dismisses the pane from either view. Switching between eligible parents keeps the pane open and restores each parent’s list, child or draft. An explicit dismissal persists across selection. Changing workspace clears private navigation state.
+
+The side header divider aligns with the parent’s. Wide panes reveal at their reading width as the parent makes room. Their leading separator supports dragging and arrow keys, with a local width preference independent of the conversation directory. Available space limits the displayed width. Narrow panes occupy the full region and preserve the wide preference. Reduced motion opens either layout immediately.
 
 ### Temporary desktop navigation
 Shell, Flower conversations, Files/Git navigation, and Terminal sessions measure their own shared navigation/content region. When that region cannot fit the current sidebar width plus 480 CSS pixels of main content, the sidebar becomes a transient left side drawer.

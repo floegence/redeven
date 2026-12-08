@@ -26,10 +26,14 @@ export function saveThreadRailWidth(width: number): void {
 export function createThreadRailResize(options: Readonly<{
   width: () => number;
   maxWidth?: () => number;
+  minWidth?: number;
+  fromRight?: boolean;
   setWidth: (width: number) => void;
   save: (width: number) => void;
 }>) {
   let finish: (() => void) | undefined;
+  const clamp = (width: number) => Math.max(options.minWidth ?? THREAD_RAIL_WIDTH_MIN,
+    Math.min(options.maxWidth?.() ?? THREAD_RAIL_WIDTH_MAX, Math.round(width)));
   const stop = () => finish?.();
   const start = (event: PointerEvent) => {
     if (finish || !event.isPrimary || event.button !== 0) return;
@@ -57,7 +61,8 @@ export function createThreadRailResize(options: Readonly<{
       frame = undefined;
       if (latestX === appliedX) return;
       appliedX = latestX;
-      const width = clampThreadRailWidth(startWidth + latestX - startX, options.maxWidth?.());
+      const delta = latestX - startX;
+      const width = clamp(startWidth + (options.fromRight ? -delta : delta));
       appliedWidth = width;
       if (width !== options.width()) options.setWidth(width);
     };
@@ -95,7 +100,7 @@ export function createThreadRailResize(options: Readonly<{
   };
   const nudge = (delta: number) => {
     stop();
-    const width = clampThreadRailWidth(options.width() + delta, options.maxWidth?.());
+    const width = clamp(options.width() + delta);
     if (width === options.width()) return;
     options.setWidth(width);
     options.save(width);

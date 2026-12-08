@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { ArrowUp, Check, ChevronLeft, Copy, ExternalLink, FileText, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
 import type { FlowerAttachmentStagingScope, FlowerSurfaceAdapter, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import { createFlowerAttachmentController } from './attachments/createFlowerAttachmentController';
 import { sideMessageAttachmentPath } from '../host/messageAttachmentPath';
@@ -39,9 +40,13 @@ export function createFlowerSideConversations(options: {
   presentRunError?: (error: FlowerThreadSnapshot['error']) => string;
   openImage?: (source: FlowerAttachmentPreviewSource) => void;
   clock?: Accessor<number>;
+  switching?: Accessor<boolean>;
+  launcher?: () => HTMLElement | undefined;
 }) {
   const copy = options.copy;
   const [place, setPlace] = createSignal<Location>();
+  const [opened, setOpened] = createSignal(false);
+  const destinations = new Map<string, Location>();
   const [rows, setRows] = createSignal<readonly FlowerThreadSnapshot[]>([]);
   const [cursor, setCursor] = createSignal('');
   const [detail, setDetail] = createSignal<SideDetail>();
@@ -60,7 +65,7 @@ export function createFlowerSideConversations(options: {
   }}</For>;
   const [problem, setProblem] = createSignal('');
   const [moreBusy, setMoreBusy] = createSignal(false);
-  const [confirmDelete, setConfirmDelete] = createSignal(false);
+  const [deletion, setDeletion] = createSignal<{source: Location; child: string; title: string; host: FlowerSurfaceAdapter}>();
   const [incoming, setIncoming] = createSignal<SideSelection>();
   const [loading, setLoading] = createSignal(false);
   const [retrying, setRetrying] = createSignal<Location>();
@@ -105,14 +110,16 @@ export function createFlowerSideConversations(options: {
   const submission = () => { revision(); const p = place(); return p && submissions.get(draftKey(p)); };
   const changed = () => tick(n => n + 1);
   const refreshAll = () => refresh(n => n + 1);
-  const clear = () => { setProblem(''); setConfirmDelete(false); setIncoming(undefined); setMenu(undefined); setEditor(undefined); setAdmitted([]); };
+  const clear = () => { setProblem(''); setDeletion(undefined); setIncoming(undefined); setMenu(undefined); setEditor(undefined); setAdmitted([]); };
   const current = (p: Location) => !disposed && options.parent() === p.parent && place() === p;
   const releaseSubmissionScope = async (sent: SideDraft, api: NonNullable<FlowerSurfaceAdapter['sideConversations']>) => {
     const scope = sent.scope;
     sent.scope = undefined;
     if (scope) await api.attachments?.releaseAttachmentStagingScope(scope).catch(() => { /* Unreleased staging expires. */ });
   };
-  const navigate = (p: Location) => { clear(); setDetail(undefined); setPlace(p); };
+  const navigate = (p: Location) => {
+    clear(); setDetail(undefined); destinations.set(p.parent, p); setPlace(p); setOpened(true);
+  };
   const openList = (el: HTMLElement) => { const parent = options.parent(); if (!parent) return; focusReturn = el; navigate({ parent, child: null }); };
   const openDraft = (selection?: SideSelection, el?: HTMLElement) => {
     const parent = options.parent(); if (!parent || (!options.canCreate() && !submissions.get(draftKey({parent,child:''}))?.first)) return;
@@ -123,9 +130,13 @@ export function createFlowerSideConversations(options: {
     else if (selection) d.passages = [selection];
     changed(); queueMicrotask(() => { if (current(p)) textarea?.focus({preventScroll:true}); });
   };
-  const close = () => { clear(); setPlace(undefined); setDetail(undefined); if (focusReturn?.isConnected) focusReturn.focus({preventScroll:true}); };
+  const close = () => {
+    setOpened(false); clear(); setPlace(undefined); setDetail(undefined);
+    const target = focusReturn?.isConnected ? focusReturn : options.launcher?.();
+    target?.focus({preventScroll:true});
+  };
   const fail = (e:unknown) => setProblem(e instanceof Error ? e.message : copy().chat.loadErrorTitle);
-  const active = () => Boolean(place() && place()!.parent === options.parent());
+  const active = () => opened() && Boolean(options.parent() || options.switching?.());
   const editLocked = () => { const d = draft(); return !d || d.busy || detail()?.thread.status === 'read_only' || options.adapter().canMutate === false; };
   const quoteLocked = () => editLocked() || !detail() || detail()?.thread.status === 'read_only';
   const hasQuestion = (d?: SideDraft) => Boolean(d && (hasVisibleFlowerText(d.question) || d.quotes.length || d.files.length || d.passages.length));
@@ -171,8 +182,11 @@ export function createFlowerSideConversations(options: {
     const old = untrack(place);
     if (hostOwner !== host) {
       hostOwner = host;
-      drafts.clear(); submissions.clear(); coordinator.reset(); receipts = receiptScope(); clear(); setPlace(undefined); setDetail(undefined);
-    } else if (old && old.parent !== parent) { clear(); setPlace(undefined); setDetail(undefined); }
+      destinations.clear(); setOpened(false); drafts.clear(); submissions.clear(); coordinator.reset(); receipts = receiptScope(); clear(); setPlace(undefined); setDetail(undefined);
+    } else if (untrack(opened) && old?.parent !== parent) {
+      clear(); setDetail(undefined);
+      setPlace(parent && adapter ? destinations.get(parent) ?? {parent, child: null} : undefined);
+    }
     setRows([]); setCursor(''); setMoreBusy(false);
     if (parent && adapter) void adapter.list(parent, '', read.signal).then(page => {
       if (!read.signal.aborted) { setRows(page.threads); setCursor(page.next_cursor || ''); }
@@ -209,7 +223,7 @@ export function createFlowerSideConversations(options: {
   });
   createEffect(() => {
     const p=place(), view=detail(), marker=readMarker(), mark=options.adapter().sideConversations?.markRead;
-    if (!p?.child || !view || !marker || !mark || loading() || menu() || editor() || confirmDelete() || problem()) return;
+    if (!p?.child || !view || !marker || !mark || loading() || menu() || editor() || deletion() || problem()) return;
     const {seen,marking} = receipts;
     const status=view.thread.read_status;
     const revision=status.snapshot.activity_revision, key=draftKey(p);
@@ -299,6 +313,7 @@ export function createFlowerSideConversations(options: {
         if (submissions.get(draftKey(p)) !== d) return;
         submissions.delete(draftKey(p));
         const dest = {parent:p.parent, child:ack.child_id};
+        if (destinations.get(p.parent) === p) destinations.set(p.parent, dest);
         const destDraft = draftFor(dest);
         if (emptyEditor(destDraft)) {
           destDraft.question = authoring.question; destDraft.quotes = authoring.quotes;
@@ -306,7 +321,7 @@ export function createFlowerSideConversations(options: {
           authoring.question = ''; authoring.quotes = []; authoring.passages = []; authoring.files = [];
         }
         if (current(p) && options.adapter() === host) {
-          navigate({parent:p.parent, child:ack.child_id});
+          navigate(dest);
           rememberImages(key, d.first.attachment_ids, d.files);
           setAdmitted([{key, text:d.first.question, files:d.files}]);
         }
@@ -353,21 +368,28 @@ export function createFlowerSideConversations(options: {
       d.busy = false; changed();
     }
   };
+  const requestDelete = (child: string, title: string) => {
+    const source = place(), host = options.adapter();
+    if (source && current(source) && host.canMutate !== false) setDeletion({source, child, title, host});
+  };
   const remove = async () => {
-    const p = place(), host = options.adapter(), api = host.sideConversations;
-    if (!p?.child || !current(p) || !api || host.canMutate === false || draftFor(p).busy || submissions.get(draftKey(p))?.busy) return;
-    const d = draftFor(p); d.busy = true; changed(); setConfirmDelete(false);
+    const target = deletion();
+    if (!target || !current(target.source) || target.host !== options.adapter()) return;
+    const {host} = target, api = host.sideConversations, p = {parent: target.source.parent, child: target.child};
+    if (!api || host.canMutate === false || draftFor(p).busy || submissions.get(draftKey(p))?.busy) return;
+    const d = draftFor(p); d.busy = true; changed(); setDeletion(undefined);
     try {
       await api.remove(p.parent,p.child);
       if (disposed || host !== options.adapter() || drafts.get(draftKey(p)) !== d) return;
       drafts.delete(draftKey(p));
       submissions.delete(draftKey(p)); coordinator.open(draftKey(p)).clear();
+      if (destinations.get(p.parent)?.child === p.child) destinations.delete(p.parent);
       if (p.parent !== options.parent()) return;
       const displayed = place();
       if (displayed?.parent === p.parent && displayed.child === p.child) navigate({parent:p.parent,child:null});
       refreshList(n => n + 1);
     } catch (error) {
-      if (current(p) && options.adapter() === host) fail(error);
+      if (current(target.source) && options.adapter() === host) fail(error);
     } finally {
       d.busy = false;
       if (!disposed && options.adapter() === host) changed();
@@ -406,15 +428,26 @@ export function createFlowerSideConversations(options: {
     </FlowerReplyOutcome>;
   };
   const body = () => <aside class="flower-side-conversation" data-flower-private-transcript="" aria-label={copy().threadList.sideChats} ref={el => {panel=el; queueMicrotask(()=> {if(panel===el && !el.contains(document.activeElement)) el.focus({preventScroll:true});});}} tabIndex={-1}>
-    <header><button type="button" class="flower-header-icon-button" aria-label={copy().settings.backToChat} title={copy().settings.backToChat} onClick={close}><ChevronLeft class="h-4 w-4"/></button>
-      <h2>{place()?.child ? detail()?.thread.title || copy().threadList.sideChats : copy().threadList.sideChats}</h2>
-      <Show when={place()?.child !== null}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.sideChats} title={copy().threadList.sideChats} onClick={() => navigate({parent:options.parent(),child:null})}><Workflow class="h-4 w-4"/></button></Show>
-      <Show when={place()?.child && options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.deleteMenuAction} title={copy().threadList.deleteMenuAction} onClick={() => setConfirmDelete(true)}><Trash class="h-4 w-4"/></button></Show>
+    <FlowerSideResizeHandle label={copy().threadList.sideChats} />
+    <header>
+      <Show when={place() && place()!.child !== null}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.sideChats} title={copy().threadList.sideChats} onClick={() => navigate({parent:options.parent(),child:null})}><ChevronLeft class="h-4 w-4"/></button></Show>
+      <h2>{place()?.child === '' ? copy().threadList.newSideChat : detail()?.thread.title || copy().threadList.sideChats}</h2>
+      <Show when={place()?.child === null && (options.canCreate() || (options.adapter().canMutate !== false && submissions.get(draftKey({parent:options.parent(),child:''}))?.first))}>
+        <button type="button" class="flower-side-new" onClick={() => openDraft()}><Plus class="h-3.5 w-3.5"/>{copy().threadList.newSideChat}</button>
+      </Show>
+      <Show when={place()?.child && options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.deleteMenuAction} title={copy().threadList.deleteMenuAction} onClick={() => requestDelete(place()!.child!, detail()?.thread.title || copy().threadList.untitled)}><Trash class="h-4 w-4"/></button></Show>
+      <button type="button" class="flower-header-icon-button flower-side-close" aria-label={copy().computer.close} title={copy().computer.close} onClick={close}><X class="h-4 w-4"/></button>
     </header>
     <Show when={problem() || submission()?.deliveryError}><div class="flower-side-notice" role="alert">{problem() || submission()?.deliveryError} <button type="button" class="flower-header-icon-button" aria-label={copy().threadList.refreshLabel} onClick={() => {setProblem('');refreshAll();}}><Refresh class="h-4 w-4"/></button></div></Show>
-    <Show when={place()?.child !== null} fallback={<div class="flower-side-list">
-      <Show when={options.canCreate() || (options.adapter().canMutate !== false && submissions.get(draftKey({parent:options.parent(),child:''}))?.first)}><Button size="sm" variant="ghost" onClick={() => openDraft()}><Plus class="h-4 w-4"/>{copy().threadList.newSideChat}</Button></Show>
-      <For each={rows()}>{row => <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}><span>{row.title || copy().threadList.untitled}</span><small>{copy().threadList.statuses[row.status]}</small><ChevronRight class="h-4 w-4"/></button>}</For>
+    <Show when={place() && place()!.child !== null} fallback={<div class="flower-side-list">
+      <ul aria-label={copy().threadList.sideChats}><For each={rows()}>{row => <li>
+        <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}>
+          <span title={row.title}>{row.title || copy().threadList.untitled}</span>
+          <small data-status={row.status}>{copy().threadList.statuses[row.status]}</small>
+        </button>
+        <Show when={options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button flower-side-delete" aria-label={copy().threadList.deleteMenuAction} aria-description={row.title || copy().threadList.untitled}
+          title={copy().threadList.deleteMenuAction} onClick={() => requestDelete(row.thread_id, row.title || copy().threadList.untitled)}><Trash class="h-3.5 w-3.5"/></button></Show>
+      </li>}</For></ul>
       <Show when={cursor()}><Button size="sm" variant="ghost" disabled={moreBusy()} onClick={() => void more()}>{copy().threadList.sideMore}</Button></Show>
     </div>}>
       <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
@@ -502,7 +535,7 @@ export function createFlowerSideConversations(options: {
     </FlowerContextMenu>}</Show>
     <FlowerPassageQuoteDialog privateTranscript copy={copy()} owner={detail() ? place() : undefined} quote={quoteView()} disabled={quoteLocked()}
       onComment={comment => setEditor(edit => edit && {...edit, quote:{...edit.quote,quoteComment:comment}})} onSave={saveQuote} onClose={() => setEditor(undefined)} />
-    <ConfirmDialog open={confirmDelete()} onOpenChange={setConfirmDelete} variant="destructive" title={copy().threadList.deleteDialogTitle} confirmText={copy().threadList.deleteConfirm} onConfirm={()=>void remove()}>{copy().threadList.deleteDialogDescription(detail()?.thread.title || copy().threadList.untitled)}</ConfirmDialog>
+    <ConfirmDialog open={Boolean(deletion())} onOpenChange={open => {if (!open) setDeletion(undefined);}} variant="destructive" title={copy().threadList.deleteDialogTitle} confirmText={copy().threadList.deleteConfirm} onConfirm={()=>void remove()}>{copy().threadList.deleteDialogDescription(deletion()?.title || copy().threadList.untitled)}</ConfirmDialog>
   </aside>;
   return {active, close, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
 }

@@ -5485,10 +5485,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const transcriptMessageCopy = new WeakMap<HTMLElement, () => string>();
   type PassageSource = (signal: AbortSignal) => string | Promise<string>;
   const sideSource = new WeakMap<HTMLElement, () => PassageSource | undefined>();
-  const sideParent = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed() && !pendingThreadSelection()
+  const sideHostVisible = () => props.adapter.sideConversations && !props.embeddedConversation && sidePanel() === 'chat' && surfaceEngaged() && !companionCollapsed();
+  const sideParent = () => sideHostVisible() && !pendingThreadSelection()
     && selectedThread()?.persistent_side_threads && !selectedThread()?.parent_thread_id && !selectedThread()?.tessiven_canvas_id ? selectedThreadID() || '' : '';
   const sideCanCreate = () => !!sideParent() && selectedThread()?.persistent_side_threads === 'create' && !selectedThreadReadOnly() && props.adapter.canMutate !== false;
+  let sideLauncher: HTMLButtonElement | undefined;
   const sideChats = createFlowerSideConversations({ parent: sideParent, parentModel: () => selectedThread()?.model_id ?? '', canCreate: sideCanCreate, adapter: () => props.adapter, copy, presentRunError, clock: activityClockNow,
+    switching: () => Boolean(sideHostVisible() && pendingThreadSelection()),
+    launcher: () => sideLauncher,
     openImage: source => { captureSnapshotPreviewFocus(); setAttachmentPreview(source); } });
   const selectionLauncher = useTranscriptLauncher();
   const editingLabels = useTranscriptEditingLabels();
@@ -16588,7 +16592,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     <Show when={!props.embeddedConversation && surfaceEngaged() && transcriptVisible() && !companionCollapsed() && sidePanel() === 'chat' && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
       <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()} reveal={id => void showTaskMaterialSource(id)}>
         <Show when={sideParent()}>
-          <button type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
+          <button ref={sideLauncher} type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
             onClick={event => sideChats.openList(event.currentTarget)}>
             <Workflow aria-hidden="true"/><span>{copy().threadList.sideChats}</span>
             <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
