@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { realpathSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import solid from 'vite-plugin-solid';
@@ -99,7 +100,7 @@ export default defineConfig({
     },
   },
   server: {
-    ...(process.env.VITEST ? { fs: { allow: [import.meta.dirname, path.resolve(import.meta.dirname, '../../flower_ui/src/assets')] } } : {}),
+    ...(process.env.VITEST ? { fs: { allow: [import.meta.dirname, path.resolve(import.meta.dirname, '../../flower_ui/src/assets'), realpathSync(path.join(import.meta.dirname, 'node_modules'))] } } : {}),
     host: true,
     port: 8096,
     strictPort: true,

@@ -2703,6 +2703,18 @@ func (g *Server) handleFSServeFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not a file", http.StatusConflict)
 		return
 	}
+	if textPreview && strings.EqualFold(filepath.Ext(resolvedPath), ".ts") {
+		var sample [512]byte
+		count, readErr := f.ReadAt(sample[:], 0)
+		if readErr != nil && readErr != io.EOF {
+			http.Error(w, "preview read failed", http.StatusInternalServerError)
+			return
+		}
+		if count > 188 && sample[0] == 0x47 && sample[188] == 0x47 && http.DetectContentType(sample[:count]) == "application/octet-stream" {
+			ct = "video/mp2t"
+			textPreview = false
+		}
+	}
 	if textPreview {
 		const maxTextBytes = 2 << 20
 		if !st.Mode().IsRegular() || st.Size() > maxTextBytes {

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFile, mkdir, mkdtemp, readFile, readlink, symlink, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import electron from 'electron';
 import { build } from 'esbuild';
-import { _electron } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
+import { _electron, chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { PNG } from '../../internal/envapp/ui_src/node_modules/pngjs/lib/png.js';
 import { createDesktopTestSession } from '../../scripts/desktop_test_session.mjs';
 import { installReDevPluginRuntimeFixture } from '../../internal/envapp/ui_src/scripts/redevpluginRuntimeFixture.mjs';
@@ -19,6 +19,8 @@ const bundleArgument = argument('--desktop-bundle');
 const binary = argument('--binary') ?? (bundleArgument ? path.join(bundleArgument, 'redeven') : undefined);
 const output = argument('--output');
 const qualifyDrafts = args.includes('--compose-drafts');
+const qualifyCitations = args.includes('--source-citations');
+const browserCitations = qualifyCitations && !bundleArgument;
 if (!binary || !output) throw new Error('Required: --binary <built runtime> or --desktop-bundle <built Desktop bundle>, and --output <evidence directory>');
 const root = path.resolve(import.meta.dirname, '../..');
 const session = await createDesktopTestSession(import.meta.url, { timeoutMs: 240000 });
@@ -52,6 +54,11 @@ await session.run(async () => {
         event({ type: 'response.output_item.done', output_index: 0, item }); complete([item]);
       };
       if (!input.tools?.length) { reply('Ask Flower acceptance'); return; }
+      if (qualifyCitations) {
+        assert.ok(strings(input.input).some(text => text.includes('QUALIFY_SOURCE_CITATION')));
+        reply(`[Editor source](<${proofPath}:2232>) · [Earlier line](<${proofPath}#L42>)`);
+        return;
+      }
       const texts = strings(input.input);
       if (qualifyDrafts) {
         assert.ok(expectedDraft && texts.some(text => text.includes(expectedDraft.prompt)), 'Exact multiline draft reaches the provider');
@@ -90,8 +97,8 @@ await session.run(async () => {
   await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
   await session.port(provider.address().port);
   await session.defer('Ask Flower qualification provider', async () => { provider.closeAllConnections(); await new Promise(resolve => provider.close(resolve)); });
-  execFileSync(path.join(root, 'scripts/check_desktop_electron_test_runtime.sh'), [path.join(root, 'desktop')], { stdio: 'inherit' });
-  const state = await session.directory(await mkdtemp(path.join(os.homedir(), '.redeven-ask-preview-')));
+  if (!browserCitations) execFileSync(path.join(root, 'scripts/check_desktop_electron_test_runtime.sh'), [path.join(root, 'desktop')], { stdio: 'inherit' });
+  const state = await session.directory(await mkdtemp(path.join(process.env.FLOEGENCE_TEST_RUN_DIR || os.homedir(), '.redeven-ask-preview-')));
   await session.target(path.resolve(binary), state);
   if (!bundleArgument) {
     await installReDevPluginRuntimeFixture(state);
@@ -101,6 +108,17 @@ await session.run(async () => {
   await mkdir(directory);
   proofPath = path.join(directory, 'preview-evidence.txt');
   await writeFile(proofPath, 'Ask Flower preview acceptance\nThe reference and screenshot must remain readable.\n');
+  if (qualifyCitations) {
+    const configDir = path.join(state, 'state', 'local-environment');
+    await mkdir(configDir, { recursive: true });
+    await writeFile(path.join(configDir, 'config.json'), JSON.stringify({
+      runtime_config_version: 1, agent_home_dir: directory, shell: '/bin/sh',
+      filesystem_scope: { schema_version: 1, default_root_id: 'fixture', roots: [{ id: 'fixture', label: 'Citation fixture', path: directory, kind: 'custom', permissions: { read: true, write: false } }] },
+      permission_policy: { schema_version: 1, local_max: { read: true, write: true, execute: true } },
+    }), { mode: 0o600 });
+    proofPath = path.join(directory, 'AutomationWorkspace.tsx');
+    await writeFile(proofPath, Array.from({ length: 2300 }, (_, index) => `export const citationLine${index + 1} = ${index + 1};`).join('\n'));
+  }
   const selectedCode = '  const selected = "quoted context";\n\treturn selected;';
   const codePath = path.join(directory, 'selection.ts');
   const markdownPath = path.join(directory, 'reading.md');
@@ -155,9 +173,24 @@ await session.run(async () => {
     }, page.url());
   } else {
     const startupFile = path.join(state, 'startup.json');
-    const runtime = await session.spawn(path.join(state, 'redeven'), ['run', '--mode', 'desktop', '--state-root', path.join(state, 'state'),
+    const runtimeState = path.join(state, 'state');
+    const alias = process.env.FLOEGENCE_TEST_PROJECT_ROOT && Buffer.byteLength(path.join(runtimeState, 'local-environment/runtime/control.sock')) > 100
+      ? path.join(process.env.FLOEGENCE_TEST_PROJECT_ROOT, `.${randomUUID().slice(0, 6)}`) : undefined;
+    if (alias) {
+      assert.ok(Buffer.byteLength(path.join(alias, 'local-environment/runtime/control.sock')) <= 100, 'Fixture state alias exceeds the Unix socket limit');
+      await mkdir(runtimeState, { recursive: true });
+      await symlink(runtimeState, alias);
+      await session.defer('Short runtime state alias', async () => {
+        assert.equal(await readlink(alias), runtimeState);
+        await unlink(alias);
+      });
+    }
+    const runtime = await session.spawn(path.join(state, 'redeven'), ['run', '--mode', 'desktop', '--state-root', alias || runtimeState,
+      ...(browserCitations ? ['--password-stdin'] : []),
       '--local-ui-bind', '127.0.0.1:0', '--local-ui-protocol', 'http', '--presentation', 'machine', '--startup-report-file', startupFile],
-    { cwd: state, env: { ...process.env, GOWORK: 'off' }, stdio: ['ignore', 'pipe', 'pipe'] }, { kind: 'service' });
+    { cwd: state, env: { ...process.env, GOWORK: 'off' }, stdio: [browserCitations ? 'pipe' : 'ignore', 'pipe', 'pipe'] }, { kind: 'service' });
+    const password = browserCitations ? randomUUID() : '';
+    if (browserCitations) runtime.stdin.end(password + '\n');
     runtime.stdout.on('data', chunk => { logs += chunk; }); runtime.stderr.on('data', chunk => { logs += chunk; });
     for (let attempt = 0; attempt < 600; attempt++) {
       try { const value = JSON.parse(await readFile(startupFile, 'utf8')); if (value.status === 'ready') { startup = value; break; } }
@@ -170,9 +203,20 @@ await session.run(async () => {
       const response = await fetch(new URL(route, startup.local_ui_url), { method, headers: { 'Content-Type': 'application/json', Origin: new URL(startup.local_ui_url).origin }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const result = await response.json(); assert.ok(response.ok && result.ok !== false, JSON.stringify(result)); return result.data ?? result;
     };
-    await build({ stdin: { contents: "import { bootstrapDesktopShellBridge } from './desktop/src/preload/desktopShell'; bootstrapDesktopShellBridge();", resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], outfile: path.join(state, 'preload.cjs') });
-    await build({ entryPoints: [path.join(root, 'desktop/src/main/manualScreenshot.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: path.join(state, 'capture.cjs') });
-    await writeFile(path.join(state, 'main.cjs'), `const { app, BrowserWindow, ipcMain } = require('electron');
+    if (browserCitations) {
+      const browser = await session.launchBrowser(chromium, { headless: true });
+      page = await browser.newPage({ viewport: { width: 1440, height: 960 }, locale: 'en-US' });
+      api = async (route, method = 'GET', body) => {
+        const response = await page.request.fetch(new URL(route, startup.local_ui_url).href, { method, headers: { Origin: new URL(startup.local_ui_url).origin }, data: body });
+        const result = await response.json();
+        assert.ok(response.ok() && result.ok !== false, `${method} ${route}: ${response.status()} ${result.error || ''}`);
+        return result.data ?? result;
+      };
+      await api('/api/local/access/unlock', 'POST', { password });
+    } else {
+      await build({ stdin: { contents: "import { bootstrapDesktopShellBridge } from './desktop/src/preload/desktopShell'; bootstrapDesktopShellBridge();", resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', external: ['electron'], outfile: path.join(state, 'preload.cjs') });
+      await build({ entryPoints: [path.join(root, 'desktop/src/main/manualScreenshot.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: path.join(state, 'capture.cjs') });
+      await writeFile(path.join(state, 'main.cjs'), `const { app, BrowserWindow, ipcMain } = require('electron');
 const { captureAuthorizedPage } = require('./capture.cjs');
 app.commandLine.appendSwitch('lang', 'en-US');
 app.whenReady().then(() => { const win = new BrowserWindow({ width: 1440, height: 960, useContentSize: true,
@@ -182,8 +226,9 @@ global.captures = 0; ipcMain.handle('redeven-desktop:manual-screenshot', async (
  global.captures++; const image = await captureAuthorizedPage(event.sender, { ...input, valid: () => event.sender === win.webContents });
  require('fs').writeFileSync(${JSON.stringify(path.join(output, 'captured.png'))}, image.png); return image; });
 win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`);
-    app = await session.launchElectron(_electron, { executablePath: electron, args: [path.join(state, 'main.cjs'), `--user-data-dir=${state}/profile`], cwd: state, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined } });
-    page = await app.firstWindow();
+      app = await session.launchElectron(_electron, { executablePath: electron, args: [path.join(state, 'main.cjs'), `--user-data-dir=${state}/profile`], cwd: state, env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined } });
+      page = await app.firstWindow();
+    }
   }
   // Runtime HTTP readiness precedes the asynchronously prepared Flower host.
   // Observe readiness before configuring the isolated provider; never replay writes.
@@ -198,7 +243,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
   await api('/_redeven_proxy/api/ai/provider_bundle', 'PUT', { model_profile: { current_model_id: 'fixture/gpt-5-mini', providers: [{ id: 'fixture', name: 'Ask Flower qualification', type: 'openai', base_url: `http://127.0.0.1:${provider.address().port}/v1`, models: [{ model_name: 'gpt-5-mini', input_modalities: ['text', 'image'], context_window: 128000, max_output_tokens: 8192 }] }] }, provider_api_key_patches: [{ provider_id: 'fixture', api_key: 'qualification-only' }], web_search_provider_key_patches: [] });
   await api('/_redeven_proxy/api/ai/default_permission', 'PUT', { permission_type: 'readonly' });
   page.setDefaultTimeout(15000);
-  const report = { passed: false, carriers: bundle ? 'Full Desktop with published Floe and isolated bundled runtime' : 'Electron with built Env App and real local runtime',
+  const report = { passed: false, carriers: bundle ? 'Full Desktop with published Floe and isolated bundled runtime' : `${browserCitations ? 'Chromium' : 'Electron'} with built Env App and real local runtime`,
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     tree: execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: root, encoding: 'utf8' }).trim(),
     workingTreeClean: execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim() === '',
@@ -207,14 +252,36 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     previews: [], targets: [], sends: [], providerRequests };
   try {
     await page.addInitScript(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
-    if (qualifyDrafts && !bundle) await page.addInitScript(() => {
+    if ((qualifyDrafts || qualifyCitations) && !bundle) await page.addInitScript(() => {
       localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
       localStorage.setItem('redeven-envapp:env_local-activity-navigation', JSON.stringify({
         version: 1, target: { kind: 'builtin', page: 'ai' }, recentBuiltins: ['ai'],
       }));
     });
+    let citationThread;
+    if (qualifyCitations) {
+      const threads = '/_redeven_proxy/api/ai/threads';
+      const result = await api(threads, 'POST', { client_request_id: 'create-citation', title: 'Source citation', model_id: 'fixture/gpt-5-mini', permission_type: 'readonly', working_dir: directory });
+      citationThread = result.thread.thread_id;
+      const { storage_generation } = await api('/_redeven_proxy/api/ai/storage-generation');
+      await api(`${threads}/${citationThread}/turns`, 'POST', { client_request_id: 'send-citation', storage_generation, input: { text: 'QUALIFY_SOURCE_CITATION' } });
+    }
     if (!bundle) await page.goto(startup.local_ui_url);
     await page.getByRole('tab', { name: 'Activity', exact: true }).click();
+    if (qualifyCitations) {
+      const product = page.locator('[data-activity-flower-full-page-host] #redeven-activity-flower-product');
+      if (bundle && !await product.isVisible()) await page.getByRole('button', { name: 'Flower', exact: true }).filter({ visible: true }).last().click();
+      await product.locator(`[data-thread-id="${citationThread}"] button`).first().click();
+      const viewer = page.locator('.file-preview-floating-window .monaco-editor');
+      await product.getByRole('link', { name: 'Editor source', exact: true }).click();
+      await viewer.locator('.view-line').filter({ hasText: 'citationLine2232 =' }).waitFor();
+      await page.screenshot({ path: path.join(output, 'citation-2232.png') });
+      await product.getByRole('link', { name: 'Earlier line', exact: true }).evaluate(link => link.click());
+      await viewer.locator('.view-line').filter({ hasText: 'citationLine42 =' }).waitFor();
+      assert.equal(await viewer.count(), 1);
+      Object.assign(report, { passed: true, lines: [2232, 42], reused: true });
+      return;
+    }
     if (qualifyDrafts) {
       if (bundle) await page.getByRole('button', { name: 'Flower', exact: true }).click();
       const product = page.locator('[data-activity-flower-full-page-host] #redeven-activity-flower-product');

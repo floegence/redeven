@@ -566,6 +566,20 @@ func TestFSFileSourceCitationPreview(t *testing.T) {
 	}
 }
 
+func TestFSFileTransportStreamPreview(t *testing.T) {
+	home := t.TempDir()
+	file := filepath.Join(home, "stream.ts")
+	packets := bytes.Repeat(append([]byte{0x47}, make([]byte, 187)...), 3)
+	if err := os.WriteFile(file, packets, 0600); err != nil {
+		t.Fatal(err)
+	}
+	srv, origin := newFSFileTestServer(t, home, session.Meta{CanRead: true}, nil)
+	response := performFSAPIRequest(srv, http.MethodGet, fsFileResourcePath(file)+"&preview=1", origin, "")
+	if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "video/mp2t" || !bytes.Equal(packets, response.Body.Bytes()) {
+		t.Fatalf("unexpected transport stream response: %d %s", response.Code, response.Header().Get("Content-Type"))
+	}
+}
+
 func TestFSFileChatHTMLPreviewIsInertAndBounded(t *testing.T) {
 	home := t.TempDir()
 	file := filepath.Join(home, "report.html")
