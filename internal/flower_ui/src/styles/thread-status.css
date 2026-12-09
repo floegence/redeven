@@ -75,14 +75,36 @@
 .flower-status-shortcut, .flower-status-row { display: flex; width: 100%; align-items: center; gap: .4375rem; min-height: max(28px, 1.75rem); text-align: start; }
 .flower-status-shortcut > svg, .flower-status-row > svg { flex: none; width: .8125rem; height: .8125rem; color: var(--muted-foreground); }
 .flower-status-shortcut > span:first-of-type, .flower-status-row > span { flex: 1; min-width: 0; }
-.flower-status-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flower-status-row > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; font: .6875rem/1.5 var(--font-mono, ui-monospace, monospace); }
 .flower-status-shortcut small, .flower-status-card h3 small { padding-inline: .3rem; border-radius: .3125rem; background: var(--muted); color: var(--muted-foreground); font-size: .625rem; font-variant-numeric: tabular-nums; }
 .flower-status-disclosure { overflow: clip; }
 .flower-status-disclosure > div { display: flow-root; }
 .flower-status-card time { font: .65625rem/1.4 var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
 .flower-status-card time { color: var(--muted-foreground); }
-.flower-command-window [data-floe-floating-window-titlebar] h2 { font-family: var(--font-mono, ui-monospace, monospace); }
 .flower-command-window [data-floe-floating-window-content] { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.flower-command-input {
+  display: grid;
+  grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .625rem;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 48%;
+  padding: .75rem .875rem .75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--foreground) 4%, var(--card));
+  color: var(--foreground);
+  font: .8125rem/1.6 var(--font-mono, ui-monospace, monospace);
+}
+.flower-command-input pre { min-height: 0; max-height: 100%; margin: 0; overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; tab-size: 4; user-select: text; }
+.flower-command-input code { font: inherit; }
+.flower-command-prompt { color: var(--muted-foreground); user-select: none; }
+.flower-command-copy { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; margin-block: -.1875rem; border-radius: .375rem; color: var(--muted-foreground); cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; }
+.flower-command-copy:hover:enabled { background: var(--muted); color: var(--foreground); }
+.flower-command-copy:disabled { opacity: .45; cursor: default; }
+.flower-command-copy svg { width: .875rem; height: .875rem; }
+.flower-command-input :is(pre, button):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.flower-command-notice { display: flex; align-items: center; gap: .5rem; padding: .25rem 1rem; color: var(--muted-foreground); font-size: .75rem; }
 .flower-command-console {
   flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
   padding: 1rem 1.125rem; background: var(--terminal-background, #171a20); color: var(--terminal-foreground, #e4e7ec);
@@ -106,10 +128,12 @@
 .flower-status-overflow svg { flex: none; width: .75rem; height: .75rem; transition: transform 160ms ease-out; }
 .flower-status-overflow[aria-expanded='true'] svg { transform: rotate(90deg); }
 @media (pointer: coarse) {
+  .flower-command-copy { width: 44px; height: 44px; margin-block: -.5rem; }
   .flower-status-float { --status-toggle-size: max(44px, 2.75rem); }
   .flower-status-card button, .flower-status-card .flower-subagent-dropdown-row { min-height: max(44px, 2.75rem); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .flower-command-copy { transition: none; }
   .flower-status-float :is(.flower-status-panel, button, small, svg) { transition: none; }
   .flower-thread-status-toggle small[data-presence='entering'] { opacity: 1; transform: none; }
   .flower-status-panel:is([data-presence='entering'], [data-presence='exiting']), .flower-thread-status-toggle:active { transform: none; }

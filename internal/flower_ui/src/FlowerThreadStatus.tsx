@@ -1,11 +1,13 @@
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, type JSX } from 'solid-js';
-import { Terminal } from '@floegence/floe-webapp-core/icons';
+import { Check, Copy, Terminal } from '@floegence/floe-webapp-core/icons';
 import { Button, FloatingWindow, createFloatingPresence } from '@floegence/floe-webapp-core/ui';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
 import type { FlowerRunningCommand, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerStopIcon } from './icons/FlowerStopIcon';
+import { writeTextToClipboard } from './clipboard';
+import { FlowerShellCommandHighlight } from './shellCommandHighlight';
 import { appendTerminalOutputDelta, createTerminalOutputViewportController, type TerminalVisibleOutputState } from './flowerTerminalOutput';
 import './styles/thread-status.css';
 
@@ -69,22 +71,43 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
   const [confirm, setConfirm] = createSignal(false);
   const [stopping, setStopping] = createSignal(false);
   const [unknown, setUnknown] = createSignal(false);
+  const [fullCommand, setFullCommand] = createSignal(props.command.command_complete ? props.command.command : undefined);
+  const [missingCommand, setMissingCommand] = createSignal(false);
+  const source = () => fullCommand() ?? props.command.command;
+  const [copyState, setCopyState] = createSignal<'idle' | 'copied' | 'failed'>('idle');
+  const copyLabel = () => copyState() === 'copied' ? props.copy.chat.commandCopied : props.copy.chat.copyCommand;
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
-  onCleanup(() => { disposed = true; viewport.dispose(); });
+  onCleanup(() => { disposed = true; clearTimeout(copyTimer); viewport.dispose(); });
+  const copyCommand = async () => {
+    const text = fullCommand();
+    if (!text) return;
+    try {
+      await writeTextToClipboard(text);
+      if (disposed) return;
+      clearTimeout(copyTimer);
+      setCopyState('copied');
+      copyTimer = setTimeout(() => setCopyState('idle'), 1800);
+    } catch { if (!disposed) setCopyState('failed'); }
+  };
   const watermark = createMemo(() => props.live?.latest_seq);
   createEffect(() => {
     attempt();
     const seq = watermark(), read = props.adapter.readTerminalProcess;
-    if (!props.open || !read || seq === 0) return;
+    if (!props.open || !read || (seq === 0 && untrack(fullCommand))) return;
     const thread = props.thread, { run_id, process_id } = props.command;
     const controller = new AbortController();
     setReadFailed(false);
+    setMissingCommand(false);
     const readOutput = async () => {
       let after = output?.last_seq ?? 0;
       do {
         const frame = await read({ thread_id: thread, run_id, process_id, after_seq: after }, controller.signal);
         if (controller.signal.aborted) return;
-        if (frame.process_id !== process_id || frame.observation === 'source_thread' || frame.observation === 'unavailable' || frame.output_availability === 'unavailable') throw new Error('Unavailable output');
+        if (frame.process_id !== process_id || frame.observation === 'source_thread') throw new Error('Unavailable process');
+        if (frame.command) setFullCommand(frame.command);
+        else if (!fullCommand()) setMissingCommand(true);
+        if (frame.observation === 'unavailable' || frame.output_availability === 'unavailable') throw new Error('Unavailable output');
         const next = appendTerminalOutputDelta(output, frame);
         const maxChars = 256 * 1024;
         output = next.output.length > maxChars ? { ...next, output: next.output.slice(-maxChars), truncated: true } : next;
@@ -107,10 +130,23 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
     catch { if (!disposed) { setUnknown(true); setStopping(false); } }
     finally { if (!disposed) props.refresh(); }
   };
-  return <FloatingWindow open={props.open} onOpenChange={open => { if (!open) props.close(); }} title={props.command.command}
-    titleIcon={<Terminal/>} class="flower-command-window" defaultSize={{ width: 640, height: 360 }} minSize={{ width: 260, height: 180 }}
+  return <FloatingWindow open={props.open} onOpenChange={open => { if (!open) props.close(); }} title={props.copy.chat.toolApprovalCommand}
+    titleIcon={<Terminal/>} class="flower-command-window" defaultSize={{ width: 680, height: 400 }} minSize={{ width: 260, height: 240 }}
     compactBelow={480} viewportInsets={{ top: 12, right: 12, bottom: 12, left: 12 }}
     labels={{ close: props.copy.computer.close, maximize: props.copy.chat.computerStageMaximize, restore: props.copy.chat.computerStageRestoreSize }}>
+    <div class="flower-command-input">
+      <span class="flower-command-prompt" aria-hidden="true">$</span>
+      <pre tabindex="0" role="group" aria-label={props.copy.chat.toolApprovalCommand} dir="ltr"><Show when={source().length <= 8192} fallback={<code>{source()}</code>}>
+        <FlowerShellCommandHighlight command={source()} class="flower-activity-terminal-command-code" tokenClassPrefix="flower-activity-terminal-command-token"/>
+      </Show></pre>
+      <button type="button" class="flower-command-copy" aria-label={copyLabel()} title={copyLabel()} disabled={!fullCommand()} onClick={() => void copyCommand()}>
+        <Show when={copyState() === 'copied'} fallback={<Copy/>}><Check/></Show>
+      </button>
+    </div>
+    <Show when={!fullCommand() || copyState() === 'failed'}><div class="flower-command-notice" role="status">
+      {copyState() === 'failed' ? props.copy.chat.toolActivity.copyFailed : missingCommand() || readFailed() || !props.adapter.readTerminalProcess ? props.copy.chat.toolActivity.previewFailed : props.copy.chat.toolActivity.previewLoading}
+      <Show when={missingCommand() && !readFailed()}><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{props.copy.chat.toolActivity.previewRetry}</Button></Show>
+    </div></Show>
     <div class="flower-command-console" ref={node => {
       viewport.bind(node);
       queueMicrotask(() => { if (node.isConnected && props.open) node.focus({ preventScroll: true }); });

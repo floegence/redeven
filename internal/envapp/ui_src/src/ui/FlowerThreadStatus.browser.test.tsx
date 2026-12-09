@@ -9,6 +9,86 @@ import { DEFAULT_FLOWER_SURFACE_COPY as copy } from '../../../../flower_ui/src/c
 import type { FlowerHistoryPage, FlowerRunningCommand } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, deferred } from './FlowerSurface.navigation.testHarness';
 
+it('wraps the command preview and shows selectable, copyable source independently of live output', async () => {
+  const invocation = 'pnpm --filter @workspace/environment-dashboard exec vite build \\\n  --config ./packages/environment-dashboard/config/vite.production.ts \\\n  --outDir "./artifacts/release/workbench/web/environment-dashboard/static-assets"';
+  const host = document.createElement('div');
+  document.body.append(host);
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+  const detail = { process_id: 'pty', status: 'running', command: invocation, output: 'vite building for production…\ntransforming modules…', first_seq: 1, last_seq: 1, latest_seq: 1, has_more: false };
+  const readTerminalProcess = vi.fn(async () => detail);
+  const surface = { ...adapter(true), readTerminalProcess, stopRunningCommand: vi.fn(), listRunningCommands: async () => [{ process_id: 'pty', run_id: 'run', command: invocation, command_complete: true, started_at_ms: Date.now(), latest_seq: 1 }] };
+  const dispose = render(() => <FlowerThreadStatusCard thread="thread" busy={false} writable adapter={surface} copy={copy}/>, host);
+  try {
+    for (const width of [1000, 360]) {
+      await page.viewport(width, 740);
+      const row = page.getByRole('button', { name: /pnpm --filter/ });
+      await expect.element(row).toBeVisible();
+      const preview = row.element().querySelector('span')!;
+      expect(preview.clientHeight).toBeCloseTo(2 * parseFloat(getComputedStyle(preview).lineHeight), 0);
+      await userEvent.click(row);
+      const terminal = page.getByRole('dialog');
+      const source = terminal.element().querySelector('pre code');
+      expect(source?.textContent).toBe(invocation);
+      const reader = source!.closest('pre')!;
+      expect(reader.clientWidth).toBeGreaterThan(0);
+      expect(reader.scrollWidth).toBeLessThanOrEqual(reader.clientWidth + 1);
+      expect(getComputedStyle(reader).whiteSpace).toBe('pre-wrap');
+      expect(getComputedStyle(reader).userSelect).toBe('text');
+      reader.scrollTop = reader.scrollHeight;
+      const end = document.createRange();
+      end.selectNodeContents(source!);
+      const lastLine = Array.from(end.getClientRects()).at(-1)!;
+      expect(lastLine.bottom).toBeLessThanOrEqual(reader.getBoundingClientRect().bottom + 1);
+      expect(lastLine.right).toBeLessThanOrEqual(reader.getBoundingClientRect().right + 1);
+      await expect.element(terminal.getByRole('region', { name: copy.chat.terminalOutputLabel })).toHaveTextContent('transforming modules…');
+      await expect.element(terminal.getByRole('button', { name: copy.chat.toolActivityTerminateCommand })).toBeVisible();
+      reader.scrollTop = 0;
+      await page.screenshot({ element: terminal.element(), path: `__screenshots__/thread-status/full-command-${width}.png` });
+      await userEvent.click(terminal.getByRole('button', { name: copy.chat.copyCommand }));
+      expect(write).toHaveBeenLastCalledWith(invocation);
+      await expect.element(terminal.getByRole('button', { name: copy.chat.commandCopied })).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await expect.element(terminal).not.toBeInTheDocument();
+    }
+  } finally { write.mockRestore(); dispose(); host.remove(); await page.viewport(1000, 740); }
+});
+
+it('reads the exact selected command even before the process produces any output', async () => {
+  const full = `printf '%s' '${'argument'.repeat(1200)}'`;
+  const command = { process_id: 'quiet', run_id: 'run', command: full.slice(0, 7997) + '...', command_complete: false, started_at_ms: Date.now(), latest_seq: 0 };
+  const detail = { process_id: 'quiet', command: full, status: 'running', output: '', first_seq: 0, last_seq: 0, latest_seq: 0, has_more: false };
+  const pending = deferred<typeof detail>();
+  const readTerminalProcess = vi.fn(async () => command.latest_seq === 0 ? pending.promise : { ...detail, first_seq: 1, last_seq: 1, latest_seq: 1, output: 'building\n'.repeat(200) });
+  const [busy, setBusy] = createSignal(false);
+  const surface = { ...adapter(true), readTerminalProcess, listRunningCommands: async () => [{ ...command }] };
+  const host = document.createElement('div');
+  document.body.append(host);
+  const dispose = render(() => <FlowerThreadStatusCard thread="parent" adapter={surface} copy={copy} writable={false} busy={busy()}/>, host);
+  try {
+    await userEvent.click(page.getByRole('button', { name: /printf/ }));
+    const terminal = page.getByRole('dialog');
+    expect(readTerminalProcess).toHaveBeenCalledExactlyOnceWith({ thread_id: 'parent', run_id: 'run', process_id: 'quiet', after_seq: 0 }, expect.any(AbortSignal));
+    expect(terminal.getByRole('button', { name: copy.chat.copyCommand }).element()).toBeDisabled();
+    pending.resolve(detail);
+    await expect.poll(() => terminal.element().querySelector('pre code')?.textContent).toBe(full);
+    await expect.element(terminal.getByRole('button', { name: copy.chat.copyCommand })).toBeEnabled();
+    const reader = terminal.getByRole('group', { name: copy.chat.toolApprovalCommand }).element();
+    expect(reader.scrollWidth).toBeLessThanOrEqual(reader.clientWidth + 1);
+    reader.scrollTop = 80;
+    expect(reader.scrollTop).toBe(80);
+    command.latest_seq = 1;
+    setBusy(true);
+    await expect.element(terminal.getByRole('region')).toHaveTextContent('building');
+    expect(reader.scrollTop).toBe(80);
+    reader.scrollTop = reader.scrollHeight;
+    const tail = document.createRange();
+    const text = reader.querySelector('code')!.firstChild!;
+    tail.setStart(text, full.length - 1);
+    tail.setEnd(text, full.length);
+    expect(tail.getBoundingClientRect().bottom).toBeLessThanOrEqual(reader.getBoundingClientRect().bottom + 1);
+  } finally { dispose(); host.remove(); }
+});
+
 it('keeps the toggle anchored while its panel fades, reverses and respects reduced motion', async () => {
   const host = document.createElement('div');
   document.body.append(host);
@@ -159,7 +239,7 @@ it('keeps yielded commands visible after reply and binds details and stop to the
     const card = host.querySelector<HTMLElement>('.flower-status-panel')!;
     const height = card.getBoundingClientRect().height;
     await userEvent.click(command);
-    const terminal = page.getByRole('dialog', { name: 'pnpm dev' });
+    const terminal = page.getByRole('dialog', { name: copy.chat.toolApprovalCommand });
     await expect.element(terminal.getByText('ready on port 5173')).toBeVisible();
     expect(card.contains(terminal.element())).toBe(false);
     expect(card.getBoundingClientRect().height).toBe(height);
@@ -204,7 +284,7 @@ it('aborts the previous reader when switching commands and follows ordered outpu
     await expect.poll(() => readTerminalProcess.mock.calls.length).toBe(1);
     const signal = readTerminalProcess.mock.calls[0]![1]!;
     await userEvent.click(page.getByRole('button', { name: /beta/ }));
-    const terminal = page.getByRole('dialog', { name: 'beta' });
+    const terminal = page.getByRole('dialog', { name: copy.chat.toolApprovalCommand });
     await expect.element(terminal.getByRole('region')).toHaveTextContent('first line second line');
     expect(signal.aborted).toBe(true);
     pending.resolve(frame('alpha', 1, 'previous output'));

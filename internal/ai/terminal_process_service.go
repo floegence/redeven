@@ -23,11 +23,12 @@ func (s *Service) terminalProcessManager() *terminalProcessManager {
 }
 
 type FlowerRunningCommand struct {
-	ProcessID   string `json:"process_id"`
-	RunID       string `json:"run_id"`
-	Command     string `json:"command"`
-	StartedAtMS int64  `json:"started_at_ms"`
-	LatestSeq   int64  `json:"latest_seq"`
+	ProcessID       string `json:"process_id"`
+	RunID           string `json:"run_id"`
+	Command         string `json:"command"`
+	CommandComplete bool   `json:"command_complete"`
+	StartedAtMS     int64  `json:"started_at_ms"`
+	LatestSeq       int64  `json:"latest_seq"`
 }
 
 func (s *Service) RunningCommands(ctx context.Context, meta *session.Meta, threadID string) ([]FlowerRunningCommand, error) {
@@ -66,12 +67,15 @@ func (m *terminalProcessManager) runningCommands(endpoint, catalog, threadID str
 		}
 		proc.mu.Lock()
 		if proc.status == terminalProcessStatusRunning && !proc.reaped {
-			command, _ := contractSafeString(proc.command, activityPayloadStringLimit)
+			command, truncated := contractSafeString(proc.command, activityPayloadStringLimit)
 			latest := proc.lastSeq
 			if proc.captureOutput != nil {
 				latest = proc.capturedSeq
 			}
-			commands = append(commands, FlowerRunningCommand{ProcessID: proc.id, RunID: proc.runID, Command: command, StartedAtMS: proc.startedAt.UnixMilli(), LatestSeq: latest})
+			commands = append(commands, FlowerRunningCommand{
+				ProcessID: proc.id, RunID: proc.runID, Command: command, CommandComplete: !truncated,
+				StartedAtMS: proc.startedAt.UnixMilli(), LatestSeq: latest,
+			})
 		}
 		proc.mu.Unlock()
 	}

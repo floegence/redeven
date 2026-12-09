@@ -1643,7 +1643,7 @@ export type FlowerTerminalProcessReadRequest = Readonly<{
   after_seq: number;
 }>;
 
-export type FlowerRunningCommand = Readonly<{ process_id: string; run_id: string; command: string; started_at_ms: number; latest_seq: number }>;
+export type FlowerRunningCommand = Readonly<{ process_id: string; run_id: string; command: string; command_complete?: boolean; started_at_ms: number; latest_seq: number }>;
 
 export type FlowerTerminalProcessSnapshot = Readonly<{
   output_ref?: string;

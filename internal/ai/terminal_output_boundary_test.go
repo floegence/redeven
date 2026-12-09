@@ -11,6 +11,26 @@ import (
 	"unicode/utf8"
 )
 
+func TestRunningCommandInventoryDistinguishesExactTextFromPreview(t *testing.T) {
+	for _, length := range []int{activityPayloadStringLimit, activityPayloadStringLimit + 1} {
+		command := strings.Repeat("λ", length-3) + "..."
+		process := newTerminalReadWaitTestProcess(0)
+		process.command = command
+		process.initialResultReady = make(chan struct{})
+		close(process.initialResultReady)
+		manager := newTerminalProcessManager()
+		manager.processes[process.id] = process
+		inventory := manager.runningCommands(process.endpointID, process.catalogEndpointID, process.threadID)
+		if len(inventory) != 1 || inventory[0].CommandComplete != (length == activityPayloadStringLimit) || utf8.RuneCountInString(inventory[0].Command) != activityPayloadStringLimit {
+			t.Fatalf("incorrect running command preview for %d characters", length)
+		}
+		page, err := process.ReadAfter(t.Context(), terminalProcessReadRequest{ProcessID: process.id, MaxBytes: terminalProcessUIReadBytes})
+		if err != nil || page.Command != command {
+			t.Fatalf("exact command missing from silent process detail: %v", err)
+		}
+	}
+}
+
 func TestTerminalInitialResultAndReadCoverOutputExactly(t *testing.T) {
 	p := newTerminalReadWaitTestProcess(0)
 	want := strings.Repeat("abcdefghijklmnop", 2000)
