@@ -215,8 +215,7 @@ it.each([390, 1200])('keeps confirmed blanks and a stopped call inside one discl
   const body = root.querySelector('.flower-reading-process-body')!;
   const bounds = [...body.children].map(row => row.getBoundingClientRect());
   expect(bounds).toHaveLength(3);
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  for (const index of [0, 1]) expect(Math.abs(bounds[index + 1].top - bounds[index].bottom - rem)).toBeLessThanOrEqual(1);
+  for (const index of [0, 1]) expect(Math.round(bounds[index + 1].top - bounds[index].bottom)).toBe(12);
   expect(read.mock.calls.some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
   await userEvent.click(buttons()[0]);
   await expect.poll(() => [...body.querySelectorAll('.flower-tool-sequence-body [data-flower-reading-node]')].map(row => row.getAttribute('data-flower-reading-node'))).toEqual(['a-0', 'a-1', 'a-2', 'b-0', 'b-1', 'b-2', 'b-3', 'stopped', 'c-0', 'd-0', 'e-0', 'e-1', 'e-2'].map(id => JSON.stringify(['item', id])));

@@ -10,7 +10,6 @@ import { FlowerKeyedList } from './FlowerKeyedList';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 
 type Document = ReturnType<typeof createFlowerReadingDocument>;
-const activityRow = (row: ReadingNode) => row.tool || row.key.kind === 'sequence' || row.item?.kind === 'thinking' ? '' : undefined;
 type Props = Readonly<{
   document: Document;
   revision: Accessor<number>;
@@ -129,7 +128,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const [visible, setVisible] = createSignal(false);
         let slot!: HTMLDivElement;
         onMount(() => observe(slot, () => setVisible(true)));
-        return <Show when={visible()} fallback={<div ref={element => { slot = element; props.trackRow(element); }} data-flower-reading-node={id} data-flower-reading-activity={activityRow(row())} aria-hidden="true" style={{ height: `${height}px` }} />}>{renderRow(id, row)}</Show>;
+        return <Show when={visible()} fallback={<div ref={element => { slot = element; props.trackRow(element); }} data-flower-reading-node={id} aria-hidden="true" style={{ height: `${height}px` }} />}>{renderRow(id, row)}</Show>;
       }
       return renderRow(id, row);
     }}</For>
@@ -141,7 +140,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const key = row().key;
       if (key.kind !== 'sequence' && key.kind !== 'process') {
         const content = untrack(() => props.renderNode(props.parent, row));
-        return <div ref={props.trackRow} data-flower-reading-node={id} data-flower-reading-activity={activityRow(row())}>{content}</div>;
+        return <div ref={props.trackRow} data-flower-reading-node={id}>{content}</div>;
       }
       const controls = createUniqueId();
       const sequence = key.kind === 'sequence';
@@ -297,7 +296,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         if (active && (props.hasDraftWork || props.draftTail || active.status === 'waiting_approval' || active.status === 'waiting_user')) return false;
         return members()?.length === 0 || props.document.loading(key) && !props.document.initialized(key);
       });
-      return <div ref={props.trackRow} hidden={emptyProcess()} data-flower-reading-node={id} data-flower-reading-activity={sequence ? '' : undefined} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
+      return <div ref={props.trackRow} hidden={emptyProcess()} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
         <Show when={!direct() && !emptyProcess()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
             aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={hasSequencePreview() ? undefined : `${action()}: ${label()}`}

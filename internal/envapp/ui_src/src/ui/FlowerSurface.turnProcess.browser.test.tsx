@@ -235,6 +235,41 @@ it('separates single and grouped tools from surrounding prose with quiet titles'
   for (const selector of ['.flower-activity-inline-title', '.flower-tool-sequence-label']) expect(getComputedStyle(root.querySelector(selector)!).color).toBe(getComputedStyle(quiet).color);
 });
 
+it.each([{ width: 1200, touch: false }, { width: 390, touch: true }])('spaces prose, tool groups and goal rows uniformly at $width px', async ({ width, touch }) => {
+  await page.viewport(width, 840);
+  await media.emulateTouchInput(touch);
+  onTestFinished(() => media.emulateTouchInput(false));
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-08T16:00:00Z' };
+  const intro: ReadingNode = { ...process, key: { kind: 'item', id: 'intro' }, item: { kind: 'assistant', canonical_ordinal: 1, text: 'Checking the results.' } };
+  const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'tools' }, tool_count: 2 };
+  const review: ReadingNode = { ...process, key: { kind: 'item', id: 'review' }, tool: { name: 'goal_manage', status: 'success', facts: 8, goal: { operation: 'review', outcome: 'completed', applied: true, version: 2 } } };
+  const receipt: ReadingNode = { ...process, key: { kind: 'item', id: 'done' }, item: { kind: 'goal', canonical_ordinal: 5, goal: { operation: 'completed', actor: 'model', at: process.created_at, goal: { version: 2, status: 'completed', actor: 'model', text: 'Verify the results' } } } };
+  const final: ReadingNode = { ...process, key: { kind: 'item', id: 'final' }, item: { kind: 'assistant', canonical_ordinal: 6, final: true, text: 'All checks passed.' } };
+  const members: ReadingNode[] = ['one', 'two'].map(id => ({ ...process, key: { kind: 'item', id }, tool: { name: 'terminal_exec', status: 'success' } }));
+  const children = new Map([[readingIdentity(process.key), [intro, group, review, receipt]], [readingIdentity(group.key), members]]);
+  const { root } = await openPublishedProcess([process, final], children, { turn: turn() });
+  root.style.height = '780px';
+  const header = root.querySelector<HTMLButtonElement>('[data-flower-turn-header] button')!;
+  header.click();
+  await expect.poll(() => root.ownerDocument.getElementById(header.getAttribute('aria-controls')!)?.style.height).toBe('auto');
+  const blocks = ['[data-flower-reading-item="intro"] p', '.flower-tool-sequence-node', '[data-flower-activity-item-id="review"] .flower-activity-inline-button', '.flower-goal-history', '[data-flower-reading-item="final"] p'];
+  const gaps = () => {
+    const boxes = blocks.map(selector => root.querySelector(selector)?.getBoundingClientRect());
+    return boxes.slice(1).map((box, index) => box && boxes[index] && Math.round(box.top - boxes[index]!.bottom));
+  };
+  await expect.poll(gaps).toEqual([12, 12, 12, 12]);
+  const toggle = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+  const goal = root.querySelector<HTMLElement>('.flower-goal-history summary')!;
+  for (const control of [toggle, root.querySelector(blocks[2])!, goal]) expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+  toggle.click();
+  await expect.poll(() => root.querySelector('[data-flower-activity-item-id="two"]')?.checkVisibility()).toBe(true);
+  goal.click();
+  await expect.poll(gaps).toEqual([12, 12, 12, 12]);
+  goal.click();
+  toggle.click();
+  await expect.poll(gaps).toEqual([12, 12, 12, 12]);
+});
+
 it('shows the frozen request range and threshold when reopening a paged compaction', async () => {
   const legacy = { phase: 'complete', status: 'compacted', tokens_before: 149959, tokens_after_estimate: 33754 } as const;
   const row: ReadingNode = { key: { kind: 'compaction', id: 'compressed' }, revision: 1, created_at: '2026-12-06T18:40:52Z', compaction: {
@@ -395,7 +430,7 @@ it('seeks directly to stopped progress across a root boundary and hundreds of la
   expect(requests.every(request => request.parent.kind !== 'sequence' && !request.cursor)).toBe(true);
 });
 
-const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none' }) => Promise<void> };
+const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void>; emulateMediaPreferences: (input: { reducedMotion?: 'reduce' | 'no-preference'; forcedColors?: 'active' | 'none' }) => Promise<void> };
 const turn = (changes: Partial<FlowerRuntimeTurn> = {}): FlowerRuntimeTurn => ({
   turn_id: 'turn', run_id: 'run', started_at: '2026-10-11T12:00:00Z', ended_at: '2026-10-11T12:02:38Z',
   outcome: 'completed', elapsed_ms: 158000, waiting_ms: 20000, work_duration_ms: 138000,

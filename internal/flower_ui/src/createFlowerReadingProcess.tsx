@@ -88,7 +88,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
       return !members().has(id) && (!owner || owner === draftGroup());
     }) ?? []);
     return <FlowerKeyedList scope={thread()?.thread_id} each={entries()} identity={entry => entry.key}>{entry =>
-      <div data-flower-reading-activity="" data-flower-reading-draft={entry().message.id}>{renderEntry(entry)}</div>}
+      <div data-flower-reading-draft={entry().message.id}>{renderEntry(entry)}</div>}
     </FlowerKeyedList>;
   };
   const remainingTail = createMemo(() => tail().slice(projection()?.entries.length ?? 0));
@@ -110,13 +110,6 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     const process = activeProcess();
     return Boolean(process && remainingTail().some(entry => entry.type === 'message' && entry.message.turn_id === process.turn_id && entry.message.run_id === process.run_id
       && entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')));
-  });
-  const followsEmptyProcess = createMemo(() => {
-    session.revision();
-    const process = activeProcess(), first = remainingTail()[0], document = session.current()?.document;
-    return process && document?.expanded(process.key) && !activeGroups()?.length && !projection()?.entries.length && first?.type === 'message'
-      && first.message.turn_id === process.turn_id && first.message.run_id === process.run_id
-      && !first.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking');
   });
   function timelineProps(render: ProcessRenderers) {
     type DraftHeading = { thought?: FlowerChatMessage; preview?: FlowerToolCallPreviewBlock; tool?: FlowerActivityItem };
@@ -153,5 +146,5 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
       get draftTail() { return draftTail(); },
     };
   }
-  return { rootRows, publishedRuns, tail, remainingTail, followsEmptyProcess, timelineProps };
+  return { rootRows, publishedRuns, tail, remainingTail, timelineProps };
 }

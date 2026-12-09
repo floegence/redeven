@@ -179,7 +179,7 @@ export function FlowerSideReading(props: {
       || block.type === 'content' && block.block_type === 'thinking');
     return <Show when={onlyActivity()} fallback={renderMessage(() => entry().message, parent, node)}>{activityBody(entry)}</Show>;
   };
-  return <div class="flower-transcript-flow" data-flower-process-continuation={process.followsEmptyProcess() || undefined}>
+  return <div class="flower-transcript-flow">
     <Show when={session.failure()}><p role="alert" class="flower-side-notice">{props.copy.chat.history.failed}</p></Show>
     <Show when={owner()} keyed>{o => <FlowerReadingTimeline document={o.document} revision={session.revision} scroll={props.scroll} copy={props.copy.chat} activeExecution={execution()} {...activity}
       renderBodyBoundary={(parent,node,direction) => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => o.document.hydrateText(parent,node,api().loadHistoryBody,signal,direction)}/>}

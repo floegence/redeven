@@ -14460,7 +14460,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const entries = subagentDetailTimelineEntries();
       return props.adapter.reading ? entries.filter(belongsInReadingTail) : entries;
     });
-    const { rootRows, publishedRuns, tail, remainingTail, followsEmptyProcess, timelineProps } = createFlowerReadingProcess(session, thread, liveEntries, activeReadingExecution);
+    const { rootRows, publishedRuns, tail, remainingTail, timelineProps } = createFlowerReadingProcess(session, thread, liveEntries, activeReadingExecution);
     type AssistantRow = Extract<FlowerTimelineEntry, { type: 'message' }>;
     const failureNotice = createMemo(() => {
       const current = thread();
@@ -14479,7 +14479,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const published = publishedFailure();
       return published ? remainingTail().filter(entry => entry !== published.entry) : remainingTail();
     });
-    return <div class="flower-transcript-flow" data-flower-process-continuation={followsEmptyProcess() || undefined}>
+    return <div class="flower-transcript-flow">
       <Show when={session.failure()}><button type="button" class="flower-history-gap-button" onClick={() => void session.open()}>{copy().chat.history.failed}</button></Show>
       <Show when={session.current()} keyed>{owner => {
         const bindTitle = (element: HTMLElement, id: Accessor<string>) => bindReadingTitle(element, id, owner.document.claimTitle,

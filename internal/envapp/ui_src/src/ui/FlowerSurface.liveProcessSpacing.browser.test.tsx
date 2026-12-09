@@ -48,6 +48,7 @@ it.each([1200, 390])('keeps live process spacing stationary from hosted search t
   root.style.height = '850px';
   await expect.poll(() => geometry(root)).toBeDefined();
   const initial = geometry(root)!;
+  expect(Math.round(initial.toolGap)).toBe(12);
   const frames = [geometry(root)];
   let frame = requestAnimationFrame(function sample() { frames.push(geometry(root)); frame = requestAnimationFrame(sample); });
   try {
