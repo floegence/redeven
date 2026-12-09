@@ -1,11 +1,11 @@
 import { composerAction, FlowerComposerActions, threadExecutionBlocksRecovery, type ComposerAction } from './composer/FlowerComposerActions';
-import { withFlowerRequestDeadline } from './requestDeadline';
+import { FlowerRequestDeadlineError, withFlowerRequestDeadline } from './requestDeadline';
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { flowerRunProgress } from './flowerLiveProgress';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
-import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
 import { fmtFlowerShortTime } from './threads/FlowerThreadList';
 import { flowerInteractionTime } from './threads/threadListModel';
@@ -19,7 +19,7 @@ import { observeSideConversation, type SideDetail } from './sideConversationObse
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerSideReading } from './FlowerSideReading';
 import { FlowerReplyOutcome, FlowerTurnError } from './FlowerTurnError';
-import { FlowerFailureRetry } from './FlowerInlineFailure';
+import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { hasVisibleFlowerText } from './authoredText';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { composerQueueShortcut, FlowerComposerTextarea, submitComposerOnEnter } from './composer/FlowerComposerTextarea';
@@ -121,6 +121,7 @@ export function createFlowerSideConversations(options: {
   };
   const draft = () => { revision(); const p = place(); return p && p.child !== null ? draftFor(p) : undefined; };
   const submission = () => { revision(); const p = place(); return p && submissions.get(draftKey(p)); };
+  const failedSubmission = () => { const sent = submission(); return sent?.deliveryError && (sent.first || sent.next) ? sent : undefined; };
   const delivery = () => {
     if (submission()?.busy) return 'sending';
     if (!detail() && loading() && admitted().length) return 'syncing';
@@ -388,7 +389,7 @@ export function createFlowerSideConversations(options: {
           }
         }
       }
-      if (dispatched && d.next) d.deliveryError = e instanceof Error ? e.message : copy().chat.loadErrorTitle;
+      if (dispatched && (d.first || d.next)) d.deliveryError = e instanceof FlowerRequestDeadlineError ? copy().chat.sendUnknownDescription : e instanceof Error ? e.message : copy().chat.loadErrorTitle;
       else if (!d.changed && current(p)) fail(e);
     } finally {
       if ((!d.first && !d.next) || (!dispatched && !recovering)) {
@@ -528,7 +529,8 @@ export function createFlowerSideConversations(options: {
       <Show when={place()?.child && options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.deleteMenuAction} title={copy().threadList.deleteMenuAction} onClick={() => requestDelete(place()!.child!, detail()?.thread.title || copy().threadList.untitled)}><Trash class="h-4 w-4"/></button></Show>
       <button type="button" class="flower-header-icon-button flower-side-close" aria-label={copy().computer.close} title={copy().computer.close} onClick={close}><X class="h-4 w-4"/></button>
     </header>
-    <Show when={problem() || submission()?.deliveryError}><div class="flower-side-notice" role="alert">{problem() || submission()?.deliveryError} <button type="button" class="flower-header-icon-button" aria-label={copy().threadList.refreshLabel} onClick={() => {setProblem('');refreshAll();}}><Refresh class="h-4 w-4"/></button></div></Show>
+    <Show when={problem()}><FlowerInlineFailure class="flower-side-failure" label={problem()!} detailsLabel={copy().chat.runErrorDetails} hasDetails={false}
+      action={<FlowerFailureRetry onClick={() => {setProblem('');refreshAll();}}>{copy().threadList.refreshLabel}</FlowerFailureRetry>}>{problem()}</FlowerInlineFailure></Show>
     <Show when={place() && place()!.child !== null} fallback={<div class="flower-side-list">
       <ul aria-label={copy().threadList.sideChats}><For each={rows()}>{row => <li>
         <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}>
@@ -567,10 +569,13 @@ export function createFlowerSideConversations(options: {
             <FlowerMessageBubble user><div class="flower-message-plain-text">{flowerDraftPrompt(sent().question,sent().quotes) || sent().files.map(f=>f.name).join(', ') || sent().passages.map(p=>p.text).join('\n')}</div></FlowerMessageBubble>
             <Show when={!submission()?.busy && options.adapter().canMutate !== false}>
               <Show when={sent().first || sent().next} fallback={<button type="button" class="flower-queued-turn-action" aria-label={copy().chat.restoreSend} title={copy().chat.restoreSend} disabled={!emptyEditor(draft()!)} onClick={() => restoreSubmission(place()!,sent())}><Pencil aria-hidden="true"/></button>}>
-                <button type="button" class="flower-queued-turn-action" aria-label={copy().chat.retrySend} title={copy().chat.retrySend} onClick={() => void submit(true)}><Refresh aria-hidden="true"/></button>
+                <Show when={!sent().deliveryError}><FlowerFailureRetry onClick={() => void submit(true)}>{copy().chat.retrySend}</FlowerFailureRetry></Show>
               </Show>
             </Show>
           </div>}</Show>
+          <Show when={failedSubmission()}>{sent => <FlowerInlineFailure class="flower-side-failure"
+            label={copy().chat.sendUnknownDescription} detailsLabel={copy().chat.runErrorDetails}
+            action={<FlowerFailureRetry loading={sent().busy} onClick={() => void submit(true)}>{copy().chat.retrySend}</FlowerFailureRetry>}>{sent().deliveryError}</FlowerInlineFailure>}</Show>
         </div>
       </div>
       <Show when={progress() || delivery()}><div class="flower-model-status-lane flower-model-status-lane--conversation">

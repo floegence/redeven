@@ -3,17 +3,19 @@ type: UI Contract
 title: Flower failure recovery
 tags: [ai, flower, recovery, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
-Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no replay. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correction before a question or Activity can appear.
+Floret owns outcomes/checkpoints/migration. Transport uncertainty must not create a new request; an explicit retry is safe only for the same frozen command when its contract provides durable idempotency. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correction before a question or Activity can appear.
 
 # Contract
 
 Correct within the running turn. On typed exhaustion, localized Retry/Configure explains that rejected calls did not execute. Retain confirmed results; keep internal validation out of the transcript.
 
-Show one outcome at the end of each failed main or child reply. Match recovery by published thread, turn and run. Place permitted actions and a details button beside the status text. One dialog reads current or historical evidence on demand, keeps the reading position and restores focus on close. Offer read-only reload if the read fails. For service and generic request failures, put provider configuration in details. Classify typed transient failures in successful HTTP streams as service errors. Inspect uncertain effects without replay. [Historical outcomes](flower-turn-process-disclosure.md#outcome) survive continuation.
+Show one outcome at the end of each failed main or child reply. Match recovery by published thread, turn and run. Place permitted actions and a details button beside the status text. One dialog reads current or historical evidence on demand, keeps the reading position and restores focus on close. Offer read-only reload if the read fails. For service and generic request failures, put provider configuration in details. Classify typed transient failures in successful HTTP streams as service errors. Inspect uncertain effects without replay.
+
+For first-send side-conversation admission, keep the exact frozen draft and request identity after an unknown receipt. Offer an explicit retry of that same durably idempotent command; never synthesize a replacement request. Use the shared inline failure and retry presentation used by the main conversation. A typed definitive rejection may unlock editing according to the admission contract. [Fork coordination](../ai/flower-thread-fork-coordination.md#fork) owns request identity and replay semantics. [Historical outcomes](flower-turn-process-disclosure.md#outcome) survive continuation.
 
 Inline read and execution retries use status typography and one warm curved arrow. Keep its slot when busy and retain the full touch target. Each action requires authority.
 
@@ -32,4 +34,6 @@ Floret validates retry checkpoints and confirmed tool results. The host never pa
 # Evidence
 
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.providerRecovery.browser.test.tsx`: shared recovery controls and typed argument-correction exhaustion.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSideConversations.passages.browser.test.tsx`: first-send admission and frozen-request recovery.
 - `redeven:internal/flower_ui/src/FlowerSurface.tsx` - Source.
+- `redeven:internal/flower_ui/src/FlowerSideConversations.tsx` - Side-admission presentation and retry.

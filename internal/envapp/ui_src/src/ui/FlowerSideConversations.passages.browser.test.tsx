@@ -124,7 +124,8 @@ it('preserves the frozen first turn until a definitive rejection allows revision
   async function rejectWith(error: Error) {
     start.mockRejectedValueOnce(error);
     const before = start.mock.calls.length;
-    const retry = root.querySelector<HTMLButtonElement>(`button[aria-label="${labels.chat.retrySend}"]`);
+    const retry = [...root.querySelectorAll<HTMLButtonElement>('.flower-side-failure .flower-failure-retry')]
+      .find(button => button.textContent?.trim() === labels.chat.retrySend);
     await userEvent.click(retry ?? submit);
     await waitFor(()=>start.mock.calls.length === before+1 && !!root.querySelector('[role="alert"]'));
     return start.mock.calls[before]![1];
@@ -155,6 +156,66 @@ it('preserves the frozen first turn until a definitive rejection allows revision
   expect(retried.question).toBe('Revised after copy failure');
   expect(field.value).toBe('');
   expect(field.readOnly).toBe(false);
+});
+
+it('admits and opens a new private conversation after its first message is accepted', async () => {
+  const child = thread({thread_id:'created-private-child', title:'First question'});
+  const start = vi.fn<SideConversationAdapter['start']>(async (_parent, turn) => ({parent_id:'parent', child_id:child.thread_id,
+    first_turn_ack:{client_request_id:turn.client_request_id, kind:'start'}}));
+  const side: SideConversationAdapter = {reading:reader, list:async () => ({threads:[]}), open:async () => published(child,[]),
+    async *connect(_parent, _child, signal) {
+      yield {schema_version:3, kind:'ready', observer_id:'first-send-test', baseline_complete:true};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true}));
+    }, start, send:vi.fn(), stop:vi.fn(), remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
+  const host = {...adapter(), sideConversations:side};
+  const root = document.createElement('div'); document.body.append(root);
+  const dispose = render(() => {
+    const panel = createFlowerSideConversations({parent:()=>'parent', parentModel:()=>'model', canCreate:()=>true, adapter:()=>host, copy:()=>labels});
+    panel.openList(root); return panel.body();
+  },root);
+  onTestFinished(() => {dispose();root.remove();});
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-new')!);
+  const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  await userEvent.fill(field,'Please check this');
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-compose-actions .flower-composer-submit')!);
+  await waitFor(() => start.mock.calls.length === 1 && root.textContent?.includes(child.title) === true);
+  expect(start.mock.calls[0]?.[0]).toBe('parent');
+  expect(start.mock.calls[0]?.[1].question).toBe('Please check this');
+  expect(root.querySelector('.flower-side-failure')).toBeNull();
+});
+
+it('recovers an unknown first-send result with the shared failure card and the same frozen request', async () => {
+  const child = thread({thread_id:'recovered-private-child', title:'Recovered question'});
+  const start = vi.fn<SideConversationAdapter['start']>()
+    .mockRejectedValueOnce(new Error('The connection closed before the receipt arrived.'))
+    .mockImplementation(async (_parent, turn) => ({parent_id:'parent', child_id:child.thread_id,
+      first_turn_ack:{client_request_id:turn.client_request_id, kind:'start'}}));
+  const side: SideConversationAdapter = {reading:reader, list:async () => ({threads:[]}), open:async () => published(child,[]),
+    async *connect(_parent, _child, signal) {
+      yield {schema_version:3, kind:'ready', observer_id:'first-send-retry-test', baseline_complete:true};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true}));
+    }, start, send:vi.fn(), stop:vi.fn(), remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
+  const host = {...adapter(), sideConversations:side};
+  const root = document.createElement('div'); document.body.append(root);
+  const dispose = render(() => {
+    const panel = createFlowerSideConversations({parent:()=>'parent', parentModel:()=>'model', canCreate:()=>true, adapter:()=>host, copy:()=>labels});
+    panel.openList(root); return panel.body();
+  },root);
+  onTestFinished(() => {dispose();root.remove();});
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-new')!);
+  const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  await userEvent.fill(field,'Do not lose this first message');
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-compose-actions .flower-composer-submit')!);
+  await waitFor(() => start.mock.calls.length === 1 && Boolean(root.querySelector('.flower-side-failure.flower-inline-failure')));
+  expect(root.querySelector('.flower-side-failure')?.textContent).toContain(labels.chat.sendUnknownDescription);
+  const retry = root.querySelector<HTMLButtonElement>('.flower-side-failure .flower-failure-retry');
+  expect(retry?.textContent).toContain(labels.chat.retrySend);
+  await userEvent.click(retry!);
+  await waitFor(() => start.mock.calls.length === 2 && root.textContent?.includes(child.title) === true);
+  expect(start.mock.calls[1]?.[0]).toBe(start.mock.calls[0]?.[0]);
+  expect(start.mock.calls[1]?.[1]).toBe(start.mock.calls[0]?.[1]);
+  expect(start.mock.calls[1]?.[1].client_request_id).toBe(start.mock.calls[0]?.[1].client_request_id);
+  expect(root.querySelector('.flower-side-failure')).toBeNull();
 });
 
 it('opens a text-only ordinary Ask and freezes repeated quotes for the exact child continuation', async () => {
@@ -235,10 +296,12 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   expect(send).not.toHaveBeenCalled(); expect(start).not.toHaveBeenCalled(); expect(generic).not.toHaveBeenCalled();
   const submit = () => root.querySelector<HTMLButtonElement>('.flower-side-compose-actions button:last-child')!;
   await userEvent.click(submit());
-  await waitFor(()=>root.querySelector('.flower-side-notice[role="alert"]')?.textContent?.includes('Missing receipt')===true);
+  await waitFor(()=>!!root.querySelector('.flower-side-failure .flower-failure-label'));
+  await userEvent.click(root.querySelector('.flower-side-failure .flower-failure-label')!);
+  await waitFor(()=>root.querySelector('.flower-side-failure .flower-error-details')?.textContent?.includes('Missing receipt')===true);
   await userEvent.click(root.querySelector('.flower-side-close')!);
   await openChild();
-  await userEvent.click(root.querySelector(`button[aria-label="${labels.chat.retrySend}"]`)!);
+  await userEvent.click(root.querySelector('.flower-side-failure .flower-failure-retry')!);
   expect(send).toHaveBeenCalledTimes(2);
   expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
   expect(send.mock.calls[0]!.slice(0,2)).toEqual(['ordinary-parent','private-child']);

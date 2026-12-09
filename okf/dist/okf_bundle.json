@@ -2128,7 +2128,7 @@
               "interaction",
               "recovery"
             ],
-            "summary": "Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no replay. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correction before a question or Activity can appear.",
+            "summary": "Floret owns outcomes/checkpoints/migration. Transport uncertainty must not create a new request; an explicit retry is safe only for the same frozen command when its contract provides durable idempotency. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correction before a question or Activity can appear.",
             "section_count": 3
           },
           {
@@ -8589,6 +8589,12 @@
           "path": "ui/flower-composer-references.md",
           "concept_id": "ui.flower-composer-references",
           "title": "Flower references, origin context and canonical admission"
+        },
+        {
+          "label": "Flower failure recovery",
+          "path": "ui/flower-failure-recovery.md",
+          "concept_id": "ui.flower-failure-recovery",
+          "title": "Flower failure recovery"
         },
         {
           "label": "Flower read state",
@@ -22659,7 +22665,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-07",
+        "reviewed_at": "2026-12-09",
         "tags": [
           "ai",
           "flower",
@@ -22669,15 +22675,15 @@
         "title": "Flower failure recovery",
         "type": "UI Contract"
       },
-      "body_length": 3096,
-      "summary": "Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no replay. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correction before a question or Activity can appear.",
+      "body_length": 3967,
+      "summary": "Floret owns outcomes/checkpoints/migration. Transport uncertainty must not create a new request; an explicit retry is safe only for the same frozen command when its contract provides durable idempotency. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correction before a question or Activity can appear.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Correct within the running turn. On typed exhaustion, localized Retry/Configure explains that rejected calls did not execute. Retain confirmed results; keep internal validation out of the transcript.\n\nShow one outcome at the end of each failed main or child reply. Match recovery by published thread, turn and run. Place permitted actions and a details button beside the status text. One dialog reads current or historical evidence on demand, keeps the reading position and restores focus on close. Offer read-only reload if the read fails. For service and generic request failures, put provider configuration in details. Classify typed transient failures in successful HTTP streams as service errors. Inspect uncertain effects without replay. [Historical outcomes](flower-turn-process-disclosure.md#outcome) survive continuation.\n\nInline read and execution retries use status typography and one warm curved arrow. Keep its slot when busy and retain the full touch target. Each action requires authority.\n\nOnce the failed process is published, its row owns both current recovery actions and the retained outcome. During reply retry, following readers advance with new output and readers who scroll into history keep their paragraph at its screen position. The local history gate samples both through admission, page publication and first output.\n\nShow only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart the workspace stream.\n\nBefore accepted detail, float one error/Retry above the transcript. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) keeps explanations and actions without shifting messages/composer or duplicating notices. Unconfirmed Stop stays separate. Loaded conversations retain live recovery; embedded views omit global navigation. Leaving a read fences completion and keeps Shell drafts without replay.\n\nFull child reports bypass preview limits, not provider budget. Canonical Retry reuses confirmed complete reports without dispatch. [Compatibility](../ai/flower-upgrade-compatibility.md) owns migration evidence; UI pins no schema.",
-          "char_count": 2254
+          "body": "Correct within the running turn. On typed exhaustion, localized Retry/Configure explains that rejected calls did not execute. Retain confirmed results; keep internal validation out of the transcript.\n\nShow one outcome at the end of each failed main or child reply. Match recovery by published thread, turn and run. Place permitted actions and a details button beside the status text. One dialog reads current or historical evidence on demand, keeps the reading position and restores focus on close. Offer read-only reload if the read fails. For service and generic request failures, put provider configuration in details. Classify typed transient failures in successful HTTP streams as service errors. Inspect uncertain effects without replay.\n\nFor first-send side-conversation admission, keep the exact frozen draft and request identity after an unknown receipt. Offer an explicit retry of that same durably idempotent command; never synthesize a replacement request. Use the shared inline failure and retry presentation used by the main conversation. A typed definitive rejection may unlock editing according to the admission contract. [Fork coordination](../ai/flower-thread-fork-coordination.md#fork) owns request identity and replay semantics. [Historical outcomes](flower-turn-process-disclosure.md#outcome) survive continuation.\n\nInline read and execution retries use status typography and one warm curved arrow. Keep its slot when busy and retain the full touch target. Each action requires authority.\n\nOnce the failed process is published, its row owns both current recovery actions and the retained outcome. During reply retry, following readers advance with new output and readers who scroll into history keep their paragraph at its screen position. The local history gate samples both through admission, page publication and first output.\n\nShow only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart the workspace stream.\n\nBefore accepted detail, float one error/Retry above the transcript. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) keeps explanations and actions without shifting messages/composer or duplicating notices. Unconfirmed Stop stays separate. Loaded conversations retain live recovery; embedded views omit global navigation. Leaving a read fences completion and keeps Shell drafts without replay.\n\nFull child reports bypass preview limits, not provider budget. Canonical Retry reuses confirmed complete reports without dispatch. [Compatibility](../ai/flower-upgrade-compatibility.md) owns migration evidence; UI pins no schema.",
+          "char_count": 2759
         },
         {
           "id": "boundaries",
@@ -22690,8 +22696,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.providerRecovery.browser.test.tsx`: shared recovery controls and typed argument-correction exhaustion.\n- `redeven:internal/flower_ui/src/FlowerSurface.tsx` - Source.",
-          "char_count": 220
+          "body": "- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.providerRecovery.browser.test.tsx`: shared recovery controls and typed argument-correction exhaustion.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSideConversations.passages.browser.test.tsx`: first-send admission and frozen-request recovery.\n- `redeven:internal/flower_ui/src/FlowerSurface.tsx` - Source.\n- `redeven:internal/flower_ui/src/FlowerSideConversations.tsx` - Side-admission presentation and retry.",
+          "char_count": 467
         }
       ],
       "evidence": [
@@ -22699,10 +22705,21 @@
           "id": "redeven:internal/flower_ui/src/FlowerSurface.tsx:0:source.",
           "source": "redeven:internal/flower_ui/src/FlowerSurface.tsx",
           "description": "Source."
+        },
+        {
+          "id": "redeven:internal/flower_ui/src/FlowerSideConversations.tsx:0:side-admission presentation and retry.",
+          "source": "redeven:internal/flower_ui/src/FlowerSideConversations.tsx",
+          "description": "Side-admission presentation and retry."
         }
       ],
-      "snippet": "Floret owns outcomes/checkpoints/migration. Transport uncertainty permits no replay. Readiness timeout offers refresh; deterministic migration failure remains administrative. Malformed model arguments use Floret's existing bounded correctio",
+      "snippet": "Floret owns outcomes/checkpoints/migration. Transport uncertainty must not create a new request; an explicit retry is safe only for the same frozen command when its contract provides durable idempotency. Readiness timeout offers refresh; de",
       "links": [
+        {
+          "label": "Fork coordination",
+          "path": "ai/flower-thread-fork-coordination.md",
+          "concept_id": "ai.flower-thread-fork-coordination",
+          "title": "Flower thread Fork and deletion coordination"
+        },
         {
           "label": "Compatibility",
           "path": "ai/flower-upgrade-compatibility.md",
@@ -26506,5 +26523,5 @@
       ]
     }
   ],
-  "source_sha256": "558b5a79496643ce22f53587b5276bb01ee519cc3d19cd3876770a12c61b9307"
+  "source_sha256": "c7f8ef96eb2149432226a46d9d0fa1aa76abf36bc333ffbe0081713e6bbf6bf4"
 }
