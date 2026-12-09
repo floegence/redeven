@@ -141,6 +141,11 @@ it('animates a newly submitted message without animating loaded history', async 
   await waitFor(() => Boolean(fixture.root.querySelector(`[data-flower-message-id="${messageID}"][data-flower-message-arrival]`)), 3000);
   const arrivingMessage = fixture.root.querySelector<HTMLElement>(`[data-flower-message-id="${messageID}"]`)!;
   expect(getComputedStyle(arrivingMessage).animationName).toBe('flower-message-arrival');
+  expect(Number(getComputedStyle(arrivingMessage).opacity)).toBeGreaterThan(0.7);
+  const [arrivalAnimation] = arrivingMessage.getAnimations();
+  expect(arrivalAnimation).toBeDefined();
+  await arrivalAnimation!.finished;
+  expect(getComputedStyle(arrivingMessage).opacity).toBe('1');
 });
 
 it('respects reduced motion for newly submitted messages', async () => {
