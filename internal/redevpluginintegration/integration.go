@@ -22,6 +22,7 @@ import (
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginflower"
 	"github.com/floegence/redeven/internal/pluginmarket"
+	"github.com/floegence/redeven/internal/redevpluginintegration/agentworkpolicy"
 	"github.com/floegence/redeven/internal/redevpluginintegration/authorreference"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/storagecontract"
@@ -250,7 +251,7 @@ func openIntegration(ctx context.Context, opts Options) (opened *Integration, er
 		opts.PluginCreation.SetBackend(author)
 	}
 	if opts.Automation != nil {
-		opts.Automation.SetPluginValidator(h.ValidateCapabilityContinuation)
+		opts.Automation.SetPluginWorkPolicy(agentworkpolicy.Policy{Check: h.ValidateCapabilityContinuation})
 	}
 	if opts.cloudIngress != nil {
 		opts.cloudIngress.serve(integration.webHandler)
@@ -404,7 +405,7 @@ func (i *Integration) Close() error {
 		out = errors.Join(out, i.flower.Close())
 	}
 	if i.automation != nil {
-		i.automation.SetPluginValidator(nil)
+		i.automation.SetPluginWorkPolicy(nil)
 	}
 	i.stopMarketRefreshController()
 	if i.author != nil {

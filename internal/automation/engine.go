@@ -96,12 +96,18 @@ func findNode(r Run, id string) (Node, bool) {
 	}
 	return Node{}, false
 }
-func (w Workflow) validateNodeResult(node Node, data json.RawMessage) error {
+func (s *Store) validateNodeResult(w Workflow, node Node, data json.RawMessage) error {
 	if err := ValidateOutput(node.OutputSchema, data); err != nil {
 		return err
 	}
 	if w.Plugin != nil {
-		return ValidatePluginResult(data)
+		policy := s.workPolicy()
+		if policy == nil {
+			return ErrUnauthorized
+		}
+		if err := policy.ValidateResult(data); err != nil {
+			return errors.Join(ErrInvalid, err)
+		}
 	}
 	return nil
 }
@@ -123,7 +129,7 @@ func (s *Store) SubmitResult(ctx context.Context, o Owner, id, attempt string, d
 			if !ok {
 				return ErrNotFound
 			}
-			if err := w.validateNodeResult(node, data); err != nil {
+			if err := s.validateNodeResult(w, node, data); err != nil {
 				return err
 			}
 			if len(a.Result) > 0 {
@@ -261,7 +267,7 @@ func (e *Engine) Step(ctx context.Context, o Owner, id string) error {
 				} else if status.Outcome == "completed" {
 					node, _ := findNode(*current, item.NodeID)
 					if err := NodeResultContract.Validate(item.Result, func(value json.RawMessage) error {
-						return w.validateNodeResult(node, value)
+						return e.Store.validateNodeResult(w, node, value)
 					}); err != nil {
 						item.State = "failed"
 						item.Error = "invalid_result"

@@ -13,7 +13,7 @@ Redeven consumes coordinated published ReDevPlugin Go/npm/Rust/machine artifacts
 
 ## Ownership and availability
 
-ReDevPlugin owns package identity/inspection, registry, grants, confirmation, leases, sandbox, storage, networking, execution and revocation. Pin coordinated artifacts; bound bootstrap credentials before readiness. See [packages](redevplugin-package-lifecycle.md), [adapters](redevplugin-redeven-adapters.md), [storage](storage-ownership.md), [workflows](automation-workflows.md) and [plugin Flower](../ai/flower-plugin-conversations.md). Schedule, agent.work and agent.conversation protocols are upstream; business context/admission and canonical Flower integration are not.
+ReDevPlugin owns package identity/inspection, registry, grants, confirmation, leases, sandbox, storage, networking, execution and revocation. Pin coordinated artifacts; bound bootstrap credentials before readiness. See [packages](redevplugin-package-lifecycle.md), [adapters](redevplugin-redeven-adapters.md), [storage](storage-ownership.md), [workflows](automation-workflows.md) and [plugin Flower](../ai/flower-plugin-conversations.md). Plugin interval jobs, agent.work and agent.conversation protocols are upstream; business context/admission and canonical Flower integration are not.
 
 Bound initialization to 10s. Cancel fences late results and closes integration; unwind failure without hiding cancellation. `RUNTIME_UNAVAILABLE` executes nothing; rejected writes report not_committed, unreadable inventory is not empty. Incompatible opaque stores stay unchanged. Plugin failure never blocks ordinary work.
 
@@ -41,7 +41,7 @@ Floe renders and exports the same blue/white outlines and numbered badges. Schem
 
 # Boundaries
 
-Never mutate opaque SQL/generations or mint tokens/grants. Legacy/wrong/drifted/tampered/future stores fail unchanged. Conversion/history/schedule/claim/restart/uncertainty stay upstream. Never retain a user session for scheduling or replay an unknown write. Platform/runtime signing, leases and containment remain separate from ordinary package admission.
+Never mutate opaque SQL/generations or mint tokens/grants. Legacy/wrong/drifted/tampered/future stores fail unchanged. Plugin job history, recovery and execution uncertainty stay upstream. The plugin adapter may submit work to the independent Automation service. Never retain a user session for scheduling or replay an unknown write. Platform/runtime signing, leases and containment remain separate from ordinary package admission.
 
 # Evidence
 

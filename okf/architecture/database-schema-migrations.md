@@ -16,7 +16,9 @@ Each SQLite store declares a stable database kind, current version, supported mi
 
 Migration and verification failure rolls back.
 
-The process-locked redeven_automation store migrates local schema 1 grants to publication-version keys, then schema 2 to 3 recovers published_revision from retained definitions. Changed drafts remain unpublished; grants, runs and private platform bindings are preserved. The adjacent scheduler database remains upstream-owned.
+The process-locked redeven_automation store migrates local schema 1 grants to publication-version keys, then schema 2 to 3 recovers published_revision from retained definitions. Changed drafts remain unpublished; grants, runs and private platform bindings are preserved.
+
+Automation stores new timer plans and dispatch receipts in `schedules.sqlite` with database kind `redeven_automation_timers`, schema 1. Upgrading a historical unmarked ledger requires its previous owner to validate the source and transfer every plan and receipt inside the destination transaction. Without that adapter, opening a historical ledger fails closed. Interrupted dispatches require reconciliation under the original claim ID.
 
 Host identity upgrades use their own private journal and native verification after Registry migration; no live-engine guess or database reset substitutes for resource ownership.
 

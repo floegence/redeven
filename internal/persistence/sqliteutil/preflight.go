@@ -47,7 +47,18 @@ func Inspect(path string, spec Spec) (result Inspection, err error) {
 			if err != nil {
 				return err
 			}
-			if version == 0 && len(tables) == 0 {
+			claimed, err := hasPredecessor(tx, spec, version, tables)
+			if err != nil {
+				return err
+			}
+			if !claimed {
+				result.MigrationRequired = true
+				return nil
+			}
+			if spec.Handoff != nil {
+				if err := spec.Handoff.Inspect(tx); err != nil {
+					return err
+				}
 				result.MigrationRequired = true
 				return nil
 			}

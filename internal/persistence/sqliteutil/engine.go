@@ -37,12 +37,22 @@ type Spec struct {
 	CurrentVersion int
 	MinimumVersion int
 	Pragmas        []string
+	// Handoff is an optional transfer from a previous owner of an unmarked file.
+	Handoff *Handoff
 	// ValidateExisting runs only for a non-empty existing file, before any writable connection.
 	ValidateExisting     func(tx *sql.Tx) error
 	Initialize           func(tx *sql.Tx) error
 	Migrations           []Migration
 	LegacyKindMigrations []LegacyKindMigration
 	Verify               func(tx *sql.Tx) error
+}
+
+// Handoff recognizes an exact source and imports it directly into the destination
+// transaction. Apply creates the destination tables via initialize. Metadata and
+// the destination version are committed only after verification succeeds.
+type Handoff struct {
+	Inspect func(*sql.Tx) error
+	Apply   func(tx *sql.Tx, initialize func() error) error
 }
 
 type DatabaseTooNewError struct {
@@ -133,7 +143,11 @@ func Open(path string, spec Spec) (*sql.DB, error) {
 		return nil, err
 	}
 	p := filepath.Clean(path)
-	if err := preflightExisting(p, spec.ValidateExisting); err != nil {
+	if spec.Handoff != nil {
+		if _, err := Inspect(p, spec); err != nil {
+			return nil, err
+		}
+	} else if err := preflightExisting(p, spec.ValidateExisting); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -200,8 +214,20 @@ func ensureSchema(db *sql.DB, spec Spec) error {
 		return err
 	}
 	if !hasMetaTable {
-		if len(tables) > 0 || currentVersion != 0 {
-			return &WrongDatabaseKindError{ExpectedKind: spec.Kind, Existing: tables}
+		adopting, err := hasPredecessor(tx, spec, currentVersion, tables)
+		if err != nil {
+			return err
+		}
+		if adopting {
+			if spec.Handoff == nil {
+				return &WrongDatabaseKindError{ExpectedKind: spec.Kind, Existing: tables}
+			}
+			if err := spec.Handoff.Inspect(tx); err != nil {
+				return err
+			}
+			if err := spec.Handoff.Apply(tx, func() error { return spec.Initialize(tx) }); err != nil {
+				return err
+			}
 		}
 		if err := createMetaTableTx(tx); err != nil {
 			return err
@@ -210,8 +236,10 @@ func ensureSchema(db *sql.DB, spec Spec) error {
 			return err
 		}
 		if spec.Initialize != nil {
-			if err := spec.Initialize(tx); err != nil {
-				return fmt.Errorf("initialize %s at v%d: %w", spec.Kind, spec.CurrentVersion, err)
+			if !adopting {
+				if err := spec.Initialize(tx); err != nil {
+					return fmt.Errorf("initialize %s at v%d: %w", spec.Kind, spec.CurrentVersion, err)
+				}
 			}
 			if err := setUserVersionTx(tx, spec.CurrentVersion); err != nil {
 				return err
@@ -288,6 +316,20 @@ func ensureSchema(db *sql.DB, spec Spec) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+func hasPredecessor(tx *sql.Tx, spec Spec, version int, tables []string) (bool, error) {
+	if version != 0 || len(tables) > 0 {
+		return true, nil
+	}
+	if spec.Handoff == nil {
+		return false, nil
+	}
+	// An application marker or a standalone view can claim a database before
+	// its owner creates user tables. Only the source inspector may accept it.
+	var claimed bool
+	err := tx.QueryRow(`SELECT application_id != 0 OR EXISTS (SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%') FROM pragma_application_id`).Scan(&claimed)
+	return claimed, err
 }
 
 func preflightExisting(path string, validate func(tx *sql.Tx) error) error {
@@ -386,6 +428,10 @@ func fileExists(path string) (bool, error) {
 }
 
 func validateSpec(spec Spec) error {
+	if spec.Handoff != nil && (spec.Handoff.Inspect == nil || spec.Handoff.Apply == nil || spec.Initialize == nil) {
+		return errors.New("incomplete SQLite ownership handoff")
+	}
+
 	kind := strings.TrimSpace(spec.Kind)
 	if kind == "" {
 		return errors.New("missing sqlite schema kind")

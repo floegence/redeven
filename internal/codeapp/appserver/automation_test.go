@@ -16,9 +16,9 @@ import (
 
 	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/automation/schedule"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
-	"github.com/floegence/redevplugin/v3/pkg/schedule"
 )
 
 func TestAutomationBlankWorkflowWireContract(t *testing.T) {

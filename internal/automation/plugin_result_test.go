@@ -8,13 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/floegence/redevplugin/v3/pkg/capability"
+	"github.com/floegence/redeven/internal/redevpluginintegration/agentworkpolicy"
 )
 
 func pluginResultFixture(t *testing.T) (*Store, *Engine, Run) {
 	t.Helper()
 	s, e, _ := fixture(t, []Node{agent("fixture")})
-	binding := capability.ExecutionBinding{CapabilityID: "agent.work", RouteKind: capability.RouteCapability, Method: "agent.work.submit", PluginID: "inspection", PluginInstanceID: "installed-one", ActiveFingerprint: "fingerprint", OwnerUserHash: "user", OwnerEnvHash: "env", OwnerSessionHash: "session", SessionChannelIDHash: "channel", Quota: capability.QuotaGrant{ExpiresAt: time.Now().UTC().Add(time.Hour)}, Target: capability.TargetDescriptor{Kind: "agent.work", Fields: map[string]any{"work_id": "report"}}}
+	s.SetPluginWorkPolicy(agentworkpolicy.Policy{})
+	binding := json.RawMessage(fmt.Sprintf(`{"capability_id":"agent.work","route_kind":"capability","method":"agent.work.submit","plugin_id":"inspection","plugin_instance_id":"installed-one","active_fingerprint":"fingerprint","owner_user_hash":"user","owner_env_hash":"env","owner_session_hash":"session","session_channel_id_hash":"channel","quota":{"expires_at":%q},"target":{"kind":"agent.work","fields":{"work_id":"report"}}}`, time.Now().UTC().Add(time.Hour).Format(time.RFC3339Nano)))
 	w, err := s.CreatePluginRequest(t.Context(), testOwner, binding, "report", "request", "Analyze provided observations", "", "/work")
 	if err != nil {
 		t.Fatal(err)

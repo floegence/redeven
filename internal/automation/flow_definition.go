@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/floegence/redevplugin/v3/pkg/schedule"
+	"github.com/floegence/redeven/internal/automation/schedule"
 )
 
 const FlowFormat = 2

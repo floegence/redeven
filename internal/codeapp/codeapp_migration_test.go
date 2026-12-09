@@ -356,7 +356,7 @@ func TestNewPrunesStaleWorkbenchTerminalSessions(t *testing.T) {
 func testCodeappConfigPath(t *testing.T, root string) string {
 	t.Helper()
 	path := filepath.Join(root, "config.json")
-	if err := config.Save(path, &config.Config{PermissionPolicy: testCodeappPermissionPolicy(t)}); err != nil {
+	if err := config.Save(path, &config.Config{LocalEnvironmentPublicID: "test-local-environment", PermissionPolicy: testCodeappPermissionPolicy(t)}); err != nil {
 		t.Fatal(err)
 	}
 	return path

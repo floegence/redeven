@@ -15,7 +15,7 @@ import (
 
 	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/automation"
-	"github.com/floegence/redevplugin/v3/pkg/schedule"
+	"github.com/floegence/redeven/internal/automation/schedule"
 )
 
 const automationAPI = "/_redeven_proxy/api/automation"

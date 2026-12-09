@@ -2,9 +2,11 @@ package redevpluginintegration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/redevpluginintegration/agentworkpolicy"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 	"github.com/floegence/redevplugin/v3/pkg/sessionctx"
 )
@@ -43,15 +45,18 @@ func (a *agentWorkAdapter) Invoke(ctx context.Context, req capability.Invocation
 	if b.Target.Fields["work_id"] != work {
 		return capability.Result{}, workError("WORK_UNAVAILABLE")
 	}
+	binding, err := json.Marshal(b)
+	if err != nil {
+		return capability.Result{}, workError("WORK_UNAVAILABLE")
+	}
 	var w automation.Workflow
-	var err error
 	if b.Method == "agent.work.submit" {
 		if !resolved.permissions.execute {
 			return capability.Result{}, workError("WORK_AUTHORIZATION_REQUIRED")
 		}
-		w, err = a.store.CreatePluginRequest(ctx, owner, b, work, request, text("instruction"), text("context_json"), a.directory)
+		w, err = a.store.CreatePluginRequest(ctx, owner, binding, work, request, text("instruction"), text("context_json"), a.directory)
 	} else {
-		w, err = a.store.PluginRequest(ctx, owner, b, work, request)
+		w, err = a.store.PluginRequest(ctx, owner, binding, work, request)
 		if err == nil && b.Method != "agent.work.cancel" {
 			err = a.store.ValidatePluginAuthority(ctx, owner, w.ID)
 		}
@@ -98,7 +103,7 @@ func (a *agentWorkAdapter) Invoke(ctx context.Context, req capability.Invocation
 			for i := len(run.Attempts) - 1; i >= 0; i-- {
 				attempt := run.Attempts[i]
 				if !attempt.Invalidated && attempt.State == "completed" {
-					if err := automation.ValidatePluginResult(attempt.Result); err != nil {
+					if err := (agentworkpolicy.Policy{}).ValidateResult(attempt.Result); err != nil {
 						return capability.Result{}, workError("WORK_UNAVAILABLE")
 					}
 					result["result_json"] = string(attempt.Result)

@@ -16,19 +16,19 @@ import (
 	"sync"
 	"time"
 
+	"github.com/floegence/redeven/internal/automation/worksource"
 	"github.com/floegence/redeven/internal/lockfile"
 	"github.com/floegence/redeven/internal/persistence/sqliteutil"
-	"github.com/floegence/redevplugin/v3/pkg/capability"
 )
 
 type Store struct {
-	sourceScope    *filesystemscope.Registry
-	processLock    *lockfile.Lock
-	pluginMu       sync.RWMutex
-	pluginValidate func(context.Context, capability.ExecutionBinding) error
-	db             *sql.DB
-	workspaceRoot  string
-	mu             sync.Mutex
+	sourceScope   *filesystemscope.Registry
+	processLock   *lockfile.Lock
+	pluginMu      sync.RWMutex
+	pluginPolicy  worksource.Policy
+	db            *sql.DB
+	workspaceRoot string
+	mu            sync.Mutex
 }
 
 const editTable = `CREATE TABLE workflow_edits(workflow_id TEXT NOT NULL, request_id TEXT NOT NULL, request_hash TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(workflow_id,request_id))`
@@ -377,7 +377,7 @@ func (s *Store) Publish(ctx context.Context, o Owner, id string, revision int64,
 	if !g.Authority.Read || !g.Authority.Write || !g.Authority.Execute || g.Authority.Namespace == "" || g.Authority.App == "" {
 		return Published{}, ErrUnauthorized
 	}
-	if err := w.validatePluginPublication(g); err != nil {
+	if err := s.validatePluginPublication(w, g); err != nil {
 		return Published{}, err
 	}
 	if g.ExportDirectory != "" {
@@ -656,11 +656,13 @@ func (s *Store) createRun(ctx context.Context, o Owner, id, request string, vers
 	}
 	r := Run{ID: runID, WorkflowID: id, DefinitionVersion: version, Definition: p.Definition, Revision: 1, ContextRevision: 1, Status: admitted, Purpose: purpose, TriggerID: request, ScheduledAt: at, CreatedAt: time.Now().UTC(), DeadlineAt: time.Now().UTC().Add(time.Duration(p.Definition.TimeoutSeconds) * time.Second), Attempts: []Attempt{}, Contributions: []Contribution{}, Artifacts: []Artifact{}}
 	r.Directory = filepath.Join(s.workspaceRoot, id, r.CreatedAt.Format("2006-01-02_150405")+"_"+runID)
+	if p.Definition.Format == FlowFormat || source != "manual" {
+		r.Source = source
+	}
 	if p.Definition.Format == FlowFormat {
 		r.Execution = append([]Node(nil), p.Definition.Nodes...)
 		r.Input = input
 		r.Entry = entry
-		r.Source = source
 		r.ReceivedAt = r.CreatedAt
 	}
 	_, e = s.db.ExecContext(ctx, "INSERT INTO runs(id,workflow_id,owner_user,owner_env,request_id,request_hash,body) VALUES(?,?,?,?,?,?,?)", r.ID, id, o.User, o.Environment, request, hash, jsonText(r))

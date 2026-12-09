@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/redevpluginintegration/agentworkpolicy"
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 	"github.com/floegence/redevplugin/v3/pkg/sessionctx"
 )
@@ -20,6 +21,7 @@ func TestAgentWorkRequestIsolationAndExplicitAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
+	store.SetPluginWorkPolicy(agentworkpolicy.Policy{})
 	scope := sessionctx.Context{OwnerUserHash: "u", OwnerEnvHash: "e", OwnerSessionHash: "s", SessionChannelIDHash: "c", CanRead: true, CanWrite: true}
 	cache := newSessionPermissionCache()
 	cache.Put(resolvedSession{context: scope, permissions: sessionPermissions{read: true, write: true, execute: true}, ownerUser: "user", ownerEnvironment: "env"})
@@ -94,6 +96,7 @@ func TestAgentWorkRetainedResultDeliveryPreservesHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer store.Close()
+			store.SetPluginWorkPolicy(agentworkpolicy.Policy{})
 			scope := sessionctx.Context{OwnerUserHash: "u", OwnerEnvHash: "e", OwnerSessionHash: "s", SessionChannelIDHash: "c", CanRead: true, CanWrite: true}
 			cache := newSessionPermissionCache()
 			cache.Put(resolvedSession{context: scope, permissions: sessionPermissions{read: true, write: true, execute: true}, ownerUser: "user", ownerEnvironment: "env"})
@@ -101,7 +104,11 @@ func TestAgentWorkRetainedResultDeliveryPreservesHistory(t *testing.T) {
 			binding := capability.ExecutionBinding{CapabilityID: "agent.work", RouteKind: capability.RouteCapability, Method: "agent.work.submit", PluginID: "inspection", PluginInstanceID: "installed-one", ActiveFingerprint: "fingerprint", OwnerUserHash: "u", OwnerEnvHash: "e", OwnerSessionHash: "s", SessionChannelIDHash: "c", Quota: capability.QuotaGrant{ExpiresAt: time.Now().UTC().Add(time.Hour)}, Target: capability.TargetDescriptor{Kind: "agent.work", Fields: map[string]any{"work_id": "report"}}}
 			ctx := sessionctx.WithContext(t.Context(), scope)
 			owner := automation.Owner{User: "user", Environment: "env"}
-			w, err := store.CreatePluginRequest(ctx, owner, binding, "report", "original", "Analyze observations", "", "/work")
+			rawBinding, err := json.Marshal(binding)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w, err := store.CreatePluginRequest(ctx, owner, rawBinding, "report", "original", "Analyze observations", "", "/work")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -130,7 +137,7 @@ func TestAgentWorkRetainedResultDeliveryPreservesHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			before, _ := json.Marshal(run)
-			store.SetPluginValidator(func(context.Context, capability.ExecutionBinding) error { return nil })
+			store.SetPluginWorkPolicy(agentworkpolicy.Policy{Check: func(context.Context, capability.ExecutionBinding) error { return nil }})
 			binding.Method = "agent.work.get"
 			result, err := adapter.Invoke(ctx, capability.Invocation{Execution: capability.ExecutionContext{ExecutionBinding: binding}, Arguments: map[string]any{"work_id": "report", "request_id": "original"}})
 			var business *capability.BusinessError

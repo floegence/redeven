@@ -15,6 +15,7 @@ import (
 	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/auditlog"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/automation/schedule"
 	"github.com/floegence/redeven/internal/chatgpt"
 	"github.com/floegence/redeven/internal/codeapp/appserver"
 	"github.com/floegence/redeven/internal/codeapp/codeserver"
@@ -44,7 +45,6 @@ import (
 	"github.com/floegence/redeven/internal/tessiven"
 	"github.com/floegence/redeven/internal/workbenchlayout"
 	processruntime "github.com/floegence/redevplugin/v3/pkg/process"
-	"github.com/floegence/redevplugin/v3/pkg/schedule"
 )
 
 const (
@@ -300,7 +300,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 	authorizeAutomation := automationAuthority(automationStore, opts.ConfigPath, opts.ResolveSessionMeta)
-	scheduleStore, err := schedule.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "schedules.sqlite"))
+	scheduleStore, err := openAutomationTimerLedger(filepath.Join(storagecontract.LocationPath(stateAbs, "automation"), "schedules.sqlite"))
 	if err != nil {
 		return nil, err
 	}

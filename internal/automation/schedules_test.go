@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/floegence/redevplugin/v3/pkg/schedule"
+	"github.com/floegence/redeven/internal/automation/schedule"
 )
 
 func TestScheduleDispatchPinnedVersionPauseRestartAndRevocation(t *testing.T) {
@@ -32,6 +32,13 @@ func TestScheduleDispatchPinnedVersionPauseRestartAndRevocation(t *testing.T) {
 		t.Fatal(claims, err)
 	}
 	claim := claims[0]
+	// The timer ledger can survive a separate workflow database restore. A
+	// retained run reference is positive evidence of admission in that case.
+	accepted := claim
+	accepted.State, accepted.Reference = "accepted", "retained-run"
+	if receipt, err := adapter.Inspect(t.Context(), accepted); !errors.Is(err, ErrConflict) {
+		t.Fatalf("missing retained admission resolved: %+v, %v", receipt, err)
+	}
 	// Admission succeeds, then the process loses its response before Accept.
 	first, err := adapter.Submit(t.Context(), claim)
 	if err != nil || first.Reference == "" {
@@ -104,6 +111,69 @@ func TestScheduleDispatchPinnedVersionPauseRestartAndRevocation(t *testing.T) {
 	}
 	if _, err = adapter.Get(context.Background(), Owner{"foreign", "env"}, workflow.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatal("foreign plan read", err)
+	}
+}
+
+func TestScheduleRejectsManualRunWithSameRequest(t *testing.T) {
+	trigger := Node{ID: "tick", Title: "Timer", Kind: "trigger", Trigger: &Trigger{Mode: "schedule", Cadence: &schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: "skip", Capacity: 1, QueueLimit: 1}}
+	store, engine, initial := flowFixture(t, []Node{trigger, task("work", "tick")})
+	plans, err := schedule.Open(filepath.Join(t.TempDir(), "schedules.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer plans.Close()
+	adapter := &Schedules{Store: store, Plans: plans, Authorize: engine.Executor.Authorize}
+	plan, err := adapter.Save(t.Context(), testOwner, initial.WorkflowID, ScheduleInput{TriggerID: "tick", Version: 1, Enabled: true, Cadence: *trigger.Trigger.Cadence, Missed: "latest"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := plans.Tick(t.Context(), *plan.NextAt, false, 1)
+	if err != nil || len(claims) != 1 {
+		t.Fatal(claims, err)
+	}
+	c := claims[0]
+	if _, err := store.CreateRunWithInput(t.Context(), testOwner, initial.WorkflowID, c.ID, 1, "live", c.ScheduledAt, "tick", nil); err != nil {
+		t.Fatal(err)
+	}
+	for name, observe := range map[string]func(context.Context, schedule.Claim) (schedule.Receipt, error){"submit": adapter.Submit, "inspect": adapter.Inspect} {
+		r, err := observe(t.Context(), c)
+		if !errors.Is(err, ErrConflict) || r != (schedule.Receipt{}) {
+			t.Errorf("%s attached the manual request: %+v, %v", name, r, err)
+		}
+	}
+}
+
+func TestScheduleReconcilesLegacyRunOnlyWithRetainedReference(t *testing.T) {
+	store, engine, initial := fixture(t, []Node{agent("one")})
+	plans, err := schedule.Open(filepath.Join(t.TempDir(), "schedules.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer plans.Close()
+	adapter := &Schedules{Store: store, Plans: plans, Authorize: engine.Executor.Authorize}
+	plan, err := adapter.Save(t.Context(), testOwner, initial.WorkflowID, ScheduleInput{Version: 1, Enabled: true, Cadence: schedule.Cadence{Kind: "interval", IntervalMS: 1000}, Overlap: "queue", Missed: "latest", QueueLimit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := plans.Tick(t.Context(), *plan.NextAt, false, 1)
+	if err != nil || len(claims) != 1 {
+		t.Fatal(claims, err)
+	}
+	c := claims[0]
+	// These older runs have no source field. All other admission fields can
+	// match a manual request, even its deterministic run ID.
+	legacy, err := store.CreateRun(t.Context(), testOwner, initial.WorkflowID, c.ID, 1, "live", c.ScheduledAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, observe := range []func(context.Context, schedule.Claim) (schedule.Receipt, error){adapter.Submit, adapter.Inspect} {
+		if got, err := observe(t.Context(), c); !errors.Is(err, ErrConflict) || got != (schedule.Receipt{}) {
+			t.Errorf("attached ambiguous legacy request: %+v, %v", got, err)
+		}
+	}
+	c.Reference, c.State = legacy.ID, "accepted"
+	if got, err := adapter.Inspect(t.Context(), c); err != nil || got.Reference != legacy.ID {
+		t.Fatalf("lost referenced legacy admission: %+v, %v", got, err)
 	}
 }
 

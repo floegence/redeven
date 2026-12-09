@@ -19,10 +19,10 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/automation"
+	"github.com/floegence/redeven/internal/automation/schedule"
 	"github.com/floegence/redeven/internal/codeapp/appserver"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/settings"
-	"github.com/floegence/redevplugin/v3/pkg/schedule"
 )
 
 // Exercises real provider turns, real HTTP tools and durable scheduling with no

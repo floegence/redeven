@@ -17,6 +17,7 @@ func TestRedevenOwnedSQLiteOpeningsUseMigrationEngine(t *testing.T) {
 
 	root := repositoryRoot(t)
 	wantMigratingOpeners := map[string]struct{}{
+		"internal/automation/schedule/store.go":     {}, // Durable workflow timer plans and receipts.
 		"internal/automation/store.go":              {}, // Product workflow definitions, grants, and runs.
 		"internal/ai/agentplugins/store.go":         {},
 		"internal/environmentcenter/store.go":       {},
@@ -109,7 +110,7 @@ func TestRedevenOwnedSQLiteOpeningsUseMigrationEngine(t *testing.T) {
 							t.Errorf("%s schema verification must never directly open a database file", rel)
 						}
 					}
-				case selector.Sel.Name == "SQLite" && hasAlias(floretStorageAliases, receiver.Name):
+				case (selector.Sel.Name == "SQLite" || selector.Sel.Name == "ThreadSQLite") && hasAlias(floretStorageAliases, receiver.Name):
 					gotFloretOpeners[rel] = struct{}{}
 				}
 				return true

@@ -7,10 +7,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/floegence/redevplugin/v3/pkg/schedule"
+	"github.com/floegence/redeven/internal/automation/schedule"
 )
 
-// Schedules adapts the published scheduler to immutable workflow publications.
+// Schedules binds the workflow scheduler to immutable workflow publications.
 // The scheduler owns cadence and claims; this store remains the run authority.
 type Schedules struct {
 	Store     *Store
@@ -224,7 +224,7 @@ func (s *Schedules) Submit(ctx context.Context, c schedule.Claim) (schedule.Rece
 		return schedule.Receipt{}, err
 	}
 	// A retained admission takes precedence over a subsequently paused plan.
-	if r, e := s.Store.RunForRequest(ctx, o, c.ID); e == nil {
+	if r, e := s.admittedRun(ctx, o, p, c); e == nil {
 		return scheduleReceipt(r), nil
 	} else if !errors.Is(e, ErrNotFound) {
 		return schedule.Receipt{}, e
@@ -268,16 +268,24 @@ func (s *Schedules) Submit(ctx context.Context, c schedule.Claim) (schedule.Rece
 		}
 	}
 	var r Run
+	source := "schedule"
+	if plan.Cadence.Kind == "completion" {
+		source = "completion"
+	}
 	if p.TriggerID != "" {
-		source := "schedule"
-		if plan.Cadence.Kind == "completion" {
-			source = "completion"
-		}
 		r, err = s.Store.TriggerRun(ctx, o, p.WorkflowID, p.TriggerID, c.ID, p.Version, source, c.ScheduledAt, nil)
 	} else {
-		r, err = s.Store.CreateRun(ctx, o, p.WorkflowID, c.ID, p.Version, "live", c.ScheduledAt)
+		r, err = s.Store.createRun(ctx, o, p.WorkflowID, c.ID, p.Version, "live", c.ScheduledAt, "", source, nil)
 	}
 	if err != nil {
+		if errors.Is(err, ErrConflict) {
+			// A concurrent request may have won admission after the first lookup.
+			if existing, lookupErr := s.admittedRun(ctx, o, p, c); lookupErr == nil {
+				return scheduleReceipt(existing), nil
+			} else if !errors.Is(lookupErr, ErrNotFound) {
+				return schedule.Receipt{}, lookupErr
+			}
+		}
 		if errors.Is(err, ErrConflict) || errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrInvalid) {
 			return schedule.Receipt{Outcome: "not_committed"}, nil
 		}
@@ -285,20 +293,42 @@ func (s *Schedules) Submit(ctx context.Context, c schedule.Claim) (schedule.Rece
 	}
 	return scheduleReceipt(r), nil
 }
+
+func (s *Schedules) admittedRun(ctx context.Context, owner Owner, p schedulePayload, c schedule.Claim) (Run, error) {
+	r, err := s.Store.RunForRequest(ctx, owner, c.ID)
+	if errors.Is(err, ErrNotFound) && c.Reference != "" {
+		return Run{}, ErrConflict
+	}
+	if err != nil {
+		return Run{}, err
+	}
+	if r.WorkflowID != p.WorkflowID || r.DefinitionVersion != p.Version || r.TriggerID != c.ID || r.Purpose != "live" || !r.ScheduledAt.Equal(c.ScheduledAt) || r.Entry != p.TriggerID {
+		return Run{}, ErrConflict
+	}
+	if c.Reference != "" && r.ID != c.Reference {
+		return Run{}, ErrConflict
+	}
+	if r.Source != "schedule" && r.Source != "completion" {
+		// Older non-flow runs omitted their source. Only an acknowledgment
+		// already persisted by the timer identifies the original admission.
+		if p.TriggerID != "" || r.Source != "" || c.Reference == "" {
+			return Run{}, ErrConflict
+		}
+	}
+	return r, nil
+}
+
 func (s *Schedules) Inspect(ctx context.Context, c schedule.Claim) (schedule.Receipt, error) {
 	o, p, err := s.claim(c)
 	if err != nil {
 		return schedule.Receipt{}, err
 	}
-	r, err := s.Store.RunForRequest(ctx, o, c.ID)
+	r, err := s.admittedRun(ctx, o, p, c)
 	if errors.Is(err, ErrNotFound) {
 		return schedule.Receipt{Outcome: "not_committed"}, nil
 	}
 	if err != nil {
 		return schedule.Receipt{}, err
-	}
-	if r.WorkflowID != p.WorkflowID || r.DefinitionVersion != p.Version || !r.ScheduledAt.Equal(c.ScheduledAt) {
-		return schedule.Receipt{}, ErrConflict
 	}
 	// Observation reads only the canonical admission/outcome. Revocation stops
 	// further effects in Engine, but must not erase or hide an existing receipt.

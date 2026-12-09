@@ -7,7 +7,7 @@ reviewed_at: "2026-11-22"
 ---
 # Summary
 
-Automation owns definitions, graphs, shared context and run files; ReDevPlugin owns durable scheduling and agent.work. Floret owns canonical admission, execution, approval and observation. Versioned grants and current caps govern all effects; no second model runtime or Tessiven business linkage is introduced.
+Redeven Automation owns definitions, graphs, durable scheduling, shared context and run files. The optional plugin adapter consumes the published `agent.work` contract. Floret owns canonical admission, execution, approval and observation. Versioned grants and current caps govern all effects; no second model runtime or Tessiven business linkage is introduced.
 
 # Contract
 
@@ -23,11 +23,11 @@ Isolate workflow Skills/MCP/Agent Plugins in `apps/automation/extensions/<workfl
 
 ## Scheduling
 
-Format 2 manual/schedule/event/call/completion triggers require schema-valid input and full-permission authentication, not public webhook/browser bearer. Follow reachable selected branches only. Upstream owns interval/completion-relative/daily IANA cadence, missed/overlap, bounded FIFO, claims and recovery. Preview same pinned calculation without enablement. Pause fences future work, not admitted work/queue order/unknown capacity. Completion has capacity one, failure normally pauses. Enforce count/stop time; republished settings require explicit enable.
+Format 2 manual/schedule/event/call/completion triggers require schema-valid input and full-permission authentication, not public webhook/browser bearer. Follow reachable selected branches only. Automation owns interval/completion-relative/daily IANA cadence, missed/overlap, bounded FIFO, claims and recovery. Preview same pinned calculation without enablement. Pause fences future work, not admitted work/queue order/unknown capacity. Completion has capacity one, failure normally pauses. Enforce count/stop time; republished settings require explicit enable.
 
 Enabling a timed trigger requires a durable plan pinned to the requested publication. The trigger toggle uses the published cadence and retains the plan's missed policy on resume. Repeating an enable for the active version preserves its next occurrence and queue.
 
-Use claim ID as run request ID. Recheck plan revision, publication and authority. Reconcile lost replies against retained admission. Only exact absence in exclusive workflow store proves `not_committed`; never infer from error text.
+Use the claim ID as the run request ID. Recheck plan revision, publication and authority. Reconcile on owner, request, publication, scheduled time, entry, source and any retained reference. Historical runs without a recorded source require a matching timer acknowledgment. An exact lookup in the exclusive workflow store can establish `not_committed` when both run and reference are absent. Conflicting records keep the claim unresolved and occupy capacity.
 
 ## Execution and context
 
@@ -45,7 +45,7 @@ Host allocates `StateDir/apps/automation/runs/<workflow>/<timestamp>_<run>`. `in
 
 Lock/migrate `apps/automation/workflows.sqlite` atomically before readiness. Preserve released lineage: 1→2 grants, 2→3 revisions; 3→4 converts editable non-plugin drafts to task/block DAGs without joins, preserving template refs and fencing old grants. Retain publications, results and analysis, cancel by original ID. Review/republish converted drafts. 4→5 normalizes node arrays without changing revision/time/create hash; 5→6 adds atomic edit receipts. 6→7 removes editable `output_directory`; 7→8 retires editable format-2 working directories and fences affected new admissions until republication. Preserve old grants, runs and receipts; omit retired placement in restore/diff/undo. Current directories remain authoritative until [offline relocation](storage-ownership.md#automation-run-relocation).
 
-8→9 indexes unfinished status transactionally with run writes for admission-order polling without reading terminal bodies. No run rewrite, content or second state in index. Unsupported stores stay unchanged, upstream schedules/Floret opaque. Readiness leases gate model generation. Shutdown stops scheduler, drains control, stops AI, closes stores.
+8→9 indexes unfinished status transactionally with run writes for admission-order polling without reading terminal bodies. No run rewrite, content or second state in index. The native scheduler owns workflow plans and dispatch receipts. Historical claims keep their original identities across an ownership transfer. Ordinary workflow execution is independent of plugin bindings. Floret storage remains opaque. Readiness leases gate model generation. Shutdown stops scheduler, drains control, stops AI, closes stores.
 
 # Boundaries
 
