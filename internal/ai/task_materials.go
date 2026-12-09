@@ -52,16 +52,17 @@ func (s *Service) GetTaskMaterials(ctx context.Context, meta *session.Meta, thre
 	}
 	// One bounded window per request, even if this interval has no attachments.
 	// The caller follows the cursor; empty pages never mean history is exhausted.
-	view, window, err := readFlowerHistory(ctx, s.threadRuntime, scope, flruntime.ThreadWindowInput{ThreadID: identity.ThreadID(threadID), AnchorID: position.Before, Direction: flruntime.ThreadWindowBefore, Limit: 50, PreviewBytes: 128, ActivityFields: true})
+	reader, ok := s.threadRuntime.(flruntime.ThreadItemPageReader)
+	if !ok {
+		return out, errors.New("canonical file materials unavailable")
+	}
+	page, err := reader.ItemPage(ctx, scope, flruntime.ThreadItemPageInput{ThreadID: identity.ThreadID(threadID), AncestorLeafID: position.Leaf, AnchorID: position.Before, Direction: flruntime.ThreadWindowBefore, Limit: 50, PreviewBytes: 128})
 	if err != nil {
 		return out, err
 	}
-	if position.Leaf != "" && position.Leaf != window.LeafID {
-		return out, errors.New("conversation changed; refresh files")
-	}
 	seen := map[string]bool{}
-	for i := len(view.Items) - 1; i >= 0; i-- {
-		item := view.Items[i]
+	for i := len(page.Items) - 1; i >= 0; i-- {
+		item := page.Items[i]
 		for _, attachment := range item.Attachments {
 			locator, e := attachment.Locator()
 			if e != nil {
@@ -86,8 +87,8 @@ func (s *Service) GetTaskMaterials(ctx context.Context, meta *session.Meta, thre
 			out.Items = append(out.Items, FlowerTaskMaterial{ID: locator, Locator: locator, Name: attachment.Name, MIME: attachment.MIMEType, Size: attachment.SizeBytes, Kind: kind, URL: link, ItemID: item.ID, TurnID: item.TurnID.String(), CreatedAt: item.CreatedAt})
 		}
 	}
-	if window.HasBefore {
-		body, err := json.Marshal(taskMaterialCursor{Thread: threadID, Endpoint: meta.EndpointID, Leaf: window.LeafID, Before: window.FirstItemID})
+	if page.HasBefore {
+		body, err := json.Marshal(taskMaterialCursor{Thread: threadID, Endpoint: meta.EndpointID, Leaf: page.LeafID, Before: page.FirstItemID})
 		if err != nil {
 			return out, err
 		}

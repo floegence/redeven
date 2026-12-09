@@ -31,6 +31,8 @@ Copy current scratch even for historical cuts. External finals/projects stay sha
 
 Default listing to deliveries/uploads; Process files holds transients/tool images. Page on viewport demand (50 rows, 128-byte previews), traversing empty/search pages. Repeated cursor offers Retry. Pause for child/temporary preview. Retain rows/query/scroll on same-owner refresh/close and on failure; fence obsolete reads. Folder handoff closes. Env rich renderers; Desktop image/PDF/text/Markdown/opaque HTML or Download. `loadTaskFile` reauthorizes endpoint each 256 KiB; reject version/offset drift. Preview ≤20 MiB. Downloads stream; browser Blob still consumes memory.
 
+Material pagination uses the published bounded thread-item page contract. Its cursor carries the accepted leaf as an ancestor, so ordinary appends during a live turn remain pageable while a branch replacement invalidates the cursor. The Files dialog reserves its viewport height while pages and errors settle; temporary-file and process views keep their content-sized layout.
+
 ## Downloads and panel
 
 Enqueue before choosing destination. Retry exact authorized source/thread/runtime via validated chunks or attachment reader, not cached URL/Blob. Manager owns progress/cancel/finalization; late results cannot reverse cancel, nor cancel during finalization. Navigation stops preview only. Native Reveal/Open, explicit browser handoff. Retain until exit/Clear finished; do not import OS history.

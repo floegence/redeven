@@ -370,6 +370,38 @@ function renderFiles(overrides: Partial<FlowerSurfaceAdapter>) {
   return { host, source };
 }
 
+it('keeps the files dialog geometry stable while pages load and fail', async () => {
+  await page.viewport(1280, 900);
+  const host = document.createElement('div'); document.body.append(host);
+  let resolveFirst!: (page: TaskFiles) => void;
+  let rejectOlder!: (error: Error) => void;
+  const load = vi.fn((_thread: string, cursor?: string) => cursor
+    ? new Promise<TaskFiles>((_resolve, reject) => { rejectOlder = reject; })
+    : new Promise<TaskFiles>(resolve => { resolveFirst = resolve; }));
+  const dispose = render(() => <FlowerTaskFiles open threadID="one" adapter={{ ...adapter(), loadTaskFiles: load }}
+    copy={taskFilesEnUS} onOpenChange={() => {}} />, host);
+  onTestFinished(() => { dispose(); host.remove(); });
+  await waitFor(() => fileDialog()?.getBoundingClientRect().height >= 400);
+  const dialog = fileDialog();
+  const settledHeight = async () => {
+    let height = Number.NaN;
+    let settledAt = Date.now();
+    await waitFor(() => {
+      const next = dialog.getBoundingClientRect().height;
+      if (!Number.isFinite(height) || Math.abs(next - height) >= 0.5) { height = next; settledAt = Date.now(); }
+      return Date.now() - settledAt >= 280;
+    }, 2000);
+    return height;
+  };
+  const initialHeight = await settledHeight();
+  resolveFirst({ ...fixture(), next_cursor: 'older-files' });
+  await waitFor(() => load.mock.calls.length === 2 && Boolean(dialog.querySelector('.flower-task-file-row')));
+  expect(await settledHeight()).toBeCloseTo(initialHeight, 0);
+  rejectOlder(new Error('Unavailable'));
+  await waitFor(() => Boolean(dialog.querySelector('.flower-task-files-notice[role="alert"]')));
+  expect(await settledHeight()).toBeCloseTo(initialHeight, 0);
+});
+
 it('restores all files when refresh removes the selected source category', async () => {
   const files = vi.fn(async () => fixture());
   renderFiles({ loadTaskFiles: files, loadTaskMaterials: async () => ({ items: [material()] }) });

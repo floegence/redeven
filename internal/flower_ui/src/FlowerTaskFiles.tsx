@@ -117,7 +117,8 @@ export function FlowerTaskFiles(props: {
   };
   return <>
     <Dialog open={props.open} onOpenChange={props.onOpenChange} title={working() ? props.copy.working : props.copy.title}
-      closeLabel={props.copy.close} class="flower-task-files-dialog w-[min(40rem,94vw)] max-w-3xl" contentClass="flower-task-files-content">
+      closeLabel={props.copy.close} class="flower-task-files-dialog w-[min(40rem,94vw)] max-w-3xl"
+      contentClass={`flower-task-files-content${!working() && !process() ? ' flower-task-files-content-stable' : ''}`}>
       <Show when={!working()}><div class="flower-task-file-views" role="group" aria-label={props.copy.view}>
         <Button size="sm" variant={process() ? 'ghost' : 'primary'} aria-pressed={!process()} onClick={() => switchView(false)}>{props.copy.files}</Button>
         <Button size="sm" variant={process() ? 'primary' : 'ghost'} aria-pressed={process()} onClick={() => switchView(true)}>{props.copy.process}</Button>

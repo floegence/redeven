@@ -668,6 +668,32 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	if _, _, e := readFlowerHistory(canceled, svc.threadRuntime, threadquery.Scope{Authority: "test", ThreadIDs: []identity.ThreadID{identity.ThreadID(thread.ThreadID)}}, flruntime.ThreadWindowInput{ThreadID: identity.ThreadID(thread.ThreadID)}); e == nil {
 		t.Fatal("canceled read accepted")
 	}
+	materials, err := svc.GetTaskMaterials(t.Context(), meta, thread.ThreadID, "")
+	if err != nil || materials.NextCursor == "" {
+		t.Fatalf("long-thread materials did not expose an older page: %+v %v", materials, err)
+	}
+	appendKey := "history-material-cursor-append"
+	svc.floretEffects.put(identity.ThreadID(thread.ThreadID), appendKey, floretEffectRequest{agent: agent, meta: *meta, req: SendUserTurnRequest{Options: RunOptions{PermissionType: "approval_required"}}})
+	if _, err := svc.threadRuntime.Send(t.Context(), flruntime.SendInput{ThreadID: identity.ThreadID(thread.ThreadID), RequestKey: flruntime.RequestKey(appendKey), Input: flruntime.UserInput{Text: "Append while reading files"}}); err != nil {
+		t.Fatal(err)
+	}
+	appendDeadline := time.Now().Add(5 * time.Minute)
+	for {
+		summary, err := svc.threadRuntime.(flruntime.ThreadSummaryReader).Summary(t.Context(), identity.ThreadID(thread.ThreadID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if summary.Activity == flruntime.ThreadActivityIdle {
+			break
+		}
+		if time.Now().After(appendDeadline) {
+			t.Fatal("append did not settle before continuing material pagination")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := svc.GetTaskMaterials(t.Context(), meta, thread.ThreadID, materials.NextCursor); err != nil {
+		t.Fatalf("ordinary thread append invalidated the long-thread material cursor: %v", err)
+	}
 }
 
 func TestFlowerHistoryObserverOwnershipAndSupersession(t *testing.T) {
