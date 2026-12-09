@@ -5,7 +5,7 @@ import { flowerRunProgress } from './flowerLiveProgress';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
-import { Check, ChevronLeft, Copy, ExternalLink, FileText, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
+import { Check, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { FlowerSideResizeHandle } from './FlowerSideResizeHandle';
 import { fmtFlowerShortTime } from './threads/FlowerThreadList';
 import { flowerInteractionTime } from './threads/threadListModel';
@@ -199,8 +199,12 @@ export function createFlowerSideConversations(options: {
   };
   let listRead: AbortController | undefined;
   let hostOwner = options.adapter();
+  let listParent: string | undefined;
+  let listHost: FlowerSurfaceAdapter | undefined;
   createEffect(() => {
     const parent = options.parent(), host = options.adapter(), adapter = host.sideConversations; reload(); listRevision();
+    const ownerChanged = listParent !== parent || listHost !== host;
+    listParent = parent; listHost = host;
     listRead?.abort(); const read = new AbortController(); listRead = read;
     const old = untrack(place);
     if (hostOwner !== host) {
@@ -210,7 +214,8 @@ export function createFlowerSideConversations(options: {
       clear(); setDetail(undefined);
       setPlace(parent && adapter ? destinations.get(parent) ?? {parent, child: null} : undefined);
     }
-    setRows([]); setCursor(''); setMoreBusy(false);
+    if (ownerChanged) setRows([]);
+    setCursor(''); setMoreBusy(false);
     if (parent && adapter) void adapter.list(parent, '', read.signal).then(page => {
       if (!read.signal.aborted) { setRows(page.threads); setCursor(page.next_cursor || ''); }
     }).catch(e => { if (!read.signal.aborted && place()?.parent === parent) fail(e); });
@@ -410,6 +415,7 @@ export function createFlowerSideConversations(options: {
       submissions.delete(draftKey(p)); coordinator.open(draftKey(p)).clear();
       if (destinations.get(p.parent)?.child === p.child) destinations.delete(p.parent);
       if (p.parent !== options.parent()) return;
+      setRows(rows => rows.filter(row => row.thread_id !== p.child));
       const displayed = place();
       if (displayed?.parent === p.parent && displayed.child === p.child) navigate({parent:p.parent,child:null});
       refreshList(n => n + 1);

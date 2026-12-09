@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-11-28"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -63,10 +63,12 @@ Migrate renderer preference only if host has none. Drag title, Alt+Up/Down or to
 
 Key rows by ThreadID independently of label. Publish each summary batch once under revision/title rules; retain focus, menus and waves. Fade only overflowing titles at right, no ellipsis. Keep timestamps/status/actions clear. Selection changes colors, not weight or prefix. Keep visible keyboard focus and complete accessible title.
 
+Keep loaded side-conversation rows visible while refreshing the same parent and host. Remove a successfully deleted ThreadID immediately, then replace rows from the refreshed list. Clear rows when the parent or host changes.
+
 # Boundaries
 
 [Storage](../ai/flower-storage-ownership-and-migrations.md) owns upgrades; [read state](flower-read-state.md) owns acknowledgement. Detail success proves no seen content.
 
 # Evidence
 
-FlowerThreadList.directory.browser.test.tsx covers native pointer/touch/cancel/disclosure/focus/pins/locales/persistence, both painted label layers, breakpoint resize and interrupted selection; FlowerSurface.mobile covers deferred reveal. check_flower_sidebar_responsiveness.mjs verifies production Electron compact native/painted labels, motion/minification/reduced motion/resize/one save/content/no extra fetch. check_flower_directory_persistence.mjs verifies restart and ephemeral partitions. Context-action browser/Electron checks cover immediate menus/edit/exact copy; runners clean owned resources.
+FlowerThreadList.directory.browser.test.tsx covers native pointer/touch/cancel/disclosure/focus/pins/locales/persistence, both painted label layers, breakpoint resize and interrupted selection; FlowerSurface.mobile covers deferred reveal. FlowerSideConversations.passages.browser.test.tsx covers retaining remaining rows during delayed refresh after deletion. check_flower_sidebar_responsiveness.mjs verifies production Electron compact native/painted labels, motion/minification/reduced motion/resize/one save/content/no extra fetch. check_flower_directory_persistence.mjs verifies restart and ephemeral partitions. Context-action browser/Electron checks cover immediate menus/edit/exact copy; runners clean owned resources.

@@ -969,6 +969,42 @@ it('keeps the sidebar open across parent selection and deletes a listed child by
   await userEvent.click(close); select('inlet'); expect(panel.active()).toBe(false);
 });
 
+it('keeps remaining conversations visible while refreshing after deleting from a child', async () => {
+  const a = thread({thread_id:'delete-detail-a', title:'Harbor survey'});
+  const b = thread({thread_id:'delete-detail-b', title:'Tide chart'});
+  const refreshed = deferred<{threads: typeof a[]}>();
+  let children = [a, b];
+  let lists = 0;
+  const api: SideConversationAdapter = {reading:reader, list:vi.fn(async () => {
+    lists += 1;
+    return lists === 1 ? {threads:children} : refreshed.promise;
+  }), open:vi.fn(async () => published(a,[messageNode('answer','Harbor measurements')])),
+    remove:vi.fn(async (_parent, child) => {children=children.filter(row => row.thread_id !== child);}),
+    async *connect(_parent,_child,signal) {
+      yield {schema_version:3,kind:'ready',observer_id:'delete-detail',baseline_complete:true};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true}));
+    }, start:vi.fn(), send:vi.fn(), stop:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
+  const root=document.createElement('div');document.body.append(root);
+  let panel!:ReturnType<typeof createFlowerSideConversations>;
+  const host={...adapter(),sideConversations:api};
+  const dispose=render(()=>{
+    panel=createFlowerSideConversations({parent:()=>'port',switching:()=>false,adapter:()=>host,copy:()=>labels,canCreate:()=>true,parentModel:()=>'model'});
+    panel.openList(root);return <>{panel.active() && panel.body()}</>;
+  },root);
+  onTestFinished(()=>{dispose();root.remove();});
+  const rows=()=>[...root.querySelectorAll<HTMLElement>('.flower-side-row')];
+  await expect.poll(()=>rows().length).toBe(2);
+  await userEvent.click(rows()[0]!);
+  await waitFor(()=>root.querySelector('.flower-side-message p')?.textContent==='Harbor measurements');
+  await userEvent.click(root.querySelector<HTMLButtonElement>(`header button[aria-label="${labels.threadList.deleteMenuAction}"]`)!);
+  await page.getByRole('dialog').getByRole('button',{name:labels.threadList.deleteConfirm}).click();
+  await expect.poll(()=>api.remove).toHaveBeenCalledExactlyOnceWith('port',a.thread_id);
+  await expect.poll(()=>rows().map(row=>row.querySelector('.flower-side-row-title')?.textContent)).toEqual([b.title]);
+  expect(lists).toBe(2);
+  refreshed.resolve({threads:[b]});
+  await expect.poll(()=>rows().map(row=>row.querySelector('.flower-side-row-title')?.textContent)).toEqual([b.title]);
+});
+
 it('keeps the status card in the message viewport and opens private conversations from it', async () => {
   await page.viewport(1440, 840);
   const parent = thread({ persistent_side_threads: 'create', project_dir: '/workspace/redeven' });
