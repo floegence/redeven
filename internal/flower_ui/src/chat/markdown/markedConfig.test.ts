@@ -105,15 +105,15 @@ describe('createFlowerMarkdownRenderer', () => {
     expect(optedOut.parse('```html\n<div>Code only</div>\n```')).not.toContain('data-floe-markdown-media');
   });
 
-  it('renders closed SVG fences as inert preview placeholders and keeps open fences as code', () => {
+  it('renders closed SVG fences as inert preview placeholders and keeps open fences as code', async () => {
     const marked = createMarkdownParser({ gfm: true, breaks: false });
     marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });
     const source = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><circle cx="8" cy="8" r="4"/></svg>';
-    const preview = marked.parse(`\`\`\`SVG diagram\n${source}\n\`\`\``);
+    const preview = await marked.parse(`\`\`\`SVG diagram\n${source}\n\`\`\``);
     const encoded = preview.match(/data-flower-svg-code-preview="([^"]*)"/)?.[1];
     const sourceFrom = (value: string | null) => readFlowerSVGCodePreviewSource({ getAttribute: () => value } as unknown as Element);
-    const openFence = marked.parse(`\`\`\`svg\n${source}`);
-    const textOnly = createMarked().parse(`\`\`\`svg\n${source}\n\`\`\``);
+    const openFence = await marked.parse(`\`\`\`svg\n${source}`);
+    const textOnly = await createMarked().parse(`\`\`\`svg\n${source}\n\`\`\``);
 
     expect(encoded).toBeDefined();
     expect(sourceFrom(encoded ?? null)).toBe(source);
