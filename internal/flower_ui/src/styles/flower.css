@@ -5878,6 +5878,104 @@ button.flower-chat-md-link {
   margin-top: 0;
 }
 
+.flower-chat-svg-preview {
+  max-width: 100%;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--flower-chat-surface-border) 74%, transparent);
+  border-radius: 0.55rem;
+  background: var(--flower-chat-surface-elevated);
+}
+
+.flower-chat-svg-toolbar {
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0.55rem 0.35rem 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--flower-chat-surface-border) 62%, transparent);
+}
+
+.flower-chat-svg-kind {
+  color: var(--muted-foreground);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.flower-chat-svg-toggle {
+  display: inline-flex;
+  min-height: 1.85rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--flower-chat-surface-border) 80%, transparent);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--flower-chat-surface-elevated) 90%, var(--background) 10%);
+  color: color-mix(in srgb, var(--foreground) 74%, var(--muted-foreground) 26%);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.flower-chat-svg-toggle:hover,
+.flower-chat-svg-toggle:focus-visible {
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--flower-chat-surface-border));
+  background: color-mix(in srgb, var(--primary) 8%, var(--flower-chat-surface-elevated));
+  color: var(--foreground);
+  outline: none;
+}
+
+.flower-chat-svg-toggle svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: 0 0 auto;
+}
+
+.flower-chat-svg-canvas {
+  display: grid;
+  max-height: 28rem;
+  min-height: 8rem;
+  place-items: center;
+  overflow: auto;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--flower-chat-surface-elevated) 96%, var(--foreground) 4%);
+}
+
+.flower-chat-svg-canvas[hidden],
+.flower-chat-svg-source[hidden] {
+  display: none;
+}
+
+.flower-chat-svg-canvas .chat-svg-block {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  margin: 0;
+  overflow: visible;
+}
+
+.flower-chat-svg-canvas .chat-svg-block svg {
+  max-width: 100%;
+  max-height: 26rem;
+}
+
+.flower-chat-svg-source .flower-chat-md-code-block {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+@media (max-width: 520px) {
+  .flower-chat-svg-canvas {
+    min-height: 6rem;
+    padding: 0.625rem;
+  }
+}
+
 /* Highlight currentColor inherits from the highlight tree, not the originating prose. */
 .flower-chat-md-content::highlight(flower-stream-0) { color: color-mix(in srgb, var(--foreground, CanvasText) 12.000%, transparent); }
 .flower-chat-md-content::highlight(flower-stream-1) { color: color-mix(in srgb, var(--foreground, CanvasText) 24.551%, transparent); }

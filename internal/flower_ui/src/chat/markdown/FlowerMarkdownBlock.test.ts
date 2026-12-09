@@ -19,6 +19,8 @@ describe('FlowerMarkdownBlock component wiring', () => {
     expect(src).not.toContain('prepareFlowerCitations');
     expect(src).toContain('decorateFlowerMarkdownCodeBlocks');
     expect(src).toContain('flowerMarkdownCodeTextForCopyButton');
+    expect(src).toContain('FlowerSVGCodePreview');
+    expect(src).toContain('readFlowerSVGCodePreviewSource');
     expect(src).not.toContain('committedSourceLength <');
     expect(src).not.toContain('document.querySelectorAll');
   });

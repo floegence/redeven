@@ -91,6 +91,7 @@ main() {
       src/ui/FlowerSurface.attachmentCapability.test.tsx \
       src/ui/FlowerToolIcon.test.tsx \
       src/ui/FlowerActivityPreview.test.tsx \
+      src/ui/FlowerSVGCodePreview.test.tsx \
       src/ui/flower/AIReadinessBoundary.test.tsx \
       src/ui/flower/aiReadiness.test.ts \
       src/ui/flower/aiReadinessPresentation.test.ts \

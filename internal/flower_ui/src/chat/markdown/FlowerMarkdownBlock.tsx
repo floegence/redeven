@@ -11,7 +11,8 @@ import { MarkdownMedia, readMarkdownMediaPlaceholder, type MarkdownMediaLabels, 
 import { markdownMediaKind, safeMarkdownMediaURL } from '@floegence/floe-webapp-core/chat-media';
 
 import { writeTextToClipboard } from '../../clipboard';
-import { createFlowerMarkdownRenderer, isFlowerHTMLPreviewFence } from './markedConfig';
+import { createFlowerMarkdownRenderer, isFlowerHTMLPreviewFence, readFlowerSVGCodePreviewSource } from './markedConfig';
+import { FlowerSVGCodePreview } from './FlowerSVGCodePreview';
 import { createMarkdownRenderModel } from './streamingMarkdownModel';
 import { createIncrementalMarkdownDOM } from './incrementalMarkdownDOM';
 import { createIncrementalCitations } from './incrementalCitations';
@@ -217,6 +218,11 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     for (const node of element.querySelectorAll<HTMLElement>('[data-flower-diagram-source]')) {
       const source = node.dataset.flowerDiagramSource ?? '';
       cleanups.push(render(() => <Diagram source={source} labels={props.diagramLabels!} onCopy={writeTextToClipboard} />, node, undefined, { owner }));
+    }
+    for (const node of element.querySelectorAll<HTMLElement>('[data-flower-svg-code-preview]')) {
+      const source = readFlowerSVGCodePreviewSource(node);
+      if (source === undefined) continue;
+      cleanups.push(render(() => <FlowerSVGCodePreview source={source} labels={resolvedMediaLabels} />, node, undefined, { owner }));
     }
     const buttons = decorateFlowerMarkdownCodeBlocks(element, copyLabels(), mountCopyIcons);
     for (const node of element.querySelectorAll<HTMLElement>('.flower-chat-source-list')) cleanups.push(enhanceFlowerSourceIcons(node, props.resolveSourceIcon));

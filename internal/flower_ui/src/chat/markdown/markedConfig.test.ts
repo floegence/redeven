@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Marked } from 'marked';
 import { createMarkdownParser } from '@floegence/floe-webapp-core/markdown';
 
-import { createFlowerMarkdownRenderer } from './markedConfig';
+import { createFlowerMarkdownRenderer, isFlowerHTMLPreviewFence, readFlowerSVGCodePreviewSource } from './markedConfig';
 
 function createMarked(): Marked<string, string> {
   const marked = createMarkdownParser({
@@ -70,7 +70,7 @@ describe('createFlowerMarkdownRenderer', () => {
     expect(marked.parse(`| Source |\n| --- |\n| [Icon](${url}) |`)).toContain('flower-chat-md-table-previews');
   });
 
-  it('opts assistant media into inert placeholders and leaves ordinary HTML code alone', () => {
+  it('opts assistant media into inert placeholders and keeps raw markup inert', () => {
     const marked = createMarkdownParser({ gfm: true, breaks: false });
     marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });
     for (const input of ['![Screenshot](computer://browser/' + 'a'.repeat(64) + ')', '![Clip](/project/demo.mp4)', '[Audio](./clip.mp3)', '[Image](./image.png)', '[Report](/project/report.html)', '[Absolute report](/Users/example-user/Downloads/code/test/pelican-ride.html)', '[Relative report](./pelican-ride.html)', '```html preview\n<button>Try me</button>\n```']) {
@@ -80,11 +80,13 @@ describe('createFlowerMarkdownRenderer', () => {
       expect(html).not.toContain('<iframe');
       expect(html).not.toContain('<button>');
     }
-    expect(marked.parse('```html\n<button>Code only</button>\n```')).not.toContain('data-floe-markdown-media');
+    const htmlSnippet = marked.parse('```html\n<button>Code only</button>\n```');
+    expect(htmlSnippet).toContain('data-floe-markdown-media');
+    expect(htmlSnippet).not.toContain('<button>');
     expect(marked.parse('![unsafe](javascript:alert(1))')).not.toContain('data-floe-markdown-media');
   });
 
-  it('previews complete HTML documents in plain html fences while keeping snippets as code', () => {
+  it('previews all HTML fences, including snippets, and respects preview opt-out', () => {
     const marked = createMarkdownParser({ gfm: true, breaks: false });
     marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });
     const document = '<!DOCTYPE html>\n<html lang="en"><head><title>Preview</title></head><body><button>Run</button></body></html>';
@@ -94,9 +96,34 @@ describe('createFlowerMarkdownRenderer', () => {
     expect(preview).toContain('data-floe-markdown-media');
     expect(preview).not.toContain('<iframe');
     expect(preview).not.toContain('<button>');
-    expect(snippet).not.toContain('data-floe-markdown-media');
-    expect(snippet).toContain('<pre class="flower-chat-md-code-block">');
-    expect(snippet).toContain('&lt;button&gt;Code only&lt;/button&gt;');
+    expect(snippet).toContain('data-floe-markdown-media');
+    expect(snippet).not.toContain('<button>');
+    expect(isFlowerHTMLPreviewFence({ type: 'code', raw: '```html\n<div>snippet</div>\n```', lang: 'html', text: '<div>snippet</div>' })).toBe(true);
+    const optedOut = createMarkdownParser({ gfm: true, breaks: false });
+    optedOut.use({ renderer: createFlowerMarkdownRenderer({ media: true, htmlPreviews: false }) });
+    expect(optedOut.parse('```html\n<div>Code only</div>\n```')).toContain('<pre class="flower-chat-md-code-block">');
+    expect(optedOut.parse('```html\n<div>Code only</div>\n```')).not.toContain('data-floe-markdown-media');
+  });
+
+  it('renders closed SVG fences as inert preview placeholders and keeps open fences as code', () => {
+    const marked = createMarkdownParser({ gfm: true, breaks: false });
+    marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });
+    const source = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><circle cx="8" cy="8" r="4"/></svg>';
+    const preview = marked.parse(`\`\`\`SVG diagram\n${source}\n\`\`\``);
+    const encoded = preview.match(/data-flower-svg-code-preview="([^"]*)"/)?.[1];
+    const sourceFrom = (value: string | null) => readFlowerSVGCodePreviewSource({ getAttribute: () => value } as unknown as Element);
+    const openFence = marked.parse(`\`\`\`svg\n${source}`);
+    const textOnly = createMarked().parse(`\`\`\`svg\n${source}\n\`\`\``);
+
+    expect(encoded).toBeDefined();
+    expect(sourceFrom(encoded ?? null)).toBe(source);
+    expect(preview).not.toContain('<svg');
+    expect(preview).not.toContain('<script>');
+    expect(openFence).not.toContain('data-flower-svg-code-preview');
+    expect(openFence).toContain('flower-chat-md-code-block');
+    expect(textOnly).not.toContain('data-flower-svg-code-preview');
+    expect(sourceFrom('%ZZ')).toBeUndefined();
+    expect(sourceFrom(null)).toBeUndefined();
   });
 
   it('keeps HTML as source when the embedding workspace already owns the live application', () => {

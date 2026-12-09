@@ -20,7 +20,9 @@ const session = await createDesktopTestSession(import.meta.url, {
 });
 await session.run(async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
-  const output = path.join(root, 'desktop/dist/flower-media-acceptance');
+  const artifactRoot = process.env.FLOEGENCE_TEST_ARTIFACTS;
+  if (!artifactRoot) throw new Error('Run Flower media acceptance through floegence-test to assign an artifact directory.');
+  const output = path.join(artifactRoot, 'flower-media-acceptance');
   execFileSync(path.join(root, 'scripts/check_desktop_electron_test_runtime.sh'), [path.join(root, 'desktop')], { stdio: 'inherit' });
   await mkdir(output, { recursive: true });
   const state = await mkdtemp(path.join(tmpdir(), 'redeven-flower-media-'));
@@ -247,6 +249,62 @@ await session.run(async () => {
       narrow,
     };
   }
+
+  async function qualifyFencedPreviews(surface, publish) {
+    const snippet = '<article><h2>Inline HTML preview</h2><p>This snippet uses the isolated preview canvas.</p></article>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 120" onload="window.__flowerSVGExecuted = true"><title>SVG code preview</title><script>window.__flowerSVGExecuted = true</script><rect x="2" y="2" width="276" height="116" rx="18" fill="#e9eefc"/><circle cx="62" cy="60" r="27" fill="#7c5ce7" onclick="window.__flowerSVGExecuted = true"/><text x="105" y="68" fill="#24283a" font-size="17">SVG code preview</text></svg>';
+    const markdown = `\`\`\`html\n${snippet}\n\`\`\`\n\n\`\`\`svg\n${svg}\n\`\`\``;
+    await publish?.(markdown);
+    const htmlCanvas = page.locator('.chat-html-canvas').last();
+    const htmlFrame = htmlCanvas.frameLocator('iframe');
+    await htmlFrame.getByText('Inline HTML preview').waitFor();
+    assert.equal(await htmlCanvas.locator('iframe').getAttribute('sandbox'), 'allow-scripts allow-pointer-lock');
+    const htmlSourceToggle = htmlCanvas.locator('[data-chat-media-action="source"]');
+    await htmlSourceToggle.click();
+    assert.equal(await htmlCanvas.getAttribute('data-view'), 'source');
+    assert.equal((await htmlCanvas.locator('.chat-html-source').textContent()).trim(), snippet);
+    await htmlSourceToggle.click();
+    assert.equal(await htmlCanvas.getAttribute('data-view'), 'preview');
+    await htmlFrame.getByText('Inline HTML preview').waitFor();
+
+    const svgPreview = page.locator('[data-flower-svg-preview]').last();
+    const svgToggle = svgPreview.locator('.flower-chat-svg-toggle');
+    await svgPreview.locator('.flower-chat-svg-canvas svg circle').waitFor();
+    const sanitized = await svgPreview.evaluate(element => ({
+      scripts: element.querySelectorAll('script').length,
+      eventAttributes: [...element.querySelectorAll('*')].flatMap(node => [...node.attributes]).filter(attribute => /^on/i.test(attribute.name)).length,
+    }));
+    assert.deepEqual(sanitized, { scripts: 0, eventAttributes: 0 });
+    assert.equal(await svgToggle.getAttribute('aria-pressed'), 'false');
+    assert.match(await svgToggle.getAttribute('aria-label'), /SVG/);
+    assert.equal(await page.evaluate(() => window.__flowerSVGExecuted), undefined);
+
+    const geometry = [];
+    for (const width of [1240, 950, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await svgPreview.scrollIntoViewIfNeeded();
+      const canvas = await svgPreview.locator('.flower-chat-svg-canvas').boundingBox();
+      const drawing = await svgPreview.locator('.flower-chat-svg-canvas svg').boundingBox();
+      assert.ok(drawing.x >= canvas.x - 1 && drawing.x + drawing.width <= canvas.x + canvas.width + 1, JSON.stringify({ width, canvas, drawing }));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+      geometry.push({ viewport: width, canvasWidth: canvas.width, drawingWidth: drawing.width });
+    }
+    await page.setViewportSize({ width: 1240, height: 900 });
+    await svgToggle.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await svgPreview.getAttribute('data-view'), 'source');
+    assert.equal(await svgToggle.getAttribute('aria-pressed'), 'true');
+    assert.equal((await svgPreview.locator('.flower-chat-svg-source code').textContent()).trim(), svg);
+    const copy = svgPreview.locator('.flower-chat-svg-source .flower-chat-md-code-copy');
+    await copy.waitFor();
+    assert.ok(await copy.isVisible());
+    await svgToggle.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await svgPreview.getAttribute('data-view'), 'preview');
+    assert.equal(await svgToggle.getAttribute('aria-pressed'), 'false');
+    await page.screenshot({ path: path.join(output, `${surface}-svg-code-preview.png`) });
+    return { htmlSnippetPreview: true, htmlSourceToggle: true, svgSanitized: true, svgSourceToggle: true, keyboardToggle: true, copyAction: true, geometry };
+  }
   try {
     const entry = path.join(state, 'main.cjs');
     await writeFile(
@@ -370,6 +428,7 @@ await session.run(async () => {
         Array.from(new Uint8Array(await (await fetch(document.querySelector('.chat-media-image').src)).arrayBuffer())),
       ),
     );
+    report.fencedPreviews = await qualifyFencedPreviews('welcome', markdown => page.evaluate(text => window.navigationFixture.publishHTML(text, false), markdown));
     await page.evaluate(({ fileHTML, fileMessage }) => {
       window.navigationFixture.fileHTML = fileHTML;
       window.navigationFixture.publishHTML(fileMessage, false);
@@ -411,7 +470,7 @@ await session.run(async () => {
           turn_id: 'env-turn',
           run_id: 'env-run',
           ordinal: 1,
-          text: `Here is the workspace preview.\n\n![Workspace](${resourceRef})\n\n\`\`\`html preview\n${html}\n\`\`\``,
+          text: `Here is the workspace preview.\n\n![Workspace](${resourceRef})\n\n\`\`\`html preview\n${html}\n\`\`\`\n\n\`\`\`html\n<article><h2>Inline HTML preview</h2><p>This snippet uses the isolated preview canvas.</p></article>\n\`\`\`\n\n\`\`\`svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 120" onload="window.__flowerSVGExecuted = true"><title>SVG code preview</title><script>window.__flowerSVGExecuted = true</script><rect x="2" y="2" width="276" height="116" rx="18" fill="#e9eefc"/><circle cx="62" cy="60" r="27" fill="#7c5ce7" onclick="window.__flowerSVGExecuted = true"/><text x="105" y="68" fill="#24283a" font-size="17">SVG code preview</text></svg>\n\`\`\``,
         },
       ],
     };
@@ -505,6 +564,7 @@ await session.run(async () => {
     await page.waitForFunction(() => document.querySelector('[data-flower-selected-thread-loading="false"]')
       && !document.querySelector('[data-flower-sync-state]'));
     await page.locator('.chat-media-image').scrollIntoViewIfNeeded();
+    report.envFencedPreviews = await qualifyFencedPreviews('env');
     await page.screenshot({ path: path.join(output, 'env-before.png') });
     const requestCount = requests.length;
     const heartbeat = setInterval(() => {

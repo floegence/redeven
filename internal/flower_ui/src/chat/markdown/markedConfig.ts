@@ -109,9 +109,20 @@ function isExternalHTMLPage(href: string): boolean {
 export function isFlowerHTMLPreviewFence(token: Token): token is Tokens.Code {
   if (token.type !== 'code') return false;
   const language = token.lang?.trim().toLowerCase();
-  if (language === 'html preview') return true;
-  if (language !== 'html') return false;
-  return /^\uFEFF?\s*(?:<!doctype\s+html(?:\s+[^>]*)?\s*>\s*)?<html(?:\s|>)/i.test(token.text);
+  return language === 'html' || language === 'html preview';
+}
+
+function isFlowerSVGCodeFence(token: Token): token is Tokens.Code {
+  return token.type === 'code' && token.lang?.trim().toLowerCase().split(/\s+/, 1)[0] === 'svg';
+}
+
+export function readFlowerSVGCodePreviewSource(element: Element): string | undefined {
+  try {
+    const encoded = element.getAttribute('data-flower-svg-code-preview');
+    return encoded === null ? undefined : decodeURIComponent(encoded);
+  } catch {
+    return undefined;
+  }
 }
 
 export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagrams?: boolean; media?: boolean; htmlPreviews?: boolean; messageLink?: FlowerSurfaceAdapter['messageLink']; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
@@ -176,6 +187,9 @@ export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagram
       if (sources) return sources;
       if (options.media && options.htmlPreviews !== false && isFlowerHTMLPreviewFence(token)) {
         return markdownMediaPlaceholder({ kind: 'html', html: token.text, title: '' });
+      }
+      if (options.media && isFlowerSVGCodeFence(token) && isClosedMarkdownFence(token.raw)) {
+        return `<span data-flower-svg-code-preview="${escapeFlowerMarkdownHtml(encodeURIComponent(token.text))}"></span>`;
       }
       if (options.diagrams && token.lang?.trim().toLowerCase() === 'mermaid' && isClosedMarkdownFence(token.raw)) {
         return '<div data-flower-diagram-source="' + escapeFlowerMarkdownHtml(token.text) + '"></div>';
