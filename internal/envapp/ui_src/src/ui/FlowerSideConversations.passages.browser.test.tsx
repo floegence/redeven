@@ -718,12 +718,16 @@ it.each(['assistant', 'user'] as const)('freezes the full published source for a
 });
 
 it('keeps the admitted first question in the child until its published user row renders', async () => {
-  await page.viewport(1100, 820);
+  await page.viewport(1500, 880);
+  const locale = 'zh-CN';
+  const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
+  const copy = createLocalizedFlowerSurfaceCopy({locale, t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params)});
   const child = thread({thread_id:'delayed-child'});
-  const question = 'Which dock received this cargo?';
+  const question = '现在工作到哪一步了？';
   const opening = deferred<Awaited<ReturnType<SideConversationAdapter['open']>>>();
-  const start = vi.fn<SideConversationAdapter['start']>(async (parent, turn) => ({parent_id:parent,child_id:child.thread_id,
-    first_turn_ack:{client_request_id:turn.client_request_id,kind:'start',turn_id:'turn-a',run_id:'run-a'}}));
+  const receipt = deferred<Awaited<ReturnType<SideConversationAdapter['start']>>>();
+  const start = vi.fn<SideConversationAdapter['start']>(() => receipt.promise);
   const api: SideConversationAdapter = {reading:reader,start,list:async()=>({threads:[]}),open:vi.fn(() => opening.promise),
     async *connect(_parent, _child, signal) {
       yield {schema_version:3,kind:'ready',observer_id:'child-observer',baseline_complete:true};
@@ -733,16 +737,32 @@ it('keeps the admitted first question in the child until its published user row 
   const base = adapter(), parentSend = vi.fn(base.launchTurn);
   const host = {...base,listThreads:async()=>[parent],loadThread:async()=>liveBootstrap(parent),launchTurn:parentSend,sideConversations:api};
   const root = document.createElement('div'); document.body.append(root);
-  const dispose = render(() => <TestFlowerSurface adapter={host} notify={vi.fn()} focusThreadRequest={{request_id:'parent',thread_id:parent.thread_id}}/>,root);
+  root.lang = locale;
+  root.style.height = '100vh';
+  const dispose = render(() => <TestFlowerSurface adapter={host} copy={copy} notify={vi.fn()} focusThreadRequest={{request_id:'parent',thread_id:parent.thread_id}}/>,root);
   onTestFinished(() => {dispose();root.remove();});
   await waitFor(() => !!root.querySelector('.flower-side-trigger'));
-  await userEvent.click(root.querySelector('.flower-side-trigger')!);
-  const newSide = [...root.querySelectorAll('button')].find(b => b.textContent?.trim()===labels.threadList.newSideChat)!;
+  const newSide = root.querySelector<HTMLButtonElement>(`.flower-status-card button[aria-label="${copy.threadList.newSideChat}"]`)!;
   await userEvent.click(newSide);
   const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  expect(document.activeElement).toBe(field);
+  expect(start).not.toHaveBeenCalled();
   field.value = question; field.dispatchEvent(new Event('input',{bubbles:true}));
   await userEvent.click(root.querySelector('.flower-side-compose-actions button:last-child')!);
+  await waitFor(() => start.mock.calls.length === 1);
+  const status = () => root.querySelector('.flower-side-conversation .flower-model-status-indicator');
+  expect(status()?.textContent).toContain(copy.chat.pendingSending);
+  expect(status()?.hasAttribute('data-flower-progress-run-id')).toBe(false);
+  const indicator = status()!.getBoundingClientRect();
+  expect(indicator.height).toBeGreaterThan(0);
+  expect(indicator.bottom).toBeLessThanOrEqual(field.getBoundingClientRect().top);
+  expect(status()!.contains(document.elementFromPoint(indicator.x + indicator.width / 2, indicator.y + indicator.height / 2))).toBe(true);
+  await page.screenshot({path:'__screenshots__/private-first-send-progress-zh.png'});
+  await userEvent.click(newSide);
+  expect(start).toHaveBeenCalledTimes(1);
+  receipt.resolve({parent_id:parent.thread_id, child_id:child.thread_id, first_turn_ack:{client_request_id:start.mock.calls[0]![1].client_request_id,kind:'start',turn_id:'turn-a',run_id:'run-a'}});
   await waitFor(() => vi.mocked(api.open).mock.calls.length > 0);
+  expect(status()?.textContent).toContain(copy.chat.sendAcceptedSyncing);
   const transcript = root.querySelector('.flower-side-transcript')!;
   expect(transcript.textContent).toContain(question);
   expect(transcript.querySelector('[data-flower-selectable-passage]')).toBeNull();
@@ -754,6 +774,7 @@ it('keeps the admitted first question in the child until its published user row 
   opening.resolve(published(child,[{...node,item:{...node.item!,kind:'user'}}]));
   await waitFor(() => transcript.querySelector('[data-flower-reading-item] [data-flower-selectable-passage]')?.textContent?.includes(question) === true);
   expect(transcript.textContent?.split(question)).toHaveLength(2);
+  expect(status()).toBeNull();
   expect(start).toHaveBeenCalledTimes(1);
 });
 

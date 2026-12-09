@@ -16,6 +16,7 @@ export type FlowerProgressIndicatorState = Readonly<{
 
 export type FlowerProgressIndicatorProps = Readonly<{
   progress: FlowerProgressIndicatorState | null;
+  delivery?: 'sending' | 'syncing';
   label: string;
   outputCopy?: FlowerSurfaceCopy['chat']['outputProgress'];
 }>;
@@ -76,11 +77,11 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
   });
 
   return (
-    <Show keyed when={runID()}>
+    <Show keyed when={runID() ?? props.delivery}>
       {(_identity) => (
         <div
           class="flower-model-status-indicator"
-          data-flower-progress-kind={props.progress?.kind}
+          data-flower-progress-kind={props.progress?.kind ?? props.delivery}
           data-flower-progress-run-id={runID() ?? undefined}
         >
           <span class="flower-model-status-flower" aria-hidden="true">

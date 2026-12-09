@@ -3,7 +3,7 @@ type: AI Persistence Contract
 title: Flower thread Fork and deletion coordination
 tags: [ai, threads, persistence, floret]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-08"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Floret owns Fork and deletion. Redeven owns access, settings, read state and fil
 
 `ForkThreadWithOptions` checks RWX, source ID/endpoint, request ID and live settings. Answer Fork ends at a committed assistant `source_item_id` on the active path. List Fork takes the whole path. Reject invalid anchors and single-conversation plugin drafts. Plugins own managed Fork.
 
-Floret freezes reachable output at its byte bound through re-fork. Bodies/artifacts survive source append or deletion. Exclude live DBs, execution, approvals and provider continuations. Under the source file gate look up the exact request. Reject busy processes and stage new Forks before creation. Replay preserves edits. Reconcile storage failures in place. Retry detail reads independently.
+Floret freezes reachable output at its byte bound through re-fork. Bodies/artifacts survive source append or deletion. Exclude live DBs, execution, approvals and provider continuations. Provider streams hold execution admission only. Effects also hold the working-file lease, so a Fork can snapshot the parent during a model wait. Under the source file gate look up the exact request. Reject busy processes and stage new Forks before creation. Replay preserves edits. Reconcile storage failures in place. Retry detail reads independently.
 
 ## Parent-scoped membership
 

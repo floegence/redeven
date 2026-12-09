@@ -16530,11 +16530,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     <Show when={!props.embeddedConversation && surfaceEngaged() && transcriptVisible() && !companionCollapsed() && sidePanel() === 'chat' && !pendingThreadSelection() && selectedThreadID()} keyed>{thread =>
       <FlowerThreadStatusCard thread={thread} busy={selectedThreadLiveStatus() === 'running'} writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}>
         <Show when={sideParent()}>
-          <button ref={sideLauncher} type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
-            onClick={event => sideChats.openList(event.currentTarget)}>
-            <Workflow aria-hidden="true"/><span>{copy().threadList.sideChats}</span>
-            <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
-          </button>
+          <div class="flower-status-side-actions">
+            <button ref={sideLauncher} type="button" class="flower-status-shortcut flower-side-trigger" aria-label={copy().threadList.sideChats} aria-expanded={sideChats.active()}
+              onClick={event => sideChats.openList(event.currentTarget)}>
+              <Workflow aria-hidden="true"/><span>{copy().threadList.sideChats}</span>
+              <Show when={sideChats.count()}><small>{sideChats.count()}</small></Show>
+            </button>
+            <Show when={sideCanCreate()}>
+              <button type="button" class="flower-header-icon-button" aria-label={copy().threadList.newSideChat} title={copy().threadList.newSideChat}
+                onClick={event => sideChats.openDraft(undefined, event.currentTarget)}><Plus class="h-3.5 w-3.5" aria-hidden="true"/></button>
+            </Show>
+          </div>
         </Show>
         <Show when={props.adapter.loadTaskFiles}>
           <button type="button" class="flower-status-shortcut" aria-label={copy().taskFiles.title} aria-haspopup="dialog" onClick={openThreadFiles}>

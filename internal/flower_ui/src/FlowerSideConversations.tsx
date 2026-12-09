@@ -121,6 +121,10 @@ export function createFlowerSideConversations(options: {
   };
   const draft = () => { revision(); const p = place(); return p && p.child !== null ? draftFor(p) : undefined; };
   const submission = () => { revision(); const p = place(); return p && submissions.get(draftKey(p)); };
+  const delivery = () => {
+    if (submission()?.busy) return 'sending';
+    if (!detail() && loading() && admitted().length) return 'syncing';
+  };
   const changed = () => tick(n => n + 1);
   const refreshAll = () => refresh(n => n + 1);
   const clear = () => { setProblem(''); setDeletion(undefined); setIncoming(undefined); setMenu(undefined); setEditor(undefined); setAdmitted([]); };
@@ -137,7 +141,9 @@ export function createFlowerSideConversations(options: {
   const openDraft = (selection?: SideSelection, el?: HTMLElement) => {
     const parent = options.parent(); if (!parent || (!options.canCreate() && !submissions.get(draftKey({parent,child:''}))?.first)) return;
     if (el) focusReturn = el;
-    const p = { parent, child: '' }; navigate(p);
+    const previous = place();
+    const p = previous?.parent === parent && previous.child === '' ? previous : {parent, child: ''};
+    if (p !== previous) navigate(p);
     const d = draftFor(p);
     if (selection && (d.question || d.passages.length || d.files.length || submissions.has(draftKey(p)) || d.busy)) setIncoming(selection);
     else if (selection) d.passages = [selection];
@@ -326,7 +332,8 @@ export function createFlowerSideConversations(options: {
         const key = await sideFirstMessageKey(d.first.client_request_id);
         if (!valid()) return;
         dispatched = true;
-        const ack = await api.start(p.parent, d.first, d.scope);
+        const first = d.first;
+        const ack = await withFlowerRequestDeadline(() => api.start(p.parent, first, d.scope), copy().chat.sendUnknownDescription);
         if (submissions.get(draftKey(p)) !== d) return;
         submissions.delete(draftKey(p));
         const dest = {parent:p.parent, child:ack.child_id};
@@ -346,7 +353,8 @@ export function createFlowerSideConversations(options: {
         d.next ??= { storage_generation: await host.resolveStorageGeneration?.() ?? '', client_request_id: nonce, submission_mode: submissionMode, ...(d.scope ? {staging_scope_id:d.scope.staging_scope_id} : {}), input: {text: flowerDraftPrompt(d.question,d.quotes), context_action:flowerDraftContextAction(d.quotes,copy().chat.titleFallback), ...(ids.length ? {attachments:ids.map(attachment_id => ({attachment_id}))} : {})} };
         if (!valid()) return;
         dispatched = true;
-        await api.send(p.parent, p.child, d.next, d.scope);
+        const child = p.child, next = d.next;
+        await withFlowerRequestDeadline(() => api.send(p.parent, child, next, d.scope), copy().chat.sendUnknownDescription);
         if (submissions.get(draftKey(p)) !== d) return;
         submissions.delete(draftKey(p));
         if (current(p) && options.adapter() === host) {
@@ -559,10 +567,11 @@ export function createFlowerSideConversations(options: {
           </div>}</Show>
         </div>
       </div>
-      <Show when={progress()}>{value => <div class="flower-model-status-lane flower-model-status-lane--conversation">
-        <FlowerProgressIndicator progress={value()} outputCopy={copy().chat.outputProgress}
-          label={flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), value().kind, value().retry)} />
-      </div>}</Show>
+      <Show when={progress() || delivery()}><div class="flower-model-status-lane flower-model-status-lane--conversation">
+        <FlowerProgressIndicator progress={progress()} delivery={delivery()} outputCopy={copy().chat.outputProgress}
+          label={progress() ? flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), progress()!.kind, progress()!.retry)
+            : delivery() === 'syncing' ? copy().chat.sendAcceptedSyncing : copy().chat.pendingSending} />
+      </div></Show>
       <div class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
         <div class="flower-composer-content">
         <Show when={draft()?.quotes.length}><ul class="flower-side-files" aria-label={copy().threadList.quotedText}><For each={draft()?.quotes}>{q => <li>

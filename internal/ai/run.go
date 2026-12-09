@@ -465,14 +465,8 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 		}
 		cancel(context.Canceled)
 	}
-	releaseFiles, err := r.taskFiles.acquire(admittedContext, r.threadID)
-	if err != nil {
-		finishAdmission()
-		return nil, nil, err
-	}
 	r.muExecution.Lock()
 	if r.executionClosed {
-		releaseFiles()
 		finishAdmission()
 		r.muExecution.Unlock()
 		return nil, nil, ErrRunExecutionClosed
@@ -497,7 +491,6 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 	var releaseOnce sync.Once
 	release := func() {
 		releaseOnce.Do(func() {
-			defer releaseFiles()
 			stopRunCancellation()
 			r.muExecution.Lock()
 			delete(r.executionAdmissions, admissionID)

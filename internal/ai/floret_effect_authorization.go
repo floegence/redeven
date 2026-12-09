@@ -161,6 +161,14 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 		return err
 	}
 	defer releaseExecution()
+	// The effect may access the working tree. A provider stream only needs
+	// the execution lifetime and can run concurrently with a fork snapshot.
+	releaseFiles, err := r.taskFiles.acquire(executionContext, r.threadID)
+	if err != nil {
+		releaseAuthorization()
+		return err
+	}
+	defer releaseFiles()
 	proof := flruntime.EffectAuthorizationProof{
 		EffectAttemptID: req.EffectAttemptID, RequestFingerprint: req.RequestFingerprint,
 		ThreadID: req.ThreadID, TurnID: req.TurnID, RunID: req.RunID, ToolCallID: req.ToolCallID,

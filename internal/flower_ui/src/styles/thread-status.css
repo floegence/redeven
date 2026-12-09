@@ -72,6 +72,8 @@
 .flower-status-card button { border-radius: .375rem; padding: .1875rem .375rem; font: inherit; cursor: pointer; transition: background-color 120ms ease-out; }
 .flower-status-card button:hover { background: var(--muted); }
 .flower-status-float button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.flower-status-side-actions { display: flex; align-items: center; }
+.flower-status-side-actions .flower-status-shortcut { flex: 1; min-width: 0; }
 .flower-status-shortcut, .flower-status-row { display: flex; width: 100%; align-items: center; gap: .4375rem; min-height: max(28px, 1.75rem); text-align: start; }
 .flower-status-shortcut > svg, .flower-status-row > svg { flex: none; width: .8125rem; height: .8125rem; color: var(--muted-foreground); }
 .flower-status-shortcut > span:first-of-type, .flower-status-row > span { flex: 1; min-width: 0; }

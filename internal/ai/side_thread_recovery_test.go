@@ -1,13 +1,17 @@
 package ai
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
@@ -59,6 +63,49 @@ func TestUnpublishedSideForkIsNotAnOrdinaryOrphan(t *testing.T) {
 	id, found, err := s.threadRuntime.(flruntime.ThreadForkReader).LookupFork(ctx, input)
 	if err != nil || !found || id != side.ThreadID {
 		t.Fatalf("original side fork no longer recoverable: %s %v %v", id, found, err)
+	}
+}
+
+func TestSideFirstTurnDuringParentProviderWait(t *testing.T) {
+	started, finish := make(chan struct{}), make(chan struct{})
+	var first sync.Once
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		first.Do(func() { close(started) })
+		select {
+		case <-finish:
+			(slowOpenAIMock{}).handle(w, r)
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+	s := openRealtimeTestService(t, t.TempDir(), server.URL)
+	defer s.Close()
+	defer close(finish)
+	s.mu.Lock()
+	cfg := *s.cfg
+	cfg.SideThreadCreationEnabled = new(true)
+	s.cfg = &cfg
+	s.mu.Unlock()
+	ctx, meta := t.Context(), testSendTurnMeta()
+	parent, err := s.CreateThread(ctx, meta, "Parent", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "parent-question", Input: RunInput{Text: "Inspect this question."}}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("parent provider request did not start")
+	}
+	req := StartSideTurnRequest{Nonce: "during-parent", Question: "What is the current status?", StorageGeneration: s.storageGeneration}
+	req.ClientRequestID = req.boundRequestID(parent.ThreadID)
+	bounded, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	ack, err := s.StartSideTurn(bounded, meta, parent.ThreadID, req)
+	if err != nil || ack.ThreadID == "" || ack.ThreadID == parent.ThreadID {
+		t.Fatalf("child admission during parent request: %+v, %v", ack, err)
 	}
 }
 
