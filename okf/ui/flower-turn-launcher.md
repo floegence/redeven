@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -16,6 +16,8 @@ The immutable transport outbox captures text/resources before asynchronous stora
 An empty composer offers Resume only for a Floret-confirmed stopped execution. Freeze displayed thread/turn/run/settings revision; wait for model/effort edits. Start a new turn using current model/effort and source restrictions, preserving source and sending no user message. Stale revision requires refresh and another click; exact accepted target still identifies one admission. Drafts/files/references take Send priority. Empty Enter and reconnect never resume. Unconfirmed effects have separate **Inspect and continue**.
 
 Enter/Send → `SteerAck`: idle starts; active guides same execution at steering boundary. Cmd+Enter (macOS)/Ctrl+Enter → queued `SendAck`; Shift+Enter newline; IME never submits. Localize both modes. Both adapters preserve frozen `submission_mode`; legacy defaults queued. Structured answer, approval, slash and inline edit are distinct. Send now uses `SteerQueued` on exact queued item with its idle configuration. Release preparation only on confirmed consumption; `LookupSteer` reconciles across cancellation/restart. Floret v7.116.0 withdraws pending authorization, retaining dispatched tools, Stop, restrictions and deadlines. `tools.YieldSignal` releases terminal waits, not processes.
+
+Submitting a structured answer immediately returns the composer to ordinary text entry while its receipt is pending. Keep the frozen answer in its transcript receipt and the next draft in the ordinary draft; do not submit that draft until the answer is confirmed. A new canonical question or approval takes precedence. Definite failure restores the original answer surface without replacing the next draft; uncertain outcomes retain confirmation status and never replay automatically.
 
 Reject missing, duplicate, invalid or conflicting IDs; legacy RPC alone fills omissions. Goals share outbox. Stage resources for authorized root before empty-thread admission. Unknown effects cannot replay. Localize `floret_context_prefix_drift`, preserve results and offer restoration/explicit Retry after canonical confirmation. Floret owns repair/history/work.
 

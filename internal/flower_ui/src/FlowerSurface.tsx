@@ -1989,6 +1989,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setDecisionSubmissionRevision((revision) => revision + 1);
     return true;
   };
+  const inputRequestSubmissionHandoffActive = () => {
+    const request = selectedInputRequest();
+    return Boolean(request && !request.computer_assistance && decisionIsSubmitting(selectedThreadID(), request.prompt_id));
+  };
   const approvalActionIsSubmitting = (actionID: string): boolean => decisionIsSubmitting(selectedThreadID(), actionID);
   const inputRequestIsSubmitting = () => decisionIsSubmitting(selectedThreadID(), selectedInputRequest()?.prompt_id ?? '');
   const approvalActionCanDecide = (action: FlowerApprovalAction): boolean => (
@@ -2224,7 +2228,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const currentComposerSessionKey = createMemo(() => trimString(selectedThreadID()) || pendingDraftKey());
   const bottomActionMode = createMemo<'chat' | 'input_request' | 'approval'>(() => {
     if (reactiveDraftSnapshotFor(currentComposerSessionKey()).value.goal_command) return 'chat';
-    if (selectedInputRequest()) return 'input_request';
+    if (selectedInputRequest() && !inputRequestSubmissionHandoffActive()) return 'input_request';
     if (selectedComposerApprovalActions().length > 0) return 'approval';
     return 'chat';
   });
@@ -7825,6 +7829,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const submitChat = async (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope; submissionMode?: 'steer' | 'queue' }>) => {
     if (pendingThreadSelection()) return;
+    if (inputRequestSubmissionHandoffActive()) return;
     if (composerTakingBackQueuedTurn()) return;
     composerHistory.reset();
     const draftText = composerRef?.value ?? currentComposerSessionDraft().chatDraft;
@@ -10112,7 +10117,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     const waitingQuestion = activeInputQuestion();
-    if (selectedInputRequest() && waitingQuestion) {
+    if (bottomActionMode() === 'input_request' && selectedInputRequest() && waitingQuestion) {
       updateInputText(waitingQuestion, value);
       return;
     }
@@ -10136,7 +10141,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ));
   const composerAttachmentEditingAllowed = createMemo(() => (
     !composerTakingBackQueuedTurn()
-    && (!selectedComposerApprovalDisplayAction() && !selectedInputRequest())
+    && (!selectedComposerApprovalDisplayAction() && (!selectedInputRequest() || inputRequestSubmissionHandoffActive()))
     && !selectedThreadDetailPending()
     && !selectedThreadReadOnly()
     && !surfaceWarmupActive()
@@ -10458,11 +10463,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!nextQuestion || nextQuestion.id === activeInputQuestion()?.id) return;
     updateCurrentComposerSessionDraft((draft) => ({ ...draft, activeInputQuestionID: nextQuestion.id }));
   };
-  const activeInputQuestionIsSecret = createMemo(() => !goalCommand() && !!selectedInputRequest() && !!activeInputQuestion()?.is_secret);
+  const activeInputQuestionIsSecret = createMemo(() => !goalCommand() && bottomActionMode() === 'input_request' && !!activeInputQuestion()?.is_secret);
 
   const composerTextValue = createMemo(() => {
     if (goalCommand()) return goalCommand()!.text;
-    if (!selectedInputRequest()) {
+    if (bottomActionMode() !== 'input_request') {
       return currentComposerSessionDraft().chatDraft;
     }
     const question = activeInputQuestion();
@@ -10483,6 +10488,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const composerTextareaDisabled = createMemo(() => {
     if (selectedThreadReadOnly()) return true;
     if (goalCommand()) return false;
+    if (bottomActionMode() !== 'input_request') return false;
     if (!selectedInputRequest()) return false;
     return !activeInputQuestion() || !activeInputQuestionUsesTextEditor();
   });
@@ -10696,6 +10702,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadReadOnly()) return selectedThreadReadOnlyDisplay();
     if (surfaceWarmupActive() && !selectedInputRequest()) return copy().chat.warmupComposerPlaceholder;
     if (resumeTarget()) return copy().chat.resumePlaceholder;
+    if (bottomActionMode() === 'chat' && selectedInputRequest()) return undefined;
     if (!selectedInputRequest() && headerIsland() && props.islandMessagePlaceholder) return props.islandMessagePlaceholder;
     if (!selectedInputRequest()) return undefined;
     const question = activeInputQuestion();
@@ -10941,7 +10948,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       && state.status !== 'idle'
       && hasStableContent
       && composerReferenceMutationCount() === 0
-      && (!selectedInputRequest() && !selectedComposerApprovalDisplayAction()),
+      && ((!selectedInputRequest() || inputRequestSubmissionHandoffActive()) && !selectedComposerApprovalDisplayAction()),
     );
   });
   const composerReferenceActiveCandidate = createMemo(() => {
@@ -11303,6 +11310,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const composerPrimaryActionIsStop = () => ['stop', 'cancel_long_text'].includes(composerPrimaryActionKind());
   const composerPrimaryActionDisabled = createMemo(() => {
+    if (inputRequestSubmissionHandoffActive() && !composerPrimaryActionIsStop()) return true;
     if (awaitingAcceptedInputView() && !composerPrimaryActionIsStop()) return true;
     if (resumingThreads().has(selectedThreadID())) return true;
     if (goalCommand()) return !settingsReady() || !goalCommand()!.text.trim() || goalPending() || !props.adapter.manageGoal || props.adapter.canMutate === false || selectedThreadReadOnly();
@@ -11418,6 +11426,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     const focusHandoff = captureBottomActionFocus(threadID);
     if (!setDecisionSubmitting(threadID, request.prompt_id, true)) return;
+    if (!request.computer_assistance) scheduleBottomActionFocus(focusHandoff);
     const computer = isComputerInput(request);
     const requestEpoch = liveTransport.connectionEpoch();
     const selectionSequence = threadLoadSequence;
@@ -15713,7 +15722,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           disabled={composerTextareaDisabled()}
           readOnly={composerTextareaReadOnly()}
           aria-label={copy().chat.placeholder}
-          data-flower-input-custom-answer={selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
+          data-flower-input-custom-answer={bottomActionMode() === 'input_request' && selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
           aria-autocomplete={composerReferenceEditingAllowed() || props.embeddedConversation?.pathReferencePicker || composerCommandMenuVisible() ? 'list' : undefined}
           aria-haspopup="listbox"
           aria-expanded={pathPickerMenu.visible() || composerReferenceMenuVisible() || composerCommandMenuVisible() ? 'true' : undefined}
@@ -15780,7 +15789,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         readOnly={composerTextareaReadOnly()}
         aria-label={copy().chat.placeholder}
         aria-haspopup="listbox"
-        data-flower-input-custom-answer={selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
+        data-flower-input-custom-answer={bottomActionMode() === 'input_request' && selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
         onInput={(event) => updateComposerText(event.currentTarget.value)}
         onCompositionStart={() => setIsComposing(true)}
         onCompositionEnd={(event) => {

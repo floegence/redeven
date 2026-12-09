@@ -100,7 +100,7 @@ export default defineConfig({
     },
   },
   server: {
-    ...(process.env.VITEST ? { fs: { allow: [import.meta.dirname, path.resolve(import.meta.dirname, '../../flower_ui/src/assets'), realpathSync(path.join(import.meta.dirname, 'node_modules'))] } } : {}),
+    ...(process.env.VITEST ? { fs: { allow: [import.meta.dirname, path.resolve(import.meta.dirname, '../../flower_ui/src/assets'), realpathSync(path.join(import.meta.dirname, 'node_modules')), ...(process.env.FLOEGENCE_TEST_ARTIFACTS ? [path.resolve(process.env.FLOEGENCE_TEST_ARTIFACTS)] : [])] } } : {}),
     host: true,
     port: 8096,
     strictPort: true,

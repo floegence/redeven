@@ -114,6 +114,7 @@ export default mergeConfig(viteConfig, defineConfig({
     browser: {
       enabled: true,
       headless: true,
+      screenshotDirectory: process.env.FLOEGENCE_TEST_ARTIFACTS,
       provider: playwright({
         contextOptions: process.env.REDEVEN_PROGRESS_SHIMMER_VIDEO_DIR
           ? { recordVideo: { dir: process.env.REDEVEN_PROGRESS_SHIMMER_VIDEO_DIR, size: { width: 1200, height: 850 } } }

@@ -1,6 +1,7 @@
 # Redeven OKF Update Log
 
 - 2026-12-09: Document hidden Flower transcript reasoning and unchanged canonical context.
+- 2026-12-09: Document immediate Flower composer handoff after structured answers.
 
 - 2026-12-07: Document steering settlement on the original message bubble.
 

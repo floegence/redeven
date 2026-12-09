@@ -44,18 +44,18 @@ async function setup(options: { request?: FlowerInputRequest; canMutate?: boolea
   };
   await select(waiting.thread_id);
   await waitFor(() => !!runtime.querySelector('.flower-composer-continue, .flower-computer-control-actions button:last-child'));
-  const input = () => runtime.querySelector('.flower-decision-surface input, .flower-decision-surface textarea') as HTMLInputElement;
+  const input = () => runtime.querySelector('.flower-decision-surface input:not([type="radio"]), .flower-decision-surface textarea, [data-flower-bottom-mode="chat"] textarea') as HTMLInputElement;
   const type = (text: string) => { input().value = text; input().dispatchEvent(new Event('input', { bubbles: true })); };
   const submit = () => (runtime.querySelector('.flower-composer-continue') as HTMLButtonElement).click();
   const emit = (current: ReturnType<typeof runtimeCurrentView>) => stream.push({ schema_version: 3, kind: 'thread.batch', thread_id: waiting.thread_id, current });
   return { waiting, other, request, drafts, response, submitInput, loadThread, runtime, select, type, submit, input, emit, stream };
 }
 
-it('guards repeated submission and keeps edits made while a failed request is pending', async () => {
+it('moves edits into the ordinary draft while a structured answer awaits confirmation', async () => {
   const s = await setup();
   const badge = () => s.runtime.querySelector(`[data-thread-id="${s.waiting.thread_id}"] .flower-thread-card-action-badge`);
   expect(badge()?.textContent).toBe('Reply needed');
-  s.type('first secret'); s.submit(); s.submit();
+  s.type('first secret'); s.submit();
   const previews = () => [...s.runtime.querySelectorAll<HTMLElement>('.flower-chat-transcript [data-flower-input-response]')];
   expect(previews()).toHaveLength(1);
   expect(previews()[0].textContent).toContain('Answer hidden');
@@ -63,15 +63,56 @@ it('guards repeated submission and keeps edits made while a failed request is pe
   expect(badge()?.textContent).toBe('Reply needed');
   s.input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
   expect(s.submitInput).toHaveBeenCalledTimes(1);
-  expect((s.runtime.querySelector('.flower-composer-stop') as HTMLButtonElement).disabled).toBe(false);
+  expect((s.runtime.querySelector('[data-flower-primary-action="stop"]') as HTMLButtonElement).disabled).toBe(false);
+  await waitFor(() => Boolean(s.runtime.querySelector('[data-flower-bottom-mode="chat"] textarea')));
   s.type('new secret');
+  expect(s.drafts.read(s.waiting.thread_id).value.text).toBe('new secret');
   s.response.reject(new Error('Response lost'));
   await waitFor(() => !(s.runtime.querySelector('.flower-composer-continue') as HTMLButtonElement).disabled);
-  expect(s.input().value).toBe('new secret');
+  expect(s.input().value).toBe('first secret');
+  expect(s.drafts.read(s.waiting.thread_id).value.text).toBe('new secret');
   expect(previews()).toHaveLength(1);
   expect(previews()[0].textContent).toContain('Confirmation needed');
   expect(s.input().placeholder).not.toBe('Provide the requested value.');
   expect(badge()?.textContent).toBe('Reply needed');
+});
+
+it('returns to the ordinary composer while a structured answer awaits its receipt', async () => {
+  const request = inputRequest({
+    prompt_id: 'prompt-immediate-handoff',
+    questions: [{ id: 'target', header: 'Target', question: 'Choose a target.', response_mode: 'select', choices: [
+      { choice_id: 'staging', value: 'staging', label: 'Staging', kind: 'select' },
+    ] }],
+  });
+  const s = await setup({ request });
+  await waitFor(() => Boolean(s.runtime.querySelector('.flower-input-request-choice')));
+
+  (s.runtime.querySelector('.flower-input-request-choice') as HTMLButtonElement).click();
+  s.submit();
+
+  await waitFor(() => Boolean(s.runtime.querySelector('[data-flower-bottom-mode="chat"] textarea')));
+  const composer = s.runtime.querySelector('[data-flower-bottom-mode="chat"] textarea') as HTMLTextAreaElement;
+  await waitFor(() => document.activeElement === composer);
+  expect(s.runtime.querySelector('.flower-input-request-choice')).toBeNull();
+  expect(s.runtime.querySelector('.flower-chat-transcript [data-flower-input-response]')?.textContent).toContain('staging');
+  expect(s.submitInput).toHaveBeenCalledExactlyOnceWith({
+    thread_id: s.waiting.thread_id,
+    prompt_id: request.prompt_id,
+    answers: { target: { choice_id: 'staging' } },
+  });
+
+  composer.value = 'Follow-up draft';
+  composer.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+  expect(composer.value).toBe('Follow-up draft');
+  const ordinarySend = s.runtime.querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]');
+  expect(ordinarySend?.disabled).toBe(true);
+  ordinarySend?.click();
+  expect(s.submitInput).toHaveBeenCalledTimes(1);
+
+  const resumed = thread({ ...s.waiting, status: 'running', input_request: undefined });
+  s.response.resolve({ thread_id: s.waiting.thread_id, consumed_prompt_id: request.prompt_id,
+    current: runtimeCurrentView(resumed, 2) });
+  await waitFor(() => s.runtime.querySelector<HTMLTextAreaElement>('[data-flower-bottom-mode="chat"] textarea')?.value === 'Follow-up draft');
 });
 
 it('updates a background reply label from the workspace stream and agrees with the selected question', async () => {
