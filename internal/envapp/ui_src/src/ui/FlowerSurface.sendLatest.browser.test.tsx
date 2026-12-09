@@ -1,12 +1,16 @@
 import '../index.css';
 import './flower-feature.css';
-import { page } from 'vitest/browser';
+import { commands, page } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerTurnLaunchReceipt } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import type { ReadingRequest } from '../../../../flower_ui/src/flowerReadingDocument';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+
+const motionPreferences = commands as unknown as {
+  emulateMediaPreferences: (preferences: { forcedColors?: 'active' | 'none'; reducedMotion?: 'reduce' | 'no-preference' }) => Promise<void>;
+};
 
 async function mountSendHistory() {
   await page.viewport(1280, 900);
@@ -128,6 +132,44 @@ async function mountSendHistory() {
     grow: () => { version++; items.push({ id: 'next-answer', ordinal: items.length + 1, kind: 'assistant', turn_id: 'new-turn', run_id: 'new-run', text: 'Subsequent output.\n\n'.repeat(16), live: true }); publish(); },
   };
 }
+
+it('animates a newly submitted message without animating loaded history', async () => {
+  const fixture = await mountSendHistory();
+  expect(fixture.root.querySelectorAll('[data-flower-message-arrival]')).toHaveLength(0);
+  await fixture.send();
+  const messageID = `user:${fixture.launch.mock.calls[0][0].client_request_id}`;
+  await waitFor(() => Boolean(fixture.root.querySelector(`[data-flower-message-id="${messageID}"][data-flower-message-arrival]`)), 3000);
+  const arrivingMessage = fixture.root.querySelector<HTMLElement>(`[data-flower-message-id="${messageID}"]`)!;
+  expect(getComputedStyle(arrivingMessage).animationName).toBe('flower-message-arrival');
+});
+
+it('respects reduced motion for newly submitted messages', async () => {
+  await motionPreferences.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  try {
+    const fixture = await mountSendHistory();
+    await fixture.send();
+    const messageID = `user:${fixture.launch.mock.calls[0][0].client_request_id}`;
+    await waitFor(() => Boolean(fixture.root.querySelector(`[data-flower-message-id="${messageID}"][data-flower-message-arrival]`)), 3000);
+    const arrivingMessage = fixture.root.querySelector<HTMLElement>(`[data-flower-message-id="${messageID}"]`)!;
+    expect(getComputedStyle(arrivingMessage).animationName).toBe('none');
+  } finally {
+    await motionPreferences.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+  }
+});
+
+it('keeps forced-color messages static when they arrive', async () => {
+  await motionPreferences.emulateMediaPreferences({ forcedColors: 'active' });
+  try {
+    const fixture = await mountSendHistory();
+    await fixture.send();
+    const messageID = `user:${fixture.launch.mock.calls[0][0].client_request_id}`;
+    await waitFor(() => Boolean(fixture.root.querySelector(`[data-flower-message-id="${messageID}"][data-flower-message-arrival]`)), 3000);
+    const arrivingMessage = fixture.root.querySelector<HTMLElement>(`[data-flower-message-id="${messageID}"]`)!;
+    expect(getComputedStyle(arrivingMessage).animationName).toBe('none');
+  } finally {
+    await motionPreferences.emulateMediaPreferences({ forcedColors: 'none' });
+  }
+});
 
 it.each(['history', 'latest', 'short', 'completed', 'live-first'] as const)('follows new messages after sending from %s without any scroll input', async scenario => {
   const fixture = await mountSendHistory();

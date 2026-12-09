@@ -94,7 +94,11 @@ it('returns to the ordinary composer while a structured answer awaits its receip
   const composer = s.runtime.querySelector('[data-flower-bottom-mode="chat"] textarea') as HTMLTextAreaElement;
   await waitFor(() => document.activeElement === composer);
   expect(s.runtime.querySelector('.flower-input-request-choice')).toBeNull();
-  expect(s.runtime.querySelector('.flower-chat-transcript [data-flower-input-response]')?.textContent).toContain('staging');
+  const responseReceipt = s.runtime.querySelector<HTMLElement>('.flower-chat-transcript [data-flower-input-response]');
+  expect(responseReceipt?.textContent).toContain('staging');
+  const arrivingResponse = responseReceipt?.closest<HTMLElement>('[data-flower-message-arrival]');
+  expect(arrivingResponse).not.toBeNull();
+  expect(getComputedStyle(arrivingResponse!).animationName).toBe('flower-message-arrival');
   expect(s.submitInput).toHaveBeenCalledExactlyOnceWith({
     thread_id: s.waiting.thread_id,
     prompt_id: request.prompt_id,

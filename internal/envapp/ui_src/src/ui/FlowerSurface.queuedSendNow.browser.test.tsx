@@ -146,6 +146,8 @@ describe('Flower queued send now', () => {
     await waitFor(() => calls.mock.calls.length === 1);
     expect(first.isConnected).toBe(false);
     expect(pendingMessage(runtime)?.textContent).toContain('Send the first task');
+    expect(pendingMessage(runtime)?.dataset.flowerMessageArrival).toBe('');
+    expect(getComputedStyle(pendingMessage(runtime)!).animationName).toBe('flower-message-arrival');
     expect(second).toBeDisabled();
     expect(deleteSecond).toBeDisabled();
     const row = pendingMessage(runtime);

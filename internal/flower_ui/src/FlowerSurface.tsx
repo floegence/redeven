@@ -930,6 +930,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [admittedPreviews, setAdmittedPreview] = createStore<Record<string, TransportOutboxEntry | undefined>>({});
   type InputPreview = { entry: Extract<FlowerTimelineEntry, { type: 'message' }>; delivery: 'sending' | 'accepted' | 'unknown' | 'failed'; interruption: number };
   const [inputPreviews, setInputPreview] = createStore<Record<string, InputPreview | undefined>>({});
+  const submittedMessageArrivalIDs = new Set<string>();
+  const markSubmittedMessageArrival = (messageID: string) => {
+    if (submittedMessageArrivalIDs.size >= 64) {
+      const oldestMessageID = submittedMessageArrivalIDs.values().next().value;
+      if (oldestMessageID) submittedMessageArrivalIDs.delete(oldestMessageID);
+    }
+    submittedMessageArrivalIDs.add(messageID);
+    queueMicrotask(() => submittedMessageArrivalIDs.delete(messageID));
+  };
+  onCleanup(() => submittedMessageArrivalIDs.clear());
   const previewKey = (threadID: string, requestKey: string) => JSON.stringify([threadID, requestKey]);
   const [stoppingThreadIDs, setStoppingThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
   const stopThreadRequests = new Map<string, Promise<void>>();
@@ -4594,6 +4604,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const queuedTurn = JSON.parse(JSON.stringify(turn)) as FlowerQueuedTurn;
     setQueuedTurnReorder(null);
     followLatestThread();
+    markSubmittedMessageArrival(`user:${requestID}`);
     setTransportOutbox(outbox => outbox.put({
       requestId: requestID, threadId: threadID, presentation: 'composer', queuedTurn,
       input: { client_request_id: requestID, thread_id: threadID, prompt: queuedTurn.prompt, submission_mode: 'steer', context_action: queuedTurn.context_action },
@@ -7631,6 +7642,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         let durableOutbox = transportOutbox();
         const submittedFiles = launchController.localFiles().filter(file => consumedAttachmentLocalIDs.includes(file.local_id));
         submittedImages().capture(clientRequestID, readyItems, submittedFiles);
+        if (presentation === 'composer') markSubmittedMessageArrival(`user:${clientRequestID}`);
         setTransportOutbox((outbox) => {
           durableOutbox = outbox.put({
             presentation, preparation: 'pending',
@@ -11441,6 +11453,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const message: FlowerChatMessage = { id: messageID, thread_id: threadID, role: 'user', status: 'sending',
       created_at_ms: Date.now(), content: inputResponseVisibleText(block), blocks: [block] };
     const interruption = transcriptScroll.userInterruptionRevision();
+    markSubmittedMessageArrival(messageID);
     setInputPreview(key, { entry: { type: 'message', key: `message:${messageID}`, message, blocks: contentBlocksFromMessage(threadID, message) },
       delivery: 'sending', interruption });
     const submittedPreview = inputPreviews[key]?.entry;
@@ -14016,6 +14029,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     media: ReturnType<typeof createThreadMedia>,
   ) => {
     const message = createMemo(() => entry().message);
+    const messageArrival = message().role === 'user' && submittedMessageArrivalIDs.delete(message().id);
     const [formattedUser, setFormattedUser] = createSignal(false);
     const [userActionsOpen, setUserActionsOpen] = createSignal(false);
     const reading = useReadingMessageOwner();
@@ -14154,6 +14168,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               };
             });
           }}
+          data-flower-message-arrival={messageArrival ? '' : undefined}
           data-flower-message-role={message().role}
           data-flower-message-status={message().status}
           data-flower-pending-message={pendingDelivery()?.requestId}
