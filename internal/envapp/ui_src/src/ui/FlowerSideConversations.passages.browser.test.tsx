@@ -184,6 +184,48 @@ it('admits and opens a new private conversation after its first message is accep
   expect(root.querySelector('.flower-side-failure')).toBeNull();
 });
 
+it('refreshes the canonical side list when returning from a newly created conversation', async () => {
+  const child = thread({thread_id:'created-private-child', title:'Canonical first question', status:'running'});
+  let synchronized = false;
+  const list = vi.fn(async () => ({threads:synchronized ? [child] : []}));
+  const start = vi.fn<SideConversationAdapter['start']>(async (_parent, turn) => ({parent_id:'parent', child_id:child.thread_id,
+    first_turn_ack:{client_request_id:turn.client_request_id, kind:'start'}}));
+  const side: SideConversationAdapter = {reading:reader, list, open:async () => published(child,[]), start,
+    async *connect(_parent, _child, signal) {
+      yield {schema_version:3, kind:'ready', observer_id:'first-send-list-sync-test', baseline_complete:true};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true}));
+    }, send:vi.fn(), stop:vi.fn(), remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
+  const host = {...adapter(), sideConversations:side};
+  const root = document.createElement('div'); document.body.append(root);
+  const dispose = render(() => {
+    const panel = createFlowerSideConversations({parent:()=>'parent', parentModel:()=>'model', canCreate:()=>true, adapter:()=>host, copy:()=>labels});
+    panel.openList(root); return panel.body();
+  },root);
+  onTestFinished(() => {dispose();root.remove();});
+  await waitFor(() => !!root.querySelector('.flower-side-list'));
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-new')!);
+  const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  await userEvent.fill(field,'Please check this');
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-compose-actions .flower-composer-submit')!);
+  await waitFor(() => start.mock.calls.length === 1 && root.textContent?.includes(child.title) === true);
+  await waitFor(() => list.mock.calls.length >= 2);
+  expect(root.querySelector('.flower-side-list')).toBeNull();
+  const readsBeforeReturn = list.mock.calls.length;
+  await userEvent.click(root.querySelector<HTMLButtonElement>(`header button[aria-label="${labels.threadList.sideChats}"]`)!);
+  await waitFor(() => list.mock.calls.length > readsBeforeReturn);
+  await waitFor(() => root.querySelector('.flower-side-list [data-side-sync-pending] .flower-side-row-title')?.textContent === 'Please check this');
+  expect(root.querySelector('.flower-side-sync-note')?.textContent).toContain(labels.threadList.sideCreatedSyncing);
+  expect(start).toHaveBeenCalledTimes(1);
+  synchronized = true;
+  const readsBeforeSync = list.mock.calls.length;
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-sync-note button')!);
+  await waitFor(() => list.mock.calls.length > readsBeforeSync);
+  await waitFor(() => root.querySelector('.flower-side-row-title')?.textContent === child.title);
+  expect(root.querySelector('.flower-side-list [data-side-sync-pending]')).toBeNull();
+  expect(root.querySelector('.flower-side-status')?.textContent).toBe(labels.threadList.statuses.running);
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
 it('recovers an unknown first-send result with the shared failure card and the same frozen request', async () => {
   const child = thread({thread_id:'recovered-private-child', title:'Recovered question'});
   const start = vi.fn<SideConversationAdapter['start']>()
@@ -1066,6 +1108,180 @@ it('keeps remaining conversations visible while refreshing after deleting from a
   expect(lists).toBe(2);
   refreshed.resolve({threads:[b]});
   await expect.poll(()=>rows().map(row=>row.querySelector('.flower-side-row-title')?.textContent)).toEqual([b.title]);
+});
+
+it('shows active deletion progress without blocking sibling conversations', async () => {
+  const deletion = deferred<void>();
+  const active = thread({thread_id:'active-child', title:'Running review', status:'running'});
+  const sibling = thread({thread_id:'sibling-child', title:'Other review'});
+  let children = [active, sibling];
+  const open=vi.fn<SideConversationAdapter['open']>(async (_parent, child) => published(child === active.thread_id ? active : sibling,[]));
+  const api: SideConversationAdapter = {reading:reader, list:async () => ({threads:children}), open,
+    async *connect(_parent,_child,signal) {
+      yield {schema_version:3,kind:'ready',observer_id:'side-delete-progress',baseline_complete:true};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true}));
+    }, remove:vi.fn(() => deletion.promise), start:vi.fn(), send:vi.fn(), stop:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
+  const root=document.createElement('div');document.body.append(root);
+  const host={...adapter(),sideConversations:api};
+  const dispose=render(()=>{
+    const panel=createFlowerSideConversations({parent:()=>'port',parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
+    panel.openList(root);return panel.body();
+  },root);
+  onTestFinished(()=>{dispose();root.remove();});
+  const rows=()=>[...root.querySelectorAll<HTMLButtonElement>('.flower-side-row')];
+  await expect.poll(()=>rows().length).toBe(2);
+  const activeRow=rows()[0]!.closest('li')!;
+  await userEvent.click(activeRow.querySelector<HTMLButtonElement>('.flower-side-delete')!);
+  await page.getByRole('dialog').getByRole('button',{name:labels.threadList.deleteConfirm}).click();
+  await expect.poll(()=>api.remove).toHaveBeenCalledExactlyOnceWith('port',active.thread_id);
+  expect(activeRow.getAttribute('aria-busy')).toBe('true');
+  expect(activeRow.textContent).toContain(labels.threadList.sideDeletingActive);
+  expect(activeRow.querySelector<HTMLButtonElement>('.flower-side-row')?.disabled).toBe(true);
+  expect(activeRow.querySelector<HTMLButtonElement>('.flower-side-delete')?.disabled).toBe(true);
+  await userEvent.click(rows()[1]!);
+  await waitFor(()=>root.textContent?.includes('Other review')===true);
+  children=[sibling]; deletion.resolve(); await deletion.promise;
+  await expect.poll(()=>root.textContent?.includes('Other review')).toBe(true);
+  expect(open.mock.calls.some(call => call[0] === 'port' && call[1] === sibling.thread_id)).toBe(true);
+});
+
+it('verifies an uncertain deletion by reading once and never replays it', async () => {
+  const child=thread({thread_id:'uncertain-child',title:'Needs review'});
+  const list=vi.fn(async()=>({threads:[child]}));
+  const api:SideConversationAdapter={reading:reader,list,
+    remove:vi.fn().mockRejectedValueOnce(new TypeError('connection closed')),open:vi.fn(),start:vi.fn(),send:vi.fn(),stop:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const root=document.createElement('div');document.body.append(root);
+  const host={...adapter(),sideConversations:api};
+  const dispose=render(()=>{
+    const panel=createFlowerSideConversations({parent:()=>'port',parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
+    panel.openList(root);return panel.body();
+  },root);
+  onTestFinished(()=>{dispose();root.remove();});
+  await expect.poll(()=>root.querySelector('.flower-side-row')!==null).toBe(true);
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-delete')!);
+  await page.getByRole('dialog').getByRole('button',{name:labels.threadList.deleteConfirm}).click();
+  await expect.poll(()=>root.querySelector('.flower-side-row')?.closest('li')?.textContent?.includes(labels.threadList.sideDeleteUnconfirmed)).toBe(true);
+  expect(api.remove).toHaveBeenCalledExactlyOnceWith('port',child.thread_id);
+  expect(root.querySelector<HTMLButtonElement>('.flower-side-delete')?.disabled).toBe(true);
+  const refresh = root.querySelector<HTMLButtonElement>('.flower-side-failure .flower-failure-retry')!;
+  const readsBeforeRefresh=list.mock.calls.length;
+  await userEvent.click(refresh);
+  await expect.poll(()=>root.querySelector('.flower-side-failure')).toBeNull();
+  await expect.poll(()=>root.querySelector('.flower-side-row')?.closest('li')?.textContent?.includes(labels.threadList.sideDeleteNotCompleted)).toBe(true);
+  expect(api.remove).toHaveBeenCalledExactlyOnceWith('port',child.thread_id);
+  expect(list.mock.calls.length).toBe(readsBeforeRefresh+1);
+});
+
+it('keeps a rejected deletion visible and allows only an explicit retry', async () => {
+  const child=thread({thread_id:'rejected-child',title:'Protected review'});
+  const failure=Object.assign(new Error('Deletion rejected by the server.'),{status:409});
+  const api:SideConversationAdapter={reading:reader,list:async()=>({threads:[child]}),
+    remove:vi.fn().mockRejectedValueOnce(failure),open:vi.fn(),start:vi.fn(),send:vi.fn(),stop:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const root=document.createElement('div');document.body.append(root);
+  const host={...adapter(),sideConversations:api};
+  const dispose=render(()=>{
+    const panel=createFlowerSideConversations({parent:()=>'port',parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
+    panel.openList(root);return panel.body();
+  },root);
+  onTestFinished(()=>{dispose();root.remove();});
+  await expect.poll(()=>root.querySelector('.flower-side-row')!==null).toBe(true);
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-delete')!);
+  await page.getByRole('dialog').getByRole('button',{name:labels.threadList.deleteConfirm}).click();
+  await expect.poll(()=>root.querySelector('.flower-side-row')?.closest('li')?.textContent?.includes(labels.threadList.sideDeleteNotCompleted)).toBe(true);
+  expect(root.querySelector('.flower-side-failure')?.textContent).toContain(failure.message);
+  expect(root.querySelector<HTMLButtonElement>('.flower-side-delete')?.disabled).toBe(false);
+  expect(api.remove).toHaveBeenCalledExactlyOnceWith('port',child.thread_id);
+});
+
+it('keeps an uncertain deletion unresolved until pagination can find the child', async () => {
+  const child=thread({thread_id:'paged-child',title:'Older review'});
+  const sibling=thread({thread_id:'first-page-child',title:'Current review'});
+  let afterDelete=false;
+  const list=vi.fn<SideConversationAdapter['list']>(async (_parent,cursor) => cursor
+    ? {threads:[child]}
+    : afterDelete ? {threads:[sibling],next_cursor:'page2'} : {threads:[child,sibling],next_cursor:'page2'});
+  const api:SideConversationAdapter={reading:reader,list,open:vi.fn(async()=>published(child,[])),
+    remove:vi.fn(async()=>{afterDelete=true;throw new TypeError('connection closed');}),start:vi.fn(),send:vi.fn(),stop:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const root=document.createElement('div');document.body.append(root);
+  const host={...adapter(),sideConversations:api};
+  const dispose=render(()=>{
+    const panel=createFlowerSideConversations({parent:()=>'port',parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
+    panel.openList(root);return panel.body();
+  },root);
+  onTestFinished(()=>{dispose();root.remove();});
+  await expect.poll(()=>root.querySelectorAll('.flower-side-row').length).toBe(2);
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-row')!);
+  await waitFor(()=>root.querySelector('.flower-side-transcript')!==null);
+  await userEvent.click(root.querySelector<HTMLButtonElement>(`header button[aria-label="${labels.threadList.deleteMenuAction}"]`)!);
+  await page.getByRole('dialog').getByRole('button',{name:labels.threadList.deleteConfirm}).click();
+  await expect.poll(()=>root.querySelector('.flower-side-delete-progress')?.textContent).toContain(labels.threadList.sideDeleteUnconfirmed);
+  expect(api.remove).toHaveBeenCalledExactlyOnceWith('port',child.thread_id);
+  await userEvent.click(root.querySelector<HTMLButtonElement>(`header button[aria-label="${labels.threadList.sideChats}"]`)!);
+  await expect.poll(()=>root.querySelectorAll('.flower-side-row').length).toBe(1);
+  expect(root.textContent).toContain(sibling.title);
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-list > button')!);
+  await expect.poll(()=>root.querySelectorAll('.flower-side-row').length).toBe(2);
+  const childRow=[...root.querySelectorAll('li')].find(row=>row.textContent?.includes(child.title))!;
+  expect(childRow.textContent).toContain(labels.threadList.sideDeleteNotCompleted);
+  expect(childRow.querySelector<HTMLButtonElement>('.flower-side-delete')?.disabled).toBe(false);
+  expect(list.mock.calls.some(call=>call[1]==='page2')).toBe(true);
+  expect(api.remove).toHaveBeenCalledExactlyOnceWith('port',child.thread_id);
+});
+
+it('does not resurrect a confirmed deletion from a stale list response', async () => {
+  const child=thread({thread_id:'stale-delete-child',title:'Removed child'});
+  const sibling=thread({thread_id:'surviving-child',title:'Surviving child'});
+  const stale=deferred<{threads:typeof child[]}>();
+  let children=[child,sibling], delayed=false;
+  const list=vi.fn(async()=>delayed?stale.promise:{threads:children});
+  const remove=vi.fn(async()=>{children=[sibling];delayed=true;});
+  const api:SideConversationAdapter={reading:reader,list,open:vi.fn(async()=>published(child,[])),remove,start:vi.fn(),send:vi.fn(),stop:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const root=document.createElement('div');document.body.append(root);
+  const host={...adapter(),sideConversations:api};
+  const dispose=render(()=>{
+    const panel=createFlowerSideConversations({parent:()=>'port',parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
+    panel.openList(root);return panel.body();
+  },root);
+  onTestFinished(()=>{dispose();root.remove();});
+  const rows=()=>[...root.querySelectorAll<HTMLElement>('.flower-side-row')];
+  await expect.poll(()=>rows().length).toBe(2);
+  await userEvent.click(rows()[0]!);
+  await waitFor(()=>root.querySelector('.flower-side-transcript')!==null);
+  const listReads=list.mock.calls.length;
+  await userEvent.click(root.querySelector<HTMLButtonElement>(`header button[aria-label="${labels.threadList.deleteMenuAction}"]`)!);
+  await page.getByRole('dialog').getByRole('button',{name:labels.threadList.deleteConfirm}).click();
+  await expect.poll(()=>list.mock.calls.length).toBeGreaterThan(listReads);
+  await expect.poll(()=>rows().map(row=>row.querySelector('.flower-side-row-title')?.textContent)).toEqual([sibling.title]);
+  stale.resolve({threads:[child,sibling]});
+  await expect.poll(()=>root.textContent?.includes(labels.threadList.sideDeleteConflict)).toBe(true);
+  expect(rows().map(row=>row.querySelector('.flower-side-row-title')?.textContent)).toEqual([sibling.title]);
+  delayed=false;
+  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-failure .flower-failure-retry')!);
+  await expect.poll(()=>root.querySelector('.flower-side-failure')).toBeNull();
+  expect(rows().map(row=>row.querySelector('.flower-side-row-title')?.textContent)).toEqual([sibling.title]);
+  expect(remove).toHaveBeenCalledExactlyOnceWith('port',child.thread_id);
+});
+
+it('discards a late first-page response after switching parent conversations', async () => {
+  const first=thread({thread_id:'first-parent-child',title:'First parent child'});
+  const second=thread({thread_id:'second-parent-child',title:'Second parent child'});
+  const firstRead=deferred<{threads:typeof first[]}>();
+  const [parent,setParent]=createSignal('first-parent');
+  const list=vi.fn<SideConversationAdapter['list']>(async parentID => parentID==='first-parent'?firstRead.promise:{threads:[second]});
+  const api:SideConversationAdapter={reading:reader,list,open:vi.fn(),start:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const root=document.createElement('div');document.body.append(root);
+  const host={...adapter(),sideConversations:api};
+  const dispose=render(()=>{
+    const panel=createFlowerSideConversations({parent,parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
+    panel.openList(root);return panel.body();
+  },root);
+  onTestFinished(()=>{dispose();root.remove();firstRead.resolve({threads:[first]});});
+  await expect.poll(()=>list.mock.calls.some(call=>call[0]==='first-parent')).toBe(true);
+  setParent('second-parent');
+  await expect.poll(()=>root.querySelector('.flower-side-row-title')?.textContent).toBe(second.title);
+  firstRead.resolve({threads:[first]}); await firstRead.promise;
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  expect(root.querySelector('.flower-side-row-title')?.textContent).toBe(second.title);
 });
 
 it('keeps the status card in the message viewport and opens private conversations from it', async () => {

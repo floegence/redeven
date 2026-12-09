@@ -41,6 +41,8 @@ type DraftPassage = SideSelection & Readonly<{ reuse?: boolean }>;
 type SideQuote = Extract<FlowerComposerDraftReference, {kind:'snapshot'}>;
 type SideDraft = { question: string; passages: readonly DraftPassage[]; quotes: readonly SideQuote[]; files: readonly File[]; scope?: FlowerAttachmentStagingScope; first?: FrozenSideTurn; next?: SideFollowUp; changed?: DraftPassage; busy?: boolean; deliveryError?: string };
 type Location = Readonly<{ parent: string; child: string | null }>;
+type SidePendingPresentation = Readonly<{ parent: string; child: string; title: string; host: FlowerSurfaceAdapter }>;
+type SideDeletionStatus = Readonly<{ parent: string; child: string; title: string; host: FlowerSurfaceAdapter; status: 'deleting' | 'unconfirmed' | 'not_deleted' | 'confirmed' | 'conflict' }>;
 
 export function createFlowerSideConversations(options: {
   parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
@@ -56,7 +58,10 @@ export function createFlowerSideConversations(options: {
   const [opened, setOpened] = createSignal(false);
   const destinations = new Map<string, Location>();
   const [rows, setRows] = createSignal<readonly FlowerThreadSnapshot[]>([]);
+  const [pendingPresentations, setPendingPresentations] = createSignal<readonly SidePendingPresentation[]>([]);
+  const [deletionStatuses, setDeletionStatuses] = createSignal<readonly SideDeletionStatus[]>([]);
   const [cursor, setCursor] = createSignal('');
+  const [listLoading, setListLoading] = createSignal(false);
   const [detail, setDetail] = createSignal<SideDetail>();
   const progress = createMemo(() => {
     const view = detail();
@@ -65,7 +70,14 @@ export function createFlowerSideConversations(options: {
   });
   const [revision, tick] = createSignal(0);
   const [reload, refresh] = createSignal(0);
-  const [listRevision, refreshList] = createSignal(0);
+  const [listRevision, setListRevision] = createSignal(0);
+  let listRead: AbortController | undefined;
+  let listGeneration = 0;
+  const refreshList = () => {
+    listGeneration += 1;
+    listRead?.abort();
+    setListRevision(value => value + 1);
+  };
   const [admitted, setAdmitted] = createSignal<readonly { key: string; text: string; files: readonly File[] }[]>([]);
   const images = createMemo(() => { options.adapter(); return createSubmittedImages(); });
   const rememberImages = (key: string, ids: readonly string[], files: readonly File[]) => {
@@ -127,9 +139,75 @@ export function createFlowerSideConversations(options: {
     if (!detail() && loading() && admitted().length) return 'syncing';
   };
   const changed = () => tick(n => n + 1);
-  const refreshAll = () => refresh(n => n + 1);
+  const refreshAll = () => { refreshList(); refresh(n => n + 1); };
   const clear = () => { setProblem(''); setDeletion(undefined); setIncoming(undefined); setMenu(undefined); setEditor(undefined); setAdmitted([]); };
   const current = (p: Location) => !disposed && options.parent() === p.parent && place() === p;
+  const sameDeleteTarget = (state: SideDeletionStatus, target: Pick<SideDeletionStatus, 'parent' | 'child' | 'host'>) =>
+    state.parent === target.parent && state.child === target.child && state.host === target.host;
+  const deletionStatusFor = (parent: string, child: string, host = options.adapter()) =>
+    deletionStatuses().find(state => state.parent === parent && state.child === child && state.host === host);
+  const setDeletionStatus = (target: Pick<SideDeletionStatus, 'parent' | 'child' | 'title' | 'host'>, status?: SideDeletionStatus['status']) => {
+    setDeletionStatuses(previous => {
+      const remaining = previous.filter(state => !sameDeleteTarget(state, target));
+      return status ? [...remaining, {...target, status}] : remaining;
+    });
+  };
+  const visiblePendingPresentations = () => pendingPresentations().filter(presentation =>
+    presentation.parent === options.parent() && presentation.host === options.adapter()
+      && !rows().some(row => row.thread_id === presentation.child));
+  const applySideList = (parent: string, host: FlowerSurfaceAdapter, page: {threads: readonly FlowerThreadSnapshot[]; next_cursor?: string}, source: 'refresh' | 'verification') => {
+    const listed = new Set(page.threads.map(row => row.thread_id));
+    const complete = !page.next_cursor;
+    setPendingPresentations(previous => previous.filter(presentation => presentation.host !== host || presentation.parent !== parent || !listed.has(presentation.child)));
+    let conflict = false;
+    let settledIssue = false;
+    const nextStatuses = deletionStatuses().flatMap(state => {
+      if (state.host !== host || state.parent !== parent) return [state];
+      const isListed = listed.has(state.child);
+      if (state.status === 'deleting') return [state];
+      if (state.status === 'confirmed') {
+        if (isListed) {
+          conflict = true;
+          return [{...state, status:'conflict' as const}];
+        }
+        if (!complete) return [state];
+        settledIssue = true;
+        return [];
+      }
+      if (state.status === 'conflict') {
+        if (isListed) { conflict = true; return [state]; }
+        if (!complete) return [state];
+        settledIssue = true;
+        return [];
+      }
+      if (state.status === 'unconfirmed') {
+        if (!isListed) {
+          if (!complete) return [state];
+          settledIssue = true;
+          return [];
+        }
+        if (source === 'refresh') {
+          settledIssue = true;
+          return [{...state, status:'not_deleted' as const}];
+        }
+        return [state];
+      }
+      if (!isListed) {
+        if (!complete) return [state];
+        settledIssue = true;
+        return [];
+      }
+      return [state];
+    });
+    setDeletionStatuses(nextStatuses);
+    const hidden = new Set(nextStatuses.filter(state => state.parent === parent && state.host === host
+      && (state.status === 'confirmed' || state.status === 'conflict')).map(state => state.child));
+    setRows(page.threads.filter(row => !hidden.has(row.thread_id)));
+    setCursor(page.next_cursor || '');
+    if (conflict && options.parent() === parent && options.adapter() === host) setProblem(copy().threadList.sideDeleteConflict);
+    else if (settledIssue && options.parent() === parent && options.adapter() === host
+      && [copy().threadList.sideDeleteConflict, copy().threadList.sideDeleteUnconfirmed].includes(problem())) setProblem('');
+  };
   const releaseSubmissionScope = async (sent: SideDraft, api: NonNullable<FlowerSurfaceAdapter['sideConversations']>) => {
     const scope = sent.scope;
     sent.scope = undefined;
@@ -137,6 +215,7 @@ export function createFlowerSideConversations(options: {
   };
   const navigate = (p: Location) => {
     clear(); setDetail(undefined); destinations.set(p.parent, p); setPlace(p); setOpened(true);
+    if (p.child === null) refreshList();
   };
   const openList = (el: HTMLElement) => { const parent = options.parent(); if (!parent) return; focusReturn = el; navigate({ parent, child: null }); };
   const openDraft = (selection?: SideSelection, el?: HTMLElement) => {
@@ -198,18 +277,21 @@ export function createFlowerSideConversations(options: {
     d.quotes = d.quotes.some(ref => ref.local_id === q.local_id) ? d.quotes.map(ref => ref.local_id === q.local_id ? q : ref) : [...d.quotes,q];
     setEditor(undefined); changed(); queueMicrotask(() => {if (current(edit.place)) textarea?.focus({preventScroll:true});});
   };
-  let listRead: AbortController | undefined;
   let hostOwner = options.adapter();
   let listParent: string | undefined;
   let listHost: FlowerSurfaceAdapter | undefined;
   createEffect(() => {
-    const parent = options.parent(), host = options.adapter(), adapter = host.sideConversations; reload(); listRevision();
+    const parent = options.parent(), host = options.adapter(), adapter = host.sideConversations; listRevision();
+    const generation = ++listGeneration;
     const ownerChanged = listParent !== parent || listHost !== host;
     listParent = parent; listHost = host;
     listRead?.abort(); const read = new AbortController(); listRead = read;
+    const ownsRead = () => !read.signal.aborted && listRead === read && listGeneration === generation
+      && options.parent() === parent && options.adapter() === host;
     const old = untrack(place);
     if (hostOwner !== host) {
       hostOwner = host;
+      setPendingPresentations([]); setDeletionStatuses([]);
       destinations.clear(); setOpened(false); drafts.clear(); submissions.clear(); coordinator.reset(); receipts = receiptScope(); clear(); setPlace(undefined); setDetail(undefined);
     } else if (untrack(opened) && old?.parent !== parent) {
       clear(); setDetail(undefined);
@@ -217,17 +299,25 @@ export function createFlowerSideConversations(options: {
     }
     if (ownerChanged) setRows([]);
     setCursor(''); setMoreBusy(false);
-    if (parent && adapter) void adapter.list(parent, '', read.signal).then(page => {
-      if (!read.signal.aborted) { setRows(page.threads); setCursor(page.next_cursor || ''); }
-    }).catch(e => { if (!read.signal.aborted && place()?.parent === parent) fail(e); });
+    if (parent && adapter) {
+      setListLoading(true);
+      void adapter.list(parent, '', read.signal).then(page => {
+        if (ownsRead()) applySideList(parent, host, page, 'refresh');
+      }).catch(e => { if (ownsRead() && place()?.parent === parent) fail(e); })
+        .finally(() => { if (ownsRead()) setListLoading(false); });
+    } else {
+      setListLoading(false);
+    }
     onCleanup(() => read.abort());
   });
   const more = async () => {
-    const controller = listRead, parent = options.parent(), after = cursor(), adapter = options.adapter().sideConversations;
+    const controller = listRead, generation = listGeneration, parent = options.parent(), host = options.adapter(), after = cursor(), adapter = host.sideConversations;
     if (!controller || !after || !adapter || moreBusy()) return;
     setMoreBusy(true);
     try { const page = await adapter.list(parent, after, controller.signal); if (!controller.signal.aborted) {
-      setRows(prev => [...new Map([...prev, ...page.threads].map(row => [row.thread_id, row])).values()]); setCursor(page.next_cursor || '');
+      if (controller !== listRead || generation !== listGeneration || options.parent() !== parent || options.adapter() !== host) return;
+      const known = new Map([...rows(), ...page.threads].map(row => [row.thread_id, row]));
+      applySideList(parent, host, {threads:[...known.values()], next_cursor:page.next_cursor}, 'refresh');
     }} catch(e) {if (!controller.signal.aborted) fail(e);} finally { if (!controller.signal.aborted) setMoreBusy(false); }
   };
   createEffect(() => {
@@ -342,6 +432,8 @@ export function createFlowerSideConversations(options: {
         const ack = await withFlowerRequestDeadline(() => api.start(p.parent, first, d.scope), copy().chat.sendUnknownDescription);
         if (submissions.get(draftKey(p)) !== d) return;
         submissions.delete(draftKey(p));
+        setPendingPresentations(previous => [...previous.filter(item => item.host !== host || item.parent !== p.parent || item.child !== ack.child_id),
+          {parent:p.parent, child:ack.child_id, title:first.question.trim() || copy().threadList.untitled, host}]);
         const dest = {parent:p.parent, child:ack.child_id};
         if (destinations.get(p.parent) === p) destinations.set(p.parent, dest);
         const destDraft = draftFor(dest);
@@ -370,7 +462,7 @@ export function createFlowerSideConversations(options: {
         }
       }
       await releaseSubmissionScope(d, api);
-      if (p.parent === options.parent() && options.adapter() === host) refreshList(n => n + 1);
+      if (p.parent === options.parent() && options.adapter() === host) refreshList();
     } catch (e) {
       if (submissions.get(key) !== d) return;
       if (dispatched && d.first && e && typeof e === 'object' && 'code' in e && 'status' in e) {
@@ -401,29 +493,66 @@ export function createFlowerSideConversations(options: {
   };
   const requestDelete = (child: string, title: string) => {
     const source = place(), host = options.adapter();
-    if (source && current(source) && host.canMutate !== false) setDeletion({source, child, title, host});
+    const status = source && deletionStatusFor(source.parent, child, host)?.status;
+    if (source && current(source) && host.canMutate !== false && status !== 'deleting' && status !== 'unconfirmed' && status !== 'confirmed' && status !== 'conflict') {
+      setDeletion({source, child, title, host});
+    }
+  };
+  const hasHTTPResponse = (error: unknown) => Boolean(error && typeof error === 'object' && 'status' in error
+    && typeof error.status === 'number' && Number.isSafeInteger(error.status) && error.status > 0);
+  const cleanupDeletedDraft = (target: Pick<SideDeletionStatus, 'parent' | 'child' | 'host'>) => {
+    const key = draftKey({parent:target.parent, child:target.child});
+    drafts.delete(key);
+    submissions.delete(key);
+    coordinator.open(key).clear();
+    if (destinations.get(target.parent)?.child === target.child) destinations.delete(target.parent);
+    setPendingPresentations(previous => previous.filter(item => item.parent !== target.parent || item.child !== target.child || item.host !== target.host));
+  };
+  const completeDeletion = (target: Pick<SideDeletionStatus, 'parent' | 'child' | 'title' | 'host'>) => {
+    cleanupDeletedDraft(target);
+    setDeletionStatus(target, 'confirmed');
+    if (target.parent !== options.parent()) return;
+    setRows(previous => previous.filter(row => row.thread_id !== target.child));
+    const displayed = place();
+    if (displayed?.parent === target.parent && displayed.child === target.child) navigate({parent:target.parent,child:null});
+    else refreshList();
   };
   const remove = async () => {
     const target = deletion();
     if (!target || !current(target.source) || target.host !== options.adapter()) return;
     const {host} = target, api = host.sideConversations, p = {parent: target.source.parent, child: target.child};
     if (!api || host.canMutate === false || draftFor(p).busy || submissions.get(draftKey(p))?.busy) return;
-    const d = draftFor(p); d.busy = true; changed(); setDeletion(undefined);
+    const d = draftFor(p), identity = {parent:p.parent, child:p.child, title:target.title, host};
+    d.busy = true; changed(); setProblem(''); setDeletionStatus(identity, 'deleting'); setDeletion(undefined);
     try {
       await api.remove(p.parent,p.child);
       if (disposed || host !== options.adapter() || drafts.get(draftKey(p)) !== d) return;
-      drafts.delete(draftKey(p));
-      submissions.delete(draftKey(p)); coordinator.open(draftKey(p)).clear();
-      if (destinations.get(p.parent)?.child === p.child) destinations.delete(p.parent);
-      if (p.parent !== options.parent()) return;
-      setRows(rows => rows.filter(row => row.thread_id !== p.child));
-      const displayed = place();
-      if (displayed?.parent === p.parent && displayed.child === p.child) navigate({parent:p.parent,child:null});
-      refreshList(n => n + 1);
+      completeDeletion(identity);
     } catch (error) {
-      if (current(target.source) && options.adapter() === host) fail(error);
+      if (disposed || host !== options.adapter()) return;
+      setDeletionStatus(identity, 'unconfirmed');
+      if (p.parent === options.parent()) setProblem(copy().threadList.sideDeleteUnconfirmed);
+      const generation = listGeneration;
+      try {
+        const page = await api.list(p.parent, '', new AbortController().signal);
+        if (disposed || host !== options.adapter() || p.parent !== options.parent() || generation !== listGeneration) return;
+        applySideList(p.parent, host, page, 'verification');
+        const targetListed = page.threads.some(row => row.thread_id === p.child);
+        if (!targetListed && !page.next_cursor) {
+          cleanupDeletedDraft(identity);
+          const displayed = place();
+          if (displayed?.parent === p.parent && displayed.child === p.child) navigate({parent:p.parent,child:null});
+        } else {
+          const rejected = targetListed && hasHTTPResponse(error);
+          setDeletionStatus(identity, rejected ? 'not_deleted' : 'unconfirmed');
+          setProblem(rejected && error instanceof Error ? error.message : copy().threadList.sideDeleteUnconfirmed);
+        }
+      } catch {
+        if (options.parent() === p.parent && options.adapter() === host) setProblem(copy().threadList.sideDeleteUnconfirmed);
+      }
     } finally {
       d.busy = false;
+      if (deletionStatusFor(p.parent, p.child, host)?.status === 'deleting') setDeletionStatus(identity);
       if (!disposed && options.adapter() === host) changed();
     }
   };
@@ -518,6 +647,13 @@ export function createFlowerSideConversations(options: {
         copyLabel={copy().chat.runErrorCopyDetails} copiedLabel={copy().chat.messageCopied} onCopyError={fail}/>}
     </FlowerReplyOutcome>;
   };
+  const sideDeletionMessage = (state: SideDeletionStatus, active = false) => {
+    if (state.status === 'deleting') return active ? copy().threadList.sideDeletingActive : copy().threadList.sideDeleting;
+    if (state.status === 'unconfirmed') return copy().threadList.sideDeleteUnconfirmed;
+    if (state.status === 'not_deleted') return copy().threadList.sideDeleteNotCompleted;
+    if (state.status === 'conflict') return copy().threadList.sideDeleteConflict;
+    return '';
+  };
   const body = () => <aside class="flower-side-conversation" data-flower-private-transcript="" aria-label={copy().threadList.sideChats} ref={el => {panel=el; queueMicrotask(()=> {if(panel===el && !el.contains(document.activeElement)) el.focus({preventScroll:true});});}} tabIndex={-1}>
     <FlowerSideResizeHandle label={copy().threadList.sideChats} />
     <header>
@@ -526,23 +662,55 @@ export function createFlowerSideConversations(options: {
       <Show when={place()?.child === null && (options.canCreate() || (options.adapter().canMutate !== false && submissions.get(draftKey({parent:options.parent(),child:''}))?.first))}>
         <button type="button" class="flower-side-new" onClick={() => openDraft()}><Plus class="h-3.5 w-3.5"/>{copy().threadList.newSideChat}</button>
       </Show>
-      <Show when={place()?.child && options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.deleteMenuAction} title={copy().threadList.deleteMenuAction} onClick={() => requestDelete(place()!.child!, detail()?.thread.title || copy().threadList.untitled)}><Trash class="h-4 w-4"/></button></Show>
+      <Show when={place()?.child && options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.deleteMenuAction} title={copy().threadList.deleteMenuAction}
+        disabled={['deleting','unconfirmed','confirmed','conflict'].includes(deletionStatusFor(place()!.parent, place()!.child!, options.adapter())?.status ?? '')}
+        aria-busy={deletionStatusFor(place()!.parent, place()!.child!, options.adapter())?.status === 'deleting'}
+        onClick={() => requestDelete(place()!.child!, detail()?.thread.title || copy().threadList.untitled)}><Trash class="h-4 w-4"/></button></Show>
       <button type="button" class="flower-header-icon-button flower-side-close" aria-label={copy().computer.close} title={copy().computer.close} onClick={close}><X class="h-4 w-4"/></button>
     </header>
     <Show when={problem()}><FlowerInlineFailure class="flower-side-failure" label={problem()!} detailsLabel={copy().chat.runErrorDetails} hasDetails={false}
       action={<FlowerFailureRetry onClick={() => {setProblem('');refreshAll();}}>{copy().threadList.refreshLabel}</FlowerFailureRetry>}>{problem()}</FlowerInlineFailure></Show>
+    <Show when={place()?.child ? deletionStatusFor(place()!.parent, place()!.child!, options.adapter()) : undefined}>{state => <div class="flower-side-delete-progress"
+      role={state().status === 'unconfirmed' ? 'alert' : 'status'} aria-live="polite" aria-busy={state().status === 'deleting'}>
+      {sideDeletionMessage(state(), detail()?.thread.status === 'running')}
+      <Show when={state().status === 'unconfirmed'}><Button size="sm" variant="ghost" onClick={() => {setProblem('');refreshAll();}}>{copy().threadList.refreshLabel}</Button></Show>
+    </div>}</Show>
     <Show when={place() && place()!.child !== null} fallback={<div class="flower-side-list">
-      <ul aria-label={copy().threadList.sideChats}><For each={rows()}>{row => <li>
-        <button type="button" class="flower-side-row" onClick={() => navigate({parent:options.parent(),child:row.thread_id})}>
+      <Show when={listLoading() && rows().length > 0}><div class="flower-side-list-status" role="status" aria-live="polite">{copy().threadList.sideSyncing}</div></Show>
+      <Show when={visiblePendingPresentations().length > 0}><div class="flower-side-sync-note" role="status" aria-live="polite">
+        <span>{copy().threadList.sideCreatedSyncing}</span>
+        <Button size="sm" variant="ghost" onClick={() => {setProblem('');refreshList();}}>{copy().threadList.refreshLabel}</Button>
+      </div></Show>
+      <Show when={listLoading() && rows().length === 0 && visiblePendingPresentations().length === 0}><div class="flower-side-empty" role="status">{copy().chat.history.loading}</div></Show>
+      <Show when={!listLoading() && rows().length === 0 && visiblePendingPresentations().length === 0}><div class="flower-side-empty">{copy().threadList.sideEmpty}</div></Show>
+      <ul aria-label={copy().threadList.sideChats}>
+        <For each={visiblePendingPresentations()}>{presentation => <li data-side-sync-pending="">
+          <button type="button" class="flower-side-row" onClick={() => navigate({parent:presentation.parent,child:presentation.child})}>
+            <span class="flower-side-row-title" title={presentation.title}>{presentation.title}</span>
+            <span class="flower-side-row-meta"><span class="flower-side-status" data-status="syncing">{copy().threadList.sideSyncing}</span></span>
+          </button>
+        </li>}</For>
+        <For each={rows()}>{row => {
+          const state = () => deletionStatusFor(options.parent(), row.thread_id, options.adapter());
+          const busy = () => state()?.status === 'deleting';
+          const message = () => state() && sideDeletionMessage(state()!, row.status === 'running');
+          const deleteDisabled = () => busy() || state()?.status === 'unconfirmed' || state()?.status === 'confirmed' || state()?.status === 'conflict';
+          return <li aria-busy={busy()}>
+        <button type="button" class="flower-side-row" disabled={busy()} onClick={() => navigate({parent:options.parent(),child:row.thread_id})}>
           <span class="flower-side-row-title" title={row.title}>{row.title || copy().threadList.untitled}</span>
           <span class="flower-side-row-meta">
             <span class="flower-side-status" data-status={row.status}>{copy().threadList.statuses[row.status]}</span>
+            <Show when={message()}>{text => <span class="flower-side-delete-state" role={state()?.status === 'unconfirmed' ? 'alert' : 'status'} aria-live="polite">{text()}</span>}</Show>
             <Show when={flowerInteractionTime(row)}>{stamp => <time dateTime={new Date(stamp()).toISOString()}>{fmtFlowerShortTime(stamp(), copy().threadList)}</time>}</Show>
           </span>
         </button>
-        <Show when={options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button flower-side-delete" aria-label={copy().threadList.deleteMenuAction} aria-description={row.title || copy().threadList.untitled}
-          title={copy().threadList.deleteMenuAction} onClick={() => requestDelete(row.thread_id, row.title || copy().threadList.untitled)}><Trash class="h-3.5 w-3.5"/></button></Show>
-      </li>}</For></ul>
+        <Show when={state()?.status === 'unconfirmed'}><Button class="flower-side-delete-refresh" size="sm" variant="ghost" onClick={() => {setProblem('');refreshAll();}}>{copy().threadList.refreshLabel}</Button></Show>
+        <Show when={options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button flower-side-delete" aria-label={copy().threadList.deleteMenuAction} aria-description={[row.title || copy().threadList.untitled, message()].filter(Boolean).join('. ')}
+          title={copy().threadList.deleteMenuAction} disabled={deleteDisabled()} aria-busy={busy()}
+          onClick={() => requestDelete(row.thread_id, row.title || copy().threadList.untitled)}><Trash class="h-3.5 w-3.5"/></button></Show>
+      </li>;
+        }}</For>
+      </ul>
       <Show when={cursor()}><Button size="sm" variant="ghost" disabled={moreBusy()} onClick={() => void more()}>{copy().threadList.sideMore}</Button></Show>
     </div>}>
       <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>

@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-09: Document side-list refresh ownership, receipt-backed pending presentation and deletion outcome reconciliation.
+
 - 2026-12-09: Document hidden Flower transcript reasoning and unchanged canonical context.
 - 2026-12-09: Document immediate Flower composer handoff after structured answers.
 

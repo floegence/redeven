@@ -3,7 +3,7 @@ type: AI Persistence Contract
 title: Flower thread Fork and deletion coordination
 tags: [ai, threads, persistence, floret]
 lifecycle: contract
-reviewed_at: "2026-12-08"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -33,11 +33,15 @@ RPC: scoped list/bounded open need Read. Start/send/stop/delete need full access
 
 `GET threads/{parent}/side/{child}/stream` checks membership under family lock. Return child summary and viewer watermark. Bind `reading_tail` to observer revision. Reauthorize page/locate/details/body and activity structure/value/field reads against the same parent and child. Published tool details pin the reading generation and row revision. Controls require live writes. Parent lease bounds observation. Removal retires observer and queue. Reauthorize on reconnect. Desktop binds environment/start time.
 
+The side list is a view of the authorized server membership, not a durable client cache. Refresh its first page when the list opens or is revisited, after an acknowledged first send, and after a delete result. Scope each read to its parent, host and latest request generation; discard late responses and keep the existing rows visible when refresh fails. A successful first-send receipt may produce one short-lived pending row keyed by its exact child ID while the list catches up. Replace it only when the authorized list returns that child. Never persist the presentation or retry the first send to make the row appear.
+
 The private reply details dialog reads its retained failure through scoped `turn-error`. Full-access `POST retry` pins the failed turn and run. `POST resume` requires the same membership and full access. The composer supplies the observed child’s turn, run and settings revision to ordinary execution recovery. An uncertain send retries its frozen receipt.
 
 ## Deletion
 
-Check endpoint settings. Force reserves the fork gate immediately. Floret Delete fences/cancels/joins execution without a preliminary Stop. Drain file users before cleanup. Side members bar forced and ordinary legacy delete. Full-access `threads/{parent}/side/deletion` reviews count and digest of generation, principal, parent and sorted IDs including attributable unpublished forks. Recheck under lock. Reconfirm changed sets. Delete children first. On failure retain parent and review remainder. Single-child delete preserves siblings. Confirm `force=true`, evict on HTTP success. No async operation ID/progress.
+Check endpoint settings. Force reserves the fork gate immediately. Floret Delete fences/cancels/joins execution without a preliminary Stop. Drain file users before cleanup. Side members bar forced and ordinary legacy delete. Full-access `threads/{parent}/side/deletion` reviews count and digest of generation, principal, parent and sorted IDs including attributable unpublished forks. Recheck under lock. Reconfirm changed sets. Delete children first. On failure retain parent and review remainder. Single-child delete preserves siblings. Confirm `force=true`, evict on HTTP success. The synchronous DELETE has no server operation ID/progress contract; the UI presents the exact target as deleting while that request is pending, including the wait to stop a running child, without blocking sibling access.
+
+After HTTP success, remove only the target child from the current view and temporarily suppress that ID from stale list snapshots until a canonical page confirms its absence. If a fresh page still contains a confirmed deletion, keep it out of the list and expose a synchronization conflict with explicit refresh. If DELETE or its transport result is uncertain, read the authorized list from its first page. Absence is conclusive only when the page has no continuation cursor; otherwise the result stays unconfirmed until explicit refresh or pagination reaches the target or the end. A present target or read failure remains unconfirmed and requires an explicit user decision before another delete attempt. Never replay DELETE automatically.
 
 # Boundaries
 
@@ -50,3 +54,5 @@ No saga, turn/run map, saved Fork result, canonical title or Agent snapshot. Ado
 - `redeven:internal/ai/threadstore/side_threads_test.go`
 - `redeven:internal/ai/side_thread_recovery_test.go`
 - `redeven:internal/codeapp/appserver/side_turn_test.go`
+- `redeven:internal/flower_ui/src/FlowerSideConversations.tsx`
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSideConversations.passages.browser.test.tsx`

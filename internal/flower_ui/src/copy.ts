@@ -123,6 +123,14 @@ export type FlowerThreadListCopy = Readonly<{
   sideKeep: string;
   sideFilesRejected: string;
   sideMore: string;
+  sideSyncing: string;
+  sideCreatedSyncing: string;
+  sideDeleting: string;
+  sideDeletingActive: string;
+  sideDeleteUnconfirmed: string;
+  sideDeleteNotCompleted: string;
+  sideDeleteConflict: string;
+  sideEmpty: string;
   quotedText: string;
   comment: string;
   addToDraft: string;
@@ -1641,6 +1649,14 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     sideKeep: 'Keep the saved passage',
     sideFilesRejected: 'Message not sent. Your draft is still editable. Check the parent’s working files, then send again.',
     sideMore: 'More conversations',
+    sideSyncing: 'Syncing…',
+    sideCreatedSyncing: 'Created, but the conversation list has not synchronized yet.',
+    sideDeleting: 'Deleting…',
+    sideDeletingActive: 'Stopping the running conversation and deleting it…',
+    sideDeleteUnconfirmed: 'The deletion result could not be confirmed. Refresh the list before deciding whether to try again.',
+    sideDeleteNotCompleted: 'The conversation is still listed. Review its status before retrying deletion.',
+    sideDeleteConflict: 'Deletion was confirmed, but the conversation still appears in the refreshed list. Refresh again to check synchronization.',
+    sideEmpty: 'No side conversations yet.',
     quotedText: 'Quoted passage',
     comment: 'Your comment',
     addToDraft: 'Add to draft',
