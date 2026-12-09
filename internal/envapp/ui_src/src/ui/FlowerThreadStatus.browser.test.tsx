@@ -30,7 +30,7 @@ it('keeps all terminal surfaces dark and shell tokens legible in light and dark 
   try {
     await userEvent.click(page.getByRole('button', { name: /pnpm --dir/ }));
     const panel = page.getByRole('dialog').element().querySelector('.flower-command-window')!;
-    const elements = ['[data-floe-floating-window-titlebar]', '.flower-command-input', '.flower-command-console', '.flower-command-toolbar'].map(selector => panel.querySelector(selector)!);
+    const elements = ['[data-floe-floating-window-titlebar]', '.flower-command-input', '.flower-command-console'].map(selector => panel.querySelector(selector)!);
     for (const mode of ['light', 'dark']) {
       root.classList.toggle('dark', mode === 'dark');
       root.dataset.floeShellTheme = `classic-${mode}`;
@@ -39,6 +39,10 @@ it('keeps all terminal surfaces dark and shell tokens legible in light and dark 
         expect(luminance(style.backgroundColor), element.className).toBeLessThan(.06);
         expect((luminance(style.color) + .05) / (luminance(style.backgroundColor) + .05)).toBeGreaterThanOrEqual(4.5);
       }
+      const statusText = getComputedStyle(elements[0]!.querySelector('[role="status"]')!).color;
+      const stopColor = getComputedStyle(elements[0]!.querySelector('.flower-command-stop')!).color;
+      expect(statusText).not.toBe(stopColor);
+      expect((luminance(statusText) + .05) / (luminance(getComputedStyle(elements[0]!).backgroundColor) + .05)).toBeGreaterThanOrEqual(4.5);
       const commandLuminance = luminance(getComputedStyle(elements[1]!).backgroundColor);
       const colors = ['command', 'flag', 'string', 'operator', 'variable'].map(kind => getComputedStyle(panel.querySelector(`.flower-activity-terminal-command-token-${kind}`)!).color);
       expect(new Set(colors).size).toBe(colors.length);
@@ -83,7 +87,19 @@ it('wraps the command preview and shows selectable, copyable source independentl
       expect(lastLine.bottom).toBeLessThanOrEqual(reader.getBoundingClientRect().bottom + 1);
       expect(lastLine.right).toBeLessThanOrEqual(reader.getBoundingClientRect().right + 1);
       await expect.element(terminal.getByRole('region', { name: copy.chat.terminalOutputLabel })).toHaveTextContent('transforming modules…');
-      await expect.element(terminal.getByRole('button', { name: copy.chat.toolActivityTerminateCommand })).toBeVisible();
+      const header = terminal.element().querySelector('[data-floe-floating-window-titlebar]')!;
+      const stop = terminal.getByRole('button', { name: copy.chat.toolActivityTerminateCommand }).element();
+      expect(header.contains(stop)).toBe(true);
+      expect(header.querySelector('[role="status"]')?.textContent).toBe(copy.chat.toolStatuses.running);
+      expect(stop.textContent?.trim()).toBe('');
+      expect(stop.querySelector('svg')).toBeTruthy();
+      const swatch = document.createElement('canvas').getContext('2d')!;
+      swatch.fillStyle = getComputedStyle(stop).color;
+      swatch.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = swatch.getImageData(0, 0, 1, 1).data;
+      expect(red).toBeGreaterThan(Math.max(green, blue) + 50);
+      expect(stop.getBoundingClientRect().right).toBeLessThanOrEqual(terminal.getByRole('button', { name: copy.computer.close }).element().getBoundingClientRect().left);
+      expect(terminal.getByRole('region').element().getBoundingClientRect().bottom).toBeCloseTo(terminal.element().querySelector('[data-floe-floating-window-content]')!.getBoundingClientRect().bottom, 0);
       reader.scrollTop = 0;
       await page.screenshot({ element: terminal.element(), path: `__screenshots__/thread-status/full-command-${width}.png` });
       await userEvent.click(terminal.getByRole('button', { name: copy.chat.copyCommand }));
@@ -264,7 +280,7 @@ it('keeps yielded commands visible after reply and binds details and stop to the
   let commands: FlowerRunningCommand[] = [{ command: 'pnpm dev', run_id: 'prior-run', process_id: 'pty-1', started_at_ms: Date.now()-6000, latest_seq: 1 }];
   const listRunningCommands = vi.fn(async (id: string) => id === 'first' ? commands : []);
   const stopRunningCommand = vi.fn(async () => { commands = []; });
-  const readTerminalProcess = vi.fn(async () => ({ process_id:'pty-1', status:'running', output:'ready on port 5173', first_seq:1, last_seq:1, latest_seq:1, has_more:false }));
+  const readTerminalProcess = vi.fn(async () => ({ process_id:'pty-1', status:commands.length ? 'running' : 'exited', exit_code: commands.length ? undefined : 143, output:'ready on port 5173', first_seq:1, last_seq:1, latest_seq:1, has_more:false }));
   const loadHistoryPage = vi.fn(async (id: string): Promise<FlowerHistoryPage> => ({thread_id:id, leaf_id:'leaf', has_before:false, has_after:false, items:[{id:'msg',kind:'user',ordinal:1,references:[{reference_id:'ref',kind:'text',label:id+'-notes',text:'retained excerpt'}]}]}));
   const surface = {...adapter(true), listRunningCommands, stopRunningCommand, readTerminalProcess, loadHistoryPage};
   const dispose = render(() => <Show when={thread()} keyed>{id => <FlowerThreadStatusCard thread={id} adapter={surface} copy={copy} writable busy={false}/>}</Show>,host);
@@ -296,11 +312,17 @@ it('keeps yielded commands visible after reply and binds details and stop to the
     expect(readTerminalProcess).toHaveBeenCalledWith({thread_id:'first',run_id:'prior-run',process_id:'pty-1',after_seq:0},expect.any(AbortSignal));
     const stop = terminal.getByRole('button', { name: copy.chat.toolActivityTerminateCommand, exact: true });
     await userEvent.click(stop);
+    await expect.element(terminal.getByText(copy.threadStatus.confirm)).toBeVisible();
     await userEvent.click(page.getByRole('button',{name:'Cancel',exact:true}));
     expect(stopRunningCommand).not.toHaveBeenCalled();
-    await userEvent.click(stop); await userEvent.click(stop);
+    expect(document.activeElement).toBe(stop.element());
+    await userEvent.keyboard('{Enter}');
+    await expect.element(terminal.getByRole('button', { name: copy.taskFiles.cancel })).toHaveFocus();
+    await userEvent.keyboard('{Tab}{Enter}');
     expect(stopRunningCommand).toHaveBeenCalledExactlyOnceWith('first','prior-run','pty-1');
     await expect.element(command).not.toBeInTheDocument();
+    await expect.element(terminal.getByText(copy.chat.terminalExitCodeLabel(143))).toBeVisible();
+    expect(stop.query()).toBeNull();
     await expect.element(terminal.getByText('ready on port 5173')).toBeVisible();
     setThread('second');
     await expect.element(terminal).not.toBeInTheDocument();

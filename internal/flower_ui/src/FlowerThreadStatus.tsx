@@ -69,6 +69,9 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
   const [readFailed, setReadFailed] = createSignal(false);
   const [attempt, setAttempt] = createSignal(0);
   const [confirm, setConfirm] = createSignal(false);
+  const confirmationID = createUniqueId();
+  let stopTrigger: HTMLButtonElement | undefined;
+  let cancelButton: HTMLButtonElement | undefined;
   const [stopping, setStopping] = createSignal(false);
   const [unknown, setUnknown] = createSignal(false);
   const [fullCommand, setFullCommand] = createSignal(props.command.command_complete ? props.command.command : undefined);
@@ -123,17 +126,43 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
     void readOutput().catch(() => { if (!controller.signal.aborted) setReadFailed(true); });
     onCleanup(() => controller.abort());
   });
+  const canStop = () => Boolean(props.live && props.writable && props.adapter.stopRunningCommand && exitCode() === undefined);
+  const status = createMemo(() => {
+    const code = exitCode();
+    if (code !== undefined) return { label: props.copy.chat.terminalExitCodeLabel(code) };
+    if (unknown()) return { label: props.copy.threadStatus.unconfirmed };
+    if (readFailed() || !props.adapter.readTerminalProcess || !props.live) return { label: props.copy.chat.toolStatuses.unknown };
+    if (stopping()) return { label: props.copy.chat.stopping };
+    return { label: props.copy.chat.toolStatuses.running, running: true };
+  });
+  const cancelStop = () => { setConfirm(false); stopTrigger?.focus({ preventScroll: true }); };
+  const toggleConfirmation = () => {
+    setConfirm(value => !value);
+    if (confirm()) queueMicrotask(() => cancelButton?.focus({ preventScroll: true }));
+  };
   const stop = async () => {
-    if (!props.live || !props.writable || !props.adapter.stopRunningCommand || stopping() || unknown()) return;
+    if (!confirm() || !canStop() || !props.adapter.stopRunningCommand || stopping() || unknown()) return;
     setStopping(true); setConfirm(false);
     try { await props.adapter.stopRunningCommand(props.thread, props.command.run_id, props.command.process_id); }
     catch { if (!disposed) { setUnknown(true); setStopping(false); } }
     finally { if (!disposed) props.refresh(); }
   };
-  return <FloatingWindow open={props.open} onOpenChange={open => { if (!open) props.close(); }} title={props.copy.chat.toolApprovalCommand}
+  return <FloatingWindow open={props.open} onOpenChange={open => { if (!open) { setConfirm(false); props.close(); } }} title={props.copy.chat.toolApprovalCommand}
     titleIcon={<Terminal/>} class="flower-command-window" defaultSize={{ width: 680, height: 400 }} minSize={{ width: 260, height: 240 }}
     compactBelow={480} viewportInsets={{ top: 12, right: 12, bottom: 12, left: 12 }}
+    headerActions={<div class="flower-command-header-actions">
+      <span role="status" class="flower-command-status" title={status().label} data-running={status().running}>{status().label}</span>
+      <Show when={canStop()}><button ref={stopTrigger} type="button" class="flower-command-stop" title={props.copy.chat.toolActivityTerminateCommand}
+        aria-label={props.copy.chat.toolActivityTerminateCommand} aria-expanded={confirm()} aria-controls={confirm() ? confirmationID : undefined}
+        disabled={stopping() || unknown()} onClick={toggleConfirmation}><FlowerStopIcon/></button></Show>
+    </div>}
     labels={{ close: props.copy.computer.close, maximize: props.copy.chat.computerStageMaximize, restore: props.copy.chat.computerStageRestoreSize }}>
+    <StatusDisclosure open={confirm() && canStop()}><div class="flower-command-confirm" role="group" aria-label={props.copy.threadStatus.confirm} id={confirmationID}>
+      <span>{props.copy.threadStatus.confirm}</span>
+      <button type="button" class="flower-command-cancel" ref={cancelButton}
+        onClick={cancelStop}>{props.copy.taskFiles.cancel}</button>
+      <button type="button" class="flower-command-stop" aria-label={props.copy.chat.stop} title={props.copy.chat.stop} onClick={() => void stop()}><Check/></button>
+    </div></StatusDisclosure>
     <div class="flower-command-input">
       <span class="flower-command-prompt" aria-hidden="true">$</span>
       <pre tabindex="0" role="group" aria-label={props.copy.chat.toolApprovalCommand} dir="ltr">
@@ -147,6 +176,9 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
       {copyState() === 'failed' ? props.copy.chat.toolActivity.copyFailed : missingCommand() || readFailed() || !props.adapter.readTerminalProcess ? props.copy.chat.toolActivity.previewFailed : props.copy.chat.toolActivity.previewLoading}
       <Show when={missingCommand() && !readFailed()}><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{props.copy.chat.toolActivity.previewRetry}</Button></Show>
     </div></Show>
+    <Show when={readFailed() || !props.adapter.readTerminalProcess}><div class="flower-command-notice" role="status">{props.copy.chat.terminalObservationUnavailable}
+      <Show when={readFailed()}><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{props.copy.chat.toolActivity.outputReload}</Button></Show>
+    </div></Show>
     <div class="flower-command-console" ref={node => {
       viewport.bind(node);
       queueMicrotask(() => { if (node.isConnected && props.open) node.focus({ preventScroll: true }); });
@@ -154,19 +186,6 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
       <Show when={partial()}><p>{props.copy.chat.terminalPartialOutput}</p></Show>
       <pre ref={viewport.bindOutput}/>
       <Show when={!hasOutput() && !readFailed() && props.adapter.readTerminalProcess}><p>{props.live ? props.copy.chat.terminalWaitingOutput : props.copy.chat.terminalNoOutput}</p></Show>
-    </div>
-    <div class="flower-command-toolbar">
-      <Show when={unknown() || readFailed() || !props.adapter.readTerminalProcess} fallback={
-        <span data-running={exitCode() === undefined && !!props.live}>{exitCode() !== undefined ? props.copy.chat.terminalExitCodeLabel(exitCode()!) : props.live ? props.copy.chat.toolStatuses.running : ''}</span>
-      }><span role="status">{unknown() ? props.copy.threadStatus.unconfirmed : props.copy.chat.terminalObservationUnavailable}</span></Show>
-      <Show when={readFailed()}><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{props.copy.chat.toolActivity.outputReload}</Button></Show>
-      <Show when={props.live && props.writable && props.adapter.stopRunningCommand}>
-        <Show when={confirm()}><span>{props.copy.threadStatus.confirm}</span><Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>{props.copy.taskFiles.cancel}</Button></Show>
-        <Button size="sm" variant={confirm() ? 'destructive' : 'ghost-destructive'} loading={stopping()} disabled={stopping() || unknown()}
-          onClick={() => confirm() ? void stop() : setConfirm(true)}>
-          <FlowerStopIcon class="size-3.5"/>{props.copy.chat.toolActivityTerminateCommand}
-        </Button>
-      </Show>
     </div>
   </FloatingWindow>;
 }
