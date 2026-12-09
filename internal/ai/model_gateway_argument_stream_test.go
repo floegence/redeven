@@ -12,7 +12,7 @@ import (
 func TestProviderArgumentFragmentsPreserveBytesAndLateIdentity(t *testing.T) {
 	const first = `{"content":"中文\n`
 	const last = `\ud83d\ude00"}`
-	for _, providerType := range []string{"openai", "google", "moonshot", "anthropic", "deepseek"} {
+	for _, providerType := range []string{"openai", "moonshot", "anthropic", "deepseek"} {
 		t.Run(providerType, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "text/event-stream")
@@ -25,7 +25,7 @@ func TestProviderArgumentFragmentsPreserveBytesAndLateIdentity(t *testing.T) {
 					w.(http.Flusher).Flush()
 				}
 				switch providerType {
-				case "google", "moonshot":
+				case "moonshot":
 					chunk := func(call map[string]any, finish any) {
 						emit(map[string]any{"id": "response", "object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{call}}, "finish_reason": finish}}})
 					}
@@ -58,7 +58,7 @@ func TestProviderArgumentFragmentsPreserveBytesAndLateIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			model := map[string]string{"openai": "gpt-5-mini", "google": "gemini-3.8-flash", "moonshot": "kimi-k2.6", "anthropic": "claude-sonnet-4-6", "deepseek": "deepseek-v4-flash"}[providerType]
+			model := map[string]string{"openai": "gpt-5-mini", "moonshot": "kimi-k2.6", "anthropic": "claude-sonnet-4-6", "deepseek": "deepseek-v4-flash"}[providerType]
 			var arguments strings.Builder
 			var fragments []string
 			ends := 0

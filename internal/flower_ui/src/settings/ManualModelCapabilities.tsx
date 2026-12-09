@@ -4,7 +4,7 @@ import type { ModelCatalogCopy } from './modelCatalogCopy';
 
 const reasoningShapes: Partial<Record<FlowerProviderType, string>> = {
   openai: 'openai_responses_reasoning_effort', openai_compatible: 'openai_chat_reasoning_effort',
-  anthropic: 'anthropic_thinking_budget_tokens', google: 'gemini_openai_thinking_budget',
+  anthropic: 'anthropic_thinking_budget_tokens', google: 'google_interactions_thinking_level',
   moonshot: 'kimi_thinking_type', chatglm: 'glm_thinking_type', qwen: 'qwen_enable_thinking',
   deepseek: 'deepseek_responses_reasoning_effort', xai: 'openai_chat_reasoning_effort', groq: 'openai_chat_reasoning_effort',
   openrouter: 'openrouter_reasoning_metadata',
@@ -13,13 +13,12 @@ const reasoningShapes: Partial<Record<FlowerProviderType, string>> = {
 export function manualReasoningCapability(type: FlowerProviderType, baseURL: string, enabled: boolean): FlowerReasoningCapability {
   const shape = enabled ? reasoningShapes[type] : undefined;
   if (!shape) return {};
-  const effort = shape.includes('effort') || shape === 'openrouter_reasoning_metadata';
+  const effort = shape.includes('effort') || shape === 'google_interactions_thinking_level' || shape === 'openrouter_reasoning_metadata';
   return {
     kind: effort ? 'effort' : 'toggle', wire_shape: shape,
     supported_levels: effort ? ['low', 'medium', 'high'] : ['on'],
     disable_supported: !effort,
     ...(shape === 'anthropic_thinking_budget_tokens' ? { kind: 'budget', budget_shape: shape, min_budget_tokens: 1024 } : {}),
-    ...(shape === 'gemini_openai_thinking_budget' ? { kind: 'budget', budget_shape: 'gemini_thinking_budget' } : {}),
     ...(shape === 'qwen_enable_thinking' ? { budget_shape: 'qwen_thinking_budget' } : {}),
     source_urls: [baseURL], source_checked_at: new Date().toISOString().slice(0, 10), fixture: 'manual_provider_capability',
   };

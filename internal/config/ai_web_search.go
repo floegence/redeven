@@ -250,6 +250,8 @@ func ResolveAIWebSearch(provider AIProvider, modelName string, braveKeyConfigure
 // select tools. Titles and continuation must not switch protocol implicitly.
 func AIProviderProtocol(providerType, searchMode string) string {
 	switch strings.ToLower(strings.TrimSpace(providerType)) {
+	case "google":
+		return "google-interactions-v1"
 	case "deepseek":
 		return "deepseek-responses-v1"
 	case "anthropic":
@@ -264,4 +266,16 @@ func AIProviderProtocol(providerType, searchMode string) string {
 		}
 	}
 	return "openai-chat-completions"
+}
+
+func GoogleProviderBaseURL(raw string) string {
+	baseURL := strings.TrimSpace(raw)
+	switch strings.TrimRight(baseURL, "/") {
+	case "":
+		return "https://generativelanguage.googleapis.com/v1beta"
+	case "https://generativelanguage.googleapis.com/v1beta/openai":
+		return "https://generativelanguage.googleapis.com/v1beta"
+	default:
+		return strings.TrimRight(baseURL, "/")
+	}
 }

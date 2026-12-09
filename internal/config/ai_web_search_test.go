@@ -119,3 +119,23 @@ func TestDeepSeekFetchProfileRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestGoogleProtocolAndBaseURLUseNativeInteractions(t *testing.T) {
+	if got := AIProviderProtocol(" Google ", ""); got != "google-interactions-v1" {
+		t.Fatalf("Google protocol=%q", got)
+	}
+	for _, test := range []struct {
+		input, want string
+	}{
+		{"", "https://generativelanguage.googleapis.com/v1beta"},
+		{"https://generativelanguage.googleapis.com/v1beta/openai", "https://generativelanguage.googleapis.com/v1beta"},
+		{"https://generativelanguage.googleapis.com/v1beta/openai/", "https://generativelanguage.googleapis.com/v1beta"},
+		{"https://generativelanguage.googleapis.com/v1beta", "https://generativelanguage.googleapis.com/v1beta"},
+		{"https://proxy.example/openai", "https://proxy.example/openai"},
+		{"https://proxy.example/openai/", "https://proxy.example/openai"},
+	} {
+		if got := GoogleProviderBaseURL(test.input); got != test.want {
+			t.Errorf("GoogleProviderBaseURL(%q)=%q, want %q", test.input, got, test.want)
+		}
+	}
+}

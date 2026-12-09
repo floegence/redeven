@@ -84,7 +84,7 @@ type openAIProvider struct {
 	strictToolSchema      bool
 	responsesContinuation bool
 	forceChat             bool
-	gemini                bool
+	googleInteractions    *googleInteractionsGatewayConfig
 	parallelTools         parallelToolCallsWireMode
 	chatGPT               bool
 	chatGPTToken          func(context.Context) (string, error)
@@ -136,6 +136,9 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 
 	if p == nil {
 		return nil, errors.New("nil provider")
+	}
+	if p.googleInteractions != nil {
+		return p.prepareGoogleInteractionsTurn(ctx, req)
 	}
 	if strings.TrimSpace(req.Model) == "" {
 		return nil, errors.New("missing model")
@@ -782,7 +785,7 @@ func (p *openAIProvider) prepareChatTurn(ctx context.Context, req ModelGatewayRe
 	if p == nil {
 		return nil, errors.New("nil provider")
 	}
-	if !p.gemini && req.PreviousState != nil {
+	if req.PreviousState != nil {
 		return nil, errors.New("OpenAI Chat does not support opaque continuation state")
 	}
 	if strings.TrimSpace(req.Model) == "" {
@@ -802,13 +805,6 @@ func (p *openAIProvider) prepareChatTurn(ctx context.Context, req ModelGatewayRe
 		messages = append(messages, openai.UserMessage("Continue."))
 	}
 
-	signatures := map[string]geminiToolSignature{}
-	if p.gemini {
-		messages, signatures, err = restoreGeminiSignatures(req, messages)
-		if err != nil {
-			return nil, err
-		}
-	}
 	params := openai.ChatCompletionNewParams{
 		Model:         oshared.ChatModel(strings.TrimSpace(req.Model)),
 		Messages:      messages,
@@ -848,11 +844,11 @@ func (p *openAIProvider) prepareChatTurn(ctx context.Context, req ModelGatewayRe
 
 	model := req.Model
 	return newPreparedModelWire(p.providerType, model, flprovider.RequestFormatOpenAIChat, params, req, aliases, func(ctx context.Context, attempt ModelGatewayRequest, payload []byte, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
-		return p.streamPreparedChatTurn(ctx, model, capability, aliases, signatures, payload, onEvent)
+		return p.streamPreparedChatTurn(ctx, capability, aliases, payload, onEvent)
 	})
 }
 
-func (p *openAIProvider) streamPreparedChatTurn(ctx context.Context, model string, capability config.AIReasoningCapability, aliases providerToolContract, signatures map[string]geminiToolSignature, payload []byte, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
+func (p *openAIProvider) streamPreparedChatTurn(ctx context.Context, capability config.AIReasoningCapability, aliases providerToolContract, payload []byte, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
 	var httpResponse *http.Response
 	stream := p.client.Chat.Completions.NewStreaming(ctx, openai.ChatCompletionNewParams{}, ooption.WithRequestBody("application/json", payload), ooption.WithResponseInto(&httpResponse), ooption.WithMiddleware(func(r *http.Request, next ooption.MiddlewareNext) (*http.Response, error) {
 		res, err := next(r)
@@ -867,15 +863,14 @@ func (p *openAIProvider) streamPreparedChatTurn(ctx context.Context, model strin
 		RawProviderDiag: map[string]any{},
 	}
 	type partialCall struct {
-		Index     int64
-		CallID    string
-		Name      string
-		Started   bool
-		Ended     bool
-		Signature string
-		ArgsRaw   strings.Builder
-		ArgsSent  int
-		Args      map[string]any
+		Index    int64
+		CallID   string
+		Name     string
+		Started  bool
+		Ended    bool
+		ArgsRaw  strings.Builder
+		ArgsSent int
+		Args     map[string]any
 	}
 	partials := map[int64]*partialCall{}
 	order := make([]int64, 0, 2)
@@ -973,18 +968,6 @@ func (p *openAIProvider) streamPreparedChatTurn(ctx context.Context, model strin
 			}
 			for _, tc := range delta.ToolCalls {
 				pc := getPartial(tc.Index)
-				if p.gemini {
-					sig, err := geminiSignatureFromDelta(tc.RawJSON())
-					if err != nil {
-						return ModelGatewayResult{}, err
-					}
-					if sig != "" {
-						if pc.Signature != "" && pc.Signature != sig {
-							return ModelGatewayResult{}, errors.New("gemini changed a tool thought signature")
-						}
-						pc.Signature = sig
-					}
-				}
 				if id := strings.TrimSpace(tc.ID); id != "" {
 					pc.CallID = id
 				}
@@ -1018,9 +1001,6 @@ func (p *openAIProvider) streamPreparedChatTurn(ctx context.Context, model strin
 		if !pc.Ended {
 			continue
 		}
-		if p.gemini && pc.Signature != "" {
-			signatures[ensureCallID(pc)] = geminiToolSignature{Signature: pc.Signature, Name: providerHistoryToolWireName(pc.Name, aliases), Arguments: geminiArguments(pc.ArgsRaw.String())}
-		}
 		result.ToolCalls = append(result.ToolCalls, ToolCall{ID: ensureCallID(pc), Name: canonicalProviderToolName(pc.Name, aliases), Args: cloneProviderToolArguments(pc.Args)})
 	}
 	result.Text = strings.TrimSpace(textBuf.String())
@@ -1036,13 +1016,6 @@ func (p *openAIProvider) streamPreparedChatTurn(ctx context.Context, model strin
 	}
 	emitProviderEvent(onEvent, StreamEvent{Type: StreamEventUsage, Usage: partialUsageFromTurnUsage(result.Usage)})
 	emitProviderEvent(onEvent, StreamEvent{Type: StreamEventFinishReason, FinishHint: result.FinishReason})
-	if p.gemini && len(signatures) > 0 {
-		raw, err := json.Marshal(signatures)
-		if err != nil {
-			return ModelGatewayResult{}, err
-		}
-		result.ProviderState = &ModelGatewayState{Kind: geminiStateKind, ID: model, Attributes: map[string]string{"tool_signatures": string(raw)}}
-	}
 	return result, validateModelGatewayResult(result)
 }
 
@@ -2315,10 +2288,12 @@ func newProviderAdapter(providerType string, baseURL string, apiKey string, stri
 			strictToolSchema:      strictToolSchema,
 			parallelTools:         parallelTools,
 		}, nil
-	case "openai_compatible", "openrouter", "xai", "groq", "ollama", "google":
-		if providerType == "google" && strings.TrimSpace(baseURL) == "" {
-			baseURL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-		}
+	case "google":
+		return &openAIProvider{
+			providerType:       providerType,
+			googleInteractions: &googleInteractionsGatewayConfig{baseURL: config.GoogleProviderBaseURL(baseURL), apiKey: strings.TrimSpace(apiKey)},
+		}, nil
+	case "openai_compatible", "openrouter", "xai", "groq", "ollama":
 		opts := []ooption.RequestOption{ooption.WithAPIKey(strings.TrimSpace(apiKey)), ooption.WithMaxRetries(0)}
 		if strings.TrimSpace(apiKey) == "" {
 			// Override ambient SDK credentials and omit authentication for keyless endpoints.
@@ -2335,7 +2310,6 @@ func newProviderAdapter(providerType string, baseURL string, apiKey string, stri
 			client:                openai.NewClient(opts...),
 			strictToolSchema:      strictToolSchema,
 			forceChat:             true,
-			gemini:                providerType == "google",
 			parallelTools:         parallelTools,
 		}, nil
 	case "deepseek":

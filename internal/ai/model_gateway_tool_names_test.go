@@ -48,7 +48,6 @@ func TestProviderToolNameGuidanceAtWireBoundary(t *testing.T) {
 		{provider: "deepseek", model: "deepseek-v4-pro"},
 		{provider: "moonshot", model: "kimi-k2.6"},
 		{provider: "kimi_code", model: "k3.1-pro"},
-		{provider: "google", model: "gemini-model"},
 		{provider: "openrouter", model: "openai/gpt-4o"},
 		{provider: "xai", model: "fixture"},
 		{provider: "groq", model: "fixture"},

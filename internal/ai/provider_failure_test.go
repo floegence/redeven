@@ -200,7 +200,7 @@ func TestCompatibleProviderDiagnosticsKeepAdapterIdentity(t *testing.T) {
 		fmt.Fprint(w, `{"error":{"code":"invalid_request_error"}}`)
 	}))
 	defer server.Close()
-	for _, providerType := range []string{"openai", "openai_compatible", "openrouter", "xai", "groq", "ollama", "google", "chatglm", "qwen", "moonshot"} {
+	for _, providerType := range []string{"openai", "openai_compatible", "openrouter", "xai", "groq", "ollama", "chatglm", "qwen", "moonshot"} {
 		t.Run(providerType, func(t *testing.T) {
 			gateway, err := newProviderAdapter(providerType, server.URL, "fixture", nil)
 			if err != nil {

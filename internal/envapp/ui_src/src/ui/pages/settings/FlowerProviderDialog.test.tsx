@@ -4,6 +4,7 @@ import { Show, createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FlowerProviderDialog } from '../../../../../../flower_ui/src/settings/FlowerProviderDialog';
+import { manualReasoningCapability } from '../../../../../../flower_ui/src/settings/ManualModelCapabilities';
 import { cloneFlowerModel, resolveFlowerProviderModels, serializeFlowerProvider } from '../../../../../../flower_ui/src/settings/modelSelection';
 import type { FlowerProviderDraft, FlowerModelCatalogDiscovery } from '../../../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
@@ -91,6 +92,14 @@ function mountDialog(mode: 'create' | 'edit' = 'create', discover?: FlowerModelC
 }
 
 describe('shared Flower provider dialog', () => {
+  it('uses the native Interactions reasoning shape for manually configured Gemini models', () => {
+    expect(manualReasoningCapability('google', 'https://generativelanguage.googleapis.com/v1beta', true)).toMatchObject({
+      kind: 'effort', wire_shape: 'google_interactions_thinking_level',
+      supported_levels: ['low', 'medium', 'high'], disable_supported: false,
+    });
+    expect(manualReasoningCapability('google', 'https://generativelanguage.googleapis.com/v1beta', false)).toEqual({});
+  });
+
   const inputValue = (input: HTMLInputElement, value: string) => {
     input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
   };
@@ -162,7 +171,7 @@ describe('shared Flower provider dialog', () => {
 
   it.each([
     { type: 'openai', defaultBaseURL: 'https://api.openai.com/v1' },
-    { type: 'google', defaultBaseURL: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+    { type: 'google', defaultBaseURL: 'https://generativelanguage.googleapis.com/v1beta' },
     { type: 'anthropic', defaultBaseURL: 'https://api.anthropic.com' },
   ] as const)('edits and saves the $type endpoint for new and existing connections', ({ type, defaultBaseURL }) => {
     for (const mode of ['create', 'edit'] as const) {

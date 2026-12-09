@@ -39,8 +39,10 @@ func discoverProviderInventory(ctx context.Context, in ModelCatalogRequest, clie
 		case "anthropic":
 			base = "https://api.anthropic.com"
 		case "google":
-			base = "https://generativelanguage.googleapis.com/v1beta/openai"
+			base = config.GoogleProviderBaseURL("")
 		}
+	} else if in.Type == "google" {
+		base = config.GoogleProviderBaseURL(base)
 	}
 	u, err := url.Parse(base)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
@@ -97,7 +99,7 @@ func discoverProviderInventory(ctx context.Context, in ModelCatalogRequest, clie
 				endpoint += "?after_id=" + url.QueryEscape(cursor)
 			}
 		case "google":
-			endpoint = strings.TrimSuffix(base, "/openai") + "/models"
+			endpoint = base + "/models"
 			headers["x-goog-api-key"] = key
 			key = ""
 			if cursor != "" {

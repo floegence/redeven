@@ -29,6 +29,7 @@ type floretProviderAdapter struct {
 
 	controls                   ProviderControls
 	budgets                    TurnBudgets
+	googleInteractions         *googleInteractionsGatewayConfig
 	attachmentResolver         func(context.Context, flprovider.Attachment) (ContentPart, error)
 	requestAttachmentResolver  func(context.Context, flprovider.Request, flprovider.Attachment) (ContentPart, error)
 	supportsImageInput         bool
@@ -76,6 +77,12 @@ func newFloretProviderAdapter(base ModelGateway, providerType string, modelName 
 		webSearch:    strings.TrimSpace(webSearch),
 		controls:     controls,
 		budgets:      budgets,
+	}
+	if gateway, ok := base.(*openAIProvider); ok {
+		adapter.googleInteractions = gateway.googleInteractions
+	}
+	if adapter.googleInteractions != nil {
+		adapter.controls.ReasoningCapability = googleInteractionsReasoningCapability(adapter.controls.ReasoningCapability)
 	}
 	switch adapter.providerType {
 	case "chatgpt":
@@ -143,6 +150,18 @@ func (p *floretProviderAdapter) Stream(ctx context.Context, req flprovider.Reque
 	if p == nil || p.base == nil {
 		return nil, errors.New("nil floret provider adapter")
 	}
+	if p.googleInteractions != nil {
+		prepared, err := p.Prepare(ctx, req)
+		if err != nil {
+			return floretProviderErrorStream(err), nil
+		}
+		stream, err := prepared.Stream(ctx)
+		if err != nil {
+			_ = prepared.Close()
+			return floretProviderErrorStream(providerTransportFailure(err, p.providerType)), nil
+		}
+		return closePreparedProviderStream(ctx, stream, prepared), nil
+	}
 	turnReq, err := p.turnRequest(ctx, req)
 	if err != nil {
 		out := make(chan flprovider.Event, 1)
@@ -173,6 +192,9 @@ func (p *floretProviderAdapter) Prepare(ctx context.Context, req flprovider.Requ
 	frozenProviderInput, err := json.Marshal(frozenInput)
 	if err != nil {
 		return nil, err
+	}
+	if p.googleInteractions != nil {
+		return p.prepareGoogleInteractions(ctx, req, raw, frozenProviderInput)
 	}
 	turnReq, err := p.turnRequest(ctx, req)
 	if err != nil {
@@ -209,6 +231,158 @@ func (p *floretProviderAdapter) Prepare(ctx context.Context, req flprovider.Requ
 	return &preparedFloretModelRequest{
 		adapter: p, providerRequest: req, frozenProviderInput: frozenProviderInput, request: frozen, estimate: estimate, fingerprint: fmt.Sprintf("sha256:%x", digest[:]),
 	}, nil
+}
+
+func (p *floretProviderAdapter) prepareGoogleInteractions(ctx context.Context, req flprovider.Request, raw []byte, frozenProviderInput []byte) (flprovider.PreparedRequest, error) {
+	if p == nil || p.googleInteractions == nil || p.identity.StateCompatibilityKey == "" {
+		return nil, errors.New("Google Interactions provider identity is unavailable")
+	}
+	if p.controls.Temperature != nil || p.controls.TopP != nil {
+		return nil, errors.New("Google Interactions does not support temperature or top_p controls")
+	}
+	if responseFormat := strings.ToLower(strings.TrimSpace(p.controls.ResponseFormat)); responseFormat != "" && responseFormat != "text" {
+		return nil, fmt.Errorf("Google Interactions does not support response format %q", responseFormat)
+	}
+	if cacheControl := strings.ToLower(strings.TrimSpace(p.controls.CacheControl)); cacheControl != "" && cacheControl != "off" {
+		return nil, fmt.Errorf("Google Interactions does not support cache control %q", cacheControl)
+	}
+	nativeRequest := flprovider.Request{}
+	if err := json.Unmarshal(raw, &nativeRequest); err != nil {
+		return nil, fmt.Errorf("copy Google Interactions request: %w", err)
+	}
+	if nativeRequest.PreviousState != nil && nativeRequest.PreviousState.Kind == legacyGeminiChatToolStateKind {
+		nativeRequest.PreviousState = nil
+	}
+	resolved := make(map[string]googleInteractionsResolvedAttachment)
+	for index := range nativeRequest.Messages {
+		message := &nativeRequest.Messages[index]
+		for attachmentIndex, attachment := range message.Attachments {
+			_, notice, err := p.prepareGoogleInteractionAttachment(ctx, resolved, attachment)
+			if err != nil {
+				return nil, fmt.Errorf("prepare Google message %d attachment %d: %w", index, attachmentIndex, err)
+			}
+			if notice != "" {
+				message.Text = appendAttachmentNotice(message.Text, notice)
+			}
+		}
+		if message.ToolResult != nil {
+			for attachmentIndex, attachment := range message.ToolResult.Attachments {
+				_, notice, err := p.prepareGoogleInteractionAttachment(ctx, resolved, attachment)
+				if err != nil {
+					return nil, fmt.Errorf("prepare Google message %d tool-result attachment %d: %w", index, attachmentIndex, err)
+				}
+				if notice != "" {
+					message.ToolResult.Text = appendAttachmentNotice(message.ToolResult.Text, notice)
+				}
+			}
+		}
+	}
+	resolver := func(_ context.Context, attachment flprovider.Attachment) (flprovider.GoogleInteractionsAttachment, error) {
+		resolvedAttachment, ok := resolved[strings.TrimSpace(attachment.ResourceRef)]
+		if !ok || resolvedAttachment.name != attachment.Name || resolvedAttachment.mimeType != normalizeMediaType(attachment.MIMEType) || resolvedAttachment.sizeBytes != attachment.SizeBytes {
+			return flprovider.GoogleInteractionsAttachment{}, errors.New("Google attachment is not bound to the prepared request")
+		}
+		return cloneGoogleInteractionsAttachment(resolvedAttachment.content), nil
+	}
+	gateway, err := newGoogleInteractionsGateway(p.googleInteractions.baseURL, p.googleInteractions.apiKey, p.modelName, p.identity.StateCompatibilityKey, p.controls.ReasoningCapability, resolver)
+	if err != nil {
+		return nil, err
+	}
+	preparer, ok := gateway.(flprovider.RequestPreparer)
+	if !ok {
+		return nil, errors.New("Google Interactions gateway does not prepare requests")
+	}
+	prepared, err := preparer.Prepare(ctx, nativeRequest)
+	if err != nil {
+		return nil, providerTransportFailure(err, p.providerType)
+	}
+	transport := &floretPreparedTurn{PreparedRequest: prepared, providerName: p.providerType}
+	return &preparedFloretModelRequest{
+		adapter: p, providerRequest: req, frozenProviderInput: frozenProviderInput, transport: transport,
+		estimate: transport.TokenEstimate(), fingerprint: transport.RenderedPayloadFingerprint(),
+	}, nil
+}
+
+func closePreparedProviderStream(ctx context.Context, stream <-chan flprovider.Event, prepared flprovider.PreparedRequest) <-chan flprovider.Event {
+	out := make(chan flprovider.Event, 32)
+	go func() {
+		defer close(out)
+		defer prepared.Close()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case event, ok := <-stream:
+				if !ok {
+					return
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case out <- event:
+				}
+			}
+		}
+	}()
+	return out
+}
+
+func (p *floretProviderAdapter) prepareGoogleInteractionAttachment(ctx context.Context, resolved map[string]googleInteractionsResolvedAttachment, attachment flprovider.Attachment) (flprovider.GoogleInteractionsAttachment, string, error) {
+	resourceRef := strings.TrimSpace(attachment.ResourceRef)
+	if resourceRef == "" {
+		return flprovider.GoogleInteractionsAttachment{}, "", errors.New("Google attachment has no resource reference")
+	}
+	if prior, ok := resolved[resourceRef]; ok {
+		if prior.name != attachment.Name || prior.mimeType != normalizeMediaType(attachment.MIMEType) || prior.sizeBytes != attachment.SizeBytes {
+			return flprovider.GoogleInteractionsAttachment{}, "", errors.New("Google attachment metadata changed during preparation")
+		}
+		return cloneGoogleInteractionsAttachment(prior.content), "", nil
+	}
+	if p.attachmentResolver == nil {
+		return flprovider.GoogleInteractionsAttachment{}, "", errors.New("Google attachment resolver is unavailable")
+	}
+	part, err := p.attachmentResolver(ctx, attachment)
+	if err != nil {
+		return flprovider.GoogleInteractionsAttachment{}, "", err
+	}
+	if strings.EqualFold(strings.TrimSpace(part.Type), "attachment_manifest") {
+		if strings.TrimSpace(part.Text) == "" {
+			return flprovider.GoogleInteractionsAttachment{}, "", errors.New("Google attachment resolver returned an empty manifest")
+		}
+		content := flprovider.GoogleInteractionsAttachment{Kind: "text", Text: part.Text}
+		resolved[resourceRef] = googleInteractionsResolvedAttachment{name: attachment.Name, mimeType: normalizeMediaType(attachment.MIMEType), sizeBytes: attachment.SizeBytes, content: content}
+		return cloneGoogleInteractionsAttachment(content), "", nil
+	}
+	if isModelImagePart(part) {
+		part.Type = "image"
+	}
+	if err := p.validateResolvedAttachment(part); err != nil {
+		return flprovider.GoogleInteractionsAttachment{}, "", err
+	}
+	prepared, notice, err := p.images.prepare(ctx, part)
+	if err != nil {
+		return flprovider.GoogleInteractionsAttachment{}, "", providerTransportFailure(err, p.providerType)
+	}
+	content, err := googleInteractionsAttachmentFromContentPart(prepared)
+	if err != nil {
+		return flprovider.GoogleInteractionsAttachment{}, "", err
+	}
+	resolved[resourceRef] = googleInteractionsResolvedAttachment{name: attachment.Name, mimeType: normalizeMediaType(attachment.MIMEType), sizeBytes: attachment.SizeBytes, content: content}
+	return cloneGoogleInteractionsAttachment(content), notice, nil
+}
+
+func appendAttachmentNotice(text, notice string) string {
+	if strings.TrimSpace(text) == "" {
+		return notice
+	}
+	return text + "\n" + notice
+}
+
+func floretProviderErrorStream(err error) <-chan flprovider.Event {
+	out := make(chan flprovider.Event, 1)
+	out <- flprovider.Event{Type: flprovider.EventError, Err: err, Reason: err.Error()}
+	close(out)
+	return out
 }
 
 // Remote/custom gateways expose model input but do not expose their final server

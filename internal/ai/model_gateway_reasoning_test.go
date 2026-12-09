@@ -47,18 +47,6 @@ func TestApplyChatReasoningGLM52OffUsesThinkingToggle(t *testing.T) {
 }
 
 func TestCurrentCatalogReasoningReachesFinalWire(t *testing.T) {
-	for _, model := range []string{"gemini-4-argon", "gemini-4-carbon"} {
-		params := openai.ChatCompletionNewParams{Model: oshared.ChatModel(model), Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hello")}}
-		if err := applyChatReasoning(&params, ProviderControls{
-			ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelMedium},
-			ReasoningCapability: config.AIReasoningCapabilityForModel("google", model),
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if payload := mustMarshalPayload(t, params); !strings.Contains(payload, `"reasoning_effort":"medium"`) {
-			t.Fatalf("Gemini effort missing: %s", payload)
-		}
-	}
 	wire, err := anthropicWireForTest(t, ModelGatewayRequest{Model: "claude-fable-5-2", Budgets: TurnBudgets{MaxOutputToken: 8192}, ProviderControls: ProviderControls{
 		ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelXHigh},
 		ReasoningCapability: config.AIReasoningCapabilityForModel("anthropic", "claude-fable-5-2"),
@@ -262,47 +250,6 @@ func TestApplyChatReasoningXAIOffAndHigh(t *testing.T) {
 	payload = mustMarshalPayload(t, params)
 	if !strings.Contains(payload, `"reasoning_effort":"high"`) {
 		t.Fatalf("payload=%s, want xAI high effort", payload)
-	}
-}
-
-func TestApplyChatReasoningGeminiBudget(t *testing.T) {
-	t.Parallel()
-
-	params := openai.ChatCompletionNewParams{
-		Model:    oshared.ChatModel("gemini-2.5-flash-lite"),
-		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hello")},
-	}
-	if err := applyChatReasoning(&params, ProviderControls{
-		ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelDefault, BudgetTokens: 1024},
-		ReasoningCapability: config.AIReasoningCapabilityForModel("google", "gemini-2.5-flash-lite"),
-	}); err != nil {
-		t.Fatalf("applyChatReasoning: %v", err)
-	}
-	payload := mustMarshalPayload(t, params)
-	if !strings.Contains(payload, `"thinking_budget":1024`) {
-		t.Fatalf("payload=%s, want Gemini thinking budget", payload)
-	}
-}
-
-func TestApplyChatReasoningGeminiOffUsesBudgetZero(t *testing.T) {
-	t.Parallel()
-
-	params := openai.ChatCompletionNewParams{
-		Model:    oshared.ChatModel("gemini-2.5-flash-lite"),
-		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hello")},
-	}
-	if err := applyChatReasoning(&params, ProviderControls{
-		ReasoningSelection:  config.AIReasoningSelection{Level: config.AIReasoningLevelOff},
-		ReasoningCapability: config.AIReasoningCapabilityForModel("google", "gemini-2.5-flash-lite"),
-	}); err != nil {
-		t.Fatalf("applyChatReasoning: %v", err)
-	}
-	payload := mustMarshalPayload(t, params)
-	if !strings.Contains(payload, `"thinking_budget":0`) {
-		t.Fatalf("payload=%s, want Gemini thinking_budget=0", payload)
-	}
-	if strings.Contains(payload, `"reasoning_effort":"none"`) {
-		t.Fatalf("payload=%s, want no reasoning_effort fallback", payload)
 	}
 }
 

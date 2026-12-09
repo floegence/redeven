@@ -72,6 +72,15 @@ class SearchDeclarationTests(unittest.TestCase):
         self.assertEqual(subscription['k3.1-pro']['reasoning_capability']['default_level'], 'high')
         self.assertEqual(subscription['k3.1-pro-highspeed']['reasoning_capability']['default_level'], 'high')
 
+    def test_google_reasoning_uses_interactions_shapes(self):
+        generated = generator.generate(self.data, self.rules)
+        models = {model['model_name']: model for model in generated['providers']['google']}
+        self.assertEqual(models['gemini-3.8-flash']['reasoning_capability']['wire_shape'], 'google_interactions_thinking_level')
+        older = models['gemini-2.5-flash-lite']['reasoning_capability']
+        self.assertEqual(older['kind'], 'always_on')
+        self.assertEqual(older['wire_shape'], 'google_interactions_default')
+        self.assertNotIn('budget', older)
+
     def test_deepseek_review_is_owned_upstream(self):
         self.assertFalse(any(g['provider'] == 'deepseek' for g in self.rules['web_search']))
 

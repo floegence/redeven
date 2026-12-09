@@ -44,6 +44,26 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 		capability.ProviderID = strings.TrimSpace(providerID)
 	}
 	req.ModelCapability = capability
+	if providerType == "google" {
+		if req.Options.Temperature != nil || req.Options.TopP != nil {
+			return nil, errors.New("Google Interactions does not support temperature or top_p controls")
+		}
+		responseFormat := strings.ToLower(strings.TrimSpace(req.Options.ResponseFormat))
+		if responseFormat != "" && responseFormat != "text" {
+			return nil, fmt.Errorf("Google Interactions does not support response format %q", responseFormat)
+		}
+		cacheControl := strings.ToLower(strings.TrimSpace(req.Options.CacheControl))
+		if cacheControl != "" && cacheControl != "off" {
+			return nil, fmt.Errorf("Google Interactions does not support cache control %q", cacheControl)
+		}
+		capability.ReasoningCapability = googleInteractionsReasoningCapability(capability.ReasoningCapability)
+		reasoningSelection, err := config.CanonicalAIReasoningSelection(capability.ReasoningCapability, req.Options.ReasoningSelection)
+		if err != nil {
+			return nil, fmt.Errorf("Google Interactions reasoning selection: %w", err)
+		}
+		req.Options.ReasoningSelection = reasoningSelection
+		req.ModelCapability = capability
+	}
 	r.supportsImageInput = capability.SupportsImageInput
 	if !capability.SupportsStrictJSONSchema && strings.EqualFold(strings.TrimSpace(req.Options.ResponseFormat), "json_schema") {
 		req.Options.ResponseFormat = "json_object"
@@ -257,6 +277,9 @@ func redevenFloretGatewayIdentity(providerID string, providerType string, baseUR
 	route = strings.TrimSpace(route)
 	if providerID == "" || providerType == "" || modelName == "" || route == "" {
 		return flprovider.Identity{}, errors.New("floret model gateway identity requires provider, type, model, and route")
+	}
+	if providerType == "google" {
+		baseURL = config.GoogleProviderBaseURL(baseURL)
 	}
 	endpoint, err := normalizedFloretGatewayBaseURL(baseURL)
 	if err != nil {

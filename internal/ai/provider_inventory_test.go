@@ -76,3 +76,20 @@ func TestProviderInventoryRejectsIncompleteAndAcceptsEmpty(t *testing.T) {
 		})
 	}
 }
+
+func TestGoogleProviderInventoryPreservesCustomBasePath(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/custom/google/models" {
+			t.Errorf("custom Google inventory path=%q", r.URL.Path)
+		}
+		if r.Header.Get("x-goog-api-key") != "secret" {
+			t.Error("missing Google API key header")
+		}
+		_, _ = w.Write([]byte(`{"models":[]}`))
+	}))
+	defer server.Close()
+	models, err := discoverProviderInventory(t.Context(), ModelCatalogRequest{Type: "google", BaseURL: server.URL + "/custom/google/", APIKey: "secret"}, server.Client())
+	if err != nil || models == nil || len(models) != 0 {
+		t.Fatalf("custom Google inventory=%+v err=%v", models, err)
+	}
+}

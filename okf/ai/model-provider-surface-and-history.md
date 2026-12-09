@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Model provider surface and history
 tags: [ai, models, providers, history]
 lifecycle: contract
-reviewed_at: "2026-11-06"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -36,6 +36,10 @@ Upstream owns HTTP/SSE/cache/attachments/signed output,host typed mappings. Max4
 ## DeepSeek temporary images
 
 Upstream upload/validation/expiring reuse/accounting/replay. Official explicit HTTPS root(/v1 allowed):1h/48MiB;custom inline32MiB. Runtime/Desktop independently bind provider owner,endpoint/credential change rotates. HMAC-SHA256/random local key,not reusable plain credential hash. Reauthorize preparation,no host fileID storage/migration. Exact expired/missing allows one upstream reprepare;quota/upload/media never summary loops.
+
+## Google Gemini
+
+Use Floret's native Google Interactions gateway at `<Google API root>/interactions`, with `x-goog-api-key`, `store=false`, streaming enabled, and cache control off. The default root is `/v1beta`; normalize only the exact released Google `/v1beta/openai` root to `/v1beta`, preserving custom roots. Native signed thought steps and function call/result IDs stay in Floret's opaque state and replay against canonical history; local tools remain local. Resolve authorized attachments during preparation and never expose host resource references in the request. Reject unsupported sampling, response-format, cache, and hosted-search controls instead of silently omitting them. Legacy Gemini Chat signature state is discarded and canonical conversation history is replayed through Interactions.
 
 # Boundaries
 

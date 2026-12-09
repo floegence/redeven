@@ -10,7 +10,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/floegence/floe-native-apps v0.27.1
 	github.com/floegence/floeterm/terminal-go v0.28.2
-	github.com/floegence/floret/v7 v7.159.2-0.20261209101538-ed119eb0e8c2
+	github.com/floegence/floret/v7 v7.159.2-0.20261209152150-81642b3f49bc
 	github.com/floegence/flowersec/flowersec-go/v8 v8.3.2
 	github.com/floegence/redeven-service-templates v0.8.2
 	github.com/floegence/redevplugin/v3 v3.46.0

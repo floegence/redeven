@@ -373,7 +373,9 @@ func (p *floretProviderAdapter) validateResolvedAttachmentForProvider(part Conte
 		}
 	case "file":
 		if !supportedProviderFileMIMEType(mimeType) {
-			return fmt.Errorf("unsupported file MIME type %q", mimeType)
+			if p == nil || p.providerType != "google" || !googleInteractionsSupportsDocument(mimeType) {
+				return fmt.Errorf("unsupported file MIME type %q", mimeType)
+			}
 		}
 		if p == nil {
 			return errors.New("provider adapter is unavailable")
@@ -386,6 +388,11 @@ func (p *floretProviderAdapter) validateResolvedAttachmentForProvider(part Conte
 			return nil
 		case DesktopModelSourceProviderType:
 			return nil
+		case "google":
+			if p.stateCompatibilityRoute() == "google-interactions-v1" && googleInteractionsSupportsDocument(mimeType) {
+				return nil
+			}
+			return fmt.Errorf("Google provider route %q does not support file input", p.stateCompatibilityRoute())
 		default:
 			if p.stateCompatibilityRoute() != "openai-responses" {
 				return fmt.Errorf("provider route %q does not support file input", p.stateCompatibilityRoute())

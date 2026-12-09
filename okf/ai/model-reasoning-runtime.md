@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Model reasoning capability, selection and transport
 tags: [ai, models, reasoning, providers]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -14,6 +14,8 @@ One capability catalog and canonicalizer define reasoning controls for saved thr
 ## Runtime capability
 ### Capability and transport
 OpenAI-compatible Chat reasoning is capability-driven. Redeven reads only response fields named by that result, emits their fragments as reasoning without trimming provider whitespace, and never treats reasoning-only output as assistant body text.
+
+Google Gemini uses the native Interactions `generation_config.thinking_level` shape. Budget-only Gemini entries are model-controlled defaults, not fabricated effort or token-budget controls. Signed thought steps remain provider history and are not surfaced as user-visible reasoning unless the provider emits separate reasoning content.
 
 Budget-only and fixed-thinking models never acquire synthetic effort names or a toggle merely because another model supports one.
 

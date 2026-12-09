@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-09: Document native Google Interactions routing, stateless signed tool history, and rejected unsupported controls.
+
 - 2026-12-09: Document per-thread Flower child detail window state.
 
 - 2026-12-09: Document side-list refresh ownership, receipt-backed pending presentation and deletion outcome reconciliation.

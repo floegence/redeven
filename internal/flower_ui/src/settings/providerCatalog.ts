@@ -41,7 +41,7 @@ export function flowerProviderTypeLabel(type: FlowerProviderType): string {
 export const FLOWER_PROVIDER_PRESETS: Record<FlowerProviderType, FlowerProviderPreset> = {
   openai: { type: 'openai', name: 'OpenAI', default_base_url: 'https://api.openai.com/v1' },
   anthropic: { type: 'anthropic', name: 'Anthropic', default_base_url: 'https://api.anthropic.com' },
-  google: { type: 'google', name: 'Gemini', default_base_url: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+  google: { type: 'google', name: 'Gemini', default_base_url: 'https://generativelanguage.googleapis.com/v1beta' },
   kimi_code: { type: 'kimi_code', name: 'Kimi', default_base_url: 'https://api.kimi.com/coding/v1' },
   moonshot: { type: 'moonshot', name: 'Kimi', default_base_url: 'https://api.moonshot.cn/v1' },
   chatglm: { type: 'chatglm', name: 'Z.ai', default_base_url: 'https://api.z.ai/api/paas/v4/' },

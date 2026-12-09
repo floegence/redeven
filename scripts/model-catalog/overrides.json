@@ -1,6 +1,6 @@
 {
   "checked_at": "2026-11-10",
-  "provider_checked_at": {"google": "2026-11-25", "openai": "2026-11-25"},
+  "provider_checked_at": {"google": "2026-12-09", "openai": "2026-11-25"},
   "exclude_pattern": "realtime|(?:^|-)live(?:-|$)|deep-research|computer-use|safeguard|character",
   "exclude": {
     "openai": [
@@ -41,7 +41,9 @@
       "https://platform.claude.com/docs/en/build-with-claude/effort"
     ],
     "google": [
-      "https://ai.google.dev/gemini-api/docs/openai",
+      "https://ai.google.dev/gemini-api/docs/get-started",
+      "https://ai.google.dev/gemini-api/docs/streaming",
+      "https://ai.google.dev/gemini-api/docs/thought-signatures",
       "https://ai.google.dev/gemini-api/docs/thinking",
       "https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon",
       "https://ai.google.dev/gemini-api/docs/models/gemini-4-argon",

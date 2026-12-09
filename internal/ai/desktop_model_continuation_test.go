@@ -377,7 +377,7 @@ func TestDesktopPreparedCanceledResultDoesNotExhaustCapacity(t *testing.T) {
 }
 
 func TestDesktopModelContinuationPreservesOpaqueState(t *testing.T) {
-	for _, kind := range []string{"deepseek_responses_v1", providerContinuationKindOpenAIResponses, geminiStateKind, chatGPTStateKind} {
+	for _, kind := range []string{"deepseek_responses_v1", providerContinuationKindOpenAIResponses, legacyGeminiChatToolStateKind, chatGPTStateKind} {
 		t.Run(kind, func(t *testing.T) {
 			gateway := &recordingPreparedGateway{}
 			adapter := newFloretProviderAdapter(gateway, DesktopModelSourceProviderType, "desktop:model_test", ProviderControls{}, TurnBudgets{}, "")
@@ -450,19 +450,58 @@ func TestDesktopModelContinuationEndToEnd(t *testing.T) {
 				}
 				w.Header().Set("Content-Type", "text/event-stream")
 				if tc.provider == "google" {
-					if r.URL.Path != "/chat/completions" {
+					if r.URL.Path != "/v1beta/interactions" {
 						t.Errorf("route = %s", r.URL.Path)
 					}
-					if n > 1 && !strings.Contains(string(body["messages"]), `"thought_signature":"original-signature"`) {
-						t.Error("lost Gemini signature")
+					if n > 1 {
+						var input []json.RawMessage
+						_ = json.Unmarshal(body["input"], &input)
+						var thought, call, result bool
+						for _, raw := range input {
+							var step struct {
+								Type      string `json:"type"`
+								Signature string `json:"signature"`
+								ID        string `json:"id"`
+								CallID    string `json:"call_id"`
+								Name      string `json:"name"`
+							}
+							_ = json.Unmarshal(raw, &step)
+							switch step.Type {
+							case "thought":
+								thought = step.Signature == "original-signature"
+							case "function_call":
+								call = step.ID == "inspect-call" && step.Name == "inspect"
+							case "function_result":
+								result = step.CallID == "inspect-call"
+							}
+						}
+						if !thought || !call || !result {
+							t.Errorf("lost signed Google function history: thought=%v call=%v result=%v input=%s", thought, call, result, body["input"])
+						}
+						if !strings.Contains(string(body["input"]), `"type":"image"`) || !strings.Contains(string(body["input"]), `"data":`) {
+							t.Errorf("lost authorized Google tool-result image: %s", body["input"])
+						}
 					}
-					delta := map[string]any{"content": "Continued."}
-					finish := "stop"
 					if n == 1 {
-						delta = map[string]any{"tool_calls": []any{map[string]any{"index": 0, "id": "inspect-call", "type": "function", "function": map[string]any{"name": "inspect", "arguments": "{}"}, "extra_content": map[string]any{"google": map[string]string{"thought_signature": "original-signature"}}}}}
-						finish = "tool_calls"
+						writeGoogleInteractionsFixture(w,
+							map[string]any{"event_type": "interaction.created", "interaction": map[string]any{"id": "desktop-google-1"}},
+							map[string]any{"event_type": "step.start", "index": 0, "step": map[string]any{"type": "thought"}},
+							map[string]any{"event_type": "step.delta", "index": 0, "delta": map[string]any{"type": "thought_signature", "signature": "original-signature"}},
+							map[string]any{"event_type": "step.stop", "index": 0},
+							map[string]any{"event_type": "step.start", "index": 1, "step": map[string]any{"type": "function_call", "id": "inspect-call", "name": "inspect"}},
+							map[string]any{"event_type": "step.delta", "index": 1, "delta": map[string]any{"type": "arguments_delta", "arguments": "{}"}},
+							map[string]any{"event_type": "step.stop", "index": 1},
+							map[string]any{"event_type": "interaction.completed", "interaction": map[string]any{"id": "desktop-google-1", "status": "requires_action"}},
+						)
+					} else {
+						writeGoogleInteractionsFixture(w,
+							map[string]any{"event_type": "interaction.created", "interaction": map[string]any{"id": "desktop-google-2"}},
+							map[string]any{"event_type": "step.start", "index": 0, "step": map[string]any{"type": "model_output"}},
+							map[string]any{"event_type": "step.delta", "index": 0, "delta": map[string]any{"type": "text", "text": "Continued."}},
+							map[string]any{"event_type": "step.stop", "index": 0},
+							map[string]any{"event_type": "interaction.completed", "interaction": map[string]any{"id": "desktop-google-2", "status": "completed"}},
+						)
 					}
-					writeOpenAISSEJSON(w, w.(http.Flusher), map[string]any{"id": "gemini-response", "object": "chat.completion.chunk", "model": tc.model, "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
 					return
 				}
 				if r.URL.Path != "/responses" {
@@ -517,11 +556,15 @@ func TestDesktopModelContinuationEndToEnd(t *testing.T) {
 				fmt.Fprintf(w, "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"response-%d\",\"status\":\"completed\",\"output\":%s}}\n\n", n, output)
 			}))
 			defer server.Close()
-			gateway := desktopContinuationGateway(t, tc.provider, tc.model, server.URL, tc.continuation)
+			gatewayBaseURL := server.URL
+			if tc.provider == "google" {
+				gatewayBaseURL += "/v1beta"
+			}
+			gateway := desktopContinuationGateway(t, tc.provider, tc.model, gatewayBaseURL, tc.continuation)
 			tool := fltools.Define[struct{}](fltools.Definition{Name: "inspect", InputSchema: fltools.StrictObject(map[string]any{}, []string{}), ReadOnly: true, Permission: fltools.PermissionSpec{Mode: fltools.PermissionAllow}}, nil, nil, func(context.Context, fltools.Invocation[struct{}]) (fltools.Result, error) {
 				effects.Add(1)
 				result := fltools.Result{Text: "Observed once."}
-				if tc.provider == "deepseek" {
+				if tc.provider == "deepseek" || tc.provider == "google" {
 					result.Attachments = []fltools.ArtifactRef{{ID: "fixture:screen", SafeLabel: "screen.png", MIME: "image/png", SizeBytes: 3}}
 				}
 				return result, nil
@@ -684,7 +727,7 @@ func TestModelContinuationRejectsInvalidStateBeforeHTTP(t *testing.T) {
 		{"deepseek_kind", "deepseek", "deepseek-v4-pro", "", validOpenAI},
 		{"deepseek_history", "deepseek", "deepseek-v4-pro", "", &ModelGatewayState{Kind: "deepseek_responses_v1", ID: "response", Attributes: map[string]string{"history": "{"}}},
 		{"gemini_kind", "google", "gemini-3.8-flash", "", validOpenAI},
-		{"gemini_signatures", "google", "gemini-3.8-flash", "", &ModelGatewayState{Kind: geminiStateKind, ID: "gemini-3.8-flash", Attributes: map[string]string{"tool_signatures": "{"}}},
+		{"google_history", "google", "gemini-3.8-flash", "", &ModelGatewayState{Kind: "google-interactions-v1", ID: "wrong-identity", Attributes: map[string]string{"native_steps": "{"}}},
 		{"platform", platformGatewayProviderType, "platform-model", "", validOpenAI},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

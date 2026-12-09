@@ -3,7 +3,7 @@ type: AI Configuration Contract
 title: Provider configuration validation
 tags: [ai, providers, credentials, settings]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ All settings entrypoints and provider-bundle saves enforce the same completeness
 | Models | Explicit named list or selected_models, including empty selection. Legacy exclusion profiles require review. Preserve unavailable selections without inventing capacity. |
 | Limits | Published defaults may supply omitted limits. Explicit compatible/OpenRouter/xAI/Groq/Ollama models and custom catalog entries require context. Unknown discoveries require context, output and tools capability; reviewed models retain optional output limits. |
 | Brave key | New or stored key required when Brave search is enabled. |
+
+Google's API-key route uses native Interactions under `/v1beta`; normalize only the exact official legacy `/v1beta/openai` root and preserve custom roots.
 
 ## Kimi Code
 The kimi_code provider uses its own subscription key and official China/global coding endpoint. Admit only six reviewed model/wire identities, capacity ceilings and reasoning levels. An explicit 1M override is user intent, not entitlement evidence. Preparation rejects unknown IDs, thinking-off and response-ID continuation before dispatch.

@@ -23,7 +23,6 @@ func TestProviderPreparationFreezesDispatchedWireAndEstimate(t *testing.T) {
 		{"anthropic", "claude-sonnet", "", "proxy_bpe"},
 		{"moonshot", "kimi-k2.6", "", "proxy_bpe"},
 		{"kimi_code", "k3.1-pro", "openai-responses", "proxy_bpe"},
-		{"google", "gemini-model", "", "proxy_bpe"},
 		{"openrouter", "openai/gpt-4o", "", "o200k_base"},
 		{"ollama", "local-model", "", "proxy_bpe"},
 		{"qwen", "qwen-model", "", "proxy_bpe"},
