@@ -105,6 +105,21 @@ describe('createFlowerMarkdownRenderer', () => {
     expect(optedOut.parse('```html\n<div>Code only</div>\n```')).not.toContain('data-floe-markdown-media');
   });
 
+  it('previews explicit code fences without enabling linked media', async () => {
+    const marked = createMarkdownParser({ gfm: true, breaks: false });
+    marked.use({ renderer: createFlowerMarkdownRenderer({ codePreviews: true, media: false }) });
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="4"/></svg>';
+    const html = '<button>Harbor marker</button>';
+    const fence = String.fromCharCode(96).repeat(3);
+    const rendered = await marked.parse(`${fence}html preview\n${html}\n${fence}\n\n${fence}svg\n${svg}\n${fence}\n\n[Report](./report.html)\n\n![Map](./map.png)`);
+
+    expect(rendered).toContain('data-floe-markdown-media');
+    expect(rendered).toContain('data-flower-svg-code-preview');
+    expect(rendered).toContain('href="./report.html"');
+    expect(rendered).toContain('src="./map.png"');
+    expect(rendered.match(/data-floe-markdown-media=/g)).toHaveLength(1);
+  });
+
   it('renders closed SVG fences as inert preview placeholders and keeps open fences as code', async () => {
     const marked = createMarkdownParser({ gfm: true, breaks: false });
     marked.use({ renderer: createFlowerMarkdownRenderer({ media: true }) });

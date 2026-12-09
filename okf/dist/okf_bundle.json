@@ -2259,7 +2259,7 @@
               "performance",
               "syntax"
             ],
-            "summary": "Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Highlighting preserves geometry, focus and selection; unavailable or excessive work leaves plain code.",
+            "summary": "Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Closed SVG fences and HTML fences offer preview/source toggles in the main and private conversations; this fence capability does not grant the wider media-reference preview path. Highlighting preserves geometry, focus and selection; unavailable or excessive work leaves plain code.",
             "section_count": 3
           },
           {
@@ -22074,7 +22074,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-01",
+        "reviewed_at": "2026-12-09",
         "tags": [
           "flower",
           "markdown",
@@ -22084,8 +22084,8 @@
         "title": "Flower code highlighting",
         "type": "UI Contract"
       },
-      "body_length": 1369,
-      "summary": "Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Highlighting preserves geometry, focus and selection; unavailable or excessive work leaves plain code.",
+      "body_length": 1548,
+      "summary": "Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Closed SVG fences and HTML fences offer preview/source toggles in the main and private conversations; this fence capability does not grant the wider media-reference preview path. Highlighting preserves geometry, focus and selection; unavailable or excessive work leaves plain code.",
       "sections": [
         {
           "id": "contract",
@@ -22109,7 +22109,7 @@
           "char_count": 227
         }
       ],
-      "snippet": "Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Highlighting preserves geometry, fo",
+      "snippet": "Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Closed SVG fences and HTML fences o",
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -26528,5 +26528,5 @@
       ]
     }
   ],
-  "source_sha256": "2e4441b701be76f0017fd10dc9b0e700a17145bb7e14e27812e7c92c945d0d15"
+  "source_sha256": "78fb9ebb405f1a53141d145757bfcb743e81d2cd6a5b244faed250f8a7ac34a8"
 }

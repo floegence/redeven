@@ -125,7 +125,7 @@ export function readFlowerSVGCodePreviewSource(element: Element): string | undef
   }
 }
 
-export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagrams?: boolean; media?: boolean; htmlPreviews?: boolean; messageLink?: FlowerSurfaceAdapter['messageLink']; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
+export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagrams?: boolean; media?: boolean; codePreviews?: boolean; htmlPreviews?: boolean; messageLink?: FlowerSurfaceAdapter['messageLink']; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
   // Tables retain navigable file references; their rich previews use the full
   // Markdown region below the table rather than inheriting a cell's width.
   let tableMedia: Map<string, string> | undefined;
@@ -185,10 +185,11 @@ export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagram
     code(token: Tokens.Code) {
       const sources = options.sourceFence?.(token);
       if (sources) return sources;
-      if (options.media && options.htmlPreviews !== false && isFlowerHTMLPreviewFence(token)) {
+      const codePreviews = options.codePreviews ?? options.media ?? false;
+      if (codePreviews && options.htmlPreviews !== false && isFlowerHTMLPreviewFence(token)) {
         return markdownMediaPlaceholder({ kind: 'html', html: token.text, title: '' });
       }
-      if (options.media && isFlowerSVGCodeFence(token) && isClosedMarkdownFence(token.raw)) {
+      if (codePreviews && isFlowerSVGCodeFence(token) && isClosedMarkdownFence(token.raw)) {
         return `<span data-flower-svg-code-preview="${escapeFlowerMarkdownHtml(encodeURIComponent(token.text))}"></span>`;
       }
       if (options.diagrams && token.lang?.trim().toLowerCase() === 'mermaid' && isClosedMarkdownFence(token.raw)) {

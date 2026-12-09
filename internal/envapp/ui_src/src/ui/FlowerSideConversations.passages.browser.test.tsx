@@ -704,6 +704,44 @@ it('opens the selected private conversation with its admitted queue', async () =
   }
 });
 
+it('switches private assistant HTML and SVG fences between preview and exact source without enabling file previews', async () => {
+  const html = '<p>Private harbor map</p>';
+  const svg = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/></svg>';
+  const content = ['```html', html, '```', '', '```svg', svg, '```', '', '[Local report](./report.html)'].join('\n');
+  const question = messageNode('question', content);
+  const root = mountPrivateReader(thread({ thread_id: 'private-previews' }), [
+    { ...question, item: { ...question.item!, kind: 'user', canonical_ordinal: 1 } }, messageNode('answer', content),
+  ]);
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  const row = (id: string) => root.querySelector(`[data-flower-reading-item="${id}"]`);
+  await expect.poll(() => row('answer')?.querySelector('.flower-chat-md-link')?.getAttribute('href')).toBe('./report.html');
+  expect(row('question')?.querySelector('.flower-message-plain-text')?.textContent).toBe(content);
+  expect(row('question')?.querySelector('iframe, [data-flower-svg-preview]')).toBeNull();
+  const answer = row('answer')!;
+  await expect.poll(() => answer.querySelector('[data-flower-svg-preview] svg circle') !== null).toBe(true);
+  const diagram = answer.querySelector<HTMLElement>('[data-flower-svg-preview]')!;
+  const svgToggle = diagram.querySelector<HTMLButtonElement>('button.flower-chat-svg-toggle')!;
+  expect(answer.querySelectorAll('[data-floe-markdown-media]')).toHaveLength(1);
+  expect(answer.querySelector('.flower-chat-md-link')?.getAttribute('href')).toBe('./report.html');
+  await userEvent.click(svgToggle);
+  expect(diagram.dataset.view).toBe('source');
+  expect(diagram.querySelector('pre > code')?.textContent).toBe(svg);
+  await userEvent.click(svgToggle);
+  expect(diagram.dataset.view).toBe('preview');
+
+  const canvas = answer.querySelector<HTMLElement>('.chat-html-canvas')!;
+  canvas.scrollIntoView();
+  await expect.poll(() => canvas.querySelector('iframe')?.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
+  const htmlToggle = canvas.querySelector<HTMLButtonElement>('[data-chat-media-action="source"]')!;
+  await userEvent.click(htmlToggle);
+  expect(canvas.dataset.view).toBe('source');
+  expect(canvas.querySelector('.chat-html-source')?.textContent).toBe(html);
+  await userEvent.click(htmlToggle);
+  expect(canvas.dataset.view).toBe('preview');
+  expect(answer.querySelectorAll('[data-media-kind="html"]')).toHaveLength(1);
+});
+
 it('formats a complete bounded assistant reply in the selected private reader', async () => {
   const child = thread({ thread_id: 'private-markdown' });
   const body = 'Opening paragraph.'.padEnd(16 * 1024, ' ') + '\n\n**Harbor marker**';

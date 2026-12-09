@@ -3,11 +3,11 @@ type: UI Contract
 title: Flower code highlighting
 tags: [flower, markdown, syntax, performance]
 lifecycle: contract
-reviewed_at: "2026-11-01"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
-Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Highlighting preserves geometry, focus and selection; unavailable or excessive work leaves plain code.
+Flower owns committed Markdown lifetime; Floe enhanceCodeBlock owns visible tokenization/scheduling/color. Completed labelled fences receive colors in Env App/Desktop while source stays readable/copyable. Closed SVG fences and HTML fences offer preview/source toggles in the main and private conversations; this fence capability does not grant the wider media-reference preview path. Highlighting preserves geometry, focus and selection; unavailable or excessive work leaves plain code.
 
 # Contract
 

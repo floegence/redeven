@@ -38,6 +38,7 @@ export interface FlowerMarkdownBlockProps {
   streaming?: boolean;
   /** Keep media references inert even while localized media labels are loading. */
   mediaEnabled?: boolean;
+  codePreviews?: boolean;
   linkDirectory?: string;
   /** An embedding workspace may already own the application's live preview. */
   htmlPreviews?: boolean;
@@ -63,6 +64,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   });
   marked.use({ renderer: createFlowerMarkdownRenderer({
     media: props.mediaEnabled === true,
+    codePreviews: props.codePreviews,
     linkIconAttributes: flowerLinkIconAttributes,
     linkPrefix: fileIcons.prefix,
     get messageLink() { return props.messageLink; },
@@ -291,15 +293,17 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
   let priorRenderingKey: string | undefined;
   let priorStreaming = false;
   let priorMediaEnabled = false;
+  let priorCodePreviews = false;
   let priorHTMLPreviews = true;
   const renderingMetadata = createMemo(() => {
-    const key = JSON.stringify([props.sources, props.citationLabels?.sources, props.citationLabels?.unavailable, props.mediaEnabled, props.htmlPreviews]);
+    const key = JSON.stringify([props.sources, props.citationLabels?.sources, props.citationLabels?.unavailable, props.mediaEnabled, props.codePreviews, props.htmlPreviews]);
     citations.sources();
     return key;
   });
   createEffect(() => {
     const streaming = props.streaming === true;
     const mediaEnabled = props.mediaEnabled === true;
+    const codePreviews = props.codePreviews ?? mediaEnabled;
     const htmlPreviews = props.htmlPreviews !== false;
     const textSource = props.textSource;
     const key = renderingMetadata();
@@ -319,6 +323,8 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
           marked.walkTokens([token], child => { if (child.type === 'flowerCitation') citation = true; });
           return citation || priorRenderingKey !== key && Boolean(element.querySelector('.flower-chat-source-list'))
             || priorMediaEnabled !== mediaEnabled && Boolean(element.querySelector('[data-floe-markdown-media]'))
+            || priorCodePreviews !== codePreviews && token.type === 'code'
+              && (isFlowerHTMLPreviewFence(token) || token.lang?.trim().toLowerCase().split(/\s+/, 1)[0] === 'svg')
             || priorHTMLPreviews !== htmlPreviews && (isFlowerHTMLPreviewFence(token)
               || Array.from(element.querySelectorAll('[data-floe-markdown-media]')).some(node => readMarkdownMediaPlaceholder(node)?.kind === 'html')
               || Array.from(element.querySelectorAll('a.flower-chat-md-link')).some(node => markdownMediaKind(node.getAttribute('href') ?? '') === 'html'));
@@ -327,6 +333,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
       priorRenderingKey = key;
       priorStreaming = streaming;
       priorMediaEnabled = mediaEnabled;
+      priorCodePreviews = codePreviews;
       priorHTMLPreviews = htmlPreviews;
       setRemainingSourcesHTML(!streaming && props.citationLabels ? renderFlowerSourceCards(citations.remaining(), props.citationLabels) : '');
     });
