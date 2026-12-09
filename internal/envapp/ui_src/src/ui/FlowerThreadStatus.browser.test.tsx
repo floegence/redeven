@@ -9,6 +9,48 @@ import { DEFAULT_FLOWER_SURFACE_COPY as copy } from '../../../../flower_ui/src/c
 import type { FlowerHistoryPage, FlowerRunningCommand } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, deferred } from './FlowerSurface.navigation.testHarness';
 
+it('keeps all terminal surfaces dark and shell tokens legible in light and dark workspaces', async () => {
+  const root = document.documentElement;
+  const originalClass = root.className, originalTheme = root.dataset.floeShellTheme;
+  const host = document.createElement('div');
+  document.body.append(host);
+  const command = { process_id: 'build', run_id: 'run', command: 'pnpm --dir "$WORKSPACE" build && cp $OUTPUT dist', command_complete: true, started_at_ms: Date.now(), latest_seq: 0 };
+  const surface = { ...adapter(true), listRunningCommands: async () => [command], stopRunningCommand: vi.fn() };
+  const dispose = render(() => <FlowerThreadStatusCard thread="thread" busy={false} writable copy={copy} adapter={surface}/>, host);
+  const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  function luminance(color: string) {
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = color;
+    pixel.fillRect(0, 0, 1, 1);
+    const [red, green, blue, alpha] = pixel.getImageData(0, 0, 1, 1).data;
+    expect(alpha, color).toBe(255);
+    const linear = (value: number) => value <= 10 ? value / 3294.6 : ((value / 255 + .055) / 1.055) ** 2.4;
+    return .2126 * linear(red) + .7152 * linear(green) + .0722 * linear(blue);
+  }
+  try {
+    await userEvent.click(page.getByRole('button', { name: /pnpm --dir/ }));
+    const panel = page.getByRole('dialog').element().querySelector('.flower-command-window')!;
+    const elements = ['[data-floe-floating-window-titlebar]', '.flower-command-input', '.flower-command-console', '.flower-command-toolbar'].map(selector => panel.querySelector(selector)!);
+    for (const mode of ['light', 'dark']) {
+      root.classList.toggle('dark', mode === 'dark');
+      root.dataset.floeShellTheme = `classic-${mode}`;
+      for (const element of [panel, ...elements]) {
+        const style = getComputedStyle(element);
+        expect(luminance(style.backgroundColor), element.className).toBeLessThan(.06);
+        expect((luminance(style.color) + .05) / (luminance(style.backgroundColor) + .05)).toBeGreaterThanOrEqual(4.5);
+      }
+      const commandLuminance = luminance(getComputedStyle(elements[1]!).backgroundColor);
+      const colors = ['command', 'flag', 'string', 'operator', 'variable'].map(kind => getComputedStyle(panel.querySelector(`.flower-activity-terminal-command-token-${kind}`)!).color);
+      expect(new Set(colors).size).toBe(colors.length);
+      for (const color of colors) expect((luminance(color) + .05) / (commandLuminance + .05)).toBeGreaterThanOrEqual(4.5);
+    }
+  } finally {
+    dispose(); host.remove(); root.className = originalClass;
+    if (originalTheme === undefined) delete root.dataset.floeShellTheme;
+    else root.dataset.floeShellTheme = originalTheme;
+  }
+});
+
 it('wraps the command preview and shows selectable, copyable source independently of live output', async () => {
   const invocation = 'pnpm --filter @workspace/environment-dashboard exec vite build \\\n  --config ./packages/environment-dashboard/config/vite.production.ts \\\n  --outDir "./artifacts/release/workbench/web/environment-dashboard/static-assets"';
   const host = document.createElement('div');
@@ -82,9 +124,10 @@ it('reads the exact selected command even before the process produces any output
     expect(reader.scrollTop).toBe(80);
     reader.scrollTop = reader.scrollHeight;
     const tail = document.createRange();
-    const text = reader.querySelector('code')!.firstChild!;
-    tail.setStart(text, full.length - 1);
-    tail.setEnd(text, full.length);
+    const lastToken = reader.querySelector('code')!.lastChild!;
+    const text = lastToken.lastChild ?? lastToken;
+    tail.setStart(text, text.textContent!.length - 1);
+    tail.setEnd(text, text.textContent!.length);
     expect(tail.getBoundingClientRect().bottom).toBeLessThanOrEqual(reader.getBoundingClientRect().bottom + 1);
   } finally { dispose(); host.remove(); }
 });

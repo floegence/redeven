@@ -25,6 +25,8 @@ The selected conversation opens with a compact status card floating at the top r
 
 Running commands enter and leave in place. Each row previews up to two lines. The heading and neighboring shortcuts move with the list, and reduced motion settles changes immediately. Select a row to open a draggable, resizable terminal. Its selectable command wraps long arguments, preserves shell whitespace and scrolls independently of live output. Copy uses the exact executed command. When inventory supplies only a preview, the window reads the selected process even if it has emitted no output. The reader follows output for that conversation, run and process and keeps the final output visible after exit. Closing returns focus to the command or the status button. Stopping requires a separate confirmation.
 
+The terminal uses dark window chrome, command, output and controls in both workspace themes. Shell syntax colors distinguish executable names, options, quoted strings, operators and variables. System forced colors remain available.
+
 ## Selection and detail reads
 
 Rail reserves feedback; [selection](flower-thread-selection.md) owns commitment, reads and cancellation. ThreadCache owns detail.

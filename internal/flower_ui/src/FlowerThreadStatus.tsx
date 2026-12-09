@@ -136,9 +136,9 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
     labels={{ close: props.copy.computer.close, maximize: props.copy.chat.computerStageMaximize, restore: props.copy.chat.computerStageRestoreSize }}>
     <div class="flower-command-input">
       <span class="flower-command-prompt" aria-hidden="true">$</span>
-      <pre tabindex="0" role="group" aria-label={props.copy.chat.toolApprovalCommand} dir="ltr"><Show when={source().length <= 8192} fallback={<code>{source()}</code>}>
+      <pre tabindex="0" role="group" aria-label={props.copy.chat.toolApprovalCommand} dir="ltr">
         <FlowerShellCommandHighlight command={source()} class="flower-activity-terminal-command-code" tokenClassPrefix="flower-activity-terminal-command-token"/>
-      </Show></pre>
+      </pre>
       <button type="button" class="flower-command-copy" aria-label={copyLabel()} title={copyLabel()} disabled={!fullCommand()} onClick={() => void copyCommand()}>
         <Show when={copyState() === 'copied'} fallback={<Copy/>}><Check/></Show>
       </button>
@@ -157,7 +157,7 @@ function CommandWindow(props: StatusProps & { command: FlowerRunningCommand; liv
     </div>
     <div class="flower-command-toolbar">
       <Show when={unknown() || readFailed() || !props.adapter.readTerminalProcess} fallback={
-        <span>{exitCode() !== undefined ? props.copy.chat.terminalExitCodeLabel(exitCode()!) : props.live ? props.copy.chat.toolStatuses.running : ''}</span>
+        <span data-running={exitCode() === undefined && !!props.live}>{exitCode() !== undefined ? props.copy.chat.terminalExitCodeLabel(exitCode()!) : props.live ? props.copy.chat.toolStatuses.running : ''}</span>
       }><span role="status">{unknown() ? props.copy.threadStatus.unconfirmed : props.copy.chat.terminalObservationUnavailable}</span></Show>
       <Show when={readFailed()}><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{props.copy.chat.toolActivity.outputReload}</Button></Show>
       <Show when={props.live && props.writable && props.adapter.stopRunningCommand}>
