@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-09: Document per-thread Flower child detail window state.
+
 - 2026-12-09: Document side-list refresh ownership, receipt-backed pending presentation and deletion outcome reconciliation.
 
 - 2026-12-09: Document Flower message-arrival feedback and accessible motion behavior.

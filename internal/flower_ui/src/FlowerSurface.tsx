@@ -1082,7 +1082,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     (threadID) => {
       setContextSnapshotPreview(null);
       const active = untrack(activeSubagentDetail);
-      if (active && active.parentThreadID !== trimString(threadID)) closeSubagentOverlays();
+      if (active && active.parentThreadID !== trimString(threadID)) closeSubagentOverlays(true);
     },
     { defer: false },
   ));
@@ -1261,6 +1261,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [pendingModelPatch, setPendingModelPatch] = createSignal<PendingModelPatch | null>(null);
   const [pendingReasoningThreadIDs, setPendingReasoningThreadIDs] = createSignal<ReadonlySet<string>>(new Set());
   const [activeSubagentDetail, setActiveSubagentDetail] = createSignal<ActiveSubagentDetail | null>(null);
+  const [subagentDetailByParent, setSubagentDetailByParent] = createSignal<ReadonlyMap<string, string>>(new Map());
+  const rememberSubagentDetail = (parentThreadID: string, childThreadID: string) => setSubagentDetailByParent(current => {
+    if (current.get(parentThreadID) === childThreadID) return current;
+    const next = new Map(current);
+    next.set(parentThreadID, childThreadID);
+    return next;
+  });
+  const forgetSubagentDetail = (parentThreadID: string, childThreadID: string) => setSubagentDetailByParent(current => {
+    if (current.get(parentThreadID) !== childThreadID) return current;
+    const next = new Map(current);
+    next.delete(parentThreadID);
+    return next;
+  });
   const [attentionNavigation, setAttentionNavigation] = createSignal<{parentThreadID: string; childThreadID: string} | null>(null);
   const handleChildAttention = (parentThreadID: string, childThreadID: string) => {
     setAttentionNavigation({ parentThreadID, childThreadID });
@@ -1669,13 +1682,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ));
   const childReading = createFlowerReadingSession(activeSubagentID, readingTransport, subagentDetailScroll, () => props.adapter.runtime.runtime_id, activeReadingExecution);
   const observeReading = (child: boolean, id: string, leaf: string | undefined, live: boolean) => (child ? childReading : mainReading).observe(id, leaf, live);
-  const closeSubagentOverlays = () => {
+  const closeSubagentOverlays = (preserveThreadState = false) => {
+    const active = untrack(activeSubagentDetail);
+    if (active && !preserveThreadState) forgetSubagentDetail(active.parentThreadID, active.childThreadID);
     subagentDetailOpener = undefined;
     childReading.remember();
     setSubagentDropdownOpen(false);
     childObservationRecovery.reset();
     subagentDetailGeneration += 1;
-    const childID = activeSubagentDetail()?.childThreadID;
+    const childID = active?.childThreadID;
     subagentReadingRevision++;
     subagentAcceptedReadingRevision = 0; subagentPendingEnvelopes.clear();
     if (childID) releaseHistoryInterest(childID, subagentReadingRevision, true);
@@ -5712,7 +5727,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     batch(() => {
       setThreadNavigationOpen(false);
       cancelDeferredThreadSelection();
-      closeSubagentOverlays();
+      closeSubagentOverlays(tid !== selectedThreadID());
       cancelPresentedSelectionSchedule();
       setPresentedSelection(null);
       const edit = messageEdits().get(tid);
@@ -7299,6 +7314,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const parentID = trimString(selectedThread()?.thread_id);
     const childID = trimString(item.threadID);
     if (!parentID || item.parentThreadID !== parentID || !selectedSubagentItems().some(child => child.parentThreadID === parentID && child.threadID === childID)) return;
+    rememberSubagentDetail(parentID, childID);
     const previousChildID = activeSubagentDetail()?.childThreadID;
     if (!previousChildID) subagentDetailOpener = opener;
     if (previousChildID !== childID) childReading.remember();
@@ -7996,7 +8012,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setPresentedSelection(null);
     transcriptScroll.startFollowing();
     cancelSelectedThreadTailReveal();
-    closeSubagentOverlays();
+    closeSubagentOverlays(true);
     sideChats.dismiss();
     setSelectedThreadID('');
     if (props.embeddedConversation) {
@@ -8195,7 +8211,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       threadSelectionTransaction = transaction;
       emitThreadSelectionEvent(transaction, 'requested');
     }
-    closeSubagentOverlays();
+    closeSubagentOverlays(tid !== selectedThreadID());
     closeTranscriptMenu();
     closePermissionMenu(false);
     closeModelMenu(false);
@@ -8232,7 +8248,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         threadLoadSequence += 1;
         cancelPresentedSelectionSchedule();
         setPresentedSelection(null);
-        closeSubagentOverlays();
+        closeSubagentOverlays(true);
         releaseNavigationReads();
         setSelectedThreadID('');
         setThreadLoadError('');
@@ -8725,6 +8741,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const subagentSwitcherItems = createMemo(() => [...selectedSubagentItems()].sort((left, right) => (
     left.createdAtMs - right.createdAtMs || left.threadID.localeCompare(right.threadID)
   )));
+  createEffect(on(
+    () => [trimString(selectedThreadID()), selectedSubagentItems()] as const,
+    ([parentThreadID, items]) => {
+      const childThreadID = untrack(() => subagentDetailByParent().get(parentThreadID));
+      if (!parentThreadID || !childThreadID) return;
+      const active = untrack(activeSubagentDetail);
+      if (active?.parentThreadID === parentThreadID && active.childThreadID === childThreadID) return;
+      const item = items.find(child => child.parentThreadID === parentThreadID && child.threadID === childThreadID);
+      if (item) untrack(() => openSubagentDetail(item));
+    },
+  ));
   const selectedActiveSubagentCount = createMemo(() => selectedActiveSubagentItems().length);
   const selectedSettledSubagentCount = createMemo(() => selectedSettledSubagentItems().length);
   const selectedFailedSubagentCount = createMemo(() => selectedSettledSubagentItems().filter((item) => item.status === 'failed' || item.status === 'timed_out').length);

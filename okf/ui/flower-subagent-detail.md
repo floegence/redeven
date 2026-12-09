@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower child task navigation and detail window
 tags: [ai, flower, subagent_manage, ui]
 lifecycle: contract
-reviewed_at: "2026-11-21"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ The field reader alone reads; no header request, poll, measurement loop or prefe
 
 ## Detail window
 GET returns exactly `{ summary, current }`, no paging query. Replace the live view using [root/child transport](flower-live-timeline.md) rules for bounded unsent text and transient frames. Detail owns Activity, child navigation and queued-input controls; [Floret](../ai/subagent-runtime.md#child-runtime) owns lifecycle. Stack facts, transcript and optional progress footer in flow. Center one fixed-width [progress pill](flower-output-progress.md#output-progress) in the sibling footer; it must not cover text or change transcript measurements.
+
+The detail window's open state and selected child are independent per parent thread while the Surface is mounted. Navigating to another parent never opens its window implicitly; returning restores only that parent's prior selection. Explicitly closing the window clears that parent's open state.
 
 # Boundaries
 

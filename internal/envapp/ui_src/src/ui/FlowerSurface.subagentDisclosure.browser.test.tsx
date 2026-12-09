@@ -677,4 +677,78 @@ describe('Subagent inline capsules', () => {
     expect(activity.textContent).toContain('The child limit was reached.');
     expect(activity.querySelector('[data-flower-subagent-capsule], [aria-expanded]')).toBeNull();
   });
+
+  it('keeps the child detail window selection independent for each parent thread', async () => {
+    await page.viewport(1100, 900);
+    const firstParentID = 'sidebar-parent-first';
+    const secondParentID = 'sidebar-parent-second';
+    const firstSummary = subagentSummary({
+      parent_thread_id: firstParentID,
+      thread_id: 'sidebar-child-first',
+      task_name: 'First Parent Child',
+      title: 'First Parent Child',
+    });
+    const secondSummary = subagentSummary({
+      parent_thread_id: secondParentID,
+      thread_id: 'sidebar-child-second',
+      task_name: 'Second Parent Child',
+      title: 'Second Parent Child',
+    });
+    const summaries = [firstSummary, secondSummary];
+    const parents = [
+      thread({ thread_id: firstParentID, title: 'First parent', messages: [], subagents: [firstSummary] }),
+      thread({ thread_id: secondParentID, title: 'Second parent', messages: [], subagents: [secondSummary] }),
+    ];
+    const parentByID = new Map(parents.map(parent => [parent.thread_id, parent]));
+    const loadSubagentDetail = vi.fn(async (_parentID: string, childID: string) => subagentDetail({
+      summary: summaries.find(summary => summary.thread_id === childID)!,
+    }));
+    renderSurfaceWithAdapterProps({
+      ...adapter(true),
+      listThreads: vi.fn(async () => parents),
+      loadThread: vi.fn(async (threadID: string) => liveBootstrap(parentByID.get(threadID)!)),
+      loadSubagentDetail,
+    }, { focusThreadRequest: { request_id: 'focus-first-sidebar-parent', thread_id: firstParentID } });
+
+    const selectedParent = () => document.querySelector<HTMLElement>('[data-flower-selected-thread-id]');
+    const detailWindow = () => document.querySelector<HTMLElement>('[data-flower-subagent-detail="open"]');
+    const detailRequestsFor = (childID: string) => loadSubagentDetail.mock.calls
+      .filter(([, requestedChildID]) => requestedChildID === childID).length;
+    const selectParent = async (parentID: string) => {
+      await waitFor(() => Boolean(document.querySelector(`[data-thread-id="${parentID}"] button`)));
+      document.querySelector<HTMLButtonElement>(`[data-thread-id="${parentID}"] button`)!.click();
+      await waitFor(() => selectedParent()?.dataset.flowerSelectedThreadId === parentID
+        && selectedParent()?.dataset.flowerSelectedThreadLoading === 'false');
+    };
+    const openChild = async (parentID: string, title: string) => {
+      await waitFor(() => selectedParent()?.dataset.flowerSelectedThreadId === parentID
+        && selectedParent()?.dataset.flowerSelectedThreadLoading === 'false');
+      const childRows = [...document.querySelectorAll<HTMLButtonElement>('button')]
+        .filter(button => button.textContent?.includes(title));
+      expect(childRows).toHaveLength(1);
+      const childID = summaries.find(summary => summary.task_name === title)?.thread_id;
+      const row = childRows[0]!;
+      await userEvent.click(page.elementLocator(row));
+      await waitFor(() => loadSubagentDetail.mock.calls.some(([, requestedChildID]) => requestedChildID === childID));
+      await waitFor(() => detailWindow() !== null);
+    };
+
+    await openChild(firstParentID, 'First Parent Child');
+    await selectParent(secondParentID);
+    await waitFor(() => document.querySelector('[data-flower-subagent-detail="open"]') === null);
+    expect(detailWindow()).toBeNull();
+
+    await openChild(secondParentID, 'Second Parent Child');
+    await selectParent(firstParentID);
+    await waitFor(() => detailRequestsFor(firstSummary.thread_id) > 1 && detailWindow() !== null);
+    await selectParent(secondParentID);
+    await waitFor(() => detailRequestsFor(secondSummary.thread_id) > 1 && detailWindow() !== null);
+    await userEvent.click(page.elementLocator(detailWindow()!.closest('.flower-subagent-detail-window')!)
+      .getByRole('button', { name: 'Close', exact: true }));
+    await waitFor(() => detailWindow() === null);
+    await selectParent(firstParentID);
+    await waitFor(() => detailRequestsFor(firstSummary.thread_id) > 2 && detailWindow() !== null);
+    await selectParent(secondParentID);
+    await waitFor(() => detailWindow() === null);
+  });
 });
