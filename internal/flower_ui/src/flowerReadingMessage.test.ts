@@ -80,4 +80,10 @@ describe('committed reading messages', () => {
     expect(after?.message.body_pending).toBeUndefined();
     expect(after?.message.content.length).toBe(65000);
   });
+
+  it('omits reasoning items from historical transcript rows without hydrating their bodies', () => {
+    const reasoning = row({ kind: 'thinking', canonical_ordinal: 50010, text: '', body: { field: 'content', bytes: 12000, preview_bytes: 0, source_id: 'reasoning' } });
+    expect(readingMessage('child', reasoning)).toBeUndefined();
+    expect(reasoning.item?.body?.source_id).toBe('reasoning');
+  });
 });

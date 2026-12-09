@@ -124,8 +124,24 @@ function messageRenderID(message: FlowerChatMessage): string {
   return message.role === 'user' && message.id.startsWith('steer:') ? `user:${message.id.slice(6)}` : message.id;
 }
 
+const transcriptMessages = new WeakMap<FlowerChatMessage, FlowerChatMessage>();
+function transcriptMessage(message: FlowerChatMessage): FlowerChatMessage {
+  if (!message.blocks?.some(block => block.type === 'thinking')) return message;
+  const retained = transcriptMessages.get(message);
+  if (retained) return retained;
+  const projected = new Proxy(message, {
+    get(target, key, receiver) {
+      if (key === 'blocks') return target.blocks?.filter(block => block.type !== 'thinking');
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  transcriptMessages.set(message, projected);
+  return projected;
+}
+
 export function contentBlocksFromMessage(threadID: string, message: FlowerChatMessage): readonly FlowerRenderableMessageBlock[] {
   const projectedBlocks = (message.blocks ?? []).flatMap((block, index): readonly FlowerRenderableMessageBlock[] => {
+    if (block.type === 'thinking') return [];
     if (block.type === 'tool-call-preview') {
       if (block.call.thread_id !== threadID || block.call.run_id !== message.run_id || block.call.turn_id !== message.turn_id) {
         throw new Error('Flower contract error: tool argument preview and message identities differ.');
@@ -158,7 +174,8 @@ export function contentBlocksFromMessage(threadID: string, message: FlowerChatMe
   if (projectedBlocks.some(block => block.type !== 'image' && block.type !== 'file')) return projectedBlocks;
 
   const content = String(message.content ?? '');
-  return content.trim() || message.live || message.body_pending?.kind === 'text'
+  const hasThinking = message.blocks?.some(block => block.type === 'thinking') === true;
+  return content.trim() || !hasThinking && (message.live || message.body_pending?.kind === 'text')
     ? [...projectedBlocks, {
       type: 'content',
       key: `${messageRenderID(message)}:content`,
@@ -312,7 +329,7 @@ function messageSegmentEntry(
   return {
     type: 'message',
     key: activity?.key ?? (totalSegments <= 1 ? `message:${messageRenderID(message)}` : `message:${messageRenderID(message)}:segment:${segmentIndex}`),
-    message,
+    message: transcriptMessage(message),
     blocks,
   };
 }

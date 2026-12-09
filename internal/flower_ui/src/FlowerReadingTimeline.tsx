@@ -72,10 +72,13 @@ function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' |
 function SiblingList(props: Props & { parent: ReadingKey; directSequence?: string; trackRow: (node: HTMLElement) => void }) {
   const rows = createMemo(() => {
     props.revision();
-    if (props.parent.kind === 'process' && props.activeExecution?.turn_id === props.parent.id && props.activeRows) return props.activeRows;
+    if (props.parent.kind === 'process' && props.activeExecution?.turn_id === props.parent.id && props.activeRows) {
+      return props.activeRows.filter(node => node.item?.kind !== 'thinking');
+    }
     const nodes = props.document.rows(props.parent);
-    if (props.parent.kind === 'process') return readingProcessGroups(props.document, props.parent);
-    return (props.parent.kind === 'sequence' ? nodes.filter(node => !blankAssistant(node)) : nodes) as readonly ReadingDisplayNode[];
+    if (props.parent.kind === 'process') return readingProcessGroups(props.document, props.parent).filter(node => node.item?.kind !== 'thinking');
+    return (props.parent.kind === 'sequence' ? nodes.filter(node => !blankAssistant(node) && node.item?.kind !== 'thinking')
+      : nodes.filter(node => node.item?.kind !== 'thinking')) as readonly ReadingDisplayNode[];
   });
   const byKey = createMemo(() => new Map(rows().map(row => [readingIdentity(row.key), row])));
   type Edge = { key: string; node: ReadingNode };
@@ -138,6 +141,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
 
   function renderRow(id: string, row: Accessor<ReadingDisplayNode>) {
       const key = row().key;
+      if (key.kind === 'item' && row().item?.kind === 'thinking') return null;
       if (key.kind !== 'sequence' && key.kind !== 'process') {
         const content = untrack(() => props.renderNode(props.parent, row));
         return <div ref={props.trackRow} data-flower-reading-node={id}>{content}</div>;
@@ -286,7 +290,6 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const turnDraft = () => activeTurn() && !expanded() ? props.draftTail : undefined;
       const lastActivity = () => activeTurn() && !expanded() ? members()?.at(-1) : undefined;
       const turnPreview = createMemo(() => { const last = lastActivity(); return last?.tool ? { ...last.tool, item_id: last.key.id } : last?.sequence_previews?.at(-1); });
-      const thinkingPreview = () => lastActivity()?.item?.kind === 'thinking';
       const emptyProcess = createMemo(() => {
         if (sequence) return false;
         props.revision();
@@ -320,12 +323,11 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
             </Show>
           </button>
         </div></Show>
-        <Show when={turnDraft()?.previewIDs.length || turnPreview() || thinkingPreview()}>
+        <Show when={turnDraft()?.previewIDs.length || turnPreview()}>
           <div class="flower-turn-activity-preview flower-tool-sequence-preview">
             <Switch>
               <Match when={turnDraft()?.previewIDs.at(-1)}>{itemID => turnDraft()!.heading(itemID())}</Match>
               <Match when={turnPreview()}>{tool => props.renderToolPreview?.(tool, row)}</Match>
-              <Match when={thinkingPreview()}>{props.copy.thinkingLabel}</Match>
             </Switch>
           </div>
         </Show>

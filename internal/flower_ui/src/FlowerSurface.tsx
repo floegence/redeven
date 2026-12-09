@@ -13038,7 +13038,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return <For each={blocks()}>{block => <ActivityDetailBlock block={block} media={fieldProps.media} fileHeader={block.kind === 'file_diff'} />}</For>;
   };
 
-  const { activityTitle, changeStats, argumentPreviewHeading, argumentPreviewRow, thinkingHeading, renderToolHeading: toolHeading } = createFlowerToolHeadings(copy, livePresentationConfirmed, reducedMotionPreferred, activityClockNow);
+  const { activityTitle, changeStats, argumentPreviewHeading, argumentPreviewRow, renderToolHeading: toolHeading } = createFlowerToolHeadings(copy, livePresentationConfirmed, reducedMotionPreferred, activityClockNow);
 
   // Floating-window resize callbacks read this accessor outside a reactive
   // owner. Create its computation here, not inside a compiled JSX getter.
@@ -14499,7 +14499,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           const tool = heading();
           return { ...readingToolHeading(tool.item_id, tool), started_at_unix_ms: tool.started_at_unix_ms, ended_at_unix_ms: tool.ended_at_unix_ms };
         }));
-        const activity = timelineProps({ thought: thinkingHeading, preview: argumentPreviewHeading, tool: renderToolHeading,
+        const activity = timelineProps({ preview: argumentPreviewHeading, tool: renderToolHeading,
           entry: entry => timelineEntry(entry, scroll, thread, media, visible, events) });
         return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} {...activity} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;

@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-11-28"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -33,6 +33,8 @@ Keep progress only for the active matching run. Terminal facts release the compo
 
 One observer admits within 160 px. Text and disclosures share two slots ordered by live/interactive, visible and background priority, aging every eight admissions. Cancel offscreen/navigation demand. Read ≤16 KiB from accepted UTF-8 offsets under item/turn/run/source identity. Coalesce, yield and detach parent cancellation on completion. Retain content across source/seal changes and progress on the same source. `source_changed` releases the slot pending authoritative ItemBody. `live:false` alone preserves source. Publish text, pending state and locator atomically. Overlap keeps layout and offset. Fail invalid identity, range, prefix or empty nonterminal chunks. Retry the read.
 
+Reasoning remains part of Floret's canonical/provider history but is omitted from Flower's ordinary transcript projection, including embedded and standalone reasoning items. Preserve all assistant prose in source order and keep tool, input, approval, error and turn boundaries; display filtering must not change provider context, reading authority or durable history.
+
 Floret verifies membership atomically, including kind, execution, order and uniqueness. An empty preview requires exact source, optional run, matching prefix and safe unread extent. Preserve `preview_bytes`. v7.116.0 budgets replacement before assigning members, references, anchors, locators and deltas. Record bounded structural IDs, epoch/scope/revision, versions/counts, mutation/failure references and observed/archive presence only. Repair affected interests from observation.
 
 One schema-3 decoder checks Base64 chunks ≤32 KiB by ID/index/count/total, scope/revision and contiguous version/offset. Freeze started frames. Coalesce with constant storage and complete byte coverage. Limit to 16 pending batches, 32 MiB/subscriber and 32 MiB global references. Separate summary, private and child mailboxes. Page controls 64 at a time to the user boundary, rechecking leaf/version. Handle oversize controls individually, never by loading the full view or body. Broken sequence/authority invalidates.
@@ -58,3 +60,5 @@ Streams/queues/cache are ephemeral, never durable cursors/lifecycle. Preserve da
 Env browser suites `plugins/PluginFlowerAdmission`, `FlowerSurface.continuousHistory`, `floatingNotices`, `syncStatus`, `boundedPreview`, `unavailableHistory`: Send release, native reading, recovery/hydration. Earlier prose alone proves no scroll behavior. `internal/ai/flower_preview_contract_test.go`: v7.102.0 membership/locators; mapper tests: atomic publication. Desktop `check-flower-startup.mjs` and `check-flower-navigation.mjs`: one stream, no duplicate scan, cleanup.
 
 [Cache membership](../../internal/flower_ui/src/flowerSyncDiagnostics.client.test.ts), [scoped repair and Goal](../../internal/envapp/ui_src/src/ui/FlowerSurface.historySyncRecovery.browser.test.tsx), [paced cancellation](../../internal/flower_ui/src/readingObservationRecovery.test.ts) and [transport recovery](../../internal/flower_ui/src/liveTransport.test.ts) cover ownership. A 66-member observation plus independent 50-item read accepts the next 66-member delta without repair/extra read.
+
+[Timeline projection](../../internal/flower_ui/src/flowerTimelineProjection.test.ts), [historical reading](../../internal/flower_ui/src/flowerReadingMessage.test.ts) and [runtime projection](../../internal/flower_ui/src/runtimeCurrentView.test.ts) verify hidden reasoning, retained public prose/activity and unchanged canonical runtime records.

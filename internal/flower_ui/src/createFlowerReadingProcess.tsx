@@ -4,12 +4,11 @@ import { readingRoot, type ReadingExecution } from './flowerReadingDocument';
 import type { createFlowerReadingSession } from './flowerReadingSession';
 import { createFlowerReadingTail } from './flowerReadingTail';
 import { readingCallTotals, readingDraftCalls, readingProcessGroups, readingProcessTail, readingPublishedCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
-import type { FlowerActivityItem, FlowerChatMessage, FlowerThreadSnapshot, FlowerToolCallPreviewBlock } from './contracts/flowerSurfaceContracts';
+import type { FlowerActivityItem, FlowerThreadSnapshot, FlowerToolCallPreviewBlock } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 
 type ProcessRenderers = {
   entry: (entry: Accessor<Extract<FlowerTimelineEntry, {type: 'message'}>>) => JSX.Element;
-  thought: (message: Accessor<FlowerChatMessage>) => JSX.Element;
   preview: (block: Accessor<FlowerToolCallPreviewBlock>) => JSX.Element;
   tool: (tool: Accessor<FlowerActivityItem>) => JSX.Element;
 };
@@ -102,8 +101,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
         return compaction.turn_id === process.turn_id && (!compaction.run_id || compaction.run_id === process.run_id);
       }
       if (entry.type !== 'message' || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) return false;
-      return entry.blocks.some(block => block.type === 'tool_preview' || block.type === 'activity' || block.type === 'input_response'
-        || block.type === 'content' && block.block_type === 'thinking');
+      return entry.blocks.some(block => block.type === 'tool_preview' || block.type === 'activity' || block.type === 'input_response');
     });
   });
   const mixedDraft = createMemo(() => {
@@ -112,26 +110,23 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
       && entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')));
   });
   function timelineProps(render: ProcessRenderers) {
-    type DraftHeading = { thought?: FlowerChatMessage; preview?: FlowerToolCallPreviewBlock; tool?: FlowerActivityItem };
+    type DraftHeading = { preview?: FlowerToolCallPreviewBlock; tool?: FlowerActivityItem };
     const draftHeadings = createMemo(() => {
       const result = new Map<string, DraftHeading>();
-      let recent: FlowerActivityItem | undefined, thought: FlowerChatMessage | undefined;
+      let recent: FlowerActivityItem | undefined;
       for (const entry of projection()?.entries ?? []) for (const block of entry.blocks) {
-        if (block.type === 'content' && block.block_type === 'thinking') thought = entry.message;
         if (block.type === 'tool_preview') result.set(entry.message.id, { preview: block.block });
         if (block.type === 'activity') for (const item of block.block.items) {
           if (item.status === 'pending' || item.status === 'running' || item.status === 'waiting') result.set(item.item_id, { tool: item });
           recent = item;
         }
       }
-      if (thought) result.set(thought.id, { thought });
       if (!result.size && recent) result.set(recent.item_id, { tool: recent });
       return result;
     });
     const draftHeading = (id: string) => {
       const heading = () => draftHeadings().get(id);
-      return <Switch><Match when={heading()?.thought}>{render.thought}</Match>
-        <Match when={heading()?.preview}>{render.preview}</Match><Match when={heading()?.tool}>{render.tool}</Match></Switch>;
+      return <Switch><Match when={heading()?.preview}>{render.preview}</Match><Match when={heading()?.tool}>{render.tool}</Match></Switch>;
     };
     const draftTail = createMemo(() => {
       const current = projection();

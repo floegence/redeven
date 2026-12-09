@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-09: Document hidden Flower transcript reasoning and unchanged canonical context.
+
 - 2026-12-07: Document steering settlement on the original message bubble.
 
 - 2026-11-30: Document Flower send admission, provider wire timing and automatic terminal previews.

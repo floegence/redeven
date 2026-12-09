@@ -1,14 +1,13 @@
-import { createFlowerToolHeadings, formatActivityDuration } from './flowerToolHeadings';
+import { createFlowerToolHeadings } from './flowerToolHeadings';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor } from 'solid-js';
 import { FileText } from '@floegence/floe-webapp-core/icons';
-import { FlowerReadingMessage, FlowerReadingRangeBody, useReadingMessageOwner } from './FlowerReadingMessage';
+import { FlowerReadingMessage, FlowerReadingRangeBody } from './FlowerReadingMessage';
 import { FlowerReadingTimeline } from './FlowerReadingTimeline';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { belongsInReadingTail } from './flowerReadingTail';
 import { createFlowerReadingProcess } from './createFlowerReadingProcess';
 import { createFlowerTimelineProjection, type FlowerTimelineEntry } from './flowerTimelineProjection';
-import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
 import { FlowerTurnTimeline } from './FlowerTurnTimeline';
 import { createFlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode } from './FlowerToolSequenceNode';
@@ -133,36 +132,11 @@ export function FlowerSideReading(props: {
       </div>
     </div>;
   };
-  const thoughtLabel = (message: FlowerChatMessage) => message.live && matchesExecution(message.turn_id, message.run_id) ? props.copy.chat.thinkingActiveLabel : props.copy.chat.thinkingLabel;
   type MessageEntry = Extract<FlowerTimelineEntry, {type: 'message'}>;
-  const thinkingBody = (content: Accessor<string>) => {
-    const reading = useReadingMessageOwner();
-    if (!reading) return <span class="flower-message-plain-text">{content()}</span>;
-    const readBody = api().loadHistoryBody;
-    const boundary = (direction: 'before' | 'after') => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy}
-      load={signal => reading.document.hydrateText(reading.parent, reading.node, readBody, signal, direction)} />;
-    return <Show when={reading.node.item?.body} fallback={<span class="flower-message-plain-text">{content()}</span>}>
-      <Show when={reading.node.textRange} fallback={boundary('after')}>
-        <FlowerReadingRangeBody markdown={false} formatLabel={props.copy.chat.history.expand} boundary={boundary} />
-      </Show>
-    </Show>;
-  };
   const activityBody = (entry: Accessor<MessageEntry>) => <FlowerKeyedList each={entry().blocks} identity={block => block.key}>{block => {
-    const thought = () => { const value = block(); return value.type === 'content' && value.block_type === 'thinking' ? value : undefined; };
     const tools = () => { const value = block(); return value.type === 'activity' ? value.block.items : []; };
     const preview = () => { const value = block(); return value.type === 'tool_preview' ? value.block : undefined; };
-    return <><Show when={thought()}>{value => <FlowerToolSequenceNode nodeKey={value().key}><FlowerThinkingDisclosure contentID={value().key} content={() => value().content}
-      live={() => Boolean(entry().message.live)} liveConfirmed={() => matchesExecution(entry().message.turn_id, entry().message.run_id)} scroll={props.scroll}
-      elapsed={() => {
-        const message = entry().message, timing = message.thinking_timing;
-        if (!timing) return message.live ? '' : props.copy.chat.thinkingTimingUnavailable;
-        const end = timing.ended_at_ms ?? (message.live && matchesExecution(message.turn_id, message.run_id) ? props.clock() : undefined);
-        return end === undefined ? props.copy.chat.thinkingTimingUnavailable : end <= timing.started_at_ms ? '<1ms' : formatActivityDuration(end - timing.started_at_ms);
-      }}
-      reducedMotion={reducedMotion}
-      label={() => thoughtLabel(entry().message)} expandLabel={() => props.copy.chat.expandThinking} collapseLabel={() => props.copy.chat.collapseThinking}
-      contentBody={() => thinkingBody(() => value().content)} /></FlowerToolSequenceNode>}</Show>
-      <FlowerKeyedList each={tools()} identity={item => item.item_id}>{item => <FlowerToolSequenceNode tool nodeKey={flowerActivityIdentity({
+    return <><FlowerKeyedList each={tools()} identity={item => item.item_id}>{item => <FlowerToolSequenceNode tool nodeKey={flowerActivityIdentity({
         threadID: props.child, turnID: entry().message.turn_id, runID: entry().message.run_id, itemID: item().kind === 'tool' && item().tool_id || item().item_id,
       })}>{props.renderTool ? props.renderTool({threadID: props.child, connection, item, messageID: () => entry().message.id,
         timeline: () => { const row = block(); if (row.type !== 'activity') throw new Error('Tool owner changed.'); return row.block; },
@@ -172,11 +146,10 @@ export function FlowerSideReading(props: {
         {headings.argumentPreviewRow(value, () => matchesExecution(value().call.turn_id, value().call.run_id))}
       </FlowerToolSequenceNode>}</Show></>;
   }}</FlowerKeyedList>;
-  const activity = process.timelineProps({entry: activityBody, thought: message => headings.thinkingHeading(message, () => matchesExecution(message().turn_id, message().run_id)),
+  const activity = process.timelineProps({entry: activityBody,
     tool: item => heading(item, () => Boolean(execution())), preview: headings.argumentPreviewHeading});
   const renderEntry = (entry: Accessor<MessageEntry>, parent?: ReadingKey, node?: Accessor<ReadingNode>) => {
-    const onlyActivity = () => entry().blocks.length > 0 && entry().blocks.every(block => block.type === 'activity' || block.type === 'tool_preview'
-      || block.type === 'content' && block.block_type === 'thinking');
+    const onlyActivity = () => entry().blocks.length > 0 && entry().blocks.every(block => block.type === 'activity' || block.type === 'tool_preview');
     return <Show when={onlyActivity()} fallback={renderMessage(() => entry().message, parent, node)}>{activityBody(entry)}</Show>;
   };
   return <div class="flower-transcript-flow">

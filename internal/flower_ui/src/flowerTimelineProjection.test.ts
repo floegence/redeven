@@ -223,10 +223,11 @@ describe('buildFlowerTimelineEntries', () => {
         blocks: [{ type: 'thinking', content: 'Inspecting the request' }],
       }],
     }));
-    expect(thinking.map((entry) => entry.type)).toEqual(['message', 'message']);
+    expect(thinking.map((entry) => entry.type)).toEqual(['message']);
+    expect(thinking.some(entry => entry.type === 'message' && entry.blocks.some(block => block.type === 'content' && block.block_type === 'thinking'))).toBe(false);
   });
 
-  it('preserves Floret ordered thinking and tool message input without sorting', () => {
+  it('omits reasoning while preserving ordered assistant text and tool activity', () => {
     const messages = [
       { id: 'user:turn-1', role: 'user' as const, content: 'run both', status: 'complete' as const, created_at_ms: 10 },
       { id: 'thinking:turn-1:1', role: 'assistant' as const, content: '', status: 'complete' as const, created_at_ms: 50, blocks: [{ type: 'thinking' as const, content: 'first' }] },
@@ -238,8 +239,44 @@ describe('buildFlowerTimelineEntries', () => {
 
     const entries = buildFlowerTimelineEntries(thread({ messages }));
     expect(entries.filter((entry) => entry.type === 'message').map((entry) => entry.message.id)).toEqual(
-      messages.map((message) => message.id),
+      ['user:turn-1', 'tool:turn-1:call-1', 'tool:turn-1:call-2', 'assistant:turn-1:1'],
     );
+    expect(entries.filter(entry => entry.type === 'message').flatMap(entry => entry.type === 'message'
+      ? entry.blocks.filter(block => block.type === 'content').map(block => block.type === 'content' ? block.content : '') : [])).toEqual(['run both', 'done']);
+  });
+
+  it('joins visible content blocks around embedded reasoning without crossing tool boundaries', () => {
+    const embeddedMessage = { id: 'assistant-before', role: 'assistant' as const, content: '', status: 'complete' as const, created_at_ms: 1,
+      blocks: [{ type: 'markdown' as const, content: 'Before reasoning.' }, { type: 'thinking' as const, content: 'private reasoning' }, { type: 'markdown' as const, content: 'After reasoning.' }] };
+    const entries = buildFlowerTimelineEntries(thread({ messages: [
+      embeddedMessage,
+      { id: 'thinking-only', role: 'assistant', content: '', status: 'complete', created_at_ms: 2, blocks: [{ type: 'thinking', content: 'more private reasoning' }] },
+      { id: 'tool-boundary', role: 'assistant', content: '', status: 'complete', created_at_ms: 3, blocks: [activityTimeline()] },
+      { id: 'assistant-after', role: 'assistant', content: 'The tool result is ready.', status: 'complete', created_at_ms: 4 },
+    ] }));
+    const messages = entries.filter((entry): entry is Extract<typeof entry, { type: 'message' }> => entry.type === 'message');
+    expect(messages.map(entry => entry.message.id)).toEqual(['assistant-before', 'tool-boundary', 'assistant-after']);
+    expect(messages[0]?.blocks).toMatchObject([
+      { type: 'content', content: 'Before reasoning.' },
+      { type: 'content', content: 'After reasoning.' },
+    ]);
+    expect(messages[1]?.blocks[0]?.type).toBe('activity');
+    expect(messages[2]?.blocks[0]).toMatchObject({ type: 'content', content: 'The tool result is ready.' });
+    expect(JSON.stringify(entries)).not.toContain('private reasoning');
+    expect(messages[0]?.message.blocks).toEqual([
+      { type: 'markdown', content: 'Before reasoning.' },
+      { type: 'markdown', content: 'After reasoning.' },
+    ]);
+    expect(messages[0]?.message).not.toBe(embeddedMessage);
+    expect(embeddedMessage.blocks[1]?.content).toBe('private reasoning');
+  });
+
+  it('does not create an empty transcript row for a body-pending reasoning item', () => {
+    const entries = buildFlowerTimelineEntries(thread({ messages: [{
+      id: 'reasoning-pending', role: 'assistant', content: '', status: 'complete', created_at_ms: 1,
+      body_pending: { kind: 'text', bytes: 12000 }, blocks: [{ type: 'thinking', content: '' }],
+    }] }));
+    expect(entries).toEqual([]);
   });
 
   it('does not render duplicate message identities twice', () => {

@@ -141,6 +141,24 @@ describe('historical file navigation during live updates', () => {
 });
 
 describe('applyFlowerRuntimeCurrentView', () => {
+  it('retains canonical reasoning records while omitting them from visible transcript projection', () => {
+    const items: NonNullable<FlowerRuntimeCurrentView['items']> = [
+      { id: 'assistant:turn-a:1', turn_id: 'turn-a', run_id: 'run-a', ordinal: 1, kind: 'assistant', text: 'Visible answer.' },
+      { id: 'thinking:turn-a:1', turn_id: 'turn-a', run_id: 'run-a', ordinal: 2, kind: 'thinking', text: 'Private reasoning.' },
+      { id: 'assistant:turn-a:2', turn_id: 'turn-a', run_id: 'run-a', ordinal: 3, kind: 'assistant', text: 'Additional answer.' },
+    ];
+    const current: FlowerRuntimeCurrentView = { thread_id: 'thread-a', view_version: 1, activity: 'idle', items };
+    const result = applyFlowerRuntimeCurrentView(summary(), current);
+    expect(result.messages.map(message => message.id)).toEqual(items.map(item => item.id));
+    expect(result.messages[1]).toMatchObject({ id: 'thinking:turn-a:1', blocks: [{ type: 'thinking', content: 'Private reasoning.' }] });
+    const visible = buildFlowerTimelineEntries(result);
+    expect(visible.filter(entry => entry.type === 'message').map(entry => entry.type === 'message' ? entry.message.content : '')).toEqual([
+      'Visible answer.', 'Additional answer.',
+    ]);
+    expect(JSON.stringify(visible)).not.toContain('Private reasoning.');
+    expect(items[1]?.text).toBe('Private reasoning.');
+  });
+
   it('keeps Unicode citation positions relative to exact text and invalidates late metadata', () => {
     const text = ' 你好😀 \uE200cite\uE202turn1view5\uE201 ';
     const sources = [{ title: 'Reference', url: 'https://example.com/docs', start_index: 5, end_index: [...text].length - 1 }];

@@ -6,8 +6,27 @@ import { page, userEvent } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { FlowerReadingTimeline } from '../../../../flower_ui/src/FlowerReadingTimeline';
-import { createFlowerReadingDocument, readingRoot, type ReadingKey } from '../../../../flower_ui/src/flowerReadingDocument';
+import { createFlowerReadingDocument, readingRoot, type ReadingKey, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
+
+it('omits historical reasoning rows without leaving empty transcript slots', async () => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const reasoning: ReadingNode = { key: { kind: 'item', id: 'reasoning' }, revision: 1, created_at: '2026-12-08T09:52:43Z',
+    item: { kind: 'thinking', canonical_ordinal: 1, text: 'Private reasoning' } };
+  const model = createFlowerReadingDocument('reasoning', async ({ parent }) => ({ thread_id: 'reasoning', parent, generation: 1, leaf_id: 'leaf', nodes: [reasoning] }), () => {});
+  const scroll = createFlowerScrollTailController({ requestAnimationFrame: callback => window.requestAnimationFrame(callback),
+    cancelAnimationFrame: handle => window.cancelAnimationFrame(handle), reducedMotionPreferred: () => true });
+  const renderNode = vi.fn(() => <span>Unexpected reasoning row</span>);
+  const dispose = render(() => <FlowerReadingTimeline document={model} revision={() => 0} scroll={scroll} copy={DEFAULT_FLOWER_SURFACE_COPY.chat} renderNode={renderNode} />, mount);
+  try {
+    await model.read(readingRoot, 'before');
+    await expect.poll(() => model.rows(readingRoot)).toHaveLength(1);
+    expect(mount.querySelector('[data-flower-reading-node]')).toBeNull();
+    expect(mount.querySelector('[data-flower-reading-item="reasoning"]')).toBeNull();
+    expect(mount.textContent).not.toContain('Private reasoning');
+    expect(renderNode).not.toHaveBeenCalled();
+  } finally { dispose(); scroll.dispose(); model.dispose(); mount.remove(); }
+});
 
 it('shows one turn disclosure across compactions and standalone tools in a cancelled execution', async () => {
   const mount = document.body.appendChild(document.createElement('div'));

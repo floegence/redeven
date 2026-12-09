@@ -100,20 +100,22 @@ describe('Flower ordered presentation DOM identity', () => {
     await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="thread-ordered-dom"] button')));
     (runtime.querySelector('[data-thread-id="thread-ordered-dom"] button') as HTMLButtonElement).click();
     await waitFor(() => runtime.querySelector('[data-flower-message-id="tool:ordered"]') !== null);
-    const ids = ['user:ordered', 'thinking:ordered', 'tool:ordered'];
+    const ids = ['user:ordered', 'tool:ordered'];
     const waitingNodes = ids.map((id) => runtime.querySelector(`[data-flower-message-id="${id}"]`));
     expect(waitingNodes.every(Boolean)).toBe(true);
+    expect(runtime.querySelector('[data-flower-message-id="thinking:ordered"]')).toBeNull();
 
     publishRunning.resolve(undefined);
     await waitFor(() => runtime.querySelector('[data-flower-activity-status="running"]') !== null);
     const runningNodes = ids.map((id) => runtime.querySelector(`[data-flower-message-id="${id}"]`));
-    expect(runningNodes.map((node, index) => node?.isSameNode(waitingNodes[index]))).toEqual([true, true, true]);
+    expect(runningNodes.map((node, index) => node?.isSameNode(waitingNodes[index]))).toEqual([true, true]);
+    expect(runtime.querySelector('[data-flower-message-id="thinking:ordered"]')).toBeNull();
 
     publishCompleted.resolve(undefined);
     await waitFor(() => runtime.querySelector('[data-flower-activity-status="success"]') !== null
       && runtime.querySelector('[data-flower-message-id="assistant:ordered"]') !== null);
     const completedNodes = ids.map((id) => runtime.querySelector(`[data-flower-message-id="${id}"]`));
-    expect(completedNodes.map((node, index) => node?.isSameNode(waitingNodes[index]))).toEqual([true, true, true]);
+    expect(completedNodes.map((node, index) => node?.isSameNode(waitingNodes[index]))).toEqual([true, true]);
     expect(Array.from(runtime.querySelectorAll('[data-flower-message-id]')).map((node) => node.getAttribute('data-flower-message-id')))
       .toEqual([...ids, 'assistant:ordered']);
   });
