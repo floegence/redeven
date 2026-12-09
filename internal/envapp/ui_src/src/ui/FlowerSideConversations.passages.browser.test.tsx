@@ -733,7 +733,8 @@ it('keeps the admitted first question in the child until its published user row 
       yield {schema_version:3,kind:'ready',observer_id:'child-observer',baseline_complete:true};
       if (!signal.aborted) await new Promise<void>(done => signal.addEventListener('abort',() => done(),{once:true}));
     },markRead:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
-  const parent = thread({thread_id:'ordinary-parent',persistent_side_threads:'create'});
+  const parent = thread({thread_id:'ordinary-parent',persistent_side_threads:'create',messages:[],status:'running',active_run_id:'parent-run',
+    run_progress:{phase:'waiting_response',run_id:'parent-run',turn_id:'parent-turn'}});
   const base = adapter(), parentSend = vi.fn(base.launchTurn);
   const host = {...base,listThreads:async()=>[parent],loadThread:async()=>liveBootstrap(parent),launchTurn:parentSend,sideConversations:api};
   const root = document.createElement('div'); document.body.append(root);
@@ -756,6 +757,14 @@ it('keeps the admitted first question in the child until its published user row 
   const indicator = status()!.getBoundingClientRect();
   expect(indicator.height).toBeGreaterThan(0);
   expect(indicator.bottom).toBeLessThanOrEqual(field.getBoundingClientRect().top);
+  const parentLane = root.querySelector<HTMLElement>('.flower-chat-bottom-dock-track .flower-model-status-lane')!;
+  const parentComposer = root.querySelector<HTMLElement>('.flower-chat-bottom-dock-track .flower-composer-anchor')!;
+  const sideLane = status()!.closest<HTMLElement>('.flower-model-status-lane')!;
+  const sideComposer = root.querySelector<HTMLElement>('.flower-side-conversation > .flower-side-compose')!;
+  const parentGap = parentComposer.getBoundingClientRect().top - parentLane.getBoundingClientRect().bottom;
+  const sideGap = sideComposer.getBoundingClientRect().top - sideLane.getBoundingClientRect().bottom;
+  expect(parentLane.querySelector('.flower-model-status-indicator')).not.toBeNull();
+  expect(sideGap).toBeCloseTo(parentGap, 0);
   expect(status()!.contains(document.elementFromPoint(indicator.x + indicator.width / 2, indicator.y + indicator.height / 2))).toBe(true);
   await page.screenshot({path:'__screenshots__/private-first-send-progress-zh.png'});
   await userEvent.click(newSide);
