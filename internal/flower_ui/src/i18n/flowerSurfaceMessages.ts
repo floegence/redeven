@@ -613,7 +613,6 @@ export const flowerSurfaceEnUS = {
     resizeConversationsLabel: 'Resize conversations',
     entryLabel: 'Flower',
     newChat: 'New chat',
-    unsentDrafts: 'Unsent drafts',
     scratchWorkspace: 'None selected',
     useScratchWorkspace: 'Clear working directory',
     workingDirPickerHomeLabel: 'Home',

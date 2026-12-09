@@ -318,7 +318,6 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
         if (i < 2) await select(threads[i]);
         else if (i === 2) {
           await fresh();
-          assert.equal(await product.getByRole('button', { name: 'Unsent drafts' }).count(), 0);
           await product.getByRole('button', { name: 'Clear working directory' }).click();
         } else {
           await product.getByRole('radio', { name: 'Directory', exact: true }).click();
@@ -335,6 +334,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
         await product.locator('.flower-composer-attachment-button').click();
         await (await chooser).setFiles({ name: 'same.png', mimeType: 'image/png', buffer });
         await product.locator('[data-attachment-status="staged_ready"]').waitFor();
+        assert.equal(await product.getByRole('button', { name: 'Unsent drafts', exact: true }).count(), 0);
         drafts.push({ prompt, model });
       }
       assert.equal(providerRequests.length, 2, 'All four images stage before sending any draft');

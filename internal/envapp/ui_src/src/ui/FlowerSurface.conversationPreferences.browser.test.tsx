@@ -69,41 +69,15 @@ function newChat(surface: HTMLElement) {
 beforeEach(async () => { await page.viewport(1280, 900); });
 
 describe('Flower personal new-conversation preferences', () => {
-  it('offers a single New chat action and manages existing drafts separately', async () => {
+  it('resumes ordinary and directory drafts without adding a sidebar action', async () => {
     const f = fixture();
     const surface = renderSurfaceWithDraftCoordinator(f.base, f.drafts);
     const editor = () => surface.querySelector<HTMLTextAreaElement>('textarea')!;
-    const menu = () => page.getByRole('button', { name: 'Unsent drafts' });
-    const action = async (name: string) => { await userEvent.click(menu()); await userEvent.click(page.getByRole('menuitem', { name, exact: true })); };
+    const draftsButton = page.getByRole('button', { name: 'Unsent drafts', exact: true });
     await waitFor(() => modelControl(surface)?.textContent?.includes('gpt-5.2') === true);
-    expect(menu().query()).toBeNull();
-    await userEvent.click(page.getByRole('button', { name: 'New chat', exact: true }));
-    expect(editor().value).toBe('');
-    await userEvent.fill(editor(), 'Keep me');
-    expect(menu().element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      page.getByRole('button', { name: 'New chat', exact: true }).element().getBoundingClientRect().bottom,
-    );
-    await userEvent.click(menu());
-    expect(page.getByRole('menuitem', { name: 'Start a blank draft' }).query()).toBeNull();
-    await userEvent.keyboard('{Escape}');
-    await userEvent.click(page.getByRole('radio', { name: DEFAULT_FLOWER_SURFACE_COPY.threadList.viewByDirectory }));
-    await userEvent.click(surface.querySelector<HTMLButtonElement>('[data-flower-directory-header="/project-b"] .flower-directory-new')!);
-    expect(editor().value).toBe('');
-    await userEvent.fill(editor(), 'Discard me');
-    await action('Discard draft'); await userEvent.keyboard('{Escape}');
-    expect(editor().value).toBe('Discard me');
-    await action('Discard draft'); await userEvent.click(page.getByRole('button', { name: 'Discard draft', exact: true }));
-    await waitFor(() => editor().value === '');
-    await action('/project-a: Keep me');
-    expect(editor().value).toBe('Keep me');
-    expect(f.base.launchTurn).not.toHaveBeenCalled();
-  });
-  it('resumes ordinary drafts after thread navigation and isolates directory drafts', async () => {
-    const f = fixture();
-    const surface = renderSurfaceWithDraftCoordinator(f.base, f.drafts);
-    const editor = () => surface.querySelector<HTMLTextAreaElement>('textarea')!;
-    await waitFor(() => modelControl(surface)?.textContent?.includes('gpt-5.2') === true);
+    expect(draftsButton.query()).toBeNull();
     await userEvent.fill(editor(), 'First line\nSecond line');
+    expect(draftsButton.query()).toBeNull();
     await selectOld(surface);
     newChat(surface);
     expect(editor().value).toBe('First line\nSecond line');
@@ -113,6 +87,7 @@ describe('Flower personal new-conversation preferences', () => {
     expect(editor().value).toBe('');
     await userEvent.fill(editor(), 'Project B');
     await selectOld(surface);
+    expect(draftsButton.query()).toBeNull();
     openB();
     expect(editor().value).toBe('Project B');
     expect(f.drafts.read('__new_thread__').value.text).toBe('First line\nSecond line');

@@ -8057,24 +8057,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     updateComposerSessionDraft(pendingDraftKey(), draft => ({ ...draft, workingDirDraft: path }));
   };
 
-  const [discardCandidate, setDiscardCandidate] = createSignal<FlowerComposerDraftSnapshot>();
-  const draftSummary = (value: FlowerComposerDraftValue) => value.text.trim().split(/\r?\n/, 1)[0]?.slice(0, 100)
-    || value.attachments[0]?.name || value.references.find(ref => ref.kind !== 'page_context')?.label || value.goal_command?.text || copy().chat.newChat;
-  const confirmDiscardDraft = () => {
-    const target = discardCandidate();
-    setDiscardCandidate(undefined);
-    if (!target || draftBusy(target.scope_id)) return;
-    const latest = draftCoordinator.read(target.scope_id);
-    if (latest.value.ordinary_edit_order !== target.value.ordinary_edit_order) { setDiscardCandidate(latest); return; }
-    batch(() => {
-      const controller = attachmentControllerFor(target.scope_id);
-      for (const item of controller.snapshot().items) controller.remove(item.local_id);
-      releaseAttachmentStagingScope(target.scope_id);
-      draftSessionFor(target.scope_id).clear();
-      if (currentComposerSessionKey() === target.scope_id) openOrdinaryDraft(freshOrdinaryKey(), draftDirectory(target.value));
-    });
-  };
-
   const retireThreadLocally = (threadID: string) => {
     const tid = trimString(threadID);
     if (!tid || retiredThreadIDs.has(tid)) return;
@@ -16815,27 +16797,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   );
 
-  const UnsentDraftsMenu = () => {
-    const [draftMenu, setDraftMenu] = createSignal<HTMLButtonElement>();
-    return <>
-      <button type="button" class="flower-sidebar-secondary-button" aria-haspopup="menu" aria-expanded={Boolean(draftMenu())}
-        disabled={surfaceWarmupActive()} onClick={event => setDraftMenu(event.currentTarget)}>
-        <Pencil class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{copy().chat.unsentDrafts}</span><ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-      <Show when={draftMenu()}>{anchor => <FlowerContextMenu x={anchor().getBoundingClientRect().left} y={anchor().getBoundingClientRect().bottom}
-        label={copy().chat.unsentDrafts} resolveRestore={anchor} onClose={restore => { const node = anchor(); setDraftMenu(undefined); if (restore !== false) node.focus(); }}>
-        <For each={ordinaryFlowerDrafts(draftCoordinator)}>{item => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
-          setDraftMenu(undefined); if (hasOrdinaryFlowerDraft(draftCoordinator.read(item.scope_id).value)) openOrdinaryDraft(item.scope_id);
-        }}><span class="flower-draft-menu-summary">{draftDirectory(item.value) || copy().chat.scratchWorkspace}: {draftSummary(item.value)}</span></button>}</For>
-        <Show when={!selectedThreadID() && hasOrdinaryFlowerDraft(reactiveDraftSnapshotFor(currentComposerSessionKey()).value)}>
-          <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={draftBusy(currentComposerSessionKey())} onClick={() => {
-            setDraftMenu(undefined); setDiscardCandidate(draftCoordinator.read(currentComposerSessionKey()));
-          }}>{copy().chat.goalDiscardDraft}</button>
-        </Show>
-      </FlowerContextMenu>}</Show>
-    </>;
-  };
-
   const ThreadRail = createRetainedContent(() => (
       <aside class="flower-component-thread-rail" aria-label={copy().chat.conversationsAria}
         inert={settingsDialogPresent() || (navigationOverlay() && !threadNavigationOpen())}
@@ -16872,9 +16833,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               onClick={() => { if (settingsHost) { settingsHost.open({ section: 'extensions' }); return; } setExtensionsOpened(true); setSidePanel('extensions'); setThreadNavigationOpen(false); }}>
               <Zap class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{copy().extensions.t('title')}</span><ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          </Show>
-          <Show when={!props.embeddedConversation && !props.islandOverlay && draftCoordinator.unsentOrdinaryScopes().size > 0}>
-            <UnsentDraftsMenu />
           </Show>
         </div>
         <FlowerThreadList
@@ -17095,10 +17053,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </DialogPlacementProvider>
       </Show>
       </Show>
-      <ConfirmDialog open={Boolean(discardCandidate())} onOpenChange={open => { if (!open) setDiscardCandidate(undefined); }}
-        variant="destructive" title={copy().chat.goalDiscardDraft} confirmText={copy().chat.goalDiscardDraft} onConfirm={confirmDiscardDraft}>
-        <Show when={discardCandidate()}>{target => <p>{draftSummary(target().value)}</p>}</Show>
-      </ConfirmDialog>
       <Show when={transcriptMenu()}>
         {(menu) => (
           <FlowerContextMenu
