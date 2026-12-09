@@ -43,7 +43,7 @@ import { ParentEventRow, createParentEventReading } from './parentEvents';
 import { parentReadingInterval } from './parentEventPage';
 import { createStore } from 'solid-js/store';
 import { FlowerAnswerActions } from './FlowerAnswerActions';
-import { FlowerSyncNotice } from './FlowerSyncNotice';
+import { FlowerStopNotice, FlowerSyncNotice } from './FlowerSyncNotice';
 import { FlowerCompanionReadiness } from './FlowerCompanionReadiness';
 import { FlowerGoalIcon } from './FlowerGoalIcon';
 import { flowerAnswerHTML, downloadFlowerAnswer } from './chat/markdown/flowerAnswerExport';
@@ -6383,7 +6383,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         // that the healthy workspace stream needs replacement.
         if (child) await refreshActiveSubagentDetail(false, subagentReadingInput, false, signal);
         else await requestThreadDetail(threadID, 'background_refresh', true, false, signal);
-      } catch (error) { if (!signal.aborted) liveTransport.fail(error, epoch); }
+      } catch { return; }
     });
     if (scheduled && invalidated) {
       // Keep the keyed document and viewport, but never apply another delta
@@ -14926,7 +14926,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const workspaceSyncMessage = () => {
-    if (unconfirmedStops().size > 0) return copy().chat.stopUnconfirmed;
     const state = liveSyncState();
     if (state.status === 'connecting') return copy().chat.syncConnecting;
     if (state.status === 'reconnecting') return copy().chat.syncReconnecting;
@@ -14939,7 +14938,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return copy().chat.syncFailed;
   };
   const resyncWorkspace = () => {
-    if (props.adapter.connectLiveStream) { liveTransport.restart(); return; }
+    if (props.adapter.connectLiveStream) liveTransport.restart();
+  };
+  const resyncUnconfirmedStops = () => {
     for (const threadID of unconfirmedStops()) {
       void requestThreadDetail(threadID, 'user_action', true, true);
     }
@@ -14975,12 +14976,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </Show>
       </div>
     )}</Show>
-    <Show when={props.adapter.connectLiveStream || unconfirmedStops().size > 0}>
-      <FlowerSyncNotice state={liveSyncState()} stopUnconfirmed={unconfirmedStops().size > 0}
+    <Show when={props.adapter.connectLiveStream}>
+      <FlowerSyncNotice state={liveSyncState()}
         explainFailure={Boolean(selectedThreadID()) && !selectedThreadHasContent()}
         confirmed={!selectedThreadID() || !threadLoadError() && !awaitingAcceptedInputView() && !selectedThreadDetailPending()
           && threadCache().hasCurrentDetail(selectedThreadID()) && !selectedThreadSummaryNeedsDetail()}
         message={workspaceSyncMessage()} copy={copy().chat} onResync={resyncWorkspace} />
+    </Show>
+    <Show when={unconfirmedStops().size > 0}>
+      <FlowerStopNotice message={copy().chat.stopUnconfirmed} copy={copy().chat} onResync={resyncUnconfirmedStops} />
     </Show>
   </>);
 

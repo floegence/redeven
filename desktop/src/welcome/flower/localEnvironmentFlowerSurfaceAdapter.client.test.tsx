@@ -430,6 +430,48 @@ describe('Local Environment Flower surface adapter', () => {
     expect(listener).toBeUndefined();
   });
 
+  it('keeps a silent Desktop stream alive on heartbeats and detects a stalled stream', async () => {
+    vi.useFakeTimers();
+    let listener: ((event: RuntimeFlowerStreamEvent) => void) | undefined;
+    let id = '';
+    const bridge: DesktopSettingsBridge = {
+      ...attachmentBridgeStubs(),
+      save: vi.fn(async () => ({ ok: true as const, snapshot: {} as never })),
+      requestRuntimeFlower: vi.fn(), cancel: vi.fn(),
+      startRuntimeFlowerStream: vi.fn(async request => {
+        id = request.stream_id;
+        return { ok: true as const, status: 200, content_type: 'text/event-stream' };
+      }),
+      subscribeRuntimeFlowerStream: vi.fn(receive => { listener = receive; return () => { listener = undefined; }; }),
+    };
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    const iterator = createLocalEnvironmentFlowerSurfaceAdapter(bridge)
+      .connectLiveStream!({ signal: new AbortController().signal })[Symbol.asyncIterator]();
+    try {
+      const pending = iterator.next();
+      await vi.waitFor(() => expect(id).not.toBe(''));
+      let settled = false;
+      void pending.then(() => { settled = true; }, () => { settled = true; });
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(settled).toBe(false);
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(30_000);
+      listener?.({ stream_id: id, kind: 'chunk', chunk: new TextEncoder().encode(': heartbeat\n\n') });
+      await vi.advanceTimersByTimeAsync(55_000);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(5_001);
+      await expect(pending).rejects.toMatchObject({ code: 'flower_live_watchdog_timeout' });
+      expect(listener).toBeUndefined();
+    } finally {
+      await iterator.return?.();
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
   it('surfaces an explicit synchronization error from Desktop IPC and closes its reader', async () => {
     let listener: ((event: RuntimeFlowerStreamEvent) => void) | undefined;
     let streamID = '';

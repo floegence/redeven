@@ -7,7 +7,6 @@ import type { LiveTransportState } from './liveTransport';
 /** Flower observation feedback. This owns presentation only, never recovery. */
 export function FlowerSyncNotice(props: {
   state: LiveTransportState;
-  stopUnconfirmed: boolean;
   confirmed: boolean;
   explainFailure?: boolean;
   message: string;
@@ -27,27 +26,26 @@ export function FlowerSyncNotice(props: {
   let retryButton: HTMLButtonElement | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let hadFailure = false;
-  const failed = () => props.state.status === 'failed' || props.stopUnconfirmed;
+  const failed = () => props.state.status === 'failed';
   const busy = () => props.state.status === 'connecting' || props.state.status === 'reconnecting'
     || awaitingConfirmation();
   const visible = () => failed() || busy() || restored() || recoveryVisible();
   const presence = createFloatingPresence({ open: visible, element: () => root });
-  const label = () => failed() || props.state.status === 'reconnecting' ? props.copy.syncPaused : restored() ? props.copy.syncRestored : props.copy.syncWorking;
+  const label = () => failed() ? props.copy.syncPaused : props.state.status === 'reconnecting' ? props.copy.syncReconnecting : restored() ? props.copy.syncRestored : props.copy.syncWorking;
   const close = () => { setExpanded(false); detailButton?.focus({ preventScroll: true }); };
   const settle = () => {
     if (expanded() || root?.contains(document.activeElement) || root?.matches(':hover')) { setSettlePending(true); return; }
     batch(() => { setSettlePending(false); setRestored(false); setRecoveryVisible(false); });
   };
   const settleAfterInteraction = () => { if (settlePending()) queueMicrotask(settle); };
-  createEffect(on(() => [props.state.status, props.stopUnconfirmed, props.confirmed] as const, ([status, unconfirmed, confirmed]) => {
+  createEffect(on(() => [props.state.status, props.confirmed] as const, ([status, confirmed]) => {
     batch(() => {
-      if (status === 'failed' || status === 'reconnecting' || unconfirmed) { hadFailure = true; setRecoveryVisible(true); }
+      if (status === 'failed' || status === 'reconnecting') { hadFailure = true; setRecoveryVisible(true); }
       if (!hadFailure) return;
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined; setSettlePending(false);
-      // A failed Stop confirmation has settled; keep explicit Resync actionable.
-      setAwaitingConfirmation(status === 'ready' && !confirmed && !unconfirmed);
-      if (status !== 'ready' || unconfirmed || !confirmed) { setRestored(false); return; }
+      setAwaitingConfirmation(status === 'ready' && !confirmed);
+      if (status !== 'ready' || !confirmed) { setRestored(false); return; }
       if (document.activeElement === retryButton) detailButton?.focus({ preventScroll: true });
       hadFailure = false; setRestored(true);
       timer = setTimeout(settle, 2600);
@@ -97,4 +95,16 @@ export function FlowerSyncNotice(props: {
       </Show>
     </div>
   </Show>;
+}
+
+export function FlowerStopNotice(props: {
+  message: string;
+  copy: FlowerSurfaceCopy['chat'];
+  onResync: () => void;
+}) {
+  return <div class="flower-stop-unconfirmed flower-chat-notice" role="alert" aria-live="polite" aria-atomic="true"
+    data-flower-stop-state="unconfirmed">
+    <span>{props.message}</span>
+    <Button size="sm" variant="ghost" onClick={props.onResync}>{props.copy.syncResync}</Button>
+  </div>;
 }

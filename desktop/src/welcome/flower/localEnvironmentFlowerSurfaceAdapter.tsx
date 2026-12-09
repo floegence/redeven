@@ -198,6 +198,7 @@ type RuntimeFSEntry = Readonly<{
 
 const LOCAL_ENVIRONMENT_LABEL = 'Local Environment';
 const LOCAL_ENVIRONMENT_SUBTITLE = 'Uses the Local AI Profile on this Mac';
+const FLOWER_LIVE_STREAM_WATCHDOG_MS = 60_000;
 
 function trim(value: unknown): string {
   return String(value ?? '').trim();
@@ -879,17 +880,47 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
         const path = '/_redeven_proxy/api/ai/flower/stream';
         const streamID = `flower-${globalThis.crypto.randomUUID()}`;
         const streamController = new AbortController();
+        let watchdog: ReturnType<typeof setTimeout> | undefined;
+        let watchdogExpired = false;
+        const clearWatchdog = () => {
+          if (watchdog !== undefined) clearTimeout(watchdog);
+          watchdog = undefined;
+        };
+        const refreshWatchdog = () => {
+          clearWatchdog();
+          if (document.visibilityState === 'hidden') return;
+          watchdog = setTimeout(() => {
+            watchdog = undefined;
+            watchdogExpired = true;
+            console.warn('Flower live stream watchdog expired.', { stream_id: streamID, timeout_ms: FLOWER_LIVE_STREAM_WATCHDOG_MS });
+            streamController.abort();
+          }, FLOWER_LIVE_STREAM_WATCHDOG_MS);
+        };
+        const visibilityChanged = () => {
+          if (document.visibilityState === 'hidden') clearWatchdog();
+          else refreshWatchdog();
+        };
         const abort = () => streamController.abort(input.signal.reason);
         input.signal.addEventListener('abort', abort, { once: true });
+        document.addEventListener('visibilitychange', visibilityChanged);
+        window.addEventListener('focus', visibilityChanged);
+        refreshWatchdog();
         try {
           for await (const frame of fetchServerSentEvents(path, {
             method: 'GET',
             signal: streamController.signal,
             fetch: runtimeFlowerStreamFetch(bridge, streamID),
+            onActivity: refreshWatchdog,
           })) {
             yield frame;
           }
+        } catch (error) {
+          if (watchdogExpired) throw Object.assign(new Error('Flower observation stream stopped receiving data.'), { code: 'flower_live_watchdog_timeout' });
+          throw error;
         } finally {
+          clearWatchdog();
+          document.removeEventListener('visibilitychange', visibilityChanged);
+          window.removeEventListener('focus', visibilityChanged);
           input.signal.removeEventListener('abort', abort);
           streamController.abort();
           bridge.cancelRuntimeFlowerStream(streamID);

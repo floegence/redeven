@@ -87,6 +87,72 @@ describe('LiveTransport', () => {
 });
 
 describe('LiveTransport recovery ownership', () => {
+  it('keeps its scheduled retry when recoverable failures arrive during backoff', async () => {
+    vi.useFakeTimers();
+    const fixture = controlledConnections<{ kind: string }>();
+    const onTerminalError = vi.fn(); const onBoundary = vi.fn();
+    const transport = createLiveTransport<{ kind: string }>();
+    const stop = transport.start({ ...fixture, onCurrent: vi.fn(), onBoundary, onTerminalError, isReady: value => value.kind === 'ready' });
+    const firstEpoch = transport.connectionEpoch();
+    fixture.connections[0].end();
+    await vi.advanceTimersByTimeAsync(0);
+    const retryEpoch = transport.connectionEpoch();
+    expect(fixture.connections[0].signal.aborted).toBe(true);
+    expect(transport.state().status).toBe('reconnecting');
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(150);
+    transport.fail(new DOMException('Superseded read', 'AbortError'), retryEpoch);
+    transport.fail({ status: 403 }, firstEpoch);
+    transport.fail(new FlowerLiveSyncError('Observation gap'), retryEpoch);
+    transport.fail(new Error('Read unavailable'), retryEpoch);
+    expect(transport.state().status).toBe('reconnecting');
+    expect(transport.connectionEpoch()).toBe(retryEpoch);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(151);
+    expect(fixture.connect).toHaveBeenCalledTimes(2);
+    fixture.connections[1].push({ kind: 'ready' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transport.state().status).toBe('ready');
+    expect(onBoundary).toHaveBeenCalledOnce();
+    expect(onTerminalError).not.toHaveBeenCalled();
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('lets a current terminal authorization failure cancel reconnect backoff', async () => {
+    vi.useFakeTimers();
+    const fixture = controlledConnections<{ kind: string }>();
+    const onTerminalError = vi.fn();
+    const transport = createLiveTransport<{ kind: string }>();
+    const stop = transport.start({ ...fixture, onCurrent: vi.fn(), onTerminalError });
+    fixture.connections[0].end();
+    await vi.advanceTimersByTimeAsync(0);
+    const retryEpoch = transport.connectionEpoch();
+    const error = Object.assign(new Error('authorization revoked'), { status: 403 });
+    transport.fail(error, retryEpoch);
+    expect(transport.state()).toMatchObject({ status: 'failed', error });
+    expect(onTerminalError).toHaveBeenCalledExactlyOnceWith(error);
+    expect(vi.getTimerCount()).toBe(0);
+    stop();
+  });
+
+  it.each([['2', 2_000], ['120', 60_000]])('honors Retry-After %s within the cap', async (retryAfter, delay) => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const fixture = controlledConnections<{ kind: string }>();
+    const terminal = vi.fn();
+    const transport = createLiveTransport<{ kind: string }>();
+    const stop = transport.start({ ...fixture, onCurrent: vi.fn(), onTerminalError: terminal });
+    try {
+      fixture.connections[0].reject({ status: 429, retryAfter });
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(fixture.connect).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fixture.connect).toHaveBeenCalledTimes(2);
+      expect(terminal).not.toHaveBeenCalled();
+    } finally { stop(); vi.restoreAllMocks(); }
+  });
+
   it.each([503, 504])('recovers a lost subscription through HTTP %i handshakes without user action', async status => {
     vi.useFakeTimers();
     const fixture = controlledConnections<{ kind: string }>();

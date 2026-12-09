@@ -13449,8 +13449,8 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-chat-notice .flower-error-card { width: auto; max-width: 100%; margin: 0; padding: 0.25rem; border: 0; background: transparent; box-shadow: none; }
 .flower-chat-notices > .flower-chat-notice:is([role='alert'], :has([role='alert'])) { color: var(--flower-reading-error); }
 
-/* One compact floating observation notice; never changes transcript geometry. */
-.flower-chat-notices > .flower-workspace-sync {
+/* Compact floating sync and stop notices; never change transcript geometry. */
+.flower-chat-notices > :is(.flower-workspace-sync, .flower-stop-unconfirmed) {
   display: block;
   max-width: min(100%, 24rem);
   padding: 0;
@@ -13459,13 +13459,16 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   color: var(--foreground);
   box-shadow: 0 5px 18px color-mix(in srgb, var(--redeven-surface-shadow-source) 12%, transparent), 0 1px 3px color-mix(in srgb, var(--redeven-surface-shadow-source) 10%, transparent);
 }
-.flower-chat-notices > .flower-workspace-sync[role='alert'] { color: var(--foreground); }
+.flower-chat-notices > :is(.flower-workspace-sync, .flower-stop-unconfirmed)[role='alert'] { color: var(--foreground); }
 .flower-workspace-sync { opacity: 1; transform: translateY(0); transition: opacity 160ms ease, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .flower-workspace-sync[data-state='entering'], .flower-workspace-sync[data-state='exiting'] { opacity: 0; transform: translateY(-0.25rem); }
 .flower-workspace-sync[data-state='exiting'] { pointer-events: none; }
 .flower-workspace-sync button { transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
 .flower-workspace-sync button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .flower-workspace-sync button:active:not([aria-disabled='true']) { background: var(--accent); }
+.flower-stop-unconfirmed button { transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
+.flower-stop-unconfirmed button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.flower-stop-unconfirmed button:active { background: var(--accent); }
 .flower-sync-chevron { transition: transform 160ms ease; }
 .flower-sync-details-toggle[aria-expanded='true'] .flower-sync-chevron { transform: rotate(180deg); }
 .flower-sync-disclosure { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; transition: grid-template-rows 180ms ease, opacity 140ms ease, visibility 180ms; }
@@ -13502,16 +13505,16 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 @media (pointer: coarse) {
   .flower-sync-details-toggle { min-width: 2.75rem; min-height: 2.75rem; }
   .flower-sync-compact { min-height: 2.75rem; }
-  .flower-workspace-sync button { min-height: 2.75rem; }
+  .flower-workspace-sync button, .flower-stop-unconfirmed button { min-height: 2.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flower-workspace-sync, .flower-workspace-sync button, .flower-sync-chevron, .flower-sync-disclosure { transition: none; }
+  .flower-workspace-sync, .flower-workspace-sync button, .flower-stop-unconfirmed, .flower-stop-unconfirmed button, .flower-sync-chevron, .flower-sync-disclosure { transition: none; }
   .flower-sync-spinner, .flower-sync-bar, .flower-sync-compact { animation: none; }
 }
 @media (forced-colors: active) {
   .flower-sync-dot { background: CanvasText; }
-  .flower-chat-notices > .flower-workspace-sync { border-color: CanvasText; box-shadow: none; }
-  .flower-workspace-sync button:focus-visible { outline-color: Highlight; }
+  .flower-chat-notices > :is(.flower-workspace-sync, .flower-stop-unconfirmed) { border-color: CanvasText; box-shadow: none; }
+  .flower-workspace-sync button:focus-visible, .flower-stop-unconfirmed button:focus-visible { outline-color: Highlight; }
 }
 
 /* A collapsed companion keeps recovery floating above its single-line editor. */

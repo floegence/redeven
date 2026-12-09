@@ -24,6 +24,7 @@ export type LiveTransport<T> = Readonly<{
 }>;
 
 const RECONNECT_DELAYS_MS = [250, 500, 1_000, 2_000, 4_000, 10_000] as const;
+const MAX_RETRY_AFTER_MS = 60_000;
 
 // Observation can always be rebuilt without replaying commands. Authorization
 // and explicit protocol incompatibility require a user or software change.
@@ -33,6 +34,18 @@ function recoverable(error: unknown): boolean {
   const code = String((error as { code?: unknown })?.code ?? '').trim();
   if (status >= 400 && status < 500) return status === 408 || status === 429;
   return code !== 'flower_live_version_error';
+}
+
+function retryAfterDelay(error: unknown): number | undefined {
+  if (Number((error as { status?: unknown })?.status ?? 0) !== 429) return undefined;
+  const raw = (error as { retryAfter?: unknown; retry_after?: unknown })?.retryAfter
+    ?? (error as { retry_after?: unknown })?.retry_after;
+  if (typeof raw !== 'string' && typeof raw !== 'number') return undefined;
+  const value = String(raw).trim();
+  if (!value) return undefined;
+  const seconds = Number(value);
+  const delay = Number.isFinite(seconds) ? seconds * 1_000 : Date.parse(value) - Date.now();
+  return Number.isFinite(delay) && delay > 0 ? Math.min(MAX_RETRY_AFTER_MS, Math.round(delay)) : undefined;
 }
 
 type ConnectionAttempt = {
@@ -69,11 +82,36 @@ export function createLiveTransport<T>(): LiveTransport<T> {
     attempt?.controller.abort();
     if (notify) current.input.onBoundary?.();
   };
+  const scheduleReconnect = (current: TransportOwner<T>, error?: unknown, connectedFor?: number) => {
+    if (current.retryTimer !== undefined) return;
+    if (connectedFor !== undefined && connectedFor >= 30_000) current.reconnectAttempt = 0;
+    invalidate(current, false);
+    const base = RECONNECT_DELAYS_MS[Math.min(current.reconnectAttempt, RECONNECT_DELAYS_MS.length - 1)];
+    current.reconnectAttempt++;
+    const backoffDelay = Math.round(base * (0.8 + Math.random() * 0.4));
+    const retryAfter = retryAfterDelay(error);
+    const retryAfterJitter = retryAfter === undefined ? 0
+      : Math.random() * Math.min(5_000, MAX_RETRY_AFTER_MS - retryAfter);
+    const delay = Math.min(MAX_RETRY_AFTER_MS, Math.max(backoffDelay, retryAfter ?? 0) + retryAfterJitter);
+    const retryEpoch = epoch;
+    current.retryTimer = window.setTimeout(() => {
+      if (owner !== current || current.stopped || epoch !== retryEpoch) return;
+      current.retryTimer = undefined;
+      connect(current, true);
+    }, delay);
+    current.input.onBoundary?.();
+    setState(current, 'reconnecting', error);
+  };
   const fail = (error: unknown, connectionEpoch = epoch) => {
     const current = owner;
     if (!current || current.stopped || connectionEpoch !== epoch || state.status === 'failed') return;
-    if (recoverable(error) && current.attempt) {
-      disconnect(current, current.attempt, error);
+    if (recoverable(error)) {
+      if (current.retryTimer !== undefined) return;
+      if (current.attempt) {
+        disconnect(current, current.attempt, error);
+        return;
+      }
+      scheduleReconnect(current, error);
       return;
     }
     invalidate(current);
@@ -86,18 +124,7 @@ export function createLiveTransport<T>(): LiveTransport<T> {
       fail(error, attempt.epoch);
       return;
     }
-    if (Date.now() - attempt.connectedAt >= 30_000) current.reconnectAttempt = 0;
-    invalidate(current);
-    setState(current, 'reconnecting', error);
-    const base = RECONNECT_DELAYS_MS[Math.min(current.reconnectAttempt, RECONNECT_DELAYS_MS.length - 1)];
-    current.reconnectAttempt++;
-    const delay = Math.round(base * (0.8 + Math.random() * 0.4));
-    const retryEpoch = epoch;
-    current.retryTimer = window.setTimeout(() => {
-      if (owner !== current || current.stopped || epoch !== retryEpoch) return;
-      current.retryTimer = undefined;
-      connect(current, true);
-    }, delay);
+    scheduleReconnect(current, error, Date.now() - attempt.connectedAt);
   };
   const connect = (current: TransportOwner<T>, reconnecting = false) => {
     const attempt: ConnectionAttempt = { epoch: ++epoch, controller: new AbortController(), connectedAt: Date.now() };

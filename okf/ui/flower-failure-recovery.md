@@ -21,7 +21,7 @@ Inline read and execution retries use status typography and one warm curved arro
 
 Once the failed process is published, its row owns both current recovery actions and the retained outcome. During reply retry, following readers advance with new output and readers who scroll into history keep their paragraph at its screen position. The local history gate samples both through admission, page publication and first output.
 
-Show only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart the workspace stream.
+Show only canonical stream attempts/deadlines. [Live delivery](flower-live-timeline.md#retention-and-recovery) owns local read failure, revision fences, one bounded window refresh and connection recovery. Reader failure cannot restart or terminate the workspace stream; a recoverable failure reported during an already scheduled reconnect must not cancel that retry. A 429 retry respects bounded `Retry-After`. Stop confirmation is a separate notice and never changes live-observation health.
 
 Before accepted detail, float one error/Retry above the transcript. The shared [notice stack](flower-live-timeline.md#retention-and-recovery) keeps explanations and actions without shifting messages/composer or duplicating notices. Unconfirmed Stop stays separate. Loaded conversations retain live recovery; embedded views omit global navigation. Leaving a read fences completion and keeps Shell drafts without replay.
 
@@ -36,4 +36,5 @@ Floret validates retry checkpoints and confirmed tool results. The host never pa
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.providerRecovery.browser.test.tsx`: shared recovery controls and typed argument-correction exhaustion.
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSideConversations.passages.browser.test.tsx`: first-send admission and frozen-request recovery.
 - `redeven:internal/flower_ui/src/FlowerSurface.tsx` - Source.
+- `redeven:internal/flower_ui/src/liveTransport.test.ts` - Retry-owner regression during reconnect backoff.
 - `redeven:internal/flower_ui/src/FlowerSideConversations.tsx` - Side-admission presentation and retry.

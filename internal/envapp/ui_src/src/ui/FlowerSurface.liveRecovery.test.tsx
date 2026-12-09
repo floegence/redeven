@@ -170,7 +170,7 @@ describe('Flower workspace synchronization recovery', () => {
     editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
     disconnect.resolve();
     await waitFor(() => attempts === 3, 2000);
-    expect(noticeMessage(surface.querySelector('.flower-workspace-sync'))).toContain('Live updates interrupted');
+    expect(noticeMessage(surface.querySelector('.flower-workspace-sync'))).toContain('Reconnecting live updates. Displayed state may be outdated.');
     expect(surface.querySelector('[data-flower-progress-kind]')).toBeNull();
     expect(surface.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
     expect(surface.textContent).toContain('Plan deploy');
@@ -434,7 +434,8 @@ describe('Flower workspace synchronization recovery', () => {
     await waitFor(() => stopThread.mock.calls.length === 1);
     expect(stop.disabled).toBe(true);
     stopAccepted.resolve();
-    await waitFor(() => noticeMessage(surface.querySelector('.flower-workspace-sync')).includes(stopUnconfirmed) ?? false);
+    await waitFor(() => surface.querySelector('.flower-stop-unconfirmed')?.textContent?.includes(stopUnconfirmed) ?? false);
+    expect(surface.querySelector('[data-flower-sync-state="failed"]')?.textContent).not.toContain(stopUnconfirmed);
     await waitFor(() => !surface.querySelector<HTMLButtonElement>('.flower-composer-submit')!.disabled);
     expect(surface.querySelector<HTMLButtonElement>('.flower-composer-submit')?.getAttribute('aria-label')).toBe('Stop');
     expect(surface.querySelector('.flower-sync-retry')?.textContent).toBe('Resync');
@@ -617,7 +618,7 @@ it('bounds a stalled Stop, preserves navigation and drafts, and confirms before 
   editor.value = 'Keep my draft';
   editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
   expire();
-  await waitFor(() => noticeMessage(surface.querySelector('.flower-workspace-sync')).includes(stopUnconfirmed) === true);
+  await waitFor(() => surface.querySelector('.flower-stop-unconfirmed')?.textContent?.includes(stopUnconfirmed) === true);
   pending.resolve();
   await flush();
   expect(surface.textContent).toContain('Other chat');
