@@ -7085,25 +7085,25 @@
         "byteProgress": "{completed} sur {total}",
         "phaseCompleted": "{duration}",
         "failure": {
-          "network": "La publication du plugin est inaccessible. Vérifiez la connexion et réessayez.",
-          "timeout": "La publication du plugin n’a pas répondu à temps. Relancez l’installation.",
-          "assetMissing": "Un fichier requis de la publication du plugin est manquant.",
+          "network": "La publication de l’application est inaccessible. Vérifiez la connexion et réessayez.",
+          "timeout": "La publication de l’application n’a pas répondu à temps. Relancez l’installation.",
+          "assetMissing": "Un fichier requis de la publication de l’application est manquant.",
           "assetIntegrity": "Un fichier de la publication ne correspond pas à son identité signée.",
-          "inspectionExpired": "Les informations confirmées du plugin ont expiré. Récupérez-les à nouveau puis réessayez.",
-          "inspectionStale": "La publication du plugin a changé après vérification. Actualisez le centre des plugins et vérifiez-la de nouveau.",
+          "inspectionExpired": "Les informations confirmées de l’application ont expiré. Récupérez-les à nouveau puis réessayez.",
+          "inspectionStale": "La publication de l’application a changé après vérification. Actualisez le centre des applications et vérifiez-la de nouveau.",
           "interrupted": "L’installation a été interrompue avant sa validation.",
-          "stateConflict": "L’état du plugin installé est incompatible avec cette publication.",
-          "retainedDataIncompatible": "Les données historiques du plugin sont incompatibles avec cette version. Examinez-les avant de continuer.",
-          "denied": "Vous n’êtes pas autorisé à installer des plugins dans cet environnement.",
-          "manifestInvalid": "Ce paquet de plugin utilise un format de manifeste que cette plateforme ne peut pas installer.",
-          "packageInvalid": "Le paquet du plugin est invalide et ne peut pas être installé.",
-          "packageTooLarge": "Le paquet du plugin dépasse les limites de taille de la plateforme.",
-          "packagePathForbidden": "Le paquet du plugin contient un chemin de fichier interdit.",
-          "runtimeUnavailable": "L’environnement d’exécution du plugin est temporairement indisponible. Réessayez dans un instant.",
-          "runtimeVersionMismatch": "Ce plugin n’est pas compatible avec l’environnement d’exécution actuel.",
-          "platformUnavailable": "Une fonction requise de la plateforme de plugins n’est pas disponible dans cet environnement.",
-          "contractMismatch": "Ce plugin exige un contrat de capacité que la plateforme actuelle ne fournit pas.",
-          "internal": "Une erreur interne de la plateforme de plugins a empêché l’installation."
+          "stateConflict": "L’état de l’application installé est incompatible avec cette publication.",
+          "retainedDataIncompatible": "Les données historiques de l’application sont incompatibles avec cette version. Examinez-les avant de continuer.",
+          "denied": "Vous n’êtes pas autorisé à installer des applications dans cet environnement.",
+          "manifestInvalid": "Ce paquet d’application utilise un format de manifeste que cette plateforme ne peut pas installer.",
+          "packageInvalid": "Le paquet de l’application est invalide et ne peut pas être installé.",
+          "packageTooLarge": "Le paquet de l’application dépasse les limites de taille de la plateforme.",
+          "packagePathForbidden": "Le paquet de l’application contient un chemin de fichier interdit.",
+          "runtimeUnavailable": "L’environnement d’exécution de l’application est temporairement indisponible. Réessayez dans un instant.",
+          "runtimeVersionMismatch": "Cette application n’est pas compatible avec l’environnement d’exécution actuel.",
+          "platformUnavailable": "Une fonction requise de la plateforme des applications n’est pas disponible dans cet environnement.",
+          "contractMismatch": "Cette application exige un contrat de capacité que la plateforme actuelle ne fournit pas.",
+          "internal": "Une erreur interne de la plateforme des applications a empêché l’installation."
         }
       },
       "lifecycleOperation": {
@@ -7200,7 +7200,7 @@
       "source": "Source",
       "permissionsDescription": "Choisissez les opérations que {plugin} peut demander. Les opérations sensibles nécessitent toujours une confirmation de la plateforme.",
       "permissionsResolvedDuringInstall": "Le Host vérifie le paquet de l’application avant son installation. Les autorisations sont accordées séparément dans les paramètres de l’application.",
-      "checkingPackage": "Vérification du paquet du plugin...",
+      "checkingPackage": "Vérification du paquet de l’application...",
       "officialInspectionMismatch": "Le résultat de l’inspection ne correspond plus à cette version officielle. Actualisez le Centre des applications et réessayez.",
       "noRequiredPermissions": "Cette application ne nécessite aucune autorisation d’accès pour s’ouvrir.",
       "officialPermissionEffects": "Accès vérifié : {effects}.",
@@ -7223,8 +7223,8 @@
       "permissionConfirmationTitle": "Confirmer la modification de l’autorisation",
       "confirmGrantPermission": "Accorder l’autorisation « {permission} » à {plugin} ?",
       "confirmRevokePermission": "Révoquer l’autorisation « {permission} » accordée à {plugin} ? Les interfaces ouvertes qui l’utilisent seront fermées.",
-      "permissionGrantImpact": "L’autorisation reste limitée par les stratégies actuelles de l’environnement et les stratégies de sécurité du plugin.",
-      "permissionRevokeImpact": "La révocation invalide la révision de l’autorisation du plugin et ferme les interfaces de plugin concernées.",
+      "permissionGrantImpact": "L’autorisation reste limitée par les stratégies actuelles de l’environnement et les stratégies de sécurité de l’application.",
+      "permissionRevokeImpact": "La révocation invalide la révision de l’autorisation de l’application et ferme les interfaces de l’application concernées.",
       "grantPermission": "Accorder",
       "revokePermission": "Révoquer",
       "permissionGranted": "Accordée",
@@ -7232,43 +7232,43 @@
       "permission": {
         "read": {
           "label": "Lire les données",
-          "description": "Lire les données et l’état exposés par ce plugin."
+          "description": "Lire les données et l’état exposés par cette application."
         },
         "execute": {
           "label": "Exécuter des opérations",
-          "description": "Exécuter les opérations exposées par ce plugin après les confirmations requises."
+          "description": "Exécuter les opérations exposées par cette application après les confirmations requises."
         },
         "delete": {
           "label": "Supprimer des données",
-          "description": "Supprimer des données via ce plugin. Cette autorisation facultative est destructive."
+          "description": "Supprimer des données via cette application. Cette autorisation facultative est destructive."
         },
         "write": {
           "label": "Écrire des données",
-          "description": "Créer ou modifier des données via ce plugin."
+          "description": "Créer ou modifier des données via cette application."
         },
         "network": {
           "label": "Accès réseau",
-          "description": "Se connecte aux destinations réseau déclarées dans le paquet vérifié du plugin."
+          "description": "Se connecte aux destinations réseau déclarées dans le paquet vérifié de l’application."
         },
         "other": {
-          "label": "Autorisation du plugin",
-          "description": "Autorise les méthodes déclarées par le contrat de capacités vérifié du plugin."
+          "label": "Autorisation de l’application",
+          "description": "Autorise les méthodes déclarées par le contrat de capacités vérifié de l’application."
         },
         "flowerRead": {
           "label": "Lire les conversations Flower",
-          "description": "Lire les conversations Flower et la configuration de ce plugin."
+          "description": "Lire les conversations Flower et la configuration de cette application."
         },
         "flowerManage": {
           "label": "Gérer les conversations Flower",
-          "description": "Créer, configurer, modifier ou supprimer les conversations Flower de ce plugin."
+          "description": "Créer, configurer, modifier ou supprimer les conversations Flower de cette application."
         },
         "flowerExecute": {
           "label": "Exécuter Flower",
-          "description": "Envoyer des requêtes dans les conversations Flower de ce plugin avec le modèle configuré."
+          "description": "Envoyer des requêtes dans les conversations Flower de cette application avec le modèle configuré."
         },
         "flowerLibraryRead": {
           "label": "Lire l’historique Flower de cet environnement",
-          "description": "Lire les titres et les messages des conversations Flower existantes et futures. Les conversations privées des autres extensions sont exclues."
+          "description": "Lire les titres et les messages des conversations Flower existantes et futures. Les conversations privées des autres applications sont exclues."
         },
         "flowerLibrarySend": {
           "label": "Poursuivre des conversations Flower",
@@ -7284,7 +7284,7 @@
         },
         "flowerAttachmentRead": {
           "label": "Lire les pièces jointes",
-          "description": "Lire les fichiers originaux joints aux conversations accessibles à cette extension."
+          "description": "Lire les fichiers originaux joints aux conversations accessibles à cette application."
         }
       },
       "external": {
@@ -7304,11 +7304,11 @@
         "inspecting": "Examen en cours...",
         "stepProgress": "Étape {current} sur {total}",
         "inspectFailed": "Impossible d’examiner ce paquet. Vérifiez la source et réessayez.",
-        "sourceInvalid": "Saisissez une URL HTTPS de paquet ou un dépôt GitHub valide, ou sélectionnez un paquet de plugin.",
+        "sourceInvalid": "Saisissez une URL HTTPS de paquet ou un dépôt GitHub valide, ou sélectionnez un paquet d’application.",
         "inspectNetworkRecovery": "Vérifiez la connexion réseau et la disponibilité de la source, puis examinez de nouveau le paquet.",
         "inspectPackageRecovery": "Utilisez un paquet ReDevPlugin valide et compatible ; si nécessaire, demandez à son éditeur de le corriger.",
         "inspectPolicyRecovery": "La politique de cet environnement bloque ce paquet ou cette source. Choisissez une autre source ou contactez l’administrateur de l’environnement.",
-        "inspectRuntimeRecovery": "Le service de plugins est indisponible ou non configuré. Redémarrez le service d’exécution ou contactez l’administration de l’environnement.",
+        "inspectRuntimeRecovery": "Le service des applications est indisponible ou non configuré. Redémarrez le service d’exécution ou contactez l’administration de l’environnement.",
         "inspectGeneralRecovery": "Vérifiez la source, le format du paquet et la stratégie de l’hôte avant de réessayer.",
         "back": "Retour",
         "confirmInstall": "Installer l’application",
@@ -7348,10 +7348,10 @@
         "requestedAccessGuidance": "Vérifiez les accès demandés avant d’installer.",
         "requestedPermissions": "Accès protégé",
         "localProcessAccess": "Peut démarrer des processus locaux",
-        "localProcessAccessGuidance": "Le plugin peut démarrer des exécutables configurés par l’utilisateur et communiquer via les flux standard d’entrée, de sortie et d’erreur. Vérifiez sa configuration et l’autorisation de processus avant de continuer.",
+        "localProcessAccessGuidance": "L’application peut démarrer des exécutables configurés par l’utilisateur et communiquer via les flux standard d’entrée, de sortie et d’erreur. Vérifiez sa configuration et l’autorisation de processus avant de continuer.",
         "processLimits": "Limites déclarées · tampon de sortie {output} octets · durée {runtime} ms",
         "backgroundEntry": "Peut s’exécuter en arrière-plan",
-        "backgroundEntryGuidance": "Le worker d’arrière-plan peut rester actif après la fermeture de la surface visible du plugin et sera arrêté à la fermeture de l’Host.",
+        "backgroundEntryGuidance": "Le worker d’arrière-plan peut rester actif après la fermeture de la surface visible de l’application et sera arrêté à la fermeture de l’Host.",
         "backgroundStrategy": "Stratégie de démarrage · {strategy}",
         "processStatus": {
           "title": "État du processus",
@@ -7361,18 +7361,18 @@
           "blocked": "Bloqué",
           "crashed": "Interrompu",
           "streamGap": "Perte de flux",
-          "startingDescription": "L’hôte démarre un processus demandé par ce plugin.",
-          "runningDescription": "Un processus demandé par ce plugin est actuellement actif.",
-          "exitedDescription": "Le dernier processus du plugin observé est terminé.",
+          "startingDescription": "L’hôte démarre un processus demandé par cette application.",
+          "runningDescription": "Un processus demandé par cette application est actuellement actif.",
+          "exitedDescription": "Le dernier processus de l’application observé est terminé.",
           "blockedDescription": "L’hôte a bloqué l’opération car l’accès requis est indisponible.",
           "crashedDescription": "Le dernier processus ou point d’entrée en arrière-plan s’est arrêté de façon inattendue.",
           "streamGapDescription": "La sortie a dépassé le tampon limité ; une partie n’est plus disponible.",
           "startingRecovery": "Attendez la fin du démarrage. S’il reste bloqué, vérifiez la configuration du processus.",
           "runningRecovery": "La fermeture de la surface visible n’arrête pas forcément ce processus.",
-          "exitedRecovery": "Ouvrez le plugin pour lui permettre de décider s’il doit relancer le processus.",
+          "exitedRecovery": "Ouvrez l’application pour lui permettre de décider s’il doit relancer le processus.",
           "blockedRecovery": "Accordez l’autorisation de processus local ou vérifiez la politique de l’environnement.",
-          "crashedRecovery": "Vérifiez la configuration et les diagnostics, puis redémarrez le plugin.",
-          "streamGapRecovery": "Le plugin doit resynchroniser son protocole ; l’hôte ne rejoue pas la sortie perdue.",
+          "crashedRecovery": "Vérifiez la configuration et les diagnostics, puis redémarrez l’application.",
+          "streamGapRecovery": "L’application doit resynchroniser son protocole ; l’hôte ne rejoue pas la sortie perdue.",
           "diagnostics": "Diagnostic du processus",
           "operation": "Opération",
           "stream": "Flux",
@@ -7380,8 +7380,8 @@
           "occurredAt": "Dernière observation"
         },
         "noRequestedPermissions": "Ce paquet ne déclare aucune autorisation à demander. Examinez également ses opérations et ses autres accès.",
-        "declaredOperations": "Opérations que ce plugin peut demander",
-        "noDeclaredOperations": "Ce paquet ne déclare aucune opération de plugin.",
+        "declaredOperations": "Opérations que cette application peut demander",
+        "noDeclaredOperations": "Ce paquet ne déclare aucune opération d’application.",
         "dangerousOperations": {
           "one": "{count} opération demande une attention particulière",
           "other": "{count} opérations demandent une attention particulière"
@@ -7397,13 +7397,13 @@
         "operationAdmin": "Contrôle administratif",
         "operationOther": "Autres opérations exigeant une attention particulière",
         "operationReadGuidance": "Peut demander un accès en lecture seule aux informations exposées par l’hôte.",
-        "operationWriteGuidance": "Peut demander la modification de contenus ou de ressources gérées par le plugin.",
+        "operationWriteGuidance": "Peut demander la modification de contenus ou de ressources gérées par l’application.",
         "operationExecuteGuidance": "Peut demander l’exécution d’opérations de l’hôte.",
         "operationDeleteGuidance": "Peut demander la suppression définitive de ressources ou de données.",
         "operationAdminGuidance": "Peut demander des opérations administratives ayant un large impact.",
         "operationOtherGuidance": "Utilise un effet d’opération que cette version de Redeven ne reconnaît pas. Consultez le rapport technique avant de continuer.",
         "otherDeclaredAccess": "Autres accès à examiner",
-        "noReviewHighlights": "Aucune déclaration d’accès ne demande d’attention particulière. Cela ne signifie pas que le plugin dispose d’autorisations ni qu’il bénéficie d’une garantie de sécurité.",
+        "noReviewHighlights": "Aucune déclaration d’accès ne demande d’attention particulière. Cela ne signifie pas que l’application dispose d’autorisations ni qu’il bénéficie d’une garantie de sécurité.",
         "additionalDeclarations": {
           "one": "Déclaration courante supplémentaire dans le rapport complet : {count}",
           "other": "Déclarations courantes supplémentaires dans le rapport complet : {count}"
@@ -7423,26 +7423,26 @@
         "declaredAccess": "Accès déclarés",
         "declaredAccessGuidance": "Vérifiez les accès demandés par ce paquet.",
         "declaredAccessUpdateGuidance": "Vos autorisations sont conservées. Vérifiez les accès supplémentaires avant la mise à jour.",
-        "noDeclaredAccess": "Ce paquet ne déclare aucune capacité ni aucun accès de plugin.",
+        "noDeclaredAccess": "Ce paquet ne déclare aucune capacité ni aucun accès d’application.",
         "reviewCarefully": "À examiner attentivement",
         "declaredCapability": "Capacité déclarée",
         "purpose": {
           "permissions": "Autorisations déclarées par ce paquet.",
-          "methods": "Définit les opérations que le plugin peut demander à Redeven ; les opérations sensibles peuvent nécessiter une confirmation.",
-          "capabilityContracts": "Lie les opérations du plugin à des contrats de capacité vérifiés par l’hôte.",
-          "workers": "Exécute le code des workers du plugin dans la portée et les limites de ressources déclarées.",
+          "methods": "Définit les opérations que l’application peut demander à Redeven ; les opérations sensibles peuvent nécessiter une confirmation.",
+          "capabilityContracts": "Lie les opérations de l’application à des contrats de capacité vérifiés par l’hôte.",
+          "workers": "Exécute le code des workers de l’application dans la portée et les limites de ressources déclarées.",
           "process": "Démarre des exécutables locaux configurés par l’utilisateur via le Process Broker de l’Host sans exposer de handles du système d’exploitation.",
           "background": "Démarre le worker déclaré indépendamment de la surface visible selon sa stratégie de démarrage.",
           "network": "Se connecte aux destinations externes déclarées pour les opérations indiquées.",
-          "storage": "Stocke les données propres au plugin dans la portée et les quotas déclarés.",
+          "storage": "Stocke les données propres à l’application dans la portée et les quotas déclarés.",
           "secretRefs": "Référence les secrets configurés pour les opérations déclarées sans afficher leur valeur dans cet examen.",
           "coreActions": "Demande les actions du noyau de Redeven indiquées, avec leurs effets déclarés.",
-          "intents": "Expose les actions de plugin indiquées afin qu’elles puissent être invoquées par les utilisateurs ou d’autres surfaces autorisées du produit.",
-          "surfaces": "Ajoute les vues de plugin indiquées qui peuvent s’ouvrir dans Activity ou Workbench.",
-          "dataUpgrade": "Convertit les données du plugin lors des mises à jour compatibles et conserve les données précédentes."
+          "intents": "Expose les actions d’application indiquées afin qu’elles puissent être invoquées par les utilisateurs ou d’autres surfaces autorisées du produit.",
+          "surfaces": "Ajoute les vues d’application indiquées qui peuvent s’ouvrir dans Activity ou Workbench.",
+          "dataUpgrade": "Convertit les données de l’application lors des mises à jour compatibles et conserve les données précédentes."
         },
-        "accessChanged": "Cette mise à jour modifie les accès déclarés par le plugin. Examinez chaque déclaration mise en évidence avant de continuer.",
-        "accessUnchanged": "Ce paquet ne modifie pas les accès déclarés par le plugin.",
+        "accessChanged": "Cette mise à jour modifie les accès déclarés par l’application. Examinez chaque déclaration mise en évidence avant de continuer.",
+        "accessUnchanged": "Ce paquet ne modifie pas les accès déclarés par l’application.",
         "added": "Ajout",
         "changed": "Modification",
         "removed": "Suppression",
@@ -7463,7 +7463,7 @@
         "confirmDigest": "J’approuve ce paquet dans sa version exacte inspectée, ainsi que les accès qu’il déclare.",
         "confirmInstallTitle": "Je confirme l’installation",
         "confirmUpdateTitle": "J’approuve cette mise à jour",
-        "loadingInstallTitle": "Récupération des informations du plugin",
+        "loadingInstallTitle": "Récupération des informations de l’application",
         "loadingInstallDescription": "Nous récupérons et vérifions les détails du paquet. Vous pourrez examiner ses accès avant l’installation.",
         "currentStateRetained": "État actuel conservé",
         "noNewPermissionGrants": "Aucune nouvelle autorisation accordée",
@@ -7490,14 +7490,14 @@
         "restore": "Restaurer",
         "preserveCurrent": "Vos données actuelles seront également conservées.",
         "complete": "Données restaurées",
-        "enableLater": "Le plugin reste désactivé. Activez-le lorsque vous êtes prêt.",
+        "enableLater": "L’application reste désactivé. Activez-le lorsque vous êtes prêt.",
         "loadFailed": "Impossible de charger les données conservées. Réessayez.",
-        "reviewFailed": "Le plugin ou ses données ont changé. Vérifiez-les à nouveau.",
+        "reviewFailed": "L’application ou ses données ont changé. Vérifiez-les à nouveau.",
         "notApplied": "La restauration n’a pas encore été appliquée. Vérifiez le statut ou recommencez la vérification.",
         "unknown": "Le résultat n’a pas pu être confirmé. Vérifiez le statut avant toute autre action.",
         "reviewAgain": "Vérifier à nouveau",
         "checkStatus": "Vérifier le statut",
-        "refreshFailed": "Les données sont restaurées. Actualisez la liste des plugins pour voir le statut actuel."
+        "refreshFailed": "Les données sont restaurées. Actualisez la liste des applications pour voir le statut actuel."
       },
       "interval": {
         "every": "Toutes les {interval}",
@@ -7539,9 +7539,9 @@
       "creationTitle": "Créer une application",
       "backToCenter": "Retour au centre des applications",
       "distribution": {
-        "choosePlugin": "Choisir un plugin",
-        "noRepositoryPlugins": "Ce dépôt ne contient aucun plugin pour Redeven.",
-        "allowSourceChange": "Autoriser cette mise à jour à modifier la source d’origine du plugin",
+        "choosePlugin": "Choisir une application",
+        "noRepositoryPlugins": "Ce dépôt ne contient aucune application pour Redeven.",
+        "allowSourceChange": "Autoriser cette mise à jour à modifier la source d’origine de l’application",
         "automaticUpdates": "Mises à jour automatiques",
         "automaticUpdatesHint": "Mettre à jour depuis la source d’origine lorsque cette session est ouverte. Les modifications des autorisations ou des fonctionnalités nécessitent une vérification.",
         "preferenceFailed": "Impossible d’enregistrer la préférence de mise à jour. Actualisez et réessayez."
@@ -7553,7 +7553,7 @@
         "untitled": "Application sans titre",
         "continue": "Continuer la création",
         "deleting": "Suppression…",
-        "question": "Quelle application souhaitez-vous créer ?",
+        "question": "Quell’application souhaitez-vous créer ?",
         "conversation": "Conversation",
         "preview": "Aperçu",
         "emptyPreview": "Votre application apparaîtra ici après la première compilation.",
@@ -7570,8 +7570,8 @@
         "changesNotice": "La version actuellement affichée sera installée. Les modifications non appliquées ne sont pas incluses.",
         "checks": "Vérifications",
         "deleteDraft": "Supprimer le projet",
-        "deleteTitle": "Supprimer ce projet de plugin ?",
-        "deleteBody": "La conversation dédiée, les sources et l’aperçu seront supprimés. Les plugins installés seront conservés.",
+        "deleteTitle": "Supprimer ce projet d’application ?",
+        "deleteBody": "La conversation dédiée, les sources et l’aperçu seront supprimés. Les applications installées seront conservées.",
         "retry": "Réessayer",
         "building": "Compilation…",
         "installed": "Installé",
@@ -7588,8 +7588,8 @@
         "resizeConversation": "Redimensionner la conversation",
         "packageConflict": "Ce build entre en conflit avec le paquet actuel. Demandez à Flower de vérifier la version et de le reconstruire.",
         "repairPackage": "Demander à Flower de corriger",
-        "repairPackagePrompt": "Vérifie pourquoi ce build entre en conflit avec le paquet actuel. Préserve l’identité du plugin et ses données, consulte l’état actuel, corrige la version source si nécessaire, puis reconstruis et vérifie que l’installation est prête. Ne l’installe pas.",
-        "inventoryFailed": "Installé, mais la liste des extensions n’a pas pu être actualisée. Réessayez.",
+        "repairPackagePrompt": "Vérifie pourquoi ce build entre en conflit avec le paquet actuel. Préserve l’identité de l’application et ses données, consulte l’état actuel, corrige la version source si nécessaire, puis reconstruis et vérifie que l’installation est prête. Ne l’installe pas.",
+        "inventoryFailed": "Installé, mais la liste des applications n’a pas pu être actualisée. Réessayez.",
         "accessLoadFailed": "Impossible de charger les autorisations de l’aperçu. Réessayez.",
         "draftsLoadFailed": "Impossible de charger l’historique de création. Réessayez.",
         "studio": "Studio des applications",
@@ -7657,7 +7657,7 @@
           "action": "Vérifier les capacités",
           "title": "Capacités de l’aperçu",
           "version": "Aperçu {version}",
-          "note": "Seules les méthodes utilisées par le plugin doivent être déclarées et autorisées. Cette vérification n’exécute aucun modèle et ne valide pas le fonctionnement de l’application.",
+          "note": "Seules les méthodes utilisées par l’application doivent être déclarées et autorisées. Cette vérification n’exécute aucun modèle et ne valide pas le fonctionnement de l’application.",
           "empty": "Cet aperçu ne déclare aucune liaison de capacité.",
           "notApplied": "Appliquez une compilation pour vérifier ses capacités.",
           "loadFailed": "Impossible de vérifier cet aperçu. Réessayez.",
@@ -7669,8 +7669,8 @@
           "noBlockers": "Aucun obstacle d’accès détecté",
           "lastRequest": "Dernière requête en échec",
           "requestFailed": "L’hôte n’a pas pu traiter cette requête.",
-          "roleMissing": "Cette version de l’extension ne déclare pas le rôle demandé.",
-          "roleConflict": "L’extension a tenté de remplacer la définition d’un rôle existant.",
+          "roleMissing": "Cette version de l’application ne déclare pas le rôle demandé.",
+          "roleConflict": "L’application a tenté de remplacer la définition d’un rôle existant.",
           "confirmation": "Confirmation requise à l’utilisation",
           "permissions": "Voir les autorisations"
         },
@@ -7684,7 +7684,7 @@
         "previewAccess": {
           "permission": {
             "title": "La prévisualisation nécessite une autorisation",
-            "description": "Vérifiez les droits d’accès de ce plugin pour ouvrir la prévisualisation."
+            "description": "Vérifiez les droits d’accès de cette application pour ouvrir la prévisualisation."
           },
           "policy": {
             "title": "La prévisualisation est restreinte",
@@ -7692,11 +7692,11 @@
           },
           "disabled": {
             "title": "La prévisualisation est désactivée",
-            "description": "Cette instance du plugin est désactivée. Vérifiez son état avant de continuer."
+            "description": "Cette instance de l’application est désactivée. Vérifiez son état avant de continuer."
           },
           "package": {
             "title": "Cette version doit être corrigée",
-            "description": "L’interface ou les ressources du plugin ne sont pas prêtes. Consultez le diagnostic pour identifier les corrections nécessaires."
+            "description": "L’interface ou les ressources de l’application ne sont pas prêtes. Consultez le diagnostic pour identifier les corrections nécessaires."
           },
           "unavailable": {
             "title": "La prévisualisation est indisponible",
@@ -7719,7 +7719,7 @@
       "addPlugin": "Ajouter une application"
     },
     "pluginRuntime": {
-      "sandboxOriginUnavailable": "L’adresse du bac à sable du plugin n’est pas disponible pour cet environnement.",
+      "sandboxOriginUnavailable": "L’adresse du bac à sable de l’application n’est pas disponible pour cet environnement.",
       "assetBootstrapFailed": "Impossible de préparer les ressources du plug-in (HTTP {status}).",
       "assetSessionMissing": "Impossible de créer la session de ressources du plug-in.",
       "approveAction": "Approuver cette action du plug-in ?",
@@ -7966,7 +7966,7 @@
       "displayMode": "Mode d'affichage",
       "activityMode": "Activity",
       "workbenchMode": "Workbench",
-      "noPluginSurface": "Aucune surface de plugin n'est ouverte.",
+      "noPluginSurface": "Aucune surface d’application n'est ouverte.",
       "closeSidebar": "Fermer la barre latérale",
       "mode": "Mode"
     },
