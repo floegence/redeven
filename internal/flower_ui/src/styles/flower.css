@@ -3833,13 +3833,13 @@
 }
 
 @keyframes flower-message-arrival {
-  from { opacity: 0.78; transform: translateY(4px); }
+  from { opacity: 0.78; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .flower-message-row[data-flower-message-arrival] {
-    animation: flower-message-arrival 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: flower-message-arrival 380ms cubic-bezier(0.35, 0.3, 0.65, 1) both;
   }
 }
 
