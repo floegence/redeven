@@ -1,6 +1,6 @@
 import '../index.css';
 import './flower-feature.css';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { createEffect, onCleanup, createSignal, type ComponentProps } from 'solid-js';
 import { render } from 'solid-js/web';
@@ -492,25 +492,25 @@ it.each(['mouse', 'keyboard'] as const)('keeps the report start visible on %s ex
   await page.viewport(1100, 850);
   const child = subagentSummary({ parent_thread_id: 'parent', thread_id: 'child', task_name: 'Research' });
   const message = 'Verified source dates\n' + 'Complete findings with original formatting.\n'.repeat(80);
-  const events = { thread_id: 'parent', events: Array.from({ length: 41 }, (_, index) => ({
-    ...event('event-' + index, index === 36 ? 'report' : 'completed'),
+  const events = { thread_id: 'parent', events: Array.from({ length: 81 }, (_, index) => ({
+    ...event('event-' + index, index === 66 ? 'report' : 'completed'),
     received_at: new Date(Date.UTC(2026, 9, 16, 0, 0, index)).toISOString(),
-    ...(index === 36 ? { message } : {}),
-  })), first_event_id: 'event-0', last_event_id: 'event-40' };
+    ...(index === 66 ? { message } : {}),
+  })), first_event_id: 'event-0', last_event_id: 'event-80' };
   const parent = thread({ thread_id: 'parent', subagents: [child], parent_events: events });
   const base = liveBootstrap(parent, 1);
   const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: vi.fn(async () => [parent]),
     loadThread: vi.fn(async () => ({ ...base, current: { ...base.current, parent_events: events } })) },
   { focusThreadRequest: { request_id: 'focus-disclosure', thread_id: 'parent' } });
   runtime.style.height = '780px';
-  await waitFor(() => Boolean(runtime.querySelector('[data-parent-event="event-36"] [data-parent-event-body]')));
+  await waitFor(() => Boolean(runtime.querySelector('[data-parent-event="event-66"] [data-parent-event-body]')));
   const viewport = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const row = runtime.querySelector<HTMLElement>('[data-parent-event="event-66"]')!;
+  const content = row.querySelector<HTMLElement>('[data-parent-event-body]')!;
+  const disclosure = row.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!;
   await waitFor(() => viewport.getAttribute('data-flower-tail-preparing') !== 'true');
   const settle = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   await settle();
-  const row = runtime.querySelector<HTMLElement>('[data-parent-event="event-36"]')!;
-  const content = row.querySelector<HTMLElement>('[data-parent-event-body]')!;
-  const disclosure = row.querySelector<HTMLButtonElement>('.flower-parent-event-disclosure')!;
   let contentTop = 0, actionTop = 0;
   const capturePosition = () => { contentTop = content.getBoundingClientRect().top; actionTop = disclosure.getBoundingClientRect().top; };
   disclosure.addEventListener(input === 'mouse' ? 'pointerdown' : 'keydown', capturePosition);
@@ -559,6 +559,40 @@ it('shows reports and terminal events with child avatars in the parent transcrip
   expect(document.querySelector('.flower-status-subagents [data-flower-subagent-avatar]')?.getAttribute('data-flower-subagent-avatar')).toBe(avatars[0].getAttribute('data-flower-subagent-avatar'));
   runtime.querySelector<HTMLButtonElement>('[data-parent-event="failed"] button.flower-parent-event-source')!.click();
   await waitFor(() => loadChild.mock.calls.length > 0);
+});
+
+it.each([1100, 390])('measures top-level spacing around waiting tools and SubAgent reports at %i px', async width => {
+  const coarse = width === 390;
+  await page.viewport(width, 850);
+  await commands.emulateTouchInput(coarse);
+  onTestFinished(() => commands.emulateTouchInput(false));
+  const waiting = activityItem({ item_id: 'subagent-wait', tool_id: 'subagent-wait', tool_name: 'subagent_manage', renderer: 'subagent_operation',
+    status: 'waiting', severity: 'blocking', needs_attention: true, attention_reasons: ['waiting'],
+    payload: { action: 'wait', requested_count: 2 } });
+  const parentEvents = [
+    { ...event('report-one'), canonical_ordinal: 2, message: 'First child report.' },
+    { ...event('report-two'), canonical_ordinal: 3, message: 'Second child report.' },
+    { ...event('child-completed', 'completed'), canonical_ordinal: 4 },
+  ];
+  const parent = thread({ thread_id: 'parent', messages: [
+    { id: 'wait-message', turn_id: 'turn', run_id: 'run', role: 'assistant', content: '', status: 'complete', created_at_ms: 1, canonical_ordinal: 1,
+      blocks: [activityTimeline({ thread_id: 'parent', turn_id: 'turn', run_id: 'run', items: [waiting] })] },
+    { id: 'answer', turn_id: 'turn', run_id: 'run', role: 'assistant', content: 'Final parent response.', status: 'complete', created_at_ms: 2, canonical_ordinal: 5 },
+  ], parent_events: { thread_id: 'parent', events: parentEvents, first_event_id: parentEvents[0]!.id, last_event_id: parentEvents.at(-1)!.id } });
+  const bootstrap = liveBootstrap(parent, 1);
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: vi.fn(async () => [parent]),
+    loadThread: vi.fn(async () => ({ ...bootstrap, current: { ...bootstrap.current, parent_events: parent.parent_events } })) },
+  { focusThreadRequest: { request_id: 'spacing-parent-events', thread_id: 'parent' } });
+  onTestFinished(() => runtime.remove());
+  await waitFor(() => Boolean(runtime.querySelector('[data-flower-activity-item-id="subagent-wait"]'))
+    && Boolean(runtime.querySelector('[data-parent-event="report-one"]'))
+    && Boolean(runtime.querySelector('[data-flower-message-id="answer"]')));
+  const boxes = [runtime.querySelector<HTMLElement>('[data-flower-activity-item-id="subagent-wait"]')!,
+    ...['report-one', 'report-two', 'child-completed'].map(id => runtime.querySelector<HTMLElement>(`[data-parent-event="${id}"]`)!),
+    runtime.querySelector<HTMLElement>('[data-flower-message-id="answer"]')!];
+  boxes.sort((left, right) => left.getBoundingClientRect().top - right.getBoundingClientRect().top);
+  const gaps = boxes.slice(1).map((box, index) => box.getBoundingClientRect().top - boxes[index]!.getBoundingClientRect().bottom);
+  expect(gaps).toEqual([12, 12, 12, 12]);
 });
 
 it('preserves the mounted report, expansion and keyboard focus across canonical current updates', async () => {

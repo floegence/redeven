@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-08"
+reviewed_at: "2026-12-10"
 ---
 # Summary
 
@@ -35,7 +35,7 @@ Only explicit opening completes boundaries. If the first node changes, transfer 
 
 ## Geometry and input
 
-Space adjacent turn blocks 0.75 rem apart across prose, tool summaries, standalone tools and Goal updates, including the final reply. Live and published rows share this spacing. Keep members compact inside an expanded sequence. Use muted tool headings. Reveal new live titles and changed previews at measured final width. Open, page, reopen, reconnect and reduced motion show titles immediately.
+Space adjacent turn blocks 0.75 rem apart across prose, tool summaries, standalone tools, parent events and Goal updates, including the final reply. Turn/reading rows own this gap; parent-event rows add no outer margins. Live and published rows share this spacing. Keep members compact inside an expanded sequence. Use muted tool headings. Reveal new live titles and changed previews at measured final width. Open, page, reopen, reconnect and reduced motion show titles immediately.
 
 Align the full-width keyboard button with thinking, tool and Goal rows. Use a transparent resting surface and regular secondary text for settled work. Place the chevron beside the count, timing or description. On open emphasize the total, indent once, fade the body and rotate the chevron at final geometry. Draw the guide from the summary icon center to the last elbow. Keep its 1.5 rem hit area (2.75 rem touch) clear of controls. Deep fold restores the button to view. Reduced motion is immediate.
 
@@ -47,4 +47,4 @@ Grouping is presentation only. Canonical timeline, Activity and turn owners reta
 
 # Evidence
 
-`internal/flower_ui/src/flowerToolSequences.test.ts`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`.
+`internal/flower_ui/src/flowerToolSequences.test.ts`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`, and `internal/envapp/ui_src/src/ui/FlowerSurface.parentEvents.browser.test.tsx`.
