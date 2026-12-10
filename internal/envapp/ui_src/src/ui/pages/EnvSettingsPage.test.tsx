@@ -591,7 +591,7 @@ describe('EnvSettingsPage', () => {
       'Runtime Environment',
       'Security',
       'AI configuration',
-      'Plugins',
+      'Installed Apps',
       'Diagnostics',
     ]);
 
@@ -599,7 +599,7 @@ describe('EnvSettingsPage', () => {
     expect(navLabels).toEqual([
       'Appearance & Language', 'Connection', 'Runtime Status',
       'Terminal', 'Host Applications & Desktop', 'Containers', 'Services', 'Shell & Workspace', 'Codespaces & Tooling',
-      'Permission Policy', 'Flower basic settings', 'Browser and desktop', 'Extensions', 'Plugin configuration',
+      'Permission Policy', 'Flower basic settings', 'Browser and desktop', 'Extensions', 'App settings',
       'Storage', 'Flower diagnostics', 'Config File', 'Logging', 'Debug Console',
     ]);
     const renderedIDs = Array.from(host.querySelectorAll('[data-settings-nav-item]')).map(node => node.getAttribute('data-settings-nav-item'));

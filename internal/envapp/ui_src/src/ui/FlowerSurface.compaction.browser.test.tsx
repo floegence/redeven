@@ -390,7 +390,7 @@ it.each([1000, 375])('shows a compact, uniquely identified command menu at %ipx'
   expect(items.map(item => item.querySelector('.flower-composer-command-description')?.textContent)).toEqual([
     'Compact context and continue an unfinished Goal, if any',
     'Set a goal to start or update work',
-    'Create a plugin',
+    'Create an app',
   ]);
   expect(new Set(items.map(item => item.id)).size).toBe(3);
   const menu = surface.querySelector<HTMLElement>('.flower-composer-command-menu')!;

@@ -35,7 +35,7 @@ it('keeps Work Mode first, leads with Flower, Files, and Terminal, and places pl
       filterBarWidgetTypes={redevenWorkbenchFilterBarWidgetTypes}
       dockActions={[
         { id: 'tessiven', label: 'Tessiven', icon: () => null, dockPlacement: 'after-components', onActivate: () => {} },
-        { id: 'plugins', label: 'Plugins', icon: () => null, dockPlacement: 'after-components', active: pluginsOpen(), onActivate: onPlugins },
+        { id: 'plugins', label: 'Apps', icon: () => null, dockPlacement: 'after-components', active: pluginsOpen(), onActivate: onPlugins },
       ]}
       dockItems={['pin:second', 'pin:first'].map(id => ({
         id, label: id, icon: () => null, dockPlacement: 'after-components', onActivate: onPin,
@@ -53,7 +53,7 @@ it('keeps Work Mode first, leads with Flower, Files, and Terminal, and places pl
     'redeven.containers', 'sticky-note', 'tessiven', 'plugins', 'pin:second', 'pin:first',
   ]);
 
-  await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+  await page.getByRole('button', { name: 'Apps', exact: true }).click();
   expect(onPlugins).toHaveBeenCalledTimes(1);
   expect(host.querySelector('[data-workbench-dock-action="plugins"]')?.getAttribute('aria-pressed')).toBe('true');
   host.querySelector<HTMLButtonElement>('[data-workbench-dock-action="plugins"]')!.focus();

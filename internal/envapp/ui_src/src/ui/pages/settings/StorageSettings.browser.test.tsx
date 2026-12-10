@@ -53,17 +53,17 @@ it.each(['pending', 'unavailable'] as const)('does not present a partial Flower 
 it('opens statistics before offering explicit feature navigation', async () => {
   request.mockResolvedValue(snapshot([entry('plugins'), entry('skills', 500)]));
   const { manage } = mount();
-  const row = page.getByRole('button', { name: 'View Application plugins storage' });
+  const row = page.getByRole('button', { name: 'View Installed apps storage' });
   await expect.element(row).toBeVisible();
-  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Application plugins');
+  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Installed apps');
   expect(host.querySelector('.storage-detail')).toBeNull();
   await row.click();
   expect(manage).not.toHaveBeenCalled();
-  await expect.element(page.getByRole('region', { name: 'Storage details for Application plugins' })).toBeVisible();
+  await expect.element(page.getByRole('region', { name: 'Storage details for Installed apps' })).toBeVisible();
   await expect.element(page.getByText('Storage breakdown', { exact: true })).toBeVisible();
   expect(host.querySelector('.storage-detail')?.textContent).toContain('packages');
   expect(host.querySelector('.storage-detail')?.textContent).toContain('128');
-  await page.getByRole('button', { name: 'Open Application plugins', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Installed apps', exact: true }).click();
   expect(manage).toHaveBeenCalledWith({ kind: 'plugins' });
   await row.click();
   expect(host.querySelector('.storage-detail')).toBeNull();
@@ -74,7 +74,7 @@ it('shows capacity and completed locations while polling, preserving expanded co
   mount();
   await expect.element(page.getByText('640 GB', { exact: true })).toBeVisible();
   await expect.element(page.getByText('Updating · 1/2', { exact: true })).toBeVisible();
-  const row = page.getByRole('button', { name: 'View Application plugins storage' });
+  const row = page.getByRole('button', { name: 'View Installed apps storage' });
   await row.click();
   await expect.element(page.getByText('This location is being measured. You can keep browsing.', { exact: true })).toBeVisible();
   const element = host.querySelector('[aria-expanded=true]');
@@ -84,7 +84,7 @@ it('shows capacity and completed locations while polling, preserving expanded co
   expect(host.querySelector('.storage-detail')?.textContent).toContain('packages');
   await userEvent.keyboard('{Enter}');
   expect(host.querySelector('.storage-detail')).toBeNull();
-  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Application plugins');
+  expect(host.querySelector('.storage-usage-list li')?.textContent).toContain('Installed apps');
 });
 it('does not read before presentation or without administrator access', async () => {
   request.mockResolvedValue(snapshot([]));
@@ -111,7 +111,7 @@ it.each(['permission', 'scope', 'hidden', 'unmount'] as const)('fences late inve
 it('clears published details on permission and scope loss and stops polling when hidden', async () => {
   request.mockResolvedValue(snapshot([entry('plugins', 1, { path: '/secret-path' })], { scanning: true }));
   const control = mount();
-  await page.getByRole('button', { name: 'View Application plugins storage' }).click();
+  await page.getByRole('button', { name: 'View Installed apps storage' }).click();
   expect(host.textContent).toContain('/secret-path');
   control.setVisible(false);
   await new Promise(resolve => setTimeout(resolve, 850));
@@ -119,7 +119,7 @@ it('clears published details on permission and scope loss and stops polling when
   control.setAllowed(false);
   expect(host.textContent).not.toContain('/secret-path');
   control.setVisible(true); control.setAllowed(true);
-  await page.getByRole('button', { name: 'View Application plugins storage' }).click();
+  await page.getByRole('button', { name: 'View Installed apps storage' }).click();
   control.setScope('environment-b');
   expect(host.querySelector('.storage-detail')).toBeNull();
 });
@@ -148,7 +148,7 @@ it('keeps missing locations collapsed and exposes only owner-bound cache actions
 it('does not present failed or unmeasured bytes as statistics', async () => {
   request.mockResolvedValue(snapshot([entry('plugins', 123456789, { complete: false }), entry('runtime', 0, { complete: false, present: false, sampled_at: 0 })]));
   mount();
-  await page.getByRole('button', { name: 'View Application plugins storage' }).click();
+  await page.getByRole('button', { name: 'View Installed apps storage' }).click();
   expect(host.querySelector('.storage-usage-size')?.textContent).toBe('Unavailable');
   expect(host.querySelector('.storage-detail-metrics')).toBeNull();
   expect(host.querySelector('.storage-parts')).toBeNull();
@@ -350,7 +350,7 @@ it.each(['hidden', 'access', 'scope'] as const)('dismisses storage explanations 
 it('does not infer removability from an unrecognized directory name', async () => {
   request.mockResolvedValue(snapshot([entry('plugins', 100, { parts: [{ name: 'keyframes', kind: 'directory', bytes: 100, files: 1 }] })]));
   mount();
-  await page.getByRole('button', { name: 'View Application plugins storage' }).click();
+  await page.getByRole('button', { name: 'View Installed apps storage' }).click();
   await page.getByRole('button', { name: 'About keyframes', exact: true }).click();
   await expect.element(page.getByRole('tooltip')).toHaveTextContent('A file or folder name alone does not show whether deletion is safe');
   await expect.element(page.getByRole('tooltip')).not.toHaveTextContent('Screenshots');

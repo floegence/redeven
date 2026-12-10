@@ -488,10 +488,10 @@ describe('redevenWorkbenchWidgets plugin behavior', () => {
 
       expect(pluginSurfaceMocks.render).not.toHaveBeenCalled();
       expect(host.querySelector('[data-testid="plugin-surface-body"]')).toBeNull();
-      expect(host.textContent).toContain('Plugin information is unavailable');
+      expect(host.textContent).toContain('App information is unavailable');
       const recoveryButton = host.querySelector('[data-plugin-workbench-view-issue]') as HTMLButtonElement | null;
       expect(recoveryButton).not.toBeNull();
-      expect(recoveryButton?.textContent).toContain('Plugin details');
+      expect(recoveryButton?.textContent).toContain('App details');
       expect(recoveryButton?.className).toContain('min-h-11');
       expect(recoveryButton?.getAttribute('data-redeven-workbench-action-surface')).toBe('true');
       recoveryButton?.click();

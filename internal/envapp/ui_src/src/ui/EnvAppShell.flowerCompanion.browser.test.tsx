@@ -1608,7 +1608,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.poll(() => document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     const center = document.querySelector('[data-redeven-plugin-center-page]');
-    await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+    await page.getByRole('button', { name: 'Apps', exact: true }).click();
     expect(document.querySelector('[data-redeven-plugin-center-page]')).toBe(center);
     // Activity clicks commit in the next macrotask. Complete that action before
     // beginning the independent keyboard disclosure assertion.
@@ -1647,7 +1647,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.poll(() => document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')?.dataset.pageVisible).toBe('true');
   });
 
-  it.each(['return', 'mode'] as const)('returns to the retained Workbench from Plugin Center through %s', async entry => {
+  it.each(['return', 'mode'] as const)('returns to the retained Workbench from App Center through %s', async entry => {
     testRealPluginDock = true; testRealPluginCenter = true; testRealFlowerLauncher = true; testRealFlowerPreview = true;
     pluginCreationInventory = { items: [] };
     await page.viewport(1280, 800);
@@ -1707,20 +1707,20 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       expect(selected()).toEqual(['Automations']);
     }
     await userEvent.click(plugins);
-    await expect.poll(selected).toEqual(['Plugins']);
+    await expect.poll(selected).toEqual(['Apps']);
     await page.getByRole('button', { name: 'Creation history', exact: true }).click();
     await expect.element(page.getByRole('heading', { name: 'Creation history', exact: true }).first()).toBeVisible();
-    expect(selected()).toEqual(['Plugins']);
-    await page.getByRole('button', { name: 'Create a plugin', exact: true }).click();
+    expect(selected()).toEqual(['Apps']);
+    await page.getByRole('button', { name: 'Create an app', exact: true }).click();
     await expect.element(page.getByRole('textbox', { name: 'Creation draft' })).toBeVisible();
-    expect(selected()).toEqual(['Plugins']);
+    expect(selected()).toEqual(['Apps']);
     expect(plugins.querySelector('[data-floe-rail-active]')?.getAttribute('data-floe-rail-active')).toBe('true');
     expect(automation.querySelector('[data-floe-rail-active]')?.getAttribute('data-floe-rail-active')).toBe('false');
     expect(plugins.getAttribute('aria-expanded')).toBe('false');
     expect(fixture.body.querySelector('[data-testid="activity-body-content"]')?.getAttribute('data-active-id')).toBe('automation');
     await userEvent.click(bar.querySelector('[aria-label="File Browser"]')!);
     await expect.poll(() => navigate.mock.calls.length).toBe(1);
-    expect(selected()).toEqual(['Plugins']);
+    expect(selected()).toEqual(['Apps']);
     await expect.element(page.getByRole('textbox', { name: 'Creation draft' })).toBeVisible();
     allowDeparture = true;
     await page.getByRole('button', { name: 'Back to Activity', exact: true }).click();
@@ -1745,7 +1745,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const root = navigation.querySelector<HTMLElement>('[data-plugin-workspace-return]')!;
     const origin = root.getBoundingClientRect().toJSON();
     await page.screenshot({ path: '__screenshots__/plugin-navigation-history.png' });
-    await page.getByRole('button', { name: 'Create a plugin', exact: true }).click();
+    await page.getByRole('button', { name: 'Create an app', exact: true }).click();
     await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
     await expect.element(page.elementLocator(navigation).getByRole('button', { name: 'Back to creation history', exact: true })).toBeVisible();
     expect(document.querySelector('[data-plugin-page-navigation]')).toBe(navigation);
@@ -1771,7 +1771,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       const workspace = document.querySelector('[data-plugin-creation-navigation-fixture]')!;
       const navigation = document.querySelector('[data-plugin-page-navigation]')!;
       const historyLength = window.history.length;
-      await page.elementLocator(navigation).getByRole('button', { name: destination === 'center' ? 'Back to Plugin Center' : 'Back to creation history', exact: true }).click();
+      await page.elementLocator(navigation).getByRole('button', { name: destination === 'center' ? 'Back to App Center' : 'Back to creation history', exact: true }).click();
       expect(navigate).toHaveBeenCalledTimes(1);
       await expect.element(page.getByRole('button', { name: 'Back to Activity', exact: true })).toBeDisabled();
       expect(document.querySelector('[data-plugin-creation-navigation-fixture]')).toBe(workspace);
@@ -1907,7 +1907,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationInventory = { items: [] };
     await page.viewport(390, 800);
     await mountProductionMobileShell(); pluginCreationSessionReady?.(); await flushAsync();
-    await page.getByRole('tab', { name: 'Plugins', exact: true }).click();
+    await page.getByRole('tab', { name: 'Apps', exact: true }).click();
     await expect.poll(() => document.querySelector('[data-redeven-plugin-center-page]')).not.toBeNull();
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await expect.poll(() => document.querySelector('[data-mobile-tool="plugins"]')).not.toBeNull();
@@ -2983,7 +2983,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   });
 
   it.each([{ width: 1280, theme: 'light' }, { width: 1280, theme: 'dark' }, { width: 390, theme: 'light' }])(
-    'renders Plugin Center as a full content page with reachable shell chrome at $width px in $theme', async ({ width, theme }) => {
+    'renders App Center as a full content page with reachable shell chrome at $width px in $theme', async ({ width, theme }) => {
       testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
       await page.viewport(width, 800);
       document.documentElement.classList.remove('light', 'dark');
@@ -2996,7 +2996,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       fixture.input.value = 'Retain my ordinary draft';
       const enter = async () => {
         await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
-        await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
+        await page.getByRole('button', { name: 'App Center', exact: true }).click();
         await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
         await expect.element(page.elementLocator(document.querySelector('[data-plugin-center-search]')!)).toBeVisible();
       };
@@ -3041,7 +3041,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     },
   );
 
-  it.each(['activity', 'workbench', 'mobile'] as const)('keeps Plugin Center and its document stable through real card/detail opens in %s', async mode => {
+  it.each(['activity', 'workbench', 'mobile'] as const)('keeps App Center and its document stable through real card/detail opens in %s', async mode => {
     testRealFlowerLauncher = true; testRealFlowerPreview = true; testRealPluginCenter = true;
     pluginDocumentFixture = true;
     await page.viewport(mode === 'mobile' ? 390 : 1280, 800);
@@ -3056,7 +3056,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationSessionReady?.();
     await flushAsync();
     await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
-    await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
+    await page.getByRole('button', { name: 'App Center', exact: true }).click();
     await expect.poll(() => document.querySelector('[data-plugin-center-search]')).not.toBeNull();
     const center = document.querySelector<HTMLElement>('[data-redeven-plugin-center-page]')!;
     const search = center.querySelector<HTMLInputElement>('[data-plugin-center-search]')!;
@@ -3117,15 +3117,15 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const launcher = () => page.elementLocator(document.querySelector(width < 720 ? '.mobile-plugin-content-host' : '#redeven-plugin-switcher')!);
     const openPanel = async () => {
       await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
-      await expect.element(launcher().getByRole('button', { name: 'Add plugin', exact: true })).toBeVisible();
+      await expect.element(launcher().getByRole('button', { name: 'Add app', exact: true })).toBeVisible();
     };
     const choose = async (name: string) => {
       await openPanel();
-      await launcher().getByRole('button', { name: 'Add plugin', exact: true }).click();
+      await launcher().getByRole('button', { name: 'Add app', exact: true }).click();
       await page.getByRole('menuitem', { name, exact: true }).click();
     };
     try {
-      await choose('Create a plugin');
+      await choose('Create an app');
       await expect.poll(() => new URL(window.location.href).searchParams.get('plugin_draft')).toBe('new');
       await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
       await openPanel();
@@ -3306,7 +3306,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       await expect.poll(() => document.querySelector('[data-plugin-draft-library]')).not.toBeNull();
       expect(document.querySelector<HTMLElement>('[data-plugin-creation-retained-shell]')!.hidden).toBe(false);
       await page.screenshot({ path: '__screenshots__/plugin-history-retained-shell.png' });
-      await page.getByRole('button', { name: 'Back to Plugin Center', exact: true }).click();
+      await page.getByRole('button', { name: 'Back to App Center', exact: true }).click();
       expect(new URL(window.location.href).searchParams.get('plugin_draft')).toBeNull();
     } finally {
       window.history.replaceState(window.history.state, '', initial);
@@ -3321,7 +3321,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     pluginCreationSessionReady?.();
     await flushAsync();
     await openPluginPanel(document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] button[aria-label=Plugins]')!);
-    await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
+    await page.getByRole('button', { name: 'App Center', exact: true }).click();
     const url = new URL(window.location.href); url.searchParams.set('plugin_draft', 'draft-1');
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -3374,7 +3374,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
     if (destination === 'pinned-plugin') {
       await openPluginPanel(document.querySelector('[aria-controls="redeven-plugin-switcher"]')!);
-      await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
+      await page.getByRole('button', { name: 'App Center', exact: true }).click();
       await expect.poll(() => document.querySelector('[data-plugin-quick-pin]')).not.toBeNull();
       await page.elementLocator(document.querySelector('[data-plugin-quick-pin]')!).click();
       await expect.element(page.getByRole('button', { name: 'Pinned plugin', exact: true })).toBeVisible();
@@ -3436,7 +3436,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       expect(creation.scrollWidth).toBeLessThanOrEqual(creation.clientWidth);
     }
     await page.elementLocator(document.querySelector('[data-plugin-page-navigation]')!).getByRole('button', { name: 'More actions', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Plugin Center', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'App Center', exact: true }).click();
     await expect.poll(() => document.querySelector('[data-redeven-plugin-creation-page]')).toBeNull();
   });
 

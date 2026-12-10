@@ -573,7 +573,7 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   const aiGroup = browserNavigation.closest('.floe-settings-navigation__group')!;
   expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('AI configuration');
   expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'browser', 'extensions']);
-  expect(document.querySelector('[data-settings-nav-item=plugins]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Plugins');
+  expect(document.querySelector('[data-settings-nav-item=plugins]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Installed Apps');
   expect(browserNavigation.textContent).toBe('Browser and desktop');
   expect(document.querySelector('[data-floe-dialog-header]')?.textContent).toContain('Browser and desktop');
   expect(document.querySelector('[data-settings-nav-item=applications]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Runtime Environment');
@@ -591,7 +591,7 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
     await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
     const options = [...document.querySelectorAll<HTMLElement>('[role=option]')].map(option => option.textContent?.trim());
     const flower = options.indexOf('Flower basic settings');
-    expect(options.slice(flower, flower + 4)).toEqual(['Flower basic settings', 'Browser and desktop', 'Extensions', 'Plugin configuration']);
+    expect(options.slice(flower, flower + 4)).toEqual(['Flower basic settings', 'Browser and desktop', 'Extensions', 'App settings']);
     await page.getByRole('option', { name: 'Browser and desktop', exact: true }).click();
   } else {
     await page.getByRole('searchbox', { name: 'Search settings', exact: true }).fill('computer use');
@@ -609,11 +609,11 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
 it('keeps storage overview separate and opens exact owner destinations', async () => {
   mount('storage');
   const panel = page.getByTestId('settings-section-storage');
-  await expect.element(panel.getByRole('button', { name: 'View Application plugins storage' })).toBeVisible();
+  await expect.element(panel.getByRole('button', { name: 'View Installed apps storage' })).toBeVisible();
   expect(document.querySelector('.ai-readiness-settings')).toBeNull();
-  await panel.getByRole('button', { name: 'View Application plugins storage' }).click();
+  await panel.getByRole('button', { name: 'View Installed apps storage' }).click();
   expect(storageNavigation.plugins).not.toHaveBeenCalled();
-  await panel.getByRole('button', { name: 'Open Application plugins', exact: true }).click();
+  await panel.getByRole('button', { name: 'Open Installed apps', exact: true }).click();
   expect(storageNavigation.plugins).toHaveBeenCalledOnce();
   expect(document.querySelector('button[aria-label="Manage Recovery snapshots"]')).toBeNull();
   await panel.getByRole('button', { name: 'View Flower storage' }).click();

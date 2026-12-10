@@ -236,7 +236,7 @@ describe('PluginCenterView', () => {
       input.dispatchEvent(new InputEvent('input', { bubbles: true }));
     }
     expect(inspect).not.toHaveBeenCalled();
-    (await vi.waitFor(() => findDocumentButton(source === 'market' ? 'Install plugin' : 'Get package'))).click();
+    (await vi.waitFor(() => findDocumentButton(source === 'market' ? 'Install app' : 'Get package'))).click();
     publish({ stage: 'downloading', received: 512 });
     const meter = () => document.querySelector<HTMLProgressElement>('[role="dialog"] progress')!;
     expect(meter().hasAttribute('value')).toBe(false);
@@ -279,7 +279,7 @@ describe('PluginCenterView', () => {
     ), mount);
 
     const status = mount.querySelector('[data-plugin-center-preparing]');
-    expect(controlText(status)).toContain('Preparing plugin features');
+    expect(controlText(status)).toContain('Preparing app features');
     expect(mount.querySelectorAll('[data-plugin-center-preparing]')).toHaveLength(1);
   });
 
@@ -414,7 +414,7 @@ describe('PluginCenterView', () => {
 
     expect(findDocumentButton('Open')).not.toBeNull();
     expect(controlText(document.body)).not.toContain('Open in Workbench');
-    findDocumentButton('View plugin details').click();
+    findDocumentButton('View app details').click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(controlText(mount.querySelector('[data-plugin-center-details]'))).toContain('Metrics');
   });
@@ -453,7 +453,7 @@ describe('PluginCenterView', () => {
     expect([...document.querySelectorAll('[role="menu"]')].some((menu) => controlText(menu)?.includes('Open in Activity'))).toBe(false);
     expect([...document.querySelectorAll('[role="menu"]')].some((menu) => controlText(menu)?.includes('Open in Workbench'))).toBe(false);
     expect(findDocumentButton('Enable')).not.toBeNull();
-    expect(findDocumentButton('View plugin details')).not.toBeNull();
+    expect(findDocumentButton('View app details')).not.toBeNull();
   });
 
   it('routes blocked primary actions to details instead of opening a surface', async () => {
@@ -632,7 +632,7 @@ describe('PluginCenterView', () => {
 
     openInventoryDetails(mount);
     await vi.waitFor(() => expect(onLoadMarketDetail).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(controlText(mount)).toContain('The plugin catalog is unavailable'));
+    await vi.waitFor(() => expect(controlText(mount)).toContain('The app catalog is unavailable'));
     expect(mount.querySelector('[data-plugin-author-description]')).toBeNull();
     expect(controlText(mount)).toContain('Show neutral runtime metrics.');
     expect(mount.querySelector('[data-plugin-center-install="catalog:metrics"]')).not.toBeNull();
@@ -654,7 +654,7 @@ describe('PluginCenterView', () => {
     expect(tabs()).not.toMatch(/\(0\)/);
     setFailure(undefined);
     setSnapshot({ items: [] });
-    expect(tabs()).toContain('Installed (0)');
+    expect(tabs()).toContain('Installed apps (0)');
     setSnapshot(undefined);
     expect(tabs()).not.toMatch(/\(0\)/);
   });
@@ -989,7 +989,7 @@ describe('PluginCenterView', () => {
 
     mount.querySelector<HTMLButtonElement>('[data-floe-status-indicator] button')!.click();
     const alert = document.querySelector('[data-floe-status-details]');
-    expect(controlText(alert)).toContain('The plugin catalog is unavailable');
+    expect(controlText(alert)).toContain('The app catalog is unavailable');
     expect(mount.querySelector('[data-plugin-center-item="catalog:metrics"]')).not.toBeNull();
     (alert?.querySelector('button') as HTMLButtonElement).click();
     expect(onRefresh).toHaveBeenCalledOnce();
@@ -1087,7 +1087,7 @@ describe('PluginCenterView', () => {
 
     const source = mount.querySelector<HTMLElement>('[data-plugin-center-filter="source"]')!;
     const lifecycle = mount.querySelector<HTMLElement>('[data-plugin-center-filter="lifecycle"]')!;
-    expect(controlText(source)).toContain('Plugin source: All');
+    expect(controlText(source)).toContain('App source: All');
     expect(controlText(lifecycle)).toContain('Lifecycle: All');
     for (const trigger of [source, lifecycle]) {
       const owner = trigger.closest<HTMLElement>('[data-floe-dropdown-trigger]')!;
@@ -1102,13 +1102,13 @@ describe('PluginCenterView', () => {
     await Promise.resolve();
     findDocumentButton('Official').click();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(controlText(source)).toContain('Plugin source: Official');
+    expect(controlText(source)).toContain('App source: Official');
     const clear = mount.querySelector<HTMLElement>('[data-plugin-center-clear-filters]')!;
     expect(clear).not.toBeNull();
     expect(clear.closest('[data-plugin-center-filter-scroll]')).toBeNull();
 
     (mount.querySelector('[data-plugin-center-clear-filters]') as HTMLButtonElement).click();
-    expect(controlText(source)).toContain('Plugin source: All');
+    expect(controlText(source)).toContain('App source: All');
     expect(mount.querySelector('[data-plugin-center-clear-filters]')).toBeNull();
   });
 
@@ -1554,7 +1554,7 @@ describe('PluginCenterView', () => {
     ), mount);
 
     const status = mount.querySelector('[data-plugin-install-execution]')!;
-    expect(controlText(status)).toContain('The plugin release could not be reached');
+    expect(controlText(status)).toContain('The app release could not be reached');
     expect(controlText(status)).not.toContain('PLUGIN_RELEASE_NETWORK');
     expect(status.querySelector('[data-plugin-install-review-again]')).not.toBeNull();
     expect(status.querySelector('[data-plugin-install-retry]')).toBeNull();
@@ -1650,7 +1650,7 @@ describe('PluginCenterView', () => {
     ), mount);
 
     const status = mount.querySelector('[data-plugin-install-execution]')!;
-    expect(controlText(status)).toContain('installed, but Plugin Center could not refresh');
+    expect(controlText(status)).toContain('installed, but App Center could not refresh');
     expect(controlText(status)).not.toContain('installation failed');
     (status.querySelector('[data-plugin-install-retry]') as HTMLButtonElement).click();
     expect(onRetryInstall).toHaveBeenCalledWith(metricsPlugin.officialCatalog.pluginInstanceID);
@@ -1818,7 +1818,7 @@ describe('PluginCenterView', () => {
       />
     ), mount);
 
-    expect(controlText(mount)).toContain('Example Toolbox permissions');
+    expect(controlText(mount)).toContain('Example Toolbox app permissions');
     (mount.querySelector('[data-plugin-permission="metrics.read"] [role="switch"]') as HTMLButtonElement).click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(controlText(document.body)).toContain('Grant Read data to Example Toolbox?');
@@ -2218,7 +2218,7 @@ describe('PluginCenterView', () => {
     expect(readyOpen?.disabled).toBe(false);
     expect(recoveringOpen?.disabled).toBe(false);
     expect(controlText(mount.querySelector('[data-plugin-runtime-recovery="recovering"]')))
-      .toContain('This plugin is still recovering.');
+      .toContain('This app is still recovering.');
 
     readyOpen?.click();
     await Promise.resolve();
@@ -2269,8 +2269,8 @@ describe('PluginCenterView', () => {
     ), mount);
 
     const recovery = mount.querySelector<HTMLElement>('[data-plugin-runtime-recovery="failed"]');
-    expect(controlText(recovery)).toContain('Plugin runtime recovery failed.');
-    expect(controlText(recovery)).toContain('Reinstall the plugin');
+    expect(controlText(recovery)).toContain('App runtime recovery failed.');
+    expect(controlText(recovery)).toContain('Reinstall the app');
     expect(controlText(recovery)).not.toContain('then retry runtime recovery');
     expect(mount.querySelector<HTMLButtonElement>('[data-plugin-center-card-primary="catalog:metrics"]')?.disabled).toBe(true);
   });
@@ -2310,7 +2310,7 @@ describe('PluginCenterView', () => {
     ), mount);
 
     const recovery = mount.querySelector<HTMLElement>('[data-plugin-runtime-recovery="failed"]');
-    expect(controlText(recovery)).toContain('Plugin runtime recovery took longer than expected.');
+    expect(controlText(recovery)).toContain('App runtime recovery took longer than expected.');
     expect(controlText(recovery)).toContain('Review the error above, then retry runtime recovery.');
     const retry = recovery?.querySelector<HTMLButtonElement>('[data-plugin-runtime-recovery-retry]');
     retry?.click();
@@ -2339,8 +2339,8 @@ describe('PluginCenterView', () => {
     ), mount);
 
     const recovery = mount.querySelector<HTMLElement>('[data-plugin-runtime-recovery="recovering"]');
-    expect(controlText(recovery)).toContain('Plugin runtime access is being restored.');
-    expect(controlText(recovery)).toContain('Plugin surfaces will remain unavailable until recovery completes.');
+    expect(controlText(recovery)).toContain('App runtime access is being restored.');
+    expect(controlText(recovery)).toContain('App surfaces will remain unavailable until recovery completes.');
     expect(recovery?.querySelector('[data-plugin-runtime-recovery-retry]')).toBeNull();
   });
 
@@ -2503,9 +2503,9 @@ describe('PluginCenterView', () => {
         error={new PluginPlatformRequestError('PLUGIN_RUNTIME_UNAVAILABLE', 'private control-store failure')}
         onCommand={vi.fn()} onRefresh={vi.fn()} canManagePlugins canOpenPluginSurfaces />
     ), mount);
-    expect(controlText(mount)).toContain('Plugins are unavailable. Other features remain available.');
+    expect(controlText(mount)).toContain('Apps are unavailable. Other features remain available.');
     expect(controlText(mount)).not.toContain('private control-store failure');
-    expect(controlText(mount)).not.toContain('No plugins in this view.');
+    expect(controlText(mount)).not.toContain('No apps in this view.');
     expect(controlText(mount)).toContain('Retry');
   });
 
@@ -2683,7 +2683,7 @@ describe('PluginCenterView', () => {
     await Promise.resolve();
     await Promise.resolve();
     document.querySelector<HTMLInputElement>('[data-external-plugin-confirmation] input[type="checkbox"]')!.click();
-    findDocumentButton('Install plugin').click();
+    findDocumentButton('Install app').click();
     await Promise.resolve();
     await Promise.resolve();
     await new Promise((resolve) => setTimeout(resolve, 0));

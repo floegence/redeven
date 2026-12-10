@@ -2561,7 +2561,7 @@ it('reviews an associated draft before committing coordinated deletion',async()=
   throw new Error(`Unexpected path ${url}`);
  });
  const adapter=createEnvLocalFlowerSurfaceAdapter({envPublicID:'env_a',envLabel:'Demo',rpc:{ai:{}} as any});
- const review=await adapter.prepareThreadDeletion?.('thread-one');expect(review?.description).toContain('Installed plugins are kept');
+ const review=await adapter.prepareThreadDeletion?.('thread-one');expect(review?.description).toContain('Installed apps are kept');
  expect(fetchMock.mock.calls.every(([,init])=>init?.method!=='POST')).toBe(true);
  // A failed local cache cleanup must not retry the already committed deletion.
  await expect(review?.commit()).resolves.toBeUndefined();

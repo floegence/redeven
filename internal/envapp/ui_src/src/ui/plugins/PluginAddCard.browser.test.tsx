@@ -35,11 +35,11 @@ it('opens creation from the grid with keyboard and restores focus on Escape', as
   const trigger = fixture.host.querySelector<HTMLElement>('.plugin-center-add-trigger')!;
   trigger.focus();
   await userEvent.keyboard('{Enter}');
-  await expect.element(page.getByRole('menuitem', { name: 'Create a plugin', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('menuitem', { name: 'Create an app', exact: true })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await expect.poll(() => document.activeElement).toBe(trigger);
   await userEvent.keyboard('{ArrowDown}');
-  await expect.element(page.getByRole('menuitem', { name: 'Create a plugin', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('menuitem', { name: 'Create an app', exact: true })).toBeVisible();
   await userEvent.keyboard('{Enter}');
   expect(fixture.onCreate).toHaveBeenCalledOnce();
   await page.getByRole('button', { name: 'Creation history', exact: true }).click();
@@ -48,7 +48,7 @@ it('opens creation from the grid with keyboard and restores focus on Escape', as
 
 it('opens the existing installation dialog and returns focus to the add card', async () => {
   const fixture = mount();
-  await page.getByRole('button', { name: 'Add plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Add app', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Install from source', exact: true }).click();
   await expect.poll(() => document.querySelector('[data-floe-dialog-panel]')).not.toBeNull();
   expect(fixture.onCreate).not.toHaveBeenCalled();
@@ -72,7 +72,7 @@ it('keeps add out of filtered results and update-only views', async () => {
 });
 it('provides a usable first card when no plugins are installed', async () => {
   const fixture = mount({ items: [] });
-  await expect.element(page.getByRole('button', { name: 'Add plugin', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Add app', exact: true })).toBeVisible();
   expect(fixture.host.textContent).not.toContain('No plugins in this view.');
 });
 it.each([
@@ -114,13 +114,13 @@ it('keeps the page open across add-menu dismissal and nested installation', asyn
     <PluginCenterView projection={{ items: [item] }} loading={false} canManagePlugins canOpenPluginSurfaces
       onRefresh={vi.fn()} onCommand={vi.fn()} onCreatePlugin={vi.fn()} onOpenDrafts={vi.fn()} onClose={() => setOpen(false)} />
   </PluginCenterPageFixture></I18nProvider></FloeConfigProvider>, host);
-  await expect.element(page.getByRole('button', { name: 'Add plugin', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Add plugin', exact: true }).click();
-  await expect.element(page.getByRole('menuitem', { name: 'Create a plugin', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Add app', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Add app', exact: true }).click();
+  await expect.element(page.getByRole('menuitem', { name: 'Create an app', exact: true })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   expect(open()).toBe(true);
   await expect.poll(() => document.activeElement?.classList.contains('plugin-center-add-trigger')).toBe(true);
-  await page.getByRole('button', { name: 'Add plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Add app', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Install from source', exact: true }).click();
   await expect.poll(() => document.querySelectorAll('[data-floe-dialog-panel]').length).toBe(1);
   await userEvent.keyboard('{Escape}');
@@ -131,8 +131,8 @@ it('keeps the page open across add-menu dismissal and nested installation', asyn
 
 it('offers all three add paths and opens the marketplace in the existing center', async () => {
   const fixture = mount();
-  await page.getByRole('button', { name: 'Add plugin', exact: true }).click();
-  for (const name of ['Create a plugin', 'Install from marketplace', 'Install from source']) {
+  await page.getByRole('button', { name: 'Add app', exact: true }).click();
+  for (const name of ['Create an app', 'Install from marketplace', 'Install from source']) {
     await expect.element(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
   }
   await page.getByRole('menuitem', { name: 'Install from marketplace', exact: true }).click();

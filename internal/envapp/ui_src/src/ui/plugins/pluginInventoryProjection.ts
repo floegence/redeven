@@ -87,7 +87,7 @@ export function buildPluginPanelModel(
   options: { canOpenSurfaces?: boolean; loading?: boolean } = {},
 ): PluginPanelModel {
   const tiles: PluginPanelTile[] = [
-    { kind: 'open_center', id: 'plugin-center', label: 'Plugin Center' },
+    { kind: 'open_center', id: 'plugin-center', label: 'App Center' },
     ...projection.items.filter((item) => Boolean(item.defaultLaunchTarget)).map((item): PluginPanelTile => ({
       kind: 'plugin',
       item,

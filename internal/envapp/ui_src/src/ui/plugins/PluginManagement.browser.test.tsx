@@ -157,7 +157,7 @@ const panelModel: PluginPanelModel = {
   tiles: [
     { kind: 'plugin', item: metricsItem, action: 'open_surface' },
     { kind: 'plugin', item: toolboxItem, action: 'open_details' },
-    { kind: 'open_center', id: 'plugin-center', label: 'Plugin Center' },
+    { kind: 'open_center', id: 'plugin-center', label: 'App Center' },
   ],
 };
 
@@ -183,7 +183,7 @@ const updatePanelModel: PluginPanelModel = {
   loading: false,
   tiles: [
     { kind: 'plugin', item: updateDialogItem, action: 'open_surface' },
-    { kind: 'open_center', id: 'plugin-center', label: 'Plugin Center' },
+    { kind: 'open_center', id: 'plugin-center', label: 'App Center' },
   ],
 };
 
@@ -276,13 +276,13 @@ function mountPanel(mobile: boolean, model: PluginPanelModel = panelModel, hover
     const panel = renderPanel();
     return mobile ? <LayoutProvider><CommandProvider>
     <Shell topBarMobileMode="hidden" sidebarMode="hidden"
-      mobileNavigationActions={[{ id: 'plugins', icon: Icon, label: 'Plugins', buttonRef: (element) => setTrigger(element ?? undefined),
+      mobileNavigationActions={[{ id: 'plugins', icon: Icon, label: 'Apps', buttonRef: (element) => setTrigger(element ?? undefined),
         ariaExpanded: open, onClick: () => setOpen(!open()) }]}
       mobileNavigationPanel={{ id: 'plugin-switcher-browser-test', open: open(), title: 'Applications', header: null,
         onOpenChange: setOpen, trigger: trigger(), class: 'plugin-mobile-launcher-drawer', contentClass: 'min-h-0 flex-1 overflow-hidden',
         children: panel }}><button>Covered page action</button></Shell>
   </CommandProvider></LayoutProvider> : <>
-    <button ref={setTrigger} type="button" data-testid="plugin-switcher-trigger" class="fixed left-3 top-5 h-11 w-11" onPointerEnter={() => { if (hoverPreview) setOpen(true); }}>Plugins</button>
+    <button ref={setTrigger} type="button" data-testid="plugin-switcher-trigger" class="fixed left-3 top-5 h-11 w-11" onPointerEnter={() => { if (hoverPreview) setOpen(true); }}>Apps</button>
     <button type="button" data-testid="after-plugin-switcher" class="fixed bottom-3 right-3 h-11">After switcher</button>
     {panel}
   </>;
@@ -1008,7 +1008,7 @@ describe('plugin management browser geometry and interaction', () => {
     await settle();
     const panel = document.querySelector<HTMLElement>('#retained-launcher')!;
     expect(panel.closest('[data-floe-dialog-surface-host]')).toBeNull();
-    await page.getByRole('button', { name: 'Plugin Center', exact: true }).click();
+    await page.getByRole('button', { name: 'App Center', exact: true }).click();
     expect(openCenter).toHaveBeenCalledOnce();
     expect(frame.contentDocument).toBe(retainedDocument);
     expect(frame.contentDocument?.querySelector('input')?.value).toBe('Unsaved plugin edit');

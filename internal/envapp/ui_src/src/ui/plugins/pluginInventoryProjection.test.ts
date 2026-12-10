@@ -150,7 +150,7 @@ describe('plugin inventory projection', () => {
     expect(projectPluginInventory({ officialCatalog: [], installedPlugins: [installedRecord()] }).items[0].backgroundInterval).toBeUndefined();
   });
 
-  it('keeps Plugin Center as the first panel tile', () => {
+  it('keeps App Center as the first panel tile', () => {
     const projection = projectPluginInventory({
       officialCatalog: [examplePlugin],
       installedPlugins: [],

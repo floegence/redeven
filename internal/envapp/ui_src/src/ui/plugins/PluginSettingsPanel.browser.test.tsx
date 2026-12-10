@@ -51,13 +51,13 @@ async function mount(width: number, installed?: PluginSettingsOwner) {
 it.each([390, 1100])('uses a labelled Floe resource picker and preserves author drafts at %ipx', async width => {
   await mount(width);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
-  await expect.element(dialog.getByRole('group', { name: 'Plugin generation' })).toBeVisible();
-  const picker = dialog.getByRole('combobox', { name: 'Plugin configuration' });
+  await expect.element(dialog.getByRole('group', { name: 'App creation' })).toBeVisible();
+  const picker = dialog.getByRole('combobox', { name: 'App settings' });
   await page.getByRole('button', { name: 'Draft A', exact: true }).click();
   await expect.element(dialog.getByRole('textbox', { name: 'Connection draft' })).toBeVisible();
   const editor = document.querySelector('[data-preview-editor="preview-a"]')!;
   await dialog.getByRole('textbox', { name: 'Connection draft' }).fill('https://draft.example');
-  await picker.click(); await page.getByRole('option', { name: 'Plugin configuration', exact: true }).click();
+  await picker.click(); await page.getByRole('option', { name: 'App settings', exact: true }).click();
   expect(document.querySelector('[data-plugin-center-view]')).toBeNull();
   await page.getByRole('button', { name: 'Draft A', exact: true }).click();
   await expect.element(dialog.getByRole('textbox', { name: 'Connection draft' })).toHaveValue('https://draft.example');
@@ -74,7 +74,7 @@ it.each([390, 1100])('keeps installed connection drafts and exact targets outsid
   state.connections.mockImplementation(async ({ plugin_instance_id }: { plugin_instance_id: string }) => ({ connections: [{ plugin_instance_id, connector_id: 'workspace-api', transport: 'http', status: 'active', destination: `https://${plugin_instance_id}.example.com`, revision: 1, scope: 'environment', http_methods: ['GET'], private_prefixes: [] }] }));
   const owner: PluginSettingsOwner = { items, ownerScope: {}, loading: false, canManage: true, refresh: async () => undefined, api: { listConnections: state.connections, reviewConnection: state.mutate, approveConnection: state.mutate, cancelConnectionReview: state.mutate, revokeConnection: state.mutate } };
   await mount(width, owner);
-  const picker = page.getByRole('combobox', { name: 'Plugin configuration', exact: true });
+  const picker = page.getByRole('combobox', { name: 'App settings', exact: true });
   await page.getByRole('button', { name: 'Metrics', exact: true }).click();
   await expect.poll(() => state.connections.mock.calls.length).toBe(1);
   const destination = page.getByRole('textbox', { name: 'Destination', exact: true });
@@ -110,7 +110,7 @@ it.each([390, 1100])('keeps installed connection drafts and exact targets outsid
 
 it('requires explicit same-value selection before adopting a replaced author preview', async () => {
   await mount(900);
-  const picker = page.getByRole('combobox', { name: 'Plugin configuration' });
+  const picker = page.getByRole('combobox', { name: 'App settings' });
   await page.getByRole('button', { name: 'Draft A', exact: true }).click();
   await expect.poll(() => document.querySelector('[data-preview-editor="preview-a"]')).not.toBeNull();
   state.identity.mockResolvedValue({ preview: { plugin_instance_id: 'preview-replaced' } });

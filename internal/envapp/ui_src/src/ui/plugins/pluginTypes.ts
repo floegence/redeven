@@ -325,7 +325,7 @@ export type PluginPanelTile =
   | {
       kind: 'open_center';
       id: 'plugin-center';
-      label: 'Plugin Center';
+      label: 'App Center';
     }
   | {
       kind: 'plugin';

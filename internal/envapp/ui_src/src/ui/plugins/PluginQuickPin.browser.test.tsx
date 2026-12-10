@@ -46,7 +46,7 @@ function mountLauncher(placement: PluginPinPlacement, mobile = false) {
       style={{ position: 'relative', height: '100vh' }}>
       <Show when={!mobile}><button type="button" ref={trigger} data-test-launcher
         style={placement === 'workbench' ? { position: 'absolute', bottom: '24px', left: '48%' } : { position: 'absolute', top: '80px', left: '8px' }}
-        onClick={() => setOpen(true)}>Plugins</button></Show>
+        onClick={() => setOpen(true)}>Apps</button></Show>
       <PluginPanel open={open()} mobile={mobile} contentOnly={mobile} placement={placement} trigger={trigger}
         model={{ loading: false, tiles: [{ kind: 'plugin', item, action: 'open_surface' }] }}
         pinnedInventoryKeys={pins()} onSetPluginPin={onSetPin}
@@ -89,7 +89,7 @@ it.each(['activity', 'workbench'] as const)('pins exclusively through pointer an
   await page.screenshot({ path: '../../../.vitest-attachments/plugin-quick-pin-' + placement + '-clean-launcher.png' });
   await page.elementLocator(tile()).click({ button: 'right' });
   await page.screenshot({ path: '../../../.vitest-attachments/plugin-quick-pin-' + placement + '-context-menu.png' });
-  await page.getByRole('menuitem', { name: 'Plugin information', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'App information', exact: true }).click();
   expect(fixture.onDetails).toHaveBeenCalledWith(item.inventoryKey);
   expect(fixture.onOpen).not.toHaveBeenCalled();
 });

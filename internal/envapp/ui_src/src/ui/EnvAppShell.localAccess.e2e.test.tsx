@@ -1101,7 +1101,7 @@ vi.mock('./plugins/PluginCenterView', () => {
           <div data-plugin-center-item={props.selectedInventoryKey}>Selected plugin</div>
           <div data-plugin-center-details>Disabled</div>
         </Show>
-        <button type="button" aria-label="Close Plugin Center" onClick={() => props.onClose?.()}>Close</button>
+        <button type="button" aria-label="Close App Center" onClick={() => props.onClose?.()}>Close</button>
       </section>
     );
   },
@@ -2618,7 +2618,7 @@ describe('EnvAppShell environment entry affordances', () => {
       void pluginCenterViewState.lastProps.onRefresh();
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 2, 40);
       expect(document.querySelector('[data-plugin-panel-tile="instance:plugin_example_metrics"]')).toBe(tileBefore);
-      expect(document.body.textContent).not.toContain('Loading plugins...');
+      expect(document.body.textContent).not.toContain('Loading apps...');
       expect(document.querySelector('[role="status"]')).toBeNull();
 
       resolveRefresh(examplePluginProjection('enabled'));
@@ -2951,7 +2951,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(pluginPanelState.lastProps.open).toBe(true);
       expect(document.querySelectorAll('[data-plugin-panel-motion-kind="activity-popover"]')).toHaveLength(1);
       expect(document.querySelectorAll('[data-plugin-launcher-backdrop]')).toHaveLength(0);
-      (document.querySelector('[aria-label="Close plugins"]') as HTMLButtonElement).click();
+      (document.querySelector('[aria-label="Close apps"]') as HTMLButtonElement).click();
       await flushAsync();
       expect(pluginPanelState.lastProps.open).toBe(false);
       expect(host.querySelector('[data-activity-id="plugins"]')?.getAttribute('aria-expanded')).toBe('false');
@@ -2980,7 +2980,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(pluginPanelState.lastProps.placement).toBe('workbench');
       expect(document.querySelectorAll('[data-plugin-launcher-backdrop]')).toHaveLength(0);
       expect(document.querySelectorAll('[data-floe-surface-floating-layer="true"]')).toHaveLength(1);
-      (document.querySelector('[aria-label="Close plugins"]') as HTMLButtonElement).click();
+      (document.querySelector('[aria-label="Close apps"]') as HTMLButtonElement).click();
       await flushAsync();
       expect(pluginPanelState.lastProps.open).toBe(false);
       openPluginPanel((host.querySelector('[data-workbench-dock-action="plugins"]') as HTMLButtonElement));
@@ -3014,7 +3014,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(notificationErrorMock).not.toHaveBeenCalled();
       openPluginPanel((host.querySelector('[data-activity-id="plugins"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(pluginPanelState.lastProps?.model?.errorMessage), 40);
-      expect(pluginPanelState.lastProps.model.errorMessage).toBe('Plugins are unavailable. Other features remain available.');
+      expect(pluginPanelState.lastProps.model.errorMessage).toBe('Apps are unavailable. Other features remain available.');
       (host.querySelector('[data-plugin-panel-tile="plugin-center"]') as HTMLButtonElement).click();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       expect(pluginCenterViewState.lastProps.error).toBe(failure);
@@ -3045,7 +3045,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => pluginCenterViewState.lastProps?.runtimeRecoveryByInstanceID?.[examplePluginCatalog.pluginInstanceID]?.state === 'failed', 40);
-      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.pluginInstanceID].error).toBe('Plugin runtime recovery failed.');
+      expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.pluginInstanceID].error).toBe('App runtime recovery failed.');
       currentProjection = { items: [sibling] };
       await pluginCenterViewState.lastProps.onRefresh(); await flushAsync();
       expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID[examplePluginCatalog.pluginInstanceID]).toBeUndefined();
@@ -3451,7 +3451,7 @@ describe('EnvAppShell environment entry affordances', () => {
       expect(pluginCenterViewState.lastProps.runtimeRecovery).toBeUndefined();
       expect(pluginCenterViewState.lastProps.runtimeRecoveryByInstanceID.plugin_example_metrics).toEqual({
         state: 'failed',
-        error: 'Plugin runtime recovery failed.',
+        error: 'App runtime recovery failed.',
         reason: 'unknown',
         action: 'reinstall',
       });

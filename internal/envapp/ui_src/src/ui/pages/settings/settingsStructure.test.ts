@@ -17,7 +17,7 @@ describe('settingsStructure', () => {
       'Runtime Environment',
       'Security',
       'AI configuration',
-      'Plugins',
+      'Installed Apps',
       'Diagnostics',
     ]);
   });

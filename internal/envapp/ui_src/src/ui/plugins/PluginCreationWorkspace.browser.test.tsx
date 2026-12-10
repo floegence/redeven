@@ -132,7 +132,7 @@ it.each([
     const { host, embedded } = mount(true, vi.fn(), {
       draftID: 'new', shellNavigation: true, get threadReference() { return reference(); },
     });
-    const heading = page.getByRole('heading', { name: 'Create a plugin', exact: true });
+    const heading = page.getByRole('heading', { name: 'Create an app', exact: true });
     const badge = page.getByRole('group', { name: 'Referenced conversation', exact: true });
     const label = badge.getByText(title, { exact: true });
     const button = badge.getByRole('button', { name: 'Remove reference', exact: true });

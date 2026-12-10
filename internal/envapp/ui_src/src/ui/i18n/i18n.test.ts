@@ -923,16 +923,53 @@ describe('Env App and Desktop i18n contract', () => {
       locale,
       dictionaries[locale].uiCopy.plugin.panelTitle,
     ]))).toEqual({
-      'en-US': 'Plugins',
-      'zh-CN': '插件',
-      'zh-TW': '外掛程式',
-      'ja-JP': 'プラグイン',
-      'ko-KR': '플러그인',
-      'de-DE': 'Plugins',
-      'fr-FR': 'Plugins',
-      'es-ES': 'Plugins',
-      'pt-BR': 'Plugins',
-      'ru-RU': 'Плагины',
+      'en-US': 'Apps',
+      'zh-CN': '应用',
+      'zh-TW': '應用程式',
+      'ja-JP': 'アプリ',
+      'ko-KR': '앱',
+      'de-DE': 'Apps',
+      'fr-FR': 'Applications',
+      'es-ES': 'Aplicaciones',
+      'pt-BR': 'Apps',
+      'ru-RU': 'Приложения',
+    });
+    expect(Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [
+      locale,
+      dictionaries[locale].uiCopy.plugin.centerTitle,
+    ]))).toEqual({
+      'en-US': 'App Center',
+      'zh-CN': '应用中心',
+      'zh-TW': '應用程式中心',
+      'ja-JP': 'アプリセンター',
+      'ko-KR': '앱 센터',
+      'de-DE': 'App Center',
+      'fr-FR': 'Centre des applications',
+      'es-ES': 'Centro de aplicaciones',
+      'pt-BR': 'Central de apps',
+      'ru-RU': 'Центр приложений',
+    });
+    expect(Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [
+      locale,
+      [
+        dictionaries[locale].uiCopy.plugin.creationTitle,
+        dictionaries[locale].uiCopy.plugin.creation.studio,
+        dictionaries[locale].uiCopy.plugin.addPlugin,
+        dictionaries[locale].settings.plugins.installed,
+        dictionaries[locale].settings.plugins.generation,
+        dictionaries[locale].settings.plugins.target,
+      ],
+    ]))).toEqual({
+      'en-US': ['Create an app', 'App studio', 'Add app', 'Installed apps', 'App creation', 'App settings'],
+      'zh-CN': ['创建应用', '应用创作', '添加应用', '已安装应用', '应用创作', '应用设置'],
+      'zh-TW': ['建立應用程式', '應用程式創作', '新增應用程式', '已安裝的應用程式', '應用程式創作', '應用程式設定'],
+      'ja-JP': ['アプリを作成', 'アプリ制作', 'アプリを追加', 'インストール済みアプリ', 'アプリ作成', 'アプリ設定'],
+      'ko-KR': ['앱 만들기', '앱 스튜디오', '앱 추가', '설치된 앱', '앱 만들기', '앱 설정'],
+      'de-DE': ['App erstellen', 'App Studio', 'App hinzufügen', 'Installierte Apps', 'App-Erstellung', 'App-Einstellungen'],
+      'fr-FR': ['Créer une application', 'Studio des applications', 'Ajouter une application', 'Applications installées', 'Création d’applications', 'Paramètres des applications'],
+      'es-ES': ['Crear una aplicación', 'Estudio de aplicaciones', 'Añadir aplicación', 'Aplicaciones instaladas', 'Creación de aplicaciones', 'Ajustes de aplicaciones'],
+      'pt-BR': ['Criar um app', 'Estúdio de apps', 'Adicionar app', 'Apps instalados', 'Criação de apps', 'Configurações de apps'],
+      'ru-RU': ['Создать приложение', 'Студия приложений', 'Добавить приложение', 'Установленные приложения', 'Создание приложений', 'Настройки приложений'],
     });
   });
 

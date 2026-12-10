@@ -47,7 +47,7 @@ function panelModel(item: PluginInventoryItem = pluginItem()): PluginPanelModel 
   return {
     loading: false,
     tiles: [
-      { kind: 'open_center', id: 'plugin-center', label: 'Plugin Center' },
+      { kind: 'open_center', id: 'plugin-center', label: 'App Center' },
       { kind: 'plugin', item, action: item.lifecycleState === 'enabled' ? 'open_surface' : 'open_details' },
     ],
   };
@@ -57,7 +57,7 @@ function panelModelWithPluginCount(count: number): PluginPanelModel {
   return {
     loading: false,
     tiles: [
-      { kind: 'open_center', id: 'plugin-center', label: 'Plugin Center' },
+      { kind: 'open_center', id: 'plugin-center', label: 'App Center' },
       ...Array.from({ length: count }, (_, index) => {
         const item = pluginItem({
           inventoryKey: `instance:plugininst_${index}`,
@@ -158,19 +158,19 @@ describe('PluginPanel', () => {
   });
 
   it('keeps the initial pending layout stable without exposing loading or an empty state', () => {
-    mountPanel({ model: { loading: true, tiles: [{ kind: 'open_center', id: 'plugin-center', label: 'Plugin Center' }] } });
+    mountPanel({ model: { loading: true, tiles: [{ kind: 'open_center', id: 'plugin-center', label: 'App Center' }] } });
 
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.querySelector('[role="status"]')).toBeNull();
     expect(dialog.textContent).not.toContain('Loading plugins...');
-    expect(dialog.textContent).not.toContain('No installed plugins yet.');
+    expect(dialog.textContent).not.toContain('No apps installed yet.');
   });
 
   it('does not claim the inventory is empty when plugin services fail', () => {
-    mountPanel({ model: buildPluginPanelModel({ items: [] }, 'Plugins are unavailable') });
+    mountPanel({ model: buildPluginPanelModel({ items: [] }, 'Apps are unavailable') });
     const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Plugins are unavailable');
-    expect(dialog.textContent).not.toContain('No installed plugins yet.');
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Apps are unavailable');
+    expect(dialog.textContent).not.toContain('No apps installed yet.');
   });
 
   it('stages the Activity flyout without a global backdrop', () => {
@@ -264,7 +264,7 @@ describe('PluginPanel', () => {
     expect(dialog.getAttribute('aria-labelledby')).toBe('plugin-launcher-title');
     expect(document.getElementById('plugin-launcher-title')?.textContent).toBe('Applications');
     expect(center).toHaveLength(1);
-    expect(center[0]?.getAttribute('aria-label')).toBe('Plugin Center');
+    expect(center[0]?.getAttribute('aria-label')).toBe('App Center');
     expect(center[0]?.hasAttribute('title')).toBe(false);
     expect(center[0]?.closest('[data-redeven-tooltip-anchor]')).not.toBeNull();
     expect(dialog.querySelector('[data-plugin-panel-tile-menu]')).toBeNull();
@@ -304,7 +304,7 @@ describe('PluginPanel', () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
-  it('opens Plugin Center details for the selected plugin from the context menu', async () => {
+  it('opens App Center details for the selected app from the context menu', async () => {
     const onOpenPluginDetails = vi.fn();
     mountPanel({ placement: 'activity', onOpenPluginDetails, onSetPluginPin: vi.fn() });
     const tile = document.querySelector<HTMLButtonElement>('[data-plugin-panel-tile="instance:plugininst_metrics"]')!;
@@ -318,7 +318,7 @@ describe('PluginPanel', () => {
     await Promise.resolve();
 
     const information = document.querySelector<HTMLButtonElement>('[data-floating-menu-item-id="plugin-information"]')!;
-    expect(information.textContent).toContain('Plugin information');
+    expect(information.textContent).toContain('App information');
     information.click();
     expect(onOpenPluginDetails).toHaveBeenCalledWith('instance:plugininst_metrics');
   });
@@ -503,7 +503,7 @@ describe('PluginPanel', () => {
     expect(plugin.textContent).not.toContain('Market Name');
   });
 
-  it('keeps catalog-only plugins in Plugin Center and shows the installed-plugin empty state', () => {
+  it('keeps catalog-only apps in App Center and shows the installed-app empty state', () => {
     const catalogItem = pluginItem({
       inventoryKey: 'catalog:metrics',
       pluginInstanceID: undefined,
@@ -515,7 +515,7 @@ describe('PluginPanel', () => {
 
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.querySelector('[data-plugin-panel-tile="catalog:metrics"]')).toBeNull();
-    expect(dialog.textContent).toContain('No installed plugins yet.');
+    expect(dialog.textContent).toContain('No apps installed yet.');
     expect(dialog.querySelector('[data-plugin-center-market-action]')).not.toBeNull();
   });
 
@@ -531,7 +531,7 @@ describe('PluginPanel', () => {
 
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.querySelector('[data-plugin-panel-tile="instance:plugininst_metrics"]')).not.toBeNull();
-    expect(dialog.textContent).not.toContain('No installed plugins yet.');
+    expect(dialog.textContent).not.toContain('No apps installed yet.');
     expect(dialog.querySelector('[data-plugin-panel-tile="instance:plugininst_metrics"]')?.getAttribute('aria-describedby')).toBeTruthy();
   });
 
@@ -621,7 +621,7 @@ describe('PluginPanel', () => {
     const search = document.querySelector('[data-plugin-launcher-search]') as HTMLInputElement;
     expect(document.activeElement).toBe(search);
 
-    const close = document.querySelector('[aria-label="Close plugins"]') as HTMLButtonElement;
+    const close = document.querySelector('[aria-label="Close apps"]') as HTMLButtonElement;
     close.focus();
     const previous = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
     document.dispatchEvent(previous);

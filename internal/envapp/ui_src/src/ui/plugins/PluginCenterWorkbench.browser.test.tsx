@@ -62,9 +62,9 @@ function mountWorkbench(items: PluginInventoryItem[] = [item]) {
       <div class="workbench-surface" data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true"
         onWheel={onWheel} style={{ position: 'relative', height: '100%' }}>
         <button type="button" data-test-background style={{ position: 'absolute', top: '4px', left: '4px' }} onClick={onBackground}>Canvas action</button>
-        <button ref={trigger} type="button" data-test-launcher style={{ position: 'absolute', bottom: '24px', left: '48%' }} onClick={() => setLauncher(true)}>Plugins</button>
+        <button ref={trigger} type="button" data-test-launcher style={{ position: 'absolute', bottom: '24px', left: '48%' }} onClick={() => setLauncher(true)}>Apps</button>
         <PluginPanel open={launcher()} placement="workbench" trigger={trigger} model={{ loading: false, tiles: [
-          { kind: 'open_center', id: 'plugin-center', label: 'Plugin Center' },
+          { kind: 'open_center', id: 'plugin-center', label: 'App Center' },
           { kind: 'plugin', item, action: 'open_details' },
         ] }} onClose={() => setLauncher(false)} onOpenCenter={() => openCenter()}
           onOpenPluginDetails={openCenter} onOpenPluginSurface={() => undefined} onSetPluginPin={() => undefined} />
@@ -81,7 +81,7 @@ function mountWorkbench(items: PluginInventoryItem[] = [item]) {
     await expect.poll(() => document.querySelector(selector)).not.toBeNull();
     if (details) {
       await page.elementLocator(document.querySelector(selector)!).click({ button: 'right' });
-      await page.getByRole('menuitem', { name: 'Plugin information', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'App information', exact: true }).click();
     } else {
       await page.elementLocator(document.querySelector(selector)!).click();
     }
@@ -250,7 +250,7 @@ it('restores the actual canvas viewport, window geometry and edited content with
     <PluginCenterPageFixture open={open()} navigation={<PluginWorkspaceNavigation mode="workbench" page="center"
       onNavigate={async () => { setOpen(false); queueMicrotask(() => trigger?.focus({ preventScroll: true })); return true; }} />} background={
       <WorkbenchSurface state={state} setState={setState} widgetDefinitions={definitions} enableKeyboard={!open()}
-        dockActions={[{ id: 'plugins', label: 'Plugins', icon: Grid3x3, active: open(), buttonRef: button => { trigger = button; }, onActivate: () => setOpen(true) }]} />
+        dockActions={[{ id: 'plugins', label: 'Apps', icon: Grid3x3, active: open(), buttonRef: button => { trigger = button; }, onActivate: () => setOpen(true) }]} />
     }>
       <PluginCenterView visible={open()} projection={{ items: [item] }} loading={false} canManagePlugins canOpenPluginSurfaces
         showTitle={false} onRefresh={() => {}} onCommand={() => {}} />

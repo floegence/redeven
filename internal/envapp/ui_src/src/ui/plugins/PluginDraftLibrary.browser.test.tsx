@@ -87,9 +87,9 @@ it('sorts recent projects, searches titles and opens the exact project with the 
   await page.getByRole('button', { name: 'Clear search', exact: true }).click();
   await expect.poll(() => fixture.host.querySelectorAll('[data-plugin-history-entry]').length).toBe(3);
   expect(document.activeElement).toBe(fixture.host.querySelector('input[type=search]'));
-  await page.getByRole('button', { name: 'Create a plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Create an app', exact: true }).click();
   expect(fixture.onOpen).toHaveBeenLastCalledWith('new');
-  await page.getByRole('button', { name: 'Back to Plugin Center', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to App Center', exact: true }).click();
   expect(fixture.onBack).toHaveBeenCalledOnce();
 });
 

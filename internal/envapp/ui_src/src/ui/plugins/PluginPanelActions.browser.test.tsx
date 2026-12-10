@@ -27,7 +27,7 @@ async function mount(placement: 'activity' | 'workbench' | 'mobile', triggerTop 
     <div class={placement === 'workbench' ? 'workbench-surface' : undefined} style={{ position: 'relative', height: '100vh' }}
       data-floe-dialog-surface-host={placement === 'workbench' ? 'true' : undefined}
       data-floe-surface-portal-layer={placement === 'workbench' ? 'true' : undefined}>
-      <button data-test-plugin-trigger ref={trigger} style={placement === 'workbench' ? { position: 'absolute', bottom: '24px', left: '48%' } : { position: 'absolute', left: `${triggerLeft}px`, top: `${triggerTop}px` }} onPointerEnter={() => { if (hoverOpened) setOpen(true); }} onClick={() => setOpen(true)}>Plugins</button>
+      <button data-test-plugin-trigger ref={trigger} style={placement === 'workbench' ? { position: 'absolute', bottom: '24px', left: '48%' } : { position: 'absolute', left: `${triggerLeft}px`, top: `${triggerTop}px` }} onPointerEnter={() => { if (hoverOpened) setOpen(true); }} onClick={() => setOpen(true)}>Apps</button>
       <button data-test-outside style={{ position: 'absolute', right: '12px', top: '12px' }}>Outside</button>
       <iframe title="Outside plugin document" style={{ position: 'absolute', right: '12px', top: '100px', width: '160px', height: '100px' }} srcdoc="<button>Plugin input</button>" />
       <PluginPanel open={open()} hoverOpened={hoverOpened} mobile={placement === 'mobile'} contentOnly={placement === 'mobile'}
@@ -37,8 +37,8 @@ async function mount(placement: 'activity' | 'workbench' | 'mobile', triggerTop 
         onClose={() => setOpen(false)} onOpenCenter={vi.fn()} onOpenPluginDetails={vi.fn()} onOpenPluginSurface={vi.fn()} />
     </div>
   </NotificationProvider></I18nProvider></FloeConfigProvider>, host);
-  await expect.element(page.getByRole('button', { name: 'Plugins', exact: true })).toBeVisible();
-  if (hoverOpened) await page.getByRole('button', { name: 'Plugins', exact: true }).hover();
+  await expect.element(page.getByRole('button', { name: 'Apps', exact: true })).toBeVisible();
+  if (hoverOpened) await page.getByRole('button', { name: 'Apps', exact: true }).hover();
   else setOpen(true);
   await expect.element(page.getByRole('searchbox')).toBeVisible();
   return { open, setOpen, setCanManage, create, market, install, history };
@@ -48,7 +48,7 @@ it.each(['activity', 'workbench'] as const)('removes the %s hover panel immediat
   await page.viewport(1280, 800);
   const fixture = await mount(placement, 360, true);
   for (const outside of [page.getByRole('button', { name: 'Outside', exact: true }), page.getByTitle('Outside plugin document')]) {
-    await page.getByRole('button', { name: 'Plugins', exact: true }).hover();
+    await page.getByRole('button', { name: 'Apps', exact: true }).hover();
     await expect.element(page.getByRole('searchbox')).toBeVisible();
     await page.getByRole('searchbox').hover();
     await outside.hover();
@@ -96,15 +96,15 @@ it('keeps focused hover input and menus usable, then releases the panel on dismi
   await page.getByRole('searchbox').fill('Keep my search');
   await page.getByRole('button', { name: 'Outside', exact: true }).hover();
   expect(fixture.open()).toBe(true);
-  await page.getByRole('button', { name: 'Add plugin', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Create a plugin', exact: true }).hover();
+  await page.getByRole('button', { name: 'Add app', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Create an app', exact: true }).hover();
   expect(fixture.open()).toBe(true);
   await userEvent.keyboard('{Escape}');
-  await expect.element(page.getByRole('button', { name: 'Add plugin', exact: true })).toHaveFocus();
+  await expect.element(page.getByRole('button', { name: 'Add app', exact: true })).toHaveFocus();
   await expect.element(page.getByRole('searchbox')).toHaveValue('Keep my search');
   await page.getByRole('button', { name: 'Outside', exact: true }).click();
   expect(document.querySelector('.plugin-panel-surface')).toBeNull();
-  await page.getByRole('button', { name: 'Plugins', exact: true }).hover();
+  await page.getByRole('button', { name: 'Apps', exact: true }).hover();
   await expect.element(page.getByRole('searchbox')).toBeVisible();
   window.dispatchEvent(new Event('blur'));
   expect(document.querySelector('.plugin-panel-surface')).toBeNull();
@@ -113,10 +113,10 @@ it('keeps focused hover input and menus usable, then releases the panel on dismi
 it.each(['activity', 'workbench', 'mobile'] as const)('offers three add paths and direct history in the %s panel', async placement => {
   await page.viewport(placement === 'mobile' ? 390 : 1280, 800);
   const fixture = await mount(placement);
-  for (const [label, action] of [['Create a plugin', fixture.create], ['Install from marketplace', fixture.market], ['Install from source', fixture.install]] as const) {
+  for (const [label, action] of [['Create an app', fixture.create], ['Install from marketplace', fixture.market], ['Install from source', fixture.install]] as const) {
     fixture.setOpen(true);
-    await page.getByRole('button', { name: 'Add plugin', exact: true }).click();
-    await expect.element(page.getByRole('menu', { name: 'Add plugin', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Add app', exact: true }).click();
+    await expect.element(page.getByRole('menu', { name: 'Add app', exact: true })).toBeVisible();
     expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(3);
     await page.getByRole('menuitem', { name: label, exact: true }).click();
     expect(action).toHaveBeenCalledOnce();
@@ -132,14 +132,14 @@ it.each(['activity', 'workbench', 'mobile'] as const)('dismisses the add menu wi
   await page.viewport(placement === 'mobile' ? 390 : 1280, 800);
   const fixture = await mount(placement);
   await page.getByRole('searchbox').fill('Keep my search');
-  const add = page.getByRole('button', { name: 'Add plugin', exact: true });
+  const add = page.getByRole('button', { name: 'Add app', exact: true });
   await add.click();
   await userEvent.keyboard('{Escape}');
   await expect.element(add).toHaveFocus();
   await expect.element(page.getByRole('searchbox')).toHaveValue('Keep my search');
   expect(fixture.open()).toBe(true);
   await userEvent.keyboard('{ArrowDown}');
-  await expect.element(page.getByRole('menuitem', { name: 'Create a plugin', exact: true })).toHaveFocus();
+  await expect.element(page.getByRole('menuitem', { name: 'Create an app', exact: true })).toHaveFocus();
   await userEvent.keyboard('{ArrowDown}{Enter}');
   expect(fixture.market).toHaveBeenCalledOnce();
   expect(fixture.create).not.toHaveBeenCalled();
@@ -148,12 +148,12 @@ it.each(['activity', 'workbench', 'mobile'] as const)('dismisses the add menu wi
 it('removes management actions and any open menu when management access is lost', async () => {
   await page.viewport(1280, 800);
   const fixture = await mount('activity');
-  await page.getByRole('button', { name: 'Add plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Add app', exact: true }).click();
   fixture.setCanManage(false);
-  await expect.element(page.getByRole('button', { name: 'Add plugin', exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole('button', { name: 'Add app', exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByRole('button', { name: 'Creation history', exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
-  await expect.element(page.getByRole('button', { name: 'Plugin Center', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'App Center', exact: true })).toBeVisible();
 });
 
 it.each([
@@ -230,9 +230,9 @@ it('labels keyboard focus and clears tooltips before opening the add menu or clo
   const fixture = await mount('activity', 360);
   const add = document.querySelector<HTMLButtonElement>('header [aria-haspopup="menu"]')!;
   add.focus();
-  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Add plugin');
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Add app');
   await userEvent.keyboard('{ArrowDown}');
-  await expect.element(page.getByRole('menuitem', { name: 'Create a plugin', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('menuitem', { name: 'Create an app', exact: true })).toBeVisible();
   await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
   await userEvent.keyboard('{Escape}');
   await expect.element(page.elementLocator(add)).toHaveFocus();
