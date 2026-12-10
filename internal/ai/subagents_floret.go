@@ -280,7 +280,7 @@ func (service *Service) sendFloretSubagentInput(ctx context.Context, threads flr
 		return flruntime.ThreadView{}, err
 	}
 	defer unlockCanvas()
-	if err := service.persistExecutionAuthority(ctx, &request.meta, threadID.String(), requestKey, "", request.req.Options.PermissionType); err != nil {
+	if err := service.persistExecutionAuthority(ctx, &request.meta, threadID.String(), requestKey, "", request.req.Options.PermissionType, request.req); err != nil {
 		return flruntime.ThreadView{}, err
 	}
 	service.floretEffects.put(threadID, requestKey, request)
@@ -296,7 +296,7 @@ func (service *Service) sendFloretSubagentInput(ctx context.Context, threads flr
 	if result.TurnID != "" && !queued {
 		persistCtx, cancelPersist := context.WithTimeout(context.Background(), service.persistTimeout())
 		defer cancelPersist()
-		if err := service.persistExecutionAuthority(persistCtx, &request.meta, threadID.String(), requestKey, result.TurnID.String(), request.req.Options.PermissionType); err != nil {
+		if err := service.persistExecutionAuthority(persistCtx, &request.meta, threadID.String(), requestKey, result.TurnID.String(), request.req.Options.PermissionType, request.req); err != nil {
 			return flruntime.ThreadView{}, err
 		}
 	}
@@ -434,7 +434,7 @@ func (runtime *floretSubagentRuntime) sendInput(ctx context.Context, toolCallID 
 	if !ok {
 		return nil, errors.New("subagent steering is unavailable")
 	}
-	if err := service.persistExecutionAuthority(ctx, &request.meta, target, requestKey, "", request.req.Options.PermissionType); err != nil {
+	if err := service.persistExecutionAuthority(ctx, &request.meta, target, requestKey, "", request.req.Options.PermissionType, request.req); err != nil {
 		return nil, err
 	}
 	result, err := controller.Steer(ctxOrBackground(ctx), flruntime.SteerInput{
@@ -447,7 +447,7 @@ func (runtime *floretSubagentRuntime) sendInput(ctx context.Context, toolCallID 
 	if result.TurnID != "" && hasSubagentAdmission(result, requestKey) {
 		persistCtx, cancelPersist := context.WithTimeout(context.Background(), service.persistTimeout())
 		defer cancelPersist()
-		if err := service.persistExecutionAuthority(persistCtx, &request.meta, target, requestKey, result.TurnID.String(), request.req.Options.PermissionType); err != nil {
+		if err := service.persistExecutionAuthority(persistCtx, &request.meta, target, requestKey, result.TurnID.String(), request.req.Options.PermissionType, request.req); err != nil {
 			return nil, err
 		}
 	}

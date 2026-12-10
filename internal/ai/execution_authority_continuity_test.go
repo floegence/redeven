@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -390,6 +391,45 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 	}
 }
 
+func TestSubagentInputOperationFreezesCompletePersonalAuthority(t *testing.T) {
+	ctx := t.Context()
+	meta := &session.Meta{
+		LocalAppSession: true, LocalLoginID: "login_subagent_operation",
+		EndpointID: session.LocalEnvironmentEndpoint, NamespacePublicID: session.LocalEnvironmentNamespace,
+		UserPublicID: "user_subagent_operation", ChannelID: "channel_subagent_operation",
+		CanRead: true, CanWrite: true, CanExecute: true,
+	}
+	store := newAuthorityContinuityStore(t)
+	const childID = "thread_child_operation_authority"
+	for _, settings := range []threadstore.ThreadSettings{
+		{ThreadID: "thread_parent_operation_authority", EndpointID: meta.EndpointID, NamespacePublicID: meta.NamespacePublicID, ModelID: "openai/gpt-5-mini", PermissionType: permissionTypeString(FlowerPermissionReadonly)},
+		{ThreadID: childID, EndpointID: meta.EndpointID, NamespacePublicID: meta.NamespacePublicID, ModelID: "openai/gpt-5-mini", PermissionType: permissionTypeString(FlowerPermissionReadonly), ParentThreadID: "thread_parent_operation_authority"},
+	} {
+		if err := store.CreateThreadSettings(ctx, settings); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := &Service{stateDir: t.TempDir(), threadsDB: store}
+	if err := service.migrateThreadWorkspaces(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const requestKey = "subagent-operation-authority"
+	if err := service.prepareSubagentOperationAuthority(ctx, meta, childID, requestKey); err != nil {
+		t.Fatal(err)
+	}
+	authority, err := store.GetExecutionAuthority(ctx, requestKey)
+	if err != nil || authority == nil {
+		t.Fatalf("authority=%#v err=%v", authority, err)
+	}
+	var frozen frozenExecutionConfig
+	if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen); err != nil {
+		t.Fatalf("decode execution config: %v", err)
+	}
+	if frozen.PersonalOwner == nil || *frozen.PersonalOwner != meta.PersonalOwner() || frozen.Model != "openai/gpt-5-mini" || !frozen.Options.NoUserInteraction || frozen.Options.PermissionType != permissionTypeString(FlowerPermissionReadonly) {
+		t.Fatalf("execution config=%+v", frozen)
+	}
+}
+
 func TestNewSubagentSettingsInheritEveryParentPermissionMode(t *testing.T) {
 	ctx := t.Context()
 	meta := &session.Meta{
@@ -570,7 +610,8 @@ func TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority(t *testing.T
 			const childID = "thread_child_pending_authority"
 			const message = "\nInvestigate with terminal access. Preserve these instructions.\n"
 			meta := &session.Meta{
-				EndpointID: "endpoint_pending_authority", NamespacePublicID: "namespace_pending_authority",
+				LocalAppSession: true, LocalLoginID: "login_pending_authority",
+				EndpointID: session.LocalEnvironmentEndpoint, NamespacePublicID: session.LocalEnvironmentNamespace,
 				UserPublicID: "user_original", ChannelID: "channel_original", CanRead: true, CanWrite: true, CanExecute: true,
 			}
 			store := newAuthorityContinuityStore(t)
@@ -586,6 +627,7 @@ func TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority(t *testing.T
 			injected := errors.New("input not admitted")
 			attempts := 0
 			var requestKey string
+			var service *Service
 			threadRuntime := &authorityContinuityRuntime{}
 			threadRuntime.scopedSummary = func(_ context.Context, scope flruntime.ThreadScope, id identity.ThreadID) (flruntime.ThreadSummary, error) {
 				if scope.ParentID == nil || scope.ParentID.String() != parentID || id.String() != childID {
@@ -611,6 +653,21 @@ func TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority(t *testing.T
 				if authority == nil || authority.PermissionType != permissionTypeString(FlowerPermissionReadonly) || authority.UserPublicID != "user_original" || authority.ChannelID != "channel_original" {
 					t.Fatalf("pending input authority=%#v", authority)
 				}
+				var frozen frozenExecutionConfig
+				if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen); err != nil {
+					t.Fatalf("decode pending execution config: %v", err)
+				}
+				if frozen.PersonalOwner == nil || *frozen.PersonalOwner != meta.PersonalOwner() || frozen.Model != "openai/gpt-5-mini" || !frozen.Options.NoUserInteraction || frozen.Options.PermissionType != permissionTypeString(FlowerPermissionReadonly) {
+					t.Fatalf("pending execution config=%+v", frozen)
+				}
+				callbackMeta := sessionMetaFromExecutionAuthority(authority)
+				callbackRequest := SendUserTurnRequest{
+					ClientRequestID: requestKey, ThreadID: childID, Model: frozen.Model,
+					Input: RunInput{Text: input.Input.Text}, Options: frozen.Options, SubmissionMode: frozen.SubmissionMode,
+				}
+				if err := service.persistExecutionAuthority(ctx, &callbackMeta, childID, requestKey, "", callbackRequest.Options.PermissionType, callbackRequest); err != nil {
+					t.Fatalf("Agent callback authority persistence: %v", err)
+				}
 				if attempts == 1 {
 					return flruntime.ThreadView{}, injected
 				}
@@ -621,7 +678,7 @@ func TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority(t *testing.T
 			threadRuntime.steer = func(ctx context.Context, input flruntime.SteerInput) (flruntime.ThreadView, error) {
 				return threadRuntime.send(ctx, flruntime.SendInput{ThreadID: input.ThreadID, Input: input.Input, RequestKey: input.RequestKey})
 			}
-			service := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
+			service = &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: threadRuntime, floretEffects: newFloretEffectAdapter()}
 			if err := service.migrateThreadWorkspaces(ctx); err != nil {
 				t.Fatal(err)
 			}

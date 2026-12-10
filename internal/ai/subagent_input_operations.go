@@ -121,7 +121,15 @@ func (s *Service) prepareSubagentOperationAuthority(ctx context.Context, meta *s
 	if settings == nil {
 		return errors.New("subagent settings are unavailable")
 	}
-	return s.persistExecutionAuthority(ctx, meta, childID, requestKey, "", settings.PermissionType)
+	return s.persistExecutionAuthority(ctx, meta, childID, requestKey, "", settings.PermissionType, SendUserTurnRequest{
+		ClientRequestID: requestKey,
+		ThreadID:        childID,
+		Model:           settings.ModelID,
+		Options: RunOptions{
+			NoUserInteraction: true,
+			PermissionType:    settings.PermissionType,
+		},
+	})
 }
 
 func (s *Service) bindSubagentOperationAuthority(ctx context.Context, requestKey string, result flruntime.ThreadView) error {
