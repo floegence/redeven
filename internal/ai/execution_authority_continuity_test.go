@@ -230,6 +230,7 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 	childView := flruntime.ThreadView{ThreadID: identity.ThreadID(childThreadID), Activity: flruntime.ThreadActivityActive}
 	sendKeys := make([]string, 0, 2)
 	sendCount := 0
+	var delegatedExecutions []flruntime.ThreadExecutionTarget
 	listCount := 0
 	scopedReads := 0
 	viewCount := 0
@@ -267,6 +268,10 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 		return flruntime.ThreadView{ThreadID: threadID, Activity: flruntime.ThreadActivityActive}, nil
 	}
 	runtime.send = func(ctx context.Context, input flruntime.SendInput) (flruntime.ThreadView, error) {
+		if input.ParentExecution == nil {
+			t.Fatal("parent-authored child send omitted its execution identity")
+		}
+		delegatedExecutions = append(delegatedExecutions, *input.ParentExecution)
 		authority, err := store.GetExecutionAuthority(ctx, string(input.RequestKey))
 		if err != nil {
 			t.Fatal(err)
@@ -299,7 +304,10 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 		return childView, nil
 	}
 	runtime.steer = func(ctx context.Context, input flruntime.SteerInput) (flruntime.ThreadView, error) {
-		return runtime.send(ctx, flruntime.SendInput{ThreadID: input.ThreadID, Input: input.Input, RequestKey: input.RequestKey})
+		if input.ParentExecution == nil {
+			t.Fatal("parent-authored child steering omitted its execution identity")
+		}
+		return runtime.send(ctx, flruntime.SendInput{ParentExecution: input.ParentExecution, ThreadID: input.ThreadID, Input: input.Input, RequestKey: input.RequestKey})
 	}
 	effects := newFloretEffectAdapter()
 	svc := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: runtime, floretEffects: effects}
@@ -308,6 +316,10 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 		sessionMeta: meta, threadID: parentThreadID, turnID: "turn-parent", endpointID: meta.EndpointID,
 		currentModelID: "openai/gpt-5-mini", permissionType: FlowerPermissionApprovalRequired,
 	}
+	if err := parent.observeFloretCanonicalIdentity("run-parent", parentThreadID, "turn-parent"); err != nil {
+		t.Fatal(err)
+	}
+	wantParentExecution := flruntime.ThreadExecutionTarget{ThreadID: identity.ThreadID(parentThreadID), TurnID: "turn-parent", RunID: "run-parent"}
 	subagents := newServiceFloretSubagentRuntime(svc, parent)
 
 	if _, err := subagents.spawn(ctx, "tool-spawn", map[string]any{
@@ -318,6 +330,9 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 	}
 	if createdHostProfileRef != "flower" {
 		t.Fatalf("new child host profile=%q, want the shared flower host profile", createdHostProfileRef)
+	}
+	if len(delegatedExecutions) != 1 || delegatedExecutions[0] != wantParentExecution {
+		t.Fatalf("spawn parent execution=%#v, want %#v", delegatedExecutions, wantParentExecution)
 	}
 	if listCount != 0 || viewCount != 0 || setTitleCount != 0 {
 		t.Fatalf("spawn post-admission reads: list=%d view=%d set_title=%d, want zero", listCount, viewCount, setTitleCount)
@@ -367,6 +382,9 @@ func TestSubagentInputsPersistAuthorityBeforeSendAndRestoreAutonomousOptions(t *
 		"target": childThreadID, "message": " \nReview the updated execution.\n",
 	}); err != nil {
 		t.Fatal(err)
+	}
+	if len(delegatedExecutions) != 2 || delegatedExecutions[1] != wantParentExecution {
+		t.Fatalf("send_input parent execution=%#v, want %#v", delegatedExecutions, wantParentExecution)
 	}
 	if listCount != 0 || scopedReads != 1 || viewCount != 1 {
 		t.Fatalf("send_input reads: list=%d scoped=%d view=%d, want one pre-effect scoped read and view", listCount, scopedReads, viewCount)

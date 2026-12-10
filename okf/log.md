@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+- 2026-12-10: Document Floret-owned model attribution for parent-authored
+  SubAgent messages; keep source markers and provider cues out of Redeven
+  transcripts and avoid duplicate host prefixes.
+
 - 2026-12-10: Document single-owner spacing for Flower turn blocks and parent events.
 
 - 2026-12-09: Document independent private side conversation panes for each Flower parent thread.
