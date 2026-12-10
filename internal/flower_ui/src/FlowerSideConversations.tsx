@@ -50,12 +50,10 @@ export function createFlowerSideConversations(options: {
   renderTool?: (row: import('./privateActivityScope').PrivateActivityRow) => import('solid-js').JSX.Element;
   openImage?: (source: FlowerAttachmentPreviewSource) => void;
   clock?: Accessor<number>;
-  switching?: Accessor<boolean>;
   launcher?: () => HTMLElement | undefined;
 }) {
   const copy = options.copy;
   const [place, setPlace] = createSignal<Location>();
-  const [opened, setOpened] = createSignal(false);
   const destinations = new Map<string, Location>();
   const [rows, setRows] = createSignal<readonly FlowerThreadSnapshot[]>([]);
   const [pendingPresentations, setPendingPresentations] = createSignal<readonly SidePendingPresentation[]>([]);
@@ -214,7 +212,7 @@ export function createFlowerSideConversations(options: {
     if (scope) await api.attachments?.releaseAttachmentStagingScope(scope).catch(() => { /* Unreleased staging expires. */ });
   };
   const navigate = (p: Location) => {
-    clear(); setDetail(undefined); destinations.set(p.parent, p); setPlace(p); setOpened(true);
+    clear(); setDetail(undefined); destinations.set(p.parent, p); setPlace(p);
     if (p.child === null) refreshList();
   };
   const openList = (el: HTMLElement) => { const parent = options.parent(); if (!parent) return; focusReturn = el; navigate({ parent, child: null }); };
@@ -229,17 +227,15 @@ export function createFlowerSideConversations(options: {
     else if (selection) d.passages = [selection];
     changed(); queueMicrotask(() => { if (current(p)) textarea?.focus({preventScroll:true}); });
   };
-  const dismiss = () => {
-    setOpened(false); clear(); setPlace(undefined); setDetail(undefined);
-    focusReturn = undefined;
-  };
   const close = () => {
     const target = focusReturn?.isConnected ? focusReturn : options.launcher?.();
-    dismiss();
+    destinations.delete(options.parent());
+    focusReturn = undefined;
+    clear(); setPlace(undefined); setDetail(undefined);
     target?.focus({preventScroll:true});
   };
   const fail = (e:unknown) => setProblem(e instanceof Error ? e.message : copy().chat.loadErrorTitle);
-  const active = () => opened() && Boolean(options.parent() || options.switching?.());
+  const active = () => place()?.parent === options.parent();
   const editLocked = () => { const d = draft(); return !d || d.busy || detail()?.thread.status === 'read_only' || options.adapter().canMutate === false; };
   const quoteLocked = () => editLocked() || !detail() || detail()?.thread.status === 'read_only';
   const hasQuestion = (d?: SideDraft) => Boolean(d && (hasVisibleFlowerText(d.question) || d.quotes.length || d.files.length || d.passages.length));
@@ -277,25 +273,25 @@ export function createFlowerSideConversations(options: {
     d.quotes = d.quotes.some(ref => ref.local_id === q.local_id) ? d.quotes.map(ref => ref.local_id === q.local_id ? q : ref) : [...d.quotes,q];
     setEditor(undefined); changed(); queueMicrotask(() => {if (current(edit.place)) textarea?.focus({preventScroll:true});});
   };
-  let hostOwner = options.adapter();
   let listParent: string | undefined;
-  let listHost: FlowerSurfaceAdapter | undefined;
+  let listHost = options.adapter();
   createEffect(() => {
     const parent = options.parent(), host = options.adapter(), adapter = host.sideConversations; listRevision();
     const generation = ++listGeneration;
-    const ownerChanged = listParent !== parent || listHost !== host;
+    const hostChanged = listHost !== host;
+    const ownerChanged = listParent !== parent || hostChanged;
     listParent = parent; listHost = host;
     listRead?.abort(); const read = new AbortController(); listRead = read;
     const ownsRead = () => !read.signal.aborted && listRead === read && listGeneration === generation
       && options.parent() === parent && options.adapter() === host;
-    const old = untrack(place);
-    if (hostOwner !== host) {
-      hostOwner = host;
+    if (hostChanged) {
       setPendingPresentations([]); setDeletionStatuses([]);
-      destinations.clear(); setOpened(false); drafts.clear(); submissions.clear(); coordinator.reset(); receipts = receiptScope(); clear(); setPlace(undefined); setDetail(undefined);
-    } else if (untrack(opened) && old?.parent !== parent) {
+      destinations.clear(); drafts.clear(); submissions.clear(); coordinator.reset(); receipts = receiptScope();
+    }
+    if (hostChanged || (ownerChanged && untrack(place)?.parent !== parent)) {
+      focusReturn = undefined;
       clear(); setDetail(undefined);
-      setPlace(parent && adapter ? destinations.get(parent) ?? {parent, child: null} : undefined);
+      setPlace(parent && adapter ? destinations.get(parent) : undefined);
     }
     if (ownerChanged) setRows([]);
     setCursor(''); setMoreBusy(false);
@@ -505,7 +501,7 @@ export function createFlowerSideConversations(options: {
     drafts.delete(key);
     submissions.delete(key);
     coordinator.open(key).clear();
-    if (destinations.get(target.parent)?.child === target.child) destinations.delete(target.parent);
+    if (destinations.get(target.parent)?.child === target.child) destinations.set(target.parent, {parent:target.parent, child:null});
     setPendingPresentations(previous => previous.filter(item => item.parent !== target.parent || item.child !== target.child || item.host !== target.host));
   };
   const completeDeletion = (target: Pick<SideDeletionStatus, 'parent' | 'child' | 'title' | 'host'>) => {
@@ -814,5 +810,5 @@ export function createFlowerSideConversations(options: {
       onComment={comment => setEditor(edit => edit && {...edit, quote:{...edit.quote,quoteComment:comment}})} onSave={saveQuote} onClose={() => setEditor(undefined)} />
     <ConfirmDialog open={Boolean(deletion())} onOpenChange={open => {if (!open) setDeletion(undefined);}} variant="destructive" title={copy().threadList.deleteDialogTitle} confirmText={copy().threadList.deleteConfirm} onConfirm={()=>void remove()}>{copy().threadList.deleteDialogDescription(deletion()?.title || copy().threadList.untitled)}</ConfirmDialog>
   </aside>;
-  return {active, close, dismiss, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
+  return {active, close, openList, openDraft, body, count:()=>rows().length ? `${rows().length}${cursor()?'+':''}` : ''};
 }

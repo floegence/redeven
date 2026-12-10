@@ -5532,7 +5532,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     renderTool: row => <PrivateActivityScope.Provider value={row}>{activityRow(row.messageID, () => 0, row.timeline, row.item, row.scroll, undefined, row.node ? {
       identity: detailDisclosureKey(row.threadID, 'tool', row.messageID()), node: row.node, reader: row.reader,
     } : undefined)}</PrivateActivityScope.Provider>,
-    switching: () => Boolean(sideHostVisible() && pendingThreadSelection()),
     launcher: () => sideLauncher,
     openImage: source => { captureSnapshotPreviewFocus(); setAttachmentPreview(source); } });
   const selectionLauncher = useTranscriptLauncher();
@@ -8013,7 +8012,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     transcriptScroll.startFollowing();
     cancelSelectedThreadTailReveal();
     closeSubagentOverlays(true);
-    sideChats.dismiss();
     setSelectedThreadID('');
     if (props.embeddedConversation) {
       const scope = props.embeddedConversation.scope;

@@ -417,6 +417,47 @@ it.each([false, true])('keeps a new conversation’s first send in the main pane
   expect(root.querySelector('.flower-component-main[data-side-open]')).toBeNull();
   await userEvent.click(trigger()!);
   expect(pane()).toBeTruthy();
+  await userEvent.click(root.querySelector<HTMLButtonElement>(`[data-thread-id="${previous.thread_id}"] button`)!);
+  await waitFor(() => !!trigger() && root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === previous.thread_id);
+  expect(Boolean(pane())).toBe(previouslyOpen);
+});
+
+it('remembers the side pane independently when switching to a conversation with no children', async () => {
+  await page.viewport(1440, 840);
+  const first = thread({thread_id: 'port', title: 'Port', persistent_side_threads: 'create'});
+  const empty = thread({thread_id: 'inlet', title: 'Inlet', persistent_side_threads: 'create'});
+  const child = thread({thread_id: 'chart', title: 'Tide chart'});
+  const side: SideConversationAdapter = {reading: reader, list: async parent => ({threads: parent === first.thread_id ? [child] : []}),
+    open: vi.fn(), start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
+  const host = {...adapter(), sideConversations: side, listThreads: async () => [first, empty],
+    loadThread: async (id: string) => liveBootstrap(id === first.thread_id ? first : empty)};
+  const root = document.createElement('div'); root.style.height = '100vh'; document.body.append(root);
+  const dispose = render(() => <TestFlowerSurface adapter={host} notify={vi.fn()}
+    focusThreadRequest={{request_id: 'open-port', thread_id: first.thread_id}} />, root);
+  onTestFinished(() => { dispose(); root.remove(); });
+  const trigger = () => root.querySelector<HTMLButtonElement>('.flower-side-trigger');
+  const pane = () => root.querySelector('.flower-side-conversation');
+  const select = async (id: string) => {
+    await userEvent.click(root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] button`)!);
+    await waitFor(() => !!trigger() && root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === id);
+  };
+  await waitFor(() => !!trigger());
+  await userEvent.click(trigger()!);
+  await waitFor(() => pane()?.textContent?.includes('Tide chart') === true);
+  await select(empty.thread_id);
+  expect(trigger()!.getAttribute('aria-expanded')).toBe('false');
+  expect(pane()).toBeNull();
+  expect(root.querySelector('.flower-component-main[data-side-open]')).toBeNull();
+  await userEvent.click(trigger()!);
+  expect(pane()).toBeTruthy();
+  await select(first.thread_id);
+  await waitFor(() => pane()?.textContent?.includes('Tide chart') === true);
+  await userEvent.click(pane()!.querySelector('.flower-side-close')!);
+  await select(empty.thread_id);
+  expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
+  expect(pane()!.querySelector('.flower-side-list')).toBeTruthy();
+  await select(first.thread_id);
+  expect(pane()).toBeNull();
 });
 
 it('resumes only the displayed private execution from its empty composer', async () => {
@@ -1058,7 +1099,7 @@ it.each(['light', 'dark'] as const)('reads long Chinese branch titles at 300px i
   await page.screenshot({path:`__screenshots__/side-index-zh-${mode}.png`});
 });
 
-it('keeps the sidebar open across parent selection and deletes a listed child by identity', async () => {
+it('restores a child and its draft only for its parent and deletes a listed child by identity', async () => {
   const a = thread({thread_id: 'harbor-a', title: 'Harbor survey', status: 'failed'});
   const b = thread({thread_id: 'harbor-b', title: 'Tide chart'});
   const [parent, select] = createSignal('port');
@@ -1074,7 +1115,7 @@ it('keeps the sidebar open across parent selection and deletes a listed child by
   const root = document.createElement('div'); document.body.append(root);
   let panel!: ReturnType<typeof createFlowerSideConversations>;
   const dispose = render(() => {
-    panel = createFlowerSideConversations({parent, switching: () => !parent(), adapter: () => host, copy: () => labels, canCreate: () => true, parentModel: () => 'model'});
+    panel = createFlowerSideConversations({parent, adapter: () => host, copy: () => labels, canCreate: () => true, parentModel: () => 'model'});
     panel.openList(root); return <>{panel.active() && panel.body()}</>;
   }, root);
   onTestFinished(() => {dispose(); root.remove();});
@@ -1096,12 +1137,10 @@ it('keeps the sidebar open across parent selection and deletes a listed child by
   await waitFor(() => root.textContent!.includes('Harbor measurements'));
   const field = root.querySelector('textarea')!; field.value = 'Retained chart'; field.dispatchEvent(new Event('input', {bubbles:true}));
   select('');
-  expect(panel.active()).toBe(true);
-  expect(root.querySelector('.flower-side-conversation')).toBeTruthy();
-  expect(root.textContent).not.toContain('Harbor measurements');
+  expect(panel.active()).toBe(false);
+  expect(root.querySelector('.flower-side-conversation')).toBeNull();
   select('inlet');
-  await expect.poll(() => !!root.querySelector('.flower-side-list')).toBe(true);
-  expect(root.textContent).not.toContain('Harbor measurements');
+  expect(root.querySelector('.flower-side-conversation')).toBeNull();
   select('port');
   await waitFor(() => root.textContent!.includes('Harbor measurements'));
   expect(root.querySelector('textarea')?.value).toBe('Retained chart');
@@ -1131,7 +1170,7 @@ it('keeps remaining conversations visible while refreshing after deleting from a
   let panel!:ReturnType<typeof createFlowerSideConversations>;
   const host={...adapter(),sideConversations:api};
   const dispose=render(()=>{
-    panel=createFlowerSideConversations({parent:()=>'port',switching:()=>false,adapter:()=>host,copy:()=>labels,canCreate:()=>true,parentModel:()=>'model'});
+    panel=createFlowerSideConversations({parent:()=>'port',adapter:()=>host,copy:()=>labels,canCreate:()=>true,parentModel:()=>'model'});
     panel.openList(root);return <>{panel.active() && panel.body()}</>;
   },root);
   onTestFinished(()=>{dispose();root.remove();});
@@ -1309,13 +1348,16 @@ it('discards a late first-page response after switching parent conversations', a
   const api:SideConversationAdapter={reading:reader,list,open:vi.fn(),start:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
   const root=document.createElement('div');document.body.append(root);
   const host={...adapter(),sideConversations:api};
+  let panel!:ReturnType<typeof createFlowerSideConversations>;
   const dispose=render(()=>{
-    const panel=createFlowerSideConversations({parent,parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
-    panel.openList(root);return panel.body();
+    panel=createFlowerSideConversations({parent,parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
+    panel.openList(root);return <>{panel.active() && panel.body()}</>;
   },root);
   onTestFinished(()=>{dispose();root.remove();firstRead.resolve({threads:[first]});});
   await expect.poll(()=>list.mock.calls.some(call=>call[0]==='first-parent')).toBe(true);
   setParent('second-parent');
+  expect(root.querySelector('.flower-side-conversation')).toBeNull();
+  panel.openList(root);
   await expect.poll(()=>root.querySelector('.flower-side-row-title')?.textContent).toBe(second.title);
   firstRead.resolve({threads:[first]}); await firstRead.promise;
   await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -1397,8 +1439,7 @@ it('keeps the status card in the message viewport and opens private conversation
   expect(localStorage.getItem('redeven.flower.threadRailWidth')).toBe(leftWidth);
   setFocus({request_id:'inlet', thread_id:other.thread_id});
   await waitFor(() => root.textContent!.includes('Inlet measurements'));
-  expect(root.querySelector('.flower-side-conversation')).toBeTruthy();
-  expect(root.querySelector('.flower-side-row')).toBeNull();
+  expect(root.querySelector('.flower-side-conversation')).toBeNull();
   setFocus({request_id:'port', thread_id:parent.thread_id});
   await waitFor(() => root.querySelectorAll('.flower-side-row').length === 2);
   expect(width()).toBe(remembered);
