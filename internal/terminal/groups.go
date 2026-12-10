@@ -260,14 +260,14 @@ func (m *Manager) DeleteGroup(groupID string) (DeleteGroupResult, error) {
 }
 
 func closeTerminalGroupSessions(sessionIDs []string, closeSession func(string) error) []string {
+	failed := make([]string, 0)
 	if len(sessionIDs) == 0 || closeSession == nil {
-		return nil
+		return failed
 	}
 	const maxConcurrentCloses = 4
 	semaphore := make(chan struct{}, maxConcurrentCloses)
 	var wait sync.WaitGroup
 	var mu sync.Mutex
-	failed := make([]string, 0)
 	for _, current := range sessionIDs {
 		sessionID := current
 		wait.Add(1)

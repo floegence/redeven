@@ -4,6 +4,7 @@ import {
   fromWireTerminalExecutionContextUpdateNotify,
   fromWireTerminalForegroundCommandUpdateNotify,
   fromWireTerminalGroupCatalogChangedNotify,
+  fromWireTerminalGroupDeleteResponse,
   fromWireTerminalGroupListResponse,
   fromWireTerminalSemanticClearResponse,
   fromWireTerminalSemanticHistoryResponse,
@@ -20,6 +21,17 @@ import {
 } from './terminal';
 
 describe('terminal codec', () => {
+  it('decodes empty terminal group delete failure arrays', () => {
+    expect(fromWireTerminalGroupDeleteResponse({ revision: 8, failed_session_ids: [] })).toEqual({
+      revision: 8,
+      failedSessionIds: [],
+    });
+    expect(() => fromWireTerminalGroupDeleteResponse({
+      revision: 8,
+      failed_session_ids: null as unknown as string[],
+    })).toThrow('invalid terminal group delete response');
+  });
+
   it('preserves semantic history chunks and the attachment-bound viewport request', () => {
     expect(toWireTerminalSemanticHistoryRequest({
       sessionId: 'session-1',

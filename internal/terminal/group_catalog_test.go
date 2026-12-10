@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -832,5 +833,34 @@ func TestDeleteGroupClosesMembersAndReportsHiddenFailures(t *testing.T) {
 	}
 	if _, ok := m.term.GetSession(first.ID); ok {
 		t.Fatal("successfully closed group session remains")
+	}
+}
+
+func TestDeleteEmptyGroupRPCReturnsEmptyFailureArray(t *testing.T) {
+	home := t.TempDir()
+	manager := newQuietTestManager(t, home)
+	t.Cleanup(manager.Cleanup)
+	_, group, err := manager.CreateGroup("Empty", home)
+	if err != nil {
+		t.Fatalf("CreateGroup() error = %v", err)
+	}
+	router := sessionrpc.NewRouter()
+	registerTerminalGroupRPCs(manager, router, &session.Meta{CanWrite: true, CanExecute: true}, nil)
+
+	var encoded json.RawMessage
+	if err := router.Call(t.Context(), TypeID_TERMINAL_GROUP_DELETE, map[string]string{"group_id": group.ID}, &encoded); err != nil {
+		t.Fatalf("delete empty group RPC error = %v", err)
+	}
+	var response struct {
+		FailedSessionIDs json.RawMessage `json:"failed_session_ids"`
+	}
+	if err := json.Unmarshal(encoded, &response); err != nil {
+		t.Fatalf("decode delete response: %v", err)
+	}
+	if string(response.FailedSessionIDs) != "[]" {
+		t.Fatalf("failed_session_ids = %s, want []", response.FailedSessionIDs)
+	}
+	if _, ok := manager.groupCatalog.Group(group.ID); ok {
+		t.Fatal("deleted group remains in catalog")
 	}
 }
