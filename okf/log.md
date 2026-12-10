@@ -11,6 +11,7 @@
 - 2026-12-09: Document Flower message-arrival feedback and accessible motion behavior.
 - 2026-12-09: Document hidden Flower transcript reasoning and unchanged canonical context.
 - 2026-12-09: Document immediate Flower composer handoff after structured answers.
+- 2026-12-09: Document one final-item-owned Flower answer toolbar and whole-answer actions.
 
 - 2026-12-07: Document steering settlement on the original message bubble.
 

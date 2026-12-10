@@ -3,8 +3,33 @@ import './flower-feature.css';
 import { commands, page } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { fixtureChunk, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import { fixtureChunk, publishedItem, publishedTranscript, liveStream } from './FlowerSurface.publishedTranscript.testFixture';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+
+it('places historical multi-item answer actions only on the last final item', async () => {
+  const seed = thread({ thread_id: 'multi-final-history', messages: [] });
+  const time = '2026-10-01T00:01:00Z';
+  const items: FlowerRuntimeCurrentItem[] = [
+    { id: 'prompt', kind: 'user', ordinal: 1, canonical_ordinal: 1, turn_id: 'turn', run_id: 'run', text: 'Run this task.' },
+    { id: 'answer-a', kind: 'assistant', ordinal: 2, canonical_ordinal: 2, turn_id: 'turn', run_id: 'run', text: 'First paragraph.' },
+    { id: 'answer-b', kind: 'assistant', ordinal: 3, canonical_ordinal: 3, turn_id: 'turn', run_id: 'run', text: 'Second paragraph.' },
+  ];
+  const history = publishedTranscript(seed, items.map(item => publishedItem(item, item.kind === 'assistant')), 0, { turns: {
+    turn: { run_id: 'run', started_at: '2026-10-01T00:00:00Z', ended_at: time, outcome: 'completed',
+      final_boundary_complete: true, elapsed_ms: 60000, waiting_ms: 0, work_duration_ms: 60000 },
+  } });
+  const live = liveStream({ thread_id: seed.thread_id, view_version: 1, activity: 'idle', items: [] });
+  live.envelope({ schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'multi-final-history', summaries: [seed] });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), ...history, listThreads: async () => [seed], connectLiveStream: live.connect }, {
+    focusThreadRequest: { request_id: 'multi-final-history', thread_id: seed.thread_id },
+  });
+  await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="answer-b"] .flower-answer-actions'))
+    && Boolean(root.querySelector('[data-flower-message-id="answer-a"]'))
+    && !root.querySelector('[data-flower-tail-preparing="true"]'));
+  expect(root.querySelector('[data-flower-message-id="answer-a"] .flower-answer-actions')).toBeNull();
+  expect(root.querySelectorAll('.flower-answer-actions')).toHaveLength(1);
+  expect(root.querySelector('[data-flower-message-id="answer-b"] time')?.getAttribute('datetime')).toBe(new Date(time).toISOString());
+});
 
 it('shows cached reply and composer before a held warm refresh, then displays the new reply', async () => {
   await page.viewport(1440, 900);

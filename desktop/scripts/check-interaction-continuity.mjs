@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 import { continuityLocales, continuityViewports, continuityBrowserContracts, assertContinuityBrowserCoverage } from '../../scripts/interaction_continuity_contract.mjs';
-const output = fileURLToPath(new URL('../dist/interaction-continuity-acceptance/', import.meta.url));
+const output = process.env.FLOEGENCE_TEST_ARTIFACTS
+  ? resolve(process.env.FLOEGENCE_TEST_ARTIFACTS, 'interaction-continuity')
+  : fileURLToPath(new URL('../dist/interaction-continuity-acceptance/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await createSSHSettingsPreviewServer(0);
 await server.watcher.close();

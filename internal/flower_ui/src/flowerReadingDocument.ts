@@ -443,6 +443,15 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     } finally { if (navigation === control) navigation = undefined; }
   }
 
+  const finalResponseItems = (parent: ReadingKey, turnID: string, runID: string) => {
+    const list = opened.get(readingIdentity(parent));
+    const turn = list?.owner?.turns.get(turnID) ?? list?.turns.get(turnID);
+    if (!list?.initialized || !turn || turn.run_id !== runID || turn.final_boundary_complete !== true || list.after) return;
+    const items = list.rows.filter(row => row.turn_id === turnID && row.run_id === runID && row.item?.kind === 'assistant' && row.item.final === true);
+    if (!items.length) return;
+    return { items, complete: !list.before };
+  };
+
   return {
     retainedRowHeights: retained?.offscreen,
     claimTitle(id: string) {
@@ -590,6 +599,10 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     ready: () => opened.get(readingIdentity(readingRoot))?.initialized === true,
     initialized: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initialized === true,
     rows: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.rows ?? [],
+    finalResponseItems,
+    isLastFinalResponseItem(parent: ReadingKey, node: ReadingNode) {
+      return finalResponseItems(parent, node.turn_id ?? '', node.run_id ?? '')?.items.at(-1) === node;
+    },
     publishedInputs: () => Array.from(opened.values()).flatMap(list => list.rows.filter(row => row.item?.kind === 'user' || row.item?.kind === 'steering')),
     turn: (parent: ReadingKey, id: string) => opened.get(readingIdentity(parent))?.turns.get(id),
     loading: (parent: ReadingKey) => Boolean(opened.get(readingIdentity(parent))?.pending),

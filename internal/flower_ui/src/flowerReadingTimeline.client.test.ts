@@ -37,6 +37,28 @@ it.each(['applied', 'cancelled'] as const)('settles a deferred steering row with
   } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
 });
 
+it('assigns historical answer actions to the last item in a complete final response', async () => {
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-07T09:52:43Z' };
+  const answers: ReadingNode[] = ['answer-a', 'answer-b'].map((id, index) => ({
+    key: { kind: 'item', id }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: process.created_at,
+    item: { kind: 'assistant', text: `Final ${index}`, final: true, canonical_ordinal: index + 2 },
+  }));
+  const model = createFlowerReadingDocument('thread', async request => ({ thread_id: 'thread', generation: 1, leaf_id: 'leaf', parent: request.parent,
+    nodes: request.parent.kind ? answers : [process],
+    ...(!request.parent.kind ? { turns: { turn: { run_id: 'run', started_at: process.created_at, ended_at: process.created_at,
+      outcome: 'completed' as const, final_boundary_complete: true, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } } : {}),
+  }), () => {});
+  try {
+    await model.read(readingRoot, 'before');
+    await model.open(readingRoot, process.key);
+    const final = model.finalResponseItems(process.key, 'turn', 'run');
+    expect(final?.items.map(node => node.key.id)).toEqual(['answer-a', 'answer-b']);
+    expect(final?.complete).toBe(true);
+    expect(model.isLastFinalResponseItem(process.key, final!.items[0]!)).toBe(false);
+    expect(model.isLastFinalResponseItem(process.key, final!.items[1]!)).toBe(true);
+  } finally { model.dispose(); }
+});
+
 it.each(['following', 'reading', 'focus', 'manual'] as const)('keeps the delivered final reply visible through completion while %s', async mode => {
   const mount = document.body.appendChild(document.createElement('div'));
   const [revision, notify] = createSignal(0);

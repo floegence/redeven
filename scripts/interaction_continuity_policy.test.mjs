@@ -65,4 +65,5 @@ test('browser coverage fails closed on empty, incomplete and failed reports', ()
   const incomplete = structuredClone(report); incomplete.cases[0].contracts.pop();
   assert.throws(() => assertContinuityBrowserCoverage(incomplete));
   assert.match(read('desktop/scripts/check-interaction-continuity.mjs'), /assertContinuityBrowserCoverage\(report\)/u);
+  assert.match(read('desktop/scripts/check-interaction-continuity.mjs'), /FLOEGENCE_TEST_ARTIFACTS/u);
 });

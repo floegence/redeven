@@ -31,7 +31,7 @@ Streamed link labels in lists and blockquotes retain layout through destination 
 
 ## Text/layout
 
-Keep complete verified bytes over shorter same-source previews without an end read. Final membership owns toolbar and timestamp. Pending text disables whole-answer copy/export and permits fork. [Cold history](../../internal/envapp/ui_src/src/ui/FlowerSurface.coldHistory.browser.test.tsx)
+Keep complete verified bytes over shorter same-source previews without an end read. Only the last ordered final item owns one turn toolbar and timestamp. Copy/export include every final item in order and stay disabled when the complete answer is unavailable; Fork anchors the last final item. [Cold history](../../internal/envapp/ui_src/src/ui/FlowerSurface.coldHistory.browser.test.tsx)
 
 Clipped dialogue at either edge marks a boundary, including on open. Keep admitted rows mounted. Within lookahead, queue the nearest missing body. Admit at final geometry and correct anchors before paint. Closed processes request zero bodies. Keep live/disclosure/latest owners. Check prose and gaps on consecutive native scroll frames.
 

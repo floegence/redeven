@@ -2,7 +2,7 @@ import { batch, createComputed, createMemo, createRoot, createSignal } from 'sol
 import { createThreadCacheSignals } from './threadCache';
 import { createStore } from 'solid-js/store';
 import { expect, it, vi } from 'vitest';
-import { createFlowerHistoryGapSubscriptions, createFlowerTurnEndSubscriptions, createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerProcessSubscriptions, createFlowerFinalItemSubscriptions, createFlowerValueSubscription } from './flowerPresentationSubscriptions';
+import { createFlowerHistoryGapSubscriptions, createFlowerTurnEndSubscriptions, createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerProcessSubscriptions, createFlowerFinalAnswerActionSubscriptions, createFlowerValueSubscription } from './flowerPresentationSubscriptions';
 import { projectFlowerTurnProcess } from './flowerTurnPresentation';
 import type { FlowerRuntimeTurn, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
@@ -164,12 +164,14 @@ it('tracks final answer ownership across run changes and explicit clearing', () 
     const turn: FlowerRuntimeTurn = { turn_id: 'turn', run_id: 'run', started_at: '2026-10-28T00:00:00Z', elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
       intermediate_item_ids: [], final_item_ids: [], final_boundary_complete: false };
     const [thread, setThread] = createSignal({ thread_id: 'thread', turns: [turn] } as Pick<FlowerThreadSnapshot, 'thread_id' | 'turns'>);
-    const subscribe = createFlowerFinalItemSubscriptions(thread);
+    const subscribe = createFlowerFinalAnswerActionSubscriptions(thread);
     const first = subscribe('thread', 'turn', 'run', 'answer');
+    const earlier = subscribe('thread', 'turn', 'run', 'earlier');
     const next = subscribe('thread', 'turn', 'next', 'answer');
     expect(first()).toBeUndefined();
-    setThread({ ...thread(), turns: [{ ...turn, final_boundary_complete: true, final_item_ids: ['answer'] }] });
+    setThread({ ...thread(), turns: [{ ...turn, final_boundary_complete: true, final_item_ids: ['earlier', 'answer'] }] });
     expect(first()).toBe(true); expect(next()).toBeUndefined();
+    expect(earlier()).toBeUndefined();
     setThread({ ...thread(), turns: [{ ...turn, run_id: 'next', final_boundary_complete: true, final_item_ids: ['answer'] }] });
     expect(first()).toBeUndefined(); expect(next()).toBe(true);
     setThread({ ...thread(), turns: [] });

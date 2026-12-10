@@ -6,8 +6,11 @@ import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, thread
 import { flowerAnswerHTML } from '../../../../flower_ui/src/chat/markdown/flowerAnswerExport';
 import { streamingFixture } from '../../../../flower_ui/testing/streamingFixture';
 
+const copiedText = vi.hoisted(() => vi.fn(async (_text: string) => {}));
+vi.mock('../../../../flower_ui/src/clipboard', () => ({ writeTextToClipboard: copiedText }));
+
 beforeEach(() => page.viewport(1100, 820));
-afterEach(() => { document.documentElement.classList.remove('dark'); });
+afterEach(() => { document.documentElement.classList.remove('dark'); copiedText.mockReset(); });
 const answer = '# A considered answer\n\nA quiet toolbar keeps the reading flow clear.\n\n- Copy the answer\n- Export a standalone document\n- Continue from this point';
 const timestamp = Date.parse('2026-10-15T18:42:00Z');
 function snapshot() {
@@ -96,6 +99,44 @@ it('exports a standalone document with sources and no interactive controls', asy
   await new Promise(resolve => setTimeout(resolve, 150));
   expect(getComputedStyle(exportedButton).color).not.toBe(getComputedStyle(runtime.querySelector('.flower-message-copy-button')!).color);
   expect(getComputedStyle(exportedButton.querySelector('svg')!).width).toBe('14px');
+});
+
+it('keeps one toolbar on the last final item and acts on the whole answer', async () => {
+  const source = snapshot();
+  const template = source.messages[0]!;
+  const firstText = '# First segment';
+  const lastText = '## Final segment';
+  const multi = {
+    ...source,
+    turns: source.turns?.map(turn => ({ ...turn, final_item_ids: ['answer-a', 'answer-b'] })),
+    messages: [
+      { ...template, id: 'answer-a', content: firstText, blocks: [{ type: 'markdown' as const, content: firstText }] },
+      { ...template, id: 'answer-b', content: lastText, blocks: [{ type: 'markdown' as const, content: lastText }] },
+    ],
+  };
+  const forked = thread({ thread_id: 'answer-branch', title: 'Answer actions · Fork' });
+  let exportedHTML = '';
+  const exportFile = vi.fn(async (file: Blob) => { exportedHTML = await file.text(); });
+  const fork = vi.fn().mockResolvedValue(forked);
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(), exportFile, listThreads: async () => [multi],
+    loadThread: async id => liveBootstrap(id === multi.thread_id ? multi : forked), forkThread: fork }, {
+    focusThreadRequest: { request_id: 'multi-answer', thread_id: multi.thread_id },
+  });
+  await waitFor(() => Boolean(runtime.querySelector('[data-flower-message-id="answer-b"] .flower-answer-actions')));
+  expect(runtime.querySelector('[data-flower-message-id="answer-a"] .flower-answer-actions')).toBeNull();
+  const last = runtime.querySelector<HTMLElement>('[data-flower-message-id="answer-b"]')!;
+  expect(last.querySelectorAll('.flower-answer-actions')).toHaveLength(1);
+  await userEvent.click(last.querySelector<HTMLButtonElement>('.flower-message-copy-button')!);
+  await waitFor(() => copiedText.mock.calls.length === 1);
+  expect(copiedText).toHaveBeenCalledWith(`${firstText}\n\n${lastText}`);
+  await userEvent.click(last.querySelector<HTMLButtonElement>('[aria-label="Export HTML"]')!);
+  await waitFor(() => exportFile.mock.calls.length === 1);
+  const exported = new DOMParser().parseFromString(exportedHTML, 'text/html');
+  expect(exported.querySelector('h1')?.textContent).toBe('First segment');
+  expect(exported.querySelector('h2')?.textContent).toBe('Final segment');
+  await userEvent.click(last.querySelector<HTMLButtonElement>('[aria-label="Fork from this answer"]')!);
+  await waitFor(() => fork.mock.calls.length === 1);
+  expect(fork.mock.calls[0]![1]).toMatchObject({ source_item_id: 'answer-b' });
 });
 
 it('downloads a real HTML file through the browser', async () => {

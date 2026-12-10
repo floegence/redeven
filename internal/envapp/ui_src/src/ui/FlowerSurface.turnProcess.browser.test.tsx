@@ -986,12 +986,12 @@ describe('completed turn process disclosure', () => {
     expect(message(root, 'progress').querySelector('.flower-answer-actions')).toBeNull();
     expect(message(root, 'progress').querySelector('time')).toBeNull();
     expect(message(root, 'final-a').querySelector('.flower-answer-actions')).toBeNull();
-    const final = message(root, 'final-a');
     live.push(current(true));
-    await waitFor(() => Boolean(final.querySelector('.flower-answer-actions')));
-    expect(message(root, 'final-a')).toBe(final);
+    await waitFor(() => Boolean(root.querySelector('[data-flower-message-id="final-b"] .flower-answer-actions')));
+    const final = message(root, 'final-b');
+    expect(message(root, 'final-a').querySelector('.flower-answer-actions')).toBeNull();
     expect(final.querySelector('time')?.dateTime).toBe('2026-10-11T12:02:38.000Z');
-    expect(message(root, 'final-b').querySelector('.flower-answer-actions')).not.toBeNull();
+    expect(message(root, 'final-b')).toBe(final);
     expect(summary(root)?.getAttribute('aria-expanded')).toBe('false');
     expect(message(root, 'progress').querySelector('.flower-answer-actions')).toBeNull();
     expect(message(root, 'progress').querySelector('time')).toBeNull();
@@ -1011,7 +1011,8 @@ describe('completed turn process disclosure', () => {
   it('retains earlier final actions while a later turn is active', async () => {
     const done = current(true);
     const { root, live } = await mount(done);
-    const toolbar = message(root, 'final-a').querySelector('.flower-answer-actions');
+    const toolbar = message(root, 'final-b').querySelector('.flower-answer-actions');
+    expect(message(root, 'final-a').querySelector('.flower-answer-actions')).toBeNull();
     live.push({ ...done, view_version: 3, turn_id: 'next-turn', run_id: 'next-run', activity: 'active',
       last_outcome: undefined, run_progress: { phase: 'streaming' }, turns: [turn(), turn({
         turn_id: 'next-turn', run_id: 'next-run', started_at: '2026-10-11T12:03:00Z', ended_at: undefined, outcome: undefined,
@@ -1023,8 +1024,8 @@ describe('completed turn process disclosure', () => {
     });
     await waitFor(() => Boolean(message(root, 'next-progress')));
     expect(toolbar).not.toBeNull();
-    expect(message(root, 'final-a').querySelector('.flower-answer-actions')).toBe(toolbar);
-    expect(message(root, 'final-b').querySelector('.flower-answer-actions')).not.toBeNull();
+    expect(message(root, 'final-a').querySelector('.flower-answer-actions')).toBeNull();
+    expect(message(root, 'final-b').querySelector('.flower-answer-actions')).toBe(toolbar);
     expect(message(root, 'next-progress').querySelector('.flower-answer-actions')).toBeNull();
     expect(message(root, 'next-progress').querySelector('time')).toBeNull();
   });
