@@ -1060,6 +1060,7 @@ const mountFlowerSurface = (
     onCompanionOpenRequest?: (threadID?: string) => void;
     onOpenPluginCreation?: FlowerSurfaceProps['onOpenPluginCreation'];
     onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;
+    onIslandRows?: FlowerSurfaceProps['onIslandRows'];
     onFocusThreadRequestConsumed?: (requestID: string) => void;
     onThreadSelectionEvent?: (event: UIFirstSelectionEvent<string, { source: 'thread-list' }>) => void;
     layout?: boolean;
@@ -1094,6 +1095,7 @@ const mountFlowerSurface = (
       onCompanionOpenRequest={props.onCompanionOpenRequest}
       onOpenPluginCreation={props.onOpenPluginCreation}
       onPresenceChange={props.onPresenceChange}
+      onIslandRows={props.onIslandRows}
       onFocusThreadRequestConsumed={props.onFocusThreadRequestConsumed}
       onThreadSelectionEvent={props.onThreadSelectionEvent}
     />
@@ -1175,6 +1177,7 @@ export function renderSurfaceWithAdapterProps(
     onCompanionOpenRequest?: (threadID?: string) => void;
     onOpenPluginCreation?: FlowerSurfaceProps['onOpenPluginCreation'];
     onPresenceChange?: (presence: FlowerCompanionPresenceProjection) => void;
+    onIslandRows?: FlowerSurfaceProps['onIslandRows'];
     onFocusThreadRequestConsumed?: (requestID: string) => void;
     onThreadSelectionEvent?: (event: UIFirstSelectionEvent<string, { source: 'thread-list' }>) => void;
     layout?: boolean;

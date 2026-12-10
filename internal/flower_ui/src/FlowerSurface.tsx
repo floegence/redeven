@@ -1182,10 +1182,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   let pinMutationGeneration = 0;
   onCleanup(() => { pinMutationGeneration += 1; });
+  const rootThreadSummaries = (summaries: readonly FlowerThreadSnapshot[]) => summaries.filter(thread => !thread.parent_thread_id);
   const projectThreadPins = (summaries: readonly FlowerThreadSnapshot[]) => {
     const acknowledged = pinMutation();
     const pending = pinCommands();
-    const projected = new Map(summaries.filter(thread => !thread.parent_thread_id).map(thread => {
+    const projected = new Map(rootThreadSummaries(summaries).map(thread => {
       const pin = acknowledged.get(thread.thread_id);
       return [thread.thread_id, pin && thread.settings_revision < pin.settings_revision
         ? { ...thread, pinned_at_ms: pin.pinned_at_ms, pin_rank: pin.pin_rank } : thread] as const;
@@ -3488,7 +3489,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const islandRows = createMemo<readonly FlowerIslandRow[]>(() => {
     if (!props.onIslandRows || viewerBaselineEpoch() === undefined) return [];
     localReadVisibilityRevision();
-    const recentThreads = [...threads()].sort((left, right) =>
+    const recentThreads = [...rootThreadSummaries(threads())].sort((left, right) =>
       threadSnapshotRevision(right) - threadSnapshotRevision(left) || left.thread_id.localeCompare(right.thread_id));
     return recentThreads.map(thread => ({ id: thread.thread_id,
       title: flowerThreadDisplayTitle(thread, copy().threadList.untitled), status: thread.status,

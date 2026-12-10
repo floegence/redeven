@@ -3,7 +3,8 @@ import './flower-feature.css';
 
 import { commands, page, userEvent } from 'vitest/browser';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { countIslandRows, type FlowerIslandRow } from '../../../../flower_ui/src/flowerIslandOverview';
+import { adapter, deferred, flush, liveBootstrap, renderSurfaceWithAdapterProps, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import type { ReadingChildCursor } from '../../../../flower_ui/src/flowerReadingDocument';
 
@@ -49,6 +50,36 @@ it('shows settled tasks by name and opens the failed child in one action', async
   expect(document.querySelector('.flower-subagents-dropdown')).toBeNull();
   await userEvent.click(page.elementLocator(document.querySelector('.flower-subagent-detail-window')!).getByRole('button', { name: 'Close', exact: true }));
   expect(document.activeElement).toBe(rows[0]);
+});
+
+it('keeps loaded SubAgent details out of root-thread island counts', async () => {
+  const parentID = 'running-parent';
+  const child = subagentSummary({ parent_thread_id: parentID, thread_id: 'running-child', status: 'running' });
+  const parent = thread({ thread_id: parentID, title: 'Parent task', subagents: [child] });
+  const peer = thread({ thread_id: 'running-peer', title: 'Other task', status: 'running' });
+  let islandRows: readonly FlowerIslandRow[] | undefined;
+  const onIslandRows = vi.fn((rows: readonly FlowerIslandRow[] | undefined) => { islandRows = rows; });
+  const childDetail = subagentDetail({ summary: child, current: {
+    thread_id: child.thread_id, view_version: 3, activity: 'active', turn_id: 'child-turn', run_id: 'child-run',
+    run_progress: { phase: 'streaming' },
+    items: [{ kind: 'assistant', id: 'child-work', turn_id: 'child-turn', run_id: 'child-run', ordinal: 1, text: 'Child work', live: true }],
+  } });
+  const loadSubagentDetail = vi.fn(async () => childDetail);
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), disableLiveStream: true, listThreads: async () => [parent, peer],
+    loadThread: async () => liveBootstrap(parent), loadSubagentDetail, loadTaskFiles: vi.fn(),
+  }, { focusThreadRequest: { request_id: 'island-roots', thread_id: parentID }, onIslandRows });
+  runtime.style.height = '800px';
+
+  await waitFor(() => Boolean(islandRows?.some(row => row.id === parentID)) && Boolean(runtime.querySelector('.flower-status-subagents [data-flower-subagent-row]')));
+  const childRow = runtime.querySelector<HTMLButtonElement>('.flower-status-subagents [data-flower-subagent-row]')!;
+  await userEvent.click(page.elementLocator(childRow));
+  await waitFor(() => loadSubagentDetail.mock.calls.length === 1
+    && document.querySelector('.flower-subagent-detail-transcript')?.textContent?.includes('Child work') === true);
+  await flush();
+
+  expect(islandRows?.map(row => row.id)).toEqual(expect.arrayContaining([parentID, peer.thread_id]));
+  expect(islandRows?.map(row => row.id)).not.toContain(child.thread_id);
+  expect(countIslandRows(islandRows)).toMatchObject({ running: 1, waiting: 0, unread: 0 });
 });
 
 it('shows cross-page highlights before expanding a large directory and deduplicates the next page', async () => {

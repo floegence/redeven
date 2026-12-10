@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower Activity companion and contextual Ask Flower placement
 tags: [ui, flower, activity, companion, read-state, floret]
 lifecycle: contract
-reviewed_at: "2026-12-08"
+reviewed_at: "2026-12-10"
 ---
 # Summary
 
@@ -20,7 +20,7 @@ Floe anchors island in shell overlay, not body. Activity/Workbench disclose down
 
 Use a 24px anchor with an optional single-line dismissible actionable notice. Disclosure reaches edge; titlebar margins still dismiss/activate controls. Collapse restores dragging. Keep island/content/waiting indicators dark in both themes. Back restores list/filter/scroll/focus; Collapse dismisses. Size fresh draft to editor, wrap files/refs with independent preview/retry/remove. Gate actions by capability; skip reveal for reduced motion.
 
-Valid [CPU/network samples](../architecture/runtime-system-monitoring.md#sampling-and-presentation) can precede [viewer baseline](flower-live-timeline.md#baseline-and-windows). Verified counts take priority: each thread counts once, running as In progress, reply/approval as Needs input, remaining activity newer than receipt as Unread. Queue alone isn't running. Align filters; dot only on Unread. With neither counts nor sample show actionable glyph. Same-owner reconnect retains verified rows, baseline announces no transitions; owner/access loss clears.
+Valid [CPU/network samples](../architecture/runtime-system-monitoring.md#sampling-and-presentation) can precede [viewer baseline](flower-live-timeline.md#baseline-and-windows). Verified island rows contain root conversations only: each root counts once; child SubAgent threads stay in their parent status card and never create separate counts, preview/list rows or notices. Running maps to In progress, reply/approval to Needs input, remaining activity newer than receipt to Unread. Queue alone isn't running. Align filters; dot only on Unread. With neither counts nor sample show actionable glyph. Same-owner reconnect retains verified rows, baseline announces no transitions; owner/access loss clears.
 
 Notice ends with status; next run retracts old outcome. Hover/click/Down previews reply/approval, then running in list order, otherwise unread or View all. Show four rows plus partial fifth, all reachable. Full list starts at top; brief pointer exit keeps preview. Sort by canonical activity revision/ID, not pin/read changes. Search via button/command binding. No terminal-footer/mobile header entry.
 
