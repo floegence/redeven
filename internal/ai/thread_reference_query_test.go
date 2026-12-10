@@ -3,6 +3,8 @@ package ai
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +110,60 @@ func TestThreadReferenceAdmissionAndFrozenReplay(t *testing.T) {
 	denied.NamespacePublicID = "other_namespace"
 	if err := svc.authorizeThreadReferences(t.Context(), &denied, threadReferenceAction(flowerThreadReferenceRuntimeID(meta.EndpointID), target.ThreadID)); err == nil {
 		t.Fatal("foreign namespace reference accepted")
+	}
+}
+
+func TestAskFlowerNewTurnSendsPassageAndSourceThreadToProvider(t *testing.T) {
+	const question = "Explain the selected harbor marker."
+	const passage = "Read the harbor marker."
+	userMessage := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var request struct {
+			Input []struct {
+				Role    string
+				Content []struct{ Text string }
+			}
+		}
+		if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
+			t.Error(err)
+		}
+		for _, message := range request.Input {
+			for _, part := range message.Content {
+				if message.Role == "user" && strings.HasPrefix(part.Text, question) {
+					select {
+					case userMessage <- part.Text:
+					default:
+					}
+				}
+			}
+		}
+		slowOpenAIMock{}.handle(w, req)
+	}))
+	t.Cleanup(server.Close)
+	svc := openRealtimeTestService(t, t.TempDir(), server.URL)
+	t.Cleanup(func() { _ = svc.Close() })
+	meta := testSendTurnMeta()
+	meta.EndpointID = "env_local"
+	source, err := svc.CreateThread(t.Context(), meta, "Harbor survey", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := threadReferenceAction("env:local-environment", source.ThreadID)
+	action.Context[0].Thread.Title = source.Title
+	action.Context = append([]ContextActionContextItem{{Kind: contextActionKindText, Title: "Quoted passage", Content: passage}}, action.Context...)
+	receipt, err := svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{Create: &CreateThreadRequest{ClientRequestID: "ask-about-passage", Title: "Follow-up"}, Input: RunInput{Text: question, ContextAction: action}})
+	if err != nil || receipt.ThreadID == "" || receipt.ThreadID == source.ThreadID {
+		t.Fatalf("new conversation receipt: %+v, error: %v", receipt, err)
+	}
+	select {
+	case text := <-userMessage:
+		for _, fact := range []string{passage, `"label":"Harbor survey"`, `"referenced_thread_id":"` + source.ThreadID + `"`} {
+			if !strings.Contains(text, fact) {
+				t.Errorf("missing %q in provider user message: %s", fact, text)
+			}
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("provider did not receive the new conversation question")
 	}
 }
 

@@ -795,7 +795,7 @@ export function createFlowerSideConversations(options: {
       <Show when={launch?.()}>{ask => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
         const origin = entry(); setMenu(undefined);
         if (!current(origin.place)) return;
-        ask()({context: origin.text ? {kind:'text_snapshot', content:origin.text, title:copy().threadList.quotedText} : undefined,
+        ask()({context: origin.text ? [{kind:'text_snapshot', content:origin.text, title:copy().threadList.quotedText}] : [],
           title:copy().threadList.askInNew, x:origin.x, y:origin.y});
       }}><ExternalLink class="h-3.5 w-3.5"/>{copy().threadList.askInNew}</button>}</Show>
       <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={entry().place.child ? quoteLocked() : editLocked()} onClick={() => {

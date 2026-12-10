@@ -53,7 +53,7 @@ it('offers only destination-specific Ask actions inside the conversation', async
     expect(document.activeElement).toBe(link);
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
     await page.getByRole('menuitem', {name: labels.threadList.askInNew}).click();
-    expect(ask.mock.lastCall?.[0].context.thread.thread_id).toBe(parent.thread_id);
+    expect(ask.mock.lastCall?.[0].context).toMatchObject([{ kind: 'thread_reference', thread: { thread_id: parent.thread_id } }]);
   }
   const cell = await page.getByText('North pier', {exact: true}).findElement();
   await userEvent.click(cell, {button: 'right'});
@@ -74,7 +74,7 @@ it('offers only destination-specific Ask actions inside the conversation', async
   await expect.element(page.getByRole('menuitem', { name: labels.threadList.askInNew })).toBeVisible();
   expect(page.getByRole('menuitem', { name: labels.threadList.quoteHere }).query()).toBeNull();
   await page.getByRole('menuitem', { name: labels.threadList.askInNew }).click();
-  expect(ask.mock.lastCall?.[0].context).toMatchObject({ kind: 'thread_reference', thread: { thread_id: parent.thread_id } });
+  expect(ask.mock.lastCall?.[0].context).toMatchObject([{ kind: 'thread_reference', thread: { thread_id: parent.thread_id } }]);
   openBackground();
   await page.getByRole('menuitem', { name: labels.threadList.askInSide }).click();
   await expect.element(page.elementLocator(root.querySelector('.flower-side-compose textarea')!)).toBeVisible();
@@ -83,7 +83,7 @@ it('offers only destination-specific Ask actions inside the conversation', async
   const privateTranscript = root.querySelector<HTMLElement>('.flower-side-transcript')!;
   await userEvent.click(privateTranscript, {button: 'right'});
   await page.getByRole('menuitem', {name: labels.threadList.askInNew}).click();
-  expect(ask.mock.lastCall?.[0].context).toBeUndefined();
+  expect(ask.mock.lastCall?.[0].context).toEqual([]);
   await userEvent.click(privateTranscript, {button: 'right'});
   await page.getByRole('menuitem', {name: labels.threadList.askInSide}).click();
   expect(document.activeElement).toBe(root.querySelector('.flower-side-compose textarea'));
@@ -93,7 +93,7 @@ it('offers only destination-specific Ask actions inside the conversation', async
   const otherRow = root.querySelector(`[data-thread-id="${other.thread_id}"]`)!;
   await userEvent.click(otherRow.querySelector('button')!, { button: 'right' });
   await page.getByRole('menuitem', { name: labels.threadList.askInNew }).click();
-  expect(ask.mock.lastCall?.[0].context).toMatchObject({ kind: 'thread_reference', thread: { thread_id: other.thread_id, title: other.title } });
+  expect(ask.mock.lastCall?.[0].context).toMatchObject([{ kind: 'thread_reference', thread: { thread_id: other.thread_id, title: other.title } }]);
   expect(root.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id')).toBe(parent.thread_id);
   const range = document.createRange(); range.selectNodeContents(body);
   const selection = document.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
@@ -102,7 +102,10 @@ it('offers only destination-specific Ask actions inside the conversation', async
     await expect.element(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
   }
   await page.getByRole('menuitem', { name: labels.threadList.askInNew }).click();
-  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ context: { kind: 'text_snapshot', content: 'Read the harbor marker.', title: labels.threadList.quotedText }, title: labels.threadList.askInNew }));
+  expect(ask.mock.lastCall?.[0].context).toEqual([
+    { kind: 'text_snapshot', content: 'Read the harbor marker.', title: labels.threadList.quotedText },
+    { kind: 'thread_reference', thread: expect.objectContaining({ thread_id: parent.thread_id, title: parent.title }) },
+  ]);
   expect(prepare).not.toHaveBeenCalled();
   expect(side.start).not.toHaveBeenCalled();
 });
@@ -326,7 +329,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   select(paragraphs[0]!,paragraphs[1]!);
   expect(menuItem(labels.threadList.askInSide)).toBeDefined();
   await userEvent.click(menuItem(labels.threadList.askInNew)!);
-  expect(ask.mock.calls).toEqual([[{context:{kind:'text_snapshot',content:'First paragraph.\n\nSecond paragraph.', title:labels.threadList.quotedText},title:labels.threadList.askInNew,x:60,y:90}]]);
+  expect(ask.mock.calls).toEqual([[{context:[{kind:'text_snapshot',content:'First paragraph.\n\nSecond paragraph.', title:labels.threadList.quotedText}],title:labels.threadList.askInNew,x:60,y:90}]]);
   for (const comment of ['Keep one.', '  Keep two.\n']) {
     select(paragraphs[0]!,paragraphs[0]!);
     await userEvent.click(menuItem(labels.threadList.quoteHere)!);

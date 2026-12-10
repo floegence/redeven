@@ -4,7 +4,7 @@ import { ContextMenuActions, type ContextMenuRequest, type ContextMenuEditingLab
 import { FlowerContextMenuIcon } from './icons/FlowerSoftAuraIcon';
 
 type TranscriptContext = Extract<import('./contextActionWire').ContextActionContextItem, { kind: 'text_snapshot' | 'thread_reference' }>;
-type SelectionLauncher = (request: { context?: TranscriptContext; title: string; x: number; y: number }) => void;
+type SelectionLauncher = (request: { context: readonly TranscriptContext[]; title: string; x: number; y: number }) => void;
 const TranscriptLauncher = createContext<() => SelectionLauncher | undefined>();
 export const useTranscriptLauncher = () => useContext(TranscriptLauncher);
 const EditingLabels = createContext<() => ContextMenuEditingLabels>();

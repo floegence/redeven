@@ -5543,12 +5543,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     status: item.status, working_dir: item.working_dir, created_at_ms: item.created_at_ms,
     updated_at_ms: item.updated_at_ms, captured_at_ms: Date.now(),
   });
-  const askAboutThread = (item: ThreadReferenceSource, x: number, y: number) => {
+  const captureAskThread = (item: ThreadReferenceSource | null | undefined) => item && !item.summary_unavailable
+    ? parseThreadReferenceSnapshot(captureThreadReference(item)) : null;
+  const askAboutThread = (thread: ThreadReferenceSnapshot | null, x: number, y: number, passage?: string) => {
     const launch = canAskAboutThread();
-    if (!launch || item.summary_unavailable) return;
-    const thread = parseThreadReferenceSnapshot(captureThreadReference(item));
-    if (!thread) return;
-    launch({ context: { kind: 'thread_reference', thread }, title: copy().threadList.askInNew, x, y });
+    if (!launch || !thread || thread.runtime_id !== props.adapter.runtime.runtime_id) return;
+    const reference = { kind: 'thread_reference' as const, thread };
+    launch({ context: passage ? [{ kind: 'text_snapshot', content: passage, title: copy().threadList.quotedText }, reference] : [reference],
+      title: copy().threadList.askInNew, x, y });
   };
   const [quoteDraft, setQuoteDraft] = createSignal<{ threadID: string; text: string; comment: string; localID?: string }>();
   const quoteView = createMemo(() => {
@@ -5564,7 +5566,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     restore: HTMLElement;
     selection: string;
     passage: boolean;
-    threadOrigin?: ThreadReferenceSource;
+    threadOrigin: ThreadReferenceSnapshot | null;
     link?: TranscriptLink;
     hasSelection: boolean;
     sourceID: string;
@@ -5611,9 +5613,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       hasSelection: !!selection && !selection.isCollapsed,
       selection: text,
       passage,
-      threadOrigin: !passage
-        && !props.embeddedConversation && !pendingThreadSelection() && !selectedThreadDetailPending()
-        ? selectedThreadSummary() : undefined,
+      threadOrigin: !props.embeddedConversation && !pendingThreadSelection() && !selectedThreadDetailPending()
+        ? captureAskThread(selectedThreadSummary() ?? selectedThread()) : null,
       sourceID: passage ? messageRow?.dataset.flowerMessageId || '' : '',
       readSource: passage && messageRow ? sideSource.get(messageRow)?.() : undefined,
       messageText: messageRow && viewport.contains(messageRow) ? transcriptMessageCopy.get(messageRow)?.() ?? '' : '',
@@ -16913,7 +16914,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           navigationVisible={!navigationOverlay() || threadDrawerOpen()}
           onNewInDirectory={startComposeInDirectory}
           onDirectoryMenuAction={(action, path, restore) => void handleDirectoryMenuAction(action, { source: 'directory_group', path }, true, restore)}
-          onAskInNew={canAskAboutThread() ? askAboutThread : undefined}
+          onAskInNew={canAskAboutThread() ? (item, x, y) => askAboutThread(captureAskThread(item), x, y) : undefined}
           referenceDisabledReason={threadReferenceDisabledReason()}
           canFork={!!forkAction()}
           canRename={!!props.adapter.renameThread}
@@ -17117,16 +17118,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             onClose={closeTranscriptMenu}
           >
             <Show when={menu().link}>{link => <TranscriptLinkActions link={link()} copyPathLabel={copy().threadList.copyWorkingDirectory} close={() => closeTranscriptMenu()} onError={error => notifyThreadActionError(getErrorMessage(error))}/>}</Show>
+            <Show when={menu().passage}>
+              <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={quoteUnavailable()} onClick={() => {
+                const origin = menu();
+                if (!origin.target || origin.target.thread_id !== selectedThreadID() || quoteUnavailable()) return;
+                setTranscriptMenu(null); setQuoteDraft({ threadID: origin.target.thread_id, text: origin.selection, comment: '' });
+              }}><Pencil class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.quoteHere}</button>
+            </Show>
             <Show when={menu().threadOrigin}>{item => <>
-              <Show when={canAskAboutThread() && !item().summary_unavailable}>
+              <Show when={canAskAboutThread()}>
                 <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
                   const origin = menu(); const source = item(); setTranscriptMenu(null);
-                  if (source.thread_id !== selectedThreadID()) return;
-                  if (origin.hasSelection) selectionLauncher?.()?.({ title: copy().threadList.askInNew, x: origin.x, y: origin.y });
-                  else askAboutThread(source, origin.x, origin.y);
+                  if (source.thread_id !== selectedThreadID() || pendingThreadSelection()) return;
+                  if (origin.hasSelection && !origin.passage) selectionLauncher?.()?.({ context: [], title: copy().threadList.askInNew, x: origin.x, y: origin.y });
+                  else askAboutThread(source, origin.x, origin.y, origin.selection);
                 }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.askInNew}</button>
               </Show>
-              <Show when={sideCanCreate()}>
+              <Show when={!menu().passage && sideCanCreate()}>
                 <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
                   const origin = menu(); setTranscriptMenu(null);
                   if (origin.target?.thread_id === sideParent() && sideCanCreate()) sideChats.openDraft(undefined, origin.restore);
@@ -17134,15 +17142,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               </Show>
             </>}</Show>
             <Show when={menu().passage}>
-              <button type="button" role="menuitem" class="flower-thread-menu-item" disabled={quoteUnavailable()} onClick={() => {
-                const origin = menu();
-                if (!origin.target || origin.target.thread_id !== selectedThreadID() || quoteUnavailable()) return;
-                setTranscriptMenu(null); setQuoteDraft({ threadID: origin.target.thread_id, text: origin.selection, comment: '' });
-              }}><Pencil class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.quoteHere}</button>
-              <Show when={selectionLauncher?.()}>{launch => <button type="button" role="menuitem" class="flower-thread-menu-item" onClick={() => {
-                const origin = menu(); setTranscriptMenu(null);
-                if (origin.target?.thread_id === selectedThreadID()) launch()({ context: { kind: 'text_snapshot', content: origin.selection, title: copy().threadList.quotedText }, title: copy().threadList.askInNew, x: origin.x, y: origin.y });
-              }}><ExternalLink class="h-3.5 w-3.5" aria-hidden="true" />{copy().threadList.askInNew}</button>}</Show>
               <Show when={sideCanCreate() && !!menu().sourceID && menu().readSource}>{read => {
                 const controller = new AbortController(); onCleanup(() => controller.abort());
                 const [loading,setLoading] = createSignal(false);

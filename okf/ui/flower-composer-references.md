@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower references, origin context and canonical admission
 tags: [ui, flower, composer, references, floret]
 lifecycle: contract
-reviewed_at: "2026-12-08"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Search actual cwd; private scratch uses bounded file list, unplaced new draft se
 
 ## Origin page
 
-Right-click and keyboard menus cover the active transcript, including table cells, links, message edges and background. Keep eligible New and Side Ask actions alongside the target's copy, link and quote actions. Without a selection, ordinary New Ask references the open thread. An ineligible selection opens an empty draft. Private New Ask carries only an explicitly selected eligible passage. Side Ask in a private panel focuses its composer or adds a local quote with a comment. Opening any of these destinations leaves Send to the user.
+Right-click and keyboard menus cover the active transcript, including table cells, links, message edges and background. Keep eligible New and Side Ask actions alongside the target's copy, link and quote actions. In an ordinary transcript, New Ask opens a draft with the selected passage and its source thread as independently removable references. The thread reference carries the source ID and captured title. Without a selection, the draft contains just the thread reference. An ineligible selection opens an empty draft. Private New Ask carries only an explicitly selected eligible passage. Side Ask in a private panel focuses its composer or adds a local quote with a comment. Opening any of these destinations leaves Send to the user.
 
 Private and parent composers use the same draft coordinator and transfer the submitted text revision and references to the send operation. The editor accepts the next draft while a receipt is pending. A private first receipt carries this draft into the admitted child. An uncertain send keeps its exact payload and has its own retry action. A definitive rejection restores input only into an empty editor. Each conversation owns its files and scroll.
 

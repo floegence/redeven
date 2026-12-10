@@ -120,6 +120,28 @@ describe('FlowerTurnLauncherPanel', () => {
     expect(onSubmit.mock.calls[0]?.[0].intent.context_action).toBeUndefined();
   });
 
+  it.each([undefined, 'Quoted passage', 'Harbor survey'])('submits the visible passage and source references after removing %s', async removed => {
+    const passage = { kind: 'text_snapshot' as const, title: 'Quoted passage', content: 'Read the harbor marker.' };
+    const source = { kind: 'thread_reference' as const, thread: {
+      runtime_id: 'env:local-environment', thread_id: 'harbor', title: 'Harbor survey', status: 'idle', working_dir: '',
+      created_at_ms: 1, updated_at_ms: 2, captured_at_ms: 3,
+    } };
+    const context = [passage, source];
+    const { onSubmit } = renderPanel({ intent: { ...intent, source_surface: 'flower_composer', context_items: context, context_action: {
+      schema_version: 2, action_id: 'assistant.ask.flower', provider: 'flower', target: { target_id: 'current', locality: 'auto' },
+      source: { surface: 'flower_composer' }, context, presentation: { label: 'Ask Flower', priority: 100 },
+    } } });
+    const removeButton = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="Remove reference ${label}"]`);
+    expect(removeButton(passage.title)).not.toBeNull();
+    expect(removeButton(source.thread.title)).not.toBeNull();
+    if (removed) removeButton(removed)!.click();
+    expect(onSubmit).not.toHaveBeenCalled();
+    host.querySelector<HTMLButtonElement>('[data-testid="flower-turn-launcher-inline-send"]')!.click();
+    await flushAsync();
+    const remaining = context.filter(item => (item.kind === 'thread_reference' ? item.thread.title : item.title) !== removed);
+    expect(onSubmit.mock.calls[0]?.[0].intent).toMatchObject({ context_items: remaining, context_action: { context: remaining } });
+  });
+
   it('removes consolidated attachment snapshots along with their live file reference', async () => {
     const file = new File(['package main'], 'main.go');
     const other = new File(['diagram'], 'diagram.png');

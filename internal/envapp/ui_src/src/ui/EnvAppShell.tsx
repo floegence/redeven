@@ -6058,8 +6058,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   return (
     <GlobalFlowerContextMenu pageAskEnabled={flowerProductPlacement() !== 'full_page'} disabled={flowerTurnLauncherLocked()} enabled={canUseFlower() && hasRWXPermissions(env())} label={i18n.t('flowerTurnLauncher.windowTitle')}
-      askSelection={({ context, title, x, y }) => {
-        const context_items = context ? [context] : [];
+      askSelection={({ context: context_items, title, x, y }) => {
         openFlowerTurnLauncher({ id: createClientId(), source_surface: 'flower_composer', window_title: title, context_items,
           context_action: buildAskFlowerContextAction({ source: 'flower_composer', context_items, executionContext: flowerTurnExecutionContext() }) }, { x, y });
         bindScreenshotSource(undefined);
