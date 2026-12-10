@@ -242,6 +242,8 @@ run_step "checking Desktop plugin opening smoke syntax" node --check scripts/smo
 run_step "checking Desktop plugin startup smoke syntax" node --check scripts/smoke_desktop_plugin_startup.mjs
 run_step "checking Gateway protocol contract" ./scripts/check_gateway_protocol_contract.sh
 run_step "checking Floret dependency boundary" ./scripts/check_floret_dependency_boundary.sh
+run_step "testing SubAgent execution-authority continuity" env GOWORK=off go test ./internal/ai -run '^(TestSubagentInputOperationFreezesCompletePersonalAuthority|TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority)$' -count=1 -timeout=30s
+run_step "testing execution-authority conflict rejection" env GOWORK=off go test ./internal/ai/threadstore -run '^TestExecutionAuthority(IsStableAndScopedToRequestOrTurn|RejectsMissingOrInvalidPermission)$' -count=1 -timeout=30s
 run_step "qualifying Flower history and thread isolation" ./scripts/check_flower_history_local.sh
 run_step "checking model search review contracts" python3 scripts/model-catalog/test_generate.py
 run_step "checking generated Agent model catalog" python3 scripts/model-catalog/generate.py --check
