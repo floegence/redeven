@@ -83,7 +83,7 @@ export type FlowerActivityDisclosureMotionOptions = Readonly<{
 
 const OPEN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const CLOSE_EASING = 'ease-in-out';
-const CLOSED_TRANSFORM = 'translateY(-2px)';
+const CLOSED_TRANSFORM = 'translateY(0px)';
 const OPEN_TRANSFORM = 'translateY(0px)';
 
 function browserMotionPlatform(): FlowerActivityDisclosureMotionPlatform {

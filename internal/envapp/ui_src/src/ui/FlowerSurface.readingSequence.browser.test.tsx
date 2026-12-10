@@ -1,7 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
 import { expect, it, vi } from 'vitest';
-import { cdp, page, userEvent } from 'vitest/browser';
+import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { createFlowerReadingDocument, readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { readingActivityGroups, readingProcessGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
 import type { FlowerRuntimeCurrentItem } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
@@ -72,31 +72,53 @@ it.each([390, 1200])('keeps approval-separated activity in one turn disclosure a
   expect(document.activeElement).toBe(header);
 });
 
-it.each([390, 1200])('separates the folded turn from the current tool at %i px', async width => {
-  await page.viewport(width, 820);
-  const target = 'https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/agent-to-agent';
-  const activeTool = { name: 'web_search', renderer: 'web_search', operation: 'open_page', status: 'running', target_url: target };
-  const group = { ...sequence('start', 26), sequence_previews: [{ ...activeTool, item_id: 'fetch' }] };
-  const members = [...Array.from({ length: 25 }, (_, index) => tool(index ? `call-${index}` : 'start')), { ...tool('fetch'), tool: activeTool }];
-  const { root, turnButton, publish } = await openTurn(new Map([['turn', [group]], ['start', members]]), () => ({ ...process, tool_count: 26 }), false);
-  const preview = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview');
-  await expect.poll(() => preview()?.innerText).toContain(target);
-  const header = turnButton();
-  expect(header.innerText).toContain('26 tool calls');
-  expect(header.innerText).not.toContain(target);
-  expect(preview()!.closest('button')).toBeNull();
-  expect(preview()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
-  expect(preview()!.getBoundingClientRect().right).toBeLessThanOrEqual(root.getBoundingClientRect().right + 1);
-  await userEvent.click(preview()!);
-  expect(header.getAttribute('aria-expanded')).toBe('false');
-  await publish([running('Inspect fresh draft')]);
-  expect(preview()!.innerText).toContain('Inspect fresh draft');
-  expect(header.innerText).not.toContain('Inspect fresh draft');
-  header.focus();
-  await userEvent.keyboard('{Enter}');
-  await expect.poll(() => root.querySelector('[data-flower-activity-item-id="fetch"]')?.checkVisibility()).toBe(true);
-  expect(preview()).toBeNull();
-  expect(document.activeElement).toBe(header);
+it.each([
+  { width: 390, touch: false },
+  { width: 1200, touch: false },
+  { width: 390, touch: true },
+  { width: 1200, touch: true },
+])('separates the folded turn from the current tool at $width px (touch: $touch)', async ({ width, touch }) => {
+  const touchCommands = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+  await touchCommands.emulateTouchInput(touch);
+  try {
+    await page.viewport(width, 820);
+    const target = 'https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/agent-to-agent';
+    const activeTool = { name: 'web_search', renderer: 'web_search', operation: 'open_page', status: 'running', target_url: target };
+    const group = { ...sequence('start', 26), sequence_previews: [{ ...activeTool, item_id: 'fetch' }] };
+    const members = [...Array.from({ length: 25 }, (_, index) => tool(index ? `call-${index}` : 'start')), { ...tool('fetch'), tool: activeTool }];
+    const { root, turnButton, publish } = await openTurn(new Map([['turn', [group]], ['start', members]]), () => ({ ...process, tool_count: 26 }), false);
+    const preview = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview');
+    await expect.poll(() => preview()?.innerText).toContain(target);
+    const header = turnButton();
+    const summary = header.closest<HTMLElement>('.flower-turn-summary')!;
+    expect(header.innerText).toContain('26 tool calls');
+    expect(header.innerText).not.toContain(target);
+    expect(preview()!.closest('button')).toBeNull();
+    const summaryGap = (row: HTMLElement) => row.getBoundingClientRect().top - summary.getBoundingClientRect().bottom;
+    const foldedPreviewGap = summaryGap(preview()!);
+    expect(foldedPreviewGap).toBe(12);
+    expect(preview()!.getBoundingClientRect().right).toBeLessThanOrEqual(root.getBoundingClientRect().right + 1);
+    await userEvent.click(preview()!);
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    await publish([running('Inspect fresh draft')]);
+    expect(preview()!.innerText).toContain('Inspect fresh draft');
+    expect(header.innerText).not.toContain('Inspect fresh draft');
+    expect(summaryGap(preview()!)).toBe(foldedPreviewGap);
+    header.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => root.querySelector('[data-flower-activity-item-id="fetch"]')?.checkVisibility()).toBe(true);
+    await expect.poll(() => root.querySelector('[data-flower-activity-item-id="start"]')?.checkVisibility()).toBe(true);
+    const firstActivity = root.querySelector<HTMLElement>('[data-flower-activity-item-id="start"]')!;
+    const processBody = root.ownerDocument.getElementById(header.getAttribute('aria-controls')!)!.querySelector<HTMLElement>('.flower-reading-process-body')!;
+    const firstActivityBlock = processBody.firstElementChild as HTMLElement;
+    expect(summaryGap(firstActivityBlock)).toBe(foldedPreviewGap);
+    expect(summaryGap(firstActivity)).toBe(foldedPreviewGap);
+    expect(preview()).toBeNull();
+    expect(document.activeElement).toBe(header);
+    expect(header.getBoundingClientRect().height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+  } finally {
+    await touchCommands.emulateTouchInput(false);
+  }
 });
 
 it('counts ten live searches beside a goal and transfers their identities through publication', async () => {

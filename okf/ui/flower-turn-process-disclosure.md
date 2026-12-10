@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-07"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ Position anchors within real content extent, retaining preceding rows near the e
 
 An automatically opened process with no work to inspect takes no space during a direct reply. The composer conveys generation status. Real work, waiting actions, failures and manual disclosure choices remain visible. Use a quiet 13 px label and a small chevron without a horizontal rule. The target is at least 32 px high on desktop and 44 px for coarse pointers.
 
-Keep the question and live answer in place as a direct reply becomes final, including while the final reading page is in flight. While following the tail, completion must not move the text down or leave a large blank area below it. For mixed work, keep the header edge, paragraph position and tool gap within 1 CSS px on every painted publication frame. Replacing one search with concurrent fetches preserves spacing. Show recorded tool labels/descriptions and cancellation reason for that run, identifying missing sources. Goal review shows recorded disposition before fetching goal text and evidence on expansion.
+Keep the question and live answer in place as a direct reply becomes final, including while the final reading page is in flight. While following the tail, completion must not move the text down or leave a large blank area below it. For mixed work, keep the header edge, paragraph position and tool gap within 1 CSS px on every painted publication frame. Replacing one search with concurrent fetches preserves spacing. A folded turn's current activity preview and its expanded first activity row each keep the same group gap below the turn header. Show recorded tool labels/descriptions and cancellation reason for that run, identifying missing sources. Goal review shows recorded disposition before fetching goal text and evidence on expansion.
 
 Latest follows new process pages only for the current turn/run. Paused readers retain their page. Manually opening historical work starts at the first page. Upward scroll or text selection pauses following. Use the published inset for live reasoning. A trailing folded group shows current thought in its heading, expanded beside its calls. Stop resolves and submits one frozen authorized execution, retiring the click on target change.
 

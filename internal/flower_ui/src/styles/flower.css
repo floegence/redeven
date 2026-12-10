@@ -12855,6 +12855,8 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-reading-timeline > [data-flower-reading-node][hidden] { display: none; }
 .flower-reading-pending { display: block; padding-block: 0.25rem; color: var(--muted-foreground); font-size: 0.8125rem; }
 .flower-reading-process-body, .flower-reading-sequence-content { display: flow-root; }
+.flower-reading-timeline .flower-reading-process-body { padding-block-start: var(--flower-transcript-row-gap); }
+.flower-reading-process-body > :is([data-flower-reading-node], [data-flower-reading-draft]):first-child { margin-block-start: 0; }
 .flower-reading-process-body > [data-flower-reading-node] { display: flow-root; }
 .flower-turn-timeline, .flower-turn-row { min-width: 0; }
 /* Measured section shells own offscreen geometry; rows never use estimates. */
@@ -12895,6 +12897,7 @@ button.flower-attachment-preview-trigger:disabled {
   font-size: 0.8125rem;
   line-height: 1.125rem;
 }
+.flower-reading-timeline .flower-turn-activity-preview { margin-block-start: var(--flower-transcript-row-gap); }
 .flower-turn-summary-label { padding-right: 1.25rem; }
 .flower-turn-header-label { display: flex; align-items: center; min-width: 0; overflow: hidden; }
 .flower-turn-header-text { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
