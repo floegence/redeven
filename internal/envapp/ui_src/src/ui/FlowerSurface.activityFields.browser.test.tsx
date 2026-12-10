@@ -4,8 +4,9 @@ import { page } from 'vitest/browser';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { adapter, disposeRenderedSurface, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, disposeRenderedSurface, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import { readingRoot, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 let warningSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -18,6 +19,98 @@ afterEach(() => {
 });
 
 describe('field-backed activity in the product surface', () => {
+  it.each([['published', true], ['published', false], ['current', true], ['current', false]] as const)(
+    'keeps %s computer details stable until the read settles (result saved: %s)', async (source, saved) => {
+    await page.viewport(1280, 900);
+    const seed = thread({ thread_id: 'computer-details', messages: [] });
+    const callID = 'tool:turn:computer';
+    const itemID = source === 'published' ? callID : 'computer';
+    const identity = { thread_id: seed.thread_id, item_id: callID, turn_id: 'turn', run_id: 'run' };
+    const structure = deferred<void>();
+    const payload = deferred<void>();
+    const result = deferred<void>();
+    const fields = [{ path: '/payload/rows_provided', kind: 'scalar' as const, value: saved },
+      { path: '/payload/rows', kind: 'array' as const, count: Number(saved) }];
+    const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, items: [{ id: callID,
+      turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
+      activity: { item_id: itemID, tool_id: 'computer-call', tool_name: 'computer_exec', kind: 'tool', status: 'success', severity: 'normal' },
+      activity_summary: { version: 'v1', label: 'Inspect animation', renderer: 'computer', fields },
+    }] };
+    const history = source === 'current' ? { loadHistory: async () => ({ current, thread: applyFlowerRuntimeCurrentView(seed, current) }) }
+      : publishedTranscript(seed, [{ key: { kind: 'item', id: callID }, revision: 1, created_at: '2026-11-29T00:00:00Z',
+        turn_id: 'turn', run_id: 'run', tool: { name: 'computer_exec', status: 'success', renderer: 'computer', description: 'Inspect animation' } }], 0);
+    const loadActivityStructure: NonNullable<FlowerSurfaceAdapter['loadActivityStructure']> = async () => {
+      await structure.promise;
+      return { ...identity, version: 'v1', field: { path: '/payload', kind: 'object', count: fields.length }, children: fields, next: fields.length, has_more: false };
+    };
+    const loadActivityValue = vi.fn<NonNullable<FlowerSurfaceAdapter['loadActivityValue']>>(async (_thread, request) => {
+      if (request.path === '/payload') {
+        await payload.promise;
+        return { ...identity, path: request.path, value: { rows_provided: saved } };
+      }
+      expect(request.path).toBe('/payload/rows/0');
+      await result.promise;
+      const title = 'completed_reads';
+      return { ...identity, path: request.path, value: { format: 'text' }, text_fields: [
+        { path: `${request.path}/title`, kind: 'string', bytes: title.length, inline_text: title },
+      ] };
+    });
+    const surface = renderSurfaceWithAdapterProps({ ...adapter(true), ...history, listThreads: async () => [seed], loadActivityStructure, loadActivityValue },
+      { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id }, layout: true });
+    const row = () => surface.querySelector<HTMLElement>(`[data-flower-activity-item-id="${itemID}"]`)!;
+    await vi.waitFor(() => expect(row()).toBeTruthy());
+    const toggle = row().querySelector<HTMLButtonElement>('[data-flower-disclosure-trigger]')!;
+    toggle.click();
+    const details = () => row().querySelector<HTMLElement>('.flower-activity-inline-details-content')!;
+    const unavailable = DEFAULT_FLOWER_SURFACE_COPY.chat.toolActivity.detailsUnavailable;
+    const frames: { placeholder: boolean; unavailable: boolean; result: boolean; height: number }[] = [];
+    let frame = 0;
+    const sample = () => {
+      const panel = details();
+      frames.push({ placeholder: !!panel.querySelector('.flower-activity-detail-placeholder')?.checkVisibility(),
+        unavailable: panel.innerText.includes(unavailable), result: panel.innerText.includes('completed_reads'), height: panel.getBoundingClientRect().height });
+      frame = requestAnimationFrame(sample);
+    };
+    const pendingHeight = () => {
+      expect(details().innerText).not.toContain(unavailable);
+      const placeholder = details().querySelector<HTMLElement>('.flower-activity-detail-placeholder');
+      expect(placeholder?.checkVisibility()).toBe(true);
+      return placeholder!.getBoundingClientRect().height;
+    };
+    try {
+      await vi.waitFor(() => expect(row().dataset.state).toBe('open'));
+      const initialHeight = pendingHeight();
+      expect(initialHeight).toBeGreaterThan(0);
+      sample();
+      structure.resolve();
+      await vi.waitFor(() => expect(loadActivityValue.mock.calls.map(([, request]) => request.path)).toContain('/payload'));
+      expect(pendingHeight()).toBe(initialHeight);
+      payload.resolve();
+      if (saved) {
+        await vi.waitFor(() => expect(loadActivityValue.mock.calls.map(([, request]) => request.path)).toContain('/payload/rows/0'));
+        expect(pendingHeight()).toBe(initialHeight);
+        result.resolve();
+        await vi.waitFor(() => expect(details().innerText).toContain('completed_reads'));
+        expect(details().innerText).not.toContain(unavailable);
+      } else {
+        await vi.waitFor(() => expect(details().innerText).toContain(unavailable));
+        expect(loadActivityValue).toHaveBeenCalledTimes(1);
+      }
+      expect(details().querySelector('.flower-activity-detail-placeholder')).toBeNull();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(frames.length).toBeGreaterThan(1);
+      expect(frames.filter(view => !view.placeholder && !view.result && !view.unavailable)).toEqual([]);
+      if (saved) {
+        expect(frames.some(view => view.unavailable)).toBe(false);
+        expect(frames.filter(view => view.height < frames[0].height)).toEqual([]);
+      }
+    } finally {
+      cancelAnimationFrame(frame);
+      structure.resolve(); payload.resolve(); result.resolve();
+      disposeRenderedSurface(surface);
+    }
+  });
+
   it.each([320, 1280])('shows the weather invocation headings after opening the tool group at %ipx', async width => {
     await page.viewport(width, 850);
     const seed = thread({ thread_id: 'weather', messages: [] });

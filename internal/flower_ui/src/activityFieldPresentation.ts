@@ -21,6 +21,7 @@ export function createActivityFieldPresentation(options: {
   const [failed, setFailed] = createSignal<false | 'unavailable' | 'retryable'>(false);
   const [loading, setLoading] = createSignal(false);
   const owner = () => JSON.stringify([options.threadID(), options.itemID(), options.item().tool_id, options.item().renderer, options.execution?.()]);
+  const summaryVersion = (item: FlowerActivityItem) => item.field_summary?.version ?? JSON.stringify(item.field_summary);
   let scope = new AbortController();
   let retainedOwner = '';
   let lifetime = '';
@@ -98,7 +99,7 @@ export function createActivityFieldPresentation(options: {
       setLoading(false); setFailed(false);
     }
     if (!active) return;
-    const token = item.field_summary?.version ?? JSON.stringify(item.field_summary);
+    const token = summaryVersion(item);
     requested = { key: JSON.stringify([key, token, connection]), owner: key, thread: options.threadID(), id: options.itemID(), item };
     void read();
   });
@@ -114,6 +115,10 @@ export function createActivityFieldPresentation(options: {
   });
   return {
     item: presented,
+    hasCurrentSnapshot: () => {
+      const snapshot = loaded();
+      return Boolean(snapshot && snapshot.owner === owner() && summaryVersion(snapshot.value) === summaryVersion(options.item()));
+    },
     sourcePayload: () => loaded()?.owner === owner() ? loaded()?.value.payload : undefined,
     field: (path: string) => loaded()?.owner === owner() ? loaded()?.fields.find(field => field.path === path) : undefined,
     failed, loading,

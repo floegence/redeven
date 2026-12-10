@@ -7279,6 +7279,20 @@ button.flower-chat-md-link {
   padding-left: 0;
 }
 
+.flower-activity-detail-placeholder {
+  display: flex;
+  align-items: center;
+  height: 1.5rem;
+}
+
+.flower-activity-detail-placeholder::before {
+  content: '';
+  width: min(8rem, 45%);
+  height: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted-foreground) 20%, transparent);
+}
+
 .flower-activity-inline-detail-line + .flower-activity-inline-detail-line {
   margin-top: 0.125rem;
 }

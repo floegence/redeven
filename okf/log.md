@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-10: Document stable loading and confirmed empty states in Flower tool details.
+
 - 2026-12-10: Document Floret-owned model attribution for parent-authored
   SubAgent messages; keep source markers and provider cues out of Redeven
   transcripts and avoid duplicate host prefixes.

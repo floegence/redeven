@@ -232,6 +232,10 @@ export function ActivityFieldRows(props: {
         if (Math.abs(viewport.scrollTop - previousTop) > 1) direction = viewport.scrollTop < previousTop ? 'before' : 'after';
         previousTop = viewport.scrollTop; schedule();
       }}>
+      <Show when={!props.inline && !failed() && !rows().length && (props.field.count ?? 0) > 0}>
+        <div class="flower-activity-detail-placeholder" role={loading() ? 'status' : undefined}
+          aria-label={loading() ? props.copy.history.loading : undefined} aria-busy={loading() || undefined} />
+      </Show>
       <For each={rows().map(row => row.index)}>{index => {
         const row = createMemo(() => rows().find(row => row.index === index)!);
         return <><Show when={gaps().find(gap => gap.last === index)}>{gap =>
@@ -246,6 +250,8 @@ export function ActivityFieldRows(props: {
       }}</For>
     </div>
     <Show when={failed()}><span role="status" title={props.inline ? props.copy.history.failed : undefined}>{props.copy.history.failed}</span></Show>
-    <Show when={loading() && !rows().length}><HistoryReadPending><span role="status" title={props.inline ? props.copy.history.loading : undefined}>{props.copy.history.loading}</span></HistoryReadPending></Show>
+    <Show when={loading() && !rows().length}>
+      <HistoryReadPending><Show when={props.inline}><span role="status" title={props.copy.history.loading}>{props.copy.history.loading}</span></Show></HistoryReadPending>
+    </Show>
   </section>;
 }

@@ -13206,8 +13206,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     const terminalDisclosure = createMemo(() => presentation().detailBlocks.some((block) => block.kind === 'terminal_output'));
     const awaitingImageTarget = createMemo(() => committed && historicalToolName(title().tool_name ?? '') === 'image_read' && !toolTargets());
-    const detailKeys = createMemo(() => presentation().detailBlocks.filter(block => !(awaitingImageTarget() && block.kind === 'structured_rows'
-      && block.section === 'results' && !block.rows.length && !item().field_summary?.has_error)).map((block) => `${disclosureKey()}:${block.kind}:${block.kind === 'structured_rows' ? block.section ?? '' : ''}`));
+    const awaitingStructure = createMemo(() => Boolean(committed && !selectedTool()));
+    const detailsConfirmed = createMemo(() => !awaitingStructure() && !item().body_pending && (!item().field_summary || fieldPresentation.hasCurrentSnapshot()));
+    const detailKeys = createMemo(() => presentation().detailBlocks.filter(block => {
+      if (awaitingStructure()) return false;
+      if (block.kind !== 'structured_rows' || block.rows.length) return true;
+      return detailsConfirmed() && !(awaitingImageTarget() && block.section === 'results' && !item().field_summary?.has_error);
+    }).map((block) => `${disclosureKey()}:${block.kind}:${block.kind === 'structured_rows' ? block.section ?? '' : ''}`));
     const detailsByKey = createMemo(() => {
       const blocks = presentation().detailBlocks;
       return new Map<string, FlowerActivityDetailBlock>(blocks.map((block) => [`${disclosureKey()}:${block.kind}:${block.kind === 'structured_rows' ? block.section ?? '' : ''}`, block]));
@@ -13443,7 +13448,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   terminalDisclosure() && 'flower-activity-inline-details-content-terminal',
                 )}
               >
-                <Show when={committed && !selectedTool()}><Show when={toolReadError()} fallback={<HistoryReadPending />}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.handlerRetry}</Button></Show></Show>
+                <Show when={awaitingStructure()}><Show when={toolReadError()} fallback={<HistoryReadPending />}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.handlerRetry}</Button></Show></Show>
                 <Show when={item().body_pending}>{historyBodyControl(() => timeline().thread_id ?? '', messageID)}</Show>
                 <Show when={targetsFailed()}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.toolActivity.reloadDetails}</Button></Show>
                 <Show when={selectedTool() && awaitingImageTarget() && !targetsFailed()}><HistoryReadPending /></Show>
@@ -13461,7 +13466,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     failed={Boolean(toolPreview.error)} retry={() => { void reloadToolPreview(); }} copy={copy().chat} />
                 </Show>
                 <Show when={!threadPreviewTool() || !previewRequest()}>
-                  <Show when={(!committed || selectedTool()) && !hasDetails() && !item().body_pending && !(item().renderer === 'file' && item().field_summary && (!fieldPresentation.sourcePayload() || fieldPresentation.failed()))}>
+                  <Show when={!detailsConfirmed() && !detailKeys().length && !fieldCollections().length && !otherFieldCollections().length && !toolReadError() && !fieldPresentation.failed()}>
+                    <div class="flower-activity-detail-placeholder" aria-hidden="true" />
+                  </Show>
+                  <Show when={detailsConfirmed() && !hasDetails() && !(item().renderer === 'file' && item().field_summary && (!fieldPresentation.sourcePayload() || fieldPresentation.failed()))}>
                     <div class="flower-activity-empty-detail">
                       <p>{trimString(item().description) || presentation().label}</p>
                       <p>{copy().chat.toolStatuses[item().status]}</p>
