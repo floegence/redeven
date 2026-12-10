@@ -14,6 +14,8 @@ import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n
 import type { EnvAppTranslationKey } from './i18n';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 
+const touchCommands = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+
 // The product shell constrains the transcript's flex height. Match that
 // contract so reading-space compensation cannot grow an auto-height host.
 function renderSurfaceWithAdapterProps(...args: Parameters<typeof mountSurface>) {
@@ -564,8 +566,8 @@ it('shows reports and terminal events with child avatars in the parent transcrip
 it.each([1100, 390])('measures top-level spacing around waiting tools and SubAgent reports at %i px', async width => {
   const coarse = width === 390;
   await page.viewport(width, 850);
-  await commands.emulateTouchInput(coarse);
-  onTestFinished(() => commands.emulateTouchInput(false));
+  await touchCommands.emulateTouchInput(coarse);
+  onTestFinished(() => touchCommands.emulateTouchInput(false));
   const waiting = activityItem({ item_id: 'subagent-wait', tool_id: 'subagent-wait', tool_name: 'subagent_manage', renderer: 'subagent_operation',
     status: 'waiting', severity: 'blocking', needs_attention: true, attention_reasons: ['waiting'],
     payload: { action: 'wait', requested_count: 2 } });
