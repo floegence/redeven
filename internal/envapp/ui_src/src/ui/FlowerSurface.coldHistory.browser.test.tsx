@@ -157,6 +157,7 @@ it('keeps the focused final answer toolbar and following message spacing when sc
       expect(toolbar()).toBe(original);
       expect(document.activeElement).toBe(copy);
       expect(copy.disabled).toBe(false);
+      expect(copy.getAttribute('aria-disabled')).toBe('true');
       expect(Math.abs(spacing() - before)).toBeLessThanOrEqual(1);
     }
     expect(history.reading.page.mock.calls[0][1].cursor?.anchor.id).toBe(answer.id);

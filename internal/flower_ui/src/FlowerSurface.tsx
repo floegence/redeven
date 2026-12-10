@@ -10071,20 +10071,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     onCleanup(() => lifetime.abort());
     const copied = () => copiedMessageAction() === messageCopyActionKey(buttonProps.message);
     const label = () => copied() ? copy().chat.messageCopied : buttonProps.placement === 'user' ? copy().chat.copyOriginal : copy().chat.copyMessage;
+    const pending = () => Boolean(buttonProps.pending && (buttonProps.disableWhilePending || !owner?.node.item?.body));
     return (
       <Show when={buttonProps.pending || Boolean(value())}>
         <button
           type="button"
           class={cn('flower-message-action', 'flower-message-copy-button', `flower-message-copy-button-${buttonProps.placement}`)}
           data-copied={copied() ? 'true' : 'false'}
-          disabled={loading() || buttonProps.pending && (buttonProps.disableWhilePending || !owner?.node.item?.body)}
+          disabled={loading() || pending() && !buttonProps.readText}
+          aria-disabled={pending() || undefined}
           aria-busy={loading()}
           aria-label={label()}
           title={label()}
           onClick={async (event) => {
             event.preventDefault();
             event.stopPropagation();
-            if (loading()) return;
+            if (loading() || pending()) return;
             setLoading(true);
             try {
               if (buttonProps.readText) {

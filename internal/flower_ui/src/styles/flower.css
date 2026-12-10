@@ -4408,7 +4408,7 @@
     background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 
-.flower-message-action:not(:disabled):hover,
+.flower-message-action:not(:disabled):not([aria-disabled='true']):hover,
 .flower-message-action:focus-visible {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
   color: color-mix(in srgb, var(--foreground) 72%, var(--muted-foreground) 28%);
@@ -4420,7 +4420,8 @@
   outline-offset: 2px;
 }
 
-.flower-message-action:disabled {
+.flower-message-action:disabled,
+.flower-message-action[aria-disabled='true'] {
   cursor: default;
   opacity: 0.4;
 }
