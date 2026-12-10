@@ -36,16 +36,30 @@ function createRafHarness() {
 }
 
 function createViewport(initialScrollHeight = 500) {
-  let scrollHeight = initialScrollHeight;
+  let contentHeight = initialScrollHeight;
+  let tailSpace = 0;
+  let viewportWidth = 500;
   let scrollTop = Math.max(0, initialScrollHeight - 100);
+  const style = {
+    setProperty: (name: string, value: string) => {
+      if (name === '--flower-reading-tail-space') tailSpace = Number.parseFloat(value) || 0;
+    },
+    removeProperty: (name: string) => {
+      if (name === '--flower-reading-tail-space') tailSpace = 0;
+    },
+  };
   const viewport = {
     getBoundingClientRect: () => ({ top: 0, bottom: 100, left: 0, width: 500, height: 100 }),
     get clientHeight() {
       return 100;
     },
-    get scrollHeight() {
-      return scrollHeight;
+    get clientWidth() {
+      return viewportWidth;
     },
+    get scrollHeight() {
+      return contentHeight + tailSpace;
+    },
+    style,
     get scrollTop() {
       return scrollTop;
     },
@@ -57,11 +71,15 @@ function createViewport(initialScrollHeight = 500) {
     viewport,
     scrollTop: () => scrollTop,
     setScrollHeight: (value: number) => {
-      scrollHeight = value;
+      contentHeight = value;
     },
     setScrollTop: (value: number) => {
       scrollTop = value;
     },
+    setViewportWidth: (value: number) => {
+      viewportWidth = value;
+    },
+    tailSpace: () => tailSpace,
   };
 }
 
@@ -239,6 +257,55 @@ describe('Flower scroll tail controller', () => {
     metrics.setScrollHeight(450); controller.measureAfterLayout(); raf.flushFrame();
     expect(metrics.scrollTop()).toBe(350);
     expect(raf.pending()).toBe(0);
+    controller.dispose();
+  });
+
+  it('holds the live tail through short contractions and spends the retained space as text grows', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ smoothContentGrowth: true, liveContentGrowing: () => true,
+      reducedMotionPreferred: () => false, requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport); controller.flushLayout();
+
+    metrics.setScrollHeight(480); controller.measureAfterLayout(); raf.flushFrame();
+    expect(metrics.scrollTop()).toBe(400);
+    expect(metrics.tailSpace()).toBe(20);
+
+    metrics.setScrollHeight(490); controller.measureAfterLayout(); raf.flushFrame();
+    expect(metrics.scrollTop()).toBe(400);
+    expect(metrics.tailSpace()).toBe(10);
+
+    metrics.setScrollHeight(500); controller.measureAfterLayout(); raf.flushFrame();
+    expect(metrics.scrollTop()).toBe(400);
+    expect(metrics.tailSpace()).toBe(0);
+    controller.dispose();
+  });
+
+  it('does not retain large contractions and releases small ones to reading or a new width', () => {
+    const raf = createRafHarness(); let reduced = false;
+    const controller = createFlowerScrollTailController({ smoothContentGrowth: true, liveContentGrowing: () => true,
+      reducedMotionPreferred: () => reduced, requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+    const metrics = createViewport();
+    controller.bind(metrics.viewport); controller.flushLayout();
+
+    metrics.setScrollHeight(380); controller.measureAfterLayout(); raf.flushFrame();
+    expect(metrics.tailSpace()).toBe(0);
+    expect(metrics.scrollTop()).toBe(280);
+
+    metrics.setScrollHeight(360); controller.measureAfterLayout(); raf.flushFrame();
+    expect(metrics.tailSpace()).toBe(20);
+    controller.stopFollowing();
+    expect(metrics.tailSpace()).toBe(0);
+    controller.startFollowing(); controller.flushLayout();
+
+    metrics.setViewportWidth(480); metrics.setScrollHeight(340); controller.measureAfterLayout(); raf.flushFrame();
+    expect(metrics.tailSpace()).toBe(0);
+    expect(metrics.scrollTop()).toBe(240);
+
+    metrics.setScrollHeight(320); controller.measureAfterLayout(); raf.flushFrame();
+    expect(metrics.tailSpace()).toBe(20);
+    reduced = true; metrics.setScrollHeight(300); controller.measureAfterLayout(); raf.flushFrame();
+    expect(metrics.tailSpace()).toBe(0);
     controller.dispose();
   });
 

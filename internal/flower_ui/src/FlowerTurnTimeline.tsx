@@ -14,7 +14,7 @@ import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import { FlowerToolSequenceContext, FlowerToolSequenceNode } from './FlowerToolSequenceNode';
 import { createFlowerSequenceTokens, createFlowerSequenceTurns, projectFlowerToolSequences, type FlowerToolSequence, type FlowerToolSequenceProjection } from './flowerToolSequences';
-import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
+import { createFlowerActivityDisclosureMotion, flowerVisibleDisclosureCloseDuration } from './activityDisclosure';
 import { createFlowerToolSequenceLayout } from './flowerToolSequenceLayout';
 import { projectFlowerTurnProcess, projectFlowerHistorySections, type FlowerHistorySection, type FlowerTurnProcessProjection } from './flowerTurnPresentation';
 import { createFlowerActivityTitleReveal, FlowerActivityTitleRevealContext } from './flowerActivityTitleReveal';
@@ -436,7 +436,7 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     const motion = createFlowerActivityDisclosureMotion(expanded, {
       initialOpen: untrack(expanded),
       reducedMotion: rowReducedMotion,
-      closeDurationMs: 260,
+      closeDurationMs: height => flowerVisibleDisclosureCloseDuration(height, props.scroll.viewport()?.clientHeight ?? height),
       closeEasing: 'cubic-bezier(0.32, 0, 0.2, 1)',
       onLayoutFrame: () => {
         if (motion.state() === 'opening' || motion.state() === 'closing') motions.add(key);

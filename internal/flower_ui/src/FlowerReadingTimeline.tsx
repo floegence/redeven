@@ -7,7 +7,7 @@ import { historyProseWindow, type HistoryProseWindow } from './historyProseWindo
 import { flowerDurationParts } from './flowerTurnPresentation';
 import { blankAssistant, foldableTurnActivity, readingProcessGroups, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import { FlowerKeyedList } from './FlowerKeyedList';
-import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
+import { createFlowerActivityDisclosureMotion, flowerVisibleDisclosureCloseDuration } from './activityDisclosure';
 
 type Document = ReturnType<typeof createFlowerReadingDocument>;
 type Props = Readonly<{
@@ -257,6 +257,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const bodyVisible = createMemo(() => expanded() && (sequence || props.document.initialized(key) || failed()));
       const motion = createFlowerActivityDisclosureMotion(bodyVisible, {
         initialOpen: untrack(bodyVisible), reducedMotion: immediate, animateClose: canAnimateClose,
+        closeDurationMs: height => flowerVisibleDisclosureCloseDuration(height, props.scroll.viewport()?.clientHeight ?? height),
         onMotionEnd: finish,
       });
       const [showLoading, setShowLoading] = createSignal(false);

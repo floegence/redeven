@@ -75,8 +75,11 @@ export function createFlowerScrollTailController(
   let knownScrollTop = 0;
   let measuredViewport = false;
   let knownScrollHeight = 0;
+  let knownNaturalScrollHeight = 0;
   let knownViewportHeight = 0;
+  let knownViewportWidth = 0;
   let readingTailSpace = 0;
+  let streamingTailSpace = 0;
   let replyPosition: { top: number; width: number; originalBottom: number } | undefined;
   let retainedTail: { content: HTMLElement; viewportWidth: number; scrollHeight: number } | undefined;
   const releaseTailExtent = () => {
@@ -255,6 +258,7 @@ export function createFlowerScrollTailController(
   };
   const startFollowing = () => {
     replyPosition = undefined;
+    setStreamingTailSpace(0);
     clearAutomaticFold();
     clearHistoryWheel();
     clearAnchor();
@@ -281,6 +285,7 @@ export function createFlowerScrollTailController(
     replyPosition = undefined;
     clearAutomaticFold();
     setFollowingLatest(false);
+    setStreamingTailSpace(0);
     if (retainedTail && node) {
       const top = node.scrollTop;
       captureReadingAnchor();
@@ -325,7 +330,15 @@ export function createFlowerScrollTailController(
   const setReadingTailSpace = (height: number) => {
     if (height === readingTailSpace) return;
     readingTailSpace = height;
-    if (height) node?.style.setProperty('--flower-reading-tail-space', `${height}px`);
+    const extent = readingTailSpace + streamingTailSpace;
+    if (extent) node?.style.setProperty('--flower-reading-tail-space', `${extent}px`);
+    else node?.style.removeProperty('--flower-reading-tail-space');
+  };
+  const setStreamingTailSpace = (height: number) => {
+    if (height === streamingTailSpace) return;
+    streamingTailSpace = height;
+    const extent = readingTailSpace + streamingTailSpace;
+    if (extent) node?.style.setProperty('--flower-reading-tail-space', `${extent}px`);
     else node?.style.removeProperty('--flower-reading-tail-space');
   };
   const advanceGrowth = (timestamp: number) => {
@@ -385,11 +398,32 @@ export function createFlowerScrollTailController(
     restoreConnectedAnchor();
     let scrollHeight = target.scrollHeight;
     const viewportHeight = target.clientHeight;
+    const viewportWidth = target.clientWidth;
     const anchorDelta = anchor ? anchor.title.getBoundingClientRect().top - anchor.top : 0;
     const request = pendingScroll;
     pendingScroll = undefined;
     const live = Boolean(options.smoothContentGrowth && (options.liveContentGrowing?.() ?? true));
     const paceGrowth = live || lastLayoutLive || request?.arrival || growthScroll;
+    const previousNaturalHeight = knownNaturalScrollHeight;
+    const naturalDelta = scrollHeight - readingTailSpace - streamingTailSpace - previousNaturalHeight;
+    if (streamingTailSpace && (options.reducedMotionPreferred() || viewportWidth !== knownViewportWidth || viewportHeight !== knownViewportHeight
+      || !followingLatest() || !(options.canFollowLatest?.() ?? true) || options.preparing?.() || automaticFold || presentationHidden)) {
+      setStreamingTailSpace(0);
+      scrollHeight = target.scrollHeight;
+    } else if (streamingTailSpace && naturalDelta > 0) {
+      setStreamingTailSpace(Math.max(0, streamingTailSpace - naturalDelta));
+      scrollHeight = target.scrollHeight;
+    } else if (live && followingLatest() && (options.canFollowLatest?.() ?? true)
+      && !options.preparing?.() && !automaticFold && !presentationHidden && !options.reducedMotionPreferred()
+      && viewportWidth === knownViewportWidth && viewportHeight === knownViewportHeight
+      && Math.abs(Math.max(0, previousNaturalHeight - viewportHeight - knownScrollTop)) <= nearBottomThreshold
+      && naturalDelta < 0 && streamingTailSpace - naturalDelta <= nearBottomThreshold) {
+      setStreamingTailSpace(streamingTailSpace - naturalDelta);
+      scrollHeight = target.scrollHeight;
+    } else if (!live && !lastLayoutLive && streamingTailSpace) {
+      setStreamingTailSpace(0);
+      scrollHeight = target.scrollHeight;
+    }
     lastLayoutLive = live;
     if (options.preparing?.() || automaticFold || presentationHidden) cancelSmoothScroll();
     else if (request?.smooth && !options.reducedMotionPreferred()) {
@@ -456,7 +490,9 @@ export function createFlowerScrollTailController(
     if (nextTop !== scrollTop) setScrollTop(target, nextTop);
     if (automaticFold && !automaticFold()) clearAutomaticFold();
     knownScrollHeight = scrollHeight;
+    knownNaturalScrollHeight = scrollHeight - readingTailSpace - streamingTailSpace;
     knownViewportHeight = viewportHeight;
+    knownViewportWidth = viewportWidth;
     immediateTail = presentationHidden;
     setNearBottom(Math.abs(Math.max(0, scrollHeight - readingTailSpace - viewportHeight) - nextTop) <= nearBottomThreshold);
     if (notify) options.onLayout?.();
@@ -498,8 +534,11 @@ export function createFlowerScrollTailController(
       cancelSmoothScroll();
       pendingScroll = undefined;
       setReadingTailSpace(0);
+      setStreamingTailSpace(0);
       knownScrollHeight = node.scrollHeight;
+      knownNaturalScrollHeight = knownScrollHeight - readingTailSpace - streamingTailSpace;
       knownViewportHeight = node.clientHeight;
+      knownViewportWidth = node.clientWidth;
       setScrollTop(node, Math.max(0, knownScrollHeight - knownViewportHeight));
       immediateTail = false;
       setNearBottom(true);
@@ -767,6 +806,7 @@ export function createFlowerScrollTailController(
     clearAnchor();
     endUserScroll();
     setReadingTailSpace(0);
+    setStreamingTailSpace(0);
     clearAutomaticFold();
     cancelSmoothScroll();
     cancelScheduledScroll();
@@ -783,7 +823,9 @@ export function createFlowerScrollTailController(
     // growing transcript to lay out once for each arriving nested viewport.
     // The normal before-paint pass measures the completed placement instead.
     knownScrollHeight = 0;
+    knownNaturalScrollHeight = 0;
     knownViewportHeight = 0;
+    knownViewportWidth = 0;
     setNearBottom(true);
     if (node) scheduleLayout();
     if (!node?.ownerDocument) return;
@@ -819,6 +861,7 @@ export function createFlowerScrollTailController(
       presentationHidden = document.hidden;
       if (document.hidden) {
         clearHistoryWheel();
+        setStreamingTailSpace(0);
         cancelSmoothScroll();
         cancelScheduledScroll();
         layoutFrame = clearFrame(layoutFrame);
@@ -1003,6 +1046,7 @@ export function createFlowerScrollTailController(
       clearAnchor();
       endUserScroll();
       setReadingTailSpace(0);
+      setStreamingTailSpace(0);
       releaseFrame = clearFrame(releaseFrame);
       layoutFrame = clearFrame(layoutFrame);
       cancelScheduledScroll();

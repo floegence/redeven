@@ -1114,13 +1114,14 @@ describe('completed turn process disclosure', () => {
       turns: [turn({ outcome, final_item_ids: outcome === 'completed' ? ['final-a'] : [], final_boundary_complete: outcome === 'completed' })] });
     const samples: { time: number; state: string | null; bottom: number; top: number; tail: number }[] = [];
     live.push(done);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 80; i++) {
       await new Promise<void>(resolve => requestAnimationFrame(time => {
         const rect = final.getBoundingClientRect(); const bounds = viewport.getBoundingClientRect();
         samples.push({ time, state: messageRow(root, 'progress').querySelector('.flower-turn-row-viewport')!.getAttribute('data-state'),
           bottom: rect.bottom - bounds.top, top: rect.top - bounds.top, tail: parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0 });
         resolve();
       }));
+      if (samples.length >= 3 && samples.slice(-3).every(sample => sample.state === 'closed')) break;
     }
     expect(message(root, 'final-a')).toBe(final);
     expect(samples.every(sample => sample.top >= 0 && sample.bottom <= viewport.clientHeight + 1 && sample.tail === 0), JSON.stringify(samples)).toBe(true);
@@ -1146,6 +1147,39 @@ describe('completed turn process disclosure', () => {
     summary(root)!.click();
     await waitFor(() => messageRow(root, 'progress').querySelector('.flower-turn-row-viewport')!.getAttribute('data-state') === 'closed');
     expect(Math.abs(summary(root)!.getBoundingClientRect().top - buttonTop)).toBeLessThanOrEqual(1);
+  });
+
+  it('folds completed live activity without a terminal-frame jump', async () => {
+    const active = current(false);
+    const progressText = 'Earlier progress remains readable while the final answer streams. '.repeat(180);
+    const initial = { ...active, items: active.items!.filter(item => item.id !== 'tool').map(item => item.id === 'progress' ? { ...item, text: progressText } : item) };
+    const { root, live } = await mount(initial);
+    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    const final = message(root, 'final-a');
+    await waitFor(() => Math.abs(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop) <= 1);
+    const samples: { time: number; top: number; state: string | null }[] = [];
+    const processBody = () => root.querySelector<HTMLElement>('[data-flower-turn-process="true"] .flower-turn-row-viewport');
+    const sample = (time: number) => {
+      samples.push({ time, top: final.getBoundingClientRect().top, state: processBody()?.getAttribute('data-state') ?? null });
+    };
+    await new Promise<void>(resolve => requestAnimationFrame(time => { sample(time); resolve(); }));
+    const done = current(true, { items: current(true).items!.filter(item => item.id !== 'final-b').map(item => ({ ...item, ...(item.id === 'progress' ? { text: progressText } : {}), live: false })),
+      turns: [turn({ final_item_ids: ['final-a'] })] });
+    live.push(done);
+    for (let index = 0; index < 70; index++) {
+      await new Promise<void>(resolve => requestAnimationFrame(time => { sample(time); resolve(); }));
+      if (processBody()?.getAttribute('data-state') === 'closed') break;
+    }
+    expect(message(root, 'final-a')).toBe(final);
+    expect(Boolean(message(root, 'tool'))).toBe(true);
+    expect(summary(root)?.getAttribute('aria-expanded')).toBe('false');
+    expect(samples.length).toBeGreaterThan(1);
+    expect(samples.some(sample => sample.state === 'closing')).toBe(true);
+    expect(processBody()?.getAttribute('data-state')).toBe('closed');
+    const deltas = samples.slice(1).map((sample, index) => ({ delta: Math.abs(sample.top - samples[index].top), elapsed: sample.time - samples[index].time }));
+    expect(Math.max(...deltas.filter(step => step.elapsed <= 25).map(step => step.delta)), JSON.stringify(samples)).toBeLessThan(viewport.clientHeight / 6);
+    expect(parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0).toBe(0);
+    expect(Math.abs(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop)).toBeLessThanOrEqual(1);
   });
 
   it('shows one failure explanation while preserving older failed-turn status', async () => {

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createFlowerActivityDisclosureController,
   createFlowerActivityDisclosureMotion,
+  flowerVisibleDisclosureCloseDuration,
   FLOWER_ACTIVITY_CLOSE_DURATION_MS,
   FLOWER_ACTIVITY_OPEN_DURATION_MS,
   type FlowerActivityDisclosureAnimation,
@@ -261,6 +262,13 @@ function createMotionHarness(initialOpen = false, initialReducedMotion = false, 
 }
 
 describe('createFlowerActivityDisclosureMotion', () => {
+  it('bounds close duration by visible content and viewport height', () => {
+    expect(flowerVisibleDisclosureCloseDuration(120, 800)).toBe(260);
+    expect(flowerVisibleDisclosureCloseDuration(500, 800)).toBe(400);
+    expect(flowerVisibleDisclosureCloseDuration(1600, 800)).toBe(640);
+    expect(flowerVisibleDisclosureCloseDuration(1600, 2000)).toBe(900);
+  });
+
   it('measures all opening rows before writing any heights in the same frame', () => {
     const platform = createMotionPlatformHarness();
     const rows = Array.from({ length: 24 }, () => createMotionHarness(false, false, {}, platform));

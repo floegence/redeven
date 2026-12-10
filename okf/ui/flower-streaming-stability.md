@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-09"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ Index canonical IDs. Preserve windows, turns and decorations on text/extent upda
 
 Preserve DOM, selection, focus and prepend anchors. Reuse classification with current outcome. Scope Computer observers to relevant targets. Keep reading archives. Publish order, coverage, owner and lifecycle together. Check order linearly. Stable-sort unusual receipts around the fixed uncommitted tail. Copy changed ranges. Notify changed/removed keys.
 
-Mutations read zero geometry. Tail and disclosure share one prepaint correction. Consume native motion before advancing baseline. Contraction preserves downward momentum through `scrollend`. Anchor motion cannot admit a tail. Reuse equal same-run controllers and verify new execution prefixes. Measure retired interiors before DOM removal. Keep running turns open. Protect focus, selection and choices without scanning unchanged groups.
+Mutations read zero geometry. Tail and disclosure share one prepaint correction. Consume native motion before advancing baseline. During live following, a short natural contraction may reserve bounded streaming tail space; later natural growth consumes that space, while user reading, navigation, preparation, viewport changes and reduced motion clear it immediately. Anchor motion cannot admit a tail. Reuse equal same-run controllers and verify new execution prefixes. Measure retired interiors before DOM removal. Keep running turns open. Protect focus, selection and choices without scanning unchanged groups. Disclosure close duration follows the visible contraction height within a bounded range so large process folds do not release their final pixels in one frame.
 
 Published `createIncrementalMarkdownParser` owns Marked/CJK/GFM reset/append/finish. Preserve tokens, offsets and authored blocks across fold, completion and replacement. Disable lexer-confirmed unfinished links. Reconcile final escapes. Update changed table cells/rows at stable widths, scroll and selection. Delivery and viewport remain independent. Media resolution, decode and error preserve geometry until expansion. [Code](flower-code-highlighting.md) · [Diagrams](markdown-diagrams.md) · [Media](flower-inline-media.md)
 
@@ -53,7 +53,7 @@ Floret owns runtime/storage, Floe parsing, Redeven projection/DOM. Preserve draf
 
 # Evidence
 
-During the handoff from a streaming reply to the completed reading page, the viewport preserves its last displayed position across the small loss of progress chrome. New content consumes the retained space. Manual scroll, automatic folds, width changes and explicit navigation supersede the handoff. The [ordinary Enter browser regression](../../internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx) measures reverse travel and paused-reading drift every frame through short reply completion (≤1 CSS px).
+During the handoff from a streaming reply to the completed reading page, the viewport preserves its last displayed position across the small loss of progress chrome. New content consumes the retained space. Manual scroll, automatic folds, width changes and explicit navigation supersede the handoff. Live contractions use the same controller-owned bounded tail continuity rather than a second timeline owner or a timer. The [ordinary Enter browser regression](../../internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx) measures reverse travel and paused-reading drift every frame through short reply completion (≤1 CSS px); the completed-process regression covers a long fold's closing frames.
 
 - [Indexed records](../../internal/flower_ui/src/runtimeThreadRecord.test.ts)
 - [Visible prose across delayed page/body reads](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx)

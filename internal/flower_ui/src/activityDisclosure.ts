@@ -71,7 +71,7 @@ export type FlowerActivityDisclosureMotionOptions = Readonly<{
   animateClose?: Accessor<boolean>;
   initialOpen?: boolean;
   openDurationMs?: number;
-  closeDurationMs?: number;
+  closeDurationMs?: number | ((height: number) => number);
   closeEasing?: string;
   collapsedHeight?: Accessor<number>;
   closePresentation?: (current: FlowerActivityDisclosurePresentation) => FlowerActivityDisclosurePresentation;
@@ -80,6 +80,10 @@ export type FlowerActivityDisclosureMotionOptions = Readonly<{
   onMotionEnd?: () => void;
   platform?: FlowerActivityDisclosureMotionPlatform;
 }>;
+
+export function flowerVisibleDisclosureCloseDuration(height: number, viewportHeight: number) {
+  return Math.max(260, Math.min(900, Math.min(height, viewportHeight) * 0.8));
+}
 
 const OPEN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const CLOSE_EASING = 'ease-in-out';
@@ -140,7 +144,8 @@ export function createFlowerActivityDisclosureMotion(
 ): FlowerActivityDisclosureMotion {
   const reducedMotion = options.reducedMotion ?? prefersReducedMotion;
   const openDurationMs = Math.max(0, options.openDurationMs ?? FLOWER_ACTIVITY_OPEN_DURATION_MS);
-  const closeDurationMs = Math.max(0, options.closeDurationMs ?? FLOWER_ACTIVITY_CLOSE_DURATION_MS);
+  const closeDurationMs = (height: number) => Math.max(0, typeof options.closeDurationMs === 'function'
+    ? options.closeDurationMs(height) : options.closeDurationMs ?? FLOWER_ACTIVITY_CLOSE_DURATION_MS);
   const platform = options.platform ?? browserPlatform;
   const [mounted, setMounted] = createSignal(options.initialOpen ?? false);
   const [state, setState] = createSignal<FlowerActivityDisclosureState>(options.initialOpen ? 'open' : 'closed');
@@ -243,15 +248,21 @@ export function createFlowerActivityDisclosureMotion(
       stopMeasuring();
       // Immediate closure has no interpolated start or target. Measuring them
       // would force style/layout during every semantic arrival in a drag.
-      if (reduced || options.animateClose?.() === false || closeDurationMs <= 0) {
+      if (reduced || options.animateClose?.() === false) {
         cancelAnimation();
         finishClose();
         return;
       }
       const current = presentation();
+      const duration = closeDurationMs(current.height);
+      if (duration <= 0) {
+        cancelAnimation();
+        finishClose();
+        return;
+      }
       const start = options.closePresentation?.(current) ?? current;
       setState('closing');
-      animate(start, Math.max(0, options.collapsedHeight?.() ?? 0), closeDurationMs, true);
+      animate(start, Math.max(0, options.collapsedHeight?.() ?? 0), duration, true);
     }
   }));
   onCleanup(() => { stopMeasuring(); cancelAnimation(); });
