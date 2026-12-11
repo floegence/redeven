@@ -1,4 +1,5 @@
 export type ThreadDetailTarget = Readonly<{
+  mode: 'history' | 'snapshot';
   epoch: number;
   activityRevision: number;
   settingsRevision: number;
@@ -12,13 +13,13 @@ type Batch<T> = { target: Target; waiters: Set<Waiter<T>>; controller: AbortCont
 type State<T> = { cycle: number; active?: Batch<T>; pending?: Batch<T>; failed?: Target };
 
 function advanced(next: Target, previous: Target): boolean {
-  return next.epoch !== previous.epoch || next.cycle > previous.cycle
+  return next.mode !== previous.mode || next.epoch !== previous.epoch || next.cycle > previous.cycle
     || next.activityRevision > previous.activityRevision || next.settingsRevision > previous.settingsRevision
     || (next.activityRevision >= previous.activityRevision && next.settingsRevision >= previous.settingsRevision
       && next.runtimeKey !== previous.runtimeKey);
 }
 function merge(next: Target, previous: Target): Target {
-  if (next.epoch !== previous.epoch) return next;
+  if (next.mode !== previous.mode || next.epoch !== previous.epoch) return next;
   return { ...next, force: next.force || previous.force, cycle: Math.max(next.cycle, previous.cycle),
     activityRevision: Math.max(next.activityRevision, previous.activityRevision),
     settingsRevision: Math.max(next.settingsRevision, previous.settingsRevision),
@@ -90,6 +91,7 @@ export function createThreadDetailLoader<T>(options: Readonly<{
       if (disposed || signal?.aborted) return Promise.resolve(null);
       const state = stateFor(id);
       const next = { ...target, cycle: state.cycle };
+      if (next.force) state.failed = undefined;
       if (state.failed && !advanced(next, state.failed)) return Promise.resolve(null);
       let batch = state.active;
       if (!batch || batch.finished || batch.controller.signal.aborted || advanced(next, batch.target)) {

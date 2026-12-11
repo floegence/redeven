@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-10: Unify Flower detail read demand and bind snapshot-only status to each retained conversation.
+
 - 2026-12-10: Separate Flower sequence membership, page reads and explicit disclosure choices across first paint and publication.
 
 - 2026-12-10: Require complete canonical text coverage before ending Flower's live-to-history body handoff.

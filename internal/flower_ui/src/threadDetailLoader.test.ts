@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { createThreadDetailLoader, type ThreadDetailTarget } from './threadDetailLoader';
-const target = (revision = 1): ThreadDetailTarget => ({ epoch: 1, activityRevision: revision, settingsRevision: 1, runtimeKey: 'idle', source: 'test' });
+const target = (revision = 1): ThreadDetailTarget => ({ mode: 'history', epoch: 1, activityRevision: revision, settingsRevision: 1, runtimeKey: 'idle', source: 'test' });
 const tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 function fixture() {
   const requests: { id: string; signal: AbortSignal; finish: (value: string) => void; fail: (error: Error) => void }[] = [];
@@ -45,6 +45,20 @@ it('does not loop on a failed target and allows explicit retry', async () => {
   loader.invalidate('a'); const retry = loader.request('a', target()); await tick();
   requests[1]!.finish('recovered'); expect(await retry).toBe('recovered'); await tick();
   loader.retain([]); expect(loader.size()).toBe(0);
+});
+it('shares an explicit snapshot retry and keeps a failed snapshot distinct from observed demand', async () => {
+  const { loader, requests } = fixture(); loader.retain(['a']);
+  const snapshot = { ...target(), mode: 'snapshot' as const };
+  const initial = loader.request('a', snapshot); await tick(); requests[0]!.fail(new Error('unavailable')); await initial;
+  expect(await loader.request('a', snapshot)).toBeNull();
+  const retry = loader.request('a', { ...snapshot, force: true });
+  const joined = loader.request('a', { ...snapshot, force: true }); await tick();
+  const refresh = loader.request('a', snapshot);
+  const observed = loader.request('a', target());
+  expect(requests).toHaveLength(2);
+  requests[1]!.finish('snapshot'); expect(await Promise.all([retry, joined, refresh])).toEqual(['snapshot', 'snapshot', 'snapshot']); await tick();
+  expect(requests).toHaveLength(3);
+  requests[2]!.finish('observed'); expect(await observed).toBe('observed');
 });
 it('disposal settles active and pending reads and cannot publish a late response', async () => {
   const { loader, requests, onError } = fixture();

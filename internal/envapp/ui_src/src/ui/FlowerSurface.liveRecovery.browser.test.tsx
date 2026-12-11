@@ -142,6 +142,31 @@ it.each(['unavailable', 'wrong thread', 'older settings', 'older activity'])('re
   expect(base.launchTurn).not.toHaveBeenCalled();
 });
 
+it('keeps each retained conversation read-only until its own observation is confirmed', async () => {
+  const first = thread({ thread_id: 'first-history' }), second = thread({ thread_id: 'second-history' });
+  const stream = terminalStream([first, second], [first, second], 'unexpected_status', 404);
+  let firstSnapshots = 0;
+  const held = deferred<void>();
+  const history = vi.fn(async (id: string, input: FlowerHistoryRequest) => {
+    if (!input.observer_id && id === first.thread_id && ++firstSnapshots > 1) await held.promise;
+    return liveBootstrap(id === first.thread_id ? first : second, 1);
+  });
+  const surface = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [first, second], loadHistory: history, connectLiveStream: stream.connectLiveStream },
+    { focusThreadRequest: { request_id: 'first', thread_id: first.thread_id } });
+  const select = (id: string) => surface.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] button`)!.click();
+  try {
+    await waitFor(() => !!surface.querySelector('[data-flower-message-id="m1"]'));
+    stream.fail();
+    await waitFor(() => surface.textContent!.includes('Read-only snapshot'));
+    select(second.thread_id);
+    await waitFor(() => history.mock.calls.some(([id, input]) => id === second.thread_id && !input.observer_id) && surface.textContent!.includes('Read-only snapshot'));
+    select(first.thread_id);
+    await waitFor(() => firstSnapshots === 2);
+    expect(surface.querySelector('[data-flower-composer-control="read_only"]')?.textContent).toContain('Read-only snapshot');
+    expect(stream.connectLiveStream).toHaveBeenCalledOnce();
+  } finally { held.resolve(); disposeRenderedSurface(surface); }
+});
+
 it('ignores a late snapshot after leaving the conversation', async () => {
   const selected = thread();
   const stream = terminalStream([selected], [selected], 'unexpected_status', 404);
@@ -171,11 +196,12 @@ it('ignores a late snapshot after leaving the conversation', async () => {
 
 it.each(['snapshot first', 'ready first'])('recovers a lost selected observer, fencing the independent snapshot (%s)', async order => {
   const selected = thread({ thread_id: 'lost-observer' });
-  const refresh = deferred<void>(), snapshot = deferred<void>(), ready = deferred<void>();
+  const refresh = deferred<void>(), snapshot = deferred<void>(), ready = deferred<void>(), baseline = deferred<void>();
   let connections = 0, observed = 0;
   const history = vi.fn(async (_id: string, request: FlowerHistoryRequest, _signal: AbortSignal) => {
     if (request.observer_id === 'old' && observed++ > 0) throw { status: 409, code: 'flower_history_observer_unavailable' };
     if (!request.observer_id) await snapshot.promise;
+    if (request.observer_id === 'new') await baseline.promise;
     const text = request.observer_id === 'old' ? 'Original view' : request.observer_id === 'new' ? 'Observed again' : 'Snapshot while reconnecting';
     const view = liveBootstrap(thread({ ...selected, updated_at_ms: request.observer_id === 'old' ? 2 : 4,
       messages: [...selected.messages, { id: 'reply', turn_id: 'turn-1', role: 'assistant', content: text, status: 'complete', created_at_ms: 2 }],
@@ -206,6 +232,9 @@ it.each(['snapshot first', 'ready first'])('recovers a lost selected observer, f
       expect(runtime.textContent).toContain('Read-only snapshot');
     }
     ready.resolve();
+    await waitFor(() => history.mock.calls.some(([, input]) => input.observer_id === 'new'), 3000);
+    if (order === 'snapshot first') expect(runtime.textContent).toContain('Read-only snapshot');
+    baseline.resolve();
     await waitFor(() => runtime.textContent?.includes('Observed again') === true, 3000);
     expect(history.mock.calls.find(([, input]) => !input.observer_id)![2].aborted).toBe(order === 'ready first');
     snapshot.resolve();
@@ -215,7 +244,7 @@ it.each(['snapshot first', 'ready first'])('recovers a lost selected observer, f
     expect(history.mock.calls.filter(([, input]) => !input.observer_id)).toHaveLength(1);
     expect(connections).toBe(2);
     expect(base.launchTurn).not.toHaveBeenCalled();
-  } finally { refresh.resolve(); snapshot.resolve(); ready.resolve(); disposeRenderedSurface(runtime); }
+  } finally { refresh.resolve(); snapshot.resolve(); ready.resolve(); baseline.resolve(); disposeRenderedSurface(runtime); }
 });
 
 it.each([

@@ -7,7 +7,7 @@ export async function qualifyDetailReads() {
   const fixture = streamingFixture(610, 220);
   const samples: Record<string, { wait: number; transfer: number; parse: number; mapping: number }[]> = { short: [], long: [] };
   const counts = { demands: 0, requests: 0, cancelled: 0, completed: 0 };
-  const target = (revision = 1): ThreadDetailTarget => ({ epoch: 1, activityRevision: revision, settingsRevision: 1, runtimeKey: 'running', source: 'qualification' });
+  const target = (revision = 1): ThreadDetailTarget => ({ mode: 'history', epoch: 1, activityRevision: revision, settingsRevision: 1, runtimeKey: 'running', source: 'qualification' });
   const unavailable = async (): Promise<never> => { throw new Error('Outside detail read qualification'); };
   for (const kind of ['short', 'long']) {
     const id = 'qualification-' + kind;

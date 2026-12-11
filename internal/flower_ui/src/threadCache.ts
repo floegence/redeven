@@ -186,7 +186,12 @@ export function threadSummaryNeedsDetail(
 
 /** Identifies one ephemeral backend reading interest, never a canonical revision. */
 export type ThreadObservation = Readonly<{ observerID: string; epoch: number; revision: number; slot: 'root' | 'child' }>;
-type ViewReceiveOptions = Readonly<{ preserveSummary?: boolean; current?: FlowerRuntimeCurrentView; observation?: ThreadObservation }>;
+type ViewReceiveOptions = Readonly<{
+  preserveSummary?: boolean;
+  current?: FlowerRuntimeCurrentView;
+  observation?: ThreadObservation;
+  snapshot?: boolean;
+}>;
 
 function canAdmitObservation(previous: ThreadObservation | undefined, incoming: ThreadObservation | undefined, slotChanged: boolean): boolean {
   if (!previous) return true;
@@ -197,6 +202,7 @@ function canAdmitObservation(previous: ThreadObservation | undefined, incoming: 
 
 type CacheEntry = {
   invalidated?: boolean;
+  snapshotOnly?: boolean;
   observation?: ThreadObservation;
   view: ThreadDetailView;
   usedAt: number;
@@ -212,6 +218,7 @@ export type ThreadCache = {
   retainDetails(ids: readonly string[]): ThreadCache;
   invalidateRuntimeVersions(): ThreadCache;
   hasCurrentDetail(threadID: string): boolean;
+  isSnapshotOnly(threadID: string): boolean;
   replaceSummary(summary: FlowerThreadSummary): ThreadCache;
   replaceSummaries(summaries: readonly FlowerThreadSummary[]): ThreadCache;
   resetRootSummaries(summaries: readonly FlowerThreadSummary[]): ThreadCache;
@@ -356,8 +363,10 @@ function createCache(
     };
     const stored = views.get(id)?.view;
     const priorRuntime = views.get(id)?.runtime;
-    const admitted = canAdmitObservation(views.get(id)?.observation, options?.observation,
-      options?.observation?.slot === 'root' ? selectedId === id : retainedIDs.has(id) && selectedId !== id);
+    const windowOwner = options?.current?.window ? options.observation : undefined;
+    const previousOwner = views.get(id)?.observation;
+    const admitted = canAdmitObservation(previousOwner, windowOwner,
+      windowOwner?.slot === 'root' ? selectedId === id : retainedIDs.has(id) && selectedId !== id);
     const native = options?.current && priorRuntime;
     const enriched = stored ? !admitted || native ? stored.thread : retainThreadFileActivityTargets(view.thread, stored.thread) : undefined;
     const navigationChanged = admitted && !!stored && (native ? priorRuntime.enrichFileTargets(view.thread) : enriched !== stored.thread);
@@ -369,8 +378,8 @@ function createCache(
     const classified = !admitted ? 'stale' : invalidated ? 'accepted' : options?.current?.window && current?.version === view.version
       ? sameBaseline ? 'unchanged' : 'accepted' : classifyThreadView(current, view);
     if (admitted && classified === 'stale' && options?.current?.window && reads.has(id) && !options.observation) throw new FlowerLiveSyncError('History read was overtaken by a newer baseline.');
-    const ownershipChanged = admitted && options?.observation && (options.observation.epoch !== views.get(id)?.observation?.epoch
-      || options.observation.revision !== views.get(id)?.observation?.revision || options.observation.slot !== views.get(id)?.observation?.slot);
+    const ownershipChanged = admitted && windowOwner && (windowOwner.epoch !== previousOwner?.epoch
+      || windowOwner.revision !== previousOwner?.revision || windowOwner.slot !== previousOwner?.slot);
     const runtimeState = classified === 'unchanged' && options?.current?.window && (reads.has(id) || ownershipChanged) ? 'accepted' : classified;
     if (options?.current?.window && priorRuntime) recordFlowerWindowAdmission(priorRuntime, {
       source: options.observation ? 'observed' : 'independent', admitted,
@@ -403,7 +412,10 @@ function createCache(
       && incomingContentRevision >= threadSnapshotRevision(currentSummary)
       && threadSettingsRevision(view.thread) >= threadSettingsRevision(currentSummary)
       && threadRuntimeStateKey(runtimeView.thread as FlowerThreadSnapshot) !== threadRuntimeStateKey(currentSummary);
-    const state = summaryChanged || navigationChanged || readChanged || contentRevision !== current?.contentRevision ? 'accepted' : aggregateAcceptance(runtimeState, activityState, settingsState, titleState);
+    const previousSnapshot = views.get(id)?.snapshotOnly === true;
+    const snapshotOnly = runtimeState === 'stale' ? previousSnapshot
+      : Boolean(options?.snapshot || previousSnapshot && options?.observation?.slot !== 'root');
+    const state = snapshotOnly !== previousSnapshot || summaryChanged || navigationChanged || readChanged || contentRevision !== current?.contentRevision ? 'accepted' : aggregateAcceptance(runtimeState, activityState, settingsState, titleState);
     if (state !== 'accepted') return {
       cache,
       state,
@@ -434,7 +446,7 @@ function createCache(
     const next = new Map(views);
     // Live traffic is not a user visit. Background updates cannot displace
     // the displayed thread or outrank previously visited conversations.
-    next.set(id, { view: initializedView, runtime, invalidated: invalidated && runtimeState !== 'accepted', observation: runtimeState === 'accepted' && options?.observation || views.get(id)?.observation, retainedBytes: undefined, usedAt: views.get(id)?.usedAt ?? (id === selectedId || retainedIDs.has(id) ? clock + 1 : 0) });
+    next.set(id, { view: initializedView, runtime, snapshotOnly, invalidated: invalidated && runtimeState !== 'accepted', observation: runtimeState === 'accepted' && windowOwner || previousOwner, retainedBytes: undefined, usedAt: views.get(id)?.usedAt ?? (id === selectedId || retainedIDs.has(id) ? clock + 1 : 0) });
     pruneDetails(next, selectedId, retainedIDs, reads);
     const metadata = options?.preserveSummary && currentSummary
       ? mergeNewerSummaryMetadata(currentSummary, mergedView.thread)
@@ -475,6 +487,7 @@ function createCache(
     readingItemIDs(threadID) { return views.get(threadID)?.runtime?.readingItemIDs() ?? []; },
     runtimeDocument(threadID) { return views.get(threadID)?.runtime; },
     hasCurrentDetail(threadID) { const entry = views.get(threadID); return !!entry && !entry.invalidated; },
+    isSnapshotOnly(threadID) { return views.get(threadID)?.snapshotOnly === true; },
     matchesObservedBaseline(current, observation) {
       const entry = views.get(current.thread_id), owner = entry?.observation;
       return Boolean(current.window && entry && !entry.invalidated && owner && owner.observerID === observation.observerID

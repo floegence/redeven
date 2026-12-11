@@ -33,6 +33,23 @@ function receive(
 }
 
 describe('ThreadCache', () => {
+  it('retains snapshot provenance per conversation until an admitted root observation, including at the same version', () => {
+    const first = view('first', 8, 'first content'), second = view('second', 4, 'second content');
+    const observer = { observerID: 'connected', epoch: 2, revision: 1, slot: 'root' as const };
+    let cache = createThreadCache().select('first').receiveView(first, { snapshot: true }).cache;
+    cache = cache.select('second').receiveView(second, { snapshot: true }).cache.select('first');
+    cache = cache.receiveView(first).cache;
+    cache = cache.receiveView({ ...first, version: 7 }, { observation: observer }).cache;
+    cache = cache.receiveView(first, { observation: { ...observer, slot: 'child' } }).cache;
+    expect(cache.isSnapshotOnly('first')).toBe(true);
+    const result = cache.receiveView(first, { observation: observer });
+    expect(result.runtimeState).toBe('unchanged');
+    expect(result.cache.isSnapshotOnly('first')).toBe(false);
+    expect(result.cache.isSnapshotOnly('second')).toBe(true);
+    expect(result.cache.invalidateRuntimeVersions().isSnapshotOnly('second')).toBe(true);
+    expect(result.cache.evict('second').isSnapshotOnly('second')).toBe(false);
+  });
+
   it('preserves the rail snapshot on a newer detail-only publication', () => {
     const initial = view('selected', 1, 'progress');
     const cache = receive(createThreadCache(), initial).select('selected');

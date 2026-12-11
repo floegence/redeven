@@ -37,7 +37,7 @@ import { createFlowerThreadBaseline } from './threadBaseline';
 import { loadFlowerThreadList } from './threadListLoad';
 import { createThreadReadSync } from './threadReadSync';
 import { scheduleThreadSelectionCommit } from './threadSelectionSchedule';
-import { createThreadDetailLoader } from './threadDetailLoader';
+import { createThreadDetailLoader, type ThreadDetailTarget } from './threadDetailLoader';
 import type { FlowerConversationPreferencePatch, FlowerConversationPreferences } from './contracts/flowerSurfaceContracts';
 import { ParentEventRow, createParentEventReading } from './parentEvents';
 import { parentReadingInterval } from './parentEventPage';
@@ -962,7 +962,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const liveTransport = createLiveTransport<FlowerLiveStreamEnvelope>();
   const [liveSyncState, setLiveSyncState] = createSignal<LiveTransportState>({ status: 'stopped', connectionEpoch: 0 });
-  const [snapshotOnlyThread, setSnapshotOnlyThread] = createSignal('');
   const livePresentationConfirmed = () => !props.adapter.connectLiveStream || liveSyncState().status === 'ready';
   const [unconfirmedStops, setUnconfirmedStops] = createSignal<ReadonlySet<string>>(new Set());
   const readDetail = <T,>(read: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> => (
@@ -1319,12 +1318,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     threadsRefreshSequence++;
     setThreadsRefreshing(false);
   };
-  let independentSelection: { threadID: string; signal: AbortSignal; target: string; settled: boolean; result: Promise<FlowerThreadSnapshot | null> } | undefined;
   const flowerBaseline = createFlowerThreadBaseline();
   let navigationReadController = new AbortController();
   let selectionWindowRead: { tid: string; sequence: number; epoch: number; revision: number; result: ReturnType<typeof readHistory> } | undefined;
   const releaseNavigationReads = () => {
-    independentSelection = undefined;
     selectionWindowRead = undefined;
     interruptLatestReading = undefined;
     navigationReadController.abort();
@@ -1886,7 +1883,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const selectedThreadReadOnlyReason = createMemo(() => {
     const reason = trimString(selectedThread()?.read_only_reason);
     return reason === 'workspace_history_only' ? copy().chat.threadReference.readOnly : reason
-      || (snapshotOnlyThread() && snapshotOnlyThread() === selectedThreadID() ? copy().chat.syncSnapshot : '');
+      || (threadCache().isSnapshotOnly(selectedThreadID()) ? copy().chat.syncSnapshot : '');
   });
   const selectedThreadReadOnly = createMemo(() => Boolean(selectedThreadSummary()?.summary_unavailable) || surfaceReadOnly() || selectedThreadLiveStatus() === 'read_only' || Boolean(selectedThreadReadOnlyReason()));
   const selectedThreadReadOnlyDisplay = createMemo(() => (
@@ -4348,10 +4345,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const receiveThreadDetail = (
     candidate: ThreadView,
     source: ThreadDetailSource,
-    current?: FlowerRuntimeCurrentView,
-    canonicalTitle = true,
-    observation?: ThreadObservation,
-    liveReceipt = source === 'live_current',
+    current: FlowerRuntimeCurrentView,
+    { observation, liveReceipt = source === 'live_current', canonicalTitle = true, readMode }: {
+      observation?: ThreadObservation; liveReceipt?: boolean; canonicalTitle?: boolean; readMode?: ThreadDetailTarget['mode'];
+    },
   ): ThreadDetailReceiveResult => batch(() => {
     if (!threadMatchesSurface(candidate.thread)) throw new Error(copy().chat.threadReference.unavailable);
     const threadID = trimString(candidate.thread.thread_id);
@@ -4381,7 +4378,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       }
       const options = {
         current: runtimeCurrent,
-        observation: current?.window ? observation : undefined,
+        snapshot: readMode === 'snapshot',
+        observation,
         preserveSummary: source === 'summary_update'
           && (threadSnapshotRevision(summary) > (candidate.contentRevision ?? threadSnapshotRevision(candidate.thread))
             || threadSettingsRevision(summary) > threadSettingsRevision(candidate.thread)),
@@ -4397,7 +4395,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       activityState,
       settingsState,
     } = result;
-    if (observation && runtimeState !== 'stale' && snapshotOnlyThread() === threadID) setSnapshotOnlyThread('');
     if (runtimeState === 'accepted') {
       settlingScroll?.preserveReplyPosition();
       const page = current?.window?.opening_page;
@@ -4419,6 +4416,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     if (runtimeState === 'accepted') observeReading(threadID === activeSubagentID(), threadID, current?.window?.leaf_id, liveReceipt);
     if (observation && runtimeState === 'accepted') readingScroll.flushLayout();
+    if (readMode === 'history' && observation && runtimeState !== 'stale') acceptHistoryReading(observation.revision);
+    const detailConverged = runtimeState !== 'stale' && !needsThreadDetail(threadID);
+    if (detailConverged && threadID === selectedThreadID() && threadCache().hasCurrentDetail(threadID)) setThreadLoadError('');
     if (state !== 'accepted') return {
       state,
       runtimeState,
@@ -4426,13 +4426,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       settingsState,
       thread: retained,
     };
-    const detailConverged = !needsThreadDetail(threadID, nextCache);
     if (runtimeState === 'accepted' && !stopThreadTargets.get(threadID)?.subtree && (retained.cancellation || !flowerThreadHasActiveTurnEvidence(retained))) {
       updateThreadIDMembership(setUnconfirmedStops, threadID, false);
       stopThreadTargets.delete(threadID);
     }
     if (detailConverged && createdForkThreadID() === threadID) setCreatedForkThreadID('');
-    if (detailConverged && threadID === selectedThreadID()) setThreadLoadError('');
 
     if (runtimeState === 'accepted' && (
       previous
@@ -4457,6 +4455,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     live: FlowerThreadView,
     source: ThreadDetailSource,
     requestEpoch: number,
+    mode: ThreadDetailTarget['mode'] = 'history',
   ): ThreadDetailReceiveResult => {
     if (!threadMatchesSurface(live.thread)) {
       throw new Error(copy().chat.threadReference.unavailable);
@@ -4487,10 +4486,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const result = receiveThreadDetail({
         thread: { ...live.thread, ...(navigation?.childThreadID === live.thread.thread_id ? { parent_thread_id: navigation.parentThreadID } : {}) },
         version: live.current.view_version,
-      }, source, live.current, true, observation);
-      if (observation) { historyReadRevisions.delete(live); acceptHistoryReading(observation.revision); }
-      if (threadLoadError() && result.runtimeState !== 'stale' && live.thread.thread_id === selectedThreadID()
-        && threadCache().hasCurrentDetail(live.thread.thread_id) && !needsThreadDetail(live.thread.thread_id)) setThreadLoadError('');
+      }, source, live.current, { observation, readMode: mode });
+      historyReadRevisions.delete(live);
       return result;
     });
   };
@@ -5146,49 +5143,55 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   </Show>;
   const threadDetailRuntimeKey = (thread: FlowerThreadSnapshot | undefined) => thread
     ? JSON.stringify([thread.status, thread.active_run_id, thread.approval_pending, thread.approval_pending_count]) : '';
+  const canUseCachedDetail = (tid: string, mode: ThreadDetailTarget['mode']) => threadCache().hasCurrentDetail(tid)
+    && !needsThreadDetail(tid) && (mode !== 'snapshot' || threadCache().isSnapshotOnly(tid));
   const detailLoader = createThreadDetailLoader<FlowerThreadSnapshot>({
     read: async (tid, target, signal) => {
       // A baseline revision can arrive during the initial request. Its queued
       // demand is satisfied if that response already includes the newer state.
       const cached = threadCache().views.get(tid);
-      if (!target.force && cached && threadCache().hasCurrentDetail(tid) && target.epoch === liveTransport.connectionEpoch()
-        && !needsThreadDetail(tid)) return cached.thread;
+      const snapshot = target.mode === 'snapshot';
+      if (!target.force && cached && canUseCachedDetail(tid, target.mode)) return cached.thread;
       const releaseRead = threadCache().beginRuntimeRead(tid);
       try {
-      const foreground = tid === selectedThreadID();
-      const input = foreground && historyReadingThreadID === tid ? historyReadingInput : {};
-      // The coalesced demand survives transient attempts until navigation or
-      // observation supersedes it. The selection owns cancellation across transport attempts.
-      const read = (readSignal: AbortSignal) => {
-        const opening = selectionWindowRead;
-        if (foreground && opening?.tid === tid && opening.sequence === threadLoadSequence && opening.epoch === liveTransport.connectionEpoch() && opening.revision === historyReadingRevision) {
-          selectionWindowRead = undefined;
-          return opening.result;
+        const foreground = tid === selectedThreadID();
+        const input = foreground && historyReadingThreadID === tid ? historyReadingInput : {};
+        const read = (readSignal: AbortSignal) => {
+          const opening = selectionWindowRead;
+          if (!snapshot && foreground && opening?.tid === tid && opening.sequence === threadLoadSequence && opening.epoch === liveTransport.connectionEpoch() && opening.revision === historyReadingRevision) {
+            selectionWindowRead = undefined;
+            return opening.result;
+          }
+          return readHistory(tid, input, readSignal, snapshot ? 'snapshot' : foreground ? 'observed' : 'preview');
+        };
+        const bounded = snapshot ? Boolean(cached) || liveSyncState().status === 'failed' : target.source === 'goal_popup' && !props.adapter.loadHistory;
+        const live = await (bounded ? withFlowerReadDeadline : recoverHistoryRequest)(read, copy().chat.syncTimeout, signal);
+        signal.throwIfAborted();
+        const epoch = liveTransport.connectionEpoch();
+        const latest = threadCache().summaries.get(tid);
+        const superseded = snapshot ? tid !== selectedThreadID() || Boolean(computerObserverID()) : target.epoch !== epoch;
+        if (superseded || surfaceDisposed || retiredThreadIDs.has(tid) || latest?.summary_unavailable?.code === 'authority_corrupt') {
+          throw new DOMException('Read was superseded.', 'AbortError');
         }
-        return readHistory(tid, input, readSignal, foreground ? 'observed' : 'preview');
-      };
-      const live = target.source === 'goal_popup' && !props.adapter.loadHistory
-        ? await withFlowerReadDeadline(read, copy().chat.syncTimeout, signal)
-        : await recoverHistoryRequest(read, copy().chat.syncTimeout, signal);
-      signal.throwIfAborted();
-      if (surfaceDisposed || retiredThreadIDs.has(tid) || target.epoch !== liveTransport.connectionEpoch()) {
-        throw new DOMException('Read was superseded.', 'AbortError');
-      }
-      const result = receiveThreadView(live, target.source as ThreadDetailSource, target.epoch);
-      const latest = threadCache().summaries.get(tid);
-      if (needsThreadDetail(tid)
-        && threadSnapshotRevision(latest) <= target.activityRevision
-        && threadSettingsRevision(latest) <= target.settingsRevision
-        && threadDetailRuntimeKey(latest) === target.runtimeKey) {
-        throw new Error('thread detail did not converge to the requested revision');
-      }
-      if (foreground) acceptSelectedThreadBaseline(tid);
-      return result.thread;
+        if (snapshot && (threadSnapshotRevision(live.thread) < threadSnapshotRevision(latest) || threadSettingsRevision(live.thread) < threadSettingsRevision(latest))) {
+          throw new Error('History snapshot predates the selected thread summary.');
+        }
+        const result = receiveThreadView(live, target.source as ThreadDetailSource, epoch, target.mode);
+        if (snapshot && result.runtimeState === 'stale') throw new DOMException('Read was superseded.', 'AbortError');
+        const summary = threadCache().summaries.get(tid);
+        if (needsThreadDetail(tid)
+          && threadSnapshotRevision(summary) <= target.activityRevision
+          && threadSettingsRevision(summary) <= target.settingsRevision
+          && threadDetailRuntimeKey(summary) === target.runtimeKey) {
+          throw new Error('thread detail did not converge to the requested revision');
+        }
+        if (foreground) acceptSelectedThreadBaseline(tid);
+        return result.thread;
       } finally { releaseRead(); }
     },
     onError: (tid, target, error) => {
-      if (surfaceDisposed || retiredThreadIDs.has(tid) || target.epoch !== liveTransport.connectionEpoch()) return;
-      if ((error as { code?: unknown })?.code === 'flower_live_sync_error') { liveTransport.fail(error, target.epoch); return; }
+      if (surfaceDisposed || retiredThreadIDs.has(tid) || target.mode !== 'snapshot' && target.epoch !== liveTransport.connectionEpoch()) return;
+      if (target.mode !== 'snapshot' && (error as { code?: unknown })?.code === 'flower_live_sync_error') { liveTransport.fail(error, target.epoch); return; }
       if ((error as { name?: string })?.name === 'AbortError') return;
       // Read failure preserves the installed interest. Navigation owns release;
       // only explicit live continuity failure invalidates the connection.
@@ -5200,7 +5203,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         });
       }
     },
-    onLoading: (tid, loading, target) => setThreadDetailLoading(tid, loading && target?.source !== 'goal_popup'),
+    onLoading: (tid, loading, target) => setThreadDetailLoading(tid, loading && target?.source !== 'goal_popup' && target?.mode !== 'snapshot'),
   });
   createEffect(() => {
     const cache = threadCache();
@@ -5270,47 +5273,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const tid = trimString(threadID);
     if (!tid || surfaceDisposed || demandSignal?.aborted || retiredThreadIDs.has(tid)
       || (!background && (pendingThreadSelection() || tid !== selectedThreadID()))) return Promise.resolve(null);
-    const terminalSnapshot = canReadAfterStreamFailure(liveSyncState());
-    if (!background && props.adapter.loadHistory && (terminalSnapshot || liveSyncState().status === 'reconnecting') && !computerObserverID()) {
-      const summary = threadCache().summaries.get(tid);
-      if (summary?.summary_unavailable?.code === 'authority_corrupt') return Promise.resolve(null);
-      // Losing the observer invalidates its version, not the displayed document.
-      const installed = threadCache().views.get(tid);
-      const target = JSON.stringify([threadSnapshotRevision(summary), threadSettingsRevision(summary), threadDetailRuntimeKey(summary)]);
-      if (independentSelection?.threadID === tid && !independentSelection.signal.aborted) {
-        if (!independentSelection.settled) return independentSelection.result;
-        if (!force && (independentSelection.target === target || !needsThreadDetail(tid))) return independentSelection.result;
-      }
-      const signal = demandSignal ? AbortSignal.any([navigationReadController.signal, demandSignal]) : navigationReadController.signal;
-      const input = historyReadingThreadID === tid ? historyReadingInput : {};
-      const read = terminalSnapshot || installed ? withFlowerReadDeadline : recoverHistoryRequest;
-      const current = () => !signal.aborted && selectedThreadID() === tid && !computerObserverID() && !surfaceDisposed && !retiredThreadIDs.has(tid)
-        && threadCache().summaries.get(tid)?.summary_unavailable?.code !== 'authority_corrupt';
-      const result = read(readSignal => readHistory(tid, input, readSignal, 'snapshot'), copy().chat.syncTimeout, signal).then(view => {
-        if (!current()) return null;
-        const latest = threadCache().summaries.get(tid);
-        if (threadSnapshotRevision(view.thread) < threadSnapshotRevision(latest) || threadSettingsRevision(view.thread) < threadSettingsRevision(latest)) {
-          throw new Error('History snapshot predates the selected thread summary.');
-        }
-        const received = receiveThreadView(view, source, liveTransport.connectionEpoch());
-        if (received.runtimeState === 'stale') return null;
-        setSnapshotOnlyThread(tid);
-        acceptSelectedThreadBaseline(tid);
-        return received.thread;
-      }).catch(error => {
-        if (current()) {
-          setThreadLoadError(threadDetailUserError(error));
-          cancelSelectedThreadTailReveal();
-        }
-        return null;
-      }).finally(() => { if (independentSelection?.result === result) independentSelection.settled = true; });
-      independentSelection = { threadID: tid, signal, target, settled: false, result };
-      return result;
-    }
+    const state = liveSyncState();
+    const snapshot = !background && props.adapter.loadHistory && !computerObserverID()
+      && (state.status === 'reconnecting' || canReadAfterStreamFailure(state));
+    const mode = snapshot ? 'snapshot' : 'history';
     // A foreground bounded read installs interest on the live observer. Wait
     // for that observer once, before creating loader demand, so the ready
     // baseline and navigation share one read and the same revision fence.
-    if (!background && props.adapter.loadHistory && props.adapter.connectLiveStream
+    if (!snapshot && !background && props.adapter.loadHistory && props.adapter.connectLiveStream
       && historyObserverEpoch !== liveTransport.connectionEpoch()) {
       const signal = demandSignal ? AbortSignal.any([navigationReadController.signal, demandSignal]) : navigationReadController.signal;
       return waitForHistoryObserver(signal).then(
@@ -5321,11 +5291,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const cached = threadCache().views.get(tid);
     const summary = threadCache().summaries.get(tid);
     if (summary?.summary_unavailable?.code === 'authority_corrupt') return Promise.resolve(null);
-    if (!force && cached && threadCache().hasCurrentDetail(tid) && !needsThreadDetail(tid)) return Promise.resolve(cached.thread);
-    if (force) detailLoader.invalidate(tid);
+    if (!force && cached && canUseCachedDetail(tid, mode)) return Promise.resolve(cached.thread);
+    if (force && !snapshot) detailLoader.invalidate(tid);
     const signal = background ? demandSignal : demandSignal
       ? AbortSignal.any([navigationReadController.signal, demandSignal]) : navigationReadController.signal;
-    const target = { epoch: liveTransport.connectionEpoch(), activityRevision: threadSnapshotRevision(summary),
+    const target: ThreadDetailTarget = { mode, epoch: snapshot ? historyObserverEpoch : liveTransport.connectionEpoch(), activityRevision: threadSnapshotRevision(summary),
       settingsRevision: threadSettingsRevision(summary), runtimeKey: threadDetailRuntimeKey(summary), source, force };
     return detailLoader.request(tid, target, signal);
   };
@@ -6151,7 +6121,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         thread: projected,
         version: current.view_version,
         contentRevision: threadCache().views.get(threadID)?.contentRevision ?? 0,
-      }, source, current, false, observation, source === 'live_current' && !restoring);
+      }, source, current, { canonicalTitle: false, observation, liveReceipt: source === 'live_current' && !restoring });
       if (received.runtimeState === 'unchanged') {
         applyThreadContext(threadID, {
           model_context: modelContext, context_usage: contextUsage,
@@ -6586,7 +6556,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (envelope.kind === 'ready') {
-      if (independentListRead || independentSelection) {
+      if (independentListRead || props.adapter.loadHistory && liveSyncState().status === 'reconnecting') {
         cancelIndependentList();
         releaseNavigationReads();
         detailLoader.reset();
@@ -6740,7 +6710,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       isReady: envelope => envelope.kind === 'ready',
       onState: state => {
         const previous = untrack(liveSyncState).status;
-        if (state.status === 'failed' && independentSelection) releaseNavigationReads();
+        if (state.status === 'failed' && previous === 'reconnecting') { releaseNavigationReads(); detailLoader.reset(); }
         setLiveSyncState(state);
         if ((state.status === 'reconnecting' && previous !== 'reconnecting' || canReadAfterStreamFailure(state)) && props.adapter.loadHistory) untrack(() => {
           if (state.status === 'reconnecting' && !props.embeddedConversation && threadListState() !== 'ready') {
@@ -7084,7 +7054,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     buildFlowerTimelineEntries(projected);
     const cached = threadCache().views.get(childThreadID);
     if (cached && threadCache().hasCurrentDetail(childThreadID) && viewVersion < cached.version) return false;
-    const result = receiveThreadDetail({ thread: projected, version: viewVersion }, 'live_current', current, true, observation, !restoring);
+    const result = receiveThreadDetail({ thread: projected, version: viewVersion }, 'live_current', current, { observation, liveReceipt: !restoring });
     if (cached?.version === viewVersion) {
       // Context supplements have independent acceptance at the same actor
       // version, exactly as the selected root detail does.
