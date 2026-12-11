@@ -7144,7 +7144,7 @@
       "launcherApplications": "Anwendungen",
       "launcherResultCount": "Ergebnisse: {count}",
       "launcherNoResults": "Keine Anwendungen entsprechen diesen Filtern.",
-      "categories": "App-Kategorien",
+      "categories": "Kategorien",
       "clearFilters": "Filter zurücksetzen",
       "filterSelection": "{dimension}: {value}",
       "categoryAll": "Alle",

@@ -31,7 +31,7 @@ export const loadAppComposer = (id: string) =>
   transact<FlowerComposerRestartDraft | undefined>('readonly', (store) => store.get(id));
 export async function saveAppComposer(id: string, snapshot: FlowerComposerRestartDraft): Promise<void> {
   if (snapshot.files.reduce((sum, item) => sum + item.file.size, 0) > 64 * 1024 * 1024)
-    throw new Error('Unsent plugin attachments exceed the 64 MiB local draft limit.');
+    throw new Error('Unsent attachments exceed the 64 MiB local draft limit.');
   await transact('readwrite', (store) => store.put(snapshot, id));
 }
 export async function removeAppComposer(id: string): Promise<void> {

@@ -1,9 +1,9 @@
 ---
 type: UI Contract
 title: App Center interaction
-tags: [ui, plugins, plugin-center, workbench, accessibility]
+tags: [ui, apps, app-center, workbench, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-20"
+reviewed_at: "2026-12-11"
 ---
 # Summary
 
@@ -13,15 +13,15 @@ Redeven owns retained App Center navigation, search, selection and authoring; Fl
 
 ## Management and navigation
 
-Center is a lazy Applications page. Center/history/authoring select Plugins without replacing the underlying workspace. One breadcrumb spans loading, failure and content. Root returns to workspace; linked ancestors open Center/history. Collapse middle ancestors below 768px into a keyboard/touch dropdown. No duplicate return row.
+App Center loads on demand. Center, history and authoring keep Apps selected without replacing the underlying workspace. One breadcrumb spans loading, failure and content. Root returns to workspace; linked ancestors open Center/history. Collapse middle ancestors below 768px into a keyboard/touch dropdown. No duplicate return row.
 
 Every authoring departure awaits close/persistence. Guard repeat activation; cancellation retains document, focus and composer. Commit one history entry. Return focus to the visible current-mode entry/content host or ancestor heading. Mode switch resizes the same content; reselect returns to workspace. Keep canvas, windows, search and scroll mounted. Lock/recovery makes pages inert. Global Settings/confirmation gate input through exit.
 
-Floe anchors Applications. Hover corridor neither navigates nor takes focus; nested focus retains it, outside/iframe input, blur or hide closes. Click/Enter opens remembered destination (default Center) once; Down opens keyboard launcher. Touch uses Plugins tab/More. Never reparent iframe.
+Floe anchors the Apps launcher. Hover corridor neither navigates nor takes focus; nested focus retains it, outside/iframe input, blur or hide closes. Click/Enter opens remembered destination (default Center) once; Down opens keyboard launcher. On touch, use the Apps tab or More. Never reparent the iframe.
 
 Center manages catalog/install/update/remove; exact configuration opens global Settings. Open creates/reuses an exact owner window in either mode. Neither reads, completion nor recovery dismiss Center. Creation keeps route, composer, thread and preview. Stale targets fail in place.
 
-Keep toolbar sorting space stable across tabs and filters. Retain cards by identity without stagger/fade; distinguish Discover adoption/version from Installed state. Use responsive search/filter and 44px coarse targets. Managers see Add in unfiltered Discover/Installed including empty, not loading/error; choices route to creation, marketplace or source review with focus return.
+Keep toolbar sorting space stable across tabs and filters. Retain cards by identity without stagger/fade; distinguish Discover adoption/version from Installed state. Use responsive search/filter and 44px coarse targets. Use a short localized category label so the selected category fits on narrow screens. Managers see Add in unfiltered Discover/Installed including empty, not loading/error; choices route to creation, marketplace or source review with focus return.
 
 ## Creation
 

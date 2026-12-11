@@ -1,19 +1,19 @@
 ---
 type: UI Contract
-title: Plugin package review, installation and saved-data recovery
-tags: [ui, plugins, review, lifecycle]
+title: App package review, installation and saved-data recovery
+tags: [ui, apps, review, lifecycle]
 lifecycle: contract
-reviewed_at: "2026-11-17"
+reviewed_at: "2026-12-11"
 ---
 # Summary
 
-All plugin sources share released package inspection, exact review and durable installation. Market installs automatically inspect the selected repository/release/asset and expected package/security/contract hashes. Direct installation accepts HTTPS, GitHub repository or uploaded `.redevplugin` bytes.
+All App sources share the released package inspection and durable installation flow. Market installs bind the selected repository, release and asset to the expected package, security and contract hashes. Direct installation accepts an HTTPS URL, a GitHub repository or an uploaded `.redevplugin` package.
 
 # Contract
 
 ## Package review
 
-Lead with verified localized identity, versions, access changes and saved-data impact. Select once for multi-plugin repositories. Collapse technical contracts/hashes; no signature, trust badge or official-only wizard. Source edits clear previous expectations. Updates inspect installed original source; source change needs consent. Changed identity/revision/expired inspection invalidates review. Block same-version changed bytes and downgrades here; missing or changed security evidence requires explicit review.
+Lead with verified localized identity, versions, access changes and saved-data impact. Select once for multi-App repositories. If the market preview declares a saved-data conversion, show the impact before confirmation; its source versions, method and limits are available on demand. Expanding those details does not download the package, install it or grant access. Keep technical contracts and hashes collapsed; no trust badge or official-only wizard. Source edits clear previous expectations. Updates inspect the installed original source; a source change needs consent. A changed identity or revision, or expired inspection, invalidates the review. Block same-version changed bytes and downgrades here; missing or changed security evidence requires explicit review.
 
 Show exact grantable selections under policy; existing grants need no new consent, denied/revoked stay unchecked. User may clear all. Cancel writes nothing; automatic updates add no grants. Bound scrollable review to viewport (38rem cap), keeping actions, keyboard focus and touch targets accessible. Only Host `action_state` and per-surface authority expose launch; missing grants open exact installed-instance review.
 

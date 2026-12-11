@@ -205,8 +205,8 @@ for (const width of [390, 768, 1440]) it(`filters author categories without movi
   await Promise.all(host.getAnimations({ subtree: true }).map(animation => animation.finished));
   const contentTop = host.querySelector('[data-app-center-shell]')!.getBoundingClientRect().top;
   if (width < 1024) {
-    await page.getByRole('button', { name: 'Filter plugins', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Plugin categories: All', exact: true }).click();
+    await page.getByRole('button', { name: 'Filter apps', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Categories: All', exact: true }).click();
   } else {
     (host.querySelector('[data-app-center-filter="category"]') as HTMLElement).click();
   }
@@ -215,7 +215,7 @@ for (const width of [390, 768, 1440]) it(`filters author categories without movi
   expect(host.querySelector('[data-app-directory-card]')!.textContent).toContain('Data plugin');
   expect(host.querySelector('[data-app-center-shell]')!.getBoundingClientRect().top).toBe(contentTop);
   if (width < 1024) {
-    await page.getByRole('button', { name: 'Filter plugins', exact: true }).click();
+    await page.getByRole('button', { name: 'Filter apps', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Clear filters', exact: true }).click();
   } else {
     (host.querySelector('[data-app-center-clear-filters]') as HTMLButtonElement).click();

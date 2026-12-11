@@ -35,6 +35,7 @@ import { AppSurfaceContainer, type AppSurfaceResolution } from './AppSurfaceCont
 import { AppPanel } from './AppPanel';
 import { AppPinContextMenu } from './AppPinContextMenu';
 import { AppUpdateReviewDialog } from './AppUpdateReviewDialog';
+import { officialAppCatalog } from './officialAppCatalog';
 import {
   OFFICIAL_PLUGIN_CATALOG_SEED,
   OFFICIAL_PLUGIN_MARKET_SNAPSHOT,
@@ -480,7 +481,7 @@ function mountPinnedActivityMenu(): { host: HTMLElement; onSelectInformation: Re
       <AppPinContextMenu
         request={request()}
         ariaLabel="Metrics actions"
-        informationLabel="Plugin information"
+        informationLabel="App information"
         pinLabel="Unpin from Activity Bar"
         onClose={() => setRequest(null)}
         onSelectInformation={onSelectInformation}
@@ -775,7 +776,7 @@ describe('plugin management browser geometry and interaction', () => {
     const icon = pinAction.querySelector<SVGElement>('svg')!;
     expect(Number.parseInt(getComputedStyle(menu).zIndex, 10)).toBeGreaterThan(ENV_APP_FLOATING_LAYER.windowCeiling);
     expect(actions).toHaveLength(2);
-    expect(informationAction.textContent).toContain('Plugin information');
+    expect(informationAction.textContent).toContain('App information');
     expect(getComputedStyle(pinAction).fontSize).toBe('12px');
     expect(getComputedStyle(icon).width).toBe('14px');
     informationAction.click();
@@ -846,9 +847,17 @@ describe('plugin management browser geometry and interaction', () => {
   ])('contains official data-upgrade review at $width px in $theme', async (viewport) => {
     await page.viewport(viewport.width, viewport.height);
     document.documentElement.classList.add(viewport.theme);
-    const catalog = OFFICIAL_PLUGIN_CATALOG_SEED[0]!;
-    const preview = catalog.installPreview!;
-    const item: AppInventoryItem = { ...metricsItem, inventoryKey: 'catalog:upgrade', appInstanceID: undefined, version: undefined, managementRevision: undefined, defaultLaunchTarget: undefined, authorization: undefined, lifecycleState: 'not_installed', officialCatalog: { ...catalog, installPreview: { ...preview, security_summary: { ...preview.security_summary, process: undefined, background: undefined, data_upgrade: { from: [{ version: '1.0.0', shape_sha256: 'b'.repeat(64) }], method: 'data.convert', max_bytes: 1048576, max_runtime_ms: 3000 } } } } };
+    const snapshot = structuredClone(OFFICIAL_PLUGIN_MARKET_SNAPSHOT);
+    const preview = snapshot.apps[0]!.latest.install_preview!;
+    preview.security_summary.data_upgrade = {
+      from: [{ version: '1.0.0', shape_sha256: 'b'.repeat(64) }],
+      method: 'data.convert', max_bytes: 1048576, max_runtime_ms: 3000,
+    };
+    const item: AppInventoryItem = {
+      ...metricsItem, inventoryKey: 'catalog:upgrade', appInstanceID: undefined, version: undefined,
+      managementRevision: undefined, defaultLaunchTarget: undefined, authorization: undefined,
+      lifecycleState: 'not_installed', officialCatalog: officialAppCatalog(snapshot)[0]!,
+    };
     const host = fixedHost();
     const onCommand = vi.fn();
     const onInspectExternal = vi.fn(async () => ({ ...browserInspection(), security_summary: item.officialCatalog!.installPreview!.security_summary }));
@@ -858,17 +867,18 @@ describe('plugin management browser geometry and interaction', () => {
     host.querySelector<HTMLButtonElement>('[data-app-center-install="catalog:upgrade"]')!.click();
     await vi.waitFor(() => expect(document.querySelector('[data-app-download-preview]')).not.toBeNull());
     expect(onInspectExternal).not.toHaveBeenCalled();
-    document.querySelector<HTMLButtonElement>('[data-external-plugin-inspect]')!.click();
-    await vi.waitFor(() => expect(document.querySelector('[data-external-plugin-report]')).not.toBeNull());
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-    const details = dialog.querySelector<HTMLDetailsElement>('[data-external-plugin-report]')!;
+    expect(dialog.querySelector('[data-external-plugin-data-upgrade]')?.textContent).toBe('Upgrade saved data');
+    const details = dialog.querySelector<HTMLDetailsElement>('[data-app-preview-upgrade-details]')!;
     expect(details.open).toBe(false);
     details.querySelector('summary')!.click();
     await settle();
-    expect(details.textContent).toContain('data.convert');
+    expect(details.textContent).toContain('method=data.convert');
+    expect(details.textContent).toContain('from_version=1.0.0');
+    expect(details.textContent).toContain('max_runtime_ms=3000');
     expectNoHorizontalOverflow(dialog);
     expectInsideViewport(dialog.querySelector<HTMLElement>('[data-external-plugin-footer]')!, viewport);
-    expect(onInspectExternal).toHaveBeenCalledOnce();
+    expect(onInspectExternal).not.toHaveBeenCalled();
     expect(onCommitExternal).not.toHaveBeenCalled();
     expect(onCommand).not.toHaveBeenCalled();
   });
@@ -1206,7 +1216,7 @@ describe('plugin management browser geometry and interaction', () => {
       expect(tile).not.toBeNull();
       expect(tile?.textContent).toContain('Metrics');
       expect(getComputedStyle(tile!).opacity).not.toBe('0');
-      expect(document.body.textContent).not.toContain('Loading plugins...');
+      expect(document.body.textContent).not.toContain('Loading apps...');
       expect(document.querySelector('[role="status"]')).toBeNull();
     }
   });
@@ -1252,7 +1262,7 @@ describe('plugin management browser geometry and interaction', () => {
     const filterTriggers = Array.from(host.querySelectorAll<HTMLElement>('[data-app-center-filter]'));
     expect(filterTriggers).toHaveLength(3);
     expect(filterTriggers.map((trigger) => trigger.textContent)).toEqual(expect.arrayContaining([
-      expect.stringContaining('Plugin source: All'),
+      expect.stringContaining('App source: All'),
       expect.stringContaining('Lifecycle: All'),
     ]));
     filterTriggers.forEach((trigger) => expect(trigger.querySelector('svg')).not.toBeNull());
@@ -1451,9 +1461,9 @@ describe('plugin management browser geometry and interaction', () => {
     expect(menu).not.toBeNull();
     expect(menu.textContent).toContain('Open');
     expect(menu.textContent).not.toContain('Open in Workbench');
-    expect(menu.textContent).toContain('View plugin details');
+    expect(menu.textContent).toContain('View app details');
     const detailsAction = [...menu.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === 'View plugin details')!;
+      .find((button) => button.textContent?.trim() === 'View app details')!;
     detailsAction.click();
     await settle();
     expect(host.querySelector('[data-app-center-details]')?.textContent).toContain('Metrics');
@@ -1493,13 +1503,13 @@ describe('plugin management browser geometry and interaction', () => {
       expectTouchTarget(trigger);
       trigger.focus();
       await userEvent.keyboard('{Enter}');
-      await page.getByRole('menuitem', { name: 'Plugin source: All', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'App source: All', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Official', exact: true }).click();
       await settle();
       expect(trigger.textContent).toContain('1');
       trigger.focus();
       await userEvent.keyboard('{Enter}');
-      await expect.element(page.getByRole('menuitem', { name: 'Plugin source: Official', exact: true })).toBeVisible();
+      await expect.element(page.getByRole('menuitem', { name: 'App source: Official', exact: true })).toBeVisible();
       await page.getByRole('menuitem', { name: 'Clear filters', exact: true }).click();
       await settle();
       expect(trigger.textContent).not.toContain('1');
@@ -1868,7 +1878,7 @@ describe('plugin management browser geometry and interaction', () => {
     expect(highlights.textContent).toContain('api.github.com:443');
     expect(highlights.textContent).toContain('Access');
     expect(highlights.textContent).not.toContain('Other access to review');
-    expect(highlights.textContent).not.toContain('declares no plugin capabilities or access');
+    expect(highlights.textContent).not.toContain('declares no app capabilities or access');
     expect(report.open).toBe(false);
     expect(document.activeElement).toBe(packageReview.querySelector('[data-external-plugin-review-heading]'));
     expect(footer.contains(consent)).toBe(true);

@@ -438,7 +438,7 @@ export function AppCenterView(props: AppCenterViewProps): JSX.Element {
     void props.onLoadMarketDetail(appID, marketGeneration, controller.signal).then((detail) => {
       if (marketDetailController !== controller) return;
       if (detail.generation === undefined || detail.generation !== marketGeneration) {
-        setMarketDetailState({ appID, error: new Error('Plugin market generation changed'), loading: false });
+        setMarketDetailState({ appID, error: new Error('App market generation changed'), loading: false });
         return;
       }
       marketDetailCache.set(cacheKey, detail);

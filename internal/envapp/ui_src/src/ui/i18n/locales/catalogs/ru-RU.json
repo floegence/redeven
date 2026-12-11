@@ -7267,7 +7267,7 @@
       "launcherApplications": "Приложения",
       "launcherResultCount": "Найдено: {count}",
       "launcherNoResults": "Нет приложений, соответствующих этим фильтрам.",
-      "categories": "Категории приложений",
+      "categories": "Категории",
       "clearFilters": "Сбросить фильтры",
       "filterSelection": "{dimension}: {value}",
       "categoryAll": "Все",

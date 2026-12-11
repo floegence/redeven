@@ -7144,7 +7144,7 @@
       "launcherApplications": "アプリケーション",
       "launcherResultCount": "検索結果 {count} 件",
       "launcherNoResults": "フィルターに一致するアプリケーションはありません。",
-      "categories": "アプリのカテゴリ",
+      "categories": "カテゴリ",
       "clearFilters": "フィルターをクリア",
       "filterSelection": "{dimension}: {value}",
       "categoryAll": "すべて",

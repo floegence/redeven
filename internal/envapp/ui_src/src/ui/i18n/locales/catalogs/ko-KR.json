@@ -7144,7 +7144,7 @@
       "launcherApplications": "애플리케이션",
       "launcherResultCount": "결과 {count}개",
       "launcherNoResults": "필터와 일치하는 애플리케이션이 없습니다.",
-      "categories": "앱 카테고리",
+      "categories": "카테고리",
       "clearFilters": "필터 지우기",
       "filterSelection": "{dimension}: {value}",
       "categoryAll": "전체",

@@ -76,7 +76,7 @@ export function createAppLifecycleAPI(
     marketUnavailable = false;
     if (snapshot.stale || snapshot.source === 'cache') {
       marketUnavailable = catalog.length === 0;
-      if (requireFresh) throw new Error('The plugin market is using stale cached data');
+      if (requireFresh) throw new Error('The app market is using stale cached data');
     }
     return {
       generation: snapshot.generation,
@@ -96,7 +96,7 @@ export function createAppLifecycleAPI(
         (signal) => loadMarket(signal),
         options.signal,
         INVENTORY_MARKET_TIMEOUT_MS,
-        'Loading the plugin market',
+        'Loading the app market',
       );
       return acceptMarketSnapshot(snapshot, false);
     } catch (error) {
@@ -116,7 +116,7 @@ export function createAppLifecycleAPI(
         (signal) => refreshMarket(signal),
         options.signal,
         MARKET_REFRESH_TIMEOUT_MS,
-        'Refreshing the plugin market',
+        'Refreshing the app market',
       );
       return acceptMarketSnapshot(snapshot, true);
     } catch (error) {
@@ -137,7 +137,7 @@ export function createAppLifecycleAPI(
         (signal) => client.listPermissions({ active_only: true }, { ...options, signal }),
         options.signal,
         INVENTORY_MARKET_TIMEOUT_MS,
-        'Loading plugin permissions',
+        'Loading app permissions',
       ).then(
         (value) => ({ status: 'fulfilled' as const, value }),
         (reason) => ({ status: 'rejected' as const, reason }),
@@ -146,7 +146,7 @@ export function createAppLifecycleAPI(
         (signal) => client.listSecurityPolicies({ ...options, signal }),
         options.signal,
         INVENTORY_MARKET_TIMEOUT_MS,
-        'Loading plugin security policies',
+        'Loading app security policies',
       ).then(
         (value) => ({ status: 'fulfilled' as const, value }),
         (reason) => ({ status: 'rejected' as const, reason }),
@@ -351,7 +351,7 @@ export function createAppLifecycleAPI(
     }
     if (receipt.mutation_outcome !== 'committed') {
       if (receipt.mutation_outcome === 'not_committed') throw new ExternalPackageInspectionTerminalError('Inspect the package again after the failed installation');
-      throw new PluginPlatformRequestError(pluginPlatformErrorCodes.find((code) => code === receipt.execution.failure_code) ?? 'PLUGIN_INSTALL_INTERRUPTED', 'Plugin installation did not commit', {}, receipt.mutation_outcome);
+      throw new PluginPlatformRequestError(pluginPlatformErrorCodes.find((code) => code === receipt.execution.failure_code) ?? 'PLUGIN_INSTALL_INTERRUPTED', 'App installation did not commit', {}, receipt.mutation_outcome);
     }
     // The durable receipt owns the mutation outcome. Inventory is a subsequent
     // read and cannot change a committed installation into an unknown mutation.
@@ -514,7 +514,7 @@ export async function connectAppMarketEventStream(args: {
   for await (const frame of readSessionEvents(`/_redeven_proxy/api/app-market/catalog/events?after_seq=${encodeURIComponent(String(args.afterSeq))}`, { method: 'GET', signal: args.signal })) {
     if (!frame.data) continue;
     const event = normalizePluginMarketRefreshEvent(JSON.parse(frame.data));
-    if (!event) throw new Error('Plugin market event stream returned an invalid event');
+    if (!event) throw new Error('App market event stream returned an invalid event');
     args.onEvent(event);
   }
 }
@@ -532,8 +532,8 @@ function normalizePluginMarketRefreshEvent(value: unknown): AppMarketRefreshEven
 }
 
 export async function loadAppMarketDetail(appID: string, generation: number, signal?: AbortSignal): Promise<AppMarketDetail> {
-  if (!/^[a-z][a-z0-9._-]{0,127}$/.test(appID)) throw new Error('Invalid plugin id');
-  if (!Number.isSafeInteger(generation) || generation < 0) throw new Error('Invalid plugin market generation');
+  if (!/^[a-z][a-z0-9._-]{0,127}$/.test(appID)) throw new Error('Invalid app ID');
+  if (!Number.isSafeInteger(generation) || generation < 0) throw new Error('Invalid app market generation');
   const response = await fetchLocalApiJSONResponse<AppMarketDetail>(
     `/_redeven_proxy/api/app-market/apps/${encodeURIComponent(appID)}?generation=${generation}`,
     await prepareLocalApiRequestInit({ signal }),
@@ -548,7 +548,7 @@ export async function loadAppMarketDetail(appID: string, generation: number, sig
 }
 
 function assertNever(value: never): never {
-  throw new Error(`Unsupported plugin lifecycle command: ${JSON.stringify(value)}`);
+  throw new Error(`Unsupported app lifecycle command: ${JSON.stringify(value)}`);
 }
 
 function waitForInstall(delay: number, signal?: AbortSignal): Promise<void> {

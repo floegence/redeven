@@ -25,12 +25,12 @@ const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429]);
 const iconCache = new Map<string, Blob>();
 const pendingIconLoads = new Map<string, PendingIconLoad>();
 
-class PluginIconLoadError extends Error {
+class AppIconLoadError extends Error {
   readonly retryable: boolean;
 
   constructor(message: string, retryable: boolean) {
     super(message);
-    this.name = 'PluginIconLoadError';
+    this.name = 'AppIconLoadError';
     this.retryable = retryable;
   }
 }
@@ -87,7 +87,7 @@ async function loadWithRetry(url: string, onState: (state: AppIconLoadState) => 
       onState('loading');
       return await loadOnce(url);
     } catch (error) {
-      if (!(error instanceof PluginIconLoadError) || !error.retryable || retry >= MAX_RETRIES) throw error;
+      if (!(error instanceof AppIconLoadError) || !error.retryable || retry >= MAX_RETRIES) throw error;
       onState('retrying');
       await delay(RETRY_DELAYS_MS[retry]);
     }
@@ -96,7 +96,7 @@ async function loadWithRetry(url: string, onState: (state: AppIconLoadState) => 
 
 async function loadOnce(url: string): Promise<Blob> {
   if (!isSupportedPluginIconURL(url)) {
-    throw new PluginIconLoadError('Unsupported plugin icon URL', false);
+    throw new AppIconLoadError('Unsupported app icon URL', false);
   }
   const controller = new AbortController();
   let timedOut = false;
@@ -112,34 +112,34 @@ async function loadOnce(url: string): Promise<Blob> {
         cache: 'force-cache',
       });
     if (!response.ok) {
-      throw new PluginIconLoadError(
-        `Plugin icon request failed with HTTP ${response.status}`,
+      throw new AppIconLoadError(
+        `App icon request failed with HTTP ${response.status}`,
         RETRYABLE_HTTP_STATUSES.has(response.status) || response.status >= 500,
       );
     }
     const blob = await response.blob();
     if (blob.type !== 'image/png' && blob.type !== 'image/webp') {
-      throw new PluginIconLoadError('Plugin icon media type is invalid', false);
+      throw new AppIconLoadError('App icon media type is invalid', false);
     }
     if (typeof URL.createObjectURL !== 'function') {
-      throw new PluginIconLoadError('Plugin icon object URLs are unavailable', false);
+      throw new AppIconLoadError('App icon object URLs are unavailable', false);
     }
     const objectURL = URL.createObjectURL(blob);
     try {
       await decodeImage(objectURL);
       return blob;
     } catch (error) {
-      throw new PluginIconLoadError(
-        error instanceof Error ? error.message : 'Plugin icon decoding failed',
+      throw new AppIconLoadError(
+        error instanceof Error ? error.message : 'App icon decoding failed',
         false,
       );
     } finally {
       URL.revokeObjectURL(objectURL);
     }
   } catch (error) {
-    if (error instanceof PluginIconLoadError) throw error;
-    if (timedOut) throw new PluginIconLoadError('Plugin icon request timed out', true);
-    throw new PluginIconLoadError('Plugin icon request failed', true);
+    if (error instanceof AppIconLoadError) throw error;
+    if (timedOut) throw new AppIconLoadError('App icon request timed out', true);
+    throw new AppIconLoadError('App icon request failed', true);
   } finally {
     globalThis.clearTimeout(timer);
   }
@@ -169,7 +169,7 @@ function decodeImage(objectURL: string): Promise<void> {
   if (typeof image.decode === 'function') return image.decode();
   return new Promise<void>((resolve, reject) => {
     image.onload = () => resolve();
-    image.onerror = () => reject(new Error('Plugin icon decoding failed'));
+    image.onerror = () => reject(new Error('App icon decoding failed'));
   });
 }
 
@@ -188,7 +188,7 @@ function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
 }
 
 function abortError(): Error {
-  const error = new Error('Plugin icon loading was cancelled');
+  const error = new Error('App icon loading was cancelled');
   error.name = 'AbortError';
   return error;
 }

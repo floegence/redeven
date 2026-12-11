@@ -42,6 +42,7 @@ import type {
   AppDownloadProgress,
 } from './appTypes';
 import {
+  dataUpgradeFacts,
   securityCategoryOrder,
   securityDeclarations,
   securitySummaryUsesSavedData,
@@ -445,6 +446,15 @@ export function ExternalAppInstallDialog(props: ExternalPluginInstallDialogProps
               </div></div>
               <Show when={marketInstall()}><InstallPermissionChoices permissions={marketOptions()} selected={marketSelection()} onChange={setMarketSelection} disabled={pending()} /></Show>
               <InspectionHighlights summary={preview().security_summary} declarations={securityDeclarations(preview().security_summary)} reviewedPermissions={marketInstall() ? marketOptions() : undefined} hasPreviousSummary={false} />
+              <Show when={preview().security_summary.data_upgrade}>{(upgrade) => (
+                <details data-app-preview-upgrade-details class="min-w-0 border-t pt-2">
+                  <summary class="min-h-11 cursor-pointer py-3 text-sm font-medium">{i18n.t('uiCopy.app.technicalDetails')}</summary>
+                  <p class="text-sm">{i18n.t('uiCopy.app.external.dataUpgradeNotice')}</p>
+                  <ul class="mt-2 space-y-1 break-all font-mono text-xs text-muted-foreground">
+                    <For each={dataUpgradeFacts(upgrade())}>{fact => <li>{fact}</li>}</For>
+                  </ul>
+                </details>
+              )}</Show>
             </section>
           )}</Show>
           <Show when={repositoryPlugins().length > 1}>

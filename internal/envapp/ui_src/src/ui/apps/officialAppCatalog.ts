@@ -88,7 +88,7 @@ export function resolveAuthorPresentation(
 }
 
 function compactPresentationCatalog(presentation: OfficialAppCatalogItem['presentation']) {
-  if (!presentation) throw new Error('Official plugin catalog item is missing manifest presentation');
+  if (!presentation) throw new Error('Official app catalog item is missing manifest presentation');
   return {
     default_locale: presentation.default_locale,
     locales: presentation.locales.map((locale) => ({
@@ -154,7 +154,7 @@ function projectMarketSnapshot(snapshot: AppMarketSnapshot): OfficialAppCatalogI
     || !Number.isSafeInteger(snapshot.generation)
     || snapshot.generation < 0
     || !Array.isArray(snapshot.apps)) {
-    throw new Error('Plugin market snapshot metadata is invalid');
+    throw new Error('App market snapshot metadata is invalid');
   }
   return snapshot.apps.flatMap((plugin) => {
     const installPreview = normalizedInstallPreview(plugin);

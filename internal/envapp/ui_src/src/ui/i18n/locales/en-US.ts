@@ -1408,7 +1408,7 @@ export const enUS = defineDictionary({
       launcherApplications: 'Applications',
       launcherResultCount: '{count} results',
       launcherNoResults: 'No applications match these filters.',
-      categories: 'App categories',
+      categories: 'Categories',
       filterPlugins: 'Filter apps',
       clearFilters: 'Clear filters',
       filterSelection: '{dimension}: {value}',

@@ -141,14 +141,14 @@ export function createAppSurfacePlacementCoordinator(
         }
       }
       entry.status = 'retiring';
-      entry.opening.abort('plugin surface slot retired');
+      entry.opening.abort('app surface slot retired');
       if (!entry.closeCompleted) {
         try {
           await entry.slot.close();
           entry.closeCompleted = true;
         } catch (error) {
           if (visibilityFailure !== undefined) {
-            throw new AggregateError([visibilityFailure, error], 'Plugin surface slot closure failed');
+            throw new AggregateError([visibilityFailure, error], 'App surface slot closure failed');
           }
           throw error;
         }
@@ -157,7 +157,7 @@ export function createAppSurfacePlacementCoordinator(
         await entry.slot.dispose();
       } catch (error) {
         if (visibilityFailure !== undefined) {
-          throw new AggregateError([visibilityFailure, error], 'Plugin surface slot retirement failed');
+          throw new AggregateError([visibilityFailure, error], 'App surface slot retirement failed');
         }
         throw error;
       }
@@ -185,24 +185,24 @@ export function createAppSurfacePlacementCoordinator(
 
   const invalidateEntries = async (matching: readonly RegisteredPluginSurfaceSlot[]): Promise<void> => {
     const retirements = matching.map(async (entry) => {
-      entry.opening.abort('plugin surface invalidated by platform mutation');
+      entry.opening.abort('app surface invalidated by platform mutation');
       if (entries.get(entry.slot) === entry) entries.delete(entry.slot);
       await disposeInactiveSlot(entry.slot);
     });
-    await awaitAll(retirements, 'Plugin surface invalidation failed');
+    await awaitAll(retirements, 'App surface invalidation failed');
   };
 
   return Object.freeze({
     async open(slot, request, options = {}) {
       if (disposed) {
         await disposeInactiveSlot(slot);
-        throw new Error('Plugin surface placement coordinator is disposed');
+        throw new Error('App surface placement coordinator is disposed');
       }
       if (cancelledSlots.has(slot)) {
         await disposeInactiveSlot(slot);
-        throw new Error('Plugin surface slot was released before opening');
+        throw new Error('App surface slot was released before opening');
       }
-      if (entries.has(slot)) throw new Error('Plugin surface slot is already registered');
+      if (entries.has(slot)) throw new Error('App surface slot is already registered');
 
       const entry: RegisteredPluginSurfaceSlot = {
         slot,
@@ -222,10 +222,10 @@ export function createAppSurfacePlacementCoordinator(
         });
         entry.host = host;
         if (entry.status === 'failed') {
-          throw entry.failure ?? new Error('Plugin surface terminated while opening');
+          throw entry.failure ?? new Error('App surface terminated while opening');
         }
         if (entry.status === 'retiring' || entries.get(slot) !== entry) {
-          throw new Error('Plugin surface slot was released while opening');
+          throw new Error('App surface slot was released while opening');
         }
         entry.status = 'ready';
         publishVisibility(entry, requestedVisibility.get(slot) ?? false);
@@ -272,12 +272,12 @@ export function createAppSurfacePlacementCoordinator(
         current.status = 'retiring';
         current.closeCompleted = true;
       }
-      current?.opening.abort('plugin surface owner released');
+      current?.opening.abort('app surface owner released');
       if (current) return retire(current);
       return disposeInactiveSlot(slot);
     },
     closePlugin(appInstanceID) {
-      return awaitAll([...entries.values()].filter((entry) => entry.appInstanceID === appInstanceID).map(retire), 'Plugin surface closure failed');
+      return awaitAll([...entries.values()].filter((entry) => entry.appInstanceID === appInstanceID).map(retire), 'App surface closure failed');
     },
     invalidateAll() { return invalidateEntries([...entries.values()]); },
     invalidatePlugin(appInstanceID) {
@@ -286,14 +286,14 @@ export function createAppSurfacePlacementCoordinator(
     closeAll() {
       return awaitAll(
         [...entries.values()].map((entry) => retire(entry)),
-        'Plugin surface closure failed',
+        'App surface closure failed',
       );
     },
     dispose() {
       disposed = true;
       return awaitAll(
         [...entries.values()].map((entry) => retire(entry)),
-        'Plugin surface disposal failed',
+        'App surface disposal failed',
       );
     },
   });
