@@ -33,6 +33,8 @@ Mere visibility during paging does not expand a formerly standalone member. Reta
 
 ## Progressive completion
 
+The published turn owns its calls through settlement, including while its final reply is visible. Join live and published rows by Floret's outer occurrence ID, not the provider call ID or the activity label. Group and turn headings read the same ordered occurrences: a confirmed outcome cannot revert to a ticking timer. A final reply does not settle a tool; background processes have their own lifetime. If sibling page reads cross a journal append, discard the mixed pages and read the newly witnessed leaf together, without waiting for navigation or polling on text updates.
+
 Only explicit opening completes boundaries. If the first node changes, transfer anchor/focus/detail before paint. Preserve newer facts on immutable page arrival. Mutable members join the bounded tail. Fence thread, connection, navigation, document and collapse. An abort-ignoring transport retains its slot until settlement. Parent receipts reuse interval events.
 
 ## Geometry and input

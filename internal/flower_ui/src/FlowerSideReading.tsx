@@ -18,7 +18,7 @@ import { createFlowerReadingSession } from './flowerReadingSession';
 import { readingRoot, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
 import type { PrivateActivityRow } from './privateActivityScope';
-import { readingToolBlock, readingToolHeading, readingToolTitle } from './flowerReadingTool';
+import { readingToolBlock } from './flowerReadingTool';
 import { presentFlowerActivityItem } from './flowerActivityPresentation';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerActivityItem, FlowerChatMessage } from './contracts/flowerSurfaceContracts';
@@ -77,7 +77,7 @@ export function FlowerSideReading(props: {
   const session = createFlowerReadingSession(child, api, props.scroll, () => props.api, execution);
   const project = createFlowerTimelineProjection();
   const liveEntries = createMemo(() => project(props.view.thread).filter(belongsInReadingTail));
-  const process = createFlowerReadingProcess(session, () => props.view.thread, liveEntries, execution);
+  const process = createFlowerReadingProcess(session, () => props.view.thread, liveEntries);
   const choices = createFlowerTurnDisclosureStore();
   const reducedMotion = createFlowerMotionPreference();
   const headings = createFlowerToolHeadings(() => props.copy, () => Boolean(execution()), reducedMotion, props.clock);
@@ -148,20 +148,19 @@ export function FlowerSideReading(props: {
         {headings.argumentPreviewRow(value, () => matchesExecution(value().call.turn_id, value().call.run_id))}
       </FlowerToolSequenceNode>}</Show></>;
   }}</FlowerKeyedList>;
-  const activity = process.timelineProps({entry: activityBody,
-    tool: item => heading(item, () => Boolean(execution())), preview: headings.argumentPreviewHeading});
   const renderEntry = (entry: Accessor<MessageEntry>, parent?: ReadingKey, node?: Accessor<ReadingNode>) => {
     const onlyActivity = () => entry().blocks.length > 0 && entry().blocks.every(block => block.type === 'activity' || block.type === 'tool_preview');
     return <Show when={onlyActivity()} fallback={renderMessage(() => entry().message, parent, node)}>{activityBody(entry)}</Show>;
   };
+  const activity = process.timelineProps({entry: renderEntry,
+    tool: item => heading(item, () => Boolean(execution())), preview: headings.argumentPreviewHeading});
   return <div class="flower-transcript-flow">
     <Show when={session.failure()}><p role="alert" class="flower-side-notice">{props.copy.chat.history.failed}</p></Show>
     <Show when={owner()} keyed>{o => <FlowerReadingTimeline document={o.document} revision={session.revision} scroll={props.scroll} copy={props.copy.chat} activeExecution={execution()} {...activity}
       renderBodyBoundary={(parent,node,direction) => <BodyEdge direction={direction} scroll={props.scroll} copy={props.copy} load={signal => o.document.hydrateText(parent,node,api().loadHistoryBody,signal,direction)}/>}
-      renderToolPreview={(preview, owner) => heading(() => ({ ...readingToolHeading(preview().item_id, preview()), started_at_unix_ms: preview().started_at_unix_ms, ended_at_unix_ms: preview().ended_at_unix_ms }), () => matchesExecution(owner().turn_id, owner().run_id))}
       renderNode={(parent,node) => {
         if (!node().tool) return <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} render={entry => renderEntry(entry,parent,node)}/>;
-        const item = createMemo(() => readingToolTitle(node()));
+        const item = createMemo(() => process.toolTitle(node()));
         const confirmed = () => matchesExecution(node().turn_id, node().run_id);
         if (!props.renderTool || !api().loadActivityStructure) return toolRow(item, confirmed);
         return <Show when={node().revision} keyed>{revision => props.renderTool!({threadID: props.child, connection, messageID: () => node().key.id,

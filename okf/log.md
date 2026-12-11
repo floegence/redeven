@@ -1,5 +1,7 @@
 # Redeven OKF Update Log
 
+- 2026-12-11: Bind Flower tool status and placement to the same occurrence through streaming, publication and reopening.
+
 - 2026-12-10: Unify Flower detail read demand and bind snapshot-only status to each retained conversation.
 
 - 2026-12-10: Separate Flower sequence membership, page reads and explicit disclosure choices across first paint and publication.

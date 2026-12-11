@@ -115,19 +115,28 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
   };
   async function synchronize(owner: NonNullable<ReturnType<typeof current>>) {
     if (owner.refreshing || !owner.pending || !owner.document.ready()) return;
-    const expected = owner.pending;
-    if (expected === owner.document.leaf()) { owner.pending = ''; return; }
+    if (owner.pending === owner.document.leaf()) { owner.pending = ''; return; }
     owner.refreshing = true;
     try {
-      const opening = owner.opening?.leaf_id === expected ? owner.opening : undefined;
-      if (await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), opening, owner.live) && owner.pending === expected) {
-        owner.pending = ''; owner.opening = undefined;
+      let superseded: string | undefined;
+      while (current() === owner && owner.pending) {
+        const expected = owner.pending;
+        const opening = owner.opening?.leaf_id === expected ? owner.opening : undefined;
+        if (opening) owner.opening = undefined;
+        const result = await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), opening, owner.live);
+        if (current() !== owner) return;
+        if (owner.pending !== expected) {
+          if (owner.pending === owner.document.leaf()) owner.pending = '';
+          continue;
+        }
+        if (result === false) return;
+        if (result === true) { owner.pending = ''; return; }
+        if (result.from === superseded) throw new Error('Reading pages returned a superseded journal leaf.');
+        superseded = result.from;
+        owner.pending = result.to;
       }
     } catch (error) { if (current() === owner) { owner.pending = ''; setFailure(error); } }
-    finally {
-      owner.refreshing = false;
-      if (current() === owner && owner.pending && owner.pending !== expected) void synchronize(owner);
-    }
+    finally { owner.refreshing = false; }
   }
   const observe = (id: string, leaf: string | undefined, live = false) => {
     const owner = current();

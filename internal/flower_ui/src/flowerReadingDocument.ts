@@ -374,7 +374,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           const page: ReadingPage = atTail && !list.owner && !boundary && tailPage ? tailPage : await load(request, controller.signal);
           controller.signal.throwIfAborted();
           sampledLeaf ??= page.leaf_id;
-          if (sampledLeaf !== page.leaf_id) return false;
+          if (sampledLeaf !== page.leaf_id) return { from: sampledLeaf, to: page.leaf_id };
           receive(next, request, page, generation, newOwner, sampledLeaf);
           received += page.nodes.length;
           if (far && page.nodes.some(row => sameKey(row.key, far.key))) break;

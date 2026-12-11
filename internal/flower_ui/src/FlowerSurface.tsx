@@ -28,8 +28,8 @@ import type { FlowerTaskFilePreviewContentProps } from './FlowerTaskFilePreview'
 import { FlowerTaskFiles } from './FlowerTaskFiles';
 import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
-import { readingToolHeading, readingToolTitle, readingToolBlock, readToolFields, readingToolTargetSelection, readToolTargets } from './flowerReadingTool';
-import type { ReadingNode, ReadingKey, ReadingToolPreview } from './flowerReadingDocument';
+import { readingToolBlock, readToolFields, readingToolTargetSelection, readToolTargets } from './flowerReadingTool';
+import type { ReadingNode, ReadingKey } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
 import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
@@ -14581,7 +14581,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const entries = subagentDetailTimelineEntries();
       return props.adapter.reading ? entries.filter(belongsInReadingTail) : entries;
     });
-    const { rootRows, publishedRuns, tail, remainingTail, timelineProps, isPendingAssistantText } = createFlowerReadingProcess(session, thread, liveEntries, activeReadingExecution);
+    const { rootRows, publishedRuns, tail, remainingTail, timelineProps, toolTitle, isPendingAssistantText } = createFlowerReadingProcess(session, thread, liveEntries);
     type AssistantRow = Extract<FlowerTimelineEntry, { type: 'message' }>;
     const failureNotice = createMemo(() => {
       const current = thread();
@@ -14614,7 +14614,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               onRetry={retry() ? () => void retryThreadContinuation(thread, node().run_id) : undefined} />;
           }
           if (node().tool) {
-            const title = createMemo(() => readingToolTitle(node()));
+            const title = createMemo(() => toolTitle(node()));
             const block = createMemo(() => readingToolBlock(owner.threadID, node(), title()));
             const version = createMemo(() => node().revision);
             return <Show when={version()} keyed>{revision => activityRow(() => node().key.id, () => 0, block, title, scroll, media, {
@@ -14641,13 +14641,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             () => visible() && Boolean(presented()));
         };
         const renderToolHeading = (heading: Accessor<FlowerActivityItem>) => toolHeading(heading, item => presentTool(item, child ? [] : selectedSubagentSummaries() ?? []), bindTitle);
-        const renderToolPreview = (heading: Accessor<ReadingToolPreview>) => renderToolHeading(createMemo(() => {
-          const tool = heading();
-          return { ...readingToolHeading(tool.item_id, tool), started_at_unix_ms: tool.started_at_unix_ms, ended_at_unix_ms: tool.ended_at_unix_ms };
-        }));
         const activity = timelineProps({ preview: argumentPreviewHeading, tool: renderToolHeading,
           entry: entry => timelineEntry(entry, scroll, thread, media, visible, events) });
-        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} {...activity} renderNode={render} renderBodyBoundary={bodyBoundary} renderToolPreview={renderToolPreview}
+        return <FlowerReadingTimeline document={owner.document} revision={session.revision} activeExecution={activeReadingExecution(owner.threadID)} currentFailure={publishedFailure()} {...activity} renderNode={render} renderBodyBoundary={bodyBoundary}
           renderFailure={props.adapter.loadTurnError && ((turnID, runID, label) => historicalRunError(owner.threadID, turnID, runID, label))} scroll={scroll} copy={copy().chat} />;
       }}</Show>
       <FlowerTurnTimeline entries={unpublishedTail()} thread={thread()} publishedRuns={publishedRuns()} scope={child ? 'subagent' : 'main'}

@@ -196,7 +196,7 @@ function mergeResolvedApproval(activity: FlowerActivityItem, interaction: Flower
 }
 
 function activityBlock(base: MessageOwner, view: MessageControls, item: PresentationItem, identity: RuntimeExecutionIdentity): FlowerActivityTimelineBlock {
-  let activity: FlowerActivityItem = { ...activityItem(item.activity ?? {}), ...(item.activity_bodies?.length ? { body_pending: true } : {}) };
+  let activity: FlowerActivityItem = { ...activityItem(item.activity ?? {}), item_id: item.id, ...(item.activity_bodies?.length ? { body_pending: true } : {}) };
   if (item.activity_summary) {
     const field_summary = mapFlowerActivitySummary(item.activity_summary);
     if (item.activity?.presentation || item.activity_bodies?.length) throw new Error('Flower contract error: summary and complete activity overlap.');
@@ -287,6 +287,7 @@ export function projectFlowerMessageItems(base: MessageOwner, items: readonly Pr
         id: itemID, thread_id: base.thread_id, turn_id: identity.turnID, run_id: identity.runID, role: 'assistant',
         content: '', status: 'complete', created_at_ms: createdAtMs, canonical_ordinal: item.canonical_ordinal,
         blocks: [activityBlock(base, view, item, identity)],
+        ...(item.live ? { live: true } : {}),
         ...(references ? { references } : {}),
       });
       continue;
