@@ -41,8 +41,11 @@ main() {
   ui_pkg_log "ROOT_DIR: $ROOT_DIR"
 
   (
+    ui_pkg_ensure_dependencies "$ROOT_DIR/desktop"
     cd "$dir"
     ui_pkg_ensure_dependencies "$dir"
+    ui_pkg_log "Flower UI: checking shared types and test fixtures..."
+    ui_pkg_run_pnpm run typecheck
     ui_pkg_log ""
     ui_pkg_log "Flower UI: consecutive reading sequence regression..."
     ui_pkg_run_pnpm exec vitest run --root "$ROOT_DIR" --config "$dir/vite.config.ts" --environment=node --maxWorkers=1 --testTimeout=10000 \
