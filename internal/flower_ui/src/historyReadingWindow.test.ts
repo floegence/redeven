@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation, historyReadingKey, historyReadingRequest, HISTORY_READING_ITEMS, HISTORY_READING_BYTES, HISTORY_PAGE_ITEMS, historyReadingSelection, historyReadingGaps, historyGapRequest, historyReadingItemBytes } from './historyReadingWindow';
+import { createHistoryReadAhead, HISTORY_EDGE_MARGIN_PX, historyFoldedNavigation, historyReadingKey, historyReadingRequest, HISTORY_READING_ITEMS, HISTORY_READING_BYTES, HISTORY_PAGE_ITEMS, historyReadingSelection, historyReadingGaps, historyGapRequest, historyReadingItemBytes, snapshotHistorySelection } from './historyReadingWindow';
 
 describe('continuous reading interest', () => {
+  it('reads the same requested window without reusing a lost observer or jumping to latest', () => {
+    const observer = { observer_id: 'closed', reading_revision: 3 };
+    expect(snapshotHistorySelection(observer)).toEqual({ reading_tail: true });
+    for (const window of [{ anchor_id: 'anchor', direction: 'before', limit: 40 }, { item_ids: ['first', 'third'] }, { outline_leaf: 'leaf', anchor_offset: 3 }] as const) {
+      expect(snapshotHistorySelection({ ...observer, ...window })).toEqual(window);
+    }
+  });
   const window = { first_item_id: 'first', last_item_id: 'last', has_before: true, has_after: true };
   it('advances one bounded read during movement, not after stopping or reversing', () => {
     const ahead = createHistoryReadAhead();

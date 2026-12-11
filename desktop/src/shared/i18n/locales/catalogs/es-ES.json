@@ -763,6 +763,7 @@
       "syncStatusConnecting": "Conectando las actualizaciones en tiempo real…",
       "syncStatusReconnecting": "Reconectando las actualizaciones en tiempo real…",
       "syncStatusFailed": "Sincronización interrumpida · Estado sin confirmar",
+      "syncSnapshot": "Instantánea de solo lectura · Esperando actualizaciones en directo",
       "inputAcceptedSyncFailed": "Respuesta recibida. No se pudo actualizar la conversación.",
       "stopUnconfirmed": "El estado de detención no está confirmado. Vuelve a sincronizar antes de intentarlo de nuevo.",
       "stopPartial": "La detención solo se ha confirmado en parte. Vuelve a sincronizar antes de intentarlo de nuevo.",

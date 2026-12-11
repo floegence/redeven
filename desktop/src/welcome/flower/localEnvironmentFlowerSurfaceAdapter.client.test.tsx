@@ -185,6 +185,20 @@ function bridgeWithMainReadOwnership(bridge: DesktopSettingsBridge): DesktopSett
 }
 
 describe('Local Environment Flower surface adapter', () => {
+  it('preserves a history observer conflict and reads the snapshot from the same environment without a command', async () => {
+    const bridge = bridgeFor(() => detailView());
+    const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge, { runtimeEnvironmentID: 'env-selected' });
+    const error = { status: 409, code: 'flower_history_observer_unavailable', message: 'Closed observer' };
+    vi.mocked(bridge.requestRuntimeFlower).mockResolvedValueOnce({ ok: false, error, failureKind: 'response' });
+    const signal = new AbortController().signal;
+    const observed = { reading_tail: true, observer_id: 'closed', reading_revision: 1 };
+    await expect(adapter.loadHistory!('thread-1', observed, signal)).rejects.toMatchObject(error);
+    const snapshot = { reading_tail: true };
+    expect((await adapter.loadHistory!('thread-1', snapshot, signal)).thread.thread_id).toBe('thread-1');
+    const request = { method: 'POST', path: '/_redeven_proxy/api/ai/threads/thread-1/history', environment_id: 'env-selected', read_id: expect.any(String) };
+    expect(vi.mocked(bridge.requestRuntimeFlower).mock.calls).toEqual([[{ ...request, body: observed }], [{ ...request, body: snapshot }]]);
+  });
+
   it('uses the confirmed provider bundle without depending on another settings read', async () => {
     const initial = settingsResponse();
     const settings = { ...initial, ai: { ...initial.ai!, providers: initial.ai!.providers!.map(provider => ({ ...provider, enabled: false })) } };

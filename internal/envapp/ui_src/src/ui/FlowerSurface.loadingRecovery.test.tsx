@@ -30,7 +30,7 @@ it('offers only retry in a failed conversation and recovers without replacing th
   const surface = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [selected], loadThread },
     { focusThreadRequest: { request_id: 'failed', thread_id: selected.thread_id } });
   await waitFor(() => surface.querySelector('.flower-thread-load-error') !== null);
-  const actions = [...surface.querySelectorAll<HTMLButtonElement>('.flower-thread-load-error button')];
+  const actions = [...surface.querySelectorAll<HTMLButtonElement>('.flower-thread-load-error button:not([aria-expanded])')];
   expect(actions.map(button => button.textContent?.trim())).toEqual(['Retry']);
   const editor = surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   editor.value = 'Keep my draft';
@@ -65,6 +65,7 @@ it('keeps stream recovery reachable while the initial detail read is pending', a
 it('shows one initial-read failure when live synchronization also fails', async () => {
   const selected = thread();
   const failure = deferred<void>();
+  const resume = deferred<void>();
   const pending = deferred<ReturnType<typeof liveBootstrap>>();
   let recovered = false;
   const loadThread = vi.fn(async () => recovered ? liveBootstrap(selected, 2) : pending.promise);
@@ -72,7 +73,8 @@ it('shows one initial-read failure when live synchronization also fails', async 
   const surface = renderSurfaceWithAdapterProps({ ...adapter(), loadThread, loadHistory: loadThread,
     connectLiveStream: async function* (input): AsyncIterable<FlowerLiveStreamEnvelope> {
       const attempt = ++attempts;
-      yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [selected] };
+      if (attempt > 1) await resume.promise;
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: `observer-${attempt}`, summaries: [selected] };
       if (attempt === 1) { await failure.promise; throw new Error('Private stream diagnostic'); }
       if (!input.signal.aborted) await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
     },
@@ -85,11 +87,14 @@ it('shows one initial-read failure when live synchronization also fails', async 
   expect(surface.querySelector('.flower-workspace-sync')).toBeNull();
   expect(surface.querySelector('.flower-model-status-sync')).toBeNull();
   expect(surface.querySelectorAll('[role="alert"]')).toHaveLength(1);
-  const actions = surface.querySelectorAll<HTMLButtonElement>('.flower-thread-load-error button');
+  const actions = surface.querySelectorAll<HTMLButtonElement>('.flower-thread-load-error button:not([aria-expanded])');
   expect([...actions].map(button => button.textContent?.trim())).toEqual(['Retry']);
   recovered = true;
   actions[0]!.click();
   await waitFor(() => !surface.querySelector('.flower-thread-load-error') && Boolean(surface.querySelector('[data-flower-message-id]')));
-  expect(surface.querySelector('.flower-workspace-sync')).toBeNull();
+  expect(surface.querySelector('[data-flower-sync-state="reconnecting"]')).not.toBeNull();
+  expect(surface.textContent).toContain('Read-only snapshot');
+  resume.resolve();
+  await waitFor(() => attempts === 2 && !surface.querySelector('[data-flower-sync-state="reconnecting"]') && !surface.textContent?.includes('Read-only snapshot'));
   expect(surface.querySelector('.flower-model-status-sync')).toBeNull();
 });

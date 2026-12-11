@@ -806,6 +806,7 @@ export type FlowerSurfaceCopy = Readonly<{
     syncStatusConnecting: string;
     syncStatusReconnecting: string;
     syncStatusFailed: string;
+    syncSnapshot: string;
     inputAcceptedSyncFailed: string;
     stopUnconfirmed: string;
     stopPartial: string;
@@ -1372,6 +1373,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     syncStatusConnecting: "Connecting live updates…",
     syncStatusReconnecting: "Reconnecting live updates…",
     syncStatusFailed: "Sync interrupted · Status unconfirmed",
+    syncSnapshot: 'Read-only snapshot · Waiting for live updates',
     inputAcceptedSyncFailed: 'Answer received. Conversation refresh failed.',
     stopUnconfirmed: "Stop status is unconfirmed. Resync before trying again.",
     stopPartial: 'Stop was only partially confirmed. Resync before trying again.',

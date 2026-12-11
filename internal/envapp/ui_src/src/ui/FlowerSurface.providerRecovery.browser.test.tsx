@@ -462,6 +462,20 @@ it('releases failed canonical preflight and refuses a newly unknown effect', asy
    expect(retryThread).not.toHaveBeenCalled();
 });
 
+it('clears the unconfirmed notice when a read verifies the unchanged cached conversation', async () => {
+  const { surface, retryThread, loadThread } = await mount({ code: 'floret_engine_failed' });
+  loadThread.mockRejectedValueOnce(new Error('Temporary detail failure'));
+  await userEvent.click(page.getByRole('button', { name: copy.chat.retryReply, exact: true }));
+  const retryRead = () => surface.querySelector<HTMLButtonElement>('.flower-thread-sync-error .flower-failure-retry');
+  await waitFor(() => !!retryRead());
+  const reads = loadThread.mock.calls.length;
+  const row = surface.querySelector('[data-flower-message-id="accepted-user"]');
+  retryRead()!.click();
+  await waitFor(() => loadThread.mock.calls.length === reads + 1 && !retryRead());
+  expect(surface.querySelector('[data-flower-message-id="accepted-user"]')).toBe(row);
+  expect(retryThread).not.toHaveBeenCalled();
+});
+
 it.each(['floret_engine_failed', 'floret_context_prefix_drift', 'provider_stream_interrupted', 'provider_request_failed', 'floret_tool_argument_correction_exhausted'])('releases a timed out %s retry, ignores its late result, and confirms canonical state before recovery', async (code) => {
   const { surface, retryThread, loadThread, setFocusThreadRequest } = await mount({ code });
   const pending = deferred<void>();

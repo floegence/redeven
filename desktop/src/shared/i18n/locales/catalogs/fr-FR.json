@@ -763,6 +763,7 @@
       "syncStatusConnecting": "Connexion aux mises à jour en direct…",
       "syncStatusReconnecting": "Reconnexion aux mises à jour en direct…",
       "syncStatusFailed": "Synchronisation interrompue · État non confirmé",
+      "syncSnapshot": "Instantané en lecture seule · En attente des mises à jour en direct",
       "inputAcceptedSyncFailed": "Réponse reçue. Impossible d’actualiser la conversation.",
       "stopUnconfirmed": "L’arrêt n’est pas confirmé. Resynchronisez avant de réessayer.",
       "stopPartial": "L’arrêt n’a été confirmé qu’en partie. Resynchronisez avant de réessayer.",

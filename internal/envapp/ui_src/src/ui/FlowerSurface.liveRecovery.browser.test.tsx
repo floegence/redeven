@@ -4,10 +4,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src';
 import { streamingFixture } from '../../../../flower_ui/testing/streamingFixture';
-import type { FlowerLiveStreamConnectInput, FlowerLiveStreamEnvelope, FlowerThreadSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerHistoryRequest, FlowerLiveStreamConnectInput, FlowerLiveStreamEnvelope, FlowerThreadSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import {
   adapter,
   deferred,
+  disposeRenderedSurface,
   liveBootstrap,
   renderSurfaceWithAdapterProps,
   renderSurfaceWithDraftCoordinator,
@@ -27,10 +28,10 @@ it('never replaces the selected transcript with loading across repeated 24-threa
   drafts.open(fixture.thread.thread_id).mutate(value => ({ ...value, text: 'Keep this unfinished draft' }));
   const message = runtime.querySelector('[data-flower-message-id="message-0"]')!;
   await waitFor(() => {
-    const paragraph = message.querySelector('p');
-    return Boolean(paragraph?.textContent && paragraph.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+    const text = message.querySelector('.flower-message-plain-text');
+    return Boolean(text?.textContent && text.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
   });
-  const range = document.createRange(); range.selectNodeContents(message.querySelector('p')!);
+  const range = document.createRange(); range.selectNodeContents(message.querySelector('.flower-message-plain-text')!);
   const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
   const selectedText = selection.toString();
   expect(selectedText).not.toBe('');
@@ -56,15 +57,15 @@ it('never replaces the selected transcript with loading across repeated 24-threa
   } finally { observer.disconnect(); }
 });
 
-function terminalStream(summaries: readonly FlowerThreadSnapshot[], recoveredSummaries = summaries, code = 'flower_live_version_error') {
+function terminalStream(summaries: readonly FlowerThreadSnapshot[], recoveredSummaries = summaries, code = 'flower_live_version_error', status?: number) {
   const failure = deferred<void>();
   const attempts: FlowerLiveStreamConnectInput[] = [];
   const connectLiveStream = vi.fn(async function* (input: FlowerLiveStreamConnectInput): AsyncIterable<FlowerLiveStreamEnvelope> {
     attempts.push(input);
-    yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: attempts.length > 1 ? recoveredSummaries : summaries };
+    yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: `observer-${attempts.length}`, summaries: attempts.length > 1 ? recoveredSummaries : summaries };
     if (attempts.length === 1) {
       await failure.promise;
-      throw Object.assign(new Error('private encoding diagnostic'), { code });
+      throw Object.assign(new Error('private encoding diagnostic'), { code, ...(status === undefined ? {} : { status }) });
     }
     if (!input.signal.aborted) {
       await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -72,6 +73,179 @@ function terminalStream(summaries: readonly FlowerThreadSnapshot[], recoveredSum
   });
   return { attempts, connectLiveStream, fail: () => failure.resolve() };
 }
+
+it('loads one authorized remote snapshot after a terminal stream failure without replaying the turn', async () => {
+  const selected = thread({ thread_id: 'terminal-snapshot', messages: [
+    { id: 'snapshot-user', turn_id: 'turn-1', role: 'user', content: 'Review the release', status: 'complete', created_at_ms: 1 },
+    { id: 'snapshot-old', turn_id: 'turn-1', role: 'assistant', content: 'Old local snapshot', status: 'complete', created_at_ms: 2 },
+  ] });
+  const remote = thread({ ...selected, messages: [...selected.messages, {
+    id: 'snapshot-remote', turn_id: 'turn-1', role: 'assistant', content: 'Fresh remote snapshot', status: 'complete', created_at_ms: 12_000,
+  }] });
+  const stream = terminalStream([selected], [selected], 'unexpected_status', 400);
+  const loadHistory = vi.fn(async (_threadID: string, input: { observer_id?: string }, signal: AbortSignal) => {
+    signal.throwIfAborted();
+    return liveBootstrap(input.observer_id ? selected : remote, input.observer_id ? 9 : 10);
+  });
+  const launchTurn = vi.fn();
+  const runtime = renderSurfaceWithAdapterProps({
+    ...adapter(true),
+    listThreads: async () => [selected],
+    loadHistory,
+    connectLiveStream: stream.connectLiveStream,
+    launchTurn,
+  }, { focusThreadRequest: { request_id: 'open-terminal-snapshot', thread_id: selected.thread_id } });
+
+  await waitFor(() => runtime.textContent?.includes('Old local snapshot') === true);
+  expect(runtime.textContent).not.toContain('Fresh remote snapshot');
+  stream.fail();
+  await waitFor(() => runtime.querySelector('[data-flower-sync-state="failed"]') !== null);
+  await waitFor(() => runtime.textContent?.includes('Fresh remote snapshot') === true);
+
+  expect(loadHistory.mock.calls.filter(([, input]) => !input.observer_id)).toHaveLength(1);
+  expect(runtime.textContent).toContain('Read-only snapshot');
+  expect(runtime.querySelector('.flower-workspace-sync')?.hasAttribute('data-restored')).toBe(false);
+  expect(stream.connectLiveStream).toHaveBeenCalledOnce();
+  expect(launchTurn).not.toHaveBeenCalled();
+  expect(runtime.textContent).not.toContain('private encoding diagnostic');
+});
+
+it.each(['unavailable', 'wrong thread', 'older settings', 'older activity'])('retains the transcript on a rejected snapshot (%s) and retries only the selected read', async fault => {
+  const selected = thread({ thread_id: 'retained', settings_revision: 3, updated_at_ms: 4 });
+  const stream = terminalStream([selected], [selected], 'unexpected_status', 400);
+  let recover = false;
+  const history = vi.fn(async (_id: string, input: FlowerHistoryRequest) => {
+    if (input.observer_id) return liveBootstrap(selected, 7);
+    if (!recover && fault === 'unavailable') throw Object.assign(new Error('outage'), { status: 503 });
+    return liveBootstrap(thread({ ...selected, thread_id: !recover && fault === 'wrong thread' ? 'another' : selected.thread_id,
+      settings_revision: !recover && fault === 'older settings' ? 1 : 3,
+      updated_at_ms: !recover && fault === 'older activity' ? 2 : 4,
+      messages: [...selected.messages, { id: 'recovered', turn_id: 'turn-1', role: 'assistant', status: 'complete', created_at_ms: 3, content: 'Verified remote reply' }],
+    }), 8);
+  });
+  const base = adapter();
+  const runtime = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [selected], loadHistory: history, connectLiveStream: stream.connectLiveStream },
+    { focusThreadRequest: { request_id: 'retain', thread_id: selected.thread_id } });
+  await waitFor(() => !!runtime.querySelector('[data-flower-message-id="m1"]'));
+  const row = runtime.querySelector('[data-flower-message-id="m1"]');
+  stream.fail();
+  const retry = () => runtime.querySelector<HTMLButtonElement>('.flower-thread-sync-error .flower-failure-retry');
+  await waitFor(() => Boolean(retry()));
+  expect(runtime.querySelector('[data-flower-message-id="m1"]')).toBe(row);
+  expect(runtime.textContent).not.toContain('Verified remote reply');
+  expect(history.mock.calls.filter(([, input]) => !input.observer_id)).toHaveLength(1);
+  recover = true;
+  retry()!.click(); retry()?.click();
+  await waitFor(() => runtime.textContent?.includes('Verified remote reply') === true);
+  expect(history.mock.calls.filter(([, input]) => !input.observer_id)).toHaveLength(2);
+  expect(stream.connectLiveStream).toHaveBeenCalledOnce();
+  expect(base.launchTurn).not.toHaveBeenCalled();
+});
+
+it('ignores a late snapshot after leaving the conversation', async () => {
+  const selected = thread();
+  const stream = terminalStream([selected], [selected], 'unexpected_status', 404);
+  const pending = deferred<void>();
+  const history = vi.fn(async (_id: string, input: FlowerHistoryRequest, _signal: AbortSignal) => {
+    if (input.observer_id) return liveBootstrap(selected, 1);
+    await pending.promise;
+    return liveBootstrap(thread({ ...selected, messages: [{ ...selected.messages[0], content: 'Late selected conversation' }] }), 2);
+  });
+  const base = adapter();
+  const surface = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [selected], loadHistory: history, connectLiveStream: stream.connectLiveStream },
+    { focusThreadRequest: { request_id: 'late', thread_id: selected.thread_id } });
+  try {
+    await waitFor(() => !!surface.querySelector('[data-flower-message-id="m1"]'));
+    stream.fail();
+    await waitFor(() => history.mock.calls.some(([, input]) => !input.observer_id));
+    surface.querySelector<HTMLButtonElement>('.flower-new-chat-button')!.click();
+    await waitFor(() => surface.querySelector('[data-flower-selected-thread-id]')?.getAttribute('data-flower-selected-thread-id') === '');
+    expect(history.mock.calls.find(([, input]) => !input.observer_id)![2].aborted).toBe(true);
+    pending.resolve();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(surface.textContent).not.toContain('Late selected conversation');
+    expect(surface.textContent).not.toContain('Read-only snapshot');
+    expect(base.launchTurn).not.toHaveBeenCalled();
+  } finally { pending.resolve(); disposeRenderedSurface(surface); }
+});
+
+it.each(['snapshot first', 'ready first'])('recovers a lost selected observer, fencing the independent snapshot (%s)', async order => {
+  const selected = thread({ thread_id: 'lost-observer' });
+  const refresh = deferred<void>(), snapshot = deferred<void>(), ready = deferred<void>();
+  let connections = 0, observed = 0;
+  const history = vi.fn(async (_id: string, request: FlowerHistoryRequest, _signal: AbortSignal) => {
+    if (request.observer_id === 'old' && observed++ > 0) throw { status: 409, code: 'flower_history_observer_unavailable' };
+    if (!request.observer_id) await snapshot.promise;
+    const text = request.observer_id === 'old' ? 'Original view' : request.observer_id === 'new' ? 'Observed again' : 'Snapshot while reconnecting';
+    const view = liveBootstrap(thread({ ...selected, updated_at_ms: request.observer_id === 'old' ? 2 : 4,
+      messages: [...selected.messages, { id: 'reply', turn_id: 'turn-1', role: 'assistant', content: text, status: 'complete', created_at_ms: 2 }],
+    }), request.observer_id === 'old' ? 1 : 2);
+    const window = { leaf_id: text, has_before: false, has_after: false, first_item_id: 'm1', last_item_id: 'reply' };
+    return { thread: { ...view.thread, history_window: window }, current: { ...view.current, window } };
+  });
+  const base = adapter();
+  const runtime = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [selected], loadHistory: history,
+    async *connectLiveStream({ signal }) {
+      const first = ++connections === 1;
+      if (!first) await ready.promise;
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: first ? 'old' : 'new', summaries: [selected] };
+      if (first) {
+        await refresh.promise;
+        yield { schema_version: 3, kind: 'summary.batch', summaries: [{ ...selected, updated_at_ms: 3 }] };
+      }
+      if (!signal.aborted) await new Promise<void>(done => signal.addEventListener('abort', () => done(), { once: true }));
+    },
+  }, { focusThreadRequest: { request_id: 'observer', thread_id: selected.thread_id } });
+  try {
+    await waitFor(() => runtime.textContent?.includes('Original view') === true);
+    refresh.resolve();
+    await waitFor(() => history.mock.calls.some(([, input]) => !input.observer_id));
+    if (order === 'snapshot first') {
+      snapshot.resolve();
+      await waitFor(() => runtime.textContent?.includes('Snapshot while reconnecting') === true);
+      expect(runtime.textContent).toContain('Read-only snapshot');
+    }
+    ready.resolve();
+    await waitFor(() => runtime.textContent?.includes('Observed again') === true, 3000);
+    expect(history.mock.calls.find(([, input]) => !input.observer_id)![2].aborted).toBe(order === 'ready first');
+    snapshot.resolve();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(runtime.textContent).not.toContain('Snapshot while reconnecting');
+    expect(runtime.textContent).not.toContain('Read-only snapshot');
+    expect(history.mock.calls.filter(([, input]) => !input.observer_id)).toHaveLength(1);
+    expect(connections).toBe(2);
+    expect(base.launchTurn).not.toHaveBeenCalled();
+  } finally { refresh.resolve(); snapshot.resolve(); ready.resolve(); disposeRenderedSurface(runtime); }
+});
+
+it.each([
+  [401, 'unexpected_status'],
+  [403, 'unexpected_status'],
+  [423, 'unexpected_status'],
+  [426, 'flower_live_version_error'],
+  [400, 'flower_live_version_error'],
+  [409, 'another_conflict'],
+] as const)('does not read history around terminal access or version gate %i', async (status, code) => {
+  const selected = thread({ thread_id: `terminal-gate-${status}` });
+  const stream = terminalStream([selected], [selected], code, status);
+  const loadHistory = vi.fn(async (_threadID: string, _input: { observer_id?: string }, signal: AbortSignal) => {
+    signal.throwIfAborted();
+    return liveBootstrap(selected, 9);
+  });
+  const runtime = renderSurfaceWithAdapterProps({
+    ...adapter(true),
+    listThreads: async () => [selected],
+    loadHistory,
+    connectLiveStream: stream.connectLiveStream,
+  }, { focusThreadRequest: { request_id: `open-terminal-gate-${status}`, thread_id: selected.thread_id } });
+
+  await waitFor(() => Boolean(runtime.querySelector('[data-flower-message-id]')));
+  stream.fail();
+  await waitFor(() => runtime.querySelector('[data-flower-sync-state="failed"]') !== null);
+
+  expect(loadHistory.mock.calls.filter(([, input]) => !input.observer_id)).toHaveLength(0);
+  expect(loadHistory.mock.calls.filter(([, input]) => input.observer_id)).toHaveLength(1);
+});
 
 function expectNoticeFits(runtime: HTMLElement): HTMLButtonElement {
   const notice = runtime.querySelector<HTMLElement>('.flower-workspace-sync')!;

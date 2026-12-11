@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-12-09"
+reviewed_at: "2026-12-10"
 ---
 # Summary
 
@@ -47,6 +47,8 @@ Inactive cache holds 12 threads/32 MiB estimated. Protect selected, retained, in
 
 Read while visible demand persists. On failure release slots and back off 200/600/1200/2500/5000/10000 ms. Keep authorization and incompatibility explicit. Scoped repair fences revisions and coalesces retries for the lifetime of interest; a local read failure cannot cancel or terminate a workspace retry. Preserve content, drafts, DOM, disclosure and anchor while siblings continue. One workspace owner reconnects on transport loss, 408/429/5xx, unscoped failure or sync invalidation. Respect a valid 429 `Retry-After` within a 60-second bound. Desktop SSE uses the 15-second comment heartbeat as byte activity and restarts a visible stream after 60 seconds without bytes; pause the watchdog while hidden and restart its grace period on visibility or focus return. Fresh clients may admit authorized HTTP pages and one independent selected-window read during a slow handshake. Navigation, disposal, terminal denial or new Ready fences old reads. Reinstall live interest on the new connection. Canonical admission settles late errors. Retain unknown commands for explicit recovery.
 
+An authorized history request with a lost observer returns `409 flower_history_observer_unavailable`. Only that conflict on the current reading revision invalidates the workspace observer. A warm selection takes one bounded, observer-free snapshot during reconnect or after a stream endpoint rejects the request (400/404/405). Preserve the requested window and retained content on failure. An explicit detail Retry can repeat the read; workspace Resync restores observation. Neither replays a command. A validated, converged read clears a detail failure even if the content did not change. Show the accepted snapshot as read-only until the selected live baseline is admitted. A denied, locked or incompatible stream cannot start the fallback.
+
 `summary_unavailable` distinguishes `authority_corrupt` from individual `summary_read_failed`. Show read-only settings identity, zero unknown timestamps and any cached title/time/content. Healthy summaries clear the marker. Cancellation and service closure belong to connection scope. Accepted sends show localized “Received, syncing” until observed.
 
 Floating notices preserve layout, minimized center, inert hidden details, 44 px targets, keyboard focus and motion/color preferences. Coalesce busy recovery. Restore on current connection and authoritative detail. Dismiss after 2.6 s unless focused, hovered or expanded. Cancellation owns Stopping. Restore Resync after timed-out Stop and read settlement. Exit can outlast readiness. [Decisions](flower-approval-surface.md) · [Read state](flower-read-state.md) · [Turns](flower-turn-process-disclosure.md)
@@ -56,6 +58,8 @@ Floating notices preserve layout, minimized center, inert hidden details, 44 px 
 Streams/queues/cache are ephemeral, never durable cursors/lifecycle. Preserve database kinds/migrations and complete accessible history; layout grants no authority or data omission.
 
 # Evidence
+
+`server_flower_history_test.go` verifies typed observer loss and independent canonical selection over HTTP. `FlowerSurface.liveRecovery.browser.test.tsx` covers snapshot-first and Ready-first handoff, retained content and explicit retry, terminal access/version gates and no turn replay.
 
 Env browser suites `plugins/PluginFlowerAdmission`, `FlowerSurface.continuousHistory`, `floatingNotices`, `syncStatus`, `boundedPreview`, `unavailableHistory`: Send release, native reading, recovery/hydration. Earlier prose alone proves no scroll behavior. `internal/ai/flower_preview_contract_test.go`: v7.102.0 membership/locators; mapper tests: atomic publication. Desktop `localEnvironmentFlowerSurfaceAdapter.client.test.tsx`: stalled stream detection, SSE heartbeat activity and hidden-window watchdog pause. Desktop `check-flower-startup.mjs` and `check-flower-navigation.mjs`: one stream, no duplicate scan, cleanup.
 

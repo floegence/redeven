@@ -716,8 +716,8 @@ func TestFlowerHistoryObserverOwnershipAndSupersession(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := sub.subscriber.history.subscription
-	if _, err = svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, request); err == nil {
-		t.Fatal("accepted obsolete revision")
+	if _, err = svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, request); err == nil || errors.Is(err, ErrFlowerHistoryObserverUnavailable) {
+		t.Fatalf("obsolete revision must not invalidate the observer: %v", err)
 	}
 	invalid := request
 	invalid.ReadingRevision = 2
@@ -748,8 +748,8 @@ func TestFlowerHistoryObserverOwnershipAndSupersession(t *testing.T) {
 		t.Fatal("canceled read accepted")
 	}
 	sub.Close()
-	if _, err = svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, request); err == nil {
-		t.Fatal("closed observer accepted")
+	if _, err = svc.GetFlowerThreadHistory(t.Context(), meta, thread.ThreadID, request); !errors.Is(err, ErrFlowerHistoryObserverUnavailable) {
+		t.Fatalf("closed observer: %v", err)
 	}
 }
 

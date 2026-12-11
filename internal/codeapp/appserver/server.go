@@ -5722,6 +5722,10 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			}
 			detail, err := aiSvc.GetFlowerThreadHistory(r.Context(), meta, threadID, *input)
 			if err != nil {
+				if errors.Is(err, ai.ErrFlowerHistoryObserverUnavailable) {
+					writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: err.Error(), ErrorCode: "flower_history_observer_unavailable"})
+					return
+				}
 				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
 				return
 			}

@@ -12,6 +12,8 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+var ErrFlowerHistoryObserverUnavailable = errors.New("history observer is unavailable")
+
 // Each workspace has exactly two independently replaceable reading interests:
 // the conversation and its optional child panel. Waiting honors cancellation.
 type flowerHistoryInterest struct {
@@ -88,9 +90,20 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 		}
 	}
 	s.mu.Unlock()
-	if subscriber == nil || request.ReadingRevision == 0 {
-		return flruntime.ThreadView{}, nil, errors.New("history observer is unavailable")
+	if request.ReadingRevision == 0 {
+		return flruntime.ThreadView{}, nil, threadquery.ErrInvalidQuery
 	}
+	if subscriber == nil {
+		return flruntime.ThreadView{}, nil, ErrFlowerHistoryObserverUnavailable
+	}
+	current, window, err := s.readObservedFlowerHistory(ctx, meta, scope, request, input, subscriber, opening)
+	if ctx.Err() == nil && subscriber.observerContext.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, ErrFlowerLiveSync)) {
+		return flruntime.ThreadView{}, nil, ErrFlowerHistoryObserverUnavailable
+	}
+	return current, window, err
+}
+
+func (s *Service) readObservedFlowerHistory(ctx context.Context, meta *session.Meta, scope threadquery.Scope, request FlowerHistoryRequest, input flruntime.ThreadWindowInput, subscriber *flowerLiveSubscriber, opening bool) (flruntime.ThreadView, *FlowerHistoryWindow, error) {
 	interest := &subscriber.history
 	if request.ParentThreadID != "" {
 		interest = &subscriber.subagentHistory
@@ -101,8 +114,12 @@ func (s *Service) readFlowerHistoryForObserver(ctx context.Context, meta *sessio
 	}
 	defer unlock()
 	s.mu.Lock()
-	superseded := request.ReadingRevision <= max(interest.revision, interest.requested) || subscriber.closed
+	closed := subscriber.closed
+	superseded := request.ReadingRevision <= max(interest.revision, interest.requested)
 	s.mu.Unlock()
+	if closed {
+		return flruntime.ThreadView{}, nil, ErrFlowerHistoryObserverUnavailable
+	}
 	if superseded {
 		return flruntime.ThreadView{}, nil, errors.New("history read was superseded")
 	}

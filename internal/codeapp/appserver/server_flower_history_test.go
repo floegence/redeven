@@ -65,6 +65,15 @@ func TestServerFlowerHistoryAcceptsCompleteReadingSelection(t *testing.T) {
 		return value
 	}
 	page := read(ai.FlowerHistoryRequest{Limit: 150})
+	missingObserver := performServerRequest(server, http.MethodPost, path, origin, `{"observer_id":"closed-reader","reading_revision":1,"reading_tail":true}`)
+	var failure apiResp
+	if err := json.Unmarshal(missingObserver.Body.Bytes(), &failure); err != nil || missingObserver.Code != http.StatusConflict || failure.ErrorCode != "flower_history_observer_unavailable" {
+		t.Fatalf("lost observation: status=%d code=%q err=%v", missingObserver.Code, failure.ErrorCode, err)
+	}
+	invalidRevision := performServerRequest(server, http.MethodPost, path, origin, `{"observer_id":"closed-reader","reading_revision":0,"reading_tail":true}`)
+	if invalidRevision.Code != http.StatusBadRequest {
+		t.Fatalf("invalid revision must not invalidate the observer: status=%d", invalidRevision.Code)
+	}
 	if len(page.Data.Current.Items) != 150 || !page.Data.Window.HasBefore {
 		t.Fatal("fixture must exceed one reading window")
 	}

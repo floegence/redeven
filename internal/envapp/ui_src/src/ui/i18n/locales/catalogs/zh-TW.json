@@ -5716,6 +5716,7 @@
       "syncStatusConnecting": "正在連線即時更新…",
       "syncStatusReconnecting": "正在重新連線即時更新…",
       "syncStatusFailed": "同步中斷 · 狀態待確認",
+      "syncSnapshot": "唯讀快照 · 等待即時更新",
       "inputAcceptedSyncFailed": "已收到回答，對話重新整理失敗。",
       "stopUnconfirmed": "停止狀態尚未確認。請先重新同步，再決定是否重試。",
       "stopPartial": "僅部分停止要求已獲確認。請先重新同步，再試一次。",

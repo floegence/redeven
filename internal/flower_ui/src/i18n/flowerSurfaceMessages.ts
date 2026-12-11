@@ -389,6 +389,7 @@ export const flowerSurfaceEnUS = {
     syncStatusConnecting: "Connecting live updates…",
     syncStatusReconnecting: "Reconnecting live updates…",
     syncStatusFailed: "Sync interrupted · Status unconfirmed",
+    syncSnapshot: 'Read-only snapshot · Waiting for live updates',
     inputAcceptedSyncFailed: 'Answer received. Conversation refresh failed.',
     stopUnconfirmed: 'Stop status is unconfirmed. Resync before trying again.',
     stopPartial: 'Stop was only partially confirmed. Resync before trying again.',

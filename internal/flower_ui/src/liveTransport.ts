@@ -26,10 +26,21 @@ export type LiveTransport<T> = Readonly<{
 const RECONNECT_DELAYS_MS = [250, 500, 1_000, 2_000, 4_000, 10_000] as const;
 const MAX_RETRY_AFTER_MS = 60_000;
 
+export function lostHistoryObserver(error: unknown): boolean {
+  const failure = error as { status?: number; code?: string } | undefined;
+  return failure?.status === 409 && failure.code === 'flower_history_observer_unavailable';
+}
+
+export function canReadAfterStreamFailure(state: LiveTransportState): boolean {
+  const failure = state.error as { status?: number; code?: string } | undefined;
+  return state.status === 'failed' && failure?.code !== 'flower_live_version_error'
+    && [400, 404, 405].includes(Number(failure?.status));
+}
+
 // Observation can always be rebuilt without replaying commands. Authorization
 // and explicit protocol incompatibility require a user or software change.
 function recoverable(error: unknown): boolean {
-  if (error === undefined) return true;
+  if (error === undefined || lostHistoryObserver(error)) return true;
   const status = Number((error as { status?: unknown })?.status ?? 0);
   const code = String((error as { code?: unknown })?.code ?? '').trim();
   if (status >= 400 && status < 500) return status === 408 || status === 429;

@@ -621,6 +621,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       syncStatusConnecting: t(i18n, k('chat.syncStatusConnecting')),
       syncStatusReconnecting: t(i18n, k('chat.syncStatusReconnecting')),
       syncStatusFailed: t(i18n, k('chat.syncStatusFailed')),
+      syncSnapshot: t(i18n, k('chat.syncSnapshot')),
       stopUnconfirmed: t(i18n, k('chat.stopUnconfirmed')),
       stopPartial: t(i18n, k('chat.stopPartial')),
       inputAcceptedSyncFailed: t(i18n, k('chat.inputAcceptedSyncFailed')),
