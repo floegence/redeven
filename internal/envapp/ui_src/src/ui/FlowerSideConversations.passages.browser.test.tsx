@@ -2,7 +2,7 @@ import '../index.css';
 import './flower-feature.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { createLocalizedFlowerSurfaceCopy } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
@@ -18,6 +18,8 @@ import { fixtureChunk, publishedTranscript } from './FlowerSurface.publishedTran
 import type { FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
 const reader = () => ({page:vi.fn<ReturnType<SideConversationAdapter['reading']>['page']>(), locate:vi.fn(), details:vi.fn(), loadHistoryBody:vi.fn()});
+const motion = commands as unknown as {emulateMediaPreferences: (value:{reducedMotion?:'reduce'|'no-preference'}) => Promise<void>};
+afterEach(async () => { await motion.emulateMediaPreferences({reducedMotion:'no-preference'}); });
 const messageNode = (id:string, text:string):ReadingNode => ({key:{kind:'item', id}, revision:1, created_at:new Date(1).toISOString(), turn_id:'turn-a', run_id:'run-a', item:{kind:'assistant',canonical_ordinal:2,final:true,text}});
 function published(child:ReturnType<typeof thread>, nodes:readonly ReadingNode[], next?:ReadingPage['next']) {
   const page:ReadingPage = {thread_id:child.thread_id, parent:readingRoot, generation:1,leaf_id:'leaf-1',nodes,next};
@@ -162,6 +164,8 @@ it('preserves the frozen first turn until a definitive rejection allows revision
 });
 
 it('admits and opens a new private conversation after its first message is accepted', async () => {
+  await page.viewport(1100, 820);
+  await motion.emulateMediaPreferences({reducedMotion:'reduce'});
   const child = thread({thread_id:'created-private-child', title:'First question'});
   const start = vi.fn<SideConversationAdapter['start']>(async (_parent, turn) => ({parent_id:'parent', child_id:child.thread_id,
     first_turn_ack:{client_request_id:turn.client_request_id, kind:'start'}}));
@@ -177,14 +181,58 @@ it('admits and opens a new private conversation after its first message is accep
     panel.openList(root); return panel.body();
   },root);
   onTestFinished(() => {dispose();root.remove();});
-  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-new')!);
+  await waitFor(() => root.querySelector('.flower-side-detail[data-first-entry] .flower-side-compose textarea') !== null);
   const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  expect(root.querySelector('.flower-side-new')).toBeNull();
+  expect(document.activeElement).toBe(field);
+  const pane = root.querySelector<HTMLElement>('.flower-side-conversation')!;
+  const composer = root.querySelector<HTMLElement>('.flower-side-detail[data-first-entry] .flower-side-compose')!;
+  const paneBox = pane.getBoundingClientRect(), composerBox = composer.getBoundingClientRect();
+  expect(composerBox.top).toBeGreaterThan(paneBox.top + paneBox.height * .12);
+  expect(composerBox.bottom).toBeLessThan(paneBox.top + paneBox.height * .82);
+  expect(getComputedStyle(composer).animationName).toBe('none');
+  await page.screenshot({path:'__screenshots__/side-first-entry.png'});
+  expect(start).not.toHaveBeenCalled();
   await userEvent.fill(field,'Please check this');
+  expect(start).not.toHaveBeenCalled();
   await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-compose-actions .flower-composer-submit')!);
   await waitFor(() => start.mock.calls.length === 1 && root.textContent?.includes(child.title) === true);
   expect(start.mock.calls[0]?.[0]).toBe('parent');
   expect(start.mock.calls[0]?.[1].question).toBe('Please check this');
   expect(root.querySelector('.flower-side-failure')).toBeNull();
+});
+
+it('keeps child rows stable across refresh and returns focus to the selected row', async () => {
+  await page.viewport(1100, 820);
+  await motion.emulateMediaPreferences({reducedMotion:'no-preference'});
+  const children = [thread({thread_id:'side-row-a',title:'A focused follow-up',status:'running'}), thread({thread_id:'side-row-b',title:'Another investigation'})];
+  const list = vi.fn(async () => ({threads:children}));
+  const side: SideConversationAdapter = {reading:reader,list,open:async (_parent, child) => published(children.find(row => row.thread_id === child)!,[]),
+    start:vi.fn(),send:vi.fn(),stop:vi.fn(),remove:vi.fn(),reviewDeletion:vi.fn(),deleteFamily:vi.fn()};
+  const host = {...adapter(),sideConversations:side};
+  const root = document.createElement('div'); document.body.append(root);
+  let panel!: ReturnType<typeof createFlowerSideConversations>;
+  const dispose = render(() => {
+    panel = createFlowerSideConversations({parent:()=>'parent',parentModel:()=>'model',canCreate:()=>true,adapter:()=>host,copy:()=>labels});
+    panel.openList(root); return panel.body();
+  },root);
+  onTestFinished(() => {dispose();root.remove();});
+  const rows = () => [...root.querySelectorAll<HTMLElement>('.flower-side-list li[data-side-id]')];
+  await waitFor(() => rows().length === 2);
+  const originalRows = rows();
+  expect(getComputedStyle(originalRows[0]!).animationName).toContain('flower-side-row-arrive');
+  await page.screenshot({path:'__screenshots__/side-index.png'});
+  await motion.emulateMediaPreferences({reducedMotion:'reduce'});
+  expect(getComputedStyle(originalRows[0]!).animationName).toBe('none');
+  panel.openList(root);
+  await waitFor(() => list.mock.calls.length > 1);
+  await waitFor(() => rows().length === 2);
+  expect(rows()[0]).toBe(originalRows[0]);
+  expect(rows()[1]).toBe(originalRows[1]);
+  await userEvent.click(rows()[0]!.querySelector('.flower-side-row')!);
+  await waitFor(() => root.querySelector('.flower-side-back') !== null);
+  await userEvent.click(root.querySelector('.flower-side-back')!);
+  await waitFor(() => document.activeElement === root.querySelector('[data-side-id="side-row-a"] .flower-side-row'));
 });
 
 it('refreshes the canonical side list when returning from a newly created conversation', async () => {
@@ -205,9 +253,9 @@ it('refreshes the canonical side list when returning from a newly created conver
     panel.openList(root); return panel.body();
   },root);
   onTestFinished(() => {dispose();root.remove();});
-  await waitFor(() => !!root.querySelector('.flower-side-list'));
-  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-new')!);
+  await waitFor(() => root.querySelector('.flower-side-detail[data-first-entry] .flower-side-compose textarea') !== null);
   const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  expect(root.querySelector('.flower-side-new')).toBeNull();
   await userEvent.fill(field,'Please check this');
   await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-compose-actions .flower-composer-submit')!);
   await waitFor(() => start.mock.calls.length === 1 && root.textContent?.includes(child.title) === true);
@@ -247,7 +295,7 @@ it('recovers an unknown first-send result with the shared failure card and the s
     panel.openList(root); return panel.body();
   },root);
   onTestFinished(() => {dispose();root.remove();});
-  await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-new')!);
+  await waitFor(() => root.querySelector('.flower-side-detail[data-first-entry] .flower-side-compose textarea') !== null);
   const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
   await userEvent.fill(field,'Do not lose this first message');
   await userEvent.click(root.querySelector<HTMLButtonElement>('.flower-side-compose-actions .flower-composer-submit')!);
@@ -367,7 +415,7 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
     }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(), ...overrides,
   };
   const host = { ...adapter(), sideConversations: api, loadMessageAttachment };
-  const root = document.createElement('div'); document.body.append(root);
+  const root = document.createElement('div'); Object.assign(root.style, {display: 'flex', height: '100vh'}); document.body.append(root);
   const dispose = render(() => {
     const panel = createFlowerSideConversations({parent: () => 'parent', parentModel: () => 'model', canCreate: () => true, adapter: () => host, copy: () => labels});
     panel.openList(root); return panel.body();
@@ -458,7 +506,8 @@ it('remembers the side pane independently when switching to a conversation with 
   await userEvent.click(pane()!.querySelector('.flower-side-close')!);
   await select(empty.thread_id);
   expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
-  expect(pane()!.querySelector('.flower-side-list')).toBeTruthy();
+  expect(pane()!.querySelector('.flower-side-detail[data-first-entry] .flower-side-compose textarea')).toBeTruthy();
+  expect(side.start).not.toHaveBeenCalled();
   await select(first.thread_id);
   expect(pane()).toBeNull();
 });
@@ -953,7 +1002,7 @@ it('keeps the admitted first question in the child until its published user row 
   const parentLane = root.querySelector<HTMLElement>('.flower-chat-bottom-dock-track .flower-model-status-lane')!;
   const parentComposer = root.querySelector<HTMLElement>('.flower-chat-bottom-dock-track .flower-composer-anchor')!;
   const sideLane = status()!.closest<HTMLElement>('.flower-model-status-lane')!;
-  const sideComposer = root.querySelector<HTMLElement>('.flower-side-conversation > .flower-side-compose')!;
+  const sideComposer = root.querySelector<HTMLElement>('.flower-side-detail > .flower-side-compose')!;
   const parentGap = parentComposer.getBoundingClientRect().top - parentLane.getBoundingClientRect().bottom;
   const sideGap = sideComposer.getBoundingClientRect().top - sideLane.getBoundingClientRect().bottom;
   expect(parentLane.querySelector('.flower-model-status-indicator')).not.toBeNull();

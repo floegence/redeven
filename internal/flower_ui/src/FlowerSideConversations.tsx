@@ -56,6 +56,8 @@ export function createFlowerSideConversations(options: {
   const [place, setPlace] = createSignal<Location>();
   const destinations = new Map<string, Location>();
   const [rows, setRows] = createSignal<readonly FlowerThreadSnapshot[]>([]);
+  const rowsByID = createMemo(() => new Map(rows().map(row => [row.thread_id, row])));
+  const [confirmedEmpty, setConfirmedEmpty] = createSignal(false);
   const [pendingPresentations, setPendingPresentations] = createSignal<readonly SidePendingPresentation[]>([]);
   const [deletionStatuses, setDeletionStatuses] = createSignal<readonly SideDeletionStatus[]>([]);
   const [cursor, setCursor] = createSignal('');
@@ -72,6 +74,7 @@ export function createFlowerSideConversations(options: {
   let listRead: AbortController | undefined;
   let listGeneration = 0;
   const refreshList = () => {
+    setConfirmedEmpty(false);
     listGeneration += 1;
     listRead?.abort();
     setListRevision(value => value + 1);
@@ -202,6 +205,7 @@ export function createFlowerSideConversations(options: {
       && (state.status === 'confirmed' || state.status === 'conflict')).map(state => state.child));
     setRows(page.threads.filter(row => !hidden.has(row.thread_id)));
     setCursor(page.next_cursor || '');
+    setConfirmedEmpty(complete && page.threads.length === 0);
     if (conflict && options.parent() === parent && options.adapter() === host) setProblem(copy().threadList.sideDeleteConflict);
     else if (settledIssue && options.parent() === parent && options.adapter() === host
       && [copy().threadList.sideDeleteConflict, copy().threadList.sideDeleteUnconfirmed].includes(problem())) setProblem('');
@@ -212,8 +216,19 @@ export function createFlowerSideConversations(options: {
     if (scope) await api.attachments?.releaseAttachmentStagingScope(scope).catch(() => { /* Unreleased staging expires. */ });
   };
   const navigate = (p: Location) => {
-    clear(); setDetail(undefined); destinations.set(p.parent, p); setPlace(p);
     if (p.child === null) refreshList();
+    clear(); setDetail(undefined); destinations.set(p.parent, p); setPlace(p);
+  };
+  const returnToList = () => {
+    const child = place()?.child;
+    const list = {parent: options.parent(), child: null};
+    navigate(list);
+    queueMicrotask(() => {
+      if (!current(list)) return;
+      const trigger = child ? panel?.querySelector<HTMLElement>(`[data-side-id="${CSS.escape(child)}"] .flower-side-row`) : panel?.querySelector<HTMLElement>('.flower-side-new');
+      (trigger ?? panel)?.focus({preventScroll:true});
+      trigger?.scrollIntoView({block:'nearest'});
+    });
   };
   const openList = (el: HTMLElement) => { const parent = options.parent(); if (!parent) return; focusReturn = el; navigate({ parent, child: null }); };
   const openDraft = (selection?: SideSelection, el?: HTMLElement) => {
@@ -293,7 +308,7 @@ export function createFlowerSideConversations(options: {
       clear(); setDetail(undefined);
       setPlace(parent && adapter ? destinations.get(parent) : undefined);
     }
-    if (ownerChanged) setRows([]);
+    if (ownerChanged) { setRows([]); setConfirmedEmpty(false); }
     setCursor(''); setMoreBusy(false);
     if (parent && adapter) {
       setListLoading(true);
@@ -305,6 +320,17 @@ export function createFlowerSideConversations(options: {
       setListLoading(false);
     }
     onCleanup(() => read.abort());
+  });
+  const emptyIndex = () => confirmedEmpty() && !visiblePendingPresentations().length && !problem();
+  createEffect(() => {
+    const list = place();
+    if (!list || list.parent !== options.parent() || list.child !== null || listLoading() || !emptyIndex()
+      || !options.canCreate() || options.adapter().canMutate === false) return;
+    const entry = {parent:list.parent, child:''};
+    untrack(() => navigate(entry));
+    queueMicrotask(() => {
+      if (current(entry) && document.activeElement === panel) textarea?.focus({preventScroll:true});
+    });
   });
   const more = async () => {
     const controller = listRead, generation = listGeneration, parent = options.parent(), host = options.adapter(), after = cursor(), adapter = host.sideConversations;
@@ -650,12 +676,20 @@ export function createFlowerSideConversations(options: {
     if (state.status === 'conflict') return copy().threadList.sideDeleteConflict;
     return '';
   };
+  const composingFirst = () => place()?.child === '' && !submission() && !admitted().length;
+  const openRow = (id: string) => {
+    const next = {parent:options.parent(), child:id};
+    navigate(next);
+    queueMicrotask(() => {
+      if (current(next)) panel?.querySelector<HTMLButtonElement>('.flower-side-back')?.focus({preventScroll:true});
+    });
+  };
   const body = () => <aside class="flower-side-conversation" data-flower-private-transcript="" aria-label={copy().threadList.sideChats} ref={el => {panel=el; queueMicrotask(()=> {if(panel===el && !el.contains(document.activeElement)) el.focus({preventScroll:true});});}} tabIndex={-1}>
     <FlowerSideResizeHandle label={copy().threadList.sideChats} />
     <header>
-      <Show when={place() && place()!.child !== null}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.sideChats} title={copy().threadList.sideChats} onClick={() => navigate({parent:options.parent(),child:null})}><ChevronLeft class="h-4 w-4"/></button></Show>
-      <h2>{place()?.child === '' ? copy().threadList.newSideChat : detail()?.thread.title || copy().threadList.sideChats}</h2>
-      <Show when={place()?.child === null && (options.canCreate() || (options.adapter().canMutate !== false && submissions.get(draftKey({parent:options.parent(),child:''}))?.first))}>
+      <Show when={place() && place()!.child !== null && (place()!.child || !emptyIndex())}><button type="button" class="flower-header-icon-button flower-side-back" aria-label={copy().threadList.sideChats} title={copy().threadList.sideChats} onClick={returnToList}><ChevronLeft class="h-4 w-4"/></button></Show>
+      <h2>{composingFirst() || place()?.child === '' ? copy().threadList.newSideChat : detail()?.thread.title || copy().threadList.sideChats}</h2>
+      <Show when={place()?.child === null && options.adapter().canMutate !== false && (rows().length || cursor() || visiblePendingPresentations().length || problem()) && (options.canCreate() || submissions.get(draftKey({parent:options.parent(),child:''}))?.first)}>
         <button type="button" class="flower-side-new" onClick={() => openDraft()}><Plus class="h-3.5 w-3.5"/>{copy().threadList.newSideChat}</button>
       </Show>
       <Show when={place()?.child && options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button" aria-label={copy().threadList.deleteMenuAction} title={copy().threadList.deleteMenuAction}
@@ -678,40 +712,41 @@ export function createFlowerSideConversations(options: {
         <Button size="sm" variant="ghost" onClick={() => {setProblem('');refreshList();}}>{copy().threadList.refreshLabel}</Button>
       </div></Show>
       <Show when={listLoading() && rows().length === 0 && visiblePendingPresentations().length === 0}><div class="flower-side-empty" role="status">{copy().chat.history.loading}</div></Show>
-      <Show when={!listLoading() && rows().length === 0 && visiblePendingPresentations().length === 0}><div class="flower-side-empty">{copy().threadList.sideEmpty}</div></Show>
+      <Show when={!listLoading() && emptyIndex() && (!options.canCreate() || options.adapter().canMutate === false)}><div class="flower-side-empty">{copy().threadList.sideEmpty}</div></Show>
       <ul aria-label={copy().threadList.sideChats}>
-        <For each={visiblePendingPresentations()}>{presentation => <li data-side-sync-pending="">
-          <button type="button" class="flower-side-row" onClick={() => navigate({parent:presentation.parent,child:presentation.child})}>
+        <For each={visiblePendingPresentations()}>{presentation => <li data-side-sync-pending="" data-side-id={presentation.child}>
+          <button type="button" class="flower-side-row" onClick={() => openRow(presentation.child)}>
             <span class="flower-side-row-title" title={presentation.title}>{presentation.title}</span>
             <span class="flower-side-row-meta"><span class="flower-side-status" data-status="syncing">{copy().threadList.sideSyncing}</span></span>
           </button>
         </li>}</For>
-        <For each={rows()}>{row => {
-          const state = () => deletionStatusFor(options.parent(), row.thread_id, options.adapter());
+        <For each={[...rowsByID().keys()]}>{(id, index) => <Show when={rowsByID().get(id)}>{row => {
+          const state = () => deletionStatusFor(options.parent(), id, options.adapter());
           const busy = () => state()?.status === 'deleting';
-          const message = () => state() && sideDeletionMessage(state()!, row.status === 'running');
+          const message = () => state() && sideDeletionMessage(state()!, row().status === 'running');
           const deleteDisabled = () => busy() || state()?.status === 'unconfirmed' || state()?.status === 'confirmed' || state()?.status === 'conflict';
-          return <li aria-busy={busy()}>
-        <button type="button" class="flower-side-row" disabled={busy()} onClick={() => navigate({parent:options.parent(),child:row.thread_id})}>
-          <span class="flower-side-row-title" title={row.title}>{row.title || copy().threadList.untitled}</span>
+          return <li data-side-id={id} aria-busy={busy()} style={{'--side-delay': `${Math.min(index(), 4) * 42}ms`}}>
+        <button type="button" class="flower-side-row" disabled={busy()} onClick={() => openRow(id)}>
+          <span class="flower-side-row-title" title={row().title}>{row().title || copy().threadList.untitled}</span>
           <span class="flower-side-row-meta">
-            <span class="flower-side-status" data-status={row.status}>{copy().threadList.statuses[row.status]}</span>
+            <span class="flower-side-status" data-status={row().status}>{copy().threadList.statuses[row().status]}</span>
             <Show when={message()}>{text => <span class="flower-side-delete-state" role={state()?.status === 'unconfirmed' ? 'alert' : 'status'} aria-live="polite">{text()}</span>}</Show>
-            <Show when={flowerInteractionTime(row)}>{stamp => <time dateTime={new Date(stamp()).toISOString()}>{fmtFlowerShortTime(stamp(), copy().threadList)}</time>}</Show>
+            <Show when={flowerInteractionTime(row())}>{stamp => <time dateTime={new Date(stamp()).toISOString()}>{fmtFlowerShortTime(stamp(), copy().threadList)}</time>}</Show>
           </span>
         </button>
         <Show when={state()?.status === 'unconfirmed'}><Button class="flower-side-delete-refresh" size="sm" variant="ghost" onClick={() => {setProblem('');refreshAll();}}>{copy().threadList.refreshLabel}</Button></Show>
-        <Show when={options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button flower-side-delete" aria-label={copy().threadList.deleteMenuAction} aria-description={[row.title || copy().threadList.untitled, message()].filter(Boolean).join('. ')}
+        <Show when={options.adapter().canMutate !== false}><button type="button" class="flower-header-icon-button flower-side-delete" aria-label={copy().threadList.deleteMenuAction} aria-description={[row().title || copy().threadList.untitled, message()].filter(Boolean).join('. ')}
           title={copy().threadList.deleteMenuAction} disabled={deleteDisabled()} aria-busy={busy()}
-          onClick={() => requestDelete(row.thread_id, row.title || copy().threadList.untitled)}><Trash class="h-3.5 w-3.5"/></button></Show>
+          onClick={() => requestDelete(id, row().title || copy().threadList.untitled)}><Trash class="h-3.5 w-3.5"/></button></Show>
       </li>;
-        }}</For>
+        }}</Show>}</For>
       </ul>
       <Show when={cursor()}><Button size="sm" variant="ghost" disabled={moreBusy()} onClick={() => void more()}>{copy().threadList.sideMore}</Button></Show>
     </div>}>
-      <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
+      <div class="flower-side-detail" data-first-entry={composingFirst() ? '' : undefined}>
+      <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={composingFirst() ? -1 : 0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div>
-          <div class="flower-side-context"><Workflow class="h-4 w-4"/><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
+          <div class="flower-side-context"><Workflow aria-hidden="true" class="h-4 w-4"/><Show when={composingFirst()}><h3>{copy().threadList.newSideChat}</h3></Show><span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span></div>
           <Show when={detail()}>{view => <FlowerSideReading parent={place()!.parent} child={view().thread.thread_id} view={view()} scroll={scroll} copy={copy()} api={options.adapter().sideConversations!} tail={setReadMarker}
             renderTool={options.renderTool} renderImage={(src, name, messageID) => {
               const parent = place()!.parent, child = view().thread.thread_id, host = options.adapter();
@@ -741,7 +776,7 @@ export function createFlowerSideConversations(options: {
             label={copy().chat.sendUnknownDescription} detailsLabel={copy().chat.runErrorDetails}
             action={<FlowerFailureRetry loading={sent().busy} onClick={() => void submit(true)}>{copy().chat.retrySend}</FlowerFailureRetry>}>{sent().deliveryError}</FlowerInlineFailure>}</Show>
         </div>
-      </div>
+        </div>
       <Show when={progress() || delivery()}><div class="flower-model-status-lane flower-model-status-lane--conversation">
         <FlowerProgressIndicator progress={progress()} delivery={delivery()} outputCopy={copy().chat.outputProgress}
           label={progress() ? flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), progress()!.kind, progress()!.retry)
@@ -787,6 +822,7 @@ export function createFlowerSideConversations(options: {
             canStop={!!stopTarget()} stopLabel={copy().chat.stop} stopping={stopPending()}
             target={actionTarget} activate={activateAction} /></div></FlowerComposerFooter>
         </div>
+      </div>
       </div>
     </Show>
     <Show when={menu()}>{entry => <FlowerContextMenu localActionsOnly x={entry().x} y={entry().y} label={copy().threadList.quotedText} resolveRestore={()=>entry().restore} onClose={restore=>{const el=entry().restore;setMenu(undefined);if(restore!==false) el.focus({preventScroll:true});}}>
