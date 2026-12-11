@@ -86,6 +86,22 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 	defer server.Close()
 	done := make(chan struct{})
 	stop := sync.OnceFunc(func() { close(done) })
+	httpServer := httptest.NewServer(flowerReadingQualificationMux(t, server, origin, id, dist, stop))
+	defer httpServer.Close()
+	info, _ := json.Marshal(map[string]any{"url": httpServer.URL, "pid": os.Getpid(), "thread": id, "boundary": "product-http", "control": controlID, "synthetic": synthetic})
+	if err := os.WriteFile(filepath.Join(state, "fixture.json"), info, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Log("HTTP history qualification ready; execution deferred")
+	select {
+	case <-done:
+	case <-t.Context().Done():
+		t.Fatal(t.Context().Err())
+	}
+}
+
+func flowerReadingQualificationMux(t *testing.T, server *Server, origin, id, dist string, stop func()) *http.ServeMux {
+	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/live", func(w http.ResponseWriter, r *http.Request) {
 		r = r.Clone(r.Context())
@@ -95,7 +111,7 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 	})
 	mux.HandleFunc("/fixture", func(w http.ResponseWriter, r *http.Request) {
 		op := r.URL.Query().Get("op")
-		if op == "quit" {
+		if op == "quit" && stop != nil {
 			_, _ = io.WriteString(w, "true")
 			stop()
 			return
@@ -168,16 +184,5 @@ func TestServerFlowerHistoryScrollQualification(t *testing.T) {
 		_, _ = w.Write(envelope.Data)
 	})
 	mux.Handle("/", http.FileServer(http.Dir(dist)))
-	httpServer := httptest.NewServer(mux)
-	defer httpServer.Close()
-	info, _ := json.Marshal(map[string]any{"url": httpServer.URL, "pid": os.Getpid(), "thread": id, "boundary": "product-http", "control": controlID, "synthetic": synthetic})
-	if err := os.WriteFile(filepath.Join(state, "fixture.json"), info, 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Log("HTTP history qualification ready; execution deferred")
-	select {
-	case <-done:
-	case <-t.Context().Done():
-		t.Fatal(t.Context().Err())
-	}
+	return mux
 }
