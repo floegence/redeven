@@ -384,9 +384,10 @@ export function createFlowerSideConversations(options: {
     };
     let frame=0;
     const occlusion=new MutationObserver(()=>{if(!frame) frame=requestAnimationFrame(()=>{frame=0;confirm();});});
-    // Chromium can round a fully contained rectangle down by one Float32 ULP
-    // at a fractional page scale. Use the actual box above to prove containment.
-    const full=1-2**-23;
+    // In a scaled host, Chromium subtracts rounded viewport coordinates. A
+    // fully visible 1px tail can report 0.99997. Keep the outer visibility
+    // check, then require the exact local bounds and unobstructed hit above.
+    const full=0.9999;
     const observer=new IntersectionObserver(entries=>{visible=(entries.at(-1)?.intersectionRatio??0)>=full;confirm();},{threshold:[full,1]});
     observer.observe(marker); document.addEventListener('visibilitychange',confirm); globalThis.addEventListener('focus',confirm);
     onCleanup(()=>{visible=false;observer.disconnect();occlusion.disconnect();cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',confirm);globalThis.removeEventListener('focus',confirm);});
