@@ -160,6 +160,11 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
       && entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')));
   });
   function timelineProps(render: ProcessRenderers) {
+    const processDraftIDs = createMemo(() => {
+      const current = projection();
+      const drafts = current?.parent?.kind === 'process' ? current.entries : [];
+      return [...drafts, ...placement().owned].map(entry => entry.message.id);
+    });
     const draftHeadings = createMemo(() => readingDraftHeadings(projection()?.entries ?? []));
     const renderHeading = (heading: Accessor<ReadingHeading>) => <Switch><Match when={heading().argument}>{render.preview}</Match><Match when={heading().tool}>{render.tool}</Match></Switch>;
     const draftTail = createMemo(() => {
@@ -168,6 +173,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     });
     return {
       get processOwner() { return activeProcess(); },
+      get processDraftIDs() { return processDraftIDs(); },
       get activeRows() { return projection()?.rows; },
       renderHeading,
       get observedHeadings() { return observedHeadings(); },

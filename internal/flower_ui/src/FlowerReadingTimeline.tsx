@@ -24,6 +24,7 @@ type Props = Readonly<{
   renderHeading?: (heading: Accessor<ReadingHeading>) => JSX.Element;
   observedHeadings?: ReadonlyMap<string, ReadingHeading>;
   processOwner?: ReadingNode;
+  processDraftIDs?: readonly string[];
   renderProcessTail?: () => JSX.Element;
   activeRows?: readonly ReadingDisplayNode[];
   mixedDraft?: boolean;
@@ -102,11 +103,12 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
     }
     return historyProseWindow(scope, entries, previous, pending, seed);
   });
-  const list = createMemo((previous: { keys: string[]; atTail: boolean } | undefined) => {
+  const list = createMemo((previous: { keys: string[]; atTail: boolean; draftIDs?: readonly string[] } | undefined) => {
     const keys = prose().entries.map(row => row.key), prior = previous?.keys ?? [], tail = prior.at(-1);
     const boundary = tail ? keys.indexOf(tail) : -1;
     const atTail = props.document.initialized(props.parent) && !props.document.hasMore(props.parent, 'after');
-    return { keys, prior, atTail, appendFrom: previous?.atTail && atTail && (!tail || boundary >= 0) ? boundary + 1 : keys.length };
+    const draftIDs = atTail && !prose().after && props.parent.kind === 'process' && props.processOwner?.key.id === props.parent.id ? props.processDraftIDs : undefined;
+    return { keys, prior, atTail, draftIDs, priorDraftIDs: previous?.draftIDs, appendFrom: previous?.atTail && atTail && (!tail || boundary >= 0) ? boundary + 1 : keys.length };
   });
   const edge = (direction: 'before' | 'after') => {
     const id = prose()[direction];
@@ -147,7 +149,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return <Show when={visible()} fallback={<div ref={element => { slot = element; props.trackRow(element); }} data-flower-reading-node={id} aria-hidden="true" style={{ height: `${height}px` }} />}>{renderRow(id, row)}</Show>;
       }
       const placement = list(), position = index();
-      const promoted = row().key.kind === 'sequence' && placement.prior[position] === readingIdentity({ kind: 'item', id: row().key.id });
+      const promoted = row().key.kind === 'sequence' && (placement.prior[position] === readingIdentity({ kind: 'item', id: row().key.id }) || placement.priorDraftIDs?.includes(row().key.id));
       return renderRow(id, row, promoted ? 'replace' : position >= placement.appendFrom ? 'insert' : undefined);
     }}</For>
     <Show when={edge('after')} keyed fallback={<Show when={more('after')}><PageBoundary {...props} direction="after" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'after')}</Show>
