@@ -8,6 +8,7 @@ export const readingApprovalFact = 64;
 const errorPayloadFact = 2;
 const errorWithoutFailureFact = 4;
 const canceledFact = 32;
+const goalFactMask = 8;
 
 function settledCancellation(node: ReadingNode) {
   const tool = node.tool;
@@ -15,15 +16,20 @@ function settledCancellation(node: ReadingNode) {
     || (tool?.facts ?? 0) & ~(canceledFact | errorPayloadFact | errorWithoutFailureFact)));
 }
 
+const confirmedNoopGoalReview = (node: ReadingNode) => node.tool?.name === 'goal_manage'
+  && node.tool.status === 'success' && node.tool.goal?.operation === 'review'
+  && node.tool.goal.applied === false && node.tool.goal.outcome === 'completed'
+  && ((node.tool.facts ?? 0) & ~goalFactMask) === 0;
+
 export function foldableTurnActivity(node: ReadingNode) {
-  if (node.key.kind === 'sequence' || node.item?.kind === 'thinking' || settledCancellation(node)) return true;
+  if (node.key.kind === 'sequence' || node.item?.kind === 'thinking' || settledCancellation(node) || confirmedNoopGoalReview(node)) return true;
   const tool = node.tool;
   return Boolean(tool && (tool.status === 'success' || tool.status === 'running' || tool.status === 'error')
     && ((tool.facts ?? 0) & ~(readingApprovalFact | errorPayloadFact)) === 0);
 }
 
-const appliedGoal = (node: ReadingNode) => node.tool?.goal?.operation === 'set' && node.tool.goal.applied && node.tool.status === 'success' && ((node.tool.facts ?? 0) & ~8) === 0;
-const activityBridge = (node: ReadingNode) => appliedGoal(node) || settledCancellation(node);
+const appliedGoal = (node: ReadingNode) => node.tool?.goal?.operation === 'set' && node.tool.goal.applied && node.tool.status === 'success' && ((node.tool.facts ?? 0) & ~goalFactMask) === 0;
+const activityBridge = (node: ReadingNode) => appliedGoal(node) || confirmedNoopGoalReview(node) || settledCancellation(node);
 const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || node.item?.kind === 'thinking' || activityBridge(node)
   || node.tool && (node.tool.status === 'success' || node.tool.status === 'running' || node.tool.status === 'error') && ((node.tool.facts ?? 0) & ~2) === 0;
 

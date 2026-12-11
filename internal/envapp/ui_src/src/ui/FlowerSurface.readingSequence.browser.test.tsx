@@ -268,6 +268,24 @@ it('retains the disclosure and its ordered calls after a late cancellation and o
   await checkCalls();
 });
 
+it('keeps a confirmed no-op goal review inside adjacent published tool groups', async () => {
+  const before = sequence('before-review', 3), after = sequence('after-review', 4), goal = tool('review-goal');
+  const review: ReadingNode = { ...goal, tool: { ...goal.tool!, name: 'goal_manage', facts: 8,
+    goal: { operation: 'review', applied: false, version: 1, outcome: 'completed' } } };
+  const beforeTools = ['before-1', 'before-2', 'before-3'].map(id => tool(id));
+  const afterTools = ['after-1', 'after-2', 'after-3', 'after-4'].map(id => tool(id));
+  const children = new Map([['turn', [before, review, after]], ['before-review', beforeTools], ['after-review', afterTools]]);
+  const { root, buttons, turnButton } = await openTurn(children, () => ({ ...process, tool_count: 8 }), false);
+  const header = turnButton();
+  expect(header.innerText).toContain('8 tool calls');
+  await userEvent.click(header);
+  await expect.poll(() => buttons()).toHaveLength(0);
+  await expect.poll(() => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')]
+    .filter(item => item.checkVisibility()).map(item => item.dataset.flowerActivityItemId))
+    .toEqual(['before-1', 'before-2', 'before-3', 'review-goal', 'after-1', 'after-2', 'after-3', 'after-4']);
+  expect(header.getAttribute('aria-expanded')).toBe('true');
+});
+
 it.each(['before', 'after'] as const)('joins split reading pages in %s order on a fresh thread open', async direction => {
   const left = sequence('a', 3), right = sequence('e', 3, 1), command = tool('command', 'canceled');
   const seed = thread({ thread_id: 'paged-calls', messages: [] });

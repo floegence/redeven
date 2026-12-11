@@ -44,6 +44,15 @@ main() {
     cd "$dir"
     ui_pkg_ensure_dependencies "$dir"
     ui_pkg_log ""
+    ui_pkg_log "Flower UI: consecutive reading sequence regression..."
+    ui_pkg_run_pnpm exec vitest run --root "$ROOT_DIR" --config "$dir/vite.config.ts" --environment=node --maxWorkers=1 --testTimeout=10000 \
+      internal/flower_ui/src/flowerToolSequences.test.ts
+    if [ "$skip_browser" = false ]; then
+      ui_pkg_run_pnpm run test:browser -- src/ui/FlowerSurface.readingSequence.browser.test.tsx \
+        -t "keeps a confirmed no-op goal review inside adjacent published tool groups"
+    fi
+
+    ui_pkg_log ""
     ui_pkg_log "Flower UI: Env App interaction contracts..."
     # EnvAppShell's integration fixtures intentionally share one module-level
     # Solid/Vitest harness; running files in parallel races those reset hooks.
@@ -183,7 +192,6 @@ main() {
       internal/flower_ui/src/flowerTurnPresentation.test.ts \
       internal/flower_ui/src/flowerTurnClock.test.ts \
       internal/flower_ui/src/flowerTurnDisclosure.test.ts \
-      internal/flower_ui/src/flowerToolSequences.test.ts \
       internal/flower_ui/src/subagentAvatarCatalog.test.ts \
       internal/flower_ui/src/flowerPendingTurns.test.ts \
       internal/flower_ui/src/flowerTerminalOutput.test.ts \

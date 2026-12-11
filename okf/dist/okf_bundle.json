@@ -2159,7 +2159,7 @@
               "thinking",
               "ui"
             ],
-            "summary": "Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors/Goal updates break groups; Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.",
+            "summary": "Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors and unconfirmed Goal operations break groups. Confirmed applied Goal sets and successful no-op Goal reviews bridge adjacent activity. Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.",
             "section_count": 3
           },
           {
@@ -24371,8 +24371,8 @@
         "title": "Flower consecutive tool sequences",
         "type": "UI Contract"
       },
-      "body_length": 6502,
-      "summary": "Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors/Goal updates break groups; Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.",
+      "body_length": 6685,
+      "summary": "Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors and unconfirmed Goal operations break groups. Confirmed applied Goal sets and successful no-op Goal reviews bridge adjacent activity. Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.",
       "sections": [
         {
           "id": "contract",
@@ -24392,11 +24392,11 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "`internal/flower_ui/src/flowerToolSequences.test.ts`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`, and `internal/envapp/ui_src/src/ui/FlowerSurface.parentEvents.browser.test.tsx`.",
-          "char_count": 195
+          "body": "`internal/flower_ui/src/flowerToolSequences.test.ts`, `internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx`, `internal/envapp/ui_src/src/ui/FlowerSurface.parentEvents.browser.test.tsx`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`.",
+          "char_count": 271
         }
       ],
-      "snippet": "Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors/Goal updates break groups; Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; ",
+      "snippet": "Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors and unconfirmed Goal operations break groups. Confirmed applied Goal sets and successful no-op Goal reviews bridge adjacent",
       "links": [
         {
           "label": "Read interruptions",
@@ -26528,5 +26528,5 @@
       ]
     }
   ],
-  "source_sha256": "1fded8bc03d7b21a779cc851f803b40e6dca5ad6a55e10035be509383aeb80e7"
+  "source_sha256": "3a92fb2070a19038403c9e57fe9b4db64885533160b74a3021fb9bd9136ba0cd"
 }

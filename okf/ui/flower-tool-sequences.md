@@ -7,7 +7,7 @@ reviewed_at: "2026-12-10"
 ---
 # Summary
 
-Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors/Goal updates break groups; Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.
+Desktop/Env group consecutive tools/adjacent thinking. Prose/users/interactions/compaction/approvals/non-tool errors and unconfirmed Goal operations break groups. Confirmed applied Goal sets and successful no-op Goal reviews bridge adjacent activity. Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.
 
 # Contract
 
@@ -47,4 +47,4 @@ Grouping is presentation only. Canonical timeline, Activity and turn owners reta
 
 # Evidence
 
-`internal/flower_ui/src/flowerToolSequences.test.ts`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`, and `internal/envapp/ui_src/src/ui/FlowerSurface.parentEvents.browser.test.tsx`.
+`internal/flower_ui/src/flowerToolSequences.test.ts`, `internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx`, `internal/envapp/ui_src/src/ui/FlowerSurface.parentEvents.browser.test.tsx`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`.
