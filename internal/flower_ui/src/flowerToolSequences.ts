@@ -34,6 +34,12 @@ function isSequenceTool(toolName: string | undefined): boolean {
   return !sequenceBoundaryToolNames.has(historicalToolName(toolName ?? ''));
 }
 
+export function sequenceGoalOperation(status: string | undefined, goal: unknown) {
+  if (status !== 'success' || !goal || typeof goal !== 'object' || !('operation' in goal) || !('applied' in goal)) return;
+  if (goal.operation === 'set' && goal.applied === true) return 'set';
+  if (goal.operation === 'review' && goal.applied === false && 'outcome' in goal && goal.outcome === 'completed') return 'review';
+}
+
 export function isSequenceCancellation(status: string | undefined, name: string | undefined, hasBoundary: boolean) {
   return status === 'canceled' && isSequenceTool(name) && !hasBoundary;
 }
@@ -151,6 +157,7 @@ function messageSequenceTokens(entry: MessageEntry,
         const foldable = sameScope(activity.thread_id, activity.turn_id, activity.run_id)
           && (item.kind === 'tool' || item.kind === 'hosted_tool')
           && isSequenceTool(item.tool_name)
+          && (historicalToolName(item.tool_name ?? '') !== 'goal_manage' || canceled || sequenceGoalOperation(item.status, item.field_summary?.values?.['/payload/goal'] ?? item.payload?.goal))
           && statusAllowed
           && attentionAllowed
           && !item.requires_approval && !item.approval_state
@@ -178,10 +185,12 @@ function messageSequenceTokens(entry: MessageEntry,
   return tokens;
 }
 
-export function isFlowerSequenceMessage(entry: MessageEntry): boolean {
+export function flowerSequenceMembers(entry: MessageEntry) {
   const tokens = messageSequenceTokens(entry);
-  return tokens.length > 0 && tokens.every(token => token && 'kind' in token);
+  if (tokens.length && tokens.every((token): token is SequenceNode => token !== null && 'kind' in token)) return tokens;
 }
+
+export const formsToolSequence = (members: number, hasAction: boolean) => members >= 2 && hasAction;
 
 // Presentation only: source entries and canonical execution facts are never changed.
 export function projectFlowerToolSequences(
@@ -235,7 +244,7 @@ export function projectFlowerToolSequences(
   let pendingGap: HistoryReadingGap | undefined;
   let startComplete = Boolean(prefix) || !coverage.hasBefore;
   const flush = (endComplete: boolean) => {
-    if (pending.length >= 2 && hasAction) {
+    if (formsToolSequence(pending.length, hasAction)) {
       runs.push({ nodes: pending, countsComplete: startComplete && endComplete && !pendingGap, missingBefore: !startComplete, missingAfter: !endComplete, gap: pendingGap });
     } else if (pending.length === 1 && pending[0].kind === 'tool' && pending[0].active && !settledTurns.has(pending[0].turnID ?? '')) {
       standaloneActiveTools.add(pending[0].key);

@@ -923,31 +923,27 @@ describe('consecutive tools in the shared Flower surface', () => {
     }
   });
 
-  it('folds web search, goal activity and thinking after the final tool into one styled sequence', async () => {
+  it('folds web search and confirmed goal activity without exposing trailing reasoning', async () => {
+    const goal = tool('goal', 'success', 'goal', 'structured');
     const { root } = await mount([
       tool('search', 'success', 'web_search', 'web_search'),
-      tool('goal', 'success', 'goal', 'structured'),
+      { ...goal, activity: { ...goal.activity!, presentation: { label: 'Set goal', renderer: 'structured', payload: { goal: { operation: 'set', applied: true } } } } },
       item('after-goal', 'thinking'),
     ]);
     openGroup(root);
     const sequenceToggle = toggle(root, 'search');
-    const thinking = root.querySelector<HTMLElement>('.flower-thinking-disclosure')!;
     const sequenceKey = group(root, 'search').dataset.flowerSequence;
     expect(sequenceToggle.textContent).toContain('2 tool calls');
     expect(sequenceToggle.textContent).not.toMatch(/thinking segment/i);
     expect(getComputedStyle(sequenceToggle).fontSize).toBe('13px');
     expect(getComputedStyle(sequenceToggle).lineHeight).toBe('18px');
     expect(group(root, 'goal').dataset.flowerSequence).toBe(sequenceKey);
-    expect(thinking.closest<HTMLElement>('.flower-tool-sequence-node')?.dataset.flowerSequence).toBe(sequenceKey);
-    expect(thinking.querySelector('.flower-activity-inline-icon .flower-thinking-flower')).not.toBeNull();
-    expect(getComputedStyle(thinking.querySelector('.flower-activity-inline-title')!).fontSize).toBe('13px');
-    expect(getComputedStyle(thinking.querySelector('.flower-activity-inline-title')!).lineHeight).toBe('18px');
+    expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
 
     sequenceToggle.click();
     await waitFor(() => collapsed(root, 'search'));
     expect(row(root, 'search').closest('[inert]')).not.toBeNull();
     expect(row(root, 'goal').closest('[inert]')).not.toBeNull();
-    expect(thinking.closest('[inert]')).not.toBeNull();
   });
 
   it('folds SubAgent activity and surrounding thinking in the shared sequence', async () => {

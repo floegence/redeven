@@ -5,7 +5,7 @@ import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerSurfaceCopy } from './copy';
 import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
 import { flowerDurationParts } from './flowerTurnPresentation';
-import { blankAssistant, foldableTurnActivity, readingProcessGroups, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { blankAssistant, foldableTurnActivity, projectReadingProcess, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { createFlowerActivityDisclosureMotion, flowerVisibleDisclosureCloseDuration } from './activityDisclosure';
 
@@ -77,7 +77,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       return props.activeRows.filter(node => node.item?.kind !== 'thinking');
     }
     const nodes = props.document.rows(props.parent);
-    if (props.parent.kind === 'process') return readingProcessGroups(props.document, props.parent).filter(node => node.item?.kind !== 'thinking');
+    if (props.parent.kind === 'process') return projectReadingProcess(props.document, props.parent).rows.filter(node => node.item?.kind !== 'thinking');
     return (props.parent.kind === 'sequence' ? nodes.filter(node => !blankAssistant(node) && node.item?.kind !== 'thinking')
       : nodes.filter(node => node.item?.kind !== 'thinking')) as readonly ReadingDisplayNode[];
   });
@@ -150,7 +150,6 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       }
       const controls = createUniqueId();
       const sequence = key.kind === 'sequence';
-      const [groupOpen, setGroupOpen] = createSignal(false);
       const [failed, setFailed] = createSignal(false);
       const [closing, setClosing] = createSignal(false);
       const activeTurn = () => !sequence && props.activeExecution?.turn_id === row().turn_id && props.activeExecution?.run_id === row().run_id ? props.activeExecution : undefined;
@@ -158,7 +157,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         if (sequence) return;
         props.revision();
         if (!props.document.initialized(key) || props.document.hasMore(key, 'before') || props.document.hasMore(key, 'after')) return;
-        return activeTurn() && props.activeRows ? props.activeRows : readingProcessGroups(props.document, key);
+        return activeTurn() && props.activeRows ? props.activeRows : projectReadingProcess(props.document, key).rows;
       });
       const mixed = () => Boolean(activeTurn() && props.mixedDraft);
       const activityOnly = () => !mixed() && members()?.every(foldableTurnActivity);
@@ -175,7 +174,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         props.revision();
         if (closing()) return false;
         if (!sequence && props.document.automatic(key) && (activityOnly() || props.document.manuallyClosed(key) || !props.document.initialized(key) && !failed())) return false;
-        return direct() || groupOpen() || (row().parts?.some(part => props.document.expanded(part.key)) ?? props.document.expanded(key));
+        return direct() || props.document.expanded(key);
       };
       const turn = createMemo(() => {
         props.revision();
@@ -220,28 +219,21 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const open = async (direction: 'before' | 'after' = 'after', automatic = false) => {
         setFailed(false);
         try {
-          const parts = row().parts;
-          if (parts) {
-            setGroupOpen(true);
-            await Promise.all(parts.filter(part => part.key.kind === 'sequence').map(part => props.document.open(props.parent, part.key, direction)));
-          } else await props.document.open(props.parent, key, direction, automatic);
+          if (sequence) props.document.expandSequence(props.parent, key);
+          else await props.document.open(props.parent, key, direction, automatic);
         }
         catch { setFailed(true); }
       };
       createEffect(() => {
         props.revision();
         const source = row();
-        if (sequence && (direct() || groupOpen()) && (source.parts ? !groupOpen() : !props.document.expanded(key))) untrack(() => void open());
         const facts = source.turn_id ? props.document.turn(props.parent, source.turn_id) : undefined;
         const active = props.activeExecution;
         if (!sequence && active && active.turn_id === source.turn_id && active.run_id === source.run_id
           && facts && !facts.outcome && facts.run_id === active.run_id && !props.document.expanded(key) && !props.document.manuallyClosed(key)) untrack(() => void open(props.scroll.followingLatest() ? 'before' : 'after', true));
       });
       const close = () => batch(() => {
-        setGroupOpen(false);
-        if (row().parts) {
-          for (const part of row().parts!) if (part.key.kind === 'sequence') props.document.close(part.key);
-        } else if (activeTurn() && activityOnly()) props.document.foldActivities(key);
+        if (activeTurn() && activityOnly()) props.document.foldActivities(key);
         else props.document.close(key);
         setClosing(false);
       });
@@ -303,6 +295,12 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return members()?.length === 0 || props.document.loading(key) && !props.document.initialized(key);
       });
       return <div ref={props.trackRow} hidden={emptyProcess()} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
+        <For each={sequence && expanded() ? (row().parts ?? [row()]).filter(part => part.key.kind === 'sequence').map(part => part.key.id) : []}>{partID => {
+          const key = { kind: 'sequence' as const, id: partID };
+          createEffect(() => { if (!failed()) untrack(() => void props.document.loadMembers(props.parent, key).catch(() => setFailed(true))); });
+          onCleanup(() => props.document.releaseMembers(key));
+          return null;
+        }}</For>
         <Show when={!direct() && !emptyProcess()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
             aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={hasSequencePreview() ? undefined : `${action()}: ${label()}`}
@@ -339,11 +337,10 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
           class={sequence ? 'flower-tool-sequence-body' : 'flower-reading-process-viewport'}
           style={{ height: motion.height(), overflow: motion.state() === 'open' ? undefined : 'clip' }}>
           <Show when={motion.mounted()}><div ref={motion.bindContent} class={sequence ? 'flower-reading-sequence-content' : 'flower-reading-process-body'}>
-            <Show when={failed()}><button type="button" class="flower-history-gap-button" onClick={() => void open()}>{props.copy.history.failed}</button></Show>
+            <Show when={failed()}><button type="button" class="flower-history-gap-button" onClick={() => sequence ? setFailed(false) : void open()}>{props.copy.history.failed}</button></Show>
             <Show when={row().parts} fallback={childRows(row)}>{parts => <For each={parts().map(part => readingIdentity(part.key))}>{partID => {
               const part = createMemo(() => parts().find(part => readingIdentity(part.key) === partID)!);
               if (part().key.kind !== 'sequence') return renderRow(partID, part);
-              createEffect(() => { if (expanded() && !props.document.expanded(part().key)) untrack(() => void props.document.open(props.parent, part().key).catch(() => setFailed(true))); });
               return childRows(part);
             }}</For>}</Show>
             <Show when={drafts() && (props.revision(), !props.document.hasMore(row().parts?.at(-1)?.key ?? key, 'after')) && drafts()}>{draft => draft().body()}</Show>

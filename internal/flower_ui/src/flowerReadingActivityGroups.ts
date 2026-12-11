@@ -1,6 +1,7 @@
 import type { createFlowerReadingDocument, ReadingKey, ReadingNode } from './flowerReadingDocument';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
-import { isFlowerSequenceMessage, isSequenceCancellation } from './flowerToolSequences';
+import { flowerSequenceMembers, formsToolSequence, isSequenceCancellation, sequenceGoalOperation } from './flowerToolSequences';
+import { historicalToolName } from './historicalToolName';
 
 export type ReadingDisplayNode = ReadingNode & { parts?: readonly ReadingNode[]; canceled_count?: number; incomplete?: boolean };
 
@@ -16,22 +17,20 @@ function settledCancellation(node: ReadingNode) {
     || (tool?.facts ?? 0) & ~(canceledFact | errorPayloadFact | errorWithoutFailureFact)));
 }
 
-const confirmedNoopGoalReview = (node: ReadingNode) => node.tool?.name === 'goal_manage'
-  && node.tool.status === 'success' && node.tool.goal?.operation === 'review'
-  && node.tool.goal.applied === false && node.tool.goal.outcome === 'completed'
-  && ((node.tool.facts ?? 0) & ~goalFactMask) === 0;
+const isGoalTool = (node: ReadingNode) => historicalToolName(node.tool?.name ?? '') === 'goal_manage';
+const goalOperation = (node: ReadingNode) => isGoalTool(node) && ((node.tool?.facts ?? 0) & ~goalFactMask) === 0 && sequenceGoalOperation(node.tool?.status, node.tool?.goal);
 
 export function foldableTurnActivity(node: ReadingNode) {
-  if (node.key.kind === 'sequence' || node.item?.kind === 'thinking' || settledCancellation(node) || confirmedNoopGoalReview(node)) return true;
+  if (node.key.kind === 'sequence' || node.item?.kind === 'thinking' || settledCancellation(node)) return true;
+  if (isGoalTool(node)) return goalOperation(node) === 'review';
   const tool = node.tool;
   return Boolean(tool && (tool.status === 'success' || tool.status === 'running' || tool.status === 'error')
     && ((tool.facts ?? 0) & ~(readingApprovalFact | errorPayloadFact)) === 0);
 }
 
-const appliedGoal = (node: ReadingNode) => node.tool?.goal?.operation === 'set' && node.tool.goal.applied && node.tool.status === 'success' && ((node.tool.facts ?? 0) & ~goalFactMask) === 0;
-const activityBridge = (node: ReadingNode) => appliedGoal(node) || confirmedNoopGoalReview(node) || settledCancellation(node);
+const activityBridge = (node: ReadingNode) => Boolean(goalOperation(node)) || settledCancellation(node);
 const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || node.item?.kind === 'thinking' || activityBridge(node)
-  || node.tool && (node.tool.status === 'success' || node.tool.status === 'running' || node.tool.status === 'error') && ((node.tool.facts ?? 0) & ~2) === 0;
+  || node.tool && !isGoalTool(node) && (node.tool.status === 'success' || node.tool.status === 'running' || node.tool.status === 'error') && ((node.tool.facts ?? 0) & ~errorPayloadFact) === 0;
 
 export function blankAssistant(node: ReadingNode) {
   const item = node.item;
@@ -40,15 +39,21 @@ export function blankAssistant(node: ReadingNode) {
     && !item.context?.length && !item.rule_sources?.length && !item.interaction && !item.goal && !item.steering;
 }
 
-export function readingActivityGroups(rows: readonly ReadingNode[]): readonly ReadingDisplayNode[] {
-  if (!rows.some(row => activityBridge(row) || row.item?.source_tool_item_id || blankAssistant(row))) return rows;
+type DraftMessage = Extract<FlowerTimelineEntry, { type: 'message' }>;
+type ProcessTail = { process: ReadingNode; threadID: string; entries: readonly FlowerTimelineEntry[] };
+
+function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTail) {
   const result: ReadingDisplayNode[] = [];
+  const entries: DraftMessage[] = [];
+  let parent = tail?.process.key;
   let parts: ReadingNode[] = [], turn: string | undefined, run: string | undefined, bridge = false;
-  function flush() {
-    if (parts.length > 1 && parts.some(part => part.tool || part.key.kind === 'sequence')) {
-      const first = parts[0];
+  function flush(draftMembers = 0, draftTools = 0) {
+    if (formsToolSequence(parts.length + draftMembers, draftTools > 0 || parts.some(part => part.tool || part.key.kind === 'sequence'))) {
+      const first = parts[0] ?? tail!.process;
+      const key = { kind: 'sequence' as const, id: parts[0]?.key.id ?? entries[0].message.id };
+      if (draftMembers) parent = key;
       const running = parts.flatMap(part => part.tool?.status === 'running' ? [{ ...part.tool, item_id: part.key.id }] : part.sequence_previews?.filter(tool => tool.status === 'running') ?? []);
-      result.push({ ...first, item: undefined, tool: undefined, parts, key: { kind: 'sequence', id: first.key.id },
+      result.push(parts.length === 1 && first.key.kind === 'sequence' ? first : { ...first, item: undefined, tool: undefined, parts, key,
         tool_count: parts.reduce((sum, part) => sum + (part.tool_count ?? Number(Boolean(part.tool))), 0),
         canceled_count: parts.filter(part => part.tool?.status === 'canceled').length,
         failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : parts.at(-1)?.sequence_previews });
@@ -65,16 +70,38 @@ export function readingActivityGroups(rows: readonly ReadingNode[]): readonly Re
     parts.push(row);
     bridge = connects;
   }
-  flush();
-  return result;
+  let draftMembers = 0, draftTools = 0;
+  if (tail) {
+    const { process, threadID } = tail;
+    if (turn !== process.turn_id || run !== process.run_id) flush();
+    let priorFailure: string | undefined, hasTool = parts.some(part => part.tool || part.key.kind === 'sequence');
+    for (const entry of tail.entries) {
+      if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) break;
+      const members = flowerSequenceMembers(entry);
+      if (!members) break;
+      const tools = members.filter(member => member.kind === 'tool');
+      if (tools.length && (hasTool && tools[0].readFailure !== priorFailure || tools.some(tool => tool.readFailure !== tools[0].readFailure))) break;
+      if (tools.length) { hasTool = true; priorFailure = tools[0].readFailure; }
+      entries.push(entry);
+      if (parts.some(part => part.key.kind === 'item' && part.key.id === entry.message.id)) continue;
+      draftMembers += members.length;
+      draftTools += tools.length;
+    }
+  }
+  flush(draftMembers, draftTools);
+  return { rows: result, parent, entries };
 }
 
-export function readingProcessGroups(document: ReturnType<typeof createFlowerReadingDocument>, parent: ReadingKey): readonly ReadingDisplayNode[] {
-  const groups = readingActivityGroups(document.rows(parent));
-  const before = document.hasMore(parent, 'before'), after = document.hasMore(parent, 'after');
-  if (!before && !after) return groups;
-  return groups.map((row, index) => row.key.kind === 'sequence' && (index === 0 && before || index === groups.length - 1 && after)
+export function readingActivityGroups(rows: readonly ReadingNode[]) {
+  return projectReadingActivities(rows).rows;
+}
+
+export function projectReadingProcess(document: Pick<ReturnType<typeof createFlowerReadingDocument>, 'rows' | 'hasMore' | 'initialized'>, parent: ReadingKey, tail?: ProcessTail) {
+  const before = !document.initialized(parent) || document.hasMore(parent, 'before'), after = document.hasMore(parent, 'after');
+  const projection = projectReadingActivities(document.rows(parent), after ? undefined : tail);
+  if (before || after) projection.rows = projection.rows.map((row, index) => row.key.kind === 'sequence' && (index === 0 && before || index === projection.rows.length - 1 && after)
     ? { ...row, incomplete: true } : row);
+  return projection;
 }
 
 export function readingPublishedCalls(rows: readonly ReadingDisplayNode[], process: ReadingNode, members: (parent: ReadingKey) => readonly ReadingNode[]) {
@@ -118,22 +145,4 @@ export function readingCallTotals(node: ReadingDisplayNode, publishedCalls: Retu
   const known = process ? owners.size : sizes.get(node.key.id) ?? 0;
   if (known > published || (added && known < published)) return {};
   return { tool_count: published + added, failure_count: failed, canceled_count: canceled };
-}
-
-export function readingProcessTail(rows: readonly ReadingDisplayNode[], process: ReadingNode, threadID: string, tail: readonly FlowerTimelineEntry[], atEnd: boolean) {
-  const last = rows.at(-1);
-  const adjacent = atEnd && last && last.turn_id === process.turn_id && last.run_id === process.run_id && sequenceable(last) ? last : undefined;
-  const entries: Extract<FlowerTimelineEntry, { type: 'message' }>[] = [];
-  for (const entry of tail) {
-    if (entry.type !== 'message' || entry.message.thread_id !== threadID || entry.message.turn_id !== process.turn_id || entry.message.run_id !== process.run_id) break;
-    if (!isFlowerSequenceMessage(entry)) break;
-    if (!atEnd) break;
-    entries.push(entry);
-  }
-  if (adjacent && entries.length && (adjacent.key.kind === 'sequence' || adjacent.tool || entries.some(entry => entry.blocks.some(block => block.type !== 'content')))) {
-    const key = adjacent.key.kind === 'sequence' ? adjacent.key : { kind: 'sequence' as const, id: adjacent.key.id };
-    const display = key === adjacent.key ? rows : [...rows.slice(0, -1), { ...adjacent, key, item: undefined, tool: undefined, parts: [adjacent], tool_count: Number(Boolean(adjacent.tool)), failure_count: Number(adjacent.tool?.status === 'error'), canceled_count: Number(adjacent.tool?.status === 'canceled') }];
-    return { rows: display, entries, parent: key };
-  }
-  return { rows, entries, parent: process.key };
 }

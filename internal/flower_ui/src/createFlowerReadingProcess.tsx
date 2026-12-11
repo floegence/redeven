@@ -3,7 +3,7 @@ import { FlowerKeyedList } from './FlowerKeyedList';
 import { readingRoot, type ReadingExecution, type ReadingNode } from './flowerReadingDocument';
 import type { createFlowerReadingSession } from './flowerReadingSession';
 import { createFlowerReadingTail } from './flowerReadingTail';
-import { readingCallTotals, readingDraftCalls, readingProcessGroups, readingProcessTail, readingPublishedCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { projectReadingProcess, readingCallTotals, readingDraftCalls, readingPublishedCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import type { FlowerActivityItem, FlowerThreadSnapshot, FlowerToolCallPreviewBlock } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 
@@ -52,16 +52,10 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   const isPendingAssistantText = (entry: FlowerTimelineEntry) => entry.type === 'message' && entry.message.role === 'assistant'
     && entry.message.turn_id && entry.message.run_id
     && liveAssistantIDs().has(JSON.stringify([entry.message.turn_id, entry.message.run_id, entry.message.id]));
-  const activeGroups = createMemo(() => {
-    session.revision();
-    const owner = session.current(), process = activeProcess();
-    if (!owner || !process) return;
-    return readingProcessGroups(owner.document, process.key);
-  });
   const projection = createMemo(() => {
     session.revision();
-    const owner = session.current(), process = activeProcess(), rows = activeGroups();
-    if (owner && process && rows) return readingProcessTail(rows, process, owner.threadID, tail(), !owner.document.hasMore(process.key, 'after'));
+    const owner = session.current(), process = activeProcess();
+    if (owner && process) return projectReadingProcess(owner.document, process.key, { process, threadID: owner.threadID, entries: tail() });
   });
   const draftCalls = createMemo(() => {
     const process = activeProcess(), owner = session.current();
@@ -73,7 +67,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     if (!hasDraftCalls()) return;
     session.revision();
     const process = activeProcess(), owner = session.current();
-    if (owner && process) return readingPublishedCalls(activeGroups() ?? [], process, owner.document.rows);
+    if (owner && process) return readingPublishedCalls(projection()?.rows ?? [], process, owner.document.rows);
   });
   const draftGroup = createMemo(() => {
     const parent = projection()?.parent;
@@ -89,7 +83,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   const draftBody = (renderEntry: ProcessRenderers['entry']) => {
     const members = createMemo(() => {
       session.revision();
-      const rows = activeGroups(), document = session.current()?.document;
+      const rows = projection()?.rows, document = session.current()?.document;
       const published = new Set<string>();
       if (!rows || !document) return published;
       const last = rows.at(-1);
@@ -149,7 +143,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     };
     const draftTail = createMemo(() => {
       const current = projection();
-      if (current?.entries.length) return { parent: current.parent, previewIDs: [...draftHeadings().keys()], heading: draftHeading, body: () => draftBody(render.entry) };
+      if (current?.parent && current.entries.length) return { parent: current.parent, previewIDs: [...draftHeadings().keys()], heading: draftHeading, body: () => draftBody(render.entry) };
     });
     return {
       get activeRows() { return projection()?.rows; },

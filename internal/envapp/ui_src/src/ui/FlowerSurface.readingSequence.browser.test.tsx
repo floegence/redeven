@@ -3,7 +3,7 @@ import './flower-feature.css';
 import { expect, it, vi } from 'vitest';
 import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { createFlowerReadingDocument, readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
-import { readingActivityGroups, readingProcessGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
+import { projectReadingProcess, readingActivityGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
 import type { FlowerRuntimeCurrentItem } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread } from './FlowerSurface.navigation.testHarness';
 import { liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
@@ -16,10 +16,10 @@ const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => req
 const thought: FlowerRuntimeCurrentItem = { id: 'thought', kind: 'thinking', live: true, turn_id: 'turn', run_id: 'run', ordinal: 2, text: 'First' };
 const running = (description: string): FlowerRuntimeCurrentItem => ({ ...thought, kind: 'tool', id: 'call', ordinal: 1, activity: { item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'quiet', needs_attention: false, requires_approval: false, attention_reasons: [], presentation: { renderer: 'terminal', description } } });
 
-async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true) {
+async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>) {
   const seed = thread({ thread_id: 'reading-sequence', messages: [] });
   let version = 1, leaf = 'initial', revision: number | undefined;
-  let items: FlowerRuntimeCurrentItem[] = [];
+  let items = initialItems;
   let hold: ReturnType<typeof deferred<void>> | undefined;
   let heldParent = 'process';
   const history = () => publishedTranscript(seed, [turn()], 0, { leaf, children, current: { activity: 'active', run_progress: { phase: 'streaming' }, turn_id: 'turn', run_id: 'run', view_version: version, items },
@@ -28,6 +28,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   const stream = liveStream(await snapshot());
   stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed] });
   const read = vi.fn<FlowerReadingTransport['page']>(async (...args) => {
+    if (args[1].parent.kind === 'process') await firstPage;
     if (hold && args[1].parent.kind === heldParent) await hold.promise;
     return history().reading.page(...args);
   });
@@ -50,7 +51,8 @@ it.each([390, 1200])('keeps approval-separated activity in one turn disclosure a
   await page.viewport(width, 820);
   const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first-thought' }, item: { kind: 'thinking', canonical_ordinal: 1, text: 'Inspect the environment' } };
   const command: ReadingNode = { ...tool('inspect'), approval_state: 'approved', tool: { ...tool('inspect').tool!, facts: 64 } };
-  const children = new Map([['turn', [first, command, sequence('next', 8)]]]);
+  const current = { ...tool('latest', 'running').tool!, item_id: 'latest', description: 'Inspect output' };
+  const children = new Map([['turn', [first, command, { ...sequence('next', 8), sequence_previews: [current] }]]]);
   const { root, buttons, publish } = await openTurn(children, () => ({ ...process, tool_count: 9 }), false);
   const header = root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
   await publish([thought]);
@@ -59,14 +61,14 @@ it.each([390, 1200])('keeps approval-separated activity in one turn disclosure a
   expect(header.innerText).toContain('Approval checks: 1');
   expect(header.innerText).not.toContain('Thinking');
   const preview = root.querySelector<HTMLElement>('.flower-turn-activity-preview')!;
-  expect(preview.innerText).toContain('Thinking');
+  expect(preview.innerText).toContain('Inspect output');
   expect(preview.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
   expect(buttons()).toHaveLength(0);
   await userEvent.click(header);
   expect(root.querySelector('[data-flower-activity-item-id="inspect"]')?.textContent).toContain('Approval: Approved');
   expect(root.querySelector('.flower-turn-activity-preview')).toBeNull();
   expect(buttons()[0].innerText).not.toContain('8 tool calls');
-  expect(buttons()[0].innerText).toContain('Thinking');
+  expect(buttons()[0].innerText).toContain('Inspect output');
   await publish([{ ...thought, text: 'Next observation' }]);
   expect(header.getAttribute('aria-expanded')).toBe('true');
   expect(document.activeElement).toBe(header);
@@ -121,6 +123,58 @@ it.each([
   }
 });
 
+it('groups cold opening calls before a click and keeps their members through publication and reopening', async () => {
+  const intro = text('intro', 'Progress', 1);
+  const calls = ['first', 'second'].map((id, index) => {
+    const call = running(id);
+    return { ...call, id, ordinal: index + 2, activity: { ...call.activity!, item_id: id, tool_id: id } };
+  });
+  const children = new Map([['turn', [intro]], ['first', calls.map(call => tool(call.id))]]);
+  const gate = deferred<void>();
+  const { root, buttons, read, publish } = await openTurn(children, () => process, false, calls, gate.promise);
+  const visible = () => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].filter(row => row.checkVisibility()).map(row => row.dataset.flowerActivityItemId);
+  try {
+    expect(root.querySelector('.flower-turn-summary-button')?.getAttribute('aria-expanded')).toBe('false');
+    expect(visible()).toEqual([]);
+  } finally { gate.resolve(); }
+  await expect.poll(() => buttons().length).toBe(1);
+  const header = buttons()[0];
+  expect(header.getAttribute('aria-expanded')).toBe('false');
+  expect(visible()).toEqual([]);
+  expect(read.mock.calls.some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
+  await userEvent.click(header);
+  await expect.poll(visible).toEqual(['first', 'second']);
+  expect(read.mock.calls.some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
+  children.set('turn', [intro, sequence('first', 2)]);
+  await publish(calls, 'published');
+  await expect.poll(() => root.querySelectorAll('[data-flower-reading-node=\'["item","second"]\']').length).toBe(1);
+  expect(buttons()).toEqual([header]);
+  expect(visible()).toEqual(['first', 'second']);
+  await publish([]);
+  await userEvent.click(header);
+  await expect.poll(visible).toEqual([]);
+  await userEvent.click(header);
+  await expect.poll(visible).toEqual(['first', 'second']);
+});
+
+it('does not turn a direct member read into a manually expanded sequence', async () => {
+  const group = sequence('first', 2), members = [tool('first'), tool('second')];
+  const children = new Map([['turn', [group]], ['first', members]]);
+  const { root, turnButton, buttons, publish, read } = await openTurn(children, () => ({ ...process, tool_count: 2 }), false);
+  await userEvent.click(turnButton());
+  const visible = () => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].filter(row => row.checkVisibility()).map(row => row.dataset.flowerActivityItemId);
+  await expect.poll(visible).toEqual(['first', 'second']);
+  expect(buttons()).toHaveLength(0);
+  children.set('turn', [group, text('prose', 'Progress', 4)]);
+  await publish([], 'mixed');
+  await expect.poll(() => buttons()[0]?.getAttribute('aria-expanded')).toBe('false');
+  await expect.poll(visible).toEqual([]);
+  const before = read.mock.calls.length;
+  await userEvent.click(buttons()[0]);
+  await expect.poll(visible).toEqual(['first', 'second']);
+  expect(read.mock.calls.slice(before).map(([, request]) => request.parent.kind)).toEqual(['sequence']);
+});
+
 it('counts ten live searches beside a goal and transfers their identities through publication', async () => {
   let turn = { ...process, tool_count: 3 };
   const goal = { ...tool('goal'), tool: { name: 'goal_manage', status: 'success', goal: { operation: 'set', applied: true } } } as ReadingNode;
@@ -154,7 +208,7 @@ it('counts ten live searches beside a goal and transfers their identities throug
   expect(buttons().at(-1)?.innerText).toContain('11 tool calls');
 });
 
-it('keeps published tool previews and thinking visible through a failed member read and retry', async () => {
+it('keeps published tool previews visible through a failed member read and retry without exposing reasoning', async () => {
   const files = ['read-1', 'read-2', 'read-3'].map(id => ({ ...tool(id), tool: { name: 'file_read', description: id, status: 'success' } }));
   const group = { ...sequence('read-1', 3), sequence_previews: [{ ...files[2].tool, item_id: 'read-3' }] };
   const { root, turnButton, hold, read, publish } = await openTurn(new Map<string, ReadingNode[]>([['turn', [group]], ['read-1', files]]), () => ({ ...process, tool_count: 3 }), false);
@@ -165,7 +219,7 @@ it('keeps published tool previews and thinking visible through a failed member r
   expect(header.innerText).toContain('3 tool calls');
   expect(body.querySelector('[role="status"]')?.textContent).toBe('Loading…');
   expect(body.querySelector('[data-flower-member-preview="read-3"]')?.checkVisibility()).toBe(true);
-  expect(body.querySelector('[data-flower-reading-draft="thought"]')?.checkVisibility()).toBe(true);
+  expect(body.querySelector('[data-flower-reading-draft="thought"]')).toBeNull();
   pending.reject(new Error('reading failed'));
   const retry = () => body.querySelector<HTMLButtonElement>('.flower-history-gap-button');
   await expect.poll(() => retry()?.textContent).toContain('Try again');
@@ -295,9 +349,9 @@ it.each(['before', 'after'] as const)('joins split reading pages in %s order on 
   try {
     await document.read(readingRoot, direction);
     await document.open(readingRoot, process.key, direction);
-    expect(readingProcessGroups(document, process.key)).toMatchObject([{ incomplete: true }]);
+    expect(projectReadingProcess(document, process.key).rows).toMatchObject([{ incomplete: true }]);
     await document.read(process.key, direction);
-    const groups = readingProcessGroups(document, process.key);
+    const groups = projectReadingProcess(document, process.key).rows;
     expect(groups).toMatchObject([{ tool_count: 7, failure_count: 1, canceled_count: 1 }]);
     expect(groups[0].incomplete).toBeUndefined();
     const ids: string[] = [];
@@ -331,7 +385,6 @@ it.each([false, true])('keeps the same disclosure through a goal receipt, draft 
   const initialTop = header.getBoundingClientRect().top;
   let frames = 0;
   const violations: string[] = [];
-  let checkPreview = false;
   const sample = () => {
     frames++;
     if (buttons().length !== 1 || buttons()[0] !== header) violations.push('header replaced');
@@ -339,20 +392,19 @@ it.each([false, true])('keeps the same disclosure through a goal receipt, draft 
     if (header.getAttribute('aria-expanded') !== 'false') violations.push('disclosure opened');
     if (Math.abs(header.getBoundingClientRect().top - initialTop) > 1) violations.push('geometry changed');
     if ([...root.querySelectorAll('.flower-thinking-toggle')].some(row => row.checkVisibility())) violations.push('separate thinking row');
-    if (checkPreview && !header.querySelector('[data-flower-sequence-preview="thought"]')) violations.push('missing thought');
+    if (header.querySelector('[data-flower-sequence-preview="thought"]')) violations.push('exposed thought');
   };
   let frame = requestAnimationFrame(function tick() { sample(); frame = requestAnimationFrame(tick); });
   const gate = hold();
   try {
     await publish([...prefix, thought]);
-    expect([...header.querySelectorAll<HTMLElement>('[data-flower-sequence-preview]')].map(row => row.dataset.flowerSequencePreview)).toEqual(withTool ? ['call', 'thought'] : ['thought']);
-    checkPreview = true;
+    expect([...header.querySelectorAll<HTMLElement>('[data-flower-sequence-preview]')].map(row => row.dataset.flowerSequencePreview)).toEqual(withTool ? ['call'] : []);
     await publish([...(withTool ? [running('Check updated output')] : []), { ...thought, text: 'First second' }]);
     if (withTool) expect(header.innerText).toContain('Check updated output');
     children.set('turn', [...before, sequence('next', withTool ? 2 : 1)]);
     await publish([], 'published');
     await paint();
-    checkPreview = false; gate.resolve();
+    gate.resolve();
     await expect.poll(() => header.innerText).toContain(`${withTool ? 6 : 5} tool calls`);
     await paint();
     expect(frames).toBeGreaterThanOrEqual(4);
@@ -360,7 +412,8 @@ it.each([false, true])('keeps the same disclosure through a goal receipt, draft 
     expect(read.mock.calls.slice(priorReads).some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
   } finally { gate.resolve(); cancelAnimationFrame(frame); }
   await userEvent.click(header);
-  await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body [data-flower-reading-item="thought"]').length).toBe(1);
+  await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body [data-flower-activity-item-id="finish"]').length).toBe(1);
+  expect(root.querySelector('[data-flower-reading-item="thought"]')).toBeNull();
 });
 
 it('keeps an opened singleton disclosure and renders overlapping draft and published members once', async () => {
@@ -374,10 +427,10 @@ it('keeps an opened singleton disclosure and renders overlapping draft and publi
   await userEvent.click(header);
   const body = root.querySelector<HTMLElement>(`[id="${header.getAttribute('aria-controls')}"]`)!;
   const members = () => [...body.querySelectorAll(':scope > .flower-reading-sequence-content > *')].map(row => row.getAttribute('data-flower-reading-node') ?? row.getAttribute('data-flower-reading-draft'));
-  await expect.poll(members).toEqual(['["item","start"]', 'call', 'thought']);
+  await expect.poll(members).toEqual(['["item","start"]', 'call']);
   children.set('turn', [...prefix, group]);
   await publish(live, 'tool-published');
-  await expect.poll(members).toEqual(['["item","start"]', '["item","call"]', 'thought']);
+  await expect.poll(members).toEqual(['["item","start"]', '["item","call"]']);
   expect(buttons()[1]).toBe(header);
   expect(header.getAttribute('aria-expanded')).toBe('true');
   await userEvent.click(header);

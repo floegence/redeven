@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerActivityItem, FlowerParentEvent, FlowerRuntimeTurn } from './contracts/flowerSurfaceContracts';
 import { projectFlowerToolSequences } from './flowerToolSequences';
-import { foldableTurnActivity, readingActivityGroups } from './flowerReadingActivityGroups';
-import type { ReadingNode } from './flowerReadingDocument';
+import { foldableTurnActivity, projectReadingProcess, readingActivityGroups } from './flowerReadingActivityGroups';
+import { createFlowerReadingDocument, readingRoot, type ReadingNode } from './flowerReadingDocument';
 
 type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
 const text = (id: string, thinking = false): Message => ({ type: 'message', key: id,
@@ -66,6 +66,47 @@ describe('consecutive tool presentation', () => {
       expect(readingActivityGroups([left, boundary, right])).toEqual([left, boundary, right]);
     }
     expect(readingActivityGroups([left, { ...command, run_id: 'other' }, right])).toHaveLength(3);
+  });
+  it('projects the same chronological group across cold, mixed and published inputs', () => {
+    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '' };
+    const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first' }, tool: { name: 'file_read', status: 'success' } };
+    const intro: ReadingNode = { ...process, key: {kind: 'item', id: 'intro'}, item: { kind: 'assistant', text: 'Progress', canonical_ordinal: 1 } };
+    const key = { kind: 'sequence' as const, id: 'first' };
+    const group: ReadingNode = { ...process, key, tool_count: 2 };
+    const live = [tool('first'), tool('second')];
+    const project = (rows: ReadingNode[], entries: readonly Message[], gap = false) => projectReadingProcess({ rows: () => rows, initialized: () => true, hasMore: (_, direction) => gap && direction === 'after' }, process.key, { threadID: 'thread', process, entries });
+    for (const prefix of [[], [intro]]) {
+      for (const [rows, drafts] of [[[], live], [[first], live], [[first], live.slice(1)], [[group], live], [[group], []]] as const) {
+        expect(project([...prefix, ...rows], drafts).rows.map(row => row.key)).toEqual([...prefix.map(row => row.key), key]);
+      }
+    }
+    expect(project([first], live.slice(0, 1)).rows).toEqual([first]);
+    expect(project([intro], [tool('a'), text('boundary'), tool('b')]).rows).toEqual([intro]);
+    expect(project([first], live, true).entries).toEqual([]);
+    expect(project([first], [scopedTool('other', 'other-run')]).entries).toEqual([]);
+    const unapplied = tool('goal', { tool_name: 'goal_manage', payload: { goal: { operation: 'set', applied: false } } });
+    expect(project([first], [unapplied, ...live]).entries).toEqual([]);
+    expect(projectFlowerToolSequences([live[0], unapplied, live[1]]).groups.size).toBe(0);
+  });
+  it('never records a member page read as a disclosure choice', async () => {
+    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, revision: 1, created_at: '' };
+    const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'first' } };
+    const model = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', leaf_id: 'leaf', generation: 1, parent,
+      nodes: parent.kind === 'process' ? [group] : parent.kind === 'sequence' ? [] : [process] }), () => {});
+    try {
+      await model.read(readingRoot, 'before');
+      await model.open(readingRoot, process.key, 'after', true);
+      await model.loadMembers(process.key, group.key);
+      expect(model.initialized(group.key)).toBe(true);
+      expect(model.expanded(group.key)).toBe(false);
+      expect(model.choices().expanded).toEqual([]);
+      model.expandSequence(process.key, group.key);
+      model.releaseMembers(group.key);
+      expect(model.initialized(group.key)).toBe(false);
+      expect(model.expanded(group.key)).toBe(true);
+      model.close(process.key);
+      expect(model.expanded(group.key)).toBe(false);
+    } finally { model.dispose(); }
   });
   it('bridges adjacent reading sequences across a confirmed no-op goal review', () => {
     const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, revision: 1, created_at: '', turn_id: 'turn', run_id: 'run' };
@@ -301,7 +342,7 @@ describe('consecutive tool presentation', () => {
   it('groups web search, goal tools and trailing thinking under one disclosure', () => {
     const result = projectFlowerToolSequences([
       tool('search', { tool_name: 'web_search', renderer: 'web_search' }),
-      tool('goal', { tool_name: 'goal', renderer: 'structured' }),
+      tool('goal', { tool_name: 'goal', renderer: 'structured', payload: { goal: { operation: 'set', applied: true } } }),
       text('after-goal', true),
     ]);
     const group = [...result.groups.values()][0];

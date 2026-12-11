@@ -52,7 +52,7 @@ export type ReadingPage = Readonly<{
 }>;
 export const readingRoot: ReadingKey = Object.freeze({ kind: '', id: '' });
 export const readingIdentity = (key: ReadingKey) => JSON.stringify([key.kind, key.id]);
-export type ReadingChoices = { expanded: readonly string[]; collapsed: readonly string[] };
+export type ReadingChoices = { expanded: readonly (readonly [string, string])[]; collapsed: readonly string[] };
 const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kind && left.id === right.id;
 function retainReadingNode(previous: ReadingNode | undefined, next: ReadingNode) {
   if (!previous || previous.revision !== next.revision || previous.approval_state !== next.approval_state || previous.item?.source_tool_item_id !== next.item?.source_tool_item_id
@@ -67,6 +67,7 @@ function retainReadingNode(previous: ReadingNode | undefined, next: ReadingNode)
 const container = (node: ReadingKey) => node.kind === 'sequence' || node.kind === 'process';
 
 type Direction = ReadingRequest['direction'];
+type Disclosure = { parent: string; source: 'manual' | 'automatic' | 'navigation' };
 type Boundary = { cursor: ReadingCursor } | { start_at: ReadingKey };
 type Siblings = {
   initial?: ReadingKey;
@@ -84,7 +85,7 @@ function terminalRun(owner: Siblings | undefined, process: ReadingNode | undefin
 type ReadingWindow = {
   threadID: string; generation: number; leaf: string; loadedTailRevision: number;
   lists: { id: string; parent?: string; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initial?: ReadingKey; before?: Boundary; after?: Boundary }[];
-  collapsed: string[]; automatic: string[];
+  disclosures: ReadonlyMap<string, Disclosure>; collapsed: string[];
   offscreen?: ReadonlyMap<string, number>;
 };
 
@@ -115,7 +116,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   let loadedTailRevision = 0;
   const titleArrivals = new Map<string, number>();
   const collapsed = new Set<string>();
-  const automaticallyOpened = new Set<string>();
+  const disclosures = new Map<string, Disclosure>();
+  const choices = (): ReadingChoices => ({ expanded: [...disclosures].filter(([, value]) => value.source === 'manual').map(([id, value]) => [id, value.parent]), collapsed: [...collapsed] });
   let navigation: AbortController | undefined;
   let refreshing: AbortController | undefined;
   let offscreenRows: (() => ReadonlyMap<string, number>) | undefined;
@@ -125,9 +127,14 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       opened.set(id, { ...siblings(parent ? opened.get(parent) : undefined), ...data, initialized: true });
     }
     for (const id of retained.collapsed) collapsed.add(id);
-    for (const id of retained.automatic) automaticallyOpened.add(id);
+    for (const [id, value] of retained.disclosures) disclosures.set(id, value);
   }
   function interruptNavigation() { navigation?.abort(); navigation = undefined; refreshing?.abort(); refreshing = undefined; }
+
+  function forgetDisclosure(id: string) {
+    disclosures.delete(id);
+    for (const [child, value] of disclosures) if (value.parent === id) disclosures.delete(child);
+  }
 
   function receive(list: Siblings, request: ReadingRequest, page: ReadingPage, expectedGeneration = generation, parent = list.owner, parentLeaf = leaf) {
     if (page.thread_id !== threadID || !sameKey(page.parent, request.parent) || !Number.isSafeInteger(page.generation) || page.generation < 1
@@ -225,19 +232,42 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     return promise;
   }
 
+  function loadChildren(owner: Siblings, row: ReadingNode, direction: Direction, restoreFront = false) {
+    const id = readingIdentity(row.key);
+    let list = opened.get(id);
+    if (!list) {
+      list = siblings(owner);
+      opened.set(id, list);
+      if (restoreFront && direction === 'after' && closedPage && sameKey(closedPage.key, row.key)) {
+        const cached = closedPage;
+        closedPage = undefined;
+        if (cached.generation === generation && cached.front.revision === row.revision && cached.front.runID === terminalRun(owner, row)) {
+          list.rows = cached.nodes;
+          list.turns = cached.turns;
+          list.front = cached.front;
+          list.initial = cached.nodes[0]?.key;
+          list.after = cached.front.next && { cursor: cached.front.next };
+          list.initialized = true;
+          changed();
+        }
+      }
+    }
+    return list.initialized ? Promise.resolve() : read(row.key, direction);
+  }
+
   function close(key: ReadingKey, manual = true) {
     if (!container(key)) return;
     interruptNavigation();
-    const list = opened.get(readingIdentity(key));
-    if (!list) return;
-    if (manual) collapsed.add(readingIdentity(key));
+    const identity = readingIdentity(key), list = opened.get(identity);
+    forgetDisclosure(identity);
+    if (manual) collapsed.add(identity);
+    if (!list) { changed(); return; }
     if (manual && key.kind === 'process') closedPage = retainFront(key, list);
     for (const [id, candidate] of opened) {
       for (let owner: Siblings | undefined = candidate; owner; owner = owner.owner) {
         if (owner !== list) continue;
         candidate.lifetime.abort(); candidate.pending?.controller.abort(); candidate.pending = undefined;
         opened.delete(id);
-        automaticallyOpened.delete(id);
         break;
       }
     }
@@ -272,7 +302,12 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       beforePublish();
       for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
       generation = location.generation;
-      automaticallyOpened.clear();
+      const prior = new Map(disclosures);
+      disclosures.clear();
+      for (const [index, ancestor] of location.ancestors.entries()) {
+        const id = readingIdentity(ancestor), parent = readingIdentity(index ? location.ancestors[index - 1] : readingRoot);
+        disclosures.set(id, { parent, source: prior.get(id)?.source === 'manual' ? 'manual' : 'navigation' });
+      }
       opened = replacement;
       changed();
     } finally { if (navigation === control) navigation = undefined; }
@@ -304,7 +339,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       beforePublish();
       for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); }
       opened = new Map([[readingIdentity(readingRoot), root], [readingIdentity(process), children]]);
-      automaticallyOpened.add(readingIdentity(process));
+      disclosures.clear();
+      disclosures.set(readingIdentity(process), { parent: readingIdentity(readingRoot), source: 'automatic' });
       generation = page.generation;
       leaf = page.leaf_id;
       changed();
@@ -355,7 +391,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         const result = prepared.get(list);
         if (!result) {
           if (list.owner && prepared.has(list.owner) && !list.owner.rows.some(row => readingIdentity(row.key) === id) || list.owner?.lifetime.signal.aborted) {
-            list.lifetime.abort(); list.pending?.controller.abort(); opened.delete(id); automaticallyOpened.delete(id);
+            list.lifetime.abort(); list.pending?.controller.abort(); opened.delete(id);
+            if (!list.owner?.owner) forgetDisclosure(id);
           }
           continue;
         }
@@ -437,7 +474,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         return;
       }
       for (const list of opened.values()) { list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined; }
-      automaticallyOpened.clear();
+      disclosures.clear();
       opened = new Map([[rootID, next]]); generation = page.generation; leaf = page.leaf_id;
       changed();
     } finally { if (navigation === control) navigation = undefined; }
@@ -475,7 +512,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         parents.set(list, id);
         lists.push({ id, parent: list.owner && parents.get(list.owner), rows: list.rows, turns: list.turns, initial: list.initial, before: list.before, after: list.after });
       }
-      return { threadID, generation, leaf, loadedTailRevision, lists, collapsed: [...collapsed], automatic: [...automaticallyOpened], offscreen: offscreenRows?.() };
+      return { threadID, generation, leaf, loadedTailRevision, lists, disclosures: new Map(disclosures), collapsed: [...collapsed], offscreen: offscreenRows?.() };
     },
     acceptOpening(page: ReadingPage) {
       if (disposed || generation && page.generation <= generation) throw new Error('Reading opening was superseded.');
@@ -485,7 +522,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       interruptNavigation();
       for (const prior of opened.values()) { prior.lifetime.abort(); prior.pending?.controller.abort(); }
       opened = new Map([[readingIdentity(readingRoot), list]]);
-      automaticallyOpened.clear(); collapsed.clear(); loadedTailRevision = 0;
+      disclosures.clear(); collapsed.clear(); loadedTailRevision = 0;
       closedPage = undefined;
       generation = page.generation;
       leaf = page.leaf_id;
@@ -609,27 +646,29 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     publishedInputs: () => Array.from(opened.values()).flatMap(list => list.rows.filter(row => row.item?.kind === 'user' || row.item?.kind === 'steering')),
     turn: (parent: ReadingKey, id: string) => opened.get(readingIdentity(parent))?.turns.get(id),
     loading: (parent: ReadingKey) => Boolean(opened.get(readingIdentity(parent))?.pending),
-    expanded: (key: ReadingKey) => container(key) && opened.has(readingIdentity(key)),
-    automatic: (key: ReadingKey) => automaticallyOpened.has(readingIdentity(key)),
+    expanded: (key: ReadingKey) => disclosures.has(readingIdentity(key)),
+    automatic: (key: ReadingKey) => disclosures.get(readingIdentity(key))?.source === 'automatic',
     foldActivities(key: ReadingKey) {
       const id = readingIdentity(key), list = opened.get(id);
       if (!list) return;
       collapsed.add(id);
-      automaticallyOpened.add(id);
+      forgetDisclosure(id);
+      disclosures.set(id, { parent: readingIdentity(readingRoot), source: 'automatic' });
       for (const row of list.rows) if (container(row.key)) close(row.key, false);
       changed();
     },
     manuallyClosed: (key: ReadingKey) => collapsed.has(readingIdentity(key)),
-    choices: (): ReadingChoices => ({ expanded: [...opened.keys()].filter(id => id !== readingIdentity(readingRoot) && !automaticallyOpened.has(id)), collapsed: [...collapsed] }),
+    choices,
     restoreChoices: async (choices: ReadingChoices) => {
       for (const id of choices.collapsed) collapsed.add(id);
-      const wanted = new Set(choices.expanded);
+      const wanted = new Map(choices.expanded);
       async function restore(parent: ReadingKey) {
         const owner = opened.get(readingIdentity(parent));
         if (!owner) return;
+        for (const [id, scope] of wanted) if (scope === readingIdentity(parent)) disclosures.set(id, { parent: scope, source: 'manual' });
         for (const row of owner.rows) {
           const id = readingIdentity(row.key);
-          if (!wanted.has(id) || disposed || !container(row.key)) continue;
+          if (disposed || !container(row.key) || !wanted.has(id) && !opened.has(id)) continue;
           if (!opened.has(id)) {
             opened.set(id, siblings(owner));
             await read(row.key, 'after');
@@ -640,34 +679,38 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       await restore(readingRoot);
     },
     hasMore: (key: ReadingKey, direction: 'before' | 'after') => Boolean(opened.get(readingIdentity(key))?.[direction]),
+    expandSequence(parent: ReadingKey, key: ReadingKey) {
+      const id = readingIdentity(key);
+      if (disclosures.get(id)?.source === 'manual') return;
+      collapsed.delete(id);
+      disclosures.set(id, { parent: readingIdentity(parent), source: 'manual' });
+      changed();
+    },
+    loadMembers(parent: ReadingKey, key: ReadingKey) {
+      const owner = opened.get(readingIdentity(parent)), row = owner?.rows.find(row => sameKey(row.key, key));
+      if (disposed || !owner || key.kind !== 'sequence' || !row) return Promise.reject(new Error('Unknown reading sequence.'));
+      return loadChildren(owner, row, 'after');
+    },
+    releaseMembers(key: ReadingKey) {
+      const id = readingIdentity(key), list = opened.get(id);
+      if (key.kind !== 'sequence' || !list) return;
+      list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined;
+      opened.delete(id);
+      changed();
+    },
     open(parent: ReadingKey, key: ReadingKey, direction: Direction = 'after', automatic = false) {
       interruptNavigation();
       const owner = opened.get(readingIdentity(parent));
       const process = owner?.rows.find(row => sameKey(row.key, key));
       if (disposed || !owner || !container(key) || !process) return Promise.reject(new Error('Unknown reading parent.'));
       const id = readingIdentity(key);
+      const source = automatic ? 'automatic' : 'manual';
+      const updated = disclosures.get(id)?.source !== source || collapsed.has(id);
+      disclosures.set(id, { parent: readingIdentity(parent), source });
       collapsed.delete(id);
-      if (!opened.has(id)) {
-        const list = siblings(owner);
-        opened.set(id, list);
-        if (automatic) automaticallyOpened.add(id);
-        if (!automatic && direction === 'after' && closedPage && sameKey(closedPage.key, key)) {
-          const cached = closedPage;
-          closedPage = undefined;
-          if (cached.generation === generation && cached.front.revision === process.revision && cached.front.runID === terminalRun(owner, process)) {
-            list.rows = cached.nodes;
-            list.turns = cached.turns;
-            list.front = cached.front;
-            list.initial = cached.nodes[0]?.key;
-            list.after = cached.front.next && { cursor: cached.front.next };
-            list.initialized = true;
-            changed();
-          }
-        }
-      }
-      if (!automatic && automaticallyOpened.delete(id)) changed();
-      const list = opened.get(id)!;
-      return list.initialized ? Promise.resolve() : read(key, direction);
+      const demand = loadChildren(owner, process, direction, !automatic);
+      if (updated) changed();
+      return demand;
     },
     close,
     dispose() {
