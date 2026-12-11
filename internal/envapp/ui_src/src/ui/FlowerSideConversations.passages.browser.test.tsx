@@ -563,7 +563,7 @@ it('resumes only the displayed private execution from its empty composer', async
   release.resolve();
 });
 
-it.each([true, false])('places live private tool calls and thinking inside their turn (published: %s)', async hasPublishedTurn => {
+it.each([true, false])('keeps live tools in the private turn without exposing reasoning (published: %s)', async hasPublishedTurn => {
   const child = thread({thread_id: 'private-process', messages: []});
   const process: ReadingNode = {key: {kind: 'process', id: 'turn'}, turn_id: 'turn', run_id: 'run', revision: 1, created_at: new Date(1).toISOString()};
   const history = publishedTranscript(child, hasPublishedTurn ? [process] : [], 0, {
@@ -579,12 +579,17 @@ it.each([true, false])('places live private tool calls and thinking inside their
   transport.page.mockImplementation(history.reading.page);
   const settle = deferred<void>(), releaseStop = deferred<void>();
   const stop = vi.fn(() => releaseStop.promise);
+  let window: Awaited<ReturnType<SideConversationAdapter['open']>>['current']['window'];
   const root = mountPrivateReader(child, [process], transport, {
-    open: (_parent, id, request, signal) => history.loadHistory(id, request, signal), stop,
+    open: async (_parent, id, request, signal) => {
+      const view = await history.loadHistory(id, request, signal);
+      window = view.current.window;
+      return view;
+    }, stop,
     async *connect(_parent, id, signal) {
       yield {schema_version: 3, kind: 'ready', observer_id: 'private-observer', baseline_complete: true};
       await settle.promise;
-      yield {schema_version: 3, kind: 'thread.batch', reading_revision: 1, thread_id: id,
+      yield {schema_version: 3, kind: 'thread.batch', reading_revision: 1, thread_id: id, window,
         current: {thread_id: id, view_version: 2, activity: 'idle', items: []}};
       if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
     },
@@ -592,13 +597,14 @@ it.each([true, false])('places live private tool calls and thinking inside their
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
   const rows = () => [...root.querySelectorAll<HTMLElement>('[data-flower-turn-id="turn"]')];
-  const control = () => root.querySelector<HTMLButtonElement>(hasPublishedTurn ? '.flower-turn-summary-button' : '.flower-tool-sequence-toggle');
-  await expect.poll(() => control()?.textContent).toContain(hasPublishedTurn ? labels.chat.turnProcess.toolCalls(1) : 'Check the harbor');
-  const button = control()!;
-  if (button.getAttribute('aria-expanded') === 'false') await userEvent.click(button);
-  await page.getByRole('button', {name: labels.chat.expandThinking}).click();
-  await expect.poll(() => rows().map(row => row.innerText).join(' ')).toContain('Inspect the tide chart');
-  expect(rows().map(row => row.innerText).join(' ')).toContain('Check the harbor');
+  if (hasPublishedTurn) {
+    const control = () => root.querySelector<HTMLButtonElement>('.flower-turn-summary-button');
+    await expect.poll(() => control()?.textContent).toContain(labels.chat.turnProcess.toolCalls(1));
+    if (control()!.getAttribute('aria-expanded') === 'false') await userEvent.click(control()!);
+  }
+  await expect.poll(() => rows().map(row => row.innerText).join(' ')).toContain('Check the harbor');
+  expect(root.textContent).not.toContain('Inspect the tide chart');
+  expect(root.querySelector('button[aria-label="' + labels.chat.expandThinking + '"]')).toBeNull();
   const progress = root.querySelector('.flower-side-conversation .flower-model-status-lane');
   expect(progress?.textContent).toContain(labels.chat.modelStatus.streaming);
   expect(progress?.closest('.flower-side-transcript')).toBeNull();
@@ -693,21 +699,23 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
   expect(contentGaps).toEqual([[12, 12], [12, 12]]);
 });
 
-it('reads saved thinking from the selected private child only after its disclosure is opened', async () => {
+it('reads public prose from the selected private child without fetching saved reasoning', async () => {
   const child = thread({thread_id: 'saved-thinking', messages: []});
   const text = 'Use the last tide reading';
   const thought: ReadingNode = {...messageNode('thought', ''), item: {kind: 'thinking', canonical_ordinal: 2,
     body: {field: 'text', run_id: 'run-a', bytes: text.length, preview_bytes: 0}}};
   const transport = reader();
-  transport.loadHistoryBody.mockImplementation(async (id, request) => fixtureChunk(id, request, text));
-  const root = mountPrivateReader(child, [thought], transport);
+  const publicText = 'The harbor is clear.';
+  const answer: ReadingNode = {...messageNode('answer', ''), item: {kind: 'assistant', canonical_ordinal: 3, final: true,
+    body: {field: 'content', source_id: 'answer', bytes: publicText.length, preview_bytes: 0}}};
+  transport.loadHistoryBody.mockImplementation(async (id, request) => fixtureChunk(id, request, request.item_id === 'answer' ? publicText : text));
+  const root = mountPrivateReader(child, [thought, answer], transport);
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
-  await waitFor(() => !!root.querySelector('[data-flower-reading-item="thought"]'));
-  expect(transport.loadHistoryBody).not.toHaveBeenCalled();
-  await page.getByRole('button', {name: labels.chat.expandThinking}).click();
-  await expect.poll(() => root.querySelector('.flower-thinking-content')?.textContent).toContain(text);
-  expect(transport.loadHistoryBody.mock.calls.map(([id, request]) => [id, request.item_id])).toEqual([[child.thread_id, 'thought']]);
+  await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"]')?.textContent).toContain(publicText);
+  expect(root.querySelector('[data-flower-reading-item="thought"]')).toBeNull();
+  expect(root.textContent).not.toContain(text);
+  expect(transport.loadHistoryBody.mock.calls.map(([id, request]) => [id, request.item_id])).toEqual([[child.thread_id, 'answer']]);
 });
 
 it('uses the conversation keyboard for composition, steering and explicit queueing', async () => {
